@@ -1,0 +1,104 @@
+# Every push to main: run the whole suite, and ship it only if that passes.
+#
+# WHY NOT WORKERS BUILDS, which would need no secret at all: on the sibling
+# project in this same account, Workers Builds silently did not fire for one
+# push — no build, no version, nothing wrong with the commit — and because the
+# Builds API rejects the wrangler OAuth token, the cause was never diagnosable
+# from a terminal. A deploy that can fail invisibly is worse than one that
+# costs a secret, so the pipeline lives here where a failure is a red mark on
+# the commit that caused it.
+#
+# WHY `npx wrangler deploy` AND NOT cloudflare/wrangler-action: the action
+# installs its own wrangler, so CI could ship through a different version than
+# `npm run deploy` uses locally. This runs the one in package-lock.json, which
+# makes the two paths the same path.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # …and on demand, for a re-deploy that is not a code change
+  workflow_dispatch:
+
+# Two pushes in quick succession must not race each other to production. The
+# later one wins; the earlier is cancelled before it can deploy.
+concurrency:
+  group: deploy-main
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # THE GATE: typecheck, the sim test suite, and the production build.
+      # `npm run check` is the same command that has to pass locally, so there
+      # is one definition of green rather than two that can drift.
+      - name: Typecheck, test and build
+        run: npm run check
+
+      # Without this, a missing secret surfaces as a wrangler auth error deep
+      # in the deploy step, which reads like a broken pipeline rather than an
+      # unfinished setup. Fail here instead, and say what to do about it.
+      #
+      # It FAILS rather than skips, deliberately. A deploy that quietly does
+      # nothing is the exact failure this pipeline was chosen to avoid.
+      - name: Check the Cloudflare credential is present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set on this repository."
+            echo "Create an 'Edit Cloudflare Workers' token at"
+            echo "  https://dash.cloudflare.com/profile/api-tokens"
+            echo "then store it without pasting it anywhere it can be logged:"
+            echo "  gh secret set CLOUDFLARE_API_TOKEN -R 0Dhin/dead-runner < the-token-file"
+            exit 1
+          fi
+          echo "credential present"
+
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+      # The site answers 200 text/html for ANY unknown path (the SPA fallback),
+      # so "it returned 200" proves nothing at all. What proves a deploy landed
+      # is that the bundle this build fingerprinted is the bundle the live site
+      # serves, and that it comes back as JavaScript rather than as the
+      # fallback page. The negative control is checked too, so this step cannot
+      # quietly start passing for the wrong reason.
+      - name: Verify the live site is serving this build
+        run: |
+          set -euo pipefail
+          BUNDLE=$(basename dist/assets/*.js)
+          echo "this build emitted: $BUNDLE"
+          for i in $(seq 1 10); do
+            LIVE=$(curl -fsS https://runner.dhin.dev/ | grep -o 'index-[A-Za-z0-9_-]*\.js' | head -1 || true)
+            [ "$LIVE" = "$BUNDLE" ] && break
+            echo "live still serving '${LIVE:-nothing}', waiting..."; sleep 6
+          done
+          [ "$LIVE" = "$BUNDLE" ] || { echo "::error::live site serves '$LIVE', expected '$BUNDLE'"; exit 1; }
+
+          TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://runner.dhin.dev/assets/$BUNDLE")
+          echo "content-type of the bundle: $TYPE"
+          case "$TYPE" in
+            *javascript*) ;;
+            *) echo "::error::bundle came back as '$TYPE' — that is the SPA fallback, not the file"; exit 1 ;;
+          esac
+
+          CONTROL=$(curl -fsS -o /dev/null -w '%{content_type}' https://runner.dhin.dev/assets/deliberately-missing.js)
+          case "$CONTROL" in
+            *html*) echo "negative control behaves as expected ($CONTROL)" ;;
+            *) echo "::error::a missing asset returned '$CONTROL' — the check above may no longer mean anything"; exit 1 ;;
+          esac
+          echo "runner.dhin.dev is serving this build"

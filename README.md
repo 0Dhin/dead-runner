@@ -72,6 +72,18 @@ npm run preview    # wrangler dev, serving dist exactly as production will
 npm run deploy     # builds, then ships it (needs `npx wrangler login` first)
 ```
 
+Every push to `main` deploys automatically through
+`.github/workflows/deploy.yml`: it runs `npm run check` — typecheck, the full
+test suite, and the production build — and ships only if that passes, then
+asserts that the live site is serving the bundle it just built. `npm run
+deploy` remains the manual path and uses the same wrangler version.
+
+The workflow needs two repository secrets. `CLOUDFLARE_ACCOUNT_ID` is set.
+`CLOUDFLARE_API_TOKEN` must be an "Edit Cloudflare Workers" token, created at
+<https://dash.cloudflare.com/profile/api-tokens> — the dashboard is the only
+place that can mint one, because the wrangler OAuth token this account uses
+carries `user (read)` and is refused (HTTP 403) by the token API.
+
 `wrangler.jsonc` owns the hostname through `custom_domain: true`, so a deploy
 creates the DNS record and the certificate itself and there is nothing to
 click. **Verify a deploy by content-type, never by status code:** unknown
