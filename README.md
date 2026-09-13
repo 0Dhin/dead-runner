@@ -1,6 +1,7 @@
 # Dead Runners
 
 **Live at [runner.dhin.dev](https://runner.dhin.dev).**
+[![Deploy](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml/badge.svg)](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml)
 
 A touch-first breakout game in a shallow 3D zombie diorama, played with the
 phone held upright in one hand. Steer a paddle with your thumb, keep a
