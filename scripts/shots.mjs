@@ -33,7 +33,66 @@ const DPR = Number(arg('dpr', '2'));
 const HZ = 120;
 const s = (sec) => Math.round(sec * HZ);
 
-/** Each case: a URL query, then a script against __dead, then a shot. */
+/**
+ * A corpse lies ON the floor: nothing under it, nothing hovering over it.
+ *
+ * Read straight off the body InstancedMesh's raw matrix array rather than
+ * through THREE, which the page does not expose. Instance matrices are
+ * column-major, so for a unit-cube geometry a box's half-extent along world Y
+ * is half the summed |y| of its three already-scaled basis columns, and its
+ * lowest corner is the translation's y minus that.
+ *
+ * This lives here and not in `test/` because tests import only the sim; the
+ * pose path is render-side, so the real GPU is where it gets checked. It
+ * guards the bug where a body knocked over sideways landed on its shoulder
+ * and the sprawl drove an arm straight through the ground.
+ */
+const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright, hz]) => {
+  const LIVE = 32, dt = 1 / hz;
+  let boxes = null;
+  __dead.scene.traverse((o) => { if (o.isInstancedMesh && (!boxes || o.count > boxes.count)) boxes = o; });
+  if (!boxes) return ['no body mesh in the scene'];
+  // bones per body, derived — never hardcode it, it is 27 and reads like 31
+  const N = boxes.count / (LIVE + __dead.sim.corpses.length);
+  if (!Number.isInteger(N)) return [`body mesh is ${boxes.count} instances, not a whole number of bodies`];
+  const a = boxes.instanceMatrix.array;
+  const bad = [];
+  let n = 0;
+  for (let j = 0; j < __dead.sim.corpses.length; j++) {
+    const c = __dead.sim.corpses[j];
+    if (!c.used || (__dead.sim.tick - c.tick) * dt < 1.2) continue; // still falling
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < N; i++) {
+      const b = ((LIVE + j) * N + i) * 16;
+      const half = 0.5 * (Math.abs(a[b + 1]) + Math.abs(a[b + 5]) + Math.abs(a[b + 9]));
+      if (half === 0) continue; // a zeroed slot: eyes are drawn from the other mesh
+      lo = Math.min(lo, a[b + 13] - half);
+      hi = Math.max(hi, a[b + 13] + half);
+    }
+    if (lo === Infinity) continue;
+    n++;
+    // Two different failures, and the second is the trap. UNDER the floor is
+    // the literal bug. But a ground lift on its own "fixes" that by hoisting a
+    // whole body onto one buried fingertip, so the second check is that the
+    // body is actually LYING DOWN: a settled corpse standing at most of its
+    // walking height has not fallen, it has been stood back up.
+    const tall = hi - lo;
+    const stands = tall / __dead.CONFIG.zombies[c.type].height;
+    if (lo < -sink) bad.push(`corpse ${j} (${c.type}) is ${(-lo).toFixed(2)} through the floor`);
+    else if (stands > upright) bad.push(`corpse ${j} (${c.type}) is still upright: ${(stands * 100) | 0}% of its standing height`);
+  }
+  return n ? bad : ['no settled corpses to check'];
+}, [maxSink, maxUpright, HZ]);
+
+/** Nothing under the floor at all (the lift makes that exact, so the tolerance
+ *  is float noise), and no settled body standing at more than 55 % of its
+ *  walking height. Measured across three boards: with the fall correct every
+ *  corpse lands between 31 % and 47 %; with the old sideways landing they run
+ *  32 % to 103 %, propped on a shoulder or an elbow. 55 % sits in the gap. */
+const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
+
+/** Each case: a URL query, then a script against __dead, then a shot.
+ *  `check(page)` may return a list of complaints; empty means clean. */
 const CASES = [
   { name: 'title', q: 'seed=7', run: async () => {} },
   // the horde walking in out of the dark, before a ball is even launched
@@ -62,6 +121,7 @@ const CASES = [
         for (let k = 0; k < __dead.sim.eventCount; k++) if (__dead.sim.events[k].kind === 'blast') { __dead.step(6); return; }
       }
     }, s(26)),
+    check: GROUNDED,
   },
   {
     name: 'cleared', q: 'seed=7&play=1',
@@ -71,8 +131,9 @@ const CASES = [
       await p.evaluate(() => __dead.hold(false));
       await p.waitForTimeout(1300); // the result screen lands after 0.9 s
     },
+    check: GROUNDED,
   },
-  { name: 'brutes', q: 'seed=3&enc=2&play=1', run: (p) => p.evaluate((n) => __dead.step(n), s(48)) },
+  { name: 'brutes', q: 'seed=3&enc=2&play=1', run: (p) => p.evaluate((n) => __dead.step(n), s(48)), check: GROUNDED },
   {
     name: 'overrun', q: 'seed=5&enc=2&play=1',
     // never launch: the horde walks in and the run ends on breaches alone
@@ -123,6 +184,8 @@ async function main() {
         const ext = dbg && dbg.getExtension('WEBGL_debug_renderer_info');
         return ext ? dbg.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'n/a';
       });
+      const complaints = c.check ? await c.check(page) : [];
+      errors.push(...complaints);
       const ok = !state.err && errors.length === 0;
       if (!ok) failed++;
       report.push({ case: c.name, ok, state, perf, gl, errors });

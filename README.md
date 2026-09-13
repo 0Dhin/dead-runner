@@ -9,7 +9,7 @@ lethal ball in play, and turn its rebounds against a horde of boxy prim
 zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
 Vite. No framework.
 
-**Status: milestone M1, portrait, with the prim horde.** The 31-box prim
+**Status: milestone M1, portrait, with the prim horde.** The 27-box prim
 zombies from the dead kit, each walking its own walk: they shamble in out of
 the dark beyond the top of the arena, gather into a loose mass partway down,
 peel off it one at a time, arc or march according to what they are, shoulder
@@ -105,7 +105,7 @@ src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
 src/render/       Three.js: stage (camera/lights/arena), view (paddle, balls,
-                  drops, floor marks), body (the 31-box prim table), gait
+                  drops, floor marks), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings)
 src/input/        pointer/keyboard → SimInput

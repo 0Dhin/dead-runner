@@ -485,6 +485,38 @@ export const flinchEnv = (u: number): number => (u < 0 ? 0 : u < 0.15 ? u / 0.15
 /** A downed body: the kit's RAGDOLL_LIMP (a slack neck, dead elbows,
  *  pointed toes) plus a splay that differs per corpse, so a pile is a pile
  *  and not a stack of copies. Absolute — a corpse eases to this. */
+/**
+ * Press an authored sprawl into the ground plane.
+ *
+ * `corpsePose` is written in the body's STANDING frame, where the X euler
+ * swings a limb forward. The fall then lays the body out, and that same axis
+ * becomes the VERTICAL one — so a foot at −0.4 digs in, and an arm at +2.1
+ * swings over the top and comes back down through the floor on the far side.
+ * Nothing in a pose generator can know this; only the puppet knows which way
+ * the body landed. `away` is the sign of X that points at the sky: +1 for a
+ * body on its back, −1 for one on its face.
+ *
+ * Y and Z are left alone. Once the body is flat its frontal plane IS the
+ * ground plane, so the sideways splay those carry stays in it — and that splay
+ * is what the sprawl actually reads as. Only X had to be pressed down.
+ */
+export function flattenCorpse(t: Pose, away: number): void {
+  for (let k = 0; k < t.length; k += 3) {
+    const x = t[k] * away; // now + is up off the floor, − is into it
+    t[k] = away * (x < 0 ? x * CORPSE_DIG : Math.min(x, CORPSE_RISE));
+  }
+}
+
+/** How much of a limb's swing INTO the floor survives the flatten. Not 0: a
+ *  limb that sags a little reads as limp, and one pressed perfectly flat reads
+ *  as a plank. Measured over a board, 0.3 costs nothing — the median corpse
+ *  still settles within a body's thickness of the ground. */
+const CORPSE_DIG = 0.3;
+/** …and how far one may rise off it, radians. `corpsePose` can ask for 2.1 on
+ *  an arm, which on a body lying on its back is 120° — over the top, past the
+ *  head, and back down. 0.9 keeps it a raised arm. */
+const CORPSE_RISE = 0.9;
+
 export function corpsePose(t: Pose, sig: GaitSig): void {
   t.fill(0);
   const s = sig.limp * 2; // −1..1-ish

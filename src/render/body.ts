@@ -1,4 +1,9 @@
-// THE PRIM BODY — a 31-box humanoid, ported from the dead kit's
+// THE PRIM BODY — a 27-box humanoid, ported from the dead kit's
+//
+// The count is 27 and everything downstream indexes blocks by it, so read it
+// from BONE_COUNT rather than writing a number. The docs said 31 until
+// 2026-09-13 and a harness probe that trusted that read straight across body
+// boundaries.
 // `packages/body/src/view.ts` (the user's own game; approval to carry the
 // table over was given 2026-09-13). The numbers are that table's, verbatim:
 // an anatomically proportioned 1.75 m adult (Drillis–Contini segment canon —

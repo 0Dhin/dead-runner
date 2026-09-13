@@ -17,7 +17,7 @@ src/sim/
 src/render/
   stage.ts               renderer, ortho camera + fit, lights, floor/walls/band/breach line, shake
   view.ts                instanced paddle/balls/trails/drops, the hit ring + shadow under each body
-  body.ts                the 31-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
+  body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
   puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
@@ -104,11 +104,39 @@ leans into travel → gait phase advanced by DISTANCE (never wall time, so
 feet don't slide) → gait and idle poses blended by speed → overlays: the
 body's own undead posture, the arms' secondary drift and lag, the commit's
 coil and lunge, a head that turns to watch the paddle, any flinch → eased
-toward with a 16/s exponential → FK → 31 matrices into one InstancedMesh
+toward with a 16/s exponential → FK → 27 matrices into one InstancedMesh
 (eyes into an unlit second one). Instance blocks are stable per zombie slot
 and per corpse slot; a dark block is written zero-scale once. A corpse copies
 the live pose on the kill event, falls about its feet over 0.5 s while easing
 into `corpsePose`, and is then left alone.
+
+**A corpse has to be told where the floor is.** Nothing in a pose generator
+can know: `corpsePose` is authored in the body's standing frame, and the fall
+then rotates that frame ~86°, so whichever body axis ends up vertical decides
+which of its rotations point at the ground. Three things together keep a body
+on top of the floor rather than through it, and all three are needed:
+
+1. **It falls backwards, away from the blow** (`yaw` from the fall direction,
+   not from the walking facing), so it always lands on its BACK. Before, a
+   body kept the facing it was walking with and tipped about whatever axis the
+   impact chose — a hit from the side laid it on its SHOULDER, and the
+   sprawl's sideways splay then pointed an arm straight down.
+2. **`flattenCorpse`** presses the sprawl's out-of-plane (X) content into the
+   ground plane: what digs in survives at 0.3, what rises is capped at 0.9 rad
+   so an arm cannot swing over the top and back down past the head. The
+   sideways (Z) splay is untouched — once the body is flat that IS the ground
+   plane, and it is what the sprawl reads as.
+3. **`Puppets.groundLift`** measures the lowest corner of every box and raises
+   the whole body rigidly by that much. It is the guarantee, not the fix: a
+   lift on its own would hoist a body onto one buried fingertip, which is why
+   (1) and (2) come first and leave it almost nothing to do.
+
+Measured over a board before this: every settled corpse had geometry under the
+floor, a walker by up to 0.59 and a brute by 0.82 — about 40 % of its height.
+After: none, and a settled body stands at 31–47 % of its walking height (it is
+lying down) where the sideways landing gave 32–103 %. `scripts/shots.mjs`
+asserts both bounds on the corpse-heavy cases; it cannot live in `test/`,
+which imports only the sim.
 
 **The one rule in `gait.ts`, because breaking it cost a bug:** a BASE
 generator (`gaitPose`, `idlePose`, `corpsePose`) clears the pose array and

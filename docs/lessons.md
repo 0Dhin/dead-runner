@@ -19,7 +19,7 @@ here. What crossed over, and what did not:
 
 | From | Here | Note |
 |---|---|---|
-| `packages/body/src/view.ts` — the 31-box bone table | `src/render/body.ts`, verbatim numbers | the boxy look IS this table |
+| `packages/body/src/view.ts` — the 27-box bone table | `src/render/body.ts`, verbatim numbers | the boxy look IS this table |
 | `render/rig/poses.ts` `gaitTargets` / `idleTargets`, `rig/overlays.ts` `flinchOverlay`, `rig/tuning.ts` `RAGDOLL_LIMP` and the gait constants, `rig/types.ts` `gaitSigOf` | `src/render/gait.ts` | the character, cut to what a top-down horde needs: no IK, no moves, no aim, no doll blend. `gaitSigOf` was extended here with per-arm carriage, a hunch multiplier and an idle-break offset |
 | the idle BREAK (`IDLE_BREAK_MIN/MAX/DUR`) | `idlePose`'s scan-and-settle | the kit's point stands: a standing crowd on one loop reads as paused footage |
 | the leg colours (`0x2e343a` shins, `0x23282d` boots) | **changed** | correct in the kit's moonlit yard, invisible on this black stage — a walking leg had no silhouette, so bodies read as standing however hard they stepped |

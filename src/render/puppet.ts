@@ -21,7 +21,7 @@ import type { Stage } from './stage.ts';
 import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
 import { makeCelMaterial } from './cel.ts';
 import {
-  POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flinchEnv,
+  POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flattenCorpse, flinchEnv,
   flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
   type GaitSig, type Pose,
 } from './gait.ts';
@@ -392,6 +392,16 @@ export class Puppets {
           d.jitter = 1;
         }
         corpsePose(d.target, d.sig);
+        // WHICH WAY IT LANDED DECIDES WHICH WAY LIMP IS. The sprawl is authored
+        // in the body's own frame, where +X swings a limb forward. Once the fall
+        // lays the body flat that same rotation points the limb at the sky if it
+        // went over backwards and into the FLOOR if it went down on its face —
+        // which is why buried corpses were intermittent rather than constant.
+        // Mirror the sprawl for a face-down landing so limbs always splay away
+        // from the ground. Same dot product the flinch uses for "forward".
+        // WHICH WAY IT LANDED DECIDES WHICH WAY LIMP IS. Same dot product the
+        // flinch uses for "forward": positive means it went down on its face.
+        flattenCorpse(d.target, c.dx * d.fx - c.dy * d.fz > 0 ? -1 : 1);
         this.blockDark[block] = 0;
         this.paint(block, c.type, 0.85, 0, 0, true);
       }
@@ -411,7 +421,14 @@ export class Puppets {
       let dz = -c.dy;
       const dl = Math.hypot(dx, dz);
       if (dl < 1e-4) { dx = 0; dz = 1; } else { dx /= dl; dz /= dl; }
-      const yaw = Math.atan2(-d.fx, -d.fz);
+      // IT FALLS BACKWARDS, AWAY FROM THE BLOW — so it turns as it goes and
+      // always lands on its BACK. Before, the body kept its walking facing and
+      // tipped about whatever axis the impact chose, so a hit from the side
+      // laid it on its SHOULDER; the sprawl's sideways splay then pointed an
+      // arm straight down and the body was buried to the elbow. Landing on its
+      // back puts that splay in the ground plane every time, whichever way it
+      // was walking. The direction of the blow is still what the corpse shows.
+      const yaw = Math.atan2(dx, dz);
       this.qYaw.setFromAxisAngle(this.axis.set(0, 1, 0), yaw);
       this.qFall.setFromAxisAngle(this.axis.set(dz, 0, -dx), (Math.PI / 2) * 0.96 * e);
       // the slide, clamped so a body killed near the ceiling never ends up
@@ -424,7 +441,7 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
       this.compose(sk, a, this.mRoot, 0, 0);
-      this.write(block, c.type);
+      this.write(block, c.type, this.groundLift(c.type));
       if (age > SETTLE_SECONDS) d.settled = true;
     }
 
@@ -453,13 +470,44 @@ export class Puppets {
     }
   }
 
-  /** Write a block's boxes and eyes from the composed world matrices. */
-  private write(block: number, type: ZombieType): void {
+  /**
+   * The lowest point any of this body's boxes reaches, as a positive amount to
+   * lift by — 0 if nothing is under the floor.
+   *
+   * The floor is world y = 0 and NOTHING in the pose path knows that.
+   * `corpsePose` is authored in the body's own frame, so once the fall tips the
+   * body ~86° onto its side, every X rotation in it (the feet at −0.4, the
+   * forearms, the fingers) points partly STRAIGHT DOWN, and how much depends on
+   * the angle between the body's facing and the direction it fell — which is
+   * why a buried corpse was intermittent rather than constant. Measured over a
+   * whole board: every settled corpse had geometry under the floor, a walker by
+   * up to 0.59 and a brute by 0.82 — about 40 % of its height.
+   */
+  private groundLift(type: ZombieType): number {
+    const locals = this.boxLocal[type];
+    let min = Infinity;
+    for (let i = 0; i < N; i++) {
+      this.mDraw.multiplyMatrices(this.world[i], locals[i]);
+      const e = this.mDraw.elements;
+      // the geometry is a unit cube, so the box's half-extent along world Y is
+      // half the summed |y| of its three already-scaled basis columns
+      const half = 0.5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
+      const lo = e[13] - half;
+      if (lo < min) min = lo;
+    }
+    return min < 0 ? -min : 0;
+  }
+
+  /** Write a block's boxes and eyes from the composed world matrices, raised by
+   *  `lift` so the body rests ON the floor rather than through it. The lift is
+   *  rigid: the sprawl keeps the shape it was authored with. */
+  private write(block: number, type: ZombieType, lift = 0): void {
     const locals = this.boxLocal[type];
     const sk = this.skel[type];
     let eye = 0;
     for (let i = 0; i < N; i++) {
       this.mDraw.multiplyMatrices(this.world[i], locals[i]);
+      if (lift !== 0) this.mDraw.elements[13] += lift;
       if (sk.slot[i] === -2) {
         this.eyes.setMatrixAt(block * 2 + eye++, this.mDraw);
         this.boxes.setMatrixAt(block * N + i, this.zero.matrix);
