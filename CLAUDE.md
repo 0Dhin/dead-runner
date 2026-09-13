@@ -38,6 +38,18 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 
+## Deploying
+
+`npm run deploy` → Cloudflare Workers static assets at `runner.dhin.dev`
+(account `7mears@gmail.com`; GitHub is `0Dhin` — they do not match).
+Assets-only: no `main`, no bindings, nothing to run at the edge.
+
+- **Never claim `dhin.dev` or `www.dhin.dev`.** They are custom domains on a
+  different Worker (`web`). This one owns a subdomain and nothing else.
+- **Verify by content-type, not status code.** `not_found_handling` is
+  `single-page-application`, so every missing path answers 200 `text/html`.
+  Check that the built bundle filenames are the served ones.
+
 ## Style
 
 2-space, single quotes, semicolons, ES modules, TypeScript strict. Comments

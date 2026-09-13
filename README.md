@@ -1,5 +1,7 @@
 # Dead Runners
 
+**Live at [runner.dhin.dev](https://runner.dhin.dev).**
+
 A touch-first breakout game in a shallow 3D zombie diorama, played with the
 phone held upright in one hand. Steer a paddle with your thumb, keep a
 lethal ball in play, and turn its rebounds against a horde of boxy prim
@@ -58,6 +60,29 @@ The screenshot and smoke harnesses drive a headed Chromium (headless gets
 SwiftShader on this machine) through `window.__dead`, the debug handle that
 also exists in the dev build: `__dead.step(n)`, `__dead.state()`,
 `__dead.perf()`, `__dead.replay()`.
+
+## Deploy
+
+Cloudflare Workers static assets, at `runner.dhin.dev`. There is no Worker —
+no `main`, no bindings — because the whole game runs in the player's browser,
+and static asset requests on Workers are free.
+
+```
+npm run preview    # wrangler dev, serving dist exactly as production will
+npm run deploy     # builds, then ships it (needs `npx wrangler login` first)
+```
+
+`wrangler.jsonc` owns the hostname through `custom_domain: true`, so a deploy
+creates the DNS record and the certificate itself and there is nothing to
+click. **Verify a deploy by content-type, never by status code:** unknown
+paths serve `index.html` with a 200, so a missing or misnamed bundle looks
+exactly like a working one. The honest check is that the filenames the build
+emitted are the filenames the site serves, and that they come back as
+JavaScript rather than HTML.
+
+```
+curl -sI https://runner.dhin.dev/assets/<the-built-bundle>.js | grep -i content-type
+```
 
 ## Layout
 

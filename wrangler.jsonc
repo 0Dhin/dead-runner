@@ -1,0 +1,43 @@
+// Cloudflare deployment for Dead Runners — runner.dhin.dev.
+//
+// There is no Worker here, deliberately: no `main`, no bindings, nothing to
+// run. The game is a headless simulation that executes in the player's own
+// browser, so the whole site is static files, and on Workers "requests to
+// static assets are free and unlimited". Adding a Worker to serve them would
+// cost money and buy nothing.
+//
+//   npm run build    → dist/
+//   npm run preview  → wrangler dev, serving dist exactly as production will
+//   npm run deploy   → builds, then ships it (needs `npx wrangler login`)
+//
+// WHY A SUBDOMAIN CUSTOM DOMAIN AND NOT A DNS RECORD: `custom_domain: true`
+// hands the hostname to wrangler, which creates the DNS record and the
+// certificate itself on deploy. That matters here beyond tidiness — this
+// account's wrangler token gets a 403 on the DNS API, so a hand-made record
+// is a dashboard trip and this is not.
+//
+// dhin.dev's APEX and `www` belong to a different Worker (`web`). A subdomain
+// custom domain is independent of them; nothing here touches that Worker, and
+// nothing here should ever claim dhin.dev itself.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dead-runner",
+  "compatibility_date": "2026-09-13",
+
+  "routes": [
+    { "pattern": "runner.dhin.dev", "custom_domain": true }
+  ],
+
+  "assets": {
+    "directory": "./dist",
+    // One HTML entry and the game reads its options off the query string, so
+    // an unknown path serves index.html rather than a 404.
+    //
+    // Know what this costs at verification time: a MISSING asset now answers
+    // 200 with `content-type: text/html`, exactly as a typo'd filename does.
+    // Checking a deploy by status code alone will therefore always pass. Check
+    // the content-type, or better, check that the bundle the build emitted is
+    // the bundle the site serves.
+    "not_found_handling": "single-page-application"
+  }
+}

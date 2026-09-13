@@ -1,0 +1,9 @@
+# Vite fingerprints everything under /assets/, so those URLs can never change
+# meaning — cache them for a year and let a new build's new filenames do the
+# invalidating. index.html is the one file whose URL is stable, so it must
+# always be revalidated or a deploy would never reach anyone.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
