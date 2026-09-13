@@ -80,28 +80,15 @@ export interface ZombieDef {
 }
 
 /**
- * A BALL VARIANT — gameplay numbers and looks in one row.
+ * A BALL VARIANT — gameplay numbers and looks in one row. Adding a ball is
+ * adding a row here; `docs/architecture.md` has the shape of it and why.
  *
- * THE VISUAL GRAMMAR, which every ball obeys so that a new one reads as part
- * of the same game rather than a sticker on it:
+ * THE ONE RULE when you do: a variant differs by hue, facet count and how far
+ * its glow reaches, never by a different KIND of effect. That shared shape of
+ * light is what makes a set of balls a set.
  *
- *   core   an opaque, lit, faceted solid. Carries the variant's IDENTITY, and
- *          it is the only part whose hue should differ much between variants.
- *   glow   an additive, unlit shell around the core, and the colour of the
- *          trail. Same hue family as the core — this is the part that says
- *          "energy", and making it a foreign colour is what would break the
- *          set. Cheap: additive geometry, because the render budget forbids a
- *          post-processing bloom pass.
- *   trail  the same glow colour, tapering in BOTH size and opacity.
- *
- * So a variant is distinguished by hue, facet count and how far its glow
- * reaches — never by a different KIND of visual effect. A state the ball is
- * in (pierce, blast) tints the GLOW and leaves the core alone, so an upgraded
- * ball still reads as itself while it is empowered.
- *
- * Nothing here changes a collision: `CONFIG.ball.r` is the hit shape for every
- * variant, and the stretch and squash below are presentation only (plan §2 —
- * a pretty mesh never changes a rebound).
+ * None of it changes a collision — `CONFIG.ball.r` is the hit shape for every
+ * variant, and the stretch and squash are presentation only (plan §2).
  */
 export interface BallDef {
   /** damage one contact does to a body */
@@ -474,7 +461,6 @@ export const CONFIG = {
       grid: 0x1a1d26,
       wall: 0x2a2e3a,
       paddle: 0x35e0c8,
-      ball: 0xfff4d6,
       breach: 0xff3b3b,
       band: 0x223140,
       /** the ball's ceiling — the sill the horde steps over and the ball does not */
@@ -488,6 +474,5 @@ export const CONFIG = {
       blast: 0xff9a3c,
       stagger: 0xffffff,
     },
-    trail: 8,
   },
 };

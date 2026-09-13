@@ -57,10 +57,14 @@ URL switches for development: `?seed=N` (a reproducible run), `?enc=0..2`
 
 ```
 npm run check      # typecheck + tests + production build
-npm test           # the headless sim suite (collision, paddle, speed cap,
-                   #   multi-ball, pierce/blast, double-hit, breach, replay,
-                   #   encounters clearable by the autopilot)
-npm run shots      # real-GPU screenshots of pinned moments → ./shots
+npm test           # the headless sim suite (collision, paddle rebound, speed
+                   #   cap, multi-ball, pierce/blast, double-hit, the horde,
+                   #   the paddle blocking bodies, ball variants, breach,
+                   #   replay, encounters clearable by the autopilot)
+npm run shots      # real-GPU screenshots of pinned moments → ./shots, and it
+                   #   ASSERTS as well as photographs: a run is only clean if
+                   #   the page raised no error and every settled corpse is on
+                   #   the floor rather than through it or standing in it
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
 ```
 

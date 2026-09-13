@@ -12,7 +12,7 @@
 // the feet do not slide. A body the sim has stopped therefore stops stepping,
 // on its own, without being told.
 
-import { approach, smoothstep } from '../math.ts';
+import { approach, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
@@ -213,7 +213,7 @@ export class Puppets {
     const tick = sim.tick;
     const commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
     // where the player is, for the heads to watch
-    const paddleX = wx(sim.paddle.px + (sim.paddle.x - sim.paddle.px) * alpha);
+    const paddleX = wx(lerp(sim.paddle.px, sim.paddle.x, alpha));
     const paddleZ = wz(CONFIG.paddle.y);
 
     // ── the living ──────────────────────────────────────────────────────
@@ -225,8 +225,8 @@ export class Puppets {
         continue;
       }
       const def = z.def;
-      const x = wx(z.px + (z.x - z.px) * alpha);
-      const zz = wz(z.py + (z.y - z.py) * alpha);
+      const x = wx(lerp(z.px, z.x, alpha));
+      const zz = wz(lerp(z.py, z.y, alpha));
       if (!l.active) {
         l.active = true;
         l.type = z.type;

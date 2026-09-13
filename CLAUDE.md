@@ -28,7 +28,14 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   must always be able to work its way off (`horde.paddleSlide`). A perfect
   wall stalls the encounter, and the test suite catches it.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
-  effects never change a rebound.
+  effects never change a rebound. Its stretch, squash and spin are
+  presentation: `CONFIG.ball.r` is the hit shape for every variant.
+- **A family of things is a table, not a code path.** `CONFIG.zombies` and
+  `CONFIG.balls` are rows both halves read; a new zombie or ball is a new row.
+  Paddle upgrades should follow the same shape when they arrive. Ball variants
+  differ by hue, facet count and glow reach — never by a different kind of
+  effect — and a STATE (pierce, blast) tints the glow, never the core, so an
+  upgraded ball still reads as itself.
 - **No physics from render dt.** The loop accumulates and steps `sim.dt`;
   fx are presentation-only.
 - **Bodies are boxes, in two draw calls.** `render/body.ts` is the bone

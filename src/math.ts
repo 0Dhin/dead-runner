@@ -3,6 +3,10 @@
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
+/** The renderer's workhorse: every drawn position is one of these, between the
+ *  last two sim ticks. */
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
 /** 3u²−2u³, clamped at both ends. */
 export const smoothstep = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 

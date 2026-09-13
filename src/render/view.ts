@@ -12,7 +12,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CONFIG, type BallKind, type DropKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Stage } from './stage.ts';
-import { approach } from '../math.ts';
+import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { Puppets } from './puppet.ts';
@@ -142,7 +142,6 @@ export function createView(stage: Stage): View {
   dropShadowGeo.rotateX(-Math.PI / 2);
   const dropRings = pooled(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
 
-  const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
   function update(sim: Sim, alpha: number, dt: number): void {
     time += dt;
@@ -180,7 +179,11 @@ export function createView(stage: Stage): View {
       // their id is the zombie's.
       if (!b.attached && speed > 0) {
         const dot = (b.vx * lastVx[b.id] + b.vy * lastVy[b.id]) / Math.max(1e-6, speed * Math.hypot(lastVx[b.id], lastVy[b.id]));
-        if (lastVx[b.id] !== 0 && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
+        // both components, because a dead-centre paddle catch leaves vx
+        // exactly 0 (sin(0)) and testing vx alone reads that as "no previous
+        // sample" — losing the squash on the very next rebound
+        const hadLast = lastVx[b.id] !== 0 || lastVy[b.id] !== 0;
+        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
       }
       lastVx[b.id] = b.vx;
       lastVy[b.id] = b.vy;

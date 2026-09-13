@@ -180,6 +180,9 @@ numbers differ and whose code does not. A ball carries its `kind`; the sim
 reads `damage` from the row, the renderer reads everything else. A split
 inherits its parent's kind, and `Sim.ballKind` is what `serve` hands the
 player, which is the hook an upgrade sets. Adding a variant is adding a row.
+Paddle upgrades should take the same shape: a table of rows, a field on the
+thing saying which row it is, and `Sim.blockAtPaddle` already being the one
+place that knows a body is touching it.
 
 One rule holds the set together: **a variant differs by hue, facet count and
 how far its glow reaches — never by a different kind of effect.** The shape of
