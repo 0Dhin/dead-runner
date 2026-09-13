@@ -175,7 +175,6 @@ jobs:
                 color: $color,
                 fields: [
                   { name: "Pushed by", value: $actor, inline: true },
-                  { name: "Play", value: "[runner.dhin.dev](https://runner.dhin.dev)", inline: true },
                   { name: "Run", value: "[Actions log](\($run))", inline: true }
                 ],
                 footer: { text: $repo },
