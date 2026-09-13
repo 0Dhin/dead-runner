@@ -57,12 +57,20 @@ src/main.ts              boot, accumulator loop, screens policy, window.__dead
 6. rebuild the grid; SEPARATE (each overlapping pair resolved along the line
    between them, a fraction per tick, the correction split by the inverse of
    their masses, pairs visited in id order); BLOCK AT THE PADDLE (one-way: a
-   body is pushed out of the paddle box and loses its forward speed, and
-   slides along toward the nearer end so it can never balance there for ever);
-   clamp; breach check. Blocking runs after separation because separation will
-   happily shove one body through the paddle while resolving it against
-   another, and before the breach check so a body held this tick cannot also
-   cross the line.
+   body is pushed out of the paddle box, loses its forward speed, and slides
+   along toward whichever end HAS ROOM, so it can never balance there for
+   ever); clamp; breach check. Blocking runs after separation because
+   separation will happily shove one body through the paddle while resolving it
+   against another, and before the breach check so a body held this tick cannot
+   also cross the line.
+
+   "Whichever end has room" and not "the nearer end": with the paddle jammed
+   into a corner its edge meets the wall, and a body at that wall slid into the
+   corner and stayed pinned — alive and stuck after a minute, which is the
+   deadlock the slide exists to prevent. A body needs its own width of floor to
+   get by, so a paddle wide enough to seal the lane would bring the deadlock
+   back whichever way it sent them; `test/horde.test.ts` pins that as a
+   constraint on future paddle upgrades.
 7. rebuild the grid with the survivors.
 8. balls: overlap fix for "the paddle slid into me", then up to
    `maxContactsPerStep` swept contacts in time order against walls, the

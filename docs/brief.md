@@ -21,22 +21,22 @@ loop, in a shallow 3D diorama.
 | Max live zombies | 24 (board 3 is exactly 24; pool 32); rows are 3–4 wide in the 9-unit arena | Plan §1's 8–24 band, and the benchmark case |
 | Bodies | the dead kit's 27-box prim humanoid (the user's own; ported 2026-09-13 with approval), at 1.6 / 1.35 / 2.05 units for walker / runner / brute with the kit's rot palettes and ember eyes; a procedural shamble **tuned to measurements taken off the kit's own zombie clips** (`docs/lessons.md`): a folded chest with the head cranked back level, a locked 54° elbow, a leg that never travels behind the hip, per-arm asymmetry, a per-body signature, an idle with breaks, a coil and lunge at the line, a directional flinch, and a collapse into a splayed limp pose on death. Cel-shaded, two draw calls for the whole horde and every corpse | "the boxy style we like" — the plan's ladder stage two, without a skinned crowd. The clip DATA stays deferred for want of a rights record (`ASSETS.md`); what crossed over is a table of angles |
 | Arm carriage | reach is a function of what the body is DOING: arms low while milling in the crowd, up while pressing, out at full stretch on the commit, eased so the change is visible | "arms out like zombies do sometimes" — a pose a body arrives at reads as intent; one it holds forever reads as a prop |
-| Horde behaviour | **every body walks its own walk** (decided 2026-09-13, replacing the plan's formation-and-beat model — see below). Bodies enter from beyond the ball's ceiling in authored waves, advance continuously at their own pace, stop and start on their own clock, wander toward their own drift targets, are solid to each other, and commit to the breach line one at a time with their own telegraph. Breach line at y = 3.0 above the 2.1-unit control band | Plan §2's goals — legible targets, bounded speed, telegraphed pressure, no zombie under the thumb — reached per body instead of per formation |
+| Horde behaviour | **every body walks its own walk** (decided 2026-09-13, replacing the plan's formation-and-beat model — see below). Bodies enter from beyond the ball's ceiling in authored waves, advance continuously at their own pace, stop and start on their own clock, wander toward their own drift targets, are solid to each other, and commit to the breach line one at a time with their own telegraph | Plan §2's goals — legible targets, bounded speed, telegraphed pressure — reached per body instead of per formation. Its fourth goal, "no zombie under the thumb", was given up when the line moved below the paddle (see the Breach line row) |
 | Breach line | **below the paddle** (moved there 2026-09-13, replacing plan §2's rule that ordinary zombies never reach the paddle at all). Line at y = 0.5, paddle at y = 2.2, so there is ~1.5 units of floor for a body that gets past to be visibly past in. The paddle is solid: bodies are blocked by it, lose their forward speed against it, and slide along to come round the ends | Blocking the horde with the paddle is a mechanic we want, and the upgrade path — paddles that block harder, paddles that kill — builds on it. The cost is the one plan §2 named: thumb, ball and crowd now share the bottom of the screen, which is the thing to watch in the phone playtest |
 | Breach cost | −1 shield pip (3 pips); at 0 pips −1 life and the pips refill; the zombie leaves the board | "bounded, learnable" (plan §2) |
 | Lives | 3; losing every ball costs one | Plan §1 |
 | Hits | 1 damage per contact; walkers/runners 1 hp, brutes 3; non-lethal = 0.3–0.6 s stagger + a shove; lethal = the body drops where it stood and stays | Plan §6 recommendation: stagger by default |
 | Drops | 28 % per kill: multi-ball (+2 balls per live ball, cap 6) / pierce (8 s, all balls) / blast (one charge; the next contact hits everything within 1.9 units for 3) | Plan §2's first-prototype trio |
-| Ball | r 0.17, 9 u/s launch, +0.25 per paddle catch, cap 15; anti-stall floor keeps \|vy\| ≥ 22 % of speed | Legible at full speed; no sideways crawl |
+| Ball | r 0.17, 10 u/s launch, +0.25 per paddle catch, cap 16; anti-stall floor keeps \|vy\| ≥ 22 % of speed | Legible at full speed; no sideways crawl |
 | Paddle rule | catch offset −1..1 → outgoing angle ±62° from vertical, regardless of arrival angle | It's breakout |
 | Tick rate | 120 Hz sim, interpolated render; 60 Hz was tested by config and works but 120 keeps the paddle rule feeling exact at cap speed | Plan §3 asked for both to be tried |
 | Determinism | seeded PRNG for launch angle / drops / sway phase; no wall clock in the sim; (seed, sparse input log) replays bit-for-bit on the same engine | Replays, balance tests, later dailies |
 | Corpses | frozen pose records, cap 32, oldest slot reused; the ball ignores them. The puppet carries the body's live pose into a 0.5 s pivot-at-the-feet fall and eases it into a per-corpse limp sprawl, then freezes. A body falls **backwards, away from the blow**, so it always lands on its back; the sprawl is pressed into the ground plane and the whole body is lifted to rest on it (`docs/architecture.md`) | Plan §3 corpse lifecycle, ahead of the M1.5 physical ragdoll. The landing was sideways until 2026-09-13, which buried every settled body — a brute by 40 % of its height |
 | Tone / rating | **assumption:** arcade, teen-safe — knockback, flashes, debris cubes, bodies that drop; no gore | Keeps the rating choice open (plan §1) |
 | Run structure | **assumption:** hand-authored boards, authored as waves (type, count, when they walk in, how far apart, which lanes); no procedural runs yet | Plan §6 recommendation |
-| Board sizes | 10 / 16 / 24 bodies, entering over 12 / 21 / 28 s | the 8–24 band, and a board that is walked into still has to feel like a board |
+| Board sizes | 10 / 16 / 24 bodies, the last of each entering at 13 / 22 / 28 s | the 8–24 band, and a board that is walked into still has to feel like a board |
 | Business model | none; nothing in M1–M2 | Plan §6 |
-| Target phones | **open** — not named yet; the harness stands in with an iPhone 15 Pro Max landscape viewport at DPR 2 | Real-device numbers are M2's job |
+| Target phones | **open** — not named yet; the harness stands in with an iPhone 15 Pro Max PORTRAIT viewport, 430 × 932 at DPR 2 | Real-device numbers are M2's job |
 | Assets | none approved; everything procedural; the `../dead` VRMs/MP3s stay deferred | `ASSETS.md` |
 
 ## The horde's movement, and why the plan changed
@@ -66,9 +66,10 @@ So the formation is gone. What replaced it, and what each piece buys:
 
 Bounds the ball still relies on, all pinned by tests: lateral speed never
 exceeds the type's drift cap, forward speed never exceeds the commit speed, a
-live body is never below the line or in the thumb's band, every breach is
-preceded by its own telegraph, and every body that holds gives up holding
-inside its own clock.
+live body is never below the line and none is ever inside the paddle, every
+breach is preceded by its own telegraph, and every body that holds gives up
+holding inside its own clock — including one held against the paddle, which
+must be able to slide round it even when the paddle is jammed into a corner.
 
 **Pace, walked back 15 % (2026-09-13).** The horde covered ground faster than
 a player could clear it, so `speed` came down 15 % on every type and
@@ -84,10 +85,10 @@ caught it. That is the ceiling on this dial: the hold bands sit at fixed
 depths, so pace and whether a mass forms at all are the same number. Slower
 than this means bringing `holdNear`/`holdFar` down to meet it.
 
-Measured pacing at seed 7, after the change (before, in brackets): no input at
-all, Shamblers resolves at 67 s (68), Runners at 56 s (47), Brutes at 46 s
-(42). The autopilot clears them in 34 / 34 / 44 s (31 / 31 / 39) and now loses
-no life on any board, where it used to lose one on the last.
+Measured pacing, median of three seeds, on the geometry as it now stands (the
+breach line below the paddle): the autopilot clears the three boards in 32 /
+38 / 44 s and loses no life on any of them. With no input at all the horde
+resolves a board in 80 / 63 / 54 s.
 
 ## What "fun" means for the first run (testable)
 
@@ -98,8 +99,8 @@ no life on any board, where it used to lose one on the last.
 3. No death feels like it came from under the thumb.
 4. After *Shamblers* they press Next without being asked.
 
-Proxy already in place: the autopilot clears all three boards within 18–30 s
-of sim time without losing a life (`test/encounters.test.ts`, `scripts/smoke.mjs`).
+Proxy already in place: the autopilot clears all three boards in 32–44 s of
+sim time without losing a life (`test/encounters.test.ts`, `scripts/smoke.mjs`).
 The human test is still owed.
 
 ## Milestone status

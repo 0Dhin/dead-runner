@@ -98,6 +98,10 @@ export class Sim {
   private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
   private hitCount = 0;
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
+  /** The paddle as a box, recomputed once per tick after it moves. Three things
+   *  need it — the ball's sweep, the horde's blocking, the drop catch — and
+   *  they must all see the SAME box in a tick, not three re-derivations. */
+  private readonly box = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private readonly maxZombieR: number;
 
   // ticks, converted once
@@ -172,6 +176,7 @@ export class Sim {
     this.respawnAt = -1;
     this.paddle.x = this.paddle.px = this.W / 2;
     this.paddle.vx = 0;
+    this.syncBox();
 
     this.scheduleHorde(enc);
 
@@ -355,6 +360,15 @@ export class Sim {
     else if (d < -maxMove) d = -maxMove;
     p.x += d;
     p.vx = d / this.dt;
+    this.syncBox();
+  }
+
+  private syncBox(): void {
+    const p = this.paddle;
+    this.box.x0 = p.x - p.w / 2;
+    this.box.x1 = p.x + p.w / 2;
+    this.box.y0 = p.y - p.h / 2;
+    this.box.y1 = p.y + p.h / 2;
   }
 
   private launch(): void {
@@ -545,10 +559,7 @@ export class Sim {
    */
   private blockAtPaddle(): void {
     const p = this.paddle;
-    const x0 = p.x - p.w / 2;
-    const x1 = p.x + p.w / 2;
-    const y0 = p.y - p.h / 2;
-    const y1 = p.y + p.h / 2;
+    const { x0, x1, y0, y1 } = this.box;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
@@ -583,10 +594,19 @@ export class Sim {
         // held up by the paddle: stop advancing into it, keep the lateral shove
         if (dy > 0.3 && z.vy > 0) z.vy = 0;
       }
-      // …and slide along it toward the nearer end, so a body always works its
-      // way round rather than balancing there for ever (see horde.paddleSlide)
+      // …and slide along it, so a body always works its way round rather than
+      // balancing there for ever (see horde.paddleSlide).
+      //
+      // TOWARD THE END THAT HAS ROOM, not simply the nearer one. With the
+      // paddle jammed into a corner its edge meets the wall, and a body at
+      // that wall slid into the corner and stayed pinned there — alive and
+      // stuck after a minute, which is the deadlock this whole mechanism
+      // exists to prevent. It needs a body's width of floor to get by.
       if (z.y > p.y) {
-        z.x += (z.x < p.x ? -1 : 1) * CONFIG.horde.paddleSlide * this.dt;
+        let dir = z.x < p.x ? -1 : 1;
+        if (dir < 0 && x0 < 2 * z.r) dir = 1;
+        else if (dir > 0 && x1 > this.W - 2 * z.r) dir = -1;
+        z.x += dir * CONFIG.horde.paddleSlide * this.dt;
       }
       this.clampX(z);
     }
@@ -667,10 +687,7 @@ export class Sim {
 
   private moveBall(b: Ball): void {
     const p = this.paddle;
-    const px0 = p.x - p.w / 2;
-    const px1 = p.x + p.w / 2;
-    const py0 = p.y - p.h / 2;
-    const py1 = p.y + p.h / 2;
+    const { x0: px0, x1: px1, y0: py0, y1: py1 } = this.box;
 
     // the paddle slid INTO a ball at its height — the one thing a sweep from
     // the ball's side can't see. Push out along the shallowest axis.
@@ -950,12 +967,11 @@ export class Sim {
   }
 
   private updateDrops(): void {
-    const p = this.paddle;
     const r = CONFIG.drops.r;
     for (const d of this.drops) {
       if (!d.alive) continue;
       d.y -= CONFIG.drops.fallSpeed * this.dt;
-      if (circleOverlapsAABB(d.x, d.y, r, p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2)) {
+      if (circleOverlapsAABB(d.x, d.y, r, this.box.x0, this.box.y0, this.box.x1, this.box.y1)) {
         d.alive = false;
         this.applyDrop(d.kind, d.x, d.y);
       } else if (d.y < -0.5) {

@@ -294,6 +294,40 @@ describe('the breach line', () => {
     expect(sim.stats.breaches).toBe(0);
   });
 
+  // A standing constraint on paddle UPGRADES: a wider paddle is fine right up
+  // until it can seal the lane, at which point a body has no end to slide round
+  // whichever way it is sent and the board deadlocks again. Widen paddle.w past
+  // this and the fix above stops being a fix.
+  it('the paddle can never seal the lane: a body always has an end to get round', () => {
+    const widest = Math.max(...Object.values(CONFIG.zombies).map((z) => z.r));
+    expect(
+      CONFIG.paddle.w + 4 * widest,
+      `a paddle ${CONFIG.paddle.w} wide leaves no room for a ${widest}-radius body to pass`,
+    ).toBeLessThanOrEqual(CONFIG.arena.w);
+  });
+
+  // The deadlock this nearly shipped with: sliding toward the NEARER end sent a
+  // body at the wall into the corner, where it stayed alive and stuck for ever.
+  it('…even when the paddle is jammed into a corner and the near end is a wall', () => {
+    for (const side of ['left', 'right'] as const) {
+      const sim = new Sim(70, 0);
+      for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+      const z = sim.zombies[0];
+      const wallX = side === 'left' ? CONFIG.zombies.walker.r : CONFIG.arena.w - CONFIG.zombies.walker.r;
+      parkZombie(z, 'walker', wallX, CONFIG.paddle.y + 1.5);
+      z.def = { ...CONFIG.zombies.walker, drift: 0, idleFrac: 0, track: 0, spread: 0 };
+      z.paused = false;
+      z.pressing = true;
+      z.holdY = -99;
+      z.vy = z.def.speed;
+      sim.zombieCount = 1;
+      const input = { move: 0, target: side === 'left' ? 0 : CONFIG.arena.w, launch: false };
+      let t = 0;
+      for (; t < ticks(40) && z.alive; t++) sim.step(input);
+      expect(z.alive, `${side}: pinned between the wall and the paddle for 40 s`).toBe(false);
+    }
+  });
+
   it('…but it slides off the end rather than balancing there for ever', () => {
     const sim = new Sim(61, 0);
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
