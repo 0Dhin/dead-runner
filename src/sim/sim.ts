@@ -1,0 +1,968 @@
+// The game. Headless, fixed-step, allocation-free after construction, and
+// deterministic from (seed, input log). Three.js never gets a say in
+// anything here; render/ reads these fields and draws them (plan §3).
+//
+// THE HORDE MOVES AS INDIVIDUALS. There is no formation and no advance beat:
+// every body walks in from beyond the ball's ceiling, carries its own speed,
+// picks its own places to drift toward, stops and starts on its own clock, and
+// commits to the breach line on its own. Bodies are solid to each other and to
+// nothing else, so a crowd queues and parts without ever touching the ball's
+// rebound. What the plan called "scheduled advance beats" is now a per-body
+// commit with its own telegraph — the pressure is the same, the picture is not.
+//
+// A body's life on the board has four parts, and each one is a different
+// silhouette on screen:
+//
+//   WALK IN     out of the dark past the ceiling, at its own pace
+//   HOLD        it reaches its own hold line and mills there — this is what
+//               makes a CROWD rather than a queue of arrivals
+//   PRESS       it gives up holding (its own roll, or a clock that guarantees
+//               the board cannot stall) and comes on faster
+//   COMMIT      within reach of the line it gathers, telegraphs, and drives
+//
+// Brutes draw their hold line near the front and are heavy, so they arrive
+// first and the crowd is shoved aside around them. Runners arc in rather than
+// marching straight. And any body the ball nearly hits flinches away from it.
+
+import { CONFIG, type DropKind, type EncounterDef } from '../config.ts';
+import { Prng } from './prng.ts';
+import { Grid } from './grid.ts';
+import {
+  circleOverlapsAABB, sweepCircleAABB, sweepCircleWalls, sweepPointCircle, type Hit,
+} from './collision.ts';
+import type { Ball, Corpse, Drop, EventKind, Phase, SimEvent, SimInput, Zombie } from './types.ts';
+
+const DROP_KINDS: DropKind[] = ['multi', 'pierce', 'blast'];
+const ZOMBIE_POOL = 32;
+const DROP_POOL = 8;
+const EVENT_POOL = 64;
+const NUDGE = 1e-4;
+/** Irrational stride for spreading a group across its entry band: consecutive
+ *  bodies of one wave never walk in next to each other. */
+const GOLDEN = 0.618033988749895;
+
+export interface Modifiers {
+  pierceUntil: number;
+  blast: number;
+}
+
+export interface Stats {
+  kills: number;
+  hits: number;
+  breaches: number;
+  ballsLost: number;
+  livesLost: number;
+  encounterStart: number;
+  encounterLivesLost: number;
+  encounterBreaches: number;
+}
+
+export class Sim {
+  readonly cfg = CONFIG;
+  readonly W = CONFIG.arena.w;
+  readonly H = CONFIG.arena.h;
+  readonly dt = 1 / CONFIG.sim.hz;
+  readonly seed: number;
+
+  tick = 0;
+  phase: Phase = 'ready';
+  score = 0;
+  lives = CONFIG.run.lives;
+  shield = CONFIG.breach.shield;
+  encounterIndex = 0;
+  encounter: EncounterDef = CONFIG.run.encounters[0];
+  /** stars earned by the last cleared encounter */
+  stars = 0;
+  /** 0..1 — how close the nearest body is to breaching. Drives the line's
+   *  glow and the lamp; 1 the moment anything commits. */
+  threat = 0;
+
+  rng = new Prng(0);
+
+  readonly paddle = { x: CONFIG.arena.w / 2, px: CONFIG.arena.w / 2, y: CONFIG.paddle.y, w: CONFIG.paddle.w, h: CONFIG.paddle.h, vx: 0 };
+  readonly balls: Ball[] = [];
+  readonly zombies: Zombie[] = [];
+  /** slots 0..zombieCount−1 belong to this encounter (pending or alive) */
+  zombieCount = 0;
+  readonly drops: Drop[] = [];
+  readonly corpses: Corpse[] = [];
+  private corpseHead = 0;
+  readonly mods: Modifiers = { pierceUntil: 0, blast: 0 };
+  readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, encounterStart: 0, encounterLivesLost: 0, encounterBreaches: 0 };
+
+  readonly events: SimEvent[] = [];
+  eventCount = 0;
+
+  private respawnAt = -1;
+  private readonly grid: Grid;
+  private readonly cand = new Int32Array(ZOMBIE_POOL);
+  private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
+  private hitCount = 0;
+  private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
+  private readonly maxZombieR: number;
+
+  // ticks, converted once
+  private readonly respawnTicks = Math.round(CONFIG.ball.respawn * CONFIG.sim.hz);
+  private readonly pierceTicks = Math.round(CONFIG.drops.pierceTime * CONFIG.sim.hz);
+  /** a piercing ball can't hurt the same body twice within this window */
+  private readonly pierceGuardTicks = Math.round(0.15 * CONFIG.sim.hz);
+  private readonly commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
+  private readonly graceTicks = Math.round(CONFIG.spawn.grace * CONFIG.sim.hz);
+  private readonly nearCooldownTicks = Math.round(CONFIG.horde.nearCooldown * CONFIG.sim.hz);
+
+  constructor(seed: number, encounterIndex = 0) {
+    this.seed = seed >>> 0;
+    for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
+      this.balls.push({ id: i, alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r });
+    }
+    let maxR = 0;
+    for (const def of Object.values(CONFIG.zombies)) maxR = Math.max(maxR, def.r);
+    this.maxZombieR = maxR;
+    for (let i = 0; i < ZOMBIE_POOL; i++) {
+      this.zombies.push({
+        id: i, pending: false, alive: false, breached: false, type: 'walker', def: CONFIG.zombies.walker,
+        x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
+        paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
+        nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
+        staggerUntil: 0, lastHitBy: -1, lastHitTick: -1, rng: new Prng(i + 1),
+      });
+    }
+    for (let i = 0; i < DROP_POOL; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
+    for (let i = 0; i < CONFIG.corpses.cap; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0 });
+    for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
+    // the grid covers the entry corridor too — bodies separate from each other
+    // while they are still walking in
+    this.grid = new Grid(this.W, this.H + CONFIG.spawn.at + CONFIG.spawn.jitter + 1, 1, ZOMBIE_POOL);
+    this.startRun(encounterIndex);
+  }
+
+  get time(): number {
+    return this.tick * this.dt;
+  }
+
+  // ── run / encounter lifecycle ──────────────────────────────────────────
+
+  startRun(encounterIndex = 0): void {
+    this.score = 0;
+    this.lives = CONFIG.run.lives;
+    this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
+    this.startEncounter(encounterIndex);
+  }
+
+  startEncounter(index: number): void {
+    const enc = CONFIG.run.encounters[index];
+    if (!enc) throw new Error(`no encounter ${index}`);
+    this.encounterIndex = index;
+    this.encounter = enc;
+    // per-encounter stream: the run seed picks the family, the encounter seed
+    // keeps two encounters of one run from sharing a sequence
+    this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
+
+    for (const b of this.balls) b.alive = b.attached = false;
+    for (const d of this.drops) d.alive = false;
+    for (const c of this.corpses) c.used = false;
+    this.corpseHead = 0;
+    this.mods.pierceUntil = 0;
+    this.mods.blast = 0;
+    this.shield = CONFIG.breach.shield;
+    this.stats.encounterStart = this.tick;
+    this.stats.encounterLivesLost = 0;
+    this.stats.encounterBreaches = 0;
+    this.stars = 0;
+    this.threat = 0;
+    this.respawnAt = -1;
+    this.paddle.x = this.paddle.px = this.W / 2;
+    this.paddle.vx = 0;
+
+    this.scheduleHorde(enc);
+
+    this.phase = 'ready';
+    this.serve();
+  }
+
+  /** After 'cleared': the next board, or the run is won. */
+  next(): void {
+    if (this.phase !== 'cleared') return;
+    if (this.encounterIndex + 1 >= CONFIG.run.encounters.length) {
+      this.phase = 'won';
+      this.emit('won', 0, 0);
+      return;
+    }
+    this.startEncounter(this.encounterIndex + 1);
+  }
+
+  /**
+   * Turn the encounter's waves into one body per slot, each with the tick it
+   * walks on and the lane it walks in through. Nothing is placed on the board
+   * here: every body starts `pending`, above the ceiling, off screen.
+   */
+  private scheduleHorde(enc: EncounterDef): void {
+    const S = CONFIG.spawn;
+    let n = 0;
+    for (const w of enc.waves) {
+      const def = CONFIG.zombies[w.type];
+      const lo = w.from * this.W;
+      const hi = w.to * this.W;
+      for (let i = 0; i < w.count; i++) {
+        const z = this.zombies[n];
+        if (!z) throw new Error(`encounter ${enc.name} exceeds the zombie pool`);
+        // stable per-body stream: the same body of the same wave of the same
+        // encounter of the same run always makes the same decisions
+        z.rng.reseed((this.seed ^ Math.imul(enc.seed, 0x85ebca6b) ^ Math.imul(n + 1, 0xc2b2ae35)) >>> 0);
+        const r = z.rng;
+        z.pending = true;
+        z.alive = false;
+        z.breached = false;
+        z.type = w.type;
+        z.def = def;
+        z.r = def.r;
+        z.hp = def.hp;
+        // spread the group across its band in golden-ratio order, so bodies
+        // that walk in one after another are never neighbours
+        const u = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
+        const lane = lo + (hi - lo) * u + r.range(-S.laneJitter, S.laneJitter);
+        z.lane = clamp(lane, def.r, this.W - def.r);
+        z.x = z.px = z.lane;
+        z.y = z.py = this.H + S.at + r.range(-S.jitter, S.jitter);
+        z.tx = z.lane;
+        z.pace = 1 + r.range(-def.paceVary, def.paceVary);
+        z.vy = def.speed * z.pace;
+        z.vx = 0;
+        z.paused = false;
+        // its own place in the crowd, drawn now so the mass has depth to it
+        z.holdY = r.range(def.holdNear, def.holdFar);
+        z.holdUntil = -1;
+        z.pressing = false;
+        z.orbitSign = r.next() < 0.5 ? -1 : 1;
+        z.nearUntil = 0;
+        z.commitAt = -1;
+        z.kx = z.ky = 0;
+        z.staggerUntil = 0;
+        z.lastHitBy = -1;
+        z.lastHitTick = -1;
+        z.enterTick = this.tick + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
+        z.nextDecide = z.enterTick + this.graceTicks;
+        n++;
+      }
+    }
+    this.zombieCount = n;
+    for (let i = n; i < ZOMBIE_POOL; i++) {
+      this.zombies[i].alive = false;
+      this.zombies[i].pending = false;
+    }
+  }
+
+  private serve(): void {
+    const b = this.freeBall();
+    if (!b) return;
+    b.alive = true;
+    b.attached = true;
+    b.vx = b.vy = 0;
+    b.x = b.px = this.paddle.x;
+    b.y = b.py = this.paddleTop() + b.r;
+    this.emit('serve', b.x, b.y, 0, 0, b.id);
+  }
+
+  private freeBall(): Ball | null {
+    for (const b of this.balls) if (!b.alive) return b;
+    return null;
+  }
+
+  private paddleTop(): number {
+    return this.paddle.y + this.paddle.h / 2;
+  }
+
+  /** On the board and hittable right now. */
+  aliveZombies(): number {
+    let n = 0;
+    for (let i = 0; i < this.zombieCount; i++) if (this.zombies[i].alive) n++;
+    return n;
+  }
+
+  /** …plus the ones still walking in. This is what "N left" means. */
+  remaining(): number {
+    let n = 0;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (z.alive || z.pending) n++;
+    }
+    return n;
+  }
+
+  aliveBalls(): number {
+    let n = 0;
+    for (const b of this.balls) if (b.alive) n++;
+    return n;
+  }
+
+  attachedBall(): Ball | null {
+    for (const b of this.balls) if (b.alive && b.attached) return b;
+    return null;
+  }
+
+  piercing(): boolean {
+    return this.tick < this.mods.pierceUntil;
+  }
+
+  // ── the tick ────────────────────────────────────────────────────────────
+
+  step(input: SimInput): void {
+    this.eventCount = 0;
+    this.begin();
+    if (this.phase === 'over' || this.phase === 'won' || this.phase === 'cleared') {
+      this.tick++;
+      return;
+    }
+    this.updatePaddle(input);
+    if (input.launch) this.launch();
+    if (this.respawnAt >= 0 && this.tick >= this.respawnAt) {
+      this.respawnAt = -1;
+      this.serve();
+    }
+    this.spawnDue();
+    this.moveZombies();
+    this.rebuildGrid();
+    this.separate();
+    this.breachCheck();
+    this.rebuildGrid();
+    this.updateBalls();
+    this.startle();
+    this.updateDrops();
+    this.updateModifiers();
+    this.updateThreat();
+    this.resolveOutcome();
+    this.tick++;
+  }
+
+  private begin(): void {
+    this.paddle.px = this.paddle.x;
+    for (const b of this.balls) { b.px = b.x; b.py = b.y; }
+    for (let i = 0; i < this.zombieCount; i++) { const z = this.zombies[i]; z.px = z.x; z.py = z.y; }
+    for (const d of this.drops) d.py = d.y;
+  }
+
+  private updatePaddle(input: SimInput): void {
+    const p = this.paddle;
+    let target = p.x;
+    if (!Number.isNaN(input.target)) target = input.target;
+    else if (input.move !== 0) target = p.x + input.move * CONFIG.paddle.keySpeed * this.dt;
+    const half = p.w / 2;
+    if (target < half) target = half;
+    else if (target > this.W - half) target = this.W - half;
+    const maxMove = CONFIG.paddle.maxSpeed * this.dt;
+    let d = target - p.x;
+    if (d > maxMove) d = maxMove;
+    else if (d < -maxMove) d = -maxMove;
+    p.x += d;
+    p.vx = d / this.dt;
+  }
+
+  private launch(): void {
+    let launched = false;
+    for (const b of this.balls) {
+      if (!b.alive || !b.attached) continue;
+      const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
+      b.vx = CONFIG.ball.speed * Math.sin(a);
+      b.vy = CONFIG.ball.speed * Math.cos(a);
+      b.attached = false;
+      launched = true;
+      this.emit('launch', b.x, b.y, b.vx, b.vy, b.id);
+    }
+    if (launched && this.phase === 'ready') this.phase = 'playing';
+  }
+
+  // ── the horde ───────────────────────────────────────────────────────────
+
+  private spawnDue(): void {
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.pending || this.tick < z.enterTick) continue;
+      z.pending = false;
+      z.alive = true;
+      z.px = z.x;
+      z.py = z.y;
+      this.emit('enter', z.x, z.y, 0, -1, z.id);
+    }
+  }
+
+  /**
+   * What a body does next: stand or walk, and where to drift while it does.
+   * Its own generator, its own clock — two bodies of the same type standing
+   * side by side re-decide at different moments and go different places.
+   */
+  private decide(z: Zombie): void {
+    const def = z.def;
+    const r = z.rng;
+    z.paused = r.next() < def.idleFrac;
+    z.nextDecide = this.tick + Math.round(r.range(def.decideMin, def.decideMax) * CONFIG.sim.hz);
+    // somewhere near its own lane, pulled a little toward the paddle. `track`
+    // is small by design: intent, not pathfinding (plan §2).
+    const wander = z.lane + r.range(-def.spread, def.spread);
+    const tx = wander + (this.paddle.x - wander) * def.track * r.next();
+    z.tx = clamp(tx, z.r, this.W - z.r);
+    if (def.orbitFlip > 0 && r.next() < def.orbitFlip) z.orbitSign = -z.orbitSign;
+    // holding in the crowd: this is the moment it might decide to go
+    if (!z.pressing && z.holdUntil >= 0 && r.next() < def.pressChance) z.pressing = true;
+  }
+
+  private moveZombies(): void {
+    const dt = this.dt;
+    const B = CONFIG.breach;
+    const H = CONFIG.horde;
+    const easeV = Math.min(1, H.speedEase * dt);
+    const easeL = Math.min(1, H.latEase * dt);
+    const keep = Math.max(0, 1 - H.knockDecay * dt);
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive) continue;
+      const def = z.def;
+      const stunned = this.tick < z.staggerUntil;
+
+      if (!stunned && this.tick >= z.nextDecide) this.decide(z);
+
+      // HOLD: it has reached its own place in the crowd. The clock starts
+      // here, and it is the guarantee the board cannot stall — a body that
+      // never rolls its way out of the mass is pushed out of it by time.
+      if (!z.pressing && z.holdUntil < 0 && z.y <= z.holdY) {
+        z.holdUntil = this.tick + Math.round(def.holdSeconds * CONFIG.sim.hz);
+      }
+      if (!z.pressing && z.holdUntil >= 0 && this.tick >= z.holdUntil) z.pressing = true;
+      const holding = !z.pressing && z.holdUntil >= 0;
+
+      // COMMIT: close enough to the line to go for it. The per-body telegraph
+      // that replaced the formation beat — it gathers, then drives across.
+      if (z.commitAt < 0 && z.y - B.y < B.commitAt) {
+        z.commitAt = this.tick;
+        z.paused = false;
+        z.pressing = true;
+        this.emit('commit', z.x, z.y, 0, -1, z.id);
+      }
+
+      // forward
+      let goal = 0;
+      if (!stunned) {
+        if (z.commitAt >= 0) {
+          goal = this.tick >= z.commitAt + this.commitTicks ? B.commitSpeed : 0;
+        } else if (holding || z.paused) {
+          goal = 0;
+        } else {
+          goal = def.speed * z.pace * (z.pressing ? H.pressBoost : 1);
+        }
+      }
+      z.vy += (goal - z.vy) * easeV;
+      z.y -= z.vy * dt;
+
+      // lateral: steer at the drift target plus this body's own arc, capped
+      // together so the cap is still the whole of the bound. A committed body
+      // stops wandering — it has chosen its spot on the line.
+      let lat = 0;
+      if (!stunned) {
+        const scale = z.commitAt >= 0 ? 0.25 : z.paused || holding ? H.idleDrift : 1;
+        const steer = (z.tx - z.x) * H.steer + (holding ? 0 : z.orbitSign * def.orbit);
+        lat = clamp(steer, -def.drift, def.drift) * scale;
+      }
+      z.vx += (lat - z.vx) * easeL;
+      z.x += z.vx * dt;
+
+      // the shove from a hit, bleeding off
+      z.x += z.kx * dt;
+      z.y += z.ky * dt;
+      z.kx *= keep;
+      z.ky *= keep;
+
+      this.clampX(z);
+    }
+  }
+
+  /**
+   * Bodies are solid to each other. The overlap is resolved along the line
+   * between them, a fraction of it per tick so a crowd settles rather than
+   * pops, and SPLIT BY MASS — each body takes the share the other's weight
+   * gives it. That one ratio is what makes a brute a moving wall: it takes
+   * 23 % of a collision with a walker and the walker takes 77 %, so the crowd
+   * visibly parts around it instead of everyone budging politely.
+   *
+   * Pairs are visited in id order, which is what keeps it deterministic even
+   * though it reads positions it has already moved.
+   */
+  private separate(): void {
+    const rate = Math.min(1, CONFIG.horde.separate * this.dt);
+    for (let i = 0; i < this.zombieCount; i++) {
+      const a = this.zombies[i];
+      if (!a.alive) continue;
+      const reach = a.r + this.maxZombieR;
+      const n = this.grid.query(a.x - reach, a.y - reach, a.x + reach, a.y + reach, this.cand);
+      for (let k = 0; k < n; k++) {
+        const j = this.cand[k];
+        if (j <= i) continue; // each pair once
+        const b = this.zombies[j];
+        if (!b.alive) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const min = a.r + b.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min) continue;
+        let d = Math.sqrt(d2);
+        if (d < 1e-5) { dx = (i & 1) === 0 ? 1 : -1; dy = 0; d = 1; } // exactly coincident
+        const total = (min - d) * rate;
+        const ma = a.def.mass;
+        const mb = b.def.mass;
+        const sa = total * (mb / (ma + mb));
+        const sb = total - sa;
+        dx /= d;
+        dy /= d;
+        a.x -= dx * sa;
+        a.y -= dy * sa;
+        b.x += dx * sb;
+        b.y += dy * sb;
+      }
+    }
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (z.alive) this.clampX(z);
+    }
+  }
+
+  private clampX(z: Zombie): void {
+    if (z.x < z.r) { z.x = z.r; if (z.vx < 0) z.vx = 0; }
+    else if (z.x > this.W - z.r) { z.x = this.W - z.r; if (z.vx > 0) z.vx = 0; }
+  }
+
+  private breachCheck(): void {
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (z.alive && z.y < CONFIG.breach.y) this.breach(z);
+    }
+  }
+
+  private breach(z: Zombie): void {
+    z.alive = false;
+    z.breached = true;
+    this.stats.breaches++;
+    this.stats.encounterBreaches++;
+    this.emit('breach', z.x, z.y, 0, -1, z.id, this.shield);
+    if (this.shield > 0) {
+      this.shield--;
+    } else {
+      this.shield = CONFIG.breach.shield;
+      this.loseLife(z.x, z.y);
+    }
+  }
+
+  private updateThreat(): void {
+    let t = 0;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive) continue;
+      if (z.commitAt >= 0) { t = 1; break; }
+      const u = 1 - (z.y - CONFIG.breach.y) / CONFIG.breach.warn;
+      if (u > t) t = u;
+    }
+    this.threat = t < 0 ? 0 : t > 1 ? 1 : t;
+  }
+
+  private loseLife(x: number, y: number): void {
+    this.lives--;
+    this.stats.livesLost++;
+    this.stats.encounterLivesLost++;
+    this.emit('lifeLost', x, y, 0, 0, 0, this.lives);
+    if (this.lives <= 0) {
+      this.lives = 0;
+      this.phase = 'over';
+      this.emit('over', 0, 0);
+    }
+  }
+
+  private rebuildGrid(): void {
+    this.grid.clear();
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (z.alive) this.grid.insert(z.id, z.x, z.y, z.r);
+    }
+  }
+
+  // ── balls ───────────────────────────────────────────────────────────────
+
+  private updateBalls(): void {
+    for (const b of this.balls) {
+      if (!b.alive) continue;
+      if (b.attached) {
+        b.x = this.paddle.x;
+        b.y = this.paddleTop() + b.r;
+        continue;
+      }
+      this.moveBall(b);
+      if (b.y < CONFIG.ball.loseY) this.loseBall(b);
+    }
+  }
+
+  private moveBall(b: Ball): void {
+    const p = this.paddle;
+    const px0 = p.x - p.w / 2;
+    const px1 = p.x + p.w / 2;
+    const py0 = p.y - p.h / 2;
+    const py1 = p.y + p.h / 2;
+
+    // the paddle slid INTO a ball at its height — the one thing a sweep from
+    // the ball's side can't see. Push out along the shallowest axis.
+    if (circleOverlapsAABB(b.x, b.y, b.r, px0, py0, px1, py1)) {
+      const dl = b.x - (px0 - b.r);
+      const dr = px1 + b.r - b.x;
+      const dt = py1 + b.r - b.y;
+      if (dt <= dl && dt <= dr && b.vy < 0) {
+        b.y = py1 + b.r + NUDGE;
+        this.paddleBounce(b);
+      } else if (dl < dr) {
+        b.x = px0 - b.r - NUDGE;
+        if (b.vx > 0) b.vx = -b.vx;
+      } else {
+        b.x = px1 + b.r + NUDGE;
+        if (b.vx < 0) b.vx = -b.vx;
+      }
+    }
+
+    this.hitCount = 0;
+    let remaining = 1;
+    const hit = this.hit;
+    for (let iter = 0; iter < CONFIG.sim.maxContactsPerStep && remaining > 0; iter++) {
+      const mx = b.vx * this.dt * remaining;
+      const my = b.vy * this.dt * remaining;
+      let bestT = 2;
+      let kind = 0; // 0 none, 1 wall, 2 paddle, 3 zombie
+      let nx = 0;
+      let ny = 0;
+      let zid = -1;
+
+      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit)) {
+        bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
+      }
+      if (b.vy < 0 && b.y > p.y && sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
+        bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
+      }
+      const reach = b.r + this.maxZombieR;
+      const n = this.grid.query(
+        Math.min(b.x, b.x + mx) - reach, Math.min(b.y, b.y + my) - reach,
+        Math.max(b.x, b.x + mx) + reach, Math.max(b.y, b.y + my) + reach, this.cand,
+      );
+      const piercing = this.piercing();
+      for (let k = 0; k < n; k++) {
+        const z = this.zombies[this.cand[k]];
+        if (!z.alive || this.hitThisStepHas(z.id)) continue;
+        if (piercing && z.lastHitBy === b.id && this.tick - z.lastHitTick < this.pierceGuardTicks) continue;
+        if (sweepPointCircle(b.x, b.y, mx, my, z.x, z.y, b.r + z.r, hit) && hit.t < bestT) {
+          bestT = hit.t; kind = 3; nx = hit.nx; ny = hit.ny; zid = z.id;
+        }
+      }
+
+      if (kind === 0) {
+        b.x += mx;
+        b.y += my;
+        break;
+      }
+
+      b.x += mx * bestT;
+      b.y += my * bestT;
+      remaining *= 1 - bestT;
+
+      if (kind === 1) {
+        this.reflect(b, nx, ny);
+        this.emit('wall', b.x, b.y, nx, ny, b.id);
+      } else if (kind === 2) {
+        if (ny > 0.5) {
+          b.x += nx * NUDGE; b.y += ny * NUDGE;
+          this.paddleBounce(b);
+        } else {
+          this.reflect(b, nx, ny);
+        }
+      } else {
+        const z = this.zombies[zid];
+        this.hitThisStep[this.hitCount++] = z.id;
+        const hx = b.x - nx * b.r;
+        const hy = b.y - ny * b.r;
+        this.zombieContact(b, z, hx, hy, nx, ny);
+        if (!piercing) this.reflect(b, nx, ny);
+        // piercing: keep going; the body is now "start inside" for this ball
+      }
+    }
+
+    // belt and braces against drift: the ball never leaves the walls
+    if (b.x < b.r) b.x = b.r;
+    else if (b.x > this.W - b.r) b.x = this.W - b.r;
+    if (b.y > this.H - b.r) b.y = this.H - b.r;
+  }
+
+  /**
+   * A ball that goes past close enough makes a body shrink from it.
+   *
+   * Presentation first — it is the difference between a horde that is being
+   * shot at and a horde of props — but it carries a real cower too: a small
+   * sideways kick away from the ball, through the same decaying channel a hit
+   * uses, so it is bounded by `knockMax` like everything else and cannot
+   * become a dodge. The ball never learns about any of it.
+   *
+   * One grid query per live ball per tick, and a per-body cooldown, so a
+   * multi-ball storm cannot flood the event pool.
+   */
+  private startle(): void {
+    const R = CONFIG.horde.nearRadius;
+    for (const b of this.balls) {
+      if (!b.alive || b.attached) continue;
+      const reach = R + this.maxZombieR;
+      const n = this.grid.query(b.x - reach, b.y - reach, b.x + reach, b.y + reach, this.cand);
+      for (let k = 0; k < n; k++) {
+        const z = this.zombies[this.cand[k]];
+        if (!z.alive || this.tick < z.nearUntil) continue;
+        if (z.lastHitTick === this.tick) continue; // it was actually struck
+        let dx = z.x - b.x;
+        let dy = z.y - b.y;
+        const lim = R + z.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > lim * lim) continue;
+        const d = Math.sqrt(d2);
+        if (d > 1e-5) { dx /= d; dy /= d; } else { dx = 1; dy = 0; }
+        z.nearUntil = this.tick + this.nearCooldownTicks;
+        const max = CONFIG.horde.knockMax;
+        z.kx = clamp(z.kx + dx * CONFIG.horde.nearCower, -max, max);
+        z.ky = clamp(z.ky + dy * CONFIG.horde.nearCower, -max, max);
+        // the direction it should recoil along, for the pose
+        this.emit('near', z.x, z.y, dx, dy, z.id);
+      }
+    }
+  }
+
+  private hitThisStepHas(id: number): boolean {
+    for (let i = 0; i < this.hitCount; i++) if (this.hitThisStep[i] === id) return true;
+    return false;
+  }
+
+  /**
+   * The anti-stall floor: |vy| is at least `minVertical` of the speed, and the
+   * speed itself is untouched. Without it a ball can end up crossing the arena
+   * almost horizontally, which is unhittable and unloseable at once.
+   *
+   * Every path that can SET a velocity has to go through here, not just the
+   * rebound — the multi-ball split rotates its children off the parent by up
+   * to `multiSplit` each, and a parent already leaving the paddle at the full
+   * 62° put its outermost child at 84° from vertical, i.e. 0.10 of its speed
+   * upward. That ball crawled along under the horde until the encounter ended.
+   */
+  private minVertical(b: Ball): void {
+    const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+    const minVy = CONFIG.ball.minVertical * speed;
+    if (Math.abs(b.vy) >= minVy) return;
+    const sy = b.vy < 0 ? -1 : 1;
+    const sx = b.vx < 0 ? -1 : 1;
+    b.vy = sy * minVy;
+    b.vx = sx * Math.sqrt(Math.max(0, speed * speed - minVy * minVy));
+  }
+
+  /** Mirror the velocity about n, nudge off the surface, then hold the floor. */
+  private reflect(b: Ball, nx: number, ny: number): void {
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      b.vx -= 2 * vn * nx;
+      b.vy -= 2 * vn * ny;
+    }
+    b.x += nx * NUDGE;
+    b.y += ny * NUDGE;
+    this.minVertical(b);
+  }
+
+  /** The rule that makes it breakout: where on the paddle you catch the ball
+   *  is where it goes. Offset −1..1 → angle from vertical, and a little more
+   *  speed each catch, capped. */
+  private paddleBounce(b: Ball): void {
+    const p = this.paddle;
+    let u = (b.x - p.x) / (p.w / 2);
+    if (u < -1) u = -1;
+    else if (u > 1) u = 1;
+    const a = u * CONFIG.paddle.maxAngle;
+    let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + CONFIG.paddle.gain;
+    if (speed > CONFIG.ball.cap) speed = CONFIG.ball.cap;
+    b.vx = speed * Math.sin(a);
+    b.vy = speed * Math.cos(a);
+    this.emit('paddle', b.x, b.y, b.vx, b.vy, b.id, u);
+  }
+
+  private loseBall(b: Ball): void {
+    b.alive = false;
+    this.emit('ballLost', b.x, b.y, 0, 0, b.id);
+    if (this.aliveBalls() > 0) return;
+    this.stats.ballsLost++;
+    this.loseLife(b.x, 0);
+    if (this.phase !== 'over') {
+      this.phase = 'ready';
+      this.respawnAt = this.tick + this.respawnTicks;
+    }
+  }
+
+  // ── zombies taking damage ───────────────────────────────────────────────
+
+  private zombieContact(b: Ball, z: Zombie, hx: number, hy: number, nx: number, ny: number): void {
+    this.stats.hits++;
+    z.lastHitBy = b.id;
+    z.lastHitTick = this.tick;
+    if (this.mods.blast > 0) {
+      this.mods.blast--;
+      this.emit('blast', hx, hy, -nx, -ny, z.id);
+      const R = CONFIG.drops.blastRadius;
+      for (let i = 0; i < this.zombieCount; i++) {
+        const o = this.zombies[i];
+        if (!o.alive) continue;
+        let dx = o.x - hx;
+        let dy = o.y - hy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > R * R) continue;
+        const d = Math.sqrt(d2);
+        if (d > 1e-6) { dx /= d; dy /= d; } else { dx = -nx; dy = -ny; }
+        this.damage(o, CONFIG.drops.blastDamage, dx, dy);
+      }
+      return;
+    }
+    // the hit travels the way the ball was going: into the body
+    this.damage(z, 1, -nx, -ny);
+  }
+
+  private damage(z: Zombie, amount: number, dx: number, dy: number): void {
+    z.hp -= amount;
+    if (z.hp <= 0) {
+      this.kill(z, dx, dy);
+      return;
+    }
+    z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz);
+    const max = CONFIG.horde.knockMax;
+    z.kx = clamp(z.kx + dx * z.def.knock, -max, max);
+    z.ky = clamp(z.ky + dy * z.def.knock, -max, max);
+    this.score += CONFIG.score.hit;
+    this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
+  }
+
+  private kill(z: Zombie, dx: number, dy: number): void {
+    z.alive = false;
+    this.stats.kills++;
+    this.score += z.def.score;
+    const c = this.corpses[this.corpseHead];
+    this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
+    c.used = true;
+    c.type = z.type;
+    c.id = z.id;
+    c.x = z.x;
+    c.y = z.y;
+    c.dx = dx;
+    c.dy = dy;
+    c.tick = this.tick;
+    c.gen++;
+    this.emit('kill', z.x, z.y, dx, dy, z.id);
+    this.rollDrop(z.x, z.y);
+  }
+
+  // ── drops & modifiers ───────────────────────────────────────────────────
+
+  private rollDrop(x: number, y: number): void {
+    if (this.rng.next() >= CONFIG.drops.chance) return;
+    const w = CONFIG.drops.weights;
+    const total = w.multi + w.pierce + w.blast;
+    let pick = this.rng.next() * total;
+    let kind: DropKind = 'blast';
+    if ((pick -= w.multi) < 0) kind = 'multi';
+    else if ((pick -= w.pierce) < 0) kind = 'pierce';
+    for (const d of this.drops) {
+      if (d.alive) continue;
+      d.alive = true;
+      d.kind = kind;
+      d.x = x;
+      // a drop from a body still up the corridor would fall for ten seconds;
+      // it enters play at the ceiling like everything else
+      d.y = d.py = Math.min(y, this.H - CONFIG.drops.r);
+      this.emit('drop', d.x, d.y, 0, 0, d.id, DROP_KINDS.indexOf(kind));
+      return;
+    }
+    // all 8 slots falling at once — drop it; bounded pool, not a queue
+  }
+
+  private updateDrops(): void {
+    const p = this.paddle;
+    const r = CONFIG.drops.r;
+    for (const d of this.drops) {
+      if (!d.alive) continue;
+      d.y -= CONFIG.drops.fallSpeed * this.dt;
+      if (circleOverlapsAABB(d.x, d.y, r, p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2)) {
+        d.alive = false;
+        this.applyDrop(d.kind, d.x, d.y);
+      } else if (d.y < -0.5) {
+        d.alive = false;
+      }
+    }
+  }
+
+  private applyDrop(kind: DropKind, x: number, y: number): void {
+    this.emit('catch', x, y, 0, 0, 0, DROP_KINDS.indexOf(kind));
+    if (kind === 'pierce') {
+      const base = Math.max(this.mods.pierceUntil, this.tick);
+      this.mods.pierceUntil = base + this.pierceTicks;
+    } else if (kind === 'blast') {
+      this.mods.blast = Math.min(this.mods.blast + 1, 3);
+    } else {
+      this.multiBall();
+    }
+  }
+
+  private multiBall(): void {
+    // a ball still on the paddle goes up first, so the split has a direction
+    if (this.attachedBall()) this.launch();
+    const split = CONFIG.drops.multiSplit;
+    const count = this.aliveBalls();
+    let spawned = 0;
+    for (let i = 0; i < count; i++) {
+      const src = this.balls[i];
+      if (!src.alive || src.attached) continue;
+      for (let k = 1; k <= CONFIG.drops.multiCount; k++) {
+        const nb = this.freeBall();
+        if (!nb) return;
+        const a = (k % 2 === 0 ? -1 : 1) * split * Math.ceil(k / 2);
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        nb.alive = true;
+        nb.attached = false;
+        nb.x = nb.px = src.x;
+        nb.y = nb.py = src.y;
+        nb.vx = src.vx * c - src.vy * s;
+        nb.vy = src.vx * s + src.vy * c;
+        this.minVertical(nb);
+        spawned++;
+      }
+    }
+    if (spawned && this.phase === 'ready') this.phase = 'playing';
+  }
+
+  private updateModifiers(): void {
+    if (this.mods.pierceUntil > 0 && this.tick === this.mods.pierceUntil) this.emit('pierceEnd', 0, 0);
+  }
+
+  // ── outcome ─────────────────────────────────────────────────────────────
+
+  private resolveOutcome(): void {
+    if (this.phase !== 'ready' && this.phase !== 'playing') return;
+    if (this.remaining() > 0) return;
+    this.stars = this.stats.encounterLivesLost === 0 ? (this.stats.encounterBreaches === 0 ? 3 : 2) : 1;
+    this.score += CONFIG.score.clearBonus + this.lives * CONFIG.score.lifeBonus;
+    this.phase = 'cleared';
+    this.emit('cleared', 0, 0, 0, 0, 0, this.stars);
+  }
+
+  // ── events ──────────────────────────────────────────────────────────────
+
+  private emit(kind: EventKind, x: number, y: number, nx = 0, ny = 0, id = 0, value = 0): void {
+    if (this.eventCount >= this.events.length) return; // bounded; a flood drops the tail
+    const e = this.events[this.eventCount++];
+    e.kind = kind;
+    e.x = x;
+    e.y = y;
+    e.nx = nx;
+    e.ny = ny;
+    e.id = id;
+    e.value = value;
+  }
+}
+
+const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

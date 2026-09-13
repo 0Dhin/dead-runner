@@ -1,0 +1,98 @@
+# Dead Runners — game brief (M0 decisions, as built in M1)
+
+The plan (`../plan.md`) asked M0 to turn itself into a one-page brief with
+the decisions stated. These are the values M1 was built on. Every number is
+in `src/config.ts`; this page is the *why*. Anything marked **assumption**
+was decided to unblock the prototype and is cheap to change.
+
+## The pitch, in one line
+
+Keep a lethal ball in play, turn its rebounds against a shambling horde, and
+hold the breach line — 60–120 second boards with a *DX-Ball* "one more try"
+loop, in a shallow 3D diorama.
+
+## Decisions in force
+
+| Question | Decision | Why |
+|---|---|---|
+| Arena | 9 × 20 units, **portrait** (decided 2026-09-13, replacing the plan's landscape recommendation), fixed near-top-down orthographic camera pitched 34° from vertical, never rotates. The horde lives in the lower two thirds; the depth behind it is ricochet space | One-handed play on a phone held upright; the pitch gives bodies a silhouette without breaking "where is the ball going" |
+| Session length | one board ≈ 60–120 s; a run is 3 boards | Plan §2 |
+| Controls | one-thumb **relative** drag anywhere on screen; tap to launch; pause is a button. Mouse tracks absolutely after the first click (a touch switches it off); keyboard ← → Space P | The thumb must never cover the horde and the paddle must never jump under it (plan §1). **Assumption** pending the plan's 2–3-person control test |
+| Max live zombies | 24 (board 3 is exactly 24; pool 32); rows are 3–4 wide in the 9-unit arena | Plan §1's 8–24 band, and the benchmark case |
+| Bodies | the dead kit's 31-box prim humanoid (the user's own; ported 2026-09-13 with approval), at 1.6 / 1.35 / 2.05 units for walker / runner / brute with the kit's rot palettes and ember eyes; a procedural shamble **tuned to measurements taken off the kit's own zombie clips** (`docs/lessons.md`): a folded chest with the head cranked back level, a locked 54° elbow, a leg that never travels behind the hip, per-arm asymmetry, a per-body signature, an idle with breaks, a coil and lunge at the line, a directional flinch, and a collapse into a splayed limp pose on death. Cel-shaded, two draw calls for the whole horde and every corpse | "the boxy style we like" — the plan's ladder stage two, without a skinned crowd. The clip DATA stays deferred for want of a rights record (`ASSETS.md`); what crossed over is a table of angles |
+| Arm carriage | reach is a function of what the body is DOING: arms low while milling in the crowd, up while pressing, out at full stretch on the commit, eased so the change is visible | "arms out like zombies do sometimes" — a pose a body arrives at reads as intent; one it holds forever reads as a prop |
+| Horde behaviour | **every body walks its own walk** (decided 2026-09-13, replacing the plan's formation-and-beat model — see below). Bodies enter from beyond the ball's ceiling in authored waves, advance continuously at their own pace, stop and start on their own clock, wander toward their own drift targets, are solid to each other, and commit to the breach line one at a time with their own telegraph. Breach line at y = 3.0 above the 2.1-unit control band | Plan §2's goals — legible targets, bounded speed, telegraphed pressure, no zombie under the thumb — reached per body instead of per formation |
+| Breach cost | −1 shield pip (3 pips); at 0 pips −1 life and the pips refill; the zombie leaves the board | "bounded, learnable" (plan §2) |
+| Lives | 3; losing every ball costs one | Plan §1 |
+| Hits | 1 damage per contact; walkers/runners 1 hp, brutes 3; non-lethal = 0.3–0.6 s stagger + a shove; lethal = the body drops where it stood and stays | Plan §6 recommendation: stagger by default |
+| Drops | 28 % per kill: multi-ball (+2 balls per live ball, cap 6) / pierce (8 s, all balls) / blast (one charge; the next contact hits everything within 1.9 units for 3) | Plan §2's first-prototype trio |
+| Ball | r 0.17, 9 u/s launch, +0.25 per paddle catch, cap 15; anti-stall floor keeps \|vy\| ≥ 22 % of speed | Legible at full speed; no sideways crawl |
+| Paddle rule | catch offset −1..1 → outgoing angle ±62° from vertical, regardless of arrival angle | It's breakout |
+| Tick rate | 120 Hz sim, interpolated render; 60 Hz was tested by config and works but 120 keeps the paddle rule feeling exact at cap speed | Plan §3 asked for both to be tried |
+| Determinism | seeded PRNG for launch angle / drops / sway phase; no wall clock in the sim; (seed, sparse input log) replays bit-for-bit on the same engine | Replays, balance tests, later dailies |
+| Corpses | frozen pose records, cap 32, oldest slot reused; the ball ignores them. The puppet carries the body's live pose into a 0.5 s pivot-at-the-feet fall and eases it into a per-corpse limp sprawl, then freezes | Plan §3 corpse lifecycle, ahead of the M1.5 physical ragdoll |
+| Tone / rating | **assumption:** arcade, teen-safe — knockback, flashes, debris cubes, bodies that drop; no gore | Keeps the rating choice open (plan §1) |
+| Run structure | **assumption:** hand-authored boards, authored as waves (type, count, when they walk in, how far apart, which lanes); no procedural runs yet | Plan §6 recommendation |
+| Board sizes | 10 / 16 / 24 bodies, entering over 12 / 21 / 28 s | the 8–24 band, and a board that is walked into still has to feel like a board |
+| Business model | none; nothing in M1–M2 | Plan §6 |
+| Target phones | **open** — not named yet; the harness stands in with an iPhone 15 Pro Max landscape viewport at DPR 2 | Real-device numbers are M2's job |
+| Assets | none approved; everything procedural; the `../dead` VRMs/MP3s stay deferred | `ASSETS.md` |
+
+## The horde's movement, and why the plan changed
+
+The plan asked for "authored lanes/patterns, bounded speed, and scheduled
+advance beats", and said to add reactive steering "only after playtests
+demonstrate that it helps". That is what M1 built, and looking at it the
+verdict was that the beat reads as one animation rather than a crowd: every
+zombie stepped forward on the same tick, and between beats each one paced
+left and right on a triangle wave. Both complaints are about the same thing —
+the horde had one behaviour and 24 copies of it.
+
+So the formation is gone. What replaced it, and what each piece buys:
+
+| | |
+|---|---|
+| **Entry from off screen** | Bodies are scheduled, not placed. They appear 4.5 units beyond the ball's ceiling, inside the fog, and walk down into play. Nothing is ever standing there when a board starts. |
+| **Continuous advance** | Each body carries its own pace (its type's speed ± up to 22 %). No beat, so no two bodies step forward together. |
+| **Its own clock** | Every so often a body decides whether to stand or walk, and for how long. A walker stands about 30 % of the time, a runner 10 %, a brute almost never. |
+| **Drift targets, not sway** | Instead of oscillating, a body picks a place near its entry lane, walks there, and stops. The pull toward the paddle is small and per type (a runner 0.42, a walker 0.12, a brute 0). Intent, not pathfinding — the plan's guardrail, kept. |
+| **Solidity, by mass** | Bodies push each other apart, and the overlap is split by the inverse of their weight. A brute takes 23 % of a collision with a walker and the walker takes 77 %, so the crowd visibly parts around it. It never touches the ball's rebound. |
+| **A crowd, not a queue** | A body walks to its OWN hold line, then stops and mills there. The bands are narrow per type, so a mass forms rather than bodies scattering down the alley — and brutes draw near the front, so they arrive as the vanguard with the walkers milling behind them. |
+| **Peeling off** | Each decision while holding, a body may give up holding and press on alone (a walker about one time in four, a runner one in two, a brute four in five). A clock forces it eventually — 12 s for a walker, 3 s for a brute — which is the guarantee a board cannot stall. A pressing body walks 18 % faster and leans into it. |
+| **Arcs, not marches** | Each body carries a sideways drive with its own sign, flipped now and then. A runner's is most of its lateral cap, so it curves in; a brute's is zero and it comes straight down the alley. |
+| **They notice the ball** | A ball passing within 0.8 units of a body startles it: the body recoils and takes a small sideways cower, on a 0.55 s cooldown so a multi-ball storm cannot flood. Bounded by the same decay a hit uses, and the ball never learns about any of it. |
+| **A telegraph per body** | Within 2.2 units of the line a body commits: it gathers for 0.55 s, its ring goes red, its whole silhouette coils, and then it drives across. The pressure the beat used to provide, now legible one body at a time. |
+
+Bounds the ball still relies on, all pinned by tests: lateral speed never
+exceeds the type's drift cap, forward speed never exceeds the commit speed, a
+live body is never below the line or in the thumb's band, every breach is
+preceded by its own telegraph, and every body that holds gives up holding
+inside its own clock.
+
+Measured pacing, no input at all: Shamblers resolves at 68 s, Runners at
+47 s, Brutes at 42 s. The autopilot clears them in 31 / 31 / 39 s, losing a
+life only on the last.
+
+## What "fun" means for the first run (testable)
+
+1. A new player understands drag + tap without instruction and clears
+   *Shamblers* on the first or second try.
+2. They can say, at a glance, that the horde is about to move (the line
+   flares, the bodies crouch) and roughly where the ball will land.
+3. No death feels like it came from under the thumb.
+4. After *Shamblers* they press Next without being asked.
+
+Proxy already in place: the autopilot clears all three boards within 18–30 s
+of sim time without losing a life (`test/encounters.test.ts`, `scripts/smoke.mjs`).
+The human test is still owed.
+
+## Milestone status
+
+- **M0** — this page. Open: target phone list, control test with people.
+- **M1** — built, then re-laid for portrait, given the prim bodies, and then
+  given the per-body horde (all 2026-09-13). Exit criteria met by machine
+  (tests, harness); owed: the three-encounter phone playtest with a new
+  player.
+- **M1.5** — next: the pooled Rapier ragdoll spike behind the corpse
+  records the sim already keeps.
+- **M2+** — per `plan.md`.

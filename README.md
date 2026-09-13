@@ -1,0 +1,79 @@
+# Dead Runners
+
+A touch-first breakout game in a shallow 3D zombie diorama, played with the
+phone held upright in one hand. Steer a paddle with your thumb, keep a
+lethal ball in play, and turn its rebounds against a horde of boxy prim
+zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
+Vite. No framework.
+
+**Status: milestone M1, portrait, with the prim horde.** The 31-box prim
+zombies from the dead kit, each walking its own walk: they shamble in out of
+the dark beyond the top of the arena, gather into a loose mass partway down,
+peel off it one at a time, arc or march according to what they are, shoulder
+each other aside by weight, flinch from a ball that passes too close, and
+commit to the breach line individually. Three boards, the full loop (launch / rebound
+/ stagger / kill / breach / drops / lives / score / stars), touch + mouse +
+keyboard, pause, result screens, and a headless simulation with a test suite.
+See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
+
+## Play
+
+```
+npm install
+npm run dev        # http://localhost:5173 — open on a phone on the same network too
+```
+
+- **Touch (portrait):** drag anywhere to move the paddle (it follows your
+  thumb's motion, never jumps under it). Tap to launch. The ❚❚ button pauses.
+  A landscape phone gets a prompt to turn upright; nothing is blocked.
+- **Mouse:** click once to launch; the paddle then tracks the cursor.
+- **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
+
+Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
+bodies for 8 s), **orange** blast (the next zombie contact detonates).
+
+The red line is the breach. A zombie that gets close commits to it: it
+gathers, its floor ring goes red, and then it drives across — that is your
+warning. Crossing costs a shield pip, and at zero pips a life. Losing every
+ball costs a life too. Three lives, three boards.
+
+The pale sill across the top is the ball's ceiling. The ball bounces off it;
+the horde walks over it, in from the dark beyond.
+
+URL switches for development: `?seed=N` (a reproducible run), `?enc=0..2`
+(start board), `?play=1` (skip the title), `?auto=1` (the autopilot plays).
+
+## Verify
+
+```
+npm run check      # typecheck + tests + production build
+npm test           # the headless sim suite (collision, paddle, speed cap,
+                   #   multi-ball, pierce/blast, double-hit, breach, replay,
+                   #   encounters clearable by the autopilot)
+npm run shots      # real-GPU screenshots of pinned moments → ./shots
+node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
+```
+
+The screenshot and smoke harnesses drive a headed Chromium (headless gets
+SwiftShader on this machine) through `window.__dead`, the debug handle that
+also exists in the dev build: `__dead.step(n)`, `__dead.state()`,
+`__dead.perf()`, `__dead.replay()`.
+
+## Layout
+
+```
+src/config.ts     the one tuning surface — every number lives here
+src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
+                  the horde (entry waves, per-body walking, separation,
+                  per-body breach commits), drops, corpses, seeded PRNG, replay
+src/render/       Three.js: stage (camera/lights/arena), view (paddle, balls,
+                  drops, floor marks), body (the 31-box prim table), gait
+                  (pose generators), puppet (posed bodies + corpses, two
+                  draw calls), cel (the toon ramp), fx (debris + rings)
+src/input/        pointer/keyboard → SimInput
+src/app/          HUD, display niceties, error traps
+src/main.ts       boot + the accumulator loop
+test/             vitest, sim only
+scripts/          shots.mjs (stills), smoke.mjs (interaction)
+docs/             brief, architecture, lessons taken from ../dead
+```

@@ -1,0 +1,212 @@
+// Boot + frame loop + handler policy. The sim steps at a fixed rate from an
+// accumulator; the renderer interpolates between the last two ticks. Nothing
+// physical is ever driven by a render frame's dt (plan §3).
+
+import type * as THREE from 'three';
+import { CONFIG } from './config.ts';
+import { Sim } from './sim/sim.ts';
+import { autopilot } from './sim/autopilot.ts';
+import { Recorder } from './sim/replay.ts';
+import type { SimInput } from './sim/types.ts';
+import { createStage, type Stage } from './render/stage.ts';
+import { createView } from './render/view.ts';
+import { createFx } from './render/fx.ts';
+import { createHud } from './app/hud.ts';
+import { createInput } from './input/input.ts';
+import { enterDisplayNow, onHidden } from './app/display.ts';
+import { fatal, installErrorTraps } from './app/errors.ts';
+import { $ } from './app/dom.ts';
+
+installErrorTraps();
+
+const params = new URLSearchParams(location.search);
+const startEncounter = Math.min(CONFIG.run.encounters.length - 1, Math.max(0, Number(params.get('enc') ?? 0) || 0));
+const seedParam = params.get('seed');
+let auto = params.has('auto');
+
+const canvas = $<HTMLCanvasElement>('scene');
+let stage: Stage;
+try {
+  stage = createStage(canvas);
+} catch (e) {
+  fatal('This browser could not start WebGL 2, which Dead Runners needs. ' + (e as Error).message, e);
+  throw e;
+}
+
+const view = createView(stage);
+const fx = createFx(stage);
+
+let sim = new Sim(seedParam ? Number(seedParam) >>> 0 : freshSeed(), startEncounter);
+let recorder = new Recorder();
+let running = false;
+let paused = false;
+let acc = 0;
+/** delay before a result screen, so the last kill's feedback lands first */
+let screenAt = -1;
+const inp: SimInput = { move: 0, target: NaN, launch: false };
+
+function freshSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+}
+
+const hud = createHud({
+  onPlay() { enterDisplayNow(); newRun(); },
+  onResume() { paused = false; hud.show(null, sim); },
+  onRestart() { newRun(); },
+  onNext() {
+    sim.next();
+    if (sim.phase === 'won') { hud.show('won', sim); return; }
+    input.reset(); view.reset(); fx.reset();
+    hud.show(null, sim);
+  },
+  onPause() { togglePause(); },
+});
+const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
+
+function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
+  sim = new Sim(seed, startEncounter);
+  recorder = new Recorder();
+  input.reset(); view.reset(); fx.reset();
+  running = true;
+  paused = false;
+  acc = 0;
+  screenAt = -1;
+  hud.show(null, sim);
+}
+
+function togglePause(): void {
+  if (!running || hud.screen() !== null && hud.screen() !== 'pause') return;
+  paused = !paused;
+  hud.show(paused ? 'pause' : null, sim);
+}
+
+onHidden(() => { if (running && !paused && hud.screen() === null) togglePause(); });
+
+const IDLE: SimInput = { move: 0, target: NaN, launch: false };
+let idleInput = false;
+
+function stepOnce(): void {
+  if (auto) autopilot(sim, inp);
+  else if (idleInput) { inp.move = IDLE.move; inp.target = IDLE.target; inp.launch = IDLE.launch; }
+  else input.poll(inp);
+  recorder.record(sim.tick, inp);
+  sim.step(inp);
+  view.consume(sim);
+  fx.consume(sim);
+  hud.consume(sim);
+}
+
+/** How hard the breach line is glowing: how close the nearest body is to it,
+ *  full the moment anything commits. The sim computes it; this is only the
+ *  name the render loop calls it by. */
+const pulse = (): number => sim.threat;
+
+// ── loop ────────────────────────────────────────────────────────────────
+const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
+let last = performance.now();
+let hold = false;
+
+function frame(now: number): void {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.1) dt = 0.1; // a tab-out is not a physics event
+  perf.fps += (1 / Math.max(1e-3, dt) - perf.fps) * 0.05;
+
+  const live = running && !paused && !hold && (sim.phase === 'ready' || sim.phase === 'playing');
+  if (live) {
+    acc += dt;
+    const t0 = performance.now();
+    let steps = 0;
+    while (acc >= sim.dt && steps < CONFIG.sim.maxStepsPerFrame) {
+      stepOnce();
+      acc -= sim.dt;
+      steps++;
+    }
+    if (steps === CONFIG.sim.maxStepsPerFrame) acc = 0; // hitch: drop time, don't spiral
+    perf.stepMs += (performance.now() - t0 - perf.stepMs) * 0.05;
+  }
+  if (running && hud.screen() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
+    if (screenAt < 0) screenAt = now + 900;
+    else if (now >= screenAt) { hud.show(sim.phase, sim); screenAt = -1; }
+  }
+
+  const alpha = live ? acc / sim.dt : 1;
+  const r0 = performance.now();
+  stage.update(dt, pulse());
+  view.update(sim, alpha, dt);
+  fx.update(dt);
+  hud.update(sim, dt * 1000);
+  stage.renderer.render(stage.scene, stage.camera);
+  perf.renderMs += (performance.now() - r0 - perf.renderMs) * 0.05;
+  perf.drawCalls = stage.renderer.info.render.calls;
+  perf.triangles = stage.renderer.info.render.triangles;
+}
+
+stage.renderer.setAnimationLoop(frame);
+
+// ── start ───────────────────────────────────────────────────────────────
+if (params.has('play')) newRun();
+else hud.show('title', sim);
+
+// ── debug handle (the screenshot harness drives the game through this) ──
+declare global {
+  interface Window { __dead?: DeadDebug }
+}
+interface DeadDebug {
+  readonly sim: Sim;
+  CONFIG: typeof CONFIG;
+  /** freeze the RAF-driven stepping so `step` is the only clock */
+  hold(on: boolean): void;
+  /** advance n ticks — the autopilot plays, or nobody does (idle input; the
+   *  real controls are NOT polled, so a still can't be disturbed) — and draw once */
+  step(n: number, useAuto?: boolean): void;
+  setAuto(on: boolean): void;
+  play(seed?: number): void;
+  state(): Record<string, unknown>;
+  perf(): typeof perf;
+  replay(): { seed: number; encounter: number; frames: ReturnType<Recorder['frames']['slice']> };
+  /** the input log's frame count, for a "the recorder is recording" check */
+  hud: typeof hud;
+  /** the live scene and camera, for harness probes (fog ranges, framing) */
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  fx: typeof fx;
+  view: typeof view;
+}
+window.__dead = {
+  get sim() { return sim; },
+  CONFIG,
+  hold(on) { hold = on; },
+  step(n, useAuto = true) {
+    const was = auto;
+    auto = useAuto;
+    idleInput = !useAuto;
+    // the presentation advances with every tick too, so debris, rings and
+    // trails are where a real frame loop would have them
+    for (let i = 0; i < n; i++) {
+      stepOnce();
+      stage.update(sim.dt, pulse());
+      fx.update(sim.dt);
+      view.update(sim, 1, sim.dt);
+    }
+    auto = was;
+    idleInput = false;
+    hud.update(sim, n * sim.dt * 1000);
+    stage.renderer.render(stage.scene, stage.camera);
+  },
+  setAuto(on) { auto = on; },
+  play(seed) { newRun(seed); },
+  state() {
+    return {
+      phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
+      encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
+      corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
+      screen: hud.screen(), paused, running, err: window.__DEAD_ERR ?? null,
+    };
+  },
+  perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps) }),
+  replay: () => ({ seed: sim.seed, encounter: startEncounter, frames: recorder.frames.slice() }),
+  hud, fx, view,
+  scene: stage.scene,
+  camera: stage.camera,
+};

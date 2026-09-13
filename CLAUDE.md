@@ -1,0 +1,50 @@
+# Dead Runners — working notes
+
+Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
+(WebGL 2). `plan.md` is the roadmap; `docs/brief.md` the decisions in force.
+
+## Commands
+
+- `npm run dev` — dev server
+- `npm run check` — typecheck + tests + build; must pass before a change is done
+- `npm run shots` / `node scripts/smoke.mjs` — real browser, real GPU. The
+  picture and the feel are the things tests cannot see; look at the PNGs.
+
+## Invariants
+
+- **The sim never imports three.** `src/sim/*` is headless, fixed-step,
+  allocation-free after construction, deterministic from (seed, input log).
+  Render code reads it; nothing writes back. Tests import only the sim.
+- **Tunable numbers live in `src/config.ts`.** Not inline.
+- **Zombies never enter the control band alive.** They are removed at the
+  breach line. The paddle's rebound zone stays clean (plan §2).
+- **The ball collides only with live, arcade-owned hitboxes.** Corpses and
+  effects never change a rebound.
+- **No physics from render dt.** The loop accumulates and steps `sim.dt`;
+  fx are presentation-only.
+- **Bodies are boxes, in two draw calls.** `render/body.ts` is the bone
+  table; `render/puppet.ts` draws every zombie and corpse from one
+  InstancedMesh (+ one for eyes). A new body feature is a pose generator in
+  `render/gait.ts`, not a new mesh.
+- **Portrait.** The arena is 9 wide × 20 deep; the phone is held upright.
+  `arena.h` is the BALL's ceiling — the set continues past it, and that is
+  the corridor the horde walks in from.
+- **The horde has no formation.** Every body owns its position, pace, drift
+  target and breach commit, and carries its own `Prng`. Anything that would
+  make them act together is the bug this replaced.
+- **A base pose generator clears the array; an overlay adds.** See the note
+  in `render/gait.ts` — the alternative is unbounded accumulation in the
+  bones no base generator mentions.
+- **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
+  currently on screen is procedural.
+
+## Style
+
+2-space, single quotes, semicolons, ES modules, TypeScript strict. Comments
+explain *why* — tuning history, the plan section a rule comes from, a
+constraint the code is working around. Don't narrate the obvious.
+
+## Docs are part of a change
+
+`README.md` for players/controls; `docs/architecture.md` when a module or
+invariant changes; `docs/brief.md` when a decision changes. No changelogs.

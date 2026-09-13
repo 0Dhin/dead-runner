@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Dead Runners</title>
+    <meta name="description" content="Dead Runners — a touch-first breakout game against a zombie horde, in a shallow 3D diorama." />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- HUD: three columns over the stage's margins -->
+    <div class="hud" id="hud">
+      <div class="hud__col hud__col--left">
+        <div class="hud__score" id="score">0</div>
+        <div class="hud__sub" id="best">best 0</div>
+      </div>
+      <div class="hud__col hud__col--centre">
+        <div class="hud__enc" id="enc"></div>
+        <div class="hud__sub" id="remaining"></div>
+        <div class="hud__mods" id="mods"></div>
+      </div>
+      <div class="hud__col hud__col--right">
+        <div class="hud__lives" id="lives"></div>
+        <div class="hud__shield" id="shield" title="shield"></div>
+        <button class="hud__pause" id="pause" type="button" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="hint" id="hint"></div>
+
+    <!-- the one modal surface: title / pause / cleared / over / won -->
+    <div class="screen" id="screen" hidden>
+      <div class="screen__card">
+        <h1 class="screen__title" id="screen-title"></h1>
+        <div class="screen__stars" id="stars"></div>
+        <p class="screen__body" id="screen-body"></p>
+        <button class="btn" id="screen-primary" type="button"></button>
+        <button class="btn btn--ghost" id="screen-secondary" type="button" hidden></button>
+      </div>
+    </div>
+
+    <div class="rotate" aria-hidden="true">
+      <div class="rotate__phone"></div>
+      <p>turn your phone upright</p>
+    </div>
+
+    <div class="fatal" id="fatal" hidden>
+      <h2>Dead Runners couldn't start</h2>
+      <p></p>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
