@@ -29,7 +29,7 @@ describe('encounters', () => {
       expect(at, `encounter ${i} did not end in ${budget[i]}s`).toBeGreaterThan(0);
       expect(sim.phase, `encounter ${i} was lost by the autopilot`).toBe('cleared');
       expect(sim.stats.kills + sim.stats.breaches).toBe(n);
-      expect(sim.corpses.filter((c) => c.used).length).toBe(Math.min(sim.stats.kills, CONFIG.corpses.cap));
+      expect(sim.corpses.filter((c) => c.used).length).toBe(Math.min(sim.stats.kills, CONFIG.pools.corpses));
       expect(sim.stars).toBeGreaterThanOrEqual(1);
     });
   });
@@ -45,6 +45,6 @@ describe('encounters', () => {
       expect(sim.score).toBe(score); // score carries across boards
     }
     expect(sim.phase).toBe('won');
-    expect(sim.corpses.length).toBe(CONFIG.corpses.cap);
+    expect(sim.corpses.length).toBe(CONFIG.pools.corpses);
   });
 });

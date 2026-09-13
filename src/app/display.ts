@@ -3,7 +3,7 @@
 // every failure is swallowed. iPhone Safari implements neither; it gets the
 // viewport-fit=cover meta and a visible rotate prompt (CSS) instead.
 
-export const isHandheld = (): boolean =>
+const isHandheld = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 interface OrientationLock { lock?: (o: 'portrait') => Promise<void> }

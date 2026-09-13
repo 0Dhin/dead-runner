@@ -4,11 +4,12 @@
 // slot is a zero-scale matrix, so there is no allocation and no compaction.
 
 import {
-  AdditiveBlending, BoxGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial,
+  AdditiveBlending, BoxGeometry, Color, DoubleSide, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, RingGeometry,
 } from 'three';
 import { CONFIG, type DropKind } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
+import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 
 const R = CONFIG.render;
@@ -32,11 +33,7 @@ export function createFx(stage: Stage): Fx {
   zero.updateMatrix();
 
   // ── debris ────────────────────────────────────────────────────────────
-  const pieces = new InstancedMesh(new BoxGeometry(0.11, 0.11, 0.11), new MeshStandardMaterial({ roughness: 0.8 }), N_PIECES);
-  pieces.instanceMatrix.setUsage(DynamicDrawUsage);
-  pieces.frustumCulled = false;
-  pieces.setColorAt(0, color);
-  scene.add(pieces);
+  const pieces = instanced(scene, new BoxGeometry(0.11, 0.11, 0.11), new MeshStandardMaterial({ roughness: 0.8 }), N_PIECES);
   const P = {
     x: new Float32Array(N_PIECES), y: new Float32Array(N_PIECES), z: new Float32Array(N_PIECES),
     vx: new Float32Array(N_PIECES), vy: new Float32Array(N_PIECES), vz: new Float32Array(N_PIECES),
@@ -68,15 +65,12 @@ export function createFx(stage: Stage): Fx {
   // ── rings ─────────────────────────────────────────────────────────────
   const ringGeo = new RingGeometry(0.86, 1, 40);
   ringGeo.rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(
+  const rings = instanced(
+    scene,
     ringGeo,
     new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide }),
     N_RINGS,
   );
-  rings.instanceMatrix.setUsage(DynamicDrawUsage);
-  rings.frustumCulled = false;
-  rings.setColorAt(0, color);
-  scene.add(rings);
   const G = {
     x: new Float32Array(N_RINGS), z: new Float32Array(N_RINGS),
     r0: new Float32Array(N_RINGS), r1: new Float32Array(N_RINGS),

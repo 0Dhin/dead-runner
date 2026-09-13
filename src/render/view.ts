@@ -4,7 +4,7 @@
 // balls, drops, and the honest hit ring + shadow under every body.
 
 import {
-  AdditiveBlending, CircleGeometry, Color, DynamicDrawUsage, InstancedMesh, Mesh,
+  AdditiveBlending, CircleGeometry, Color, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, RingGeometry,
   SphereGeometry,
 } from 'three';
@@ -12,10 +12,12 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CONFIG, type DropKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Stage } from './stage.ts';
+import { instanced } from './instanced.ts';
 import { Puppets } from './puppet.ts';
 
 const R = CONFIG.render;
-const POOL = 32;
+/** one ring and one shadow per zombie slot — the sim's pool, not a guess */
+const POOL = CONFIG.pools.zombies;
 
 export interface View {
   update(sim: Sim, alpha: number, dt: number): void;
@@ -44,14 +46,11 @@ export function createView(stage: Stage): View {
     blast: new Color(R.colors.blast),
   };
 
-  const instanced = (geo: InstancedMesh['geometry'], mat: InstancedMesh['material'], n: number): InstancedMesh => {
-    const m = new InstancedMesh(geo, mat, n);
-    m.instanceMatrix.setUsage(DynamicDrawUsage);
+  // this file packs live instances from the front and sets `count` per frame,
+  // so unlike fx/puppet it starts every mesh empty
+  const pooled = (geo: InstancedMesh['geometry'], mat: InstancedMesh['material'], n: number): InstancedMesh => {
+    const m = instanced(scene, geo, mat as never, n);
     m.count = 0;
-    m.frustumCulled = false;
-    // touching setColorAt once allocates instanceColor
-    m.setColorAt(0, white);
-    scene.add(m);
     return m;
   };
 
@@ -65,12 +64,12 @@ export function createView(stage: Stage): View {
   // ── balls: body, floor shadow, trail ──────────────────────────────────
   const N_BALLS = CONFIG.ball.maxBalls;
   const ballMat = new MeshStandardMaterial({ color: R.colors.ball, emissive: R.colors.ball, emissiveIntensity: 0.9, roughness: 0.3 });
-  const balls = instanced(new SphereGeometry(CONFIG.ball.r, 18, 12), ballMat, N_BALLS);
+  const balls = pooled(new SphereGeometry(CONFIG.ball.r, 18, 12), ballMat, N_BALLS);
   const shadowGeo = new CircleGeometry(CONFIG.ball.r * 1.35, 18);
   shadowGeo.rotateX(-Math.PI / 2);
-  const shadows = instanced(shadowGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), N_BALLS);
+  const shadows = pooled(shadowGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), N_BALLS);
   const TRAIL = R.trail;
-  const trail = instanced(
+  const trail = pooled(
     new SphereGeometry(CONFIG.ball.r * 0.85, 8, 6),
     new MeshBasicMaterial({ color: R.colors.ball, transparent: true, opacity: 0.28, depthWrite: false, blending: AdditiveBlending }),
     N_BALLS * TRAIL,
@@ -87,21 +86,21 @@ export function createView(stage: Stage): View {
   // ── zombies: the honest hit ring and a grounding shadow; the bodies are puppets ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
   ringGeo.rotateX(-Math.PI / 2);
-  const rings = instanced(ringGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), POOL);
+  const rings = pooled(ringGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), POOL);
   const discGeo = new CircleGeometry(1, 24);
   discGeo.rotateX(-Math.PI / 2);
-  const zShadows = instanced(discGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }), POOL);
+  const zShadows = pooled(discGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }), POOL);
 
   // ── drops ─────────────────────────────────────────────────────────────
-  const N_DROPS = 8; // the sim's drop pool
-  const drops = instanced(
+  const N_DROPS = CONFIG.pools.drops;
+  const drops = pooled(
     new OctahedronGeometry(CONFIG.drops.r, 0),
     new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.3 }),
     N_DROPS,
   );
   const dropShadowGeo = new CircleGeometry(CONFIG.drops.r, 12);
   dropShadowGeo.rotateX(-Math.PI / 2);
-  const dropRings = instanced(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
+  const dropRings = pooled(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
 
   const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 

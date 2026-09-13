@@ -25,6 +25,7 @@
 // marching straight. And any body the ball nearly hits flinches away from it.
 
 import { CONFIG, type DropKind, type EncounterDef } from '../config.ts';
+import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
 import {
@@ -33,8 +34,6 @@ import {
 import type { Ball, Corpse, Drop, EventKind, Phase, SimEvent, SimInput, Zombie } from './types.ts';
 
 const DROP_KINDS: DropKind[] = ['multi', 'pierce', 'blast'];
-const ZOMBIE_POOL = 32;
-const DROP_POOL = 8;
 const EVENT_POOL = 64;
 const NUDGE = 1e-4;
 /** Irrational stride for spreading a group across its entry band: consecutive
@@ -95,7 +94,7 @@ export class Sim {
 
   private respawnAt = -1;
   private readonly grid: Grid;
-  private readonly cand = new Int32Array(ZOMBIE_POOL);
+  private readonly cand = new Int32Array(CONFIG.pools.zombies);
   private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
   private hitCount = 0;
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
@@ -118,7 +117,7 @@ export class Sim {
     let maxR = 0;
     for (const def of Object.values(CONFIG.zombies)) maxR = Math.max(maxR, def.r);
     this.maxZombieR = maxR;
-    for (let i = 0; i < ZOMBIE_POOL; i++) {
+    for (let i = 0; i < CONFIG.pools.zombies; i++) {
       this.zombies.push({
         id: i, pending: false, alive: false, breached: false, type: 'walker', def: CONFIG.zombies.walker,
         x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
@@ -127,12 +126,12 @@ export class Sim {
         staggerUntil: 0, lastHitBy: -1, lastHitTick: -1, rng: new Prng(i + 1),
       });
     }
-    for (let i = 0; i < DROP_POOL; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
-    for (let i = 0; i < CONFIG.corpses.cap; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0 });
+    for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
+    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0 });
     for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
-    this.grid = new Grid(this.W, this.H + CONFIG.spawn.at + CONFIG.spawn.jitter + 1, 1, ZOMBIE_POOL);
+    this.grid = new Grid(this.W, this.H + CONFIG.spawn.at + CONFIG.spawn.jitter + 1, 1, CONFIG.pools.zombies);
     this.startRun(encounterIndex);
   }
 
@@ -246,7 +245,7 @@ export class Sim {
       }
     }
     this.zombieCount = n;
-    for (let i = n; i < ZOMBIE_POOL; i++) {
+    for (let i = n; i < CONFIG.pools.zombies; i++) {
       this.zombies[i].alive = false;
       this.zombies[i].pending = false;
     }
@@ -964,5 +963,3 @@ export class Sim {
     e.value = value;
   }
 }
-
-const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

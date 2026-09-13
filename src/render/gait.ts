@@ -23,6 +23,7 @@
 // Clearing here is the fix, and it is why the rule is stated rather than
 // assumed.
 
+import { smoothstep } from '../math.ts';
 import type { ZombieType } from '../config.ts';
 import { B, BONE_COUNT } from './body.ts';
 
@@ -42,12 +43,12 @@ const PELVIS_ROLL = 0.07;
 const TORSO_COUNTER = 1.1;
 const HEAD_STABLE = 0.6;
 const STRAFE_LEAN = 0.13;
-export const BOB = 0.045; // pelvis bob at full swing (metres at scale 1)
+const BOB = 0.045; // pelvis bob at full swing (metres at scale 1)
 const LIMP_DEPTH = 0.45;
 const STANCE_HOLD = 6.5;
 const STANCE_EASE = 1.1;
 const STANCE_ROLL = 0.055;
-export const STANCE_SHIFT = 0.055;
+const STANCE_SHIFT = 0.055;
 const FLINCH_CHEST = 0.16;
 const FLINCH_LEAN = 0.12;
 const FLINCH_TWIST = 0.14;
@@ -62,7 +63,6 @@ const set = (p: Pose, i: number, x: number, y = 0, z = 0): void => { p[i * 3] = 
 const addX = (p: Pose, i: number, v: number): void => { p[i * 3] += v; };
 const addY = (p: Pose, i: number, v: number): void => { p[i * 3 + 1] += v; };
 const addZ = (p: Pose, i: number, v: number): void => { p[i * 3 + 2] += v; };
-const smoothstep = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const fr = (n: number): number => n - Math.floor(n);
 
 /** Seconds between idle breaks — the look-around a standing body does so a

@@ -183,27 +183,14 @@ export const CONFIG = {
    *  Palettes are the rot palettes from the dead kit's zombie / tiny / tank
    *  rows: sallow green over rotted cloth, rust-brown, charcoal.
    *
-   *  PACE, 2026-09-13: the horde asked to be walked back — the board was
-   *  arriving faster than a player could clear it. `speed` is down 15 % on
-   *  every type (walker 0.8, runner 1.45, brute 0.52 before) and
-   *  `breach.commitSpeed` with it, which is the lever that actually buys time:
-   *  forward travel is the only thing that reaches the line.
-   *
-   *  `drift` and `orbit` came down only 10 % (walker 0.45/0.1, runner 1.3/1.0,
-   *  brute 0.22/0 before), and together, for two reasons. Sideways wander
-   *  costs the player no time, so it is not where the difficulty lives — but
-   *  it does decide how hard a body is to aim at, so a little off it helps.
-   *  And the pair has to move together: `orbit` is a lateral drive measured
-   *  against the `drift` cap, so cutting the cap alone would have let a
-   *  runner's arc saturate it and clamp its steering out entirely, turning
-   *  "arcs in" into "only arcs" — `test/horde.test.ts` catches exactly that.
-   *
-   *  A deeper cut was tried first (25 %) and failed two horde tests: at that
-   *  pace too few bodies reach their hold lines inside the test's window, so
-   *  the mass stops forming. That is the real ceiling on slowing the horde —
-   *  the hold bands are at fixed depths, so pace and the crowd are the same
-   *  dial. Going slower than this means bringing `holdNear/holdFar` down to
-   *  meet it. */
+   *  PACE, 2026-09-13: `speed` is down 15 % on every type and
+   *  `breach.commitSpeed` with it — forward travel is the only thing that
+   *  reaches the line, so it is the only dial that buys the player time.
+   *  `drift` and `orbit` came down 10 %, and together: `orbit` is measured
+   *  against the `drift` cap, so cutting the cap alone lets a runner's arc
+   *  saturate it and clamps its steering out entirely. 25 % was tried first
+   *  and broke the crowd — the hold bands sit at fixed depths, so pace and
+   *  whether a mass forms at all are the same dial. */
   zombies: {
     // The shambler. Slow, stops often, barely tracks — the horde's body.
     walker: {
@@ -279,9 +266,18 @@ export const CONFIG = {
     blastDamage: 3,
   },
 
-  corpses: {
+  /** Fixed pool sizes. They are here rather than in sim.ts because the
+   *  RENDERER has to agree with them exactly: a body's instance block is its
+   *  sim slot, so a renderer sized from a different number silently draws one
+   *  body's bones into another's block. They were three separate 32s and two
+   *  separate 8s until 2026-09-13. Nothing here is a per-board tuning knob;
+   *  these are the sizes every array is allocated at, once, at construction. */
+  pools: {
+    /** live zombies — no encounter may schedule more than this */
+    zombies: 32,
+    drops: 8,
     /** frozen bodies kept on the floor; the 24-zombie encounter must fit (plan §3) */
-    cap: 32,
+    corpses: 32,
   },
 
   score: {
@@ -381,5 +377,3 @@ export const CONFIG = {
     trail: 8,
   },
 };
-
-export type Config = typeof CONFIG;

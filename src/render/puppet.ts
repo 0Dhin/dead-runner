@@ -12,11 +12,13 @@
 // the feet do not slide. A body the sim has stopped therefore stops stepping,
 // on its own, without being told.
 
+import { approach, smoothstep } from '../math.ts';
 import {
-  BoxGeometry, Color, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BoxGeometry, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
 import { CONFIG, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
+import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
 import { makeCelMaterial } from './cel.ts';
@@ -26,8 +28,11 @@ import {
   type GaitSig, type Pose,
 } from './gait.ts';
 
-const LIVE = 32; // the sim's zombie pool
-const CORPSES = CONFIG.corpses.cap;
+// A live body's instance block IS its sim slot, and a corpse's is its corpse
+// slot, so both of these have to be the sim's own pool sizes — not numbers
+// that happen to match today.
+const LIVE = CONFIG.pools.zombies;
+const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
 const FALL_SECONDS = 0.5;
 const SETTLE_SECONDS = FALL_SECONDS + 0.6;
@@ -119,15 +124,8 @@ export class Puppets {
 
   constructor(private readonly stage: Stage) {
     const cap = (LIVE + CORPSES) * N;
-    this.boxes = new InstancedMesh(new BoxGeometry(1, 1, 1), makeCelMaterial(), cap);
-    this.boxes.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.boxes.frustumCulled = false;
-    this.boxes.setColorAt(0, this.white); // allocates instanceColor
-    this.eyes = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES) * 2);
-    this.eyes.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.eyes.frustumCulled = false;
-    this.eyes.setColorAt(0, this.white);
-    stage.scene.add(this.boxes, this.eyes);
+    this.boxes = instanced(stage.scene, new BoxGeometry(1, 1, 1), makeCelMaterial(), cap);
+    this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES) * 2);
 
     this.skel = {} as never;
     this.boxLocal = {} as never;
@@ -207,11 +205,11 @@ export class Puppets {
   update(sim: Sim, alpha: number, dt: number): void {
     this.time += dt;
     const { wx, wz } = this.stage;
-    const kEase = 1 - Math.exp(-16 * dt);
-    const kVel = 1 - Math.exp(-12 * dt);
-    const kFace = 1 - Math.exp(-6 * dt);
-    const kLook = 1 - Math.exp(-4 * dt);
-    const kSlow = 1 - Math.exp(-5 * dt);
+    const kEase = approach(16, dt);
+    const kVel = approach(12, dt);
+    const kFace = approach(6, dt);
+    const kLook = approach(4, dt);
+    const kSlow = approach(5, dt);
     const tick = sim.tick;
     const commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
     // where the player is, for the heads to watch
@@ -290,7 +288,7 @@ export class Puppets {
 
       const sk = this.skel[z.type];
       const po = POSTURES[z.type];
-      const moving = smooth(Math.min(1, speed / (def.speed * 0.3)));
+      const moving = smoothstep(Math.min(1, speed / (def.speed * 0.3)));
       const swingN = Math.min(1.15, speed / def.speed);
       l.phase += (speed * dt * Math.PI * 2) / (STRIDE_WALK * l.sig.stride * sk.scale);
       l.idle += dt;
@@ -306,8 +304,8 @@ export class Puppets {
       // the undead carriage, the commit, the hit — overlays, in that order
       const stunned = z.staggerUntil > tick;
       const committed = z.commitAt >= 0;
-      const coil = committed ? 1 - smooth((tick - z.commitAt) / commitTicks) : 0;
-      const lunge = committed ? smooth((tick - z.commitAt - commitTicks) / (commitTicks * 1.6)) : 0;
+      const coil = committed ? 1 - smoothstep((tick - z.commitAt) / commitTicks) : 0;
+      const lunge = committed ? smoothstep((tick - z.commitAt - commitTicks) / (commitTicks * 1.6)) : 0;
       // THE ARMS COME UP WHEN IT MEANS IT. A zombie milling in the crowd
       // lets them hang and shuffles; one that has picked you out reaches. The
       // classic silhouette is worth more as something a body ARRIVES at than
@@ -315,7 +313,7 @@ export class Puppets {
       // and the transition is the tell — you can see one decide.
       const holding = !z.pressing && z.holdUntil >= 0;
       const want = committed ? REACH_COMMIT : z.pressing ? REACH_PRESS : holding ? REACH_HOLD : REACH_WALK;
-      l.reach += (want - l.reach) * (1 - Math.exp(-1.6 * dt));
+      l.reach += (want - l.reach) * approach(1.6, dt);
       const press = z.pressing && !committed ? 1 : 0;
       posturePose(t, po, l.sig, l.reach * (1 - coil * 0.75));
       if (press) addLean(t, 0.1);
@@ -408,8 +406,8 @@ export class Puppets {
       if (d.settled) continue;
       const age = (tick - c.tick) * sim.dt + alpha * sim.dt;
       const u = Math.min(1, age / FALL_SECONDS);
-      const e = u * u * (3 - 2 * u);
-      const kFall = 1 - Math.exp(-9 * dt);
+      const e = smoothstep(u);
+      const kFall = approach(9, dt);
       const a = d.angles;
       for (let k = 0; k < a.length; k++) a[k] += (d.target[k] - a[k]) * kFall;
 
@@ -549,5 +547,3 @@ export class Puppets {
     this.eyes.instanceMatrix.needsUpdate = true;
   }
 }
-
-const smooth = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));

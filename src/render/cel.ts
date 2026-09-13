@@ -17,7 +17,7 @@ const RAMP_TEXELS = [
 
 let ramp: DataTexture | null = null;
 
-export function makeCelRamp(): DataTexture {
+function makeCelRamp(): DataTexture {
   if (ramp) return ramp;
   const data = new Uint8Array(RAMP_TEXELS.map((v) => Math.round(v * 255)));
   ramp = new DataTexture(data, RAMP_TEXELS.length, 1, RedFormat);
