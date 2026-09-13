@@ -5,7 +5,12 @@ that reads it. The seam is `Sim`'s public fields plus its per-tick event
 list; nothing crosses it in the other direction.
 
 ```
-src/config.ts            CONFIG — the single tuning surface (sim + render)
+src/config.ts            CONFIG — the single tuning surface (sim + render),
+                         including `pools`: the fixed array sizes BOTH halves
+                         allocate from, because a body's instance block is its
+                         sim slot
+src/math.ts              clamp / smoothstep / approach — imports no three, so
+                         the sim may use it and stay headless
 src/sim/
   sim.ts                 Sim: fixed-step world; run/encounter lifecycle; the horde
   collision.ts           swept circle vs circle / one-sided segment / rounded box / walls
@@ -22,6 +27,7 @@ src/render/
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
   puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
   cel.ts                 the toon ramp (MeshToonMaterial)
+  instanced.ts           the one way an InstancedMesh is set up here
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/

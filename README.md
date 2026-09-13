@@ -44,7 +44,8 @@ The pale sill across the top is the ball's ceiling. The ball bounces off it;
 the horde walks over it, in from the dark beyond.
 
 URL switches for development: `?seed=N` (a reproducible run), `?enc=0..2`
-(start board), `?play=1` (skip the title), `?auto=1` (the autopilot plays).
+(start board), `?play=1` (skip the title), `?auto=1` (the autopilot plays),
+`?hold=1` (boot with the clock frozen, so a harness owns every tick).
 
 ## Verify
 
@@ -115,14 +116,17 @@ curl -sI https://runner.dhin.dev/assets/<the-built-bundle>.js | grep -i content-
 ## Layout
 
 ```
-src/config.ts     the one tuning surface — every number lives here
+src/config.ts     the one tuning surface — every number lives here, pool
+                  sizes included: both halves allocate from the same ones
+src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
 src/render/       Three.js: stage (camera/lights/arena), view (paddle, balls,
                   drops, floor marks), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two
-                  draw calls), cel (the toon ramp), fx (debris + rings)
+                  draw calls), cel (the toon ramp), fx (debris + rings),
+                  instanced (the one way an InstancedMesh is set up)
 src/input/        pointer/keyboard → SimInput
 src/app/          HUD, display niceties, error traps
 src/main.ts       boot + the accumulator loop
