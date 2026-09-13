@@ -56,7 +56,13 @@ src/main.ts              boot, accumulator loop, screens policy, window.__dead
    decay any shove; clamp to the walls.
 6. rebuild the grid; SEPARATE (each overlapping pair resolved along the line
    between them, a fraction per tick, the correction split by the inverse of
-   their masses, pairs visited in id order); clamp; breach check.
+   their masses, pairs visited in id order); BLOCK AT THE PADDLE (one-way: a
+   body is pushed out of the paddle box and loses its forward speed, and
+   slides along toward the nearer end so it can never balance there for ever);
+   clamp; breach check. Blocking runs after separation because separation will
+   happily shove one body through the paddle while resolving it against
+   another, and before the breach check so a body held this tick cannot also
+   cross the line.
 7. rebuild the grid with the survivors.
 8. balls: overlap fix for "the paddle slid into me", then up to
    `maxContactsPerStep` swept contacts in time order against walls, the

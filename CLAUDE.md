@@ -16,8 +16,17 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   allocation-free after construction, deterministic from (seed, input log).
   Render code reads it; nothing writes back. Tests import only the sim.
 - **Tunable numbers live in `src/config.ts`.** Not inline.
-- **Zombies never enter the control band alive.** They are removed at the
-  breach line. The paddle's rebound zone stays clean (plan §2).
+- **The paddle is SOLID to the horde, and the breach line is below it.**
+  Bodies are blocked by the paddle, slide along it and come round the ends;
+  they leave only by crossing the line beneath it. This replaced plan §2's
+  rule that no ordinary zombie ever reaches the paddle (changed 2026-09-13 —
+  blocking them is the point now, and paddle upgrades will build on it).
+  The blocking lives in one place, `Sim.blockAtPaddle`, which is also where a
+  future kill-on-contact upgrade hooks in.
+- **The paddle never yields and a board can never deadlock.** The push is
+  one-way — a body in the way is shoved, the paddle is not — so a held body
+  must always be able to work its way off (`horde.paddleSlide`). A perfect
+  wall stalls the encounter, and the test suite catches it.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound.
 - **No physics from render dt.** The loop accumulates and steps `sim.dt`;

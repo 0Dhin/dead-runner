@@ -322,6 +322,7 @@ export class Sim {
     this.moveZombies();
     this.rebuildGrid();
     this.separate();
+    this.blockAtPaddle();
     this.breachCheck();
     this.rebuildGrid();
     this.updateBalls();
@@ -519,6 +520,75 @@ export class Sim {
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (z.alive) this.clampX(z);
+    }
+  }
+
+  /**
+   * THE PADDLE IS SOLID TO THE HORDE. Blocking bodies with it is the point of
+   * the thing (decided 2026-09-13, replacing plan §2's rule that no ordinary
+   * zombie ever reaches the paddle at all).
+   *
+   * It runs after `separate`, because separation is perfectly capable of
+   * shoving one body through the paddle while resolving it against another;
+   * this is the last word on where a body may be. And it runs before
+   * `breachCheck`, so a body held on the paddle this tick cannot also breach.
+   *
+   * The push is ONE-WAY. The paddle is player-controlled and never yields —
+   * a body that gets in its way is shoved aside, which is what makes sweeping
+   * the paddle sideways feel like a shield rather than a negotiation. A body
+   * in contact also loses its forward speed, so it leans on the paddle instead
+   * of grinding through it.
+   *
+   * Where a future kill-on-contact upgrade hooks in: this is the one place
+   * that knows a body is touching the paddle, so it would `damage()` here
+   * rather than anywhere else.
+   */
+  private blockAtPaddle(): void {
+    const p = this.paddle;
+    const x0 = p.x - p.w / 2;
+    const x1 = p.x + p.w / 2;
+    const y0 = p.y - p.h / 2;
+    const y1 = p.y + p.h / 2;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive) continue;
+      // broad reject before the arithmetic: most of the horde is nowhere near
+      if (z.y - z.r > y1 || z.y + z.r < y0 || z.x - z.r > x1 || z.x + z.r < x0) continue;
+
+      if (z.x > x0 && z.x < x1 && z.y > y0 && z.y < y1) {
+        // centre INSIDE the box — no direction to push along, so leave by the
+        // nearest face. Happens when the paddle is swept over a standing body.
+        const left = z.x - x0 + z.r;
+        const right = x1 - z.x + z.r;
+        const down = z.y - y0 + z.r;
+        const up = y1 - z.y + z.r;
+        const m = Math.min(left, right, down, up);
+        if (m === up) { z.y = y1 + z.r; if (z.vy > 0) z.vy = 0; }
+        else if (m === down) { z.y = y0 - z.r; }
+        else if (m === left) { z.x = x0 - z.r; }
+        else { z.x = x1 + z.r; }
+      } else {
+        // centre outside: push out along the line from the nearest point on
+        // the box, which rounds the corners the way the ball's sweep does
+        const cx = z.x < x0 ? x0 : z.x > x1 ? x1 : z.x;
+        const cy = z.y < y0 ? y0 : z.y > y1 ? y1 : z.y;
+        let dx = z.x - cx;
+        let dy = z.y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= z.r * z.r) continue;
+        const d = Math.sqrt(d2);
+        if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
+        z.x = cx + dx * z.r;
+        z.y = cy + dy * z.r;
+        // held up by the paddle: stop advancing into it, keep the lateral shove
+        if (dy > 0.3 && z.vy > 0) z.vy = 0;
+      }
+      // …and slide along it toward the nearer end, so a body always works its
+      // way round rather than balancing there for ever (see horde.paddleSlide)
+      if (z.y > p.y) {
+        z.x += (z.x < p.x ? -1 : 1) * CONFIG.horde.paddleSlide * this.dt;
+      }
+      this.clampX(z);
     }
   }
 

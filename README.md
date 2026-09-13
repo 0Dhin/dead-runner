@@ -35,10 +35,16 @@ npm run dev        # http://localhost:5173 — open on a phone on the same netwo
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s), **orange** blast (the next zombie contact detonates).
 
-The red line is the breach. A zombie that gets close commits to it: it
-gathers, its floor ring goes red, and then it drives across — that is your
-warning. Crossing costs a shield pip, and at zero pips a life. Losing every
-ball costs a life too. Three lives, three boards.
+The red line at the bottom is the breach, and **your paddle stands in front
+of it**. The paddle is solid: bodies walk into it, stop, and slide along it
+until they come round an end, so sweeping it across the lane buys you time.
+It cannot hold for ever and it cannot hold the whole width — you have to
+choose, tick by tick, between blocking the horde and returning the ball.
+
+A zombie that gets close commits: it gathers, its floor ring goes red, and
+then it drives at the line — that is your warning. Crossing costs a shield
+pip, and at zero pips a life. Losing every ball costs a life too. Three
+lives, three boards.
 
 The pale sill across the top is the ball's ceiling. The ball bounces off it;
 the horde walks over it, in from the dark beyond.

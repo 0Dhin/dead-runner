@@ -250,16 +250,59 @@ describe('the breach line', () => {
     }
   });
 
-  it('no live body is ever below the line, or anywhere in the thumb’s band', () => {
+  // The line moved BELOW the paddle on 2026-09-13 and the paddle became solid.
+  // What replaced "no body is ever in the thumb's band" is these three.
+  it('no live body is ever below the line, and none is ever inside the paddle', () => {
     const sim = new Sim(38, 2);
+    const P = CONFIG.paddle;
+    let deepest = Infinity;
     autoRun(sim, 90, (s) => s.phase === 'cleared' || s.phase === 'over', (s) => {
+      const p = s.paddle;
       for (let i = 0; i < s.zombieCount; i++) {
         const z = s.zombies[i];
         if (!z.alive) continue;
         expect(z.y).toBeGreaterThanOrEqual(B.y);
-        expect(z.y - z.r).toBeGreaterThan(CONFIG.band.top);
+        deepest = Math.min(deepest, z.y);
+        // solid: the nearest point of the paddle box is never inside the body
+        const cx = Math.min(Math.max(z.x, p.x - P.w / 2), p.x + P.w / 2);
+        const cy = Math.min(Math.max(z.y, p.y - P.h / 2), p.y + P.h / 2);
+        const gap = Math.hypot(z.x - cx, z.y - cy);
+        expect(gap, `body ${z.id} is ${(z.r - gap).toFixed(3)} inside the paddle`).toBeGreaterThan(z.r - 0.06);
       }
     });
+    // …and the point of the change: they DO get past the paddle now
+    expect(deepest, 'nothing ever reached the ground below the paddle').toBeLessThan(CONFIG.paddle.y);
+  });
+
+  it('the paddle blocks: a body walking onto a held paddle does not get through', () => {
+    const sim = new Sim(60, 0);
+    for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+    const z = sim.zombies[0];
+    parkZombie(z, 'walker', sim.paddle.x, CONFIG.paddle.y + 1.2);
+    z.def = { ...CONFIG.zombies.walker, speed: 1.2, drift: 0, idleFrac: 0, track: 0 };
+    z.paused = false;
+    z.vy = 1.2;
+    sim.zombieCount = 1;
+    // drive it straight down onto a paddle that never moves
+    const input = { move: 0, target: sim.paddle.x, launch: false };
+    for (let t = 0; t < ticks(1.5); t++) {
+      sim.zombies[0].vy = 1.2; // keep it walking: it is being held, not stopped
+      sim.step(input);
+    }
+    expect(z.alive, 'it breached a paddle that was right in front of it').toBe(true);
+    expect(z.y).toBeGreaterThan(CONFIG.paddle.y);
+    expect(sim.stats.breaches).toBe(0);
+  });
+
+  it('…but it slides off the end rather than balancing there for ever', () => {
+    const sim = new Sim(61, 0);
+    for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+    const z = parkZombie(sim.zombies[0], 'walker', sim.paddle.x + 0.05, CONFIG.paddle.y + 0.5);
+    sim.zombieCount = 1;
+    const x0 = z.x;
+    const input = { move: 0, target: sim.paddle.x, launch: false };
+    stepN(sim, ticks(3), input);
+    expect(Math.abs(z.x - x0), 'it never slid along the paddle').toBeGreaterThan(0.5);
   });
 
   it('costs a shield pip, then a life, and the body leaves the board', () => {

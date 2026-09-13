@@ -125,31 +125,46 @@ export const CONFIG = {
     grace: 2.5,
   },
 
-  /** The thumb's control band: y in [0, top]. The paddle lives here; no
-   *  ordinary zombie is ever alive here (plan §2 guardrail). */
-  band: { top: 2.1 },
+  /** THE GROUND YOU ARE DEFENDING: y in [breach.y, top] — the strip the
+   *  paddle patrols and the horde is trying to cross. Lit faintly on the floor.
+   *
+   *  Until 2026-09-13 this was "the thumb's control band", which no ordinary
+   *  zombie was ever alive inside (plan §2). That guardrail is gone: the line
+   *  moved BELOW the paddle and the paddle became solid to bodies, so blocking
+   *  them with it is now the point. See docs/brief.md. */
+  band: { top: 2.9 },
 
   /** The breach line sits above the band. A live zombie whose centre crosses
    *  it leaves the board and costs one shield pip; a breach at zero pips costs
    *  a life and refills the pips. */
   breach: {
-    // 3.0, not 2.7: a brute is 0.6 across, so the last tick it is alive its
-    // body still has to clear band.top. The line is a rule about bodies, not
-    // about centres.
-    y: 3.0,
+    // Low, and BELOW the paddle. Far enough under it that a body which gets
+    // past is visibly past for a moment, rather than blinking out on contact.
+    y: 0.5,
     shield: 3,
-    /** how far above the line a body starts colouring the line's warning glow */
-    warn: 4.5,
+    /** How far above the line a body starts colouring the line's warning glow.
+     *  Must stay comfortably clear of `commitAt` or the glow has no ramp: at
+     *  4.5 against a 3.2 commit it sat at 0.29 and then snapped to full the
+     *  instant anything committed, which reads as a light switch, not a
+     *  warning. */
+    warn: 5.5,
     /** …and how far above it a body COMMITS: the per-body telegraph. It gathers
      *  for `commitWindup`, then drives across at `commitSpeed`. This replaced a
      *  whole-formation beat, so the warning is now per body and legible. */
-    commitAt: 2.2,
+    // 3.2 puts the windup about 1.3 above the paddle's top edge: far enough
+    // that the coil is a warning you can still slide the paddle across for,
+    // rather than something that happens once the body is already on it.
+    commitAt: 3.2,
     commitWindup: 0.55,
     commitSpeed: 1.8,
   },
 
   paddle: {
-    y: 0.9,
+    /** Raised from 0.9 when the breach line moved below it: the horde needs
+     *  somewhere to BE once it is past the paddle, or a body that beats you
+     *  vanishes in the frame it got through. This leaves ~1.5 units of floor
+     *  under the paddle, two or three bodies deep. */
+    y: 2.2,
     w: 2.2,
     h: 0.34,
     /** units/s the paddle may move toward a pointer target — fast enough to
@@ -239,6 +254,17 @@ export const CONFIG = {
     nearCooldown: 0.55,
     /** …and the sideways velocity that cower is worth, units/s */
     nearCower: 1.0,
+    /** How fast a body pressed against the paddle slides along it, units/s.
+     *
+     *  Without this the paddle is a perfect wall and a board can DEADLOCK: a
+     *  body balanced on a stationary paddle never breaches and never dies, so
+     *  the encounter never ends. `test/horde.test.ts` catches exactly that.
+     *
+     *  It is also the better read. A body that leans on the paddle, slides to
+     *  the nearer end and comes round it looks like a crowd meeting a barrier,
+     *  and it keeps the paddle a delay you have to keep repositioning rather
+     *  than a wall you park once. */
+    paddleSlide: 1.1,
     /** 1/s the shove from a hit bleeds off */
     knockDecay: 3.5,
     /** …and the cap on accumulated shove velocity, units/s */
