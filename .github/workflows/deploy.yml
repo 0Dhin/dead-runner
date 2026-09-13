@@ -102,3 +102,95 @@ jobs:
             *) echo "::error::a missing asset returned '$CONTROL' — the check above may no longer mean anything"; exit 1 ;;
           esac
           echo "runner.dhin.dev is serving this build"
+
+      # ── tell Discord what landed ──────────────────────────────────────────
+      #
+      # Runs whether the pipeline passed or failed: a broken main is the thing
+      # you most want to hear about in a channel. It does NOT run when a push
+      # was superseded — the concurrency group above cancels those, and a
+      # cancelled run is not news.
+      #
+      # A commit message is arbitrary text written by whoever made the commit,
+      # so none of it is interpolated into this script with ${{ }} — that would
+      # put a backtick or a $( in a commit subject straight into the shell.
+      # Everything arrives as an environment variable and jq assembles the
+      # JSON, which is also what keeps quotes and newlines from breaking it.
+      - name: Tell Discord
+        if: ${{ !cancelled() }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          STATUS: ${{ job.status }}
+          COMMITS: ${{ toJSON(github.event.commits) }}
+          COMPARE: ${{ github.event.compare }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+
+          # Unlike the Cloudflare credential above, a missing webhook WARNS
+          # rather than fails. A red mark on a commit should mean the site is
+          # broken, not that a chat notification did not go out — but a warning
+          # still shows as an annotation on the run, so it cannot go unnoticed.
+          if [ -z "${WEBHOOK:-}" ]; then
+            echo "::warning::DISCORD_WEBHOOK is not set on this repository — no notification sent."
+            exit 0
+          fi
+
+          # one line per commit: short sha linked to it, subject, author
+          BODY=$(printf '%s' "$COMMITS" | jq -r '
+            if . == null or length == 0 then empty
+            else .[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0]) — \(.author.name)"
+            end' | head -15 | cut -c1-300)
+
+          # a manual re-deploy has no commits attached to the event
+          if [ -z "$BODY" ]; then
+            BODY="manual run at \`$(printf '%s' "$SHA" | cut -c1-7)\`"
+          fi
+          BODY=$(printf '%s' "$BODY" | cut -c1-3900)
+
+          if [ "$STATUS" = "success" ]; then
+            TITLE="main updated — deployed"
+            COLOR=3530952        # the paddle's teal, 0x35e0c8
+          else
+            TITLE="main updated — PIPELINE FAILED, not deployed"
+            COLOR=16726843       # the breach line's red, 0xff3b3b
+          fi
+
+          jq -n \
+            --arg title "$TITLE" \
+            --arg desc "$BODY" \
+            --arg url "${COMPARE:-$RUN_URL}" \
+            --arg repo "$REPO" \
+            --arg run "$RUN_URL" \
+            --arg actor "$ACTOR" \
+            --argjson color "$COLOR" \
+            '{
+              username: "Dead Runners",
+              embeds: [{
+                title: $title,
+                url: $url,
+                description: $desc,
+                color: $color,
+                fields: [
+                  { name: "Pushed by", value: $actor, inline: true },
+                  { name: "Play", value: "[runner.dhin.dev](https://runner.dhin.dev)", inline: true },
+                  { name: "Run", value: "[Actions log](\($run))", inline: true }
+                ],
+                footer: { text: $repo },
+                timestamp: (now | todate)
+              }]
+            }' > "$RUNNER_TEMP/discord.json"
+
+          # `|| echo 000` matters: under `set -e` a curl that cannot reach
+          # Discord at all would otherwise abort the step and put a red mark on
+          # a commit whose deploy was fine.
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            -d @"$RUNNER_TEMP/discord.json" "$WEBHOOK" 2>/dev/null || true)
+          [ -n "$CODE" ] || CODE=000
+          case "$CODE" in
+            2*) echo "Discord accepted the message ($CODE)" ;;
+            *)  echo "::warning::Discord rejected the notification with HTTP $CODE" ;;
+          esac

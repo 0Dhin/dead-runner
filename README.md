@@ -79,11 +79,26 @@ test suite, and the production build — and ships only if that passes, then
 asserts that the live site is serving the bundle it just built. `npm run
 deploy` remains the manual path and uses the same wrangler version.
 
-The workflow needs two repository secrets. `CLOUDFLARE_ACCOUNT_ID` is set.
+Every run also posts to Discord — what landed on main, who pushed it, and
+whether it deployed — in the channel the `DISCORD_WEBHOOK` secret points at.
+It fires on a failed pipeline too, because a broken main is the thing most
+worth hearing about; it stays quiet when a push is superseded by a newer one.
+If the secret is absent the step warns and the deploy carries on: a red mark
+on a commit should mean the site is broken, not that a chat message missed.
+
+The workflow needs three repository secrets, all of them already set.
+`CLOUDFLARE_ACCOUNT_ID` is set.
 `CLOUDFLARE_API_TOKEN` must be an "Edit Cloudflare Workers" token, created at
 <https://dash.cloudflare.com/profile/api-tokens> — the dashboard is the only
 place that can mint one, because the wrangler OAuth token this account uses
 carries `user (read)` and is refused (HTTP 403) by the token API.
+`DISCORD_WEBHOOK` is a Discord channel webhook URL — a credential in its own
+right, since anyone holding it can post to that channel, so it is a secret
+rather than a value in this file:
+
+```
+gh secret set DISCORD_WEBHOOK -R 0Dhin/dead-runner < the-webhook-file
+```
 
 `wrangler.jsonc` owns the hostname through `custom_domain: true`, so a deploy
 creates the DNS record and the certificate itself and there is nothing to
