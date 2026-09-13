@@ -27,6 +27,7 @@ src/render/
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
   puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
   cel.ts                 the toon ramp (MeshToonMaterial)
+  glow.ts                the soft radial sprite every glowing thing is made of
   instanced.ts           the one way an InstancedMesh is set up here
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
@@ -166,12 +167,44 @@ reuses one scratch array for every body, the hands and fingers — written by
 no base and added to by the posture overlay every frame — accumulated without
 bound across bodies and frames. That was the shaking hands.
 
+## The ball, and adding another one
+
+A ball is three parts, and the split is what lets variants exist without new
+code: a **core** (opaque, lit, faceted — its identity), a **glow** (additive,
+unlit, the soft sprite from `glow.ts` — its energy), and a **trail** of that
+same glow colour tapering in size and brightness behind it.
+
+`CONFIG.balls` is a row per variant, the same shape of table as
+`CONFIG.zombies` — which is already how this codebase describes a family whose
+numbers differ and whose code does not. A ball carries its `kind`; the sim
+reads `damage` from the row, the renderer reads everything else. A split
+inherits its parent's kind, and `Sim.ballKind` is what `serve` hands the
+player, which is the hook an upgrade sets. Adding a variant is adding a row.
+
+One rule holds the set together: **a variant differs by hue, facet count and
+how far its glow reaches — never by a different kind of effect.** The shape of
+the light is shared. A state the ball is in (pierce, blast) tints the GLOW and
+leaves the core alone, so an upgraded ball still reads as itself while it is
+empowered.
+
+Motion is presentation only and never touches a rebound (`CONFIG.ball.r` is
+the hit shape for every variant): the core stretches along its travel with
+speed and squashes on contact, volume preserved, and spins so the facets
+catch the light. A rebound is detected as a CHANGE OF DIRECTION rather than
+from an event, which catches walls, the paddle and bodies alike — `hit` and
+`kill` carry the zombie's id, not the ball's.
+
+A uniformly transparent shell does not read as light; it reads as a
+translucent solid, because its edge is as bright as its middle. Hence the
+sprite, and hence no post-processing bloom (`glow.ts` says why).
+
 ## Rendering budget rules
 
 One directional + one hemisphere + one point light, no shadows, no
 post-processing. Everything that moves is an `InstancedMesh` with
-`DynamicDrawUsage`; dead slots are zero-scale matrices. About 19 draw calls
-and 32–36k triangles with 24 bodies and 24 corpses on screen (2,000 boxes).
+`DynamicDrawUsage`; dead slots are zero-scale matrices. 17–22 draw calls
+and 31–36k triangles with 24 bodies and 24 corpses on screen. One extra call
+per ball variant in play (its core and its glow).
 Pixel ratio capped at 2.
 
 ## Where the M1.5 ragdoll goes

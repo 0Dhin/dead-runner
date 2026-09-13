@@ -146,6 +146,30 @@ const CASES = [
       await p.waitForTimeout(1300);
     },
   },
+  {
+    // the ball itself, big enough to judge: several of them, mid-flight, with
+    // pierce up so the glow's state tint is visible against the core's own
+    name: 'balls', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate((n) => {
+      __dead.step(n);
+      const sim = __dead.sim;
+      sim.mods.pierceUntil = sim.tick + 8 * 120;
+      const src = sim.balls.find((b) => b.alive && !b.attached);
+      if (src) {
+        let made = 0;
+        for (const b of sim.balls) {
+          if (b.alive || made >= 3) continue;
+          const a = (made + 1) * 0.5;
+          b.alive = true; b.attached = false; b.kind = src.kind;
+          b.x = b.px = src.x; b.y = b.py = src.y;
+          b.vx = src.vx * Math.cos(a) - src.vy * Math.sin(a);
+          b.vy = src.vx * Math.sin(a) + src.vy * Math.cos(a);
+          made++;
+        }
+      }
+      __dead.step(70);
+    }, s(14)),
+  },
   { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __dead.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a desktop framing, for the letterbox
   { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __dead.step(n), s(18)) },

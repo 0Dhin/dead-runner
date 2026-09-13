@@ -1,4 +1,4 @@
-import type { DropKind, ZombieDef, ZombieType } from '../config.ts';
+import type { BallKind, DropKind, ZombieDef, ZombieType } from '../config.ts';
 import type { Prng } from './prng.ts';
 
 /** What the player's controls resolve to, once per tick. */
@@ -13,6 +13,9 @@ export interface SimInput {
 
 export interface Ball {
   id: number;
+  /** which variant this ball is — its damage, and everything about how it
+   *  looks (CONFIG.balls). A split inherits its parent's kind. */
+  kind: BallKind;
   alive: boolean;
   /** resting on the paddle, waiting for a launch */
   attached: boolean;

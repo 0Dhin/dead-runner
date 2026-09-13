@@ -16,6 +16,8 @@
 const DEG = Math.PI / 180;
 
 export type ZombieType = 'walker' | 'runner' | 'brute';
+/** Ball variants. One today; upgrades add rows, not code paths. */
+export type BallKind = 'standard';
 export type DropKind = 'multi' | 'pierce' | 'blast';
 
 export interface ZombieDef {
@@ -75,6 +77,50 @@ export interface ZombieDef {
   palette: [number, number, number, number];
   /** presentation: eye glow */
   eyes: number;
+}
+
+/**
+ * A BALL VARIANT — gameplay numbers and looks in one row.
+ *
+ * THE VISUAL GRAMMAR, which every ball obeys so that a new one reads as part
+ * of the same game rather than a sticker on it:
+ *
+ *   core   an opaque, lit, faceted solid. Carries the variant's IDENTITY, and
+ *          it is the only part whose hue should differ much between variants.
+ *   glow   an additive, unlit shell around the core, and the colour of the
+ *          trail. Same hue family as the core — this is the part that says
+ *          "energy", and making it a foreign colour is what would break the
+ *          set. Cheap: additive geometry, because the render budget forbids a
+ *          post-processing bloom pass.
+ *   trail  the same glow colour, tapering in BOTH size and opacity.
+ *
+ * So a variant is distinguished by hue, facet count and how far its glow
+ * reaches — never by a different KIND of visual effect. A state the ball is
+ * in (pierce, blast) tints the GLOW and leaves the core alone, so an upgraded
+ * ball still reads as itself while it is empowered.
+ *
+ * Nothing here changes a collision: `CONFIG.ball.r` is the hit shape for every
+ * variant, and the stretch and squash below are presentation only (plan §2 —
+ * a pretty mesh never changes a rebound).
+ */
+export interface BallDef {
+  /** damage one contact does to a body */
+  damage: number;
+  /** opaque lit centre: the identity */
+  core: number;
+  /** additive shell and trail: the energy */
+  glow: number;
+  /** how far the glow reaches, as a multiple of the ball's radius */
+  halo: number;
+  /** 0..1 — how strongly the glow shell shows */
+  glowOpacity: number;
+  /** icosahedron subdivisions: 0 is 20 hard facets, 2 is nearly smooth. Low
+   *  keeps it in the same faceted language as the drops and the prim bodies. */
+  facets: number;
+  /** trail samples kept behind it */
+  trail: number;
+  /** turns per second at cap speed — spin is what makes the facets read */
+  spin: number;
 }
 
 /** One group walking in together. The authoring surface for an encounter. */
@@ -192,6 +238,48 @@ export const CONFIG = {
     maxBalls: 6,
     /** seconds after the last ball is lost before a fresh one is served */
     respawn: 0.7,
+  },
+
+  /** The ball variants, one row each — the same shape of table as `zombies`,
+   *  which is how this codebase already describes a family of things whose
+   *  numbers differ and whose code does not. */
+  balls: {
+    standard: {
+      damage: 1,
+      core: 0xfff4d6,
+      glow: 0xffd9a0,
+      halo: 3.0,
+      glowOpacity: 0.55,
+      facets: 1,
+      trail: 16,
+      spin: 1.6,
+    },
+  } satisfies Record<BallKind, BallDef>,
+
+  /** How a ball's STATE shows, on top of whatever variant it is. These tint
+   *  the glow and never the core, so an upgraded ball still reads as itself.
+   *  Presentation only. */
+  ballFx: {
+    /** speed at which the stretch along the direction of travel is full */
+    stretchAt: 16,
+    /** …and how long it gets, as a multiple of its width. The classic
+     *  readability aid: at cap speed the ball is a 6 mm dot on a phone, and
+     *  the brief's guardrail is that it must always answer "where is it
+     *  going?" Volume is preserved, so it thins as it lengthens. */
+    stretch: 1.3,
+    /** how far a contact squashes it along the normal, and how fast that eases
+     *  back. Impact deformation is most of what reads as "weight". */
+    squash: 0.45,
+    squashEase: 9,
+    /** Seconds between trail samples. Time-based, not per-frame, so the tail
+     *  is the same LENGTH OF HISTORY at 30 fps as at 120 — a per-frame ring
+     *  would make the trail shorter on a slower phone, which is the opposite
+     *  of what you want. `trail` samples at this spacing is how far back it
+     *  reaches: 16 × 12 ms ≈ 0.2 s of flight. */
+    trailStep: 0.012,
+    /** a contact also flares the glow this much, decaying at `flashEase` */
+    flash: 1.5,
+    flashEase: 6,
   },
 
   /** What a body does between decisions, shared by every type.

@@ -4,14 +4,16 @@
 // balls, drops, and the honest hit ring + shadow under every body.
 
 import {
-  AdditiveBlending, CircleGeometry, Color, InstancedMesh, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, RingGeometry,
-  SphereGeometry,
+  AdditiveBlending, CircleGeometry, Color, IcosahedronGeometry, InstancedMesh, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, Quaternion,
+  RingGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { CONFIG, type DropKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Stage } from './stage.ts';
+import { approach } from '../math.ts';
+import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { Puppets } from './puppet.ts';
 
@@ -61,19 +63,58 @@ export function createView(stage: Stage): View {
   scene.add(paddle);
   let paddleFlash = 0;
 
-  // ── balls: body, floor shadow, trail ──────────────────────────────────
+  // ── balls ─────────────────────────────────────────────────────────────
+  // A ball is a CORE (opaque, lit, faceted — its identity) inside a GLOW
+  // (additive, unlit — its energy), trailing the glow colour behind it. One
+  // pair of meshes per variant in CONFIG.balls, because variants may differ in
+  // facet count and so cannot share a geometry; an unused variant draws
+  // nothing, since its count stays 0.
+  const glowSprite = glowTexture();
+  // the camera never rotates, so "facing the camera" is one quaternion, taken
+  // once — the glow quads and the trail are billboards on it
+  const faceCamera = stage.camera.quaternion.clone();
   const N_BALLS = CONFIG.ball.maxBalls;
-  const ballMat = new MeshStandardMaterial({ color: R.colors.ball, emissive: R.colors.ball, emissiveIntensity: 0.9, roughness: 0.3 });
-  const balls = pooled(new SphereGeometry(CONFIG.ball.r, 18, 12), ballMat, N_BALLS);
+  const TRAIL = Math.max(...Object.values(CONFIG.balls).map((d) => d.trail));
+  const BALL_KINDS = Object.keys(CONFIG.balls) as BallKind[];
+  const ballMesh: Record<string, { core: InstancedMesh; glow: InstancedMesh }> = {};
+  for (const k of BALL_KINDS) {
+    const def = CONFIG.balls[k];
+    ballMesh[k] = {
+      core: pooled(
+        new IcosahedronGeometry(CONFIG.ball.r, def.facets),
+        new MeshStandardMaterial({ color: def.core, emissive: def.core, emissiveIntensity: 0.75, roughness: 0.35, flatShading: true }),
+        N_BALLS,
+      ),
+      glow: pooled(
+        glowQuad(),
+        new MeshBasicMaterial({
+          map: glowSprite, transparent: true, opacity: def.glowOpacity,
+          depthWrite: false, blending: AdditiveBlending,
+        }),
+        N_BALLS,
+      ),
+    };
+  }
   const shadowGeo = new CircleGeometry(CONFIG.ball.r * 1.35, 18);
   shadowGeo.rotateX(-Math.PI / 2);
   const shadows = pooled(shadowGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), N_BALLS);
-  const TRAIL = R.trail;
   const trail = pooled(
-    new SphereGeometry(CONFIG.ball.r * 0.85, 8, 6),
-    new MeshBasicMaterial({ color: R.colors.ball, transparent: true, opacity: 0.28, depthWrite: false, blending: AdditiveBlending }),
+    glowQuad(),
+    new MeshBasicMaterial({ map: glowSprite, transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending }),
     N_BALLS * TRAIL,
   );
+  // per ball, carried between frames: its spin, and how much a contact is
+  // still squashing and flaring it
+  const spin = new Float32Array(N_BALLS);
+  const squash = new Float32Array(N_BALLS);
+  const flash = new Float32Array(N_BALLS);
+  const lastVx = new Float32Array(N_BALLS);
+  const lastVy = new Float32Array(N_BALLS);
+  const travel = new Vector3();
+  const axisX = new Vector3(1, 0, 0);
+  const qAim = new Quaternion();
+  const qSpin = new Quaternion();
+  const glowTint = new Color();
   // per ball, a ring of recent world positions (x, z), sampled on a clock so
   // trail length is a distance, not a frame count
   const trailX = new Float32Array(N_BALLS * TRAIL);
@@ -81,7 +122,6 @@ export function createView(stage: Stage): View {
   const trailHead = new Int32Array(N_BALLS);
   const trailFill = new Int32Array(N_BALLS);
   let trailClock = 0;
-  const ballTint = new Color();
 
   // ── zombies: the honest hit ring and a grounding shadow; the bodies are puppets ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
@@ -115,27 +155,71 @@ export function createView(stage: Stage): View {
     paddleFlash = Math.max(0, paddleFlash - dt * 4);
     paddleMat.emissiveIntensity = 0.35 + paddleFlash * 1.2;
 
-    // balls
+    // ── balls ───────────────────────────────────────────────────────────
+    // Identity stays in the CORE; the ball's STATE tints only the GLOW, so an
+    // upgraded ball still reads as itself while it is empowered.
+    const FX = CONFIG.ballFx;
     const piercing = sim.piercing();
-    ballTint.set(R.colors.ball);
-    if (sim.mods.blast > 0) ballTint.set(R.colors.blast);
-    else if (piercing) ballTint.set(R.colors.pierce);
-    const sampleTrail = (trailClock += dt) >= 0.009;
+    const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
+    const sampleTrail = (trailClock += dt) >= FX.trailStep;
     if (sampleTrail) trailClock = 0;
+    const counts: Record<string, number> = {};
+    for (const k of BALL_KINDS) counts[k] = 0;
     let nb = 0;
     let nt = 0;
     for (const b of sim.balls) {
-      if (!b.alive) { trailFill[b.id] = 0; continue; }
+      if (!b.alive) { trailFill[b.id] = 0; squash[b.id] = flash[b.id] = 0; continue; }
+      const def = CONFIG.balls[b.kind];
       const x = wx(lerp(b.px, b.x, alpha));
       const z = wz(lerp(b.py, b.y, alpha));
-      dummy.position.set(x, b.r, z);
-      dummy.quaternion.identity();
-      const pulse = sim.mods.blast > 0 ? 1 + Math.sin(time * 18) * 0.12 : 1;
-      dummy.scale.setScalar(pulse);
+      const speed = Math.hypot(b.vx, b.vy);
+
+      // A REBOUND IS A CHANGE OF DIRECTION, whoever caused it. Reading it off
+      // the velocity catches walls, the paddle and bodies alike, and needs no
+      // ball id on the events — which 'hit' and 'kill' do not carry, since
+      // their id is the zombie's.
+      if (!b.attached && speed > 0) {
+        const dot = (b.vx * lastVx[b.id] + b.vy * lastVy[b.id]) / Math.max(1e-6, speed * Math.hypot(lastVx[b.id], lastVy[b.id]));
+        if (lastVx[b.id] !== 0 && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
+      }
+      lastVx[b.id] = b.vx;
+      lastVy[b.id] = b.vy;
+      squash[b.id] *= 1 - approach(FX.squashEase, dt);
+      flash[b.id] *= 1 - approach(FX.flashEase, dt);
+
+      // Along the direction of travel: longer the faster it goes, shorter the
+      // moment it lands a hit. Volume is preserved, so it thins as it
+      // stretches. The hit shape never changes — this is presentation.
+      const k = Math.min(1, speed / FX.stretchAt);
+      const long = Math.max(0.35, 1 + (FX.stretch - 1) * k - FX.squash * squash[b.id]);
+      const cross = 1 / Math.sqrt(long);
+      if (speed > 1e-4) travel.set(b.vx / speed, 0, -b.vy / speed);
+      else travel.set(1, 0, 0);
+      qAim.setFromUnitVectors(axisX, travel);
+      spin[b.id] = (spin[b.id] + def.spin * k * dt * Math.PI * 2) % (Math.PI * 2);
+      qSpin.setFromAxisAngle(travel, spin[b.id]);
+
+      dummy.position.set(x, CONFIG.ball.r, z);
+      dummy.quaternion.copy(qSpin).multiply(qAim);
+      dummy.scale.set(long, cross, cross);
       dummy.updateMatrix();
-      balls.setMatrixAt(nb, dummy.matrix);
-      balls.setColorAt(nb, ballTint);
-      dummy.position.y = 0.007;
+      const slot = counts[b.kind]++;
+      const mesh = ballMesh[b.kind];
+      mesh.core.setMatrixAt(slot, dummy.matrix);
+
+      // the glow: the variant's colour, pulled toward whatever state the ball
+      // is in, and flared by a fresh contact
+      glowTint.set(def.glow);
+      if (stateColor !== null) glowTint.lerp(color.set(stateColor), 0.75);
+      glowTint.multiplyScalar(1 + FX.flash * flash[b.id]);
+      dummy.quaternion.copy(faceCamera);
+      dummy.scale.setScalar(CONFIG.ball.r * def.halo);
+      dummy.updateMatrix();
+      mesh.glow.setMatrixAt(slot, dummy.matrix);
+      mesh.glow.setColorAt(slot, glowTint);
+
+      dummy.position.set(x, 0.007, z);
+      dummy.quaternion.identity();
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       shadows.setMatrixAt(nb, dummy.matrix);
@@ -148,27 +232,37 @@ export function createView(stage: Stage): View {
           trailZ[b.id * TRAIL + h] = z;
           if (trailFill[b.id] < TRAIL) trailFill[b.id]++;
         }
-        const fill = trailFill[b.id];
-        for (let k = 1; k < fill; k++) {
-          const idx = b.id * TRAIL + ((trailHead[b.id] - k + TRAIL) % TRAIL);
-          dummy.position.set(trailX[idx], b.r, trailZ[idx]);
-          dummy.scale.setScalar(1 - k / TRAIL);
+        // taper in BOTH size and brightness — a trail that only shrinks reads
+        // as a string of beads, one that only fades reads as a smear
+        const fill = Math.min(trailFill[b.id], def.trail);
+        for (let j = 1; j < fill; j++) {
+          const u = 1 - j / def.trail;
+          const idx = b.id * TRAIL + ((trailHead[b.id] - j + TRAIL) % TRAIL);
+          dummy.position.set(trailX[idx], CONFIG.ball.r, trailZ[idx]);
+          dummy.quaternion.copy(faceCamera);
+          // widest at the head, narrowing to a point — and never snapping to
+          // nothing, which is what made it read as three beads and a gap
+          dummy.scale.setScalar(CONFIG.ball.r * (0.4 + 1.1 * u));
           dummy.updateMatrix();
           trail.setMatrixAt(nt, dummy.matrix);
-          trail.setColorAt(nt, ballTint);
+          trail.setColorAt(nt, color.copy(glowTint).multiplyScalar(u * u));
           nt++;
         }
       } else {
         trailFill[b.id] = 0;
       }
     }
-    balls.count = nb;
+    for (const k of BALL_KINDS) {
+      const m = ballMesh[k];
+      m.core.count = m.glow.count = counts[k];
+      m.core.instanceMatrix.needsUpdate = true;
+      m.glow.instanceMatrix.needsUpdate = true;
+      if (m.glow.instanceColor) m.glow.instanceColor.needsUpdate = true;
+    }
     shadows.count = nb;
     trail.count = nt;
-    balls.instanceMatrix.needsUpdate = true;
     shadows.instanceMatrix.needsUpdate = true;
     trail.instanceMatrix.needsUpdate = true;
-    if (balls.instanceColor) balls.instanceColor.needsUpdate = true;
     if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
 
     // the horde: bodies are puppets; here only the floor marks. A body's ring
@@ -240,6 +334,14 @@ export function createView(stage: Stage): View {
 
   function reset(): void {
     trailFill.fill(0);
+    // …and every per-ball carry-over. A stale lastV reads as a direction
+    // change on the first frame of the next run, i.e. a rebound that never
+    // happened, complete with its squash and flare.
+    spin.fill(0);
+    squash.fill(0);
+    flash.fill(0);
+    lastVx.fill(0);
+    lastVy.fill(0);
     paddleFlash = 0;
     puppets.reset();
   }

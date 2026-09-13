@@ -24,7 +24,7 @@
 // first and the crowd is shoved aside around them. Runners arc in rather than
 // marching straight. And any body the ball nearly hits flinches away from it.
 
-import { CONFIG, type DropKind, type EncounterDef } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
@@ -78,6 +78,9 @@ export class Sim {
 
   rng = new Prng(0);
 
+  /** What `serve` hands the player. One variant today; an upgrade sets this. */
+  ballKind: BallKind = 'standard';
+
   readonly paddle = { x: CONFIG.arena.w / 2, px: CONFIG.arena.w / 2, y: CONFIG.paddle.y, w: CONFIG.paddle.w, h: CONFIG.paddle.h, vx: 0 };
   readonly balls: Ball[] = [];
   readonly zombies: Zombie[] = [];
@@ -116,7 +119,7 @@ export class Sim {
   constructor(seed: number, encounterIndex = 0) {
     this.seed = seed >>> 0;
     for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
-      this.balls.push({ id: i, alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r });
+      this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r });
     }
     let maxR = 0;
     for (const def of Object.values(CONFIG.zombies)) maxR = Math.max(maxR, def.r);
@@ -259,6 +262,7 @@ export class Sim {
   private serve(): void {
     const b = this.freeBall();
     if (!b) return;
+    b.kind = this.ballKind;
     b.alive = true;
     b.attached = true;
     b.vx = b.vy = 0;
@@ -906,7 +910,7 @@ export class Sim {
       return;
     }
     // the hit travels the way the ball was going: into the body
-    this.damage(z, 1, -nx, -ny);
+    this.damage(z, CONFIG.balls[b.kind].damage, -nx, -ny);
   }
 
   private damage(z: Zombie, amount: number, dx: number, dy: number): void {
@@ -1009,6 +1013,7 @@ export class Sim {
         const s = Math.sin(a);
         nb.alive = true;
         nb.attached = false;
+        nb.kind = src.kind; // a split is the same ball, twice
         nb.x = nb.px = src.x;
         nb.y = nb.py = src.y;
         nb.vx = src.vx * c - src.vy * s;

@@ -132,7 +132,8 @@ src/render/       Three.js: stage (camera/lights/arena), view (paddle, balls,
                   drops, floor marks), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings),
-                  instanced (the one way an InstancedMesh is set up)
+                  instanced (the one way an InstancedMesh is set up),
+                  glow (the soft sprite every glowing thing shares)
 src/input/        pointer/keyboard → SimInput
 src/app/          HUD, display niceties, error traps
 src/main.ts       boot + the accumulator loop
