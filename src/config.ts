@@ -145,7 +145,7 @@ export const CONFIG = {
      *  whole-formation beat, so the warning is now per body and legible. */
     commitAt: 2.2,
     commitWindup: 0.55,
-    commitSpeed: 2.1,
+    commitSpeed: 1.8,
   },
 
   paddle: {
@@ -181,26 +181,48 @@ export const CONFIG = {
 
   /** What a body does between decisions, shared by every type.
    *  Palettes are the rot palettes from the dead kit's zombie / tiny / tank
-   *  rows: sallow green over rotted cloth, rust-brown, charcoal. */
+   *  rows: sallow green over rotted cloth, rust-brown, charcoal.
+   *
+   *  PACE, 2026-09-13: the horde asked to be walked back — the board was
+   *  arriving faster than a player could clear it. `speed` is down 15 % on
+   *  every type (walker 0.8, runner 1.45, brute 0.52 before) and
+   *  `breach.commitSpeed` with it, which is the lever that actually buys time:
+   *  forward travel is the only thing that reaches the line.
+   *
+   *  `drift` and `orbit` came down only 10 % (walker 0.45/0.1, runner 1.3/1.0,
+   *  brute 0.22/0 before), and together, for two reasons. Sideways wander
+   *  costs the player no time, so it is not where the difficulty lives — but
+   *  it does decide how hard a body is to aim at, so a little off it helps.
+   *  And the pair has to move together: `orbit` is a lateral drive measured
+   *  against the `drift` cap, so cutting the cap alone would have let a
+   *  runner's arc saturate it and clamp its steering out entirely, turning
+   *  "arcs in" into "only arcs" — `test/horde.test.ts` catches exactly that.
+   *
+   *  A deeper cut was tried first (25 %) and failed two horde tests: at that
+   *  pace too few bodies reach their hold lines inside the test's window, so
+   *  the mass stops forming. That is the real ceiling on slowing the horde —
+   *  the hold bands are at fixed depths, so pace and the crowd are the same
+   *  dial. Going slower than this means bringing `holdNear/holdFar` down to
+   *  meet it. */
   zombies: {
     // The shambler. Slow, stops often, barely tracks — the horde's body.
     walker: {
-      r: 0.42, hp: 1, speed: 0.8, drift: 0.45, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
+      r: 0.42, hp: 1, speed: 0.68, drift: 0.4, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
       spread: 1.5, track: 0.12, paceVary: 0.18, stagger: 0.45, knock: 2.2, score: 50,
-      mass: 1, orbit: 0.1, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
+      mass: 1, orbit: 0.09, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
       height: 1.6, girth: 1, palette: [0x7c8a5a, 0x555045, 0x93a56f, 0x5a6247], eyes: 0xff2a2a,
     },
     // The runner. Rarely stops, cuts across lanes, and actually comes for you.
     runner: {
-      r: 0.32, hp: 1, speed: 1.45, drift: 1.3, idleFrac: 0.1, decideMin: 0.9, decideMax: 2.2,
+      r: 0.32, hp: 1, speed: 1.23, drift: 1.17, idleFrac: 0.1, decideMin: 0.9, decideMax: 2.2,
       spread: 2.6, track: 0.42, paceVary: 0.22, stagger: 0.3, knock: 3.0, score: 80,
       // light, and it comes in on a curve rather than straight down the alley
-      mass: 0.7, orbit: 1.0, orbitFlip: 0.55, holdNear: 4.0, holdFar: 7.0, pressChance: 0.55, holdSeconds: 5,
+      mass: 0.7, orbit: 0.9, orbitFlip: 0.55, holdNear: 4.0, holdFar: 7.0, pressChance: 0.55, holdSeconds: 5,
       height: 1.35, girth: 0.85, palette: [0x8b7355, 0x5d4738, 0xb8956a, 0x6b5344], eyes: 0xffb02a,
     },
     // The brute. Never stops, never swerves, and everything queues behind it.
     brute: {
-      r: 0.6, hp: 3, speed: 0.52, drift: 0.22, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
+      r: 0.6, hp: 3, speed: 0.44, drift: 0.2, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
       spread: 0.9, track: 0, paceVary: 0.1, stagger: 0.6, knock: 1.1, score: 200,
       // heavy, straight, and it goes to the front — the crowd parts around it
       mass: 3.4, orbit: 0, orbitFlip: 0, holdNear: 3.4, holdFar: 5.2, pressChance: 0.8, holdSeconds: 3,

@@ -69,9 +69,24 @@ live body is never below the line or in the thumb's band, every breach is
 preceded by its own telegraph, and every body that holds gives up holding
 inside its own clock.
 
-Measured pacing, no input at all: Shamblers resolves at 68 s, Runners at
-47 s, Brutes at 42 s. The autopilot clears them in 31 / 31 / 39 s, losing a
-life only on the last.
+**Pace, walked back 15 % (2026-09-13).** The horde covered ground faster than
+a player could clear it, so `speed` came down 15 % on every type and
+`breach.commitSpeed` with it — forward travel is the only thing that reaches
+the line, so it is the only dial that really buys time. `drift` and `orbit`
+came down 10 %, together, because sideways wander costs no time but does
+decide how hard a body is to aim at. The type ratios are untouched: a runner
+is still most of twice a walker, a brute still the slowest thing on the board.
+
+A 25 % cut was tried first and broke the crowd — at that pace too few bodies
+reach their hold lines before the board resolves, and `test/horde.test.ts`
+caught it. That is the ceiling on this dial: the hold bands sit at fixed
+depths, so pace and whether a mass forms at all are the same number. Slower
+than this means bringing `holdNear`/`holdFar` down to meet it.
+
+Measured pacing at seed 7, after the change (before, in brackets): no input at
+all, Shamblers resolves at 67 s (68), Runners at 56 s (47), Brutes at 46 s
+(42). The autopilot clears them in 34 / 34 / 44 s (31 / 31 / 39) and now loses
+no life on any board, where it used to lose one on the last.
 
 ## What "fun" means for the first run (testable)
 
