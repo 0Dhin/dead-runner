@@ -23,6 +23,11 @@ const params = new URLSearchParams(location.search);
 const startEncounter = Math.min(CONFIG.run.encounters.length - 1, Math.max(0, Number(params.get('enc') ?? 0) || 0));
 const seedParam = params.get('seed');
 let auto = params.has('auto');
+// `?hold=1` boots with the frame loop's clock already frozen, so a harness can
+// take control before a single tick has run. Without it `__dead.hold(true)`
+// races the RAF loop: under load the game steps a few ticks first, and two
+// runs of the same (seed, tick) case are then not the same picture.
+let hold = params.has('hold');
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
@@ -104,7 +109,6 @@ const pulse = (): number => sim.threat;
 // ── loop ────────────────────────────────────────────────────────────────
 const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
 let last = performance.now();
-let hold = false;
 
 function frame(now: number): void {
   let dt = (now - last) / 1000;

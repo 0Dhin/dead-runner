@@ -48,11 +48,14 @@ const s = (sec) => Math.round(sec * HZ);
  * and the sprawl drove an arm straight through the ground.
  */
 const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright, hz]) => {
-  const LIVE = 32, dt = 1 / hz;
+  const dt = 1 / hz;
   let boxes = null;
   __dead.scene.traverse((o) => { if (o.isInstancedMesh && (!boxes || o.count > boxes.count)) boxes = o; });
   if (!boxes) return ['no body mesh in the scene'];
-  // bones per body, derived — never hardcode it, it is 27 and reads like 31
+  // Both derived, never written down: the mesh holds one block per live slot
+  // then one per corpse slot, and a wrong count here reads straight across
+  // body boundaries and reports nonsense rather than failing.
+  const LIVE = __dead.sim.zombies.length;
   const N = boxes.count / (LIVE + __dead.sim.corpses.length);
   if (!Number.isInteger(N)) return [`body mesh is ${boxes.count} instances, not a whole number of bodies`];
   const a = boxes.instanceMatrix.array;
@@ -169,9 +172,11 @@ async function main() {
       const errors = [];
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(String(e)));
-      await page.goto(`${server.url}/?${c.q}`);
+      // `hold=1` freezes the clock from boot, so the case starts at tick 0 no
+      // matter how loaded the machine is. Calling __dead.hold(true) after the
+      // page is live raced the frame loop and cost a handful of ticks.
+      await page.goto(`${server.url}/?${c.q}&hold=1`);
       await page.waitForFunction(() => window.__dead !== undefined, null, { timeout: 20_000 });
-      await page.evaluate(() => __dead.hold(true));
       await page.waitForTimeout(150);
       await c.run(page);
       await page.waitForTimeout(80);
