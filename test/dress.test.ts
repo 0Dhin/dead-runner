@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
-import { casters, createCasters, createDressing, dress, shadowAt, type Shadow } from '../src/render/set/dress.ts';
+import { GLOW_FIRE, casters, createCasters, createDressing, dress, shadowAt, type Shadow } from '../src/render/set/dress.ts';
 import { PROPS } from '../src/render/set/props.ts';
 
 const W = CONFIG.arena.w;
@@ -154,13 +154,37 @@ describe('the set', () => {
     const d = createDressing();
     dress(CONFIG.scenes.street, 101, d);
     const granted = new Set<number>();
+    let lensed = 0;
     for (let g = 0; g < d.gn; g++) {
       if (d.glight[g] >= 0) granted.add(d.glight[g]);
-      expect(d.glens[g]).toBeGreaterThanOrEqual(0);
+      // a lamp has a lens to dim along with its pool; a fire off the end of
+      // the street has no fitting at all, and says so with −1
+      if (d.glens[g] < 0) continue;
+      lensed++;
       expect(d.glens[g]).toBeLessThan(d.nLit);
       expect(d.glensColor[g]).toBeGreaterThan(0);
     }
     expect(granted.size).toBe(CONFIG.pools.lights);
+    expect(lensed).toBeGreaterThanOrEqual(granted.size);
+  });
+
+  it('the backlight is light you see, not light that lights', () => {
+    const scene = CONFIG.scenes.street;
+    const b = scene.backlight;
+    expect(b, 'the street has one').not.toBeNull();
+    const d = createDressing();
+    dress(scene, 101, d);
+    let found = 0;
+    for (let g = 0; g < d.gn; g++) {
+      if (d.gmode[g] !== GLOW_FIRE) continue;
+      found++;
+      // no real light and no lens, so it neither lights a body nor casts
+      expect(d.glight[g]).toBe(-1);
+      expect(d.glens[g]).toBe(-1);
+      // and it burns past the top of what the camera can see
+      expect(d.gy[g]).toBeGreaterThan(CONFIG.arena.h + CONFIG.render.lead);
+    }
+    expect(found).toBe(1);
   });
 
   it('flat props stay under the ball shadow, and line pieces have a span', () => {

@@ -56,6 +56,9 @@ html, body {
   padding: calc(10px + var(--sat)) calc(14px + var(--sar)) 0 calc(14px + var(--sal));
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+  /* the corridor behind this can be lit now (a scene's backlight), so the
+     HUD carries its own contrast rather than relying on the set being black */
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 .hud__col { display: flex; flex-direction: column; gap: 2px; }
 .hud__col--centre { align-items: center; text-align: center; }

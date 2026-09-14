@@ -16,12 +16,12 @@ import {
 import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
 import { Prng } from '../../sim/prng.ts';
 import { makeCelMaterial, setCelShade } from '../cel.ts';
-import { glowTexture } from '../glow.ts';
+import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
 import { fadeByInstance } from '../shadow.ts';
 import { LAYER, type Stage } from '../stage.ts';
 import {
-  FAR, GLOW_FLICKER, GLOW_STEADY, NEAR, type Casters, casters, createCasters, createDressing, dress,
+  FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, type Casters, casters, createCasters, createDressing, dress,
 } from './dress.ts';
 import { GRAIN_MEAN, grainTexture } from './ground.ts';
 
@@ -57,6 +57,14 @@ function stutter(t: number, phase: number): number {
 
 /** a dead signal's flash: on for a beat, off for longer */
 const blink = (t: number): number => ((t % S.blinkPeriod) < S.blinkPeriod * S.blinkDuty ? 1 : 0);
+
+/** A fire: a slow wander rather than a lamp's dropouts, never out. Three
+ *  sines are the SHAPE, the way the cel ramp's bands are — only how far it
+ *  wanders is a number anyone should be turning. */
+function fire(t: number, phase: number): number {
+  const w = (Math.sin(t * 2.1 + phase) + 0.6 * Math.sin(t * 5.3 + phase * 1.7) + 0.35 * Math.sin(t * 11.7 + phase * 0.6)) / 1.95;
+  return 1 - S.fireDepth * (0.5 - 0.5 * w);
+}
 
 export function createScenery(stage: Stage): Scenery {
   const { scene, wx, wz } = stage;
@@ -113,7 +121,13 @@ export function createScenery(stage: Stage): Scenery {
   // the top of the frame.
   const pools = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
   pools.renderOrder = LAYER.pool;
-  decals.count = pools.count = 0;
+  // …and a HALO in the air at the source itself. A pool on its own reads as a
+  // painted patch of road; what says "this thing is emitting" is light around
+  // the thing. The camera never rotates, so facing it is one quaternion.
+  const halos = instanced(scene, glowQuad(), new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
+  halos.renderOrder = LAYER.pool;
+  const faceCamera = stage.camera.quaternion.clone();
+  decals.count = pools.count = halos.count = 0;
 
   // ── the real lights: a fixed few, handed out by the dresser ───────────
   const lights: PointLight[] = [];
@@ -254,6 +268,13 @@ export function createScenery(stage: Stage): Scenery {
       dummy.updateMatrix();
       pools.setMatrixAt(g, dummy.matrix);
       pools.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.poolGain));
+      dummy.position.set(wx(D.gx[g]), D.gh[g], wz(D.gy[g]));
+      dummy.quaternion.copy(faceCamera);
+      dummy.scale.setScalar(D.ghalo[g]);
+      dummy.updateMatrix();
+      halos.setMatrixAt(g, dummy.matrix);
+      halos.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.haloGain));
+      dummy.quaternion.identity();
       glowPhase[g] = g * 37.1;
       const li = D.glight[g];
       if (li >= 0) {
@@ -263,9 +284,10 @@ export function createScenery(stage: Stage): Scenery {
         lights[li].intensity = sc.lamp.intensity;
       }
     }
-    pools.count = D.gn;
-    pools.instanceMatrix.needsUpdate = true;
+    pools.count = halos.count = D.gn;
+    pools.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
 
     // the light of the place
     stage.aimKey(sc.key.color, sc.key.intensity, sc.key.elevation, sc.key.azimuth);
@@ -344,8 +366,11 @@ export function createScenery(stage: Stage): Scenery {
       // a steady lamp is written once by show(); so is every lamp when the
       // player has asked for less motion, and both are then left alone
       if (mode === GLOW_STEADY || reduceMotion) continue;
-      const k = mode === GLOW_FLICKER ? stutter(time, glowPhase[g]) : blink(time + glowPhase[g] * 0.01);
+      const k = mode === GLOW_FLICKER ? stutter(time, glowPhase[g])
+        : mode === GLOW_FIRE ? fire(time, glowPhase[g])
+          : blink(time + glowPhase[g] * 0.01);
       pools.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.poolGain * k));
+      halos.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.haloGain * k));
       const li = D.glight[g];
       if (li >= 0) lights[li].intensity = lampIntensity * k;
       const lens = D.glens[g];
@@ -355,6 +380,7 @@ export function createScenery(stage: Stage): Scenery {
       }
     }
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
     if (touchedLit && lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
     // litter: carried up the street, swaying about its line, now and then

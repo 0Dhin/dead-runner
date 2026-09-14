@@ -34,6 +34,7 @@ export const FAR = CONFIG.arena.h + CONFIG.render.corridor;
 export const GLOW_STEADY = 0;
 export const GLOW_BLINK = 1;
 export const GLOW_FLICKER = 2;
+export const GLOW_FIRE = 3;
 
 // ── shadows ──────────────────────────────────────────────────────────────
 // One model, two users: the dresser bakes the props' shadows once when a
@@ -169,6 +170,8 @@ export interface Dressing {
   gpx: Float32Array;
   gpy: Float32Array;
   gr: Float32Array;
+  /** …and how far the halo at the source reaches (0: none) */
+  ghalo: Float32Array;
   gcolor: Uint32Array;
   gmode: Uint8Array;
   glight: Int8Array;
@@ -189,7 +192,7 @@ export function createDressing(): Dressing {
     color: new Uint32Array(nb), lit: new Uint8Array(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
-    gr: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
+    gr: f(POOLS.practicals), ghalo: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
     glens: new Int16Array(POOLS.practicals), glensColor: new Uint32Array(POOLS.practicals),
     fxSeed: 0,
   };
@@ -284,6 +287,29 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, yaw: 
   out.lit[i] = lit ? 1 : 0;
 }
 
+/** Record a light: where it is, where it lands, how it behaves. The one
+ *  place a glow enters a dressing, so a prop's and the backlight's are the
+ *  same kind of thing downstream. */
+function pushGlow(
+  out: Dressing, x: number, y: number, h: number, px: number, py: number,
+  radius: number, halo: number, color: number, mode: number, light: boolean, lens: number, lensColor: number,
+): void {
+  if (out.gn >= POOLS.practicals) throw new Error(`scene '${sceneName}' needs more than ${POOLS.practicals} light pools (pools.practicals)`);
+  const i = out.gn++;
+  out.gx[i] = x;
+  out.gy[i] = y;
+  out.gh[i] = h;
+  out.gpx[i] = px;
+  out.gpy[i] = py;
+  out.gr[i] = radius;
+  out.ghalo[i] = halo;
+  out.gcolor[i] = color;
+  out.gmode[i] = mode;
+  out.glight[i] = light && lightsUsed < POOLS.lights ? lightsUsed++ : -1;
+  out.glens[i] = lens;
+  out.glensColor[i] = lensColor;
+}
+
 function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, sz: number, angle: number, alpha: number): void {
   if (out.dn >= POOLS.decals) throw new Error(`scene '${sceneName}' needs more than ${POOLS.decals} ground decals (pools.decals)`);
   const k = out.dn++;
@@ -339,20 +365,14 @@ function put(
     top = Math.max(top, b.at[1] + b.size[1] / 2);
   }
   if (def.glow) {
-    if (out.gn >= POOLS.practicals) throw new Error(`scene '${sceneName}' needs more than ${POOLS.practicals} light pools (pools.practicals)`);
     const g = def.glow;
-    const i = out.gn++;
-    out.gx[i] = x + g.at[0] * c + g.at[2] * s;
-    out.gy[i] = y + g.at[0] * s - g.at[2] * c;
-    out.gh[i] = h + g.at[1];
-    out.gpx[i] = x + g.pool[0] * c + g.pool[2] * s;
-    out.gpy[i] = y + g.pool[0] * s - g.pool[2] * c;
-    out.gr[i] = g.poolRadius;
-    out.gcolor[i] = g.color;
-    out.gmode[i] = flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY;
-    out.glight[i] = light && lightsUsed < POOLS.lights ? lightsUsed++ : -1;
-    out.glens[i] = out.nLit > litBefore ? litBefore : -1;
-    out.glensColor[i] = lensColor;
+    pushGlow(
+      out, x + g.at[0] * c + g.at[2] * s, y + g.at[0] * s - g.at[2] * c, h + g.at[1],
+      x + g.pool[0] * c + g.pool[2] * s, y + g.pool[0] * s - g.pool[2] * c,
+      g.poolRadius, g.haloRadius, g.color,
+      flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
+      light, out.nLit > litBefore ? litBefore : -1, lensColor,
+    );
   }
   // a marking has no footprint and casts no shadow; nor does a roof prop,
   // which is not on the ground the camera can see under
@@ -526,6 +546,13 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
         break;
     }
   }
+  // Something burning past the end of the street, if the scene has one. It
+  // gets no REAL light and casts nothing: the fog already has the bodies up
+  // there at black, so what it buys is the silhouette, not the lighting, and
+  // the lamp at the top of the corridor is the warm source that close.
+  const b = scene.backlight;
+  if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.y, b.radius, b.halo, b.color, GLOW_FIRE, false, -1, 0);
+
   // Now that every lamp is up, throw the shadow of everything standing. The
   // props never move and neither do the lamps, so this is the whole cost of
   // them: computed once a board, drawn as decals thereafter.

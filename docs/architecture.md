@@ -202,6 +202,33 @@ Two traps, both of which cost a debugging session:
 Markings and roof clutter throw nothing: neither stands on ground the camera
 can see under.
 
+**A light is two things, always** — a POOL where it lands on the ground and a
+HALO in the air at the source. A pool on its own reads as a painted patch of
+road; what says "this is emitting" is light around the thing. Both come from
+one `PropGlow` row and both take the same brightness factor, so a lamp's
+stutter dims its pool, its halo and its lens together.
+
+**The backlight** (`scenes[].backlight`) is the compositional one: something
+burning up the street, past where the camera can see. It is never drawn, only
+its light — a wide spill on the road at the top of the corridor and a glow in
+the air over it, on a slow fire wander rather than a lamp's dropouts. It gets
+no real light and casts nothing, and that is the point rather than a saving:
+the fog already has bodies at black up there, so what it buys is the
+SILHOUETTE. The horde walks out of a glow instead of out of nothing.
+
+Two things it taught, both tuning rather than code. It has to sit well past
+the top of the frame so only the SKIRT of its falloff is ever on screen —
+centred nearer, it blows the top of the picture out into a sunset. And its
+colour has to be DEEPER than the lamps in front of it: a distant fire that
+out-burns the streetlights between you and it reads as the sky, not as a
+fire. Both were got wrong first.
+
+The three effects deliberately not taken, for the record: lightning (implies
+a storm, and rain we do not have), a sweeping searchlight (a large narrative
+addition that drags light across the whole board and fights readability), and
+red or blue emergency strobes — red is a LEARNED language here, the breach
+line and the commit telegraph, and a second red would poison it.
+
 **The horde is lit by the place, not repainted for it.** `scenes[].bodies`
 is one row — a light colour and a gain — that `Puppets.show` folds into the
 rot palettes from `CONFIG.zombies`, which never change. The tint MULTIPLIES,

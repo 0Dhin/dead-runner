@@ -213,6 +213,14 @@ export interface SceneDef {
   /** low ground mist drifting through a stretch of the lane, lit by whatever
    *  colour the place's lamps are */
   haze: { count: number; color: number; size: [number, number]; from: number; to: number } | null;
+  /** THE BACKLIGHT — something burning up the street, past where the camera
+   *  can see. Never drawn, only its light: a spill on the road at the top of
+   *  the corridor and a glow in the air over it. The fog is already taking
+   *  bodies to black up there, so what this buys is the SILHOUETTE — the
+   *  horde walks out of a glow instead of out of nothing. It is a row here
+   *  and not a prop because nothing may stand in the corridor, and because
+   *  the point is that you never see what is burning. */
+  backlight: { y: number; height: number; color: number; radius: number; halo: number } | null;
   /** HOW THE HORDE READS HERE. The rot palettes in `zombies` are the horde's
    *  identity and never change — a place only declares the LIGHT it stands
    *  them in. One row per scene rather than a re-authored palette per scene,
@@ -532,6 +540,13 @@ export const CONFIG = {
       stains: { count: 14, size: [1.0, 2.4], opacity: 0.55 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
       haze: { count: 4, color: 0x6a5238, size: [4, 7], from: 14, to: 27 },
+      // Something is burning further up Halloway Street. It is never on
+      // screen — it sits past the fog, and all it does is put a glow behind
+      // the horde as it walks in.
+      // Far enough past the top of the frame (22.7) that only the SKIRT of
+      // it is ever on screen: a warm wash the horde walks out of, not a
+      // sunset. Centred any nearer and it blows the top of the picture out.
+      backlight: { y: 27, height: 1.8, color: 0x8f3f14, radius: 11, halo: 6 },
       // moonlight: a cool light on the rot palettes, and a lift so the horde
       // is not the darkest thing on a street full of lamps
       bodies: { tint: 0xdde5f7, gain: 1.15 },
@@ -567,6 +582,9 @@ export const CONFIG = {
     poolGain: 0.5,
     /** …and the ground mist, which has to stay under the bodies that walk in it */
     hazeGain: 0.16,
+    /** …and the halo in the air at a light's own source. Lower than the pool:
+     *  it is over the set rather than on it, and it is what would bloom. */
+    haloGain: 0.34,
     /** what a lamp's lens shows while its light is out: a dead bulb, not a hole */
     lensOff: 0.08,
     /** THE CAST SHADOW every standing thing throws — the props' baked once
@@ -599,6 +617,10 @@ export const CONFIG = {
     /** a dead signal's flash: this period, on for this fraction of it */
     blinkPeriod: 1.4,
     blinkDuty: 0.4,
+    /** …and how far a fire wanders below full. The SHAPE of the wander is
+     *  three sines in `scenery.ts`, the way the cel ramp's band shape is
+     *  fixed and only its floor is a scene's to move. */
+    fireDepth: 0.26,
   },
 
   /** Fixed pool sizes. They are here rather than in sim.ts because the
