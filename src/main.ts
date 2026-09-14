@@ -62,8 +62,7 @@ function freshSeed(): number {
 /** dress the board the sim is on — the place, and the light the horde stands
  *  in — and name it if we have arrived somewhere new */
 function setScene(): void {
-  scenery.show(sim.encounter);
-  view.show(sim.encounter);
+  view.show(sim.encounter, scenery.show(sim.encounter));
   if (sim.encounter.scene !== announced) {
     announced = sim.encounter.scene;
     hud.place(CONFIG.scenes[announced].name);
@@ -170,8 +169,7 @@ stage.renderer.setAnimationLoop(frame);
 
 // ── start ───────────────────────────────────────────────────────────────
 // the title sits over the first board's street, so it is dressed before Play
-scenery.show(sim.encounter);
-view.show(sim.encounter);
+view.show(sim.encounter, scenery.show(sim.encounter));
 if (params.has('play')) newRun();
 else hud.show('title', sim);
 

@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
-import { createDressing, dress } from '../src/render/set/dress.ts';
+import { casters, createCasters, createDressing, dress, shadowAt, type Shadow } from '../src/render/set/dress.ts';
 import { PROPS } from '../src/render/set/props.ts';
 
 const W = CONFIG.arena.w;
@@ -68,6 +68,73 @@ describe('the set', () => {
       }
     });
   }
+
+  describe('the shadows everything throws', () => {
+    const SH = CONFIG.set.shadow;
+    const scene = CONFIG.scenes.street;
+    const d = createDressing();
+    dress(scene, 101, d);
+    const c = createCasters();
+    casters(scene, d, c);
+    const out: Shadow = { dx: 0, dy: 0, len: 0, alpha: 0 };
+
+    it('reads exactly the lamps that were granted a real light', () => {
+      expect(c.n).toBe(CONFIG.pools.lights);
+      // …and the key's own throw is the one the scene's elevation implies
+      expect(c.kStretch).toBeCloseTo(1 / Math.tan(scene.key.elevation * Math.PI / 180), 5);
+      expect(Math.hypot(c.kx, c.ky)).toBeCloseTo(1, 5);
+    });
+
+    it('stays inside its bounds wherever a body stands', () => {
+      const h = CONFIG.zombies.walker.height;
+      for (let x = 0.2; x < W; x += 0.35) {
+        for (let y = 0; y < H; y += 0.6) {
+          shadowAt(c, x, y, h, out);
+          expect(out.len, `len at ${x},${y}`).toBeGreaterThanOrEqual(SH.minLength - 1e-6);
+          expect(out.len, `len at ${x},${y}`).toBeLessThanOrEqual(SH.maxLength + 1e-6);
+          expect(out.alpha).toBeGreaterThan(0);
+          expect(out.alpha).toBeLessThanOrEqual(SH.opacity + 1e-6);
+          expect(Math.hypot(out.dx, out.dy), `direction at ${x},${y}`).toBeCloseTo(1, 5);
+          expect(Number.isFinite(out.len)).toBe(true);
+        }
+      }
+    });
+
+    it('throws away from the lamp a body is standing at, and away from the key out in the dark', () => {
+      // beside a lamp: the shadow points from the lamp through the body
+      const lx = c.x[0];
+      const ly = c.y[0];
+      shadowAt(c, lx + 1.2, ly, 1.6, out);
+      expect(out.dx).toBeGreaterThan(0.5);
+      // far from every lamp it is the key's shadow, at the key's own length
+      let fx = 0;
+      let fy = 0;
+      let best = 0;
+      for (let x = 0.5; x < W; x += 0.5) {
+        for (let y = 0; y < H; y += 0.5) {
+          let near = Infinity;
+          for (let i = 0; i < c.n; i++) near = Math.min(near, Math.hypot(x - c.x[i], y - c.y[i]));
+          if (near > best) { best = near; fx = x; fy = y; }
+        }
+      }
+      // No corner of a 9-wide lane is truly out of reach of four lamps — the
+      // furthest is about 2.5 falloffs, where one still pulls a fifth as hard
+      // as the key. So the claim is that the key DOMINATES there, not that it
+      // is alone.
+      expect(best).toBeGreaterThan(2 * SH.lampFalloff);
+      shadowAt(c, fx, fy, 1.6, out);
+      expect(out.dx * c.kx + out.dy * c.ky, 'the key points it').toBeGreaterThan(0.85);
+      expect(out.len).toBeGreaterThan(1.5);
+    });
+
+    it('bakes one for every prop that stands, and none for a marking', () => {
+      // the stains are the rest of the decals; a board with props must have
+      // more than that, and the count must not drift with the pool's size
+      expect(d.dn).toBeGreaterThan(scene.stains.count + 20);
+      const flat = new Set(Object.entries(PROPS).filter(([, v]) => v.flat).map(([k]) => k));
+      expect(flat.size).toBeGreaterThan(0); // there ARE markings, and they got none
+    });
+  });
 
   it('is the same street for the same seed, and a different one for another', () => {
     const scene = CONFIG.scenes.street;

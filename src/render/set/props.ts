@@ -211,7 +211,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.32, 0.12, 0.28], [0.55, 4.28, 0], IRON_LIT),
       box([0.24, 0.05, 0.2], [0.55, 4.2, 0], { lit: 0xffc37a }),
     ],
-    glow: { at: [0.55, 4.18, 0], pool: [1.6, 0, 0], poolRadius: 2.2, color: 0xffa14a, mode: 'steady' },
+    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.1, color: 0xffa14a, mode: 'steady' },
   },
   // A dead traffic signal on the corner, stuck on flashing amber, lenses
   // toward the camera — the one light at the top of the corridor.
@@ -226,7 +226,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.18, 0.18, 0.05], [0.62, 3.35, 0.16], { lit: 0xffa030 }),
       box([0.18, 0.18, 0.05], [0.62, 3.08, 0.16], 0x0f2618),
     ],
-    glow: { at: [0.62, 3.3, 0.2], pool: [1.5, 0, 0.3], poolRadius: 1.8, color: 0xff9a2a, mode: 'blink' },
+    glow: { at: [0.62, 3.3, 0.2], pool: [1.7, 0, 0.3], poolRadius: 2.4, color: 0xff9a2a, mode: 'blink' },
   },
 
   // ── pavement furniture ────────────────────────────────────────────────

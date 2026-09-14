@@ -15,6 +15,18 @@ import {
 } from 'three';
 import { CONFIG } from '../config.ts';
 
+const DEG = Math.PI / 180;
+
+/**
+ * WHAT SITS OVER WHAT on the ground. Everything down there is a transparent
+ * quad a few millimetres above the road, so three's depth sort has nothing
+ * useful to go on — and the order is not cosmetic. A light pool is ADDITIVE,
+ * so a shadow drawn under one cannot cut it, and a shadow that cannot cut the
+ * light is invisible exactly where there was light to lose. Shadows therefore
+ * go over the pools, and the game's own marks over everything.
+ */
+export const LAYER = { pool: 1, shadow: 2, haze: 3, furniture: 4 };
+
 const R = CONFIG.render;
 const W = CONFIG.arena.w;
 /** the ball's ceiling, and the near end of the entry corridor */
@@ -26,9 +38,11 @@ export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: OrthographicCamera;
-  /** the key and the fill — a scene sets their colour and strength */
-  key: DirectionalLight;
+  /** the fill — a scene sets its colours and strength */
   fill: HemisphereLight;
+  /** …and the key, which a scene also AIMS: elevation above the horizon and
+   *  azimuth around it, in degrees. Low is what makes the long shadows. */
+  aimKey(color: number, intensity: number, elevation: number, azimuth: number): void;
   /** what the corridor fades into: fog, background and clear colour together */
   atmosphere(color: number): void;
   resize(): void;
@@ -67,10 +81,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   camera.position.copy(basePos);
   camera.lookAt(target);
 
-  // ── lights: one warm key from the front-left, one cool fill, one red
-  //    lamp on the breach line. Two contrasting lights on a black stage. ──
+  // ── lights: the key (a scene says what colour and from where), a fill,
+  //    and one red lamp on the breach line. ──
   const key = new DirectionalLight(0xffe6c8, 2.4);
-  key.position.set(-9, 16, 12);
   scene.add(key, key.target);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
   scene.add(fill);
@@ -89,6 +102,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   );
   sill.rotation.x = -Math.PI / 2;
   sill.position.set(0, 0.006, H / 2 - H);
+  sill.renderOrder = LAYER.furniture;
   scene.add(sill);
 
   // the control band: the thumb's territory, faintly lit. Faint — on a real
@@ -99,6 +113,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   );
   band.rotation.x = -Math.PI / 2;
   band.position.set(0, 0.006, H / 2 - CONFIG.band.top / 2);
+  band.renderOrder = LAYER.furniture;
   scene.add(band);
 
   // the breach line
@@ -113,6 +128,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   );
   breachGlow.rotation.x = -Math.PI / 2;
   breachGlow.position.set(0, 0.005, H / 2 - CONFIG.breach.y + 0.25);
+  breachGlow.renderOrder = LAYER.furniture;
   scene.add(breachGlow);
 
   // ── fit ───────────────────────────────────────────────────────────────
@@ -178,8 +194,18 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     renderer,
     scene,
     camera,
-    key,
     fill,
+    aimKey(color, intensity, elevation, azimuth) {
+      key.color.set(color);
+      key.intensity = intensity;
+      const el = elevation * DEG;
+      const az = azimuth * DEG;
+      // the horizontal direction from the scene TOWARD the light; a
+      // directional light only has a direction, so the distance is arbitrary
+      const D = 40;
+      const flat = D * Math.cos(el);
+      key.position.set(Math.sin(az) * flat, D * Math.sin(el), -Math.cos(az) * flat);
+    },
     atmosphere(c) {
       // the scene background is what is actually drawn behind everything, so
       // there is no clear colour to keep in step with it

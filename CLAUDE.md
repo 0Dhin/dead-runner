@@ -64,6 +64,11 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   not geometry. The horde is LIT by a scene (`scenes[].bodies`, a normalised
   light multiplied into the one set of rot palettes), never repainted for
   one.
+- **A shadow is a stretched sprite, not a shadow map** — one piece of maths
+  (`shadowAt`), baked for the props at dress time and re-aimed for the horde
+  each frame. Every caster pulls at once so nothing snaps. Ground order is
+  load-bearing (`LAYER` in `stage.ts`): light pools are additive, so a shadow
+  under one cannot cut it.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 

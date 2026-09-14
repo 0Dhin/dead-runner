@@ -19,8 +19,9 @@ commit to the breach line individually. Three boards, the full loop (launch / re
 keyboard, pause, result screens, and a headless simulation with a test suite.
 The boards are set on **Halloway Street** — a moonlit road walled in by a
 barricade of concrete, sandbags and abandoned cars, sodium lamps overhead, a
-dead signal blinking at the far corner, litter on the wind, and a different
-dressing of the same street per board — the first row of a scene table that a
+dead signal blinking at the far corner, litter on the wind, long shadows
+raking down the road from a low moon and swinging as the horde walks under
+each lamp, and a different dressing of the same street per board — the first row of a scene table that a
 park and a car park will join. See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
 
 ## Play

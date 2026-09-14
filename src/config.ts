@@ -189,12 +189,23 @@ export interface SceneDef {
     roadGrain: GrainDef;
     pavementGrain: GrainDef;
   };
-  /** the key light, the sky/ground fill, and what the corridor fades into */
-  key: { color: number; intensity: number };
+  /** THE KEY. `elevation` is degrees above the horizon and is what makes the
+   *  shadows: low is long and raking, high is short and flat. `azimuth` is
+   *  degrees around, 0 being straight down the arena from beyond the horde,
+   *  90 from the right — so a low azimuth backlights the horde and throws
+   *  their shadows toward the player. */
+  key: { color: number; intensity: number; elevation: number; azimuth: number };
   fill: { sky: number; ground: number; intensity: number };
   fog: number;
-  /** the real point lights the dresser may hand out (`repeat.lights`, `place.light`) */
+  /** the real point lights the dresser may hand out (`repeat.lights`,
+   *  `place.light`). These are also the only lamps that throw a shadow: a
+   *  pool without a light behind it is painted light, and painted light
+   *  casts nothing. */
   lamp: { color: number; intensity: number; distance: number };
+  /** The cel ramp's shade floor HERE (see `render/cel.ts`). 0.45 is the soft
+   *  read the kit was drawn with — shadows as colour; down near 0.25 the
+   *  terminator hardens and the place turns eerie. */
+  shade: number;
   /** soft dark blotches on the ground: how many, and their size range */
   stains: { count: number; size: [number, number]; opacity: number };
   /** the one thing that moves: scraps skittering up the lane on the wind */
@@ -495,7 +506,7 @@ export const CONFIG = {
     street: {
       name: 'Halloway Street',
       ground: {
-        road: 0x1b1c22,
+        road: 0x2c2e37,
         pavement: 0x2a2b30,
         gutter: 1.1,
         pavementWidth: 3.5,
@@ -507,16 +518,23 @@ export const CONFIG = {
       // and every warm thing in it is a lamp. The first cut lit key and lamps
       // both sodium and the picture was brown mush — one cold, one warm is
       // the rule, and bodies walking through the pools is the payoff.
-      key: { color: 0xb8c4ee, intensity: 2.0 },
-      fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.9 },
+      //
+      // The moon sits LOW (24°) and up the arena, a little to the left: the
+      // horde is rim-lit as it comes on, and everything standing rakes a
+      // shadow down the street toward the player. A body's shadow therefore
+      // arrives out of the fog before the body does, which is the eerie read
+      // and a fair telegraph at the same time.
+      key: { color: 0xb8c4ee, intensity: 3.7, elevation: 24, azimuth: 335 },
+      fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
       fog: 0x07080d,
       lamp: { color: 0xffa040, intensity: 26, distance: 10 },
+      shade: 0.3,
       stains: { count: 14, size: [1.0, 2.4], opacity: 0.55 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
       haze: { count: 4, color: 0x6a5238, size: [4, 7], from: 14, to: 27 },
       // moonlight: a cool light on the rot palettes, and a lift so the horde
       // is not the darkest thing on a street full of lamps
-      bodies: { tint: 0xdde5f7, gain: 1.3 },
+      bodies: { tint: 0xdde5f7, gain: 1.15 },
       dress: [
         // the pavement's edge, laid stone by stone so the kerb has joints
         { rule: 'repeat', kind: 'kerb', x: -0.85, every: 1 },
@@ -551,13 +569,28 @@ export const CONFIG = {
     hazeGain: 0.16,
     /** what a lamp's lens shows while its light is out: a dead bulb, not a hole */
     lensOff: 0.08,
-    /** How far a contact shadow is thrown, as a fraction of the prop's height.
-     *  The key sits front-left, so everything leans its shadow to +x and up
-     *  the arena. Without one a prop is pasted on the road rather than on it. */
-    shadowDx: 0.12,
-    shadowDy: 0.1,
-    /** …and how much wider than the footprint the shadow spreads */
-    shadowSpread: 0.18,
+    /** THE CAST SHADOW every standing thing throws — the props' baked once
+     *  by the dresser, the horde's re-aimed every frame, both from the one
+     *  piece of maths in `shadowAt`. Without one a thing is pasted on the
+     *  road rather than standing on it; with a low key they are most of what
+     *  makes the place eerie. */
+    shadow: {
+      /** how dark one is where it meets its caster */
+      opacity: 0.8,
+      /** The key's share of a shadow against the lamps'. Under 1, so a body
+       *  out in the moonlight throws a fainter shadow than one under a lamp,
+       *  and walking into a pool of light deepens its own shadow. */
+      keyWeight: 0.55,
+      /** distance at which a lamp's pull on a shadow is half — the dial that
+       *  decides how far from a lamp a body's shadow keeps swinging round it */
+      lampFalloff: 5,
+      /** never longer than this however low the light, nor shorter than this,
+       *  so everything keeps a mark under it even directly beneath a lamp */
+      maxLength: 4.6,
+      minLength: 0.45,
+      /** how much wider than its caster a shadow spreads */
+      spread: 0.16,
+    },
     /** A sodium lamp on its way out: dropouts and dips rolled at this rate,
      *  with those chances, and a faint hum in between. */
     flickerHz: 24,

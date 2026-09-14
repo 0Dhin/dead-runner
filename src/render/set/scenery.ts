@@ -15,11 +15,14 @@ import {
 } from 'three';
 import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
 import { Prng } from '../../sim/prng.ts';
-import { makeCelMaterial } from '../cel.ts';
+import { makeCelMaterial, setCelShade } from '../cel.ts';
 import { glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
-import type { Stage } from '../stage.ts';
-import { FAR, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress } from './dress.ts';
+import { fadeByInstance } from '../shadow.ts';
+import { LAYER, type Stage } from '../stage.ts';
+import {
+  FAR, GLOW_FLICKER, GLOW_STEADY, NEAR, type Casters, casters, createCasters, createDressing, dress,
+} from './dress.ts';
 import { GRAIN_MEAN, grainTexture } from './ground.ts';
 
 const W = CONFIG.arena.w;
@@ -28,8 +31,10 @@ const S = CONFIG.set;
 const LENGTH = FAR - NEAR;
 
 export interface Scenery {
-  /** dress the set for this board — called when a board starts, never per frame */
-  show(enc: EncounterDef): void;
+  /** Dress the set for this board — called when a board starts, never per
+   *  frame. Returns the lights that throw a shadow, which is what the horde
+   *  needs to aim its own by (`view.show`). */
+  show(enc: EncounterDef): Casters;
   /** per frame: the lights that stutter and blink, and the litter */
   update(dt: number): void;
 }
@@ -97,12 +102,17 @@ export function createScenery(stage: Stage): Scenery {
   const flatQuad = new PlaneGeometry(2, 2);
   flatQuad.rotateX(-Math.PI / 2);
   const sprite = glowTexture();
-  const decalMat = new MeshBasicMaterial({ map: sprite, color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false });
+  // black, and each one its own darkness through the red channel of its
+  // instance colour — see `fadeByInstance`
+  const decalMat = new MeshBasicMaterial({ map: sprite, color: 0x000000, transparent: true, depthWrite: false, vertexColors: true });
+  fadeByInstance(flatQuad, decalMat);
   const decals = instanced(scene, flatQuad, decalMat, P.decals);
+  decals.renderOrder = LAYER.shadow;
   // Additive and unfogged: a light source is the one thing that should show
   // through haze, and the corridor's lamp and signal are the only light at
   // the top of the frame.
   const pools = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
+  pools.renderOrder = LAYER.pool;
   decals.count = pools.count = 0;
 
   // ── the real lights: a fixed few, handed out by the dresser ───────────
@@ -119,6 +129,7 @@ export function createScenery(stage: Stage): Scenery {
   // Flat, additive, unfogged: from the pitched camera a wide soft quad on the
   // ground reads as mist lying in the road, lit by the lamps' colour.
   const haze = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.haze);
+  haze.renderOrder = LAYER.haze;
   haze.count = 0;
   const Z = {
     n: 0, from: 0, to: 0,
@@ -151,6 +162,7 @@ export function createScenery(stage: Stage): Scenery {
   let pavementWidth = 0;
   let pavementHeight = 0;
   let gutter = 0;
+  const cast = createCasters();
 
   function spawnScrap(i: number, r: Prng, fresh: boolean): void {
     // most of it blows down the road; some is up on the pavement
@@ -169,7 +181,7 @@ export function createScenery(stage: Stage): Scenery {
     L.d[i] = r.range(0.1, 0.2);
   }
 
-  function show(enc: EncounterDef): void {
+  function show(enc: EncounterDef): Casters {
     const sc = CONFIG.scenes[enc.scene];
     const G = sc.ground;
     dress(sc, enc.seed, D);
@@ -218,17 +230,18 @@ export function createScenery(stage: Stage): Scenery {
     if (props.instanceColor) props.instanceColor.needsUpdate = true;
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
-    // contact shadows and stains
+    // the props' baked shadows, and the stains
     for (let k = 0; k < D.dn; k++) {
       dummy.position.set(wx(D.dx[k]), D.dh[k], wz(D.dy[k]));
       dummy.rotation.set(0, D.dangle[k], 0);
       dummy.scale.set(D.dsx[k], 1, D.dsz[k]);
       dummy.updateMatrix();
       decals.setMatrixAt(k, dummy.matrix);
+      decals.setColorAt(k, color.setScalar(D.da[k]));
     }
     decals.count = D.dn;
     decals.instanceMatrix.needsUpdate = true;
-    decalMat.opacity = sc.stains.opacity;
+    if (decals.instanceColor) decals.instanceColor.needsUpdate = true;
 
     // light: pools on the ground, and the few real lights
     lampIntensity = sc.lamp.intensity;
@@ -255,12 +268,12 @@ export function createScenery(stage: Stage): Scenery {
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
 
     // the light of the place
-    stage.key.color.set(sc.key.color);
-    stage.key.intensity = sc.key.intensity;
+    stage.aimKey(sc.key.color, sc.key.intensity, sc.key.elevation, sc.key.azimuth);
     stage.fill.color.set(sc.fill.sky);
     stage.fill.groundColor.set(sc.fill.ground);
     stage.fill.intensity = sc.fill.intensity;
     stage.atmosphere(sc.fog);
+    setCelShade(sc.shade);
 
     // litter, from the dresser's seed so a board's first frame is the same too
     if (sc.litter) {
@@ -302,6 +315,9 @@ export function createScenery(stage: Stage): Scenery {
     }
     haze.count = Z.n;
     writeHaze();
+
+    casters(sc, D, cast);
+    return cast;
   }
 
   function writeLitter(): void {

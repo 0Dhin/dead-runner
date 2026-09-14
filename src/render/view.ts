@@ -5,26 +5,29 @@
 
 import {
   AdditiveBlending, CircleGeometry, Color, IcosahedronGeometry, InstancedMesh, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, Quaternion,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion,
   RingGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CONFIG, type BallKind, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { Stage } from './stage.ts';
+import { LAYER, type Stage } from './stage.ts';
 import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { Puppets } from './puppet.ts';
+import { fadeByInstance, shadowSprite } from './shadow.ts';
+import { type Casters, type Shadow, createCasters, shadowAt } from './set/dress.ts';
 
 const R = CONFIG.render;
 /** one ring and one shadow per zombie slot — the sim's pool, not a guess */
 const POOL = CONFIG.pools.zombies;
 
 export interface View {
-  /** the board is set somewhere: light the horde for it (`Puppets.show`).
-   *  Everything else here is game furniture and looks the same everywhere. */
-  show(enc: EncounterDef): void;
+  /** The board is set somewhere: light the horde for it (`Puppets.show`) and
+   *  take the lights it will throw its shadows by. Everything else here is
+   *  game furniture and looks the same in every scene. */
+  show(enc: EncounterDef, lights: Casters): void;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -126,13 +129,24 @@ export function createView(stage: Stage): View {
   const trailFill = new Int32Array(N_BALLS);
   let trailClock = 0;
 
-  // ── zombies: the honest hit ring and a grounding shadow; the bodies are puppets ──
+  // ── zombies: the honest hit ring, and the shadow each one throws ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
   ringGeo.rotateX(-Math.PI / 2);
   const rings = pooled(ringGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), POOL);
-  const discGeo = new CircleGeometry(1, 24);
-  discGeo.rotateX(-Math.PI / 2);
-  const zShadows = pooled(discGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }), POOL);
+  // A silhouette stretched away from whatever is lighting the body, by the
+  // same maths the dresser bakes the props' shadows with. It replaced a plain
+  // disc under each body and costs the same one draw call — a shadow that
+  // swings round a lamp as a body passes it is most of what the street's
+  // light is for, and out in the dark it still leaves a mark to stand on.
+  const shadowGeoZ = new PlaneGeometry(2, 2);
+  shadowGeoZ.rotateX(-Math.PI / 2);
+  const zShadowMat = new MeshBasicMaterial({ map: shadowSprite(), color: 0x000000, transparent: true, depthWrite: false, vertexColors: true });
+  fadeByInstance(shadowGeoZ, zShadowMat);
+  const zShadows = pooled(shadowGeoZ, zShadowMat, POOL);
+  zShadows.renderOrder = LAYER.shadow;
+  zShadows.name = 'bodyShadows';
+  const lights = createCasters();
+  const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // ── drops ─────────────────────────────────────────────────────────────
   const N_DROPS = CONFIG.pools.drops;
@@ -289,10 +303,15 @@ export function createView(stage: Stage): View {
       if (z.commitAt >= 0) color.lerp(red, 0.75 + 0.25 * Math.sin(time * 14));
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
-      dummy.position.y = 0.008;
-      dummy.scale.setScalar(z.r * 0.72);
+      // its shadow: anchored at the feet, stretched away from the light
+      shadowAt(lights, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), CONFIG.zombies[z.type].height, cast);
+      const half = (cast.len + z.r) / 2;
+      dummy.position.set(x + cast.dx * half, 0.008, zz - cast.dy * half);
+      dummy.rotation.set(0, Math.atan2(cast.dy, cast.dx), 0);
+      dummy.scale.set(half + z.r * 0.5, 1, z.r * 0.85);
       dummy.updateMatrix();
       zShadows.setMatrixAt(nh, dummy.matrix);
+      zShadows.setColorAt(nh, color.setScalar(cast.alpha));
       nh++;
     }
     rings.count = nh;
@@ -300,6 +319,7 @@ export function createView(stage: Stage): View {
     rings.instanceMatrix.needsUpdate = true;
     zShadows.instanceMatrix.needsUpdate = true;
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    if (zShadows.instanceColor) zShadows.instanceColor.needsUpdate = true;
 
     puppets.update(sim, alpha, dt);
 
@@ -352,5 +372,17 @@ export function createView(stage: Stage): View {
     puppets.reset();
   }
 
-  return { show: (enc) => puppets.show(CONFIG.scenes[enc.scene]), update, consume, reset };
+  return {
+    show(enc, scene) {
+      puppets.show(CONFIG.scenes[enc.scene]);
+      lights.kx = scene.kx;
+      lights.ky = scene.ky;
+      lights.kStretch = scene.kStretch;
+      lights.n = scene.n;
+      lights.x.set(scene.x);
+      lights.y.set(scene.y);
+      lights.h.set(scene.h);
+    },
+    update, consume, reset,
+  };
 }

@@ -25,7 +25,6 @@ import { PROPS, extent } from './props.ts';
 import type { V3 } from '../body.ts';
 
 const W = CONFIG.arena.w;
-const S = CONFIG.set;
 const POOLS = CONFIG.pools;
 const TAU = Math.PI * 2;
 /** the set runs from the apron below the paddle to the end of the corridor */
@@ -35,6 +34,106 @@ export const FAR = CONFIG.arena.h + CONFIG.render.corridor;
 export const GLOW_STEADY = 0;
 export const GLOW_BLINK = 1;
 export const GLOW_FLICKER = 2;
+
+// ── shadows ──────────────────────────────────────────────────────────────
+// One model, two users: the dresser bakes the props' shadows once when a
+// board is dressed, and view.ts re-aims the horde's every frame. It lives
+// here because it is arithmetic and this file imports no three, which is what
+// lets `test/dress.test.ts` hold it to its bounds without a GPU.
+//
+// Every caster pulls on the shadow at once — the key by a fixed weight, each
+// lamp by how near it is — and the pulls are SUMMED rather than the strongest
+// picked. That is what stops a body midway between two lamps from snapping
+// its shadow from one side to the other; instead the two cancel, which is
+// both smooth and what actually happens. Walking into a pool of light
+// therefore turns a faint moonlit shadow into a hard one that swings round
+// the lamp, and that is most of the effect.
+
+const SH = CONFIG.set.shadow;
+
+/** The lights of a scene that throw one, in the form the maths wants. */
+export interface Casters {
+  /** the key's shadow direction (unit, sim space) and length per unit of height */
+  kx: number;
+  ky: number;
+  kStretch: number;
+  /** the lamps that were granted a real light: where they are and how high */
+  n: number;
+  x: Float32Array;
+  y: Float32Array;
+  h: Float32Array;
+}
+
+/** …and what one comes out as: a direction, a length and a darkness. */
+export interface Shadow {
+  dx: number;
+  dy: number;
+  len: number;
+  alpha: number;
+}
+
+export function createCasters(): Casters {
+  return { kx: 0, ky: 0, kStretch: 0, n: 0, x: new Float32Array(POOLS.lights), y: new Float32Array(POOLS.lights), h: new Float32Array(POOLS.lights) };
+}
+
+/** Read a dressed scene's shadow-throwing lights out of it. */
+export function casters(scene: SceneDef, d: Dressing, out: Casters): void {
+  const el = scene.key.elevation * Math.PI / 180;
+  const az = scene.key.azimuth * Math.PI / 180;
+  // the horizontal unit vector from the scene TOWARD the light; a shadow goes
+  // the other way
+  out.kx = -Math.sin(az);
+  out.ky = -Math.cos(az);
+  out.kStretch = 1 / Math.max(0.05, Math.tan(el));
+  out.n = 0;
+  for (let g = 0; g < d.gn; g++) {
+    if (d.glight[g] < 0) continue; // painted light casts nothing
+    out.x[out.n] = d.gx[g];
+    out.y[out.n] = d.gy[g];
+    out.h[out.n] = d.gh[g];
+    out.n++;
+  }
+}
+
+/**
+ * The shadow a thing `height` tall standing at (x, y) throws. Allocation-free:
+ * it writes into `out`, because the horde calls it for every body every frame.
+ */
+export function shadowAt(c: Casters, x: number, y: number, height: number, out: Shadow): void {
+  // the key: a fixed direction and a fixed stretch, at a fixed weight
+  let wx = c.kx * SH.keyWeight;
+  let wy = c.ky * SH.keyWeight;
+  let len = c.kStretch * height * SH.keyWeight;
+  let total = SH.keyWeight;
+  for (let i = 0; i < c.n; i++) {
+    const ox = x - c.x[i];
+    const oy = y - c.y[i];
+    const d = Math.hypot(ox, oy);
+    if (d < 1e-4) continue; // directly under it: no direction to throw in
+    const w = (SH.lampFalloff * SH.lampFalloff) / (SH.lampFalloff * SH.lampFalloff + d * d);
+    wx += (ox / d) * w;
+    wy += (oy / d) * w;
+    // a lamp above the caster's head throws it d·H/(lampHeight − H); one at
+    // or below head height would throw it to infinity, so the drop is floored
+    len += (d * height) / Math.max(0.5, c.h[i] - height) * w;
+    total += w;
+  }
+  const m = Math.hypot(wx, wy);
+  if (m < 1e-4) {
+    // every pull cancelled — the thing is between lights, so it keeps a mark
+    // under it and no direction worth speaking of
+    out.dx = 0;
+    out.dy = -1;
+    out.len = SH.minLength;
+  } else {
+    out.dx = wx / m;
+    out.dy = wy / m;
+    // the cancellation shortens it too: `m / total` is how much the pulls
+    // agreed, so a thing lit from both sides throws a stub, not a spear
+    out.len = Math.min(SH.maxLength, Math.max(SH.minLength, (len / total) * (m / total)));
+  }
+  out.alpha = SH.opacity * Math.min(1, total);
+}
 
 /** Everything a scene swap writes into the meshes. Positions are sim x /
  *  height / sim y; `scenery.ts` does the one conversion to world. */
@@ -51,8 +150,8 @@ export interface Dressing {
   yaw: Float32Array;
   color: Uint32Array;
   lit: Uint8Array;
-  /** soft dark ground marks — a contact shadow under everything that stands,
-   *  and the stains: centre, height, half-sizes, angle */
+  /** soft dark ground marks — the cast shadow under everything that stands,
+   *  and the stains: centre, height, half-sizes, angle, and darkness */
   dn: number;
   dx: Float32Array;
   dy: Float32Array;
@@ -60,6 +159,7 @@ export interface Dressing {
   dsx: Float32Array;
   dsz: Float32Array;
   dangle: Float32Array;
+  da: Float32Array;
   /** light: where the source is, where its pool lands, its mode, and which of
    *  the few real lights it was granted (−1: none, a pool only) */
   gn: number;
@@ -87,7 +187,7 @@ export function createDressing(): Dressing {
     n: 0, nLit: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), yaw: f(nb),
     color: new Uint32Array(nb), lit: new Uint8Array(nb),
-    dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals),
+    dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
     gr: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
     glens: new Int16Array(POOLS.practicals), glensColor: new Uint32Array(POOLS.practicals),
@@ -133,6 +233,16 @@ function rectBlocked(x0: number, x1: number, y0: number, y1: number): boolean {
 let lightsUsed = 0;
 let sceneName = '';
 
+/** what has been stood up so far, waiting for the lights to be counted */
+const STAND_CAP = 128;
+const stand = {
+  n: 0,
+  x: new Float32Array(STAND_CAP), y: new Float32Array(STAND_CAP), h: new Float32Array(STAND_CAP),
+  top: new Float32Array(STAND_CAP), ex: new Float32Array(STAND_CAP), ey: new Float32Array(STAND_CAP),
+};
+const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
+const cast: Casters = createCasters();
+
 const lift = (c: number, k: number): number => {
   const r = (c >> 16) & 255;
   const g = (c >> 8) & 255;
@@ -174,7 +284,7 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, yaw: 
   out.lit[i] = lit ? 1 : 0;
 }
 
-function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, sz: number, angle: number): void {
+function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, sz: number, angle: number, alpha: number): void {
   if (out.dn >= POOLS.decals) throw new Error(`scene '${sceneName}' needs more than ${POOLS.decals} ground decals (pools.decals)`);
   const k = out.dn++;
   out.dx[k] = x;
@@ -183,6 +293,19 @@ function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, s
   out.dsx[k] = sx;
   out.dsz[k] = sz;
   out.dangle[k] = angle;
+  out.da[k] = alpha;
+}
+
+/**
+ * Lay one shadow on the ground: a quad anchored at the caster's feet and
+ * stretched away along the light. Its long axis is the decal's local +x, so
+ * the angle is just the direction's — sim +y is world −z, which the renderer
+ * undoes once when it writes the matrix.
+ */
+export function layShadow(out: Dressing, x: number, y: number, h: number, ex: number, ey: number, sh: Shadow): void {
+  const half = (sh.len + Math.hypot(ex, ey)) / 2;
+  pushDecal(out, x + sh.dx * (half - 0.05), y + sh.dy * (half - 0.05), h,
+    half + SH.spread, Math.max(ex, ey) + SH.spread, Math.atan2(sh.dy, sh.dx), sh.alpha);
 }
 
 /**
@@ -191,9 +314,10 @@ function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, s
  * so the set can hand the same yaw straight to an instance. Prop +z is world
  * +z is sim −y, hence the sign on y.
  *
- * Everything that stands gets a CONTACT SHADOW, sized to its ground footprint
- * and nudged the way the key light throws it. Without one a prop is pasted on
- * the road rather than standing on it.
+ * Everything that stands is remembered so `dress` can throw its shadow once
+ * every light in the scene is placed — which is why it is a second pass and
+ * not done here: a prop laid before the lamps would otherwise be lit by a
+ * street that did not exist yet.
  */
 function put(
   scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, x: number, y: number, yaw: number,
@@ -231,12 +355,19 @@ function put(
     out.glensColor[i] = lensColor;
   }
   // a marking has no footprint and casts no shadow; nor does a roof prop,
-  // which is not on the ground at all
+  // which is not on the ground the camera can see under
   if (hOverride >= 0 || def.noFoot || def.flat) return;
   const { ex, ey } = turned(kind, yaw, true);
   if (foot) addFoot(x, y, Math.hypot(ex, ey));
-  const k = Math.min(1, top * 0.6);
-  pushDecal(out, x + S.shadowDx * k, y + S.shadowDy * k, h + 0.003, ex + S.shadowSpread, ey + S.shadowSpread, yaw);
+  if (stand.n < STAND_CAP) {
+    stand.x[stand.n] = x;
+    stand.y[stand.n] = y;
+    stand.h[stand.n] = h;
+    stand.top[stand.n] = top;
+    stand.ex[stand.n] = ex;
+    stand.ey[stand.n] = ey;
+    stand.n++;
+  }
 }
 
 /**
@@ -346,7 +477,7 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
 
 /** dark blotches, most of them in the lane where the traffic was */
 function stains(scene: SceneDef, out: Dressing, r: Prng): void {
-  const { count, size } = scene.stains;
+  const { count, size, opacity } = scene.stains;
   const G = scene.ground;
   for (let i = 0; i < count; i++) {
     const inLane = r.next() < 0.6;
@@ -354,7 +485,7 @@ function stains(scene: SceneDef, out: Dressing, r: Prng): void {
     const out1 = G.gutter + G.pavementWidth - 0.6;
     const x = inLane ? r.range(0.4, W - 0.4) : r.next() < 0.5 ? -r.range(out0, out1) : W + r.range(out0, out1);
     const s = r.range(size[0], size[1]);
-    pushDecal(out, x, r.range(NEAR + 1, FAR - 1), (inLane ? 0 : G.pavementHeight) + 0.003, s * r.range(1, 1.9), s, r.next() * Math.PI);
+    pushDecal(out, x, r.range(NEAR + 1, FAR - 1), (inLane ? 0 : G.pavementHeight) + 0.003, s * r.range(1, 1.9), s, r.next() * Math.PI, opacity * r.range(0.6, 1));
   }
 }
 
@@ -364,6 +495,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
   out.n = out.nLit = out.dn = out.gn = 0;
   feet.n = 0;
+  stand.n = 0;
   lightsUsed = 0;
   sceneName = scene.name;
   for (const rule of scene.dress) {
@@ -393,6 +525,14 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
       default:
         break;
     }
+  }
+  // Now that every lamp is up, throw the shadow of everything standing. The
+  // props never move and neither do the lamps, so this is the whole cost of
+  // them: computed once a board, drawn as decals thereafter.
+  casters(scene, out, cast);
+  for (let i = 0; i < stand.n; i++) {
+    shadowAt(cast, stand.x[i], stand.y[i], stand.top[i], scratch);
+    layShadow(out, stand.x[i], stand.y[i], stand.h[i] + 0.003, stand.ex[i], stand.ey[i], scratch);
   }
   stains(scene, out, r);
   out.fxSeed = (r.next() * 4294967296) >>> 0;

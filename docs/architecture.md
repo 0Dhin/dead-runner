@@ -148,11 +148,59 @@ both sides and fails on any gap wider than a ball. The wall-hit effect
 throws grey chips for the same reason: the face the ball struck cannot be
 seen, so the contact has to be heard.
 
-**Everything that stands gets a contact shadow** — a soft dark decal the
-size of its ground footprint, nudged the way the key throws it (into the
-lane, on the left barricade). Without one a prop is pasted on the road.
-Markings and roof clutter get none: neither is standing on the ground the
-camera can see under.
+## Shadows and light
+
+There is no shadow map (plan §3 forbids the pass). A shadow is a sprite on a
+quad, stretched away from the light — the same answer `glow.ts` gives for
+bloom, for the same reason. `render/shadow.ts` holds the pieces; the maths is
+`shadowAt` in `set/dress.ts`, because it is arithmetic and that file imports
+no three, which is what lets `test/dress.test.ts` hold it to its bounds
+without a GPU.
+
+**One model, two users.** The dresser bakes every standing prop's shadow once
+when a board is dressed — props and lamps never move, so that is their whole
+cost — and `view.ts` re-aims the horde's every frame into the same instanced
+mesh that used to hold a plain disc under each body, so the horde's shadows
+cost no extra draw call at all. Prop shadows are a SECOND PASS after the rule
+loop, not stamped in `put`: a prop laid before the lamps would otherwise be
+lit by a street that did not exist yet.
+
+**Every caster pulls at once.** The key by a fixed weight
+(`set.shadow.keyWeight`, under 1, so moonlight throws a fainter shadow than a
+lamp), each real lamp by how near it is. The pulls are summed, not
+strongest-wins — that is what stops a body midway between two lamps snapping
+its shadow from one side to the other; instead they cancel, which is smooth
+and is also what actually happens. How much they agreed (`m / total`) also
+shortens the result, so a body lit from both sides throws a stub rather than
+a spear. Only lamps granted one of the few real point lights cast: painted
+light casts nothing.
+
+**A scene aims the key** (`key.elevation`, `key.azimuth`) and sets the cel
+ramp's shade floor (`shade`). Low elevation is what makes the shadows long,
+and it costs light twice over — the ground takes it at a grazing angle, and
+the lit band on a body shrinks — so `key.intensity` and `bodies.gain` come up
+to meet it. The street sits at 24° from up-arena, which rakes every shadow
+down the street toward the player: a body's shadow arrives out of the fog
+before the body does, which is eerie and a fair telegraph at once.
+
+Two traps, both of which cost a debugging session:
+
+- **Order on the ground is not cosmetic** (`LAYER` in `stage.ts`). A light
+  pool is ADDITIVE, so a shadow drawn under one cannot cut it, and a shadow
+  that cannot cut light is invisible exactly where there was light to lose.
+  Shadows go over the pools, the game's own marks over everything.
+- **`vertexColors: true` needs a `color` attribute on the geometry.** Three
+  gives an InstancedMesh per-instance colour and no per-instance alpha, and a
+  shadow needs the second and not the first, so `fadeByInstance` folds the
+  instance colour's red channel into alpha. But `color_vertex` reads
+  `vColor.rgb *= color` — the geometry's attribute — BEFORE it applies the
+  instance colour, and with no such attribute GL feeds it (0, 0, 0). Every
+  alpha came out zero and the shadows were silently invisible: in the scene,
+  compiling cleanly, drawing nothing. `fadeByInstance` takes the geometry and
+  sets the attribute white so it cannot be got half right.
+
+Markings and roof clutter throw nothing: neither stands on ground the camera
+can see under.
 
 **The horde is lit by the place, not repainted for it.** `scenes[].bodies`
 is one row — a light colour and a gain — that `Puppets.show` folds into the
@@ -298,10 +346,11 @@ sprite, and hence no post-processing bloom (`glow.ts` says why).
 ## Rendering budget rules
 
 One directional + one hemisphere + the breach line's point light + up to
-`pools.lights` (3) scene lamps, no shadows, no post-processing. The ground
+`pools.lights` (3) scene lamps. No shadow map and no post-processing; cast
+shadows are stretched sprites (above). The ground
 is Lambert, not Standard: it is the one material under every light on
 every pixel. Everything that moves is an `InstancedMesh` with
-`DynamicDrawUsage`; dead slots are zero-scale matrices. 23–27 draw calls
+`DynamicDrawUsage`; dead slots are zero-scale matrices. 22–27 draw calls
 and 36–38k triangles with 24 bodies, 24 corpses and the dressed street on
 screen. One extra call per ball variant in play (its core and its glow).
 Pixel ratio capped at 2.
