@@ -3,7 +3,7 @@
 // physical is ever driven by a render frame's dt (plan §3).
 
 import type * as THREE from 'three';
-import { CONFIG } from './config.ts';
+import { CONFIG, type SceneKind } from './config.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
@@ -11,6 +11,7 @@ import type { SimInput } from './sim/types.ts';
 import { createStage, type Stage } from './render/stage.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
+import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -40,6 +41,7 @@ try {
 
 const view = createView(stage);
 const fx = createFx(stage);
+const scenery = createScenery(stage);
 
 let sim = new Sim(seedParam ? Number(seedParam) >>> 0 : freshSeed(), startEncounter);
 let recorder = new Recorder();
@@ -49,9 +51,23 @@ let acc = 0;
 /** delay before a result screen, so the last kill's feedback lands first */
 let screenAt = -1;
 const inp: SimInput = { move: 0, target: NaN, launch: false };
+/** the place last announced, so the card shows on arriving somewhere new and
+ *  not on every board played there */
+let announced: SceneKind | null = null;
 
 function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+}
+
+/** dress the board the sim is on — the place, and the light the horde stands
+ *  in — and name it if we have arrived somewhere new */
+function setScene(): void {
+  scenery.show(sim.encounter);
+  view.show(sim.encounter);
+  if (sim.encounter.scene !== announced) {
+    announced = sim.encounter.scene;
+    hud.place(CONFIG.scenes[announced].name);
+  }
 }
 
 const hud = createHud({
@@ -62,6 +78,7 @@ const hud = createHud({
     sim.next();
     if (sim.phase === 'won') { hud.show('won', sim); return; }
     input.reset(); view.reset(); fx.reset();
+    setScene();
     hud.show(null, sim);
   },
   onPause() { togglePause(); },
@@ -72,6 +89,8 @@ function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void 
   sim = new Sim(seed, startEncounter);
   recorder = new Recorder();
   input.reset(); view.reset(); fx.reset();
+  announced = null;
+  setScene();
   running = true;
   paused = false;
   acc = 0;
@@ -137,6 +156,7 @@ function frame(now: number): void {
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();
   stage.update(dt, pulse());
+  scenery.update(dt);
   view.update(sim, alpha, dt);
   fx.update(dt);
   hud.update(sim, dt * 1000);
@@ -149,6 +169,9 @@ function frame(now: number): void {
 stage.renderer.setAnimationLoop(frame);
 
 // ── start ───────────────────────────────────────────────────────────────
+// the title sits over the first board's street, so it is dressed before Play
+scenery.show(sim.encounter);
+view.show(sim.encounter);
 if (params.has('play')) newRun();
 else hud.show('title', sim);
 
@@ -190,6 +213,7 @@ window.__dead = {
     for (let i = 0; i < n; i++) {
       stepOnce();
       stage.update(sim.dt, pulse());
+      scenery.update(sim.dt);
       fx.update(sim.dt);
       view.update(sim, 1, sim.dt);
     }

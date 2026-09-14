@@ -1,0 +1,323 @@
+// THE PROP TABLE — everything the set can stand up, as lists of boxes. The
+// same idea as body.ts: every box of every prop is one instance of one unit
+// cube, so a fully dressed street is one draw call (two, counting the boxes
+// that glow) however much is in it. Static after a scene swap — the dresser
+// writes these once, not per frame.
+//
+// Prop space: origin on the ground under the prop, +x to the RIGHT of the
+// lane (sim +x), +y up, +z toward the CAMERA — which is sim −y, down the
+// arena toward the paddle. A prop is authored for the left side of the lane;
+// a mirrored rule turns it 180° for the right, so anything that reaches into
+// the lane (a lamp's arm) is authored reaching +x.
+//
+// WHAT THE CAMERA CAN SEE decides how a prop is built. Under the pitched
+// orthographic view a face toward the lane (±x) is edge-on and invisible;
+// what reads is a prop's TOP and its face toward the paddle (+z), and a
+// thing at height h draws h·tan(pitch) further up the screen. So the walls
+// of the lane are not walls — they are a BARRICADE LINE of pieces with a
+// wide top and a profiled end (`span` is their length along the lane), laid
+// flush to the lane so the ball visibly meets concrete, burlap, plywood and
+// steel. And no box beside the lane may reach over it: the ball is not
+// allowed to vanish behind a lamp head for a frame. `test/dress.test.ts`
+// holds every placed box to that.
+//
+// The same projection rules out a far anchor ACROSS the corridor: tall, it
+// projects off the top; low enough to see, it hides the strip the horde
+// walks in on. An overpass was tried and could not be seen. The far end is
+// LIGHT — the last lamp stutters, a dead signal on the corner blinks.
+
+import type { PropKind } from '../../config.ts';
+import type { V3 } from '../body.ts';
+
+/** A box's colour: fixed, the instance's paint slot, or lit (drawn unlit and
+ *  glowing, from the second mesh). */
+export type PropColor = number | 'paint' | { lit: number };
+
+export interface PropBox {
+  size: V3;
+  /** box centre, prop-local */
+  at: V3;
+  color: PropColor;
+  /** yaw about the prop's own up axis, radians */
+  yaw?: number;
+}
+
+/** Light a prop gives off: a soft pool on the ground (free) and, if the
+ *  dresser grants it one, a real point light at `at`. */
+export interface PropGlow {
+  at: V3;
+  pool: V3;
+  poolRadius: number;
+  color: number;
+  /** blink: a slow on/off, a dead signal on flash */
+  mode: 'steady' | 'blink';
+}
+
+export interface PropDef {
+  boxes: PropBox[];
+  glow?: PropGlow;
+  /** the palette its paint slot is drawn from when a rule gives none */
+  paints?: number[];
+  /** Lies flat on the road and may be placed INSIDE the lane — a painted
+   *  marking, and nothing else: anything with a rim reads as a zig-zag ring
+   *  at this size (a drain cover was tried). Everything else stands clear. */
+  flat?: boolean;
+  /** leaves no footprint for the scatter rule to avoid — the kerb, which is
+   *  everywhere and which pavement furniture is allowed right up against */
+  noFoot?: boolean;
+  /** scattered along the lane rather than at any angle: things that were
+   *  parked, not dropped */
+  along?: boolean;
+  /** a barricade piece: its length along the lane, for the `line` rule */
+  span?: number;
+}
+
+const box = (size: V3, at: V3, color: PropColor, yaw?: number): PropBox => (yaw === undefined ? { size, at, color } : { size, at, color, yaw });
+
+// the street's furniture palette — municipal greys, rust, dead glass
+const IRON = 0x2c2e33;
+const IRON_LIT = 0x3a3d44;
+const GLASS = 0x0e1216;
+const RUBBER = 0x0f1012;
+const CHROME = 0x2a2b2f;
+const PAINT_WORN = 0x7a7460;
+const ORANGE = 0xc2582a;
+const CHALK = 0xbdb7a8;
+const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 0x2a3a5a];
+
+/** the wheels, bumpers and lights every vehicle shares, for a body `w` wide
+ *  and `l` long with its axles `ax` from centre */
+function running(w: number, l: number, ax: number, wheel: number): PropBox[] {
+  const hx = w / 2 - 0.08;
+  return [
+    box([0.24, wheel, wheel], [-hx, wheel / 2, ax], RUBBER),
+    box([0.24, wheel, wheel], [hx, wheel / 2, ax], RUBBER),
+    box([0.24, wheel, wheel], [-hx, wheel / 2, -ax], RUBBER),
+    box([0.24, wheel, wheel], [hx, wheel / 2, -ax], RUBBER),
+    box([w + 0.04, 0.16, 0.14], [0, 0.36, l / 2 + 0.05], CHROME),
+    box([w + 0.04, 0.16, 0.14], [0, 0.36, -l / 2 - 0.05], CHROME),
+    box([0.32, 0.12, 0.05], [-w / 3, 0.72, l / 2 + 0.02], CHALK),
+    box([0.32, 0.12, 0.05], [w / 3, 0.72, l / 2 + 0.02], CHALK),
+    // tail lights stay faintly lit: a dead car still reads as a car at night
+    box([0.34, 0.12, 0.05], [-w / 3, 0.72, -l / 2 - 0.02], { lit: 0x6a1a12 }),
+    box([0.34, 0.12, 0.05], [w / 3, 0.72, -l / 2 - 0.02], { lit: 0x6a1a12 }),
+  ];
+}
+
+/** a wall of sandbags: two bags deep, courses staggered, each bag its own
+ *  slight yaw so the wall reads as stacked and not extruded */
+function sandbags(): PropBox[] {
+  const out: PropBox[] = [];
+  const L = 0.67;
+  const H = 0.17;
+  for (let course = 0; course < 4; course++) {
+    const odd = course & 1;
+    const n = odd ? 2 : 3;
+    const z0 = odd ? -L / 2 : -L;
+    for (let k = 0; k < n; k++) {
+      for (const side of [-0.13, 0.13]) {
+        const j = ((course * 7 + k * 3 + (side > 0 ? 1 : 0)) % 5) - 2;
+        out.push(box([0.25, H, L - 0.02], [side, H / 2 + course * H, z0 + k * L], 'paint', j * 0.025));
+      }
+    }
+  }
+  return out;
+}
+
+export const PROPS: Record<PropKind, PropDef> = {
+  // A kerbstone: one segment of the pavement's edge, laid end to end by a
+  // repeat rule so the kerb has joints. 0.16 high on a 0.13 pavement.
+  kerb: { noFoot: true, boxes: [box([0.5, 0.16, 0.98], [0, 0.08, 0], 0x44454b)] },
+
+  // ── the barricade line: what the ball actually hits ───────────────────
+  // Authored centred on x = 0; the line rule places each piece at −hx so
+  // its inner face is exactly the lane's edge.
+  jersey: {
+    span: 3,
+    paints: [0x4d4e54, 0x53545b, 0x48494f],
+    boxes: [
+      box([0.6, 0.12, 2.98], [0, 0.06, 0], 'paint'),
+      box([0.44, 0.3, 2.98], [0, 0.27, 0], 'paint'),
+      box([0.26, 0.42, 2.98], [0, 0.63, 0], 'paint'),
+      // a grime line where the base meets the road
+      box([0.62, 0.03, 2.98], [0, 0.015, 0], 0x2a2b2f),
+    ],
+  },
+  sandbags: { span: 2, paints: [0x6a5f4a, 0x5f5541, 0x726650], boxes: sandbags() },
+  // plywood on a concrete footing, two posts behind it
+  hoarding: {
+    span: 2.5,
+    paints: [0x6b5a3e, 0x5e4f36, 0x74634a],
+    boxes: [
+      box([0.5, 0.25, 2.48], [0, 0.125, 0], 0x45464b),
+      box([0.08, 1.55, 2.44], [0.1, 1.0, 0], 'paint'),
+      box([0.12, 1.7, 0.12], [-0.02, 1.0, 1.1], IRON),
+      box([0.12, 1.7, 0.12], [-0.02, 1.0, -1.1], IRON),
+      box([0.1, 0.06, 2.44], [0.1, 1.79, 0], 0x3a3a3e),
+    ],
+  },
+  // Abandoned where it was left. Long along z; `along` parks it with the
+  // lane. Twenty-two boxes: the belt line, the pillars and the lights are
+  // what make it a car and not a brick with a stripe.
+  car: {
+    along: true,
+    span: 4.5,
+    paints: CAR_PAINTS,
+    boxes: [
+      box([1.8, 0.42, 4.2], [0, 0.45, 0], 'paint'),
+      box([1.72, 0.22, 4.0], [0, 0.77, 0], 'paint'),
+      box([1.6, 0.1, 1.3], [0, 0.93, 1.35], 'paint'),
+      box([1.6, 0.1, 1.0], [0, 0.93, -1.5], 'paint'),
+      box([1.5, 0.5, 1.9], [0, 1.13, -0.15], GLASS),
+      box([1.56, 0.07, 1.7], [0, 1.41, -0.15], 'paint'),
+      box([0.08, 0.5, 0.08], [-0.72, 1.13, 0.75], 'paint'),
+      box([0.08, 0.5, 0.08], [0.72, 1.13, 0.75], 'paint'),
+      box([0.08, 0.5, 0.08], [-0.72, 1.13, -1.05], 'paint'),
+      box([0.08, 0.5, 0.08], [0.72, 1.13, -1.05], 'paint'),
+      box([0.12, 0.08, 0.16], [-0.94, 1.0, 0.7], 'paint'),
+      box([0.12, 0.08, 0.16], [0.94, 1.0, 0.7], 'paint'),
+      ...running(1.8, 4.2, 1.35, 0.62),
+    ],
+  },
+  van: {
+    along: true,
+    span: 4.9,
+    paints: [0x7a7a7e, 0x4a5a6a, 0x5a4a3a, 0x8a8a80],
+    boxes: [
+      box([1.9, 1.0, 4.6], [0, 0.78, 0], 'paint'),
+      box([1.86, 0.5, 3.5], [0, 1.5, -0.5], 'paint'),
+      box([1.7, 0.5, 0.9], [0, 1.5, 1.7], GLASS),
+      box([1.82, 0.06, 4.4], [0, 1.78, 0], 'paint'),
+      box([0.1, 0.5, 0.1], [-0.9, 1.5, 1.25], 'paint'),
+      box([0.1, 0.5, 0.1], [0.9, 1.5, 1.25], 'paint'),
+      ...running(1.9, 4.6, 1.5, 0.66),
+    ],
+  },
+
+  // ── on the road ────────────────────────────────────────────────────────
+  // Everything flat stays under 0.007 — the ball's shadow disc sits there,
+  // the hit rings at 0.012, and a marking above them would eat the shadow.
+  dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)] },
+  // ── the lamps ─────────────────────────────────────────────────────────
+  // Stands on the kerb behind the barricade. The arm reaches over it for the
+  // lane and stops short of the line; the light lands well inside it.
+  lamp: {
+    boxes: [
+      box([0.34, 0.5, 0.34], [0, 0.25, 0], IRON),
+      box([0.14, 2.2, 0.14], [0, 1.6, 0], IRON),
+      box([0.1, 1.7, 0.1], [0, 3.55, 0], IRON),
+      box([0.62, 0.07, 0.09], [0.31, 4.36, 0], IRON),
+      box([0.3, 0.05, 0.05], [0.15, 4.22, 0], IRON),
+      box([0.32, 0.12, 0.28], [0.55, 4.28, 0], IRON_LIT),
+      box([0.24, 0.05, 0.2], [0.55, 4.2, 0], { lit: 0xffc37a }),
+    ],
+    glow: { at: [0.55, 4.18, 0], pool: [1.6, 0, 0], poolRadius: 2.2, color: 0xffa14a, mode: 'steady' },
+  },
+  // A dead traffic signal on the corner, stuck on flashing amber, lenses
+  // toward the camera — the one light at the top of the corridor.
+  signal: {
+    boxes: [
+      box([0.3, 0.12, 0.3], [0, 0.06, 0], IRON),
+      box([0.1, 3.9, 0.1], [0, 1.95, 0], IRON),
+      box([0.75, 0.08, 0.1], [0.375, 3.85, 0], IRON),
+      box([0.3, 0.9, 0.28], [0.62, 3.35, 0], 0x1c1e22),
+      box([0.34, 0.08, 0.34], [0.62, 3.84, 0], 0x1c1e22),
+      box([0.18, 0.18, 0.05], [0.62, 3.62, 0.16], 0x3a1212),
+      box([0.18, 0.18, 0.05], [0.62, 3.35, 0.16], { lit: 0xffa030 }),
+      box([0.18, 0.18, 0.05], [0.62, 3.08, 0.16], 0x0f2618),
+    ],
+    glow: { at: [0.62, 3.3, 0.2], pool: [1.5, 0, 0.3], poolRadius: 1.8, color: 0xff9a2a, mode: 'blink' },
+  },
+
+  // ── pavement furniture ────────────────────────────────────────────────
+  bin: {
+    paints: [0x2d3a30, 0x3a3a3e, 0x2a4a3a],
+    boxes: [
+      box([0.36, 0.04, 0.36], [0, 0.02, 0], IRON),
+      box([0.42, 0.85, 0.42], [0, 0.445, 0], 'paint'),
+      box([0.44, 0.06, 0.44], [0, 0.5, 0], 0x22282a),
+      box([0.46, 0.06, 0.46], [0, 0.9, 0], 0x22282a),
+      box([0.3, 0.06, 0.3], [0, 0.96, 0], 0x22282a),
+    ],
+  },
+  dumpster: {
+    paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
+    boxes: [
+      box([1.7, 1.1, 0.95], [0, 0.69, 0], 'paint'),
+      box([1.72, 0.06, 0.06], [0, 0.6, 0.5], 0x1e2224),
+      box([1.72, 0.06, 0.06], [0, 0.6, -0.5], 0x1e2224),
+      // two lid halves, one propped a little higher
+      box([0.84, 0.08, 0.97], [-0.43, 1.28, 0], 0x1e2224),
+      box([0.84, 0.08, 0.97], [0.43, 1.36, 0], 0x1e2224),
+      box([0.15, 0.14, 0.15], [-0.7, 0.07, 0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [0.7, 0.07, 0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [-0.7, 0.07, -0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [0.7, 0.07, -0.35], RUBBER),
+    ],
+  },
+  // a sawhorse: two bars, two splayed legs
+  barricade: {
+    boxes: [
+      box([1.4, 0.22, 0.08], [0, 0.85, 0], ORANGE),
+      box([1.4, 0.1, 0.08], [0, 0.62, 0], CHALK),
+      box([0.08, 0.92, 0.5], [-0.6, 0.46, 0], IRON),
+      box([0.08, 0.92, 0.5], [0.6, 0.46, 0], IRON),
+    ],
+  },
+  cone: {
+    boxes: [
+      box([0.36, 0.04, 0.36], [0, 0.02, 0], 0x1a1a1c),
+      box([0.22, 0.5, 0.22], [0, 0.29, 0], 0xd35a28),
+      box([0.24, 0.08, 0.24], [0, 0.4, 0], 0xd9d3c3),
+    ],
+  },
+  hydrant: {
+    boxes: [
+      box([0.26, 0.6, 0.26], [0, 0.3, 0], 0x8a2a22),
+      box([0.3, 0.1, 0.3], [0, 0.66, 0], 0x9a3a30),
+      box([0.5, 0.12, 0.12], [0, 0.42, 0], 0x8a2a22),
+      box([0.12, 0.12, 0.3], [0, 0.42, 0.1], 0x8a2a22),
+    ],
+  },
+  bench: {
+    along: true,
+    boxes: [
+      box([1.6, 0.08, 0.5], [0, 0.45, 0], 0x4a3a2a),
+      box([1.6, 0.4, 0.06], [0, 0.75, -0.22], 0x4a3a2a),
+      box([0.08, 0.45, 0.5], [-0.7, 0.225, 0], IRON),
+      box([0.08, 0.45, 0.5], [0.7, 0.225, 0], IRON),
+    ],
+  },
+  newsbox: {
+    paints: [0x2a4a8a, 0x8a2a2a, 0x3a3a3a],
+    boxes: [
+      box([0.5, 0.95, 0.45], [0, 0.475, 0], 'paint'),
+      box([0.4, 0.35, 0.02], [0, 0.65, 0.23], GLASS),
+      box([0.16, 0.1, 0.06], [0.1, 0.35, 0.24], IRON),
+    ],
+  },
+  // roof clutter the camera looks straight down on
+  rooftop: {
+    boxes: [
+      box([0.9, 0.6, 0.9], [0, 0.3, 0], IRON_LIT),
+      box([0.3, 0.5, 0.3], [0.75, 0.25, 0.45], IRON),
+    ],
+  },
+};
+
+/** Half-extents of a prop on the ground plane, before yaw. `ground` counts
+ *  only boxes that touch the ground — a lamp is its plinth for the scatter
+ *  rule, not its arm — while the full extent is what the line rule uses to
+ *  lay a piece flush to the lane. */
+export function extent(kind: PropKind, ground = false): { hx: number; hz: number } {
+  let hx = 0;
+  let hz = 0;
+  for (const b of PROPS[kind].boxes) {
+    if (ground && b.at[1] - b.size[1] / 2 > 0.6) continue;
+    const c = b.yaw === undefined ? 1 : Math.abs(Math.cos(b.yaw));
+    const s = b.yaw === undefined ? 0 : Math.abs(Math.sin(b.yaw));
+    hx = Math.max(hx, Math.abs(b.at[0]) + (b.size[0] * c + b.size[2] * s) / 2);
+    hz = Math.max(hz, Math.abs(b.at[2]) + (b.size[0] * s + b.size[2] * c) / 2);
+  }
+  return { hx, hz };
+}

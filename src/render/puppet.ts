@@ -16,7 +16,7 @@ import { approach, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type ZombieType } from '../config.ts';
+import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
@@ -84,6 +84,8 @@ interface Downed {
   sig: GaitSig;
   jitter: number;
   settled: boolean;
+  /** sunk all the way to the floor's colour; nothing more to write */
+  faded: boolean;
   type: ZombieType;
 }
 
@@ -114,7 +116,11 @@ export class Puppets {
   private readonly color = new Color();
   private readonly white = new Color(CONFIG.render.colors.stagger);
   private readonly red = new Color(CONFIG.render.colors.breach);
+  /** the grey a body goes the moment it dies … */
   private readonly corpseTint = new Color(CONFIG.render.colors.corpse);
+  /** …and the ground it then sinks into, which is the scene's own road */
+  private readonly groundTint = new Color(CONFIG.render.colors.corpse);
+  /** the type palettes as the CURRENT scene lights them (see `show`) */
   private readonly pA = makePose();
   private readonly pB = makePose();
   private readonly zero = new Object3D();
@@ -125,6 +131,10 @@ export class Puppets {
   constructor(private readonly stage: Stage) {
     const cap = (LIVE + CORPSES) * N;
     this.boxes = instanced(stage.scene, new BoxGeometry(1, 1, 1), makeCelMaterial(), cap);
+    // the shot harness measures corpses off this mesh's raw matrices and has
+    // to find it among every other InstancedMesh in the scene by name — the
+    // set's prop mesh is the same geometry and material
+    this.boxes.name = 'bodies';
     this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES) * 2);
 
     this.skel = {} as never;
@@ -155,16 +165,41 @@ export class Puppets {
       });
     }
     for (let j = 0; j < CORPSES; j++) {
-      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, settled: false, type: 'walker' });
+      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, settled: false, faded: false, type: 'walker' });
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
     this.reset();
   }
 
+  /**
+   * Stand the horde in a new place. The rot palettes in `CONFIG.zombies` are
+   * the horde's identity and never change; a scene's `bodies` row is the
+   * light they are standing in, and the road is what a corpse sinks into.
+   * One row per scene rather than a palette per scene — a walker has to be
+   * the same walker wherever it is walking.
+   *
+   * Live bodies are painted every frame and pick this up on the next one;
+   * corpses are painted when they land, and a board never changes scene with
+   * corpses on it.
+   */
+  show(scene: SceneDef): void {
+    const { tint, gain } = scene.bodies;
+    // normalise the light so `gain` is the only brightness dial — three works
+    // in linear here, which is where a light × albedo multiply belongs
+    const c = this.color.set(tint);
+    const k = gain / Math.max(1e-4, (c.r + c.g + c.b) / 3);
+    for (const t of TYPES) {
+      const src = CONFIG.zombies[t].palette;
+      const pal = this.palettes[t];
+      for (let i = 0; i < pal.length; i++) pal[i].set(src[i]).multiply(c).multiplyScalar(k);
+    }
+    this.groundTint.set(scene.ground.road);
+  }
+
   reset(): void {
     for (const l of this.live) l.active = false;
-    for (const d of this.downed) { d.gen = -1; d.settled = false; }
+    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; }
     this.blockDark.fill(0);
     for (let b = 0; b < LIVE + CORPSES; b++) this.darken(b);
   }
@@ -375,6 +410,7 @@ export class Puppets {
         d.gen = c.gen;
         d.type = c.type;
         d.settled = false;
+        d.faded = false;
         d.sig = gaitSigOf(c.id * 7 + c.gen * 13 + j);
         const src = this.live[c.id];
         if (src && src.type === c.type) {
@@ -403,7 +439,17 @@ export class Puppets {
         this.blockDark[block] = 0;
         this.paint(block, c.type, 0.85, 0, 0, true);
       }
-      if (d.settled) continue;
+      if (d.settled) {
+        // The evidence stays but stops shouting: over `corpseFade` seconds a
+        // settled body sinks toward the floor's colour and its eyes go out,
+        // then it is left alone. A cleared board used to be a field of bodies
+        // as bright as the living, competing with the ball.
+        if (d.faded) continue;
+        const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
+        this.paint(block, c.type, 0.85, 0, 0, true, k);
+        if (k >= 1) d.faded = true;
+        continue;
+      }
       const age = (tick - c.tick) * sim.dt + alpha * sim.dt;
       const u = Math.min(1, age / FALL_SECONDS);
       const e = smoothstep(u);
@@ -516,8 +562,9 @@ export class Puppets {
   }
 
   /** Colour a block: the type's rot palette, a darkening (hurt / corpse),
-   *  a reddening (a body that has committed) and a flash (the stagger). */
-  private paint(block: number, type: ZombieType, dark: number, redden: number, flash: number, corpse = false): void {
+   *  a reddening (a body that has committed), a flash (the stagger), and for
+   *  a corpse how far it has sunk toward the floor. */
+  private paint(block: number, type: ZombieType, dark: number, redden: number, flash: number, corpse = false, fade = 0): void {
     const sk = this.skel[type];
     const pal = this.palettes[type];
     for (let i = 0; i < N; i++) {
@@ -527,12 +574,13 @@ export class Puppets {
       else this.color.copy(pal[slot] ?? pal[0]);
       if (corpse) this.color.lerp(this.corpseTint, 0.35);
       this.color.multiplyScalar(dark);
+      if (fade > 0) this.color.lerp(this.groundTint, fade * 0.62);
       if (redden > 0) this.color.lerp(this.red, redden);
       if (flash > 0) this.color.lerp(this.white, flash);
       this.boxes.setColorAt(block * N + i, this.color);
     }
     this.color.copy(this.eyeColor[type]);
-    if (corpse) this.color.multiplyScalar(0.25);
+    if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
     this.eyes.setColorAt(block * 2, this.color);
     this.eyes.setColorAt(block * 2 + 1, this.color);
   }

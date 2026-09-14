@@ -22,6 +22,8 @@ export interface Hud {
   show(screen: Screen, sim: Sim): void;
   screen(): Screen;
   best(): number;
+  /** the card that names where a board is set, on arriving somewhere new */
+  place(name: string): void;
 }
 
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
@@ -38,7 +40,6 @@ export function createHud(cb: HudCallbacks): Hud {
   const shield = $('shield');
   const pause = $('pause');
   const toast = $('toast');
-  const hint = $('hint');
   const screen = $('screen');
   const sTitle = $('screen-title');
   const sBody = $('screen-body');
@@ -49,7 +50,7 @@ export function createHud(cb: HudCallbacks): Hud {
   let best = 0;
   try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* private mode */ }
 
-  const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, mods: '', hint: '' };
+  const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, mods: '' };
   let toastUntil = 0;
   let now = 0;
   let current: Screen = null;
@@ -101,8 +102,6 @@ export function createHud(cb: HudCallbacks): Hud {
     }
     if (sim.mods.blast > 0) m += `<span class="mod mod--blast">blast ×${sim.mods.blast}</span>`;
     if (m !== last.mods) { last.mods = m; mods.innerHTML = m; }
-    const h = current === null && sim.attachedBall() ? 'drag to move · tap to launch' : '';
-    if (h !== last.hint) { last.hint = h; hint.textContent = h; hint.classList.toggle('show', h !== ''); }
     if (toastUntil && now > toastUntil) { toastUntil = 0; toast.classList.remove('show'); }
   }
 
@@ -158,5 +157,5 @@ export function createHud(cb: HudCallbacks): Hud {
     }
   }
 
-  return { update, consume, show, screen: () => current, best: () => best };
+  return { update, consume, show, screen: () => current, best: () => best, place: (name) => say(name, 1800) };
 }

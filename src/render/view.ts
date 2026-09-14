@@ -9,7 +9,7 @@ import {
   RingGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { CONFIG, type BallKind, type DropKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Stage } from './stage.ts';
 import { approach, lerp } from '../math.ts';
@@ -22,6 +22,9 @@ const R = CONFIG.render;
 const POOL = CONFIG.pools.zombies;
 
 export interface View {
+  /** the board is set somewhere: light the horde for it (`Puppets.show`).
+   *  Everything else here is game furniture and looks the same everywhere. */
+  show(enc: EncounterDef): void;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -349,5 +352,5 @@ export function createView(stage: Stage): View {
     puppets.reset();
   }
 
-  return { update, consume, reset };
+  return { show: (enc) => puppets.show(CONFIG.scenes[enc.scene]), update, consume, reset };
 }

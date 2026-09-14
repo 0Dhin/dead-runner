@@ -17,7 +17,11 @@ each other aside by weight, flinch from a ball that passes too close, and
 commit to the breach line individually. Three boards, the full loop (launch / rebound
 / stagger / kill / breach / drops / lives / score / stars), touch + mouse +
 keyboard, pause, result screens, and a headless simulation with a test suite.
-See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
+The boards are set on **Halloway Street** — a moonlit road walled in by a
+barricade of concrete, sandbags and abandoned cars, sodium lamps overhead, a
+dead signal blinking at the far corner, litter on the wind, and a different
+dressing of the same street per board — the first row of a scene table that a
+park and a car park will join. See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
 
 ## Play
 
@@ -28,6 +32,8 @@ npm run dev        # http://localhost:5173 — open on a phone on the same netwo
 
 - **Touch (portrait):** drag anywhere to move the paddle (it follows your
   thumb's motion, never jumps under it). Tap to launch. The ❚❚ button pauses.
+  Nothing on screen says so: the HUD carries score, board, lives and shield,
+  and nothing else.
   A landscape phone gets a prompt to turn upright; nothing is blocked.
 - **Mouse:** click once to launch; the paddle then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
@@ -60,11 +66,14 @@ npm run check      # typecheck + tests + production build
 npm test           # the headless sim suite (collision, paddle rebound, speed
                    #   cap, multi-ball, pierce/blast, double-hit, the horde,
                    #   the paddle blocking bodies, ball variants, breach,
-                   #   replay, encounters clearable by the autopilot)
-npm run shots      # real-GPU screenshots of pinned moments → ./shots, and it
-                   #   ASSERTS as well as photographs: a run is only clean if
-                   #   the page raised no error and every settled corpse is on
-                   #   the floor rather than through it or standing in it
+                   #   replay, encounters clearable by the autopilot) and the
+                   #   set's lane rule (nothing dressed stands where the ball
+                   #   flies or the horde walks)
+npm run shots      # real-GPU screenshots of pinned moments → ./shots, the same
+                   #   moment on five screen sizes among them, and it ASSERTS
+                   #   as well as photographs: a run is only clean if the page
+                   #   raised no error and every settled corpse is on the
+                   #   floor rather than through it or standing in it
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
 ```
 
@@ -132,12 +141,14 @@ src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
-src/render/       Three.js: stage (camera/lights/arena), view (paddle, balls,
-                  drops, floor marks), body (the 27-box prim table), gait
+src/render/       Three.js: stage (camera/lights/arena furniture), view (paddle,
+                  balls, drops, floor marks), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings),
                   instanced (the one way an InstancedMesh is set up),
-                  glow (the soft sprite every glowing thing shares)
+                  glow (the soft sprite every glowing thing shares),
+                  set/ (the place a board is played in: prop table, dresser,
+                  ground textures, the pooled scenery meshes)
 src/input/        pointer/keyboard → SimInput
 src/app/          HUD, display niceties, error traps
 src/main.ts       boot + the accumulator loop

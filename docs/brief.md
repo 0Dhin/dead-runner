@@ -37,7 +37,8 @@ loop, in a shallow 3D diorama.
 | Run structure | **assumption:** hand-authored boards, authored as waves (type, count, when they walk in, how far apart, which lanes); no procedural runs yet | Plan §6 recommendation |
 | Board sizes | 10 / 16 / 24 bodies, the last of each entering at 13 / 22 / 28 s | the 8–24 band, and a board that is walked into still has to feel like a board |
 | Business model | none; nothing in M1–M2 | Plan §6 |
-| Target phones | **open** — not named yet; the harness stands in with an iPhone 15 Pro Max PORTRAIT viewport, 430 × 932 at DPR 2 | Real-device numbers are M2's job |
+| Scenes | **a board is set in a place** (decided 2026-09-13): `CONFIG.scenes` rows, an encounter names one, the set is dressed from the board's own seed. Built: **Halloway Street** — a moonlit road between two **barricade lines** (Jersey barriers, sandbags, plywood, abandoned cars, flush to the lane so the ball visibly hits them), sodium lamps on the kerbs with three real lights (one stuttering), a dead signal blinking amber at the corridor's corner, a dashed centre line, stains, ground mist, litter on the wind; pavements, fronts, cars and street furniture behind the barricade for the wide screens. Settled corpses fade toward the road over 10 s. The horde is lit by the place — `scenes[].bodies` is a light colour and a gain multiplied into the one set of rot palettes, never a repaint — so a walker is the same walker in the park and the car park too. All three boards play there for now, each a different dressing. Next: a park, then an underground car park — outdoor-hard, outdoor-soft, indoor-tight | Levels have to look like somewhere, and many levels are coming; a table plus a seed scales where hand placement does not. **A scene changes the set, never the game** — see `architecture.md` for the rule and for why the far end is light rather than geometry |
+| Target phones | **open** — not named yet; the harness stands in with an iPhone 15 Pro Max PORTRAIT viewport, 430 × 932 at DPR 2, and since 2026-09-13 also photographs a 19.5:9 iPhone, a 20:9 Android, the 16:9 SE and an iPad at the same moment. The fit is CONTAIN: the arena and corridor are always whole, scale comes from whichever axis binds, slack shows more world. It balances exactly on the 430 × 932 target; tall Androids bind on width at the same scale; the SE binds on height with a 305 px lane and an 11 px ball. The canvas is `100dvh`, because `100vh` on iPhone Safari put the breach line under the toolbar | Real-device numbers are M2's job |
 | Assets | none approved; everything procedural; the `../dead` VRMs/MP3s stay deferred | `ASSETS.md` |
 
 ## The horde's movement, and why the plan changed
@@ -113,4 +114,7 @@ The human test is still owed.
   player.
 - **M1.5** — next: the pooled Rapier ragdoll spike behind the corpse
   records the sim already keeps.
+- **M2** — begun out of order: the street is its "one coherent environment"
+  (2026-09-13), built as the first row of a scene table so the park and the
+  car park are rows too.
 - **M2+** — per `plan.md`.

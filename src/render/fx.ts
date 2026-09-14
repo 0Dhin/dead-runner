@@ -127,7 +127,10 @@ export function createFx(stage: Stage): Fx {
           ring(e.x, e.y, 0.15, 0.55, R.colors.paddle, 0.22, 0.7);
           break;
         case 'wall':
+          // a ring, and a few grey chips off the barricade: the sound of
+          // concrete, since the barrier's face toward the lane cannot be seen
           ring(e.x, e.y, 0.1, 0.4, 0xffffff, 0.18, 0.35);
+          burst(e.x, e.y, 0.25, 3, e.nx, e.ny, 1.3, 2.6, R.colors.chip, 0.5);
           break;
         case 'catch': {
           const kind = DROPS[e.value] ?? 'multi';

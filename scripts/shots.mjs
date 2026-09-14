@@ -42,6 +42,11 @@ const s = (sec) => Math.round(sec * HZ);
  * is half the summed |y| of its three already-scaled basis columns, and its
  * lowest corner is the translation's y minus that.
  *
+ * BY NAME, not by picking the biggest InstancedMesh: the set's prop mesh is
+ * unit cubes under the same cel material, and its instance count divides by
+ * the body pool just as cleanly, so the old guess would one day have measured
+ * a street full of wheelie bins and reported it clean.
+ *
  * This lives here and not in `test/` because tests import only the sim; the
  * pose path is render-side, so the real GPU is where it gets checked. It
  * guards the bug where a body knocked over sideways landed on its shoulder
@@ -49,9 +54,8 @@ const s = (sec) => Math.round(sec * HZ);
  */
 const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright, hz]) => {
   const dt = 1 / hz;
-  let boxes = null;
-  __dead.scene.traverse((o) => { if (o.isInstancedMesh && (!boxes || o.count > boxes.count)) boxes = o; });
-  if (!boxes) return ['no body mesh in the scene'];
+  const boxes = __dead.scene.getObjectByName('bodies');
+  if (!boxes || !boxes.isInstancedMesh) return ['no mesh named "bodies" in the scene'];
   // Both derived, never written down: the mesh holds one block per live slot
   // then one per corpse slot, and a wrong count here reads straight across
   // body boundaries and reports nonsense rather than failing.
@@ -173,6 +177,13 @@ const CASES = [
   { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __dead.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a desktop framing, for the letterbox
   { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __dead.step(n), s(18)) },
+  // The same moment on the other common phones and a tablet, so the fit can
+  // be judged across sizes: a 19.5:9 iPhone, a 20:9 Android, the 16:9 SE
+  // (height-bound: the arena narrows and the flanks show), and an iPad.
+  { name: 'iphone15', q: 'seed=7&play=1', size: { width: 393, height: 852, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
+  { name: 'pixel8', q: 'seed=7&play=1', size: { width: 412, height: 915, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
+  { name: 'se', q: 'seed=7&play=1', size: { width: 375, height: 667, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
+  { name: 'ipad', q: 'seed=7&play=1', size: { width: 820, height: 1180, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
 ];
 
 async function main() {
@@ -203,7 +214,9 @@ async function main() {
       await page.waitForFunction(() => window.__dead !== undefined, null, { timeout: 20_000 });
       await page.waitForTimeout(150);
       await c.run(page);
-      await page.waitForTimeout(80);
+      // long enough for the place card's fade-out to finish, or every still
+      // catches it half gone
+      await page.waitForTimeout(240);
       const file = `${OUT}/${c.name}.png`;
       await page.screenshot({ path: file });
       const state = await page.evaluate(() => __dead.state());

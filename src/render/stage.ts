@@ -1,5 +1,8 @@
-// The stage: renderer, the fixed camera, lights and the arena set. Everything
-// static lives here; things that move each frame live in view.ts and fx.ts.
+// The stage: renderer, the fixed camera, the lights, and the arena FURNITURE
+// — sill, band, breach line — which is the game's and is the same in every
+// scene. The place itself (ground, kerbs, lamps, what the horde walks out
+// of) is render/set/scenery.ts, which recolours the lights and fog here per
+// scene. Things that move each frame live in view.ts and fx.ts.
 //
 // Coordinates. Sim (x, y) → world (x − W/2, 0, H/2 − y): the arena floor is
 // the XZ plane, sim "up the arena" is world −Z, and the camera sits on +Z
@@ -7,8 +10,7 @@
 // stays a horizontal line on screen so a drag maps to it without any math.
 
 import {
-  ACESFilmicToneMapping, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute,
-  Fog, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  ACESFilmicToneMapping, BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial,
   OrthographicCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { CONFIG } from '../config.ts';
@@ -17,8 +19,6 @@ const R = CONFIG.render;
 const W = CONFIG.arena.w;
 /** the ball's ceiling, and the near end of the entry corridor */
 const H = CONFIG.arena.h;
-/** …and how far the set actually reaches beyond it */
-const FAR = H + R.corridor;
 /** the tallest body, for fitting the pitched view */
 const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
 
@@ -26,6 +26,11 @@ export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: OrthographicCamera;
+  /** the key and the fill — a scene sets their colour and strength */
+  key: DirectionalLight;
+  fill: HemisphereLight;
+  /** what the corridor fades into: fog, background and clear colour together */
+  atmosphere(color: number): void;
   resize(): void;
   wx(x: number): number;
   wz(y: number): number;
@@ -41,13 +46,13 @@ export interface Stage {
 
 export function createStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setClearColor(0x000000, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = R.exposure;
   renderer.shadowMap.enabled = false; // budget rule: no real-time shadows (plan §3)
 
   const scene = new Scene();
-  scene.background = new Color(0x000000);
+  const background = new Color(0x000000);
+  scene.background = background;
 
   // ── camera ────────────────────────────────────────────────────────────
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
@@ -73,36 +78,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   lamp.position.set(0, 0.9, H / 2 - CONFIG.breach.y);
   scene.add(lamp);
 
-  // ── the set ───────────────────────────────────────────────────────────
-  // The alley runs from the paddle at the near end out to FAR, well past the
-  // ball's ceiling: the far stretch is the ENTRY CORRIDOR the horde walks out
-  // of. Fog (below) eats it, so the set has no visible end.
-  const floorLen = FAR + 6;
-  const floor = new Mesh(new PlaneGeometry(W + 6, floorLen), new MeshStandardMaterial({ color: R.colors.floor, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.z = H / 2 - (floorLen / 2 - 3);
-  scene.add(floor);
-
-  // a one-unit grid: the ball's scale reference, carried up the corridor so
-  // the ground a body walks in over is the same ground
-  const gridPts: number[] = [];
-  for (let x = 0; x <= W; x++) gridPts.push(x - W / 2, 0.004, H / 2, x - W / 2, 0.004, H / 2 - FAR);
-  for (let y = 0; y <= FAR; y++) gridPts.push(-W / 2, 0.004, H / 2 - y, W / 2, 0.004, H / 2 - y);
-  const gridGeo = new BufferGeometry();
-  gridGeo.setAttribute('position', new Float32BufferAttribute(gridPts, 3));
-  scene.add(new LineSegments(gridGeo, new LineBasicMaterial({ color: R.colors.grid, transparent: true, opacity: 0.7 })));
-
-  // walls: low slabs so the ball's rebound edge is visible from the pitch.
-  // They run the whole length — there is no back wall, because the horde has
-  // to come through where one would be.
-  const wallMat = new MeshStandardMaterial({ color: R.colors.wall, roughness: 0.85 });
-  const side = new BoxGeometry(0.3, 0.5, FAR + 0.6);
-  const left = new Mesh(side, wallMat);
-  left.position.set(-W / 2 - 0.15, 0.25, H / 2 - FAR / 2);
-  const right = new Mesh(side, wallMat);
-  right.position.set(W / 2 + 0.15, 0.25, H / 2 - FAR / 2);
-  scene.add(left, right);
-
+  // ── the furniture: the game's own marks on the ground, same in every scene ──
   // THE SILL — the ball's ceiling, drawn flat on the ground rather than as a
   // wall. The ball bounces off it; the horde steps over it. A wall there
   // would be a lie in one direction or the other, and this is the arcade's
@@ -115,10 +91,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   sill.position.set(0, 0.006, H / 2 - H);
   scene.add(sill);
 
-  // the control band: the thumb's territory, faintly lit
+  // the control band: the thumb's territory, faintly lit. Faint — on a real
+  // road at 0.22 it read as a sheet of blue film.
   const band = new Mesh(
     new PlaneGeometry(W, CONFIG.band.top),
-    new MeshBasicMaterial({ color: R.colors.band, transparent: true, opacity: 0.22, depthWrite: false }),
+    new MeshBasicMaterial({ color: R.colors.band, transparent: true, opacity: 0.12, depthWrite: false }),
   );
   band.rotation.x = -Math.PI / 2;
   band.position.set(0, 0.006, H / 2 - CONFIG.band.top / 2);
@@ -191,7 +168,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const BODY_REF = 0.8;
   const near = viewDepth(H, 0);
   const far = viewDepth(H + R.lead, BODY_REF);
-  scene.fog = new Fog(0x000000, near, near + (far - near) * R.fogSpan);
+  const fog = new Fog(0x000000, near, near + (far - near) * R.fogSpan);
+  scene.fog = fog;
 
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let shakeT = 0;
@@ -200,6 +178,14 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     renderer,
     scene,
     camera,
+    key,
+    fill,
+    atmosphere(c) {
+      // the scene background is what is actually drawn behind everything, so
+      // there is no clear colour to keep in step with it
+      fog.color.set(c);
+      background.set(c);
+    },
     resize,
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,

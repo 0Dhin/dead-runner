@@ -1,0 +1,71 @@
+// Ground textures, made here rather than shipped: a tileable grain for
+// asphalt and paving, with optional grout lines for slabs. One small tile
+// repeated every couple of units keeps texel density high where the grid
+// used to be the only thing giving the floor a scale.
+//
+// Texels are linear multipliers around GRAIN_MEAN, and the material colour is
+// divided by that mean, so a scene's `road` is the colour you actually see on
+// average — not that colour times 0.8.
+
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
+import type { GrainDef } from '../../config.ts';
+import { lerp, smoothstep } from '../../math.ts';
+
+export const GRAIN_MEAN = 0.8;
+/** tile size in texels; a power of two, for the mipmaps */
+const SIZE = 256;
+
+const hash = (x: number, y: number, seed: number): number => {
+  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ seed;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
+
+/** tileable value noise on a `cells`² lattice, in [−0.5, 0.5] */
+function value(u: number, v: number, cells: number, seed: number): number {
+  const fx = u * cells;
+  const fy = v * cells;
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const tx = smoothstep(fx - x0);
+  const ty = smoothstep(fy - y0);
+  const x1 = (x0 + 1) % cells;
+  const y1 = (y0 + 1) % cells;
+  const a = hash(x0, y0, seed);
+  const b = hash(x1, y0, seed);
+  const c = hash(x0, y1, seed);
+  const d = hash(x1, y1, seed);
+  return lerp(lerp(a, b, tx), lerp(c, d, tx), ty) - 0.5;
+}
+
+export function grainTexture(o: GrainDef, seed: number, anisotropy: number): DataTexture {
+  const size = SIZE;
+  const data = new Uint8Array(size * size * 4);
+  const pitch = o.lines ? size / o.lines : 0;
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const u = px / size;
+      const v = py / size;
+      let m = 1 + o.coarse * value(u, v, 5, seed) + o.coarse * 0.5 * value(u, v, 17, seed + 7) + o.fine * (hash(px, py, seed + 13) - 0.5) * 2;
+      const fleck = hash(px, py, seed + 29);
+      if (fleck < o.specks) m *= 1.35;
+      else if (fleck < o.specks * 2) m *= 0.7;
+      if (pitch && ((px % pitch) < 2 || (py % pitch) < 2)) m *= 1 - (o.lineDepth ?? 0.35);
+      const b = Math.max(0, Math.min(255, Math.round(GRAIN_MEAN * m * 255)));
+      const i = (py * size + px) * 4;
+      data[i] = data[i + 1] = data[i + 2] = b;
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  // the road recedes at a grazing angle; without this it turns to mush a few
+  // units up the lane
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}

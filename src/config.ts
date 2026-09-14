@@ -19,6 +19,14 @@ export type ZombieType = 'walker' | 'runner' | 'brute';
 /** Ball variants. One today; upgrades add rows, not code paths. */
 export type BallKind = 'standard';
 export type DropKind = 'multi' | 'pierce' | 'blast';
+/** The places a board is set in. One today; `scenes` grows a row per place. */
+export type SceneKind = 'street';
+/** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
+export type PropKind =
+  | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van'
+  | 'dash'
+  | 'lamp' | 'signal'
+  | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox' | 'rooftop';
 
 export interface ZombieDef {
   /** collision radius — the ONE hit shape the ball ever sees (plan §2) */
@@ -110,6 +118,109 @@ export interface BallDef {
   spin: number;
 }
 
+/** the stretch of lane a rule runs over; omitted, the whole set */
+interface Range { from?: number; to?: number }
+
+/**
+ * How a scene is DRESSED: a short list of rules the dresser runs in order,
+ * from a `Prng` seeded by the encounter, so a board always looks the same and
+ * two boards in one place never look identical. Positions are sim units:
+ * x across the lane (0..arena.w), y up it (0 at the paddle's edge). Every
+ * rule that runs UP the lane takes `from`/`to`; omitted, they are the whole
+ * set, from the apron below the paddle to the end of the corridor, so a rule
+ * that means "all of it" cannot fall out of step with `render.corridor`.
+ *
+ *  place    one prop, exactly there — the authored landmarks
+ *  repeat   a prop every `every` units up the lane; `mirror` flips it to the
+ *           far side on alternate steps, `lights` names the steps that get a
+ *           REAL point light (the pool of light is free; the light is not),
+ *           `flicker` the ones that stutter
+ *  line     THE BARRICADE: pieces laid end to end along the lane's edge, both
+ *           sides, each flush to the line so the ball visibly meets it.
+ *           `kinds[0]` is the fallback where a piece would stand through
+ *           something already placed
+ *  scatter  `count` of a kind on the pavement bands either side (`band` is
+ *           distance out from the pavement's inner edge), rejection placed so
+ *           nothing overlaps, `paints` a palette the prop's paint slot is
+ *           drawn from (else the prop's own)
+ *  facade   a run of low building fronts behind the pavement, segment widths
+ *           and heights drawn from ranges, some windows lit
+ */
+export type DressRule =
+  | { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean }
+  | (Range & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[] })
+  | (Range & { rule: 'line'; kinds: PropKind[]; gap: [number, number] })
+  | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[] })
+  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number });
+
+/** One procedural ground surface: how big a tile is on the ground, and how
+ *  much variation is in it. */
+export interface GrainDef {
+  /** tile size in arena units */
+  period: number;
+  /** amplitude of the slow mottling, and of the per-texel grit */
+  coarse: number;
+  fine: number;
+  /** fraction of texels that are a bright or dark fleck */
+  specks: number;
+  /** grout lines per tile edge (0 for none), and how dark they cut */
+  lines?: number;
+  lineDepth?: number;
+}
+
+/** A place. Everything about the picture that is not the game: ground,
+ *  light, fog, what stands beside the lane and what the horde walks out of.
+ *  The arena, camera, paddle, ball and breach line are the same in every
+ *  scene — a scene changes the set, never the game. */
+export interface SceneDef {
+  /** shown on the card when a board opens somewhere new */
+  name: string;
+  ground: {
+    /** the lane's surface and its flanks */
+    road: number;
+    pavement: number;
+    /** the strip between the lane's edge and the pavement, at road height:
+     *  where the barricade stands and the kerb behind it */
+    gutter: number;
+    /** how far beyond the gutter the pavement runs, and how high it stands */
+    pavementWidth: number;
+    pavementHeight: number;
+    /** the two surfaces' procedural grain — see `render/set/ground.ts` */
+    roadGrain: GrainDef;
+    pavementGrain: GrainDef;
+  };
+  /** the key light, the sky/ground fill, and what the corridor fades into */
+  key: { color: number; intensity: number };
+  fill: { sky: number; ground: number; intensity: number };
+  fog: number;
+  /** the real point lights the dresser may hand out (`repeat.lights`, `place.light`) */
+  lamp: { color: number; intensity: number; distance: number };
+  /** soft dark blotches on the ground: how many, and their size range */
+  stains: { count: number; size: [number, number]; opacity: number };
+  /** the one thing that moves: scraps skittering up the lane on the wind */
+  litter: { count: number; color: number; speed: [number, number] } | null;
+  /** low ground mist drifting through a stretch of the lane, lit by whatever
+   *  colour the place's lamps are */
+  haze: { count: number; color: number; size: [number, number]; from: number; to: number } | null;
+  /** HOW THE HORDE READS HERE. The rot palettes in `zombies` are the horde's
+   *  identity and never change — a place only declares the LIGHT it stands
+   *  them in. One row per scene rather than a re-authored palette per scene,
+   *  for the same reason `zombies` is a table: a walker has to be the same
+   *  walker wherever it is walking.
+   *
+   *  `tint` MULTIPLIES, normalised so its own brightness is 1 and `gain` is
+   *  the only brightness dial. That is the difference between a light and a
+   *  wash: blending toward a pale blue was tried first and turned the rot
+   *  greens to grey-white, because mixing in white is exactly desaturation.
+   *  A multiply leaves saturation where it was and only shifts the hue.
+   *
+   *  Their EYES are unlit and take none of this, in any scene. That is what
+   *  keeps the horde legible when a place is dark, and it is why `gain` can
+   *  stay modest: the eyes carry the read, the bodies carry the mood. */
+  bodies: { tint: number; gain: number };
+  dress: DressRule[];
+}
+
 /** One group walking in together. The authoring surface for an encounter. */
 export interface WaveDef {
   type: ZombieType;
@@ -126,6 +237,8 @@ export interface WaveDef {
 export interface EncounterDef {
   name: string;
   seed: number;
+  /** where it is set. The renderer reads this; the sim never does. */
+  scene: SceneKind;
   waves: WaveDef[];
 }
 
@@ -367,6 +480,94 @@ export const CONFIG = {
     blastDamage: 3,
   },
 
+  /** THE PLACES, one row each — the same shape of table as `zombies` and
+   *  `balls`. A board names its row; the dresser (`render/set/dress.ts`)
+   *  builds the set from the rules with the board's own seed. What the camera
+   *  can show decides where the effort goes: under the orthographic pitch a
+   *  phone sees the lane, half a unit of kerb either side, and the corridor,
+   *  so the road, the light that falls on it and the far end carry the
+   *  picture; pavements and fronts are for the wide screens.
+   *
+   *  Palette rule: nothing here may sit near a zombie palette
+   *  (`zombies[].palette`) or the game colours below — the horde and the ball
+   *  stay the brightest things in the frame. */
+  scenes: {
+    street: {
+      name: 'Halloway Street',
+      ground: {
+        road: 0x1b1c22,
+        pavement: 0x2a2b30,
+        gutter: 1.1,
+        pavementWidth: 3.5,
+        pavementHeight: 0.13,
+        roadGrain: { period: 2.4, coarse: 0.22, fine: 0.1, specks: 0.012 },
+        pavementGrain: { period: 1.2, coarse: 0.12, fine: 0.06, specks: 0.004, lines: 2, lineDepth: 0.35 },
+      },
+      // Moonlight and sodium: a COLD key so the whole street reads blue-grey,
+      // and every warm thing in it is a lamp. The first cut lit key and lamps
+      // both sodium and the picture was brown mush — one cold, one warm is
+      // the rule, and bodies walking through the pools is the payoff.
+      key: { color: 0xb8c4ee, intensity: 2.0 },
+      fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.9 },
+      fog: 0x07080d,
+      lamp: { color: 0xffa040, intensity: 26, distance: 10 },
+      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55 },
+      litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
+      haze: { count: 4, color: 0x6a5238, size: [4, 7], from: 14, to: 27 },
+      // moonlight: a cool light on the rot palettes, and a lift so the horde
+      // is not the darkest thing on a street full of lamps
+      bodies: { tint: 0xdde5f7, gain: 1.3 },
+      dress: [
+        // the pavement's edge, laid stone by stone so the kerb has joints
+        { rule: 'repeat', kind: 'kerb', x: -0.85, every: 1 },
+        { rule: 'repeat', kind: 'kerb', x: 9.85, every: 1 },
+        { rule: 'repeat', kind: 'dash', x: 4.5, every: 3 },
+        // Four lamps on the kerb, alternating sides, arms over the barricade.
+        // Three get real lights: the two over the ground where the crowd
+        // mills, and the corridor one the horde walks in under — the one that
+        // stutters. Placed before the line so no car stands through a post.
+        { rule: 'repeat', kind: 'lamp', x: -0.9, from: 2.5, to: 24, every: 6.5, mirror: true, lights: [1, 2, 3], flicker: [3] },
+        // The far end is light, not geometry (see props.ts): a dead signal on
+        // the corner, blinking amber onto the road where the bodies appear.
+        { rule: 'place', kind: 'signal', x: -0.9, y: 19.6 },
+        // THE BARRICADE — what the ball hits. Mostly concrete, with sandbags,
+        // plywood and the odd abandoned car worked into it.
+        { rule: 'line', kinds: ['jersey', 'jersey', 'jersey', 'sandbags', 'hoarding', 'car', 'jersey', 'sandbags', 'van'], gap: [0, 0.12] },
+        { rule: 'facade', setback: 4.6, depth: 8, width: [2.6, 5.5], height: [3.2, 6.5], paints: [0x2b2320, 0x262a30, 0x2e2a26, 0x1f2226, 0x30282a], litChance: 0.14 },
+        { rule: 'scatter', kinds: ['car', 'van'], count: 2, band: [1.0, 2.4] },
+        { rule: 'scatter', kinds: ['dumpster'], count: 3, band: [0.6, 2.4] },
+        { rule: 'scatter', kinds: ['bin', 'bin', 'newsbox'], count: 7, band: [0.3, 2.6] },
+        { rule: 'scatter', kinds: ['cone', 'cone', 'barricade', 'hydrant', 'bench'], count: 9, band: [0.3, 2.6] },
+      ],
+    },
+  } satisfies Record<SceneKind, SceneDef>,
+
+  /** THE SET's presentation numbers — the ones that are the same wherever a
+   *  board is played. What differs by place is a row in `scenes`. */
+  set: {
+    /** how bright a light pool draws, against the additive quad's white …*/
+    poolGain: 0.5,
+    /** …and the ground mist, which has to stay under the bodies that walk in it */
+    hazeGain: 0.16,
+    /** what a lamp's lens shows while its light is out: a dead bulb, not a hole */
+    lensOff: 0.08,
+    /** How far a contact shadow is thrown, as a fraction of the prop's height.
+     *  The key sits front-left, so everything leans its shadow to +x and up
+     *  the arena. Without one a prop is pasted on the road rather than on it. */
+    shadowDx: 0.12,
+    shadowDy: 0.1,
+    /** …and how much wider than the footprint the shadow spreads */
+    shadowSpread: 0.18,
+    /** A sodium lamp on its way out: dropouts and dips rolled at this rate,
+     *  with those chances, and a faint hum in between. */
+    flickerHz: 24,
+    flickerDrop: 0.1,
+    flickerDip: 0.16,
+    /** a dead signal's flash: this period, on for this fraction of it */
+    blinkPeriod: 1.4,
+    blinkDuty: 0.4,
+  },
+
   /** Fixed pool sizes. They are here rather than in sim.ts because the
    *  RENDERER has to agree with them exactly: a body's instance block is its
    *  sim slot, so a renderer sized from a different number silently draws one
@@ -379,6 +580,18 @@ export const CONFIG = {
     drops: 8,
     /** frozen bodies kept on the floor; the 24-zombie encounter must fit (plan §3) */
     corpses: 32,
+    /** THE SET. Boxes under the cel material, boxes that glow, soft ground
+     *  decals, additive light pools, drifting scraps, and real point lights.
+     *  Allocated once; a scene swap rewrites and never grows them. The
+     *  dresser refuses a scene that would not fit rather than drawing part
+     *  of one. */
+    props: 960,
+    lit: 128,
+    decals: 160,
+    practicals: 24,
+    litter: 20,
+    haze: 6,
+    lights: 3,
   },
 
   score: {
@@ -393,6 +606,7 @@ export const CONFIG = {
       {
         name: 'Shamblers',
         seed: 101,
+        scene: 'street',
         waves: [
           { type: 'walker', count: 5, at: 0.5, gap: 1.1, from: 0.14, to: 0.86 },
           { type: 'walker', count: 5, at: 8, gap: 1.2, from: 0.1, to: 0.9 },
@@ -401,6 +615,7 @@ export const CONFIG = {
       {
         name: 'Runners',
         seed: 202,
+        scene: 'street',
         waves: [
           { type: 'walker', count: 6, at: 0.5, gap: 1.0, from: 0.12, to: 0.88 },
           { type: 'runner', count: 4, at: 7, gap: 0.9, from: 0.2, to: 0.8 },
@@ -411,6 +626,7 @@ export const CONFIG = {
       {
         name: 'Brutes',
         seed: 303,
+        scene: 'street',
         waves: [
           { type: 'brute', count: 3, at: 0.5, gap: 2.2, from: 0.22, to: 0.78 },
           { type: 'walker', count: 6, at: 3, gap: 0.9, from: 0.1, to: 0.9 },
@@ -437,8 +653,11 @@ export const CONFIG = {
      *  gives bodies a silhouette without breaking the breakout read. Never
      *  changes during play. */
     pitch: 34 * DEG,
-    /** world units of floor kept visible beside the arena */
-    margin: 0.3,
+    /** World units kept visible beside the lane. 0.65 shows the whole
+     *  barricade the ball bounces off on a phone; it was 0.3 until the street
+     *  arrived, and each 0.1 here costs about 1 % of the ball's size on a
+     *  width-bound screen, which is most tall phones. */
+    margin: 0.65,
     /** …and above/below the PLAY area. The corridor above (`lead`) is what the
      *  HUD sits over, so the top margin is nearly nothing. */
     marginTop: 0.3,
@@ -447,19 +666,21 @@ export const CONFIG = {
      *  ceiling: the distance over which a body walks out of the dark and into
      *  play. Less than `spawn.at`, so nothing pops into existence on screen. */
     lead: 2.7,
-    /** …and how far floor, grid and walls actually reach, so the set has no
-     *  visible far edge */
+    /** …and how far the set actually reaches, so it has no visible far edge */
     corridor: 9.5,
+    /** …and how far it runs the other way, below the paddle's edge: the floor
+     *  a tall phone shows under the breach line */
+    apron: 3,
     /** How far through its derived range the fade actually runs (stage.ts
      *  works out the range itself from the live camera). 1 puts full black
      *  exactly at the top of the visible corridor; below 1 brings the
      *  darkness closer, above 1 pushes it off screen. */
     fogSpan: 0.95,
     exposure: 1.1,
+    /** seconds over which a settled corpse sinks toward the floor's colour.
+     *  The evidence of the fight stays; it stops competing with the living. */
+    corpseFade: 10,
     colors: {
-      floor: 0x0a0b0f,
-      grid: 0x1a1d26,
-      wall: 0x2a2e3a,
       paddle: 0x35e0c8,
       breach: 0xff3b3b,
       band: 0x223140,
@@ -469,6 +690,8 @@ export const CONFIG = {
       runner: 0xc2b34a,
       brute: 0x9a5a48,
       corpse: 0x3a3d45,
+      /** what flies off the wall when the ball hits it */
+      chip: 0x8e8c88,
       multi: 0x4fd1ff,
       pierce: 0xc07cff,
       blast: 0xff9a3c,

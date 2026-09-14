@@ -51,6 +51,19 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 - **A base pose generator clears the array; an overlay adds.** See the note
   in `render/gait.ts` — the alternative is unbounded accumulation in the
   bones no base generator mentions.
+- **A scene changes the set, never the game.** `CONFIG.scenes` is a row per
+  place; an encounter names one; `render/set/` dresses it from the board's
+  own `Prng`, into meshes built once at `pools` sizes. The arena, camera,
+  paddle, ball, sill and breach line are the same in every scene. Nothing
+  dressed may stand where the ball flies or the horde walks — flat things
+  only inside the lane, nothing below head height in the corridor
+  (`test/dress.test.ts`). Under this camera a face toward the lane is
+  invisible, so the walls are a BARRICADE LINE of pieces with visible tops
+  laid flush to the lane (the test walks it for gaps); and a tall thing at
+  the far end projects off the top of the frame, so the far anchor is light,
+  not geometry. The horde is LIT by a scene (`scenes[].bodies`, a normalised
+  light multiplied into the one set of rot palettes), never repainted for
+  one.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 

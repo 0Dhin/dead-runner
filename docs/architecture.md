@@ -20,7 +20,11 @@ src/sim/
   autopilot.ts           a paddle that plays itself (tests, harness)
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
-  stage.ts               renderer, ortho camera + fit, lights, floor/walls/band/breach line, shake
+  stage.ts               renderer, ortho camera + fit, lights, the arena furniture (sill/band/breach line), shake
+  set/scenery.ts         THE SET: pooled ground/prop/light/decal/litter meshes, built once, rewritten per scene
+  set/props.ts           the prop table — every prop a list of boxes, like body.ts
+  set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
+  set/ground.ts          procedural asphalt/paving grain textures
   view.ts                instanced paddle/balls/trails/drops, the hit ring + shadow under each body
   body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
@@ -114,6 +118,93 @@ of the arena is depends on the pitch. The two anchors: the floor at the sill
 is where the darkness starts, a standing body at the top of the visible
 corridor is where it finishes.
 
+## The set, and adding a scene
+
+`CONFIG.scenes` is a row per place, the same shape of table as `zombies` and
+`balls`; an encounter names its row in `scene`, and the sim never reads it.
+Everything in the row is presentation — ground, key and fill colour, fog,
+which real lights the lamps get, stains, litter, haze, how the horde is lit
+(below), and a short list of DRESS RULES (`place`, `repeat`, `line`,
+`scatter`, `facade`) that `set/dress.ts` runs into boxes. A rule that runs up
+the lane takes `from`/`to`, or omits them and gets the whole set, so "all of
+it" cannot fall out of step with `render.corridor`. Props are box lists in `set/props.ts`
+exactly as bodies are bone lists in `body.ts`, so a dressed street is one
+cel InstancedMesh plus one unlit one for the parts that glow, and the whole
+set is nine draw calls whatever is in it: road, two pavements, props, lit
+boxes, decals, light pools, haze, litter.
+
+Presentation numbers that are the same wherever a board is played — pool and
+haze brightness, the dead-lens level, the contact-shadow throw, the flicker
+and blink shapes — are `CONFIG.set`; what differs by place is the scene row.
+
+**The walls are a barricade line.** Under the pitched orthographic camera a
+face toward the lane is edge-on and invisible — the old 0.5-high wall slabs
+never read, and the ball bounced off nothing. What reads is a thing's TOP
+and its face toward the paddle, so the `line` rule lays pieces with a wide
+top and a profiled end (Jersey barriers, sandbag walls, plywood hoardings,
+the odd abandoned car) end to end along the lane's edge, each placed at its
+own half-width so its inner face IS the edge. `test/dress.test.ts` walks
+both sides and fails on any gap wider than a ball. The wall-hit effect
+throws grey chips for the same reason: the face the ball struck cannot be
+seen, so the contact has to be heard.
+
+**Everything that stands gets a contact shadow** — a soft dark decal the
+size of its ground footprint, nudged the way the key throws it (into the
+lane, on the left barricade). Without one a prop is pasted on the road.
+Markings and roof clutter get none: neither is standing on the ground the
+camera can see under.
+
+**The horde is lit by the place, not repainted for it.** `scenes[].bodies`
+is one row — a light colour and a gain — that `Puppets.show` folds into the
+rot palettes from `CONFIG.zombies`, which never change. The tint MULTIPLIES,
+normalised so its own brightness is 1 and `gain` is the only brightness
+dial: that is the difference between a light and a wash. Blending toward a
+pale blue was tried first and turned the rot greens to grey-white, because
+mixing in white is exactly desaturation. Eyes are unlit and take none of it
+in any scene, which is what keeps the horde legible in a dark place — and is
+why `gain` can stay modest. A settled corpse sinks toward `ground.road`, so
+it dies into whatever it is lying on.
+
+**A scene changes the set, never the game.** The arena, camera, paddle,
+ball, sill, band and breach line are identical in every scene and live in
+`stage.ts`/`view.ts`; `scenery.ts` does not know they exist. Nothing a scene
+places may stand where the ball flies or where the horde walks: inside the
+lane only FLAT things (markings, covers, patches, all under the ball's
+0.007 shadow disc), and in the corridor nothing below the tallest head.
+`test/dress.test.ts` holds every board's dressing to that, headless —
+`dress.ts` imports no three for exactly this reason.
+
+**A swap allocates nothing.** Every mesh is built once at boot at
+`CONFIG.pools` sizes (`props`, `lit`, `decals`, `practicals`, `litter`,
+`lights`); `show(encounter)` re-dresses and rewrites matrices, colours,
+light positions and the fog colour into the same objects. A scene that does
+not fit throws, like an encounter that exceeds the zombie pool. Dressing
+draws from its OWN `Prng`, seeded from the encounter seed: the sim's streams
+are replay state, and a set that borrowed one would change how a body
+walked the moment a bin was added. Same board, same street; two boards in
+one place, two streets.
+
+**What the camera can show decides the art.** Under the orthographic pitch
+nothing converges, so a phone sees the lane, half a unit of kerb either
+side (`render.margin`), and the corridor — pavements and fronts exist for
+wide screens. And a thing at height h projects h·tan(pitch) further UP the
+arena: a tall anchor at the top of the corridor lands above the frame, and
+brought into view it would hide the strip the horde walks in on. An
+overpass was tried and could not be seen. So the far end is light — the
+last lamp stutters, a dead signal on the corner blinks — and light is the
+one thing drawn unfogged, because a source is what should show through
+haze. Everything else the fog eats as before.
+
+Adding a scene: a row in `CONFIG.scenes` (and its kind in `SceneKind`), any
+new props as rows in `PROPS` (and `PropKind`), a `scene:` on the encounters
+set there. Three rules when writing the row. Palette: nothing near a zombie
+palette or a game colour — the horde and the ball stay the brightest things
+in the frame. Light: a COLD key and WARM lamps (or the reverse), never both
+warm — the street's first cut lit everything sodium and read as brown mush;
+with a moonlight key every warm thing in it is a lamp, and bodies walk
+through the pools. Bodies: pick `bodies.tint` to match the key, and set
+`gain` so the horde is not the darkest thing in its own scene.
+
 ## The puppets
 
 A body is a bone table: every bone a unit cube scaled to its box, placed by
@@ -129,7 +220,10 @@ toward with a 16/s exponential → FK → 27 matrices into one InstancedMesh
 (eyes into an unlit second one). Instance blocks are stable per zombie slot
 and per corpse slot; a dark block is written zero-scale once. A corpse copies
 the live pose on the kill event, falls about its feet over 0.5 s while easing
-into `corpsePose`, and is then left alone.
+into `corpsePose`, then over `render.corpseFade` seconds sinks toward the
+scene's own road colour with its eyes going out, and is then left alone. The evidence
+of the fight stays; a cleared board used to be a field of bodies as bright as
+the living, competing with the ball.
 
 **A corpse has to be told where the floor is.** Nothing in a pose generator
 can know: `corpsePose` is authored in the body's standing frame, and the fall
@@ -203,12 +297,20 @@ sprite, and hence no post-processing bloom (`glow.ts` says why).
 
 ## Rendering budget rules
 
-One directional + one hemisphere + one point light, no shadows, no
-post-processing. Everything that moves is an `InstancedMesh` with
-`DynamicDrawUsage`; dead slots are zero-scale matrices. 17–22 draw calls
-and 31–36k triangles with 24 bodies and 24 corpses on screen. One extra call
-per ball variant in play (its core and its glow).
+One directional + one hemisphere + the breach line's point light + up to
+`pools.lights` (3) scene lamps, no shadows, no post-processing. The ground
+is Lambert, not Standard: it is the one material under every light on
+every pixel. Everything that moves is an `InstancedMesh` with
+`DynamicDrawUsage`; dead slots are zero-scale matrices. 23–27 draw calls
+and 36–38k triangles with 24 bodies, 24 corpses and the dressed street on
+screen. One extra call per ball variant in play (its core and its glow).
 Pixel ratio capped at 2.
+
+`shots.mjs` finds the body mesh by NAME (`bodies`), not by picking the
+largest InstancedMesh: the set's props are unit cubes under the same cel
+material and their count divides by the body pool just as cleanly, so the
+old guess would one day have measured a street full of wheelie bins and
+reported it clean.
 
 ## Where the M1.5 ragdoll goes
 
