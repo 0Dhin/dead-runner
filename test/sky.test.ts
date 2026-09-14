@@ -27,11 +27,28 @@ describe('the sky', () => {
       expect(s.elevation).toBe(f.key.elevation);
       expect(s.azimuth).toBeCloseTo(f.key.azimuth, 9);
       expect(s.fog).toBe(f.fog);
+      expect(s.haze).toBe(f.haze);
       expect(s.shade).toBe(f.shade);
       expect(s.lamps).toBe(f.lamps);
       expect(s.bodyTint).toBe(f.bodies.tint);
       expect(s.shadow).toBe(f.shadow);
       expect(s.cloud).toBe(f.cloud);
+    }
+  });
+
+  it('keeps the haze at or above the murk, at every hour of the day', () => {
+    // THE TWO FOG COLOURS have an order to them and it is load-bearing: the
+    // haze is the sky and the murk is the air down in the street, so the
+    // street is the darker of the two at every hour. Swap them and the far
+    // end of the road comes out BRIGHTER than the sky above it, which reads
+    // as a light box at the end of the lane. `render/fog.ts` mixes toward
+    // the haze with height and with distance, so the relation has to hold
+    // through the blends and not only on the authored frames.
+    const s = createSkyState();
+    const lum = (c: number): number => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    for (let h = 0; h < 24; h += 0.1) {
+      skyAt(h, s);
+      expect(lum(s.haze), `hour ${h.toFixed(1)}`).toBeGreaterThanOrEqual(lum(s.fog) - 1e-9);
     }
   });
 

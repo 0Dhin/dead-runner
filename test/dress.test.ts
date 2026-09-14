@@ -102,13 +102,25 @@ describe('the set', () => {
       }
     });
 
-    it('throws away from the lamp a body is standing at, and away from the key out in the dark', () => {
+    it('throws away from the lamp a body is standing at', () => {
       // beside a lamp: the shadow points from the lamp through the body
       const lx = c.x[0];
       const ly = c.y[0];
       shadowAt(c, lx + 1.2, ly, 1.6, out);
       expect(out.dx).toBeGreaterThan(0.5);
-      // far from every lamp it is the key's shadow, at the key's own length
+    });
+
+    it('is the LAMPS\' shadow now, and no longer the key\'s', () => {
+      // Since the key got its own depth map (`render.keyShadow`) its share of
+      // a sprite is 0, and that is the whole reason this field is still here:
+      // it draws what a shadow map cannot afford to. Eight street lamps are
+      // eight depth passes; one key is one.
+      //
+      // Out in the dark between the lamps the pulls cancel rather than one
+      // winning, which is what stops a shadow snapping from side to side as a
+      // body crosses — and a thing lit from two sides keeps a stub under it
+      // rather than throwing a spear in an arbitrary direction.
+      expect(SH.keyWeight).toBe(0);
       let fx = 0;
       let fy = 0;
       let best = 0;
@@ -119,14 +131,42 @@ describe('the set', () => {
           if (near > best) { best = near; fx = x; fy = y; }
         }
       }
-      // No corner of a 9-wide lane is truly out of reach of four lamps — the
-      // furthest is under two falloffs, where one still pulls a quarter as
-      // hard as the key. So the claim is that the key DOMINATES there, not
-      // that it is alone.
       expect(best).toBeGreaterThan(1.5 * SH.lampFalloff);
       shadowAt(c, fx, fy, 1.6, out);
-      expect(out.dx * c.kx + out.dy * c.ky, 'the key points it').toBeGreaterThan(0.85);
-      expect(out.len).toBeGreaterThan(1.5);
+      const dark = { dx: out.dx, dy: out.dy, len: out.len, alpha: out.alpha };
+      // out of the lamps' reach it is FAINT — little is pulling — and it is
+      // still long, because a body far from a lamp is lit at a shallow angle
+      // and that is what a shallow angle does
+      expect(dark.alpha, 'faint, because little is pulling').toBeLessThan(SH.opacity * 0.9);
+      expect(dark.len).toBeGreaterThan(SH.minLength);
+      // and the claim itself: swing the key clean round and NOTHING here
+      // moves. This cannot pass by coincidence the way a direction test can.
+      aimKey(NIGHT.elevation, NIGHT.azimuth + 180, c);
+      shadowAt(c, fx, fy, 1.6, out);
+      expect(out.dx).toBe(dark.dx);
+      expect(out.dy).toBe(dark.dy);
+      expect(out.len).toBe(dark.len);
+      expect(out.alpha).toBe(dark.alpha);
+      aimKey(NIGHT.elevation, NIGHT.azimuth, c);
+    });
+
+    it('lets a taller thing throw a longer one, at every light', () => {
+      // The limit used to be one flat `maxLength` and it was reached at every
+      // low-sun hour, so a runner, a walker and a brute all threw the same
+      // 4.6 units and the one thing a cast shadow says in a top-down game —
+      // how big the thing is — was thrown away. See `set.shadow.maxPerHeight`.
+      const at = (h: number): number => {
+        shadowAt(c, c.x[0] + 2.2, c.y[0], h, out);
+        return out.len;
+      };
+      const runner = at(CONFIG.zombies.runner.height);
+      const walker = at(CONFIG.zombies.walker.height);
+      const brute = at(CONFIG.zombies.brute.height);
+      expect(walker).toBeGreaterThan(runner);
+      expect(brute).toBeGreaterThan(walker);
+      // …and none of the three is up against the ceiling, which is what
+      // collapsed them onto each other before
+      expect(brute).toBeLessThan(SH.maxLength - 1e-6);
     });
 
     it('bakes one for every prop that stands, and none for a marking', () => {
@@ -138,15 +178,22 @@ describe('the set', () => {
       expect(flat.size).toBeGreaterThan(0); // there ARE markings, and they got none
     });
 
-    it('throws them again for a new key, and leaves the stains alone', () => {
+    it('does not move a prop\'s sprite when the key moves, and never touches a stain', () => {
+      // It DID, until the key got a depth map: the sprites were the only
+      // shadow in the game, so the hour swinging the sun re-threw every one
+      // of them. Now the key's share is 0 (`set.shadow.keyWeight`) and a
+      // prop's sprite is the lamps' alone — which do not move, ever. The
+      // re-throw path is kept and still called, because it is the other half
+      // of the `keyShadow.on` switch: turn the map off, put `keyWeight` back
+      // to 0.55, and this test is the old one again.
       const e = createDressing();
       dress(scene, 101, e);
       const before = { angle: Array.from(e.dangle), x: Array.from(e.dx), a: Array.from(e.da) };
-      // the sun high and behind the player: every shadow swings up the lane
+      // the sun high and behind the player — a swing that used to move all of them
       throwShadows(e, 56, 165);
-      let moved = 0;
-      for (let k = 0; k < e.stand.n; k++) if (Math.abs(e.dangle[k] - before.angle[k]) > 0.05) moved++;
-      expect(moved).toBeGreaterThan(e.stand.n * 0.8);
+      for (let k = 0; k < e.stand.n; k++) {
+        expect(e.dangle[k], `prop ${k} follows its lamps, not the sun`).toBeCloseTo(before.angle[k], 10);
+      }
       for (let k = e.stand.n; k < e.dn; k++) {
         expect(e.dx[k]).toBe(before.x[k]);
         expect(e.da[k]).toBe(before.a[k]);

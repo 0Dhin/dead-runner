@@ -26,6 +26,7 @@ import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { lampAttribute, makeCelMaterial, setCelShade, setLampTint, setRim } from '../cel.ts';
+import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
@@ -111,6 +112,10 @@ const LAMP = {
  */
 function lampLit(m: MeshLambertMaterial): void {
   m.onBeforeCompile = (shader) => {
+    // …and the fog's haze, for the reason `render/cel.ts` states at its own
+    // hook: an own `onBeforeCompile` shadows the prototype's, which is where
+    // that uniform is otherwise bound.
+    bindHaze(shader);
     Object.assign(shader.uniforms, LAMP);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nuniform float uCloudScale;\nuniform vec2 uCloudOffset;\nvarying vec2 vLampUv;\nvarying vec2 vCloudUv;')
@@ -168,6 +173,9 @@ export function createScenery(stage: Stage): Scenery {
   const road = new Mesh(roadGeo, roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, wz((NEAR + FAR) / 2));
+  // The ground RECEIVES the key's shadow and casts none — it is a plane, and
+  // a plane in its own depth pass is only a chance to self-shadow.
+  road.receiveShadow = true;
   scene.add(road);
   const paveMat = new MeshLambertMaterial();
   lampLit(paveMat);
@@ -177,6 +185,7 @@ export function createScenery(stage: Stage): Scenery {
   for (const m of [paveL, paveR]) {
     m.rotation.x = -Math.PI / 2;
     m.position.z = wz((NEAR + FAR) / 2);
+    m.receiveShadow = true;
     scene.add(m);
   }
 
@@ -186,6 +195,10 @@ export function createScenery(stage: Stage): Scenery {
   const propGeo = new BoxGeometry(1, 1, 1);
   const propLamp = lampAttribute(propGeo, P.props);
   const props = instanced(scene, propGeo, makeCelMaterial(), P.props);
+  // Every box the dresser stands is a caster and a catcher. One InstancedMesh
+  // is one extra draw in the depth pass however many props are in it, which is
+  // the whole reason the key can afford a map here (`render.keyShadow`).
+  props.castShadow = props.receiveShadow = true;
   const lit = instanced(scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), P.lit);
   props.count = lit.count = 0;
   /** the lamp light on each PROP (the dressing's is per box, lit ones included) */
@@ -259,6 +272,10 @@ export function createScenery(stage: Stage): Scenery {
   const litterGeo = new BoxGeometry(1, 1, 1);
   lampAttribute(litterGeo, P.litter); // zero: a scrap is too small to read as lit
   const litter = instanced(scene, litterGeo, makeCelMaterial(), P.litter);
+  // scraps blowing down the street catch the light but throw nothing: a
+  // shadow off a sheet of paper is a texel of noise, and it is one more mesh
+  // in the depth pass for it
+  litter.receiveShadow = true;
   litter.count = 0;
   const L = {
     n: 0,
@@ -477,7 +494,7 @@ export function createScenery(stage: Stage): Scenery {
     stage.fill.color.set(sky.fillSky);
     stage.fill.groundColor.set(sky.fillGround);
     stage.fill.intensity = sky.fillIntensity;
-    stage.atmosphere(sky.fog, sky.fogSpan);
+    stage.atmosphere(sky.fog, sky.haze, sky.fogSpan);
     setCelShade(sky.shade);
     setShadowTint(color.set(sky.shadow));
     setRim(color.set(sky.fillSky).multiplyScalar(S.rim.gain), S.rim.power);

@@ -32,6 +32,7 @@ import type { Dressing } from './dress.ts';
 import type { SkyState } from '../sky.ts';
 
 const SH = CONFIG.set.shadow;
+const LAMP = CONFIG.set.lamp;
 const POOLS = CONFIG.pools;
 const DEG = Math.PI / 180;
 
@@ -171,7 +172,12 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, out: 
     out.dy = wy / m;
     // the cancellation shortens it too: `m / total` is how much the pulls
     // agreed, so a thing lit from both sides throws a stub, not a spear
-    out.len = Math.min(SH.maxLength, Math.max(SH.minLength, (len / total) * (m / total)));
+    //
+    // The limit is PER UNIT OF HEIGHT (and only then the absolute ceiling),
+    // because a flat clamp is a clamp on the one thing the shadow is saying:
+    // see `set.shadow.maxPerHeight`.
+    const cap = Math.min(SH.maxLength, SH.maxPerHeight * height);
+    out.len = Math.min(cap, Math.max(SH.minLength, (len / total) * (m / total)));
   }
   out.alpha = SH.opacity * Math.min(1, total);
 }
@@ -180,10 +186,13 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, out: 
  * How much of lamp `i` lands at (x, y). The offset is turned into the
  * lamp's own frame (the inverse of the dresser's `put` rotation) so the
  * pool can be longer along the lane than across it, and the hood is a soft
- * rim over the outer half of the reach — inside it the physical curve is
- * all there is, so a pool is bright under the head and thins the way a
- * real one does rather than fading like a vignette. The first cut cut the
- * rim over the last third and the pools read as discs with an edge.
+ * taper over `set.lamp.rim` of the reach.
+ *
+ * THE TAPER IS THE POOL'S SHAPE, not a trim on it — see `set.lamp.rim` for
+ * the argument. The physical term barely falls inside a 3-unit hood slung
+ * 4.2 up, so on its own it draws a plateau; every version of this that read
+ * as a stain on the road was a version where the taper only touched the
+ * rim.
  */
 function lampFrom(c: Casters, i: number, x: number, y: number): number {
   const dx = x - c.px[i];
@@ -195,7 +204,7 @@ function lampFrom(c: Casters, i: number, x: number, y: number): number {
   if (d2 >= reach * reach) return 0;
   const h2 = c.h[i] * c.h[i];
   const k = h2 / (h2 + d2);
-  return k * k * Math.sqrt(k) * smoothstep((reach - Math.sqrt(d2)) / (0.5 * reach));
+  return k * k * Math.sqrt(k) * smoothstep((reach - Math.sqrt(d2)) / (LAMP.rim * reach));
 }
 
 /** The lamp light at (x, y), by group. Allocation-free, for the horde. */

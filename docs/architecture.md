@@ -132,10 +132,35 @@ view depth.)
 **And it thins as it rises**, halving every `fog.half` units, which is the
 difference between fog and a fade: it LIES in the street, so the road at the
 far end goes before the crowd standing on it and a distant rooftop still
-shows through. The closed end overshoots (`fog.over`) so a body is taken
-whole rather than left floating head-and-shoulders over a road that has
-gone. Nothing in play is ever fogged (`fog.from` puts the near edge past the
-sill) — that is a fairness rule as much as a look.
+shows through. Nothing in play is ever fogged (`fog.from` puts the near edge
+clear of the sill) — that is a fairness rule as much as a look.
+
+**And it closes as `1 − exp(−k·u²)`** on the fraction `u` of the way from
+`fogNear` to `fogFar` (`fog.close`). The square is borrowed from the sibling
+kit's `exp(−τ²)` and is deliberately unphysical: what it buys is a FLAT FOOT
+and a fast close, which is exactly the pair this game needs and cannot get
+from Beer-Lambert — that would have to fog the near field to make the far
+one dense, and the near field is the one thing that may never be fogged. At
+k = 5.3 the far end saturates on its own, which is what retired `fog.over`,
+a constant whose only job was to make a smoothstep finish early.
+
+**And it is TWO COLOURS, not one** (2026-09-14), which is what finally
+killed the seam. One fog colour was being asked to be both the air in the
+street and the thing the far end resolves to, and it cannot be: match the
+sky and there is no murk, differ from it and the road's far end meets the
+background at another value — and that difference IS a line across the
+picture. It drew one, right where the sill is. So `SkyDef.fog` is the MURK,
+the air at road level, and `SkyDef.haze` is what everything resolves to and
+what the background is painted. A fragment takes whichever pulls harder:
+height (a rooftop is against the sky, not in the street) or distance (the
+closed end IS the sky). Near and low is the murk; far or high is the haze.
+The split is the sibling kit's ground-mist/distance-haze one, and its rule
+that the haze must equal the horizon exactly, for exactly this reason.
+
+The murk must also sit at or under the ROAD's own value where the fog
+begins, or the leading edge lifts the road and draws the same line by the
+other route. `test/sky.test.ts` pins the murk under the haze at every hour;
+the road end of it is a matter for the shots.
 
 **And its edge WANDERS** (`fog.billow`, `fog.mottle`). Fog of one variable
 is a horizontal band across the screen however well the other two are
@@ -152,10 +177,15 @@ uniform is a list of materials to remember. Static, too — the mist drifts
 over it, the litter blows through it and the horde walks into it, and
 drifting it would want a clock.
 
-It costs one varying and no uniforms of its own. It is a ShaderChunk patch
-and not an `onBeforeCompile` because fog has to reach every material in the
-game, and a per-material list is one somebody eventually forgets to add to —
-which fails by quietly not fogging one thing. The mist quads
+It costs one varying and one uniform, the haze — which is bound on
+`Material.prototype.onBeforeCompile`, so every material inherits it and
+there is still no list. The two that set their own hook (`render/cel.ts`,
+and the road's in `set/scenery.ts`) shadow the prototype and so call
+`bindHaze` themselves; forget it and that material's far end goes black,
+which is loud rather than silent. It is a ShaderChunk patch and not an
+`onBeforeCompile` because fog has to reach every material in the game, and a
+per-material list is one somebody eventually forgets to add to — which fails
+by quietly not fogging one thing. The mist quads
 (`scenes[].haze`) are what give the murk its texture; a smooth gradient
 alone reads as a wash.
 
@@ -238,14 +268,42 @@ seen, so the contact has to be heard.
 
 ## Shadows and light
 
-There is no shadow map (plan §3 forbids the pass), and since 2026-09-14
-there is no point light for a street lamp either: the only point light in
-the scene is the breach's. A shadow is a sprite on a quad, stretched away
-from the light — the same answer `glow.ts` gives for bloom, for the same
-reason — and a lamp's light is a field asked three questions.
-`render/shadow.ts` holds the sprite; the maths is `set/light.ts`, because it
-is arithmetic and imports no three, which is what lets `test/light.test.ts`
-and `test/dress.test.ts` hold it to its bounds without a GPU.
+Two systems, split by who is casting. **The KEY has a real shadow map**
+(`render.keyShadow`, 2026-09-14) — one directional light, one fixed
+orthographic box, 2048². **Every lamp still throws a sprite**, because eight
+lamps is eight depth passes and that is plan §3's budget rule doing its job;
+there is still no point light for a street lamp, and the only point light in
+the scene is the breach's.
+
+**Why the key is the exception to §3.** A shadow map costs (casters × the
+light's own pass) and is usually unbounded on both. Here neither is: the
+camera is a FIXED orthographic one over a 9 × 20 arena, so one box covers
+the whole visible world and never moves — no cascade, no per-frame refit —
+and everything in the set is boxes, the friendliest geometry a depth pass
+gets. Measured by flipping `keyShadow.on`: two draw calls and ~30 k
+depth-only triangles a frame. The fill (4 M texels at 2048²) is the part a
+phone would feel and is not yet measured on one; `keyShadow.on` is the
+switch and the config has the smaller-map trade written down.
+
+**What it changed.** `set.shadow.keyWeight` is 0, so a sprite is now the
+LAMPS' shadow alone — leaving it up would draw the key's twice, once
+correctly and once as a blob beside it. A prop's sprite therefore no longer
+moves when the hour moves the key; the re-throw path is kept and still
+called because it is the other half of the `keyShadow.on` switch.
+
+A sprite shadow is a quad stretched away from the light — the same answer
+`glow.ts` gives for bloom, for the same reason — and a lamp's light is a
+field asked three questions. `render/shadow.ts` holds the sprite; the maths
+is `set/light.ts`, because it is arithmetic and imports no three, which is
+what lets `test/light.test.ts` and `test/dress.test.ts` hold it to its
+bounds without a GPU.
+
+**A shadow's length is per unit of the caster's height** (`maxPerHeight`),
+not one flat ceiling. The flat one was reached at every low-sun hour —
+`1/tan(elevation)` ran past 8, so a runner wanted 11 units, a walker 13 and
+a brute 16.7, and all three came out of the clamp at exactly 4.6. Every body
+on the street threw the same shadow, which threw away the one thing a cast
+shadow says in a top-down game.
 
 **One field, three users.** `Casters` is a scene's real lamps and its key,
 read out of a dressing once. `shadowAt` asks it which way a thing throws
@@ -285,12 +343,23 @@ meshes, the instance's own value. A black quad over a road and over a lamp
 pool darkens both "toward black", which reads as a decal; a multiply takes
 the same fraction of light from each, which reads as less light — and it is
 what makes a painted world read as painted rather than rendered. Two flags
-on it are load-bearing: `toneMapped: false`, or ACES pushes a multiplier of
-1 down to 0.8 and dims everything under the quad's corners; and
+on it are load-bearing: `toneMapped: false`, or the tone curve pushes a
+multiplier of 1 down and dims everything under the quad's corners; and
 `fog: false`, or the fog mixes the whole quad toward the fog colour —
 transparent corners included — and every shadow in the corridor draws its
 rectangle. Both were found on screen. Blood under a corpse is the same
 material with its own tint, one per corpse slot (`view.ts`).
+
+**The tone map is NEUTRAL, not filmic** (`stage.ts`). The cel material was
+ported from the sibling kit without the tone map that goes with it, and that
+kit states the reason in one line: a filmic curve desaturates toward grey,
+which is the opposite of a painted look. What it cost here was every warm
+hour — a 0xffb474 sunrise key at 3.6 came out of ACES as brown, the sodium
+pools came out as mud, and the rot greens went grey against them. Changing
+it is not free in the other direction either: ACES had been quietly
+compressing two things that were simply too bright (the backlight's radius,
+the lamps' ground gain), and both had to come down once the curve stopped
+hiding them. That is what a tone map that does not desaturate is FOR.
 
 **The rim** (`cel.ts`, `set.rim`): the sky's fill colour on every face that
 is edge-on to the camera, falling off by a power. On a box world that is
@@ -302,8 +371,15 @@ here the camera never moves, so it is one dot product per fragment.
 DIRECT light is multiplied by as it drifts past — the direct only, because
 the key is what a cloud is between the road and; the fill is the sky
 itself. Sampled by world position through the same patch as the lightmap.
-The one thing in the picture that moves on its own; at night it is the moon
-going behind them.
+
+**Authored OFF since 2026-09-14**, mechanism kept, one number to bring it
+back. At `period` 34 the dominant blob is ~11 units across and the road is 9
+wide, so there was never a cloud passing — there was one permanent stain
+over the whole playfield, moving the road's direct light by a quarter. It
+read as dirt, and it was most of why the asphalt looked like a stained
+carpet. The grain has a hue of its own at 2.4 units and is the mottle that
+earns its keep; two mottles at two scales on one surface is one too many.
+Anything above ~0.1 wants `period` down near the arena's own width first.
 
 **Lamp light on a thing is EMISSIVE, not albedo.** The cel material takes
 an instanced float, `lampLight`, and adds the thing's own colour times the
@@ -332,8 +408,27 @@ on a body shrinks — so `key.intensity` and `bodies.gain` come up to meet it.
 The night moon sits at 24° from up-arena, which rakes every shadow down the
 street toward the player: a body's shadow arrives out of the fog before the
 body does, which is eerie and a fair telegraph at once. The sunrise sun sits
-at 7° from the right and throws everything clean across the lane, which is
-the other picture.
+at 12° and nearly straight down the lane, so the horde is backlit walking
+out of it and every shadow comes at the player — which is the other picture.
+
+**Elevation and azimuth are NOT independent**, and this is the rule the
+shadow map taught (2026-09-14; before it, nothing rendered the consequence).
+The set is a STREET CANYON: facades 3.2–6.5 tall, set back 4.6 either side
+of a lane 9 wide. A key low in the sky and square ACROSS that canyon —
+azimuth near 90 or 270 — throws the near wall's shadow over the entire road,
+and then there is no sun in the picture at all, whatever the frame says its
+sun is doing. Sunrise was authored at 7°/96 "throwing everything clean
+across the lane", and with a real shadow map it rendered as a second night.
+
+So the lower the key, the nearer its azimuth must run to the LANE'S OWN AXIS
+(0 or 180), where the light travels along the canyon and the walls shade
+their own side of it instead of all of it. Only a key high enough to clear
+the far wall can afford to come across; sunrise, afternoon and dusk all had
+to move, and the day's arc is simply a wider one now (50 → 165 → 296). The
+corollary is worth stating too: a low sun on a flat road gives it sin(el) of
+itself whatever the azimuth, so the ROAD is dark at those hours regardless —
+the drama has to come from the silhouettes and the sky, which is what
+aiming down the lane gives.
 
 Two traps, both of which cost a debugging session:
 

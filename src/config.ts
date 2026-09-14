@@ -254,11 +254,34 @@ export interface SkyDef {
    *  `azimuth` is degrees around, 0 being straight down the arena from
    *  beyond the horde, 90 from the right — so a low azimuth backlights the
    *  horde and throws their shadows toward the player. Blended the short way
-   *  round between frames. */
+   *  round between frames.
+   *
+   *  THE TWO ARE NOT INDEPENDENT, and this is the rule the shadow map
+   *  taught (2026-09-14; before it, nothing rendered the consequence). The
+   *  set is a STREET CANYON: buildings 3.2–6.5 tall, set back 4.6 either
+   *  side of a lane 9 wide. A key low in the sky and square ACROSS that
+   *  canyon — azimuth near 90 or 270 — throws the near wall's shadow over
+   *  the entire road, and then there is no sun in the picture at all,
+   *  whatever the frame says its sun is doing. Sunrise was authored at
+   *  11°/96 and came out as a second night.
+   *
+   *  So: the lower the key, the nearer its azimuth must run to the LANE'S
+   *  OWN AXIS (0 or 180), where the light travels along the canyon and the
+   *  walls shade their own side of it instead of all of it. Only a key high
+   *  enough to clear the far wall can afford to come across. The day's arc
+   *  still reads as an arc — 50 → 165 → 296 — it is simply a wider one. */
   key: { color: number; intensity: number; elevation: number; azimuth: number };
   fill: { sky: number; ground: number; intensity: number };
-  /** what the corridor fades into — and the sky behind everything */
+  /** THE MURK IN THE STREET: the colour of the air the horde walks out of,
+   *  at road level. Not the same thing as `haze` and that is the point —
+   *  one colour cannot both be the air in the lane and meet the sky without
+   *  a seam, which is what it was being asked to do (`render/fog.ts`). */
   fog: number;
+  /** …and THE HAZE the far end ends in, which IS the sky behind everything.
+   *  The background is set to this, so whatever the murk resolves to up
+   *  there has nothing to make an edge against. Keep it the value the top
+   *  of the frame should be; keep `fog` the value the road should go. */
+  haze: number;
   /** How far up the lane the murk takes to close, against `render.fog.depth`
    *  (see `render/fog.ts`). Under 1 brings it down the street toward the
    *  player, over 1 pushes it back. Night wants it close — the dark is the
@@ -277,7 +300,17 @@ export interface SkyDef {
   mist: number;
   /** how much of the key the clouds take off the road as they pass, 0..1
    *  (`set.cloud`): the moon going behind them at night, a sky moving over
-   *  the street by day. The one thing in the picture that moves on its own. */
+   *  the street by day.
+   *
+   *  AUTHORED OFF (2026-09-14), and the mechanism kept because one number
+   *  brings it back. At `set.cloud.period` 34 the dominant blob is ~11
+   *  units across and the road is 9 wide, so there was never a cloud
+   *  PASSING — there was one permanent stain over the whole playfield, and
+   *  at 0.4–0.5 it was moving the road's direct light by a quarter. It read
+   *  as dirt. Two mottles at two scales on one surface is one too many, and
+   *  the grain (which has a hue, and is tiled at 2.4 units) is the one that
+   *  earns its keep. Anything above ~0.1 here wants `period` down near the
+   *  arena's own width first, so a cloud can cross a board inside a board. */
   cloud: number;
   /** what a cast shadow MULTIPLIES the ground by at full darkness. Never
    *  black: blue by day and indigo at night is what makes a painted world
@@ -598,7 +631,17 @@ export const CONFIG = {
       // Far enough past the top of the frame (22.7) that only the SKIRT of
       // it is ever on screen: a warm wash the horde walks out of, not a
       // sunset. Centred any nearer and it blows the top of the picture out.
-      backlight: { y: 27, height: 1.8, color: 0x8f3f14, radius: 11, halo: 6 },
+      //
+      // The radius is what decides whether that is true, and at 11 it was
+      // not: the top of the frame sat 4.3 units from the centre, which is
+      // 39 % of the way out — the body of the glow, not its skirt. It read
+      // as a flat orange plate above the sill. It survived review only
+      // because ACES was rolling it off; on the Neutral curve
+      // (`render/stage.ts`) the same numbers blew out immediately, which is
+      // what a tone map that does not desaturate is FOR — it stops hiding
+      // things that are too bright. At 7 the frame's top edge is 61 % out
+      // and the glow is a gradient into the corridor again.
+      backlight: { y: 27, height: 1.8, color: 0x8f3f14, radius: 7, halo: 5 },
       // THE FICTION: an evacuation corridor was cordoned down the middle of
       // Halloway Street. Barriers line the route so the traffic could get
       // out, the traffic did not, and what it left is nosed toward the
@@ -674,14 +717,15 @@ export const CONFIG = {
         hour: 0,
         key: { color: 0xb8c4ee, intensity: 3.0, elevation: 24, azimuth: 335 },
         fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
-        fog: 0x07080d,
-        fogSpan: 0.8,
+        fog: 0x080a12,
+        haze: 0x0d1120,
+        fogSpan: 0.85,
         shade: 0.3,
         lamps: 1,
         mist: 0x1a1c26,
         // a cool light on the rot palettes, and a lift so the horde is not
         // the darkest thing on a street full of lamps
-        cloud: 0.4,
+        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -690,12 +734,13 @@ export const CONFIG = {
         hour: 4.2,
         key: { color: 0xb8c4ee, intensity: 3.0, elevation: 18, azimuth: 340 },
         fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.45 },
-        fog: 0x07080d,
-        fogSpan: 0.8,
+        fog: 0x080a12,
+        haze: 0x0d1120,
+        fogSpan: 0.85,
         shade: 0.3,
         lamps: 1,
         mist: 0x1a1c26,
-        cloud: 0.4,
+        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -705,27 +750,40 @@ export const CONFIG = {
         hour: 5.4,
         key: { color: 0x9aa6c8, intensity: 1.0, elevation: 12, azimuth: 30 },
         fill: { sky: 0x66708c, ground: 0x1a1714, intensity: 1.6 },
-        fog: 0x2a2e3a,
-        fogSpan: 0.95,
+        fog: 0x171a26,
+        haze: 0x3c4459,
+        fogSpan: 1,
         shade: 0.36,
         lamps: 1,
         mist: 0x3a3e4a,
-        cloud: 0.3,
+        cloud: 0,
         shadow: 0x1c2230,
         bodies: { tint: 0xd8dce8, gain: 1.08 },
       },
-      // SUNRISE — a hard warm sun barely off the horizon, from the right,
-      // throwing every shadow clean across the lane. The lamps are losing.
+      // SUNRISE — a hard warm sun barely off the horizon, DOWN THE LANE and
+      // a little to the right, so the horde is backlit walking out of it and
+      // every shadow rakes straight at the player. The lamps are losing.
+      //
+      // It was 96° — square across the lane — and that is the frame the
+      // canyon rule in `SkyDef.key` was written for: at 11° a 6.5-tall
+      // facade 4.6 back throws 33 units, so across the lane meant the whole
+      // road, and sunrise rendered as a second night. Down the lane is what
+      // the geometry allows, and it is the better picture: a low sun on a
+      // flat road gives it sin(12°) of itself whatever the azimuth, so the
+      // road is dark at this hour no matter what — the drama has to come
+      // from the silhouettes and the sky, and this is the aim that gives
+      // both.
       {
         hour: 6.6,
-        key: { color: 0xffb474, intensity: 3.6, elevation: 7, azimuth: 96 },
+        key: { color: 0xffb474, intensity: 4.2, elevation: 12, azimuth: 14 },
         fill: { sky: 0x8090b8, ground: 0x3a2c22, intensity: 1.8 },
-        fog: 0x7a6e7c,
-        fogSpan: 1.15,
+        fog: 0x2e2230,
+        haze: 0xb08a7c,
+        fogSpan: 1.05,
         shade: 0.4,
         lamps: 0.35,
         mist: 0x584e5e,
-        cloud: 0.3,
+        cloud: 0,
         shadow: 0x2c2846,
         bodies: { tint: 0xffe4cc, gain: 1.0 },
       },
@@ -733,14 +791,15 @@ export const CONFIG = {
       // street is a street
       {
         hour: 8.5,
-        key: { color: 0xfff0d8, intensity: 4.6, elevation: 24, azimuth: 112 },
-        fill: { sky: 0x9ab0d8, ground: 0x5a5048, intensity: 2.2 },
-        fog: 0xa8b4c2,
-        fogSpan: 1.3,
+        key: { color: 0xfff0d8, intensity: 5.4, elevation: 32, azimuth: 88 },
+        fill: { sky: 0x9ab0d8, ground: 0x5a5048, intensity: 1.65 },
+        fog: 0x434e62,
+        haze: 0xb4c0cc,
+        fogSpan: 1.2,
         shade: 0.45,
         lamps: 0,
         mist: 0x50586a,
-        cloud: 0.45,
+        cloud: 0,
         shadow: 0x3a4a72,
         bodies: { tint: 0xffffff, gain: 1.0 },
       },
@@ -749,40 +808,43 @@ export const CONFIG = {
         hour: 12,
         key: { color: 0xffffff, intensity: 5.5, elevation: 56, azimuth: 165 },
         fill: { sky: 0xb0c4e0, ground: 0x6a6058, intensity: 2.6 },
-        fog: 0xc6d2de,
-        fogSpan: 1.35,
+        fog: 0x5c687e,
+        haze: 0xd0dae4,
+        fogSpan: 1.25,
         shade: 0.48,
         lamps: 0,
         mist: 0x5a6272,
-        cloud: 0.5,
+        cloud: 0,
         shadow: 0x4a5c8a,
         bodies: { tint: 0xffffff, gain: 1.0 },
       },
       // the afternoon runs the morning backward; the sun crosses to the left
       {
         hour: 17,
-        key: { color: 0xffe0b8, intensity: 4.4, elevation: 20, azimuth: 250 },
+        key: { color: 0xffe0b8, intensity: 4.4, elevation: 22, azimuth: 296 },
         fill: { sky: 0x98a8cc, ground: 0x584a40, intensity: 2.0 },
-        fog: 0xb0b4c0,
-        fogSpan: 1.3,
+        fog: 0x4e5468,
+        haze: 0xbcc0ca,
+        fogSpan: 1.2,
         shade: 0.44,
         lamps: 0,
         mist: 0x525a68,
-        cloud: 0.45,
+        cloud: 0,
         shadow: 0x3c4470,
         bodies: { tint: 0xfff4e6, gain: 1.0 },
       },
       // DUSK — the lamps come on into a sky that is still not black
       {
         hour: 19,
-        key: { color: 0xd8a890, intensity: 2.2, elevation: 6, azimuth: 268 },
+        key: { color: 0xd8a890, intensity: 2.2, elevation: 11, azimuth: 312 },
         fill: { sky: 0x606c90, ground: 0x2a201c, intensity: 1.3 },
-        fog: 0x3c3846,
-        fogSpan: 1.0,
+        fog: 0x1d1b26,
+        haze: 0x4e4757,
+        fogSpan: 1,
         shade: 0.36,
         lamps: 0.6,
         mist: 0x3c3846,
-        cloud: 0.3,
+        cloud: 0,
         shadow: 0x262038,
         bodies: { tint: 0xe8dcd8, gain: 1.05 },
       },
@@ -791,12 +853,13 @@ export const CONFIG = {
         hour: 21,
         key: { color: 0xb8c4ee, intensity: 3.0, elevation: 24, azimuth: 335 },
         fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
-        fog: 0x07080d,
-        fogSpan: 0.8,
+        fog: 0x080a12,
+        haze: 0x0d1120,
+        fogSpan: 0.85,
         shade: 0.3,
         lamps: 1,
         mist: 0x1a1c26,
-        cloud: 0.4,
+        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -823,9 +886,35 @@ export const CONFIG = {
      *  differently at the same irradiance — the road is flat to the camera
      *  and takes it square, a body takes it on its top and shoulders. */
     lamp: {
-      /** in the key's own units: the moon is ~3, a lamp under its head is this */
-      ground: 5,
+      /** In the key's own units, which vary across the day (1.0 predawn to
+       *  5.5 at noon) where a sodium lamp does not — so this is deliberately
+       *  absolute, and a lamp IS brighter than the hour before dawn.
+       *
+       *  It was 5, and 5 was tuned against two things that are both gone: a
+       *  filmic tone curve that compressed it, and a pool shape that was a
+       *  plateau (`set.lamp.rim`). Under Neutral, with a real core, the same
+       *  number printed four orange discs over a predawn street and the road
+       *  disappeared under them. */
+      ground: 3,
       things: 0.7,
+      /** THE HOOD'S TAPER, as a fraction of the pool's reach.
+       *
+       *  This is what decides whether a pool reads as LIGHT or as a STAIN,
+       *  and it is not obvious why. The physical term (`h²/(h²+d²)`) is
+       *  honest but it is the wrong half of the curve here: a cobra head 4.2
+       *  up with a 3-unit hood never gets far enough out for that term to
+       *  fall much — it runs 1.0 down to about 0.66 across the whole pool.
+       *  So the pool was a broad plateau with a soft cut at its rim, which
+       *  is a description of a stain.
+       *
+       *  The taper is what has to supply the core, and it has to cover the
+       *  WHOLE radius to do it: at 1 the pool is full under the head, half
+       *  at half the reach, gone at the hood. It was 0.5 (a plateau, then a
+       *  rim) and 0.33 before that, and 0.33 is recorded in `set/light.ts`
+       *  as reading like "discs with an edge" — which it would, because a
+       *  tighter rim on a plateau is a harder edge on the same plateau. The
+       *  fix was in the other direction the whole time. */
+      rim: 1,
       /** the lightmap's grain. Eight texels a unit is soft enough to hide
        *  the texel and sharp enough to keep a kerb's edge in a pool. */
       texelsPerUnit: 8,
@@ -851,16 +940,36 @@ export const CONFIG = {
     shadow: {
       /** how dark one is where it meets its caster */
       opacity: 0.8,
-      /** The key's share of a shadow against the lamps'. Under 1, so a body
-       *  out in the moonlight throws a fainter shadow than one under a lamp,
-       *  and walking into a pool of light deepens its own shadow. */
-      keyWeight: 0.55,
+      /** THE KEY'S SHARE OF A SPRITE SHADOW, and 0 since the key got a real
+       *  depth map (`render.keyShadow`). It was 0.55 while the sprite was
+       *  the only shadow in the game; leaving it up now would draw the key's
+       *  shadow twice, once correctly and once as a blob beside it.
+       *
+       *  It is still read, and not deleted, because it is the other half of
+       *  the `keyShadow.on` switch: turn the map off and put this back to
+       *  0.55 and the old picture returns exactly. `aimKey` is still called
+       *  for the same reason — the direction it writes is what a sprite
+       *  falls back to where no lamp reaches. */
+      keyWeight: 0,
       /** distance at which a lamp's pull on a shadow is half — the dial that
        *  decides how far from a lamp a body's shadow keeps swinging round it */
       lampFalloff: 5,
-      /** never longer than this however low the light, nor shorter than this,
-       *  so everything keeps a mark under it even directly beneath a lamp */
-      maxLength: 4.6,
+      /** HOW LONG ONE MAY GET, per unit of its caster's height, and the
+       *  absolute ceiling over that.
+       *
+       *  `maxLength` alone used to be the whole rule, and it destroyed the
+       *  one thing a cast shadow is FOR in a top-down game. At the low-sun
+       *  frames `1/tan(elevation)` ran to 8, so a 1.35 runner wanted 11
+       *  units, a 1.6 walker 13 and a 2.05 brute 16.7 — and all three came
+       *  out of the clamp at exactly 4.6. Every body on the street threw the
+       *  same shadow, and a brute stopped reading as big. Scaling the limit
+       *  by the caster keeps the three apart whatever the light is doing.
+       *  The ceiling stays as the outer bound (`test/dress.test.ts` holds
+       *  the field to it). */
+      maxPerHeight: 3.2,
+      maxLength: 7,
+      /** …nor shorter than this, so everything keeps a mark under it even
+       *  directly beneath a lamp */
       minLength: 0.45,
       /** how much wider than its caster a shadow spreads */
       spread: 0.16,
@@ -1000,29 +1109,129 @@ export const CONFIG = {
       /** how far past the ball's ceiling it begins — the sill stays legible,
        *  and nothing in play is ever fogged, which is a fairness rule as
        *  much as a look: you must see what you are hitting */
-      from: 0.4,
+      /** It was 0.4 until 2026-09-14, which put the murk's leading edge
+       *  within half a unit of the SILL — the one hard bright horizontal
+       *  line the game draws. The two landed on top of each other and read
+       *  as a single cut across the picture. Keep this clear of the sill. */
+      from: 0.9,
       /** …and over how many units it closes, at the hour's `fogSpan` of 1 */
-      depth: 2.2,
+      depth: 1.6,
+      /** HOW HARD IT CLOSES, as the `k` in `1 − exp(−k·u²)` where u is the
+       *  fraction of the way from `from` to the far end. Squaring the
+       *  fraction is the borrowed trick (the sibling kit's `exp(−τ²)`): it
+       *  is deliberately unphysical, and what it buys is a FLAT FOOT and a
+       *  fast close. Beer-Lambert has to fog the near field to get the far
+       *  one dense, which is the one thing forbidden here — nothing in play
+       *  may be fogged. The square keeps the lane clear and then drops the
+       *  curtain. 5.3 puts the closed end at 0.995, so it needs no
+       *  overshoot term; `over` was that overshoot and is gone. */
+      close: 5.3,
       /** the height at which it is half as dense: it LIES in the street
        *  rather than filtering it, so the road goes before the crowd
        *  standing on it and a rooftop up there still shows through */
       half: 4.5,
-      /** how far past full the closed end reaches, so a body is taken whole
-       *  rather than left floating head-and-shoulders over a vanished road */
-      over: 1.45,
       /** THE BILLOW — how many units up the lane the murk's leading edge
        *  wanders either way. Without it the fog is a horizontal band across
        *  the screen however well it is shaped, because it is a function of
        *  one axis; with it the murk reaches down the street in tongues and
        *  pulls back in others. The single number that stops it reading as a
-       *  gradient. */
-      billow: 0.9,
+       *  gradient.
+       *
+       *  0.9 was not enough, and the reason was WHICH WAVES carried it, not
+       *  the amplitude: the four in `render/fog.ts` were weighted toward the
+       *  slowest, which completes less than half a cycle across a 9-unit
+       *  road. That tilts the edge; it does not break it. The weights are
+       *  now flat-ish and this is bigger, so what the road sees is two or
+       *  three tongues rather than one slope. */
+      billow: 1.4,
       /** …and how much the murk's own brightness varies with the same
        *  shape, which is the only thing that gives the DEEP end any
        *  variation at all: past the leading edge the fog is solid, and a
        *  solid colour cannot billow. Invisible at night (black is black),
        *  which is where daylight needed it. */
       mottle: 0.12,
+    },
+    /**
+     * THE KEY'S SHADOW MAP — the one real-time shadow in the game, and the
+     * exception to plan §3's budget rule rather than its repeal.
+     *
+     * WHY THIS ONE IS AFFORDABLE WHEN THE RULE SAYS IT IS NOT. A shadow map
+     * costs (casters × the light's own pass) and is usually unbounded on
+     * both terms. Here both are pinned: the camera is a FIXED orthographic
+     * one over a 9 × 20 arena, so the box below covers the whole visible
+     * world and never moves, needs no cascade and no per-frame refit; and
+     * everything in the scene is boxes, which is the friendliest geometry a
+     * depth pass ever gets. The sibling kit spends ±45 m on 4096 for an
+     * open world and calls that 2.2 cm a texel; `extent` 24 on 2048 is the
+     * same density on a set a twentieth of the size.
+     *
+     * The LAMPS are still not GPU lights and still throw sprites
+     * (`set/light.ts`) — eight of them is eight depth passes and that is
+     * the budget rule doing its job. What the map replaces is the key's
+     * share of the sprite, which is `set.shadow.keyWeight`, now 0.
+     */
+    keyShadow: {
+      /** Off is the old picture exactly — set this false AND `keyWeight`
+       *  back to 0.55, and the sprites carry the key again. Kept as a switch
+       *  because this is the one thing here that can cost a phone real
+       *  frames, and it has not been measured on one.
+       *
+       *  WHAT IT COSTS, measured by flipping it (desktop, 18/18 shots): two
+       *  draw calls and ~30 k triangles a frame — the depth pass re-drawing
+       *  the props and the horde, which is 43 % more geometry than the beam
+       *  pass alone. The triangles are depth-only and cheap. The number that
+       *  is NOT measured here is fill: a 2048² map is 4 M texels a frame,
+       *  and that is what a phone would feel first. If it does, `size` 1024
+       *  with `extent` 16 holds roughly the same texel density (3.1 cm
+       *  against 2.3) at a quarter of the fill — but it clips the facades'
+       *  own shadows, which at these elevations run past 24 units. */
+      on: true,
+      /** depth map, square. 2048 is ~2.3 cm a texel over the box below. */
+      size: 2048,
+      /** half-width of the shadow camera's box, world units, centred on the
+       *  lane. It has to hold the casters AND the ground their shadows fall
+       *  on: at the lowest key the arena allows, a 2-unit brute throws about
+       *  eight units, so the box is the set plus that. */
+      extent: 24,
+      /** …and how deep along the light, which is cheap (it is depth range,
+       *  not texels) so it is generous. */
+      far: 120,
+      /** Acne defences. `normalBias` does the work — it pushes the lookup
+       *  along the surface normal, which is exactly right here because the
+       *  ground's normal is up and the key is low, so the sample moves well
+       *  clear of the surface it is testing. The depth bias stays small;
+       *  large depth bias on a flat road under a grazing light is what
+       *  detaches a shadow from the feet that cast it. */
+      bias: -0.0004,
+      normalBias: 0.05,
+      /** HOW DARK A CAST SHADOW GETS, 0..1 (three's `shadow.intensity`).
+       *  1 takes the key away completely, which leaves the hemisphere fill
+       *  as the only light — and the fill IS a colour at every hour, so a
+       *  shadow comes out blue by day and indigo at night without anything
+       *  tinting it. That is the same rule `render/shadow.ts` states for the
+       *  sprites, arrived at honestly instead of by a hex.
+       *
+       *  The one thing to watch: the cel ramp's shade floor (`SkyDef.shade`,
+       *  0.3–0.48) is a stylisation — it lifts the side facing AWAY from the
+       *  key off black. A cast shadow does not go through that floor, so a
+       *  lit face that falls into shadow lands below its own shade side. A
+       *  little of that is right (a cast shadow should be deeper than a form
+       *  shadow); too much and it reads as a hole in the road rather than a
+       *  shadow on it. This is the dial for it. */
+      intensity: 0.86,
+      /** THE FLOOR ON THE KEY'S ELEVATION, degrees. A SAFETY NET, not a
+       *  tuning knob: below about 10° a grazing depth pass over a flat road
+       *  is mostly acne, and the shadows grow faster than any affordable
+       *  box. It clamps the light itself and not just its camera, because
+       *  aiming the two differently makes a shadow that disagrees with its
+       *  own terminator.
+       *
+       *  The frames are authored clear of it (sunrise is 11°, and was 7°
+       *  when nothing rendered it — the sprite path clamped every low-sun
+       *  shadow to one length, so the difference between 7° and 11° never
+       *  reached the screen). If a frame ever wants lower, that is a real
+       *  trade and this is where to argue it. */
+      minElevation: 11,
     },
     exposure: 1.1,
     /** seconds over which a settled corpse sinks toward the floor's colour.

@@ -49,14 +49,26 @@ do the same from a URL.
   `render/gait.ts`, not a new mesh.
 - **The murk is stated UP THE LANE, not in view depth** (`render/fog.ts`,
   a ShaderChunk patch so it reaches every material, reinterpreting three's
-  `fogNear`/`fogFar` as arena units, and needing no uniform of its own).
-  Depth fog is wrong under this pitched camera — a head is nearer than the
-  feet below it, so it fogged legs and left heads clear. It THINS with
-  height (`fog.half`), so it lies in the street: the road at the far end
-  goes first, then the crowd on it. And its edge WANDERS (`fog.billow`,
-  `fog.mottle`) — fog of one variable is a horizontal band however well the
-  rest is shaped. Nothing in play is ever fogged: you must see what you are
-  hitting.
+  `fogNear`/`fogFar` as arena units). Depth fog is wrong under this pitched
+  camera — a head is nearer than the feet below it, so it fogged legs and
+  left heads clear. It THINS with height (`fog.half`), so it lies in the
+  street: the road at the far end goes first, then the crowd on it. It
+  CLOSES as `1 − exp(−k·u²)` (`fog.close`) — the square is a flat foot and a
+  fast close, which Beer-Lambert cannot give at once. And its edge WANDERS
+  (`fog.billow`, `fog.mottle`) — fog of one variable is a horizontal band
+  however well the rest is shaped. Nothing in play is ever fogged: you must
+  see what you are hitting.
+- **The murk is TWO COLOURS, and that is what stops it drawing a line.**
+  `SkyDef.fog` is the air at road level; `SkyDef.haze` is what the far end
+  and everything high resolves to, and is what the background is painted.
+  One colour cannot be both — match the sky and there is no murk, differ
+  from it and the road's far end meets the background at another value, and
+  that difference IS a line across the picture (it drew one, on the sill).
+  The murk must also sit at or under the ROAD's own value where the fog
+  begins, or the leading edge lifts the road and draws the same line the
+  other way. The haze rides `Material.prototype.onBeforeCompile`, so every
+  material gets it and there is no list; the two hooks that shadow the
+  prototype (`cel.ts`, the road's) call `bindHaze` themselves.
 - **Portrait.** The arena is 9 wide × 20 deep; the phone is held upright.
   `arena.h` is the BALL's ceiling — the set continues past it, and that is
   the corridor the horde walks in from.
@@ -83,20 +95,37 @@ do the same from a URL.
   not geometry. The horde is LIT by the hour (`sky.frames[].bodies`, a
   normalised light multiplied into the one set of rot palettes), never
   repainted for a place.
-- **A shadow is a stretched sprite, not a shadow map** — one piece of maths
-  (`shadowAt`), baked for the props at dress time (and thrown again when the
-  hour moves the key) and re-aimed for the horde each frame. Every caster
-  pulls at once so nothing snaps. Ground order is load-bearing for PAINTED
-  light (`LAYER` in `stage.ts`): a painted pool is additive, so a shadow
-  under one cannot cut it. A real lamp's pool is in the road itself.
-  **A shadow is a colour, never black**: the ground MULTIPLIED by the hour's
-  `shadow` (`render/shadow.ts` — blue by day, indigo at night), tone mapping
-  and fog off on the material, or every quad draws its rectangle.
-- **The set is painted, not rendered.** The cel shade side is colour; a rim
-  of sky lights every face edge-on to the camera (`set.rim`); the ground's
-  grain has a hue (`GrainDef.tint`); clouds drift over the road (`set.cloud`,
-  `SkyDef.cloud`); and things move on the wind (`PropBox.flap`). Bloom,
-  outlines and post remain off the table.
+- **The KEY has a real shadow map; every LAMP still throws a sprite.**
+  `render.keyShadow` is one directional light over one fixed ortho box —
+  affordable only because the camera never moves and the set is 9 × 20 of
+  boxes, which is why it is §3's exception and eight lamps are not. So
+  `set.shadow.keyWeight` is 0: a sprite is the lamps' shadow alone, and a
+  prop's no longer moves when the hour moves the key. `keyShadow.on` plus
+  `keyWeight` back to 0.55 restores the old picture exactly, and the
+  re-throw path is kept for that.
+- **A sprite shadow is one piece of maths** (`shadowAt`), baked for the props
+  at dress time and re-aimed for the horde each frame. Every caster pulls at
+  once so nothing snaps, and its length is per unit of CASTER HEIGHT
+  (`maxPerHeight`) — a flat ceiling was reached at every low-sun hour and
+  made a brute's shadow the same length as a runner's. Ground order is
+  load-bearing for PAINTED light (`LAYER` in `stage.ts`): a painted pool is
+  additive, so a shadow under one cannot cut it. A real lamp's pool is in
+  the road itself. **A sprite shadow is a colour, never black**: the ground
+  MULTIPLIED by the hour's `shadow` (`render/shadow.ts` — blue by day,
+  indigo at night), tone mapping and fog off on the material, or every quad
+  draws its rectangle. The key's shadow gets that for free — take the key
+  away and the hemisphere fill is what is left, and the fill is a colour.
+- **The set is painted, not rendered, and the TONE MAP has to agree.**
+  Neutral, never filmic: a filmic curve desaturates toward grey, which is
+  the opposite of a painted look — the cel material came from the sibling
+  kit without the tone map that goes with it, and under ACES every warm hour
+  came out brown. It also stops hiding things that are too bright, so the
+  backlight's radius and the lamps' ground gain both had to come down with
+  it. The cel shade side is colour; a rim of sky lights every face edge-on
+  to the camera (`set.rim`); the ground's grain has a hue (`GrainDef.tint`)
+  and is now the ONLY mottle on it (`SkyDef.cloud` is authored 0 — two
+  mottles at two scales read as dirt); and things move on the wind
+  (`PropBox.flap`). Bloom, outlines and post remain off the table.
 - **The street has a story and every prop serves it.** Halloway Street is an
   evacuation corridor cordoned down the lane: barriers line the route, what
   fled is nosed toward the player (`PropDef.flee`), the checkpoint on the
@@ -106,6 +135,12 @@ do the same from a URL.
   a QUATERNION (`Dressing.qx..qw`): a prop can lean (`Tilt`) or lie on its
   side (`PropDef.topple`) and is dropped to the ground; `boxBounds` is how a
   test reads its footprint. Things found together are a `cluster` rule.
+- **A low key may not come ACROSS the canyon.** The set is facades 3.2–6.5
+  tall set back 4.6 either side of a 9-wide lane; a key low in the sky at an
+  azimuth near 90 or 270 throws the near wall over the whole road, and the
+  frame has no sun in it whatever its numbers say. The lower the key, the
+  nearer its azimuth runs to the lane's own axis. Sunrise was 7°/96 and
+  rendered as a second night the moment shadows were real.
 - **A lamp is not a GPU light, and the hour is a table.** `set/light.ts` is
   one field with three users: baked into the ground as a lightmap the road
   multiplies itself by, added onto props and bodies as one float per
@@ -114,7 +149,10 @@ do the same from a URL.
   `CONFIG.sky.frames` is the day as keyframes; an encounter names the hour
   it opens at and the clock runs on at `sky.rate`. A place says what stands
   where and what colour its lamps are; the sky says everything about the
-  light — key, fill, fog, cel floor, body tint, how far on the lamps are.
+  light — key, fill, murk, haze, cel floor, body tint, how far on the lamps
+  are. A POOL needs a core or it is a stain: the hood's taper covers the
+  whole reach (`set.lamp.rim`), because the physical falloff barely moves
+  inside a 3-unit hood slung 4.2 up and on its own draws a plateau.
   The run is authored night → dawn → morning.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.

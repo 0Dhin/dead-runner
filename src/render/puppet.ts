@@ -148,6 +148,9 @@ export class Puppets {
     const geo = new BoxGeometry(1, 1, 1);
     this.lampLight = lampAttribute(geo, cap);
     this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
+    // The horde casts and catches the key's shadow — one InstancedMesh, so
+    // one extra draw in the depth pass for every body and every corpse.
+    this.boxes.castShadow = this.boxes.receiveShadow = true;
     // the shot harness measures corpses off this mesh's raw matrices and has
     // to find it among every other InstancedMesh in the scene by name — the
     // set's prop mesh is the same geometry and material

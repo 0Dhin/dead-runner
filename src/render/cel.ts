@@ -26,6 +26,7 @@
 import {
   type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat,
 } from 'three';
+import { bindHaze } from './fog.ts';
 
 /** each band as a fraction of the way from the shade floor to full light */
 const BANDS = [
@@ -71,6 +72,11 @@ export function setRim(c: Color, power: number): void {
 export function makeCelMaterial(): MeshToonMaterial {
   const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
   m.onBeforeCompile = (shader) => {
+    // Setting our own shadows `Material.prototype`'s, which is where the fog
+    // chunk's second colour is bound (`render/fog.ts`). Forget this and the
+    // murk still works and the HAZE reads black, so the far end of anything
+    // cel-shaded goes to a hole. Every material with its own hook owes this.
+    bindHaze(shader);
     shader.uniforms.uLampTint = LAMP_TINT;
     shader.uniforms.uRimColor = RIM_COLOR;
     shader.uniforms.uRimPower = RIM_POWER;

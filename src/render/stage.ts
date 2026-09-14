@@ -10,11 +10,11 @@
 // stays a horizontal line on screen so a drag maps to it without any math.
 
 import {
-  ACESFilmicToneMapping, BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial,
-  OrthographicCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
+  BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping,
+  OrthographicCamera, PCFShadowMap, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { CONFIG } from '../config.ts';
-import { fogFar, fogNear } from './fog.ts';
+import { fogFar, fogNear, setHaze } from './fog.ts';
 
 const DEG = Math.PI / 180;
 
@@ -29,6 +29,7 @@ const DEG = Math.PI / 180;
 export const LAYER = { pool: 1, shadow: 2, haze: 3, furniture: 4 };
 
 const R = CONFIG.render;
+const KS = R.keyShadow;
 const W = CONFIG.arena.w;
 /** the ball's ceiling, and the near end of the entry corridor */
 const H = CONFIG.arena.h;
@@ -44,9 +45,13 @@ export interface Stage {
   /** …and the key, which a scene also AIMS: elevation above the horizon and
    *  azimuth around it, in degrees. Low is what makes the long shadows. */
   aimKey(color: number, intensity: number, elevation: number, azimuth: number): void;
-  /** what the corridor fades into: the murk's colour, the sky behind
-   *  everything, and how far up the lane it takes to close (`SkyDef.fogSpan`) */
-  atmosphere(color: number, span: number): void;
+  /** WHAT THE CORRIDOR FADES INTO, in two colours: the MURK (the air at
+   *  road level), the HAZE (what the far end and everything high resolves
+   *  to, and what the sky behind everything is painted), and how far up the
+   *  lane it takes to close (`SkyDef.fogSpan`). Two and not one because one
+   *  cannot be both the street's air and the sky without a seam between
+   *  them — `render/fog.ts` has the argument. */
+  atmosphere(murk: number, haze: number, span: number): void;
   resize(): void;
   wx(x: number): number;
   wz(y: number): number;
@@ -62,13 +67,31 @@ export interface Stage {
 
 export function createStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.toneMapping = ACESFilmicToneMapping;
+  // NEUTRAL, NOT ACES. The sibling kit this cel material came from says why
+  // in one line — a filmic curve desaturates toward grey, which is the exact
+  // opposite of a painted look — and this game shipped the material without
+  // the tone map that goes with it. What it cost was every warm hour: a
+  // 0xffb474 sunrise key at 3.6 came out of ACES as brown, the sodium pools
+  // came out as mud, and the horde's rot greens went grey against them. The
+  // road's darks are also where ACES has its steepest toe, so the night
+  // frames were losing their shadow separation to the curve as well.
+  renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = R.exposure;
-  renderer.shadowMap.enabled = false; // budget rule: no real-time shadows (plan §3)
+  // THE KEY'S SHADOW, and nothing else's — see `render.keyShadow` for why
+  // this one is inside plan §3's budget and eight street lamps are not.
+  renderer.shadowMap.enabled = KS.on;
+  // PCF, not VSM. `PCFSoftShadowMap` is deprecated in r186 and silently
+  // becomes this anyway; VSM is the other real option and is wrong here,
+  // because under it every shadow RECEIVER also becomes a caster — which
+  // would put the road itself in the depth pass. The softness this picture
+  // wants comes from `shadow.radius` and from the cel bands, not the filter.
+  renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
   const background = new Color(0x000000);
   scene.background = background;
+  /** scratch for the haze handed to `fog.ts`, so `atmosphere` allocates none */
+  const hazeColor = new Color(0x000000);
 
   // ── camera ────────────────────────────────────────────────────────────
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
@@ -87,6 +110,26 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   //    and one red lamp on the breach line — the only point light in the
   //    scene. A street lamp is not one (see set/light.ts). ──
   const key = new DirectionalLight(0xffe6c8, 2.4);
+  if (KS.on) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(KS.size, KS.size);
+    // The box never moves and never needs to: the camera is fixed and the
+    // set is 9 × 20 plus its corridor, so one ortho frustum covers every
+    // shadow the game can draw. No cascade, no per-frame refit — the two
+    // things that make a shadow map expensive in an open world are the two
+    // things this arena does not have.
+    const cam = key.shadow.camera;
+    cam.left = -KS.extent;
+    cam.right = KS.extent;
+    cam.top = KS.extent;
+    cam.bottom = -KS.extent;
+    cam.near = 0.5;
+    cam.far = KS.far;
+    cam.updateProjectionMatrix();
+    key.shadow.bias = KS.bias;
+    key.shadow.normalBias = KS.normalBias;
+    key.shadow.intensity = KS.intensity;
+  }
   scene.add(key, key.target);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
   scene.add(fill);
@@ -178,19 +221,31 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     aimKey(color, intensity, elevation, azimuth) {
       key.color.set(color);
       key.intensity = intensity;
-      const el = elevation * DEG;
+      // The floor is the shadow map's, and it clamps the LIGHT rather than
+      // just its camera: a shadow cast from a different angle than the one
+      // the shading is lit from disagrees with its own terminator, which
+      // reads worse than a slightly higher sun. `keyShadow.minElevation`
+      // has the argument; the shipped frames are authored clear of it.
+      const el = Math.max(KS.on ? KS.minElevation : 0, elevation) * DEG;
       const az = azimuth * DEG;
-      // the horizontal direction from the scene TOWARD the light; a
-      // directional light only has a direction, so the distance is arbitrary
-      const D = 40;
+      // The direction from the scene TOWARD the light. A directional light
+      // only has a direction — but the shadow camera is a real camera AT
+      // this position, so the distance is not arbitrary once one is on: it
+      // has to put every caster between the shadow camera's near and far.
+      // Half the far plane leaves the whole `extent` box either side of the
+      // set with room to spare.
+      const D = KS.far / 2;
       const flat = D * Math.cos(el);
       key.position.set(Math.sin(az) * flat, D * Math.sin(el), -Math.cos(az) * flat);
     },
-    atmosphere(c, span) {
-      // the scene background is what is actually drawn behind everything, so
-      // there is no clear colour to keep in step with it
-      fog.color.set(c);
-      background.set(c);
+    atmosphere(murk, haze, span) {
+      // The MURK is what the air in the street is; the HAZE is what the far
+      // end resolves to, and the background is painted the same colour so
+      // that the two meet with nothing between them to make an edge of.
+      // They were one colour until 2026-09-14 and the seam was the cost.
+      fog.color.set(murk);
+      setHaze(hazeColor.set(haze));
+      background.set(haze);
       fog.far = fogFar(span);
     },
     resize,

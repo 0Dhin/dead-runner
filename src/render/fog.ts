@@ -24,8 +24,31 @@
 //   lies in the street rather than filtering it. That is the difference
 //   between fog and a fade: the road at the far end goes first, then the
 //   crowd standing on it, and a rooftop up there still shows through. The
-//   closed end overshoots (`fog.over`) so a body is taken completely rather
-//   than left floating head-and-shoulders over a road that has gone.
+//   close below is what takes a body COMPLETELY rather than leaving it
+//   floating head-and-shoulders over a road that has gone; `fog.over` was
+//   the constant that used to do that and is gone with the old curve.
+//
+//   TWO MEDIA, TWO COLOURS — and this is what killed the seam. One fog
+//   colour was being asked to be both the air in the street and the thing
+//   the far end resolves to, and it cannot be: if it matches the sky there
+//   is no murk, and if it does not, the road's far end meets the background
+//   at a different value and that difference IS a line across the picture.
+//   So there are two now, exactly as the sibling kit splits its ground mist
+//   from its distance haze: `fogColor` is the MURK, the air at road level,
+//   and `uHaze` is what everything resolves to — the same colour the scene
+//   background is painted (`stage.atmosphere`), so at the closed end there
+//   is nothing left to make an edge against. A fragment takes whichever
+//   pulls harder: height lifts it toward the haze (a rooftop is against the
+//   sky, not in the street) and so does distance (the closed end is the
+//   sky). Near and low is the murk; far or high is the haze.
+//
+//   THE CLOSE — `1 − exp(−k·u²)`, where u is the fraction of the way from
+//   `fogNear` to `fogFar`. Squaring is borrowed and deliberately unphysical:
+//   what it buys is a flat foot and a fast close, which is precisely the
+//   pair of things this game needs and cannot get from Beer-Lambert. The
+//   old shape was a smoothstep times an overshoot constant, and the
+//   overshoot existed only to make the far end saturate before `fogFar`; at
+//   k = 5.3 it saturates on its own and the constant is gone.
 //
 //   BILLOW — and the edge WANDERS. Fog of one variable is a horizontal band
 //   across the screen however well the other two are shaped, and it read as
@@ -37,18 +60,23 @@
 //   saturated fog having nothing left to thin. It is STATIC, and does not
 //   need to move: the mist quads drift over it, the litter blows through
 //   it, and the horde walks into it. Drifting it would want a clock, and
-//   the whole point of what follows is that it needs no uniform of its own.
+//   a clock is a uniform per material — which is the cost the haze below
+//   already pays once and should not pay twice.
 //
-// It costs one varying and no uniforms of its own: `fogNear` and `fogFar`
+// It costs one varying and ONE uniform of its own: `fogNear` and `fogFar`
 // are three's, REINTERPRETED as arena units up the lane (`stage.atmosphere`
 // writes them through `fogNear`/`fogFar` here), and everything else is a
-// constant folded into the chunk at boot. That is the whole reason this is a
-// ShaderChunk patch and not an `onBeforeCompile`: fog has to reach every
-// material in the game — the road, the horde, the props, the litter, the
-// game's own marks — and a per-material patch is a list somebody eventually
-// forgets to add to, which fails by quietly not fogging one thing.
+// constant folded into the chunk at boot. The one addition is `uHaze`, and
+// it is a SHARED uniform object — every material that compiles this chunk
+// points at the same `{ value }`, so writing the hour's haze once reaches
+// all of them and there is still no per-material list to keep. That is the
+// whole reason this is a ShaderChunk patch and not an `onBeforeCompile`:
+// fog has to reach every material in the game — the road, the horde, the
+// props, the litter, the game's own marks — and a per-material patch is a
+// list somebody eventually forgets to add to, which fails by quietly not
+// fogging one thing.
 
-import { ShaderChunk } from 'three';
+import { Color, Material, ShaderChunk } from 'three';
 import { CONFIG } from '../config.ts';
 
 const F = CONFIG.render.fog;
@@ -78,21 +106,30 @@ ShaderChunk.fog_vertex = /* glsl */`
 
 // Four waves, no two of them square to the lane or to each other, summed
 // and normalised to about ±1. Sines rather than a noise texture because a
-// texture is a sampler, a sampler is a uniform, and a uniform is a list of
-// materials to remember — see the note above. Four is where it stops
-// reading as interference and starts reading as weather.
+// texture is a sampler, and a sampler cannot be folded into the chunk the
+// way these constants are. Four is where it stops reading as interference
+// and starts reading as weather.
+//
+// THE WEIGHTS ARE NEARLY FLAT, and that is the fix rather than the
+// amplitude. They used to fall away — 1, 0.70, 0.45, 0.30 — which put most
+// of the wander in the SLOWEST wave, and the slowest completes less than
+// half a cycle across a 9-unit road. All that can do is tilt the leading
+// edge. The road only ever sees a few units of x, so the waves that break
+// an edge across it are the fast ones; levelling the weights is what turns
+// one slope into two or three tongues.
 ShaderChunk.fog_pars_fragment = /* glsl */`
 #ifdef USE_FOG
 	uniform vec3 fogColor;
+	uniform vec3 uHaze;
 	uniform float fogNear;
 	uniform float fogFar;
 	varying vec3 vFogWorld;
 	float fogBillow( vec2 p ) {
 		float n = sin( p.x * 0.31 + p.y * 0.52 );
-		n += 0.70 * sin( p.x * -0.83 + p.y * 0.29 + 2.3 );
-		n += 0.45 * sin( p.x * 0.67 + p.y * -1.27 + 4.1 );
-		n += 0.30 * sin( p.x * 1.71 + p.y * 1.09 + 0.7 );
-		return n * 0.41;
+		n += 0.86 * sin( p.x * -0.83 + p.y * 0.29 + 2.3 );
+		n += 0.80 * sin( p.x * 0.67 + p.y * -1.27 + 4.1 );
+		n += 0.72 * sin( p.x * 1.71 + p.y * 1.09 + 0.7 );
+		return n * 0.30;
 	}
 #endif`;
 
@@ -100,15 +137,56 @@ ShaderChunk.fog_pars_fragment = /* glsl */`
 // only where it begins changes. Shifting them apart would thin the fog
 // where it reaches furthest, which is backwards — a tongue of fog is the
 // thick part.
+//
+// `fogUp` is the RAW fraction of the way up the lane, and the close is
+// `1 - exp(-k·u²)` on it. The square is the flat foot — nothing in play is
+// fogged — and the exponential is the curtain.
+//
+// `fogAir` is which of the two colours a fragment resolves to, and it takes
+// WHICHEVER PULLS HARDER: height (`1 - fogLow`, so a rooftop is against the
+// sky rather than in the street) or distance (`fogUp`, so the closed end is
+// the sky and meets the background at the same value). The mottle rides the
+// murk only — the haze is the background's own colour and varying it would
+// put the seam straight back.
 ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
 	float fogN = fogBillow( vFogWorld.xz );
 	float fogEdge = fogN * ${glsl(F.billow)};
-	float fogUp = smoothstep( fogNear + fogEdge, fogFar + fogEdge, ${glsl(ORIGIN)} - vFogWorld.z );
-	float fogAmt = fogUp * ${glsl(F.over)} * exp( - max( vFogWorld.y, 0.0 ) * ${glsl(RISE)} );
+	float fogUp = clamp( ( ( ${glsl(ORIGIN)} - vFogWorld.z ) - fogNear - fogEdge ) / max( fogFar - fogNear, 0.001 ), 0.0, 1.0 );
+	float fogLow = exp( - max( vFogWorld.y, 0.0 ) * ${glsl(RISE)} );
+	float fogAmt = ( 1.0 - exp( - ${glsl(F.close)} * fogUp * fogUp ) ) * fogLow;
 	vec3 fogMurk = fogColor * ( 1.0 + ${glsl(F.mottle)} * fogN );
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogMurk, clamp( fogAmt, 0.0, 1.0 ) );
+	vec3 fogAir = mix( fogMurk, uHaze, max( 1.0 - fogLow, fogUp ) );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogAir, clamp( fogAmt, 0.0, 1.0 ) );
 #endif`;
+
+/**
+ * THE HAZE, as one uniform every fogged material in the game shares.
+ *
+ * `fogColor`, `fogNear` and `fogFar` are three's own and arrive for free;
+ * the second colour does not, and the note at the top of this file is the
+ * reason it could not be a per-material patch. So the DEFAULT
+ * `onBeforeCompile` binds it — every material inherits that, which is the
+ * same "reaches everything, no list" property the ShaderChunk patch has.
+ * The two materials that set their own (`render/cel.ts` and the road's, in
+ * `set/scenery.ts`) shadow the prototype, so they call `bindHaze` first;
+ * both were already patching fog-adjacent code, and if one ever forgets,
+ * `uHaze` reads (0, 0, 0) and that material's far end goes black — loud,
+ * not silent. `render/shadow.ts` learned the same lesson the other way.
+ */
+const HAZE = { value: new Color(0, 0, 0) };
+
+export function bindHaze(shader: { uniforms: Record<string, unknown> }): void {
+  shader.uniforms.uHaze = HAZE;
+}
+
+export function setHaze(c: Color): void {
+  HAZE.value.copy(c);
+}
+
+Material.prototype.onBeforeCompile = function onBeforeCompile(shader): void {
+  bindHaze(shader);
+};
 
 /** where the murk starts, in arena units up the lane */
 export const fogNear = (): number => CONFIG.arena.h + F.from;

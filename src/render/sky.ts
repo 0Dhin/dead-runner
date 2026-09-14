@@ -20,6 +20,7 @@ export interface SkyState {
   fillGround: number;
   fillIntensity: number;
   fog: number;
+  haze: number;
   fogSpan: number;
   shade: number;
   lamps: number;
@@ -34,7 +35,7 @@ export function createSkyState(): SkyState {
   return {
     keyColor: 0, keyIntensity: 0, elevation: 0, azimuth: 0,
     fillSky: 0, fillGround: 0, fillIntensity: 0,
-    fog: 0, fogSpan: 1, shade: 0.45, lamps: 1, mist: 0, cloud: 0, shadow: 0, bodyTint: 0xffffff, bodyGain: 1,
+    fog: 0, haze: 0, fogSpan: 1, shade: 0.45, lamps: 1, mist: 0, cloud: 0, shadow: 0, bodyTint: 0xffffff, bodyGain: 1,
   };
 }
 
@@ -96,6 +97,7 @@ function blend(a: SkyDef, b: SkyDef, t: number, out: SkyState): void {
   out.fillGround = mixHex(a.fill.ground, b.fill.ground, t);
   out.fillIntensity = mix(a.fill.intensity, b.fill.intensity, t);
   out.fog = mixHex(a.fog, b.fog, t);
+  out.haze = mixHex(a.haze, b.haze, t);
   out.fogSpan = mix(a.fogSpan, b.fogSpan, t);
   out.shade = mix(a.shade, b.shade, t);
   out.lamps = mix(a.lamps, b.lamps, t);
