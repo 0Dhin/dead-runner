@@ -32,7 +32,6 @@ describe('the sky', () => {
       expect(s.lamps).toBe(f.lamps);
       expect(s.bodyTint).toBe(f.bodies.tint);
       expect(s.shadow).toBe(f.shadow);
-      expect(s.cloud).toBe(f.cloud);
     }
   });
 

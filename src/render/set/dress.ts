@@ -23,7 +23,7 @@ import { CONFIG, type DressRule, type PropKind, type SceneDef, type Tilt } from 
 import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { PROPS, type PropDef, extent } from './props.ts';
-import { type Casters, type Lamp, type Shadow, aimKey, casters, createCasters, lampAt, shadowAt } from './light.ts';
+import { type Casters, type Lamp, type Shadow, casters, createCasters, lampAt, shadowAt } from './light.ts';
 import type { V3 } from '../body.ts';
 
 const W = CONFIG.arena.w;
@@ -110,7 +110,7 @@ export interface Dressing {
   /** seeds the set's own moving parts (litter, haze), so they start the same too */
   fxSeed: number;
   /** everything that stands and so throws: where, how high, and its
-   *  footprint — kept so `throwShadows` can run again for a new key. The
+   *  footprint — kept so `throwShadows` can run again when the lamps dim. The
    *  shadows are the first `stand.n` decals, in this order. */
   stand: { n: number; x: Float32Array; y: Float32Array; h: Float32Array; top: Float32Array; ex: Float32Array; ey: Float32Array };
 }
@@ -330,19 +330,22 @@ function layShadow(out: Dressing, k: number, x: number, y: number, h: number, ex
 }
 
 /**
- * Throw the shadow of everything standing, for a key at this elevation and
- * azimuth. The dresser runs it once with the night key so a dressing is
- * whole on its own; the scenery runs it again whenever the hour has moved
- * the key far enough to matter (`shadow.rethrow`). The lamps are read out
- * of the dressing each time rather than kept, so two boards dressed in
- * turn cannot lend each other their lights.
+ * Throw the shadow of everything standing, with the lamps `gain` far on.
+ *
+ * The dresser runs it once at full so a dressing is whole on its own; the
+ * scenery runs it again whenever the hour has moved the lamps far enough to
+ * see (`shadow.rethrow`). It used to be re-run when the KEY moved, which is
+ * the trigger that stopped meaning anything when the key got a depth map —
+ * a prop's sprite is the lamps' shadow now, so the lamps are what it has to
+ * follow, and dawn switching them off is the moment it matters. The lamps
+ * are read out of the dressing each time rather than kept, so two boards
+ * dressed in turn cannot lend each other their lights.
  */
-export function throwShadows(d: Dressing, elevation: number, azimuth: number): void {
+export function throwShadows(d: Dressing, gain: number): void {
   casters(d, GLOW_FLICKER, cast);
-  aimKey(elevation, azimuth, cast);
   const st = d.stand;
   for (let i = 0; i < st.n; i++) {
-    shadowAt(cast, st.x[i], st.y[i], st.top[i], scratch);
+    shadowAt(cast, st.x[i], st.y[i], st.top[i], gain, scratch);
     layShadow(d, i, st.x[i], st.y[i], st.h[i] + 0.003, st.ex[i], st.ey[i], scratch);
   }
 }
@@ -660,6 +663,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   }
   stains(scene, out, r);
   out.fxSeed = (r.next() * 4294967296) >>> 0;
-  const night = CONFIG.sky.frames[0].key;
-  throwShadows(out, night.elevation, night.azimuth);
+  // at full lamps, so a dressing is whole on its own; the scenery re-throws
+  // it for the hour the board actually opens at
+  throwShadows(out, 1);
 }

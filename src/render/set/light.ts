@@ -13,10 +13,19 @@
 // The first is re-aimed for the horde every frame and baked for the props;
 // the second is written into an instanced attribute — every frame for the
 // horde, once for the props — and the third is a texture the road multiplies
-// itself by. None of them is a GPU light. The render budget forbids a shadow
-// pass (plan §3), and a point light in three's forward path is paid per
-// fragment on every lit surface in the frame; a lamp here costs a texel and
-// a float, and the scene has one point light left, on the breach line.
+// itself by. None of them is a GPU light: a point light in three's forward
+// path is paid per fragment on every lit surface in the frame, where a lamp
+// here costs a texel and a float, and the scene has one point light left, on
+// the breach line.
+//
+// THE KEY IS NOT IN THIS FILE. It has a real shadow map (`render.keyShadow`),
+// so everything here is about the LAMPS and only the lamps — which is also
+// the answer to why the map is affordable for one light and not for eight.
+// A sprite shadow is therefore a lamp's shadow, and it FADES OUT WITH THE
+// LAMPS: `shadowAt` takes the hour's `lamps` gain, and at nine in the
+// morning it returns nothing to draw. Missing that gain is what put two
+// shadows under every body by day — the real one from the map, and a sprite
+// thrown by lamps that were switched off.
 //
 // Two falloffs, on purpose. A shadow's PULL is a half-distance curve
 // (`shadow.lampFalloff`) because that is about direction and has to stay
@@ -34,14 +43,9 @@ import type { SkyState } from '../sky.ts';
 const SH = CONFIG.set.shadow;
 const LAMP = CONFIG.set.lamp;
 const POOLS = CONFIG.pools;
-const DEG = Math.PI / 180;
 
 /** The lights of a scene that throw one, in the form the maths wants. */
 export interface Casters {
-  /** the key's shadow direction (unit, sim space) and length per unit of height */
-  kx: number;
-  ky: number;
-  kStretch: number;
   /** the lamps that were granted a real light: where they are and how high … */
   n: number;
   x: Float32Array;
@@ -92,23 +96,10 @@ export interface SceneLight {
 export function createCasters(): Casters {
   const f = (): Float32Array => new Float32Array(POOLS.lights);
   return {
-    kx: 0, ky: 0, kStretch: 0, n: 0,
+    n: 0,
     x: f(), y: f(), h: f(), px: f(), py: f(), reach: f(), stretch: f(), cos: f(), sin: f(),
     flicker: new Uint8Array(POOLS.lights),
   };
-}
-
-/** The key alone: where it is in the sky decides which way and how far
- *  everything throws. Separate from the lamps because the key MOVES (the
- *  hour turns it) and the lamps never do. */
-export function aimKey(elevation: number, azimuth: number, out: Casters): void {
-  const el = elevation * DEG;
-  const az = azimuth * DEG;
-  // the horizontal unit vector from the scene TOWARD the light; a shadow goes
-  // the other way
-  out.kx = -Math.sin(az);
-  out.ky = -Math.cos(az);
-  out.kStretch = 1 / Math.max(0.05, Math.tan(el));
 }
 
 /** Read a dressed scene's real lamps out of it. */
@@ -130,23 +121,43 @@ export function casters(d: Dressing, flickerMode: number, out: Casters): void {
   }
 }
 
+/** No light is telling it anything: it keeps a mark under it and no
+ *  direction worth speaking of. Two callers, one reason. */
+function unlit(out: Shadow): void {
+  out.dx = 0;
+  out.dy = -1;
+  out.len = SH.minLength;
+}
+
 /**
- * The shadow a thing `height` tall standing at (x, y) throws. Allocation-free:
- * it writes into `out`, because the horde calls it for every body every frame.
+ * The shadow a thing `height` tall standing at (x, y) throws under the LAMPS,
+ * with `gain` being how far on they are this hour (`SkyDef.lamps`, 0..1).
+ * Allocation-free: it writes into `out`, because the horde calls it for every
+ * body every frame.
  *
- * Every caster pulls at once — the key by a fixed weight, each lamp by how
- * near it is — and the pulls are SUMMED rather than the strongest picked.
- * That is what stops a body midway between two lamps from snapping its
- * shadow from one side to the other; instead the two cancel, which is both
- * smooth and what actually happens. Walking into a pool of light therefore
- * turns a faint moonlit shadow into a hard one that swings round the lamp.
+ * Every lamp pulls at once, by how near it is, and the pulls are SUMMED
+ * rather than the strongest picked. That is what stops a body midway between
+ * two lamps from snapping its shadow from one side to the other; instead the
+ * two cancel, which is both smooth and what actually happens. Walking into a
+ * pool of light therefore turns a faint shadow into a hard one that swings
+ * round the lamp.
+ *
+ * `gain` scales the DARKNESS and nothing else — a single number over every
+ * lamp cancels out of the direction when the pulls are normalised, so there
+ * is nothing else for it to change. At 0 there is no work to do at all.
  */
-export function shadowAt(c: Casters, x: number, y: number, height: number, out: Shadow): void {
-  // the key: a fixed direction and a fixed stretch, at a fixed weight
-  let wx = c.kx * SH.keyWeight;
-  let wy = c.ky * SH.keyWeight;
-  let len = c.kStretch * height * SH.keyWeight;
-  let total = SH.keyWeight;
+export function shadowAt(c: Casters, x: number, y: number, height: number, gain: number, out: Shadow): void {
+  if (gain <= 0) {
+    // the lamps are out: the key's own shadow is a depth map and this has
+    // nothing left to say. Every daylight board takes this branch.
+    unlit(out);
+    out.alpha = 0;
+    return;
+  }
+  let wx = 0;
+  let wy = 0;
+  let len = 0;
+  let total = 0;
   for (let i = 0; i < c.n; i++) {
     const ox = x - c.x[i];
     const oy = y - c.y[i];
@@ -162,11 +173,8 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, out: 
   }
   const m = Math.hypot(wx, wy);
   if (m < 1e-4) {
-    // every pull cancelled — the thing is between lights, so it keeps a mark
-    // under it and no direction worth speaking of
-    out.dx = 0;
-    out.dy = -1;
-    out.len = SH.minLength;
+    // every pull cancelled, or there are no lamps at all
+    unlit(out);
   } else {
     out.dx = wx / m;
     out.dy = wy / m;
@@ -179,7 +187,7 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, out: 
     const cap = Math.min(SH.maxLength, SH.maxPerHeight * height);
     out.len = Math.min(cap, Math.max(SH.minLength, (len / total) * (m / total)));
   }
-  out.alpha = SH.opacity * Math.min(1, total);
+  out.alpha = SH.opacity * Math.min(1, total) * gain;
 }
 
 /**

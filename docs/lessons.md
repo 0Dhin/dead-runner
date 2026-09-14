@@ -12,6 +12,21 @@ code to be copied. What was read, and what it changed here.
 | `site/display.ts` | Fullscreen only from a gesture, lock only after `fullscreenchange`, iPhone does neither — never block on it | `src/app/display.ts` asks on Play and swallows failure; a CSS rotate prompt replaces any lock on iPhone |
 | `docs/animation-scale.md` (title only, per plan) | Count visual bodies and bone work, not triangles | Greybox bodies are three instanced capsules; no skinning until a close-up moment earns it |
 
+## The light pass (2026-09-14)
+
+Read `../dead` again for shadows, light and fog. What its renderer *does* is
+mostly out of reach — WebGPU, TSL, a 4096 sun map, bloom, froxels, a
+raymarched volume — but three of its ARGUMENTS transfer intact, and two of
+them turned out to be bugs we had inherited along with its cel material.
+
+| Read | Lesson | Applied |
+|---|---|---|
+| `packages/client/src/render/view.ts` — `NeutralToneMapping`, with the one-line reason | A filmic curve desaturates toward grey, which is the opposite of a painted look | We had ported `cel.ts` from that kit and kept ACES. Every warm hour was coming out brown; Neutral fixed it, and then exposed the backlight and the lamp gain as too bright, which ACES had been hiding |
+| `content/world/mist.view.ts` — the ground-mist / distance-haze split, and "the far rim meets the sky with no seam" | One fog colour cannot be both the air near you and the thing the horizon resolves to | `SkyDef.fog` / `SkyDef.haze`, the haze painted as the background. The single colour had been drawing a line across the picture, on the sill |
+| the same file's `T = exp(−τ²)` | Beer-Lambert has to fog the near field to make the far one dense; squaring the optical depth buys a flat foot and a fast close | `render.fog.close`, replacing a smoothstep times an overshoot constant. Our fairness rule (nothing in play is ever fogged) is the same requirement their gameplay guarantee states |
+| `content/world/volumetric.view.ts` — "the beam was lighting surfaces and nothing in between… the single biggest reason the mist read as a filter over the picture rather than as air in the world" | Absorption alone cannot make fog read as air; it has to light up | **Not taken.** Names our night problem exactly — the pools are on the road, the halos at the source, the murk between them inert — but a raymarched volume is a desktop budget. The cheap analogue (the fog chunk sampling the baked lamp map) is owed, not built |
+| `defaultLights` — ±45 m on 4096, and "a world bigger than this box wants CSM" | A shadow map is only expensive when the caster count and the light's frustum are both unbounded | Neither is here: a fixed ortho camera over 9 × 20 of boxes. `render.keyShadow` is one 2048² map on one box that never moves — the inverse of their note, and the reason plan §3 gets an exception for exactly one light |
+
 ## Ported, with approval (2026-09-13)
 
 The user owns the dead kit and asked for its prim characters and animation

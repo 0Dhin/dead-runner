@@ -10,9 +10,13 @@
 // The mottling has a HUE as well as a value (`tint`): slow patches pull warm
 // and cool against each other, so the road is never one flat grey with
 // noise on it. It is the painter's trick, and it is most of what "painterly"
-// means on a surface with no detail to speak of.
+// means on a surface with no detail to speak of — and since 2026-09-14 it is
+// the ONLY mottle on the road. There was a second — drifting cloud cover,
+// tiled at 34 units over a 9-wide street — and at that size it never passed,
+// it just sat there reading as dirt. Two mottles at two scales on one
+// surface is one too many.
 
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RedFormat, RepeatWrapping } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
 import type { GrainDef } from '../../config.ts';
 import { lerp, smoothstep } from '../../math.ts';
 
@@ -42,36 +46,6 @@ function value(u: number, v: number, cells: number, seed: number): number {
   const c = hash(x0, y1, seed);
   const d = hash(x1, y1, seed);
   return lerp(lerp(a, b, tx), lerp(c, d, tx), ty) - 0.5;
-}
-
-/**
- * Cloud cover, from above: a tileable soft noise the road's direct light is
- * multiplied by as it drifts past (`lampLit` in scenery.ts). Shaped so
- * there are clouds and there are gaps — a plain noise reads as dirt on the
- * lens — and never darker than `floor`, because a cloud shadow is not a
- * wall shadow.
- */
-export function cloudTexture(): DataTexture {
-  const size = 128;
-  const data = new Uint8Array(size * size);
-  const floor = 0.45;
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      const u = px / size;
-      const v = py / size;
-      const n = value(u, v, 3, 101) + 0.5 * value(u, v, 7, 103) + 0.25 * value(u, v, 13, 107);
-      // n is roughly −0.9..0.9; clouds are the top of it
-      const cover = smoothstep((n + 0.15) / 0.6);
-      data[py * size + px] = Math.round((1 - (1 - floor) * cover) * 255);
-    }
-  }
-  const tex = new DataTexture(data, size, size, RedFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 export function grainTexture(o: GrainDef, seed: number, anisotropy: number): DataTexture {

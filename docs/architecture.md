@@ -285,11 +285,20 @@ depth-only triangles a frame. The fill (4 M texels at 2048²) is the part a
 phone would feel and is not yet measured on one; `keyShadow.on` is the
 switch and the config has the smaller-map trade written down.
 
-**What it changed.** `set.shadow.keyWeight` is 0, so a sprite is now the
-LAMPS' shadow alone — leaving it up would draw the key's twice, once
-correctly and once as a blob beside it. A prop's sprite therefore no longer
-moves when the hour moves the key; the re-throw path is kept and still
-called because it is the other half of the `keyShadow.on` switch.
+**What it changed.** The key came OUT of `set/light.ts` entirely — no
+direction, no stretch, no weight — so a sprite is the lamps' shadow alone.
+Leaving the key in would draw its shadow twice, once correctly and once as a
+blob beside it. One light, one shadow system.
+
+**And a sprite goes out with the lamps**, which is the subtle half and was
+briefly a bug. A sprite's darkness is the sum of the lamps' PROXIMITY, and
+proximity has nothing to do with whether any of them is switched on — so for
+one commit every body on a daylight board drew two shadows: the real one
+from the map, and a sprite thrown by lamps that had been off since dawn.
+`shadowAt` now takes the hour's `lamps` gain and returns nothing to draw at
+0. The props' baked sprites follow it through the same re-throw path, whose
+trigger moved from "the key has swung" (meaningless now) to "the lamps have
+dimmed" — same code, correct event. `test/dress.test.ts` pins both.
 
 A sprite shadow is a quad stretched away from the light — the same answer
 `glow.ts` gives for bloom, for the same reason — and a lamp's light is a
@@ -367,19 +376,17 @@ the SIDES of everything, lit like a sky would light them, and it is what
 keeps a body's edge off a bright road by day. BotW does it with a fresnel;
 here the camera never moves, so it is one dot product per fragment.
 
-**Clouds** (`set.cloud`, `SkyDef.cloud`): a tiling soft cover the road's
-DIRECT light is multiplied by as it drifts past — the direct only, because
-the key is what a cloud is between the road and; the fill is the sky
-itself. Sampled by world position through the same patch as the lightmap.
-
-**Authored OFF since 2026-09-14**, mechanism kept, one number to bring it
-back. At `period` 34 the dominant blob is ~11 units across and the road is 9
-wide, so there was never a cloud passing — there was one permanent stain
-over the whole playfield, moving the road's direct light by a quarter. It
-read as dirt, and it was most of why the asphalt looked like a stained
-carpet. The grain has a hue of its own at 2.4 units and is the mottle that
-earns its keep; two mottles at two scales on one surface is one too many.
-Anything above ~0.1 wants `period` down near the arena's own width first.
+**Clouds are GONE** (2026-09-14). There was a tiling soft cover the road's
+direct light was multiplied by as it drifted past, sampled by world position
+through the same patch as the lightmap. At `period` 34 the dominant blob was
+~11 units across and the road is 9 wide, so there was never a cloud PASSING
+— there was one permanent stain over the whole playfield, moving the road's
+direct light by a quarter. It read as dirt, and it was most of why the
+asphalt looked like a stained carpet. The grain has a hue of its own at 2.4
+units and is the mottle that earns its keep; two mottles at two scales on
+one surface is one too many. The texture, the four uniforms, the shader line
+and the per-frame drift all came out with it — git has them if a scene ever
+wants weather, and it will want a tile nearer the arena's own width.
 
 **Lamp light on a thing is EMISSIVE, not albedo.** The cel material takes
 an instanced float, `lampLight`, and adds the thing's own colour times the
@@ -390,9 +397,9 @@ the hour's dimming and the group's stutter (`SceneLight.steady/flicker`),
 which the scenery folds in once a frame so nothing downstream knows about
 either.
 
-**Every caster pulls at once.** The key by a fixed weight
-(`set.shadow.keyWeight`, under 1, so moonlight throws a fainter shadow than a
-lamp), each real lamp by how near it is. The pulls are summed, not
+**Every LAMP pulls at once**, by how near it is — and only lamps: the key
+is not in `set/light.ts` at all, because it has a depth map. The pulls are
+summed, not
 strongest-wins — that is what stops a body midway between two lamps snapping
 its shadow from one side to the other; instead they cancel, which is smooth
 and is also what actually happens. How much they agreed (`m / total`) also

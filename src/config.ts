@@ -225,9 +225,11 @@ export interface SceneDef {
   stains: { count: number; size: [number, number]; opacity: number; tracks: number };
   /** the one thing that moves: scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
-  /** low ground mist drifting through a stretch of the lane, lit by whatever
-   *  colour the place's lamps are */
-  haze: { count: number; color: number; size: [number, number]; from: number; to: number } | null;
+  /** LOW GROUND MIST drifting through a stretch of the lane, lit by whatever
+   *  colour the place's lamps are. Named `mist` and not `haze` because
+   *  `SkyDef.haze` is the DISTANCE haze — a different thing at the other end
+   *  of the lane — and `SkyDef.mist` is already this one's colour. */
+  mist: { count: number; color: number; size: [number, number]; from: number; to: number } | null;
   /** THE BACKLIGHT — something burning up the street, past where the camera
    *  can see. Never drawn, only its light: a spill on the road at the top of
    *  the corridor and a glow in the air over it. The fog is already taking
@@ -298,20 +300,6 @@ export interface SkyDef {
   lamps: number;
   /** the colour of ground mist under this sky when no lamp is lighting it */
   mist: number;
-  /** how much of the key the clouds take off the road as they pass, 0..1
-   *  (`set.cloud`): the moon going behind them at night, a sky moving over
-   *  the street by day.
-   *
-   *  AUTHORED OFF (2026-09-14), and the mechanism kept because one number
-   *  brings it back. At `set.cloud.period` 34 the dominant blob is ~11
-   *  units across and the road is 9 wide, so there was never a cloud
-   *  PASSING — there was one permanent stain over the whole playfield, and
-   *  at 0.4–0.5 it was moving the road's direct light by a quarter. It read
-   *  as dirt. Two mottles at two scales on one surface is one too many, and
-   *  the grain (which has a hue, and is tiled at 2.4 units) is the one that
-   *  earns its keep. Anything above ~0.1 here wants `period` down near the
-   *  arena's own width first, so a cloud can cross a board inside a board. */
-  cloud: number;
   /** what a cast shadow MULTIPLIES the ground by at full darkness. Never
    *  black: blue by day and indigo at night is what makes a painted world
    *  read as painted (`render/shadow.ts`). */
@@ -624,7 +612,7 @@ export const CONFIG = {
       lamp: { color: 0xffa040, gain: 1.0 },
       stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.14 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
-      haze: { count: 7, color: 0x6a5238, size: [4, 8], from: 12, to: 27 },
+      mist: { count: 7, color: 0x6a5238, size: [4, 8], from: 12, to: 27 },
       // Something is burning further up Halloway Street. It is never on
       // screen — it sits past the fog, and all it does is put a glow behind
       // the horde as it walks in.
@@ -725,7 +713,6 @@ export const CONFIG = {
         mist: 0x1a1c26,
         // a cool light on the rot palettes, and a lift so the horde is not
         // the darkest thing on a street full of lamps
-        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -740,7 +727,6 @@ export const CONFIG = {
         shade: 0.3,
         lamps: 1,
         mist: 0x1a1c26,
-        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -756,7 +742,6 @@ export const CONFIG = {
         shade: 0.36,
         lamps: 1,
         mist: 0x3a3e4a,
-        cloud: 0,
         shadow: 0x1c2230,
         bodies: { tint: 0xd8dce8, gain: 1.08 },
       },
@@ -783,7 +768,6 @@ export const CONFIG = {
         shade: 0.4,
         lamps: 0.35,
         mist: 0x584e5e,
-        cloud: 0,
         shadow: 0x2c2846,
         bodies: { tint: 0xffe4cc, gain: 1.0 },
       },
@@ -799,7 +783,6 @@ export const CONFIG = {
         shade: 0.45,
         lamps: 0,
         mist: 0x50586a,
-        cloud: 0,
         shadow: 0x3a4a72,
         bodies: { tint: 0xffffff, gain: 1.0 },
       },
@@ -814,7 +797,6 @@ export const CONFIG = {
         shade: 0.48,
         lamps: 0,
         mist: 0x5a6272,
-        cloud: 0,
         shadow: 0x4a5c8a,
         bodies: { tint: 0xffffff, gain: 1.0 },
       },
@@ -829,7 +811,6 @@ export const CONFIG = {
         shade: 0.44,
         lamps: 0,
         mist: 0x525a68,
-        cloud: 0,
         shadow: 0x3c4470,
         bodies: { tint: 0xfff4e6, gain: 1.0 },
       },
@@ -844,7 +825,6 @@ export const CONFIG = {
         shade: 0.36,
         lamps: 0.6,
         mist: 0x3c3846,
-        cloud: 0,
         shadow: 0x262038,
         bodies: { tint: 0xe8dcd8, gain: 1.05 },
       },
@@ -859,7 +839,6 @@ export const CONFIG = {
         shade: 0.3,
         lamps: 1,
         mist: 0x1a1c26,
-        cloud: 0,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
       },
@@ -872,7 +851,7 @@ export const CONFIG = {
     /** how bright a light pool draws, against the additive quad's white …*/
     poolGain: 0.5,
     /** …and the ground mist, which has to stay under the bodies that walk in it */
-    hazeGain: 0.16,
+    mistGain: 0.16,
     /** …and the halo in the air at a light's own source. Lower than the pool:
      *  it is over the set rather than on it, and it is what would bloom. */
     haloGain: 0.34,
@@ -919,10 +898,6 @@ export const CONFIG = {
        *  the texel and sharp enough to keep a kerb's edge in a pool. */
       texelsPerUnit: 8,
     },
-    /** CLOUD SHADOW on the ground: a tiling soft noise, this many units a
-     *  tile, carried over the street at this wind (units a second, sim x
-     *  and y). Its depth is the hour's (`SkyDef.cloud`). */
-    cloud: { period: 34, wind: [0.28, 0.55] },
     /** THE RIM — a sky-coloured light on every face that is edge-on to the
      *  camera, which on a box world is the sides of everything. What
      *  separates a body from a bright road by day, and what BotW does with
@@ -940,17 +915,6 @@ export const CONFIG = {
     shadow: {
       /** how dark one is where it meets its caster */
       opacity: 0.8,
-      /** THE KEY'S SHARE OF A SPRITE SHADOW, and 0 since the key got a real
-       *  depth map (`render.keyShadow`). It was 0.55 while the sprite was
-       *  the only shadow in the game; leaving it up now would draw the key's
-       *  shadow twice, once correctly and once as a blob beside it.
-       *
-       *  It is still read, and not deleted, because it is the other half of
-       *  the `keyShadow.on` switch: turn the map off and put this back to
-       *  0.55 and the old picture returns exactly. `aimKey` is still called
-       *  for the same reason — the direction it writes is what a sprite
-       *  falls back to where no lamp reaches. */
-      keyWeight: 0,
       /** distance at which a lamp's pull on a shadow is half — the dial that
        *  decides how far from a lamp a body's shadow keeps swinging round it */
       lampFalloff: 5,
@@ -958,14 +922,22 @@ export const CONFIG = {
        *  absolute ceiling over that.
        *
        *  `maxLength` alone used to be the whole rule, and it destroyed the
-       *  one thing a cast shadow is FOR in a top-down game. At the low-sun
-       *  frames `1/tan(elevation)` ran to 8, so a 1.35 runner wanted 11
-       *  units, a 1.6 walker 13 and a 2.05 brute 16.7 — and all three came
-       *  out of the clamp at exactly 4.6. Every body on the street threw the
-       *  same shadow, and a brute stopped reading as big. Scaling the limit
-       *  by the caster keeps the three apart whatever the light is doing.
-       *  The ceiling stays as the outer bound (`test/dress.test.ts` holds
-       *  the field to it). */
+       *  one thing a cast shadow is FOR in a top-down game. Back when the
+       *  key was in this maths, the low-sun frames put `1/tan(elevation)`
+       *  past 8: a 1.35 runner wanted 11 units, a 1.6 walker 13 and a 2.05
+       *  brute 16.7, and all three came out of the clamp at exactly 4.6.
+       *  Every body on the street threw the same shadow and a brute stopped
+       *  reading as big.
+       *
+       *  The key has its own depth map now and is not what these govern —
+       *  but the failure was never about the key. It is what a flat ceiling
+       *  does to any light low enough to reach it, and a lamp 4.2 up over a
+       *  body several units away is one: `d·h/(lampHeight − h)` grows with
+       *  the distance without bound, which is exactly the shape that hit the
+       *  old clamp. Scaling by the caster keeps the three apart whatever the
+       *  light is doing; the ceiling is what a TALL prop runs into (a 6.5
+       *  facade would want 20), and `test/dress.test.ts` holds the field to
+       *  both. */
       maxPerHeight: 3.2,
       maxLength: 7,
       /** …nor shorter than this, so everything keeps a mark under it even
@@ -973,9 +945,14 @@ export const CONFIG = {
       minLength: 0.45,
       /** how much wider than its caster a shadow spreads */
       spread: 0.16,
-      /** the props' shadows are baked; the key moving this many degrees
-       *  (elevation and azimuth summed) is what gets them thrown again */
-      rethrow: 0.4,
+      /** The props' sprites are baked, and the LAMPS moving this far (0..1,
+       *  `SkyDef.lamps`) is what gets them thrown again. It was the key
+       *  moving in degrees, which stopped meaning anything the moment the
+       *  key got a depth map — a sprite is a lamp's shadow now, so dawn
+       *  switching the lamps off is the event it has to follow. 0.02 is
+       *  about fifty re-throws across the whole dimming, which at a few
+       *  dozen props is nothing and is smooth. */
+      rethrow: 0.02,
     },
     /** A sodium lamp on its way out: dropouts and dips rolled at this rate,
      *  with those chances, and a faint hum in between. */
@@ -1013,7 +990,7 @@ export const CONFIG = {
     decals: 160,
     practicals: 24,
     litter: 20,
-    haze: 10,
+    mist: 10,
     /** real lamps a scene may grant. A caster slot, not a GPU light: since
      *  2026-09-14 a lamp is baked and summed, and the only point light in the
      *  scene is the breach's. */
@@ -1167,14 +1144,16 @@ export const CONFIG = {
      *
      * The LAMPS are still not GPU lights and still throw sprites
      * (`set/light.ts`) — eight of them is eight depth passes and that is
-     * the budget rule doing its job. What the map replaces is the key's
-     * share of the sprite, which is `set.shadow.keyWeight`, now 0.
+     * the budget rule doing its job. The split is clean, and each light has
+     * exactly one shadow system: the key's is this map, a lamp's is a
+     * sprite. The key is not in `set/light.ts` at all any more.
      */
     keyShadow: {
-      /** Off is the old picture exactly — set this false AND `keyWeight`
-       *  back to 0.55, and the sprites carry the key again. Kept as a switch
-       *  because this is the one thing here that can cost a phone real
-       *  frames, and it has not been measured on one.
+      /** Off means NO KEY SHADOW — not the old picture. The sprite path
+       *  used to carry the key at a fixed weight and no longer can (see
+       *  above); reinstating that would be a second shadow system for one
+       *  light, kept alive against a switch nobody has flipped. This is a
+       *  PERFORMANCE escape hatch, and that is all it is.
        *
        *  WHAT IT COSTS, measured by flipping it (desktop, 18/18 shots): two
        *  draw calls and ~30 k triangles a frame — the depth pass re-drawing

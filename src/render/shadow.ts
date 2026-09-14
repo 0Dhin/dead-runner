@@ -1,7 +1,12 @@
-// WHAT A CAST SHADOW IS MADE OF — the sibling of glow.ts, and made the same
-// way and for the same reason: the render budget forbids a shadow-map pass
-// (plan §3), so a shadow is a sprite on a quad, stretched away from the light
-// by the maths in `set/light.ts`.
+// WHAT A LAMP'S CAST SHADOW IS MADE OF — the sibling of glow.ts, and made
+// the same way and for the same reason: the render budget forbids a
+// shadow-map pass per lamp (plan §3, and eight lamps is eight passes), so a
+// lamp's shadow is a sprite on a quad, stretched away from it by the maths
+// in `set/light.ts`.
+//
+// THE KEY IS NOT DRAWN HERE. It is the one light that got a real depth map
+// (`render.keyShadow`, 2026-09-14), so everything in this file is a lamp's,
+// and every sprite goes out when the lamps do.
 //
 // Three pieces. A SILHOUETTE, because a stretched blob reads as a smear and a
 // stretched person reads as a person — at this camera a walker's shadow is
@@ -53,6 +58,19 @@ const SIZE = 64;
  * distance from the caster, because a real penumbra widens, and the whole
  * thing fades toward the far end for the same reason. Crisp where it touches
  * the feet is what sells the contact.
+ *
+ * BOTH CURVES WERE RE-DIALLED (2026-09-14) once these stopped being the
+ * key's shadows and became the lamps' alone (`set/light.ts`). The penumbra
+ * used to reach 0.52 half-widths by the far end, which is wider than the
+ * features `PROFILE` carries — so past about halfway the legs, the torso
+ * and the head were all gone and a long shadow read as a smear. That was
+ * tolerable when the key threw 4.6-unit shadows across the whole street and
+ * is not what a lamp 4.2 up throws; a lamp's penumbra is real but modest.
+ *
+ * And the darkness falls on an EASED curve rather than a straight line, so
+ * it stays dark and flat where it touches the feet, drops away through the
+ * middle, and flattens again in the tail. A linear fade has no contact in
+ * it — every part of the shadow is on its way somewhere.
  */
 export function shadowSprite(): DataTexture {
   const data = new Uint8Array(SIZE * SIZE * 4);
@@ -60,8 +78,8 @@ export function shadowSprite(): DataTexture {
     const across = Math.abs((row / (SIZE - 1)) * 2 - 1);
     for (let col = 0; col < SIZE; col++) {
       const t = col / (SIZE - 1);
-      const soft = 0.1 + 0.42 * t;
-      const a = smoothstep((widthAt(t) - across) / soft) * (1 - 0.5 * t);
+      const soft = 0.07 + 0.26 * t;
+      const a = smoothstep((widthAt(t) - across) / soft) * (1 - 0.62 * smoothstep(t));
       const i = (row * SIZE + col) * 4;
       data[i] = data[i + 1] = data[i + 2] = 255;
       data[i + 3] = Math.round(a * 255);

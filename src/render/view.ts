@@ -310,8 +310,12 @@ export function createView(stage: Stage): View {
       if (z.commitAt >= 0) color.lerp(red, 0.75 + 0.25 * Math.sin(time * 14));
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
-      // its shadow: anchored at the feet, stretched away from the light
-      shadowAt(light.casters, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), CONFIG.zombies[z.type].height, cast);
+      // Its LAMP shadow: anchored at the feet, stretched away from the
+      // lamps — and gone when they are, because the key throws a real one
+      // now (`render.keyShadow`) and a sprite beside it is a second shadow
+      // from a light that is switched off. That is exactly what it was, for
+      // one commit, on every daylight board.
+      shadowAt(light.casters, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), CONFIG.zombies[z.type].height, light.sky.lamps, cast);
       const half = (cast.len + z.r) / 2;
       dummy.position.set(x + cast.dx * half, 0.008, zz - cast.dy * half);
       dummy.rotation.set(0, Math.atan2(cast.dy, cast.dx), 0);

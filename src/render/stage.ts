@@ -26,7 +26,7 @@ const DEG = Math.PI / 180;
  * light is invisible exactly where there was light to lose. Shadows therefore
  * go over the pools, and the game's own marks over everything.
  */
-export const LAYER = { pool: 1, shadow: 2, haze: 3, furniture: 4 };
+export const LAYER = { pool: 1, shadow: 2, mist: 3, furniture: 4 };
 
 const R = CONFIG.render;
 const KS = R.keyShadow;

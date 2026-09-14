@@ -33,8 +33,8 @@ import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
 import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, throwShadows } from './dress.ts';
-import { type SceneLight, aimKey, bakeLampMap, casters, createCasters } from './light.ts';
-import { GRAIN_MEAN, cloudTexture, grainTexture } from './ground.ts';
+import { type SceneLight, bakeLampMap, casters, createCasters } from './light.ts';
+import { GRAIN_MEAN, grainTexture } from './ground.ts';
 
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
@@ -94,12 +94,6 @@ const LAMP = {
   uLampFlicker: { value: new Color(0, 0, 0) },
   uLampOrigin: { value: new Vector2() },
   uLampInvSize: { value: new Vector2() },
-  /** …and the clouds: the cover texture, its tile in world units, where it
-   *  has drifted to, and how deep the hour lets it cut */
-  uCloudMap: { value: cloudTexture() },
-  uCloudScale: { value: 1 / S.cloud.period },
-  uCloudOffset: { value: new Vector2() },
-  uCloud: { value: 0 },
 };
 
 /**
@@ -118,13 +112,10 @@ function lampLit(m: MeshLambertMaterial): void {
     bindHaze(shader);
     Object.assign(shader.uniforms, LAMP);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nuniform float uCloudScale;\nuniform vec2 uCloudOffset;\nvarying vec2 vLampUv;\nvarying vec2 vCloudUv;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;\nvCloudUv = lampWorld.xz * uCloudScale + uCloudOffset;');
+      .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform sampler2D uCloudMap;\nuniform float uCloud;\nvarying vec2 vLampUv;\nvarying vec2 vCloudUv;')
-      // the clouds take from the DIRECT light only — the key is what they
-      // are between the road and; the fill is the sky itself
-      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= mix(1.0, texture2D(uCloudMap, vCloudUv).r, uCloud);')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nvarying vec2 vLampUv;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nvec2 lampTexel = texture2D(uLampMap, vLampUv).rg;\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g;');
   };
 }
@@ -141,9 +132,8 @@ export function createScenery(stage: Stage): Scenery {
   const live: SceneLight = { casters: createCasters(), sky: createSkyState(), steady: 1, flicker: 1 };
   const sky = live.sky;
   let hour = 0;
-  /** the key the props' shadows were last thrown for */
-  let thrownEl = NaN;
-  let thrownAz = NaN;
+  /** the lamp level the props' shadows were last thrown for */
+  let thrownLamps = NaN;
   /** the lamp state the props and lenses were last written for */
   let wroteOn = -1;
   let wroteFlick = -1;
@@ -230,7 +220,7 @@ export function createScenery(stage: Stage): Scenery {
   const decals = instanced(scene, flatQuad, shadowMaterial(sprite, flatQuad), P.decals);
   decals.renderOrder = LAYER.shadow;
   // Additive and unfogged: a light source is the one thing that should show
-  // through haze. Only PAINTED light — a glow the dresser gave no real lamp —
+  // through the mist. Only PAINTED light — a glow the dresser gave no real lamp —
   // draws a pool sprite now; a real lamp's pool is in the lightmap.
   const pools = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
   pools.renderOrder = LAYER.pool;
@@ -244,28 +234,31 @@ export function createScenery(stage: Stage): Scenery {
   decals.count = pools.count = halos.count = 0;
   const glowPhase = new Float32Array(P.practicals);
 
-  // ── haze: ground mist through the far stretch of the lane ─────────────
+  // ── mist: ground mist through the far stretch of the lane ────────────
+  // `mist`, not `haze`: since the fog grew a second colour, HAZE means the
+  // distance haze at the top of the lane (`SkyDef.haze`) and this is the
+  // other end of the street. `SkyDef.mist` was already this one's colour.
   // Flat, additive, unfogged: from the pitched camera a wide soft quad on the
   // ground reads as mist lying in the road, lit by whatever is lighting the
   // road — the lamps while they are on, the sky once they are not.
-  const haze = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.haze);
-  haze.renderOrder = LAYER.haze;
-  haze.count = 0;
+  const mist = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.mist);
+  mist.renderOrder = LAYER.mist;
+  mist.count = 0;
   const Z = {
     n: 0, from: 0, to: 0,
-    x: new Float32Array(P.haze), y: new Float32Array(P.haze), w: new Float32Array(P.haze), d: new Float32Array(P.haze),
-    drift: new Float32Array(P.haze), phase: new Float32Array(P.haze), speed: new Float32Array(P.haze), jitter: new Float32Array(P.haze),
+    x: new Float32Array(P.mist), y: new Float32Array(P.mist), w: new Float32Array(P.mist), d: new Float32Array(P.mist),
+    drift: new Float32Array(P.mist), phase: new Float32Array(P.mist), speed: new Float32Array(P.mist), jitter: new Float32Array(P.mist),
   };
 
-  function writeHaze(): void {
+  function writeMist(): void {
     for (let i = 0; i < Z.n; i++) {
       dummy.position.set(wx(Z.x[i] + Math.sin(time * 0.11 + Z.phase[i]) * Z.drift[i]), 0.02, wz(Z.y[i]));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(Z.w[i], 1, Z.d[i]);
       dummy.updateMatrix();
-      haze.setMatrixAt(i, dummy.matrix);
+      mist.setMatrixAt(i, dummy.matrix);
     }
-    if (Z.n) haze.instanceMatrix.needsUpdate = true;
+    if (Z.n) mist.instanceMatrix.needsUpdate = true;
   }
 
   // ── litter: scraps the wind carries up the street ─────────────────────
@@ -437,17 +430,17 @@ export function createScenery(stage: Stage): Scenery {
     litter.count = L.n;
     writeLitter();
 
-    // haze, seeded from the same stream; its colour is the hour's
-    if (sc.haze) {
+    // ground mist, seeded from the same stream; its colour is the hour's
+    if (sc.mist) {
       const r = new Prng(D.fxSeed ^ 0x6b43);
-      Z.n = Math.min(sc.haze.count, P.haze);
-      Z.from = sc.haze.from;
-      Z.to = sc.haze.to;
-      mistLamp.set(sc.haze.color);
+      Z.n = Math.min(sc.mist.count, P.mist);
+      Z.from = sc.mist.from;
+      Z.to = sc.mist.to;
+      mistLamp.set(sc.mist.color);
       for (let i = 0; i < Z.n; i++) {
-        const size = r.range(sc.haze.size[0], sc.haze.size[1]);
+        const size = r.range(sc.mist.size[0], sc.mist.size[1]);
         Z.x[i] = r.range(1, W - 1);
-        Z.y[i] = r.range(sc.haze.from, sc.haze.to);
+        Z.y[i] = r.range(sc.mist.from, sc.mist.to);
         Z.w[i] = size;
         Z.d[i] = size * r.range(0.35, 0.6);
         Z.drift[i] = r.range(0.6, 1.6);
@@ -458,13 +451,13 @@ export function createScenery(stage: Stage): Scenery {
     } else {
       Z.n = 0;
     }
-    haze.count = Z.n;
-    writeHaze();
+    mist.count = Z.n;
+    writeMist();
 
     // the clock, and everything it lights — written now so the first frame
     // is right, and every frame after
     hour = enc.hour;
-    thrownEl = thrownAz = NaN;
+    thrownLamps = NaN;
     wroteOn = wroteFlick = -1;
     applySky();
     return live;
@@ -484,9 +477,10 @@ export function createScenery(stage: Stage): Scenery {
   /**
    * The hour, into everything it touches. The stage's lights and fog and
    * the cel floor are uniforms and cost nothing to rewrite. The props'
-   * shadows are baked decals aimed by the key, so they are thrown again
-   * only once the key has moved enough to see (`shadow.rethrow`); the
-   * horde's are aimed live off the same `casters`, every frame.
+   * shadows are baked decals thrown by the LAMPS, so they are thrown again
+   * only once the lamps have dimmed enough to see (`shadow.rethrow`); the
+   * horde's are aimed live off the same `casters`, every frame. The key is
+   * in neither: it has a depth map (`render.keyShadow`).
    */
   function applySky(): void {
     skyAt(hour, sky);
@@ -498,12 +492,9 @@ export function createScenery(stage: Stage): Scenery {
     setCelShade(sky.shade);
     setShadowTint(color.set(sky.shadow));
     setRim(color.set(sky.fillSky).multiplyScalar(S.rim.gain), S.rim.power);
-    aimKey(sky.elevation, sky.azimuth, live.casters);
-    LAMP.uCloud.value = sky.cloud;
-    if (Math.abs(sky.elevation - thrownEl) + Math.abs(sky.azimuth - thrownAz) > SH.rethrow || Number.isNaN(thrownEl)) {
-      thrownEl = sky.elevation;
-      thrownAz = sky.azimuth;
-      throwShadows(D, sky.elevation, sky.azimuth);
+    if (Math.abs(sky.lamps - thrownLamps) > SH.rethrow || Number.isNaN(thrownLamps)) {
+      thrownLamps = sky.lamps;
+      throwShadows(D, sky.lamps);
       writeDecals(0, D.stand.n);
     }
   }
@@ -514,9 +505,6 @@ export function createScenery(stage: Stage): Scenery {
     time += dt;
     hour += dt * CONFIG.sky.rate;
     applySky();
-    // the clouds drift: sim +y is world −z, and the texture's v runs with z
-    LAMP.uCloudOffset.value.x += S.cloud.wind[0] * dt * S.cloud.period ** -1;
-    LAMP.uCloudOffset.value.y -= S.cloud.wind[1] * dt * S.cloud.period ** -1;
 
     // on the wind: a gust is a slow swell under a quicker flutter, and each
     // piece has its own phase so nothing moves in step
@@ -604,10 +592,10 @@ export function createScenery(stage: Stage): Scenery {
     for (let i = 0; i < Z.n; i++) {
       Z.y[i] += Z.speed[i] * dt;
       if (Z.y[i] > Z.to) Z.y[i] = Z.from;
-      haze.setColorAt(i, color.set(sky.mist).lerp(mistLamp, on).multiplyScalar(S.hazeGain * Z.jitter[i]));
+      mist.setColorAt(i, color.set(sky.mist).lerp(mistLamp, on).multiplyScalar(S.mistGain * Z.jitter[i]));
     }
-    if (Z.n && haze.instanceColor) haze.instanceColor.needsUpdate = true;
-    writeHaze();
+    if (Z.n && mist.instanceColor) mist.instanceColor.needsUpdate = true;
+    writeMist();
   }
 
   return {

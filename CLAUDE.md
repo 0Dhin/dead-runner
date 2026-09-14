@@ -98,11 +98,15 @@ do the same from a URL.
 - **The KEY has a real shadow map; every LAMP still throws a sprite.**
   `render.keyShadow` is one directional light over one fixed ortho box —
   affordable only because the camera never moves and the set is 9 × 20 of
-  boxes, which is why it is §3's exception and eight lamps are not. So
-  `set.shadow.keyWeight` is 0: a sprite is the lamps' shadow alone, and a
-  prop's no longer moves when the hour moves the key. `keyShadow.on` plus
-  `keyWeight` back to 0.55 restores the old picture exactly, and the
-  re-throw path is kept for that.
+  boxes, which is why it is §3's exception and eight lamps are not. The key
+  is not in `set/light.ts` at all: one light, one shadow system.
+- **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
+  the lamps' PROXIMITY, which says nothing about whether any of them is lit,
+  so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss
+  that and every body on a daylight board has two shadows — the real one,
+  and a sprite thrown by lamps that went off at dawn. The props' baked
+  sprites follow through `shadow.rethrow`, whose trigger is the lamps
+  dimming (it used to be the key swinging, which now means nothing).
 - **A sprite shadow is one piece of maths** (`shadowAt`), baked for the props
   at dress time and re-aimed for the horde each frame. Every caster pulls at
   once so nothing snaps, and its length is per unit of CASTER HEIGHT
@@ -123,8 +127,9 @@ do the same from a URL.
   backlight's radius and the lamps' ground gain both had to come down with
   it. The cel shade side is colour; a rim of sky lights every face edge-on
   to the camera (`set.rim`); the ground's grain has a hue (`GrainDef.tint`)
-  and is now the ONLY mottle on it (`SkyDef.cloud` is authored 0 — two
-  mottles at two scales read as dirt); and things move on the wind
+  and is now the ONLY mottle on it (drifting cloud cover was the other and is
+  gone — tiled at 34 units over a 9-wide street it never passed, it sat there
+  reading as dirt); and things move on the wind
   (`PropBox.flap`). Bloom, outlines and post remain off the table.
 - **The street has a story and every prop serves it.** Halloway Street is an
   evacuation corridor cordoned down the lane: barriers line the route, what
