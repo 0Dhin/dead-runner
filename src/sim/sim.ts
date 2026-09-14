@@ -259,6 +259,27 @@ export class Sim {
     }
   }
 
+  /**
+   * Sit a ball on the paddle — the ONE place that decides where an attached
+   * ball is, because three of them disagreeing by a float is what made the
+   * launch teleport.
+   *
+   * THE CLEARANCE IS LOAD-BEARING. Without `NUDGE` the ball rests exactly
+   * tangent to the paddle's top, and `circleOverlapsAABB` tests
+   * `ex² + ey² < r²` — at exact tangency that is `r² < r²`, which is false
+   * in arithmetic and a coin toss in doubles. When it came up true, the
+   * push-out in `moveBall` fired on the first tick after the ball detached,
+   * found the ball's vertical overlap to be zero but the ball travelling
+   * UPWARD, and so fell through to its horizontal branch — which flung the
+   * ball to the paddle's edge, a full half-width sideways, on the launch
+   * tick. Measured from a standing start at the centre of the arena: 1.27
+   * units, or three and a half ball diameters, in one tick.
+   */
+  private stickToPaddle(b: Ball): void {
+    b.x = this.paddle.x;
+    b.y = this.paddleTop() + b.r + NUDGE;
+  }
+
   private serve(): void {
     const b = this.freeBall();
     if (!b) return;
@@ -266,8 +287,9 @@ export class Sim {
     b.alive = true;
     b.attached = true;
     b.vx = b.vy = 0;
-    b.x = b.px = this.paddle.x;
-    b.y = b.py = this.paddleTop() + b.r;
+    this.stickToPaddle(b);
+    b.px = b.x;
+    b.py = b.y;
     this.emit('serve', b.x, b.y, 0, 0, b.id);
   }
 
@@ -382,6 +404,13 @@ export class Sim {
       const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
       b.vx = CONFIG.ball.speed * Math.sin(a);
       b.vy = CONFIG.ball.speed * Math.cos(a);
+      // Onto the paddle FIRST. `launch` runs from `step` before
+      // `updateBalls`, so a ball that detaches here never gets this tick's
+      // glue — it would leave from where the paddle was last tick, up to
+      // `paddle.maxSpeed / hz` behind it (a third of a unit at full drag).
+      // Small, but it is the difference between the ball leaving the paddle
+      // and the ball leaving a point beside it.
+      this.stickToPaddle(b);
       b.attached = false;
       launched = true;
       this.emit('launch', b.x, b.y, b.vx, b.vy, b.id);
@@ -680,8 +709,7 @@ export class Sim {
     for (const b of this.balls) {
       if (!b.alive) continue;
       if (b.attached) {
-        b.x = this.paddle.x;
-        b.y = this.paddleTop() + b.r;
+        this.stickToPaddle(b);
         continue;
       }
       this.moveBall(b);
@@ -699,9 +727,19 @@ export class Sim {
       const dl = b.x - (px0 - b.r);
       const dr = px1 + b.r - b.x;
       const dt = py1 + b.r - b.y;
-      if (dt <= dl && dt <= dr && b.vy < 0) {
+      // WHICH AXIS and WHETHER TO BOUNCE are two questions, and conflating
+      // them is what turned a zero-depth overlap at the paddle's top into a
+      // sideways ejection: `b.vy < 0` used to sit in this condition, so a
+      // ball resting on the surface and travelling UP failed it and fell
+      // through to the horizontal branch — which is the correct exit only
+      // when a side really is the nearest one out. The top being nearest is
+      // a fact about geometry; being hit by the paddle is a fact about
+      // direction.
+      if (dt <= dl && dt <= dr) {
         b.y = py1 + b.r + NUDGE;
-        this.paddleBounce(b);
+        // only a ball coming DOWN onto the paddle has been struck by it; one
+        // already going up is resting on it and wants clearing, not serving
+        if (b.vy < 0) this.paddleBounce(b);
       } else if (dl < dr) {
         b.x = px0 - b.r - NUDGE;
         if (b.vx > 0) b.vx = -b.vx;

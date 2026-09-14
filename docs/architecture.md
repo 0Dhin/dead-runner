@@ -53,7 +53,10 @@ src/main.ts              boot, accumulator loop, screens policy, window.__dead
    between them with `alpha = accumulator / dt`).
 2. paddle: move toward the pointer target or by the key direction, bounded
    by `paddle.maxSpeed`; clamp to the walls.
-3. launch, serve after a respawn delay.
+3. launch, serve after a respawn delay. A launching ball is put ON the
+   paddle before it detaches — this runs before the ball update, so a ball
+   that detached here without that would leave from LAST tick's paddle
+   position, up to `paddle.maxSpeed / hz` behind it.
 4. spawn anything whose entry tick has come (it walks on above the ceiling).
 5. move the horde: per body — re-decide if its clock is up; start or end a
    HOLD; commit if within `breach.commitAt` of the line; ease forward speed
@@ -188,6 +191,31 @@ per-material list is one somebody eventually forgets to add to — which fails
 by quietly not fogging one thing. The mist quads
 (`scenes[].haze`) are what give the murk its texture; a smooth gradient
 alone reads as a wash.
+
+### The attached ball, and the one place it lives
+
+`Sim.stickToPaddle` is the only thing that decides where a waiting ball is,
+and it holds it a `NUDGE` CLEAR of the paddle rather than tangent to it.
+That clearance is load-bearing, and the bug it fixes is worth keeping
+written down because nothing about it is visible in the code that broke.
+
+`circleOverlapsAABB` asks `ex² + ey² < r²`. A ball resting exactly on the
+paddle's top makes that `r² < r²` — false in arithmetic, and a coin toss in
+doubles. Whenever it landed true, `moveBall`'s push-out ran on the first
+tick after the ball detached. It measured a vertical overlap of zero (the
+shallowest axis, correctly) but the ball was travelling UP, and the `b.vy <
+0` that used to sit in that branch's condition made it fail — so it fell
+through to the horizontal branch and flung the ball to the paddle's edge. A
+launch from a standing start at the centre of the arena moved the ball 1.27
+units sideways in one tick: three and a half ball diameters, and the ball
+appeared to teleport off the side of the paddle.
+
+Two things came out of it. The clearance, so the question is never asked at
+the tangent; and the split of WHICH AXIS from WHETHER TO BOUNCE in the
+push-out, because the top being the nearest way out is a fact about geometry
+while being struck by the paddle is a fact about direction, and one
+condition cannot answer both. `test/balls.test.ts` pins all three
+behaviours, and all three fail against the old code.
 
 ## The set, and adding a scene
 

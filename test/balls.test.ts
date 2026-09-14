@@ -63,3 +63,57 @@ describe('ball variants', () => {
     }
   });
 });
+
+// THE LAUNCH. A ball leaves from where it was sitting — on the paddle — and
+// the only thing that moves it on the launch tick is its own new velocity.
+// Both halves of that were broken at once (2026-09-14), and both were
+// invisible to every test here because nothing had ever measured the FIRST
+// tick after `attached` goes false.
+describe('launching the served ball', () => {
+  const HZ = CONFIG.sim.hz;
+  const IDLE = { move: 0, target: NaN, launch: false };
+
+  it('does not teleport sideways off the paddle', () => {
+    // The bug: an attached ball sat exactly tangent to the paddle's top, so
+    // `circleOverlapsAABB` (`ex² + ey² < r²`) was deciding `r² < r²` on the
+    // last bit of a double. When it came up true, `moveBall`'s push-out ran
+    // on the first unattached tick, measured a vertical overlap of zero, saw
+    // the ball travelling UP and so took its horizontal branch — flinging it
+    // to the paddle's edge. From a standing start at the centre that was
+    // 1.27 units in one tick, three and a half ball diameters.
+    const sim = new Sim(0);
+    stepN(sim, 6);
+    const b = sim.attachedBall();
+    expect(b, 'a ball is served and waiting').not.toBeNull();
+    sim.step({ ...IDLE, launch: true });
+    expect(b!.attached).toBe(false);
+    // the ONLY thing that may have moved it is one tick of its own velocity
+    expect(b!.x - b!.px).toBeCloseTo(b!.vx / HZ, 9);
+    expect(b!.y - b!.py).toBeCloseTo(b!.vy / HZ, 9);
+  });
+
+  it('leaves from the paddle, not from where the paddle used to be', () => {
+    // `launch` runs from `step` BEFORE `updateBalls`, so a ball that detached
+    // there never got that tick's glue and left from the previous tick's
+    // paddle position — up to `paddle.maxSpeed / hz` behind it, a third of a
+    // unit at full drag. Launching mid-drag is the case that shows it.
+    const sim = new Sim(0);
+    const drag = { move: 0, target: sim.W - 1.2, launch: false };
+    stepN(sim, 4, drag);
+    const b = sim.attachedBall()!;
+    expect(sim.paddle.x - sim.paddle.px, 'the paddle really is moving').toBeGreaterThan(0.1);
+    sim.step({ ...drag, launch: true });
+    // it left from the paddle's position THIS tick, plus its own first step
+    expect(b.x - b.vx / HZ).toBeCloseTo(sim.paddle.x, 6);
+  });
+
+  it('clears the paddle rather than resting exactly on it', () => {
+    // The clearance is what stops the overlap test being a coin toss. A ball
+    // waiting on the paddle must not register as overlapping it.
+    const sim = new Sim(0);
+    stepN(sim, 6);
+    const b = sim.attachedBall()!;
+    const top = sim.paddle.y + CONFIG.paddle.h / 2;
+    expect(b.y - top).toBeGreaterThan(b.r);
+  });
+});
