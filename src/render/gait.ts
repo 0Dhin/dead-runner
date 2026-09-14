@@ -25,7 +25,7 @@
 
 import { smoothstep } from '../math.ts';
 import type { ZombieType } from '../config.ts';
-import { B, BONE_COUNT } from './body.ts';
+import { B, BONE_COUNT, PARENT } from './body.ts';
 
 // ── the biped's numbers ───────────────────────────────────────────────────
 export const STRIDE_WALK = 1.45; // metres per full gait cycle — MEASURED off the kit's zombieWalk
@@ -543,7 +543,7 @@ const SPRAWLS: SprawlDef[] = [
   // the chest, legs gathered. The narrowest silhouette in the table, and the
   // one that makes a pile read as a pile.
   {
-    roll: 0.22,
+    roll: 0.13,
     joints: [
       [B.neck, -0.15, 0.18, 0], [B.head, 0.05, 0.22, 0],
       [B.armL, 0.4, 0, 0.6], [B.armR, 0.3, 0, -0.3],
@@ -558,7 +558,7 @@ const SPRAWLS: SprawlDef[] = [
   // flung wide and the other trapped across the body. The most alive of
   // them, because nothing about it is symmetrical.
   {
-    roll: 0.14,
+    roll: 0.08,
     joints: [
       [B.neck, -0.3, -0.2, 0], [B.head, 0.12, -0.22, 0],
       [B.armL, 0.45, 0, -1.5], [B.armR, 0.3, 0, 0.55],
@@ -586,7 +586,7 @@ const SPRAWLS: SprawlDef[] = [
   // ON ITS SIDE — one knee drawn up, one arm under the head, face turned
   // away. The most rolled, which its gathered limbs can afford.
   {
-    roll: 0.26,
+    roll: 0.15,
     joints: [
       [B.neck, -0.1, 0.24, 0], [B.head, 0, 0.26, 0],
       [B.armL, 0.5, 0, -0.5], [B.armR, 0.2, 0, 0.7],
@@ -599,10 +599,41 @@ const SPRAWLS: SprawlDef[] = [
   },
 ];
 
+/** scratch: how far off the floor each bone's CHAIN has risen by the time the
+ *  walk reaches it. Module-level because this runs once per corpse as it
+ *  drops and allocates nothing, like everything else in here. */
+const chainRise = new Float32Array(BONE_COUNT);
+
 export function flattenCorpse(t: Pose, away: number): void {
-  for (let k = 0; k < t.length; k += 3) {
+  for (let i = 0; i < BONE_COUNT; i++) {
+    const k = i * 3;
     const x = t[k] * away; // now + is up off the floor, − is into it
-    t[k] = away * (x < 0 ? x * CORPSE_DIG : Math.min(x, CORPSE_RISE));
+    let lift = x < 0 ? x * CORPSE_DIG : Math.min(x, CORPSE_RISE);
+    // …AND THEN THE CHAIN'S TOTAL, because X ACCUMULATES down a limb and
+    // clamping each joint alone never saw that: an upper arm at 0.35, a
+    // forearm at 0.8 and a finger at 0.35 are each comfortably inside
+    // `CORPSE_RISE` and sum to 1.5 radians of raised arm.
+    //
+    // WHAT THE MEASUREMENT ACTUALLY SAID, because the first guess was wrong
+    // and the numbers are the only reason this value is what it is. Over 87
+    // settled corpses on ten boards the worst arm reached 56 % of its body's
+    // standing height — propped on one elbow — and nine of the 87 were over
+    // the 47 % `scripts/shots.mjs` had recorded as the maximum, so that
+    // figure was a sample and never a bound. Capping the chain at
+    // `CORPSE_RISE` itself barely moved the worst case (56.1 %), which is
+    // what proves the elevation is NOT mostly these eulers: each bone has a
+    // base rotation premultiplied at its pivot, so a local X is not world-up
+    // and the arm's height comes as much from its Z splay and the row's
+    // roll. The cap earns its place lower down — 0.45 takes the worst case
+    // to 47.9 % and the median to 32.2 %, back inside the band the harness
+    // was written for. Below about 0.25 bodies start to read as planks,
+    // which is the failure `CORPSE_DIG` exists to avoid at the other end.
+    const p = PARENT[i];
+    const base = p < 0 ? 0 : chainRise[p];
+    if (lift > 0 && base + lift > CORPSE_RISE_CHAIN) lift = Math.max(0, CORPSE_RISE_CHAIN - base);
+    // a joint bent back DOWN lowers what hangs off it, so digging subtracts
+    chainRise[i] = Math.max(0, base + lift);
+    t[k] = away * lift;
   }
 }
 
@@ -615,6 +646,12 @@ const CORPSE_DIG = 0.3;
  *  an arm, which on a body lying on its back is 120° — over the top, past the
  *  head, and back down. 0.9 keeps it a raised arm. */
 const CORPSE_RISE = 0.9;
+/** …and how far a whole CHAIN may, which is the one that actually decides
+ *  whether a corpse reads as lying down: an arm may be raised, or a forearm
+ *  may be, but not both stacked on each other. Half of `CORPSE_RISE`, which
+ *  makes THIS the binding limit and that one a per-joint sanity bound above
+ *  it. Measured, not guessed — see the note in `flattenCorpse`. */
+const CORPSE_RISE_CHAIN = 0.45;
 
 /**
  * Lay a body out in the sprawl its signature drew, then vary it within that
@@ -643,6 +680,13 @@ export function corpsePose(t: Pose, sig: GaitSig): number {
   addZ(t, B.thighR, 0.18 * s);
   addY(t, B.belly, 0.07 * s);
   addY(t, B.chest, 0.05 * s);
-  for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) set(t, k, 0.35);
+  // Curled fingers, and only just. It was 0.35, and a finger is the LAST
+  // joint of the longest chain in the body — whatever the arm is doing, the
+  // fingers are on top of it, and they were the highest box on every corpse
+  // the shots ever complained about. The same argument the header makes
+  // about elbows and knees applies here and harder: from this camera a
+  // curled hand cannot be read at all, so the angle buys nothing and costs
+  // the one measurement that decides whether a body reads as lying down.
+  for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) set(t, k, 0.12);
   return d.roll * (sig.tilt < 0 ? -1 : 1);
 }

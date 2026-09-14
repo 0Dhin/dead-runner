@@ -192,6 +192,38 @@ by quietly not fogging one thing. The mist quads
 (`scenes[].haze`) are what give the murk its texture; a smooth gradient
 alone reads as a wash.
 
+### How a corpse comes to rest, and the bound on it
+
+`corpsePose` draws a sprawl row and varies it per body; `flattenCorpse`
+presses the result into the ground plane. The pose is a picture and only
+`npm run shots` can judge it. The BOUND is testable, and it was wrong.
+
+The press clamped each joint on its own (`CORPSE_RISE`), and X accumulates
+down a limb — an upper arm at 0.35, a forearm at 0.8 and a finger at 0.35 are
+each comfortably inside that clamp and sum to 1.74 radians of raised arm.
+Measured over 87 settled corpses on ten boards: the worst stood at 56 % of
+its body's walking height, propped on one elbow, and nine of the 87 were over
+the 47 % `scripts/shots.mjs` recorded as the maximum. That figure came from
+three boards and was a sample reported as a bound.
+
+`CORPSE_RISE_CHAIN` caps the summed rise from the root down. **What it is not
+is the whole story**, and the measurement is the only reason the value is what
+it is: capping the chain at `CORPSE_RISE` itself moved the worst case by 0.3
+of a point. Each bone has a base rotation premultiplied at its pivot, so a
+local X is not world-up, and an arm's height comes as much from its Z splay
+and the row's `roll` as from these eulers. 0.45 — with the rows' rolls down a
+little and the fingers' lift cut, both of which were stacking on top of the
+same arm — takes the same 87 corpses to 27–48 %, median 32 %.
+`test/corpse.test.ts` pins the cap and, in the other direction, that a limb
+still comes off the road at all, because a body pressed perfectly flat reads
+as a plank.
+
+**Which body draws which sprawl keys off the corpse SLOT** —
+`gaitSigOf(c.id * 7 + c.gen * 13 + j)`. So any change that reorders the deaths
+reshuffles every pose on the board. That is how this surfaced: a fix to the
+ball's launch shifted the kill order, a body drew a different row, and the
+guard caught a pose that had been reachable all along.
+
 ### The attached ball, and the one place it lives
 
 `Sim.stickToPaddle` is the only thing that decides where a waiting ball is,

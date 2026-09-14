@@ -93,9 +93,22 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
 
 /** Nothing under the floor at all (the lift makes that exact, so the tolerance
  *  is float noise), and no settled body standing at more than 55 % of its
- *  walking height. Measured across three boards: with the fall correct every
- *  corpse lands between 31 % and 47 %; with the old sideways landing they run
- *  32 % to 103 %, propped on a shoulder or an elbow. 55 % sits in the gap. */
+ *  walking height. With the old sideways landing they ran 32 % to 103 %,
+ *  propped on a shoulder or an elbow; 55 % sits in the gap above that.
+ *
+ *  THE BAND, remeasured 2026-09-14 over 87 settled corpses on ten boards,
+ *  because the first figure here came from three and was a SAMPLE reported as
+ *  a bound. It said 31–47 %. The truth at the time was 24–56 %, with nine of
+ *  the 87 over 47 % and two over this threshold — the press was clamping each
+ *  joint on its own while X accumulates down a limb, so an arm could stack to
+ *  1.74 radians and prop the body up. With the chain capped
+ *  (`CORPSE_RISE_CHAIN`) the same 87 run 27–48 %, median 32 %, which is what
+ *  this threshold now has seven points of margin over.
+ *
+ *  If this ever trips again, the number to distrust is the pose, not the
+ *  threshold: any change that reorders the deaths reshuffles which body draws
+ *  which sprawl (`gaitSigOf(c.id * 7 + c.gen * 13 + j)` keys off the corpse
+ *  SLOT), so a latent pose gets drawn rather than a new one being created. */
 const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
 
 /** Each case: a URL query, then a script against __dead, then a shot.

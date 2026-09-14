@@ -82,6 +82,18 @@ do the same from a URL.
   corpse only Z is in the ground plane, so a bent elbow or knee cannot be
   read from above and a Y twist rolls the body up onto a shoulder. The
   shots harness fails a board whose corpses stand too tall.
+- **The press clamps a CHAIN, not a joint** (`CORPSE_RISE_CHAIN`). X
+  accumulates down a limb, so an arm, a forearm and a finger each inside
+  `CORPSE_RISE` stacked to 1.74 radians and propped bodies up on an elbow.
+  Per-joint clamping cannot see that. Note what the fix is NOT: capping the
+  chain at `CORPSE_RISE` barely moved the worst case, because each bone has
+  a base rotation premultiplied at its pivot — a local X is not world-up,
+  and an arm's height comes as much from its Z splay and the row's roll.
+  0.45 is measured, not reasoned. **And which body draws which sprawl keys
+  off the corpse SLOT** (`gaitSigOf(c.id * 7 + c.gen * 13 + j)`), so any
+  change that reorders the deaths reshuffles the whole board's poses — a
+  gameplay fix elsewhere will surface a latent pose here rather than create
+  one.
 - **A scene changes the set, never the game.** `CONFIG.scenes` is a row per
   place; an encounter names one; `render/set/` dresses it from the board's
   own `Prng`, into meshes built once at `pools` sizes. The arena, camera,

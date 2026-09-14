@@ -106,6 +106,19 @@ export const BONE_COUNT = BONE_NAMES.length;
 /** name → FK index; the pose generators address bones through this */
 export const B: Record<string, number> = Object.fromEntries(BONE_NAMES.map((n, i) => [n, i]));
 
+/** Parent index per bone, −1 for the root. The table is TOPOLOGICAL — a
+ *  parent is declared before its children — which `compileSkeleton` and the
+ *  puppet's compose both already rely on, and which is what lets anything
+ *  walk a chain root-first in one pass. */
+export const PARENT: Int16Array = (() => {
+  const a = new Int16Array(BONE_NAMES.length);
+  BONE_NAMES.forEach((n, i) => {
+    const parent = BONES[n].parent;
+    a[i] = parent === undefined ? -1 : BONE_NAMES.indexOf(parent);
+  });
+  return a;
+})();
+
 /** A body's skeleton, flattened for the FK loop: typed arrays, no lookups. */
 export interface Skeleton {
   n: number;
