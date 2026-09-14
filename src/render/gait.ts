@@ -91,6 +91,8 @@ export interface GaitSig {
   hunch: number;
   /** seconds of offset into the idle-break clock */
   breakOff: number;
+  /** 0..1 — which way this body comes to rest when it dies (`SPRAWLS`) */
+  sprawl: number;
 }
 export const gaitSigOf = (id: number): GaitSig => ({
   phase: fr(id * 0.618033988749895) * Math.PI * 2,
@@ -102,6 +104,7 @@ export const gaitSigOf = (id: number): GaitSig => ({
   armR: fr(id * 0.5698402909 + 0.77) ** 1.6,
   hunch: 0.75 + 0.5 * fr(id * 0.2360679775),
   breakOff: fr(id * 0.8660254038) * IDLE_BREAK_EVERY,
+  sprawl: fr(id * 0.9092974268),
 });
 
 export interface GaitIn {
@@ -482,24 +485,120 @@ export function flinchPose(t: Pose, fwd: number, right: number, k: number): void
 /** The flinch envelope: a sharp jerk, then a linear recover. */
 export const flinchEnv = (u: number): number => (u < 0 ? 0 : u < 0.15 ? u / 0.15 : u < 1 ? 1 - (u - 0.15) / 0.85 : 0);
 
-/** A downed body: the kit's RAGDOLL_LIMP (a slack neck, dead elbows,
- *  pointed toes) plus a splay that differs per corpse, so a pile is a pile
- *  and not a stack of copies. Absolute — a corpse eases to this. */
 /**
- * Press an authored sprawl into the ground plane.
+ * HOW A BODY COMES TO REST — a row per sprawl, because one generator with a
+ * few scalars on it is one silhouette with a few scalars on it, and a board
+ * of those is a board of starfish. A family of things is a table.
  *
- * `corpsePose` is written in the body's STANDING frame, where the X euler
- * swings a limb forward. The fall then lays the body out, and that same axis
- * becomes the VERTICAL one — so a foot at −0.4 digs in, and an arm at +2.1
- * swings over the top and comes back down through the floor on the far side.
- * Nothing in a pose generator can know this; only the puppet knows which way
- * the body landed. `away` is the sign of X that points at the sky: +1 for a
- * body on its back, −1 for one on its face.
+ * WHAT A ROW CAN ACTUALLY SAY, which is not obvious and is the whole reason
+ * these are authored rather than dialled. A sprawl is written in the body's
+ * STANDING frame and then pressed flat (`flattenCorpse`), and that press
+ * turns the X euler into the VERTICAL one. So:
  *
- * Y and Z are left alone. Once the body is flat its frontal plane IS the
- * ground plane, so the sideways splay those carry stays in it — and that splay
- * is what the sprawl actually reads as. Only X had to be pressed down.
+ * · Z is the silhouette. Sideways splay stays in the ground plane once the
+ *   body is down, so an arm's Z is how far out it lies and a thigh's Z is
+ *   how wide the legs are. Nearly everything a player reads is here.
+ * · X lifts a limb off the road or digs it in, and is clamped hard both ways
+ *   (`CORPSE_RISE`, `CORPSE_DIG`). Which means A BENT ELBOW OR KNEE CANNOT BE
+ *   SEEN FROM ABOVE: both are X-only hinges, so bending one points the
+ *   forearm or the shin at the sky, not across the road. Anything that should
+ *   read as "drawn in" has to be said with Z.
+ * · Y ALSO LEAVES THE GROUND, and nothing clamps it. It is rotation about the
+ *   body's long axis, which is horizontal once the body is down — so a Y on
+ *   the pelvis or the chest does not turn the hips against the shoulders in
+ *   plan, it rolls everything above it off the road. The first draft of this
+ *   table used Y freely for exactly that "twisted" read and stood two rows
+ *   of corpses up on one shoulder; `npm run shots` failed the board for it.
+ *   Keep it small, and say torsion with an asymmetric Z splay instead.
+ *
+ * Which leaves Z as the one axis that is honestly in the ground plane, and
+ * the reason these rows look like lists of splay angles.
+ *
+ * `roll` is how far off its back the body comes to rest, which the puppet
+ * applies about the direction it fell. It is per row and not per body
+ * because a row with its limbs drawn IN can take a lot of it and a starfish
+ * can take none: roll a splayed arm and it goes through the road.
  */
+type Joint = [bone: number, x: number, y: number, z: number];
+
+interface SprawlDef {
+  roll: number;
+  joints: Joint[];
+}
+
+const SPRAWLS: SprawlDef[] = [
+  // THROWN BACK, wide — the one everything else was measured against.
+  {
+    roll: 0,
+    joints: [
+      [B.neck, -0.25, 0, 0], [B.head, 0, 0, 0],
+      [B.armL, 0.9, 0, -0.9], [B.armR, 0.2, 0, 1.1],
+      [B.foreArmL, 0.3, 0, 0], [B.foreArmR, 0.3, 0, 0],
+      [B.thighL, 0.35, 0, -0.25], [B.thighR, -0.15, 0, 0.35],
+      [B.shinL, -0.6, 0, 0], [B.shinR, -0.25, 0, 0],
+      [B.footL, -0.4, 0, 0], [B.footR, -0.4, 0, 0],
+    ],
+  },
+  // CRUMPLED — went down on itself rather than over backwards: arms across
+  // the chest, legs gathered. The narrowest silhouette in the table, and the
+  // one that makes a pile read as a pile.
+  {
+    roll: 0.22,
+    joints: [
+      [B.neck, -0.15, 0.18, 0], [B.head, 0.05, 0.22, 0],
+      [B.armL, 0.4, 0, 0.6], [B.armR, 0.3, 0, -0.3],
+      [B.foreArmL, 0.45, 0, 0], [B.foreArmR, 0.4, 0, 0],
+      [B.thighL, 0.3, 0.12, 0.42], [B.thighR, 0.22, -0.1, 0.12],
+      [B.shinL, -0.5, 0, 0], [B.shinR, -0.6, 0, 0],
+      [B.footL, -0.2, 0, 0], [B.footR, -0.25, 0, 0],
+      [B.belly, 0.15, 0.1, 0], [B.chest, 0.12, 0.12, 0], [B.pelvis, 0, -0.1, 0],
+    ],
+  },
+  // TWISTED — the hips went one way and the shoulders the other, one arm
+  // flung wide and the other trapped across the body. The most alive of
+  // them, because nothing about it is symmetrical.
+  {
+    roll: 0.14,
+    joints: [
+      [B.neck, -0.3, -0.2, 0], [B.head, 0.12, -0.22, 0],
+      [B.armL, 0.45, 0, -1.5], [B.armR, 0.3, 0, 0.55],
+      [B.foreArmL, 0.2, 0, 0], [B.foreArmR, 0.5, 0, 0],
+      [B.thighL, 0.2, 0.12, 0.5], [B.thighR, -0.1, 0.1, 0.05],
+      [B.shinL, -0.35, 0, 0], [B.shinR, -0.7, 0, 0],
+      [B.footL, -0.3, 0, 0], [B.footR, -0.45, 0, 0],
+      [B.belly, 0.05, -0.14, 0], [B.chest, 0.08, -0.16, 0], [B.pelvis, 0, 0.16, 0],
+    ],
+  },
+  // BOWLED OVER — both arms carried back past the head, legs straight. Reads
+  // as speed: this one was hit hard and did not fold.
+  {
+    roll: 0,
+    joints: [
+      [B.neck, -0.35, 0, 0], [B.head, 0.15, 0.15, 0],
+      [B.armL, 0.4, 0, -2.3], [B.armR, 0.35, 0, 2.15],
+      [B.foreArmL, 0.45, 0, 0], [B.foreArmR, 0.6, 0, 0],
+      [B.thighL, 0.25, 0, -0.35], [B.thighR, 0.1, 0, 0.2],
+      [B.shinL, -0.3, 0, 0], [B.shinR, -0.55, 0, 0],
+      [B.footL, -0.45, 0, 0], [B.footR, -0.35, 0, 0],
+      [B.chest, 0.1, 0, 0],
+    ],
+  },
+  // ON ITS SIDE — one knee drawn up, one arm under the head, face turned
+  // away. The most rolled, which its gathered limbs can afford.
+  {
+    roll: 0.26,
+    joints: [
+      [B.neck, -0.1, 0.24, 0], [B.head, 0, 0.26, 0],
+      [B.armL, 0.5, 0, -0.5], [B.armR, 0.2, 0, 0.7],
+      [B.foreArmL, 0.45, 0, 0], [B.foreArmR, 0.3, 0, 0],
+      [B.thighL, 0.32, 0.12, 0.55], [B.thighR, 0, -0.08, 0.05],
+      [B.shinL, -0.5, 0, 0], [B.shinR, -0.15, 0, 0],
+      [B.footL, -0.2, 0, 0], [B.footR, -0.4, 0, 0],
+      [B.belly, 0.1, 0.12, 0], [B.chest, 0.08, 0.14, 0], [B.pelvis, 0, 0.08, 0],
+    ],
+  },
+];
+
 export function flattenCorpse(t: Pose, away: number): void {
   for (let k = 0; k < t.length; k += 3) {
     const x = t[k] * away; // now + is up off the floor, − is into it
@@ -517,23 +616,33 @@ const CORPSE_DIG = 0.3;
  *  head, and back down. 0.9 keeps it a raised arm. */
 const CORPSE_RISE = 0.9;
 
-export function corpsePose(t: Pose, sig: GaitSig): void {
+/**
+ * Lay a body out in the sprawl its signature drew, then vary it within that
+ * sprawl so two bodies in the same one are still two bodies. Returns the
+ * ROLL off its back, signed by which way the head lolled — the puppet is
+ * the only thing that knows which way it fell, so it applies it.
+ *
+ * A BASE generator — clears first. Absolute: a corpse eases to this.
+ */
+export function corpsePose(t: Pose, sig: GaitSig): number {
+  const d = SPRAWLS[Math.min(SPRAWLS.length - 1, Math.floor(sig.sprawl * SPRAWLS.length))];
   t.fill(0);
+  for (const [bone, x, y, z] of d.joints) set(t, bone, x, y, z);
+  // the kit's RAGDOLL_LIMP on top of whichever row it was: a slack neck, one
+  // elbow deader than the other, a splay that differs per body — so a pile is
+  // a pile and not a stack of copies even where two fell the same way
   const s = sig.limp * 2; // −1..1-ish
-  set(t, B.neck, -0.25, 0, sig.tilt * 1.5);
-  set(t, B.head, 0.1 * s, sig.tilt, sig.tilt);
-  set(t, B.foreArmL, 0.3 + sig.droop);
-  set(t, B.foreArmR, 0.3 + (0.4 - sig.droop));
-  set(t, B.footL, -0.4);
-  set(t, B.footR, -0.4);
-  set(t, B.armL, 0.9 + 0.6 * s, 0, -0.9 - sig.droop);
-  set(t, B.armR, 0.2 - 0.5 * s, 0, 1.1 - sig.droop * 0.5);
-  set(t, B.thighL, 0.35 + 0.4 * s, 0, -0.25);
-  set(t, B.thighR, -0.15 - 0.3 * s, 0, 0.35);
-  set(t, B.shinL, -0.6 - sig.droop);
-  set(t, B.shinR, -0.25);
-  set(t, B.belly, 0.1 * s, 0.15 * s, 0);
-  set(t, B.chest, 0.08 * s, 0.1 * s, 0.1 * sig.tilt);
-  set(t, B.pelvis, 0, 0, 0.1 * s);
+  addZ(t, B.neck, sig.tilt * 1.5);
+  addY(t, B.head, sig.tilt);
+  addX(t, B.head, 0.1 * s);
+  addZ(t, B.armL, -sig.droop * 0.4);
+  addZ(t, B.armR, sig.droop * 0.4);
+  addX(t, B.foreArmL, sig.droop * 0.5);
+  addX(t, B.foreArmR, (0.4 - sig.droop) * 0.5);
+  addZ(t, B.thighL, -0.18 * s);
+  addZ(t, B.thighR, 0.18 * s);
+  addY(t, B.belly, 0.07 * s);
+  addY(t, B.chest, 0.05 * s);
   for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) set(t, k, 0.35);
+  return d.roll * (sig.tilt < 0 ? -1 : 1);
 }

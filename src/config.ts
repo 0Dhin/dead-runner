@@ -23,10 +23,11 @@ export type DropKind = 'multi' | 'pierce' | 'blast';
 export type SceneKind = 'street';
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
 export type PropKind =
-  | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van'
+  | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
-  | 'lamp' | 'signal'
-  | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox' | 'rooftop';
+  | 'lamp' | 'signal' | 'floodlight'
+  | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
+  | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
 
 export interface ZombieDef {
   /** collision radius — the ONE hit shape the ball ever sees (plan §2) */
@@ -146,12 +147,31 @@ interface Range { from?: number; to?: number }
  *  facade   a run of low building fronts behind the pavement, segment widths
  *           and heights drawn from ranges, some windows lit
  */
+/** A TILT, on a `place` or `repeat`: pitch about the prop's x and roll about
+ *  its z, radians, and/or a random PITCH up to `lean` either way — along the
+ *  lane, never across it, so a post beside the lane cannot lean into the
+ *  ball's box. A tilted thing is dropped until its lowest corner touches
+ *  the ground. */
+export interface Tilt {
+  pitch?: number;
+  roll?: number;
+  lean?: number;
+}
 export type DressRule =
-  | { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean }
-  | (Range & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[] })
+  | (Tilt & { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean })
+  | (Range & Tilt & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[] })
   | (Range & { rule: 'line'; kinds: PropKind[]; gap: [number, number] })
   | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[] })
-  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number });
+  /** an ANCHOR placed like a scatter, with SATELLITES at offsets in its own
+   *  frame (x across, z along, before its yaw), each with a chance of being
+   *  there — bins beside a dumpster, cones round a sawhorse: things that
+   *  are found together, so the pavement reads as used, not sprinkled */
+  | (Range & { rule: 'cluster'; anchor: PropKind; around: { kind: PropKind; at: [number, number]; yaw?: number; chance?: number }[]; count: number; band: [number, number] })
+  /** low fronts behind the pavement. Under this camera a building is its
+   *  ROOF, so a facade is mostly its roof: a surface of its own colour
+   *  (`roofPaints`) with a parapet, and clutter from `roof` at `roofDensity`
+   *  pieces per square unit */
+  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[]; roof: PropKind[]; roofDensity: number });
 
 /** One procedural ground surface: how big a tile is on the ground, and how
  *  much variation is in it. */
@@ -161,6 +181,10 @@ export interface GrainDef {
   /** amplitude of the slow mottling, and of the per-texel grit */
   coarse: number;
   fine: number;
+  /** how far the slow mottling also pulls the HUE warm and cool — the
+   *  painter's trick that keeps a flat surface from reading as one flat
+   *  grey. 0 for none. */
+  tint?: number;
   /** fraction of texels that are a bright or dark fleck */
   specks: number;
   /** grout lines per tile edge (0 for none), and how dark they cut */
@@ -189,25 +213,16 @@ export interface SceneDef {
     roadGrain: GrainDef;
     pavementGrain: GrainDef;
   };
-  /** THE KEY. `elevation` is degrees above the horizon and is what makes the
-   *  shadows: low is long and raking, high is short and flat. `azimuth` is
-   *  degrees around, 0 being straight down the arena from beyond the horde,
-   *  90 from the right — so a low azimuth backlights the horde and throws
-   *  their shadows toward the player. */
-  key: { color: number; intensity: number; elevation: number; azimuth: number };
-  fill: { sky: number; ground: number; intensity: number };
-  fog: number;
-  /** the real point lights the dresser may hand out (`repeat.lights`,
-   *  `place.light`). These are also the only lamps that throw a shadow: a
-   *  pool without a light behind it is painted light, and painted light
-   *  casts nothing. */
-  lamp: { color: number; intensity: number; distance: number };
-  /** The cel ramp's shade floor HERE (see `render/cel.ts`). 0.45 is the soft
-   *  read the kit was drawn with — shadows as colour; down near 0.25 the
-   *  terminator hardens and the place turns eerie. */
-  shade: number;
-  /** soft dark blotches on the ground: how many, and their size range */
-  stains: { count: number; size: [number, number]; opacity: number };
+  /** THE PLACE'S LAMPS: what colour they burn and how hard at full — the
+   *  sky says how far on they are (`SkyDef.lamps`). Every lamp the dresser
+   *  grants a real light (`repeat.lights`, `place.light`) is baked into the
+   *  ground, added onto whatever stands in its reach, and throws a shadow; a
+   *  glow without one is painted light, and painted light casts nothing. */
+  lamp: { color: number; gain: number };
+  /** soft dark blotches on the ground: how many, and their size range; and
+   *  the four faint tyre tracks down the lane where the traffic ran, at
+   *  this darkness (0 for none) */
+  stains: { count: number; size: [number, number]; opacity: number; tracks: number };
   /** the one thing that moves: scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
   /** low ground mist drifting through a stretch of the lane, lit by whatever
@@ -221,23 +236,63 @@ export interface SceneDef {
    *  and not a prop because nothing may stand in the corridor, and because
    *  the point is that you never see what is burning. */
   backlight: { y: number; height: number; color: number; radius: number; halo: number } | null;
-  /** HOW THE HORDE READS HERE. The rot palettes in `zombies` are the horde's
-   *  identity and never change — a place only declares the LIGHT it stands
-   *  them in. One row per scene rather than a re-authored palette per scene,
-   *  for the same reason `zombies` is a table: a walker has to be the same
-   *  walker wherever it is walking.
-   *
-   *  `tint` MULTIPLIES, normalised so its own brightness is 1 and `gain` is
-   *  the only brightness dial. That is the difference between a light and a
-   *  wash: blending toward a pale blue was tried first and turned the rot
-   *  greens to grey-white, because mixing in white is exactly desaturation.
-   *  A multiply leaves saturation where it was and only shifts the hue.
-   *
-   *  Their EYES are unlit and take none of this, in any scene. That is what
-   *  keeps the horde legible when a place is dark, and it is why `gain` can
-   *  stay modest: the eyes carry the read, the bodies carry the mood. */
-  bodies: { tint: number; gain: number };
   dress: DressRule[];
+}
+
+/** THE LIGHT OF THE HOUR. A row is one moment of the day; `CONFIG.sky.frames`
+ *  is the whole day as keyframes, and `render/sky.ts` blends between the two
+ *  either side of the clock. A place says what stands where and what colour
+ *  its lamps are; the sky says everything about the LIGHT — so the same
+ *  street is a different picture at midnight and at nine. Every number here
+ *  is written straight into a live light, a fog, a ramp or a uniform, which
+ *  is what makes the clock free to turn every frame. */
+export interface SkyDef {
+  /** the clock, 0..24 */
+  hour: number;
+  /** THE KEY — moon or sun. `elevation` is degrees above the horizon and is
+   *  what makes the shadows: low is long and raking, high is short and flat.
+   *  `azimuth` is degrees around, 0 being straight down the arena from
+   *  beyond the horde, 90 from the right — so a low azimuth backlights the
+   *  horde and throws their shadows toward the player. Blended the short way
+   *  round between frames. */
+  key: { color: number; intensity: number; elevation: number; azimuth: number };
+  fill: { sky: number; ground: number; intensity: number };
+  /** what the corridor fades into — and the sky behind everything */
+  fog: number;
+  /** How far up the lane the murk takes to close, against `render.fog.depth`
+   *  (see `render/fog.ts`). Under 1 brings it down the street toward the
+   *  player, over 1 pushes it back. Night wants it close — the dark is the
+   *  reveal — and day only a little further: what separates the two is the
+   *  COLOUR of the murk, not how much of it there is. Aerial perspective is
+   *  as strong at nine in the morning as it is at midnight. */
+  fogSpan: number;
+  /** The cel ramp's shade floor (see `render/cel.ts`). 0.45 is the soft
+   *  read the kit was drawn with — shadows as colour; down near 0.25 the
+   *  terminator hardens and the place turns eerie. */
+  shade: number;
+  /** how far on the place's lamps are, 0..1: their ground, their light on
+   *  things, their halos and their lenses all take it */
+  lamps: number;
+  /** the colour of ground mist under this sky when no lamp is lighting it */
+  mist: number;
+  /** how much of the key the clouds take off the road as they pass, 0..1
+   *  (`set.cloud`): the moon going behind them at night, a sky moving over
+   *  the street by day. The one thing in the picture that moves on its own. */
+  cloud: number;
+  /** what a cast shadow MULTIPLIES the ground by at full darkness. Never
+   *  black: blue by day and indigo at night is what makes a painted world
+   *  read as painted (`render/shadow.ts`). */
+  shadow: number;
+  /** HOW THE HORDE READS UNDER THIS LIGHT. The rot palettes in `zombies`
+   *  are the horde's identity and never change — an hour only declares the
+   *  light it stands them in. `tint` MULTIPLIES, normalised so its own
+   *  brightness is 1 and `gain` is the only brightness dial: that is the
+   *  difference between a light and a wash. Blending toward a pale blue was
+   *  tried first and turned the rot greens to grey-white, because mixing in
+   *  white is exactly desaturation. Their EYES are unlit and take none of
+   *  this at any hour, which keeps the horde legible when it is dark and is
+   *  why `gain` can stay modest. */
+  bodies: { tint: number; gain: number };
 }
 
 /** One group walking in together. The authoring surface for an encounter. */
@@ -258,6 +313,9 @@ export interface EncounterDef {
   seed: number;
   /** where it is set. The renderer reads this; the sim never does. */
   scene: SceneKind;
+  /** …and when: the clock as the board opens, 0..24. It runs on from here
+   *  at `sky.rate`, so a board that opens before dawn can see the sun up. */
+  hour: number;
   waves: WaveDef[];
 }
 
@@ -513,33 +571,27 @@ export const CONFIG = {
   scenes: {
     street: {
       name: 'Halloway Street',
+      // Real asphalt and paving, not night colours. The old 0x2c2e37 was a
+      // road pre-darkened for a painted pool to sit on; now the road is lit
+      // — by moon, lamp or sun — its albedo has to be a road's, or no sun
+      // can lift it (2026-09-14).
       ground: {
-        road: 0x2c2e37,
-        pavement: 0x2a2b30,
+        road: 0x4c4f58,
+        pavement: 0x4a4b51,
         gutter: 1.1,
         pavementWidth: 3.5,
         pavementHeight: 0.13,
-        roadGrain: { period: 2.4, coarse: 0.22, fine: 0.1, specks: 0.012 },
-        pavementGrain: { period: 1.2, coarse: 0.12, fine: 0.06, specks: 0.004, lines: 2, lineDepth: 0.35 },
+        roadGrain: { period: 2.4, coarse: 0.22, fine: 0.1, specks: 0.012, tint: 0.1 },
+        pavementGrain: { period: 1.2, coarse: 0.12, fine: 0.06, specks: 0.004, lines: 2, lineDepth: 0.35, tint: 0.06 },
       },
-      // Moonlight and sodium: a COLD key so the whole street reads blue-grey,
-      // and every warm thing in it is a lamp. The first cut lit key and lamps
-      // both sodium and the picture was brown mush — one cold, one warm is
-      // the rule, and bodies walking through the pools is the payoff.
-      //
-      // The moon sits LOW (24°) and up the arena, a little to the left: the
-      // horde is rim-lit as it comes on, and everything standing rakes a
-      // shadow down the street toward the player. A body's shadow therefore
-      // arrives out of the fog before the body does, which is the eerie read
-      // and a fair telegraph at the same time.
-      key: { color: 0xb8c4ee, intensity: 3.7, elevation: 24, azimuth: 335 },
-      fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
-      fog: 0x07080d,
-      lamp: { color: 0xffa040, intensity: 26, distance: 10 },
-      shade: 0.3,
-      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55 },
+      // Sodium. The sky is cold at night (`sky.frames`) and every warm thing
+      // in the street is one of these — one cold, one warm is the rule; the
+      // first cut lit key and lamps both sodium and the picture was brown
+      // mush. The gain is how hard a lamp burns at full; the hour dims it.
+      lamp: { color: 0xffa040, gain: 1.0 },
+      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.14 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
-      haze: { count: 4, color: 0x6a5238, size: [4, 7], from: 14, to: 27 },
+      haze: { count: 7, color: 0x6a5238, size: [4, 8], from: 12, to: 27 },
       // Something is burning further up Halloway Street. It is never on
       // screen — it sits past the fog, and all it does is put a glow behind
       // the horde as it walks in.
@@ -547,33 +599,209 @@ export const CONFIG = {
       // it is ever on screen: a warm wash the horde walks out of, not a
       // sunset. Centred any nearer and it blows the top of the picture out.
       backlight: { y: 27, height: 1.8, color: 0x8f3f14, radius: 11, halo: 6 },
-      // moonlight: a cool light on the rot palettes, and a lift so the horde
-      // is not the darkest thing on a street full of lamps
-      bodies: { tint: 0xdde5f7, gain: 1.15 },
+      // THE FICTION: an evacuation corridor was cordoned down the middle of
+      // Halloway Street. Barriers line the route so the traffic could get
+      // out, the traffic did not, and what it left is nosed toward the
+      // player because that is the way people ran. The checkpoint on the
+      // apron below the breach line is the last line of the cordon; the
+      // paddle is what is left of it. The road itself stays plain — arrows
+      // and a crossing were tried and read as clutter (2026-09-14).
       dress: [
         // the pavement's edge, laid stone by stone so the kerb has joints
         { rule: 'repeat', kind: 'kerb', x: -0.85, every: 1 },
         { rule: 'repeat', kind: 'kerb', x: 9.85, every: 1 },
         { rule: 'repeat', kind: 'dash', x: 4.5, every: 3 },
-        // Four lamps on the kerb, alternating sides, arms over the barricade.
-        // Three get real lights: the two over the ground where the crowd
-        // mills, and the corridor one the horde walks in under — the one that
-        // stutters. Placed before the line so no car stands through a post.
-        { rule: 'repeat', kind: 'lamp', x: -0.9, from: 2.5, to: 24, every: 6.5, mirror: true, lights: [1, 2, 3], flicker: [3] },
+        // THE CHECKPOINT, on the apron: a sandbag wall across the lane with
+        // a gate in the middle, and a floodlight on a generator aimed up
+        // the street — cool light against the sodium, painted only
+        { rule: 'place', kind: 'sandbags', x: 1.3, y: -1.9, yaw: Math.PI / 2 },
+        { rule: 'place', kind: 'sandbags', x: 3.1, y: -1.9, yaw: Math.PI / 2 },
+        { rule: 'place', kind: 'sandbags', x: 5.9, y: -1.9, yaw: Math.PI / 2 },
+        { rule: 'place', kind: 'sandbags', x: 7.7, y: -1.9, yaw: Math.PI / 2 },
+        { rule: 'place', kind: 'floodlight', x: 6.9, y: -2.7, yaw: 0.25 },
+        // Four lamps on the kerb, alternating sides, arms over the barricade,
+        // all of them real — the corridor one the horde walks in under is
+        // the one that stutters. Placed before the line so no car stands
+        // through a post.
+        { rule: 'repeat', kind: 'lamp', x: -0.9, from: 2.5, to: 24, every: 6.5, mirror: true, lights: [0, 1, 2, 3], flicker: [3], lean: 0.05 },
         // The far end is light, not geometry (see props.ts): a dead signal on
         // the corner, blinking amber onto the road where the bodies appear.
         { rule: 'place', kind: 'signal', x: -0.9, y: 19.6 },
         // THE BARRICADE — what the ball hits. Mostly concrete, with sandbags,
         // plywood and the odd abandoned car worked into it.
         { rule: 'line', kinds: ['jersey', 'jersey', 'jersey', 'sandbags', 'hoarding', 'car', 'jersey', 'sandbags', 'van'], gap: [0, 0.12] },
-        { rule: 'facade', setback: 4.6, depth: 8, width: [2.6, 5.5], height: [3.2, 6.5], paints: [0x2b2320, 0x262a30, 0x2e2a26, 0x1f2226, 0x30282a], litChance: 0.14 },
+        {
+          rule: 'facade', setback: 4.6, depth: 8, width: [2.6, 5.5], height: [3.2, 6.5],
+          paints: [0x2b2320, 0x262a30, 0x2e2a26, 0x1f2226, 0x30282a], litChance: 0.14,
+          roofPaints: [0x2a2a2e, 0x33302c, 0x2c2e30, 0x302c2a], roof: ['rooftop', 'vent', 'vent', 'tank', 'hatch', 'skylight'], roofDensity: 0.09,
+        },
+        { rule: 'scatter', kinds: ['police'], count: 1, band: [1.0, 2.4], from: -1, to: 12 },
         { rule: 'scatter', kinds: ['car', 'van'], count: 2, band: [1.0, 2.4] },
-        { rule: 'scatter', kinds: ['dumpster'], count: 3, band: [0.6, 2.4] },
-        { rule: 'scatter', kinds: ['bin', 'bin', 'newsbox'], count: 7, band: [0.3, 2.6] },
-        { rule: 'scatter', kinds: ['cone', 'cone', 'barricade', 'hydrant', 'bench'], count: 9, band: [0.3, 2.6] },
+        // what is found together: bins round a dumpster, a bus stop, a
+        // patch of roadworks — then the rest, loose
+        { rule: 'cluster', anchor: 'dumpster', around: [{ kind: 'bin', at: [1.25, 0.15] }, { kind: 'bin', at: [-1.2, -0.1], chance: 0.6 }], count: 2, band: [0.6, 2.2] },
+        { rule: 'cluster', anchor: 'bench', around: [{ kind: 'newsbox', at: [1.35, 0], chance: 0.8 }, { kind: 'bin', at: [-1.3, 0.1] }], count: 2, band: [0.4, 2.4] },
+        { rule: 'cluster', anchor: 'barricade', around: [{ kind: 'cone', at: [1.0, 0.7] }, { kind: 'cone', at: [-0.9, 0.5] }, { kind: 'cone', at: [0.2, -1.1], chance: 0.7 }], count: 2, band: [0.3, 2.4] },
+        { rule: 'scatter', kinds: ['dumpster'], count: 1, band: [0.6, 2.4] },
+        { rule: 'scatter', kinds: ['bin', 'newsbox'], count: 3, band: [0.3, 2.6] },
+        { rule: 'scatter', kinds: ['cone', 'barricade', 'hydrant', 'bench'], count: 5, band: [0.3, 2.6] },
       ],
     },
   } satisfies Record<SceneKind, SceneDef>,
+
+  /** THE DAY. Keyframes by hour, blended in `render/sky.ts`; a board opens
+   *  at its encounter's `hour` and the clock runs on at `rate`. The run is
+   *  authored to walk from night into morning — the first board is dark,
+   *  the second sees the sun come up, the third is played by daylight.
+   *
+   *  Night is the picture the street was built for: the dark is the reveal,
+   *  bodies walk out of black, the eyes carry the read. Day gives that up
+   *  and has to earn its keep another way — a hard low sun across the lane
+   *  at sunrise, and by morning a clean bright road the horde stands out on.
+   *  The frames between are where the lamps die: halo first, then the
+   *  ground, so a lamp reads as fading rather than being switched. */
+  sky: {
+    /** hours per second of play. 1/90 is about an hour a board — slow enough
+     *  that nothing visibly moves, fast enough that a board opened before
+     *  dawn ends in daylight. 0 freezes the clock. */
+    rate: 1 / 90,
+    frames: [
+      // MIDNIGHT — moonlight and sodium. The moon sits LOW (24°) and up the
+      // arena, a little to the left: the horde is rim-lit as it comes on,
+      // and everything standing rakes a shadow down the street toward the
+      // player, so a body's shadow arrives out of the fog before the body.
+      {
+        hour: 0,
+        key: { color: 0xb8c4ee, intensity: 3.0, elevation: 24, azimuth: 335 },
+        fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
+        fog: 0x07080d,
+        fogSpan: 0.8,
+        shade: 0.3,
+        lamps: 1,
+        mist: 0x1a1c26,
+        // a cool light on the rot palettes, and a lift so the horde is not
+        // the darkest thing on a street full of lamps
+        cloud: 0.4,
+        shadow: 0x0c0e1a,
+        bodies: { tint: 0xdde5f7, gain: 1.3 },
+      },
+      // the small hours hold; the sky only starts to grey after four
+      {
+        hour: 4.2,
+        key: { color: 0xb8c4ee, intensity: 3.0, elevation: 18, azimuth: 340 },
+        fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.45 },
+        fog: 0x07080d,
+        fogSpan: 0.8,
+        shade: 0.3,
+        lamps: 1,
+        mist: 0x1a1c26,
+        cloud: 0.4,
+        shadow: 0x0c0e1a,
+        bodies: { tint: 0xdde5f7, gain: 1.3 },
+      },
+      // PREDAWN — the moon is down and nothing has replaced it yet: a faint
+      // grey-blue from everywhere, lamps still carrying the street
+      {
+        hour: 5.4,
+        key: { color: 0x9aa6c8, intensity: 1.0, elevation: 12, azimuth: 30 },
+        fill: { sky: 0x66708c, ground: 0x1a1714, intensity: 1.6 },
+        fog: 0x2a2e3a,
+        fogSpan: 0.95,
+        shade: 0.36,
+        lamps: 1,
+        mist: 0x3a3e4a,
+        cloud: 0.3,
+        shadow: 0x1c2230,
+        bodies: { tint: 0xd8dce8, gain: 1.08 },
+      },
+      // SUNRISE — a hard warm sun barely off the horizon, from the right,
+      // throwing every shadow clean across the lane. The lamps are losing.
+      {
+        hour: 6.6,
+        key: { color: 0xffb474, intensity: 3.6, elevation: 7, azimuth: 96 },
+        fill: { sky: 0x8090b8, ground: 0x3a2c22, intensity: 1.8 },
+        fog: 0x7a6e7c,
+        fogSpan: 1.15,
+        shade: 0.4,
+        lamps: 0.35,
+        mist: 0x584e5e,
+        cloud: 0.3,
+        shadow: 0x2c2846,
+        bodies: { tint: 0xffe4cc, gain: 1.0 },
+      },
+      // MORNING — the sun has colour still but is up; lamps are off and the
+      // street is a street
+      {
+        hour: 8.5,
+        key: { color: 0xfff0d8, intensity: 4.6, elevation: 24, azimuth: 112 },
+        fill: { sky: 0x9ab0d8, ground: 0x5a5048, intensity: 2.2 },
+        fog: 0xa8b4c2,
+        fogSpan: 1.3,
+        shade: 0.45,
+        lamps: 0,
+        mist: 0x50586a,
+        cloud: 0.45,
+        shadow: 0x3a4a72,
+        bodies: { tint: 0xffffff, gain: 1.0 },
+      },
+      // DAY — high and white; short flat shadows
+      {
+        hour: 12,
+        key: { color: 0xffffff, intensity: 5.5, elevation: 56, azimuth: 165 },
+        fill: { sky: 0xb0c4e0, ground: 0x6a6058, intensity: 2.6 },
+        fog: 0xc6d2de,
+        fogSpan: 1.35,
+        shade: 0.48,
+        lamps: 0,
+        mist: 0x5a6272,
+        cloud: 0.5,
+        shadow: 0x4a5c8a,
+        bodies: { tint: 0xffffff, gain: 1.0 },
+      },
+      // the afternoon runs the morning backward; the sun crosses to the left
+      {
+        hour: 17,
+        key: { color: 0xffe0b8, intensity: 4.4, elevation: 20, azimuth: 250 },
+        fill: { sky: 0x98a8cc, ground: 0x584a40, intensity: 2.0 },
+        fog: 0xb0b4c0,
+        fogSpan: 1.3,
+        shade: 0.44,
+        lamps: 0,
+        mist: 0x525a68,
+        cloud: 0.45,
+        shadow: 0x3c4470,
+        bodies: { tint: 0xfff4e6, gain: 1.0 },
+      },
+      // DUSK — the lamps come on into a sky that is still not black
+      {
+        hour: 19,
+        key: { color: 0xd8a890, intensity: 2.2, elevation: 6, azimuth: 268 },
+        fill: { sky: 0x606c90, ground: 0x2a201c, intensity: 1.3 },
+        fog: 0x3c3846,
+        fogSpan: 1.0,
+        shade: 0.36,
+        lamps: 0.6,
+        mist: 0x3c3846,
+        cloud: 0.3,
+        shadow: 0x262038,
+        bodies: { tint: 0xe8dcd8, gain: 1.05 },
+      },
+      // NIGHT again by nine; this and the midnight frame are the same look
+      {
+        hour: 21,
+        key: { color: 0xb8c4ee, intensity: 3.0, elevation: 24, azimuth: 335 },
+        fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
+        fog: 0x07080d,
+        fogSpan: 0.8,
+        shade: 0.3,
+        lamps: 1,
+        mist: 0x1a1c26,
+        cloud: 0.4,
+        shadow: 0x0c0e1a,
+        bodies: { tint: 0xdde5f7, gain: 1.3 },
+      },
+    ] as SkyDef[],
+  },
 
   /** THE SET's presentation numbers — the ones that are the same wherever a
    *  board is played. What differs by place is a row in `scenes`. */
@@ -587,6 +815,34 @@ export const CONFIG = {
     haloGain: 0.34,
     /** what a lamp's lens shows while its light is out: a dead bulb, not a hole */
     lensOff: 0.08,
+    /** WHAT A REAL LAMP DOES AT FULL, on top of the scene's own `lamp.gain`.
+     *  One field (`set/light.ts`), three users: baked into the ground as a
+     *  lightmap, added onto whatever stands in its reach, and aimed into the
+     *  shadows. `ground` and `things` are the two brightnesses; they are
+     *  separate because a road under a lamp and a face under it read
+     *  differently at the same irradiance — the road is flat to the camera
+     *  and takes it square, a body takes it on its top and shoulders. */
+    lamp: {
+      /** in the key's own units: the moon is ~3, a lamp under its head is this */
+      ground: 5,
+      things: 0.7,
+      /** the lightmap's grain. Eight texels a unit is soft enough to hide
+       *  the texel and sharp enough to keep a kerb's edge in a pool. */
+      texelsPerUnit: 8,
+    },
+    /** CLOUD SHADOW on the ground: a tiling soft noise, this many units a
+     *  tile, carried over the street at this wind (units a second, sim x
+     *  and y). Its depth is the hour's (`SkyDef.cloud`). */
+    cloud: { period: 34, wind: [0.28, 0.55] },
+    /** THE RIM — a sky-coloured light on every face that is edge-on to the
+     *  camera, which on a box world is the sides of everything. What
+     *  separates a body from a bright road by day, and what BotW does with
+     *  a fresnel; here it is the sky's fill colour at this gain, falling
+     *  off by this power. */
+    rim: { gain: 0.45, power: 3 },
+    /** how much of a painted fire survives daylight — it is a fire, not a
+     *  lamp, and does not go out at dawn; it just stops mattering */
+    fireByDay: 0.3,
     /** THE CAST SHADOW every standing thing throws — the props' baked once
      *  by the dresser, the horde's re-aimed every frame, both from the one
      *  piece of maths in `shadowAt`. Without one a thing is pasted on the
@@ -608,6 +864,9 @@ export const CONFIG = {
       minLength: 0.45,
       /** how much wider than its caster a shadow spreads */
       spread: 0.16,
+      /** the props' shadows are baked; the key moving this many degrees
+       *  (elevation and azimuth summed) is what gets them thrown again */
+      rethrow: 0.4,
     },
     /** A sodium lamp on its way out: dropouts and dips rolled at this rate,
      *  with those chances, and a faint hum in between. */
@@ -636,17 +895,20 @@ export const CONFIG = {
     /** frozen bodies kept on the floor; the 24-zombie encounter must fit (plan §3) */
     corpses: 32,
     /** THE SET. Boxes under the cel material, boxes that glow, soft ground
-     *  decals, additive light pools, drifting scraps, and real point lights.
+     *  decals, additive light pools, drifting scraps, and real lamps.
      *  Allocated once; a scene swap rewrites and never grows them. The
      *  dresser refuses a scene that would not fit rather than drawing part
      *  of one. */
-    props: 960,
+    props: 1152,
     lit: 128,
     decals: 160,
     practicals: 24,
     litter: 20,
-    haze: 6,
-    lights: 3,
+    haze: 10,
+    /** real lamps a scene may grant. A caster slot, not a GPU light: since
+     *  2026-09-14 a lamp is baked and summed, and the only point light in the
+     *  scene is the breach's. */
+    lights: 8,
   },
 
   score: {
@@ -662,6 +924,7 @@ export const CONFIG = {
         name: 'Shamblers',
         seed: 101,
         scene: 'street',
+        hour: 23.6,
         waves: [
           { type: 'walker', count: 5, at: 0.5, gap: 1.1, from: 0.14, to: 0.86 },
           { type: 'walker', count: 5, at: 8, gap: 1.2, from: 0.1, to: 0.9 },
@@ -671,6 +934,8 @@ export const CONFIG = {
         name: 'Runners',
         seed: 202,
         scene: 'street',
+        // opens in the grey before dawn; the sun is up before it is over
+        hour: 5.5,
         waves: [
           { type: 'walker', count: 6, at: 0.5, gap: 1.0, from: 0.12, to: 0.88 },
           { type: 'runner', count: 4, at: 7, gap: 0.9, from: 0.2, to: 0.8 },
@@ -682,6 +947,7 @@ export const CONFIG = {
         name: 'Brutes',
         seed: 303,
         scene: 'street',
+        hour: 8.6,
         waves: [
           { type: 'brute', count: 3, at: 0.5, gap: 2.2, from: 0.22, to: 0.78 },
           { type: 'walker', count: 6, at: 3, gap: 0.9, from: 0.1, to: 0.9 },
@@ -726,11 +992,38 @@ export const CONFIG = {
     /** …and how far it runs the other way, below the paddle's edge: the floor
      *  a tall phone shows under the breach line */
     apron: 3,
-    /** How far through its derived range the fade actually runs (stage.ts
-     *  works out the range itself from the live camera). 1 puts full black
-     *  exactly at the top of the visible corridor; below 1 brings the
-     *  darkness closer, above 1 pushes it off screen. */
-    fogSpan: 0.95,
+    /** THE MURK at the end of the lane (`render/fog.ts`). Stated up the lane
+     *  in arena units, because that is the question the picture asks — not
+     *  view depth, which fogs a body's feet harder than its head and leaves
+     *  the horde standing clear on a road that has gone. */
+    fog: {
+      /** how far past the ball's ceiling it begins — the sill stays legible,
+       *  and nothing in play is ever fogged, which is a fairness rule as
+       *  much as a look: you must see what you are hitting */
+      from: 0.4,
+      /** …and over how many units it closes, at the hour's `fogSpan` of 1 */
+      depth: 2.2,
+      /** the height at which it is half as dense: it LIES in the street
+       *  rather than filtering it, so the road goes before the crowd
+       *  standing on it and a rooftop up there still shows through */
+      half: 4.5,
+      /** how far past full the closed end reaches, so a body is taken whole
+       *  rather than left floating head-and-shoulders over a vanished road */
+      over: 1.45,
+      /** THE BILLOW — how many units up the lane the murk's leading edge
+       *  wanders either way. Without it the fog is a horizontal band across
+       *  the screen however well it is shaped, because it is a function of
+       *  one axis; with it the murk reaches down the street in tongues and
+       *  pulls back in others. The single number that stops it reading as a
+       *  gradient. */
+      billow: 0.9,
+      /** …and how much the murk's own brightness varies with the same
+       *  shape, which is the only thing that gives the DEEP end any
+       *  variation at all: past the leading edge the fog is solid, and a
+       *  solid colour cannot billow. Invisible at night (black is black),
+       *  which is where daylight needed it. */
+      mottle: 0.12,
+    },
     exposure: 1.1,
     /** seconds over which a settled corpse sinks toward the floor's colour.
      *  The evidence of the fight stays; it stops competing with the living. */
@@ -747,6 +1040,9 @@ export const CONFIG = {
       corpse: 0x3a3d45,
       /** what flies off the wall when the ball hits it */
       chip: 0x8e8c88,
+      /** what a body leaves on the road — multiplied in, so it darkens
+       *  whatever it lies on rather than painting over it */
+      blood: 0x5e1010,
       multi: 0x4fd1ff,
       pierce: 0xc07cff,
       blast: 0xff9a3c,

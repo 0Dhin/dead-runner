@@ -19,3 +19,30 @@ export const smoothstep = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * 
  * runs a fixed step and uses a plain linear ease, deliberately.
  */
 export const approach = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
+
+// ── quaternions, xyzw — the body table's base rotations and the dresser's
+//    tilts; three's convention, so a value here can be handed straight to
+//    an Object3D ──
+export type Quat = [number, number, number, number];
+
+export const qAxisAngle = (axis: readonly [number, number, number], a: number): Quat => {
+  const s = Math.sin(a / 2);
+  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(a / 2)];
+};
+
+export const qMul = (a: Quat, b: Quat): Quat => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+
+/** rotate (x, y, z) by q into `out`, allocation-free */
+export function qRotate(q: Quat, x: number, y: number, z: number, out: [number, number, number] | Float32Array): void {
+  const tx = 2 * (q[1] * z - q[2] * y);
+  const ty = 2 * (q[2] * x - q[0] * z);
+  const tz = 2 * (q[0] * y - q[1] * x);
+  out[0] = x + q[3] * tx + (q[1] * tz - q[2] * ty);
+  out[1] = y + q[3] * ty + (q[2] * tx - q[0] * tz);
+  out[2] = z + q[3] * tz + (q[0] * ty - q[1] * tx);
+}

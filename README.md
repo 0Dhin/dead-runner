@@ -17,14 +17,20 @@ each other aside by weight, flinch from a ball that passes too close, and
 commit to the breach line individually. Three boards, the full loop (launch / rebound
 / stagger / kill / breach / drops / lives / score / stars), touch + mouse +
 keyboard, pause, result screens, and a headless simulation with a test suite.
-The boards are set on **Halloway Street** — a moonlit road walled in by a
-barricade of concrete, sandbags and abandoned cars, sodium lamps overhead, a
-dead signal blinking at the far corner, litter on the wind, long shadows
-raking down the road from a low moon and swinging as the horde walks under
-each lamp, something burning further up the street that you never see but
-that the horde walks out of, and a different dressing of the same street per
-board — the first row of a scene table that a
-park and a car park will join. See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
+The boards are set on **Halloway Street** — an evacuation corridor that was
+cordoned down the middle of the road: barriers of concrete, sandbags and
+abandoned cars line the route, a dead patrol car sits where it stopped, and
+the sandbag checkpoint below the line is what is left of the cordon. Sodium
+lamps overhead, a dead signal blinking at the far corner, litter on the
+wind, clouds drifting over the road, long blue shadows raking from
+wherever the moon or the sun is and swinging as the horde walks under each
+lamp, something burning further up the street that you never see but that
+the horde walks out of, blood where the bodies fall, and a different dressing
+of the same street per board. The run is played through a night: the first board by moonlight
+and sodium, the second in the grey before dawn with the sun coming up across
+the lane before it is over, the third by daylight. The street is the first
+row of a scene table that a park and a car park will join; the day is a
+table too. See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
 
 ## Play
 
@@ -40,6 +46,11 @@ npm run dev        # http://localhost:5173 — open on a phone on the same netwo
   A landscape phone gets a prompt to turn upright; nothing is blocked.
 - **Mouse:** click once to launch; the paddle then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
+
+Under `npm run dev` there are keys for *looking* at the game rather than
+playing it — `[` `]` or `1`-`9` to open a board, `,` `.` to wind the clock an
+hour (`<` `>` for six), so any level can be seen in any light. They are
+compiled out of a build. `?enc=1&hour=6.5` does the same from a URL.
 
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s), **orange** blast (the next zombie contact detonates).

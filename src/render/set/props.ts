@@ -40,18 +40,29 @@ export interface PropBox {
   color: PropColor;
   /** yaw about the prop's own up axis, radians */
   yaw?: number;
+  /** ON THE WIND: swings the box about its top edge (its local z axis) by
+   *  up to this many radians — a hanging sheet. Makes the box a mover the
+   *  scenery poses every frame. */
+  flap?: number;
 }
 
 /**
  * Light a prop gives off. Always two things, because that is what reads as a
  * source rather than a painted patch: a POOL where it lands on the ground,
- * and a HALO in the air at the source itself. Plus, if the dresser grants it
- * one of the few, a real point light at `at`.
+ * and a HALO in the air at the source itself. If the dresser makes it REAL
+ * (`repeat.lights`, `place.light`) the pool is baked into the ground, lands
+ * on whatever stands in it and throws shadows (`set/light.ts`); otherwise
+ * it is a painted sprite and lights nothing.
  */
 export interface PropGlow {
   at: V3;
   pool: V3;
+  /** how far the light reaches from the pool's centre — the hood's edge for
+   *  a real lamp, the sprite's half-size for a painted one */
   poolRadius: number;
+  /** how much longer the pool is along the lane (the prop's local z) than
+   *  across it: a cobra head throws up and down the road, not a circle */
+  poolStretch?: number;
   /** how far the halo at the source reaches; 0 for none */
   haloRadius: number;
   color: number;
@@ -76,6 +87,12 @@ export interface PropDef {
   along?: boolean;
   /** a barricade piece: its length along the lane, for the `line` rule */
   span?: number;
+  /** a vehicle that was FLEEING: always nosed toward the player, whichever
+   *  rule placed it, because that is the way out and the way everyone ran */
+  flee?: boolean;
+  /** chance, when scattered, of lying on its side — knocked over in the
+   *  rush: a bin, a cone, a sawhorse */
+  topple?: number;
 }
 
 const box = (size: V3, at: V3, color: PropColor, yaw?: number): PropBox => (yaw === undefined ? { size, at, color } : { size, at, color, yaw });
@@ -87,6 +104,7 @@ const GLASS = 0x0e1216;
 const RUBBER = 0x0f1012;
 const CHROME = 0x2a2b2f;
 const PAINT_WORN = 0x7a7460;
+const TARP = 0x2a4c7c;
 const ORANGE = 0xc2582a;
 const CHALK = 0xbdb7a8;
 const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 0x2a3a5a];
@@ -130,6 +148,23 @@ function sandbags(): PropBox[] {
   return out;
 }
 
+/** the saloon every car on the street is built on; `police` recolours its belt */
+const CAR_BODY: PropBox[] = [
+  box([1.8, 0.42, 4.2], [0, 0.45, 0], 'paint'),
+  box([1.72, 0.22, 4.0], [0, 0.77, 0], 'paint'),
+  box([1.6, 0.1, 1.3], [0, 0.93, 1.35], 'paint'),
+  box([1.6, 0.1, 1.0], [0, 0.93, -1.5], 'paint'),
+  box([1.5, 0.46, 2.3], [0, 1.11, -0.15], GLASS),
+  box([1.56, 0.07, 1.2], [0, 1.37, -0.2], 'paint'),
+  box([0.08, 0.5, 0.08], [-0.72, 1.13, 0.75], 'paint'),
+  box([0.08, 0.5, 0.08], [0.72, 1.13, 0.75], 'paint'),
+  box([0.08, 0.5, 0.08], [-0.72, 1.13, -1.05], 'paint'),
+  box([0.08, 0.5, 0.08], [0.72, 1.13, -1.05], 'paint'),
+  box([0.18, 0.1, 0.22], [-0.97, 1.0, 0.7], 'paint'),
+  box([0.18, 0.1, 0.22], [0.97, 1.0, 0.7], 'paint'),
+  ...running(1.8, 4.2, 1.35, 0.62),
+];
+
 export const PROPS: Record<PropKind, PropDef> = {
   // A kerbstone: one segment of the pavement's edge, laid end to end by a
   // repeat rule so the kerb has joints. 0.16 high on a 0.13 pavement.
@@ -163,39 +198,49 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   // Abandoned where it was left. Long along z; `along` parks it with the
-  // lane. Twenty-two boxes: the belt line, the pillars and the lights are
-  // what make it a car and not a brick with a stripe.
+  // lane. The belt line, the pillars and the lights are what make it a car
+  // and not a brick with a stripe — and from THIS camera a car is its top,
+  // so the top is five values, not one: bonnet low, windscreen dark, roof,
+  // rear window dark, boot. The glass cabin runs longer than the roof so
+  // both windows show from above (2026-09-14; before that the roof covered
+  // the cabin and every car read as a lid on a box).
   car: {
     along: true,
+    flee: true,
     span: 4.5,
     paints: CAR_PAINTS,
+    boxes: CAR_BODY,
+  },
+  // A patrol car from the cordon, dead where it stopped: the light bar is
+  // out, one lens still faintly on. The one white thing on the street; its
+  // doors are the dark band.
+  police: {
+    along: true,
+    flee: true,
+    span: 4.5,
+    paints: [0xd2d3d6],
     boxes: [
-      box([1.8, 0.42, 4.2], [0, 0.45, 0], 'paint'),
-      box([1.72, 0.22, 4.0], [0, 0.77, 0], 'paint'),
-      box([1.6, 0.1, 1.3], [0, 0.93, 1.35], 'paint'),
-      box([1.6, 0.1, 1.0], [0, 0.93, -1.5], 'paint'),
-      box([1.5, 0.5, 1.9], [0, 1.13, -0.15], GLASS),
-      box([1.56, 0.07, 1.7], [0, 1.41, -0.15], 'paint'),
-      box([0.08, 0.5, 0.08], [-0.72, 1.13, 0.75], 'paint'),
-      box([0.08, 0.5, 0.08], [0.72, 1.13, 0.75], 'paint'),
-      box([0.08, 0.5, 0.08], [-0.72, 1.13, -1.05], 'paint'),
-      box([0.08, 0.5, 0.08], [0.72, 1.13, -1.05], 'paint'),
-      box([0.12, 0.08, 0.16], [-0.94, 1.0, 0.7], 'paint'),
-      box([0.12, 0.08, 0.16], [0.94, 1.0, 0.7], 'paint'),
-      ...running(1.8, 4.2, 1.35, 0.62),
+      ...CAR_BODY.map((b) => (b.at[1] === 0.77 ? { ...b, color: 0x1c1e24 } : b)),
+      box([1.1, 0.12, 0.3], [0, 1.46, -0.2], IRON),
+      box([0.42, 0.1, 0.22], [-0.3, 1.48, -0.2], { lit: 0x6a1212 }),
+      box([0.42, 0.1, 0.22], [0.3, 1.48, -0.2], 0x101a3a),
     ],
   },
   van: {
     along: true,
+    flee: true,
     span: 4.9,
     paints: [0x7a7a7e, 0x4a5a6a, 0x5a4a3a, 0x8a8a80],
     boxes: [
       box([1.9, 1.0, 4.6], [0, 0.78, 0], 'paint'),
       box([1.86, 0.5, 3.5], [0, 1.5, -0.5], 'paint'),
       box([1.7, 0.5, 0.9], [0, 1.5, 1.7], GLASS),
-      box([1.82, 0.06, 4.4], [0, 1.78, 0], 'paint'),
+      // the roof stops at the cab, so the windscreen shows from above
+      box([1.82, 0.06, 3.5], [0, 1.78, -0.5], 'paint'),
       box([0.1, 0.5, 0.1], [-0.9, 1.5, 1.25], 'paint'),
       box([0.1, 0.5, 0.1], [0.9, 1.5, 1.25], 'paint'),
+      box([0.2, 0.12, 0.24], [-1.02, 1.3, 1.1], 'paint'),
+      box([0.2, 0.12, 0.24], [1.02, 1.3, 1.1], 'paint'),
       ...running(1.9, 4.6, 1.5, 0.66),
     ],
   },
@@ -217,7 +262,23 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.32, 0.12, 0.28], [0.55, 4.28, 0], IRON_LIT),
       box([0.24, 0.05, 0.2], [0.55, 4.2, 0], { lit: 0xffc37a }),
     ],
-    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.1, haloRadius: 1.15, color: 0xffa14a, mode: 'steady' },
+    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.0, poolStretch: 1.4, haloRadius: 1.15, color: 0xffa14a, mode: 'steady' },
+  },
+  // The checkpoint's floodlight: a head on a mast over a generator, aimed
+  // up the street (−z). Painted, not real — its pool lands on the breach
+  // line and lights nothing, which is the point: it is the cordon's light,
+  // and the cordon is over.
+  floodlight: {
+    boxes: [
+      box([0.7, 0.5, 0.5], [0.55, 0.25, 0.25], IRON),
+      box([0.08, 1.9, 0.08], [0, 0.95, 0], IRON),
+      box([0.06, 1.2, 0.06], [0.3, 0.6, 0.22], IRON),
+      box([0.06, 1.2, 0.06], [-0.3, 0.6, 0.22], IRON),
+      box([0.06, 1.2, 0.06], [0, 0.6, -0.34], IRON),
+      box([0.52, 0.38, 0.3], [0, 1.95, -0.15], IRON_LIT),
+      box([0.44, 0.3, 0.04], [0, 1.95, -0.32], { lit: 0xdde8ff }),
+    ],
+    glow: { at: [0, 1.95, -0.34], pool: [0, 0, -1.6], poolRadius: 1.9, haloRadius: 0.7, color: 0x6a7a9a, mode: 'steady' },
   },
   // A dead traffic signal on the corner, stuck on flashing amber, lenses
   // toward the camera — the one light at the top of the corridor.
@@ -237,6 +298,7 @@ export const PROPS: Record<PropKind, PropDef> = {
 
   // ── pavement furniture ────────────────────────────────────────────────
   bin: {
+    topple: 0.25,
     paints: [0x2d3a30, 0x3a3a3e, 0x2a4a3a],
     boxes: [
       box([0.36, 0.04, 0.36], [0, 0.02, 0], IRON),
@@ -255,6 +317,10 @@ export const PROPS: Record<PropKind, PropDef> = {
       // two lid halves, one propped a little higher
       box([0.84, 0.08, 0.97], [-0.43, 1.28, 0], 0x1e2224),
       box([0.84, 0.08, 0.97], [0.43, 1.36, 0], 0x1e2224),
+      // a tarp thrown over the propped half, its loose edge hanging down
+      // the side and lifting on the wind — the street's one patch of blue
+      box([0.7, 0.03, 0.8], [0.5, 1.42, 0.05], TARP),
+      { size: [0.03, 0.5, 0.8], at: [0.87, 1.16, 0.05], color: TARP, flap: 0.3 },
       box([0.15, 0.14, 0.15], [-0.7, 0.07, 0.35], RUBBER),
       box([0.15, 0.14, 0.15], [0.7, 0.07, 0.35], RUBBER),
       box([0.15, 0.14, 0.15], [-0.7, 0.07, -0.35], RUBBER),
@@ -263,6 +329,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   },
   // a sawhorse: two bars, two splayed legs
   barricade: {
+    topple: 0.35,
     boxes: [
       box([1.4, 0.22, 0.08], [0, 0.85, 0], ORANGE),
       box([1.4, 0.1, 0.08], [0, 0.62, 0], CHALK),
@@ -271,6 +338,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   cone: {
+    topple: 0.3,
     boxes: [
       box([0.36, 0.04, 0.36], [0, 0.02, 0], 0x1a1a1c),
       box([0.22, 0.5, 0.22], [0, 0.29, 0], 0xd35a28),
@@ -295,6 +363,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   newsbox: {
+    topple: 0.15,
     paints: [0x2a4a8a, 0x8a2a2a, 0x3a3a3a],
     boxes: [
       box([0.5, 0.95, 0.45], [0, 0.475, 0], 'paint'),
@@ -302,24 +371,56 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.16, 0.1, 0.06], [0.1, 0.35, 0.24], IRON),
     ],
   },
-  // roof clutter the camera looks straight down on
+  // ── roof clutter the camera looks straight down on ────────────────────
+  // What a building IS from this camera. Each reads from its top: the AC
+  // unit's fan ring, the vent's cap, the tank's legs and lid, the hatch's
+  // door, the skylight's pane.
   rooftop: {
     boxes: [
       box([0.9, 0.6, 0.9], [0, 0.3, 0], IRON_LIT),
+      box([0.6, 0.04, 0.6], [0, 0.62, 0], 0x1e2024),
       box([0.3, 0.5, 0.3], [0.75, 0.25, 0.45], IRON),
+    ],
+  },
+  vent: {
+    boxes: [
+      box([0.22, 0.9, 0.22], [0, 0.45, 0], IRON),
+      box([0.4, 0.12, 0.4], [0, 0.96, 0], IRON_LIT),
+      box([0.3, 0.06, 0.3], [0, 1.05, 0], 0x1e2024),
+    ],
+  },
+  tank: {
+    boxes: [
+      box([0.1, 0.6, 0.1], [-0.5, 0.3, -0.5], IRON),
+      box([0.1, 0.6, 0.1], [0.5, 0.3, -0.5], IRON),
+      box([0.1, 0.6, 0.1], [-0.5, 0.3, 0.5], IRON),
+      box([0.1, 0.6, 0.1], [0.5, 0.3, 0.5], IRON),
+      box([1.3, 1.2, 1.3], [0, 1.2, 0], 0x3a3630),
+      box([1.36, 0.1, 1.36], [0, 1.82, 0], 0x2c2a26),
+    ],
+  },
+  hatch: {
+    boxes: [
+      box([1.0, 0.95, 1.2], [0, 0.475, 0], IRON_LIT),
+      box([1.04, 0.08, 1.24], [0, 0.98, 0], 0x1e2024),
+      box([0.6, 0.7, 0.06], [0, 0.4, 0.62], 0x1a1c20),
+    ],
+  },
+  skylight: {
+    boxes: [
+      box([1.7, 0.25, 1.1], [0, 0.125, 0], IRON_LIT),
+      box([1.5, 0.04, 0.9], [0, 0.26, 0], 0x1c2a34),
     ],
   },
 };
 
-/** Half-extents of a prop on the ground plane, before yaw. `ground` counts
- *  only boxes that touch the ground — a lamp is its plinth for the scatter
- *  rule, not its arm — while the full extent is what the line rule uses to
- *  lay a piece flush to the lane. */
-export function extent(kind: PropKind, ground = false): { hx: number; hz: number } {
+/** Half-extents of a prop on the ground plane, before yaw: what the line
+ *  rule lays a piece flush to the lane by. (A posed prop's footprint, tilt
+ *  and all, is `propBounds` in dress.ts.) */
+export function extent(kind: PropKind): { hx: number; hz: number } {
   let hx = 0;
   let hz = 0;
   for (const b of PROPS[kind].boxes) {
-    if (ground && b.at[1] - b.size[1] / 2 > 0.6) continue;
     const c = b.yaw === undefined ? 1 : Math.abs(Math.cos(b.yaw));
     const s = b.yaw === undefined ? 0 : Math.abs(Math.sin(b.yaw));
     hx = Math.max(hx, Math.abs(b.at[0]) + (b.size[0] * c + b.size[2] * s) / 2);

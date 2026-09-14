@@ -14,6 +14,7 @@ import {
   OrthographicCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { CONFIG } from '../config.ts';
+import { fogFar, fogNear } from './fog.ts';
 
 const DEG = Math.PI / 180;
 
@@ -43,8 +44,9 @@ export interface Stage {
   /** …and the key, which a scene also AIMS: elevation above the horizon and
    *  azimuth around it, in degrees. Low is what makes the long shadows. */
   aimKey(color: number, intensity: number, elevation: number, azimuth: number): void;
-  /** what the corridor fades into: fog, background and clear colour together */
-  atmosphere(color: number): void;
+  /** what the corridor fades into: the murk's colour, the sky behind
+   *  everything, and how far up the lane it takes to close (`SkyDef.fogSpan`) */
+  atmosphere(color: number, span: number): void;
   resize(): void;
   wx(x: number): number;
   wz(y: number): number;
@@ -81,8 +83,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   camera.position.copy(basePos);
   camera.lookAt(target);
 
-  // ── lights: the key (a scene says what colour and from where), a fill,
-  //    and one red lamp on the breach line. ──
+  // ── lights: the key (the hour says what colour and from where), a fill,
+  //    and one red lamp on the breach line — the only point light in the
+  //    scene. A street lamp is not one (see set/light.ts). ──
   const key = new DirectionalLight(0xffe6c8, 2.4);
   scene.add(key, key.target);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
@@ -156,35 +159,12 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   window.addEventListener('resize', resize);
   resize();
 
-  // ── fog: the corridor goes black, so bodies walk out of the dark ──────
-  //
-  // Derived from the live camera, not authored: fog is stated in depth, and
-  // how deep a given row of the arena is depends on the pitch. Two hand-typed
-  // numbers would be silently wrong the first time the pitch moved.
-  //
-  // It must be VIEW depth — what the shader uses — and not distance from the
-  // camera's position. Those are different under an orthographic camera, and
-  // the first cut of this used the radial distance: it put `near` about 0.6
-  // past where the play area actually ends and the whole corridor rendered
-  // unfogged, which is why bodies were arriving at full brightness.
-  //
-  // The two anchors are chosen so the fade lands where it belongs: the FLOOR
-  // at the sill is where the darkness starts, and a standing BODY at the top
-  // of the visible corridor is where it finishes. A body therefore walks in
-  // out of pure black and is fully lit by the time it is in play, while the
-  // ground under it dims a little sooner — which reads as haze down the alley
-  // rather than as a line.
-  camera.updateMatrixWorld();
-  const probe = new Vector3();
-  const viewDepth = (y: number, height: number): number => {
-    probe.set(0, height, H / 2 - y).applyMatrix4(camera.matrixWorldInverse);
-    return -probe.z;
-  };
-  /** roughly a walker's middle — what "a body is at this depth" means here */
-  const BODY_REF = 0.8;
-  const near = viewDepth(H, 0);
-  const far = viewDepth(H + R.lead, BODY_REF);
-  const fog = new Fog(0x000000, near, near + (far - near) * R.fogSpan);
+  // ── the murk the corridor ends in, so bodies walk out of it ──────────
+  // Stated up the lane and applied with a height — `render/fog.ts` is both
+  // the maths and the reason three's own fog could not do it. `near` and
+  // `far` here are arena units up the lane, which is that file's
+  // reinterpretation of three's two fog uniforms.
+  const fog = new Fog(0x000000, fogNear(), fogFar(1));
   scene.fog = fog;
 
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -206,11 +186,12 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       const flat = D * Math.cos(el);
       key.position.set(Math.sin(az) * flat, D * Math.sin(el), -Math.cos(az) * flat);
     },
-    atmosphere(c) {
+    atmosphere(c, span) {
       // the scene background is what is actually drawn behind everything, so
       // there is no clear colour to keep in step with it
       fog.color.set(c);
       background.set(c);
+      fog.far = fogFar(span);
     },
     resize,
     wx: (x) => x - W / 2,

@@ -176,6 +176,11 @@ const CASES = [
   },
   { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __dead.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a desktop framing, for the letterbox
+  // the same street by the clock: the grey before dawn, the sun coming up
+  // across the lane, and full morning — the second and third boards' hours
+  { name: 'predawn', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 5.3); await p.evaluate((n) => __dead.step(n), s(14)); } },
+  { name: 'sunrise', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 6.6); await p.evaluate((n) => __dead.step(n), s(14)); } },
+  { name: 'morning', q: 'seed=7&enc=2&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 9.5); await p.evaluate((n) => __dead.step(n), s(18)); } },
   { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __dead.step(n), s(18)) },
   // The same moment on the other common phones and a tablet, so the fit can
   // be judged across sizes: a 19.5:9 iPhone, a 20:9 Android, the 16:9 SE

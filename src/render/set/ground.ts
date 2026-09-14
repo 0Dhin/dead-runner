@@ -6,8 +6,13 @@
 // Texels are linear multipliers around GRAIN_MEAN, and the material colour is
 // divided by that mean, so a scene's `road` is the colour you actually see on
 // average — not that colour times 0.8.
+//
+// The mottling has a HUE as well as a value (`tint`): slow patches pull warm
+// and cool against each other, so the road is never one flat grey with
+// noise on it. It is the painter's trick, and it is most of what "painterly"
+// means on a surface with no detail to speak of.
 
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RedFormat, RepeatWrapping } from 'three';
 import type { GrainDef } from '../../config.ts';
 import { lerp, smoothstep } from '../../math.ts';
 
@@ -39,6 +44,36 @@ function value(u: number, v: number, cells: number, seed: number): number {
   return lerp(lerp(a, b, tx), lerp(c, d, tx), ty) - 0.5;
 }
 
+/**
+ * Cloud cover, from above: a tileable soft noise the road's direct light is
+ * multiplied by as it drifts past (`lampLit` in scenery.ts). Shaped so
+ * there are clouds and there are gaps — a plain noise reads as dirt on the
+ * lens — and never darker than `floor`, because a cloud shadow is not a
+ * wall shadow.
+ */
+export function cloudTexture(): DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size);
+  const floor = 0.45;
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const u = px / size;
+      const v = py / size;
+      const n = value(u, v, 3, 101) + 0.5 * value(u, v, 7, 103) + 0.25 * value(u, v, 13, 107);
+      // n is roughly −0.9..0.9; clouds are the top of it
+      const cover = smoothstep((n + 0.15) / 0.6);
+      data[py * size + px] = Math.round((1 - (1 - floor) * cover) * 255);
+    }
+  }
+  const tex = new DataTexture(data, size, size, RedFormat);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function grainTexture(o: GrainDef, seed: number, anisotropy: number): DataTexture {
   const size = SIZE;
   const data = new Uint8Array(size * size * 4);
@@ -52,9 +87,12 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
       if (fleck < o.specks) m *= 1.35;
       else if (fleck < o.specks * 2) m *= 0.7;
       if (pitch && ((px % pitch) < 2 || (py % pitch) < 2)) m *= 1 - (o.lineDepth ?? 0.35);
-      const b = Math.max(0, Math.min(255, Math.round(GRAIN_MEAN * m * 255)));
+      const hue = (o.tint ?? 0) * value(u, v, 4, seed + 31);
+      const to255 = (k: number): number => Math.max(0, Math.min(255, Math.round(GRAIN_MEAN * m * k * 255)));
       const i = (py * size + px) * 4;
-      data[i] = data[i + 1] = data[i + 2] = b;
+      data[i] = to255(1 + hue);
+      data[i + 1] = to255(1 + hue * 0.2);
+      data[i + 2] = to255(1 - hue);
       data[i + 3] = 255;
     }
   }

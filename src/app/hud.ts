@@ -24,6 +24,8 @@ export interface Hud {
   best(): number;
   /** the card that names where a board is set, on arriving somewhere new */
   place(name: string): void;
+  /** …and anything else worth a line for a moment (the dev keys use it) */
+  toast(text: string): void;
 }
 
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
@@ -157,5 +159,5 @@ export function createHud(cb: HudCallbacks): Hud {
     }
   }
 
-  return { update, consume, show, screen: () => current, best: () => best, place: (name) => say(name, 1800) };
+  return { update, consume, show, screen: () => current, best: () => best, place: (name) => say(name, 1800), toast: (text) => say(text, 1400) };
 }

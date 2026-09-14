@@ -5,12 +5,17 @@
 // three so this can hold it to both here, headless, for every board.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config.ts';
-import { GLOW_FIRE, casters, createCasters, createDressing, dress, shadowAt, type Shadow } from '../src/render/set/dress.ts';
+import { CONFIG, type DressRule } from '../src/config.ts';
+import { GLOW_FIRE, GLOW_FLICKER, boxBounds, createDressing, dress, throwShadows } from '../src/render/set/dress.ts';
+import { type Shadow, aimKey, casters, createCasters, shadowAt } from '../src/render/set/light.ts';
 import { PROPS } from '../src/render/set/props.ts';
 
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
+const NIGHT = CONFIG.sky.frames[0].key;
+/** how many real lamps a scene's rules ask for */
+const asked = (rules: readonly DressRule[]): number =>
+  rules.reduce((n, r) => n + (r.rule === 'repeat' ? (r.lights?.length ?? 0) : r.rule === 'place' && r.light ? 1 : 0), 0);
 const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
 /** the ball's shadow disc sits at 0.007; a flat marking must stay under it */
 const FLAT = 0.007;
@@ -23,17 +28,15 @@ describe('the set', () => {
     it(`${enc.name}: nothing stands in the lane, over the ball, or in the horde's way`, () => {
       const bad: string[] = [];
       for (let i = 0; i < d.n; i++) {
-        const top = d.h[i] + d.sy[i] / 2;
-        const bottom = d.h[i] - d.sy[i] / 2;
-        const c = Math.abs(Math.cos(d.yaw[i]));
-        const s = Math.abs(Math.sin(d.yaw[i]));
-        const ex = (d.sx[i] * c + d.sz[i] * s) / 2;
-        const ey = (d.sx[i] * s + d.sz[i] * c) / 2;
+        const { ex, ey, top, bottom } = boxBounds(d, i);
         const overLane = d.x[i] + ex > 1e-4 && d.x[i] - ex < W - 1e-4;
         if (!overLane) continue;
         const where = `box ${i} ${d.sx[i].toFixed(2)}×${d.sy[i].toFixed(2)}×${d.sz[i].toFixed(2)} at (${d.x[i].toFixed(2)}, ${d.y[i].toFixed(2)}) h ${bottom.toFixed(2)}..${top.toFixed(2)}`;
         // in the lane, a flat thing is a marking and may lie anywhere
         if (top <= FLAT) continue;
+        // on the apron — below where the ball is lost and where a body
+        // leaves — the cordon's checkpoint may stand: nothing plays there
+        if (d.y[i] + ey < Math.min(CONFIG.ball.loseY, CONFIG.breach.y) - 0.3) continue;
         // in the ball's box nothing else is allowed at all …
         if (d.y[i] - ey < H && d.y[i] + ey > CONFIG.ball.loseY) bad.push(`${where}: stands in the ball's box`);
         // … and in the corridor only above the tallest head, with room
@@ -47,11 +50,8 @@ describe('the set', () => {
       for (const right of [false, true]) {
         const spans: [number, number][] = [];
         for (let i = 0; i < d.n; i++) {
-          if (d.h[i] + d.sy[i] / 2 < 0.4) continue;
-          const c = Math.abs(Math.cos(d.yaw[i]));
-          const s = Math.abs(Math.sin(d.yaw[i]));
-          const ex = (d.sx[i] * c + d.sz[i] * s) / 2;
-          const ey = (d.sx[i] * s + d.sz[i] * c) / 2;
+          const { ex, ey, top } = boxBounds(d, i);
+          if (top < 0.4) continue;
           const inner = right ? d.x[i] - ex - W : -(d.x[i] + ex);
           if (inner < 0.15) spans.push([d.y[i] - ey, d.y[i] + ey]);
         }
@@ -75,13 +75,15 @@ describe('the set', () => {
     const d = createDressing();
     dress(scene, 101, d);
     const c = createCasters();
-    casters(scene, d, c);
+    casters(d, GLOW_FLICKER, c);
+    aimKey(NIGHT.elevation, NIGHT.azimuth, c);
     const out: Shadow = { dx: 0, dy: 0, len: 0, alpha: 0 };
 
     it('reads exactly the lamps that were granted a real light', () => {
-      expect(c.n).toBe(CONFIG.pools.lights);
-      // …and the key's own throw is the one the scene's elevation implies
-      expect(c.kStretch).toBeCloseTo(1 / Math.tan(scene.key.elevation * Math.PI / 180), 5);
+      expect(c.n).toBe(asked(scene.dress));
+      expect(c.n).toBeLessThanOrEqual(CONFIG.pools.lights);
+      // …and the key's own throw is the one the night's elevation implies
+      expect(c.kStretch).toBeCloseTo(1 / Math.tan(NIGHT.elevation * Math.PI / 180), 5);
       expect(Math.hypot(c.kx, c.ky)).toBeCloseTo(1, 5);
     });
 
@@ -118,21 +120,40 @@ describe('the set', () => {
         }
       }
       // No corner of a 9-wide lane is truly out of reach of four lamps — the
-      // furthest is about 2.5 falloffs, where one still pulls a fifth as hard
-      // as the key. So the claim is that the key DOMINATES there, not that it
-      // is alone.
-      expect(best).toBeGreaterThan(2 * SH.lampFalloff);
+      // furthest is under two falloffs, where one still pulls a quarter as
+      // hard as the key. So the claim is that the key DOMINATES there, not
+      // that it is alone.
+      expect(best).toBeGreaterThan(1.5 * SH.lampFalloff);
       shadowAt(c, fx, fy, 1.6, out);
       expect(out.dx * c.kx + out.dy * c.ky, 'the key points it').toBeGreaterThan(0.85);
       expect(out.len).toBeGreaterThan(1.5);
     });
 
     it('bakes one for every prop that stands, and none for a marking', () => {
-      // the stains are the rest of the decals; a board with props must have
-      // more than that, and the count must not drift with the pool's size
-      expect(d.dn).toBeGreaterThan(scene.stains.count + 20);
+      // the shadows are the first `stand.n` decals and the stains the rest;
+      // a board with props must have more than the stains alone
+      expect(d.stand.n).toBeGreaterThan(20);
+      expect(d.dn).toBe(d.stand.n + scene.stains.count + (scene.stains.tracks > 0 ? 4 : 0));
       const flat = new Set(Object.entries(PROPS).filter(([, v]) => v.flat).map(([k]) => k));
       expect(flat.size).toBeGreaterThan(0); // there ARE markings, and they got none
+    });
+
+    it('throws them again for a new key, and leaves the stains alone', () => {
+      const e = createDressing();
+      dress(scene, 101, e);
+      const before = { angle: Array.from(e.dangle), x: Array.from(e.dx), a: Array.from(e.da) };
+      // the sun high and behind the player: every shadow swings up the lane
+      throwShadows(e, 56, 165);
+      let moved = 0;
+      for (let k = 0; k < e.stand.n; k++) if (Math.abs(e.dangle[k] - before.angle[k]) > 0.05) moved++;
+      expect(moved).toBeGreaterThan(e.stand.n * 0.8);
+      for (let k = e.stand.n; k < e.dn; k++) {
+        expect(e.dx[k]).toBe(before.x[k]);
+        expect(e.da[k]).toBe(before.a[k]);
+      }
+      // …and thrown back for the night, it is the same street again
+      throwShadows(e, NIGHT.elevation, NIGHT.azimuth);
+      expect(Array.from(e.dangle)).toEqual(before.angle);
     });
   });
 
@@ -164,7 +185,8 @@ describe('the set', () => {
       expect(d.glens[g]).toBeLessThan(d.nLit);
       expect(d.glensColor[g]).toBeGreaterThan(0);
     }
-    expect(granted.size).toBe(CONFIG.pools.lights);
+    expect(granted.size).toBe(asked(CONFIG.scenes.street.dress));
+    expect(granted.size).toBeLessThanOrEqual(CONFIG.pools.lights);
     expect(lensed).toBeGreaterThanOrEqual(granted.size);
   });
 

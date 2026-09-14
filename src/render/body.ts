@@ -17,8 +17,10 @@
 // Angles are local YXZ eulers applied inside the base rotation. On a hanging
 // limb +x swings it FORWARD; on an upright bone +x tips it BACK.
 
+import { type Quat, qAxisAngle, qMul } from '../math.ts';
+
 export type V3 = [number, number, number];
-export type Q4 = [number, number, number, number];
+export type Q4 = Quat;
 
 export interface BoneDef {
   /** full box size (w, h, d) */
@@ -39,16 +41,6 @@ export const ROOT_HEIGHT = 0.875;
 
 const box = (w: number, h: number, d: number): V3 => [w, h, d];
 const slot = (i: number): { slot: number } => ({ slot: i });
-const qAxisAngle = (axis: V3, a: number): Q4 => {
-  const s = Math.sin(a / 2);
-  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(a / 2)];
-};
-const qMul = (a: Q4, b: Q4): Q4 => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-];
 
 /** Declaration order is FK order: every parent precedes its children. */
 export const BONES: Record<string, BoneDef> = {
@@ -61,6 +53,11 @@ export const BONES: Record<string, BoneDef> = {
   head: { geom: box(0.24, 0.235, 0.26), parent: 'neck', pivot: [0, 0.075, 0], offset: [0, 0.12, 0], color: slot(0) },
   eyeL: { geom: box(0.045, 0.055, 0.02), parent: 'head', pivot: [-0.055, 0.088, -0.135], offset: [0, 0, 0], color: 'eye' },
   eyeR: { geom: box(0.045, 0.055, 0.02), parent: 'head', pivot: [0.055, 0.088, -0.135], offset: [0, 0, 0], color: 'eye' },
+  // THE FACE, 2026-09-14: a dark maw on the front of the head and a slack
+  // jaw hanging below it, forward — the two boxes that turn a head with
+  // eyes into a zombie's head. Fixed colours, like the boots.
+  maw: { geom: box(0.11, 0.04, 0.02), parent: 'head', pivot: [0, 0.028, -0.135], offset: [0, 0, 0], color: 0x120606 },
+  jaw: { geom: box(0.17, 0.055, 0.15), parent: 'head', pivot: [0, 0.0, -0.045], offset: [0, -0.03, 0], color: slot(0) },
   shoulderL: { geom: box(0.15, 0.12, 0.15), parent: 'chest', pivot: [-0.22, 0.192, 0], offset: [0, 0.01, 0], color: slot(0) },
   shoulderR: { geom: box(0.15, 0.12, 0.15), parent: 'chest', pivot: [0.22, 0.192, 0], offset: [0, 0.01, 0], color: slot(0) },
   armL: { geom: box(0.11, 0.33, 0.12), parent: 'chest', pivot: [-0.22, 0.192, 0], offset: [0, -0.165, 0], color: slot(0) },

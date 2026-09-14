@@ -5,17 +5,27 @@
 // banding only quantises the key light; the hemisphere fill colours the shade
 // bands.
 //
-// Shade is LIFTED off black, and HOW FAR is the scene's to say (`shade` in
-// its row): 0.45 is the soft read the kit was drawn with, where shadows are
-// colour rather than absence; down near 0.25 the terminator hardens and the
-// place turns eerie. The band SHAPE is fixed and the floor slides under it,
-// so a scene changes the mood without redrawing the ramp.
+// Shade is LIFTED off black, and HOW FAR is the hour's to say (`shade` in
+// its sky frame): 0.45 is the soft read the kit was drawn with, where shadows
+// are colour rather than absence; down near 0.25 the terminator hardens and
+// the place turns eerie. The band SHAPE is fixed and the floor slides under
+// it, so the sky changes the mood without redrawing the ramp.
 //
 // One ramp texture, shared by every cel material in the game — the horde's
 // and the set's — so setting it once keeps bodies and street in the same
-// light. It is sixteen texels; rewriting it per scene costs nothing.
+// light. It is sixteen texels; rewriting it every frame costs nothing.
+//
+// LAMP LIGHT is the one thing added to three's toon. A real lamp is not a
+// GPU light here (see `set/light.ts`): what lands on a thing is a float per
+// instance, `lampLight`, which the patch below turns into emission — the
+// thing's own colour times the lamps' colour times that float. Emission and
+// not a brighter albedo, because a lamp has to light the SHADE side of a body
+// that walks under it, and albedo can only scale what the key already gave.
+// The float is written every frame for the horde and once for the props.
 
-import { DataTexture, LinearFilter, MeshToonMaterial, RedFormat } from 'three';
+import {
+  type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat,
+} from 'three';
 
 /** each band as a fraction of the way from the shade floor to full light */
 const BANDS = [
@@ -32,13 +42,63 @@ ramp.minFilter = LinearFilter;
 ramp.magFilter = LinearFilter;
 ramp.generateMipmaps = false;
 
-/** Slide the shade floor. Called once per scene; affects every cel material. */
+let shadeNow = -1;
+
+/** Slide the shade floor. Affects every cel material; a no-op if unchanged. */
 export function setCelShade(shade: number): void {
+  if (shade === shadeNow) return;
+  shadeNow = shade;
   for (let i = 0; i < BANDS.length; i++) data[i] = Math.round((shade + (1 - shade) * BANDS[i]) * 255);
   ramp.needsUpdate = true;
 }
 setCelShade(0.45);
 
+/** the lamps' colour on things, gain folded in — one uniform, every cel material */
+const LAMP_TINT = { value: new Color(0, 0, 0) };
+/** …and the rim: the sky's colour on every face edge-on to the camera */
+const RIM_COLOR = { value: new Color(0, 0, 0) };
+const RIM_POWER = { value: 3 };
+
+export function setLampTint(c: Color): void {
+  LAMP_TINT.value.copy(c);
+}
+
+export function setRim(c: Color, power: number): void {
+  RIM_COLOR.value.copy(c);
+  RIM_POWER.value = power;
+}
+
 export function makeCelMaterial(): MeshToonMaterial {
-  return new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
+  const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uLampTint = LAMP_TINT;
+    shader.uniforms.uRimColor = RIM_COLOR;
+    shader.uniforms.uRimPower = RIM_POWER;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nvarying float vLampLight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLampTint * vLampLight;')
+      // the rim: on a box it is the sides — the faces the camera sees
+      // edge-on — lit by the sky, and half-tinted by the thing's own colour
+      // so a dark coat gets a dark-blue edge and not a white one
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nfloat rim = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), uRimPower);\nreflectedLight.indirectDiffuse += uRimColor * rim * (0.4 + 0.6 * diffuseColor.rgb);');
+  };
+  return m;
+}
+
+/**
+ * The per-instance lamp float, on a geometry that is drawn instanced under
+ * a cel material. Every such geometry gets one — a mesh whose geometry
+ * lacked it would read GL's disabled-attribute default, which happens to be
+ * zero and happens to be right, but "happens to" is how the shadows went
+ * invisible once (see `shadow.ts`). Returns the attribute; write its
+ * `array` and flag `needsUpdate`.
+ */
+export function lampAttribute(geometry: BufferGeometry, count: number): InstancedBufferAttribute {
+  const a = new InstancedBufferAttribute(new Float32Array(count), 1);
+  a.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('lampLight', a);
+  return a;
 }

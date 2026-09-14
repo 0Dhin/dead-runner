@@ -12,22 +12,23 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CONFIG, type BallKind, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
-import { approach, lerp } from '../math.ts';
+import { approach, lerp, smoothstep } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { Puppets } from './puppet.ts';
-import { fadeByInstance, shadowSprite } from './shadow.ts';
-import { type Casters, type Shadow, createCasters, shadowAt } from './set/dress.ts';
+import { shadowMaterial, shadowSprite } from './shadow.ts';
+import { type SceneLight, type Shadow, shadowAt } from './set/light.ts';
 
 const R = CONFIG.render;
 /** one ring and one shadow per zombie slot — the sim's pool, not a guess */
 const POOL = CONFIG.pools.zombies;
 
 export interface View {
-  /** The board is set somewhere: light the horde for it (`Puppets.show`) and
-   *  take the lights it will throw its shadows by. Everything else here is
+  /** The board is set somewhere: stand the horde in it (`Puppets.show`) and
+   *  take the light it will be lit and throw its shadows by — the scenery's
+   *  own object, which it keeps current every frame. Everything else here is
    *  game furniture and looks the same in every scene. */
-  show(enc: EncounterDef, lights: Casters): void;
+  show(enc: EncounterDef, light: SceneLight): void;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -103,7 +104,7 @@ export function createView(stage: Stage): View {
   }
   const shadowGeo = new CircleGeometry(CONFIG.ball.r * 1.35, 18);
   shadowGeo.rotateX(-Math.PI / 2);
-  const shadows = pooled(shadowGeo, new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), N_BALLS);
+  const shadows = pooled(shadowGeo, shadowMaterial(null, null, 0.6), N_BALLS);
   const trail = pooled(
     glowQuad(),
     new MeshBasicMaterial({ map: glowSprite, transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending }),
@@ -140,12 +141,18 @@ export function createView(stage: Stage): View {
   // light is for, and out in the dark it still leaves a mark to stand on.
   const shadowGeoZ = new PlaneGeometry(2, 2);
   shadowGeoZ.rotateX(-Math.PI / 2);
-  const zShadowMat = new MeshBasicMaterial({ map: shadowSprite(), color: 0x000000, transparent: true, depthWrite: false, vertexColors: true });
-  fadeByInstance(shadowGeoZ, zShadowMat);
-  const zShadows = pooled(shadowGeoZ, zShadowMat, POOL);
+  const zShadows = pooled(shadowGeoZ, shadowMaterial(shadowSprite(), shadowGeoZ), POOL);
+  // …and what a body leaves when it goes down: a dark pool spreading from
+  // under it along the way it fell, one per corpse slot, which stays while
+  // the body does. Multiplied into the road like a shadow, so it darkens a
+  // lamp pool and a moonlit road alike; its own colour whatever the hour.
+  const bloodGeo = new PlaneGeometry(2, 2);
+  bloodGeo.rotateX(-Math.PI / 2);
+  const blood = pooled(bloodGeo, shadowMaterial(glowTexture(), null, 0.8, R.colors.blood), CONFIG.pools.corpses);
+  blood.renderOrder = LAYER.shadow;
   zShadows.renderOrder = LAYER.shadow;
   zShadows.name = 'bodyShadows';
-  const lights = createCasters();
+  let light!: SceneLight;
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // ── drops ─────────────────────────────────────────────────────────────
@@ -304,7 +311,7 @@ export function createView(stage: Stage): View {
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
       // its shadow: anchored at the feet, stretched away from the light
-      shadowAt(lights, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), CONFIG.zombies[z.type].height, cast);
+      shadowAt(light.casters, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), CONFIG.zombies[z.type].height, cast);
       const half = (cast.len + z.r) / 2;
       dummy.position.set(x + cast.dx * half, 0.008, zz - cast.dy * half);
       dummy.rotation.set(0, Math.atan2(cast.dy, cast.dx), 0);
@@ -321,9 +328,29 @@ export function createView(stage: Stage): View {
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     if (zShadows.instanceColor) zShadows.instanceColor.needsUpdate = true;
 
-    puppets.update(sim, alpha, dt);
+    puppets.update(sim, alpha, dt, light);
 
     // drops
+    // the blood: under each fallen body, spreading over its first second
+    let nb2 = 0;
+    for (const c of sim.corpses) {
+      if (!c.used) continue;
+      const age = (tick - c.tick) * sim.dt;
+      const spread = 0.45 + 0.55 * smoothstep(age / 1.4);
+      let dx = c.dx;
+      let dy = c.dy;
+      const dl = Math.hypot(dx, dy);
+      if (dl < 1e-4) { dx = 0; dy = -1; } else { dx /= dl; dy /= dl; }
+      dummy.position.set(wx(c.x + dx * 0.35 * spread), 0.0035, wz(c.y + dy * 0.35 * spread));
+      dummy.rotation.set(0, Math.atan2(dy, dx), 0);
+      dummy.scale.set(0.95 * spread, 1, 0.6 * spread);
+      dummy.updateMatrix();
+      blood.setMatrixAt(nb2, dummy.matrix);
+      nb2++;
+    }
+    blood.count = nb2;
+    blood.instanceMatrix.needsUpdate = true;
+
     let nd = 0;
     for (const d of sim.drops) {
       if (!d.alive) continue;
@@ -373,15 +400,9 @@ export function createView(stage: Stage): View {
   }
 
   return {
-    show(enc, scene) {
+    show(enc, l) {
       puppets.show(CONFIG.scenes[enc.scene]);
-      lights.kx = scene.kx;
-      lights.ky = scene.ky;
-      lights.kStretch = scene.kStretch;
-      lights.n = scene.n;
-      lights.x.set(scene.x);
-      lights.y.set(scene.y);
-      lights.h.set(scene.h);
+      light = l;
     },
     update, consume, reset,
   };

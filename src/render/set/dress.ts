@@ -19,9 +19,11 @@
 // Everything at x < −gutter stands on the pavement (pavementHeight); the
 // barricade stands on the road at height 0, flush to the lane's edge.
 
-import { CONFIG, type DressRule, type PropKind, type SceneDef } from '../../config.ts';
+import { CONFIG, type DressRule, type PropKind, type SceneDef, type Tilt } from '../../config.ts';
+import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { PROPS, extent } from './props.ts';
+import { PROPS, type PropDef, extent } from './props.ts';
+import { type Casters, type Lamp, type Shadow, aimKey, casters, createCasters, lampAt, shadowAt } from './light.ts';
 import type { V3 } from '../body.ts';
 
 const W = CONFIG.arena.w;
@@ -36,105 +38,14 @@ export const GLOW_BLINK = 1;
 export const GLOW_FLICKER = 2;
 export const GLOW_FIRE = 3;
 
-// ── shadows ──────────────────────────────────────────────────────────────
-// One model, two users: the dresser bakes the props' shadows once when a
-// board is dressed, and view.ts re-aims the horde's every frame. It lives
-// here because it is arithmetic and this file imports no three, which is what
-// lets `test/dress.test.ts` hold it to its bounds without a GPU.
-//
-// Every caster pulls on the shadow at once — the key by a fixed weight, each
-// lamp by how near it is — and the pulls are SUMMED rather than the strongest
-// picked. That is what stops a body midway between two lamps from snapping
-// its shadow from one side to the other; instead the two cancel, which is
-// both smooth and what actually happens. Walking into a pool of light
-// therefore turns a faint moonlit shadow into a hard one that swings round
-// the lamp, and that is most of the effect.
+// ── light ────────────────────────────────────────────────────────────────
+// The maths is `light.ts`; this file only asks it. Shadows are a SECOND PASS
+// after the rule loop, not stamped in `put` — a prop laid before the lamps
+// would otherwise be lit by a street that did not exist yet — and the props
+// that stand are kept (`Dressing.stand`) so the pass can be run again when
+// the key moves, which the hour does.
 
 const SH = CONFIG.set.shadow;
-
-/** The lights of a scene that throw one, in the form the maths wants. */
-export interface Casters {
-  /** the key's shadow direction (unit, sim space) and length per unit of height */
-  kx: number;
-  ky: number;
-  kStretch: number;
-  /** the lamps that were granted a real light: where they are and how high */
-  n: number;
-  x: Float32Array;
-  y: Float32Array;
-  h: Float32Array;
-}
-
-/** …and what one comes out as: a direction, a length and a darkness. */
-export interface Shadow {
-  dx: number;
-  dy: number;
-  len: number;
-  alpha: number;
-}
-
-export function createCasters(): Casters {
-  return { kx: 0, ky: 0, kStretch: 0, n: 0, x: new Float32Array(POOLS.lights), y: new Float32Array(POOLS.lights), h: new Float32Array(POOLS.lights) };
-}
-
-/** Read a dressed scene's shadow-throwing lights out of it. */
-export function casters(scene: SceneDef, d: Dressing, out: Casters): void {
-  const el = scene.key.elevation * Math.PI / 180;
-  const az = scene.key.azimuth * Math.PI / 180;
-  // the horizontal unit vector from the scene TOWARD the light; a shadow goes
-  // the other way
-  out.kx = -Math.sin(az);
-  out.ky = -Math.cos(az);
-  out.kStretch = 1 / Math.max(0.05, Math.tan(el));
-  out.n = 0;
-  for (let g = 0; g < d.gn; g++) {
-    if (d.glight[g] < 0) continue; // painted light casts nothing
-    out.x[out.n] = d.gx[g];
-    out.y[out.n] = d.gy[g];
-    out.h[out.n] = d.gh[g];
-    out.n++;
-  }
-}
-
-/**
- * The shadow a thing `height` tall standing at (x, y) throws. Allocation-free:
- * it writes into `out`, because the horde calls it for every body every frame.
- */
-export function shadowAt(c: Casters, x: number, y: number, height: number, out: Shadow): void {
-  // the key: a fixed direction and a fixed stretch, at a fixed weight
-  let wx = c.kx * SH.keyWeight;
-  let wy = c.ky * SH.keyWeight;
-  let len = c.kStretch * height * SH.keyWeight;
-  let total = SH.keyWeight;
-  for (let i = 0; i < c.n; i++) {
-    const ox = x - c.x[i];
-    const oy = y - c.y[i];
-    const d = Math.hypot(ox, oy);
-    if (d < 1e-4) continue; // directly under it: no direction to throw in
-    const w = (SH.lampFalloff * SH.lampFalloff) / (SH.lampFalloff * SH.lampFalloff + d * d);
-    wx += (ox / d) * w;
-    wy += (oy / d) * w;
-    // a lamp above the caster's head throws it d·H/(lampHeight − H); one at
-    // or below head height would throw it to infinity, so the drop is floored
-    len += (d * height) / Math.max(0.5, c.h[i] - height) * w;
-    total += w;
-  }
-  const m = Math.hypot(wx, wy);
-  if (m < 1e-4) {
-    // every pull cancelled — the thing is between lights, so it keeps a mark
-    // under it and no direction worth speaking of
-    out.dx = 0;
-    out.dy = -1;
-    out.len = SH.minLength;
-  } else {
-    out.dx = wx / m;
-    out.dy = wy / m;
-    // the cancellation shortens it too: `m / total` is how much the pulls
-    // agreed, so a thing lit from both sides throws a stub, not a spear
-    out.len = Math.min(SH.maxLength, Math.max(SH.minLength, (len / total) * (m / total)));
-  }
-  out.alpha = SH.opacity * Math.min(1, total);
-}
 
 /** Everything a scene swap writes into the meshes. Positions are sim x /
  *  height / sim y; `scenery.ts` does the one conversion to world. */
@@ -148,9 +59,22 @@ export interface Dressing {
   sx: Float32Array;
   sy: Float32Array;
   sz: Float32Array;
-  yaw: Float32Array;
+  /** each box's orientation — a yaw, and since 2026-09-14 a tilt (a leaning
+   *  post, a bin on its side), as a quaternion three can take as it is */
+  qx: Float32Array;
+  qy: Float32Array;
+  qz: Float32Array;
+  qw: Float32Array;
+  /** on the wind (see `PropBox.flap`): the swing, and a phase of its own
+   *  so no two pieces move together */
+  flap: Float32Array;
+  phase: Float32Array;
   color: Uint32Array;
   lit: Uint8Array;
+  /** the lamp light on each box, by group (see `light.ts`): sampled once,
+   *  because neither the box nor the lamp ever moves */
+  lampS: Float32Array;
+  lampF: Float32Array;
   /** soft dark ground marks — the cast shadow under everything that stands,
    *  and the stains: centre, height, half-sizes, angle, and darkness */
   dn: number;
@@ -161,8 +85,8 @@ export interface Dressing {
   dsz: Float32Array;
   dangle: Float32Array;
   da: Float32Array;
-  /** light: where the source is, where its pool lands, its mode, and which of
-   *  the few real lights it was granted (−1: none, a pool only) */
+  /** light: where the source is, where its pool lands, its mode, and which
+   *  real-lamp slot it was granted (−1: none — painted, a pool sprite only) */
   gn: number;
   gx: Float32Array;
   gy: Float32Array;
@@ -170,6 +94,10 @@ export interface Dressing {
   gpx: Float32Array;
   gpy: Float32Array;
   gr: Float32Array;
+  /** …how much longer its pool is along the lane than across, and the
+   *  lane's direction as the lamp's yaw */
+  gstretch: Float32Array;
+  gyaw: Float32Array;
   /** …and how far the halo at the source reaches (0: none) */
   ghalo: Float32Array;
   gcolor: Uint32Array;
@@ -181,54 +109,55 @@ export interface Dressing {
   glensColor: Uint32Array;
   /** seeds the set's own moving parts (litter, haze), so they start the same too */
   fxSeed: number;
+  /** everything that stands and so throws: where, how high, and its
+   *  footprint — kept so `throwShadows` can run again for a new key. The
+   *  shadows are the first `stand.n` decals, in this order. */
+  stand: { n: number; x: Float32Array; y: Float32Array; h: Float32Array; top: Float32Array; ex: Float32Array; ey: Float32Array };
 }
+
+/** how many standing things a board keeps shadows for; the scatter past
+ *  this simply throws none */
+const STAND_CAP = 128;
 
 export function createDressing(): Dressing {
   const nb = POOLS.props + POOLS.lit;
   const f = (n: number): Float32Array => new Float32Array(n);
   return {
     n: 0, nLit: 0,
-    x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), yaw: f(nb),
-    color: new Uint32Array(nb), lit: new Uint8Array(nb),
+    x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
+    color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
-    gr: f(POOLS.practicals), ghalo: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
+    gr: f(POOLS.practicals), gstretch: f(POOLS.practicals), gyaw: f(POOLS.practicals), ghalo: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
     glens: new Int16Array(POOLS.practicals), glensColor: new Uint32Array(POOLS.practicals),
     fxSeed: 0,
+    stand: { n: 0, x: f(STAND_CAP), y: f(STAND_CAP), h: f(STAND_CAP), top: f(STAND_CAP), ex: f(STAND_CAP), ey: f(STAND_CAP) },
   };
 }
 
 // ── footprints, so the scatter and line rules keep things apart ──────────
 // Only things that STAND take one: a marking on the road is not in anyone's
 // way, and the kerb (`noFoot`) is everywhere and is what furniture stands on.
+// A foot is a RECTANGLE (the prop's turned extent), not a disc: a car is
+// four times longer than it is wide, and a disc round it fenced off half a
+// pavement — no car ever found room to park until 2026-09-14.
 const FOOT_CAP = 256;
-const feet = { n: 0, x: new Float32Array(FOOT_CAP), y: new Float32Array(FOOT_CAP), r: new Float32Array(FOOT_CAP) };
+const feet = { n: 0, x: new Float32Array(FOOT_CAP), y: new Float32Array(FOOT_CAP), ex: new Float32Array(FOOT_CAP), ey: new Float32Array(FOOT_CAP) };
 
-function addFoot(x: number, y: number, r: number): void {
+function addFoot(x: number, y: number, ex: number, ey: number): void {
   if (feet.n >= FOOT_CAP) return; // past this many, the scatter simply gets less careful
   feet.x[feet.n] = x;
   feet.y[feet.n] = y;
-  feet.r[feet.n] = r;
+  feet.ex[feet.n] = ex;
+  feet.ey[feet.n] = ey;
   feet.n++;
 }
 
-/** a disc against the placed feet — the scatter rule's test */
-function discBlocked(x: number, y: number, r: number): boolean {
-  for (let i = 0; i < feet.n; i++) {
-    const d = feet.r[i] + r;
-    const dx = feet.x[i] - x;
-    const dy = feet.y[i] - y;
-    if (dx * dx + dy * dy < d * d) return true;
-  }
-  return false;
-}
-
-/** …and a rectangle, which is what the line rule lays */
+/** a rectangle against the placed feet, with a hand's clearance — the test
+ *  both the scatter and the line rule make */
 function rectBlocked(x0: number, x1: number, y0: number, y1: number): boolean {
   for (let i = 0; i < feet.n; i++) {
-    const dx = Math.max(x0, Math.min(x1, feet.x[i])) - feet.x[i];
-    const dy = Math.max(y0, Math.min(y1, feet.y[i])) - feet.y[i];
-    if (dx * dx + dy * dy < feet.r[i] * feet.r[i]) return true;
+    if (x0 < feet.x[i] + feet.ex[i] + 0.1 && x1 > feet.x[i] - feet.ex[i] - 0.1 && y0 < feet.y[i] + feet.ey[i] + 0.1 && y1 > feet.y[i] - feet.ey[i] - 0.1) return true;
   }
   return false;
 }
@@ -236,14 +165,8 @@ function rectBlocked(x0: number, x1: number, y0: number, y1: number): boolean {
 let lightsUsed = 0;
 let sceneName = '';
 
-/** what has been stood up so far, waiting for the lights to be counted */
-const STAND_CAP = 128;
-const stand = {
-  n: 0,
-  x: new Float32Array(STAND_CAP), y: new Float32Array(STAND_CAP), h: new Float32Array(STAND_CAP),
-  top: new Float32Array(STAND_CAP), ex: new Float32Array(STAND_CAP), ey: new Float32Array(STAND_CAP),
-};
 const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
+const lamp: Lamp = { steady: 0, flicker: 0 };
 const cast: Casters = createCasters();
 
 const lift = (c: number, k: number): number => {
@@ -255,20 +178,81 @@ const lift = (c: number, k: number): number => {
 
 const pick = <T>(list: readonly T[], r: Prng): T => list[Math.floor(r.next() * list.length)];
 
+/** a rule's tilt: what it says, plus a random lean along the lane */
+const tiltOf = (rule: Tilt, r: Prng): [number, number] => [(rule.pitch ?? 0) + (rule.lean ? r.range(-rule.lean, rule.lean) : 0), rule.roll ?? 0];
+
 /** a rule's stretch of lane: what it says, or the whole set */
 const span = (rule: { from?: number; to?: number }): [number, number] => [rule.from ?? NEAR, rule.to ?? FAR];
 
 const onPavement = (scene: SceneDef, x: number): boolean => x < -scene.ground.gutter || x > W + scene.ground.gutter;
 
-/** the extent of a prop on the ground once it is turned by `yaw` */
-function turned(kind: PropKind, yaw: number, ground: boolean): { ex: number; ey: number } {
-  const e = extent(kind, ground);
-  const c = Math.abs(Math.cos(yaw));
-  const s = Math.abs(Math.sin(yaw));
-  return { ex: e.hx * c + e.hz * s, ey: e.hx * s + e.hz * c };
+// ── a posed prop's bounds ────────────────────────────────────────────────
+// The corners of every box, turned by the prop's orientation, boxed. Half-
+// extents are about the prop's ORIGIN (what the scatter and line rules keep
+// apart), heights are absolute (what a tilted thing is dropped by, and how
+// tall it stands for its shadow). `ground` counts only boxes near the
+// ground, so a lamp's footprint is its plinth and not its arm.
+
+const X_AXIS = [1, 0, 0] as const;
+const Y_AXIS = [0, 1, 0] as const;
+const Z_AXIS = [0, 0, 1] as const;
+/** no yaw, no tilt: the fronts stand square to the lane */
+const UPRIGHT: Quat = [0, 0, 0, 1];
+const v3: [number, number, number] = [0, 0, 0];
+const bounds = { ex: 0, ey: 0, minY: 0, maxY: 0 };
+
+function propBounds(def: PropDef, q: Quat, ground: boolean): typeof bounds {
+  let ex = 0;
+  let ey = 0;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const b of def.boxes) {
+    if (ground && b.at[1] - b.size[1] / 2 > 0.6) continue;
+    const bq = b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q;
+    qRotate(q, b.at[0], b.at[1], b.at[2], v3);
+    const cx = v3[0];
+    const cy = v3[1];
+    const cz = v3[2];
+    for (let k = 0; k < 8; k++) {
+      qRotate(bq, (k & 1 ? 0.5 : -0.5) * b.size[0], (k & 2 ? 0.5 : -0.5) * b.size[1], (k & 4 ? 0.5 : -0.5) * b.size[2], v3);
+      ex = Math.max(ex, Math.abs(cx + v3[0]));
+      ey = Math.max(ey, Math.abs(cz + v3[2]));
+      minY = Math.min(minY, cy + v3[1]);
+      maxY = Math.max(maxY, cy + v3[1]);
+    }
+  }
+  bounds.ex = ex;
+  bounds.ey = ey;
+  bounds.minY = minY;
+  bounds.maxY = maxY;
+  return bounds;
 }
 
-function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, yaw: number, color: number, lit: boolean): void {
+/** a prop's orientation from its yaw and tilt */
+function pose(yaw: number, pitch: number, roll: number): Quat {
+  const q = qAxisAngle(Y_AXIS, yaw);
+  return pitch || roll ? qMul(q, qMul(qAxisAngle(X_AXIS, pitch), qAxisAngle(Z_AXIS, roll))) : q;
+}
+
+/** One dressed box's footprint and height, for the tests that hold the set
+ *  to the lane: half-extents about the box's centre, and its top and bottom. */
+export function boxBounds(d: Dressing, i: number): { ex: number; ey: number; top: number; bottom: number } {
+  const q: Quat = [d.qx[i], d.qy[i], d.qz[i], d.qw[i]];
+  let ex = 0;
+  let ey = 0;
+  let top = -Infinity;
+  let bottom = Infinity;
+  for (let k = 0; k < 8; k++) {
+    qRotate(q, (k & 1 ? 0.5 : -0.5) * d.sx[i], (k & 2 ? 0.5 : -0.5) * d.sy[i], (k & 4 ? 0.5 : -0.5) * d.sz[i], v3);
+    ex = Math.max(ex, Math.abs(v3[0]));
+    ey = Math.max(ey, Math.abs(v3[2]));
+    top = Math.max(top, d.h[i] + v3[1]);
+    bottom = Math.min(bottom, d.h[i] + v3[1]);
+  }
+  return { ex, ey, top, bottom };
+}
+
+function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean): void {
   if (lit) {
     if (out.nLit >= POOLS.lit) throw new Error(`scene '${sceneName}' needs more than ${POOLS.lit} lit boxes (pools.lit)`);
     out.nLit++;
@@ -282,7 +266,11 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, yaw: 
   out.sx[i] = size[0];
   out.sy[i] = size[1];
   out.sz[i] = size[2];
-  out.yaw[i] = yaw;
+  out.qx[i] = q[0];
+  out.qy[i] = q[1];
+  out.qz[i] = q[2];
+  out.qw[i] = q[3];
+  out.flap[i] = 0;
   out.color[i] = color;
   out.lit[i] = lit ? 1 : 0;
 }
@@ -291,8 +279,8 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, yaw: 
  *  place a glow enters a dressing, so a prop's and the backlight's are the
  *  same kind of thing downstream. */
 function pushGlow(
-  out: Dressing, x: number, y: number, h: number, px: number, py: number,
-  radius: number, halo: number, color: number, mode: number, light: boolean, lens: number, lensColor: number,
+  out: Dressing, x: number, y: number, h: number, px: number, py: number, yaw: number,
+  radius: number, stretch: number, halo: number, color: number, mode: number, light: boolean, lens: number, lensColor: number,
 ): void {
   if (out.gn >= POOLS.practicals) throw new Error(`scene '${sceneName}' needs more than ${POOLS.practicals} light pools (pools.practicals)`);
   const i = out.gn++;
@@ -302,6 +290,8 @@ function pushGlow(
   out.gpx[i] = px;
   out.gpy[i] = py;
   out.gr[i] = radius;
+  out.gstretch[i] = stretch;
+  out.gyaw[i] = yaw;
   out.ghalo[i] = halo;
   out.gcolor[i] = color;
   out.gmode[i] = mode;
@@ -328,48 +318,82 @@ function pushDecal(out: Dressing, x: number, y: number, h: number, sx: number, s
  * the angle is just the direction's — sim +y is world −z, which the renderer
  * undoes once when it writes the matrix.
  */
-export function layShadow(out: Dressing, x: number, y: number, h: number, ex: number, ey: number, sh: Shadow): void {
+function layShadow(out: Dressing, k: number, x: number, y: number, h: number, ex: number, ey: number, sh: Shadow): void {
   const half = (sh.len + Math.hypot(ex, ey)) / 2;
-  pushDecal(out, x + sh.dx * (half - 0.05), y + sh.dy * (half - 0.05), h,
-    half + SH.spread, Math.max(ex, ey) + SH.spread, Math.atan2(sh.dy, sh.dx), sh.alpha);
+  out.dx[k] = x + sh.dx * (half - 0.05);
+  out.dy[k] = y + sh.dy * (half - 0.05);
+  out.dh[k] = h;
+  out.dsx[k] = half + SH.spread;
+  out.dsz[k] = Math.max(ex, ey) + SH.spread;
+  out.dangle[k] = Math.atan2(sh.dy, sh.dx);
+  out.da[k] = sh.alpha;
 }
 
 /**
- * Stand one prop at (x, y) with a yaw. Boxes rotate about the prop's origin
- * with three's own Y-rotation convention (x' = x·c + z·s, z' = −x·s + z·c),
- * so the set can hand the same yaw straight to an instance. Prop +z is world
- * +z is sim −y, hence the sign on y.
+ * Throw the shadow of everything standing, for a key at this elevation and
+ * azimuth. The dresser runs it once with the night key so a dressing is
+ * whole on its own; the scenery runs it again whenever the hour has moved
+ * the key far enough to matter (`shadow.rethrow`). The lamps are read out
+ * of the dressing each time rather than kept, so two boards dressed in
+ * turn cannot lend each other their lights.
+ */
+export function throwShadows(d: Dressing, elevation: number, azimuth: number): void {
+  casters(d, GLOW_FLICKER, cast);
+  aimKey(elevation, azimuth, cast);
+  const st = d.stand;
+  for (let i = 0; i < st.n; i++) {
+    shadowAt(cast, st.x[i], st.y[i], st.top[i], scratch);
+    layShadow(d, i, st.x[i], st.y[i], st.h[i] + 0.003, st.ex[i], st.ey[i], scratch);
+  }
+}
+
+/**
+ * Stand one prop at (x, y) with a yaw, and perhaps a tilt. Boxes rotate
+ * about the prop's origin with three's own conventions, so the set can hand
+ * the same quaternion straight to an instance. Prop +z is world +z is sim
+ * −y, hence the sign on y. A TILTED thing is dropped until its lowest
+ * corner touches the ground, so a bin on its side lies on the pavement and
+ * a leaning post keeps its plinth down.
  *
- * Everything that stands is remembered so `dress` can throw its shadow once
- * every light in the scene is placed — which is why it is a second pass and
- * not done here: a prop laid before the lamps would otherwise be lit by a
- * street that did not exist yet.
+ * Everything that stands is remembered so `throwShadows` can throw its
+ * shadow once every light in the scene is placed — which is why that is a
+ * second pass and not done here: a prop laid before the lamps would
+ * otherwise be lit by a street that did not exist yet.
  */
 function put(
   scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, x: number, y: number, yaw: number,
-  paint = -1, light = false, flicker = false, hOverride = -1, foot = true,
+  paint = -1, light = false, flicker = false, hOverride = -1, foot = true, pitch = 0, roll = 0,
 ): void {
   const def = PROPS[kind];
-  const h = hOverride >= 0 ? hOverride : onPavement(scene, x) ? scene.ground.pavementHeight : 0;
   if (paint < 0) paint = def.paints ? pick(def.paints, r) : 0x808080;
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
+  const q = pose(yaw, pitch, roll);
+  const all = propBounds(def, q, false);
+  const lift = pitch || roll ? -Math.min(0, all.minY) : 0;
+  const top = all.maxY + lift;
+  const h = (hOverride >= 0 ? hOverride : onPavement(scene, x) ? scene.ground.pavementHeight : 0) + lift;
   const litBefore = out.nLit;
   let lensColor = 0;
-  let top = 0;
   for (const b of def.boxes) {
     const lit = typeof b.color === 'object';
     const color = typeof b.color === 'number' ? b.color : b.color === 'paint' ? paint : b.color.lit;
     if (lit && out.nLit === litBefore) lensColor = color;
-    pushBox(out, x + b.at[0] * c + b.at[2] * s, h + b.at[1], y + b.at[0] * s - b.at[2] * c, b.size, yaw + (b.yaw ?? 0), color, lit);
-    top = Math.max(top, b.at[1] + b.size[1] / 2);
+    qRotate(q, b.at[0], b.at[1], b.at[2], v3);
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], b.size, b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q, color, lit);
+    if (b.flap) {
+      out.flap[out.n - 1] = b.flap;
+      out.phase[out.n - 1] = r.next() * TAU;
+    }
   }
   if (def.glow) {
     const g = def.glow;
+    qRotate(q, g.at[0], g.at[1], g.at[2], v3);
+    const gx = x + v3[0];
+    const gh = h + v3[1];
+    const gy = y - v3[2];
+    qRotate(q, g.pool[0], g.pool[1], g.pool[2], v3);
     pushGlow(
-      out, x + g.at[0] * c + g.at[2] * s, y + g.at[0] * s - g.at[2] * c, h + g.at[1],
-      x + g.pool[0] * c + g.pool[2] * s, y + g.pool[0] * s - g.pool[2] * c,
-      g.poolRadius, g.haloRadius, g.color,
+      out, gx, gy, gh, x + v3[0], y - v3[2], yaw,
+      g.poolRadius, g.poolStretch ?? 1, g.haloRadius, g.color,
       flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
       light, out.nLit > litBefore ? litBefore : -1, lensColor,
     );
@@ -377,16 +401,17 @@ function put(
   // a marking has no footprint and casts no shadow; nor does a roof prop,
   // which is not on the ground the camera can see under
   if (hOverride >= 0 || def.noFoot || def.flat) return;
-  const { ex, ey } = turned(kind, yaw, true);
-  if (foot) addFoot(x, y, Math.hypot(ex, ey));
-  if (stand.n < STAND_CAP) {
-    stand.x[stand.n] = x;
-    stand.y[stand.n] = y;
-    stand.h[stand.n] = h;
-    stand.top[stand.n] = top;
-    stand.ex[stand.n] = ex;
-    stand.ey[stand.n] = ey;
-    stand.n++;
+  const { ex, ey } = propBounds(def, q, true);
+  if (foot) addFoot(x, y, ex, ey);
+  const st = out.stand;
+  if (st.n < STAND_CAP) {
+    st.x[st.n] = x;
+    st.y[st.n] = y;
+    st.h[st.n] = h - lift;
+    st.top[st.n] = top;
+    st.ex[st.n] = ex;
+    st.ey[st.n] = ey;
+    st.n++;
   }
 }
 
@@ -418,38 +443,83 @@ function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: '
       }
       const len = PROPS[kind].span as number;
       if (y + len > to + 0.6) break;
-      const flip = PROPS[kind].along && r.next() < 0.5;
-      put(scene, out, r, kind, right ? W + e.hx : -e.hx, y + len / 2, (right ? Math.PI : 0) + (flip ? Math.PI : 0),
+      const def = PROPS[kind];
+      const flip = def.along && !def.flee && r.next() < 0.5;
+      put(scene, out, r, kind, right ? W + e.hx : -e.hx, y + len / 2, def.flee ? 0 : (right ? Math.PI : 0) + (flip ? Math.PI : 0),
         -1, false, false, -1, 2 * e.hx > scene.ground.gutter);
       y += len + r.range(rule.gap[0], rule.gap[1]);
     }
   }
 }
 
+/** where a loose thing lands: parked things line up with the lane and
+ *  what fled points out of it; dropped things lie any way, and some of
+ *  them on their side */
+function loosePose(def: PropDef, r: Prng): { yaw: number; roll: number } {
+  const yaw = def.along ? (def.flee || r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.5 : r.next() * TAU;
+  const roll = def.topple && r.next() < def.topple ? (r.next() < 0.5 ? -1 : 1) * Math.PI / 2 : 0;
+  return { yaw, roll };
+}
+
+/** try to stand `kind` on a pavement band, `attempts` times; true if it stood */
+function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band: [number, number], from: number, to: number, paint: number, attempts: number): { x: number; y: number; yaw: number } | null {
+  const G = scene.ground;
+  const def = PROPS[kind];
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const { yaw, roll } = loosePose(def, r);
+    const { ex, ey } = propBounds(def, pose(yaw, 0, roll), true);
+    // the prop's own reach back toward the kerb is the floor on the band,
+    // the building fronts the ceiling
+    const lo = Math.max(band[0], ex + 0.05);
+    const hi = Math.min(band[1], G.pavementWidth - ex);
+    if (hi <= lo) return null;
+    const d = G.gutter + r.range(lo, hi);
+    const x = r.next() < 0.5 ? -d : W + d;
+    const y = r.range(from + ey, to - ey);
+    if (rectBlocked(x - ex, x + ex, y - ey, y + ey)) continue;
+    put(scene, out, r, kind, x, y, yaw, paint, false, false, -1, true, 0, roll);
+    return { x, y, yaw };
+  }
+  return null;
+}
+
 /** Furniture on the pavement bands either side: `band` is distance out from
  *  the pavement's inner edge, and a piece is rejected where it would stand
  *  through something already placed. */
 function scatter(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'scatter' }>, r: Prng): void {
-  const G = scene.ground;
   const [from, to] = span(rule);
   for (let k = 0; k < rule.count; k++) {
     const kind = pick(rule.kinds, r);
     const paint = rule.paints ? pick(rule.paints, r) : -1;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      // parked things line up with the lane; dropped things lie any way
-      const yaw = PROPS[kind].along ? (r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.5 : r.next() * TAU;
-      const { ex, ey } = turned(kind, yaw, true);
-      // the prop's own reach back toward the kerb is the floor on the band,
-      // the building fronts the ceiling
-      const lo = Math.max(rule.band[0], ex + 0.05);
-      const hi = Math.min(rule.band[1], G.pavementWidth - ex);
-      if (hi <= lo) break;
-      const d = G.gutter + r.range(lo, hi);
-      const x = r.next() < 0.5 ? -d : W + d;
-      const y = r.range(from + ey, to - ey);
-      if (discBlocked(x, y, Math.hypot(ex, ey))) continue;
-      put(scene, out, r, kind, x, y, yaw, paint);
-      break;
+    tryStand(scene, out, r, kind, rule.band, from, to, paint, 20);
+  }
+}
+
+/** An anchor placed like a scatter, then its satellites at offsets in the
+ *  anchor's own frame, jittered, each only if there is room and it is on
+ *  the pavement. A satellite that does not fit is simply not there. */
+function cluster(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'cluster' }>, r: Prng): void {
+  const G = scene.ground;
+  const [from, to] = span(rule);
+  for (let k = 0; k < rule.count; k++) {
+    const at = tryStand(scene, out, r, rule.anchor, rule.band, from, to, -1, 20);
+    if (!at) continue;
+    const c = Math.cos(at.yaw);
+    const sn = Math.sin(at.yaw);
+    for (const sat of rule.around) {
+      if (sat.chance !== undefined && r.next() >= sat.chance) continue;
+      const def = PROPS[sat.kind];
+      const ox = sat.at[0] + r.range(-0.15, 0.15);
+      const oz = sat.at[1] + r.range(-0.15, 0.15);
+      const x = at.x + ox * c + oz * sn;
+      const y = at.y + ox * sn - oz * c;
+      const { roll } = loosePose(def, r);
+      const yaw = at.yaw + (sat.yaw ?? 0) + r.range(-0.35, 0.35);
+      const { ex, ey } = propBounds(def, pose(yaw, 0, roll), true);
+      const outFrom = Math.abs(x < W / 2 ? -x : x - W) - G.gutter;
+      if (outFrom - ex < 0.05 || outFrom + ex > G.pavementWidth) continue;
+      if (rectBlocked(x - ex, x + ex, y - ey, y + ey)) continue;
+      put(scene, out, r, sat.kind, x, y, yaw, -1, false, false, -1, true, 0, roll);
     }
   }
 }
@@ -473,8 +543,11 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
       if (to - (y + w) < rule.width[0]) w = to - y; // the last one runs to the end
       const hgt = r.range(rule.height[0], rule.height[1]);
       const paint = pick(rule.paints, r);
-      pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], 0, paint, false);
-      pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], 0, lift(paint, 0.12), false);
+      pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false);
+      // the parapet, and inside it the roof's own surface — tar and gravel,
+      // not the wall's paint
+      pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], UPRIGHT, lift(paint, 0.12), false);
+      pushBox(out, cx, hgt + 0.03, y + w / 2, [rule.depth - 0.4, 0.06, w - 0.4], UPRIGHT, pick(rule.roofPaints, r), false);
       const x0 = right ? front + 0.7 : front - 0.7;
       const step = right ? 1.15 : -1.15;
       for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
@@ -483,11 +556,20 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
           const wx = x0 + col * step;
           if (Math.abs(wx - front) > rule.depth - 0.6) break;
           const lit = r.next() < rule.litChance;
-          pushBox(out, wx, row, y - 0.03, [0.55, 0.75, 0.05], 0, lit ? 0x8a5a24 : 0x0e1216, lit);
+          pushBox(out, wx, row, y - 0.03, [0.55, 0.75, 0.05], UPRIGHT, lit ? 0x8a5a24 : 0x0e1216, lit);
         }
       }
-      if (w > 2.4 && r.next() < 0.4) {
-        put(scene, out, r, 'rooftop', cx + r.range(-rule.depth / 2 + 1.2, rule.depth / 2 - 1.2), y + r.range(1, w - 1), r.next() * TAU, -1, false, false, hgt);
+      // the clutter: so many pieces per square unit of roof, kept off the
+      // parapet and off each other by a short list of what is already up
+      const pieces = Math.round(w * rule.depth * rule.roofDensity * r.range(0.6, 1.4));
+      const up: [number, number][] = [];
+      for (let k = 0; k < pieces; k++) {
+        const kind = pick(rule.roof, r);
+        const px = cx + r.range(-rule.depth / 2 + 1.2, rule.depth / 2 - 1.2);
+        const py = y + r.range(1.1, w - 1.1);
+        if (up.some(([ux, uy]) => Math.hypot(ux - px, uy - py) < 1.9)) continue;
+        up.push([px, py]);
+        put(scene, out, r, kind, px, py, r.next() < 0.7 ? Math.round(r.next() * 4) * (Math.PI / 2) : r.next() * TAU, -1, false, false, hgt + 0.06);
       }
       prevH = hgt;
       y += w;
@@ -495,10 +577,17 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
   }
 }
 
-/** dark blotches, most of them in the lane where the traffic was */
+/** dark blotches, most of them in the lane where the traffic was — and the
+ *  traffic's own tracks: four faint worn lines down the lane, a wheel's
+ *  width either side of each half's centre, the way a road actually wears */
 function stains(scene: SceneDef, out: Dressing, r: Prng): void {
-  const { count, size, opacity } = scene.stains;
+  const { count, size, opacity, tracks } = scene.stains;
   const G = scene.ground;
+  if (tracks > 0) {
+    for (const x of [W * 0.25 - 0.8, W * 0.25 + 0.8, W * 0.75 - 0.8, W * 0.75 + 0.8]) {
+      pushDecal(out, x, (NEAR + FAR) / 2, 0.003, (FAR - NEAR) / 2 + 2, 0.42, Math.PI / 2, tracks);
+    }
+  }
   for (let i = 0; i < count; i++) {
     const inLane = r.next() < 0.6;
     const out0 = G.gutter + 0.4;
@@ -514,14 +603,14 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   // tidiness, not necessity: it is a different generator either way
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
   out.n = out.nLit = out.dn = out.gn = 0;
+  out.stand.n = 0;
   feet.n = 0;
-  stand.n = 0;
   lightsUsed = 0;
   sceneName = scene.name;
   for (const rule of scene.dress) {
     switch (rule.rule) {
       case 'place':
-        put(scene, out, r, rule.kind, rule.x, rule.y, rule.yaw ?? 0, rule.paint ?? -1, !!rule.light, !!rule.flicker);
+        put(scene, out, r, rule.kind, rule.x, rule.y, rule.yaw ?? 0, rule.paint ?? -1, !!rule.light, !!rule.flicker, -1, true, ...tiltOf(rule, r));
         break;
       case 'repeat': {
         const [from, to] = span(rule);
@@ -529,10 +618,13 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
         for (let y = from; y <= to + 1e-6; y += rule.every, i++) {
           const right = !!rule.mirror && (i & 1) === 1;
           put(scene, out, r, rule.kind, right ? W - rule.x : rule.x, y, (rule.yaw ?? 0) + (right ? Math.PI : 0), -1,
-            rule.lights?.includes(i) ?? false, rule.flicker?.includes(i) ?? false);
+            rule.lights?.includes(i) ?? false, rule.flicker?.includes(i) ?? false, -1, true, ...tiltOf(rule, r));
         }
         break;
       }
+      case 'cluster':
+        cluster(scene, out, rule, r);
+        break;
       case 'line':
         line(scene, out, rule, r);
         break;
@@ -551,16 +643,23 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   // there at black, so what it buys is the silhouette, not the lighting, and
   // the lamp at the top of the corridor is the warm source that close.
   const b = scene.backlight;
-  if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.y, b.radius, b.halo, b.color, GLOW_FIRE, false, -1, 0);
+  if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.y, 0, b.radius, 1, b.halo, b.color, GLOW_FIRE, false, -1, 0);
 
-  // Now that every lamp is up, throw the shadow of everything standing. The
-  // props never move and neither do the lamps, so this is the whole cost of
-  // them: computed once a board, drawn as decals thereafter.
-  casters(scene, out, cast);
-  for (let i = 0; i < stand.n; i++) {
-    shadowAt(cast, stand.x[i], stand.y[i], stand.top[i], scratch);
-    layShadow(out, stand.x[i], stand.y[i], stand.h[i] + 0.003, stand.ex[i], stand.ey[i], scratch);
+  // Now that every lamp is up: the shadow of everything standing takes the
+  // first `stand.n` decal slots — reserved here, thrown below and again
+  // whenever the key moves — and every box learns how much lamp light it
+  // stands in. The props never move and neither do the lamps, so the lamp
+  // light is the whole cost of them: sampled once a board, a float per box
+  // thereafter.
+  out.dn = out.stand.n;
+  casters(out, GLOW_FLICKER, cast);
+  for (let i = 0; i < out.n; i++) {
+    lampAt(cast, out.x[i], out.y[i], lamp);
+    out.lampS[i] = lamp.steady;
+    out.lampF[i] = lamp.flicker;
   }
   stains(scene, out, r);
   out.fxSeed = (r.next() * 4294967296) >>> 0;
+  const night = CONFIG.sky.frames[0].key;
+  throwShadows(out, night.elevation, night.azimuth);
 }

@@ -16,13 +16,17 @@ import { createHud } from './app/hud.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
+import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
 
 installErrorTraps();
 
 const params = new URLSearchParams(location.search);
-const startEncounter = Math.min(CONFIG.run.encounters.length - 1, Math.max(0, Number(params.get('enc') ?? 0) || 0));
+let startEncounter = Math.min(CONFIG.run.encounters.length - 1, Math.max(0, Number(params.get('enc') ?? 0) || 0));
 const seedParam = params.get('seed');
+/** `?hour=6.5` opens every board at that hour instead of its own, so a place
+ *  can be looked at in any light without editing the table */
+const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
 let auto = params.has('auto');
 // `?hold=1` boots with the frame loop's clock already frozen, so a harness can
 // take control before a single tick has run. Without it `__dead.hold(true)`
@@ -63,6 +67,7 @@ function freshSeed(): number {
  *  in — and name it if we have arrived somewhere new */
 function setScene(): void {
   view.show(sim.encounter, scenery.show(sim.encounter));
+  if (Number.isFinite(hourParam)) scenery.clock(hourParam);
   if (sim.encounter.scene !== announced) {
     announced = sim.encounter.scene;
     hud.place(CONFIG.scenes[announced].name);
@@ -167,6 +172,17 @@ function frame(now: number): void {
 
 stage.renderer.setAnimationLoop(frame);
 
+// ── the dev keys: any board, any hour. Compiled out of a deploy build. ──
+if (import.meta.env.DEV) {
+  const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  const said = (): void => hud.toast(`${startEncounter + 1}/${CONFIG.run.encounters.length} · ${sim.encounter.name} · ${hhmm(scenery.hour())}`);
+  installDev({
+    board: () => startEncounter,
+    open(i) { startEncounter = i; newRun(); said(); },
+    wind(hours) { scenery.clock(scenery.hour() + hours); said(); },
+  });
+}
+
 // ── start ───────────────────────────────────────────────────────────────
 // the title sits over the first board's street, so it is dressed before Play
 view.show(sim.encounter, scenery.show(sim.encounter));
@@ -197,6 +213,8 @@ interface DeadDebug {
   camera: THREE.Camera;
   fx: typeof fx;
   view: typeof view;
+  /** set the sky's clock, 0..24 — a still at a chosen hour */
+  clock(hour: number): void;
 }
 window.__dead = {
   get sim() { return sim; },
@@ -235,4 +253,5 @@ window.__dead = {
   hud, fx, view,
   scene: stage.scene,
   camera: stage.camera,
+  clock(hour) { scenery.clock(hour); },
 };

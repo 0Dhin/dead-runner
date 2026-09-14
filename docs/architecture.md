@@ -21,7 +21,8 @@ src/sim/
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
   stage.ts               renderer, ortho camera + fit, lights, the arena furniture (sill/band/breach line), shake
-  set/scenery.ts         THE SET: pooled ground/prop/light/decal/litter meshes, built once, rewritten per scene
+  set/scenery.ts         THE SET: pooled ground/prop/light/decal/litter meshes, built once, rewritten per scene; applies the hour every frame
+  set/light.ts           THE LIGHT FIELD: casters, shadowAt, lampAt, bakeLampMap — headless, one maths for shadows, lamp light and the lightmap
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
@@ -30,7 +31,8 @@ src/render/
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
   puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
-  cel.ts                 the toon ramp (MeshToonMaterial)
+  cel.ts                 the toon ramp (MeshToonMaterial) + the per-instance lamp float patched into it
+  sky.ts                 the day as keyframes, blended per hour — headless
   glow.ts                the soft radial sprite every glowing thing is made of
   instanced.ts           the one way an InstancedMesh is set up here
   fx.ts                  pooled debris cubes + additive floor rings, from events
@@ -112,30 +114,116 @@ wall, because the horde has to come through where one would be; what marks
 the ceiling is a flat SILL on the ground — the ball bounces off it, bodies
 step over it, which is the arcade's own answer to that asymmetry.
 
-Fog hides the join. It is derived in `stage.ts` from the live camera rather
-than authored, because fog is stated in view depth and how deep a given row
-of the arena is depends on the pitch. The two anchors: the floor at the sill
-is where the darkness starts, a standing body at the top of the visible
-corridor is where it finishes.
+The murk hides the join, and it is stated UP THE LANE — `render/fog.ts`
+replaces three's fog chunks outright, reinterpreting `fogNear`/`fogFar` as
+arena units; `render.fog` is the shape and the hour's `fogSpan` stretches it.
+
+**Depth fog was the wrong question.** The camera looks down the lane at a
+pitch, so a point higher off the ground is NEARER it than the road beneath —
+a standing body's head is a good half-metre of view depth closer than its
+own feet. Three's fog therefore ate the road and the legs and left the heads
+clear, which read as grey dust lying on the ground with the horde standing
+on top of it. Distance up the lane fogs every fragment in a row equally,
+whatever its height and its x, so a body fades as one thing; and it is the
+easier thing to author, since arena units are what the rest of the game is
+written in. (The old derivation existed only because nobody can hand-type a
+view depth.)
+
+**And it thins as it rises**, halving every `fog.half` units, which is the
+difference between fog and a fade: it LIES in the street, so the road at the
+far end goes before the crowd standing on it and a distant rooftop still
+shows through. The closed end overshoots (`fog.over`) so a body is taken
+whole rather than left floating head-and-shoulders over a road that has
+gone. Nothing in play is ever fogged (`fog.from` puts the near edge past the
+sill) — that is a fairness rule as much as a look.
+
+**And its edge WANDERS** (`fog.billow`, `fog.mottle`). Fog of one variable
+is a horizontal band across the screen however well the other two are
+shaped, and it read as one — a straight leading edge over a flat interior.
+A standing wave field in world xz moves the near and far edges TOGETHER, so
+the murk reaches down the street in tongues and pulls back in others while
+its depth stays the same everywhere (moving them apart would thin the fog
+exactly where it reaches furthest, which is backwards — a tongue of fog is
+the thick part). The same field shades the murk's own colour, which is the
+only thing the deep end can vary by: past the leading edge the fog is
+saturated and has nothing left to thin. It is four sines rather than a noise
+texture, because a texture is a sampler, a sampler is a uniform, and a
+uniform is a list of materials to remember. Static, too — the mist drifts
+over it, the litter blows through it and the horde walks into it, and
+drifting it would want a clock.
+
+It costs one varying and no uniforms of its own. It is a ShaderChunk patch
+and not an `onBeforeCompile` because fog has to reach every material in the
+game, and a per-material list is one somebody eventually forgets to add to —
+which fails by quietly not fogging one thing. The mist quads
+(`scenes[].haze`) are what give the murk its texture; a smooth gradient
+alone reads as a wash.
 
 ## The set, and adding a scene
 
 `CONFIG.scenes` is a row per place, the same shape of table as `zombies` and
 `balls`; an encounter names its row in `scene`, and the sim never reads it.
-Everything in the row is presentation — ground, key and fill colour, fog,
-which real lights the lamps get, stains, litter, haze, how the horde is lit
-(below), and a short list of DRESS RULES (`place`, `repeat`, `line`,
-`scatter`, `facade`) that `set/dress.ts` runs into boxes. A rule that runs up
+Everything in the row is presentation — ground, the lamps' colour and
+strength, which lamps are real, stains, litter, haze, the backlight, and a
+short list of DRESS RULES (`place`, `repeat`, `line`, `scatter`, `facade`)
+that `set/dress.ts` runs into boxes. The LIGHT is not in the row: key, fill,
+fog, the cel floor and the horde's tint are the hour's (`CONFIG.sky`, below),
+so the same street is a different picture at midnight and at nine. A rule that runs up
 the lane takes `from`/`to`, or omits them and gets the whole set, so "all of
 it" cannot fall out of step with `render.corridor`. Props are box lists in `set/props.ts`
 exactly as bodies are bone lists in `body.ts`, so a dressed street is one
 cel InstancedMesh plus one unlit one for the parts that glow, and the whole
-set is nine draw calls whatever is in it: road, two pavements, props, lit
-boxes, decals, light pools, haze, litter.
+set is ten draw calls whatever is in it: road, two pavements, props, lit
+boxes, decals, painted pools, halos, haze, litter.
 
 Presentation numbers that are the same wherever a board is played — pool and
 haze brightness, the dead-lens level, the contact-shadow throw, the flicker
 and blink shapes — are `CONFIG.set`; what differs by place is the scene row.
+
+**The street has a story, and every prop serves it.** Halloway Street is
+an evacuation corridor that was cordoned down the middle of the road — the
+one premise under which a barricade running ALONG a lane makes sense. So
+the traffic is nosed toward the player because that is the way everyone
+ran (`PropDef.flee` — the `line` and `scatter` rules both honour it), a
+dead patrol car sits on the pavement, and the checkpoint on the APRON
+below the breach line — sandbags with a gate, a floodlight on a generator,
+painted light aimed up the street — is the cordon's last line. The lane
+test knows the apron: below where the ball is lost and a body leaves, the
+checkpoint may stand. The road itself stays plain: arrows, a stop line and
+a crossing were tried, and on a phone the lane is the whole picture, so
+they were clutter in the one place that cannot afford it.
+
+**A box has an orientation, not a yaw.** Every box the dresser stands
+carries a quaternion (`Dressing.qx..qw`, three's convention, handed to the
+instance as it is), so a prop can lean (`Tilt` on a `place`/`repeat`:
+`pitch`, `roll`, or a random `lean` — along the lane only, so a post beside
+it cannot lean into the ball's box, which one did) or lie on its side
+(`PropDef.topple`, a chance per scatter), and is DROPPED until its lowest
+corner touches the ground (`propBounds`). Tests read a box's footprint
+through `boxBounds`; nothing reads a yaw. The quaternion maths lives in
+`math.ts`, shared with the body table.
+
+**Footprints are rectangles.** A disc round a car fenced off half a
+pavement, and no car ever found room to park until 2026-09-14.
+
+**Things found together are a `cluster`.** An anchor placed like a
+scatter, then satellites at offsets in its own frame, jittered, each with a
+chance and each only if it fits on the pavement and clear of what is
+already there: bins round a dumpster, a bench with its newsbox and bin,
+cones round a sawhorse. The pavement reads as used, not sprinkled.
+
+**Some boxes move on the wind.** A `PropBox` with `flap` swings about its
+top edge (a tarp's loose side). The dresser records them with a phase of
+their own; the scenery poses them every frame under a slow gust and a
+quicker flutter, so nothing moves in step. Litter and mist move too; the
+rule is that nothing in the picture is entirely still. (A run of police
+tape in three bowing pieces was tried and read as a broken yellow line.)
+
+**A building is its roof.** Under this camera a front is only seen where
+the segment before it is shorter, so a facade is mostly a roof: a surface
+of its own colour inside the parapet (`roofPaints`) and clutter at
+`roofDensity` per square unit from `roof` (AC units, vents, tanks, hatches,
+skylights), each readable from its top.
 
 **The walls are a barricade line.** Under the pitched orthographic camera a
 face toward the lane is edge-on and invisible — the old 0.5-high wall slabs
@@ -150,20 +238,81 @@ seen, so the contact has to be heard.
 
 ## Shadows and light
 
-There is no shadow map (plan §3 forbids the pass). A shadow is a sprite on a
-quad, stretched away from the light — the same answer `glow.ts` gives for
-bloom, for the same reason. `render/shadow.ts` holds the pieces; the maths is
-`shadowAt` in `set/dress.ts`, because it is arithmetic and that file imports
-no three, which is what lets `test/dress.test.ts` hold it to its bounds
-without a GPU.
+There is no shadow map (plan §3 forbids the pass), and since 2026-09-14
+there is no point light for a street lamp either: the only point light in
+the scene is the breach's. A shadow is a sprite on a quad, stretched away
+from the light — the same answer `glow.ts` gives for bloom, for the same
+reason — and a lamp's light is a field asked three questions.
+`render/shadow.ts` holds the sprite; the maths is `set/light.ts`, because it
+is arithmetic and imports no three, which is what lets `test/light.test.ts`
+and `test/dress.test.ts` hold it to its bounds without a GPU.
 
-**One model, two users.** The dresser bakes every standing prop's shadow once
-when a board is dressed — props and lamps never move, so that is their whole
-cost — and `view.ts` re-aims the horde's every frame into the same instanced
-mesh that used to hold a plain disc under each body, so the horde's shadows
-cost no extra draw call at all. Prop shadows are a SECOND PASS after the rule
-loop, not stamped in `put`: a prop laid before the lamps would otherwise be
-lit by a street that did not exist yet.
+**One field, three users.** `Casters` is a scene's real lamps and its key,
+read out of a dressing once. `shadowAt` asks it which way a thing throws
+and how far; `lampAt` asks how much lamp light lands on a thing; and
+`bakeLampMap` asks the second question of every texel of the ground. The
+answers go three places: the props' shadows are baked once when a board is
+dressed and thrown again only when the hour has moved the key
+(`shadow.rethrow`; the standing table is kept on the `Dressing` for it),
+while `view.ts` re-aims the horde's every frame into the same instanced
+mesh; the lamp light on the props is sampled once and written as one float
+per instance, and on the horde every frame; and the ground's is a lightmap
+— RGBA bytes, R the steady lamps and G the flickering ones, so one uniform
+a frame stutters a group without touching the texture — that the road and
+pavements multiply themselves by. Prop shadows are a SECOND PASS after the
+rule loop, not stamped in `put`: a prop laid before the lamps would
+otherwise be lit by a street that did not exist yet.
+
+**The lightmap goes through the road, not over it.** It is added to the
+Lambert irradiance (`lampLit` in `scenery.ts`, a patch where three's own
+`lightMap` would sit) so the road's colour and grain multiply it: a pool
+sits IN the road. The old additive sprite sat on it, flattened the surface
+and was the same circle at every lamp; and a road pre-darkened for that
+sprite could not take daylight either, which is why `ground.road` is now a
+road's colour and not a night's. The map is sampled by WORLD position — two
+uniforms turn a fragment's xz into a texel — so the ground needs no second
+UV set and anything flat could read it. A lamp's throw is the physical
+falloff of a source at its height with a steeper exponent for a head that
+aims down, under a hood that ends it at `poolRadius`, stretched along the
+lane by `poolStretch`; the flickering lamp shares the map with the steady
+ones in another channel.
+
+**A shadow is a colour, never black.** `shadowMaterial` (`render/shadow.ts`)
+draws the ground MULTIPLIED by `mix(white, tint, darkness)`, where the tint
+is the hour's `shadow` — blue by day, indigo at night — and the darkness is
+the sprite's alpha times the material's opacity times, for the instanced
+meshes, the instance's own value. A black quad over a road and over a lamp
+pool darkens both "toward black", which reads as a decal; a multiply takes
+the same fraction of light from each, which reads as less light — and it is
+what makes a painted world read as painted rather than rendered. Two flags
+on it are load-bearing: `toneMapped: false`, or ACES pushes a multiplier of
+1 down to 0.8 and dims everything under the quad's corners; and
+`fog: false`, or the fog mixes the whole quad toward the fog colour —
+transparent corners included — and every shadow in the corridor draws its
+rectangle. Both were found on screen. Blood under a corpse is the same
+material with its own tint, one per corpse slot (`view.ts`).
+
+**The rim** (`cel.ts`, `set.rim`): the sky's fill colour on every face that
+is edge-on to the camera, falling off by a power. On a box world that is
+the SIDES of everything, lit like a sky would light them, and it is what
+keeps a body's edge off a bright road by day. BotW does it with a fresnel;
+here the camera never moves, so it is one dot product per fragment.
+
+**Clouds** (`set.cloud`, `SkyDef.cloud`): a tiling soft cover the road's
+DIRECT light is multiplied by as it drifts past — the direct only, because
+the key is what a cloud is between the road and; the fill is the sky
+itself. Sampled by world position through the same patch as the lightmap.
+The one thing in the picture that moves on its own; at night it is the moon
+going behind them.
+
+**Lamp light on a thing is EMISSIVE, not albedo.** The cel material takes
+an instanced float, `lampLight`, and adds the thing's own colour times the
+lamps' colour times it (`cel.ts`). Emission because a lamp has to light the
+shade side of a body walking under it, and albedo can only scale what the
+key already gave. The float is the field's answer at the thing's feet times
+the hour's dimming and the group's stutter (`SceneLight.steady/flicker`),
+which the scenery folds in once a frame so nothing downstream knows about
+either.
 
 **Every caster pulls at once.** The key by a fixed weight
 (`set.shadow.keyWeight`, under 1, so moonlight throws a fainter shadow than a
@@ -172,23 +321,27 @@ strongest-wins — that is what stops a body midway between two lamps snapping
 its shadow from one side to the other; instead they cancel, which is smooth
 and is also what actually happens. How much they agreed (`m / total`) also
 shortens the result, so a body lit from both sides throws a stub rather than
-a spear. Only lamps granted one of the few real point lights cast: painted
-light casts nothing.
+a spear. Only real lamps cast — every lamp on the street is one now that a
+lamp costs nothing to draw — and painted light (the signal, the fire) casts
+nothing.
 
-**A scene aims the key** (`key.elevation`, `key.azimuth`) and sets the cel
-ramp's shade floor (`shade`). Low elevation is what makes the shadows long,
-and it costs light twice over — the ground takes it at a grazing angle, and
-the lit band on a body shrinks — so `key.intensity` and `bodies.gain` come up
-to meet it. The street sits at 24° from up-arena, which rakes every shadow
-down the street toward the player: a body's shadow arrives out of the fog
-before the body does, which is eerie and a fair telegraph at once.
+**The hour aims the key** (`sky.frames[].key`) and sets the cel ramp's shade
+floor (`shade`). Low elevation is what makes the shadows long, and it costs
+light twice over — the ground takes it at a grazing angle, and the lit band
+on a body shrinks — so `key.intensity` and `bodies.gain` come up to meet it.
+The night moon sits at 24° from up-arena, which rakes every shadow down the
+street toward the player: a body's shadow arrives out of the fog before the
+body does, which is eerie and a fair telegraph at once. The sunrise sun sits
+at 7° from the right and throws everything clean across the lane, which is
+the other picture.
 
 Two traps, both of which cost a debugging session:
 
-- **Order on the ground is not cosmetic** (`LAYER` in `stage.ts`). A light
+- **Order on the ground is not cosmetic** (`LAYER` in `stage.ts`). A painted
   pool is ADDITIVE, so a shadow drawn under one cannot cut it, and a shadow
   that cannot cut light is invisible exactly where there was light to lose.
-  Shadows go over the pools, the game's own marks over everything.
+  Shadows go over the painted pools, the game's own marks over everything.
+  (A real lamp's pool is in the road, and a shadow cuts it like anything.)
 - **`vertexColors: true` needs a `color` attribute on the geometry.** Three
   gives an InstancedMesh per-instance colour and no per-instance alpha, and a
   shadow needs the second and not the first, so `fadeByInstance` folds the
@@ -203,10 +356,12 @@ Markings and roof clutter throw nothing: neither stands on ground the camera
 can see under.
 
 **A light is two things, always** — a POOL where it lands on the ground and a
-HALO in the air at the source. A pool on its own reads as a painted patch of
-road; what says "this is emitting" is light around the thing. Both come from
-one `PropGlow` row and both take the same brightness factor, so a lamp's
-stutter dims its pool, its halo and its lens together.
+HALO in the air at the source. A pool on its own reads as a patch of road;
+what says "this is emitting" is light around the thing. Both come from one
+`PropGlow` row and both take the same brightness factor, so a lamp's stutter
+dims its pool, its halo and its lens together — and so does the hour, which
+takes every lamp down as the sky comes up, halo and pool and lens alike.
+The pool is a sprite for a painted glow and a lightmap for a real one.
 
 **The backlight** (`scenes[].backlight`) is the compositional one: something
 burning up the street, past where the camera can see. It is never drawn, only
@@ -229,9 +384,17 @@ addition that drags light across the whole board and fights readability), and
 red or blue emergency strobes — red is a LEARNED language here, the breach
 line and the commit telegraph, and a second red would poison it.
 
-**The horde is lit by the place, not repainted for it.** `scenes[].bodies`
-is one row — a light colour and a gain — that `Puppets.show` folds into the
-rot palettes from `CONFIG.zombies`, which never change. The tint MULTIPLIES,
+**The horde has a face and a tone of its own.** Two fixed-colour boxes on
+the head (`maw`, `jaw` in `body.ts`) turn eyes into a zombie. Each block
+gets a tone and a warmth of its own (`Puppets.tone/warm`), set when a body
+walks on and carried to its corpse, so a crowd is not clones. (Hair was
+tried — palette slot 3, thick on a runner, none on a brute — and read as
+hats. Two things it taught: a box scaled to zero height is still a quad,
+and the top of a head is what this camera sees of it.)
+
+**The horde is lit by the hour, not repainted for it.** `sky.frames[].bodies`
+is one row — a light colour and a gain — that `Puppets` folds into the rot
+palettes from `CONFIG.zombies`, which never change, whenever the blend moves. The tint MULTIPLIES,
 normalised so its own brightness is 1 and `gain` is the only brightness
 dial: that is the difference between a light and a wash. Blending toward a
 pale blue was tried first and turned the rot greens to grey-white, because
@@ -239,6 +402,36 @@ mixing in white is exactly desaturation. Eyes are unlit and take none of it
 in any scene, which is what keeps the horde legible in a dark place — and is
 why `gain` can stay modest. A settled corpse sinks toward `ground.road`, so
 it dies into whatever it is lying on.
+
+## The hour
+
+`CONFIG.sky.frames` is the day as keyframes — midnight, the small hours,
+predawn, sunrise, morning, day, afternoon, dusk, night — and `render/sky.ts`
+blends the two either side of the clock into one `SkyState`, eased so the
+day rests on each authored look for a moment rather than passing straight
+through it. It imports no three; `test/sky.test.ts` walks the whole clock
+at a hundredth of an hour and fails on any jump, holds the key off the
+horizon (a key through 0° flips every shadow in the street), and asserts
+the run's arc: the first board by lamplight, the last by day.
+
+Every field is written straight into something live once a frame
+(`scenery.applySky`): the stage's key, fill and fog, the cel ramp's floor,
+the fog's reach (`fogSpan` — night wants the dark close, day wants a pale
+sky to read as distance haze), the lamps' two gains, the mist's colour, the
+horde's tint. Nothing is rebuilt when the hour moves, which is the whole
+reason the day is a table of numbers and not a table of scenes. An
+encounter names the hour it opens at (`hour`) and the clock runs on at
+`sky.rate` — a presentation clock on render dt, never the sim's — so the
+second board, opened at 5:30, sees the sun up before it is over.
+`__dead.clock(h)` sets it for a still, and `npm run shots` photographs
+predawn, sunrise and morning.
+
+Daylight was argued against (the dark is the reveal: bodies walk out of
+black, the backlight buys silhouettes, the eyes carry the read) and taken
+as the run's arc anyway. What it needed was a road that could take the sun
+— see the lightmap note above — and the two pictures that earn it: a hard
+low sun across the lane at sunrise, and a clean bright road by morning that
+the horde stands out on.
 
 **A scene changes the set, never the game.** The arena, camera, paddle,
 ball, sill, band and breach line are identical in every scene and live in
@@ -299,6 +492,35 @@ into `corpsePose`, then over `render.corpseFade` seconds sinks toward the
 scene's own road colour with its eyes going out, and is then left alone. The evidence
 of the fight stays; a cleared board used to be a field of bodies as bright as
 the living, competing with the ball.
+
+**A sprawl is a row, not a generator** (`SPRAWLS` in `gait.ts`). One
+generator with a few scalars on it is one silhouette with a few scalars on
+it, and a cleared board of those was a field of identical starfish. There
+are five ways to come to rest — thrown back wide, crumpled in on itself,
+twisted, bowled over with the arms past the head, rolled onto a side — a
+body draws one from its signature, and the old per-body variation (a slack
+neck, one elbow deader than the other, the splay) then runs *within* the
+row, so two bodies that fell the same way are still two bodies.
+
+**Only Z is in the ground plane, and that is what makes these rows look the
+way they do.** A sprawl is written in the standing frame and then pressed
+flat, so each local axis means something different once the body is down.
+X lifts a limb off the road or digs it in, and is clamped both ways — which
+is why A BENT ELBOW OR KNEE CANNOT BE SEEN FROM ABOVE: both are X-only
+hinges, so bending one points the forearm or the shin at the sky. Y is
+rotation about the body's LONG axis, horizontal once it is down, so it
+rolls everything above a joint off the road and nothing clamps it — the
+first draft used Y freely for a "hips against shoulders" twist and stood two
+rows of corpses up on one shoulder, which `npm run shots` failed the board
+for. That leaves Z, the abduction axis, genuinely in plan. Torsion has to be
+said with an asymmetric Z splay instead.
+
+**The roll off the back is per row, and deliberate.** `corpsePose` returns
+it and the puppet applies it about the direction the body fell (once flat,
+that IS its long axis). Per row because a row with its limbs drawn in can
+afford a lot of it and a starfish can afford none: roll a splayed arm and it
+goes through the road. The values are what the harness measurement left room
+for, row by row.
 
 **A corpse has to be told where the floor is.** Nothing in a pose generator
 can know: `corpsePose` is authored in the body's standing frame, and the fall

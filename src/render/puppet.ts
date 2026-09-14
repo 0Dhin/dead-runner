@@ -14,14 +14,16 @@
 
 import { approach, lerp, smoothstep } from '../math.ts';
 import {
-  BoxGeometry, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BoxGeometry, Color, Euler, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
 import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
-import { makeCelMaterial } from './cel.ts';
+import { lampAttribute, makeCelMaterial } from './cel.ts';
+import { type Lamp, type SceneLight, lampAt } from './set/light.ts';
+import type { SkyState } from './sky.ts';
 import {
   POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flattenCorpse, flinchEnv,
   flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
@@ -83,6 +85,8 @@ interface Downed {
   fz: number;
   sig: GaitSig;
   jitter: number;
+  /** how far off its back it came to rest — its sprawl's, signed per body */
+  roll: number;
   settled: boolean;
   /** sunk all the way to the floor's colour; nothing more to write */
   faded: boolean;
@@ -126,11 +130,24 @@ export class Puppets {
   private readonly zero = new Object3D();
   private readonly palettes: Record<ZombieType, Color[]>;
   private readonly eyeColor: Record<ZombieType, Color>;
+  /** each block's own take on its palette — a little lighter or darker, a
+   *  little warmer or cooler — so a crowd is not clones. Set when a body
+   *  walks on, carried to its corpse. */
+  private readonly tone = new Float32Array(LIVE + CORPSES).fill(1);
+  private readonly warm = new Float32Array(LIVE + CORPSES);
+  /** the lamp light on each bone — see `cel.ts`; written for every body, every frame */
+  private readonly lampLight: InstancedBufferAttribute;
+  private readonly lamp: Lamp = { steady: 0, flicker: 0 };
+  /** the hour the palettes were last lit for, so a still sky costs nothing */
+  private litTint = -1;
+  private litGain = -1;
   private time = 0;
 
   constructor(private readonly stage: Stage) {
     const cap = (LIVE + CORPSES) * N;
-    this.boxes = instanced(stage.scene, new BoxGeometry(1, 1, 1), makeCelMaterial(), cap);
+    const geo = new BoxGeometry(1, 1, 1);
+    this.lampLight = lampAttribute(geo, cap);
+    this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
     // the shot harness measures corpses off this mesh's raw matrices and has
     // to find it among every other InstancedMesh in the scene by name — the
     // set's prop mesh is the same geometry and material
@@ -165,36 +182,50 @@ export class Puppets {
       });
     }
     for (let j = 0; j < CORPSES; j++) {
-      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, settled: false, faded: false, type: 'walker' });
+      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, type: 'walker' });
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
     this.reset();
   }
 
+  /** Stand the horde in a new place: the road is what a corpse sinks into. */
+  show(scene: SceneDef): void {
+    this.groundTint.set(scene.ground.road);
+  }
+
   /**
-   * Stand the horde in a new place. The rot palettes in `CONFIG.zombies` are
-   * the horde's identity and never change; a scene's `bodies` row is the
-   * light they are standing in, and the road is what a corpse sinks into.
-   * One row per scene rather than a palette per scene — a walker has to be
-   * the same walker wherever it is walking.
+   * Light the horde for the hour. The rot palettes in `CONFIG.zombies` are
+   * the horde's identity and never change; a sky's `bodies` row is the light
+   * they are standing in. One row per hour rather than a palette per hour —
+   * a walker has to be the same walker whenever it is walking.
    *
    * Live bodies are painted every frame and pick this up on the next one;
-   * corpses are painted when they land, and a board never changes scene with
-   * corpses on it.
+   * corpses are painted when they land and as they fade, and lie in whatever
+   * light they landed in after that — which is the road's, and the road is
+   * lit live.
    */
-  show(scene: SceneDef): void {
-    const { tint, gain } = scene.bodies;
+  private light(sky: SkyState): void {
+    if (sky.bodyTint === this.litTint && sky.bodyGain === this.litGain) return;
+    this.litTint = sky.bodyTint;
+    this.litGain = sky.bodyGain;
     // normalise the light so `gain` is the only brightness dial — three works
     // in linear here, which is where a light × albedo multiply belongs
-    const c = this.color.set(tint);
-    const k = gain / Math.max(1e-4, (c.r + c.g + c.b) / 3);
+    const c = this.color.set(sky.bodyTint);
+    const k = sky.bodyGain / Math.max(1e-4, (c.r + c.g + c.b) / 3);
     for (const t of TYPES) {
       const src = CONFIG.zombies[t].palette;
       const pal = this.palettes[t];
       for (let i = 0; i < pal.length; i++) pal[i].set(src[i]).multiply(c).multiplyScalar(k);
     }
-    this.groundTint.set(scene.ground.road);
+  }
+
+  /** how much lamp light a body at sim (x, y) stands in, onto all its bones */
+  private lampOn(block: number, light: SceneLight, x: number, y: number): void {
+    lampAt(light.casters, x, y, this.lamp);
+    const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
+    const arr = this.lampLight.array as Float32Array;
+    for (let i = 0; i < N; i++) arr[block * N + i] = k;
   }
 
   reset(): void {
@@ -237,8 +268,9 @@ export class Puppets {
     }
   }
 
-  update(sim: Sim, alpha: number, dt: number): void {
+  update(sim: Sim, alpha: number, dt: number, light: SceneLight): void {
     this.time += dt;
+    this.light(light.sky);
     const { wx, wz } = this.stage;
     const kEase = approach(16, dt);
     const kVel = approach(12, dt);
@@ -278,6 +310,8 @@ export class Puppets {
         l.phase = l.sig.phase;
         l.idle = l.sig.phase * 3;
         l.jitter = 0.93 + 0.14 * ((z.id * 0.7548776662) % 1);
+        this.tone[z.id] = 0.86 + 0.28 * ((z.id * 0.3819660113 + 0.21) % 1);
+        this.warm[z.id] = ((z.id * 0.6180339887 + 0.5) % 1 - 0.5) * 0.14;
         l.flinch.t = 99;
         // it walks on already carrying its posture, not standing to attention
         this.pA.fill(0);
@@ -390,6 +424,7 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
       this.write(z.id, z.type);
+      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha));
 
       // tint: a hurt brute darkens, a committed body reddens, a stagger flashes
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
@@ -405,6 +440,7 @@ export class Puppets {
         if (d.gen !== -1) { d.gen = -1; this.darken(block); }
         continue;
       }
+      this.lampOn(block, light, c.x, c.y);
       if (d.gen !== c.gen) {
         // a body just dropped here: carry the live pose and facing across
         d.gen = c.gen;
@@ -418,6 +454,8 @@ export class Puppets {
           d.fx = src.fx;
           d.fz = src.fz;
           d.jitter = src.jitter;
+          this.tone[block] = this.tone[c.id];
+          this.warm[block] = this.warm[c.id];
         } else {
           d.angles.fill(0);
           posturePose(d.angles, POSTURES[c.type], d.sig, REACH_WALK);
@@ -425,7 +463,7 @@ export class Puppets {
           d.fz = 1;
           d.jitter = 1;
         }
-        corpsePose(d.target, d.sig);
+        d.roll = corpsePose(d.target, d.sig);
         // WHICH WAY IT LANDED DECIDES WHICH WAY LIMP IS. The sprawl is authored
         // in the body's own frame, where +X swings a limb forward. Once the fall
         // lays the body flat that same rotation points the limb at the sky if it
@@ -475,6 +513,15 @@ export class Puppets {
       const yaw = Math.atan2(dx, dz);
       this.qYaw.setFromAxisAngle(this.axis.set(0, 1, 0), yaw);
       this.qFall.setFromAxisAngle(this.axis.set(dz, 0, -dx), (Math.PI / 2) * 0.96 * e);
+      // …and then it rolls off its back, by however much its sprawl can
+      // afford (`SPRAWLS`). Once the body is flat its long axis IS the
+      // direction it fell, so that is the axis to roll about. `groundLift`
+      // catches whatever this puts near the road, and `npm run shots`
+      // fails the board if a limb goes through it.
+      if (d.roll !== 0) {
+        this.q.setFromAxisAngle(this.axis.set(dx, 0, dz), d.roll * e);
+        this.qFall.premultiply(this.q);
+      }
       // the slide, clamped so a body killed near the ceiling never ends up
       // lying outside the arena it died in
       const cy = Math.min(c.y + dz * -0.35 * e, CONFIG.arena.h - 0.35);
@@ -493,6 +540,7 @@ export class Puppets {
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = true;
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
+    this.lampLight.needsUpdate = true;
   }
 
   /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
@@ -571,7 +619,11 @@ export class Puppets {
       const slot = sk.slot[i];
       if (slot === -2) continue;
       if (slot === -1) this.color.set(sk.fixed[i]);
-      else this.color.copy(pal[slot] ?? pal[0]);
+      else {
+        this.color.copy(pal[slot] ?? pal[0]).multiplyScalar(this.tone[block]);
+        this.color.r *= 1 + this.warm[block];
+        this.color.b *= 1 - this.warm[block];
+      }
       if (corpse) this.color.lerp(this.corpseTint, 0.35);
       this.color.multiplyScalar(dark);
       if (fade > 0) this.color.lerp(this.groundTint, fade * 0.62);
