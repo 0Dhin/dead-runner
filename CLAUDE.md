@@ -13,9 +13,11 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
 
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
-or `1`-`9` open a board, `,` `.` wind the clock an hour (`<` `>` six), and the
-HUD toast says where you are. `?enc=`, `?hour=`, `?seed=`, `?auto`, `?play`
-do the same from a URL.
+or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
+(`<` `>` six), and the HUD toast says where you are. `?node=0..6` does the
+same from a URL; `?cal=0..2` pins one of the three calibration boards at
+every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
+`?auto`, `?play` as before.
 
 ## Invariants
 
@@ -173,6 +175,26 @@ do the same from a URL.
   whole reach (`set.lamp.rim`), because the physical falloff barely moves
   inside a 3-unit hood slung 4.2 up and on its own draws a plateau.
   The run is authored night → dawn → morning.
+- **A perk is a row that writes five floats; the sim never learns its name.**
+  `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
+  reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,
+  charges, pierce, drop chance. The combine rule is per FIELD, not per perk
+  (widths multiply, pips take the best, charges add), which is what lets P9
+  pour rows in without touching code; a perk whose effect is not a number is
+  paid ONCE on taking it (`PerkDef.once`) rather than faking a per-board
+  value. A carried drop FALLS at the opening rather than being applied — a
+  multi-ball applied at serve launches the ball before the player has touched
+  the screen.
+- **The HUD is the board's chrome, so the SHELL takes it away.** The shell
+  writes what is on top onto the document (`html[data-screen]`) and one rule
+  in `styles.css` reads it. A screen must never have to remember to hide the
+  score, because none of them can be trusted to. And there is NO PAUSE BUTTON:
+  the top edge is the gesture (`CONFIG.input.topEdge`).
+- **An art slot is the live board, not a capture.** W6, W10 and W11 all ask
+  the design for "the place as a capture"; they sit on the renderer through a
+  scrim instead — the street that overran you, the morning you reached. A
+  stored PNG would be a worse picture of the same thing and a row in
+  `ASSETS.md`. The cost is a darker scrim, which v3 already wanted.
 - **The shell is a kit, and a colour lives once.** `src/ui/tokens.css` is
   every colour, size and weight, 1:1 with the Figma "UI v3" collection;
   `src/ui/kit/` is the twelve components every screen is assembled from
@@ -186,10 +208,32 @@ do the same from a URL.
 - **The meta never imports three, and never touches the DOM.** `src/meta/`
   (the night, the run, the profile) is deterministic from (daily seed,
   choices) and tested headless, exactly as `src/sim/` is; it borrows the sim's
-  `Prng` rather than carrying a second one. `daily.ts` is built — the date is
-  the seed everything a night is generated from hangs off, and the start
-  menu's eye field already draws from it, which is what makes the menu a
-  preview of the run. The rest is `plan.md` §8 and `docs/night.md`.
+  `Prng` rather than carrying a second one. `daily.ts` is the date as a seed;
+  `night.ts` the route; `board.ts` the generator; `run.ts` the ledger. The
+  profile is still `plan.md` §8 and `docs/night.md`.
+- **The ledger has ONE owner at a time.** The run owns lives, score and shield
+  between boards; the sim owns them while one is being played. `Run.board()`
+  and `Run.ledger()` hand a board over, `Run.finish(sim)` takes it back, and
+  in between neither reaches into the other — the sim has no idea a night
+  exists and there is no `Sim.next()`. `Sim.stats` is THIS BOARD's tally and
+  is cleared every time one opens; the night's totals are `Run.totals`.
+- **A night is a layered DAG, seven deep, layers of one or two**
+  (`meta/night.ts`), every node of a layer leading to every node of the next.
+  That one constraint is why "every route is seven boards" and "every route
+  reaches Dawn" are facts about the SHAPE rather than properties a seed has
+  to be lucky enough to have — there is no dead end to generate and none to
+  test for. It is also the only layout that fits the 393-wide portrait map,
+  and it gives W6 exactly the one road not taken it wants to show.
+- **A board is a threat number, spent.** `CONFIG.board.cost` is what a body
+  costs and `CONFIG.board.shapes` is the arrangements a budget can be spent
+  in; the threat buys the budget and the shape spends it (`meta/board.ts`).
+  A new kind of board is a new shape row. A shape is allowed in a threat
+  BAND, both ends: a brute opener at threat 1 is the only board there is, and
+  a trickle of walkers at threat 7 is not a hard board but a long one, which
+  is how a difficulty dial turns into a queue. `CONFIG.run.calibration` is
+  the three boards that were the run until 2026-09-15 — now the tuning
+  reference the generator is held to (`test/board.test.ts`) and the fixed
+  pictures `npm run shots` takes.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 

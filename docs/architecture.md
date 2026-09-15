@@ -12,11 +12,11 @@ src/config.ts            CONFIG — the single tuning surface (sim + render),
 src/math.ts              clamp / smoothstep / approach — imports no three, so
                          the sim may use it and stay headless
 src/sim/
-  sim.ts                 Sim: fixed-step world; run/encounter lifecycle; the horde
+  sim.ts                 Sim: fixed-step world; ONE board's lifecycle; the horde
   collision.ts           swept circle vs circle / one-sided segment / rounded box / walls
   grid.ts                uniform spatial grid (candidate bodies for a sweep)
   prng.ts                mulberry32
-  types.ts               Ball, Zombie, Drop, Corpse, SimEvent, SimInput, Phase
+  types.ts               Ball, Zombie, Drop, Corpse, SimEvent, SimInput, Phase, Ledger
   autopilot.ts           a paddle that plays itself (tests, harness)
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
@@ -42,7 +42,11 @@ src/app/
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
-src/meta/                the night, the run, the profile — headless (daily.ts so far)
+src/meta/                the night, the run, the profile — headless
+  daily.ts               the date as a 32-bit seed
+  night.ts               the route: a layered DAG of seven, seeded
+  board.ts               a threat number spent into an EncounterDef
+  run.ts                 the ledger, the roads walked, the perks held, the draft
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
 src/main.ts              boot, accumulator loop, screens policy, window.__zb
 ```
@@ -797,8 +801,9 @@ src/ui/kit/           the twelve components, one file each, named as in Figma
 src/ui/kit/kit.css    their styles, sectioned per component
 src/ui/shell.ts       the screen stack, the chrome, the sheets
 src/ui/format.ts      how a number and the clock are written on screen
-src/ui/screens/       one file per screen — `run.ts` the five a run puts up,
-                      `start.ts` S1/S2, `murk.ts` the eye field behind them
+src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
+                      endings, `start.ts` S1/S2, `murk.ts` the eye field behind
+                      them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3
 kit.html              the kit page: every component in every state at 393
 ```
 
@@ -910,5 +915,133 @@ the same lesson `set.lamp.rim` learned in the diorama.
 
 Not built, and each for a reason rather than an oversight: the device-tilt
 parallax (iOS gates `DeviceOrientationEvent` behind a permission prompt, and
-a menu is the wrong place to ask), the daily chip and the streak (no daily
-yet — P4), and the sound toggle (no audio yet).
+a menu is the wrong place to ask), the daily chip and the streak (the night
+is seeded now but the profile that would count a streak is P6), and the
+sound toggle (no audio yet).
+
+## The night (plan §8 P4)
+
+Three files above the sim, all headless and all deterministic, and one rule
+holding them apart from it.
+
+```text
+meta/night.ts   nightFor(seed, places) → Night: nodes, layers, start, dawn
+meta/board.ts   boardFor(runSeed, node) → EncounterDef
+meta/run.ts     Run: the ledger, the roads, the totals, what a node pays
+```
+
+**THE ROUTE IS A LAYERED DAG**, seven deep, layers of one or two, every node
+of a layer leading to every node of the next. Three of the five middle layers
+fork, and a fork rejoins at the layer after it. That single constraint is
+what makes "every route is seven boards" and "every route reaches Dawn" facts
+about the shape rather than properties a seed has to be lucky enough to have:
+there is no dead end to generate, and `test/night.test.ts` can walk all 2⁵
+paths exhaustively rather than sampling. It is also the only layout that fits
+a 393-wide portrait map — two columns of circles — and it gives W6 the ONE
+road not taken it wants to show beside the road taken.
+
+The spine's five middle types are PLACED rather than shuffled and repaired,
+because the constraints are placement rules and a repair pass can undo the
+repair before it: a nest never before depth 3 (it is the spike, and it
+unlocks the Underpass, so it is the board you choose to fight), a shelter
+never in the first two. At a fork the second road is drawn from the primary's
+`against` list, so the two roads are always different KINDS of thing —
+pressure against pay. A fork of two hordes is not a decision.
+
+The clock is the route's spine: depth d opens at `22:00 + 10 h · d/6`. A board
+only drifts about 0.4 h while it is played (`sky.rate` is an hour to 90 s), so
+most of the night passes BETWEEN boards, on the map — which is what makes the
+sky clock the run's structure rather than decoration.
+
+**A BOARD IS A THREAT NUMBER, SPENT.** `threat = 1 + 0.9·depth + the node
+type's bias ± jitter`; `budget = 4 + 6·threat`; a body costs 1, 2 or 4
+(`CONFIG.board.cost`), and a SHAPE says how the budget is arranged — when
+each push walks in, through which band of the width, and what it is made of
+by budget rather than by head count. Unspent points carry from one push to
+the next, because a floor per type quietly loses a brute over five of them.
+
+A shape is allowed in a threat BAND, and both ends earn their keep. The floor
+is obvious: a brute opener at threat 1 is not a hard board, it is the only
+board. The ceiling is the one that had to be learned — the body cap is 28
+(the pools are 32 and the corpse pool is 32 with it), so a walker-heavy
+arrangement SATURATES: at threat 5 it spends its whole budget and at threat 7
+it is trimmed back to the same 28 bodies, and the cost curve goes backwards.
+A trickle of walkers at threat 7 is not a hard board, it is a long one. With
+the bands in place, cost climbs monotonically from 7 at threat 0.5 to 50 at
+9.5 and only flattens past what a night ever asks for.
+
+`CONFIG.run.calibration` is the three boards that WERE the run until
+2026-09-15. They spend 10, 23 and 43 points — threat 1.0, 3.2 and 6.5 — and
+`test/board.test.ts` holds the generator to within 20 % of their cost and
+45 % of their body count at those threats, which is the whole claim that a
+generated board is the same kind of object the game was balanced on. They are
+also what `npm run shots` photographs (`?cal=`), because a picture is only
+worth comparing against yesterday's if it is the same board.
+
+**THE LEDGER HAS ONE OWNER AT A TIME.** This is the rule that let `lives`,
+`score` and `shield` move up to the run without becoming two numbers that
+disagree. The run owns them between boards; the sim owns them while one is
+being played. `Run.board()` and `Run.ledger()` hand a board over,
+`Run.finish(sim)` takes it back — and in between, the run never reaches into
+a sim that is running and the sim has no idea a night exists. `Sim.next()` is
+gone with it, and so is `Phase`'s `'won'`: a board can be cleared or lost,
+but reaching dawn is the RUN's outcome. `Sim.stats` became THIS BOARD's tally,
+cleared every time one opens, and `Run.totals` is the night's — including
+`ticks`, the time spent ON boards, which is what W11 means by how long a
+night took and is not the clock that ran between them.
+
+The shield now CARRIES across boards rather than refilling at each one, which
+is what gives a Shelter node a job: it is the only thing that gives pips back
+(`CONFIG.night.pay.shield`). What a node pays is a table — `none`, `perk`,
+`find` or `shield` — and a perk or a find becomes `Run.owed` until a screen
+answers for it. Walking on without answering banks it, which is exactly what
+leaving the screen does, so the rule is stated once: a skipped draft and a
+find you already own are the two places scrap comes from mid-night.
+
+## The draft, and how a perk reaches the board (plan §8 P5)
+
+A perk changes how a board plays, and the sim may not know one exists. The
+join is a bag of five floats.
+
+```text
+CONFIG.perks   a row: a name, a line, and what it writes into RunMods
+Run.mods()     the perks held, added up — one COMBINE RULE PER FIELD
+Ledger.mods    handed to Sim.startBoard with the lives and the score
+Sim            paddle.w, maxShield, mods.blast, mods.pierceUntil, dropChance
+```
+
+The rules are per field rather than per perk, and that is the whole reason
+this stays a table: widths MULTIPLY, pips take the BEST, charges ADD. Five
+lines in `Run.mods()`, and P9 can pour twenty more rows in without touching
+code. A perk whose effect is not a number — one more life, a handful of scrap
+— is paid ONCE on taking it (`PerkDef.once`) rather than pretending to be a
+per-board value; `mods` and `once` are separate keys so a row can be both.
+
+The sim's side is five fields it reads like any other tuning: it cannot tell a
+wider paddle from a lucky roll of the dice, and `test/perks.test.ts` asserts
+exactly that — a bare Sim and a perked one differ only in those numbers.
+
+**A carried drop FALLS, it is not applied.** W8's second half lets you take a
+drop into the next board. Applying a multi-ball at serve would launch the
+attached ball before the player had touched the screen, so `Ledger.carry`
+spawns it over the paddle at the opening instead: it is caught by doing
+nothing, which is what carrying it earned. `Run.finish` clears it, because the
+board it was carried into is the board it was for.
+
+## The stretch of a night that is not a board
+
+`main.ts` owns the policy and the shell owns the stack. A cleared board leads
+to what the node OWED — a draft, a find — and only then to the map, so a draft
+is answered while the board that earned it is still under the screen. The map
+is the only place a road is chosen; nothing else picks one, which is why
+`Run.go()`'s no-argument default exists for the autopilot and the dev keys and
+for nothing on screen.
+
+Two screens deliberately have no primary button, and the smoke test has to
+know it: the map's action is a ROAD, and W7 has no Filled button because a
+draft has no default choice.
+
+Not built, and each for a reason: W4's ball sheet (one ball row — a picker
+with one thing in it is a screen that lies), W8's permanent item (P6 remembers
+what you own, P9 has the rows to own), and W9's three switches (audio is the
+first and there is none).

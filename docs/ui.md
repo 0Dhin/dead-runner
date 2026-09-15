@@ -130,17 +130,19 @@ Seventeen between-night and in-night screens, three start screens. Marked
 
 ### Inside a night
 
+All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
+
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | three slots as a grouped list, the choice on the right; the route as a capture card |
-| W4 | Choose a ball | a material sheet, six tiles in five states |
-| W5 | The Night | the run map: sky clock as a hairline progress, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits |
-| W6 | Node preview | a sheet: the place as a capture, the horde line, threat pips, what it pays, and the road not taken |
-| W7 | Take one | the draft. Three cards, each with a Small Tinted *Take*; a Gray *Skip* banks scrap |
-| W8 | The find | the one permanent moment: art with a halo (two soft rings at 6 % and 14 %, no effects), the item as a title, then the drop to carry |
-| W9 | Paused | the board stays visible through the material. Resume (Filled) · Leave (Gray) · Abandon (Destructive), then three switches. **Reached by tapping the top edge — there is no pause button** |
-| W10 | Overrun | the loss, on the capture of where it happened. Red exactly twice. What you KEEP comes before what you lost |
-| W11 | Dawn | the win, on the morning capture. Score and stars on the image, then two lists that are memory |
+| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. Two slots are empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing |
+| W4 | Choose a ball | a material sheet, six tiles in five states. **Not built:** there is one ball row, and a picker with one thing in it is a screen that lies |
+| W5 | The Night | **built.** The run map: sky clock as a hairline progress, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits |
+| W6 | Node preview | **built** as a sheet: the place and hour, the horde line, threat pips, what it pays, and the road not taken. The "capture" is the live board under the sheet |
+| W7 | Take one | **built.** Three cards, each with a Small Tinted *Take*; a Gray *Skip* banks scrap, and there is no Filled button anywhere on it |
+| W8 | The find | **built**: the halo (two soft rings at 6 % and 14 %, no effects), the pay-out, and the drop to carry. The permanent ITEM half waits on P6's profile to remember one and P9's rows to be one |
+| W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave (Gray) · Abandon (Destructive). **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. The three switches wait on something to switch |
+| W10 | Overrun | **built.** The loss, on the live street it happened on. Red exactly twice. What you KEEP comes before what you lost |
+| W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory |
 
 ### Between nights — these four carry the tab bar
 
@@ -186,12 +188,48 @@ run. **Never behind type:** no eye above the scrim's 88 % mark. **One red
 only** (`#FF2A2A`, the game's own eye colour; the pale pupil is a highlight,
 never a second hue — amber belongs to the lamps and the UI).
 
+## What building the night's screens taught
+
+Four things the frames could not have told us, all found in a PNG rather than
+a test (`npm run shots`, one case per screen).
+
+- **An art slot wants the live board, not a capture.** W6, W10 and W11 all ask
+  for "the place as a capture". They sit on the renderer instead, through a
+  scrim — W10 on the street that overran you and W11 on the morning you
+  reached. A stored PNG would be a worse picture of the same thing and a row
+  in `ASSETS.md`. What it costs is a darker scrim than Apple's, which the
+  table above already predicted: our imagery is night, and at dawn it is the
+  brightest thing the game draws.
+- **The HUD is the board's chrome, so the SHELL has to take it away.** Every
+  screen was drawing over a live score, lives and shield. A screen must not
+  have to remember to hide them and none of them can be trusted to: the shell
+  writes what is on top onto the document (`html[data-screen]`) and one rule
+  in `styles.css` reads it.
+- **Amber means one thing on the map, and "you can go here" is not it.** A
+  reachable node was given a tint halo and immediately read as a second "you
+  are here". A road you can take now lifts by being at full opacity with a
+  plain hairline; the tint is the road walked, and nothing else.
+- **A row that selects is not a row that navigates.** The find's three drops
+  were Navigation rows, and three chevrons promised three screens. They are a
+  Segmented now — the kit already had the component for "three choices, one
+  picked", so the fix removed a variant rather than adding one.
+
+Two things the kit gained, both because a screen asked and neither a new look:
+a Row's `detail` takes a **Node** as well as a string (the same courtesy
+`icon` already extended to the leading slot), which is how threat draws as
+five pips; and a Section header takes a `danger` **tone**, which is the second
+and last red W10 is allowed to spend.
+
 ## Open
 
 - **The name.** The logotype says ZOMBIE BREAKOUT; the repo, the deploy and
   `README.md` say Zombie Breakout. One of them has to give.
 - **W1 is dead** by the design's own note — S2 does its job in one screen.
 - The Figma also references a Progression page (sections 1–6), a HUD page and
-  a finish page that are not reachable through the MCP. The HUD one matters
-  first: the pause button is gone from the design and the top edge is the
-  gesture.
+  a finish page that are not reachable through the MCP. The HUD one is
+  **done with**: the pause button is gone and the top edge is the gesture
+  (`CONFIG.input.topEdge`, 56 px — the ball's ceiling is further down than
+  that on every phone in `npm run shots`).
+- **W9's three switches.** The design names three and we have nothing to
+  switch: audio is the first of them and there is none. Two dead toggles
+  beside a live one is worse than three that are not there yet.

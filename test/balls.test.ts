@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { parkZombie, placeBall, stepN, ticks } from './helpers.ts';
+import { cal, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 // A ball VARIANT is a row in CONFIG.balls, the same shape of table as
 // CONFIG.zombies. These pin the wiring an upgrade would rely on, so adding a
 // row is all a new ball costs.
 describe('ball variants', () => {
   it('a split inherits its parent variant rather than resetting to the default', () => {
-    const sim = new Sim(90, 0);
+    const sim = new Sim(90, cal(0));
     const b = placeBall(sim, sim.W / 2, 6, 2, 6);
     b.kind = 'standard';
     sim.mods.blast = 0;
@@ -29,7 +29,7 @@ describe('ball variants', () => {
     const was = def.damage;
     try {
       def.damage = 3; // a brute has 3 hp: one contact should now finish it
-      const sim = new Sim(91, 0);
+      const sim = new Sim(91, cal(0));
       for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
       const z = parkZombie(sim.zombies[0], 'brute', sim.W / 2, 8);
       sim.zombieCount = 1;
@@ -43,9 +43,9 @@ describe('ball variants', () => {
   });
 
   it('what `serve` hands the player is the run’s variant, so an upgrade can change it', () => {
-    const sim = new Sim(92, 0);
+    const sim = new Sim(92, cal(0));
     sim.ballKind = 'standard';
-    sim.startEncounter(0);
+    sim.startBoard(cal(0));
     const b = sim.attachedBall();
     expect(b).not.toBeNull();
     expect(b?.kind).toBe(sim.ballKind);

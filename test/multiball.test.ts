@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
+import { cal, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 function dropOnPaddle(sim: Sim, kind: 'multi' | 'pierce' | 'blast'): void {
   const d = sim.drops.find((x) => !x.alive)!;
@@ -74,7 +74,7 @@ describe('pierce and blast', () => {
   });
 
   it('blast is a charge consumed by the next zombie contact, hurting everything in radius', () => {
-    const sim = new Sim(7, 2);
+    const sim = new Sim(7, cal(2));
     // three walkers shoulder to shoulder, so one detonation certainly catches more than one
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     parkZombie(sim.zombies[0], 'walker', 4.5, 8);

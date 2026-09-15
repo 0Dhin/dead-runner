@@ -105,23 +105,54 @@ preview — the place as a capture, the horde line and threat pips, what it
 pays, and the road not taken, because showing the other road is what makes
 routing a decision.
 
-**Where the seven boards come from (decided 2026-09-14):** generated from a
-threat number, not hand-authored. A small table of wave *shapes* scaled by
-threat, place and hour, so the route can pick freely and "a board is where
+**Where the seven boards come from (decided 2026-09-14, built 2026-09-15):**
+generated from a threat number, not hand-authored. A small table of wave
+*shapes* scaled by threat, so the route can pick freely and "a board is where
 difficulty lives" stays a table rather than twenty-one rows to retune. The
-three boards in `CONFIG.run.encounters` today become the shapes' calibration
-cases, and the existing autopilot clear-time test is what keeps a generated
-board honest.
+three boards in `CONFIG.run.calibration` are the shapes' calibration cases,
+and the autopilot clear-time test now runs at every threat a night uses.
+
+What building it added to the model:
+
+- **Every node is a board.** A Cache, a Shelter and a Nest are played, not
+  walked through; the type changes what the node PAYS and how its threat
+  sits, never whether there is a board. That is what keeps the night seven
+  boards and difficulty in the board's hands.
+- **A shape is allowed in a threat BAND, not just above a floor.** The body
+  cap is 28, so a walker-heavy arrangement saturates: at threat 5 it spends
+  its whole budget and at threat 7 it is trimmed back to the same 28 bodies,
+  and the board is no harder, only longer. Cheap arrangements have to bow
+  out, or the difficulty dial turns into a queue.
+- **A fork's two roads are always different kinds of thing.** Each node type
+  names what it may be offered `against` — pressure against pay — because a
+  fork of two hordes is not a decision, and W6's whole job is showing the
+  road not taken.
+- **The shield carries across boards** and only a Shelter gives pips back.
+  That is what a Shelter is FOR; refilling at every board made it a node type
+  with nothing to do.
+- **The ledger has one owner at a time.** The run owns lives, score and
+  shield between boards and the sim owns them while one is played — see
+  `docs/architecture.md`. There is no `Sim.next()` any more: which board
+  follows which is the night's business.
 
 ### Between boards
 
 - **Take one.** A draft of three perks, each card carrying a Small Tinted
   *Take*; there is deliberately no Filled button, because there is no default
   choice. *Skip* is Gray and banks scrap. **Perks vanish at dawn; scrap does
-  not** — that sentence is the whole economy in six words.
+  not** — that sentence is the whole economy in six words. *(Built 2026-09-15.
+  A perk is a row that writes into a bag of five floats the sim applies and
+  cannot name — `CONFIG.perks`, and `docs/architecture.md` for the join. The
+  draft is stable for (run, node), so leaving the screen is not a reroll.)*
 - **The find.** The one permanent moment in a run, so the one moment with a
   flourish. An item enters your pool for good; a duplicate pays scrap instead.
-  Then you choose a drop to carry into the next board.
+  Then you choose a drop to carry into the next board. *(Built 2026-09-15 —
+  the halo, the pay-out and the drop. The permanent ITEM needs somewhere to
+  keep it (P6's profile) and something to keep (P9's rows), so until then
+  every find is the duplicate case the design already specifies, which is
+  honest rather than a placeholder that does nothing. The drop FALLS at the
+  next board's opening rather than being applied on the paddle: a multi-ball
+  applied at serve would launch the ball before the player had touched it.)*
 - **Overrun.** The night you lose. What you KEEP is listed before what you
   lost, and on the daily the button reads *Practice This Seed* — the scored
   attempt is spent, the night is not.
@@ -148,4 +179,11 @@ never hidden, so the player learns the place's shape.
 
 The economy's numbers — scrap prices, find rates, the perk pool's thirty rows,
 contract pay — are on a Figma page this tooling cannot reach. Everything above
-is the model; the numbers land in `src/config.ts` when that page does.
+is the model; the numbers land in `src/config.ts` when that page does. The
+four that could not wait are placeholders in `CONFIG.night.pay` (a skipped
+draft 30, a duplicate find 45, an overrun 15 a board survived, a shelter 2
+pips) and should be the first thing that page replaces.
+
+Both of P4's open questions are answered: a carried drop falls at the next
+board's opening, and the map chooses the road. What is left is the permanent
+half of a find, which is P6 and P9 between them.

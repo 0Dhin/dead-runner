@@ -20,7 +20,7 @@ const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
 const FLAT = 0.007;
 
 describe('the set', () => {
-  for (const enc of CONFIG.run.encounters) {
+  for (const enc of CONFIG.run.calibration) {
     const d = createDressing();
     dress(CONFIG.scenes[enc.scene], enc.seed, d);
 
@@ -282,7 +282,7 @@ describe('the set', () => {
   // A scene that overruns a pool throws, so the suite would already be red —
   // this is the earlier warning: room left to dress the next place with.
   it('every board fits its pools with room to spare', () => {
-    for (const enc of CONFIG.run.encounters) {
+    for (const enc of CONFIG.run.calibration) {
       const d = createDressing();
       dress(CONFIG.scenes[enc.scene], enc.seed, d);
       const room = (used: number, cap: number, what: string): void => {

@@ -111,15 +111,35 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
  *  SLOT), so a latent pose gets drawn rather than a new one being created. */
 const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
 
+/** Play the board out with the autopilot and let its result screen land. Sim
+ *  time, not wall time: `__zb.step` runs as fast as the machine will go, so a
+ *  forty-second board costs about a second here. */
+async function clearBoard(page) {
+  await page.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'cleared'; i += 30) __zb.step(30); }, s(240));
+  await page.evaluate(() => __zb.hold(false));
+  await page.waitForTimeout(1300); // the result screen lands after 0.9 s
+}
+
 /** Each case: a URL query, then a script against __zb, then a shot.
- *  `check(page)` may return a list of complaints; empty means clean. */
+ *  `check(page)` may return a list of complaints; empty means clean.
+ *
+ *  Nearly every case pins a CALIBRATION board (`?cal=`), because a picture is
+ *  only worth comparing against yesterday's if it is the same board: the
+ *  night generates a different seven every seed, and a shot that drifts with
+ *  it cannot catch a regression. The one case that does not is `night`, which
+ *  is there to photograph what the generator actually makes. */
 const CASES = [
-  { name: 'title', q: 'seed=7', run: async () => {} },
-  // the horde walking in out of the dark, before a ball is even launched
-  { name: 'entering', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
-  { name: 'fight', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'title', q: 'seed=7&cal=0', run: async () => {} },
+  // W3, which is what Play opens: tonight's route, read before it is walked
   {
-    name: 'commit', q: 'seed=7&enc=1&play=1',
+    name: 'loadout', q: 'seed=7',
+    run: async (p) => { await p.click('[data-act="primary"]'); await p.waitForTimeout(350); },
+  },
+  // the horde walking in out of the dark, before a ball is even launched
+  { name: 'entering', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
+  { name: 'fight', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  {
+    name: 'commit', q: 'seed=7&cal=1&play=1',
     // step until a body has telegraphed its run at the line and is mid-lunge
     run: (p) => p.evaluate((n) => {
       for (let i = 0; i < n; i++) {
@@ -132,7 +152,7 @@ const CASES = [
     }, s(150)),
   },
   {
-    name: 'blast', q: 'seed=11&enc=2&play=1',
+    name: 'blast', q: 'seed=11&cal=2&play=1',
     run: (p) => p.evaluate((n) => {
       __zb.step(n);
       __zb.sim.mods.blast = 1;
@@ -144,7 +164,7 @@ const CASES = [
     check: GROUNDED,
   },
   {
-    name: 'cleared', q: 'seed=7&play=1',
+    name: 'cleared', q: 'seed=7&cal=0&play=1',
     // the board after the last kill: every body still on the floor
     run: async (p) => {
       await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'cleared'; i += 30) __zb.step(30); }, s(200));
@@ -153,9 +173,9 @@ const CASES = [
     },
     check: GROUNDED,
   },
-  { name: 'brutes', q: 'seed=3&enc=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
+  { name: 'brutes', q: 'seed=3&cal=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
-    name: 'overrun', q: 'seed=5&enc=2&play=1',
+    name: 'overrun', q: 'seed=5&cal=2&play=1',
     // never launch: the horde walks in and the run ends on breaches alone
     run: async (p) => {
       await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'over'; i += 60) __zb.step(60, false); }, s(400));
@@ -166,7 +186,7 @@ const CASES = [
   {
     // the ball itself, big enough to judge: several of them, mid-flight, with
     // pierce up so the glow's state tint is visible against the core's own
-    name: 'balls', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    name: 'balls', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate((n) => {
       __zb.step(n);
       const sim = __zb.sim;
@@ -187,21 +207,53 @@ const CASES = [
       __zb.step(70);
     }, s(14)),
   },
-  { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
+  // a board the NIGHT built rather than one that was authored: deep enough in
+  // that the threat has bought runners and the crowd is at its thickest
+  { name: 'night', q: 'seed=7&node=4&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(20)), check: GROUNDED },
+  { name: 'paused', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a desktop framing, for the letterbox
   // the same street by the clock: the grey before dawn, the sun coming up
   // across the lane, and full morning — the second and third boards' hours
-  { name: 'predawn', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 5.3); await p.evaluate((n) => __zb.step(n), s(14)); } },
-  { name: 'sunrise', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 6.6); await p.evaluate((n) => __zb.step(n), s(14)); } },
-  { name: 'morning', q: 'seed=7&enc=2&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 9.5); await p.evaluate((n) => __zb.step(n), s(18)); } },
-  { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __zb.step(n), s(18)) },
+  { name: 'predawn', q: 'seed=7&cal=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 5.3); await p.evaluate((n) => __zb.step(n), s(14)); } },
+  { name: 'sunrise', q: 'seed=7&cal=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 6.6); await p.evaluate((n) => __zb.step(n), s(14)); } },
+  { name: 'morning', q: 'seed=7&cal=2&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 9.5); await p.evaluate((n) => __zb.step(n), s(18)); } },
+  // ── the night's own screens (plan §8 P5) ──
+  // Each one is reached the way a player reaches it: clear the board, let the
+  // result land, press what is in front of you. A screen photographed from a
+  // shortcut is a screen nobody has checked the route to.
+  ...[
+    // `on` is how many times the primary is pressed once the board's own
+    // result card has landed. A cleared board leads to what the node owed and
+    // then to the map, so one press is one screen along that road.
+    { name: 'map', q: 'seed=7&play=1', on: 1 },
+    { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.ng-hit' },
+    // node 1 of this night is a Cache, which pays a find…
+    { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
+    // …and of this one a Brutes, which pays a draft
+    { name: 'draft', q: 'seed=1&node=1&play=1', on: 1 },
+    // the last board of the night, so its result card IS Dawn
+    { name: 'dawn', q: 'seed=7&node=6&play=1', on: 0 },
+  ].map((c) => ({
+    name: c.name,
+    q: c.q,
+    run: async (p) => {
+      await clearBoard(p);
+      for (let i = 0; i < c.on; i++) {
+        await p.click('[data-act="primary"]');
+        await p.waitForTimeout(250);
+      }
+      if (c.then) { await p.click(c.then); await p.waitForTimeout(250); }
+      await p.waitForTimeout(150);
+    },
+  })),
+  { name: 'desktop', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __zb.step(n), s(18)) },
   // The same moment on the other common phones and a tablet, so the fit can
   // be judged across sizes: a 19.5:9 iPhone, a 20:9 Android, the 16:9 SE
   // (height-bound: the arena narrows and the flanks show), and an iPad.
-  { name: 'iphone15', q: 'seed=7&play=1', size: { width: 393, height: 852, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
-  { name: 'pixel8', q: 'seed=7&play=1', size: { width: 412, height: 915, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
-  { name: 'se', q: 'seed=7&play=1', size: { width: 375, height: 667, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
-  { name: 'ipad', q: 'seed=7&play=1', size: { width: 820, height: 1180, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'iphone15', q: 'seed=7&cal=0&play=1', size: { width: 393, height: 852, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'pixel8', q: 'seed=7&cal=0&play=1', size: { width: 412, height: 915, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'se', q: 'seed=7&cal=0&play=1', size: { width: 375, height: 667, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'ipad', q: 'seed=7&cal=0&play=1', size: { width: 820, height: 1180, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
 ];
 
 async function main() {

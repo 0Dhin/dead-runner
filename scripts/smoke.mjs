@@ -58,7 +58,13 @@ async function main() {
     await page.click('[data-act="primary"]'); // Play Tonight / Play Night One
     await page.waitForTimeout(250);
     s = await state();
-    check(s.running && s.screen === null && s.phase === 'ready', 'the start menu\'s one action starts a run', `phase=${s.phase} screen=${s.screen}`);
+    // Play opens the loadout (W3), not a board: tonight's route is seen before
+    // it is committed to, and the board is dressed underneath while it is read
+    check(s.running && s.screen === 'loadout', 'the start menu\'s one action opens the loadout', `phase=${s.phase} screen=${s.screen}`);
+    await page.click('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.running && s.screen === null && s.phase === 'ready', 'and the loadout leads to the first board', `phase=${s.phase} screen=${s.screen}`);
 
     // ── the loop runs in real time ──────────────────────────────────────
     const t0 = s.tick;
@@ -103,11 +109,13 @@ async function main() {
     s = await state();
     check(!s.paused && s.screen === null && s.tick > pausedTick, 'Resume continues the run');
 
-    // ── the pause button, and the hidden-tab pause ──────────────────────
-    await page.click('#pause');
+    // ── the top edge is the pause; there is no button (docs/ui.md) ──────
+    const missing = await page.evaluate(() => document.getElementById('pause') === null);
+    check(missing, 'the HUD has no pause button');
+    await page.mouse.click(200, 20);
     await page.waitForTimeout(80);
     s = await state();
-    check(s.paused, 'the HUD pause button pauses');
+    check(s.paused, 'a tap on the top edge pauses');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(80);
     s = await state();
@@ -134,12 +142,68 @@ async function main() {
       if (s.screen === 'cleared' || s.screen === 'over') break;
       await page.waitForTimeout(500);
     }
-    check(s.screen === 'cleared', 'the autopilot clears Shamblers and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
+    check(s.screen === 'cleared', 'the autopilot clears the night’s first board and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
     check(s.corpses === s.kills && s.kills > 0, 'every kill is still on the floor at the result screen', `corpses=${s.corpses} kills=${s.kills}`);
-    await page.click('[data-act="primary"]'); // Next
+    // ── the stretch of the night that is not a board (plan §8 P5) ──
+    // a cleared board leads to what the node owed, then to the map, and the
+    // map is the only place a road is chosen
+    await page.click('[data-act="primary"]'); // Take stock / The road on
     await page.waitForTimeout(200);
     s = await state();
-    check(s.encounter === 'Runners' && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'Next starts the second encounter', `enc=${s.encounter} phase=${s.phase}`);
+    if (s.screen === 'draft' || s.screen === 'find') {
+      const owed = s.screen;
+      const before = s.scrap;
+      await page.click('[data-act="secondary"], [data-act="primary"]');
+      await page.waitForTimeout(200);
+      s = await state();
+      check(s.scrap > before, `a ${owed} pays before the map`, `scrap ${before} → ${s.scrap}`);
+    }
+    check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
+
+    // tap a road, then walk it
+    await page.click('.ng-hit');
+    await page.waitForTimeout(200);
+    s = await state();
+    check(s.screen === 'preview', 'tapping a road opens the node preview', `screen=${s.screen}`);
+    await page.click('[data-act="primary"]'); // Walk this road
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.node === 1 && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'walking the road opens the night’s second board', `node=${s.node}/${s.nodes} board=${s.encounter} phase=${s.phase}`);
+
+    // ── P5's exit: a whole night, start to dawn, through the real screens ──
+    // The board is played by the autopilot at sim speed; every screen between
+    // boards is reached by pressing what is actually in front of you, so this
+    // walks the same road a player walks.
+    await page.evaluate(() => __zb.hold(true));
+    let boards = 0;
+    for (let guard = 0; guard < 40; guard++) {
+      s = await state();
+      if (s.screen === 'dawn' || s.screen === 'over') break;
+      if (s.screen === null) {
+        // a board: play it out, then let its result card land
+        await page.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'; i += 30) __zb.step(30); }, 120 * 300);
+        await page.evaluate(() => __zb.hold(false));
+        await page.waitForTimeout(1200);
+        await page.evaluate(() => __zb.hold(true));
+        boards++;
+        continue;
+      }
+      // A screen. Two of them have no primary to press, and both for a
+      // reason: the map's action is a road, and the draft deliberately has no
+      // Filled button because there is no default choice (docs/ui.md).
+      if (s.screen === 'map') await page.click('.ng-hit');
+      else if (s.screen === 'draft') await page.click('.dr-card .k-btn');
+      else await page.click('[data-act="primary"]');
+      await page.waitForTimeout(260);
+    }
+    // the first board was played by the checks above, so this walk finished
+    // the remaining six — what has to be true is that all seven were survived
+    check(
+      s.screen === 'dawn' && s.survived === s.nodes && s.node === s.nodes - 1,
+      'a whole night is playable start to dawn',
+      `screen=${s.screen} survived=${s.survived}/${s.nodes} perks=${(s.perks ?? []).join(',') || 'none'} scrap=${s.scrap}`,
+    );
+    await page.evaluate(() => __zb.hold(false));
 
     const perf = await page.evaluate(() => __zb.perf());
     check(perf.fps > 50, 'frame rate on this machine', JSON.stringify(perf));

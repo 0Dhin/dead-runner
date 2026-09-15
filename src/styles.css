@@ -46,9 +46,17 @@ html, body {
 }
 
 /* ---- HUD ---------------------------------------------------------------- */
+/* THE HUD IS THE BOARD'S CHROME, so it goes when the board is covered. The
+ * shell writes what is on top onto the document (`ui/shell.ts`), and this is
+ * the one rule that reads it — a screen never has to remember to hide the
+ * score, and none of them can forget. The toast is exempt: the place card
+ * announces where a board is set as it opens, under nothing. */
+html[data-screen] .hud { opacity: 0; pointer-events: none; }
+
 .hud {
   position: fixed;
   z-index: 5;
+  transition: opacity 0.18s ease;
   left: 0; right: 0; top: 0;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -70,17 +78,6 @@ html, body {
 .hud__shield { display: flex; gap: 4px; margin-top: 4px; }
 .hud__shield i { width: 14px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
 .hud__shield i.on { background: var(--accent); box-shadow: 0 0 8px rgba(53, 224, 200, 0.6); }
-.hud__pause {
-  pointer-events: auto;
-  margin-top: 6px;
-  width: 44px; height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.45);
-  color: var(--ink);
-  font: inherit; font-size: 12px;
-  cursor: pointer;
-}
 .hud__mods { display: flex; gap: 6px; margin-top: 4px; min-height: 18px; }
 .mod {
   position: relative;
@@ -91,8 +88,8 @@ html, body {
   overflow: hidden;
 }
 .mod b { position: absolute; inset: 0 auto 0 0; background: rgba(192, 124, 255, 0.35); z-index: -1; }
-.mod--pierce { color: #d9b8ff; }
-.mod--blast { color: #ffb066; background: rgba(255, 154, 60, 0.18); }
+.mod--pierce { color: var(--drop-pierce); }
+.mod--blast { color: var(--drop-blast); background: color-mix(in srgb, var(--drop-blast) 18%, transparent); }
 
 /* ---- toast: the only transient text on the stage ------------------------- */
 .toast {

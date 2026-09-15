@@ -467,14 +467,22 @@ And the rules that keep twenty screens from becoming twenty dialects:
 - [x] **P3 · The start menu.** *(2026-09-14)* S1 and S2, the eye field seeded by the date.
       S2 replaces W1. *Exit:* a phone capture matches the Figma; the field
       costs 48 circles and animates on transform only.
-- [ ] **P4 · The night, headless.** `meta/night.ts` — a seeded route of seven
-      nodes through the places; `meta/run.ts` — lives, shield, perks held,
-      drops carried, scrap banked; boards generated from a threat number.
-      *Exit:* same seed → same route, every route reaches Dawn, the autopilot
-      plays a whole night in a test.
-- [ ] **P5 · The night's screens.** W5 map, W6 node preview, W3 loadout,
-      W7 take one, W8 find, W9 paused, W10 overrun, W11 dawn. *Exit:* a night
-      is playable start to dawn on a phone.
+- [x] **P4 · The night, headless.** *(2026-09-15)* `meta/night.ts` — a seeded
+      route of seven nodes through the places; `meta/board.ts` — a threat
+      number spent into a board; `meta/run.ts` — lives, shield, perks held,
+      drops carried, scrap banked. The run took the ledger off the sim, so
+      `Sim.next()` and `Phase`'s `'won'` are gone and a Sim plays whichever
+      board it is handed. *Exit met:* same seed → same route; every route
+      reaches Dawn, proved over all 2⁵ paths rather than sampled; the
+      autopilot plays a whole night to dawn in `test/run.test.ts`.
+- [x] **P5 · The night's screens.** *(2026-09-15)* W5 map, W6 node preview,
+      W3 loadout, W7 take one, W8 find, W9 paused, W10 overrun, W11 dawn —
+      and the draft's mechanism under them: `CONFIG.perks`, a bag of five
+      floats the sim applies without learning a perk's name, and a drop
+      carried out of a find that falls at the next board's opening. The pause
+      button came off the HUD and the top edge became the gesture.
+      *Exit met:* `scripts/smoke.mjs` plays a whole night start to dawn
+      through the real screens, pressing what a player would press.
 - [ ] **P6 · The profile.** A versioned save, scrap, the collection's
       ownership, unlocks by hour survived, hour cards, contracts, stats.
       *Exit:* a corrupt or older save never bricks the app, and a test proves
@@ -487,7 +495,8 @@ And the rules that keep twenty screens from becoming twenty dialects:
       each, enforced by a test the way `test/dress.test.ts` already enforces
       the lane. *Exit:* the ball, hour and murk tests in `docs/night.md` pass
       for each.
-- [ ] **P9 · The content tables.** The perk pool, and the ball rows the
+- [ ] **P9 · The content tables.** The perk pool's remaining rows (the
+      mechanism and the first eight landed with P5), and the ball rows the
       collection sells — rows in `CONFIG`, not code paths.
 
 P1–P3 are the shell standing up with nothing new behind it. P4–P5 are the run

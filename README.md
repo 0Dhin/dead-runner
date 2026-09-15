@@ -50,11 +50,15 @@ after that *How to play* brings the same three back on a sheet.
   A landscape phone gets a prompt to turn upright; nothing is blocked.
 - **Mouse:** click once to launch; the paddle then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
+- **Pause** is a tap on the **top edge** of the screen. There is no button:
+  nothing up there competes with the ball, and your thumb is never at the top
+  of the screen mid-rally.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
-playing it — `[` `]` or `1`-`9` to open a board, `,` `.` to wind the clock an
-hour (`<` `>` for six), so any level can be seen in any light. They are
-compiled out of a build. `?enc=1&hour=6.5` does the same from a URL.
+playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to
+wind the clock an hour (`<` `>` for six), so any board can be seen in any
+light. They are compiled out of a build. `?node=1&hour=6.5` does the same
+from a URL.
 
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s), **orange** blast (the next zombie contact detonates).
@@ -68,14 +72,31 @@ choose, tick by tick, between blocking the horde and returning the ball.
 A zombie that gets close commits: it gathers, its floor ring goes red, and
 then it drives at the line — that is your warning. Crossing costs a shield
 pip, and at zero pips a life. Losing every ball costs a life too. Three
-lives, three boards.
+lives, and the pips do NOT come back between boards — only a Shelter on the
+route gives them back.
+
+A night is **seven boards between 22:00 and dawn**, on a branching route
+generated from the day's date: everyone who plays on the same day walks the
+same night. Three of the seven are a fork, and the two roads are always
+different kinds of thing — pressure against pay — so choosing one is a
+decision. Clear the last and you reach Dawn.
+
+Between boards you read the **map**: the sky clock across the top, the road
+you have walked in amber, and the roads out of where you stand. Tapping one
+shows what is down it — the horde, the threat, what it pays, and the road you
+would be turning down. Some nodes pay a **draft of three perks** (take one; it
+lasts until dawn, and skipping banks scrap), some pay a **cache** (scrap, and
+a drop to carry into the next board), and a **shelter** gives shield pips back.
+Pips do not refill on their own, so a shelter is worth routing for.
 
 The pale sill across the top is the ball's ceiling. The ball bounces off it;
 the horde walks over it, in from the dark beyond.
 
-URL switches for development: `?seed=N` (a reproducible run), `?enc=0..2`
-(start board), `?play=1` (skip the title), `?auto=1` (the autopilot plays),
-`?hold=1` (boot with the clock frozen, so a harness owns every tick).
+URL switches for development: `?seed=N` (a reproducible night), `?node=0..6`
+(open the night at that board), `?cal=0..2` (pin one of the three calibration
+boards at every node — what the shots harness photographs), `?play=1` (skip
+the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock
+frozen, so a harness owns every tick).
 
 ## Verify
 

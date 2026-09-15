@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { events, parkZombie, placeBall, stepN } from './helpers.ts';
+import { cal, events, parkZombie, placeBall, stepN } from './helpers.ts';
 
 /** One brute parked in the arena, plus a bystander up the corridor so the
  *  board never counts as cleared out from under the test. */
 function lone(seed: number, x: number, y: number): Sim {
-  const sim = new Sim(seed, 2);
+  const sim = new Sim(seed, cal(2));
   for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
   parkZombie(sim.zombies[0], 'brute', x, y);
   parkZombie(sim.zombies[1], 'walker', 1, sim.H - 1, 99);

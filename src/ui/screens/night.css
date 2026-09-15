@@ -1,0 +1,170 @@
+/* W5 The Night, and W6 the node preview off it.
+ *
+ * The map is one of the three screens that ARE art (docs/ui.md), so it draws
+ * here rather than only laying out. Everything it draws still comes from
+ * tokens: the tint is the road taken and it is the only colour on the map. */
+
+.ng {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px var(--inset) calc(var(--inset) + env(safe-area-inset-bottom, 0px));
+}
+
+/* the route takes the room that is left and sits in the middle of it; the
+ * hint and the button then sit under it rather than at the screen's foot */
+.ng-stage { flex: 1; display: flex; align-items: center; }
+
+/* ── the sky clock ─────────────────────────────────────────────────────── */
+
+.ng-clock { display: flex; flex-direction: column; gap: 7px; padding: 6px 0 2px; }
+
+.ng-clock__line {
+  position: relative;
+  height: 1px;
+  background: var(--label-quaternary);
+}
+
+/* how much of the night is behind you */
+.ng-clock__done {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tint);
+}
+
+.ng-clock__now {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+
+.ng-clock__ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--label-tertiary);
+}
+
+.ng-clock__at { color: var(--tint); }
+
+/* ── the field the route is drawn in ───────────────────────────────────── */
+
+.ng-field { position: relative; width: 100%; flex: 1; max-height: none; }
+
+.ng-roads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ng-roads line {
+  stroke: var(--label-quaternary);
+  stroke-width: 1.5;
+}
+
+/* the road walked. The map's one colour, and it means one thing */
+.ng-roads line.on { stroke: var(--tint); stroke-width: 2.5; }
+
+/* …and the roads out of where you stand, which are the only tappable ones */
+.ng-roads line.live { stroke: var(--label-secondary); stroke-width: 2; }
+
+.ng-at {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+/* A road you can take LIFTS off the field — full opacity where everything
+ * ahead of it is dimmed, and a hairline of plain white.
+ *
+ * Not amber: the tint is the map's only colour and it means the road taken.
+ * A tint halo here was tried and the reachable node read as a second "you are
+ * here", which is the one thing a map may not be ambiguous about. */
+.ng-at--live .k-node {
+  opacity: 1;
+  background: var(--bg-card2);
+  box-shadow: inset 0 0 0 1.5px var(--label-tertiary);
+}
+.ng-at--live .k-node__label { color: var(--label-primary); }
+
+/* the whole 52 × 52 is the tap target, laid over the node rather than wrapped
+ * around it — a label under a node must not extend what the finger hits */
+.ng-hit {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* ── the gutter's place band ───────────────────────────────────────────── */
+
+.ng-band {
+  position: absolute;
+  left: 2px;
+  width: 26px;
+  border-left: 2px solid var(--separator);
+  border-radius: 2px;
+}
+
+.ng-band__name {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  transform-origin: 0 0;
+  rotate: 90deg;
+  translate: 12px -50%;
+  white-space: nowrap;
+  color: var(--label-tertiary);
+}
+
+.ng-hint {
+  color: var(--label-tertiary);
+  text-align: center;
+  margin: 2px 0 0;
+}
+
+/* ── W6, the node preview ──────────────────────────────────────────────── */
+
+.ng-pre {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 0;
+}
+
+.ng-pre__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 var(--inset);
+}
+
+.ng-pre__name { flex: 1; min-width: 0; }
+.ng-pre__name h2 { margin: 0; color: var(--label-primary); }
+.ng-pre__where { color: var(--label-secondary); }
+
+.ng-pre__other {
+  color: var(--label-tertiary);
+  padding: 4px var(--inset) 0;
+}
+
+/* ── threat, as five pips ──────────────────────────────────────────────── */
+
+.ng-pips { display: flex; gap: 4px; align-items: center; }
+
+.ng-pips i {
+  width: 14px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: var(--label-quaternary);
+}
+
+.ng-pips i.on { background: var(--danger); }

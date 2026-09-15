@@ -31,7 +31,7 @@ import { Grid } from './grid.ts';
 import {
   circleOverlapsAABB, sweepCircleAABB, sweepCircleWalls, sweepPointCircle, type Hit,
 } from './collision.ts';
-import type { Ball, Corpse, Drop, EventKind, Phase, SimEvent, SimInput, Zombie } from './types.ts';
+import type { Ball, Corpse, Drop, EventKind, Ledger, Phase, SimEvent, SimInput, Zombie } from './types.ts';
 
 const DROP_KINDS: DropKind[] = ['multi', 'pierce', 'blast'];
 const EVENT_POOL = 64;
@@ -45,15 +45,17 @@ export interface Modifiers {
   blast: number;
 }
 
+/** THIS BOARD's tally, cleared every time one opens. The night's totals are
+ *  the run's to keep (`meta/run.ts`), which is why nothing here accumulates
+ *  across boards any more. */
 export interface Stats {
   kills: number;
   hits: number;
   breaches: number;
   ballsLost: number;
   livesLost: number;
-  encounterStart: number;
-  encounterLivesLost: number;
-  encounterBreaches: number;
+  /** the tick the board opened at, so elapsed is a subtraction */
+  startedAt: number;
 }
 
 export class Sim {
@@ -68,9 +70,16 @@ export class Sim {
   score = 0;
   lives = CONFIG.run.lives;
   shield = CONFIG.breach.shield;
-  encounterIndex = 0;
-  encounter: EncounterDef = CONFIG.run.encounters[0];
-  /** stars earned by the last cleared encounter */
+  /** WHAT THE RUN'S PERKS ADD UP TO, applied at `startBoard` and nowhere else.
+   *  Five floats with no names attached: the sim cannot tell a wider paddle
+   *  from a lucky roll of the dice, which is the point (`RunMods`). */
+  maxShield = CONFIG.breach.shield;
+  dropChance = CONFIG.drops.chance;
+  /** the board being played. The RUN chooses it (`meta/run.ts`); the sim only
+   *  plays the one it is handed, and `CONFIG.run.calibration[0]` is the
+   *  default so a test or a harness can make a Sim without a night. */
+  encounter: EncounterDef = CONFIG.run.calibration[0];
+  /** stars earned by clearing it */
   stars = 0;
   /** 0..1 — how close the nearest body is to breaching. Drives the line's
    *  glow and the lamp; 1 the moment anything commits. */
@@ -90,7 +99,7 @@ export class Sim {
   readonly corpses: Corpse[] = [];
   private corpseHead = 0;
   readonly mods: Modifiers = { pierceUntil: 0, blast: 0 };
-  readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, encounterStart: 0, encounterLivesLost: 0, encounterBreaches: 0 };
+  readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, startedAt: 0 };
 
   readonly events: SimEvent[] = [];
   eventCount = 0;
@@ -116,7 +125,7 @@ export class Sim {
   private readonly graceTicks = Math.round(CONFIG.spawn.grace * CONFIG.sim.hz);
   private readonly nearCooldownTicks = Math.round(CONFIG.horde.nearCooldown * CONFIG.sim.hz);
 
-  constructor(seed: number, encounterIndex = 0) {
+  constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
     this.seed = seed >>> 0;
     for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
       this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r });
@@ -139,27 +148,34 @@ export class Sim {
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
     this.grid = new Grid(this.W, this.H + CONFIG.spawn.at + CONFIG.spawn.jitter + 1, 1, CONFIG.pools.zombies);
-    this.startRun(encounterIndex);
+    this.startBoard(board, ledger);
   }
 
   get time(): number {
     return this.tick * this.dt;
   }
 
-  // ── run / encounter lifecycle ──────────────────────────────────────────
+  // ── the board's lifecycle ──────────────────────────────────────────────
 
-  startRun(encounterIndex = 0): void {
-    this.score = 0;
-    this.lives = CONFIG.run.lives;
-    this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
-    this.startEncounter(encounterIndex);
-  }
-
-  startEncounter(index: number): void {
-    const enc = CONFIG.run.encounters[index];
-    if (!enc) throw new Error(`no encounter ${index}`);
-    this.encounterIndex = index;
+  /**
+   * Open a board. `ledger` is what the run carries into it — lives, the score
+   * so far and the shield still standing; without one the board opens on a
+   * fresh sheet, which is what a test or the screenshot harness wants.
+   *
+   * There is no `next()` here any more and no index into a table of three:
+   * which board follows which is the NIGHT's business (`meta/night.ts`), and
+   * the sim plays whichever one it is handed.
+   */
+  startBoard(enc: EncounterDef, ledger?: Ledger): void {
+    const m = ledger?.mods;
     this.encounter = enc;
+    this.lives = ledger ? ledger.lives : CONFIG.run.lives;
+    this.score = ledger ? ledger.score : 0;
+    this.maxShield = m ? Math.round(m.shield) : CONFIG.breach.shield;
+    this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
+    this.paddle.w = CONFIG.paddle.w * (m ? m.paddle : 1);
+    if (ledger?.ball) this.ballKind = ledger.ball;
+    this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1);
     // per-encounter stream: the run seed picks the family, the encounter seed
     // keeps two encounters of one run from sharing a sequence
     this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
@@ -168,12 +184,10 @@ export class Sim {
     for (const d of this.drops) d.alive = false;
     for (const c of this.corpses) c.used = false;
     this.corpseHead = 0;
-    this.mods.pierceUntil = 0;
-    this.mods.blast = 0;
-    this.shield = CONFIG.breach.shield;
-    this.stats.encounterStart = this.tick;
-    this.stats.encounterLivesLost = 0;
-    this.stats.encounterBreaches = 0;
+    this.mods.pierceUntil = m && m.pierce > 0 ? this.tick + Math.round(m.pierce * CONFIG.sim.hz) : 0;
+    this.mods.blast = m ? Math.min(m.blast, 3) : 0;
+    this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
+    this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
     this.respawnAt = -1;
@@ -185,17 +199,11 @@ export class Sim {
 
     this.phase = 'ready';
     this.serve();
-  }
-
-  /** After 'cleared': the next board, or the run is won. */
-  next(): void {
-    if (this.phase !== 'cleared') return;
-    if (this.encounterIndex + 1 >= CONFIG.run.encounters.length) {
-      this.phase = 'won';
-      this.emit('won', 0, 0);
-      return;
-    }
-    this.startEncounter(this.encounterIndex + 1);
+    // a drop carried out of a find FALLS rather than being applied: applying a
+    // multi-ball at serve would launch the attached ball before the player had
+    // touched the screen. It enters over the paddle, so it is caught by
+    // standing still — which is what carrying it earned.
+    if (ledger?.carry) this.dropAt(ledger.carry, this.paddle.x, CONFIG.band.top + 2);
   }
 
   /**
@@ -339,7 +347,7 @@ export class Sim {
   step(input: SimInput): void {
     this.eventCount = 0;
     this.begin();
-    if (this.phase === 'over' || this.phase === 'won' || this.phase === 'cleared') {
+    if (this.phase === 'over' || this.phase === 'cleared') {
       this.tick++;
       return;
     }
@@ -661,12 +669,11 @@ export class Sim {
     z.alive = false;
     z.breached = true;
     this.stats.breaches++;
-    this.stats.encounterBreaches++;
     this.emit('breach', z.x, z.y, 0, -1, z.id, this.shield);
     if (this.shield > 0) {
       this.shield--;
     } else {
-      this.shield = CONFIG.breach.shield;
+      this.shield = this.maxShield;
       this.loseLife(z.x, z.y);
     }
   }
@@ -686,7 +693,6 @@ export class Sim {
   private loseLife(x: number, y: number): void {
     this.lives--;
     this.stats.livesLost++;
-    this.stats.encounterLivesLost++;
     this.emit('lifeLost', x, y, 0, 0, 0, this.lives);
     if (this.lives <= 0) {
       this.lives = 0;
@@ -987,13 +993,19 @@ export class Sim {
   // ── drops & modifiers ───────────────────────────────────────────────────
 
   private rollDrop(x: number, y: number): void {
-    if (this.rng.next() >= CONFIG.drops.chance) return;
+    if (this.rng.next() >= this.dropChance) return;
     const w = CONFIG.drops.weights;
     const total = w.multi + w.pierce + w.blast;
     let pick = this.rng.next() * total;
     let kind: DropKind = 'blast';
     if ((pick -= w.multi) < 0) kind = 'multi';
     else if ((pick -= w.pierce) < 0) kind = 'pierce';
+    this.dropAt(kind, x, y);
+  }
+
+  /** Put a drop in the air. The one way anything falls — a kill's roll and a
+   *  drop carried out of a find both come through here. */
+  private dropAt(kind: DropKind, x: number, y: number): void {
     for (const d of this.drops) {
       if (d.alive) continue;
       d.alive = true;
@@ -1072,7 +1084,7 @@ export class Sim {
   private resolveOutcome(): void {
     if (this.phase !== 'ready' && this.phase !== 'playing') return;
     if (this.remaining() > 0) return;
-    this.stars = this.stats.encounterLivesLost === 0 ? (this.stats.encounterBreaches === 0 ? 3 : 2) : 1;
+    this.stars = this.stats.livesLost === 0 ? (this.stats.breaches === 0 ? 3 : 2) : 1;
     this.score += CONFIG.score.clearBonus + this.lives * CONFIG.score.lifeBonus;
     this.phase = 'cleared';
     this.emit('cleared', 0, 0, 0, 0, 0, this.stars);

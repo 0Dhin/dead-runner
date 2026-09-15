@@ -1,7 +1,12 @@
-import { CONFIG } from '../src/config.ts';
+import { CONFIG, type EncounterDef } from '../src/config.ts';
 import type { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import type { Ball, SimInput, Zombie } from '../src/sim/types.ts';
+
+/** One of the three calibration boards (`CONFIG.run.calibration`) — the fixed
+ *  cases every sim test stands on, so a test is never at the mercy of what
+ *  the night generates tonight. */
+export const cal = (i: number): EncounterDef => CONFIG.run.calibration[i];
 
 export const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 export const HZ = CONFIG.sim.hz;

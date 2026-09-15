@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { autoRun, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
+import { cal, autoRun, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 const B = CONFIG.breach;
 
 describe('the horde walks in', () => {
   it('starts with nothing on the board — every body is still up the corridor', () => {
-    const sim = new Sim(31, 2);
+    const sim = new Sim(31, cal(2));
     expect(sim.aliveZombies()).toBe(0);
     expect(sim.remaining()).toBe(24);
     for (let i = 0; i < sim.zombieCount; i++) {
@@ -20,7 +20,7 @@ describe('the horde walks in', () => {
   });
 
   it('they arrive over time, in the order the waves were authored, and all of them arrive', () => {
-    const sim = new Sim(32, 1);
+    const sim = new Sim(32, cal(1));
     const total = sim.remaining();
     const entries: number[] = [];
     let peak = 0;
@@ -38,7 +38,7 @@ describe('the horde walks in', () => {
   });
 
   it('a body crosses the ceiling into play rather than appearing there', () => {
-    const sim = new Sim(33, 0);
+    const sim = new Sim(33, cal(0));
     const z = sim.zombies[0];
     stepN(sim, ticks(1.5));
     expect(z.alive).toBe(true);
@@ -50,7 +50,7 @@ describe('the horde walks in', () => {
 
 describe('every body walks its own walk', () => {
   it('two bodies of one wave are never in the same place doing the same thing', () => {
-    const sim = new Sim(34, 0);
+    const sim = new Sim(34, cal(0));
     stepN(sim, ticks(25));
     const live = sim.zombies.filter((z) => z.alive && z.type === 'walker');
     expect(live.length).toBeGreaterThan(3);
@@ -65,7 +65,7 @@ describe('every body walks its own walk', () => {
   });
 
   it('lateral drift is bounded by the type, so a fast ball always has a fair target', () => {
-    const sim = new Sim(35, 1);
+    const sim = new Sim(35, cal(1));
     autoRun(sim, 45, () => false, (s) => {
       for (let i = 0; i < s.zombieCount; i++) {
         const z = s.zombies[i];
@@ -79,7 +79,7 @@ describe('every body walks its own walk', () => {
   });
 
   it('bodies are solid to each other: a crowd does not interpenetrate', () => {
-    const sim = new Sim(36, 2);
+    const sim = new Sim(36, cal(2));
     let worst = 0;
     stepN(sim, ticks(50));
     for (let t = 0; t < ticks(20); t++) {
@@ -103,7 +103,7 @@ describe('every body walks its own walk', () => {
 
 describe('the crowd', () => {
   it('bodies stop and MILL at their own hold lines instead of queueing at the front', () => {
-    const sim = new Sim(50, 2);
+    const sim = new Sim(50, cal(2));
     let mostHolding = 0;
     let depthSpread = 0;
     for (let t = 0; t < ticks(90); t++) {
@@ -120,7 +120,7 @@ describe('the crowd', () => {
   });
 
   it('every body that holds gives up holding within its own clock, so a board cannot stall', () => {
-    const sim = new Sim(51, 0);
+    const sim = new Sim(51, cal(0));
     const heldFrom = new Map<number, number>();
     const pressedAt = new Map<number, number>();
     for (let t = 0; t < ticks(200); t++) {
@@ -143,7 +143,7 @@ describe('the crowd', () => {
   });
 
   it('a brute walks through a walker, not around it', () => {
-    const sim = new Sim(52, 2);
+    const sim = new Sim(52, cal(2));
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     const brute = parkZombie(sim.zombies[0], 'brute', 4.5, 10);
     const walker = parkZombie(sim.zombies[1], 'walker', 5.1, 10);
@@ -160,7 +160,7 @@ describe('the crowd', () => {
   });
 
   it('runners arc in; walkers come more or less straight down', () => {
-    const sim = new Sim(53, 1);
+    const sim = new Sim(53, cal(1));
     const path = new Map<number, { lat: number; fwd: number; x: number; y: number }>();
     for (let t = 0; t < ticks(40); t++) {
       sim.step({ move: 0, target: NaN, launch: false });
@@ -189,7 +189,7 @@ describe('the crowd', () => {
 
 describe('a near miss', () => {
   it('startles a body and shoves it away from the ball, without touching the ball', () => {
-    const sim = new Sim(54, 2);
+    const sim = new Sim(54, cal(2));
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     const z = parkZombie(sim.zombies[0], 'walker', 4.5, 10);
     parkZombie(sim.zombies[1], 'walker', 1, sim.H - 1, 99);
@@ -212,7 +212,7 @@ describe('a near miss', () => {
   });
 
   it('cannot fire again while its cooldown runs, so a multi-ball storm cannot flood', () => {
-    const sim = new Sim(55, 2);
+    const sim = new Sim(55, cal(2));
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     const z = parkZombie(sim.zombies[0], 'walker', 4.5, 10);
     sim.zombieCount = 1;
@@ -229,7 +229,7 @@ describe('a near miss', () => {
 
 describe('the breach line', () => {
   it('every body telegraphs its own crossing before it makes it', () => {
-    const sim = new Sim(37, 0);
+    const sim = new Sim(37, cal(0));
     const committed = new Map<number, number>();
     const breached = new Map<number, number>();
     for (let t = 0; t < ticks(140); t++) {
@@ -253,7 +253,7 @@ describe('the breach line', () => {
   // The line moved BELOW the paddle on 2026-09-13 and the paddle became solid.
   // What replaced "no body is ever in the thumb's band" is these three.
   it('no live body is ever below the line, and none is ever inside the paddle', () => {
-    const sim = new Sim(38, 2);
+    const sim = new Sim(38, cal(2));
     const P = CONFIG.paddle;
     let deepest = Infinity;
     autoRun(sim, 90, (s) => s.phase === 'cleared' || s.phase === 'over', (s) => {
@@ -275,7 +275,7 @@ describe('the breach line', () => {
   });
 
   it('the paddle blocks: a body walking onto a held paddle does not get through', () => {
-    const sim = new Sim(60, 0);
+    const sim = new Sim(60, cal(0));
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     const z = sim.zombies[0];
     parkZombie(z, 'walker', sim.paddle.x, CONFIG.paddle.y + 1.2);
@@ -310,7 +310,7 @@ describe('the breach line', () => {
   // body at the wall into the corner, where it stayed alive and stuck for ever.
   it('…even when the paddle is jammed into a corner and the near end is a wall', () => {
     for (const side of ['left', 'right'] as const) {
-      const sim = new Sim(70, 0);
+      const sim = new Sim(70, cal(0));
       for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
       const z = sim.zombies[0];
       const wallX = side === 'left' ? CONFIG.zombies.walker.r : CONFIG.arena.w - CONFIG.zombies.walker.r;
@@ -329,7 +329,7 @@ describe('the breach line', () => {
   });
 
   it('…but it slides off the end rather than balancing there for ever', () => {
-    const sim = new Sim(61, 0);
+    const sim = new Sim(61, cal(0));
     for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
     const z = parkZombie(sim.zombies[0], 'walker', sim.paddle.x + 0.05, CONFIG.paddle.y + 0.5);
     sim.zombieCount = 1;
@@ -340,7 +340,7 @@ describe('the breach line', () => {
   });
 
   it('costs a shield pip, then a life, and the body leaves the board', () => {
-    const sim = new Sim(39, 0);
+    const sim = new Sim(39, cal(0));
     const shield = CONFIG.breach.shield;
     let lives = sim.lives;
     for (let n = 0; n <= shield; n++) {
@@ -369,7 +369,7 @@ describe('the breach line', () => {
   });
 
   it('a horde left alone walks all the way in and ends the board — never a soft-lock', () => {
-    const sim = new Sim(40, 0);
+    const sim = new Sim(40, cal(0));
     const total = sim.remaining();
     stepN(sim, ticks(200));
     expect(sim.remaining()).toBe(0);
@@ -378,7 +378,7 @@ describe('the breach line', () => {
   });
 
   it('the threat readout rises as they close and pins once one commits', () => {
-    const sim = new Sim(41, 0);
+    const sim = new Sim(41, cal(0));
     expect(sim.threat).toBe(0);
     let sawRise = false;
     let sawPin = false;

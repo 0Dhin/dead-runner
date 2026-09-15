@@ -1,5 +1,30 @@
-import type { BallKind, DropKind, ZombieDef, ZombieType } from '../config.ts';
+import type { BallKind, DropKind, RunMods, ZombieDef, ZombieType } from '../config.ts';
 import type { Prng } from './prng.ts';
+
+/**
+ * What a board OPENS WITH and hands back — lives, the score so far, and the
+ * shield pips still standing.
+ *
+ * The run owns this between boards and the sim owns it while one is being
+ * played, and never both at once: `meta/run.ts` hands it in at
+ * `Sim.startBoard` and reads it back when the board ends. That is the whole
+ * of the arrangement — the sim has no idea a night exists, and the run never
+ * reaches into a board that is being played.
+ */
+export interface Ledger {
+  lives: number;
+  score: number;
+  shield: number;
+  /** which variant `serve` hands the player. The run's loadout chooses it */
+  ball?: BallKind;
+  /** what the run's perks add up to, as five floats. The sim applies them and
+   *  could not name a perk if it tried (`RunMods` in config.ts). */
+  mods?: RunMods;
+  /** a drop chosen at a find and carried into this board. It falls at the
+   *  opening rather than being applied on the paddle: a multi-ball applied at
+   *  serve would launch the attached ball before the player had touched it. */
+  carry?: DropKind | null;
+}
 
 /** What the player's controls resolve to, once per tick. */
 export interface SimInput {
@@ -124,7 +149,7 @@ export type EventKind =
   | 'hit' | 'kill' | 'blast'
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
-  | 'cleared' | 'over' | 'won';
+  | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a
  *  direction if the event has one, `id` the entity, `value` a per-kind
@@ -139,4 +164,7 @@ export interface SimEvent {
   value: number;
 }
 
-export type Phase = 'ready' | 'playing' | 'cleared' | 'over' | 'won';
+/** A BOARD's state, and only a board's. Reaching dawn is not one of these:
+ *  a night ending is the RUN's outcome (`meta/run.ts`), which is why 'won'
+ *  left this list when the night arrived. */
+export type Phase = 'ready' | 'playing' | 'cleared' | 'over';

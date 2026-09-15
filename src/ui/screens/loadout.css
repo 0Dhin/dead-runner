@@ -1,0 +1,44 @@
+/* W3 Loadout. Layout only — every colour is a token and every control is a
+ * kit component. */
+
+.ld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 calc(var(--inset) + env(safe-area-inset-bottom, 0px));
+}
+
+/* the kit's Large button is `width: 100%`, so an inset is a margin AND a
+ * width — margins alone push it 32 px past the screen */
+.ld > .k-btn { margin: 18px var(--inset) 0; width: auto; }
+/* a group takes its inset from the screen that places it (`.k-sec` and
+ * `.k-footnote` carry their own), so a group is 361 inside 393 */
+.ld > .k-group { margin: 0 var(--inset); }
+
+/* the route as a card: the same `bg/card` a group is, because it IS a group
+ * with one thing in it */
+.ld-route {
+  margin: 0 var(--inset) 6px;
+  padding: 14px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+
+.ld-route__head { display: flex; align-items: center; gap: 8px; }
+.ld-route__where { flex: 1; min-width: 0; color: var(--label-primary); }
+.ld-route__line { margin: 6px 0 0; color: var(--label-secondary); }
+
+/* a slot's leading dot, in the colour of what lives in that slot: the ball is
+ * the game's own cream, the paddle its teal state, a perk its violet */
+.ld-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.ld-dot--ball { --tone: #fff4d6; }
+.ld-dot--paddle { --tone: var(--state); }
+.ld-dot--perk { --tone: var(--perk); }

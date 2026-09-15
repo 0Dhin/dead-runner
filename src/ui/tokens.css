@@ -43,6 +43,15 @@
   /* the horde's own red, which the start menu's eye field is built from.
    * One red only: the pale pupil is a highlight, never a second hue. */
   --eye: #ff2a2a;
+
+  /* THE DROPS, and these are the game's own — the same three values
+   * `CONFIG.render.colors` paints them in the diorama. A drop named on a
+   * screen and a drop falling down the street have to be the same colour or
+   * the screen is teaching the wrong thing, so they live here once and both
+   * halves read them. */
+  --drop-multi: #4fd1ff;
+  --drop-pierce: #c07cff;
+  --drop-blast: #ff9a3c;
   /* the murk's air at the top of the start menu, and the colour a body is
    * behind it — LIGHTER than the void, which is what fog does to a
    * silhouette */

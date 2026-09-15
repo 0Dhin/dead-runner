@@ -1,0 +1,135 @@
+// The generator: one threat number spent into a board. The thing this has to
+// hold is the claim in docs/night.md — that a generated board is the same kind
+// of object as the three that were hand-authored, so the game's tuning still
+// means something. The calibration case below is that claim as arithmetic.
+
+import { describe, expect, it } from 'vitest';
+import { CONFIG, type EncounterDef, type ZombieType } from '../src/config.ts';
+import { boardCost, boardFor, bodyCount } from '../src/meta/board.ts';
+import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { autoRun } from './helpers.ts';
+
+const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
+
+/** a node asking for a board at exactly this threat — the generator's whole
+ *  input surface, without a route around it */
+const ask = (threat: number, id = 0): NightNode => ({
+  id, depth: 0, lane: 0, type: 'horde', scene: 'street', hour: 23, threat, roads: [],
+});
+
+const has = (b: EncounterDef, t: ZombieType): boolean => b.waves.some((w) => w.type === t);
+
+describe('the board generator', () => {
+  it('the same node of the same run is always the same board', () => {
+    const night = nightFor(4242);
+    for (const node of night.nodes) expect(boardFor(4242, node)).toEqual(boardFor(4242, node));
+    // …and a different run's is not, or every night would play the same
+    expect(boardFor(4242, night.nodes[3])).not.toEqual(boardFor(99, night.nodes[3]));
+  });
+
+  it('every board a night can ask for fits the pools', () => {
+    for (const seed of SEEDS) {
+      for (const node of nightFor(seed).nodes) {
+        const b = boardFor(seed, node);
+        const n = bodyCount(b);
+        expect(n, `${node.type} at threat ${node.threat}`).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
+        expect(n).toBeLessThanOrEqual(CONFIG.board.maxBodies);
+        expect(n).toBeLessThanOrEqual(CONFIG.pools.zombies);
+        expect(n).toBeLessThanOrEqual(CONFIG.pools.corpses);
+      }
+    }
+  });
+
+  it('every wave is schedulable: a band inside the walls, a count, a time', () => {
+    for (const seed of SEEDS) {
+      for (const node of nightFor(seed).nodes) {
+        const b = boardFor(seed, node);
+        expect(b.waves.length).toBeGreaterThan(0);
+        for (const w of b.waves) {
+          expect(w.count).toBeGreaterThanOrEqual(1);
+          expect(w.at).toBeGreaterThanOrEqual(0);
+          expect(w.gap).toBeGreaterThan(0);
+          expect(w.from).toBeGreaterThanOrEqual(0);
+          expect(w.to).toBeLessThanOrEqual(1);
+          expect(w.from).toBeLessThan(w.to);
+        }
+        // and the sim agrees, which is the only definition of schedulable
+        const sim = new Sim(seed, b);
+        expect(sim.remaining()).toBe(bodyCount(b));
+      }
+    }
+  });
+
+  it('a board spends its threat: more threat is more board', () => {
+    for (const seed of SEEDS) {
+      let last = 0;
+      for (const t of [1, 3, 5, 7, 9]) {
+        const cost = boardCost(boardFor(seed, ask(t)));
+        expect(cost, `threat ${t} bought less than threat ${t - 2}`).toBeGreaterThan(last);
+        last = cost;
+      }
+    }
+  });
+
+  it('…and spends it on harder things, not just more of them', () => {
+    // a walker trickle is not a hard board at threat 8, it is a long one
+    for (const seed of SEEDS) {
+      const low = boardFor(seed, ask(1));
+      const high = boardFor(seed, ask(8));
+      expect(has(low, 'brute'), 'a brute in the night’s first board').toBe(false);
+      expect(has(high, 'runner') || has(high, 'brute')).toBe(true);
+      expect(boardCost(high) / bodyCount(high)).toBeGreaterThan(boardCost(low) / bodyCount(low));
+    }
+  });
+
+  it('the calibration boards are what the generator makes at their threats', () => {
+    // the three authored boards, and the threat each one's spend implies
+    CONFIG.run.calibration.forEach((authored, i) => {
+      const cost = boardCost(authored);
+      const threat = (cost - CONFIG.board.budget.base) / CONFIG.board.budget.per;
+      const bodies = bodyCount(authored);
+      for (const seed of SEEDS) {
+        const made = boardFor(seed, ask(threat, i));
+        expect(boardCost(made), `board ${i} at threat ${threat.toFixed(1)}`).toBeGreaterThan(cost * 0.8);
+        expect(boardCost(made)).toBeLessThan(cost * 1.2);
+        expect(bodyCount(made)).toBeGreaterThan(bodies * 0.6);
+        expect(bodyCount(made)).toBeLessThan(bodies * 1.45);
+      }
+    });
+  });
+
+  it('a Brutes node leans heavy the moment it can afford to', () => {
+    // 4.5 is where the lean can be seen: a walker arrangement and a brute one
+    // are both allowed there, and the node type is the only thing choosing
+    let heavy = 0;
+    let light = 0;
+    SEEDS.forEach((seed, i) => {
+      if (has(boardFor(seed, { ...ask(4.5, i), type: 'brutes' }), 'brute')) heavy++;
+      if (has(boardFor(seed, { ...ask(4.5, i), type: 'cache' }), 'brute')) light++;
+    });
+    expect(heavy).toBe(SEEDS.length);
+    expect(light).toBeLessThan(SEEDS.length);
+  });
+
+  it('…but it is a lean, not a code path: too early and it is just a board', () => {
+    // nothing with a brute in it is affordable at threat 1, and a Brutes node
+    // that early is still a board rather than a special case
+    SEEDS.forEach((seed, i) => {
+      expect(has(boardFor(seed, { ...ask(1, i), type: 'brutes' }), 'brute')).toBe(false);
+      expect(bodyCount(boardFor(seed, { ...ask(1, i), type: 'brutes' }))).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
+    });
+  });
+
+  it('the autopilot clears a generated board at every threat a night uses', () => {
+    // the generator's own version of the clear-time test the three authored
+    // boards have always had — an unclearable board is a night that cannot end
+    for (const t of [1, 2.5, 4, 5.5, 7, 8.5]) {
+      const board = boardFor(777, ask(t));
+      const sim = new Sim(777, board);
+      const at = autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+      expect(at, `threat ${t} did not end in 300 s`).toBeGreaterThan(0);
+      expect(sim.phase, `threat ${t} was lost by the autopilot`).toBe('cleared');
+    }
+  });
+});

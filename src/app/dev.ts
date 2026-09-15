@@ -13,19 +13,20 @@
 import { CONFIG } from '../config.ts';
 
 export interface Dev {
-  /** which board is on, and open one from the start */
+  /** how deep into the night the board on screen is, and open the night at a
+   *  given depth instead */
   board(): number;
   open(i: number): void;
   /** wind the clock, in hours; the board keeps playing */
   wind(hours: number): void;
 }
 
-const HELP = '[ ] or 1-9 · board    , . · hour (with shift, six)';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
   console.info(`%c zombie breakout %c ${HELP} `, 'background:#35e0c8;color:#000;font-weight:bold', '');
-  const n = CONFIG.run.encounters.length;
+  const n = CONFIG.night.nodes;
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     switch (e.key) {

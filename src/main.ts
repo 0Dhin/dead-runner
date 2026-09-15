@@ -3,7 +3,9 @@
 // physical is ever driven by a render frame's dt (plan §3).
 
 import type * as THREE from 'three';
-import { CONFIG, type SceneKind } from './config.ts';
+import { CONFIG, type EncounterDef, type SceneKind } from './config.ts';
+import { Run } from './meta/run.ts';
+import type { NightNode } from './meta/night.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
@@ -15,6 +17,9 @@ import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
 import { createShell } from './ui/shell.ts';
 import { createRunScreens } from './ui/screens/run.ts';
+import { nightMap } from './ui/screens/night.ts';
+import { takeOne, theFind } from './ui/screens/draft.ts';
+import { loadout } from './ui/screens/loadout.ts';
 import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -25,7 +30,15 @@ import { $ } from './app/dom.ts';
 installErrorTraps();
 
 const params = new URLSearchParams(location.search);
-let startEncounter = Math.min(CONFIG.run.encounters.length - 1, Math.max(0, Number(params.get('enc') ?? 0) || 0));
+/** `?node=3` opens tonight's route at its fourth board — the dev keys drive
+ *  the same number. The run still starts on a full sheet of lives. */
+let startNode = Math.max(0, Number(params.get('node') ?? 0) || 0);
+/** …and `?cal=1` pins one of the three calibration boards at every node, so
+ *  the screenshot harness photographs the same board it always has, whatever
+ *  the night generates (`CONFIG.run.calibration`). */
+const calParam = params.has('cal')
+  ? CONFIG.run.calibration[Math.min(CONFIG.run.calibration.length - 1, Math.max(0, Number(params.get('cal')) || 0))]
+  : null;
 const seedParam = params.get('seed');
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
@@ -50,7 +63,8 @@ const view = createView(stage);
 const fx = createFx(stage);
 const scenery = createScenery(stage);
 
-let sim = new Sim(seedParam ? Number(seedParam) >>> 0 : freshSeed(), startEncounter);
+let run = newNight(seedParam ? Number(seedParam) >>> 0 : freshSeed());
+let sim = new Sim(run.seed, run.board(), run.ledger());
 let recorder = new Recorder();
 let running = false;
 let paused = false;
@@ -66,35 +80,48 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 }
 
+/** A run over tonight's route. The seed is the daily's once P6 knows which
+ *  night this is; until then a run is its own. */
+function newNight(seed: number): Run {
+  return new Run({ seed, at: startNode, pin: calParam });
+}
+
+/** what the HUD's centre column says: which board of the night, and its name */
+function boardLine(): string {
+  return `${run.depth + 1}/${run.length} · ${sim.encounter.name}`;
+}
+
 /** dress the board the sim is on — the place, and the light the horde stands
  *  in — and name it if we have arrived somewhere new */
 function setScene(): void {
   view.show(sim.encounter, scenery.show(sim.encounter));
   if (Number.isFinite(hourParam)) scenery.clock(hourParam);
+  hud.board(boardLine());
   if (sim.encounter.scene !== announced) {
     announced = sim.encounter.scene;
     hud.place(CONFIG.scenes[announced].name);
   }
 }
 
-const hud = createHud(togglePause);
+const hud = createHud();
 const shell = createShell();
 const screens = createRunScreens(shell, {
-  onPlay() { enterDisplayNow(); newRun(); },
-  onResume() { paused = false; screens.show(null, sim); },
+  // Play does not open a board: it opens the loadout, which is where tonight's
+  // route is seen before it is committed to (W3)
+  onPlay() { enterDisplayNow(); newRun(true); },
+  onResume() { paused = false; screens.show(null, view0()); },
   onRestart() { newRun(); },
-  onNext() {
-    sim.next();
-    if (sim.phase === 'won') { screens.show('won', sim); return; }
-    input.reset(); view.reset(); fx.reset();
-    setScene();
-    screens.show(null, sim);
-  },
+  // a cleared board leads to what the node owed and then to the map. The map
+  // is where the next board is chosen, so nothing here picks a road.
+  onNext() { between(); },
+  onLeave() { endNight(true); },
+  onAbandon() { endNight(false); },
 }, hud.best);
 const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
-function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
-  sim = new Sim(seed, startEncounter);
+function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
+  run = newNight(seed);
+  sim = new Sim(run.seed, run.board(), run.ledger());
   recorder = new Recorder();
   input.reset(); view.reset(); fx.reset();
   announced = null;
@@ -103,13 +130,55 @@ function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void 
   paused = false;
   acc = 0;
   screenAt = -1;
-  screens.show(null, sim);
+  screens.show(null, view0());
+  // the board is dressed and waiting underneath while the loadout is read
+  if (viaLoadout) shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => screens.show('title', view0()) }));
+}
+
+/** the board that is being played and the night it sits in — the pair every
+ *  screen is drawn from */
+function view0(): { sim: Sim; run: Run } {
+  return { sim, run };
+}
+
+// ── between boards: what the node owed, then the map ──────────────────────
+
+/**
+ * The stretch of a night that is not a board. A node pays before the map is
+ * reached, so a draft is answered while the board that earned it is still
+ * under the screen; then the map, which is the only place a road is chosen.
+ */
+function between(): void {
+  screens.show(null, view0());
+  if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: between }));
+  else if (run.owed === 'find') shell.push(() => theFind(run, { onDone: between }));
+  else shell.push(() => nightMap(run, { onWalk: walk, onLeave: () => endNight(true) }, shell));
+}
+
+/** take a road: the board on that node opens, dressed for its place and hour */
+function walk(node: NightNode): void {
+  run.go(node);
+  sim.startBoard(run.board(), run.ledger());
+  input.reset(); view.reset(); fx.reset();
+  setScene();
+  paused = false;
+  screenAt = -1;
+  screens.show(null, view0());
+}
+
+/** the pause sheet's two ways out. Leaving keeps what was banked; abandoning
+ *  does not — that difference is why one of them is Destructive. */
+function endNight(keepScrap: boolean): void {
+  run.leave(keepScrap);
+  paused = false;
+  screenAt = -1;
+  screens.show('over', view0());
 }
 
 function togglePause(): void {
   if (!running || screens.current() !== null && screens.current() !== 'pause') return;
   paused = !paused;
-  screens.show(paused ? 'pause' : null, sim);
+  screens.show(paused ? 'pause' : null, view0());
 }
 
 onHidden(() => { if (running && !paused && screens.current() === null) togglePause(); });
@@ -158,7 +227,13 @@ function frame(now: number): void {
   }
   if (running && screens.current() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
     if (screenAt < 0) screenAt = now + 900;
-    else if (now >= screenAt) { screens.show(sim.phase, sim); screenAt = -1; }
+    else if (now >= screenAt) {
+      // the ledger comes back to the run here, before anything reads it: the
+      // result screens are the first thing to show a night-level number
+      run.finish(sim);
+      screens.show(run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared', view0());
+      screenAt = -1;
+    }
   }
 
   const alpha = live ? acc / sim.dt : 1;
@@ -179,12 +254,13 @@ function frame(now: number): void {
 
 stage.renderer.setAnimationLoop(frame);
 
-// ── the dev keys: any board, any hour. Compiled out of a deploy build. ──
+// ── the dev keys: any board of the night, any hour. Out of a deploy build. ──
 if (import.meta.env.DEV) {
-  const said = (): void => hud.toast(`${startEncounter + 1}/${CONFIG.run.encounters.length} · ${sim.encounter.name} · ${hhmm(scenery.hour())}`);
+  const said = (): void => hud.toast(`${boardLine()} · ${CONFIG.night.types[run.node.type].label} · ${hhmm(scenery.hour())}`);
   installDev({
-    board: () => startEncounter,
-    open(i) { startEncounter = i; newRun(); said(); },
+    board: () => run.depth,
+    // a new run opened at that node, since a night's ledger cannot be rewound
+    open(i) { startNode = i; newRun(); said(); },
     wind(hours) { scenery.clock(scenery.hour() + hours); said(); },
   });
 }
@@ -193,7 +269,7 @@ if (import.meta.env.DEV) {
 // the title sits over the first board's street, so it is dressed before Play
 view.show(sim.encounter, scenery.show(sim.encounter));
 if (params.has('play')) newRun();
-else screens.show('title', sim);
+else screens.show('title', view0());
 
 // ── debug handle (the screenshot harness drives the game through this) ──
 declare global {
@@ -211,7 +287,7 @@ interface ZbDebug {
   play(seed?: number): void;
   state(): Record<string, unknown>;
   perf(): typeof perf;
-  replay(): { seed: number; encounter: number; frames: ReturnType<Recorder['frames']['slice']> };
+  replay(): { seed: number; board: EncounterDef; frames: ReturnType<Recorder['frames']['slice']> };
   /** the input log's frame count, for a "the recorder is recording" check */
   hud: typeof hud;
   /** the live scene and camera, for harness probes (fog ranges, framing) */
@@ -245,17 +321,19 @@ window.__zb = {
     stage.renderer.render(stage.scene, stage.camera);
   },
   setAuto(on) { auto = on; },
-  play(seed) { newRun(seed); },
+  play(seed) { newRun(false, seed); },
   state() {
     return {
       phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
       encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
+      node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
+      survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
       screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
     };
   },
   perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps) }),
-  replay: () => ({ seed: sim.seed, encounter: startEncounter, frames: recorder.frames.slice() }),
+  replay: () => ({ seed: sim.seed, board: sim.encounter, frames: recorder.frames.slice() }),
   hud, fx, view,
   scene: stage.scene,
   camera: stage.camera,

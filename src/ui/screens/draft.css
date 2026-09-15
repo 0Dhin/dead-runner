@@ -1,0 +1,95 @@
+/* W7 Take one and W8 The find. Layout only, with the one exception the
+ * design allows: the find's halo, which is art (docs/ui.md). */
+
+.dr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px var(--inset) var(--inset);
+  min-height: 100%;
+  justify-content: center;
+}
+
+.dr__title { margin: 0; color: var(--label-primary); text-align: center; }
+.dr__sub { margin: 0 0 6px; color: var(--label-secondary); text-align: center; }
+.dr__eyebrow { color: var(--tint); text-align: center; }
+
+.dr__cards { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 8px; }
+
+/* a card is a group by another name: `bg/card`, radius 12, and no border —
+ * v3 has no outlined cards anywhere */
+.dr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+
+.dr-card__head { display: flex; align-items: center; gap: 8px; }
+.dr-card__name { margin: 0; flex: 1; color: var(--label-primary); }
+.dr-card__line { margin: 0; color: var(--label-secondary); }
+/* the card's own action: Small Tinted, aligned to the end, never Filled */
+.dr-card .k-btn { align-self: flex-start; }
+
+/* ── W8 ────────────────────────────────────────────────────────────────── */
+
+.dr--find { gap: 8px; }
+.dr__pick { color: var(--label-tertiary); text-align: center; padding-top: 12px; }
+
+/* what the picked drop is, under the picker: its own colour as a dot, and
+ * the one line that says what it does */
+.dr-drop__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  min-height: 62px;
+}
+
+.dr-drop {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--drop);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--drop) 55%, transparent);
+}
+
+.dr-drop__line { margin: 0; color: var(--label-secondary); }
+
+/* THE HALO — two soft rings, no effects. The one permanent moment in a run is
+ * the one moment with a flourish, and a flourish that does not move is worth
+ * more here than one that does. */
+.dr-halo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* A RING, not a disc. Drawn as a radial gradient that fades to nothing
+ * rather than a flat circle: at these opacities a filled circle still has a
+ * crisp edge, and a halo with an edge is a sun. The two stops are the two
+ * values the design names, and they are the whole effect. */
+.dr-halo i {
+  position: absolute;
+  border-radius: 50%;
+  translate: 0 -12%;
+}
+
+.dr-halo__far {
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tint) 6%, transparent) 0%, transparent 70%);
+}
+
+.dr-halo__near {
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tint) 14%, transparent) 0%, transparent 68%);
+}

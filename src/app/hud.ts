@@ -13,6 +13,9 @@ import { el } from '../ui/el.ts';
 
 export interface Hud {
   update(sim: Sim, dtMs: number): void;
+  /** which board of the night this is, and what it is called. The night is
+   *  the RUN's to know (`meta/run.ts`), so it is told rather than read. */
+  board(text: string): void;
   consume(sim: Sim): void;
   best(): number;
   /** the card that names where a board is set, on arriving somewhere new */
@@ -25,7 +28,10 @@ const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
 const DROP_LABEL: Record<DropKind, string> = { multi: 'MULTI-BALL', pierce: 'PIERCE', blast: 'BLAST ARMED' };
 const BEST_KEY = 'zb.best';
 
-export function createHud(onPause: () => void): Hud {
+// THERE IS NO PAUSE BUTTON. The design took it off the HUD and made the top
+// edge the gesture (`CONFIG.input.topEdge`), so nothing up here competes with
+// the ball — which is also why this file no longer takes an `onPause`.
+export function createHud(): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
   const bestEl = el('div', { class: 'hud__sub', text: 'best 0' });
   const enc = el('div', 'hud__enc');
@@ -34,7 +40,9 @@ export function createHud(onPause: () => void): Hud {
 
   // built once and toggled, rather than rewritten: a pip is a class, not a
   // string of HTML the browser has to parse every time a shield drops
-  const pips = Array.from({ length: CONFIG.breach.shield }, () => el('i'));
+  // built at the MOST pips a perk can grant; the ones the run has not earned
+  // are hidden rather than absent, so a Plate taken mid-night does not relayout
+  const pips = Array.from({ length: CONFIG.breach.shieldMax }, () => el('i'));
   const shield = el('div', { class: 'hud__shield', title: 'shield' }, ...pips);
 
   const pierceBar = el('b');
@@ -42,14 +50,13 @@ export function createHud(onPause: () => void): Hud {
   const blast = el('span', { class: 'mod mod--blast', hidden: true });
   const mods = el('div', 'hud__mods', pierce, blast);
 
-  const pause = el('button', { class: 'hud__pause', id: 'pause', type: 'button', 'aria-label': 'Pause', text: '❚❚', onclick: () => onPause() });
   const toast = el('div', { class: 'toast', 'aria-live': 'polite' });
 
   document.body.append(
     el('div', { class: 'hud', id: 'hud' },
       el('div', 'hud__col hud__col--left', score, bestEl),
       el('div', 'hud__col hud__col--centre', enc, remaining, mods),
-      el('div', 'hud__col hud__col--right', lives, shield, pause),
+      el('div', 'hud__col hud__col--right', lives, shield),
     ),
     toast,
   );
@@ -57,9 +64,10 @@ export function createHud(onPause: () => void): Hud {
   let best = 0;
   try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* private mode */ }
 
-  const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, pierce: -1, blast: -1 };
+  const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, maxShield: -1, pierce: -1, blast: -1 };
   let toastUntil = 0;
   let now = 0;
+  let board = '';
 
   function say(text: string, ms = 1100): void {
     toast.textContent = text;
@@ -75,16 +83,19 @@ export function createHud(onPause: () => void): Hud {
       try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* fine */ }
     }
     if (best !== last.best) { last.best = best; bestEl.textContent = `best ${best}`; }
-    const name = `${sim.encounterIndex + 1}/${CONFIG.run.encounters.length} · ${sim.encounter.name}`;
-    if (name !== last.enc) { last.enc = name; enc.textContent = name; }
+    if (board !== last.enc) { last.enc = board; enc.textContent = board; }
     // the ones still walking in count: a board is not nearly done because the
     // next wave has not arrived yet
     const left = sim.remaining();
     if (left !== last.remaining) { last.remaining = left; remaining.textContent = `${left} left`; }
     if (sim.lives !== last.lives) { last.lives = sim.lives; lives.textContent = '♥'.repeat(sim.lives) + '♡'.repeat(Math.max(0, CONFIG.run.lives - sim.lives)); }
-    if (sim.shield !== last.shield) {
+    if (sim.shield !== last.shield || sim.maxShield !== last.maxShield) {
       last.shield = sim.shield;
-      for (let i = 0; i < pips.length; i++) pips[i].classList.toggle('on', i < sim.shield);
+      last.maxShield = sim.maxShield;
+      for (let i = 0; i < pips.length; i++) {
+        pips[i].hidden = i >= sim.maxShield;
+        pips[i].classList.toggle('on', i < sim.shield);
+      }
     }
 
     const left0 = sim.piercing() ? Math.max(0, (sim.mods.pierceUntil - sim.tick) / (CONFIG.drops.pierceTime * CONFIG.sim.hz)) : 0;
@@ -118,6 +129,7 @@ export function createHud(onPause: () => void): Hud {
   return {
     update,
     consume,
+    board: (text) => { board = text; },
     best: () => best,
     place: (name) => say(name, 1800),
     toast: (text) => say(text, 1400),

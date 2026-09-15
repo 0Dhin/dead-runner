@@ -1,0 +1,135 @@
+// The draft's mechanism (plan §8 P5). What has to hold is the claim in
+// `CONFIG.perks`: a perk is a row that writes five floats, and the sim
+// applies them without ever learning a perk's name.
+
+import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../src/config.ts';
+import { Run } from '../src/meta/run.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { autoRun, cal, stepN, ticks } from './helpers.ts';
+
+const noPerks = (): Run => new Run({ seed: 4242 });
+
+describe('perks and the draft', () => {
+  it('a draft offers three, all distinct, none already held', () => {
+    const run = noPerks();
+    const three = run.draft();
+    expect(three).toHaveLength(CONFIG.night.draft);
+    expect(new Set(three).size).toBe(three.length);
+    for (const id of three) expect(CONFIG.perks[id]).toBeDefined();
+
+    run.owed = 'perk';
+    run.keep(three[0]);
+    expect(run.draft()).not.toContain(three[0]);
+  });
+
+  it('…and the same draft comes back if you leave the screen', () => {
+    expect(noPerks().draft()).toEqual(noPerks().draft());
+    // a different node is a different draft, or every board offers the same three
+    const a = noPerks();
+    const b = noPerks();
+    b.node = b.night.nodes[3];
+    expect(a.draft()).not.toEqual(b.draft());
+  });
+
+  it('nothing held is the bag the game was tuned at', () => {
+    expect(noPerks().mods()).toEqual({ paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1 });
+  });
+
+  it('each field combines by its own rule', () => {
+    const run = noPerks();
+    run.owed = 'perk';
+    run.keep('brace');   // paddle ×1.2
+    run.owed = 'perk';
+    run.keep('outrider'); // paddle ×1.1, and 20 scrap once
+    expect(run.mods().paddle).toBeCloseTo(1.32, 6); // widths MULTIPLY
+    expect(run.scrap).toBe(20);
+
+    run.owed = 'perk';
+    run.keep('plate');
+    expect(run.mods().shield).toBe(4); // pips take the BEST, never sum
+
+    run.owed = 'perk';
+    run.keep('primed');
+    expect(run.mods().blast).toBe(1); // charges ADD
+  });
+
+  it('a once-paid perk pays once and is not in the bag', () => {
+    const run = noPerks();
+    const lives = run.lives;
+    run.owed = 'perk';
+    run.keep('stitched');
+    expect(run.lives).toBe(lives + 1);
+    expect(run.mods()).toEqual(noPerks().mods());
+  });
+
+  it('the sim applies the bag and cannot name what did it', () => {
+    const run = noPerks();
+    run.owed = 'perk';
+    run.keep('brace');
+    run.owed = 'perk';
+    run.keep('plate');
+    run.owed = 'perk';
+    run.keep('primed');
+    run.owed = 'perk';
+    run.keep('lance');
+    run.owed = 'perk';
+    run.keep('scavenger');
+
+    const bare = new Sim(1, cal(0));
+    const sim = new Sim(1, cal(0), run.ledger());
+    expect(sim.paddle.w).toBeCloseTo(bare.paddle.w * 1.2, 6);
+    expect(sim.maxShield).toBe(4);
+    expect(sim.mods.blast).toBe(1);
+    expect(sim.piercing()).toBe(true);
+    expect(sim.dropChance).toBeCloseTo(bare.dropChance * 1.5, 6);
+    // …and the pierce runs out on its own
+    expect(sim.mods.pierceUntil).toBe(sim.tick + ticks(6));
+  });
+
+  it('a fourth pip is a pip: the breach refills to it', () => {
+    const run = noPerks();
+    run.owed = 'perk';
+    run.keep('plate');
+    const sim = new Sim(1, cal(0), run.ledger());
+    expect(sim.shield).toBe(3); // carried in, not conjured
+    sim.shield = 0;
+    // walk a body over the line by hand
+    const z = sim.zombies[0];
+    z.pending = false;
+    z.alive = true;
+    z.y = CONFIG.breach.y - 0.01;
+    sim.step({ move: 0, target: NaN, launch: false });
+    expect(sim.shield).toBe(4);
+  });
+
+  it('a carried drop falls at the opening, and is spent by that board', () => {
+    const run = noPerks();
+    run.carryDrop('blast');
+    const sim = new Sim(1, cal(0), run.ledger());
+    expect(sim.drops.filter((d) => d.alive).map((d) => d.kind)).toEqual(['blast']);
+    // it enters over the paddle, so doing nothing at all catches it — which
+    // is the point: what a find earned should not have to be chased
+    stepN(sim, ticks(2));
+    expect(sim.mods.blast).toBeGreaterThan(0);
+
+    run.finish(sim);
+    expect(run.carry).toBeNull();
+    expect(new Sim(1, cal(0), run.ledger()).drops.some((d) => d.alive)).toBe(false);
+  });
+
+  it('a perked night still reaches dawn', () => {
+    const run = new Run({ seed: 7 });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    for (;;) {
+      autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+      run.finish(sim);
+      if (run.done) break;
+      if (run.owed === 'perk') run.keep(run.draft()[0]);
+      run.go();
+      sim.startBoard(run.board(), run.ledger());
+    }
+    expect(run.outcome).toBe('dawn');
+    expect(run.perks.length).toBeGreaterThan(0);
+  });
+});

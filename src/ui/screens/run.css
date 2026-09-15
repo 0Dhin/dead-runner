@@ -32,3 +32,43 @@
   padding: 20px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .run__sheet .k-group { margin-bottom: 6px; }
+
+/* ── W10 Overrun and W11 Dawn ──────────────────────────────────────────────
+ * Both sit on the LIVE board through a scrim: the street that overran you,
+ * and the morning you reached. The result scrolls, because two lists that are
+ * memory are worth more than a result that fits. */
+
+.run--result {
+  align-items: stretch;
+  overflow-y: auto;
+  padding: 0;
+}
+
+/* `margin: auto` rather than `justify-content: center`: a short result sits
+ * in the middle of the screen and a long one still scrolls from its top,
+ * which centring a flex container does not give you. */
+.run__result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin: auto 0;
+  padding: 32px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+
+.run__result .k-sec { text-align: left; margin-top: 14px; }
+.run__result .k-group { text-align: left; margin: 0 var(--inset); }
+.run__result > * > .k-btn,
+.run__result > .k-btn { margin: 18px var(--inset) 0; width: auto; }
+
+.run__eyebrow { color: var(--label-tertiary); }
+.run__score { margin: 2px 0 0; color: var(--label-primary); }
+
+/* RED, EXACTLY TWICE, and only on a loss: the title here, and the header of
+ * the list of what it cost, which asks the kit for it (`sectionHeader`'s
+ * danger tone). Walking away keeps the same layout and spends none. */
+.run__result--lost .run__title { color: var(--danger); }
+
+.run__stars--big { font-size: 17px; letter-spacing: 0.04em; margin-top: 2px; }
+.run__best { color: var(--label-tertiary); margin-top: 12px; }

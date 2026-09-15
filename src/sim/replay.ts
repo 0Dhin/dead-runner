@@ -3,6 +3,7 @@
 // for tick. `hashSim` folds every field that matters into one number so a
 // divergence anywhere is a one-line assertion.
 
+import type { EncounterDef } from '../config.ts';
 import { Sim } from './sim.ts';
 import type { SimInput } from './types.ts';
 
@@ -53,9 +54,9 @@ export class Player {
   }
 }
 
-/** Reproduce a run from its log, to `ticks`. */
-export function replay(seed: number, encounter: number, frames: Frame[], ticks: number): Sim {
-  const sim = new Sim(seed, encounter);
+/** Reproduce a board from its log, to `ticks`. */
+export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks: number): Sim {
+  const sim = new Sim(seed, board);
   const player = new Player(frames);
   const input: SimInput = { move: 0, target: NaN, launch: false };
   for (let t = 0; t < ticks; t++) sim.step(player.inputAt(sim.tick, input));
@@ -64,7 +65,7 @@ export function replay(seed: number, encounter: number, frames: Frame[], ticks: 
 
 const f64 = new Float64Array(1);
 const u32 = new Uint32Array(f64.buffer);
-const PHASES = ['ready', 'playing', 'cleared', 'over', 'won'];
+const PHASES = ['ready', 'playing', 'cleared', 'over'];
 
 /** FNV-1a over the sim's state. Float bits, not values, so −0 ≠ 0 and every
  *  ULP of drift shows. */
@@ -82,7 +83,9 @@ export function hashSim(sim: Sim): number {
   mix(sim.lives);
   mix(sim.shield);
   mix(PHASES.indexOf(sim.phase));
-  mix(sim.encounterIndex);
+  // the board itself, not an index into a table of three: a generated board
+  // is identified by the seed the night gave it
+  mix(sim.encounter.seed);
   mix(sim.rng.state());
   f(sim.paddle.x);
   for (const b of sim.balls) {

@@ -106,7 +106,7 @@ describe('the sky', () => {
 
   it('the run walks from night into day', () => {
     const s = createSkyState();
-    const encs = CONFIG.run.encounters;
+    const encs = CONFIG.run.calibration;
     skyAt(encs[0].hour, s);
     expect(s.lamps, 'the first board is played by lamplight').toBe(1);
     expect(s.keyIntensity).toBeGreaterThan(2);

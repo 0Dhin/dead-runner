@@ -316,6 +316,40 @@ export interface SkyDef {
   bodies: { tint: number; gain: number };
 }
 
+/**
+ * WHAT A RUN CARRIES INTO A BOARD, as a bag of numbers.
+ *
+ * The sim applies this at `startBoard` and has no idea a perk exists: it
+ * reads five floats, the way it reads any other tuning. That is what keeps
+ * "the sim never knows about the meta" true while a draft is changing how the
+ * board plays — a perk is a row that writes into this bag, never a branch in
+ * the sim.
+ */
+export interface RunMods {
+  /** multiplier on the paddle's width */
+  paddle: number;
+  /** how many pips the shield refills to */
+  shield: number;
+  /** blast charges the board opens with */
+  blast: number;
+  /** seconds of pierce the board opens with */
+  pierce: number;
+  /** multiplier on the chance a kill drops something */
+  drops: number;
+}
+
+/** A perk: one row, one line of copy, and what it writes into `RunMods`.
+ *  Perks vanish at dawn; scrap does not (docs/night.md). */
+export interface PerkDef {
+  name: string;
+  /** the line under it on the draft card. Say what it does, not how it feels */
+  line: string;
+  /** written into the run's bag for every board after it is taken */
+  mods?: Partial<RunMods>;
+  /** …or paid once, on taking it, because a life is not a per-board number */
+  once?: { lives?: number; scrap?: number };
+}
+
 /** One group walking in together. The authoring surface for an encounter. */
 export interface WaveDef {
   type: ZombieType;
@@ -338,6 +372,57 @@ export interface EncounterDef {
    *  at `sky.rate`, so a board that opens before dawn can see the sun up. */
   hour: number;
   waves: WaveDef[];
+}
+
+/** A node on the night's map, and the `Node` component's variants
+ *  (docs/ui.md). Every one of them is a BOARD — the type changes what it
+ *  pays and how its threat sits, never whether you play it, which is what
+ *  keeps "a board is where difficulty lives" literally true. */
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn';
+
+/** What clearing a node hands the run. The table, not a code path. */
+export type Pay = 'none' | 'perk' | 'find' | 'shield';
+
+export interface NodeDef {
+  /** shown on the map and in the node preview */
+  label: string;
+  /** added to the depth's threat. A shelter is a breath; a nest is the spike */
+  threat: number;
+  pays: Pay;
+  /** which types this one may be offered against at a fork. A fork is only a
+   *  decision if the two roads are different things — pressure against pay */
+  against: NodeType[];
+  /** the shape picker prefers an arrangement that spends on this, when the
+   *  threat is high enough to afford one. It is a lean, not a guarantee:
+   *  a Brutes node at low threat is still a board */
+  favours?: ZombieType;
+}
+
+/** One push of a board's budget: a share of it, what it is made of, when it
+ *  walks in and through which band of the arena's width. The authoring
+ *  surface is the SHAPE; the counts come from the threat (`meta/board.ts`). */
+export interface PushShape {
+  share: number;
+  /** weights by type, spent most expensive first — a mix of 1 brute to 4
+   *  walkers is `{ brute: 0.5, walker: 0.5 }` by BUDGET, not by head count */
+  mix: Partial<Record<ZombieType, number>>;
+  at: number;
+  gap: number;
+  from: number;
+  to: number;
+}
+
+/** An arrangement a board can be built in. The threat says how much walks in;
+ *  a shape says in what order and from where. */
+export interface BoardShape {
+  name: string;
+  /** the threat BAND this arrangement is allowed in. A brute opener at threat
+   *  1 is not a hard board, it is the only board; and a trickle of walkers at
+   *  threat 7 is not a hard board either — it is just a long one, which is
+   *  how a difficulty dial turns into a queue. Both ends are needed. */
+  minThreat: number;
+  maxThreat: number;
+  pushes: PushShape[];
 }
 
 export const CONFIG = {
@@ -386,6 +471,10 @@ export const CONFIG = {
     // past is visibly past for a moment, rather than blinking out on contact.
     y: 0.5,
     shield: 3,
+    /** the most pips a perk may ever grant (`CONFIG.perks.plate`). The HUD
+     *  builds this many and hides the ones the run has not earned, because a
+     *  pip is a DOM node built once, not a string rewritten every frame. */
+    shieldMax: 4,
     /** How far above the line a body starts colouring the line's warning glow.
      *  Must stay comfortably clear of `commitAt` or the glow has no ramp: at
      *  4.5 against a 3.2 commit it sat at 0.29 and then snapped to full the
@@ -1005,7 +1094,12 @@ export const CONFIG = {
 
   run: {
     lives: 3,
-    encounters: [
+    /** THE CALIBRATION BOARDS. These three were the run until 2026-09-15;
+     *  now the night generates its seven from a threat number and these are
+     *  what the generator is tuned against — the fixed cases the autopilot
+     *  clear-time test and the screenshot harness both stand on. `?cal=N`
+     *  plays one. */
+    calibration: [
       {
         name: 'Shamblers',
         seed: 101,
@@ -1045,6 +1139,165 @@ export const CONFIG = {
     ] as EncounterDef[],
   },
 
+  /** THE NIGHT — the route, and nothing else. It arranges places and boards;
+   *  it owns no difficulty of its own (docs/night.md). Generated in
+   *  `meta/night.ts` from the daily seed, so everyone walks the same one. */
+  night: {
+    /** the route's depth: seven boards between dusk and dawn */
+    nodes: 7,
+    /** how many of the five middle layers are a FORK. A fork always rejoins
+     *  at the next layer, which is what makes "every route is seven boards"
+     *  and "every route reaches Dawn" facts of the SHAPE rather than
+     *  properties a seed has to be lucky enough to have. */
+    forks: 3,
+    /** the clock across the night: 22:00, and ten hours to dawn. A board only
+     *  drifts about 0.4 h while it is played (`sky.rate` is an hour to 90 s),
+     *  so most of the night passes BETWEEN boards, on the map — which is what
+     *  makes the sky clock the run's structure rather than decoration. */
+    from: 22,
+    span: 10,
+    /** threat = base + step·depth + the node type's bias, ± jitter. One
+     *  number per board, and it is the only difficulty dial there is. */
+    threat: { base: 1, step: 0.9, jitter: 0.25 },
+    types: {
+      start: { label: 'Start', threat: -0.6, pays: 'none', against: [] },
+      horde: { label: 'Horde', threat: 0, pays: 'perk', against: ['cache', 'shelter'] },
+      brutes: { label: 'Brutes', threat: 1.1, pays: 'perk', against: ['cache', 'shelter'], favours: 'brute' },
+      cache: { label: 'Cache', threat: -0.2, pays: 'find', against: ['horde', 'brutes'] },
+      shelter: { label: 'Shelter', threat: -1.1, pays: 'shield', against: ['horde', 'brutes'] },
+      // the one that unlocks the Underpass, so it is the one you choose to
+      // fight rather than one the route hands you
+      nest: { label: 'Nest', threat: 2, pays: 'find', against: ['horde', 'shelter'], favours: 'runner' },
+      dawn: { label: 'Dawn', threat: 1.2, pays: 'none', against: [] },
+    } as Record<NodeType, NodeDef>,
+    /** what the place band may draw from. A place unlocks by hour survived
+     *  (plan §8 P6), so until then a night is all street. */
+    places: ['street'] as SceneKind[],
+    /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
+     *  button on the screen — there is no default choice (docs/ui.md). */
+    draft: 3,
+    /** THE ECONOMY, in the four places scrap comes from. Perks vanish at
+     *  dawn; scrap does not — that sentence is the whole of it. */
+    pay: {
+      /** a skipped draft banks this */
+      skip: 30,
+      /** …a find you already own pays this instead of an item */
+      duplicate: 45,
+      /** …being overrun banks this for each board that was survived */
+      overrun: 15,
+      /** and a shelter gives back pips rather than currency */
+      shield: 2,
+    },
+  },
+
+  /** THE PERK POOL. A draft offers three of these and they last until dawn.
+   *
+   *  Every row either writes into `RunMods` — five floats the sim applies at
+   *  a board's opening and could not name if it tried — or is paid once on
+   *  taking it, because a life is not a per-board number. There is no perk
+   *  whose effect is a branch somewhere, and there never should be: plan §8
+   *  P9 fills this pool out to thirty rows and should not need to touch a
+   *  line of the sim to do it. */
+  perks: {
+    brace: { name: 'Brace', line: 'The paddle is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
+    plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', mods: { shield: 4 } },
+    primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', mods: { blast: 1 } },
+    lance: { name: 'Lance', line: 'The first six seconds of every board, the ball pierces.', mods: { pierce: 6 } },
+    scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', mods: { drops: 1.5 } },
+    // the two that are paid once. A wide paddle every board and one more life
+    // are not the same kind of thing, and a table that pretends they are ends
+    // up with a "per board" life
+    stitched: { name: 'Stitched', line: 'One more life, right now.', once: { lives: 1 } },
+    salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', once: { scrap: 40 } },
+    // …and one that is both, which is why `mods` and `once` are separate keys
+    outrider: { name: 'Outrider', line: 'A wider paddle and twenty scrap now.', mods: { paddle: 1.1 }, once: { scrap: 20 } },
+  } as Record<string, PerkDef>,
+
+  /** THE BOARD GENERATOR — a threat number, and a table of arrangements to
+   *  spend it in (`meta/board.ts`). The three boards in `run.calibration` are
+   *  what these numbers are tuned against; a new kind of board is a new row
+   *  here, never a code path (decided 2026-09-14, docs/night.md). */
+  board: {
+    /** what a body costs out of the budget. The whole of "which bodies" is
+     *  this table against the shape's mix — no shape names a head count. */
+    cost: { walker: 1, runner: 2, brute: 4 } as Record<ZombieType, number>,
+    /** threat → budget, and the inverse is what "calibrated" means: the three
+     *  authored boards spend 10, 23 and 43 points, which puts them at threat
+     *  1.0, 3.2 and 6.5 — the start of a night, its middle, and just under
+     *  its dawn. `test/board.test.ts` holds the generator to them there. */
+    budget: { base: 4, per: 6 },
+    /** no generated board may schedule more than this: the zombie pool is 32
+     *  and the corpse pool is 32 with it, so a board that fills one leaves
+     *  the floor with nowhere to lay the next kill down. */
+    maxBodies: 28,
+    /** …and none fewer than this, or a node is not a board */
+    minBodies: 6,
+    shapes: [
+      {
+        // the Shamblers board: two loose ranks, the whole width, nothing fast
+        name: 'trickle',
+        minThreat: 0,
+        maxThreat: 3.2,
+        pushes: [
+          { share: 0.5, mix: { walker: 1 }, at: 0.5, gap: 1.1, from: 0.14, to: 0.86 },
+          { share: 0.5, mix: { walker: 1 }, at: 8, gap: 1.2, from: 0.1, to: 0.9 },
+        ],
+      },
+      {
+        // the Runners board: a rank to settle into, then speed through it
+        name: 'quickening',
+        minThreat: 2,
+        maxThreat: 5.5,
+        pushes: [
+          { share: 0.35, mix: { walker: 1 }, at: 0.5, gap: 1.0, from: 0.12, to: 0.88 },
+          { share: 0.3, mix: { runner: 1 }, at: 7, gap: 0.9, from: 0.2, to: 0.8 },
+          { share: 0.15, mix: { walker: 1 }, at: 14, gap: 1.1, from: 0.1, to: 0.9 },
+          { share: 0.2, mix: { runner: 1 }, at: 20, gap: 0.8, from: 0.25, to: 0.75 },
+        ],
+      },
+      {
+        // both walls at once and nothing up the middle, so the paddle is
+        // asked to cross the lane rather than to hold a line
+        name: 'flanks',
+        minThreat: 3,
+        maxThreat: 5,
+        pushes: [
+          { share: 0.25, mix: { walker: 1 }, at: 0.5, gap: 0.9, from: 0.02, to: 0.3 },
+          { share: 0.25, mix: { walker: 1 }, at: 0.5, gap: 0.9, from: 0.7, to: 0.98 },
+          { share: 0.3, mix: { runner: 0.7, walker: 0.3 }, at: 9, gap: 0.8, from: 0.05, to: 0.95 },
+          { share: 0.2, mix: { walker: 1 }, at: 18, gap: 1.0, from: 0.3, to: 0.7 },
+        ],
+      },
+      {
+        // the Brutes board: the heavy arrives first and the crowd comes in
+        // around it, so the lane is already blocked when the speed turns up
+        name: 'opener',
+        minThreat: 4,
+        maxThreat: 99,
+        pushes: [
+          { share: 0.28, mix: { brute: 1 }, at: 0.5, gap: 2.2, from: 0.22, to: 0.78 },
+          { share: 0.16, mix: { walker: 1 }, at: 3, gap: 0.9, from: 0.1, to: 0.9 },
+          { share: 0.23, mix: { runner: 1 }, at: 10, gap: 0.8, from: 0.15, to: 0.85 },
+          { share: 0.13, mix: { walker: 1 }, at: 17, gap: 1.0, from: 0.1, to: 0.9 },
+          { share: 0.2, mix: { runner: 1 }, at: 24, gap: 0.9, from: 0.2, to: 0.8 },
+        ],
+      },
+      {
+        // speed first and weight behind it: the runners are through before
+        // the brutes are in reach, so clearing fast is the only way out
+        name: 'vanguard',
+        minThreat: 5,
+        maxThreat: 99,
+        pushes: [
+          { share: 0.3, mix: { runner: 1 }, at: 0.5, gap: 0.7, from: 0.15, to: 0.85 },
+          { share: 0.34, mix: { brute: 0.6, walker: 0.4 }, at: 6, gap: 1.6, from: 0.1, to: 0.9 },
+          { share: 0.2, mix: { runner: 1 }, at: 15, gap: 0.8, from: 0.2, to: 0.8 },
+          { share: 0.16, mix: { walker: 1 }, at: 23, gap: 0.9, from: 0.1, to: 0.9 },
+        ],
+      },
+    ] as BoardShape[],
+  },
+
   input: {
     /** touch drag: arena units the paddle moves per arena unit the finger
      *  moves — 1 is direct; a little over feels responsive on a small screen */
@@ -1052,6 +1305,12 @@ export const CONFIG = {
     /** a press shorter than this with less movement than tapSlop is a tap */
     tapMs: 220,
     tapSlop: 12,
+    /** CSS px down the top of the screen that PAUSE instead of steering. The
+     *  design has no pause button (docs/ui.md); the top edge is the gesture.
+     *  Deep enough to hit with a thumb reaching, shallow enough that it is
+     *  above everything the game is drawn in — the ball's ceiling is further
+     *  down than this on every phone in `npm run shots`. */
+    topEdge: 56,
   },
 
   render: {

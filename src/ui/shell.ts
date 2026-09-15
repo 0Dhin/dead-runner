@@ -85,11 +85,22 @@ export function createShell(host: HTMLElement = document.body): Shell {
     return layer;
   }
 
+  /** What is on top, written where CSS can see it. The in-play HUD is the
+   *  board's chrome, not a screen's, so it is the one thing outside the stack
+   *  that has to know the stack is occupied — and a screen must not have to
+   *  remember to hide it. */
+  function announce(): void {
+    const top = stack.length ? stack[stack.length - 1].screen.id : '';
+    if (top) document.documentElement.dataset.screen = top;
+    else delete document.documentElement.dataset.screen;
+  }
+
   function mount(make: ScreenFactory): void {
     const screen = make();
     const layer = draw(screen);
     root.append(layer);
     stack.push({ screen, layer });
+    announce();
   }
 
   function unmount(): void {
@@ -97,13 +108,14 @@ export function createShell(host: HTMLElement = document.body): Shell {
     if (!top) return;
     top.screen.release?.();
     top.layer.remove();
+    announce();
   }
 
   return {
     push: mount,
     replace(make) { if (stack.length) unmount(); mount(make); },
     pop: unmount,
-    clear() { while (stack.length) unmount(); },
+    clear() { while (stack.length) unmount(); announce(); },
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
   };

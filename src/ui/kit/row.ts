@@ -16,8 +16,11 @@ export type RowKind = 'navigation' | 'value' | 'toggle' | 'plain';
 export interface RowOpts {
   title: string;
   subtitle?: string;
-  /** the right-hand value. On a Navigation row it sits before the chevron. */
-  detail?: string;
+  /** the right-hand value. On a Navigation row it sits before the chevron.
+   *  A Node rather than a string when the value is drawn — a meter, a row of
+   *  pips — which is the same courtesy `icon` already extends to the leading
+   *  slot, not a new variant. */
+  detail?: string | Node;
   detailTone?: Tone;
   /** the leading slot: a glyph, a dot, a thumbnail */
   icon?: Node;
@@ -40,7 +43,12 @@ export function row(o: RowOpts): HTMLElement {
 
   const tail = el('div', 'k-row__tail');
   if (o.chip) tail.append(o.chip);
-  if (o.detail) tail.append(el('div', { class: `k-row__detail t-body${o.detailTone ? ` k-tone--${o.detailTone}` : ''}`, text: o.detail }));
+  if (o.detail) {
+    const d = el('div', `k-row__detail t-body${o.detailTone ? ` k-tone--${o.detailTone}` : ''}`);
+    if (typeof o.detail === 'string') d.textContent = o.detail;
+    else d.append(o.detail);
+    tail.append(d);
+  }
   if (kind === 'toggle') tail.append(toggle(o.on ?? false, o.onToggle));
   if (kind === 'navigation') tail.append(el('span', { class: 'k-row__chevron', 'aria-hidden': true }));
 

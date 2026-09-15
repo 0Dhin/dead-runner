@@ -3,12 +3,12 @@ import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Player, Recorder, hashSim, replay } from '../src/sim/replay.ts';
 import type { SimInput } from '../src/sim/types.ts';
-import { ticks } from './helpers.ts';
+import { cal, ticks } from './helpers.ts';
 
 describe('deterministic replay', () => {
   it('a seeded run replayed from its input log matches hash for hash', () => {
     const seed = 4242;
-    const live = new Sim(seed, 1);
+    const live = new Sim(seed, cal(1));
     const rec = new Recorder();
     const input: SimInput = { move: 0, target: NaN, launch: false };
     const N = ticks(40);
@@ -21,7 +21,7 @@ describe('deterministic replay', () => {
     }
     expect(live.stats.hits).toBeGreaterThan(3); // the run actually did something
 
-    const back = new Sim(seed, 1);
+    const back = new Sim(seed, cal(1));
     const player = new Player(rec.frames);
     const inp: SimInput = { move: 0, target: NaN, launch: false };
     let k = 0;
@@ -29,7 +29,7 @@ describe('deterministic replay', () => {
       back.step(player.inputAt(back.tick, inp));
       if (t % 500 === 499) expect(hashSim(back)).toBe(checkpoints[k++]);
     }
-    expect(hashSim(replay(seed, 1, rec.frames, N))).toBe(hashSim(live));
+    expect(hashSim(replay(seed, cal(1), rec.frames, N))).toBe(hashSim(live));
   });
 
   it('the log is sparse: a held input is one frame, not one per tick', () => {
