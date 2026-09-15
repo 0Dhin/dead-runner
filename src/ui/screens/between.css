@@ -1,0 +1,173 @@
+/* The between-night screens. LAYOUT only — every colour, size and weight is
+ * a token or a kit class, and the one thing that draws (the overruns chart)
+ * draws in tokens too. */
+
+.bt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 calc(var(--tabbar-h) + var(--inset));
+}
+
+.bt > .k-group,
+.bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
+.bt > .k-seg,
+.bt > .k-btn { margin: 6px var(--inset); width: auto; }
+
+/* ── W2's hero: the night on the capture of itself ─────────────────────── */
+
+.bt-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 var(--inset) 10px;
+  padding: 18px var(--inset) var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+
+.bt-hero__eyebrow { color: var(--tint); }
+.bt-hero__name { margin: 0; color: var(--label-primary); }
+.bt-hero__line { margin: 0 0 12px; color: var(--label-secondary); }
+
+/* ── W12's collector number ────────────────────────────────────────────── */
+
+.bt-count { padding: 0 var(--inset) 8px; }
+.bt-count__n { margin: 0; color: var(--label-primary); }
+.bt-count__l { color: var(--label-secondary); }
+
+/* the tile grid, scrolling under the material tab bar */
+.bt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 4px var(--inset) 8px;
+}
+
+/* ── W18/W19's hour-card pips ──────────────────────────────────────────── */
+
+.bt-cards { display: flex; gap: 5px; }
+.bt-cards i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--label-quaternary);
+}
+.bt-cards i.on { background: var(--gold); }
+
+.bt-rule {
+  margin: 0 var(--inset) 4px;
+  padding: 16px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.bt-rule__eyebrow { color: var(--tint); }
+.bt-rule__line { margin: 6px 0 0; color: var(--label-primary); }
+
+/* a body's leading dot, in its own rot palette's head colour */
+.bt-body {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+
+/* ── W15's Reminders-style tasks ───────────────────────────────────────── */
+
+.bt-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 var(--inset);
+}
+
+.bt-task {
+  padding: 14px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+
+.bt-task__head { display: flex; align-items: center; gap: 12px; }
+.bt-task__text { flex: 1; min-width: 0; }
+.bt-task__name { color: var(--label-primary); }
+.bt-task__line { color: var(--label-secondary); }
+.bt-task__pay { color: var(--tint); }
+
+/* the check circle. Empty until it is done, and then it is the tint —
+ * because a finished contract is a thing you can go and take */
+.bt-task__check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--label-quaternary);
+}
+.bt-task--done .bt-task__check {
+  background: var(--tint);
+  box-shadow: none;
+}
+
+.bt-task__bar {
+  margin-top: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bg-card2);
+  overflow: hidden;
+}
+.bt-task__bar i { display: block; height: 100%; background: var(--tint); }
+.bt-task__at { margin-top: 6px; color: var(--label-tertiary); }
+
+/* ── W17's four tiles and its one chart ────────────────────────────────── */
+
+.bt-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 0 var(--inset) 8px;
+}
+
+.bt-stat {
+  padding: 16px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.bt-stat__n { margin: 0; color: var(--label-primary); }
+.bt-stat__l { color: var(--label-secondary); }
+
+.bt-chart {
+  margin: 0 var(--inset);
+  padding: var(--inset) var(--inset) 8px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+
+.bt-chart__bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 14px;
+  align-items: end;
+  height: 132px;
+}
+
+.bt-chart__col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+
+/* every bar is the quiet one and exactly ONE is tinted — the hour that ends
+ * your nights. A chart where every bar is a colour teaches nothing */
+.bt-chart__bar {
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bg-card2);
+}
+.bt-chart__bar.is-worst { background: var(--danger); }
+
+.bt-chart__k { margin-top: 8px; color: var(--label-tertiary); }
+.bt-chart__v { color: var(--label-secondary); }
+.bt-chart .k-footnote { padding-left: 0; padding-right: 0; }
+
+/* A flex column SHRINKS its children by default, so a page taller than the
+ * screen compresses into itself instead of scrolling — and compressed rows
+ * sit on top of the button underneath them. `.sh-body` is the scroller;
+ * everything in here keeps its own height. */
+.bt > * { flex: none; }

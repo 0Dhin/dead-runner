@@ -42,3 +42,9 @@
 .ld-dot--ball { --tone: #fff4d6; }
 .ld-dot--paddle { --tone: var(--state); }
 .ld-dot--perk { --tone: var(--perk); }
+
+/* A flex column SHRINKS its children by default, so a page taller than the
+ * screen compresses into itself instead of scrolling — and compressed rows
+ * sit on top of the button underneath them. `.sh-body` is the scroller;
+ * everything in here keeps its own height. */
+.ld > * { flex: none; }

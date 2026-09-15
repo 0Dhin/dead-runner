@@ -130,11 +130,28 @@ async function clearBoard(page) {
  *  is there to photograph what the generator actually makes. */
 const CASES = [
   { name: 'title', q: 'seed=7&cal=0', run: async () => {} },
-  // W3, which is what Play opens: tonight's route, read before it is walked
-  {
-    name: 'loadout', q: 'seed=7',
-    run: async (p) => { await p.click('[data-act="primary"]'); await p.waitForTimeout(350); },
-  },
+  // ── the between-night screens (plan §8 P7) ──
+  // Play opens Tonight, the tab bar's home; the rest are a tap off it. The
+  // selector is scoped to the TOP layer, because the stack keeps covered
+  // screens in the DOM and a stale button underneath is still a match.
+  ...[
+    { name: 'tonight', taps: [] },
+    { name: 'loadout', taps: ['.sh-layer:last-child [data-act="primary"]'] },
+    { name: 'collection', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
+    { name: 'stats', taps: ['.k-tabs__item:nth-child(4)'] },
+    { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
+    { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', 'text=The horde'] },
+    { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
+  ].map((c) => ({
+    name: c.name,
+    q: 'seed=7',
+    run: async (p) => {
+      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play
+      await p.waitForTimeout(300);
+      for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
+    },
+  })),
   // the horde walking in out of the dark, before a ball is even launched
   { name: 'entering', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
   { name: 'fight', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },

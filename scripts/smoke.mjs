@@ -48,6 +48,10 @@ async function main() {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     const state = () => page.evaluate(() => __zb.state());
+    // The stack keeps covered screens in the DOM on purpose, so a selector
+    // that is not scoped to the TOP layer finds the button underneath — two
+    // screens in a row with a primary called "Into the night" is all it takes.
+    const tap = (sel) => page.click(`.sh-layer:last-child ${sel}`);
     const paddleX = () => page.evaluate(() => __zb.sim.paddle.x);
 
     // ── title → play by tapping the screen ─────────────────────────────
@@ -55,13 +59,37 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
-    await page.click('[data-act="primary"]'); // Play Tonight / Play Night One
+    await tap('[data-act="primary"]'); // Play Tonight / Play Night One
     await page.waitForTimeout(250);
     s = await state();
-    // Play opens the loadout (W3), not a board: tonight's route is seen before
-    // it is committed to, and the board is dressed underneath while it is read
-    check(s.running && s.screen === 'loadout', 'the start menu\'s one action opens the loadout', `phase=${s.phase} screen=${s.screen}`);
-    await page.click('[data-act="primary"]'); // Into the night
+    // Play opens Tonight (W2) — the between-night home, and the only place in
+    // the game with a tab bar. The board is dressed underneath it all along.
+    check(s.running && s.screen === 'tonight', 'the start menu\'s one action opens Tonight', `phase=${s.phase} screen=${s.screen}`);
+    // ── the four tabs, and the screens off the collection (plan §8 P7) ──
+    for (const id of ['collection', 'contracts', 'stats', 'tonight']) {
+      await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'stats'].indexOf(id) + 1})`);
+      await page.waitForTimeout(160);
+      s = await state();
+      check(s.screen === id, `the ${id} tab opens`, `screen=${s.screen}`);
+    }
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(160);
+    for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Practice', 'practice']]) {
+      await page.getByRole('button', { name: label, exact: false }).first().click();
+      await page.waitForTimeout(200);
+      s = await state();
+      check(s.screen === id, `the collection opens ${label}`, `screen=${s.screen}`);
+      await tap('.k-nav__back');
+      await page.waitForTimeout(160);
+    }
+    await page.click('.k-tabs__item:nth-child(1)'); // back to Tonight
+    await page.waitForTimeout(200);
+
+    await tap('[data-act="primary"]'); // the hero card: Into the night
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'loadout', 'Tonight leads to the loadout', `screen=${s.screen}`);
+    await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(250);
     s = await state();
     check(s.running && s.screen === null && s.phase === 'ready', 'and the loadout leads to the first board', `phase=${s.phase} screen=${s.screen}`);
@@ -104,7 +132,7 @@ async function main() {
     await page.waitForTimeout(400);
     s = await state();
     check(s.tick === pausedTick, 'the sim does not advance while paused');
-    await page.click('[data-act="primary"]'); // Resume
+    await tap('[data-act="primary"]'); // Resume
     await page.waitForTimeout(300);
     s = await state();
     check(!s.paused && s.screen === null && s.tick > pausedTick, 'Resume continues the run');
@@ -147,13 +175,13 @@ async function main() {
     // ── the stretch of the night that is not a board (plan §8 P5) ──
     // a cleared board leads to what the node owed, then to the map, and the
     // map is the only place a road is chosen
-    await page.click('[data-act="primary"]'); // Take stock / The road on
+    await tap('[data-act="primary"]'); // Take stock / The road on
     await page.waitForTimeout(200);
     s = await state();
     if (s.screen === 'draft' || s.screen === 'find') {
       const owed = s.screen;
       const before = s.scrap;
-      await page.click('[data-act="secondary"], [data-act="primary"]');
+      await tap('[data-act="secondary"], [data-act="primary"]');
       await page.waitForTimeout(200);
       s = await state();
       check(s.scrap > before, `a ${owed} pays before the map`, `scrap ${before} → ${s.scrap}`);
@@ -161,11 +189,11 @@ async function main() {
     check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
 
     // tap a road, then walk it
-    await page.click('.ng-hit');
+    await tap('.ng-hit');
     await page.waitForTimeout(200);
     s = await state();
     check(s.screen === 'preview', 'tapping a road opens the node preview', `screen=${s.screen}`);
-    await page.click('[data-act="primary"]'); // Walk this road
+    await tap('[data-act="primary"]'); // Walk this road
     await page.waitForTimeout(300);
     s = await state();
     check(s.node === 1 && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'walking the road opens the night’s second board', `node=${s.node}/${s.nodes} board=${s.encounter} phase=${s.phase}`);
@@ -191,9 +219,9 @@ async function main() {
       // A screen. Two of them have no primary to press, and both for a
       // reason: the map's action is a road, and the draft deliberately has no
       // Filled button because there is no default choice (docs/ui.md).
-      if (s.screen === 'map') await page.click('.ng-hit');
-      else if (s.screen === 'draft') await page.click('.dr-card .k-btn');
-      else await page.click('[data-act="primary"]');
+      if (s.screen === 'map') await tap('.ng-hit');
+      else if (s.screen === 'draft') await tap('.dr-card .k-btn');
+      else await tap('[data-act="primary"]');
       await page.waitForTimeout(260);
     }
     // the first board was played by the checks above, so this walk finished

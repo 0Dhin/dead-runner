@@ -103,7 +103,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
           ['Perks held', run.perks.length ? run.perks.map((id) => CONFIG.perks[id].name).join(', ') : 'none'],
         ]),
         el('div', { class: 'run__best t-footnote', text: `best ${num(best)}` }),
-        button({ text: lost ? 'Try again' : 'Another night', style: 'filled', role: 'primary', onTap: () => a.onRestart() }),
+        button({ text: run.practice ? 'Back' : lost ? 'Try again' : 'Another night', style: 'filled', role: 'primary', onTap: () => a.onRestart() }),
       ),
     ),
   };
@@ -157,7 +157,10 @@ function cleared(v: View, a: RunActions): Screen {
       el('h1', { class: 'run__title t-large-title', text: `${sim.encounter.name} cleared` }),
       stars(sim.stars),
       el('p', { class: 'run__line t-subhead', text: `${sim.stats.kills} down · ${num(sim.score)} pts` }),
-      button({ text: run.owed ? 'Take stock' : 'The road on', style: 'filled', role: 'primary', onTap: () => a.onNext() }),
+      button({
+        text: run.practice ? 'Done' : run.owed ? 'Take stock' : 'The road on',
+        style: 'filled', role: 'primary', onTap: () => a.onNext(),
+      }),
     ),
   };
 }

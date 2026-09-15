@@ -805,7 +805,9 @@ src/ui/shell.ts       the screen stack, the chrome, the sheets
 src/ui/format.ts      how a number and the clock are written on screen
 src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
                       endings, `start.ts` S1/S2, `murk.ts` the eye field behind
-                      them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3
+                      them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3,
+                      `between.ts` W2/W15/W17 and the tab router,
+                      `collection.ts` W12/W14/W18/W19/W20
 kit.html              the kit page: every component in every state at 393
 ```
 
@@ -1104,3 +1106,43 @@ the daily a fair contest and what `meta/daily.ts` was built for. The run had
 been on a random seed until P6, which quietly made the loadout's own copy
 untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
 night is not.
+
+## The between-night screens, and what the stack had to learn (plan §8 P7)
+
+Four tabs — Tonight, Collection, Contracts, Stats — and the screens off them.
+They share one context (`between-ctx.ts`) rather than a pile of arguments,
+because they are a STACK: the collection presents Places, Places presents a
+place, and a screen handed six things would end up with five of them optional.
+Nothing holds state; a tab is rebuilt from the profile each time it is drawn,
+which is why claiming a contract is `onProfile(claim(...))` and a redraw.
+
+Two things the shell had to learn, both found by a screen rather than a test:
+
+- **A COVERED LAYER GOES INERT.** The stack keeps what is underneath in the
+  DOM on purpose — that is what lets the map sit behind its own sheet — but a
+  button under another screen is still focusable, still in the accessibility
+  tree, and still the first thing a selector finds. Two screens in a row with
+  a primary action called "Into the night" is all it takes, and the loadout
+  over Tonight was exactly that.
+- **A SCRIM IS STATED AGAINST THE BOARD.** Over the diorama a translucent page
+  is atmospheric and the game is never gone; over ANOTHER page the same scrim
+  shows that page's text through the gaps between its groups, which reads as a
+  rendering fault rather than as depth. So `announce()` puts the base black
+  behind any layer that is not the bottom one and the scrim composites over
+  that. A screen still declares one number; the shell decides what it is
+  stated against.
+
+And one that was CSS: a flex column shrinks its children, so every page taller
+than the screen compressed into itself instead of scrolling, and the
+compressed rows sat on top of the button underneath them. `.sh-body` is the
+scroller; a screen's own children keep their height.
+
+**Practice pays zero, and the rule lives in `recordNight`** rather than in
+whoever starts one — `Run.practice` is a flag the profile refuses. That is
+what keeps the collection fillable only by real nights and the daily a fair
+contest, and it means a practice board is a `Run` like any other: the ledger,
+the HUD and the result screens need to know nothing about it.
+
+W13 and W16 are not built. An item's product page needs more than one item to
+own; the daily's histogram needs everybody else's score for the same seeded
+night, which means a server this game does not have.

@@ -49,9 +49,11 @@ html, body {
 /* THE HUD IS THE BOARD'S CHROME, so it goes when the board is covered. The
  * shell writes what is on top onto the document (`ui/shell.ts`), and this is
  * the one rule that reads it — a screen never has to remember to hide the
- * score, and none of them can forget. The toast is exempt: the place card
- * announces where a board is set as it opens, under nothing. */
-html[data-screen] .hud { opacity: 0; pointer-events: none; }
+ * score, and none of them can forget. The place card goes with it — it
+ * announces where a BOARD is set, and it fires as one opens, which is exactly
+ * when a between-night screen may still be coming down over it. */
+html[data-screen] .hud,
+html[data-screen] .toast { opacity: 0; pointer-events: none; }
 
 .hud {
   position: fixed;

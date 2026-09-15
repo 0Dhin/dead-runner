@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import { CONFIG, type EncounterDef, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
+import { contractsAfter, recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { load, save } from './app/save.ts';
 import { Sim } from './sim/sim.ts';
@@ -23,6 +23,10 @@ import { createRunScreens } from './ui/screens/run.ts';
 import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
 import { loadout } from './ui/screens/loadout.ts';
+import { tabScreen } from './ui/screens/between.ts';
+import type { Between } from './ui/screens/between-ctx.ts';
+import type { TabId } from './ui/kit/index.ts';
+import { boardFor } from './meta/board.ts';
 import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -135,14 +139,17 @@ function setScene(): void {
 const hud = createHud(profile.stats.best);
 const shell = createShell();
 const screens = createRunScreens(shell, {
-  // Play does not open a board: it opens the loadout, which is where tonight's
-  // route is seen before it is committed to (W3)
+  // Play does not open a board: it opens Tonight, which is the between-night
+  // home and the only place the tab bar exists (W2)
   onPlay() { enterDisplayNow(); newRun(true); },
   onResume() { paused = false; screens.show(null, view0()); },
-  onRestart() { newRun(); },
+  onRestart() {
+    if (run.practice) { screens.show(null, view0()); showTab('collection'); return; }
+    newRun();
+  },
   // a cleared board leads to what the node owed and then to the map. The map
   // is where the next board is chosen, so nothing here picks a road.
-  onNext() { between(); },
+  onNext() { betweenBoards(); },
   onLeave() { endNight(true); },
   onAbandon() { endNight(false); },
 }, hud.best);
@@ -162,9 +169,73 @@ function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 :
   banked = false;
   screens.show(null, view0());
   // the board is dressed and waiting underneath while the loadout is read
-  if (viaLoadout) {
-    shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => screens.show('title', view0()) }, profile));
+  if (viaLoadout) showTab('tonight');
+}
+
+// ── the between-night screens (plan §8 P7) ────────────────────────────────
+
+/** What the four tabs and everything off them are drawn from. Rebuilt on each
+ *  draw so a tab redrawn after a contract is claimed reads the new profile —
+ *  there is no state in a screen, only handles it kept. */
+function between(): Between {
+  return {
+    profile,
+    run,
+    day: dayNumber(),
+    shell,
+    onTab: showTab,
+    onPlay: openLoadout,
+    onPractice: startPractice,
+    onProfile(next) {
+      profile = next;
+      save(profile);
+      showTab((shell.top() as TabId) ?? 'tonight');
+    },
+  };
+}
+
+function showTab(id: TabId): void {
+  // the Stocktake contract steers at the collection — a contract selling the
+  // collection, which is the healthiest kind of ad (docs/night.md). This is
+  // the counter behind it, and it only ever ticks once.
+  if (id === 'collection' && !profile.contracts.collection) {
+    profile = contractsAfter({ ...profile, contracts: { ...profile.contracts, collection: 1 } });
+    save(profile);
   }
+  shell.replace(() => tabScreen(id, between()));
+}
+
+/** W3: the last thing between Tonight and the first board */
+function openLoadout(): void {
+  shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => shell.pop() }, profile));
+}
+
+/**
+ * A practice board: one board, in a chosen place, at the hour a chosen band
+ * opens at. It pays nothing — `Run.practice` is what `recordNight` refuses —
+ * so it is a `Run` like any other and the ledger, the HUD and the result
+ * screens need to know nothing about it.
+ */
+function startPractice(scene: SceneKind, band: number): void {
+  const b = CONFIG.night.bands[band];
+  const hour = (CONFIG.night.from + (b.from + b.to) / 2) % 24;
+  // the threat a night would ask for at that hour, so practising a band is
+  // practising the boards that band actually holds
+  const depth = Math.round(((b.from + b.to) / 2 / CONFIG.night.span) * (CONFIG.night.nodes - 1));
+  const node = { id: 0, depth, lane: 0, type: 'horde' as const, scene, hour, threat: CONFIG.night.threat.base + CONFIG.night.threat.step * depth, roads: [] };
+  const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  run = new Run({ seed, practice: true, pin: boardFor(seed, node) });
+  sim = new Sim(run.seed, run.board(), run.ledger());
+  recorder = new Recorder();
+  input.reset(); view.reset(); fx.reset();
+  announced = null;
+  setScene();
+  running = true;
+  paused = false;
+  acc = 0;
+  screenAt = -1;
+  banked = false;
+  shell.clear();
 }
 
 /** the board that is being played and the night it sits in — the pair every
@@ -180,10 +251,13 @@ function view0(): { sim: Sim; run: Run } {
  * reached, so a draft is answered while the board that earned it is still
  * under the screen; then the map, which is the only place a road is chosen.
  */
-function between(): void {
+function betweenBoards(): void {
   screens.show(null, view0());
-  if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: between }));
-  else if (run.owed === 'find') shell.push(() => theFind(run, { onDone: between }));
+  // a practice board is one board and leads nowhere: it goes back to the
+  // shelf it was started from rather than onto a route it is not walking
+  if (run.practice) { showTab('collection'); return; }
+  if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards }));
+  else if (run.owed === 'find') shell.push(() => theFind(run, { onDone: betweenBoards }));
   else shell.push(() => nightMap(run, { onWalk: walk, onLeave: () => endNight(true) }, shell));
 }
 

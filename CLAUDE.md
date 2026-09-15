@@ -204,6 +204,14 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   value. A carried drop FALLS at the opening rather than being applied — a
   multi-ball applied at serve launches the ball before the player has touched
   the screen.
+- **A covered layer goes INERT, and a scrim is stated against THE BOARD.**
+  The stack keeps what is underneath in the DOM on purpose, so `shell.ts`
+  makes everything but the top layer inert (a button under another screen is
+  still focusable and still the first thing a selector finds), and puts the
+  base black behind any layer that is not the bottom one — a scrim over the
+  diorama is atmosphere, the same scrim over another page is that page's text
+  showing through the gaps. A screen declares one number; the shell decides
+  what it is stated against.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

@@ -85,14 +85,34 @@ export function createShell(host: HTMLElement = document.body): Shell {
     return layer;
   }
 
-  /** What is on top, written where CSS can see it. The in-play HUD is the
-   *  board's chrome, not a screen's, so it is the one thing outside the stack
-   *  that has to know the stack is occupied — and a screen must not have to
-   *  remember to hide it. */
+  /**
+   * After every push and pop: who is on top, and everybody else standing down.
+   *
+   * The id goes where CSS can see it, because the in-play HUD is the BOARD's
+   * chrome rather than a screen's — it is the one thing outside the stack that
+   * has to know the stack is occupied, and a screen must not have to remember
+   * to hide it.
+   *
+   * And every layer below the top goes INERT. A stack keeps what is underneath
+   * in the DOM on purpose, so the map is still there behind its own sheet —
+   * but a button under another screen is still focusable, still in the
+   * accessibility tree, and still the first thing a selector finds. Two
+   * screens in a row with a primary action called the same thing is all it
+   * takes; the loadout over Tonight was exactly that.
+   */
   function announce(): void {
-    const top = stack.length ? stack[stack.length - 1].screen.id : '';
-    if (top) document.documentElement.dataset.screen = top;
+    const top = stack.length ? stack[stack.length - 1] : null;
+    if (top) document.documentElement.dataset.screen = top.screen.id;
     else delete document.documentElement.dataset.screen;
+    stack.forEach((s, i) => {
+      s.layer.inert = i < stack.length - 1;
+      // A screen's scrim is stated against THE BOARD — the game is never gone.
+      // Over another screen the same scrim shows that screen's text through
+      // the gaps between its groups, which reads as a rendering fault rather
+      // than as depth. So anything but the bottom layer gets the base black
+      // behind it, and the scrim composites over that instead.
+      s.layer.classList.toggle('sh-layer--over', i > 0);
+    });
   }
 
   function mount(make: ScreenFactory): void {

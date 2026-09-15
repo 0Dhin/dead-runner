@@ -192,6 +192,11 @@ export const pastDusk = (hour: number): number => (hour - CONFIG.night.from + 24
  * wrong — and one place for P7's screens to read.
  */
 export function recordNight(p: Profile, run: Run): Profile {
+  // PRACTICE PAYS ZERO — no scrap, no finds, no hour cards. The rule is here
+  // rather than in whoever started the run, because it is what keeps the
+  // collection fillable only by real nights and the daily a fair contest.
+  if (run.practice) return p;
+
   const out: Profile = { ...p, cards: { ...p.cards }, contracts: { ...p.contracts }, stats: { ...p.stats, overruns: [...p.stats.overruns] } };
 
   out.scrap += run.scrap;

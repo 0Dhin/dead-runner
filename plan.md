@@ -493,9 +493,14 @@ And the rules that keep twenty screens from becoming twenty dialects:
       and NaN-poisoned saves at it and proves the v0 → v1 migration off the
       pre-profile `zb.best`; `scripts/smoke.mjs` plays a night, reloads, and
       then corrupts the save and boots again.
-- [ ] **P7 · Between-night screens.** W2 tonight, W12 collection, W13 an item,
-      W14 the horde, W15 contracts, W16 daily, W17 stats, W18 places,
-      W19 a place, W20 practice.
+- [x] **P7 · Between-night screens.** *(2026-09-15)* W2 Tonight, W12
+      Collection, W14 The horde, W15 Contracts, W17 Stats, W18 Places,
+      W19 a place and W20 Practice, on the tab bar's four. Practice pays zero
+      and the rule lives in `recordNight`, not in whoever starts one.
+      **W13 and W16 are not built and each for a reason:** an item's product
+      page needs more than one item to own (P9), and the daily's histogram
+      needs a field to rank against, which is a server this game does not
+      have. Both are in `docs/ui.md`'s Open.
 - [ ] **P8 · The places.** The Car Park, then the Park, then the Underpass,
       then the Rooftop — one `CONFIG.scenes` row each, one rule of the lane
       each, enforced by a test the way `test/dress.test.ts` already enforces

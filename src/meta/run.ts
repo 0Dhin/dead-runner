@@ -53,6 +53,11 @@ export interface RunOpts {
    *  dev keys and the HUD both count in. It opens on that layer's primary
    *  road. Dev only: `?node=` and the `[` `]` keys. */
   at?: number;
+  /** PRACTICE: unscored, and it pays nothing at all — no scrap, no finds, no
+   *  hour cards (docs/night.md). That rule is load-bearing: it keeps the
+   *  collection fillable only by real nights and keeps the daily a fair
+   *  contest, so it lives in the model rather than in whoever starts one. */
+  practice?: boolean;
   /** DEV AND THE SHOTS HARNESS: play this board at every node instead of the
    *  generated one, so `?cal=1` is the same picture it was before the night
    *  existed. The ledger, the route and the map are untouched by it. */
@@ -63,6 +68,7 @@ export class Run {
   readonly seed: number;
   readonly night: Night;
   readonly pin: EncounterDef | null;
+  readonly practice: boolean;
 
   /** where the player is standing */
   node: NightNode;
@@ -98,6 +104,7 @@ export class Run {
     this.seed = o.seed >>> 0;
     this.night = o.night ?? nightFor(this.seed, o.places);
     this.pin = o.pin ?? null;
+    this.practice = o.practice ?? false;
     const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
   }

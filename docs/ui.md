@@ -146,18 +146,20 @@ All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
 
 ### Between nights — these four carry the tab bar
 
+Built in P7 (2026-09-15) except the two noted.
+
 | | Screen | Its state |
 |---|---|---|
-| W2 | Tonight | home as a Today page: large title, one hero card on a capture of tonight, two grouped lists |
-| W12 | Collection | the collector's number, seven shelves as Small buttons, a tile grid that scrolls under the material tab bar |
-| W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it |
-| W14 | The horde | the bestiary as one grouped list; hidden variants are tertiary text with a hint, never a dashed box |
-| W15 | Contracts | Reminders-style: a check circle, the task, the pay in the tint, a progress line |
-| W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you |
-| W17 | Stats | four tiles, one chart that teaches (overruns by hour), two lists |
-| W18 | Collection — Places | a list, not a grid: picture, name, the one rule, hour-card pips, and while locked the feat that opens it |
-| W19 | A place (the Park) | the one rule stated plainly, the hour cards as a row of three, what the horde does differently here |
-| W20 | Practice | the only place a player picks a level. Unscored, pays nothing — it exists so unlocking a place means something |
+| W2 | Tonight | **built.** Home as a Today page: the date in tracked caps, one hero card on the live board, two grouped lists — the daily, and what is banked |
+| W12 | Collection | **built** as a hub. The collector's number is HOUR CARDS rather than things owned, because it is the one that moves: "1 of 1" teaches nothing. Two shelves today (Balls, Perks) and rows to Places, The horde and Practice |
+| W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it. **Not built:** it is a page for a thing you own, and there is one ball to own (P9) |
+| W14 | The horde | **built.** The bestiary as one grouped list, off the collection; hidden variants are tertiary text with a hint, never a dashed box |
+| W15 | Contracts | **built.** Reminders-style: a check circle, the task, the pay in the tint, a progress line. Progress is derived off the profile's counters |
+| W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you. **Not built:** a rank needs a FIELD to rank against, and this game has no server. Your own daily score is on W2 |
+| W17 | Stats | **built.** Four tiles, one chart that teaches (overruns by hour band, exactly one bar tinted), two lists |
+| W18 | Collection — Places | **built.** A list, not a grid: name, the one rule, hour-card pips, and while locked the feat that opens it |
+| W19 | A place | **built** for Halloway Street: the one rule stated plainly, the hour cards as a row of three, and what stands there |
+| W20 | Practice | **built.** The only place a player picks a level. Unscored, pays nothing — and the rule lives in `recordNight`, not in whoever starts one |
 
 ## The eye field — the one piece of real art in the shell
 
@@ -214,6 +216,19 @@ a test (`npm run shots`, one case per screen).
   Segmented now — the kit already had the component for "three choices, one
   picked", so the fix removed a variant rather than adding one.
 
+And two more from the tab screens (P7):
+
+- **A covered layer has to go INERT.** The stack keeps what is underneath in
+  the DOM on purpose — that is what lets the map sit behind its own sheet —
+  but a button under another screen is still focusable, still in the
+  accessibility tree, and still the first thing a selector finds. Two screens
+  in a row with a primary called "Into the night" is all it takes, and the
+  loadout over Tonight was exactly that.
+- **A flex column shrinks its children.** Every page taller than the screen
+  compressed into itself instead of scrolling, and the compressed rows sat on
+  top of the button underneath them. `.sh-body` is the scroller; a screen's
+  own children keep their height.
+
 Two things the kit gained, both because a screen asked and neither a new look:
 a Row's `detail` takes a **Node** as well as a string (the same courtesy
 `icon` already extended to the leading slot), which is how threat draws as
@@ -233,3 +248,11 @@ and last red W10 is allowed to spend.
 - **W9's three switches.** The design names three and we have nothing to
   switch: audio is the first of them and there is none. Two dead toggles
   beside a live one is worse than three that are not there yet.
+- **W16 needs a field.** "Your rank as one big number, the field as a
+  histogram" is the one screen in v3 that cannot be built from local state —
+  it wants everybody else's score for the same seeded night, which means a
+  server. The daily's own half (the seed, whether the scored attempt is spent,
+  what it scored) is on W2 and works.
+- **W12's seven shelves** are two, because there are two kinds of thing to
+  put on them. The number goes up as P9's rows land; the screen does not
+  change shape when they do.
