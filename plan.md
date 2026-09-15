@@ -464,7 +464,7 @@ And the rules that keep twenty screens from becoming twenty dialects:
       over / won) moved onto it, and `app/hud.ts` left holding only the
       in-play HUD. *Exit:* the game plays exactly as it does now, with none of
       its DOM left in `index.html`.
-- [ ] **P3 · The start menu.** S1 and S2, the eye field seeded by the date.
+- [x] **P3 · The start menu.** *(2026-09-14)* S1 and S2, the eye field seeded by the date.
       S2 replaces W1. *Exit:* a phone capture matches the Figma; the field
       costs 48 circles and animates on transform only.
 - [ ] **P4 · The night, headless.** `meta/night.ts` — a seeded route of seven

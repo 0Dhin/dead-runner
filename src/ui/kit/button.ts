@@ -16,6 +16,10 @@ export interface ButtonOpts {
   style?: ButtonStyle;
   small?: boolean;
   disabled?: boolean;
+  /** the screen's one primary action, or its neutral alternative. Written on
+   *  the element as `data-act`, so a harness can click by ROLE rather than by
+   *  copy — and so the rule that there is only ever one is visible in code. */
+  role?: 'primary' | 'secondary';
   onTap?: () => void;
 }
 
@@ -25,6 +29,7 @@ export function button(o: ButtonOpts): HTMLButtonElement {
     type: 'button',
     disabled: o.disabled ?? false,
     text: o.text,
+    ...(o.role ? { 'data-act': o.role } : {}),
     ...(o.onTap ? { onclick: () => o.onTap!() } : {}),
   });
 }

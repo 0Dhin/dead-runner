@@ -15,6 +15,7 @@ import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
 import { createShell } from './ui/shell.ts';
 import { createRunScreens } from './ui/screens/run.ts';
+import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
@@ -167,7 +168,10 @@ function frame(now: number): void {
   view.update(sim, alpha, dt);
   fx.update(dt);
   hud.update(sim, dt * 1000);
-  stage.renderer.render(stage.scene, stage.camera);
+  // the start menu is its own art and covers the board completely, so the
+  // street behind it is drawn for nobody. Everything above still ticks —
+  // the scene has to be current the moment Play uncovers it.
+  if (!screens.covered()) stage.renderer.render(stage.scene, stage.camera);
   perf.renderMs += (performance.now() - r0 - perf.renderMs) * 0.05;
   perf.drawCalls = stage.renderer.info.render.calls;
   perf.triangles = stage.renderer.info.render.triangles;
@@ -177,7 +181,6 @@ stage.renderer.setAnimationLoop(frame);
 
 // ── the dev keys: any board, any hour. Compiled out of a deploy build. ──
 if (import.meta.env.DEV) {
-  const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   const said = (): void => hud.toast(`${startEncounter + 1}/${CONFIG.run.encounters.length} · ${sim.encounter.name} · ${hhmm(scenery.hour())}`);
   installDev({
     board: () => startEncounter,

@@ -124,9 +124,9 @@ Seventeen between-night and in-night screens, three start screens. Marked
 
 | | Screen | What it is |
 |---|---|---|
-| S1 | Start — the murk | **the recommended one.** Eyes in the dark, the title where the murk turns to black, one action |
-| S2 | Start — first launch | the same screen with a thinner, further-off horde, the three gestures and one button · **replaces W1**, so a first-time player reaches a ball in one tap |
-| S3 | Start — the paddle serves | no button: the paddle sits at the thumb line with a ball on it and dragging starts the game. Kept for a playtest — it is the only one that can leave a player with nothing to press |
+| S1 | Start — the murk | **the recommended one, and built.** Eyes in the dark, the title where the murk turns to black, one action |
+| S2 | Start — first launch | the same screen with a thinner, further-off horde, the three gestures and one button · **replaces W1**, so a first-time player reaches a ball in one tap. **Built** — it is what a player with nothing banked sees |
+| S3 | Start — the paddle serves | no button: the paddle sits at the thumb line with a ball on it and dragging starts the game. **Deliberately not built** — kept for a playtest, since it is the only one that can leave a player with nothing to press |
 
 ### Inside a night
 
@@ -168,6 +168,11 @@ S1/S2's background, and cheap: about 24 pairs — 48 circles, 9 blurred bodies,
 | Mid | 5–6 | 2.6–3.2 px | y 155–220 | 0.30–0.40 | the crowd. Two shadows, a blurred body behind each. **One pair per screen is CLOSED** — a 1 px slit instead of two dots, and that single detail is what makes every other pair read as an eye |
 | Near | 3 | 4.6–5.8 px | y 230–280 | 0.58–0.65 | the threat. A 42 %-size pale pupil on the largest so it reads hot, not white. Heads tilt ±1° so no pair is level |
 | Bodies | — | — | — | `#0F1523` | two ellipses (76 × 52 shoulders, 23 × 25 head) under a 4–8 px blur at 16–34 %. *Lighter* than the void behind them, which is what fog actually does to a silhouette |
+
+Built in `ui/screens/murk.ts`, with one correction taken from the frames
+themselves: the bands above are the spec panel's summary, and the drawn S1
+runs to y 335 while S2 tops out at 2.4 px with no near layer. The two fields
+are two rows, not one scaled by a density.
 
 It has to move or it is wallpaper: each pair drifts ±3 px over 6–14 s (never
 in step — one shared sine is the tell); a pair blinks for 120 ms about once

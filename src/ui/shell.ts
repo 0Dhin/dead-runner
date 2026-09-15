@@ -20,6 +20,11 @@ export interface Chrome {
   /** how black the ground behind goes, 0..1. The board must stay visible
    *  through it — the game is never gone. */
   scrim?: number;
+  /** this screen covers the board completely, so the renderer may rest. The
+   *  start menu is its own art (the murk), not a scrim over the diorama, and
+   *  drawing a street nobody can see is the kind of thing a phone's battery
+   *  notices. */
+  opaque?: boolean;
 }
 
 export interface Screen {
@@ -27,6 +32,9 @@ export interface Screen {
   id: string;
   chrome?: Chrome;
   body: Node;
+  /** full-bleed behind the panel: the start menu's murk, and later the
+   *  captures W10 and W11 put their results on top of */
+  back?: Node;
   /** a tap on the ground behind the content, for a screen that wants one */
   onGround?(): void;
   /** anything the screen has to let go of when it leaves */
@@ -44,6 +52,8 @@ export interface Shell {
   clear(): void;
   /** the id on top, or null when nothing covers the game */
   top(): string | null;
+  /** is anything on the stack hiding the board entirely? */
+  covered(): boolean;
 }
 
 export function createShell(host: HTMLElement = document.body): Shell {
@@ -62,7 +72,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
       class: 'sh-ground',
       style: c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
-    const layer = el('div', { class: 'sh-layer', 'data-screen': screen.id }, ground, panel);
+    const layer = el('div', { class: 'sh-layer', 'data-screen': screen.id }, ground, screen.back ?? null, panel);
     // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
     // page panel covers the scrim entirely, so a handler on it never fires.
     // A control handles its own tap; everything else is the ground.
@@ -95,5 +105,6 @@ export function createShell(host: HTMLElement = document.body): Shell {
     pop: unmount,
     clear() { while (stack.length) unmount(); },
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),
+    covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
   };
 }

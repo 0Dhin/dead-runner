@@ -43,9 +43,15 @@
   /* the horde's own red, which the start menu's eye field is built from.
    * One red only: the pale pupil is a highlight, never a second hue. */
   --eye: #ff2a2a;
+  /* the murk's air at the top of the start menu, and the colour a body is
+   * behind it — LIGHTER than the void, which is what fog does to a
+   * silhouette */
+  --murk: #0a1120;
+  --silhouette: #0f1523;
 
   /* ── metrics ──────────────────────────────────────────────────────── */
   --inset: 16px;           /* content inset, and a row's own padding */
+  --inset-wide: 20px;      /* …and the start menu's, where the title is the content */
   --radius-card: 12px;
   --radius-ctl: 10px;
   --radius-pill: 999px;

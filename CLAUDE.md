@@ -183,10 +183,13 @@ do the same from a URL.
   screens that ARE art: the start menu's eye field, the map, the find's halo. `npm run kit`
   photographs the kit page; it is the one part of the app whose correctness is
   its picture.
-- **The meta will never import three, and never touch the DOM.** `src/meta/`
+- **The meta never imports three, and never touches the DOM.** `src/meta/`
   (the night, the run, the profile) is deterministic from (daily seed,
-  choices) and tested headless, exactly as `src/sim/` is. Not built yet — see
-  `plan.md` §8 and `docs/night.md`.
+  choices) and tested headless, exactly as `src/sim/` is; it borrows the sim's
+  `Prng` rather than carrying a second one. `daily.ts` is built — the date is
+  the seed everything a night is generated from hangs off, and the start
+  menu's eye field already draws from it, which is what makes the menu a
+  preview of the run. The rest is `plan.md` §8 and `docs/night.md`.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 

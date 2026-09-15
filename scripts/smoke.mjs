@@ -55,10 +55,10 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
-    await page.touchscreen.tap(W * 0.5, H * 0.9); // anywhere on the overlay
+    await page.click('[data-act="primary"]'); // Play Tonight / Play Night One
     await page.waitForTimeout(250);
     s = await state();
-    check(s.running && s.screen === null && s.phase === 'ready', 'tap on the title starts a run', `phase=${s.phase} screen=${s.screen}`);
+    check(s.running && s.screen === null && s.phase === 'ready', 'the start menu\'s one action starts a run', `phase=${s.phase} screen=${s.screen}`);
 
     // ── the loop runs in real time ──────────────────────────────────────
     const t0 = s.tick;

@@ -1,0 +1,130 @@
+/* The eye field. Every animated property is `translate`, `rotate`, `scale`
+ * or `opacity` — nothing here can make a phone lay the page out again. */
+
+.murk { position: absolute; inset: 0; overflow: hidden; }
+
+/* the air: the murk's own colour at the top, into pure black. Four stops,
+ * because a two-stop ramp puts a visible seam where it lands. */
+.murk__air {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    var(--murk) 0%,
+    color-mix(in srgb, var(--murk) 72%, #000) 18%,
+    color-mix(in srgb, var(--murk) 30%, #000) 34%,
+    var(--bg-base) 46%
+  );
+}
+
+/* the scrim starts at 40 %, so there is no hard edge where the field ends */
+.murk__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.18) 28%,
+    rgba(0, 0, 0, 0.62) 40%,
+    var(--bg-base) 52%
+  );
+}
+
+.murk__lamp {
+  position: absolute;
+  width: 48%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tint) 30%, transparent) 0%, transparent 70%);
+  filter: blur(26px);
+  opacity: 0.26;
+}
+/* far enough off frame that what reaches the picture is the EDGE of a pool.
+   A pool whose centre is on screen reads as a stain, not as a lamp. */
+.murk__lamp--a { left: -34%; top: 2%; }
+.murk__lamp--b { right: -36%; top: 16%; opacity: 0.18; }
+
+.murk__field { position: absolute; inset: 0; }
+
+.murk__pair {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+}
+/* the drift and the fade-up ride on a child, so the pair's own centring
+ * translate is not something an animation has to keep restating */
+.murk__drift {
+  position: relative;
+  animation:
+    murk-in 900ms ease-out var(--in) both,
+    murk-drift var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes murk-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes murk-drift {
+  from { translate: calc(var(--dx) * -1) 0; }
+  to { translate: var(--dx) 0; }
+}
+
+.murk__eyes {
+  position: relative;
+  display: flex;
+  gap: calc(var(--e) * 1.15);
+  rotate: var(--tilt);
+}
+.murk__eye {
+  position: relative;
+  width: var(--e);
+  height: var(--e);
+  border-radius: 50%;
+  background: var(--eye);
+  /* two soft shadows, which is what "glowing in the dark" actually looks like */
+  box-shadow:
+    0 0 calc(var(--e) * 2.2) calc(var(--e) * 0.5) color-mix(in srgb, var(--eye) 55%, transparent),
+    0 0 calc(var(--e) * 5) calc(var(--e) * 1.4) color-mix(in srgb, var(--eye) 26%, transparent);
+  animation: murk-blink 8s var(--blink) infinite;
+}
+/* far: one shadow, and dimmer — too far to resolve */
+.murk__pair--far .murk__eye {
+  box-shadow: 0 0 calc(var(--e) * 2.6) calc(var(--e) * 0.6) color-mix(in srgb, var(--eye) 28%, transparent);
+  opacity: 0.72;
+}
+/* 120 ms shut out of an 8 s cycle */
+@keyframes murk-blink {
+  0%, 98.4%, 100% { scale: 1 1; }
+  99.2% { scale: 1 0.1; }
+}
+/* the closed pair does not blink — it is already shut */
+.murk__eye--shut {
+  width: calc(var(--e) * 1.05);
+  height: 1.2px;
+  border-radius: 1px;
+  animation: none;
+}
+/* a 42 % pale pupil on the largest near eye: a highlight, never a second hue */
+.murk__eye--hot::after {
+  content: '';
+  position: absolute;
+  inset: 29%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--eye) 30%, #fff);
+}
+
+.murk__body {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -26%;
+  width: var(--bw);
+  height: calc(var(--bw) * 1.15);
+  opacity: var(--bo);
+  filter: blur(var(--bb));
+}
+.murk__head, .murk__shoulders { position: absolute; background: var(--silhouette); }
+.murk__head { left: 50%; top: 0; translate: -50% 0; width: 32%; height: 38%; border-radius: 50%; }
+.murk__shoulders { left: 0; bottom: 0; width: 100%; height: 68%; border-radius: 46% 46% 26% 26%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .murk__drift { animation: murk-in 900ms ease-out var(--in) both; }
+  .murk__eye { animation: none; }
+}

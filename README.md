@@ -39,6 +39,10 @@ npm install
 npm run dev        # http://localhost:5173 — open on a phone on the same network too
 ```
 
+The app opens on the start menu — the horde already watching out of the murk.
+On a first launch it carries the three gestures instead of a best score, and
+after that *How to play* brings the same three back on a sheet.
+
 - **Touch (portrait):** drag anywhere to move the paddle (it follows your
   thumb's motion, never jumps under it). Tap to launch. The ❚❚ button pauses.
   Nothing on screen says so: the HUD carries score, board, lives and shield,

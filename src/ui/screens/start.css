@@ -1,0 +1,59 @@
+/* LAYOUT only. The start menu's own inset is wider than a grouped list's —
+ * the title is the content here, and it wants the edge. */
+
+.start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  /* the action lands on the thumb line: in BOTH Figma start frames the
+     primary button sits at 74 % of the height and the content stacks up from
+     it, which is also what keeps it reachable on a taller phone */
+  padding: 0 var(--inset-wide) calc(110px + env(safe-area-inset-bottom, 0px));
+}
+.start__where { color: var(--label-secondary); }
+.start .k-logo { margin: 0 0 4px; }
+.start__tag { margin: 0 0 4px; color: var(--label-secondary); max-width: 330px; }
+.start__best { color: var(--label-secondary); }
+.start .k-group { margin-bottom: 6px; }
+.start .k-btn { margin-top: 2px; }
+.start__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tint);
+  display: block;
+}
+
+.start__back { position: absolute; inset: 0; }
+/* the breach line at the foot, with its bloom above it */
+.start__breach {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  height: 76px;
+}
+.start__bloom {
+  position: absolute;
+  inset: 0 0 2px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--danger) 26%, transparent));
+}
+.start__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--danger);
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.start__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.start__sheet-title { margin: 0; }

@@ -42,6 +42,7 @@ src/app/
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
+src/meta/                the night, the run, the profile — headless (daily.ts so far)
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
 src/main.ts              boot, accumulator loop, screens policy, window.__zb
 ```
@@ -795,7 +796,9 @@ src/ui/el.ts          el / set / fill / svg. The whole view machinery
 src/ui/kit/           the twelve components, one file each, named as in Figma
 src/ui/kit/kit.css    their styles, sectioned per component
 src/ui/shell.ts       the screen stack, the chrome, the sheets
-src/ui/screens/       one file per screen — `run.ts` is the five a run puts up
+src/ui/format.ts      how a number and the clock are written on screen
+src/ui/screens/       one file per screen — `run.ts` the five a run puts up,
+                      `start.ts` S1/S2, `murk.ts` the eye field behind them
 kit.html              the kit page: every component in every state at 393
 ```
 
@@ -811,6 +814,15 @@ A screen that wants "tap anywhere" gets the whole LAYER, not the scrim: a
 page panel covers the scrim entirely, so a handler on the scrim never fires.
 A control inside it handles its own tap and the ground handler stands off —
 otherwise Play fires twice.
+
+A screen may also hand the shell a `back` — a full-bleed layer behind the
+panel. The start menu's murk is one; W10 and W11's captures will be.
+
+**An opaque screen stops the renderer.** The start menu is its own art, not a
+scrim over the diorama, so `Chrome.opaque` tells the frame loop the board is
+hidden and the `render()` call is skipped — measured at 0 draw calls on the
+title shot, against 25 before. Everything else still ticks: the scene has to
+be current the moment Play uncovers it.
 
 `app/hud.ts` is the in-play HUD ALONE now — score, best, board, what is left,
 lives, shield, the live modifiers and the one line of transient text. It
@@ -857,3 +869,46 @@ that drifts drifts on twenty screens at once.
 
 Vite builds `index.html` alone, so `kit.html` and the gallery never reach a
 deploy — and until a screen imports the kit, neither does a byte of it.
+
+## The start menu, and the eye field
+
+`ui/screens/start.ts` is S1 and S2 — one screen with two amounts of earned
+state, which is exactly how the design frames them. A player with nothing
+banked gets night one: a thinner, further-off horde and the three gestures in
+place of a best score. It replaces the design's own W1, so a first-time
+player reaches a ball in one tap. S3 — where the paddle serves and there is
+no button at all — is deliberately not built: it is the most characterful and
+the only one that can leave a player on a screen with nothing to press.
+
+`ui/screens/murk.ts` is the field. About 24 pairs of eyes in three layers,
+48 circles and 9 blurred bodies, animated by `translate`, `rotate`, `scale`
+and `opacity` alone, so nothing in it can make a phone lay the page out
+again. It is seeded by `meta/daily.ts`, which is what makes the menu a
+preview of tonight's run rather than decoration.
+
+**The numbers came off the FRAMES, not off the spec panel beside them.** The
+panel summarises three bands at y 40–150 / 155–220 / 230–280; the drawn S1
+runs to y 335 and S2 tops out at 2.4 px eyes with no near layer at all. So
+the two fields are two rows in `FIELDS`, not one scaled by a density: a
+thinner crowd is not a smaller copy of a full one, it is a crowd standing
+further off.
+
+What earns its keep, in the order it matters: one pair per screen is CLOSED —
+a slit rather than two dots — and that single detail is what makes every
+other pair read as an eye. The eyes carry two soft shadows, because that is
+what glowing in the dark actually looks like, and the far layer gets one and
+dims, because it is too far to resolve. A body is LIGHTER than the void
+behind it, which is what fog does to a silhouette. One red only: the pale
+pupil on the largest near eye is a highlight, never a second hue — amber
+belongs to the lamps and the UI. And every pair drifts on its own duration
+with a NEGATIVE delay, because a field that begins in step never stops
+looking in step.
+
+The lamp pools sit far enough off frame that what reaches the picture is the
+edge of a pool: one whose centre is on screen reads as a stain, not a lamp —
+the same lesson `set.lamp.rim` learned in the diorama.
+
+Not built, and each for a reason rather than an oversight: the device-tilt
+parallax (iOS gates `DeviceOrientationEvent` behind a permission prompt, and
+a menu is the wrong place to ask), the daily chip and the streak (no daily
+yet — P4), and the sound toggle (no audio yet).
