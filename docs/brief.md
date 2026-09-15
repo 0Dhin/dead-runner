@@ -1,4 +1,4 @@
-# Dead Runners — game brief (M0 decisions, as built in M1)
+# Zombie Breakout — game brief (M0 decisions, as built in M1)
 
 The plan (`../plan.md`) asked M0 to turn itself into a one-page brief with
 the decisions stated. These are the values M1 was built on. Every number is

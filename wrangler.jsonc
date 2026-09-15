@@ -1,4 +1,4 @@
-// Cloudflare deployment for Dead Runners — runner.dhin.dev.
+// Cloudflare deployment for Zombie Breakout — runner.dhin.dev.
 //
 // There is no Worker here, deliberately: no `main`, no bindings, nothing to
 // run. The game is a headless simulation that executes in the player's own

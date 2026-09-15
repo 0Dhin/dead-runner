@@ -24,7 +24,7 @@ const HELP = '[ ] or 1-9 · board    , . · hour (with shift, six)';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
-  console.info(`%c dead runners %c ${HELP} `, 'background:#35e0c8;color:#000;font-weight:bold', '');
+  console.info(`%c zombie breakout %c ${HELP} `, 'background:#35e0c8;color:#000;font-weight:bold', '');
   const n = CONFIG.run.encounters.length;
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Zombie Breakout — the v3 kit</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- The kit page. Dev only: Vite builds index.html alone, so nothing here
+         reaches a deploy. `npm run dev` then /kit.html -->
+    <style>
+      html, body { margin: 0; background: var(--bg-base, #000); color: var(--label-primary, #f5f5f7); }
+      .kit-page { width: 393px; margin: 0 auto; padding: 24px 0 80px; }
+      .bay { margin-bottom: 28px; }
+      .bay__name { color: var(--label-tertiary); padding: 0 16px 8px; text-transform: uppercase; }
+      .bay__body { display: flex; flex-direction: column; gap: 12px; padding: 0 16px; }
+      .bay__body > .k-sec, .bay__body > .k-nav, .bay__body > .k-tabs { margin: 0 -16px; }
+      .gap { height: 4px; }
+      .left { display: flex; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .tiles { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 8px; }
+      .nodes { display: flex; gap: 14px; flex-wrap: wrap; }
+      .row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tint); display: block; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/ui/kit/gallery.ts"></script>
+  </body>
+</html>

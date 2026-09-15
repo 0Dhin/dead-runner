@@ -2,7 +2,7 @@
 /**
  * Real-time interaction smoke test: the RAF loop, touch tap-to-launch, the
  * one-thumb relative drag, mouse tracking, keyboard, pause/resume. Everything
- * shots.mjs deliberately freezes. Asserts through `window.__dead.state()`.
+ * shots.mjs deliberately freezes. Asserts through `window.__zb.state()`.
  *
  *     node scripts/smoke.mjs [--headless] [--url http://localhost:5173]
  */
@@ -47,12 +47,12 @@ async function main() {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    const state = () => page.evaluate(() => __dead.state());
-    const paddleX = () => page.evaluate(() => __dead.sim.paddle.x);
+    const state = () => page.evaluate(() => __zb.state());
+    const paddleX = () => page.evaluate(() => __zb.sim.paddle.x);
 
     // ── title → play by tapping the screen ─────────────────────────────
     await page.goto(`${server.url}/?seed=7`);
-    await page.waitForFunction(() => window.__dead !== undefined);
+    await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
     await page.touchscreen.tap(W * 0.5, H * 0.9); // anywhere on the overlay
@@ -98,7 +98,7 @@ async function main() {
     await page.waitForTimeout(400);
     s = await state();
     check(s.tick === pausedTick, 'the sim does not advance while paused');
-    await page.click('#screen-primary'); // Resume
+    await page.click('[data-act="primary"]'); // Resume
     await page.waitForTimeout(300);
     s = await state();
     check(!s.paused && s.screen === null && s.tick > pausedTick, 'Resume continues the run');
@@ -127,7 +127,7 @@ async function main() {
     check(m2 - m1 > 3, 'the mouse steers the paddle absolutely', `${m1.toFixed(2)} → ${m2.toFixed(2)}`);
 
     // ── let the autopilot finish the board; the result screen appears ──
-    await page.evaluate(() => __dead.setAuto(true));
+    await page.evaluate(() => __zb.setAuto(true));
     const started = Date.now();
     while (Date.now() - started < 90_000) {
       s = await state();
@@ -136,12 +136,12 @@ async function main() {
     }
     check(s.screen === 'cleared', 'the autopilot clears Shamblers and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
     check(s.corpses === s.kills && s.kills > 0, 'every kill is still on the floor at the result screen', `corpses=${s.corpses} kills=${s.kills}`);
-    await page.click('#screen-primary'); // Next
+    await page.click('[data-act="primary"]'); // Next
     await page.waitForTimeout(200);
     s = await state();
     check(s.encounter === 'Runners' && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'Next starts the second encounter', `enc=${s.encounter} phase=${s.phase}`);
 
-    const perf = await page.evaluate(() => __dead.perf());
+    const perf = await page.evaluate(() => __zb.perf());
     check(perf.fps > 50, 'frame rate on this machine', JSON.stringify(perf));
     check(errors.length === 0 && !s.err, 'no page errors', errors.join(' | '));
     await ctx.close();

@@ -13,6 +13,8 @@ import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
+import { createShell } from './ui/shell.ts';
+import { createRunScreens } from './ui/screens/run.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
@@ -29,7 +31,7 @@ const seedParam = params.get('seed');
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
 let auto = params.has('auto');
 // `?hold=1` boots with the frame loop's clock already frozen, so a harness can
-// take control before a single tick has run. Without it `__dead.hold(true)`
+// take control before a single tick has run. Without it `__zb.hold(true)`
 // races the RAF loop: under load the game steps a few ticks first, and two
 // runs of the same (seed, tick) case are then not the same picture.
 let hold = params.has('hold');
@@ -39,7 +41,7 @@ let stage: Stage;
 try {
   stage = createStage(canvas);
 } catch (e) {
-  fatal('This browser could not start WebGL 2, which Dead Runners needs. ' + (e as Error).message, e);
+  fatal('This browser could not start WebGL 2, which Zombie Breakout needs. ' + (e as Error).message, e);
   throw e;
 }
 
@@ -74,19 +76,20 @@ function setScene(): void {
   }
 }
 
-const hud = createHud({
+const hud = createHud(togglePause);
+const shell = createShell();
+const screens = createRunScreens(shell, {
   onPlay() { enterDisplayNow(); newRun(); },
-  onResume() { paused = false; hud.show(null, sim); },
+  onResume() { paused = false; screens.show(null, sim); },
   onRestart() { newRun(); },
   onNext() {
     sim.next();
-    if (sim.phase === 'won') { hud.show('won', sim); return; }
+    if (sim.phase === 'won') { screens.show('won', sim); return; }
     input.reset(); view.reset(); fx.reset();
     setScene();
-    hud.show(null, sim);
+    screens.show(null, sim);
   },
-  onPause() { togglePause(); },
-});
+}, hud.best);
 const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
 function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
@@ -99,16 +102,16 @@ function newRun(seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void 
   paused = false;
   acc = 0;
   screenAt = -1;
-  hud.show(null, sim);
+  screens.show(null, sim);
 }
 
 function togglePause(): void {
-  if (!running || hud.screen() !== null && hud.screen() !== 'pause') return;
+  if (!running || screens.current() !== null && screens.current() !== 'pause') return;
   paused = !paused;
-  hud.show(paused ? 'pause' : null, sim);
+  screens.show(paused ? 'pause' : null, sim);
 }
 
-onHidden(() => { if (running && !paused && hud.screen() === null) togglePause(); });
+onHidden(() => { if (running && !paused && screens.current() === null) togglePause(); });
 
 const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 let idleInput = false;
@@ -152,9 +155,9 @@ function frame(now: number): void {
     if (steps === CONFIG.sim.maxStepsPerFrame) acc = 0; // hitch: drop time, don't spiral
     perf.stepMs += (performance.now() - t0 - perf.stepMs) * 0.05;
   }
-  if (running && hud.screen() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
+  if (running && screens.current() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
     if (screenAt < 0) screenAt = now + 900;
-    else if (now >= screenAt) { hud.show(sim.phase, sim); screenAt = -1; }
+    else if (now >= screenAt) { screens.show(sim.phase, sim); screenAt = -1; }
   }
 
   const alpha = live ? acc / sim.dt : 1;
@@ -187,13 +190,13 @@ if (import.meta.env.DEV) {
 // the title sits over the first board's street, so it is dressed before Play
 view.show(sim.encounter, scenery.show(sim.encounter));
 if (params.has('play')) newRun();
-else hud.show('title', sim);
+else screens.show('title', sim);
 
 // ── debug handle (the screenshot harness drives the game through this) ──
 declare global {
-  interface Window { __dead?: DeadDebug }
+  interface Window { __zb?: ZbDebug }
 }
-interface DeadDebug {
+interface ZbDebug {
   readonly sim: Sim;
   CONFIG: typeof CONFIG;
   /** freeze the RAF-driven stepping so `step` is the only clock */
@@ -216,7 +219,7 @@ interface DeadDebug {
   /** set the sky's clock, 0..24 — a still at a chosen hour */
   clock(hour: number): void;
 }
-window.__dead = {
+window.__zb = {
   get sim() { return sim; },
   CONFIG,
   hold(on) { hold = on; },
@@ -245,7 +248,7 @@ window.__dead = {
       phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
       encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
-      screen: hud.screen(), paused, running, err: window.__DEAD_ERR ?? null,
+      screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
     };
   },
   perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps) }),

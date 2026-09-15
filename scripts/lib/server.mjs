@@ -35,7 +35,7 @@ export async function startServer(existingUrl = '') {
 }
 
 /** Chromium on the real GPU. Headless resolves to SwiftShader on this machine. */
-export function browserOptions(exec = process.env.DEAD_CHROME ?? '/usr/bin/chromium', headless = false) {
+export function browserOptions(exec = process.env.ZB_CHROME ?? '/usr/bin/chromium', headless = false) {
   return {
     executablePath: exec,
     headless,

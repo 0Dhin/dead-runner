@@ -1,0 +1,58 @@
+/* The stack's own layout. Every value is a token; nothing here is a colour. */
+
+.sh-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  /* with nothing on the stack the board takes every touch */
+  pointer-events: none;
+}
+.sh-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+/* the ground behind the content: the scrim, and the tap target for a screen
+ * that wants one (the title's "tap anywhere to play") */
+.sh-ground {
+  position: absolute;
+  inset: 0;
+}
+
+.sh-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  color: var(--label-primary);
+}
+.sh-panel--page {
+  flex: 1;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+/* a sheet is felt over what is behind rather than blacking it out */
+.sh-panel--sheet {
+  border-radius: 20px 20px 0 0;
+  background: var(--bg-material);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sh-body {
+  /* a column, so a screen that wants the whole height can say `flex: 1` and
+     get it — a plain block would size to its content and sit at the top */
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+/* content scrolls UNDER the material tab bar: a third row of tiles
+ * disappearing beneath it is the cue that there is more */
+.sh-panel--page:has(> .k-tabs) .sh-body { margin-bottom: calc(var(--tabbar-h) * -1); }

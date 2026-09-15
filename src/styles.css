@@ -109,44 +109,6 @@ html, body {
 }
 .toast.show { opacity: 1; }
 
-/* ---- screens ------------------------------------------------------------- */
-.screen {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(2px);
-}
-.screen[hidden] { display: none; }
-.screen__card {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 24px 32px;
-  text-align: center;
-  max-width: min(92vw, 420px);
-}
-.screen__title { margin: 0; font-size: clamp(28px, 6vh, 44px); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
-.screen__stars { font-size: 26px; color: #ffd166; letter-spacing: 0.1em; min-height: 0; }
-.screen__stars .dim { color: rgba(255, 255, 255, 0.15); }
-.screen__stars:empty { display: none; }
-.screen__body { margin: 0; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
-.legend { display: inline-flex; gap: 10px; margin-top: 8px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; transform: rotate(45deg) scale(0.8); vertical-align: -1px; }
-.btn {
-  margin-top: 6px;
-  min-width: 160px;
-  padding: 12px 22px;
-  border-radius: 12px;
-  border: 1px solid rgba(53, 224, 200, 0.5);
-  background: rgba(53, 224, 200, 0.16);
-  color: var(--ink);
-  font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  cursor: pointer;
-}
-.btn:active { transform: translateY(1px); }
-.btn--ghost { margin-top: 0; border-color: rgba(255, 255, 255, 0.14); background: transparent; color: var(--ink-dim); font-size: 12px; min-width: 0; padding: 8px 14px; }
-.btn[hidden] { display: none; }
-
 /* ---- rotate prompt: landscape handhelds only; never blocks anything ------- */
 .rotate {
   position: fixed;

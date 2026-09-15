@@ -1,0 +1,34 @@
+/* LAYOUT only. Every colour, size and weight here is a token or a kit class;
+ * a screen that wants a new LOOK wants a new kit variant instead. */
+
+.run {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--inset);
+}
+.run__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 361px;
+  text-align: center;
+}
+.run__card .k-btn { margin-top: 10px; }
+.run__title { margin: 0; }
+.run__line { margin: 0; color: var(--label-secondary); }
+.run__legend { display: flex; gap: 8px; }
+.run__stars { font-size: 26px; letter-spacing: 0.1em; line-height: 1; }
+.run__stars-on { color: var(--gold); }
+.run__stars-off { color: var(--label-quaternary); }
+
+.run__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.run__sheet .k-group { margin-bottom: 6px; }

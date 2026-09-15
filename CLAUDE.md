@@ -1,4 +1,4 @@
-# Dead Runners — working notes
+# Zombie Breakout — working notes
 
 Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 (WebGL 2). `plan.md` is the roadmap; `docs/brief.md` the decisions in force.
@@ -9,6 +9,8 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 - `npm run check` — typecheck + tests + build; must pass before a change is done
 - `npm run shots` / `node scripts/smoke.mjs` — real browser, real GPU. The
   picture and the feel are the things tests cannot see; look at the PNGs.
+- `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
+  393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
 
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`9` open a board, `,` `.` wind the clock an hour (`<` `>` six), and the
@@ -171,6 +173,20 @@ do the same from a URL.
   whole reach (`set.lamp.rim`), because the physical falloff barely moves
   inside a 3-unit hood slung 4.2 up and on its own draws a plateau.
   The run is authored night → dawn → morning.
+- **The shell is a kit, and a colour lives once.** `src/ui/tokens.css` is
+  every colour, size and weight, 1:1 with the Figma "UI v3" collection;
+  `src/ui/kit/` is the twelve components every screen is assembled from
+  (`docs/ui.md`). No component and no screen names a colour of its own, a
+  screen never paints its own chrome (it declares a nav bar, a tab bar, a
+  sheet, and `ui/shell.ts` draws them), and a screen's own CSS is LAYOUT
+  only — a new LOOK is a new kit variant. The three exceptions are the
+  screens that ARE art: the start menu's eye field, the map, the find's halo. `npm run kit`
+  photographs the kit page; it is the one part of the app whose correctness is
+  its picture.
+- **The meta will never import three, and never touch the DOM.** `src/meta/`
+  (the night, the run, the profile) is deterministic from (daily seed,
+  choices) and tested headless, exactly as `src/sim/` is. Not built yet — see
+  `plan.md` §8 and `docs/night.md`.
 - **Assets:** nothing binary ships without a row in `ASSETS.md`. Everything
   currently on screen is procedural.
 
@@ -195,4 +211,6 @@ constraint the code is working around. Don't narrate the obvious.
 ## Docs are part of a change
 
 `README.md` for players/controls; `docs/architecture.md` when a module or
-invariant changes; `docs/brief.md` when a decision changes. No changelogs.
+invariant changes; `docs/brief.md` when a decision changes; `docs/ui.md` and
+`docs/night.md` when the v3 design in force does, and `plan.md` §8 is the
+build order those two are worked through in. No changelogs.

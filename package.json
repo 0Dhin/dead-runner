@@ -1,9 +1,9 @@
 {
-  "name": "dead-runners",
+  "name": "zombie-breakout",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Dead Runners \u2014 a touch-first breakout game in a shallow 3D zombie diorama (Three.js, WebGL 2)",
+  "description": "Dead Runners — a touch-first breakout game in a shallow 3D zombie diorama (Three.js, WebGL 2)",
   "engines": {
     "node": ">=22"
   },
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
     "shots": "node scripts/shots.mjs",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "kit": "node scripts/kit.mjs"
   },
   "dependencies": {
     "three": "^0.186.0"

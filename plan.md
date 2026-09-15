@@ -1,4 +1,4 @@
-# Dead Runners — initial plan
+# Zombie Breakout — initial plan
 
 **Status:** discovery plan, now in execution. M1 (the no-art playability
 prototype) is built in this repo — see `README.md`, and `docs/brief.md` for
@@ -6,7 +6,7 @@ the M0 decisions as taken. Asset copying remains gated by `ASSETS.md`.
 
 ## 1. Product thesis
 
-Dead Runners is a fast, touch-first breakout game in a shallow, readable 3D
+Zombie Breakout is a fast, touch-first breakout game in a shallow, readable 3D
 zombie diorama. The player steers a survival paddle at the bottom of an arena,
 keeps a lethal ball in play, and turns its rebounds, modifiers, and occasional
 weapons against a moving horde. A level ends when its horde/objective is
@@ -257,7 +257,7 @@ review—not by copying its entire engine.
 
 ### Reusable knowledge
 
-| Old project evidence | Lesson for Dead Runners | Planned use |
+| Old project evidence | Lesson for Zombie Breakout | Planned use |
 | --- | --- | --- |
 | `content/creatures/*` shares zombie definitions, speed rows, view code, corpse rules, and variant skins | Separate shared archetype rules from each variant's numbers/art | `zombies/` data describes health, radius, movement pattern, hit response, drop table, and presentation key |
 | Old prim bodies are composed from shared geometry and posed procedurally | A stylized body can read without a separate skinned draw per enemy | build a much smaller, top-down-oriented prim puppet after greybox validation |
@@ -272,7 +272,7 @@ review—not by copying its entire engine.
 
 - The old game's WebGPU-only, authoritative multiplayer, active-ragdoll
   implementation, open-world, avatar retargeting, wallet, and Cloudflare
-  game-server machinery. Dead Runners will take the *corpse lifecycle lesson*,
+  game-server machinery. Zombie Breakout will take the *corpse lifecycle lesson*,
   then build a smaller isolated ragdoll system for its fixed arena.
 - A free 3D camera, physical limb dismemberment, generic terrain, or its large
   post-processing chain.
@@ -421,3 +421,75 @@ from clean install, and clearly more than a wrapped website.
   `../dead/docs/animation-scale.md`, `../dead/docs/horde-procgen.md`,
   `../dead/site/display.ts`, and the zombie/prim implementation folders named
   above.
+
+## 8. The v3 build — the app around the board
+
+The designs in Figma ▸ *v3 — Apple-informed* add an **app** to a game that
+currently has a HUD and one modal card: about twenty screens on a twelve-piece
+kit, and a meta-layer the code has none of — nights, routes, perks, finds,
+scrap, contracts, a daily seed, a collection, places. `docs/ui.md` is the kit
+and the screens; `docs/night.md` is the model above the board. This is the
+order we build them in.
+
+### The shape
+
+A fourth layer beside sim/render/app, with the invariant that makes it
+testable — the same one the sim already keeps:
+
+```text
+src/meta/   the night, the run, the profile. Never imports three, never
+            touches the DOM. Deterministic from (daily seed, choices).
+src/ui/     tokens.css — the only place a colour lives; kit/ — the twelve,
+            named as in Figma; screens/ — one file per screen; shell.ts —
+            the stack, the chrome, the sheets.
+```
+
+And the rules that keep twenty screens from becoming twenty dialects:
+
+- **A screen never paints its own chrome.** It declares a nav bar, a tab bar,
+  a material; the shell draws them.
+- **A screen's own CSS is LAYOUT only.** A new look is a new kit variant.
+  The three exceptions are the screens that ARE art: the start menu's eye
+  field, the map, and the find's halo.
+- **A screen is a row in a table**, the same as a zombie or a ball.
+
+### The phases
+
+- [x] **P1 · Tokens and the kit.** *(2026-09-14)* `ui/tokens.css` from the Figma variables;
+      the twelve components; `kit.html`, a dev-only page showing every
+      component in every state. *Exit:* the kit page photographs the same as
+      the Figma kit stage at 393 wide, and `npm run check` is green.
+- [x] **P2 · The shell.** *(2026-09-14)* The screen stack, chrome, material sheets and the
+      screens' data contract; today's five screens (title / pause / cleared /
+      over / won) moved onto it, and `app/hud.ts` left holding only the
+      in-play HUD. *Exit:* the game plays exactly as it does now, with none of
+      its DOM left in `index.html`.
+- [ ] **P3 · The start menu.** S1 and S2, the eye field seeded by the date.
+      S2 replaces W1. *Exit:* a phone capture matches the Figma; the field
+      costs 48 circles and animates on transform only.
+- [ ] **P4 · The night, headless.** `meta/night.ts` — a seeded route of seven
+      nodes through the places; `meta/run.ts` — lives, shield, perks held,
+      drops carried, scrap banked; boards generated from a threat number.
+      *Exit:* same seed → same route, every route reaches Dawn, the autopilot
+      plays a whole night in a test.
+- [ ] **P5 · The night's screens.** W5 map, W6 node preview, W3 loadout,
+      W7 take one, W8 find, W9 paused, W10 overrun, W11 dawn. *Exit:* a night
+      is playable start to dawn on a phone.
+- [ ] **P6 · The profile.** A versioned save, scrap, the collection's
+      ownership, unlocks by hour survived, hour cards, contracts, stats.
+      *Exit:* a corrupt or older save never bricks the app, and a test proves
+      the migration.
+- [ ] **P7 · Between-night screens.** W2 tonight, W12 collection, W13 an item,
+      W14 the horde, W15 contracts, W16 daily, W17 stats, W18 places,
+      W19 a place, W20 practice.
+- [ ] **P8 · The places.** The Car Park, then the Park, then the Underpass,
+      then the Rooftop — one `CONFIG.scenes` row each, one rule of the lane
+      each, enforced by a test the way `test/dress.test.ts` already enforces
+      the lane. *Exit:* the ball, hour and murk tests in `docs/night.md` pass
+      for each.
+- [ ] **P9 · The content tables.** The perk pool, and the ball rows the
+      collection sells — rows in `CONFIG`, not code paths.
+
+P1–P3 are the shell standing up with nothing new behind it. P4–P5 are the run
+becoming a night. P6–P9 are content, and they are the part that scales with
+time rather than with risk.

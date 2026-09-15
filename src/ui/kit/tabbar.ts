@@ -1,0 +1,44 @@
+// v3 / Tab bar — 393 × 83 (49 of bar over the home-indicator area), material.
+//
+// The three doors on Home became four tabs, so Collection and Contracts are
+// one tap from every between-night screen. There is NO tab bar inside a run:
+// nothing may compete with the ball. Content scrolls UNDER it — a third row
+// of tiles disappearing beneath the material is the cue that there is more.
+//
+// Watch: blur costs GPU on a phone that is already drawing a horde. Ship the
+// material on sheets first and measure before this one keeps it.
+
+import { el, svg } from '../el.ts';
+
+export type TabId = 'tonight' | 'collection' | 'contracts' | 'stats';
+
+const TABS: { id: TabId; label: string; glyph: string }[] = [
+  { id: 'tonight', label: 'Tonight', glyph: '<circle cx="12" cy="12" r="7.5" fill="currentColor"/>' },
+  {
+    id: 'collection', label: 'Collection',
+    glyph: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13" y="13" width="7.5" height="7.5" rx="2" fill="currentColor"/>',
+  },
+  {
+    id: 'contracts', label: 'Contracts',
+    glyph: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" fill="currentColor"/><rect x="3" y="10.8" width="14" height="2.4" rx="1.2" fill="currentColor"/><rect x="3" y="15.6" width="10" height="2.4" rx="1.2" fill="currentColor"/>',
+  },
+  {
+    id: 'stats', label: 'Stats',
+    glyph: '<rect x="3.5" y="13" width="4" height="8" rx="1.4" fill="currentColor"/><rect x="10" y="8" width="4" height="13" rx="1.4" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="17.5" rx="1.4" fill="currentColor"/>',
+  },
+];
+
+export function tabBar(active: TabId, onPick: (id: TabId) => void): HTMLElement {
+  return el('nav', { class: 'k-tabs', role: 'tablist' },
+    ...TABS.map((t) => el('button', {
+      class: `k-tabs__item${t.id === active ? ' is-active' : ''}`,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': String(t.id === active),
+      onclick: () => onPick(t.id),
+    },
+      svg(26, t.glyph, { class: 'k-tabs__glyph' }),
+      el('span', { class: 't-tab', text: t.label }),
+    )),
+  );
+}

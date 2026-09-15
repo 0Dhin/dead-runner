@@ -1,4 +1,4 @@
-# Dead Runners
+# Zombie Breakout
 
 **Live at [runner.dhin.dev](https://runner.dhin.dev).**
 [![Deploy](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml/badge.svg)](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml)
@@ -92,9 +92,9 @@ node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result fl
 ```
 
 The screenshot and smoke harnesses drive a headed Chromium (headless gets
-SwiftShader on this machine) through `window.__dead`, the debug handle that
-also exists in the dev build: `__dead.step(n)`, `__dead.state()`,
-`__dead.perf()`, `__dead.replay()`.
+SwiftShader on this machine) through `window.__zb`, the debug handle that
+also exists in the dev build: `__zb.step(n)`, `__zb.state()`,
+`__zb.perf()`, `__zb.replay()`.
 
 ## Deploy
 

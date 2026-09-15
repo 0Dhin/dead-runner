@@ -1,0 +1,73 @@
+// v3 / Row and the grouped list it lives in — Kind = Navigation · Value ·
+// Toggle · Plain, 361 × 63 (× 81 with a subtitle).
+//
+// Apple's grouped inset list, which is most of this app: a 17 pt title, a
+// secondary detail on the right, a chevron on anything that opens, separators
+// inset to the TEXT column, a section header above and a footnote below that
+// explains. A locked row keeps its place at 70 % with the detail in
+// tertiary — visible, not shouting.
+
+import { el } from '../el.ts';
+import type { Tone } from './chip.ts';
+import { toggle } from './toggle.ts';
+
+export type RowKind = 'navigation' | 'value' | 'toggle' | 'plain';
+
+export interface RowOpts {
+  title: string;
+  subtitle?: string;
+  /** the right-hand value. On a Navigation row it sits before the chevron. */
+  detail?: string;
+  detailTone?: Tone;
+  /** the leading slot: a glyph, a dot, a thumbnail */
+  icon?: Node;
+  kind?: RowKind;
+  /** Toggle rows only */
+  on?: boolean;
+  chip?: Node;
+  /** a locked or unavailable row */
+  dim?: boolean;
+  onTap?: () => void;
+  onToggle?: (on: boolean) => void;
+}
+
+export function row(o: RowOpts): HTMLElement {
+  const kind = o.kind ?? (o.onTap ? 'navigation' : 'plain');
+  const text = el('div', 'k-row__text',
+    el('div', { class: 'k-row__title t-body', text: o.title }),
+    o.subtitle ? el('div', { class: 'k-row__sub t-footnote', text: o.subtitle }) : null,
+  );
+
+  const tail = el('div', 'k-row__tail');
+  if (o.chip) tail.append(o.chip);
+  if (o.detail) tail.append(el('div', { class: `k-row__detail t-body${o.detailTone ? ` k-tone--${o.detailTone}` : ''}`, text: o.detail }));
+  if (kind === 'toggle') tail.append(toggle(o.on ?? false, o.onToggle));
+  if (kind === 'navigation') tail.append(el('span', { class: 'k-row__chevron', 'aria-hidden': true }));
+
+  // A whole row is the tap target on iOS, so a navigable row is a button.
+  const tag = kind === 'navigation' && o.onTap ? 'button' : 'div';
+  const node = el(tag, {
+    class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}`,
+    ...(tag === 'button' ? { type: 'button', onclick: () => o.onTap!() } : {}),
+  }) as HTMLElement;
+  if (o.icon) {
+    node.append(el('div', 'k-row__icon', o.icon));
+    // the separator stops at the text column, not at the row's edge
+    node.style.setProperty('--sep-left', 'calc(var(--inset) * 2 + 28px)');
+  }
+  node.append(text, tail);
+  return node;
+}
+
+/** the rounded group a list of rows sits in — `bg/card`, radius 12, no border
+ *  (v3 has no outlined cards anywhere) */
+export function group(...rows: (Node | null | false)[]): HTMLDivElement {
+  const g = el('div', 'k-group');
+  for (const r of rows) if (r) g.append(r);
+  return g;
+}
+
+/** the footnote UNDER a group, which is where an explanation belongs */
+export function footnote(text: string): HTMLParagraphElement {
+  return el('p', { class: 'k-footnote t-footnote', text });
+}

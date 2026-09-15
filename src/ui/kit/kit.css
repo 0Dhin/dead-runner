@@ -1,0 +1,307 @@
+/* The v3 kit. Every value here comes from a token — if a number or a colour
+ * wants to be written twice, it belongs in tokens.css instead.
+ * Measured off the 393-wide Figma frames; see docs/ui.md for the variants. */
+
+.k-btn, .k-row, .k-sec__action, .k-nav__back, .k-nav__action,
+.k-seg__item, .k-tabs__item, .k-tile, .k-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.k-btn:focus-visible, .k-row:focus-visible, .k-tile:focus-visible,
+.k-seg__item:focus-visible, .k-tabs__item:focus-visible, .k-switch:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* ── Button ──────────────────────────────────────────────────────────── */
+.k-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  padding: 0 20px;
+  border-radius: var(--radius-card);
+  font: 600 17px/22px var(--font-ui);
+  letter-spacing: -0.2px;
+  transition: opacity 0.12s ease;
+}
+.k-btn--sm {
+  width: auto;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-ctl);
+  font: 600 15px/20px var(--font-ui);
+  letter-spacing: -0.1px;
+}
+.k-btn:active { opacity: 0.72; }
+.k-btn:disabled { opacity: 0.35; cursor: default; }
+
+.k-btn--filled { background: var(--label-primary); color: var(--label-on-tint); }
+.k-btn--tinted { background: var(--tint-soft); color: var(--tint); }
+.k-btn--gray { background: var(--bg-fill); color: var(--label-primary); }
+.k-btn--plain { color: var(--tint); }
+.k-btn--destructive { background: var(--bg-fill); color: var(--danger); }
+
+/* ── Chip ────────────────────────────────────────────────────────────── */
+.k-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+.k-chip--tint { background: var(--tint-soft); color: var(--tint); }
+.k-chip--neutral { background: var(--bg-fill); color: var(--label-secondary); }
+.k-chip--state { background: var(--state-soft); color: var(--state); }
+.k-chip--danger { background: var(--danger-soft); color: var(--danger); }
+.k-chip--gold { background: var(--gold-soft); color: var(--gold); }
+.k-chip--perk { background: var(--perk-soft); color: var(--perk); }
+
+/* ── the grouped inset list ──────────────────────────────────────────── */
+.k-group {
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.k-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--row-h);
+  padding: 10px var(--inset);
+  text-align: left;
+}
+/* the separator is inset to the TEXT column, never the row's edge */
+.k-row + .k-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--sep-left, var(--inset));
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
+}
+.k-row--dim { opacity: 0.7; }
+.k-row__icon { display: flex; width: 28px; justify-content: center; color: var(--tint); }
+.k-row__text { flex: 1; min-width: 0; }
+.k-row__title { color: var(--label-primary); }
+.k-row__sub { color: var(--label-secondary); }
+.k-row__tail { display: flex; align-items: center; gap: 8px; }
+.k-row__detail { color: var(--label-secondary); }
+.k-row--dim .k-row__detail { color: var(--label-tertiary); }
+/* the chevron says it opens */
+.k-row__chevron {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-right: 2px solid var(--label-tertiary);
+  border-bottom: 2px solid var(--label-tertiary);
+  border-radius: 1px;
+  transform: rotate(-45deg);
+}
+.k-footnote {
+  margin: 8px var(--inset) 0;
+  color: var(--label-secondary);
+}
+
+/* ── Section header ──────────────────────────────────────────────────── */
+.k-sec {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  height: 45px;
+  padding: 0 var(--inset) 7px;
+}
+.k-sec__title { color: var(--label-secondary); }
+.k-sec__action { color: var(--tint); }
+
+/* ── Segmented ───────────────────────────────────────────────────────── */
+.k-seg {
+  display: flex;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg-fill);
+}
+.k-seg__item {
+  flex: 1;
+  border-radius: 7px;
+  color: var(--label-secondary);
+  font-weight: 400;
+}
+.k-seg__item[aria-selected='true'] {
+  background: var(--bg-card2);
+  color: var(--label-primary);
+  font-weight: 600;
+}
+.k-seg__item:disabled { color: var(--label-quaternary); cursor: default; }
+
+/* ── Tab bar — material, and content scrolls under it ────────────────── */
+.k-tabs {
+  display: flex;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg-material);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: inset 0 var(--hairline) 0 var(--separator);
+}
+.k-tabs__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding-top: 6px;
+  color: var(--label-tertiary);
+}
+.k-tabs__item.is-active { color: var(--tint); }
+.k-tabs__glyph { display: block; }
+
+/* ── Nav bar ─────────────────────────────────────────────────────────── */
+.k-nav--large { padding-bottom: 8px; }
+.k-nav__bar {
+  display: flex;
+  align-items: center;
+  height: var(--nav-h);
+  padding: 0 var(--inset);
+}
+.k-nav__spacer { flex: 1; }
+.k-nav__large { margin: 0; padding: 0 var(--inset); color: var(--label-primary); }
+.k-nav--inline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--nav-h);
+  padding: 0 var(--inset);
+}
+.k-nav__side { display: flex; }
+.k-nav__side--end { justify-content: flex-end; }
+.k-nav__title { color: var(--label-primary); }
+.k-nav__back, .k-nav__action { display: flex; align-items: center; gap: 4px; color: var(--tint); }
+.k-nav__chevron {
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* ── Tile ────────────────────────────────────────────────────────────── */
+.k-tile {
+  display: block;
+  flex: none;          /* a tile is 172 wide in a scrolling row, never squeezed */
+  width: 172px;
+  text-align: left;
+}
+.k-tile__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.k-tile__disc {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--label-primary);
+}
+.k-tile__unknown { color: var(--label-tertiary); }
+.k-tile__badge { position: absolute; top: 8px; left: 8px; }
+.k-tile__lock { position: absolute; top: 8px; right: 8px; color: var(--label-secondary); }
+.k-tile--locked .k-tile__disc, .k-tile--hidden .k-tile__disc { opacity: 0.3; }
+.k-tile--hidden .k-tile__name { color: var(--label-secondary); }
+.k-tile__name { color: var(--label-primary); }
+.k-tile__line { color: var(--label-secondary); }
+.k-tile__note { margin-top: 4px; color: var(--label-secondary); }
+
+/* ── Node — the map's circles ────────────────────────────────────────── */
+.k-node-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.k-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--node-tone, var(--label-primary));
+}
+.k-node--ahead { opacity: 0.55; }
+.k-node--taken { box-shadow: inset 0 0 0 1.5px var(--tint); }
+.k-node--here {
+  background: var(--tint-soft);
+  box-shadow: inset 0 0 0 2px var(--tint);
+}
+.k-node__label { color: var(--label-secondary); }
+
+/* ── Toggle ──────────────────────────────────────────────────────────── */
+.k-switch {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-fill);
+  transition: background 0.18s ease;
+}
+.k-switch[aria-checked='true'] { background: var(--switch-on); }
+.k-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s ease;
+}
+.k-switch[aria-checked='true'] .k-switch__knob { transform: translateX(20px); }
+
+/* ── the phone's own chrome — mock only, see phone.ts ─────────────────── */
+.k-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  padding: 10px 22px 0;
+  color: var(--label-primary);
+}
+.k-status__icons { display: flex; align-items: center; gap: 6px; }
+.k-home { display: flex; align-items: center; justify-content: center; height: 34px; }
+.k-home__bar { width: 134px; height: 5px; border-radius: 3px; background: var(--label-primary); }
+
+/* ── Logotype ────────────────────────────────────────────────────────── */
+.k-logo { font: 800 var(--logo, 54px)/0.92 var(--font-ui); letter-spacing: -0.02em; }
+.k-logo__a { color: var(--label-primary); }
+.k-logo__b { color: var(--tint); }
+
+/* ── tone helpers: the five meanings, applied to text ─────────────────
+ * Last in the file on purpose. A component states its own default ink
+ * (a tile's note is secondary); a tone is the caller saying this one line
+ * MEANS something, and that has to win. */
+.k-tone--tint { color: var(--tint); }
+.k-tone--state { color: var(--state); }
+.k-tone--danger { color: var(--danger); }
+.k-tone--gold { color: var(--gold); }
+.k-tone--perk { color: var(--perk); }
+.k-tone--neutral { color: var(--label-secondary); }
+

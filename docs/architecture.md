@@ -38,11 +38,12 @@ src/render/
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
-  hud.ts                 DOM HUD, toasts, screens
+  hud.ts                 the in-play HUD and its toasts — no screens
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
-  errors.ts              fatal overlay + window.__DEAD_ERR
+  errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
-src/main.ts              boot, accumulator loop, screens policy, window.__dead
+src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
+src/main.ts              boot, accumulator loop, screens policy, window.__zb
 ```
 
 ## The tick
@@ -585,7 +586,7 @@ reason the day is a table of numbers and not a table of scenes. An
 encounter names the hour it opens at (`hour`) and the clock runs on at
 `sky.rate` — a presentation clock on render dt, never the sim's — so the
 second board, opened at 5:30, sees the sun up before it is over.
-`__dead.clock(h)` sets it for a still, and `npm run shots` photographs
+`__zb.clock(h)` sets it for a still, and `npm run shots` photographs
 predawn, sunrise and morning.
 
 Daylight was argued against (the dark is the reveal: bodies walk out of
@@ -779,3 +780,80 @@ kill. `view.ts` poses a capsule from it. The ragdoll spike replaces that
 pose with a pooled Rapier body driven from the same record, then snapshots
 the settled pose back into a static instance — the sim never learns the
 difference (plan §3's three-layer split).
+
+## The shell — `src/ui/`
+
+The game is the canvas; the shell is everything drawn over and around it.
+`docs/ui.md` is the kit and the screens as designed; this is how the code is
+laid out.
+
+```text
+src/ui/tokens.css     every colour, size, weight and the type ramp — 1:1 with
+                      the Figma collection "UI v3", and the only place any of
+                      them is written
+src/ui/el.ts          el / set / fill / svg. The whole view machinery
+src/ui/kit/           the twelve components, one file each, named as in Figma
+src/ui/kit/kit.css    their styles, sectioned per component
+src/ui/shell.ts       the screen stack, the chrome, the sheets
+src/ui/screens/       one file per screen — `run.ts` is the five a run puts up
+kit.html              the kit page: every component in every state at 393
+```
+
+**The shell is a STACK, not a slot**, because the v3 flow is a stack: the map
+presents a node preview over itself, the loadout presents a ball picker, and
+both dismiss to what was underneath. A screen is `{ id, chrome, body }` — it
+declares a nav bar, a tab bar, a sheet, a scrim, and the shell draws them; it
+never paints its own. `shell.top()` is the id on top, which is what the frame
+loop's "is the board covered" policy keys off, and `clear()` uncovers the
+board. Nothing in `shell.ts` knows what a board, a night or a run is.
+
+A screen that wants "tap anywhere" gets the whole LAYER, not the scrim: a
+page panel covers the scrim entirely, so a handler on the scrim never fires.
+A control inside it handles its own tap and the ground handler stands off —
+otherwise Play fires twice.
+
+`app/hud.ts` is the in-play HUD ALONE now — score, best, board, what is left,
+lives, shield, the live modifiers and the one line of transient text. It
+builds its own DOM, as the shell does, so `index.html` is the canvas, the
+vignette, the rotate prompt and the fatal overlay and nothing else: there is
+one place a piece of UI is defined, and it is the file that owns it.
+
+**There is no framework here on purpose.** A screen builds its nodes once and
+updates them through handles it kept, the way `app/hud.ts` already does, so
+nothing is diffing a tree while the renderer is drawing a horde. `el()` takes
+one attribute bag: a function under an `on*` key is a listener, `text` sets
+textContent, everything else is an attribute.
+
+Rules that keep twenty screens from becoming twenty dialects:
+
+- **A colour lives once, in `tokens.css`.** No component and no screen may
+  name a colour, a size or a weight of its own. `CONFIG` stays the home of
+  world and tuning numbers; tokens are the UI's, and the two never mix.
+- **The tone helpers are last in `kit.css`.** A component states its own
+  default ink — a tile's note is secondary — and a tone is the caller saying
+  this one line *means* something, which has to win.
+- **The UI layer carries its own reset.** The kit page renders without the
+  game's `styles.css`, or a component is only correct in one of the two
+  places it is used. That is what the box-sizing line in `tokens.css` is for.
+- **Status bar and Home indicator are MOCK ONLY** (`kit/phone.ts`). On a real
+  phone both are the OS's and the shell reserves `env(safe-area-inset-*)`
+  instead of drawing anything; they exist so a screenshot can be held against
+  the Figma frames, which include them.
+- **A node type is a row** (`kit/node.ts`), the same as a zombie or a ball: a
+  new kind of board on the map is a new entry in that table, never a new
+  drawing path. The map node's STATE — ahead, here, taken — is separate from
+  its type, because the road taken is the tint and that is the map's only
+  colour.
+- **The kit draws its own icons** as inline SVG. An icon font or a sprite
+  sheet is a binary and `ASSETS.md` is the gate — which is also why the type
+  ramp runs on `-apple-system`: on the phone the design targets, that IS
+  SF Pro, and Inter in the Figma file is the stand-in for it.
+
+`npm run kit` photographs `kit.html` at 393 CSS px to `shots/kit.png`, which
+is the width every v3 frame is drawn at, so the PNG can be held straight
+against the Figma kit stage. The kit is the one part of the app whose
+correctness IS its picture: every screen is instances of it, so a component
+that drifts drifts on twenty screens at once.
+
+Vite builds `index.html` alone, so `kit.html` and the gallery never reach a
+deploy — and until a screen imports the kit, neither does a byte of it.

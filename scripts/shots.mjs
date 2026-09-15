@@ -3,7 +3,7 @@
  * Photograph the game, on a real GPU, at pinned moments.
  *
  * The tests prove the simulation; nothing but a picture proves the picture.
- * This drives a real Chromium through `window.__dead` (hold the RAF clock,
+ * This drives a real Chromium through `window.__zb` (hold the RAF clock,
  * step N ticks with the autopilot, draw once) so every frame is a fixed
  * (seed, tick) and two runs are comparable. It also reports what the
  * renderer spent and asserts the page raised no error.
@@ -54,20 +54,20 @@ const s = (sec) => Math.round(sec * HZ);
  */
 const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright, hz]) => {
   const dt = 1 / hz;
-  const boxes = __dead.scene.getObjectByName('bodies');
+  const boxes = __zb.scene.getObjectByName('bodies');
   if (!boxes || !boxes.isInstancedMesh) return ['no mesh named "bodies" in the scene'];
   // Both derived, never written down: the mesh holds one block per live slot
   // then one per corpse slot, and a wrong count here reads straight across
   // body boundaries and reports nonsense rather than failing.
-  const LIVE = __dead.sim.zombies.length;
-  const N = boxes.count / (LIVE + __dead.sim.corpses.length);
+  const LIVE = __zb.sim.zombies.length;
+  const N = boxes.count / (LIVE + __zb.sim.corpses.length);
   if (!Number.isInteger(N)) return [`body mesh is ${boxes.count} instances, not a whole number of bodies`];
   const a = boxes.instanceMatrix.array;
   const bad = [];
   let n = 0;
-  for (let j = 0; j < __dead.sim.corpses.length; j++) {
-    const c = __dead.sim.corpses[j];
-    if (!c.used || (__dead.sim.tick - c.tick) * dt < 1.2) continue; // still falling
+  for (let j = 0; j < __zb.sim.corpses.length; j++) {
+    const c = __zb.sim.corpses[j];
+    if (!c.used || (__zb.sim.tick - c.tick) * dt < 1.2) continue; // still falling
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < N; i++) {
       const b = ((LIVE + j) * N + i) * 16;
@@ -84,7 +84,7 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
     // body is actually LYING DOWN: a settled corpse standing at most of its
     // walking height has not fallen, it has been stood back up.
     const tall = hi - lo;
-    const stands = tall / __dead.CONFIG.zombies[c.type].height;
+    const stands = tall / __zb.CONFIG.zombies[c.type].height;
     if (lo < -sink) bad.push(`corpse ${j} (${c.type}) is ${(-lo).toFixed(2)} through the floor`);
     else if (stands > upright) bad.push(`corpse ${j} (${c.type}) is still upright: ${(stands * 100) | 0}% of its standing height`);
   }
@@ -111,22 +111,22 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
  *  SLOT), so a latent pose gets drawn rather than a new one being created. */
 const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
 
-/** Each case: a URL query, then a script against __dead, then a shot.
+/** Each case: a URL query, then a script against __zb, then a shot.
  *  `check(page)` may return a list of complaints; empty means clean. */
 const CASES = [
   { name: 'title', q: 'seed=7', run: async () => {} },
   // the horde walking in out of the dark, before a ball is even launched
-  { name: 'entering', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __dead.step(n, false), s(9)) },
-  { name: 'fight', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
+  { name: 'entering', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
+  { name: 'fight', q: 'seed=7&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
   {
     name: 'commit', q: 'seed=7&enc=1&play=1',
     // step until a body has telegraphed its run at the line and is mid-lunge
     run: (p) => p.evaluate((n) => {
       for (let i = 0; i < n; i++) {
-        __dead.step(1, false);
-        for (let k = 0; k < __dead.sim.zombieCount; k++) {
-          const z = __dead.sim.zombies[k];
-          if (z.alive && z.commitAt >= 0 && __dead.sim.tick - z.commitAt > 40) return;
+        __zb.step(1, false);
+        for (let k = 0; k < __zb.sim.zombieCount; k++) {
+          const z = __zb.sim.zombies[k];
+          if (z.alive && z.commitAt >= 0 && __zb.sim.tick - z.commitAt > 40) return;
         }
       }
     }, s(150)),
@@ -134,11 +134,11 @@ const CASES = [
   {
     name: 'blast', q: 'seed=11&enc=2&play=1',
     run: (p) => p.evaluate((n) => {
-      __dead.step(n);
-      __dead.sim.mods.blast = 1;
+      __zb.step(n);
+      __zb.sim.mods.blast = 1;
       for (let i = 0; i < 1200; i++) {
-        __dead.step(1);
-        for (let k = 0; k < __dead.sim.eventCount; k++) if (__dead.sim.events[k].kind === 'blast') { __dead.step(6); return; }
+        __zb.step(1);
+        for (let k = 0; k < __zb.sim.eventCount; k++) if (__zb.sim.events[k].kind === 'blast') { __zb.step(6); return; }
       }
     }, s(26)),
     check: GROUNDED,
@@ -147,19 +147,19 @@ const CASES = [
     name: 'cleared', q: 'seed=7&play=1',
     // the board after the last kill: every body still on the floor
     run: async (p) => {
-      await p.evaluate((n) => { for (let i = 0; i < n && __dead.sim.phase !== 'cleared'; i += 30) __dead.step(30); }, s(200));
-      await p.evaluate(() => __dead.hold(false));
+      await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'cleared'; i += 30) __zb.step(30); }, s(200));
+      await p.evaluate(() => __zb.hold(false));
       await p.waitForTimeout(1300); // the result screen lands after 0.9 s
     },
     check: GROUNDED,
   },
-  { name: 'brutes', q: 'seed=3&enc=2&play=1', run: (p) => p.evaluate((n) => __dead.step(n), s(48)), check: GROUNDED },
+  { name: 'brutes', q: 'seed=3&enc=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
     name: 'overrun', q: 'seed=5&enc=2&play=1',
     // never launch: the horde walks in and the run ends on breaches alone
     run: async (p) => {
-      await p.evaluate((n) => { for (let i = 0; i < n && __dead.sim.phase !== 'over'; i += 60) __dead.step(60, false); }, s(400));
-      await p.evaluate(() => __dead.hold(false));
+      await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'over'; i += 60) __zb.step(60, false); }, s(400));
+      await p.evaluate(() => __zb.hold(false));
       await p.waitForTimeout(1300);
     },
   },
@@ -168,8 +168,8 @@ const CASES = [
     // pierce up so the glow's state tint is visible against the core's own
     name: 'balls', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate((n) => {
-      __dead.step(n);
-      const sim = __dead.sim;
+      __zb.step(n);
+      const sim = __zb.sim;
       sim.mods.pierceUntil = sim.tick + 8 * 120;
       const src = sim.balls.find((b) => b.alive && !b.attached);
       if (src) {
@@ -184,24 +184,24 @@ const CASES = [
           made++;
         }
       }
-      __dead.step(70);
+      __zb.step(70);
     }, s(14)),
   },
-  { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __dead.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
+  { name: 'paused', q: 'seed=7&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a desktop framing, for the letterbox
   // the same street by the clock: the grey before dawn, the sun coming up
   // across the lane, and full morning — the second and third boards' hours
-  { name: 'predawn', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 5.3); await p.evaluate((n) => __dead.step(n), s(14)); } },
-  { name: 'sunrise', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 6.6); await p.evaluate((n) => __dead.step(n), s(14)); } },
-  { name: 'morning', q: 'seed=7&enc=2&play=1', run: async (p) => { await p.evaluate((h) => __dead.clock(h), 9.5); await p.evaluate((n) => __dead.step(n), s(18)); } },
-  { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __dead.step(n), s(18)) },
+  { name: 'predawn', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 5.3); await p.evaluate((n) => __zb.step(n), s(14)); } },
+  { name: 'sunrise', q: 'seed=7&enc=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 6.6); await p.evaluate((n) => __zb.step(n), s(14)); } },
+  { name: 'morning', q: 'seed=7&enc=2&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 9.5); await p.evaluate((n) => __zb.step(n), s(18)); } },
+  { name: 'desktop', q: 'seed=7&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __zb.step(n), s(18)) },
   // The same moment on the other common phones and a tablet, so the fit can
   // be judged across sizes: a 19.5:9 iPhone, a 20:9 Android, the 16:9 SE
   // (height-bound: the arena narrows and the flanks show), and an iPad.
-  { name: 'iphone15', q: 'seed=7&play=1', size: { width: 393, height: 852, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
-  { name: 'pixel8', q: 'seed=7&play=1', size: { width: 412, height: 915, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
-  { name: 'se', q: 'seed=7&play=1', size: { width: 375, height: 667, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
-  { name: 'ipad', q: 'seed=7&play=1', size: { width: 820, height: 1180, dpr: 2 }, run: (p) => p.evaluate((n) => __dead.step(n), s(16)) },
+  { name: 'iphone15', q: 'seed=7&play=1', size: { width: 393, height: 852, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'pixel8', q: 'seed=7&play=1', size: { width: 412, height: 915, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'se', q: 'seed=7&play=1', size: { width: 375, height: 667, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'ipad', q: 'seed=7&play=1', size: { width: 820, height: 1180, dpr: 2 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
 ];
 
 async function main() {
@@ -226,10 +226,10 @@ async function main() {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(String(e)));
       // `hold=1` freezes the clock from boot, so the case starts at tick 0 no
-      // matter how loaded the machine is. Calling __dead.hold(true) after the
+      // matter how loaded the machine is. Calling __zb.hold(true) after the
       // page is live raced the frame loop and cost a handful of ticks.
       await page.goto(`${server.url}/?${c.q}&hold=1`);
-      await page.waitForFunction(() => window.__dead !== undefined, null, { timeout: 20_000 });
+      await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 20_000 });
       await page.waitForTimeout(150);
       await c.run(page);
       // long enough for the place card's fade-out to finish, or every still
@@ -237,10 +237,10 @@ async function main() {
       await page.waitForTimeout(240);
       const file = `${OUT}/${c.name}.png`;
       await page.screenshot({ path: file });
-      const state = await page.evaluate(() => __dead.state());
-      const perf = await page.evaluate(() => __dead.perf());
+      const state = await page.evaluate(() => __zb.state());
+      const perf = await page.evaluate(() => __zb.perf());
       const gl = await page.evaluate(() => {
-        const dbg = __dead.view && document.querySelector('canvas').getContext('webgl2');
+        const dbg = __zb.view && document.querySelector('canvas').getContext('webgl2');
         const ext = dbg && dbg.getExtension('WEBGL_debug_renderer_info');
         return ext ? dbg.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'n/a';
       });

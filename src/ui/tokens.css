@@ -1,0 +1,87 @@
+/* The v3 kit's variables, 1:1 with the Figma collection "UI v3" (docs/ui.md).
+ * This is the ONLY place any of these values is written: no component and no
+ * screen may name a colour, a size or a weight of its own. Names match the
+ * Figma tokens so a change there maps to a line here. */
+
+:root {
+  /* ── surfaces ─────────────────────────────────────────────────────────
+   * Depth comes from fill, never from lines: a pure-black base, cards two
+   * steps lighter, a third step for controls inside cards. No outlined
+   * cards anywhere in v3. */
+  --bg-base: #000000;
+  --bg-card: #15171e;
+  --bg-card2: #23252e;
+  --bg-fill: #ffffff14;
+  /* sheets, the tab bar, the pause overlay — with a backdrop blur, so the
+   * scene stays visible underneath and the game never feels closed */
+  --bg-material: #15171ee0;
+  --separator: #f5f5f724;
+
+  /* ── ink ──────────────────────────────────────────────────────────── */
+  --label-primary: #f5f5f7;
+  --label-secondary: #f5f5f799;
+  --label-tertiary: #f5f5f752;
+  --label-quaternary: #f5f5f729;
+  --label-soft: #f5f5f729;
+  --label-on-tint: #000000;
+
+  /* ── the accents. ONE of them is a control; the rest are meanings. ───
+   * Amber is the tint on everything the finger can go to. Apple's default
+   * tint is blue — blue is the sky here, so it can never be a control. */
+  --tint: #ffa040;
+  --tint-soft: #ffa04029;
+  --state: #35e0c8;        /* in-game state: the paddle, a thing equipped */
+  --state-soft: #35e0c829;
+  --danger: #ff453a;       /* loss, abandon, the hour that killed you */
+  --danger-soft: #ff453a29;
+  --gold: #ffd166;         /* rating, stars, trophies */
+  --gold-soft: #ffd16629;
+  --perk: #d9b8ff;         /* a run perk */
+  --perk-soft: #d9b8ff29;
+  --switch-on: #30d158;    /* a switch, and nothing else */
+
+  /* the horde's own red, which the start menu's eye field is built from.
+   * One red only: the pale pupil is a highlight, never a second hue. */
+  --eye: #ff2a2a;
+
+  /* ── metrics ──────────────────────────────────────────────────────── */
+  --inset: 16px;           /* content inset, and a row's own padding */
+  --radius-card: 12px;
+  --radius-ctl: 10px;
+  --radius-pill: 999px;
+  --hairline: 1px;
+  --row-h: 63px;
+  --nav-h: 44px;           /* the inline nav bar, and the top row of a large one */
+  --tabbar-h: 49px;        /* …before the home-indicator area is added */
+
+  /* Inter stands in for SF Pro in the Figma file. We ship no font binary
+   * (ASSETS.md is the gate), and on the target device -apple-system IS
+   * SF Pro, which is what the design asked for. */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, Roboto, 'Segoe UI', sans-serif;
+}
+
+/* The UI layer carries its own reset: the kit page and any screen must render
+ * correctly without the game's styles.css, or a component is only right in
+ * one of the two places it is used. */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* ── the type ramp — Inter/SF Pro at Apple's scale ────────────────────
+ * One ramp, title case everywhere. Tracked capitals survive only as
+ * grouped-list section headers. The ramp stops at Regular: Apple leans on
+ * Light and Thin and over a dark diorama they vanish. */
+.t-large-title { font: 700 34px/41px var(--font-ui); letter-spacing: -1px; }
+.t-title-1     { font: 700 28px/34px var(--font-ui); letter-spacing: -0.6px; }
+.t-title-2     { font: 700 22px/28px var(--font-ui); letter-spacing: -0.4px; }
+.t-title-3     { font: 600 20px/25px var(--font-ui); letter-spacing: -0.3px; }
+.t-headline    { font: 600 17px/22px var(--font-ui); letter-spacing: -0.2px; }
+.t-body        { font: 400 17px/22px var(--font-ui); letter-spacing: -0.2px; }
+.t-subhead-sb  { font: 600 15px/20px var(--font-ui); letter-spacing: -0.1px; }
+.t-subhead     { font: 400 15px/20px var(--font-ui); letter-spacing: -0.1px; }
+.t-footnote-sb { font: 600 13px/18px var(--font-ui); }
+.t-footnote    { font: 400 13px/18px var(--font-ui); }
+.t-section     { font: 400 13px/18px var(--font-ui); letter-spacing: 0.6px; text-transform: uppercase; }
+.t-caption     { font: 500 11px/13px var(--font-ui); letter-spacing: 0.2px; }
+.t-tab         { font: 500 10px/12px var(--font-ui); }
+
+/* a number the eye should be able to compare down a column */
+.t-tabular { font-variant-numeric: tabular-nums; }
