@@ -87,7 +87,7 @@ export function briefingSheet(shell: Shell): Screen {
     body: el('div', 'start__sheet',
       el('h2', { class: 'start__sheet-title t-title-2', text: 'How to play' }),
       gestureRows(),
-      button({ text: 'Got it', style: 'filled', onTap: () => shell.pop() }),
+      button({ text: 'Got it', style: 'filled', role: 'primary', onTap: () => shell.pop() }),
     ),
   };
 }

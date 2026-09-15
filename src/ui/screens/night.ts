@@ -167,13 +167,16 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
       const p = at(node, layer.length > 1);
       const state: NodeState = id === run.node.id ? 'here' : walked.has(id) ? 'taken' : 'ahead';
       const live = reachable.has(id);
+      const label = CONFIG.night.types[node.type].label;
       const dot = el('div', {
         class: `ng-at${live ? ' ng-at--live' : ''}`,
         style: `left: ${p.x}px; top: ${p.y}px`,
-      }, mapNode(node.type, state, CONFIG.night.types[node.type].label));
+      }, mapNode(node.type, state, label));
       if (live) {
-        const open = (): void => { shell.push(() => nodePreview(run, node, a, shell)); };
-        dot.append(el('button', { class: 'ng-hit', type: 'button', 'aria-label': `Preview ${CONFIG.night.types[node.type].label}`, onclick: open }));
+        dot.append(el('button', {
+          class: 'ng-hit', type: 'button', 'aria-label': `Preview ${label}`,
+          onclick: () => shell.push(() => nodePreview(run, node, a, shell)),
+        }));
       }
       field.append(dot);
     }

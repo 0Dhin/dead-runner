@@ -12,6 +12,7 @@
 .bt > .k-group,
 .bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
 .bt > .k-seg,
+.bt > .bt-hours,
 .bt > .k-btn { margin: 6px var(--inset); width: auto; }
 
 /* ── W2's hero: the night on the capture of itself ─────────────────────── */
@@ -171,3 +172,7 @@
  * sit on top of the button underneath them. `.sh-body` is the scroller;
  * everything in here keeps its own height. */
 .bt > * { flex: none; }
+
+/* the chosen row in a picker. A row's state is normally its detail, but a
+ * place picker is a set of equals and the choice has to survive a glance */
+.bt-chosen { background: var(--tint-soft); }

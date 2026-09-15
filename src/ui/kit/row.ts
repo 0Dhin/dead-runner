@@ -52,8 +52,11 @@ export function row(o: RowOpts): HTMLElement {
   if (kind === 'toggle') tail.append(toggle(o.on ?? false, o.onToggle));
   if (kind === 'navigation') tail.append(el('span', { class: 'k-row__chevron', 'aria-hidden': true }));
 
-  // A whole row is the tap target on iOS, so a navigable row is a button.
-  const tag = kind === 'navigation' && o.onTap ? 'button' : 'div';
+  // A whole row is the tap target on iOS, so ANY row with an action is a
+  // button — being tappable and having a chevron are two different things,
+  // and tying them together put a chevron on every picker that selects
+  // rather than opens. `navigation` is what the chevron means.
+  const tag = o.onTap ? 'button' : 'div';
   const node = el(tag, {
     class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}`,
     ...(tag === 'button' ? { type: 'button', onclick: () => o.onTap!() } : {}),

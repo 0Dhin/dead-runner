@@ -39,7 +39,8 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
-.ld-dot--ball { --tone: #fff4d6; }
+/* the paddle's teal and a perk's violet are MEANINGS and live in tokens; a
+ * ball's colour belongs to its row in `CONFIG.balls` and is set inline */
 .ld-dot--paddle { --tone: var(--state); }
 .ld-dot--perk { --tone: var(--perk); }
 

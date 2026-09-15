@@ -42,9 +42,3 @@ export function load(): Profile {
 export function save(p: Profile): void {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
 }
-
-/** Wipe it. Nothing in the game calls this yet; the settings screen that
- *  will is P7's, and it is the one button that has to be Destructive. */
-export function wipe(): void {
-  try { localStorage.removeItem(KEY); } catch { /* fine */ }
-}

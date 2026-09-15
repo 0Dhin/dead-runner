@@ -11,23 +11,13 @@
 // collection rows worth a page each.
 
 import { CONFIG, type SceneKind, type ZombieType } from '../../config.ts';
-import { cardsFor, unlockedPlaces } from '../../meta/profile.ts';
-import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { bandsOf, cardsFor, unlockedPlaces } from '../../meta/profile.ts';
+import { el, fill } from '../el.ts';
+import { num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import type { Between } from './between-ctx.ts';
-import { page } from './between.ts';
+import { bandList, betweenPage, type Between } from './between-shell.ts';
 import './between.css';
-
-/** a page pushed over a tab, with the chevron naming where it came from */
-function sub(id: string, title: string, from: string, c: Between, ...body: (Node | null)[]): Screen {
-  return {
-    id,
-    chrome: { nav: { title, kind: 'large', back: { text: from, onTap: () => c.shell.pop() } }, scrim: 0.86 },
-    body: el('div', 'bt', ...body),
-  };
-}
 
 // ── W12 ───────────────────────────────────────────────────────────────────
 
@@ -77,7 +67,7 @@ export function collection(c: Between): Screen {
   };
   draw();
 
-  return page('collection', 'Collection', c,
+  return betweenPage(c, { id: 'collection', title: 'Collection' },
     el('div', 'bt-count',
       el('div', { class: 'bt-count__n t-large-title', text: `${n.at} of ${n.of}` }),
       el('div', { class: 'bt-count__l t-subhead', text: 'hour cards — a pip for every place, at every hour it opens at' }),
@@ -106,7 +96,7 @@ function pips(c: Between, place: SceneKind): HTMLElement {
 export function places(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
   const all = Object.keys(CONFIG.scenes) as SceneKind[];
-  return sub('places', 'Places', 'Collection', c,
+  return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection' },
     // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
     // would have nowhere to put the one rule
     group(...all.map((k) => {
@@ -129,20 +119,13 @@ export function places(c: Between): Screen {
 export function aPlace(c: Between, place: SceneKind): Screen {
   const def = CONFIG.scenes[place];
   const got = cardsFor(c.profile, place);
-  return sub('place', def.name, 'Places', c,
+  return betweenPage(c, { id: 'place', title: def.name, back: 'Places' },
     el('div', 'bt-rule',
       el('div', { class: 'bt-rule__eyebrow t-section', text: 'The one rule' }),
       el('p', { class: 'bt-rule__line t-body', text: 'None. It is the baseline every board is tuned against, and the only place a new player sees.' }),
     ),
     sectionHeader({ title: 'Hour cards' }),
-    group(...CONFIG.night.bands.map((band, i) => row({
-      kind: 'value',
-      title: band.name,
-      subtitle: `${hhmm(CONFIG.night.from + band.from)} – ${hhmm((CONFIG.night.from + band.to) % 24)}`,
-      detail: got[i] ? 'Earned' : 'Not yet',
-      detailTone: got[i] ? 'gold' : undefined,
-      dim: !got[i],
-    }))),
+    bandList(got, 'Earned'),
     footnote('An hour card is earned by playing a place in that band. Practice does not earn one.'),
     sectionHeader({ title: 'What stands here' }),
     group(
@@ -163,7 +146,7 @@ const BEHAVIOUR: Record<ZombieType, string> = {
 
 export function horde(c: Between): Screen {
   const types = Object.keys(CONFIG.zombies) as ZombieType[];
-  return sub('horde', 'The horde', 'Collection', c,
+  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection' },
     // one grouped list, and a variant you have not met is tertiary text with a
     // hint — never a dashed box
     group(...types.map((t) => {
@@ -194,28 +177,57 @@ export function horde(c: Between): Screen {
  *  player actually wants: the same board until it stops costing you balls. */
 export function practice(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
+  const all = Object.keys(CONFIG.scenes) as SceneKind[];
   let place = open[0];
-  let band = 0;
+  let band = bandsOf(place)[0];
 
-  const bands = segmented({
-    labels: CONFIG.night.bands.map((b) => b.name),
-    selected: 0,
-    onPick: (i) => { band = i; },
-  });
+  // the hour picker is rebuilt when the place changes, because WHICH bands are
+  // greyed is the place's answer and not a constant
+  const hours = el('div', 'bt-hours');
+  const rows = new Map<SceneKind, HTMLElement>();
 
-  return sub('practice', 'Practice', 'Collection', c,
-    group(...(Object.keys(CONFIG.scenes) as SceneKind[]).map((k) => row({
+  const pickPlace = (k: SceneKind): void => {
+    place = k;
+    if (!bandsOf(place).includes(band)) band = bandsOf(place)[0];
+    draw();
+  };
+
+  const draw = (): void => {
+    for (const [k, node] of rows) node.classList.toggle('bt-chosen', k === place);
+    const can = bandsOf(place);
+    fill(hours, segmented({
+      labels: CONFIG.night.bands.map((b) => b.name),
+      selected: band,
+      // a band a place cannot open at is SHOWN and disabled, never hidden, so
+      // the player learns the place's shape (docs/night.md)
+      disabled: CONFIG.night.bands.map((_, i) => i).filter((i) => !can.includes(i)),
+      onPick: (i) => { band = i; },
+    }));
+  };
+
+  for (const k of all) {
+    const unlocked = open.includes(k);
+    const node = row({
+      // a Value row, not Navigation: this picker SELECTS, and a chevron on it
+      // would promise a screen behind it. A locked place is not a choice at
+      // all, so it gets no action either.
       kind: 'value',
       title: CONFIG.scenes[k].name,
-      detail: open.includes(k) ? (k === place ? 'Chosen' : '') : 'Locked',
-      detailTone: k === place ? 'state' : undefined,
-      dim: !open.includes(k),
-    }))),
+      subtitle: bandsOf(k).length === CONFIG.night.bands.length
+        ? 'Opens at every hour'
+        : bandsOf(k).map((i) => CONFIG.night.bands[i].name).join(' · '),
+      detail: unlocked ? undefined : 'Locked',
+      dim: !unlocked,
+      onTap: unlocked ? () => pickPlace(k) : undefined,
+    });
+    rows.set(k, node);
+  }
+  draw();
+
+  return betweenPage(c, { id: 'practice', title: 'Practice', back: 'Collection' },
+    group(...rows.values()),
     sectionHeader({ title: 'Hour' }),
-    bands,
-    // a band a place cannot open at is SHOWN and disabled, never hidden, so
-    // the player learns the place's shape (docs/night.md)
-    footnote('Halloway Street opens at every hour. A place that does not will show the bands it cannot, greyed.'),
+    hours,
     sectionHeader({ title: 'What it pays' }),
     group(
       row({ kind: 'value', title: 'Scrap', detail: 'Nothing' }),

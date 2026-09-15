@@ -807,7 +807,8 @@ src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
                       endings, `start.ts` S1/S2, `murk.ts` the eye field behind
                       them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3,
                       `between.ts` W2/W15/W17 and the tab router,
-                      `collection.ts` W12/W14/W18/W19/W20
+                      `collection.ts` W12/W14/W18/W19/W20,
+                      `between-shell.ts` the context and the page shape both use
 kit.html              the kit page: every component in every state at 393
 ```
 
@@ -1110,11 +1111,15 @@ night is not.
 ## The between-night screens, and what the stack had to learn (plan §8 P7)
 
 Four tabs — Tonight, Collection, Contracts, Stats — and the screens off them.
-They share one context (`between-ctx.ts`) rather than a pile of arguments,
-because they are a STACK: the collection presents Places, Places presents a
-place, and a screen handed six things would end up with five of them optional.
-Nothing holds state; a tab is rebuilt from the profile each time it is drawn,
-which is why claiming a contract is `onProfile(claim(...))` and a redraw.
+They share one context and ONE PAGE SHAPE (`between-shell.ts`) rather than a
+pile of arguments, because they are a STACK: the collection presents Places,
+Places presents a place, and a screen handed six things would end up with five
+of them optional. `betweenPage` is the shape — a large title, and then either
+the tab bar (a tab) or a back chevron naming where you came from (a page over
+one). It lives in its own file for a plain reason: when either screen file
+owned it, the two imported each other in a circle. Nothing holds state; a tab
+is rebuilt from the profile each time it is drawn, which is why claiming a
+contract is `onProfile(claim(...))` and a redraw.
 
 Two things the shell had to learn, both found by a screen rather than a test:
 

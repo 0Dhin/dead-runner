@@ -295,3 +295,7 @@ export function spend(p: Profile, cost: number, id: string): Profile {
   if (cost > p.scrap || p.owned.includes(id)) return p;
   return { ...p, scrap: p.scrap - cost, owned: [...p.owned, id] };
 }
+
+/** the hour bands a place can open at — all of them unless it says otherwise */
+export const bandsOf = (place: SceneKind): number[] =>
+  CONFIG.scenes[place].bands ?? CONFIG.night.bands.map((_, i) => i);

@@ -17,7 +17,7 @@ import { CONFIG, type BallDef } from '../../config.ts';
 import type { Profile } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { num, routeLine } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
@@ -39,10 +39,8 @@ function routeCard(run: Run): HTMLElement {
       el('div', { class: 'ld-route__where t-headline', text: places.join(' · ') }),
       chip(`${run.length} boards`, 'tint'),
     ),
-    el('p', {
-      class: 'ld-route__line t-subhead',
-      text: `${hhmm(CONFIG.night.from)} until dawn, with ${forks} forks on the way. Everyone plays the same night.`,
-    }),
+    // one wording of one fact, shared with Tonight's hero card
+    el('p', { class: 'ld-route__line t-subhead', text: `${routeLine(run.length, forks)} Everyone plays the same night.` }),
   );
 }
 
@@ -64,7 +62,9 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
           title: 'Ball',
           subtitle: `${ball.facets > 1 ? 'Faceted' : 'Smooth'} · ${ball.damage} damage`,
           detail: 'Standard',
-          icon: el('span', 'ld-dot ld-dot--ball'),
+          // the ball's own cream, read from its row rather than copied into
+          // this screen's CSS — P9's rows each bring their own
+          icon: el('span', { class: 'ld-dot', style: `--tone: #${ball.core.toString(16).padStart(6, '0')}` }),
         }),
         row({
           kind: 'value',

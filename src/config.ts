@@ -199,6 +199,12 @@ export interface GrainDef {
 export interface SceneDef {
   /** shown on the card when a board opens somewhere new */
   name: string;
+  /** which of `night.bands` this place can open at, by index. Undefined is
+   *  all of them, which is Halloway Street. A band a place cannot open at is
+   *  SHOWN and disabled in Practice, never hidden, so the player learns the
+   *  place's shape (docs/night.md) — the four places P8 brings each name a
+   *  subset here. */
+  bands?: number[];
   ground: {
     /** the lane's surface and its flanks */
     road: number;
@@ -782,7 +788,7 @@ export const CONFIG = {
         { rule: 'scatter', kinds: ['cone', 'barricade', 'hydrant', 'bench'], count: 5, band: [0.3, 2.6] },
       ],
     },
-  } satisfies Record<SceneKind, SceneDef>,
+  } as Record<SceneKind, SceneDef>,
 
   /** THE DAY. Keyframes by hour, blended in `render/sky.ts`; a board opens
    *  at its encounter's `hour` and the clock runs on at `rate`. The run is

@@ -30,7 +30,8 @@ export function segmented(o: SegmentedOpts): HTMLDivElement {
   return wrap;
 }
 
-export function select(wrap: HTMLElement, i: number): void {
+/** the component's own machinery, not the kit's vocabulary */
+function select(wrap: HTMLElement, i: number): void {
   const items = wrap.querySelectorAll('.k-seg__item');
   items.forEach((s, j) => s.setAttribute('aria-selected', String(i === j)));
 }

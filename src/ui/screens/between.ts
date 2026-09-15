@@ -10,15 +10,14 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { CONFIG } from '../../config.ts';
+import { CONFIG, type SceneKind } from '../../config.ts';
 import { cardsFor, claim, contractDone } from '../../meta/profile.ts';
-import type { SceneKind } from '../../config.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { deepest, num, routeLine } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { collection, practice } from './collection.ts';
-import type { Between } from './between-ctx.ts';
+import { collection } from './collection.ts';
+import { bandList, betweenPage, type Between } from './between-shell.ts';
 import './between.css';
 
 // ── W2 · Tonight ──────────────────────────────────────────────────────────
@@ -43,19 +42,15 @@ function tonightCard(c: Between): HTMLElement {
     // card that the screen's own title does not already say
     el('div', { class: 'bt-hero__eyebrow t-section', text: dateLine(c.day) }),
     el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[first.scene].name }),
-    el('p', {
-      class: 'bt-hero__line t-subhead',
-      text: `${c.run.length} boards from ${hhmm(CONFIG.night.from)} to dawn, ${forks} forks on the way.`,
-    }),
+    el('p', { class: 'bt-hero__line t-subhead', text: routeLine(c.run.length, forks) }),
     button({ text: 'Into the night', style: 'filled', role: 'primary', onTap: c.onPlay }),
   );
 }
 
 export function tonight(c: Between): Screen {
   const p = c.profile;
-  const today = c.day;
-  const spent = p.daily.day === today;
-  return page('tonight', 'Tonight', c,
+  const spent = p.daily.day === c.day;
+  return betweenPage(c, { id: 'tonight', title: 'Tonight' },
     tonightCard(c),
     sectionHeader({ title: 'The daily' }),
     group(
@@ -76,7 +71,7 @@ export function tonight(c: Between): Screen {
       row({ kind: 'value', title: 'Scrap', detail: num(p.scrap), detailTone: 'tint' }),
       row({ kind: 'value', title: 'Best night', detail: num(p.stats.best) }),
       row({ kind: 'value', title: 'Nights walked', detail: num(p.stats.nights) }),
-      row({ kind: 'value', title: 'Deepest', detail: p.deepest > 0 ? hhmm(CONFIG.night.from + p.deepest) : '—' }),
+      row({ kind: 'value', title: 'Deepest', detail: deepest(p.deepest) }),
     ),
   );
 }
@@ -91,7 +86,7 @@ function contractRow(c: Between, id: string): HTMLElement {
   const at = c.profile.contracts[id] ?? 0;
   const done = contractDone(c.profile, id);
   const paid = c.profile.claimed.includes(id);
-  const node = el('div', `bt-task${done ? ' bt-task--done' : ''}`,
+  return el('div', `bt-task${done ? ' bt-task--done' : ''}`,
     el('div', 'bt-task__head',
       el('span', { class: 'bt-task__check', 'aria-hidden': true }),
       el('div', 'bt-task__text',
@@ -107,14 +102,13 @@ function contractRow(c: Between, id: string): HTMLElement {
     el('div', 'bt-task__bar', el('i', { style: `width: ${Math.round((at / def.n) * 100)}%` })),
     el('div', { class: 'bt-task__at t-caption', text: `${num(at)} / ${num(def.n)}` }),
   );
-  return node;
 }
 
 export function contracts(c: Between): Screen {
   const ids = Object.keys(CONFIG.contracts);
   const open = ids.filter((id) => !c.profile.claimed.includes(id));
   const paid = ids.filter((id) => c.profile.claimed.includes(id));
-  return page('contracts', 'Contracts', c,
+  return betweenPage(c, { id: 'contracts', title: 'Contracts' },
     sectionHeader({ title: `${open.length} open` }),
     el('div', 'bt-tasks', ...open.map((id) => contractRow(c, id))),
     footnote('Contracts pay in scrap and nothing else. Scrap buys rows in the collection, never power.'),
@@ -131,7 +125,9 @@ function playedBands(c: Between): boolean[] {
   return CONFIG.night.bands.map((_, i) => places.some((k) => cardsFor(c.profile, k)[i]));
 }
 
-function tile(label: string, value: string): HTMLElement {
+/** one of W17's four. Named for what it is, so it does not read as the kit's
+ *  Tile component, which is a different thing entirely */
+function statTile(label: string, value: string): HTMLElement {
   return el('div', 'bt-stat',
     el('div', { class: 'bt-stat__n t-title-1', text: value }),
     el('div', { class: 'bt-stat__l t-caption', text: label }),
@@ -161,51 +157,31 @@ function overrunChart(c: Between): HTMLElement {
 export function stats(c: Between): Screen {
   const p = c.profile;
   const cleared = p.stats.boards;
-  return page('stats', 'Stats', c,
+  const played = playedBands(c);
+  return betweenPage(c, { id: 'stats', title: 'Stats' },
     el('div', 'bt-stats',
-      tile('Nights', num(p.stats.nights)),
-      tile('Boards', num(cleared)),
-      tile('Bodies', num(p.stats.kills)),
-      tile('Dawns', num(p.dawns)),
+      statTile('Nights', num(p.stats.nights)),
+      statTile('Boards', num(cleared)),
+      statTile('Bodies', num(p.stats.kills)),
+      statTile('Dawns', num(p.dawns)),
     ),
     sectionHeader({ title: 'Where it ends' }),
     overrunChart(c),
     sectionHeader({ title: 'The record' }),
     group(
       row({ kind: 'value', title: 'Best night', detail: num(p.stats.best) }),
-      row({ kind: 'value', title: 'Deepest reached', detail: p.deepest > 0 ? hhmm(CONFIG.night.from + p.deepest) : '—' }),
+      row({ kind: 'value', title: 'Deepest reached', detail: deepest(p.deepest) }),
       row({ kind: 'value', title: 'Breaches', detail: num(p.stats.breaches) }),
       row({ kind: 'value', title: 'Boards a night', detail: p.stats.nights ? (cleared / p.stats.nights).toFixed(1) : '—' }),
     ),
     // the second list is MEMORY too: where you have been, by hour. A seed
     // number was here and it is a debug value wearing a list's clothes
     sectionHeader({ title: 'Hours you have played' }),
-    group(...CONFIG.night.bands.map((band, i) => row({
-      kind: 'value',
-      title: band.name,
-      subtitle: `${hhmm(CONFIG.night.from + band.from)} – ${hhmm((CONFIG.night.from + band.to) % 24)}`,
-      detail: playedBands(c)[i] ? 'Played' : 'Not yet',
-      detailTone: playedBands(c)[i] ? 'gold' : undefined,
-      dim: !playedBands(c)[i],
-    }))),
+    bandList(played, 'Played'),
   );
 }
 
 // ── the tab bar's four ────────────────────────────────────────────────────
-
-/** Every tab screen is the same page with a different body: a large title, a
- *  tab bar the shell draws, and content that scrolls under it. */
-export function page(id: string, title: string, c: Between, ...body: (Node | null)[]): Screen {
-  return {
-    id,
-    chrome: {
-      nav: { title, kind: 'large' },
-      tabs: { active: id as TabId, onPick: c.onTab },
-      scrim: 0.82,
-    },
-    body: el('div', 'bt', ...body),
-  };
-}
 
 export function tabScreen(id: TabId, c: Between): Screen {
   if (id === 'collection') return collection(c);
@@ -213,5 +189,3 @@ export function tabScreen(id: TabId, c: Between): Screen {
   if (id === 'stats') return stats(c);
   return tonight(c);
 }
-
-export { practice };

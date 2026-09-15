@@ -19,6 +19,7 @@ export function toggle(on: boolean, onChange?: (on: boolean) => void): HTMLButto
   return node;
 }
 
-export function setToggle(node: HTMLElement, on: boolean): void {
+/** the component's own machinery, not the kit's vocabulary */
+function setToggle(node: HTMLElement, on: boolean): void {
   node.setAttribute('aria-checked', String(on));
 }

@@ -24,7 +24,7 @@ import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
 import { loadout } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
-import type { Between } from './ui/screens/between-ctx.ts';
+import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
 import { boardFor } from './meta/board.ts';
 import { hhmm } from './ui/format.ts';
@@ -124,6 +124,23 @@ function boardLine(): string {
   return `${run.depth + 1}/${run.length} · ${sim.encounter.name}`;
 }
 
+/**
+ * A BOARD IS NOW ON SCREEN. Every way into one comes through here — a new
+ * night, a road taken off the map, a practice board — because the three of
+ * them were the same eleven lines written out three times, and the copy in
+ * `walk` had already lost `acc = 0`: the accumulator carried the leftover
+ * fraction of the last board's tick into the first frame of the next one.
+ */
+function openBoard(): void {
+  input.reset(); view.reset(); fx.reset();
+  setScene();
+  running = true;
+  paused = false;
+  acc = 0;
+  screenAt = -1;
+  screens.show(null, view0());
+}
+
 /** dress the board the sim is on — the place, and the light the horde stands
  *  in — and name it if we have arrived somewhere new */
 function setScene(): void {
@@ -157,19 +174,19 @@ const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
 function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
   run = newNight(seed);
+  begin();
+  // the board is dressed and waiting underneath while Tonight is read
+  if (viaLoadout) showTab('tonight');
+}
+
+/** a new RUN's first board: everything `openBoard` does, plus the things that
+ *  belong to a run rather than to a board */
+function begin(): void {
   sim = new Sim(run.seed, run.board(), run.ledger());
   recorder = new Recorder();
-  input.reset(); view.reset(); fx.reset();
   announced = null;
-  setScene();
-  running = true;
-  paused = false;
-  acc = 0;
-  screenAt = -1;
   banked = false;
-  screens.show(null, view0());
-  // the board is dressed and waiting underneath while the loadout is read
-  if (viaLoadout) showTab('tonight');
+  openBoard();
 }
 
 // ── the between-night screens (plan §8 P7) ────────────────────────────────
@@ -223,19 +240,11 @@ function startPractice(scene: SceneKind, band: number): void {
   // practising the boards that band actually holds
   const depth = Math.round(((b.from + b.to) / 2 / CONFIG.night.span) * (CONFIG.night.nodes - 1));
   const node = { id: 0, depth, lane: 0, type: 'horde' as const, scene, hour, threat: CONFIG.night.threat.base + CONFIG.night.threat.step * depth, roads: [] };
+  // practice is not the daily and must not be the same board twice, so this
+  // is the ONE place that still wants a seed off the clock
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
   run = new Run({ seed, practice: true, pin: boardFor(seed, node) });
-  sim = new Sim(run.seed, run.board(), run.ledger());
-  recorder = new Recorder();
-  input.reset(); view.reset(); fx.reset();
-  announced = null;
-  setScene();
-  running = true;
-  paused = false;
-  acc = 0;
-  screenAt = -1;
-  banked = false;
-  shell.clear();
+  begin();
 }
 
 /** the board that is being played and the night it sits in — the pair every
@@ -265,11 +274,7 @@ function betweenBoards(): void {
 function walk(node: NightNode): void {
   run.go(node);
   sim.startBoard(run.board(), run.ledger());
-  input.reset(); view.reset(); fx.reset();
-  setScene();
-  paused = false;
-  screenAt = -1;
-  screens.show(null, view0());
+  openBoard();
 }
 
 /** the pause sheet's two ways out. Leaving keeps what was banked; abandoning

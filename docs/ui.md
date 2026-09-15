@@ -229,11 +229,15 @@ And two more from the tab screens (P7):
   top of the button underneath them. `.sh-body` is the scroller; a screen's
   own children keep their height.
 
-Two things the kit gained, both because a screen asked and neither a new look:
-a Row's `detail` takes a **Node** as well as a string (the same courtesy
-`icon` already extended to the leading slot), which is how threat draws as
-five pips; and a Section header takes a `danger` **tone**, which is the second
-and last red W10 is allowed to spend.
+Three things the kit gained, each because a screen asked and none of them a
+new look. A Row's `detail` takes a **Node** as well as a string (the same
+courtesy `icon` already extended to the leading slot), which is how threat
+draws as five pips. A Section header takes a `danger` **tone**, which is the
+second and last red W10 is allowed to spend. And **being tappable and having
+a chevron came apart**: a Row is a button whenever it has an action, and
+`navigation` is what the chevron means. Tying the two together had put a
+chevron on every picker that SELECTS rather than opens — the find's three
+drops and Practice's place list both promised a screen that was not there.
 
 ## Open
 

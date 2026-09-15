@@ -1,6 +1,9 @@
 // How numbers and the clock are written on screen. One place, because a
 // score with a comma on one screen and without it on the next is the kind of
-// thing nobody reports and everybody notices.
+// thing nobody reports and everybody notices — and the same goes for an hour
+// band written "22:00 – 02:00" here and "22:00-02:00" one screen along.
+
+import { CONFIG } from '../config.ts';
 
 /** 8420 → "8,420" */
 export function num(n: number): string {
@@ -13,3 +16,22 @@ export function hhmm(hour: number): string {
   const m = Math.floor((hour % 1) * 60);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
+
+/** An hour band as the clock reads it: "22:00 – 02:00". The bands are stated
+ *  in hours past dusk (`CONFIG.night.bands`) because that is the number that
+ *  only grows; a player reads a time. */
+export function bandRange(band: { from: number; to: number }): string {
+  return `${hhmm(CONFIG.night.from + band.from)} – ${hhmm((CONFIG.night.from + band.to) % 24)}`;
+}
+
+/** …and how deep into a night someone has got, written the same way. An em
+ *  dash for nobody who has been anywhere yet. */
+export const deepest = (pastDusk: number): string =>
+  (pastDusk > 0 ? hhmm(CONFIG.night.from + pastDusk) : '\u2014');
+
+/** The shape of a night, in one line: how many boards, and how many of them
+ *  are a fork. Written once because Tonight's hero card and the loadout both
+ *  say it, and two wordings of one fact is how a game starts contradicting
+ *  itself. */
+export const routeLine = (boards: number, forks: number): string =>
+  `${boards} boards from ${hhmm(CONFIG.night.from)} to dawn, with ${forks} ${forks === 1 ? 'fork' : 'forks'} on the way.`;

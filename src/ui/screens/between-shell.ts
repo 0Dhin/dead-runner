@@ -1,0 +1,85 @@
+// What every between-night screen is drawn from, and the one page shape they
+// are all cut from (plan §8 P7).
+//
+// It is a context rather than a pile of arguments because these screens are a
+// STACK: the collection presents Places, Places presents a place, and each of
+// them needs the same profile and the same way back. A screen that had to be
+// handed six things would end up with five of them optional.
+//
+// The page builder lives here rather than in either screen file for a plainer
+// reason: `between.ts` and `collection.ts` both need it, and when one of them
+// owned it the two imported each other in a circle.
+
+import { CONFIG } from '../../config.ts';
+import type { Profile } from '../../meta/profile.ts';
+import type { Run } from '../../meta/run.ts';
+import type { SceneKind } from '../../config.ts';
+import { el } from '../el.ts';
+import { bandRange } from '../format.ts';
+import { group, row } from '../kit/index.ts';
+import type { Screen, Shell } from '../shell.ts';
+import type { TabId } from '../kit/index.ts';
+
+export interface Between {
+  profile: Profile;
+  /** tonight's run, made but not begun — the route the Tonight card reads */
+  run: Run;
+  /** today, as YYYYMMDD, for the daily's one scored attempt */
+  day: number;
+  shell: Shell;
+  onTab(id: TabId): void;
+  /** into tonight: the loadout, and then the first board */
+  onPlay(): void;
+  /** a practice board: a place, and which hour band to open it at. Pays zero */
+  onPractice(scene: SceneKind, band: number): void;
+  /** the profile changed — claiming a contract, buying a row. The app writes
+   *  it down and redraws whichever tab is up. */
+  onProfile(next: Profile): void;
+}
+
+export interface PageOpts {
+  id: string;
+  title: string;
+  /** a page pushed OVER a tab names where it came from, and carries no tab
+   *  bar of its own: you are inside something now, not beside it */
+  back?: string;
+}
+
+/**
+ * The one page shape all of these are cut from: a large title, and then either
+ * the tab bar (a tab) or a back chevron naming where you came from (a page
+ * pushed over one). The shell draws both — a screen only declares which.
+ *
+ * The scrim is stated against the BOARD; `shell.ts` is what decides it is
+ * being stated against another screen instead.
+ */
+export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): Screen {
+  return {
+    id: o.id,
+    chrome: {
+      nav: { title: o.title, kind: 'large', ...(o.back ? { back: { text: o.back, onTap: () => c.shell.pop() } } : {}) },
+      ...(o.back ? {} : { tabs: { active: o.id as TabId, onPick: c.onTab } }),
+      scrim: 0.82,
+    },
+    body: el('div', 'bt', ...body),
+  };
+}
+
+/**
+ * The three hour bands as a list, with a mark against the ones you have.
+ *
+ * W19 draws it for one place ("Earned") and W17 for everywhere at once
+ * ("Played"); they are the same list and were written twice, differing by a
+ * single word — which is how two screens start disagreeing about what an
+ * hour band is called.
+ */
+export function bandList(marks: boolean[], got: string): HTMLElement {
+  return group(...CONFIG.night.bands.map((band, i) => row({
+    kind: 'value',
+    title: band.name,
+    subtitle: bandRange(band),
+    detail: marks[i] ? got : 'Not yet',
+    detailTone: marks[i] ? 'gold' : undefined,
+    dim: !marks[i],
+  })));
+}

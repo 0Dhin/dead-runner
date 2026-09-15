@@ -20,7 +20,6 @@
 .run__card .k-btn { margin-top: 10px; }
 .run__title { margin: 0; }
 .run__line { margin: 0; color: var(--label-secondary); }
-.run__legend { display: flex; gap: 8px; }
 .run__stars { font-size: 26px; letter-spacing: 0.1em; line-height: 1; }
 .run__stars-on { color: var(--gold); }
 .run__stars-off { color: var(--label-quaternary); }
