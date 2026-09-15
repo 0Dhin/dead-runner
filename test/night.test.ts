@@ -57,6 +57,34 @@ describe('the night', () => {
     }
   });
 
+  it('A FORK IS A DIAMOND: no two wide layers are ever adjacent', () => {
+    // This is what stops two roads crossing on the map, and it is a fact
+    // about the graph rather than about the drawing: a real choice at a
+    // forked layer whose next layer also forks REQUIRES the lines to cross.
+    for (const seed of SEEDS) {
+      const { layers } = nightFor(seed);
+      for (let d = 1; d < layers.length; d++) {
+        expect(layers[d - 1].length === 2 && layers[d].length === 2, `layers ${d - 1} and ${d} of ${seed}`).toBe(false);
+      }
+    }
+  });
+
+  it('…so every road on the map is one somebody can walk, and none cross', () => {
+    for (const seed of SEEDS) {
+      const night = nightFor(seed);
+      let roads = 0;
+      for (const node of night.nodes) roads += node.roads.length;
+      // a diamond is two roads out and two back in, per fork; everything else
+      // is one road. Twelve for a seven-deep night with three forks.
+      expect(roads).toBe(2 * 2 * CONFIG.night.forks);
+      // and a crossing needs two nodes in a layer BOTH leading to two nodes
+      for (const layer of night.layers) {
+        if (layer.length < 2) continue;
+        for (const id of layer) expect(night.nodes[id].roads).toHaveLength(1);
+      }
+    }
+  });
+
   it('a fork asks two different things, or it is not a decision', () => {
     for (const seed of SEEDS) {
       const night = nightFor(seed);

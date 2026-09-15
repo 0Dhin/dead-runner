@@ -25,20 +25,36 @@ import { button, chip, group, mapNode, row, type NodeState, type Tone } from '..
 import type { Screen, Shell } from '../shell.ts';
 import './night.css';
 
-/** The field the nodes are placed in. 361 is the content width at 393; the
- *  gutter is the place band's, and is why the field is not centred. */
-const GUTTER = 42;
-const FIELD = 361 - GUTTER;
-/** The pitch between layers. A node is 52 and carries a 14 pt label under it,
- *  so anything under about 80 puts one layer's label on the next layer's
- *  node — which is what 66 did, and it read as one muddled column. */
+/** The field the nodes are placed in — the full content width at 393. The
+ *  place band OVERLAYS its left edge rather than taking a column out of it:
+ *  inset by the band's width, the route came out sitting 22 px right of the
+ *  screen's centre, which you see as a tilt before you see anything else. */
+const FIELD = 361;
+/** The pitch between layers, and the room above the first and below the last.
+ *  84 rather than the 76 the shorter labels allow: the field is CENTRED in
+ *  what the clock and the foot leave it, so a shorter field does not move up,
+ *  it just leaves more nothing at both ends. */
 const ROW = 84;
-const TOP = 34;
-/** a forked layer puts its two roads here, as a fraction of the field */
-const LANES = [0.31, 0.69];
+const TOP = 28;
+/** A forked layer puts its two roads here, as a fraction of the field. Wide
+ *  rather than narrow, and that is a legibility choice: the shallower the
+ *  fan, the closer a road runs to the label under the node it left, and at
+ *  0.31/0.69 the two roads out of Start ran through the word "Start". */
+const LANES = [0.27, 0.73];
+
+/** the Node component's radius, and the air a road leaves around one */
+const NODE_R = 26;
+const GAP = 5;
+
+/** How big a node is drawn. Full where you STAND and on the roads out of it —
+ *  the decision — and receding with distance either way, which is hierarchy
+ *  and a depth metaphor in one move. Dawn never recedes past `DAWN`: the
+ *  whole map is pointed at it and it was coming out the dimmest thing on the
+ *  screen. */
+const SCALE = { step: 0.09, min: 0.62, dawn: 0.86 };
 
 const at = (node: NightNode, wide: boolean): { x: number; y: number } => ({
-  x: GUTTER + FIELD * (wide ? LANES[node.lane] : 0.5),
+  x: FIELD * (wide ? LANES[node.lane] : 0.5),
   y: TOP + node.depth * ROW,
 });
 
@@ -113,26 +129,68 @@ function bands(run: Run): HTMLElement[] {
   return out;
 }
 
+// ── where everything goes ─────────────────────────────────────────────────
+
+/** A node's place on the field and how big it is drawn there. Worked out ONCE
+ *  and handed to both halves, because a road has to stop at the edge of the
+ *  circle it runs to and cannot do that without knowing how big the circle
+ *  is. Drawing the two from separate arithmetic is how they drift apart. */
+interface Spot { x: number; y: number; scale: number; state: NodeState; live: boolean; dawn: boolean }
+
+function placeAll(run: Run): Map<number, Spot> {
+  const walked = new Set(run.path.map((n) => n.id));
+  const reachable = new Set(run.node.roads);
+  const here = run.node.depth;
+  const out = new Map<number, Spot>();
+  for (const layer of run.night.layers) {
+    for (const id of layer) {
+      const node = run.night.nodes[id];
+      const p = at(node, layer.length > 1);
+      const state: NodeState = id === run.node.id ? 'here' : walked.has(id) ? 'taken' : 'ahead';
+      const live = reachable.has(id);
+      const dawn = node.roads.length === 0;
+      // how far off it is. The ROAD NOT TAKEN at your own layer is at distance
+      // zero and was coming out the same size as you, which put two full-size
+      // nodes on the one row that must not be ambiguous. It is a road you
+      // cannot take: it recedes like one.
+      const away = state === 'here' ? 0 : Math.max(1, Math.abs(node.depth - here));
+      const scale = live || state === 'here'
+        ? 1
+        : Math.max(dawn ? SCALE.dawn : SCALE.min, 1 - SCALE.step * away);
+      out.set(id, { x: p.x, y: p.y, scale, state, live, dawn });
+    }
+  }
+  return out;
+}
+
 // ── the roads ─────────────────────────────────────────────────────────────
 
 /** Every node of a layer leads to every node of the next, so the roads are
  *  the layers zipped together. A road is `taken` only if BOTH its ends are on
- *  the path — the tint means the road walked, never a road that touches it. */
-function roads(run: Run, height: number): SVGSVGElement {
+ *  the path — the tint means the road walked, never a road that touches it.
+ *
+ *  Each one stops at the EDGE of the circles it joins rather than running
+ *  centre to centre, which is what a line under every node and through every
+ *  label looked like. */
+function roads(run: Run, spots: Map<number, Spot>, height: number): SVGSVGElement {
   const walked = new Set(run.path.map((n) => n.id));
   const lines: string[] = [];
   run.night.layers.forEach((layer, d) => {
     if (d + 1 >= run.night.layers.length) return;
-    const next = run.night.layers[d + 1];
     for (const fromId of layer) {
-      for (const toId of next) {
-        const a = at(run.night.nodes[fromId], layer.length > 1);
-        const b = at(run.night.nodes[toId], next.length > 1);
+      for (const toId of run.night.layers[d + 1]) {
+        const a = spots.get(fromId)!;
+        const b = spots.get(toId)!;
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const ux = (b.x - a.x) / len;
+        const uy = (b.y - a.y) / len;
+        const ra = NODE_R * a.scale + GAP;
+        const rb = NODE_R * b.scale + GAP;
         const on = walked.has(fromId) && walked.has(toId);
         // the roads out of where you are stand up out of the field, because
         // they are the only ones that can be tapped
         const live = !on && fromId === run.node.id;
-        lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${on ? 'on' : live ? 'live' : ''}"/>`);
+        lines.push(`<line x1="${(a.x + ux * ra).toFixed(1)}" y1="${(a.y + uy * ra).toFixed(1)}" x2="${(b.x - ux * rb).toFixed(1)}" y2="${(b.y - uy * rb).toFixed(1)}" class="${on ? 'on' : live ? 'live' : ''}"/>`);
       }
     }
   });
@@ -155,46 +213,56 @@ export interface NightActions {
 
 export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
   const height = TOP + (run.night.layers.length - 1) * ROW + TOP;
-  const walked = new Set(run.path.map((n) => n.id));
-  const reachable = new Set(run.node.roads);
+  const spots = placeAll(run);
 
   // the bands, the roads and the nodes all live in the FIELD, so they share
   // one coordinate system — the stage only centres it in what room is left
-  const field = el('div', { class: 'ng-field', style: `height: ${height}px` }, ...bands(run), roads(run, height));
-  for (const layer of run.night.layers) {
-    for (const id of layer) {
-      const node = run.night.nodes[id];
-      const p = at(node, layer.length > 1);
-      const state: NodeState = id === run.node.id ? 'here' : walked.has(id) ? 'taken' : 'ahead';
-      const live = reachable.has(id);
-      const label = CONFIG.night.types[node.type].label;
-      const dot = el('div', {
-        class: `ng-at${live ? ' ng-at--live' : ''}`,
-        style: `left: ${p.x}px; top: ${p.y}px`,
-      }, mapNode(node.type, state, label));
-      if (live) {
-        dot.append(el('button', {
-          class: 'ng-hit', type: 'button', 'aria-label': `Preview ${label}`,
-          onclick: () => shell.push(() => nodePreview(run, node, a, shell)),
-        }));
-      }
-      field.append(dot);
+  const field = el('div', { class: 'ng-field', style: `height: ${height}px` }, ...bands(run), roads(run, spots, height));
+  for (const [id, spot] of spots) {
+    const node = run.night.nodes[id];
+    // A LABEL ONLY WHERE YOU CAN ACT. Seven of them, with Horde, Cache and
+    // Shelter each appearing twice, read as noise down a column — and the
+    // glyph is the label anyway. Where you stand, the roads out of it, and
+    // the thing the whole map points at.
+    const label = CONFIG.night.types[node.type].label;
+    const named = spot.live || spot.state === 'here' || spot.dawn;
+    // …and where you STAND at a fork, the label goes above. Two roads leave
+    // downward and a caption between them sits in the V they make; there is
+    // nothing above a node you are on but the one road you arrived by.
+    const fanning = spot.state === 'here' && node.roads.length > 1;
+    const dot = el('div', {
+      class: `ng-at${spot.live ? ' ng-at--live' : ''}${spot.dawn ? ' ng-at--dawn' : ''}${fanning ? ' ng-at--over' : ''}`,
+      style: `left: ${spot.x}px; top: ${spot.y}px; --s: ${spot.scale.toFixed(3)}`,
+    }, mapNode(node.type, spot.state, named ? label : undefined));
+    if (spot.live) {
+      dot.append(el('button', {
+        class: 'ng-hit', type: 'button', 'aria-label': `Preview ${label}`,
+        onclick: () => shell.push(() => nodePreview(run, node, a, shell)),
+      }));
     }
+    field.append(dot);
   }
 
   return {
     id: 'map',
-    // the board stays under it. The map is where a night is read, and the
-    // street it is read over is the one just survived
-    chrome: { scrim: 0.74 },
+    // the board stays under it — the map is where a night is read, and the
+    // street it is read over is the one just survived. A FLAT scrim put the
+    // corpses and the lamps straight through the middle of the route, so the
+    // ground is light and the gradient behind does the work where the nodes
+    // are (`ng-veil`).
+    chrome: { scrim: 0.34 },
+    back: el('div', 'ng-veil'),
     body: el('div', 'ng',
       clock(run),
       el('div', 'ng-stage', field),
-      el('div', { class: 'ng-hint t-footnote', text: run.node.roads.length > 1 ? 'Two roads. Tap one to see what is down it.' : 'Tap the road ahead.' }),
-      // Gray, because leaving a run shares the neutral role with banking
-      // scrap and skipping a draft. The map has no Filled button: its primary
-      // action is a road, and a road is not a button.
-      button({ text: 'Leave the night', style: 'gray', role: 'secondary', onTap: a.onLeave }),
+      el('div', 'ng-foot',
+        el('div', { class: 'ng-hint t-footnote', text: run.node.roads.length > 1 ? 'Two roads. Tap one to see what is down it.' : 'Tap the road ahead.' }),
+        // Gray and SMALL. Leaving shares the neutral role with banking scrap
+        // and skipping a draft, and it was a full-width bar at the foot of the
+        // screen — a lot of weight for the one action you least want pressed.
+        // The map has no Filled button at all: its action is a road.
+        button({ text: 'Leave the night', style: 'gray', small: true, role: 'secondary', onTap: a.onLeave }),
+      ),
     ),
   };
 }

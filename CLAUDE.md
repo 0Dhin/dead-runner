@@ -249,8 +249,16 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   That one constraint is why "every route is seven boards" and "every route
   reaches Dawn" are facts about the SHAPE rather than properties a seed has
   to be lucky enough to have — there is no dead end to generate and none to
-  test for. It is also the only layout that fits the 393-wide portrait map,
-  and it gives W6 exactly the one road not taken it wants to show.
+  test for. And it gives W6 exactly the one road not taken it wants to show.
+- **A FORK IS A DIAMOND, so the wide layers are every other layer.** It opens
+  from one node and closes into one. This is a drawing constraint that turned
+  out to be a modelling one: a wide layer leading to a wide layer is
+  all-to-all, which is four roads that CROSS, and there is no way to draw that
+  well because the crossing is in the graph and not in the drawing — a real
+  choice at a forked layer whose next layer also forks REQUIRES the lines to
+  cross. Alternating the widths removes it at the source. Twelve roads, no
+  crossings, and every line on the map is one somebody can walk
+  (`test/night.test.ts` holds both).
 - **A board is a threat number, spent.** `CONFIG.board.cost` is what a body
   costs and `CONFIG.board.shapes` is the arrangements a budget can be spent
   in; the threat buys the budget and the shape spends it (`meta/board.ts`).

@@ -13,9 +13,20 @@
 // is why "every route is seven boards" and "every route reaches Dawn" are
 // facts about the shape rather than properties a seed has to be lucky enough
 // to have: a fork always rejoins at the layer after it, so there is no dead
-// end to generate and none to test for. It is also the only layout that fits
-// a 393-wide portrait map — two columns of circles — and it gives W6 exactly
-// what it wants, which is ONE road not taken to show beside the road taken.
+// end to generate and none to test for. It also gives W6 exactly what it
+// wants, which is ONE road not taken to show beside the road taken.
+//
+// AND A FORK IS A DIAMOND: it opens from one node and closes into one, which
+// is why the wide layers are every other layer rather than wherever a seed
+// put them. This is a drawing constraint that turned out to be a modelling
+// one. Three forks scattered through five middle layers put two wide layers
+// next to each other on most seeds, and a wide layer leading to a wide layer
+// is all-to-all — four roads that CROSS, drawn as an X. There is no way to
+// draw that well, because the crossing is in the graph and not in the
+// drawing: a real choice at a forked layer whose next layer also forks
+// requires the lines to cross. Alternating the widths removes it at the
+// source. Twelve roads, no crossings, and every line on the map is one
+// somebody can walk (docs/ui.md, 2026-09-15).
 //
 // Headless, like everything in `src/meta/`: it never imports three and never
 // touches the DOM, and it borrows the sim's Prng rather than carrying a
@@ -55,7 +66,7 @@ export interface Night {
 /** Distinct streams off one seed, so adding a decision to one of them never
  *  shifts the others — the daily's route must not change because the threat
  *  jitter learned to roll twice. */
-const STREAM = { shape: 0x9e3779b1, types: 0x85ebca6b, alt: 0x7feb352d, places: 0xc2b2ae35, threat: 0x27d4eb2f } as const;
+const STREAM = { types: 0x85ebca6b, alt: 0x7feb352d, places: 0xc2b2ae35, threat: 0x27d4eb2f } as const;
 
 const stream = (seed: number, s: number): Prng => new Prng((seed ^ Math.imul(s, 0x45d9f3b)) >>> 0);
 
@@ -65,14 +76,16 @@ function take<T>(from: T[], r: Prng): T {
 }
 
 /**
- * Which of the five middle layers forks. Never the first — the night's second
- * board is not where a player learns to route, so the first choice comes once
- * a board has been played.
+ * Which layers fork: every other one, starting at the first board after Start.
+ *
+ * It is not seeded, and that is the point — a fork has to open from one node
+ * and close into one, so the wide layers cannot be scattered without two of
+ * them landing side by side. What varies between nights is what stands ON the
+ * shape, which is the part a player reads anyway.
  */
-function forkedDepths(r: Prng, middle: number[], count: number): Set<number> {
-  const pool = middle.slice(1);
+function forkedDepths(count: number, depth: number): Set<number> {
   const out = new Set<number>();
-  for (let i = 0; i < count && pool.length; i++) out.add(take(pool, r));
+  for (let i = 0, d = 1; i < count && d < depth - 1; i++, d += 2) out.add(d);
   return out;
 }
 
@@ -137,8 +150,7 @@ export function nightFor(seed: number, places: readonly SceneKind[] = CONFIG.nig
   const middle: number[] = [];
   for (let d = 1; d <= depth - 2; d++) middle.push(d);
 
-  const shape = stream(seed, STREAM.shape);
-  const forked = forkedDepths(shape, middle, N.forks);
+  const forked = forkedDepths(N.forks, depth);
   const types = spine(stream(seed, STREAM.types), middle);
   const scenes = placeBand(stream(seed, STREAM.places), depth, places);
   const alt = stream(seed, STREAM.alt);

@@ -12,9 +12,34 @@
   padding: 8px var(--inset) calc(var(--inset) + env(safe-area-inset-bottom, 0px));
 }
 
+/* THE VEIL. A flat scrim put the street's corpses and lamps straight through
+ * the middle of the route, where the nodes are; the diorama has to stay
+ * present without reading through the map. So the ground is light and this
+ * darkens the middle — the clock at the top and the foot below keep some of
+ * the street, and the route itself sits on something close to the base. */
+.ng-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-base) 38%, transparent) 0%,
+    color-mix(in srgb, var(--bg-base) 82%, transparent) 16%,
+    color-mix(in srgb, var(--bg-base) 82%, transparent) 78%,
+    color-mix(in srgb, var(--bg-base) 66%, transparent) 100%
+  );
+}
+
 /* the route takes the room that is left and sits in the middle of it; the
  * hint and the button then sit under it rather than at the screen's foot */
 .ng-stage { flex: 1; display: flex; align-items: center; }
+
+.ng-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
 
 /* ── the sky clock ─────────────────────────────────────────────────────── */
 
@@ -71,13 +96,37 @@
 /* the road walked. The map's one colour, and it means one thing */
 .ng-roads line.on { stroke: var(--tint); stroke-width: 2.5; }
 
-/* …and the roads out of where you stand, which are the only tappable ones */
-.ng-roads line.live { stroke: var(--label-secondary); stroke-width: 2; }
+/* …and the roads out of where you stand. They are the decision on this
+ * screen, so they are the brightest neutral there is rather than one step up
+ * from the rest — at fourteen lines that step was too fine to see, and at
+ * twelve with no crossings it can afford to be plain */
+.ng-roads line.live { stroke: var(--label-primary); stroke-width: 2; }
 
+/* `--s` is how far off it is: full where you stand and on the roads out of
+ * it, receding either way (`SCALE` in night.ts). The transform is the only
+ * thing that changes, so nothing here can make a phone lay the page out
+ * again — the same rule the eye field follows. */
 .ng-at {
   position: absolute;
   translate: -50% -50%;
+  scale: var(--s, 1);
 }
+
+/* the label does NOT shrink with its node: a receding node is depth, a
+ * shrinking caption is just small type */
+.ng-at .k-node__label { scale: calc(1 / var(--s, 1)); }
+
+/* …and it clears the node's halo. The kit's 6 px is stated against a node
+ * with nothing around it; where you stand has a 5 px ring of tint-soft, and
+ * the caption was starting exactly where that ended */
+.ng-at .k-node-wrap { gap: 11px; }
+
+/* a node you are standing on that FANS goes label-up: see night.ts */
+.ng-at--over .k-node-wrap { flex-direction: column-reverse; }
+
+/* the thing the whole map is pointed at. Gold is rating and trophies, which
+ * is what reaching it is */
+.ng-at--dawn .k-node { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent); }
 
 /* A road you can take LIFTS off the field — full opacity where everything
  * ahead of it is dimmed, and a hairline of plain white.
@@ -106,29 +155,38 @@
 
 /* ── the gutter's place band ───────────────────────────────────────────── */
 
+/* A RAIL, not a hairline. It is the only thing on the map that says a night
+ * is a journey rather than seven boards in a row, and it was a 1 px border
+ * with a caption clipped against the screen's edge. */
 .ng-band {
   position: absolute;
   left: 2px;
-  width: 26px;
-  border-left: 2px solid var(--separator);
-  border-radius: 2px;
+  width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
-.ng-band__name {
+.ng-band::before {
+  content: '';
   position: absolute;
-  top: 50%;
-  left: 3px;
-  transform-origin: 0 0;
-  rotate: 90deg;
-  translate: 12px -50%;
+  inset: 6px auto 6px 0;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-soft);
+}
+
+/* reading UP the side, which is the way a spine label goes */
+.ng-band__name {
+  rotate: -90deg;
   white-space: nowrap;
+  margin-left: 9px;
   color: var(--label-tertiary);
 }
 
 .ng-hint {
   color: var(--label-tertiary);
   text-align: center;
-  margin: 2px 0 0;
 }
 
 /* ── W6, the node preview ──────────────────────────────────────────────── */

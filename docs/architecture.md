@@ -936,14 +936,27 @@ meta/run.ts     Run: the ledger, the roads, the totals, what a node pays
 ```
 
 **THE ROUTE IS A LAYERED DAG**, seven deep, layers of one or two, every node
-of a layer leading to every node of the next. Three of the five middle layers
-fork, and a fork rejoins at the layer after it. That single constraint is
-what makes "every route is seven boards" and "every route reaches Dawn" facts
-about the shape rather than properties a seed has to be lucky enough to have:
-there is no dead end to generate, and `test/night.test.ts` can walk all 2⁵
-paths exhaustively rather than sampling. It is also the only layout that fits
-a 393-wide portrait map — two columns of circles — and it gives W6 the ONE
-road not taken it wants to show beside the road taken.
+of a layer leading to every node of the next. Three layers fork, and a fork
+rejoins at the layer after it. That single constraint is what makes "every
+route is seven boards" and "every route reaches Dawn" facts about the shape
+rather than properties a seed has to be lucky enough to have: there is no dead
+end to generate, and `test/night.test.ts` can walk all 2³ paths exhaustively
+rather than sampling. It also gives W6 the ONE road not taken it wants to show
+beside the road taken.
+
+**AND A FORK IS A DIAMOND** — it opens from one node and closes into one, so
+the wide layers are every other layer rather than wherever a seed put them.
+This began as a drawing complaint and turned out to be a modelling one. Three
+forks scattered through five middle layers put two wide layers next to each
+other on most seeds, and a wide layer leading to a wide layer is all-to-all:
+four roads that CROSS, drawn as an X, twice over on a typical night. No amount
+of curve-fitting or pruning fixes it, because the crossing is in the GRAPH — a
+real choice at a forked layer whose next layer also forks requires the lines
+to cross. Alternating the widths removes it at the source: twelve roads
+instead of fourteen, no crossings, and every line on the map is one somebody
+can walk. The cost is that the map's silhouette is the same every night, with
+the variation in what stands ON it; a structure you read at a glance is worth
+more than one you re-parse nightly (2026-09-15).
 
 The spine's five middle types are PLACED rather than shuffled and repaired,
 because the constraints are placement rules and a repair pass can undo the

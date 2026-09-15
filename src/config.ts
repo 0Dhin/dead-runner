@@ -1166,10 +1166,11 @@ export const CONFIG = {
   night: {
     /** the route's depth: seven boards between dusk and dawn */
     nodes: 7,
-    /** how many of the five middle layers are a FORK. A fork always rejoins
-     *  at the next layer, which is what makes "every route is seven boards"
-     *  and "every route reaches Dawn" facts of the SHAPE rather than
-     *  properties a seed has to be lucky enough to have. */
+    /** how many layers are a FORK, taken every other layer from the first
+     *  board after Start. A fork opens from one node and closes into one — a
+     *  DIAMOND — which is what makes "every route is seven boards" and "every
+     *  route reaches Dawn" facts of the SHAPE, and what keeps two roads from
+     *  ever crossing on the map (`meta/night.ts`). */
     forks: 3,
     /** the clock across the night: 22:00, and ten hours to dawn. A board only
      *  drifts about 0.4 h while it is played (`sky.rate` is an hour to 90 s),

@@ -136,7 +136,7 @@ All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
 |---|---|---|
 | W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. Two slots are empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing |
 | W4 | Choose a ball | a material sheet, six tiles in five states. **Not built:** there is one ball row, and a picker with one thing in it is a screen that lies |
-| W5 | The Night | **built.** The run map: sky clock as a hairline progress, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits |
+| W5 | The Night | **built, and reworked 2026-09-15.** The run map: sky clock as a hairline progress, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
 | W6 | Node preview | **built** as a sheet: the place and hour, the horde line, threat pips, what it pays, and the road not taken. The "capture" is the live board under the sheet |
 | W7 | Take one | **built.** Three cards, each with a Small Tinted *Take*; a Gray *Skip* banks scrap, and there is no Filled button anywhere on it |
 | W8 | The find | **built**: the halo (two soft rings at 6 % and 14 %, no effects), the pay-out, and the drop to carry. The permanent ITEM half waits on P6's profile to remember one and P9's rows to be one |
@@ -238,6 +238,47 @@ a chevron came apart**: a Row is a button whenever it has an action, and
 `navigation` is what the chevron means. Tying the two together had put a
 chevron on every picker that SELECTS rather than opens — the find's three
 drops and Practice's place list both promised a screen that was not there.
+
+## What the map taught (2026-09-15)
+
+W5 was built and did not read. The complaint was that the lines did not match
+up with the roads you could choose, and chasing it produced the most useful
+lesson in this file so far.
+
+**IT WAS THE GRAPH, NOT THE DRAWING.** Three forks scattered through five
+middle layers put two wide layers next to each other on most seeds, and a wide
+layer leading to a wide layer is all-to-all — four roads that cross, drawn as
+an X, twice over on a typical night. Curving them, pruning the dead branches
+and restyling the live ones were all tried in the head and all of them are
+makeup: a real choice at a forked layer whose next layer also forks REQUIRES
+the lines to cross. Making a fork a DIAMOND — open from one node, close into
+one, wide layers every other layer — removes the crossing at the source.
+Twelve roads instead of fourteen and every one of them walkable. The screen
+was fixed in `meta/night.ts`.
+
+Five things the picture wanted once the structure was right, and each is a
+rule rather than a tweak:
+
+- **Where you are must be the one solid thing.** "Here" and "taken" were both
+  a tinted ring on a dark node, so at a glance the road behind you and the
+  node under you were the same mark. Here is FILLED now, with the glyph
+  knocked out of it, and it is the only filled thing on the screen.
+- **Scale is distance.** Full size where you stand and on the roads out of it;
+  receding either way. Hierarchy and a depth metaphor in one move — and the
+  label does not shrink with its node, because a receding node is depth and a
+  shrinking caption is just small type.
+- **A label only where you can act.** Seven of them, with *Horde*, *Cache* and
+  *Shelter* each appearing twice, read as noise down a column; the glyph is
+  the label anyway. Where you stand, the two roads out, and Dawn. And where
+  you stand at a fork the label goes ABOVE, because two roads leaving downward
+  make a V and a caption sits in it.
+- **A road stops at the circle, not at its centre.** Centre-to-centre lines
+  run under every node and through every label.
+- **A scrim is one number and a map needs a curve.** Flat at 0.74 the street's
+  corpses and lamps came through the middle of the route, which is exactly
+  where the nodes are. The ground is light now and a vertical gradient does
+  the work where it is needed, so the diorama stays present at the clock and
+  the foot without reading through the route.
 
 ## Open
 

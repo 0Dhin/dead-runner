@@ -247,9 +247,15 @@
 }
 .k-node--ahead { opacity: 0.55; }
 .k-node--taken { box-shadow: inset 0 0 0 1.5px var(--tint); }
+
+/* WHERE YOU ARE IS THE ONE SOLID THING ON THE MAP. It was a tinted ring on a
+ * dark node, which is what `taken` is too — so at a glance the road behind
+ * you and the node under you were the same mark, and a map may not be
+ * ambiguous about that. Filled, with the glyph knocked out of it. */
 .k-node--here {
-  background: var(--tint-soft);
-  box-shadow: inset 0 0 0 2px var(--tint);
+  background: var(--tint);
+  color: var(--bg-base);
+  box-shadow: 0 0 0 5px var(--tint-soft);
 }
 .k-node__label { color: var(--label-secondary); }
 
