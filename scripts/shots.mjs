@@ -243,6 +243,12 @@ const CASES = [
     // result card has landed. A cleared board leads to what the node owed and
     // then to the map, so one press is one screen along that road.
     { name: 'map', q: 'seed=7&play=1', on: 1 },
+    // THE WIDTH GUARD. The map's nodes are DOM and its roads are an SVG, and
+    // for a while the two only agreed at exactly 393: the nodes were absolute
+    // pixels while the viewBox was centred in whatever width the field had.
+    // A second capture at a width nothing else uses is what would catch that
+    // coming back, since every other case here is a phone.
+    { name: 'map-wide', q: 'seed=7&play=1', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
     { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.ng-hit' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
@@ -253,6 +259,7 @@ const CASES = [
   ].map((c) => ({
     name: c.name,
     q: c.q,
+    ...(c.size ? { size: c.size } : {}),
     run: async (p) => {
       await clearBoard(p);
       for (let i = 0; i < c.on; i++) {

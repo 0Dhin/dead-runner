@@ -59,6 +59,17 @@
   --silhouette: #0f1523;
 
   /* ── metrics ──────────────────────────────────────────────────────── */
+  /* THE APP IS NEVER WIDER THAN THE WIDEST PHONE. Mobile is the target and
+   * the kit is measured at 393, so on a tablet or a desktop the chrome is a
+   * centred column at this width rather than a 393-wide design stretched
+   * across 1440 — which is what stranded the score and the hearts a thousand
+   * pixels apart from a board that is 390 wide in the middle of the screen.
+   * 430 is the largest common phone, so no phone is ever letterboxed by our
+   * own cap; anything bigger gets that layout, centred. The BOARD is not
+   * capped — the diorama fills the width and the lane stays in the middle,
+   * which is the one thing about a wide screen that already worked. */
+  --app-max: 430px;
+
   --inset: 16px;           /* content inset, and a row's own padding */
   --inset-wide: 20px;      /* …and the start menu's, where the title is the content */
   --radius-card: 12px;

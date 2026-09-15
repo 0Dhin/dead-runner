@@ -53,10 +53,25 @@ const GAP = 5;
  *  screen. */
 const SCALE = { step: 0.09, min: 0.62, dawn: 0.86 };
 
+/**
+ * Where a node sits. `x` is in the FIELD's own 361-wide space, which is also
+ * the roads' SVG viewBox — the two halves of this drawing have to be stated
+ * in one coordinate system or they only agree at one screen width.
+ *
+ * They did, and it was 393. The nodes were placed in absolute pixels and the
+ * SVG was left to `preserveAspectRatio`'s default, which scales the viewBox to
+ * FIT and centres it: on a 430-wide phone the roads sat 18 px right of the
+ * nodes, and on a desktop 500. The nodes are a percentage of the field now and
+ * the SVG stretches rather than fits, so both are the same fraction of
+ * whatever width the field happens to have.
+ */
 const at = (node: NightNode, wide: boolean): { x: number; y: number } => ({
   x: FIELD * (wide ? LANES[node.lane] : 0.5),
   y: TOP + node.depth * ROW,
 });
+
+/** …the same x, as the percentage a DOM node is positioned by */
+const pct = (x: number): string => `${((x / FIELD) * 100).toFixed(3)}%`;
 
 /** What a node pays: the one chip a row is allowed, and the line that says
  *  what the chip means. Showing what it pays is half of what makes a fork a
@@ -196,7 +211,12 @@ function roads(run: Run, spots: Map<number, Spot>, height: number): SVGSVGElemen
   });
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('class', 'ng-roads');
-  s.setAttribute('viewBox', `0 0 361 ${height}`);
+  s.setAttribute('viewBox', `0 0 ${FIELD} ${height}`);
+  // STRETCH, do not fit. The default centres the viewBox in the box it is
+  // given, which is what put the roads beside the nodes at every width but
+  // one. The field's height is already stated in these units, so only x ever
+  // stretches, and the app's own max width keeps that within a few percent.
+  s.setAttribute('preserveAspectRatio', 'none');
   s.setAttribute('aria-hidden', 'true');
   s.innerHTML = lines.join('');
   return s;
@@ -232,7 +252,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     const fanning = spot.state === 'here' && node.roads.length > 1;
     const dot = el('div', {
       class: `ng-at${spot.live ? ' ng-at--live' : ''}${spot.dawn ? ' ng-at--dawn' : ''}${fanning ? ' ng-at--over' : ''}`,
-      style: `left: ${spot.x}px; top: ${spot.y}px; --s: ${spot.scale.toFixed(3)}`,
+      style: `left: ${pct(spot.x)}; top: ${spot.y}px; --s: ${spot.scale.toFixed(3)}`,
     }, mapNode(node.type, spot.state, named ? label : undefined));
     if (spot.live) {
       dot.append(el('button', {

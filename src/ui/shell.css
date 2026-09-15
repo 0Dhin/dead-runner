@@ -31,6 +31,13 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  /* …but never wider than a phone. Every screen in this kit is measured at
+     393 and none of them is a desktop layout; a centred column over the
+     diorama is the honest way to show a phone design on a big screen
+     (`--app-max` in tokens.css). The SCRIM behind it stays full-bleed,
+     because what it is dimming is the whole board. */
+  max-width: var(--app-max);
+  margin-inline: auto;
   max-height: 100%;
   color: var(--label-primary);
 }

@@ -274,11 +274,49 @@ rule rather than a tweak:
   make a V and a caption sits in it.
 - **A road stops at the circle, not at its centre.** Centre-to-centre lines
   run under every node and through every label.
+- **TWO HALVES OF ONE DRAWING NEED ONE COORDINATE SYSTEM.** The nodes are DOM
+  and the roads are an SVG, and they were stated in different spaces: the
+  nodes in absolute pixels from the field's left edge, the roads in a viewBox
+  left to `preserveAspectRatio`'s default, which scales to FIT and CENTRES.
+  They agreed at exactly one screen width — 393, the width the kit is
+  measured at — and nowhere else. At 430, which is what `npm run shots`
+  itself runs at, the roads sat 18 px beside the nodes; on a desktop, 500.
+  The nodes are a percentage of the field now and the SVG stretches rather
+  than fits, and `shots/map-wide.png` is a second capture at a width nothing
+  else uses, because everything else here is a phone.
+- **`translate: -50% -50%` centres what you put it on.** The kit's Node is a
+  wrapper of a circle AND its caption, so centring the wrapper drew a labelled
+  node about 15 px above the point its roads ran to — and the only labelled
+  nodes are the four you are looking at. The caption is out of flow now, so
+  the wrapper is the circle and the centring means what it says.
 - **A scrim is one number and a map needs a curve.** Flat at 0.74 the street's
   corpses and lamps came through the middle of the route, which is exactly
   where the nodes are. The ground is light now and a vertical gradient does
   the work where it is needed, so the diorama stays present at the clock and
   the foot without reading through the route.
+
+## Bigger screens: a centred column, and an uncapped board
+
+Mobile is the target and every screen in this kit is measured at 393. On a
+tablet or a desktop that design was being stretched across the window, which
+put the score and the hearts a thousand pixels apart from a board that is
+390 wide in the middle of the screen.
+
+So **the app is never wider than the widest phone** (`--app-max`, 430). The
+shell's panel and the in-play HUD are capped and centred; below that nothing
+changes at all, so every phone renders exactly as it did — 393 is 393, 412 is
+412. Above it you get the same layout as a 430 phone, centred.
+
+**The board is NOT capped.** The diorama already fills a wide window properly
+— the set spreads out and the lane stays in the middle — and that is the one
+thing about a big screen that was already right. A centred UI column over a
+full-bleed street is the honest way to show a phone design on a desktop.
+
+What we did not do, and might: size the column to the BOARD's lane rather than
+to a constant. The stage knows how wide the lane is drawn, and on a desktop
+that comes out around 390 — within forty pixels of the cap — so the extra
+coupling buys very little today. It would matter if the camera ever framed
+differently.
 
 ## Open
 

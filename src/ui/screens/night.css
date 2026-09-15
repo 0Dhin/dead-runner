@@ -112,17 +112,36 @@
   scale: var(--s, 1);
 }
 
-/* the label does NOT shrink with its node: a receding node is depth, a
- * shrinking caption is just small type */
-.ng-at .k-node__label { scale: calc(1 / var(--s, 1)); }
+/* THE LABEL IS OUT OF FLOW, and that is a correctness fix rather than a
+ * layout preference. `.ng-at` is centred on the node's point with
+ * `translate: -50% -50%`, which centres the WRAPPER — and the kit's wrapper
+ * is the node plus its caption, so a labelled node was drawn about 15 px
+ * above the point its roads run to. Only four nodes carry a label and they
+ * are the four you are looking at. Taking the caption out of the flow makes
+ * the wrapper exactly the node, so the centring means what it says. */
+.ng-at .k-node-wrap { position: relative; display: block; }
 
-/* …and it clears the node's halo. The kit's 6 px is stated against a node
- * with nothing around it; where you stand has a 5 px ring of tint-soft, and
- * the caption was starting exactly where that ended */
-.ng-at .k-node-wrap { gap: 11px; }
+.ng-at .k-node__label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% 0;
+  /* clear of the node's halo: where you stand has a 5 px ring of tint-soft,
+     and the kit's own 6 px is stated against a node with nothing around it */
+  margin-top: 11px;
+  white-space: nowrap;
+  /* the label does NOT shrink with its node: a receding node is depth, a
+     shrinking caption is just small type */
+  scale: calc(1 / var(--s, 1));
+}
 
-/* a node you are standing on that FANS goes label-up: see night.ts */
-.ng-at--over .k-node-wrap { flex-direction: column-reverse; }
+/* a node you are standing on that FANS carries its label above: two roads
+ * leave downward and a caption sits in the V they make (see night.ts) */
+.ng-at--over .k-node__label {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 11px;
+}
 
 /* the thing the whole map is pointed at. Gold is rating and trophies, which
  * is what reaching it is */

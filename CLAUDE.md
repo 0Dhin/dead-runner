@@ -204,6 +204,17 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   value. A carried drop FALLS at the opening rather than being applied — a
   multi-ball applied at serve launches the ball before the player has touched
   the screen.
+- **The app is never wider than the widest phone** (`--app-max`, 430). The
+  shell's panel and the in-play HUD are capped and centred; the BOARD is not,
+  because the diorama already fills a wide window and the lane stays in the
+  middle. Below 430 nothing changes, so every phone renders as designed.
+- **Two halves of one drawing need ONE coordinate system.** The map's nodes
+  are DOM and its roads are an SVG; stated in different spaces they agreed at
+  exactly one screen width. Nodes are a percentage of the field and the SVG
+  stretches (`preserveAspectRatio="none"`) rather than fitting. And
+  `translate: -50% -50%` centres what you put it on — the kit's Node wrapper
+  is a circle AND its caption, so the map takes the caption out of flow or a
+  labelled node draws 15 px above the point its roads run to.
 - **A covered layer goes INERT, and a scrim is stated against THE BOARD.**
   The stack keeps what is underneath in the DOM on purpose, so `shell.ts`
   makes everything but the top layer inert (a button under another screen is
