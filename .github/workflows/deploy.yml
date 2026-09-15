@@ -65,7 +65,11 @@ jobs:
           fi
           echo "credential present"
 
+      # `id` so the Discord step can tell "the deploy never landed" apart from
+      # "the deploy landed and something after it failed". Those are opposite
+      # kinds of news and the message used to call both of them "not deployed".
       - name: Deploy to Cloudflare
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -77,22 +81,46 @@ jobs:
       # serves, and that it comes back as JavaScript rather than as the
       # fallback page. The negative control is checked too, so this step cannot
       # quietly start passing for the wrong reason.
+      #
+      # BOTH HALVES RETRY TOGETHER, and that is a fix rather than a nicety.
+      # Cloudflare's edge is eventually consistent, so two requests a second
+      # apart can be answered by machines holding different versions of the
+      # site. The retry used to cover only the HTML: on 2026-09-15 the HTML
+      # check passed on a node that had the new deploy while the asset fetch
+      # 0.5 s later hit one that did not, fell through `not_found_handling`
+      # and came back as the SPA fallback — a red mark, a "not deployed"
+      # message in Discord, and a site that was in fact live and correct.
+      # Deploy finished at 17:31:21.58 and the asset was fetched at
+      # 17:31:22.22, so the loop never reached its first sleep.
+      #
+      # The proposition here is a single one — the live site serves THIS
+      # build's bundle, AS JavaScript — so it is tested as a single one. A
+      # deploy that is genuinely broken still fails, it just takes a minute
+      # to say so.
       - name: Verify the live site is serving this build
         run: |
           set -euo pipefail
           BUNDLE=$(basename dist/assets/*.js)
           echo "this build emitted: $BUNDLE"
+
+          LIVE=''
+          TYPE=''
           for i in $(seq 1 10); do
             LIVE=$(curl -fsS https://runner.dhin.dev/ | grep -o 'index-[A-Za-z0-9_-]*\.js' | head -1 || true)
-            [ "$LIVE" = "$BUNDLE" ] && break
-            echo "live still serving '${LIVE:-nothing}', waiting..."; sleep 6
+            if [ "$LIVE" = "$BUNDLE" ]; then
+              TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://runner.dhin.dev/assets/$BUNDLE" || true)
+              # `break` in a case ends the enclosing for, which is what we want
+              case "$TYPE" in *javascript*) break ;; esac
+              echo "html is current, bundle still answering '${TYPE:-nothing}', waiting..."
+            else
+              echo "live still serving '${LIVE:-nothing}', waiting..."
+            fi
+            sleep 6
           done
-          [ "$LIVE" = "$BUNDLE" ] || { echo "::error::live site serves '$LIVE', expected '$BUNDLE'"; exit 1; }
 
-          TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://runner.dhin.dev/assets/$BUNDLE")
-          echo "content-type of the bundle: $TYPE"
+          [ "$LIVE" = "$BUNDLE" ] || { echo "::error::live site serves '$LIVE', expected '$BUNDLE'"; exit 1; }
           case "$TYPE" in
-            *javascript*) ;;
+            *javascript*) echo "content-type of the bundle: $TYPE" ;;
             *) echo "::error::bundle came back as '$TYPE' — that is the SPA fallback, not the file"; exit 1 ;;
           esac
 
@@ -120,6 +148,7 @@ jobs:
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           STATUS: ${{ job.status }}
+          DEPLOYED: ${{ steps.deploy.outcome }}
           COMMITS: ${{ toJSON(github.event.commits) }}
           COMPARE: ${{ github.event.compare }}
           REPO: ${{ github.repository }}
@@ -150,9 +179,20 @@ jobs:
           fi
           BODY=$(printf '%s' "$BODY" | cut -c1-3900)
 
+          # THREE OUTCOMES, because two of them were being reported as one.
+          # A gate that fails before wrangler runs means the site is untouched
+          # and still serving the last good build. A step that fails AFTER
+          # wrangler has landed means the new build is live and something
+          # about checking it went wrong — which is the opposite worry, and
+          # calling it "not deployed" sends somebody looking for an outage
+          # that is not there (2026-09-15: the edge answered the asset from a
+          # node a second behind the HTML, and the verify had no retry on it).
           if [ "$STATUS" = "success" ]; then
             TITLE="main updated — deployed"
             COLOR=3530952        # the paddle's teal, 0x35e0c8
+          elif [ "${DEPLOYED:-}" = "success" ]; then
+            TITLE="main updated — deployed, but the pipeline failed after it"
+            COLOR=16752704       # the lamp amber, 0xffa040
           else
             TITLE="main updated — PIPELINE FAILED, not deployed"
             COLOR=16726843       # the breach line's red, 0xff3b3b

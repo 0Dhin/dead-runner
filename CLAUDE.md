@@ -307,6 +307,12 @@ Assets-only: no `main`, no bindings, nothing to run at the edge.
 - **Verify by content-type, not status code.** `not_found_handling` is
   `single-page-application`, so every missing path answers 200 `text/html`.
   Check that the built bundle filenames are the served ones.
+- **…and RETRY that check, because the edge is eventually consistent.** Two
+  requests a second apart can be answered by machines holding different
+  versions of the site: the HTML can be current while the asset beside it
+  still falls through to the SPA fallback. Anything asserted about the live
+  site within a minute of a deploy needs a loop around it, or the pipeline
+  reports an outage that is not there (2026-09-15).
 
 ## Style
 
