@@ -230,6 +230,16 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   pause sheet is the one exception. And Tonight's hero is a WINDOW
   (`Screen.window`): the shell masks the card out of its ground and the live
   street shows through — never a capture, never a grey card.
+- **A BOARD UNDER A SCREEN DOES NOT TICK.** The frame loop's `live` asks
+  `screens.current() === null`, because Play opens the board and THEN puts
+  Tonight over it — and `ready` is not a waiting phase, so `step` spawns the
+  waves and walks the horde in regardless. Ungated, the night's first board
+  ran for as long as the player read: thirty-five seconds in the menus and it
+  opened with every body already walking, a minute and the shield was gone
+  and a life with it (2026-09-15). The shots harness holds the frame clock and
+  so is blind to this by construction; the guard is in `scripts/smoke.mjs`,
+  which runs in real time. **Anything about time passing has to be proved by a
+  real-time harness, never by the stills.**
 - **An ending leads HOME, and copy is the player's.** The endings' primary
   opens the loadout over Tonight and the plain button is Home; nothing drops
   a player into a board unannounced. Nothing on screen says "row", "config",

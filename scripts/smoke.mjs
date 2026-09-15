@@ -65,6 +65,14 @@ async function main() {
     // Play opens Tonight (W2) — the between-night home, and the only place in
     // the game with a tab bar. The board is dressed underneath it all along.
     check(s.running && s.screen === 'tonight', 'the start menu\'s one action opens Tonight', `phase=${s.phase} screen=${s.screen}`);
+    // A BOARD UNDER A SCREEN DOES NOT TICK. Play opens the board and then puts
+    // Tonight over it, and `ready` is not a waiting phase — `step` spawns the
+    // waves and walks the horde in regardless. Left ungated, the night's first
+    // board ran for as long as the player spent in the menus: thirty-five
+    // seconds of reading and it opened with every body already walking, a
+    // minute and the shield was gone. Only a REAL-TIME harness can see it —
+    // `npm run shots` holds the frame clock, which is why this lives here.
+    const idleFrom = s.tick;
     // ── the four tabs, and the screens off the collection (plan §8 P7) ──
     for (const id of ['collection', 'contracts', 'stats', 'tonight']) {
       await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'stats'].indexOf(id) + 1})`);
@@ -89,6 +97,12 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'loadout', 'Tonight leads to the loadout', `screen=${s.screen}`);
+    // Read here rather than after the reveal: this is the last moment before
+    // the board is uncovered, so EVERY tick since Play was spent under a
+    // screen and the window contains no legitimate play at all.
+    check(s.tick === idleFrom && s.alive === 0,
+      'the board does not play itself while the menus are up',
+      `ran ${s.tick - idleFrom} ticks under the menus, ${s.alive} bodies already walking`);
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(250);
     s = await state();

@@ -855,6 +855,26 @@ the game's UI in world space; `main.ts` turns them off whenever anything but
 the pause sheet is on the stack, so under a list the street is scenery. The
 bodies and the set stay.
 
+**And the board does not TICK under one either.** The frame loop's `live`
+asks `screens.current() === null` alongside the pause and hold flags. This is
+a correctness rule rather than a saving: Play opens the board and then pushes
+Tonight over it, and `ready` is not a waiting phase — `Sim.step` spawns the
+waves and walks the horde in whether or not the ball has been served. So the
+night's first board used to run for as long as the player spent reading the
+menus. Measured 2026-09-15: thirty-five seconds of menu time and the board
+opened with all six bodies already walking and none left off screen; a minute
+unattended and the shield was gone, a life with it, five breaches on a board
+nobody had seen. The pause sheet needs no exception, because pausing already
+sets `paused`.
+
+The thing to take from it is about the harnesses rather than the loop.
+`npm run shots` holds the frame clock and steps by hand, so `live` is false
+there whatever is on screen — it could not have caught this and never will
+catch anything like it. **A claim about time passing has to be proved by
+`scripts/smoke.mjs`, which is the only harness running in real time**, and
+that is where the guard for this sits: the tick must not move between Play
+and the loadout, however long the walk through the tabs takes.
+
 **An opaque screen stops the renderer.** The start menu is its own art, not a
 scrim over the diorama, so `Chrome.opaque` tells the frame loop the board is
 hidden and the `render()` call is skipped — measured at 0 draw calls on the

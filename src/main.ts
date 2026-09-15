@@ -339,7 +339,25 @@ function frame(now: number): void {
   if (dt > 0.1) dt = 0.1; // a tab-out is not a physics event
   perf.fps += (1 / Math.max(1e-3, dt) - perf.fps) * 0.05;
 
-  const live = running && !paused && !hold && (sim.phase === 'ready' || sim.phase === 'playing');
+  // A BOARD UNDER A SCREEN DOES NOT TICK, and `screens.current() === null` is
+  // the whole of that rule. Pressing Play opens the board and THEN pushes
+  // Tonight over it, so without this the night's first board ran for as long
+  // as the player spent reading — and `ready` is not a waiting phase: `step`
+  // spawns the waves and walks the horde in whether or not the ball has been
+  // served. Measured on 2026-09-15: thirty-five seconds in the menus and the
+  // first board opened with all six bodies already walking and none left off
+  // screen; a minute and the shield was gone and a life with it, spent on a
+  // board the player had not yet seen.
+  //
+  // This is the same rule the chrome follows a few lines down — if a screen is
+  // up, the street is scenery — and the pause sheet needs no exception,
+  // because pausing already sets `paused`.
+  //
+  // Note the shots harness could never have caught this: it holds the frame
+  // clock and steps by hand, so `live` is false there whatever is on screen.
+  // The guard for it is in `scripts/smoke.mjs`, which runs in real time.
+  const live = running && !paused && !hold && screens.current() === null
+    && (sim.phase === 'ready' || sim.phase === 'playing');
   if (live) {
     acc += dt;
     const t0 = performance.now();
