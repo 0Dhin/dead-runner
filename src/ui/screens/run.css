@@ -28,20 +28,33 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 14px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
 }
+.run__sheet-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
 .run__sheet .k-group { margin-bottom: 6px; }
+.run__sheet .k-footnote { margin: -4px 0 0; text-align: center; }
 
 /* ── W10 Overrun and W11 Dawn ──────────────────────────────────────────────
  * Both sit on the LIVE board through a scrim: the street that overran you,
- * and the morning you reached. The result scrolls, because two lists that are
- * memory are worth more than a result that fits. */
+ * and the morning you reached. The lists scroll; the foot does not — the one
+ * Filled action is pinned where a thumb is, on every ending and at every
+ * length of list. */
 
 .run--result {
+  flex-direction: column;
   align-items: stretch;
-  overflow-y: auto;
   padding: 0;
 }
+
+.run__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: none;
+}
+.run__scroll::-webkit-scrollbar { width: 0; height: 0; }
 
 /* `margin: auto` rather than `justify-content: center`: a short result sits
  * in the middle of the screen and a long one still scrolls from its top,
@@ -52,14 +65,20 @@
   gap: 4px;
   width: 100%;
   margin: auto 0;
-  padding: 32px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 32px 0 16px;
   text-align: center;
 }
 
 .run__result .k-sec { text-align: left; margin-top: 14px; }
 .run__result .k-group { text-align: left; margin: 0 var(--inset); }
-.run__result > * > .k-btn,
-.run__result > .k-btn { margin: 18px var(--inset) 0; width: auto; }
+
+.run__foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px var(--inset) calc(10px + env(safe-area-inset-bottom, 0px));
+}
 
 .run__eyebrow { color: var(--label-tertiary); }
 .run__score { margin: 2px 0 0; color: var(--label-primary); }
@@ -70,4 +89,3 @@
 .run__result--lost .run__title { color: var(--danger); }
 
 .run__stars--big { font-size: 17px; letter-spacing: 0.04em; margin-top: 2px; }
-.run__best { color: var(--label-tertiary); margin-top: 12px; }

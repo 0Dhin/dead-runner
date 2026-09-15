@@ -154,8 +154,9 @@ What building it added to the model:
   next board's opening rather than being applied on the paddle: a multi-ball
   applied at serve would launch the ball before the player had touched it.)*
 - **Overrun.** The night you lose. What you KEEP is listed before what you
-  lost, and on the daily the button reads *Practice This Seed* — the scored
-  attempt is spent, the night is not.
+  lost, and once the day's attempt is spent the button reads *Walk it again*
+  — the scored attempt is spent, the night is not. Every ending spends it: a
+  dawn, an overrun, and leaving from the pause sheet alike.
 
 ## What outlives a night
 

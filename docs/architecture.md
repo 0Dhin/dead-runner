@@ -828,6 +828,33 @@ otherwise Play fires twice.
 A screen may also hand the shell a `back` — a full-bleed layer behind the
 panel. The start menu's murk is one; W10 and W11's captures will be.
 
+**A page over a screen gets the base black; a sheet does not.** A stack keeps
+what is underneath in the DOM, and a page's scrim over another page shows
+that page's text through the gaps between its groups, which reads as a fault.
+So `announce()` puts black behind any PAGE above the bottom layer — and never
+behind a sheet, because a sheet is felt over what is beneath it and the node
+preview's whole point is the map still visible above it. A sheet carries a
+grabber, and everything below the top layer is `inert`.
+
+**A screen may name a WINDOW** (`Screen.window`): one element in its body
+that the live board shows through. The shell's ground goes opaque black and
+is masked to everything but that element's rectangle — two mask layers
+composited to exclude, with a rounded-rect SVG for the corners — measured
+off the DOM on resize and on every scroll of the body, since the element is
+in the page's flow. Tonight's hero card is the one user. It is the only
+place the shell reads a layout back rather than stating one.
+
+**How a screen arrives** is three animations and nothing else: a sheet
+rises, a page pushed over another slides in from the right, a page that
+replaces the stack fades. Transform and opacity only, off under Reduce
+Motion. There are no exit animations.
+
+**The board's chrome hides under a screen.** The paddle, balls, hit rings,
+drops (`View.chrome`) and the breach line with its lamp (`Stage.chrome`) are
+the game's UI in world space; `main.ts` turns them off whenever anything but
+the pause sheet is on the stack, so under a list the street is scenery. The
+bodies and the set stay.
+
 **An opaque screen stops the renderer.** The start menu is its own art, not a
 scrim over the diorama, so `Chrome.opaque` tells the frame loop the board is
 hidden and the `render()` call is skipped — measured at 0 draw calls on the

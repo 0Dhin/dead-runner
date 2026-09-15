@@ -63,6 +63,9 @@ export interface Stage {
   shake(amount: number): void;
   /** per-frame: breach-line pulse and shake decay */
   update(dt: number, pulse: number): void;
+  /** the breach line and its lamp: the board's chrome, off under a screen
+   *  (see `View.chrome`) */
+  chrome(on: boolean): void;
 }
 
 export function createStage(canvas: HTMLCanvasElement): Stage {
@@ -256,6 +259,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     shake(amount) {
       if (reduceMotion) return;
       shakeAmt = Math.min(0.6, shakeAmt + amount);
+    },
+    chrome(on) {
+      breach.visible = on;
+      breachGlow.visible = on;
+      lamp.visible = on;
     },
     update(dt, pulse) {
       // breach line: pulses on the windup, glows steady otherwise

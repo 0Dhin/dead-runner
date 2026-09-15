@@ -9,6 +9,10 @@
 // W13, an item's own page, is not here. It is a product page for something
 // you own, and there is exactly one ball to own; it goes in when P9 gives the
 // collection rows worth a page each.
+//
+// EVERY LINE HERE IS THE PLAYER'S. The footnotes used to say "rows", "the
+// config" and "the bug this replaced" — our notes, shipped. A player owns
+// balls and places, not rows.
 
 import { CONFIG, type SceneKind, type ZombieType } from '../../config.ts';
 import { bandsOf, cardsFor, unlockedPlaces } from '../../meta/profile.ts';
@@ -38,14 +42,20 @@ export function collection(c: Between): Screen {
   const shelves: { name: string; fill(): Node[] }[] = [
     {
       name: 'Balls',
-      fill: () => Object.entries(CONFIG.balls).map(([id, def]) => tile({
-        name: id === 'standard' ? 'Standard' : id,
-        line: `${def.damage} damage · ${def.facets > 1 ? 'faceted' : 'smooth'}`,
-        state: id === c.run.ballKind ? 'equipped' : 'owned',
-        note: id === c.run.ballKind ? 'In your loadout' : 'Owned',
-        noteTone: id === c.run.ballKind ? 'state' : undefined,
-        colour: `#${def.core.toString(16).padStart(6, '0')}`,
-      })),
+      fill: () => [
+        ...Object.entries(CONFIG.balls).map(([id, def]) => tile({
+          name: id === 'standard' ? 'Standard' : id,
+          line: `${def.facets > 1 ? 'Faceted' : 'Smooth'} · ${def.damage} damage`,
+          state: id === c.run.ballKind ? 'equipped' : 'owned',
+          note: id === c.run.ballKind ? 'In your loadout' : 'Owned',
+          noteTone: id === c.run.ballKind ? 'state' : undefined,
+          colour: `#${def.core.toString(16).padStart(6, '0')}`,
+        })),
+        // the shelf is not full, and the kit's Hidden tile is how a shelf
+        // says so: one ball beside an empty slot read as a grid that had
+        // failed to load. Named nothing, because it is nothing yet (P9).
+        tile({ name: 'Unknown', line: 'Out there in the night.', state: 'hidden' }),
+      ],
     },
     {
       name: 'Perks',
@@ -70,47 +80,65 @@ export function collection(c: Between): Screen {
   return betweenPage(c, { id: 'collection', title: 'Collection' },
     el('div', 'bt-count',
       el('div', { class: 'bt-count__n t-large-title', text: `${n.at} of ${n.of}` }),
-      el('div', { class: 'bt-count__l t-subhead', text: 'hour cards — a pip for every place, at every hour it opens at' }),
+      el('div', { class: 'bt-count__l t-subhead', text: 'hour cards. One for every place, at every hour it opens.' }),
     ),
     sectionHeader({ title: 'Shelves' }),
     segmented({ labels: shelves.map((s) => s.name), selected: 0, onPick: (i) => { shelf = i; draw(); } }),
     grid,
-    sectionHeader({ title: 'The rest of it' }),
+    sectionHeader({ title: 'More' }),
     group(
-      row({ kind: 'navigation', title: 'Places', subtitle: `${unlockedPlaces(c.profile).length} open`, onTap: () => c.shell.push(() => places(c)) }),
-      row({ kind: 'navigation', title: 'The horde', subtitle: 'What walks at you, and what it takes', onTap: () => c.shell.push(() => horde(c)) }),
-      row({ kind: 'navigation', title: 'Practice', subtitle: 'Any place, any hour. Pays nothing', onTap: () => c.shell.push(() => practice(c)) }),
+      row({ kind: 'navigation', title: 'Places', subtitle: `${unlockedPlaces(c.profile).length} of ${Object.keys(CONFIG.scenes).length + CONFIG.night.coming.length} open`, onTap: () => c.shell.push(() => places(c)) }),
+      row({ kind: 'navigation', title: 'The horde', subtitle: 'What walks at you, and what it is worth', onTap: () => c.shell.push(() => horde(c)) }),
+      row({ kind: 'navigation', title: 'Practice', subtitle: 'Any place, any hour. Pays nothing.', onTap: () => c.shell.push(() => practice(c)) }),
     ),
-    footnote('Scrap buys rows here and never power. A place is not bought — it is earned by how deep into a night you get.'),
+    footnote('Scrap buys what is on the shelves and never power. A place is earned by how deep into a night you get, never bought.'),
   );
 }
 
 // ── W18 · Places ──────────────────────────────────────────────────────────
 
 /** the row of hour-card pips a place has — W19's row of three, in miniature */
-function pips(c: Between, place: SceneKind): HTMLElement {
+function pips(c: Between, place: SceneKind | null): HTMLElement {
+  const got = place ? cardsFor(c.profile, place) : CONFIG.night.bands.map(() => false);
   return el('div', { class: 'bt-cards', 'aria-label': 'hour cards' },
-    ...cardsFor(c.profile, place).map((on) => el('i', on ? 'on' : '')));
+    ...got.map((on) => el('i', on ? 'on' : '')));
 }
+
+/** what a built place says of itself in one line. The street is the
+ *  baseline, so its line is that it has no rule */
+const RULE: Record<SceneKind, string> = {
+  street: 'The baseline. Every board is tuned against it.',
+};
 
 export function places(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
   const all = Object.keys(CONFIG.scenes) as SceneKind[];
   return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection' },
     // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
-    // would have nowhere to put the one rule
-    group(...all.map((k) => {
-      const unlocked = open.includes(k);
-      return row({
-        kind: unlocked ? 'navigation' : 'plain',
-        title: CONFIG.scenes[k].name,
-        subtitle: unlocked ? 'No rule of its own — the baseline every board is tuned against' : 'Locked',
-        detail: pips(c, k),
-        dim: !unlocked,
-        onTap: unlocked ? () => c.shell.push(() => aPlace(c, k)) : undefined,
-      });
-    })),
-    footnote('Four more places are designed and not yet built — the Car Park, the Park, the Underpass and the Rooftop. Each brings one rule of the lane and nothing else.'),
+    // would have nowhere to put the one rule. Every place is on it — the four
+    // still to come are locked rows with the feat that opens them, which is
+    // what the list is FOR: it says what there is to reach.
+    group(
+      ...all.map((k) => {
+        const unlocked = open.includes(k);
+        return row({
+          kind: unlocked ? 'navigation' : 'plain',
+          title: CONFIG.scenes[k].name,
+          subtitle: unlocked ? RULE[k] : 'Locked',
+          detail: pips(c, k),
+          dim: !unlocked,
+          onTap: unlocked ? () => c.shell.push(() => aPlace(c, k)) : undefined,
+        });
+      }),
+      ...CONFIG.night.coming.map((p) => row({
+        kind: 'plain',
+        title: p.name,
+        subtitle: p.feat,
+        detail: pips(c, null),
+        dim: true,
+      })),
+    ),
+    footnote('A place opens by how deep into a night you get, never by scrap. Each one changes one rule of the lane and nothing else.'),
   );
 }
 
@@ -121,27 +149,27 @@ export function aPlace(c: Between, place: SceneKind): Screen {
   const got = cardsFor(c.profile, place);
   return betweenPage(c, { id: 'place', title: def.name, back: 'Places' },
     el('div', 'bt-rule',
-      el('div', { class: 'bt-rule__eyebrow t-section', text: 'The one rule' }),
-      el('p', { class: 'bt-rule__line t-body', text: 'None. It is the baseline every board is tuned against, and the only place a new player sees.' }),
+      el('div', { class: 'bt-rule__eyebrow t-section', text: 'What changes here' }),
+      el('p', { class: 'bt-rule__line t-body', text: 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' }),
     ),
     sectionHeader({ title: 'Hour cards' }),
     bandList(got, 'Earned'),
     footnote('An hour card is earned by playing a place in that band. Practice does not earn one.'),
-    sectionHeader({ title: 'What stands here' }),
+    sectionHeader({ title: 'The street' }),
     group(
-      row({ kind: 'value', title: 'The lane', detail: `${CONFIG.arena.w} × ${CONFIG.arena.h}` }),
-      row({ kind: 'value', title: 'Lamps', detail: `#${def.lamp.color.toString(16).padStart(6, '0')}` }),
-      row({ kind: 'plain', title: 'The story', subtitle: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your paddle is what is left of it.' }),
+      row({ kind: 'plain', title: 'Halloway Street', subtitle: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your paddle is what is left of it.' }),
     ),
+    button({ text: 'Practice here', style: 'filled', role: 'primary', onTap: () => c.onPractice(place, bandsOf(place)[0]) }),
   );
 }
 
 // ── W14 · The horde ───────────────────────────────────────────────────────
 
+/** what each body does, as the player sees it — not how the sim decides it */
 const BEHAVIOUR: Record<ZombieType, string> = {
-  walker: 'Walks its own walk, holds in the crowd, then presses when it decides to.',
-  runner: 'Arcs in rather than marching, and flinches off a ball that nearly hits it.',
-  brute: 'Draws its hold line near the front and is heavy, so the crowd parts around it.',
+  walker: 'Slow, and in no hurry. Hangs back in the crowd, then comes on when it decides to.',
+  runner: 'Fast, and comes in on a curve. Flinches away from a ball that nearly hits it.',
+  brute: 'Heavy. Holds near the front and takes three hits; the crowd parts around it.',
 };
 
 export function horde(c: Between): Screen {
@@ -156,16 +184,16 @@ export function horde(c: Between): Screen {
         title: t[0].toUpperCase() + t.slice(1),
         subtitle: BEHAVIOUR[t],
         icon: el('span', { class: 'bt-body', style: `--tone: #${z.palette[0].toString(16).padStart(6, '0')}` }),
-        chip: chip(`${z.hp} hp`, t === 'brute' ? 'danger' : 'neutral'),
+        chip: chip(`${z.hp} ${z.hp === 1 ? 'hit' : 'hits'}`, 'neutral'),
       });
     })),
-    sectionHeader({ title: 'What they take' }),
+    sectionHeader({ title: 'Points' }),
     group(...types.map((t) => row({
       kind: 'value',
       title: t[0].toUpperCase() + t.slice(1),
-      detail: `${num(CONFIG.zombies[t].score)} pts`,
+      detail: num(CONFIG.zombies[t].score),
     }))),
-    footnote('Every body walks its own walk. There is no formation and no advance beat — anything that would make them move as one is the bug this replaced.'),
+    footnote('Every body walks its own walk. There is no formation, so no two crowds come at you the same way.'),
   );
 }
 
@@ -174,7 +202,9 @@ export function horde(c: Between): Screen {
 /** The only place a player picks a level. Unscored, and it pays nothing at
  *  all — which is what keeps the collection fillable only by real nights and
  *  the daily a fair contest. What it gives instead is the thing a skill
- *  player actually wants: the same board until it stops costing you balls. */
+ *  player actually wants: the same board until it stops costing you balls.
+ *  That it pays nothing is said ONCE, in the footnote; it was three rows of
+ *  "Nothing". */
 export function practice(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
   const all = Object.keys(CONFIG.scenes) as SceneKind[];
@@ -225,16 +255,11 @@ export function practice(c: Between): Screen {
   draw();
 
   return betweenPage(c, { id: 'practice', title: 'Practice', back: 'Collection' },
+    sectionHeader({ title: 'Place' }),
     group(...rows.values()),
     sectionHeader({ title: 'Hour' }),
     hours,
-    sectionHeader({ title: 'What it pays' }),
-    group(
-      row({ kind: 'value', title: 'Scrap', detail: 'Nothing' }),
-      row({ kind: 'value', title: 'Finds', detail: 'Nothing' }),
-      row({ kind: 'value', title: 'Hour cards', detail: 'Nothing' }),
-    ),
-    footnote('Paying nothing is the point. It keeps the collection something a real night fills.'),
-    button({ text: 'Practice this board', style: 'filled', role: 'primary', onTap: () => c.onPractice(place, band) }),
+    footnote('Practice pays nothing: no scrap, no finds, no hour cards. It never spends today’s attempt.'),
+    button({ text: 'Start practice', style: 'filled', role: 'primary', onTap: () => c.onPractice(place, band) }),
   );
 }

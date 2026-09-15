@@ -33,6 +33,10 @@ export interface View {
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
   reset(): void;
+  /** THE BOARD'S CHROME: paddle, balls, hit rings, drops. Off while a screen
+   *  covers the board, because under a list the street is scenery and the
+   *  paddle is a teal bar with nothing to do. The bodies stay. */
+  chrome(on: boolean): void;
 }
 
 export function createView(stage: Stage): View {
@@ -407,6 +411,15 @@ export function createView(stage: Stage): View {
     show(enc, l) {
       puppets.show(CONFIG.scenes[enc.scene]);
       light = l;
+    },
+    chrome(on) {
+      paddle.visible = on;
+      for (const k of BALL_KINDS) { ballMesh[k].core.visible = on; ballMesh[k].glow.visible = on; }
+      shadows.visible = on;
+      trail.visible = on;
+      rings.visible = on;
+      drops.visible = on;
+      dropRings.visible = on;
     },
     update, consume, reset,
   };

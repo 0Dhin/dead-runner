@@ -219,10 +219,23 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   The stack keeps what is underneath in the DOM on purpose, so `shell.ts`
   makes everything but the top layer inert (a button under another screen is
   still focusable and still the first thing a selector finds), and puts the
-  base black behind any layer that is not the bottom one — a scrim over the
+  base black behind any PAGE that is not the bottom layer — a scrim over the
   diorama is atmosphere, the same scrim over another page is that page's text
-  showing through the gaps. A screen declares one number; the shell decides
-  what it is stated against.
+  showing through the gaps. A SHEET never gets the black: it is felt over
+  what is beneath, and the node preview exists to show the map above it. A
+  screen declares one number; the shell decides what it is stated against.
+- **The board's chrome hides under a screen.** Paddle, ball, rings, drops and
+  the breach line are the game's UI in world space (`View.chrome`,
+  `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
+  pause sheet is the one exception. And Tonight's hero is a WINDOW
+  (`Screen.window`): the shell masks the card out of its ground and the live
+  street shows through — never a capture, never a grey card.
+- **An ending leads HOME, and copy is the player's.** The endings' primary
+  opens the loadout over Tonight and the plain button is Home; nothing drops
+  a player into a board unannounced. Nothing on screen says "row", "config",
+  "tuned" or how the game is built — the Figma's amber notes are ours, not
+  the player's. One glossary: *Score*, *Best night*, *put down*, and the
+  bands Night · The small hours · Morning.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

@@ -15,15 +15,48 @@
   justify-content: flex-end;
   pointer-events: auto;
 }
-/* a screen over another screen sits on the base rather than on what it
- * covers: see `announce()` in shell.ts for why */
+/* a page over another screen sits on the base rather than on what it
+ * covers: see `announce()` in shell.ts for why. A sheet never does. */
 .sh-layer--over { background: var(--bg-base); }
+
+/* ── how a screen arrives ──────────────────────────────────────────────
+ * A sheet rises, a pushed page slides in from the right, a replaced page
+ * fades. Transform and opacity only, and none of it under Reduce Motion. */
+@keyframes sh-fade { from { opacity: 0; } }
+@keyframes sh-rise { from { translate: 0 100%; } }
+@keyframes sh-push { from { translate: 28px 0; opacity: 0; } }
+.sh-layer--fade { animation: sh-fade 0.18s ease-out; }
+.sh-layer--rise > .sh-panel { animation: sh-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.sh-layer--rise > .sh-ground { animation: sh-fade 0.32s ease-out; }
+.sh-layer--push > .sh-panel { animation: sh-push 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sh-layer, .sh-layer > .sh-panel, .sh-layer > .sh-ground { animation: none; }
+}
 
 /* the ground behind the content: the scrim, and the tap target for a screen
  * that wants one (the title's "tap anywhere to play") */
 .sh-ground {
   position: absolute;
   inset: 0;
+}
+
+/* THE WINDOW. The ground is masked to everything BUT the window element's
+ * rectangle, so the live board shows through exactly there and nowhere
+ * else; the panel is opaque around it. `--win-*` are written by the shell
+ * off the element's own layout (`cutWindow`). Two layers composited to
+ * exclude, which is the one way CSS punches a hole. */
+.sh-ground--window {
+  background: var(--bg-base);
+  -webkit-mask-image: linear-gradient(#000, #000), var(--win-img, none);
+  mask-image: linear-gradient(#000, #000), var(--win-img, none);
+  -webkit-mask-size: 100% 100%, var(--win-w, 0px) var(--win-h, 0px);
+  mask-size: 100% 100%, var(--win-w, 0px) var(--win-h, 0px);
+  -webkit-mask-position: 0 0, var(--win-x, 0px) var(--win-y, 0px);
+  mask-position: 0 0, var(--win-x, 0px) var(--win-y, 0px);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 
 .sh-panel {
@@ -52,6 +85,14 @@
   backdrop-filter: blur(40px);
   -webkit-backdrop-filter: blur(40px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sh-grabber {
+  flex: none;
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: var(--radius-pill);
+  background: var(--label-quaternary);
 }
 
 .sh-body {

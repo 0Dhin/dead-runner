@@ -44,15 +44,15 @@ On a first launch it carries the three gestures instead of a best score, and
 after that *How to play* brings the same three back on a sheet.
 
 - **Touch (portrait):** drag anywhere to move the paddle (it follows your
-  thumb's motion, never jumps under it). Tap to launch. The ❚❚ button pauses.
-  Nothing on screen says so: the HUD carries score, board, lives and shield,
-  and nothing else.
+  thumb's motion, never jumps under it). Tap to launch. Nothing on screen
+  says so: the HUD carries score, board, lives and shield, and nothing else.
   A landscape phone gets a prompt to turn upright; nothing is blocked.
 - **Mouse:** click once to launch; the paddle then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
 - **Pause** is a tap on the **top edge** of the screen. There is no button:
   nothing up there competes with the ball, and your thumb is never at the top
-  of the screen mid-rally.
+  of the screen mid-rally. The sheet has two ways on: *Resume*, or *Leave
+  the night*, which keeps the scrap and spends the day's one scored attempt.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
 playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to

@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import { CONFIG, type EncounterDef, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { contractsAfter, recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
+import { contractsAfter, dailyOpen, recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { load, save } from './app/save.ts';
 import { Sim } from './sim/sim.ts';
@@ -160,15 +160,22 @@ const screens = createRunScreens(shell, {
   // home and the only place the tab bar exists (W2)
   onPlay() { enterDisplayNow(); newRun(true); },
   onResume() { paused = false; screens.show(null, view0()); },
+  // AN ENDING LEADS HOME. Another go opens the loadout over Tonight, so the
+  // player passes the screen that says the day's attempt is spent; it used to
+  // drop them straight into board one of a new night, unscored and unsaid.
   onRestart() {
     if (run.practice) { screens.show(null, view0()); showTab('collection'); return; }
-    newRun();
+    newRun(true);
+    openLoadout();
+  },
+  onHome() {
+    if (run.practice) { screens.show(null, view0()); showTab('collection'); return; }
+    newRun(true);
   },
   // a cleared board leads to what the node owed and then to the map. The map
   // is where the next board is chosen, so nothing here picks a road.
   onNext() { betweenBoards(); },
-  onLeave() { endNight(true); },
-  onAbandon() { endNight(false); },
+  onLeave() { endNight(); },
 }, hud.best);
 const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
@@ -224,7 +231,11 @@ function showTab(id: TabId): void {
 
 /** W3: the last thing between Tonight and the first board */
 function openLoadout(): void {
-  shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => shell.pop() }, profile));
+  shell.push(() => loadout(run, {
+    onStart: () => shell.clear(),
+    onBack: () => shell.pop(),
+    onCollection: () => { shell.pop(); showTab('collection'); },
+  }, profile));
 }
 
 /**
@@ -247,10 +258,11 @@ function startPractice(scene: SceneKind, band: number): void {
   begin();
 }
 
-/** the board that is being played and the night it sits in — the pair every
- *  screen is drawn from */
-function view0(): { sim: Sim; run: Run } {
-  return { sim, run };
+/** the board that is being played, the night it sits in, and whether today's
+ *  scored attempt is already gone — what every screen around the board is
+ *  drawn from */
+function view0(): { sim: Sim; run: Run; spent: boolean } {
+  return { sim, run, spent: !dailyOpen(profile, dayNumber()) };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -267,7 +279,7 @@ function betweenBoards(): void {
   if (run.practice) { showTab('collection'); return; }
   if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards }));
   else if (run.owed === 'find') shell.push(() => theFind(run, { onDone: betweenBoards }));
-  else shell.push(() => nightMap(run, { onWalk: walk, onLeave: () => endNight(true) }, shell));
+  else shell.push(() => nightMap(run, { onWalk: walk, onLeave: endNight }, shell));
 }
 
 /** take a road: the board on that node opens, dressed for its place and hour */
@@ -277,10 +289,12 @@ function walk(node: NightNode): void {
   openBoard();
 }
 
-/** the pause sheet's two ways out. Leaving keeps what was banked; abandoning
- *  does not — that difference is why one of them is Destructive. */
-function endNight(keepScrap: boolean): void {
-  run.leave(keepScrap);
+/** the way out of a night that is not an ending: the pause sheet's Leave and
+ *  the map's. What was banked is kept; the day's attempt is spent, and the
+ *  sheet says so. (The design's third way out, Abandon, keeps a run to come
+ *  back to; there is no resumable run yet, so there is no button.) */
+function endNight(): void {
+  run.leave(true);
   bankNight();
   paused = false;
   screenAt = -1;
@@ -317,6 +331,7 @@ const pulse = (): number => sim.threat;
 // ── loop ────────────────────────────────────────────────────────────────
 const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
 let last = performance.now();
+let chromeShown = true;
 
 function frame(now: number): void {
   let dt = (now - last) / 1000;
@@ -348,6 +363,14 @@ function frame(now: number): void {
       screenAt = -1;
     }
   }
+
+  // THE BOARD'S CHROME HIDES UNDER A SCREEN. Paddle, ball, hit rings, drops
+  // and the breach line are the game's own UI in world space; under the map,
+  // a draft or a tab the street is scenery, and a teal bar sitting under
+  // every list was the tell. The pause sheet is the one exception — a paused
+  // game shows its state.
+  const chromeOn = screens.current() === null || screens.current() === 'pause';
+  if (chromeOn !== chromeShown) { chromeShown = chromeOn; view.chrome(chromeOn); stage.chrome(chromeOn); }
 
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();

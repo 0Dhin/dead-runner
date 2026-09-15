@@ -3,18 +3,23 @@
 //
 // W7 has NO FILLED BUTTON, and that is the design settling a fight for us:
 // there is no default choice in a draft, so nothing on the screen may look
-// like one. Each card carries its own Small Tinted *Take*; Skip is Gray,
-// which is the neutral role banking scrap shares with leaving a run.
+// like one. Each card carries its own Small Tinted *Take* in its header —
+// top right, where the design draws it, not under the line with dead space
+// beside it; Skip is Gray, which is the neutral role banking scrap shares
+// with leaving a run.
 //
 // W8 is the one permanent moment in a run, so it is the one with a flourish —
 // a halo of two soft rings and nothing else. No effects: a screen that earns
 // its weight by being still is worth more here than one that animates.
+//
+// On both, the action is pinned to the FOOT. It sat under the content, which
+// put it at a different height on every screen of the night.
 
 import { CONFIG, type DropKind } from '../../config.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, segmented } from '../kit/index.ts';
+import { button, footnote, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './draft.css';
 
@@ -31,10 +36,9 @@ export function takeOne(run: Run, a: DraftActions): Screen {
     return el('div', 'dr-card',
       el('div', 'dr-card__head',
         el('h3', { class: 'dr-card__name t-headline', text: def.name }),
-        chip('Perk', 'perk'),
+        button({ text: 'Take', style: 'tinted', small: true, onTap: () => { run.keep(id); a.onDone(); } }),
       ),
       el('p', { class: 'dr-card__line t-subhead', text: def.line }),
-      button({ text: 'Take', style: 'tinted', small: true, onTap: () => { run.keep(id); a.onDone(); } }),
     );
   });
 
@@ -42,17 +46,20 @@ export function takeOne(run: Run, a: DraftActions): Screen {
     id: 'draft',
     chrome: { scrim: 0.62 },
     body: el('div', 'dr',
-      el('h1', { class: 'dr__title t-title-1', text: 'Take one' }),
-      el('p', { class: 'dr__sub t-subhead', text: 'It lasts until dawn.' }),
-      el('div', 'dr__cards', ...cards),
+      el('div', 'dr__scroll',
+        el('h1', { class: 'dr__title t-title-1', text: 'Take one' }),
+        el('p', { class: 'dr__sub t-subhead', text: 'It lasts until dawn.' }),
+        el('div', 'dr__cards', ...cards),
+        footnote('Perks vanish at dawn. Scrap does not.'),
+      ),
       // Gray, and it pays: skipping is a choice with a price on it, not a
       // way out of the screen
-      button({
+      el('div', 'dr__foot', button({
         text: `Skip · ${CONFIG.night.pay.skip} scrap`,
         style: 'gray',
         role: 'secondary',
         onTap: () => { run.bank(); a.onDone(); },
-      }),
+      })),
     ),
   };
 }
@@ -99,18 +106,20 @@ export function theFind(run: Run, a: DraftActions): Screen {
     // the flourish: two soft rings, and that is the whole of it
     back: el('div', 'dr-halo', el('i', 'dr-halo__far'), el('i', 'dr-halo__near')),
     body: el('div', 'dr dr--find',
-      el('div', { class: 'dr__eyebrow t-section', text: 'A cache' }),
-      el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
-      el('p', { class: 'dr__sub t-subhead', text: 'Banked. It outlives the night.' }),
-      el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
-      picker,
-      el('div', 'dr-drop__card', dot, line),
-      button({
+      el('div', 'dr__scroll',
+        el('div', { class: 'dr__eyebrow t-section', text: 'A cache' }),
+        el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
+        el('p', { class: 'dr__sub t-subhead', text: 'Banked. It outlives the night.' }),
+        el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
+        picker,
+        el('div', 'dr-drop__card', dot, line),
+      ),
+      el('div', 'dr__foot', button({
         text: 'Take it into the night',
         style: 'filled',
         role: 'primary',
         onTap: () => { run.bank(); run.carryDrop(chosen); a.onDone(); },
-      }),
+      })),
     ),
   };
 }

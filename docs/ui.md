@@ -134,15 +134,15 @@ All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
 
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. Two slots are empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing |
+| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. Two slots are empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said (2026-09-15) |
 | W4 | Choose a ball | a material sheet, six tiles in five states. **Not built:** there is one ball row, and a picker with one thing in it is a screen that lies |
-| W5 | The Night | **built, and reworked 2026-09-15.** The run map: sky clock as a hairline progress, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
-| W6 | Node preview | **built** as a sheet: the place and hour, the horde line, threat pips, what it pays, and the road not taken. The "capture" is the live board under the sheet |
-| W7 | Take one | **built.** Three cards, each with a Small Tinted *Take*; a Gray *Skip* banks scrap, and there is no Filled button anywhere on it |
+| W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Leave* on the left, the hour on the right), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
+| W6 | Node preview | **built** as a sheet over the map — grabber, the place and hour, the horde line, threat pips, what it pays, the road not taken, *Walk this road* and a plain *Back to the map*. The "capture" is the map, and the live board under it |
+| W7 | Take one | **built.** Three cards, each with a Small Tinted *Take* in its header; a Gray *Skip* banks scrap from the foot, and there is no Filled button anywhere on it |
 | W8 | The find | **built**: the halo (two soft rings at 6 % and 14 %, no effects), the pay-out, and the drop to carry. The permanent ITEM half waits on P6's profile to remember one and P9's rows to be one |
-| W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave (Gray) · Abandon (Destructive). **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. The three switches wait on something to switch |
-| W10 | Overrun | **built.** The loss, on the live street it happened on. Red exactly twice. What you KEEP comes before what you lost |
-| W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory |
+| W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave the night (Gray), with a footnote saying what leaving costs. **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. The design's Abandon keeps a run to come back to and there is no resumable run yet, so it is not there; the three switches wait on something to switch |
+| W10 | Overrun | **built.** The loss, on the live street it happened on. Red exactly twice. What you KEEP comes before what you lost. The foot is pinned: *Walk it again* (the attempt is spent, so it is practice) over a plain *Home*, and both lead through Tonight |
+| W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory, and the same pinned foot as W10 |
 
 ### Between nights — these four carry the tab bar
 
@@ -150,16 +150,16 @@ Built in P7 (2026-09-15) except the two noted.
 
 | | Screen | Its state |
 |---|---|---|
-| W2 | Tonight | **built.** Home as a Today page: the date in tracked caps, one hero card on the live board, two grouped lists — the daily, and what is banked |
+| W2 | Tonight | **built, reworked 2026-09-15.** Home as a Today page: scrap in the nav bar, one hero card that is a WINDOW onto the live board with the date in tracked caps and a Small Filled *Play* on it, the daily as one row, and *Next* — the contract nearest to paying |
 | W12 | Collection | **built** as a hub. The collector's number is HOUR CARDS rather than things owned, because it is the one that moves: "1 of 1" teaches nothing. Two shelves today (Balls, Perks) and rows to Places, The horde and Practice |
 | W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it. **Not built:** it is a page for a thing you own, and there is one ball to own (P9) |
 | W14 | The horde | **built.** The bestiary as one grouped list, off the collection; hidden variants are tertiary text with a hint, never a dashed box |
-| W15 | Contracts | **built.** Reminders-style: a check circle, the task, the pay in the tint, a progress line. Progress is derived off the profile's counters |
+| W15 | Contracts | **built.** Reminders-style, as ONE grouped list: a check circle, the task, the pay in the tint as *+60*, a progress line. Progress is derived off the profile's counters |
 | W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you. **Not built:** a rank needs a FIELD to rank against, and this game has no server. Your own daily score is on W2 |
-| W17 | Stats | **built.** Four tiles, one chart that teaches (overruns by hour band, exactly one bar tinted), two lists |
-| W18 | Collection — Places | **built.** A list, not a grid: name, the one rule, hour-card pips, and while locked the feat that opens it |
+| W17 | Stats | **built.** Four tiles (label above the number, one fact under it), one chart that teaches (overruns by hour band, exactly one bar tinted — and a sentence rather than empty axes until there is one), one list |
+| W18 | Collection — Places | **built.** A list, not a grid: name, the one rule, hour-card pips, and while locked the feat that opens it. All five places are on it — the four still to come are `CONFIG.night.coming`, locked rows whose feat P8 has to honour |
 | W19 | A place | **built** for Halloway Street: the one rule stated plainly, the hour cards as a row of three, and what stands there |
-| W20 | Practice | **built.** The only place a player picks a level. Unscored, pays nothing — and the rule lives in `recordNight`, not in whoever starts one |
+| W20 | Practice | **built.** The only place a player picks a level. Unscored, pays nothing — said once, in the footnote — and the rule lives in `recordNight`, not in whoever starts one |
 
 ## The eye field — the one piece of real art in the shell
 
@@ -295,6 +295,69 @@ rule rather than a tweak:
   the work where it is needed, so the diorama stays present at the clock and
   the foot without reading through the route.
 
+## What a review against the frames taught (2026-09-15)
+
+Every built screen was put beside its Figma frame and read as a player would.
+The kit held; what had drifted was the flow between screens, the copy, and a
+handful of the design's best ideas that the build had quietly dropped. Each
+is a rule now.
+
+- **A screen never repeats the one before it.** Tonight and the loadout were
+  both titled Tonight, both said the route line, both carried the banked list
+  and both ended in *Into the night* — the app stuttering. The loadout is
+  titled Loadout, backs to Tonight, and says only what Tonight did not.
+- **An ending leads HOME.** *Play again* used to drop the player into board
+  one of a new night with no Tonight, no loadout, and no sign that the day's
+  attempt was now spent. The primary opens the loadout over Tonight and the
+  plain button under it is Home; the primary reads *Walk it again* once the
+  attempt is spent, because that is what it is.
+- **A destructive button must buy something.** Leave and Abandon both ended
+  the night and both spent the daily; the only difference was that Abandon
+  threw your scrap away. It is gone until there is a resumable run for Leave
+  to keep, which is what the design's pair actually means.
+- **A sheet is felt over what is beneath; a page is not.** The shell put base
+  black behind every layer above the bottom one, which hid the map under its
+  own node preview — the one thing that sheet is for. A PAGE over a screen
+  still gets the black (its scrim would show the screen's text through the
+  gaps between groups); a sheet never does. Sheets carry a grabber.
+- **The hero card is a WINDOW.** App Store Today puts the capture inside the
+  card. The board is the capture, so the shell masks the card's rectangle out
+  of the ground and the live street shows through it, with a gradient inside
+  the card that puts the text on the road (`Screen.window`). The page is
+  black around it, which is the design.
+- **Scrap rides the nav bar** on every between-night page, in the bar above
+  the large title that was otherwise empty. It was a row on one tab.
+- **The home page pulls.** A *Next* section carries the contract nearest to
+  paying — derived, so it costs nothing — where a Banked list of four zeros
+  had been.
+- **The primary is PINNED.** It sat under the content and so at a different
+  height on every screen of the night. Every overlay's action is at the foot
+  now, and the map's *Leave* is the nav bar's leading slot rather than a Gray
+  bar at the bottom.
+- **The board's chrome hides under a screen.** Paddle, ball, hit rings, drops
+  and the breach line are the game's UI in world space; under a list the
+  street is scenery, and a teal bar sitting under every screen of the night
+  was the tell. The pause sheet is the one exception — a paused game shows
+  its state (`View.chrome`, `Stage.chrome`).
+- **A card's action is in its header.** The draft's *Take* sat under the
+  line with half the card empty beside it; the frame draws it top right. And
+  the *Perk* chip on all three cards said nothing, so it is gone.
+- **An empty state is a sentence, not an empty box.** The overruns chart was
+  a tall card of nothing on day one; the collection was one tile beside a
+  hole. The chart is its footnote until there is a bar, and the kit's Hidden
+  tile stands beside Standard.
+- **A row answers the finger, and a screen arrives.** Rows had no pressed
+  state and nothing moved: a sheet rises, a pushed page slides in, a replaced
+  page fades, and a button row lifts a step under the thumb — all transform
+  and opacity, none of it under Reduce Motion.
+- **Copy is the player's.** "Rows", "the config", "tuned against", "the bug
+  this replaced", "designed and not yet built", a lamp's hex colour and the
+  lane's dimensions were all on screen. The frames' amber notes are for us;
+  nothing a player reads may say how the game is built.
+- **One glossary.** Score is *Score* in a labelled row and *pts* only in a
+  free line; the best is *Best night*; kills are *put down*; the bands are
+  Night, The small hours and Morning — 22:00 to 02:00 was called Dusk.
+
 ## Bigger screens: a centred column, and an uncapped board
 
 Mobile is the target and every screen in this kit is measured at 393. On a
@@ -331,6 +394,13 @@ differently.
 - **W9's three switches.** The design names three and we have nothing to
   switch: audio is the first of them and there is none. Two dead toggles
   beside a live one is worse than three that are not there yet.
+- **W9's Abandon, and W2's Continue row.** Both want a run that survives
+  leaving it — the design's Leave keeps the run to come back to from Tonight,
+  and Abandon is what ends it. Until a run can be written to the profile
+  mid-night there is one way out, and it is called Leave.
+- **The four coming places** are locked rows on W18 with the feat that opens
+  each (`CONFIG.night.coming`). That is a promise P8 has to keep: a player
+  who reaches 01:00 is owed the Park.
 - **W16 needs a field.** "Your rank as one big number, the field as a
   histogram" is the one screen in v3 that cannot be built from local state —
   it wants everybody else's score for the same seeded night, which means a

@@ -9,6 +9,11 @@
 // first row ships teaches nothing; a locked one says there will be a choice
 // here and what it will be about.
 //
+// It is titled LOADOUT and backs to TONIGHT, and it carries nothing Tonight
+// already said. It was titled Tonight, repeated the route line and the banked
+// list, and ended in the same button — two screens in a row that looked the
+// same and asked the same thing, which reads as the app stuttering.
+//
 // The collection that fills them is P6 (which remembers what you own) and P9
 // (which has the rows to own). W4, the ball sheet, is what the Ball row opens
 // when there is more than one ball.
@@ -26,6 +31,8 @@ export interface LoadoutActions {
   /** into the night: the first board opens */
   onStart(): void;
   onBack(): void;
+  /** the scrap in the nav bar goes where scrap is spent */
+  onCollection(): void;
 }
 
 /** The route as a card: where tonight goes, how many forks are in it, and
@@ -49,11 +56,10 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
   return {
     id: 'loadout',
     chrome: {
-      nav: { title: 'Tonight', kind: 'large', back: { text: 'Menu', onTap: a.onBack } },
+      nav: { title: 'Loadout', kind: 'large', back: { text: 'Tonight', onTap: a.onBack }, action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } },
       scrim: 0.72,
     },
     body: el('div', 'ld',
-      routeCard(run),
       sectionHeader({ title: 'What you take in' }),
       group(
         // the one slot with something in it
@@ -84,12 +90,8 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
         }),
       ),
       footnote('Perks vanish at dawn. Scrap does not.'),
-      sectionHeader({ title: 'Banked' }),
-      group(
-        row({ kind: 'value', title: 'Scrap', detail: num(profile.scrap), detailTone: 'tint' }),
-        row({ kind: 'value', title: 'Nights walked', detail: num(profile.stats.nights) }),
-        row({ kind: 'value', title: 'Best', detail: num(profile.stats.best) }),
-      ),
+      sectionHeader({ title: 'Tonight' }),
+      routeCard(run),
       button({ text: 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

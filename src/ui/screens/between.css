@@ -17,19 +17,42 @@
 
 /* ── W2's hero: the night on the capture of itself ─────────────────────── */
 
+/* A WINDOW. The card has no fill of its own: the shell cuts its rectangle
+ * out of the page and the live board is what shows through (`Screen.window`
+ * in shell.ts). The scrim inside it is a gradient so the text sits on the
+ * road at the foot and the street stays a street at the top. */
 .bt-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 300px;
+  margin: 0 var(--inset) 10px;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.bt-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-base) 8%, transparent) 0%,
+    color-mix(in srgb, var(--bg-base) 30%, transparent) 40%,
+    color-mix(in srgb, var(--bg-base) 84%, transparent) 100%
+  );
+}
+.bt-hero__text {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 0 var(--inset) 10px;
   padding: 18px var(--inset) var(--inset);
-  border-radius: var(--radius-card);
-  background: var(--bg-card);
 }
-
 .bt-hero__eyebrow { color: var(--tint); }
 .bt-hero__name { margin: 0; color: var(--label-primary); }
-.bt-hero__line { margin: 0 0 12px; color: var(--label-secondary); }
+.bt-hero__line { margin: 0 0 10px; color: var(--label-secondary); }
+.bt-hero__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bt-hero__fact { color: var(--label-secondary); }
 
 /* ── W12's collector number ────────────────────────────────────────────── */
 
@@ -76,17 +99,20 @@
 
 /* ── W15's Reminders-style tasks ───────────────────────────────────────── */
 
-.bt-tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 var(--inset);
-}
-
+/* one row of a grouped list, not a card each: Reminders is one list. The
+ * separator is inset to the text column like a row's */
 .bt-task {
-  padding: 14px var(--inset);
-  border-radius: var(--radius-card);
-  background: var(--bg-card);
+  position: relative;
+  padding: 12px var(--inset) 14px;
+}
+.bt-task + .bt-task::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--inset) * 2 + 22px);
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
 }
 
 .bt-task__head { display: flex; align-items: center; gap: 12px; }
@@ -109,15 +135,21 @@
   box-shadow: none;
 }
 
+.bt-task__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0 calc(22px + 12px);
+}
 .bt-task__bar {
-  margin-top: 12px;
+  flex: 1;
   height: 3px;
   border-radius: 2px;
   background: var(--bg-card2);
   overflow: hidden;
 }
 .bt-task__bar i { display: block; height: 100%; background: var(--tint); }
-.bt-task__at { margin-top: 6px; color: var(--label-tertiary); }
+.bt-task__at { flex: none; color: var(--label-tertiary); }
 
 /* ── W17's four tiles and its one chart ────────────────────────────────── */
 
@@ -133,8 +165,10 @@
   border-radius: var(--radius-card);
   background: var(--bg-card);
 }
-.bt-stat__n { margin: 0; color: var(--label-primary); }
+.bt-stat { display: flex; flex-direction: column; gap: 2px; }
 .bt-stat__l { color: var(--label-secondary); }
+.bt-stat__n { margin: 0; color: var(--label-primary); }
+.bt-stat__s { color: var(--label-tertiary); }
 
 .bt-chart {
   margin: 0 var(--inset);

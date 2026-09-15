@@ -58,7 +58,9 @@ export function startScreen(o: StartOpts): Screen {
   // design makes: S1 for returning players, S2 for the first launch
   const first = o.best <= 0;
   const place = CONFIG.scenes[o.sim.encounter.scene].name;
-  const when = first ? `${hhmm(o.sim.encounter.hour)} until morning` : hhmm(o.sim.encounter.hour);
+  // the hour the first board opens at, and where it runs to. It read
+  // "23:36 until morning" for a while, which is a countdown to nothing
+  const when = `${hhmm(o.sim.encounter.hour)} to dawn`;
 
   return {
     id: 'title',

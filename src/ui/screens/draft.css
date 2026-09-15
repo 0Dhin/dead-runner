@@ -3,18 +3,38 @@
 
 .dr {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px var(--inset) var(--inset);
-  min-height: 100%;
+  min-height: 0;
+}
+
+/* the content sits in the middle of what the foot leaves, and scrolls if a
+ * phone is too short for it; the foot never moves */
+.dr__scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
+  gap: 10px;
+  padding: 18px var(--inset) 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.dr__scroll::-webkit-scrollbar { width: 0; height: 0; }
+.dr__scroll > * { flex: none; }
+
+.dr__foot {
+  flex: none;
+  padding: 8px var(--inset) calc(10px + env(safe-area-inset-bottom, 0px));
 }
 
 .dr__title { margin: 0; color: var(--label-primary); text-align: center; }
 .dr__sub { margin: 0 0 6px; color: var(--label-secondary); text-align: center; }
 .dr__eyebrow { color: var(--tint); text-align: center; }
+.dr .k-footnote { margin: 0; text-align: center; }
 
-.dr__cards { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 8px; }
+.dr__cards { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 4px; }
 
 /* a card is a group by another name: `bg/card`, radius 12, and no border —
  * v3 has no outlined cards anywhere */
@@ -22,20 +42,20 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px var(--inset);
+  padding: 12px var(--inset) 14px;
   border-radius: var(--radius-card);
   background: var(--bg-card);
 }
 
-.dr-card__head { display: flex; align-items: center; gap: 8px; }
-.dr-card__name { margin: 0; flex: 1; color: var(--label-primary); }
+/* the card's own action lives in its header, top right: Small Tinted, never
+ * Filled, and never under the line where it left half the card empty */
+.dr-card__head { display: flex; align-items: center; gap: 12px; }
+.dr-card__name { margin: 0; flex: 1; min-width: 0; color: var(--label-primary); }
 .dr-card__line { margin: 0; color: var(--label-secondary); }
-/* the card's own action: Small Tinted, aligned to the end, never Filled */
-.dr-card .k-btn { align-self: flex-start; }
 
 /* ── W8 ────────────────────────────────────────────────────────────────── */
 
-.dr--find { gap: 8px; }
+.dr--find .dr__scroll { gap: 8px; }
 .dr__pick { color: var(--label-tertiary); text-align: center; padding-top: 12px; }
 
 /* what the picked drop is, under the picker: its own colour as a dot, and

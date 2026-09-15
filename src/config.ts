@@ -404,6 +404,15 @@ export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nes
 /** What clearing a node hands the run. The table, not a code path. */
 export type Pay = 'none' | 'perk' | 'find' | 'shield';
 
+/** a place designed and not yet built: what the collection shows locked */
+export interface ComingPlace {
+  name: string;
+  /** its one rule of the lane, in a line */
+  rule: string;
+  /** the feat that opens it, as the player reads it */
+  feat: string;
+}
+
 export interface NodeDef {
   /** shown on the map and in the node preview */
   label: string;
@@ -1204,10 +1213,21 @@ export const CONFIG = {
      *  as a row of three pips. A band a place cannot open at is shown and
      *  DISABLED, never hidden (docs/night.md). */
     bands: [
-      { name: 'Dusk', from: 0, to: 4 },
+      { name: 'Night', from: 0, to: 4 },
       { name: 'The small hours', from: 4, to: 7 },
-      { name: 'Toward morning', from: 7, to: 10 },
+      { name: 'Morning', from: 7, to: 10 },
     ],
+    /** THE PLACES STILL TO COME — the launch set in docs/night.md, as rows
+     *  the collection shows locked with the feat that opens each, so the
+     *  screen teaches what there is to reach for before P8 builds it. When a
+     *  place is built it becomes a `scenes` row with an `unlocks` row, and
+     *  its line here goes. Nothing here is ever routed to. */
+    coming: [
+      { name: 'The Park', rule: 'No barricade on the left. The ball can be lost wide.', feat: 'Reach 01:00 to unlock' },
+      { name: 'The Car Park', rule: 'Two pillars stand in the lane, so a safe return is no longer a straight one.', feat: 'Reach 03:00 to unlock' },
+      { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', feat: 'Clear a Nest to unlock' },
+      { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', feat: 'Survive to morning to unlock' },
+    ] as ComingPlace[],
     /** THE ECONOMY, in the four places scrap comes from. Perks vanish at
      *  dawn; scrap does not — that sentence is the whole of it. */
     pay: {
@@ -1321,6 +1341,22 @@ export const CONFIG = {
           { share: 0.25, mix: { walker: 1 }, at: 0.5, gap: 0.9, from: 0.7, to: 0.98 },
           { share: 0.3, mix: { runner: 0.7, walker: 0.3 }, at: 9, gap: 0.8, from: 0.05, to: 0.95 },
           { share: 0.2, mix: { walker: 1 }, at: 18, gap: 1.0, from: 0.3, to: 0.7 },
+        ],
+      },
+      {
+        // the Brutes board BEFORE the night can afford an opener: one heavy
+        // up front and a thin crowd behind it. Without this row a Brutes node
+        // at the first fork bought walkers and runners — the map said Brutes
+        // and the preview said "12 walkers · 5 runners" — because nothing
+        // with a brute in it was allowed under threat 4. Capped at 4.2 so the
+        // calibration at 4.5 (`test/board.test.ts`) sees the same pool it did.
+        name: 'heavy',
+        minThreat: 2.4,
+        maxThreat: 4.2,
+        pushes: [
+          { share: 0.3, mix: { brute: 1 }, at: 0.5, gap: 2.0, from: 0.3, to: 0.7 },
+          { share: 0.45, mix: { walker: 1 }, at: 4, gap: 1.0, from: 0.1, to: 0.9 },
+          { share: 0.25, mix: { walker: 1 }, at: 13, gap: 1.1, from: 0.15, to: 0.85 },
         ],
       },
       {

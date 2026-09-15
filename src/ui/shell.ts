@@ -35,6 +35,11 @@ export interface Screen {
   /** full-bleed behind the panel: the start menu's murk, and later the
    *  captures W10 and W11 put their results on top of */
   back?: Node;
+  /** A WINDOW ONTO THE BOARD. The page goes opaque and this one element,
+   *  wherever it lands in the body, shows the live street through it —
+   *  App Store Today's hero card, drawn on the game rather than a capture.
+   *  The shell measures it and cuts the hole; the screen only names it. */
+  window?: HTMLElement;
   /** a tap on the ground behind the content, for a screen that wants one */
   onGround?(): void;
   /** anything the screen has to let go of when it leaves */
@@ -56,23 +61,73 @@ export interface Shell {
   covered(): boolean;
 }
 
+/** the window's rounded corners, which the mask has to draw itself: a CSS
+ *  mask layer is a gradient or an image, and only an image has corners */
+const WINDOW_RADIUS = 12;
+
+/**
+ * Cut the window out of the ground. Two mask layers composited to EXCLUDE:
+ * the whole ground, minus a rounded rectangle where the window element sits.
+ * Measured off the DOM, because the window is in the page's flow and scrolls
+ * with it — the one place the shell reads a layout back rather than stating
+ * one, and it is re-read on resize and on every scroll of the body.
+ */
+function cutWindow(layer: HTMLElement, ground: HTMLElement, body: HTMLElement, win: HTMLElement): () => void {
+  let w = -1;
+  let h = -1;
+  const measure = (): void => {
+    const r = win.getBoundingClientRect();
+    const l = layer.getBoundingClientRect();
+    ground.style.setProperty('--win-x', `${(r.left - l.left).toFixed(1)}px`);
+    ground.style.setProperty('--win-y', `${(r.top - l.top).toFixed(1)}px`);
+    if (r.width !== w || r.height !== h) {
+      w = r.width;
+      h = r.height;
+      ground.style.setProperty('--win-w', `${w.toFixed(1)}px`);
+      ground.style.setProperty('--win-h', `${h.toFixed(1)}px`);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${WINDOW_RADIUS}" fill="#000"/></svg>`;
+      ground.style.setProperty('--win-img', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+    }
+  };
+  const ro = new ResizeObserver(measure);
+  ro.observe(win);
+  ro.observe(layer);
+  body.addEventListener('scroll', measure, { passive: true });
+  measure();
+  return () => {
+    ro.disconnect();
+    body.removeEventListener('scroll', measure);
+  };
+}
+
 export function createShell(host: HTMLElement = document.body): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
-  const stack: { screen: Screen; layer: HTMLElement }[] = [];
+  const stack: { screen: Screen; layer: HTMLElement; dispose?: () => void }[] = [];
 
-  function draw(screen: Screen): HTMLElement {
+  function draw(screen: Screen, over: boolean): { layer: HTMLElement; dispose?: () => void } {
     const c = screen.chrome ?? {};
+    const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
+      // a sheet carries a grabber: it is the one piece of chrome that says
+      // "this sits over something, and it goes away"
+      c.sheet ? el('div', { class: 'sh-grabber', 'aria-hidden': true }) : null,
       c.nav ? navBar(c.nav) : null,
-      el('div', 'sh-body', screen.body),
+      body,
       c.tabs ? tabBar(c.tabs.active, c.tabs.onPick) : null,
     );
+    // a page with a window is black everywhere the window is not, and the
+    // BLACK IS THE GROUND'S: the panel stays clear, or it would cover the hole
+    // it is asking for. The screen's scrim means nothing on such a page.
     const ground = el('div', {
-      class: 'sh-ground',
-      style: c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
+      class: `sh-ground${screen.window ? ' sh-ground--window' : ''}`,
+      style: screen.window ? '' : c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
-    const layer = el('div', { class: 'sh-layer', 'data-screen': screen.id }, ground, screen.back ?? null, panel);
+    // HOW IT ARRIVES. A sheet rises; a page pushed over another slides in
+    // from the right; a page that replaces the whole stack fades. Apple's
+    // feel is mostly motion, and the three are all the shell has.
+    const enter = c.sheet ? 'sh-layer--rise' : over ? 'sh-layer--push' : 'sh-layer--fade';
+    const layer = el('div', { class: `sh-layer ${enter}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
     // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
     // page panel covers the scrim entirely, so a handler on it never fires.
     // A control handles its own tap; everything else is the ground.
@@ -82,7 +137,8 @@ export function createShell(host: HTMLElement = document.body): Shell {
         screen.onGround!();
       });
     }
-    return layer;
+    const dispose = screen.window ? cutWindow(layer, ground, body, screen.window) : undefined;
+    return { layer, dispose };
   }
 
   /**
@@ -107,25 +163,27 @@ export function createShell(host: HTMLElement = document.body): Shell {
     stack.forEach((s, i) => {
       s.layer.inert = i < stack.length - 1;
       // A screen's scrim is stated against THE BOARD — the game is never gone.
-      // Over another screen the same scrim shows that screen's text through
-      // the gaps between its groups, which reads as a rendering fault rather
-      // than as depth. So anything but the bottom layer gets the base black
-      // behind it, and the scrim composites over that instead.
-      s.layer.classList.toggle('sh-layer--over', i > 0);
+      // A PAGE over another screen would show that screen's text through the
+      // gaps between its groups, which reads as a rendering fault rather than
+      // as depth, so a page above the bottom gets the base black behind it. A
+      // SHEET is the opposite case: it is felt over what is beneath, and the
+      // node preview's whole point is the map still visible above it.
+      s.layer.classList.toggle('sh-layer--over', i > 0 && !s.screen.chrome?.sheet);
     });
   }
 
   function mount(make: ScreenFactory): void {
     const screen = make();
-    const layer = draw(screen);
+    const { layer, dispose } = draw(screen, stack.length > 0);
     root.append(layer);
-    stack.push({ screen, layer });
+    stack.push({ screen, layer, dispose });
     announce();
   }
 
   function unmount(): void {
     const top = stack.pop();
     if (!top) return;
+    top.dispose?.();
     top.screen.release?.();
     top.layer.remove();
     announce();

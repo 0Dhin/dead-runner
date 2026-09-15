@@ -97,9 +97,10 @@ function hordeLine(node: NightNode, seed: number): string {
   const counts = { walker: 0, runner: 0, brute: 0 };
   for (const w of boardFor(seed, node).waves) counts[w.type] += w.count;
   const parts: string[] = [];
-  if (counts.walker) parts.push(`${counts.walker} walkers`);
-  if (counts.runner) parts.push(`${counts.runner} runners`);
-  if (counts.brute) parts.push(`${counts.brute} brutes`);
+  const say = (n: number, one: string): void => { if (n) parts.push(`${n} ${one}${n === 1 ? '' : 's'}`); };
+  say(counts.walker, 'walker');
+  say(counts.runner, 'runner');
+  say(counts.brute, 'brute');
   return parts.join(' · ');
 }
 
@@ -111,6 +112,7 @@ function hordeLine(node: NightNode, seed: number): string {
 function clock(run: Run): HTMLElement {
   const { from, span } = CONFIG.night;
   const u = (run.node.hour - from + 24) % 24 / span;
+  const left = run.length - 1 - run.depth;
   return el('div', 'ng-clock',
     el('div', 'ng-clock__line',
       el('div', { class: 'ng-clock__done', style: `width: ${(u * 100).toFixed(1)}%` }),
@@ -118,7 +120,10 @@ function clock(run: Run): HTMLElement {
     ),
     el('div', 'ng-clock__ends',
       el('span', { class: 't-caption', text: hhmm(from) }),
-      el('span', { class: 't-caption ng-clock__at', text: hhmm(run.node.hour) }),
+      // how far there is to go, in the unit the map is drawn in. The hour
+      // itself is in the nav bar; written here as well it sat beside the
+      // left end reading "22:00 · 22:00" on every night's first screen
+      el('span', { class: 't-caption ng-clock__at', text: left > 0 ? `Dawn in ${left} ${left === 1 ? 'board' : 'boards'}` : 'Dawn' }),
       el('span', { class: 't-caption', text: `${hhmm((from + span) % 24)} dawn` }),
     ),
   );
@@ -270,18 +275,21 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     // corpses and the lamps straight through the middle of the route, so the
     // ground is light and the gradient behind does the work where the nodes
     // are (`ng-veil`).
-    chrome: { scrim: 0.34 },
+    //
+    // The way OUT is the nav bar's leading slot, where Apple puts it, and the
+    // hour rides the trailing one. It was a Gray button at the foot — the one
+    // action you least want pressed, given the most reachable place on the
+    // screen. The map has no Filled button at all: its action is a road.
+    chrome: {
+      nav: { kind: 'inline', title: 'The Night', back: { text: 'Leave', onTap: a.onLeave }, detail: hhmm(run.node.hour) },
+      scrim: 0.34,
+    },
     back: el('div', 'ng-veil'),
     body: el('div', 'ng',
       clock(run),
       el('div', 'ng-stage', field),
       el('div', 'ng-foot',
         el('div', { class: 'ng-hint t-footnote', text: run.node.roads.length > 1 ? 'Two roads. Tap one to see what is down it.' : 'Tap the road ahead.' }),
-        // Gray and SMALL. Leaving shares the neutral role with banking scrap
-        // and skipping a draft, and it was a full-width bar at the foot of the
-        // screen — a lot of weight for the one action you least want pressed.
-        // The map has no Filled button at all: its action is a road.
-        button({ text: 'Leave the night', style: 'gray', small: true, role: 'secondary', onTap: a.onLeave }),
       ),
     ),
   };
@@ -333,7 +341,10 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
       ),
       other ? el('div', { class: 'ng-pre__other t-section', text: 'The road not taken' }) : null,
       other,
-      button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),
+      el('div', 'ng-pre__foot',
+        button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),
+        button({ text: 'Back to the map', style: 'plain', role: 'secondary', onTap: () => shell.pop() }),
+      ),
     ),
   };
 }

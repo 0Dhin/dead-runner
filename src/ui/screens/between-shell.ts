@@ -15,7 +15,7 @@ import type { Profile } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { SceneKind } from '../../config.ts';
 import { el } from '../el.ts';
-import { bandRange } from '../format.ts';
+import { bandRange, num } from '../format.ts';
 import { group, row } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import type { TabId } from '../kit/index.ts';
@@ -57,7 +57,16 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
   return {
     id: o.id,
     chrome: {
-      nav: { title: o.title, kind: 'large', ...(o.back ? { back: { text: o.back, onTap: () => c.shell.pop() } } : {}) },
+      nav: {
+        title: o.title,
+        kind: 'large',
+        ...(o.back ? { back: { text: o.back, onTap: () => c.shell.pop() } } : {}),
+        // SCRAP RIDES THE NAV BAR on every tab, in the bar above the large
+        // title that would otherwise be empty. It is the one number a player
+        // carries between screens, and it was a row on one of the four.
+        // Tapping it goes where scrap is spent.
+        action: { text: `${num(c.profile.scrap)} scrap`, onTap: () => c.onTab('collection') },
+      },
       ...(o.back ? {} : { tabs: { active: o.id as TabId, onPick: c.onTab } }),
       scrim: 0.82,
     },

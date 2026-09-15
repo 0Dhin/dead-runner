@@ -91,6 +91,10 @@
   background: var(--separator);
 }
 .k-row--dim { opacity: 0.7; }
+/* A ROW ANSWERS THE FINGER. iOS lifts a pressed row a step; a row that does
+ * nothing under the thumb is the first tell that this is a web page. Only a
+ * row that IS a button — a `div` row has nothing to answer for. */
+button.k-row:active { background: var(--bg-card2); }
 .k-row__icon { display: flex; width: 28px; justify-content: center; color: var(--tint); }
 .k-row__text { flex: 1; min-width: 0; }
 .k-row__title { color: var(--label-primary); }
@@ -191,6 +195,8 @@
 .k-nav__side--end { justify-content: flex-end; }
 .k-nav__title { color: var(--label-primary); }
 .k-nav__back, .k-nav__action { display: flex; align-items: center; gap: 4px; color: var(--tint); }
+.k-nav__back:active, .k-nav__action:active, .k-sec__action:active { opacity: 0.5; }
+.k-nav__detail { color: var(--label-secondary); }
 .k-nav__chevron {
   width: 8px;
   height: 8px;
@@ -207,6 +213,7 @@
   width: 172px;
   text-align: left;
 }
+button.k-tile:active { opacity: 0.72; }
 .k-tile__art {
   position: relative;
   display: flex;
