@@ -26,12 +26,16 @@ export interface Hud {
 
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
 const DROP_LABEL: Record<DropKind, string> = { multi: 'MULTI-BALL', pierce: 'PIERCE', blast: 'BLAST ARMED' };
-const BEST_KEY = 'zb.best';
 
 // THERE IS NO PAUSE BUTTON. The design took it off the HUD and made the top
 // edge the gesture (`CONFIG.input.topEdge`), so nothing up here competes with
 // the ball — which is also why this file no longer takes an `onPause`.
-export function createHud(): Hud {
+//
+// The best score comes IN and never goes out: the profile owns it and is
+// written when a night ends (`meta/profile.ts`). The HUD keeping its own
+// localStorage key was one number saved in two places, which is the shape of
+// bug where a player's best quietly disagrees with their stats screen.
+export function createHud(best0 = 0): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
   const bestEl = el('div', { class: 'hud__sub', text: 'best 0' });
   const enc = el('div', 'hud__enc');
@@ -61,8 +65,7 @@ export function createHud(): Hud {
     toast,
   );
 
-  let best = 0;
-  try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* private mode */ }
+  let best = best0;
 
   const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, maxShield: -1, pierce: -1, blast: -1 };
   let toastUntil = 0;
@@ -78,10 +81,9 @@ export function createHud(): Hud {
   function update(sim: Sim, dtMs: number): void {
     now += dtMs;
     if (sim.score !== last.score) { last.score = sim.score; score.textContent = String(sim.score); }
-    if (sim.score > best) {
-      best = sim.score;
-      try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* fine */ }
-    }
+    // the running best, so the number on screen is never behind the score
+    // beside it. What is KEPT is the profile's business, at the night's end
+    if (sim.score > best) best = sim.score;
     if (best !== last.best) { last.best = best; bestEl.textContent = `best ${best}`; }
     if (board !== last.enc) { last.enc = board; enc.textContent = board; }
     // the ones still walking in count: a board is not nearly done because the

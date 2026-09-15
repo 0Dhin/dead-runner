@@ -205,9 +205,29 @@ async function main() {
     );
     await page.evaluate(() => __zb.hold(false));
 
+    // the frame rate is measured while a board is still live — after the
+    // reloads below there is only a title screen, which draws nothing
     const perf = await page.evaluate(() => __zb.perf());
     check(perf.fps > 50, 'frame rate on this machine', JSON.stringify(perf));
-    check(errors.length === 0 && !s.err, 'no page errors', errors.join(' | '));
+    check(errors.length === 0 && !s.err, 'no page errors while a night was played', errors.join(' | '));
+
+    // ── the profile outlives the tab (plan §8 P6) ──────────────────────
+    const banked = s.banked;
+    const nights = s.nights;
+    check(banked > 0 && nights === 1, 'the night is folded into the profile', `scrap=${banked} nights=${nights} best=${s.best}`);
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.banked === banked && s.nights === nights && s.best > 0, 'and it is still there after a reload', `scrap=${s.banked} nights=${s.nights} best=${s.best}`);
+
+    // a corrupt save must not brick the app — the one thing P6 exists for
+    await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 10_000 });
+    s = await state();
+    check(s.screen === 'title' && s.banked === 0, 'a corrupt save boots to a fresh profile, not an error', `screen=${s.screen} scrap=${s.banked} err=${s.err}`);
+
+    check(errors.length === 0 && !s.err, 'no page errors, corrupt save included', errors.join(' | '));
     await ctx.close();
   } finally {
     await browser.close();

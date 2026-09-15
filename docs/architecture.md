@@ -38,7 +38,8 @@ src/render/
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
-  hud.ts                 the in-play HUD and its toasts — no screens
+  hud.ts                 the in-play HUD and its toasts — no screens, no pause button
+  save.ts                localStorage, and the only part of the save that touches one
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
@@ -47,6 +48,7 @@ src/meta/                the night, the run, the profile — headless
   night.ts               the route: a layered DAG of seven, seeded
   board.ts               a threat number spent into an EncounterDef
   run.ts                 the ledger, the roads walked, the perks held, the draft
+  profile.ts             the save: scrap, ownership, unlocks, cards, contracts
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
 src/main.ts              boot, accumulator loop, screens policy, window.__zb
 ```
@@ -1042,6 +1044,63 @@ know it: the map's action is a ROAD, and W7 has no Filled button because a
 draft has no default choice.
 
 Not built, and each for a reason: W4's ball sheet (one ball row — a picker
-with one thing in it is a screen that lies), W8's permanent item (P6 remembers
-what you own, P9 has the rows to own), and W9's three switches (audio is the
-first and there is none).
+with one thing in it is a screen that lies), W8's permanent item (P9 has the
+rows to own), and W9's three switches (audio is the first and there is none).
+
+## The profile (plan §8 P6)
+
+What outlives a night, and the only long-lived state the game has — so it is
+the one piece a player would be genuinely upset to lose.
+
+```text
+meta/profile.ts   the schema, read(unknown) → Profile, and what a night does
+app/save.ts       localStorage, and nothing else
+```
+
+**A SAVE IS NEVER TRUSTED.** It comes back off a player's disk: from an older
+build, from a newer one they rolled back, hand-edited, or half-written by a
+tab that was killed mid-`setItem`. `read` takes `unknown` and always returns a
+valid Profile — it validates and SALVAGES field by field rather than parsing
+all-or-nothing, so one corrupt number costs one number and not the collection
+behind it. There is no path out of it that throws and none that returns null.
+
+The values worth naming, because they are the ones that get through a naive
+check: `NaN` and `Infinity` both satisfy `typeof v === 'number'` and then
+poison every sum they reach, so `count()` demands `Number.isFinite` and a
+non-negative integer. A list keeps its strings and drops everything else
+rather than dropping the list. And the band array is rebuilt at TODAY's length
+rather than trusted at yesterday's, because a table in `CONFIG` can grow
+between builds and a save cannot know that.
+
+**The version is for RENAMES, not for validation.** A field that simply
+appeared gets its default from the salvage pass and needs no migration; a
+field that changed meaning needs a row in `MIGRATIONS`, because no amount of
+type checking can tell you `best` used to mean something else. They run in
+order, so a save three versions old walks forward a step at a time rather than
+every migration knowing every past. v0 is real: before there was a profile the
+game kept one number under `zb.best`, and a player who has been here since
+then keeps their best score.
+
+A save from the FUTURE gets no migrations and falls through to the salvage
+pass, which is the right answer — keep what this build understands and quietly
+forget the rest, rather than refusing to read it and wiping a collection.
+
+**Contract progress is DERIVED, never incremented.** Each row names a counter
+the profile already keeps (`ContractStat`), so a contract added in a later
+build is already as far along as the player's history says it should be, and a
+contract can never introduce something new to measure. `claimed` is what makes
+a pay-out happen once.
+
+**A place unlocks by a FEAT, never by scrap** — which keeps scrap meaning "a
+choice" and makes the map the record of how deep you have got. The facts the
+feats key off are `deepest` (hours past dusk, one number that only grows where
+the clock itself wraps at midnight), `nests` and `dawns`. `CONFIG.unlocks` is
+empty today: a place with no row is open from the start, which is Halloway
+Street, and P8 adds a row as each place lands.
+
+**The night is the date's.** `newNight` seeds from `dailySeed()`, so everyone
+who opens the app on the same day walks the same route — which is what makes
+the daily a fair contest and what `meta/daily.ts` was built for. The run had
+been on a random seed until P6, which quietly made the loadout's own copy
+untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
+night is not.

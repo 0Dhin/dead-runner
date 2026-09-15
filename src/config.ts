@@ -338,6 +338,21 @@ export interface RunMods {
   drops: number;
 }
 
+/** The counters a contract may be written against. Every one of them is a
+ *  number the profile keeps anyway — a contract never introduces something
+ *  new to measure, which is what stops the table growing code. */
+export type ContractStat = 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection';
+
+export interface ContractDef {
+  name: string;
+  line: string;
+  stat: ContractStat;
+  /** the number that completes it */
+  n: number;
+  /** …and what it pays, once */
+  pay: number;
+}
+
 /** A perk: one row, one line of copy, and what it writes into `RunMods`.
  *  Perks vanish at dawn; scrap does not (docs/night.md). */
 export interface PerkDef {
@@ -1176,6 +1191,16 @@ export const CONFIG = {
     /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
      *  button on the screen — there is no default choice (docs/ui.md). */
     draft: 3,
+    /** THE HOUR BANDS a place keeps a card for, in hours past dusk (`from`),
+     *  so they are one number that only grows across a night rather than a
+     *  clock that wraps at midnight. Three of them, which is what W19 draws
+     *  as a row of three pips. A band a place cannot open at is shown and
+     *  DISABLED, never hidden (docs/night.md). */
+    bands: [
+      { name: 'Dusk', from: 0, to: 4 },
+      { name: 'The small hours', from: 4, to: 7 },
+      { name: 'Toward morning', from: 7, to: 10 },
+    ],
     /** THE ECONOMY, in the four places scrap comes from. Perks vanish at
      *  dawn; scrap does not — that sentence is the whole of it. */
     pay: {
@@ -1189,6 +1214,29 @@ export const CONFIG = {
       shield: 2,
     },
   },
+
+  /** WHAT A PLACE IS UNLOCKED BY. A feat, never scrap — which keeps scrap
+   *  meaning "a choice" and makes the map the record of how deep you have got
+   *  (docs/night.md). `hour` is hours past dusk, the same number the bands
+   *  are in; `nests` and `dawns` are counts. A place with no row here is open
+   *  from the start, which is Halloway Street and nothing else. P8 adds a row
+   *  per place as the places land. */
+  unlocks: {} as Partial<Record<SceneKind, { hour?: number; nests?: number; dawns?: number }>>,
+
+  /** THE CONTRACTS — Reminders-style tasks that pay in scrap, and the only
+   *  thing in the game that asks a player to go and do something. Each names a
+   *  counter the profile already keeps and a number to reach, so a new
+   *  contract is a row and never a new thing to measure. */
+  contracts: {
+    nightwatch: { name: 'Nightwatch', line: 'Survive twelve boards.', stat: 'boards', n: 12, pay: 60 },
+    cullers: { name: 'Cullers', line: 'Put two hundred of them down.', stat: 'kills', n: 200, pay: 80 },
+    smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 70 },
+    firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 120 },
+    // the one that steers at the collection: a contract selling the
+    // collection, which is the healthiest kind of ad (docs/night.md). Its
+    // counter is real and nothing increments it until W12 exists (P7).
+    stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 40 },
+  } as Record<string, ContractDef>,
 
   /** THE PERK POOL. A draft offers three of these and they last until dawn.
    *

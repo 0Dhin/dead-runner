@@ -483,10 +483,16 @@ And the rules that keep twenty screens from becoming twenty dialects:
       button came off the HUD and the top edge became the gesture.
       *Exit met:* `scripts/smoke.mjs` plays a whole night start to dawn
       through the real screens, pressing what a player would press.
-- [ ] **P6 · The profile.** A versioned save, scrap, the collection's
-      ownership, unlocks by hour survived, hour cards, contracts, stats.
-      *Exit:* a corrupt or older save never bricks the app, and a test proves
-      the migration.
+- [x] **P6 · The profile.** *(2026-09-15)* `meta/profile.ts` — a versioned
+      save read defensively and salvaged field by field, scrap, ownership,
+      unlocks by feat, hour cards as a bitmask per place, contracts whose
+      progress is DERIVED off counters, and the stats W17 draws. `app/save.ts`
+      is the only half that touches localStorage. The night is seeded by the
+      DATE now, which is what `daily.ts` was built for. *Exit met:*
+      `test/profile.test.ts` throws truncated, hand-edited, future-versioned
+      and NaN-poisoned saves at it and proves the v0 → v1 migration off the
+      pre-profile `zb.best`; `scripts/smoke.mjs` plays a night, reloads, and
+      then corrupts the save and boots again.
 - [ ] **P7 · Between-night screens.** W2 tonight, W12 collection, W13 an item,
       W14 the horde, W15 contracts, W16 daily, W17 stats, W18 places,
       W19 a place, W20 practice.

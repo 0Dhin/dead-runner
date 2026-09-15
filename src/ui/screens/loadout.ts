@@ -14,9 +14,10 @@
 // when there is more than one ball.
 
 import { CONFIG, type BallDef } from '../../config.ts';
+import type { Profile } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
-import { hhmm } from '../format.ts';
+import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
@@ -45,7 +46,7 @@ function routeCard(run: Run): HTMLElement {
   );
 }
 
-export function loadout(run: Run, a: LoadoutActions): Screen {
+export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
   const ball: BallDef = CONFIG.balls[run.ballKind];
   return {
     id: 'loadout',
@@ -83,6 +84,12 @@ export function loadout(run: Run, a: LoadoutActions): Screen {
         }),
       ),
       footnote('Perks vanish at dawn. Scrap does not.'),
+      sectionHeader({ title: 'Banked' }),
+      group(
+        row({ kind: 'value', title: 'Scrap', detail: num(profile.scrap), detailTone: 'tint' }),
+        row({ kind: 'value', title: 'Nights walked', detail: num(profile.stats.nights) }),
+        row({ kind: 'value', title: 'Best', detail: num(profile.stats.best) }),
+      ),
       button({ text: 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

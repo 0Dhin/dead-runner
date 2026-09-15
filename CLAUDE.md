@@ -175,6 +175,25 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   whole reach (`set.lamp.rim`), because the physical falloff barely moves
   inside a 3-unit hood slung 4.2 up and on its own draws a plateau.
   The run is authored night → dawn → morning.
+- **A SAVE IS NEVER TRUSTED.** `meta/profile.ts`'s `read` takes `unknown` and
+  always returns a valid Profile, validating and salvaging FIELD BY FIELD —
+  so a corrupt number costs one number, not the collection behind it. It never
+  throws and never returns null. `NaN` and `Infinity` both pass
+  `typeof v === 'number'` and then poison every sum they reach, so a count
+  demands `Number.isFinite` and non-negative. A table that can GROW between
+  builds (the hour bands) is rebuilt at today's length, never trusted at
+  yesterday's. The version is for RENAMES, not validation: a field that simply
+  appeared gets its default from the salvage pass, and a save from the FUTURE
+  falls through it rather than being refused. localStorage lives in
+  `app/save.ts` alone, so the profile stays headless and testable.
+- **A contract's progress is DERIVED off a counter the profile already keeps**
+  (`ContractStat`), never incremented — so a contract added in a later build
+  is already as far along as the player's history says, and a row can never
+  introduce a new thing to measure. **A place unlocks by a FEAT, never scrap**
+  (`CONFIG.unlocks`; a place with no row is open from the start).
+- **The night is the DATE's.** `dailySeed()` seeds the run, so everyone who
+  opens the app on the same day walks the same route. One scored attempt a
+  day — the attempt is spent, the night is not.
 - **A perk is a row that writes five floats; the sim never learns its name.**
   `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
   reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,

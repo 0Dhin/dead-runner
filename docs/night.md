@@ -161,10 +161,10 @@ What building it added to the model:
 
 | | What it is | Earned by |
 |---|---|---|
-| **Scrap** | the currency. Buys rows in the collection, never power | skipping a draft, duplicate finds, banking on a loss |
+| **Scrap** | the currency. Buys rows in the collection, never power | skipping a draft, duplicate finds, banking on a loss. *(Built 2026-09-15 — `Profile.scrap`, and `spend` never lets it go on credit.)* |
 | **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them |
-| **Hour cards** | per place, per hour band — the collection's progress pips | playing a place in that band |
-| **Places** | the five above | hours survived, never scrap |
+| **Hour cards** | per place, per hour band — the collection's progress pips | playing a place in that band. *(Built: three bands (`CONFIG.night.bands`) as a bitmask per place, so W19's row of three is a lookup.)* |
+| **Places** | the five above | hours survived, never scrap. *(Built: `CONFIG.unlocks` is a row per place against `deepest` / `nests` / `dawns`; a place with no row is open from the start. P8 fills it as the places land.)* |
 | **Contracts** | Reminders-style tasks that pay in scrap; one always steers at the collection, which is a contract selling the collection — the healthiest kind of ad | play |
 | **The daily** | everyone walks the same seeded route and is scored against the field | one scored attempt a day |
 | **Practice** | any unlocked place, any hour band it can open at, on demand. **Pays zero** — zero scrap, zero finds, zero hour cards | unlocking a place |
@@ -186,4 +186,12 @@ pips) and should be the first thing that page replaces.
 
 Both of P4's open questions are answered: a carried drop falls at the next
 board's opening, and the map chooses the road. What is left is the permanent
-half of a find, which is P6 and P9 between them.
+half of a find, which needs P9's rows to be an item worth finding.
+
+**The economy's one open hole (2026-09-15).** The daily is one SCORED attempt
+a day, but a replayed night still folds its scrap into the profile, so scrap
+can be farmed by replaying a night you already know. The fix is one of three —
+pay scrap only on the scored attempt, decay it on repeats, or let Practice's
+"pays zero" rule cover a repeat of the same seed — and all three are economy
+NUMBERS, which are on the Figma page this tooling cannot reach. Noted here
+rather than guessed at.

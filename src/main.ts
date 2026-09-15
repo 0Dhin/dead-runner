@@ -6,6 +6,9 @@ import type * as THREE from 'three';
 import { CONFIG, type EncounterDef, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
+import { recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
+import { dailySeed, dayNumber } from './meta/daily.ts';
+import { load, save } from './app/save.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
@@ -63,6 +66,8 @@ const view = createView(stage);
 const fx = createFx(stage);
 const scenery = createScenery(stage);
 
+let profile = load();
+let banked = false;
 let run = newNight(seedParam ? Number(seedParam) >>> 0 : freshSeed());
 let sim = new Sim(run.seed, run.board(), run.ledger());
 let recorder = new Recorder();
@@ -76,14 +81,38 @@ const inp: SimInput = { move: 0, target: NaN, launch: false };
  *  not on every board played there */
 let announced: SceneKind | null = null;
 
+/**
+ * THE NIGHT IS THE DATE'S. Everyone who opens the app on the same day walks
+ * the same route, which is what makes the daily a fair contest and what
+ * `meta/daily.ts` was built for — the start menu's eye field has been drawing
+ * from it since P3, and the run itself had been on a random seed until now,
+ * which quietly made the loadout's own copy untrue.
+ *
+ * `?seed=` still overrides it, because looking at a particular night is what
+ * the dev switches are for.
+ */
 function freshSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  return dailySeed();
 }
 
-/** A run over tonight's route. The seed is the daily's once P6 knows which
- *  night this is; until then a run is its own. */
+/** A run over tonight's route, through the places the profile has opened. A
+ *  place unlocks by a feat, so a new player's nights are all street. */
 function newNight(seed: number): Run {
-  return new Run({ seed, at: startNode, pin: calParam });
+  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile) });
+}
+
+/**
+ * The night is over: fold it into the profile and write it down. Guarded,
+ * because two paths end a night — the last board finishing, and the pause
+ * sheet's two ways out — and a night banked twice is a night paid twice.
+ */
+function bankNight(): void {
+  if (banked) return;
+  banked = true;
+  profile = recordNight(profile, run);
+  // …and the day's one scored attempt, if it has not been spent already
+  if (!seedParam && !calParam) profile = recordDaily(profile, dayNumber(), run.score);
+  save(profile);
 }
 
 /** what the HUD's centre column says: which board of the night, and its name */
@@ -103,7 +132,7 @@ function setScene(): void {
   }
 }
 
-const hud = createHud();
+const hud = createHud(profile.stats.best);
 const shell = createShell();
 const screens = createRunScreens(shell, {
   // Play does not open a board: it opens the loadout, which is where tonight's
@@ -130,9 +159,12 @@ function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 :
   paused = false;
   acc = 0;
   screenAt = -1;
+  banked = false;
   screens.show(null, view0());
   // the board is dressed and waiting underneath while the loadout is read
-  if (viaLoadout) shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => screens.show('title', view0()) }));
+  if (viaLoadout) {
+    shell.push(() => loadout(run, { onStart: () => shell.clear(), onBack: () => screens.show('title', view0()) }, profile));
+  }
 }
 
 /** the board that is being played and the night it sits in — the pair every
@@ -170,6 +202,7 @@ function walk(node: NightNode): void {
  *  does not — that difference is why one of them is Destructive. */
 function endNight(keepScrap: boolean): void {
   run.leave(keepScrap);
+  bankNight();
   paused = false;
   screenAt = -1;
   screens.show('over', view0());
@@ -231,6 +264,7 @@ function frame(now: number): void {
       // the ledger comes back to the run here, before anything reads it: the
       // result screens are the first thing to show a night-level number
       run.finish(sim);
+      if (run.done) bankNight();
       screens.show(run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared', view0());
       screenAt = -1;
     }
@@ -329,6 +363,8 @@ window.__zb = {
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
       node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
       survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
+      banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,
+      daily: profile.daily.day, dailyScore: profile.daily.score,
       screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
     };
   },
