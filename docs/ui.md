@@ -240,6 +240,22 @@ a test (`npm run shots`, one case per screen).
   were Navigation rows, and three chevrons promised three screens. They are a
   Segmented now — the kit already had the component for "three choices, one
   picked", so the fix removed a variant rather than adding one.
+- **Chrome outranks content, and says so** (2026-09-16). Content scrolls
+  UNDER the tab bar on purpose, which makes the bar's place in the paint
+  order load-bearing — so it has to be STATED (`position: relative;
+  z-index: 1`), never inherited from an effect. It was inherited: nothing
+  but `backdrop-filter` incidentally making a stacking context held the bar
+  above the scroll, so anywhere the filter does not run — hardware
+  acceleration off, reduced transparency, a browser without it — the bar
+  fell back into normal flow and the scrolling text painted over the tabs,
+  labels and all. Two halves to the fix, because either alone leaves a way
+  through: the bar states its own rank, and `.sh-body` is a stacking
+  context of its own (`isolation: isolate`) so nothing a screen stacks
+  inside the scroller can climb out over the chrome. And a bar whose blur
+  cannot run spends its translucency instead (`--bg-material-opaque`, also
+  under `prefers-reduced-transparency`) — frosted glass with nothing
+  blurred behind it is not frosted glass, it is 12 % of the text showing
+  through.
 
 And two more from the tab screens (P7):
 

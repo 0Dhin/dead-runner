@@ -108,6 +108,12 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  /* CONTENT CANNOT CLIMB OUT OF ITS SCROLLER. The body is one stacking
+     context, so a screen that stacks things inside it — a badge over a
+     tile, a halo behind a card — settles that among its own, and can
+     never come out above the nav bar or the tab bar it scrolls under
+     (`.k-tabs` states its own z-index for the other half of this). */
+  isolation: isolate;
   /* a phone has overlay scrollbars; a desktop Chromium takes the width out of
      the layout, and every screen in this kit is measured at 393 */
   scrollbar-width: none;

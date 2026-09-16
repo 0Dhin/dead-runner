@@ -482,6 +482,22 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   showing through the gaps. A SHEET never gets the black: it is felt over
   what is beneath, and the node preview exists to show the map above it. A
   screen declares one number; the shell decides what it is stated against.
+- **CHROME OUTRANKS CONTENT, AND SAYS SO** (2026-09-16). A screen's content
+  scrolls UNDER the tab bar on purpose, so the bar's place in the paint
+  order is load-bearing and has to be STATED (`.k-tabs`: `position:
+  relative; z-index: 1`), never inherited from an effect — for two days
+  nothing but `backdrop-filter` incidentally making a stacking context held
+  it there, so anywhere the filter does not run (hardware acceleration off,
+  reduced transparency, a browser without it) the bar dropped into normal
+  flow and the scrolling text painted over the tabs and their labels.
+  Hit-testing still said the bar was on top, which is why this reads as a
+  paint bug and not a z-order one, and why it was found by LOOKING: turning
+  the blur off in the Browser pane put "The horde" on top of "Tonight". The
+  other half is `.sh-body`'s `isolation: isolate`, so nothing a screen
+  stacks inside the scroller can climb out over the chrome; and a bar whose
+  blur cannot run takes `--bg-material-opaque` (also under
+  `prefers-reduced-transparency`), because frosted glass with nothing
+  blurred behind it is just 12 % of the text showing through.
 - **The board's chrome hides under a screen.** Paddle, ball, rings, drops and
   the breach line are the game's UI in world space (`View.chrome`,
   `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
