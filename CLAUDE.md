@@ -124,9 +124,12 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   It ROLLS about the axis across its path, the stretch applied in world
   space (T·A·S·A⁻¹·R) so the roll never tumbles the ellipsoid, the
   orientation carried as a quaternion so a rebound reverses the roll rather
-  than snapping it. It throws THE SAME SHADOWS THE HORDE DOES: the key's
-  real one from an invisible proxy at the UNLIFTED position, and a lamp
-  sprite that goes out with the lamps. THE ENERGY GOES INTO THE WORLD: the
+  than snapping it. It throws THE KEY'S REAL SHADOW AND ONLY THAT, from an
+  invisible proxy at the UNLIFTED position — the horde's second shadow, the
+  lamps' sprite, was dropped from the ball (2026-09-16): it exists only
+  while the lamps are on, which is exactly when the glow is brightest, and
+  a ball that lights the road cannot also lay a dark smear inside its own
+  pool. THE ENERGY GOES INTO THE WORLD: the
   halo hugs the ball, and the glow is spent as a pool on the road and as
   `SceneLight.glows` — the balls' light, a colour per instance every cel
   material adds beside the lamps' float (`glowLight`) — both fading with
@@ -231,7 +234,15 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   `render.keyShadow` is one directional light over one fixed ortho box —
   affordable only because the camera never moves and the set is 9 × 20 of
   boxes, which is why it is §3's exception and eight lamps are not. The key
-  is not in `set/light.ts` at all: one light, one shadow system.
+  is not in `set/light.ts` at all: one light, one shadow system. **Its PCF
+  radius is load-bearing** (`keyShadow.radius`, 2026-09-16): at three's
+  default of 1 the 2.3 cm texels draw their own stair-stepped edges, and
+  every real shadow in the game reads as a second, low-quality one beside
+  the lamps' soft sprites. At night the map carries nearly the whole
+  picture — the shadow lab measured the sprites near-invisible away from a
+  lamp — so its edge quality IS the game's shadow quality. THE BALL is the
+  one thing that casts into the map but takes no lamp sprite (its own glow
+  would fill one; see `render/ball.ts`).
 - **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
   the lamps' PROXIMITY, which says nothing about whether any of them is lit,
   so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss
@@ -353,16 +364,36 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
 - **The night is the DATE's.** `dailySeed()` seeds the run, so everyone who
   opens the app on the same day walks the same route. One scored attempt a
   day — the attempt is spent, the night is not.
-- **A perk is a row that writes five floats; the sim never learns its name.**
+- **A perk is a row that writes six floats; the sim never learns its name.**
   `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
   reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,
-  charges, pierce, drop chance. The combine rule is per FIELD, not per perk
-  (widths multiply, pips take the best, charges add), which is what lets P9
-  pour rows in without touching code; a perk whose effect is not a number is
-  paid ONCE on taking it (`PerkDef.once`) rather than faking a per-board
-  value. A carried drop FALLS at the opening rather than being applied — a
-  multi-ball applied at serve launches the ball before the player has touched
-  the screen.
+  charges, pierce, drop chance, knock. The combine rule is per FIELD, not per
+  perk (widths, rates and shoves multiply, pips and windows take the best,
+  charges add), which is what lets P9 pour rows in without touching code; a
+  perk whose effect is not a number is paid ONCE on taking it
+  (`PerkDef.once`) rather than faking a per-board value. A carried drop FALLS
+  at the opening rather than being applied — a multi-ball applied at serve
+  launches the ball before the player has touched the screen. **A row names
+  a TIER and a FOOTPRINT, and both stop at the meta** (2026-09-16): the tier
+  is the draft's odds (`night.tierWeight`, 6:3:1, weighted without
+  replacement in `Run.draft`, still seeded per (run, node)) and a chip on
+  the screens — never a border, never on a shield or ball row, which are
+  sidegrades and would be lied about by a rarity frame; the footprint
+  (shield · ball · night) is the glyph every surface that names a perk leads
+  with. THE VISIBLE-FOOTPRINT RULE: every row must land on something DRAWN —
+  a perk the player cannot see working is a number they forget they took.
+- **A DROP IS A ROW AND CUTS ITS OWN SILHOUETTE** (`CONFIG.drops.kinds`,
+  `render/view.ts`, 2026-09-16). The family says "pickup" with what every
+  kind shares — the ground ring, the bob, the glow, one fall speed — and
+  WHICH pickup is the row's form and motion, because colour alone fails
+  small, fogged and colourblind: multi a CLUSTER of three orbs orbiting
+  fast, pierce a LANCE held needle-still, blast a CANISTER beating like a
+  heart — the same canister the bearer carries, so the pickup and the
+  readout it becomes are one object. The three motion signatures are fast
+  spin, stillness, and a heartbeat; stillness is one on purpose. Every
+  screen that names a drop draws the same shape (`dropArt`) in the same
+  token colour (`--drop-*`), and `npm run shots` keeps a still of all three
+  falling abreast (the `drops` case).
 - **A TIMED WINDOW OPENS ON THE FIRST BODY, not when the board does**
   (`Sim.grantPierce`, armed; `openPierce`, opened). The horde walks in from
   beyond the ceiling, so first contact is 8.4–14.8 s after a board opens —
@@ -413,8 +444,9 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   opens the loadout over Tonight and the plain button is Home; nothing drops
   a player into a board unannounced. Nothing on screen says "row", "config",
   "tuned" or how the game is built — the Figma's amber notes are ours, not
-  the player's. One glossary: *Score*, *Best night*, *put down*, and the
-  bands Night · The small hours · Morning.
+  the player's. One glossary: *Score*, *Best night*, *put down*, the perk
+  tiers *Scarce* · *Prized* (a common is unlabelled), and the bands Night ·
+  The small hours · Morning.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

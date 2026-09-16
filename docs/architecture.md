@@ -27,7 +27,9 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
-  view.ts                the drops, the hit ring + shadow under each body; calls the two rigs
+  view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
+                         lance, canister — over one shared family ring), the hit ring + shadow
+                         under each body; calls the two rigs
   ball.ts                THE BALL RIG: one material for the set, the roll, both shadows, the
                          pool on the road and the light on bodies (`SceneLight.glows`), the
                          waiting ball drawn in the bearer's hand
@@ -351,6 +353,16 @@ orthographic box, 2048². **Every lamp still throws a sprite**, because eight
 lamps is eight depth passes and that is plan §3's budget rule doing its job;
 there is still no point light for a street lamp, and the only point light in
 the scene is the breach's.
+
+**Its PCF radius is load-bearing** (`keyShadow.radius`, 2026-09-16). The
+box is 48 units over 2048 texels — 2.3 cm each — and at three's default
+radius of 1 those texels draw their own stair-stepped edges. Beside the
+lamps' soft sprites that read as a second, LOW-QUALITY shadow on the bearer
+and on every prop, and at night the map is nearly the whole picture: with
+the sprites alone on a 22:00 frame the street is almost bare (the shadow
+lab, `scratchpad`), because a sprite's darkness is the lamps' proximity and
+most of the street is dark between lamps. Radius 5, picked by A/B on a
+frozen frame — 3 still steps, 8 washes the contact out of the feet.
 
 **Why the key is the exception to §3.** A shadow map costs (casters × the
 light's own pass) and is usually unbounded on both. Here neither is: the
@@ -797,13 +809,17 @@ Stretch, squash and roll are presentation; `CONFIG.ball.r` is the hit shape
 for every row. A rebound is still detected as a CHANGE OF DIRECTION rather
 than from an event, which catches walls, the paddle and bodies alike.
 
-**It throws the same shadows the horde does.** The key's real shadow comes
-from an invisible twin (`colorWrite` and `depthWrite` off; the depth pass
-swaps in its own material) at the UNLIFTED position, because the drawn
+**It throws the key's real shadow, and only that (2026-09-16).** The shadow
+comes from an invisible twin (`colorWrite` and `depthWrite` off; the depth
+pass swaps in its own material) at the UNLIFTED position, because the drawn
 sphere rides `chromeLift` and a shadow cast from up there lands a unit off
-under a low key. The lamps' shadow is a round sprite through `shadowAt`,
-stretched away from the lamps, per unit of a `2r` caster, and it goes out
-with them. A held ball throws only the key's.
+under a low key. It briefly threw the horde's lamp sprite too, and that was
+a contradiction drawn on the road: the sprite exists only while the lamps
+are on, which is exactly when the ball's own glow is brightest, and a thing
+that lights the road cannot also lay a dark smear inside its own pool — its
+own light would fill a lamp's shadow. The shadow lab measured the sprite
+near-invisible everywhere but directly under a lamp, where `minLength`
+smeared it longer than the ball.
 
 **The energy goes into the world.** The halo hugs the ball (`halo` is a
 multiple of the radius) and the glow is spent where light lands: a pool on
@@ -1188,23 +1204,34 @@ find you already own are the two places scrap comes from mid-night.
 ## The draft, and how a perk reaches the board (plan §8 P5)
 
 A perk changes how a board plays, and the sim may not know one exists. The
-join is a bag of five floats.
+join is a bag of six floats.
 
 ```text
-CONFIG.perks   a row: a name, a line, and what it writes into RunMods
+CONFIG.perks   a row: a name, a line, a tier, a slot, and what it writes into RunMods
 Run.mods()     the perks held, added up — one COMBINE RULE PER FIELD
 Ledger.mods    handed to Sim.startBoard with the lives and the score
-Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance
+Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance, ball.knock
 ```
 
 The rules are per field rather than per perk, and that is the whole reason
-this stays a table: widths MULTIPLY, pips take the BEST, charges ADD. Five
-lines in `Run.mods()`, and P9 can pour twenty more rows in without touching
-code. A perk whose effect is not a number — one more life, a handful of scrap
-— is paid ONCE on taking it (`PerkDef.once`) rather than pretending to be a
-per-board value; `mods` and `once` are separate keys so a row can be both.
+this stays a table: widths, rates and shoves MULTIPLY, pips and windows take
+the BEST, charges ADD. Six lines in `Run.mods()`, and P9 can pour twenty more
+rows in without touching code — the way to those rows is small/large/paired
+versions of the floats that exist, and a new float only when a new dial is
+worth drawing (the VISIBLE-FOOTPRINT RULE in `CONFIG.perks`: every row must
+land on something the player watches). A perk whose effect is not a number —
+one more life, a handful of scrap — is paid ONCE on taking it
+(`PerkDef.once`) rather than pretending to be a per-board value; `mods` and
+`once` are separate keys so a row can be both.
 
-The sim's side is five fields it reads like any other tuning: it cannot tell a
+A row also names a TIER and a SLOT, and both stop at the meta: the tier is
+the draft's odds (`Run.draft` weights the walk by `night.tierWeight`,
+6:3:1, still seeded and stable per (run, node)) and the label the screens
+hang on the card; the slot is the footprint glyph every surface leads with.
+Rarity lives on perks only — a shield or a ball is a sidegrade by law, and
+a rarity frame on one would promise power the table does not hold.
+
+The sim's side is six fields it reads like any other tuning: it cannot tell a
 wider paddle from a lucky roll of the dice, and `test/perks.test.ts` asserts
 exactly that — a bare Sim and a perked one differ only in those numbers.
 

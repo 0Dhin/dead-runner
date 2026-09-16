@@ -22,6 +22,28 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
 export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
 export type DropKind = 'multi' | 'pierce' | 'blast';
+
+/** One drop, as a row — the player's words for it, and the silhouette it
+ *  cuts in the street. WHAT SAYS "PICKUP" is everything the rows share (the
+ *  ground ring, the bob, the glow, one fall speed); WHICH pickup is the
+ *  row's form and motion, because colour alone fails small, fogged, and
+ *  colourblind. The colours stay in `render.colors` and tokens.css under
+ *  the one-colour-both-halves rule. */
+export interface DropRowDef {
+  name: string;
+  /** the line on W8's picker card. Say what it does, not how it feels. */
+  line: string;
+  /** the silhouette `render/view.ts` cuts: a cluster of three orbiting orbs
+   *  (the split, drawn as an object), a lance (the through-shot), or a
+   *  canister — the SAME canister the bearer carries on his back, so the
+   *  pickup and the readout it becomes are one object. */
+  form: 'cluster' | 'lance' | 'canister';
+  /** rad/s about the vertical — the motion signature that still reads when
+   *  the silhouette is too small to. The cluster's orbs ORBIT at this rate. */
+  spin: number;
+  /** Hz of a scale pulse, 0 for none — the blast's heartbeat */
+  pulse: number;
+}
 /** The places a board is set in. One today; `scenes` grows a row per place. */
 export type SceneKind = 'street';
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
@@ -447,10 +469,11 @@ export interface SkyDef {
  * WHAT A RUN CARRIES INTO A BOARD, as a bag of numbers.
  *
  * The sim applies this at `startBoard` and has no idea a perk exists: it
- * reads five floats, the way it reads any other tuning. That is what keeps
+ * reads six floats, the way it reads any other tuning. That is what keeps
  * "the sim never knows about the meta" true while a draft is changing how the
  * board plays — a perk is a row that writes into this bag, never a branch in
- * the sim.
+ * the sim. Growing the pool means growing THIS vocabulary a float at a time,
+ * never adding a branch: each new float is a dial on something already drawn.
  */
 export interface RunMods {
   /** multiplier on the paddle's width */
@@ -463,6 +486,8 @@ export interface RunMods {
   pierce: number;
   /** multiplier on the chance a kill drops something */
   drops: number;
+  /** multiplier on the ball's knock — how hard a hit shoves a body back */
+  knock: number;
 }
 
 /** The counters a contract may be written against. Every one of them is a
@@ -480,12 +505,38 @@ export interface ContractDef {
   pay: number;
 }
 
+/** How often a perk turns up in a draft, and the label the screens hang on
+ *  it. Rarity lives on PERKS ONLY — never on a shield or a ball, which are
+ *  sidegrades by law and would be lied about by a rarity frame. Perks are
+ *  the game's one strength axis, and the draft is seeded per (run, node),
+ *  so a rarer tier is the same rare sight for everyone on the same night.
+ *  On screen a tier is A CHIP AND A TONE, never a border or a bigger card
+ *  (`ui/kit/chip.ts`). */
+export type PerkTier = 'common' | 'scarce' | 'prized';
+
+/** Where a perk SHOWS — the surface you watch it work on. `shield` is the
+ *  bar and its bearer, `ball` is what the ball does to a body, `night` is
+ *  the run's ledger (lives, scrap, what falls). Every screen that names a
+ *  perk leads with this glyph, so a perk met in a draft is recognisable on
+ *  the shelf and in the pause sheet. */
+export type PerkSlot = 'shield' | 'ball' | 'night';
+
 /** A perk: one row, one line of copy, and what it writes into `RunMods`.
- *  Perks vanish at dawn; scrap does not (docs/night.md). */
+ *  Perks vanish at dawn; scrap does not (docs/night.md).
+ *
+ *  THE VISIBLE-FOOTPRINT RULE (2026-09-16): every row must land on
+ *  something DRAWN — a wider bar, a harder shove, a canister on the pack, a
+ *  fourth pip. A perk the player cannot see working is a number they forget
+ *  they took; an economy perk earns its place by paying at a moment the
+ *  player watches (a life landing, scrap banking), not by a hidden rate. */
 export interface PerkDef {
   name: string;
   /** the line under it on the draft card. Say what it does, not how it feels */
   line: string;
+  /** how often the draft deals it (`night.tierWeight`) */
+  tier: PerkTier;
+  /** where it shows — the glyph every surface leads with */
+  slot: PerkSlot;
   /** written into the run's bag for every board after it is taken */
   mods?: Partial<RunMods>;
   /** …or paid once, on taking it, because a life is not a per-board number */
@@ -931,6 +982,26 @@ export const CONFIG = {
     fallSpeed: 2.4,
     r: 0.26,
     weights: { multi: 4, pierce: 3, blast: 3 } satisfies Record<DropKind, number>,
+    /** THE DROPS AS A TABLE (`DropRowDef`): name, line, silhouette, motion.
+     *  Both halves read it — the renderer for the shape in the street, W8
+     *  for the words on the picker — so a drop met in play and a drop named
+     *  on a screen are the same thing twice. The pierce lance is
+     *  needle-still on purpose: three motion signatures are fast spin,
+     *  stillness, and a heartbeat, and stillness is one of them. */
+    kinds: {
+      multi: {
+        name: 'Multi-ball', line: 'Splits every ball in play the moment you catch it.',
+        form: 'cluster', spin: 3.0, pulse: 0,
+      },
+      pierce: {
+        name: 'Pierce', line: 'Eight seconds of a ball that does not stop at the first body.',
+        form: 'lance', spin: 0.6, pulse: 0,
+      },
+      blast: {
+        name: 'Blast', line: 'One charge. The next contact takes everything around it.',
+        form: 'canister', spin: 0, pulse: 1.4,
+      },
+    } satisfies Record<DropKind, DropRowDef>,
     /** pierce: every ball passes through zombies for this long */
     pierceTime: 8,
     /** multi: extra balls spawned per live ball */
@@ -1477,6 +1548,11 @@ export const CONFIG = {
     /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
      *  button on the screen — there is no default choice (docs/ui.md). */
     draft: 3,
+    /** …and its odds by tier, weighted without replacement (`Run.draft`).
+     *  6:3:1 — commons carry the draft, a prized row is the rare sight the
+     *  shelf's copy promises ("Almost never offered"). Change one and the
+     *  other has to follow. */
+    tierWeight: { common: 6, scarce: 3, prized: 1 } as Record<PerkTier, number>,
     /** THE HOUR BANDS a place keeps a card for, in hours past dusk (`from`),
      *  so they are one number that only grows across a night rather than a
      *  clock that wraps at midnight. Three of them, which is what W19 draws
@@ -1537,29 +1613,47 @@ export const CONFIG = {
 
   /** THE PERK POOL. A draft offers three of these and they last until dawn.
    *
-   *  Every row either writes into `RunMods` — five floats the sim applies at
+   *  Every row either writes into `RunMods` — six floats the sim applies at
    *  a board's opening and could not name if it tried — or is paid once on
    *  taking it, because a life is not a per-board number. There is no perk
    *  whose effect is a branch somewhere, and there never should be: plan §8
    *  P9 fills this pool out to thirty rows and should not need to touch a
-   *  line of the sim to do it. */
+   *  line of the sim to do it. The way to those thirty is small/large/paired
+   *  versions of the floats that exist, and a new float when a new dial is
+   *  worth drawing — never a branch.
+   *
+   *  Ordered by tier, commons first. A tier is the draft's odds
+   *  (`night.tierWeight`) and a label; a slot is the glyph every screen
+   *  leads with. The widest width stack every row allows together must keep
+   *  `w × stack + 4·widest-body ≤ arena.w` (test/paddles.test.ts) — a
+   *  perfect wall stalls the encounter. */
   perks: {
-    brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
-    plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', mods: { shield: 4 } },
-    primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', mods: { blast: 1 } },
+    // ── common ──────────────────────────────────────────────────────────
+    brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', tier: 'common', slot: 'shield', mods: { paddle: 1.2 } },
+    // …and one that is both mods and once, which is why they are separate keys
+    outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', tier: 'common', slot: 'shield', mods: { paddle: 1.1 }, once: { scrap: 20 } },
     // "of every board" was a lie the sim told: the window opened when the
     // board did, and the horde is still walking in. It is armed now and opens
     // at the first body the ball touches (`Sim.grantPierce`), so the copy says
     // what actually happens.
-    lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', mods: { pierce: 6 } },
-    scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', mods: { drops: 1.5 } },
-    // the two that are paid once. A wide paddle every board and one more life
-    // are not the same kind of thing, and a table that pretends they are ends
-    // up with a "per board" life
-    stitched: { name: 'Stitched', line: 'One more life, right now.', once: { lives: 1 } },
-    salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', once: { scrap: 40 } },
-    // …and one that is both, which is why `mods` and `once` are separate keys
-    outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', mods: { paddle: 1.1 }, once: { scrap: 20 } },
+    lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', tier: 'common', slot: 'ball', mods: { pierce: 6 } },
+    heft: { name: 'Heft', line: 'Every hit shoves them back harder.', tier: 'common', slot: 'ball', mods: { knock: 1.35 } },
+    scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', tier: 'common', slot: 'night', mods: { drops: 1.5 } },
+    salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', tier: 'common', slot: 'night', once: { scrap: 40 } },
+    // ── scarce ──────────────────────────────────────────────────────────
+    plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', tier: 'scarce', slot: 'shield', mods: { shield: 4 } },
+    bulwark: { name: 'Bulwark', line: 'The shield is near half again as wide.', tier: 'scarce', slot: 'shield', mods: { paddle: 1.45 } },
+    primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', tier: 'scarce', slot: 'ball', mods: { blast: 1 } },
+    bandolier: { name: 'Bandolier', line: 'Every board opens with two blasts armed.', tier: 'scarce', slot: 'ball', mods: { blast: 2 } },
+    // the once-paid pair. A wide paddle every board and one more life are not
+    // the same kind of thing, and a table that pretends they are ends up with
+    // a "per board" life
+    stitched: { name: 'Stitched', line: 'One more life, right now.', tier: 'scarce', slot: 'night', once: { lives: 1 } },
+    gleaner: { name: 'Gleaner', line: 'Twice as many kills leave something behind.', tier: 'scarce', slot: 'night', mods: { drops: 2 } },
+    // ── prized ──────────────────────────────────────────────────────────
+    phalanx: { name: 'Phalanx', line: 'A wider shield, and a fourth pip that refills with the rest.', tier: 'prized', slot: 'shield', mods: { paddle: 1.3, shield: 4 } },
+    juggernaut: { name: 'Juggernaut', line: 'Every hit shoves them back twice as hard.', tier: 'prized', slot: 'ball', mods: { knock: 2 } },
+    lifeline: { name: 'Lifeline', line: 'Two more lives, right now.', tier: 'prized', slot: 'night', once: { lives: 2 } },
   } as Record<string, PerkDef>,
 
   /** THE BOARD GENERATOR — a threat number, and a table of arrangements to
@@ -1847,6 +1941,15 @@ export const CONFIG = {
        *  detaches a shadow from the feet that cast it. */
       bias: -0.0004,
       normalBias: 0.05,
+      /** PCF blur, in shadow-map texels — the softness knob `stage.ts`'s
+       *  choice of PCFShadowMap was made FOR, and which then went unwired
+       *  for two days: at radius 1 (three's default) the 2.3 cm texels drew
+       *  their own edges, and every shadow in the game — the bearer's, a
+       *  lamp post's, a truck's — had visible stair-steps, which is what "a
+       *  second, low-quality shadow" turned out to mean (2026-09-16). Picked
+       *  by A/B on a frozen night frame: 3 still steps, 8 washes out the
+       *  contact at the feet, 5 reads as penumbra. */
+      radius: 5,
       /** HOW DARK A CAST SHADOW GETS, 0..1 (three's `shadow.intensity`).
        *  1 takes the key away completely, which leaves the hemisphere fill
        *  as the only light — and the fill IS a colour at every hour, so a

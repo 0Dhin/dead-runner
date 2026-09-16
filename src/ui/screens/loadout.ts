@@ -22,7 +22,7 @@
 // list, and ended in the same button — two screens in a row that looked the
 // same and asked the same thing, which reads as the app stuttering.
 
-import { CONFIG, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind } from '../../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
@@ -66,6 +66,27 @@ export function paddleArt(def: PaddleDef): HTMLElement {
     style: `--body:${hex(def.body)};--edge:${hex(def.edge)};--frame:${hex(CONFIG.render.paddle.shield.frame)}`,
     'aria-hidden': true,
   });
+}
+
+/** a drop drawn as itself: the same silhouette it cuts in the street
+ *  (`CONFIG.drops.kinds`, `render/view.ts`) in the same token colour the
+ *  diorama paints it — a cluster of three, a lance, a canister. A drop met
+ *  in play and a drop named on a screen are the same thing twice. */
+export function dropArt(kind: DropKind): HTMLElement {
+  return el('span', {
+    class: `ld-drop ld-drop--${CONFIG.drops.kinds[kind].form}`,
+    style: `--drop: var(--drop-${kind})`,
+    'aria-hidden': true,
+  });
+}
+
+/** a perk's FOOTPRINT, drawn: where you will watch it work. Every screen
+ *  that names a perk leads with this glyph, so a perk met in a draft is
+ *  recognisable on the shelf and in the pause sheet. The colours are
+ *  meanings already in force — the shield's teal, the ball's white, the
+ *  perk violet for the night's ledger — never new ones. */
+export function perkGlyph(slot: PerkSlot, big = false): HTMLElement {
+  return el('span', { class: `ld-perk ld-perk--${slot}${big ? ' ld-perk--big' : ''}`, 'aria-hidden': true });
 }
 
 /**

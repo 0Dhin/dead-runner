@@ -214,7 +214,8 @@ export class Sim {
     bl.speed = br.speed;
     bl.cap = br.cap;
     bl.damage = br.damage;
-    bl.knock = br.knock;
+    // a perk's knock multiplies the ROW's, the way a width does the paddle's
+    bl.knock = br.knock * (m ? m.knock : 1);
     bl.gain = br.gain;
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;

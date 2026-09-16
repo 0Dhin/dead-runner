@@ -70,8 +70,9 @@
 .dr--find .dr__scroll { gap: 8px; }
 .dr__pick { color: var(--label-tertiary); text-align: center; padding-top: 12px; }
 
-/* what the picked drop is, under the picker: its own colour as a dot, and
- * the one line that says what it does */
+/* what the picked drop is, under the picker: drawn as itself (`dropArt`,
+ * the same silhouette the street shows), and the one line that says what it
+ * does */
 .dr-drop__card {
   display: flex;
   align-items: center;
@@ -82,14 +83,7 @@
   min-height: 62px;
 }
 
-.dr-drop {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--drop);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--drop) 55%, transparent);
-}
+.dr-drop__art { flex: none; display: block; }
 
 .dr-drop__line { margin: 0; color: var(--label-secondary); }
 
