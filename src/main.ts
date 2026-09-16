@@ -3,12 +3,14 @@
 // physical is ever driven by a render frame's dt (plan §3).
 
 import type * as THREE from 'three';
-import { CONFIG, type EncounterDef, type SceneKind } from './config.ts';
+import { Vector3 } from 'three';
+import { CONFIG, type EncounterDef, type PaddleKind, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { contractsAfter, dailyOpen, recordDaily, recordNight, unlockedPlaces } from './meta/profile.ts';
+import { contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { load, save } from './app/save.ts';
+import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
@@ -22,7 +24,7 @@ import { createShell } from './ui/shell.ts';
 import { createRunScreens } from './ui/screens/run.ts';
 import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
-import { loadout } from './ui/screens/loadout.ts';
+import { choosePaddle, loadout } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -47,6 +49,9 @@ const calParam = params.has('cal')
   ? CONFIG.run.calibration[Math.min(CONFIG.run.calibration.length - 1, Math.max(0, Number(params.get('cal')) || 0))]
   : null;
 const seedParam = params.get('seed');
+/** `?paddle=blade` opens every night on that row whether or not it is earned
+ *  — the shots harness photographs each row this way. Dev and harness only. */
+const paddleParam = (params.get('paddle') ?? '') in CONFIG.paddles ? params.get('paddle') as PaddleKind : null;
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
@@ -84,6 +89,10 @@ const inp: SimInput = { move: 0, target: NaN, launch: false };
 /** the place last announced, so the card shows on arriving somewhere new and
  *  not on every board played there */
 let announced: SceneKind | null = null;
+/** a board waiting to be NAMED — said when it is first seen, not when it
+ *  opens. Play opens the board and then puts Tonight over it, and a toast
+ *  fired under a screen has faded before anyone could read it. */
+let announce = false;
 
 /**
  * THE NIGHT IS THE DATE'S. Everyone who opens the app on the same day walks
@@ -102,7 +111,7 @@ function freshSeed(): number {
 /** A run over tonight's route, through the places the profile has opened. A
  *  place unlocks by a feat, so a new player's nights are all street. */
 function newNight(seed: number): Run {
-  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile) });
+  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile) });
 }
 
 /**
@@ -146,14 +155,19 @@ function openBoard(): void {
 function setScene(): void {
   view.show(sim.encounter, scenery.show(sim.encounter));
   if (Number.isFinite(hourParam)) scenery.clock(hourParam);
-  hud.board(boardLine());
-  if (sim.encounter.scene !== announced) {
-    announced = sim.encounter.scene;
-    hud.place(CONFIG.scenes[announced].name);
-  }
+  announce = true;
 }
 
-const hud = createHud(profile.stats.best);
+/** the board is in front of the player now: name where it is set, if that
+ *  is new, and then the board — the HUD carries neither as a title */
+function announceBoard(): void {
+  announce = false;
+  const fresh = sim.encounter.scene !== announced;
+  announced = sim.encounter.scene;
+  hud.board(boardLine(), fresh ? CONFIG.scenes[announced].name : undefined);
+}
+
+const hud = createHud();
 const shell = createShell();
 const screens = createRunScreens(shell, {
   // Play does not open a board: it opens Tonight, which is the between-night
@@ -176,7 +190,9 @@ const screens = createRunScreens(shell, {
   // is where the next board is chosen, so nothing here picks a road.
   onNext() { betweenBoards(); },
   onLeave() { endNight(); },
-}, hud.best);
+  // the best comes off the HUD and onto the endings, where comparing is the
+  // point: the profile's, or tonight's if it has already beaten it
+}, () => Math.max(profile.stats.best, run.score, sim.score));
 const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
 function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
@@ -231,11 +247,37 @@ function showTab(id: TabId): void {
 
 /** W3: the last thing between Tonight and the first board */
 function openLoadout(): void {
-  shell.push(() => loadout(run, {
-    onStart: () => shell.clear(),
+  shell.push(loadoutScreen);
+}
+
+function loadoutScreen(): ReturnType<typeof loadout> {
+  return loadout(run, {
+    // the board was opened under Tonight with the ledger as it stood then; a
+    // paddle chosen since has to reach it, and the board has not ticked
+    onStart() {
+      if (sim.paddleKind !== run.paddleKind) sim.startBoard(run.board(), run.ledger());
+      shell.clear();
+    },
     onBack: () => shell.pop(),
     onCollection: () => { shell.pop(); showTab('collection'); },
-  }, profile));
+    // W4's shape, for the paddle: a sheet over the loadout. The choice is
+    // the run's for tonight and the profile's for every night after
+    onChoosePaddle: () => shell.push(() => choosePaddle(run, profile, {
+      onPick(kind) {
+        run.paddleKind = kind;
+        profile = { ...profile, paddle: kind };
+        save(profile);
+        shell.pop();
+        shell.replace(loadoutScreen);
+      },
+      onBuy(kind, cost) {
+        profile = spend(profile, cost, kind);
+        save(profile);
+        shell.replace(() => choosePaddle(run, profile, this));
+      },
+      onClose: () => shell.pop(),
+    })),
+  }, profile);
 }
 
 /**
@@ -254,7 +296,7 @@ function startPractice(scene: SceneKind, band: number): void {
   // practice is not the daily and must not be the same board twice, so this
   // is the ONE place that still wants a seed off the clock
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-  run = new Run({ seed, practice: true, pin: boardFor(seed, node) });
+  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile) });
   begin();
 }
 
@@ -278,7 +320,14 @@ function betweenBoards(): void {
   // shelf it was started from rather than onto a route it is not walking
   if (run.practice) { showTab('collection'); return; }
   if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards }));
-  else if (run.owed === 'find') shell.push(() => theFind(run, { onDone: betweenBoards }));
+  // a find hands over a row the player does not own yet, or pays scrap for
+  // one they do; the profile is what remembers it, so the app writes it down
+  else if (run.owed === 'find') {
+    shell.push(() => theFind(run, profile.owned, {
+      onDone: betweenBoards,
+      onKeep(id) { profile = keepFind(profile, id); save(profile); },
+    }));
+  }
   else shell.push(() => nightMap(run, { onWalk: walk, onLeave: endNight }, shell));
 }
 
@@ -389,6 +438,7 @@ function frame(now: number): void {
   // game shows its state.
   const chromeOn = screens.current() === null || screens.current() === 'pause';
   if (chromeOn !== chromeShown) { chromeShown = chromeOn; view.chrome(chromeOn); stage.chrome(chromeOn); }
+  if (announce && running && screens.current() === null) announceBoard();
 
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();
@@ -396,7 +446,7 @@ function frame(now: number): void {
   scenery.update(dt);
   view.update(sim, alpha, dt);
   fx.update(dt);
-  hud.update(sim, dt * 1000);
+  hud.update(sim, dt * 1000, scenery.hour());
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
   // the scene has to be current the moment Play uncovers it.
@@ -451,6 +501,12 @@ interface ZbDebug {
   view: typeof view;
   /** set the sky's clock, 0..24 — a still at a chosen hour */
   clock(hour: number): void;
+  /** THE BALL TEST, measured: the brightest pixel (0..1 luma) inside the
+   *  screen box of a sim-space box `x0..x1 × y0..y1` between heights `h0`
+   *  and `h1`, read straight off the drawing buffer after a render. The
+   *  harness asks it about the paddle and about the ball, and fails a paddle
+   *  row that out-shouts the thing you are meant to track. */
+  sample(x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): number;
 }
 window.__zb = {
   get sim() { return sim; },
@@ -471,7 +527,7 @@ window.__zb = {
     }
     auto = was;
     idleInput = false;
-    hud.update(sim, n * sim.dt * 1000);
+    hud.update(sim, n * sim.dt * 1000, scenery.hour());
     stage.renderer.render(stage.scene, stage.camera);
   },
   setAuto(on) { auto = on; },
@@ -480,6 +536,8 @@ window.__zb = {
     return {
       phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
       encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
+      paddle: sim.paddleKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
+      owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
       node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
       survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
@@ -494,4 +552,32 @@ window.__zb = {
   scene: stage.scene,
   camera: stage.camera,
   clock(hour) { scenery.clock(hour); },
+  sample(x0, y0, x1, y1, h0, h1) {
+    const gl = stage.renderer.getContext();
+    const W = gl.drawingBufferWidth;
+    const H = gl.drawingBufferHeight;
+    let px0 = W; let px1 = 0; let py0 = H; let py1 = 0;
+    const v = new Vector3();
+    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const h of [h0, h1]) {
+      v.set(stage.wx(x), h, stage.wz(y)).project(stage.camera);
+      const sx = (v.x + 1) / 2 * W;
+      const sy = (v.y + 1) / 2 * H; // GL rows run bottom-up, and so does readPixels
+      px0 = Math.min(px0, sx); px1 = Math.max(px1, sx);
+      py0 = Math.min(py0, sy); py1 = Math.max(py1, sy);
+    }
+    const bx = Math.max(0, Math.floor(px0));
+    const by = Math.max(0, Math.floor(py0));
+    const bw = Math.min(W - bx, Math.ceil(px1) - bx + 1);
+    const bh = Math.min(H - by, Math.ceil(py1) - by + 1);
+    if (bw <= 0 || bh <= 0) return 0;
+    stage.renderer.render(stage.scene, stage.camera);
+    const buf = new Uint8Array(bw * bh * 4);
+    gl.readPixels(bx, by, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    let max = 0;
+    for (let i = 0; i < buf.length; i += 4) {
+      const l = (0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]) / 255;
+      if (l > max) max = l;
+    }
+    return max;
+  },
 };

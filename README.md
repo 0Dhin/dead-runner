@@ -44,9 +44,14 @@ On a first launch it carries the three gestures instead of a best score, and
 after that *How to play* brings the same three back on a sheet.
 
 - **Touch (portrait):** drag anywhere to move the paddle (it follows your
-  thumb's motion, never jumps under it). Tap to launch. Nothing on screen
-  says so: the HUD carries score, board, lives and shield, and nothing else.
-  A landscape phone gets a prompt to turn upright; nothing is blocked.
+  thumb's motion, never jumps under it). Tap to launch — on The Net, to serve
+  a ball it is holding, and on The Ram, while the ball is up, to shove the
+  crowd back. Nothing on screen says so. **The paddle is the
+  HUD:** your shield is the segments under it, blast charges are the notches
+  in its top, and a drop you are carrying colours its edge. The margin keeps
+  the score, the hour and three marks for lives, and fades back while a ball
+  is in the air. A landscape phone gets a prompt to turn upright; nothing is
+  blocked.
 - **Mouse:** click once to launch; the paddle then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
 - **Pause** is a tap on the **top edge** of the screen. There is no button:

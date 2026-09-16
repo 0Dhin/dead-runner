@@ -4,7 +4,6 @@
 // the ball lands (folding wall bounces) and picks the catch offset that sends
 // the ball at the nearest live zombie. Not sim code — it may use any math.
 
-import { CONFIG } from '../config.ts';
 import type { Sim } from './sim.ts';
 import type { Ball, SimInput } from './types.ts';
 
@@ -52,7 +51,7 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     if (d < bestD) { bestD = d; zx = z.x; zy = z.y; }
   }
   const ang = Math.atan2(zx - x, zy - top); // from vertical, +x to the right
-  let u = ang / CONFIG.paddle.maxAngle;
+  let u = ang / p.maxAngle;
   if (u > 0.9) u = 0.9;
   else if (u < -0.9) u = -0.9;
   // catching at offset u sends the ball at u·maxAngle, so put the paddle so

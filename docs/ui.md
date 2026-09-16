@@ -134,8 +134,8 @@ All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
 
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. Two slots are empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said (2026-09-15) |
-| W4 | Choose a ball | a material sheet, six tiles in five states. **Not built:** there is one ball row, and a picker with one thing in it is a screen that lies |
+| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The paddle slot is live (2026-09-15):** a Navigation row naming the row held, opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
+| W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the PADDLE (2026-09-15)** — `choosePaddle`, four tiles two across in the kit's states, the way in written under a locked one (the feat, the price, or *Found on the road*). The ball's own sheet waits on a second ball row: a picker with one thing in it is a screen that lies |
 | W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Leave* on the left, the hour on the right), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
 | W6 | Node preview | **built** as a sheet over the map — grabber, the place and hour, the horde line, threat pips, what it pays, the road not taken, *Walk this road* and a plain *Back to the map*. The "capture" is the map, and the live board under it |
 | W7 | Take one | **built.** Three cards, each with a Small Tinted *Take* in its header; a Gray *Skip* banks scrap from the foot, and there is no Filled button anywhere on it |
@@ -207,6 +207,24 @@ a test (`npm run shots`, one case per screen).
   have to remember to hide them and none of them can be trusted to: the shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it.
+- **The paddle is the HUD (2026-09-15, the Figma's HUD page).** One rule
+  places everything: on the paddle if it changes during a rally, in the
+  margin if it is only checked between them. The shield is segments on the
+  road under the paddle, blast charges are notches in its top face, a drop
+  state is the colour of its edge (the same colour the ball's glow takes).
+  The margin keeps score, the hour at 34 %, three thin lives marks and a
+  1 px hairline of the board's progress across the top edge, and it DIMS to
+  30 % while a ball is in flight — out over 120 ms on the serve, back over
+  180 ms on the catch. Off it: the best score (the dawn screen is where
+  comparing is the point), the board's title (a toast at the opening), "N
+  left", the pierce and blast chips, the emoji hearts. No boxes, no borders,
+  no fills. Two of the page's proposals were left: H3a, the margin GONE
+  mid-rally (a player has to be able to glance at lives), and tap-to-spend a
+  BLAST charge (a charge waits by nature; tap stays the serve, and the Net's
+  re-serve). What a tap does spend is a paddle's own active when its row has
+  one — the Ram's shove — and those charges are the bar's end caps, lit in
+  the row's edge colour. The board's name is said when the board is first SEEN, because
+  a toast fired under Tonight has faded before anyone can read it.
 - **Amber means one thing on the map, and "you can go here" is not it.** A
   reachable node was given a tint halo and immediately read as a second "you
   are here". A road you can take now lifts by being at full opacity with a
@@ -390,11 +408,12 @@ differently.
 - **The name.** The logotype says ZOMBIE BREAKOUT; the repo, the deploy and
   `README.md` say Zombie Breakout. One of them has to give.
 - **W1 is dead** by the design's own note — S2 does its job in one screen.
-- The Figma also references a Progression page (sections 1–6), a HUD page and
-  a finish page that are not reachable through the MCP. The HUD one is
-  **done with**: the pause button is gone and the top edge is the gesture
-  (`CONFIG.input.topEdge`, 56 px — the ball's ceiling is further down than
-  that on every phone in `npm run shots`).
+- The Figma also references a Progression page (sections 1–6) that is not
+  reachable through the MCP. The HUD page (`29:2`) and the paddle page
+  (`39:2`) are, and both are **built** (2026-09-15): the pause button is gone
+  and the top edge is the gesture (`CONFIG.input.topEdge`, 56 px — the ball's
+  ceiling is further down than that on every phone in `npm run shots`), the
+  paddle is the HUD, and the paddle is Blue Steel under the cel material.
 - **W9's three switches.** The design names three and we have nothing to
   switch: audio is the first of them and there is none. Two dead toggles
   beside a live one is worse than three that are not there yet.

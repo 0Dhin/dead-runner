@@ -508,7 +508,13 @@ And the rules that keep twenty screens from becoming twenty dialects:
       for each.
 - [ ] **P9 · The content tables.** The perk pool's remaining rows (the
       mechanism and the first eight landed with P5), and the ball rows the
-      collection sells — rows in `CONFIG`, not code paths.
+      collection sells — rows in `CONFIG`, not code paths. **The paddles
+      landed first (2026-09-15):** `CONFIG.paddles`, five rows, every one a
+      sidegrade, earned by feat, find or price, one with the tap active (one
+      verb, a shove); the loadout's paddle slot, W4's
+      sheet for it, a Paddles shelf, and W8's permanent item. With them the
+      paddle's finish and the HUD moving onto it (the two Figma pages,
+      `docs/brief.md`).
 
 P1–P3 are the shell standing up with nothing new behind it. P4–P5 are the run
 becoming a night. P6–P9 are content, and they are the part that scales with

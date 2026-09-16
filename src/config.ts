@@ -18,6 +18,9 @@ const DEG = Math.PI / 180;
 export type ZombieType = 'walker' | 'runner' | 'brute';
 /** Ball variants. One today; upgrades add rows, not code paths. */
 export type BallKind = 'standard';
+/** Paddle variants — `paddles`, a row each. The Cordon is the one every night
+ *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
+export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
 export type DropKind = 'multi' | 'pierce' | 'blast';
 /** The places a board is set in. One today; `scenes` grows a row per place. */
 export type SceneKind = 'street';
@@ -117,6 +120,76 @@ export interface BallDef {
   trail: number;
   /** turns per second at cap speed — spin is what makes the facets read */
   spin: number;
+}
+
+/**
+ * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
+ * sim reads its numbers once at a board's opening and could not name it if
+ * it tried (`Sim.startBoard`), the renderer reads its colours, and the meta
+ * reads how it is earned. Adding a paddle is adding a row.
+ *
+ * EVERY ROW IS A SIDEGRADE, NEVER AN UPGRADE. Everyone walks the same seeded
+ * night and scrap buys rows and never power (docs/night.md), so a paddle may
+ * change the SKILL being tested and not the player's strength — the same law
+ * a place follows. Strength stays in the perks, which multiply whatever row
+ * is held (`RunMods.paddle` × `w`). Every row is a trade.
+ *
+ * Two bounds every row keeps, held by `test/paddles.test.ts`: `slide` is
+ * above zero (a body held on it must always work its way off, or a board can
+ * deadlock), and `w` times the widest perk stack still leaves a brute an end
+ * to get round (`test/horde.test.ts` on the paddle sealing the lane).
+ */
+export interface PaddleDef {
+  name: string;
+  /** the line under it on the shelf. What it does, in the player's words */
+  line: string;
+  w: number;
+  h: number;
+  /** outgoing angle from vertical at the paddle's edge — the offset rule's reach */
+  maxAngle: number;
+  /** speed added per catch (units/s), capped by ball.cap */
+  gain: number;
+  /** How fast a body held on it works its way off, units/s. Without it the
+   *  paddle is a perfect wall and a board can DEADLOCK: a body balanced on
+   *  a stationary paddle never breaches and never dies, so the encounter
+   *  never ends — `test/horde.test.ts` catches exactly that, and every row
+   *  keeps it above zero. It is also the better read: a body that leans,
+   *  slides to the end and comes round looks like a crowd meeting a barrier,
+   *  and it keeps the paddle a delay you keep repositioning rather than a
+   *  wall you park once. */
+  slide: number;
+  /** damage per second to a body leaning on it. Spent a whole point at a
+   *  time through the same path a ball hit takes, so it staggers and shoves
+   *  — and never per tick, which would score and flinch 120 times a second */
+  contact: number;
+  /** a catch HOLDS the ball; a tap serves it from where it sits, by the
+   *  offset rule, at the speed it arrived with. Tap already launches an
+   *  attached ball, so it costs no new input */
+  sticky: boolean;
+  /** the body's colour. The cel ramp lights it, so the lit top face and the
+   *  shaded front face are the hour's to draw, not two paints */
+  body: number;
+  /** the one emissive strip, along the far edge of the top face. A drop
+   *  state recolours it; the body itself is never emissive */
+  edge: number;
+  /** corner radius. About 0.02 reads as steel; 0.1 was what made it a capsule */
+  bevel: number;
+  /** AN ACTIVE: charges a tap spends while a ball is in flight. ONE VERB —
+   *  a pulse that shoves and staggers every body within `radius` of the bar
+   *  and sends it back up the lane at `force` — because a verb is the one
+   *  thing here that is a code path rather than a number, and a second one
+   *  is a decision to take on its own. `charges` is what a board opens with
+   *  and the most it holds; one comes back every `recharge` seconds. The
+   *  charges are drawn as the bar's END CAPS (`render.paddle.cap`), so they
+   *  never collide with the blast notches in the middle. */
+  active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
+  /** how it is earned — ONE of: a feat off a counter the profile already
+   *  keeps (the contracts' shape, so a row can never name a new thing to
+   *  measure), a scrap price, or a find on the road. None of them: open
+   *  from the start. */
+  unlock?: { stat: ContractStat; n: number; line: string };
+  cost?: number;
+  find?: boolean;
 }
 
 /** the stretch of lane a rule runs over; omitted, the whole set */
@@ -522,24 +595,79 @@ export const CONFIG = {
     commitSpeed: 1.8,
   },
 
+  /** WHAT EVERY PADDLE SHARES — where it sits and how fast it moves. Its
+   *  size, its rebound rule and its look are the ROW's (`paddles`). */
   paddle: {
     /** Raised from 0.9 when the breach line moved below it: the horde needs
      *  somewhere to BE once it is past the paddle, or a body that beats you
      *  vanishes in the frame it got through. This leaves ~1.5 units of floor
      *  under the paddle, two or three bodies deep. */
     y: 2.2,
-    w: 2.2,
-    h: 0.34,
     /** units/s the paddle may move toward a pointer target — fast enough to
      *  feel direct, bounded so it never teleports through a ball */
     maxSpeed: 40,
     /** units/s under keyboard control */
     keySpeed: 13,
-    /** outgoing angle from vertical at the paddle's edge */
-    maxAngle: 62 * DEG,
-    /** speed added per paddle hit (units/s), capped by ball.cap */
-    gain: 0.25,
   },
+
+  /** THE PADDLES, one row each (`PaddleDef`). The Cordon is the paddle the
+   *  game shipped with, number for number, so a night on it replays as it
+   *  always did; the other three are the Figma's colour treatments that
+   *  passed its night, morning and ball tests, each carrying one trade. */
+  paddles: {
+    cordon: {
+      name: 'The Cordon',
+      line: 'What is left of the checkpoint. Every night is tuned against it.',
+      w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+      body: 0x5a6790, edge: 0xaebbe8, bevel: 0.02,
+    },
+    // the blocker. Kill-on-contact is the upgrade `Sim.blockAtPaddle` was
+    // written to take; the trade is a narrower bar and a flatter angle, so
+    // you clear the line by standing in the way and not by aiming. Shares a
+    // hue family with the sodium lamps — the night test is the one to watch
+    barrier: {
+      name: 'The Barrier',
+      line: 'A body leaning on it is hurt, and slides off slower. Narrower, and it throws a flatter angle.',
+      w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false,
+      body: 0xe0a92c, edge: 0xffd97a, bevel: 0.02,
+      unlock: { stat: 'kills', n: 150, line: 'Put a hundred and fifty of them down' },
+    },
+    // narrow, steep, fast: sharper angles and more speed on every catch. The
+    // skill being tested is tracking a fast ball. Its edge is the one place
+    // teal survives on a paddle, because on this row the edge IS the identity
+    blade: {
+      name: 'The Blade',
+      line: 'Narrow and steep, and the ball comes off it faster with every catch.',
+      w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false,
+      body: 0x4a525c, edge: 0x35e0c8, bevel: 0.015,
+      unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in one night' },
+    },
+    // every catch holds the ball and a tap serves it from where it sits. The
+    // cost is time: the horde walks while you hold and an open pierce window
+    // keeps burning. Re-serves at ARRIVAL speed plus the gain, not the launch
+    // speed — a reset every catch would be a slower ball for ever, which is
+    // strength, and this row is meant to be nerve and aim
+    net: {
+      name: 'The Net',
+      line: 'Every catch holds the ball. Tap to serve it from where it sits — while the horde keeps walking.',
+      w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true,
+      body: 0xd8d2c4, edge: 0xf2eee4, bevel: 0.03,
+      find: true,
+    },
+    // the one row with an ACTIVE, and the one row scrap buys. A tap while
+    // the ball is up shoves the crowd back; the charges come back on a
+    // clock, and while they are gone the bar is a narrower, flatter Cordon.
+    // Patrol blue — the dead cruiser on the pavement is the set's — cool
+    // against the lamps like Blue Steel, and saturated where that is not
+    ram: {
+      name: 'The Ram',
+      line: 'Tap while the ball is up to shove the crowd back. Two charges, slow to return. Narrower, and flatter.',
+      w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+      body: 0x2b58a8, edge: 0xa9c8ff, bevel: 0.02,
+      active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
+      cost: 240,
+    },
+  } as Record<PaddleKind, PaddleDef>,
 
   ball: {
     r: 0.17,
@@ -659,17 +787,6 @@ export const CONFIG = {
     nearCooldown: 0.55,
     /** …and the sideways velocity that cower is worth, units/s */
     nearCower: 1.0,
-    /** How fast a body pressed against the paddle slides along it, units/s.
-     *
-     *  Without this the paddle is a perfect wall and a board can DEADLOCK: a
-     *  body balanced on a stationary paddle never breaches and never dies, so
-     *  the encounter never ends. `test/horde.test.ts` catches exactly that.
-     *
-     *  It is also the better read. A body that leans on the paddle, slides to
-     *  the nearer end and comes round it looks like a crowd meeting a barrier,
-     *  and it keeps the paddle a delay you have to keep repositioning rather
-     *  than a wall you park once. */
-    paddleSlide: 1.1,
     /** 1/s the shove from a hit bleeds off */
     knockDecay: 3.5,
     /** …and the cap on accumulated shove velocity, units/s */
@@ -692,7 +809,10 @@ export const CONFIG = {
     /** multi: extra balls spawned per live ball */
     multiCount: 2,
     multiSplit: 22 * DEG,
-    /** blast: the next zombie contact detonates — area damage around the hit */
+    /** blast: the next zombie contact detonates — area damage around the hit.
+     *  Charges are held up to `blastMax`, which is also how many notches the
+     *  paddle's top face carries (`render.paddle.notch`). */
+    blastMax: 3,
     blastRadius: 1.9,
     blastDamage: 3,
   },
@@ -1610,8 +1730,34 @@ export const CONFIG = {
     /** seconds over which a settled corpse sinks toward the floor's colour.
      *  The evidence of the fight stays; it stops competing with the living. */
     corpseFade: 10,
+    /** THE PADDLE'S FINISH — the shared look every row is drawn in: a cel
+     *  body under the hour's light, one emissive strip along the far edge
+     *  of the top face, the blast charges as notches in that face, and the
+     *  shield as segments on the road beneath it. THE PADDLE IS THE HUD:
+     *  what changes during a rally is drawn here, where the eyes already
+     *  are (docs/ui.md). Colours that mean a STATE live here once; a row
+     *  carries only its own body and edge. */
+    paddle: {
+      /** the bar's height off the road */
+      height: 0.3,
+      /** the strip: how deep into the top face, how tall, and how bright.
+       *  Under the ball's core — the ball is what you track */
+      edge: { depth: 0.06, height: 0.03, glow: 0.8 },
+      /** the charge notches, and what an empty one is painted */
+      notch: { w: 0.2, d: 0.08, gap: 0.16, lit: 0xfff4d6, dark: 0x0c0e12 },
+      /** an active's charges: the bar's end caps, lit in the row's edge
+       *  colour while a charge is held */
+      cap: { w: 0.14, dark: 0x0c0e12 },
+      /** the shield segments: on the road, this far below the bar, in the
+       *  state teal the body gave up — and a spent one still drawn, dark */
+      segment: { d: 0.07, gap: 0.1, below: 0.2, on: 0x35e0c8, off: 0x1a2326 },
+      /** a catch flares the edge this much, decaying at `flashEase` */
+      flash: 1.2,
+      flashEase: 6,
+      /** how far a drop state pulls the edge toward its own colour */
+      stateMix: 0.85,
+    },
     colors: {
-      paddle: 0x35e0c8,
       breach: 0xff3b3b,
       band: 0x223140,
       /** the ball's ceiling — the sill the horde steps over and the ball does not */

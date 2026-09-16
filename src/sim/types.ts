@@ -1,4 +1,4 @@
-import type { BallKind, DropKind, RunMods, ZombieDef, ZombieType } from '../config.ts';
+import type { BallKind, DropKind, PaddleKind, RunMods, ZombieDef, ZombieType } from '../config.ts';
 import type { Prng } from './prng.ts';
 
 /**
@@ -17,6 +17,9 @@ export interface Ledger {
   shield: number;
   /** which variant `serve` hands the player. The run's loadout chooses it */
   ball?: BallKind;
+  /** …and which paddle row the board is played on. Read once at the opening
+   *  like the ball's row; the sim never learns its name (`CONFIG.paddles`). */
+  paddle?: PaddleKind;
   /** what the run's perks add up to, as five floats. The sim applies them and
    *  could not name a perk if it tried (`RunMods` in config.ts). */
   mods?: RunMods;
@@ -52,6 +55,13 @@ export interface Ball {
   vx: number;
   vy: number;
   r: number;
+  /** WHERE ON THE PADDLE it sits while attached, −1..1. A fresh serve is 0;
+   *  a sticky paddle holds a ball where it caught it, so `stickToPaddle`
+   *  has one number to read rather than a second copy of the offset rule. */
+  hold: number;
+  /** …and the speed it leaves at when served from a hold. 0 is a fresh
+   *  serve at `ball.speed`; a held ball keeps what it arrived with. */
+  holdSpeed: number;
 }
 
 /**
@@ -111,6 +121,9 @@ export interface Zombie {
   /** pierce guard: which ball last hurt this body and when */
   lastHitBy: number;
   lastHitTick: number;
+  /** damage owed from leaning on a paddle that hurts (`PaddleDef.contact`),
+   *  spent a whole point at a time so a hit is a hit and not a per-tick tick */
+  contact: number;
   /** this body's own stream of decisions — independent of the encounter's, so
    *  a drop roll cannot be shifted by how many bodies happened to be alive */
   rng: Prng;
@@ -149,6 +162,7 @@ export type EventKind =
   | 'hit' | 'kill' | 'blast'
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
+  | 'pulse'
   | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a

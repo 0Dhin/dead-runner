@@ -3,7 +3,8 @@ import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { IDLE, placeBall, speedOf, stepN } from './helpers.ts';
 
-const P = CONFIG.paddle;
+// the Cordon is the paddle these rules were written against; `y` is shared
+const P = { ...CONFIG.paddles.cordon, ...CONFIG.paddle };
 
 describe('paddle rebound', () => {
   it('a centre catch goes straight up at launch speed + gain', () => {

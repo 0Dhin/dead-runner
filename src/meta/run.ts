@@ -15,7 +15,7 @@
 //
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type Pay, type RunMods, type SceneKind } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type Pay, type RunMods, type SceneKind } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -62,6 +62,10 @@ export interface RunOpts {
    *  generated one, so `?cal=1` is the same picture it was before the night
    *  existed. The ledger, the route and the map are untouched by it. */
   pin?: EncounterDef | null;
+  /** what the loadout takes in. The profile remembers the paddle between
+   *  nights; the app hands it over here rather than reaching in afterwards */
+  paddle?: PaddleKind;
+  ball?: BallKind;
 }
 
 export class Run {
@@ -91,6 +95,9 @@ export class Run {
   /** which ball the run takes in. The loadout (W3) picks it and the ball sheet
    *  (W4) is what opens when there is more than one row to pick from. */
   ballKind: BallKind = 'standard';
+  /** …and which paddle. The loadout's Paddle row opens the sheet; the
+   *  profile keeps the choice between nights (`Profile.paddle`). */
+  paddleKind: PaddleKind = 'cordon';
 
   readonly totals: Totals = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, boards: 0, ticks: 0 };
   outcome: Outcome = 'running';
@@ -107,6 +114,8 @@ export class Run {
     this.practice = o.practice ?? false;
     const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
+    if (o.paddle) this.paddleKind = o.paddle;
+    if (o.ball) this.ballKind = o.ball;
   }
 
   /** how deep into the night, 0-based — the map's column, and `n of seven` */
@@ -131,7 +140,7 @@ export class Run {
 
   /** …and what it opens with. The sim takes this and hands it back. */
   ledger(): Ledger {
-    return { lives: this.lives, score: this.score, shield: this.shield, ball: this.ballKind, mods: this.mods(), carry: this.carry };
+    return { lives: this.lives, score: this.score, shield: this.shield, ball: this.ballKind, paddle: this.paddleKind, mods: this.mods(), carry: this.carry };
   }
 
   /**
@@ -172,6 +181,20 @@ export class Run {
   /** the drop chosen at a find, to fall at the next board's opening */
   carryDrop(kind: DropKind): void {
     this.carry = kind;
+  }
+
+  /**
+   * WHAT A FIND HANDS OVER: one row marked `find` that the player does not
+   * own yet, or nothing — and nothing is the duplicate case W8 already
+   * specifies, which pays scrap instead. Stable for (run, node), like the
+   * draft, so leaving the screen is not a reroll. The run does not know what
+   * is owned; the app tells it, because the profile is the profile's.
+   */
+  find(owned: readonly string[]): string | null {
+    const pool = (Object.keys(CONFIG.paddles) as PaddleKind[]).filter((id) => CONFIG.paddles[id].find && !owned.includes(id));
+    if (pool.length === 0) return null;
+    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
+    return pool[Math.floor(r.next() * pool.length)];
   }
 
   /** The roads out of here. Two at a fork, one otherwise, none at Dawn. */

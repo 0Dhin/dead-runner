@@ -55,6 +55,18 @@
 
 /* ── W8 ────────────────────────────────────────────────────────────────── */
 
+/* the item a find hands over: the paddle drawn as itself, its name, and the
+ * one chip that says what kind of thing it is */
+.dr-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 6px;
+}
+.dr-item .ld-bar { width: 132px; height: 30px; }
+.dr-item__text { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
 .dr--find .dr__scroll { gap: 8px; }
 .dr__pick { color: var(--label-tertiary); text-align: center; padding-top: 12px; }
 

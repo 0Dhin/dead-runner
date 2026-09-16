@@ -24,8 +24,9 @@ lane. Never the paddle, never the ball, never the player.
 - **Illegal:** a wider paddle, a faster ball, an extra life, better drops,
   more scrap.
 
-The reason is the one the paddles already follow: a place must change the
-**skill being tested**, not the player's strength. And because the route is
+The reason is the one the paddles follow (`CONFIG.paddles`, every row a
+sidegrade): a place must change the **skill being tested**, not the player's
+strength. And because the route is
 seeded, a place can be hard without ever being unfair — everyone gets it on
 the same night.
 
@@ -147,10 +148,11 @@ What building it added to the model:
 - **The find.** The one permanent moment in a run, so the one moment with a
   flourish. An item enters your pool for good; a duplicate pays scrap instead.
   Then you choose a drop to carry into the next board. *(Built 2026-09-15 —
-  the halo, the pay-out and the drop. The permanent ITEM needs somewhere to
-  keep it (P6's profile) and something to keep (P9's rows), so until then
-  every find is the duplicate case the design already specifies, which is
-  honest rather than a placeholder that does nothing. The drop FALLS at the
+  the halo, the pay-out and the drop; and the permanent ITEM the same day
+  the paddles landed: a find hands over a paddle row marked `find` that the
+  player does not own (`Run.find`, stable for the node like the draft;
+  `keepFind` writes it into the profile), and once there is nothing left to
+  find it is the duplicate case, which pays scrap. The drop FALLS at the
   next board's opening rather than being applied on the paddle: a multi-ball
   applied at serve would launch the ball before the player had touched it.)*
 - **Overrun.** The night you lose. What you KEEP is listed before what you
@@ -163,7 +165,8 @@ What building it added to the model:
 | | What it is | Earned by |
 |---|---|---|
 | **Scrap** | the currency. Buys rows in the collection, never power | skipping a draft, duplicate finds, banking on a loss. *(Built 2026-09-15 — `Profile.scrap`, and `spend` never lets it go on credit.)* |
-| **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them |
+| **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them. *(Built for paddles: The Net is a `find` row.)* |
+| **Paddles** | `CONFIG.paddles` — five rows, every one a SIDEGRADE: a different skill tested, never a stronger player | a feat off a counter the profile keeps (The Barrier: 150 put down; The Blade: reach 03:00), a find on the road (The Net), or a scrap price (The Ram, 240 — a placeholder until the economy page lands). The Cordon is open from the start |
 | **Hour cards** | per place, per hour band — the collection's progress pips | playing a place in that band. *(Built: three bands (`CONFIG.night.bands`) as a bitmask per place, so W19's row of three is a lookup.)* |
 | **Places** | the five above | hours survived, never scrap. *(Built: `CONFIG.unlocks` is a row per place against `deepest` / `nests` / `dawns`; a place with no row is open from the start. P8 fills it as the places land.)* |
 | **Contracts** | Reminders-style tasks that pay in scrap; one always steers at the collection, which is a contract selling the collection — the healthiest kind of ad | play |
@@ -186,8 +189,8 @@ draft 30, a duplicate find 45, an overrun 15 a board survived, a shelter 2
 pips) and should be the first thing that page replaces.
 
 Both of P4's open questions are answered: a carried drop falls at the next
-board's opening, and the map chooses the road. What is left is the permanent
-half of a find, which needs P9's rows to be an item worth finding.
+board's opening, and the map chooses the road. The permanent half of a find
+is answered too, now that the paddle rows are items worth finding.
 
 **The economy's one open hole (2026-09-15).** The daily is one SCORED attempt
 a day, but a replayed night still folds its scrap into the profile, so scrap

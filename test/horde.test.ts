@@ -254,7 +254,7 @@ describe('the breach line', () => {
   // What replaced "no body is ever in the thumb's band" is these three.
   it('no live body is ever below the line, and none is ever inside the paddle', () => {
     const sim = new Sim(38, cal(2));
-    const P = CONFIG.paddle;
+    const P = { ...CONFIG.paddles.cordon, y: CONFIG.paddle.y };
     let deepest = Infinity;
     autoRun(sim, 90, (s) => s.phase === 'cleared' || s.phase === 'over', (s) => {
       const p = s.paddle;
@@ -294,16 +294,21 @@ describe('the breach line', () => {
     expect(sim.stats.breaches).toBe(0);
   });
 
-  // A standing constraint on paddle UPGRADES: a wider paddle is fine right up
-  // until it can seal the lane, at which point a body has no end to slide round
-  // whichever way it is sent and the board deadlocks again. Widen paddle.w past
-  // this and the fix above stops being a fix.
-  it('the paddle can never seal the lane: a body always has an end to get round', () => {
+  // A standing constraint on every paddle ROW, times every perk that widens
+  // one: a wider paddle is fine right up until it can seal the lane, at which
+  // point a body has no end to slide round whichever way it is sent and the
+  // board deadlocks again. Widen a row past this and the fix above stops
+  // being a fix. Walked over the table, not asserted once.
+  it('no paddle row, under the widest perk stack, can seal the lane', () => {
     const widest = Math.max(...Object.values(CONFIG.zombies).map((z) => z.r));
-    expect(
-      CONFIG.paddle.w + 4 * widest,
-      `a paddle ${CONFIG.paddle.w} wide leaves no room for a ${widest}-radius body to pass`,
-    ).toBeLessThanOrEqual(CONFIG.arena.w);
+    let stack = 1;
+    for (const perk of Object.values(CONFIG.perks)) if (perk.mods?.paddle) stack *= perk.mods.paddle;
+    for (const [id, row] of Object.entries(CONFIG.paddles)) {
+      expect(
+        row.w * stack + 4 * widest,
+        `${id} at ${row.w} × ${stack.toFixed(2)} leaves no room for a ${widest}-radius body to pass`,
+      ).toBeLessThanOrEqual(CONFIG.arena.w);
+    }
   });
 
   // The deadlock this nearly shipped with: sliding toward the NEARER end sent a

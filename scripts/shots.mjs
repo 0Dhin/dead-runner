@@ -111,6 +111,38 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
  *  SLOT), so a latent pose gets drawn rather than a new one being created. */
 const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
 
+/**
+ * THE BALL TEST, measured. The ball is what you track, so it must be the
+ * brightest thing on the road; a paddle that out-shouts it pulls the eye to
+ * the slow object. The harness reads the brightest pixel inside each one's
+ * screen box straight off the drawing buffer (`__zb.sample`), which is the
+ * one way to know — reasoning it from the numbers is how the teal bar came
+ * to be louder than the ball it served. Run at 22:00 in the lamps and at noon
+ * under a white key five times stronger, because a paddle that only works
+ * at night is not finished.
+ */
+const BALL_TEST = async (page) => {
+  const r = await page.evaluate(() => {
+    const sim = __zb.sim;
+    const b = sim.balls.find((x) => x.alive && !x.attached);
+    if (!b) return null;
+    const p = sim.paddle;
+    const r = __zb.CONFIG.ball.r;
+    return {
+      ball: __zb.sample(b.x - r, b.y - r, b.x + r, b.y + r, 0, 2 * r),
+      paddle: __zb.sample(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 0, __zb.CONFIG.render.paddle.height + 0.05),
+    };
+  });
+  if (!r) return ['no ball in flight to measure against'];
+  const line = `paddle ${r.paddle.toFixed(2)} vs ball ${r.ball.toFixed(2)}`;
+  console.log(`            ball test · ${line}`);
+  return r.paddle >= r.ball ? [`the paddle out-shouts the ball (${line})`] : [];
+};
+
+/** step until a ball is in flight and away from the paddle, so the two boxes
+ *  the ball test measures do not overlap */
+const IN_FLIGHT = (n) => { for (let i = 0; i < n; i++) { __zb.step(1); const b = __zb.sim.balls.find((x) => x.alive && !x.attached); if (b && b.y > __zb.sim.paddle.y + 2) return; } };
+
 /** Play the board out with the autopilot and let its result screen land. Sim
  *  time, not wall time: `__zb.step` runs as fast as the machine will go, so a
  *  forty-second board costs about a second here. */
@@ -143,6 +175,9 @@ const CASES = [
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', 'text=The horde'] },
     { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
+    // the paddles: the collection's shelf, and W4's sheet off the loadout
+    { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
+    { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
     q: 'seed=7',
@@ -234,6 +269,34 @@ const CASES = [
   { name: 'predawn', q: 'seed=7&cal=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 5.3); await p.evaluate((n) => __zb.step(n), s(14)); } },
   { name: 'sunrise', q: 'seed=7&cal=1&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 6.6); await p.evaluate((n) => __zb.step(n), s(14)); } },
   { name: 'morning', q: 'seed=7&cal=2&play=1', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 9.5); await p.evaluate((n) => __zb.step(n), s(18)); } },
+  // ── the paddle: every row, at the two hours the design tests it at ──
+  // 22:00 inside the lamps, and noon under a white key. `?paddle=` pins the
+  // row whether or not it is earned; the ball test is measured, not judged
+  ...['cordon', 'barrier', 'blade', 'net', 'ram'].flatMap((kind) => [
+    { name: `paddle-${kind}-night`, hour: 22 },
+    { name: `paddle-${kind}-noon`, hour: 12 },
+  ].map((c) => ({
+    name: c.name,
+    q: `seed=7&cal=0&play=1&paddle=${kind}`,
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n), s(15));
+      await p.evaluate(IN_FLIGHT, 600);
+    },
+    check: BALL_TEST,
+  }))),
+  // the paddle as the HUD, close up: a shield spent, charges held, a drop
+  // state on the edge — the three readouts the margin gave up
+  {
+    name: 'paddle-hud', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      __zb.sim.shield = 2;
+      __zb.sim.mods.blast = 2;
+      __zb.sim.mods.pierceUntil = __zb.sim.tick + 8 * 120;
+      __zb.step(30);
+    }, s(14)),
+  },
   // ── the night's own screens (plan §8 P5) ──
   // Each one is reached the way a player reaches it: clear the board, let the
   // result land, press what is in front of you. A screen photographed from a

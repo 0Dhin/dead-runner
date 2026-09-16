@@ -39,10 +39,45 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
-/* the paddle's teal and a perk's violet are MEANINGS and live in tokens; a
- * ball's colour belongs to its row in `CONFIG.balls` and is set inline */
-.ld-dot--paddle { --tone: var(--state); }
+/* a perk's violet is a MEANING and lives in a token; a ball's colour belongs
+ * to its row in `CONFIG.balls` and a paddle's to its row in `CONFIG.paddles`,
+ * and both are set inline from the row */
 .ld-dot--perk { --tone: var(--perk); }
+
+/* ── W4, for the paddle: the sheet, and a paddle drawn as itself ─────── */
+
+.ld-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 8px;
+}
+.ld-sheet__head { padding: 0 var(--inset); }
+.ld-sheet__head h2 { margin: 0; color: var(--label-primary); }
+.ld-sheet__line { margin: 4px 0 0; color: var(--label-secondary); }
+/* the tiles, two across — 172 wide each, which is what a 393 panel holds
+   with the inset either side and one gutter between */
+.ld-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 172px);
+  justify-content: center;
+  gap: 14px 17px;
+  padding: 0 var(--inset);
+}
+.ld-sheet > .k-footnote { margin: 0; }
+
+/* the bar: its body, and its lit edge along the far side. The two colours
+   come from the row (`--body`, `--edge`); nothing here names one */
+.ld-bar {
+  display: block;
+  width: 92px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--body);
+  border-top: 3px solid var(--edge);
+  box-shadow: 0 -2px 10px color-mix(in srgb, var(--edge) 55%, transparent), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.k-tile--locked .ld-bar { opacity: 0.35; box-shadow: none; }
 
 /* A flex column SHRINKS its children by default, so a page taller than the
  * screen compresses into itself instead of scrolling — and compressed rows

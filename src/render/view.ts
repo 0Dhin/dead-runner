@@ -1,20 +1,21 @@
 // The presentation: every moving thing the sim owns, drawn instanced. Reads
 // the sim, never writes it. Bodies are the prim puppets (puppet.ts — stage
 // two of the plan's representation ladder, §3); this file keeps the paddle,
-// balls, drops, and the honest hit ring + shadow under every body.
+// balls, drops, and the honest hit ring + shadow under every body. The
+// paddle itself is `paddle.ts` — a rig the way the bodies are puppets.
 
 import {
-  AdditiveBlending, CircleGeometry, Color, IcosahedronGeometry, InstancedMesh, Mesh,
+  AdditiveBlending, CircleGeometry, Color, IcosahedronGeometry, InstancedMesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion,
   RingGeometry, Vector3,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CONFIG, type BallKind, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { approach, lerp, smoothstep } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
+import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import { type SceneLight, type Shadow, shadowAt } from './set/light.ts';
@@ -67,12 +68,8 @@ export function createView(stage: Stage): View {
     return m;
   };
 
-  // ── paddle ────────────────────────────────────────────────────────────
-  const paddleMat = new MeshStandardMaterial({ color: R.colors.paddle, emissive: R.colors.paddle, emissiveIntensity: 0.35, roughness: 0.35 });
-  const paddle = new Mesh(new RoundedBoxGeometry(CONFIG.paddle.w, 0.3, CONFIG.paddle.h, 3, 0.1), paddleMat);
-  paddle.position.y = 0.15;
-  scene.add(paddle);
-  let paddleFlash = 0;
+  // ── paddle: its own rig, and the HUD's in-rally half ──
+  const paddle = createPaddleRig(stage);
 
   // ── balls ─────────────────────────────────────────────────────────────
   // A ball is a CORE (opaque, lit, faceted — its identity) inside a GLOW
@@ -181,19 +178,14 @@ export function createView(stage: Stage): View {
     time += dt;
     const tick = sim.tick;
 
-    // paddle
-    const px = lerp(sim.paddle.px, sim.paddle.x, alpha);
-    paddle.position.x = wx(px);
-    paddle.position.z = wz(sim.paddle.y);
-    paddleFlash = Math.max(0, paddleFlash - dt * 4);
-    paddleMat.emissiveIntensity = 0.35 + paddleFlash * 1.2;
-
     // ── balls ───────────────────────────────────────────────────────────
     // Identity stays in the CORE; the ball's STATE tints only the GLOW, so an
     // upgraded ball still reads as itself while it is empowered.
     const FX = CONFIG.ballFx;
     const piercing = sim.piercing();
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
+    // …and the paddle's edge takes the same state, so the two readouts agree
+    paddle.update(sim, alpha, dt, light, stateColor);
     const sampleTrail = (trailClock += dt) >= FX.trailStep;
     if (sampleTrail) trailClock = 0;
     const counts: Record<string, number> = {};
@@ -396,10 +388,7 @@ export function createView(stage: Stage): View {
   }
 
   function consume(sim: Sim): void {
-    for (let i = 0; i < sim.eventCount; i++) {
-      const e = sim.events[i];
-      if (e.kind === 'paddle' || e.kind === 'catch') paddleFlash = 1;
-    }
+    paddle.consume(sim);
     puppets.consume(sim);
   }
 
@@ -413,7 +402,7 @@ export function createView(stage: Stage): View {
     flash.fill(0);
     lastVx.fill(0);
     lastVy.fill(0);
-    paddleFlash = 0;
+    paddle.reset();
     puppets.reset();
   }
 
@@ -423,7 +412,7 @@ export function createView(stage: Stage): View {
       light = l;
     },
     chrome(on) {
-      paddle.visible = on;
+      paddle.chrome(on);
       for (const k of BALL_KINDS) { ballMesh[k].core.visible = on; ballMesh[k].glow.visible = on; }
       shadows.visible = on;
       trail.visible = on;

@@ -113,7 +113,7 @@ describe('launching the served ball', () => {
     const sim = new Sim(0);
     stepN(sim, 6);
     const b = sim.attachedBall()!;
-    const top = sim.paddle.y + CONFIG.paddle.h / 2;
+    const top = sim.paddle.y + sim.paddle.h / 2;
     expect(b.y - top).toBeGreaterThan(b.r);
   });
 });

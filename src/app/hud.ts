@@ -1,117 +1,108 @@
-// The in-play HUD: score, best, which board, what is left, lives, shield,
-// the live modifiers, and the one line of transient text over the stage.
-// Reads the sim once per frame and only touches the DOM when a value
-// changed — layout is not free on a phone.
+// The in-play HUD: the MARGIN. Score top-left, the hour centred, lives
+// top-right as three thin marks, a hairline of the board's progress across
+// the top edge — and the one line of transient text over the stage. Reads
+// the sim once per frame and only touches the DOM when a value changed;
+// layout is not free on a phone.
 //
-// The SCREENS are not here. They live on the shell (`ui/shell.ts`) and are
-// built from the kit; this file owns only what sits over the board while it
-// is being played.
+// THE PADDLE IS THE HUD (docs/ui.md). Everything that changes DURING a rally
+// — the shield, the blast charges, a drop state — is drawn on the paddle
+// (`render/paddle.ts`), where the eyes already are. What is left up here is
+// what you only check between rallies, and it DIMS while a ball is in flight
+// and comes back the instant one is not: lost, caught, a board opening. The
+// information is scheduled, not deleted — out over ~120 ms on the serve, in
+// over ~180 ms on the catch, and the real-time harness (`scripts/smoke.mjs`)
+// is what proves the fade, because a still cannot.
+//
+// What came OFF, and why. The best score: a second number competing with the
+// live one, and nothing you do responds to it — the dawn screen is where
+// comparing is the point. The board's title: read once, so it is a toast at
+// the opening now. "N left": the horde is on screen, and the hairline says
+// what it cannot. The pierce and blast chips: the ball's glow and the
+// paddle's notches ARE the readout, and a chip was a second copy of it. The
+// emoji hearts: they render differently on every device and read cheap
+// beside a diorama that was art-directed.
+//
+// The SCREENS are not here. They live on the shell (`ui/shell.ts`); this file
+// owns only what sits over the board while it is being played. There is no
+// pause button: the top edge is the gesture (`CONFIG.input.topEdge`).
 
 import { CONFIG, type DropKind } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
+import { hhmm } from '../ui/format.ts';
 
 export interface Hud {
-  update(sim: Sim, dtMs: number): void;
-  /** which board of the night this is, and what it is called. The night is
-   *  the RUN's to know (`meta/run.ts`), so it is told rather than read. */
-  board(text: string): void;
+  /** per frame. `hour` is the sky's clock, which is the scenery's to know */
+  update(sim: Sim, dtMs: number, hour: number): void;
+  /** the board's name, said once as the board is revealed — a toast, never
+   *  a title. The night is the RUN's to know (`meta/run.ts`), so it is told.
+   *  On arriving somewhere new the place is named over it, on the same card:
+   *  two cards in a row were one card nobody read. */
+  board(text: string, place?: string): void;
   consume(sim: Sim): void;
-  best(): number;
-  /** the card that names where a board is set, on arriving somewhere new */
-  place(name: string): void;
   /** …and anything else worth a line for a moment (the dev keys use it) */
   toast(text: string): void;
 }
 
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
 const DROP_LABEL: Record<DropKind, string> = { multi: 'MULTI-BALL', pierce: 'PIERCE', blast: 'BLAST ARMED' };
+/** lives marks built once; a Stitched perk can take a run one past the sheet */
+const MARKS = CONFIG.run.lives + 2;
 
-// THERE IS NO PAUSE BUTTON. The design took it off the HUD and made the top
-// edge the gesture (`CONFIG.input.topEdge`), so nothing up here competes with
-// the ball — which is also why this file no longer takes an `onPause`.
-//
-// The best score comes IN and never goes out: the profile owns it and is
-// written when a night ends (`meta/profile.ts`). The HUD keeping its own
-// localStorage key was one number saved in two places, which is the shape of
-// bug where a player's best quietly disagrees with their stats screen.
-export function createHud(best0 = 0): Hud {
+export function createHud(): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
-  const bestEl = el('div', { class: 'hud__sub', text: 'best 0' });
-  const enc = el('div', 'hud__enc');
-  const remaining = el('div', 'hud__sub');
-  const lives = el('div', 'hud__lives');
-
-  // built once and toggled, rather than rewritten: a pip is a class, not a
-  // string of HTML the browser has to parse every time a shield drops
-  // built at the MOST pips a perk can grant; the ones the run has not earned
-  // are hidden rather than absent, so a Plate taken mid-night does not relayout
-  const pips = Array.from({ length: CONFIG.breach.shieldMax }, () => el('i'));
-  const shield = el('div', { class: 'hud__shield', title: 'shield' }, ...pips);
-
-  const pierceBar = el('b');
-  const pierce = el('span', { class: 'mod mod--pierce', hidden: true }, pierceBar, 'pierce');
-  const blast = el('span', { class: 'mod mod--blast', hidden: true });
-  const mods = el('div', 'hud__mods', pierce, blast);
-
-  const toast = el('div', { class: 'toast', 'aria-live': 'polite' });
-
-  document.body.append(
-    el('div', { class: 'hud', id: 'hud' },
-      el('div', 'hud__col hud__col--left', score, bestEl),
-      el('div', 'hud__col hud__col--centre', enc, remaining, mods),
-      el('div', 'hud__col hud__col--right', lives, shield),
-    ),
-    toast,
+  const hour = el('div', { class: 'hud__hour' });
+  const marks = Array.from({ length: MARKS }, () => el('i'));
+  const lives = el('div', { class: 'hud__lives', 'aria-label': 'lives' }, ...marks);
+  const bar = el('i');
+  const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
+  const margin = el('div', 'hud__margin',
+    el('div', 'hud__col hud__col--left', score),
+    el('div', 'hud__col hud__col--centre', hour),
+    el('div', 'hud__col hud__col--right', lives),
   );
+  const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin);
+  const toastLine = el('span', 'toast__line');
+  const toastSub = el('span', 'toast__sub');
+  const toast = el('div', { class: 'toast', 'aria-live': 'polite' }, toastLine, toastSub);
+  document.body.append(hud, toast);
 
-  let best = best0;
-
-  const last = { score: -1, best: -1, enc: '', remaining: -1, lives: -1, shield: -1, maxShield: -1, pierce: -1, blast: -1 };
+  const last = { score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false };
   let toastUntil = 0;
   let now = 0;
-  let board = '';
 
-  function say(text: string, ms = 1100): void {
-    toast.textContent = text;
+  /** one card at a time, the newest winning — a second line under it when
+   *  the moment has two things to say */
+  function say(text: string, ms = 1100, sub = ''): void {
+    toastLine.textContent = text;
+    toastSub.textContent = sub;
+    toastSub.hidden = sub === '';
     toast.classList.add('show');
     toastUntil = now + ms;
   }
 
-  function update(sim: Sim, dtMs: number): void {
+  function update(sim: Sim, dtMs: number, clock: number): void {
     now += dtMs;
     if (sim.score !== last.score) { last.score = sim.score; score.textContent = String(sim.score); }
-    // the running best, so the number on screen is never behind the score
-    // beside it. What is KEPT is the profile's business, at the night's end
-    if (sim.score > best) best = sim.score;
-    if (best !== last.best) { last.best = best; bestEl.textContent = `best ${best}`; }
-    if (board !== last.enc) { last.enc = board; enc.textContent = board; }
-    // the ones still walking in count: a board is not nearly done because the
-    // next wave has not arrived yet
-    const left = sim.remaining();
-    if (left !== last.remaining) { last.remaining = left; remaining.textContent = `${left} left`; }
-    if (sim.lives !== last.lives) { last.lives = sim.lives; lives.textContent = '♥'.repeat(sim.lives) + '♡'.repeat(Math.max(0, CONFIG.run.lives - sim.lives)); }
-    if (sim.shield !== last.shield || sim.maxShield !== last.maxShield) {
-      last.shield = sim.shield;
-      last.maxShield = sim.maxShield;
-      for (let i = 0; i < pips.length; i++) {
-        pips[i].hidden = i >= sim.maxShield;
-        pips[i].classList.toggle('on', i < sim.shield);
+    const hh = hhmm(clock);
+    if (hh !== last.hour) { last.hour = hh; hour.textContent = hh; }
+    const max = Math.max(CONFIG.run.lives, sim.lives);
+    if (sim.lives !== last.lives || max !== last.max) {
+      last.lives = sim.lives;
+      last.max = max;
+      for (let i = 0; i < marks.length; i++) {
+        marks[i].hidden = i >= max;
+        marks[i].classList.toggle('on', i < sim.lives);
       }
     }
+    // the hairline: what is still to come, walking in or on the board, over
+    // what the board opened with. It empties as bodies are put down
+    const left = sim.zombieCount > 0 ? sim.remaining() / sim.zombieCount : 0;
+    const pct = Math.round(left * 100);
+    if (pct !== last.left) { last.left = pct; bar.style.width = `${pct}%`; }
+    const flight = sim.inFlight();
+    if (flight !== last.flight) { last.flight = flight; hud.classList.toggle('hud--flight', flight); }
 
-    const left0 = sim.piercing() ? Math.max(0, (sim.mods.pierceUntil - sim.tick) / (CONFIG.drops.pierceTime * CONFIG.sim.hz)) : 0;
-    const frac = Math.round(left0 * 100);
-    if (frac !== last.pierce) {
-      last.pierce = frac;
-      pierce.hidden = frac <= 0;
-      pierceBar.style.width = `${frac}%`;
-    }
-    if (sim.mods.blast !== last.blast) {
-      last.blast = sim.mods.blast;
-      blast.hidden = sim.mods.blast <= 0;
-      blast.textContent = `blast ×${sim.mods.blast}`;
-    }
     if (toastUntil && now > toastUntil) { toastUntil = 0; toast.classList.remove('show'); }
   }
 
@@ -131,9 +122,7 @@ export function createHud(best0 = 0): Hud {
   return {
     update,
     consume,
-    board: (text) => { board = text; },
-    best: () => best,
-    place: (name) => say(name, 1800),
+    board: (text, place) => (place ? say(place, 2000, text) : say(text, 1500)),
     toast: (text) => say(text, 1400),
   };
 }

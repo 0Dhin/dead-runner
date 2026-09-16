@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type ContractStat, type SceneKind } from '../config.ts';
+import { CONFIG, type ContractStat, type PaddleKind, type SceneKind } from '../config.ts';
 import type { Run } from './run.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -45,6 +45,10 @@ export interface Profile {
   scrap: number;
   /** ids owned for good: balls, paddles, the items a find hands over */
   owned: string[];
+  /** the paddle the loadout takes in, kept between nights. Salvaged to the
+   *  Cordon if the save names a row this build does not have — and checked
+   *  against what is unlocked when a night is made, not here */
+  paddle: PaddleKind;
   /** THE FEATS PLACES UNLOCK ON. `deepest` is hours past dusk, so it is one
    *  number that only grows rather than a clock that wraps at midnight. */
   deepest: number;
@@ -65,6 +69,7 @@ export function emptyProfile(): Profile {
     v: SAVE_VERSION,
     scrap: 0,
     owned: [],
+    paddle: 'cordon',
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -153,6 +158,7 @@ export function read(input: unknown): Profile {
     v: SAVE_VERSION,
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
+    paddle: typeof raw.paddle === 'string' && raw.paddle in CONFIG.paddles ? raw.paddle as PaddleKind : 'cordon',
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -220,9 +226,10 @@ export function recordNight(p: Profile, run: Run): Profile {
   return contractsAfter(out);
 }
 
-/** the counter each contract stat reads. One place, so a contract row can
- *  never name something the profile does not keep. */
-function statOf(p: Profile, stat: ContractStat): number {
+/** the counter each contract stat reads — and each paddle's feat, which is
+ *  the same shape on purpose. One place, so a row can never name something
+ *  the profile does not keep. */
+export function statOf(p: Profile, stat: ContractStat): number {
   switch (stat) {
     case 'boards': return p.stats.boards;
     case 'kills': return p.stats.kills;
@@ -284,6 +291,38 @@ export function unlockedPlaces(p: Profile): SceneKind[] {
     out.push(place);
   }
   return out;
+}
+
+/**
+ * The paddles a player may take in. DERIVED, never incremented, the way a
+ * contract's progress is: a row with no way in is open from the start, a feat
+ * row is open the moment the counter says so (so a paddle added in a later
+ * build is already earned by the history that earned it), and a bought or
+ * found row is in `owned`. A save that names an unearned paddle falls back
+ * to the Cordon where the night is made, not here.
+ */
+export function unlockedPaddles(p: Profile): PaddleKind[] {
+  const out: PaddleKind[] = [];
+  for (const id of Object.keys(CONFIG.paddles) as PaddleKind[]) {
+    const def = CONFIG.paddles[id];
+    if (p.owned.includes(id)) { out.push(id); continue; }
+    if (def.cost !== undefined || def.find) continue;
+    if (def.unlock && statOf(p, def.unlock.stat) < def.unlock.n) continue;
+    out.push(id);
+  }
+  return out;
+}
+
+/** the paddle a night opens with: the one the profile remembers, if it is
+ *  still (or yet) earned */
+export function paddleFor(p: Profile): PaddleKind {
+  return unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon';
+}
+
+/** a find kept: the row enters the permanent pool. Idempotent, like `spend` */
+export function keepFind(p: Profile, id: string): Profile {
+  if (p.owned.includes(id)) return p;
+  return { ...p, owned: [...p.owned, id] };
 }
 
 /** the hour cards a place has, as one boolean per band — W19's row of three */

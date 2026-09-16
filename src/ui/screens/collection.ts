@@ -15,10 +15,11 @@
 // balls and places, not rows.
 
 import { CONFIG, type SceneKind, type ZombieType } from '../../config.ts';
-import { bandsOf, cardsFor, unlockedPlaces } from '../../meta/profile.ts';
+import { bandsOf, cardsFor, spend, unlockedPlaces } from '../../meta/profile.ts';
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, tile } from '../kit/index.ts';
+import { paddleTiles } from './loadout.ts';
 import type { Screen } from '../shell.ts';
 import { bandList, betweenPage, type Between } from './between-shell.ts';
 import './between.css';
@@ -34,9 +35,13 @@ function cardCount(c: Between): { at: number; of: number } {
   return { at, of: places.length * CONFIG.night.bands.length };
 }
 
+/** the shelf on show, kept across redraws: equipping or buying redraws the
+ *  tab, and coming back to the Balls shelf every time was the tell */
+let shelfShown = 0;
+
 export function collection(c: Between): Screen {
   const n = cardCount(c);
-  let shelf = 0;
+  let shelf = shelfShown;
   const grid = el('div', 'bt-grid');
 
   const shelves: { name: string; fill(): Node[] }[] = [
@@ -56,6 +61,15 @@ export function collection(c: Between): Screen {
         // failed to load. Named nothing, because it is nothing yet (P9).
         tile({ name: 'Unknown', line: 'Out there in the night.', state: 'hidden' }),
       ],
+    },
+    {
+      // a paddle is a SIDEGRADE (docs/night.md): what this shelf sells is a
+      // different skill to be tested, never a stronger player
+      name: 'Paddles',
+      fill: () => paddleTiles(c.profile, c.run.paddleKind, {
+        onPick(kind) { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }); },
+        onBuy(kind, cost) { c.onProfile(spend(c.profile, cost, kind)); },
+      }),
     },
     {
       name: 'Perks',
@@ -83,7 +97,7 @@ export function collection(c: Between): Screen {
       el('div', { class: 'bt-count__l t-subhead', text: 'hour cards. One for every place, at every hour it opens.' }),
     ),
     sectionHeader({ title: 'Shelves' }),
-    segmented({ labels: shelves.map((s) => s.name), selected: 0, onPick: (i) => { shelf = i; draw(); } }),
+    segmented({ labels: shelves.map((s) => s.name), selected: shelf, onPick: (i) => { shelf = shelfShown = i; draw(); } }),
     grid,
     sectionHeader({ title: 'More' }),
     group(

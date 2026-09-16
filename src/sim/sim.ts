@@ -24,7 +24,7 @@
 // first and the crowd is shoved aside around them. Runners arc in rather than
 // marching straight. And any body the ball nearly hits flinches away from it.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
@@ -94,8 +94,25 @@ export class Sim {
 
   /** What `serve` hands the player. One variant today; an upgrade sets this. */
   ballKind: BallKind = 'standard';
+  /** …and which paddle row the board is played on. The row's numbers are
+   *  copied onto `paddle` at the opening; nothing below ever reads the row
+   *  by name again (`CONFIG.paddles`). */
+  paddleKind: PaddleKind = 'cordon';
 
-  readonly paddle = { x: CONFIG.arena.w / 2, px: CONFIG.arena.w / 2, y: CONFIG.paddle.y, w: CONFIG.paddle.w, h: CONFIG.paddle.h, vx: 0 };
+  /** The paddle: where it is, and THIS BOARD's copy of its row — size, the
+   *  offset rule's reach and gain, how fast a held body slides off it, what
+   *  leaning on it costs, and whether a catch holds the ball. Written once
+   *  by `startBoard`, so a rebound never looks a row up. */
+  readonly paddle = {
+    x: CONFIG.arena.w / 2, px: CONFIG.arena.w / 2, y: CONFIG.paddle.y, vx: 0,
+    w: CONFIG.paddles.cordon.w, h: CONFIG.paddles.cordon.h,
+    maxAngle: CONFIG.paddles.cordon.maxAngle, gain: CONFIG.paddles.cordon.gain,
+    slide: CONFIG.paddles.cordon.slide, contact: CONFIG.paddles.cordon.contact, sticky: CONFIG.paddles.cordon.sticky,
+  };
+  /** THE PADDLE'S ACTIVE, if its row has one (`PaddleDef.active`): the
+   *  charges a tap spends while a ball is in flight, and the clock they come
+   *  back on. `max` 0 is a row without one. Written by `startBoard`. */
+  readonly active = { max: 0, charges: 0, radius: 0, force: 0, staggerTicks: 0, rechargeTicks: 0, nextAt: -1 };
   readonly balls: Ball[] = [];
   readonly zombies: Zombie[] = [];
   /** slots 0..zombieCount−1 belong to this encounter (pending or alive) */
@@ -133,7 +150,7 @@ export class Sim {
   constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
     this.seed = seed >>> 0;
     for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
-      this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r });
+      this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r, hold: 0, holdSpeed: 0 });
     }
     let maxR = 0;
     for (const def of Object.values(CONFIG.zombies)) maxR = Math.max(maxR, def.r);
@@ -144,7 +161,7 @@ export class Sim {
         x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
-        staggerUntil: 0, lastHitBy: -1, lastHitTick: -1, rng: new Prng(i + 1),
+        staggerUntil: 0, lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
@@ -178,8 +195,27 @@ export class Sim {
     this.score = ledger ? ledger.score : 0;
     this.maxShield = m ? Math.round(m.shield) : CONFIG.breach.shield;
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
-    this.paddle.w = CONFIG.paddle.w * (m ? m.paddle : 1);
     if (ledger?.ball) this.ballKind = ledger.ball;
+    if (ledger?.paddle) this.paddleKind = ledger.paddle;
+    // the row, copied: from here on the paddle is six numbers and a flag,
+    // and a perk's width multiplies the row's rather than a constant
+    const row = CONFIG.paddles[this.paddleKind];
+    const p = this.paddle;
+    p.w = row.w * (m ? m.paddle : 1);
+    p.h = row.h;
+    p.maxAngle = row.maxAngle;
+    p.gain = row.gain;
+    p.slide = row.slide;
+    p.contact = row.contact;
+    p.sticky = row.sticky;
+    const a = this.active;
+    a.max = row.active ? row.active.charges : 0;
+    a.charges = a.max;
+    a.radius = row.active ? row.active.radius : 0;
+    a.force = row.active ? row.active.force : 0;
+    a.staggerTicks = row.active ? Math.round(row.active.stagger * CONFIG.sim.hz) : 0;
+    a.rechargeTicks = row.active ? Math.round(row.active.recharge * CONFIG.sim.hz) : 0;
+    a.nextAt = -1;
     this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1);
     // per-encounter stream: the run seed picks the family, the encounter seed
     // keeps two encounters of one run from sharing a sequence
@@ -191,7 +227,7 @@ export class Sim {
     this.corpseHead = 0;
     this.mods.pierceArmed = this.mods.pierceUntil = 0;
     if (m && m.pierce > 0) this.grantPierce(Math.round(m.pierce * CONFIG.sim.hz));
-    this.mods.blast = m ? Math.min(m.blast, 3) : 0;
+    this.mods.blast = m ? Math.min(m.blast, CONFIG.drops.blastMax) : 0;
     this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
     this.stats.startedAt = this.tick;
     this.stars = 0;
@@ -261,6 +297,7 @@ export class Sim {
         z.staggerUntil = 0;
         z.lastHitBy = -1;
         z.lastHitTick = -1;
+        z.contact = 0;
         z.enterTick = this.tick + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
         z.nextDecide = z.enterTick + this.graceTicks;
         n++;
@@ -290,7 +327,7 @@ export class Sim {
    * units, or three and a half ball diameters, in one tick.
    */
   private stickToPaddle(b: Ball): void {
-    b.x = this.paddle.x;
+    b.x = this.paddle.x + b.hold * (this.paddle.w / 2);
     b.y = this.paddleTop() + b.r + NUDGE;
   }
 
@@ -301,6 +338,8 @@ export class Sim {
     b.alive = true;
     b.attached = true;
     b.vx = b.vy = 0;
+    b.hold = 0;
+    b.holdSpeed = 0;
     this.stickToPaddle(b);
     b.px = b.x;
     b.py = b.y;
@@ -342,6 +381,14 @@ export class Sim {
   attachedBall(): Ball | null {
     for (const b of this.balls) if (b.alive && b.attached) return b;
     return null;
+  }
+
+  /** A ball is IN FLIGHT: alive and off the paddle. What the HUD's margin
+   *  dims on — between rallies it comes back up, and a sticky paddle's held
+   *  ball counts as between rallies too, because it is. */
+  inFlight(): boolean {
+    for (const b of this.balls) if (b.alive && !b.attached) return true;
+    return false;
   }
 
   piercing(): boolean {
@@ -393,7 +440,9 @@ export class Sim {
       return;
     }
     this.updatePaddle(input);
-    if (input.launch) this.launch();
+    // a tap serves a waiting ball; with none waiting it spends the paddle's
+    // active, if the row has one. The same gesture, and never both at once
+    if (input.launch && !this.launch()) this.pulse();
     if (this.respawnAt >= 0 && this.tick >= this.respawnAt) {
       this.respawnAt = -1;
       this.serve();
@@ -446,13 +495,22 @@ export class Sim {
     this.box.y1 = p.y + p.h / 2;
   }
 
-  private launch(): void {
+  private launch(): boolean {
     let launched = false;
     for (const b of this.balls) {
       if (!b.alive || !b.attached) continue;
-      const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
-      b.vx = CONFIG.ball.speed * Math.sin(a);
-      b.vy = CONFIG.ball.speed * Math.cos(a);
+      if (b.holdSpeed > 0) {
+        // A HELD ball leaves by the offset rule from where it sits, at the
+        // speed it arrived with — the sticky paddle's whole trade is time,
+        // so the catch neither slows the ball nor re-rolls its direction
+        const a = b.hold * this.paddle.maxAngle;
+        b.vx = b.holdSpeed * Math.sin(a);
+        b.vy = b.holdSpeed * Math.cos(a);
+      } else {
+        const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
+        b.vx = CONFIG.ball.speed * Math.sin(a);
+        b.vy = CONFIG.ball.speed * Math.cos(a);
+      }
       // Onto the paddle FIRST. `launch` runs from `step` before
       // `updateBalls`, so a ball that detaches here never gets this tick's
       // glue — it would leave from where the paddle was last tick, up to
@@ -461,10 +519,51 @@ export class Sim {
       // and the ball leaving a point beside it.
       this.stickToPaddle(b);
       b.attached = false;
+      b.hold = 0;
+      b.holdSpeed = 0;
       launched = true;
       this.emit('launch', b.x, b.y, b.vx, b.vy, b.id);
     }
     if (launched && this.phase === 'ready') this.phase = 'playing';
+    return launched;
+  }
+
+  /**
+   * THE PADDLE'S ONE VERB. Every live body within reach of the bar is shoved
+   * back up the lane and staggered, through the same decaying channel a hit's
+   * knockback uses, so it is bounded by `knockMax` like everything else and
+   * cannot become a launcher. No damage and no score: it buys time, which is
+   * what a paddle is for. Reach is measured from the nearest point of the
+   * bar's top edge, not its centre, so a wide bar reaches its own width.
+   */
+  private pulse(): void {
+    const a = this.active;
+    if (a.max === 0 || a.charges === 0) return;
+    a.charges--;
+    if (a.nextAt < 0) a.nextAt = this.tick + a.rechargeTicks;
+    const p = this.paddle;
+    const cy = this.paddleTop();
+    this.emit('pulse', p.x, cy, 0, 1, 0, a.charges);
+    const max = CONFIG.horde.knockMax;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive) continue;
+      const cx = clamp(z.x, p.x - p.w / 2, p.x + p.w / 2);
+      let dx = z.x - cx;
+      let dy = z.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > a.radius * a.radius) continue;
+      const d = Math.sqrt(d2);
+      if (d > 1e-5) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
+      // the bar faces up the lane, so that is mostly where the shove goes
+      if (dy < 0.6) { dy = 0.6; const n = Math.hypot(dx, dy); dx /= n; dy /= n; }
+      z.kx = clamp(z.kx + dx * a.force, -max, max);
+      z.ky = clamp(z.ky + dy * a.force, -max, max);
+      z.staggerUntil = this.tick + a.staggerTicks;
+      if (z.vy > 0) z.vy = 0;
+      // a hit's own event, for the flinch and the debris; nothing was hurt
+      this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
+    }
   }
 
   // ── the horde ───────────────────────────────────────────────────────────
@@ -635,13 +734,18 @@ export class Sim {
    * in contact also loses its forward speed, so it leans on the paddle instead
    * of grinding through it.
    *
-   * Where a future kill-on-contact upgrade hooks in: this is the one place
-   * that knows a body is touching the paddle, so it would `damage()` here
-   * rather than anywhere else.
+   * And it is where a paddle that HURTS hooks in (`PaddleDef.contact`): this
+   * is the one place that knows a body is touching the paddle. The damage is
+   * owed per second and SPENT a whole point at a time through the same path a
+   * ball hit takes — stagger, shove, score, event — never per tick, which
+   * would flinch and score a body a hundred and twenty times a second. The
+   * shove sends it back up the lane, so a brute reads as being repelled
+   * three times rather than ground down.
    */
   private blockAtPaddle(): void {
     const p = this.paddle;
     const { x0, x1, y0, y1 } = this.box;
+    const owed = p.contact * this.dt;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
@@ -677,7 +781,7 @@ export class Sim {
         if (dy > 0.3 && z.vy > 0) z.vy = 0;
       }
       // …and slide along it, so a body always works its way round rather than
-      // balancing there for ever (see horde.paddleSlide).
+      // balancing there for ever (see `PaddleDef.slide`).
       //
       // TOWARD THE END THAT HAS ROOM, not simply the nearer one. With the
       // paddle jammed into a corner its edge meets the wall, and a body at
@@ -688,9 +792,16 @@ export class Sim {
         let dir = z.x < p.x ? -1 : 1;
         if (dir < 0 && x0 < 2 * z.r) dir = 1;
         else if (dir > 0 && x1 > this.W - 2 * z.r) dir = -1;
-        z.x += dir * CONFIG.horde.paddleSlide * this.dt;
+        z.x += dir * p.slide * this.dt;
       }
       this.clampX(z);
+      if (owed > 0) {
+        z.contact += owed;
+        if (z.contact >= 1) {
+          z.contact -= 1;
+          this.damage(z, 1, 0, 1);
+        }
+      }
     }
   }
 
@@ -787,6 +898,7 @@ export class Sim {
         // only a ball coming DOWN onto the paddle has been struck by it; one
         // already going up is resting on it and wants clearing, not serving
         if (b.vy < 0) this.paddleBounce(b);
+        if (b.attached) return; // a sticky catch: it is on the paddle now
       } else if (dl < dr) {
         b.x = px0 - b.r - NUDGE;
         if (b.vx > 0) b.vx = -b.vx;
@@ -846,6 +958,7 @@ export class Sim {
         if (ny > 0.5) {
           b.x += nx * NUDGE; b.y += ny * NUDGE;
           this.paddleBounce(b);
+          if (b.attached) return; // a sticky catch: it is on the paddle now
         } else {
           this.reflect(b, nx, ny);
         }
@@ -954,9 +1067,22 @@ export class Sim {
     let u = (b.x - p.x) / (p.w / 2);
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
-    const a = u * CONFIG.paddle.maxAngle;
-    let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + CONFIG.paddle.gain;
+    const a = u * p.maxAngle;
+    let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain;
     if (speed > CONFIG.ball.cap) speed = CONFIG.ball.cap;
+    if (p.sticky) {
+      // HELD, not returned: the ball sits where it was caught (kept clear of
+      // the very end, where half of it would hang off) and waits for a tap.
+      // The rebound it would have had is remembered, so `launch` serves it
+      // by the same rule at the same speed — the catch costs time, not pace
+      b.hold = clamp(u, -0.85, 0.85);
+      b.holdSpeed = speed;
+      b.vx = b.vy = 0;
+      b.attached = true;
+      this.stickToPaddle(b);
+      this.emit('paddle', b.x, b.y, 0, 0, b.id, u);
+      return;
+    }
     b.vx = speed * Math.sin(a);
     b.vy = speed * Math.cos(a);
     this.emit('paddle', b.x, b.y, b.vx, b.vy, b.id, u);
@@ -1084,7 +1210,7 @@ export class Sim {
     if (kind === 'pierce') {
       this.grantPierce(this.pierceTicks);
     } else if (kind === 'blast') {
-      this.mods.blast = Math.min(this.mods.blast + 1, 3);
+      this.mods.blast = Math.min(this.mods.blast + 1, CONFIG.drops.blastMax);
     } else {
       this.multiBall();
     }
@@ -1121,6 +1247,12 @@ export class Sim {
 
   private updateModifiers(): void {
     if (this.mods.pierceUntil > 0 && this.tick === this.mods.pierceUntil) this.emit('pierceEnd', 0, 0);
+    // an active's charges come back one at a time on the row's clock
+    const a = this.active;
+    if (a.max > 0 && a.charges < a.max && a.nextAt >= 0 && this.tick >= a.nextAt) {
+      a.charges++;
+      a.nextAt = a.charges < a.max ? this.tick + a.rechargeTicks : -1;
+    }
   }
 
   // ── outcome ─────────────────────────────────────────────────────────────

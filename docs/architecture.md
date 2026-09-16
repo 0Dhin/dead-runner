@@ -26,7 +26,9 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
-  view.ts                instanced paddle/balls/trails/drops, the hit ring + shadow under each body
+  view.ts                instanced balls/trails/drops, the hit ring + shadow under each body
+  paddle.ts              THE PADDLE RIG: a cel body, its emissive edge, the charge notches and the
+                         shield segments — the HUD's in-rally half, drawn from CONFIG.paddles
   body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
@@ -38,7 +40,7 @@ src/render/
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
-  hud.ts                 the in-play HUD and its toasts — no screens, no pause button
+  hud.ts                 the MARGIN (score, hour, lives, progress; dims in flight) and the toasts
   save.ts                localStorage, and the only part of the save that touches one
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
@@ -87,8 +89,9 @@ src/main.ts              boot, accumulator loop, screens policy, window.__zb
    corner and stayed pinned — alive and stuck after a minute, which is the
    deadlock the slide exists to prevent. A body needs its own width of floor to
    get by, so a paddle wide enough to seal the lane would bring the deadlock
-   back whichever way it sent them; `test/horde.test.ts` pins that as a
-   constraint on future paddle upgrades.
+   back whichever way it sent them; `test/horde.test.ts` pins that over every
+   paddle row times the widest perk stack. A row with `contact` spends it
+   here too, a whole point at a time through `damage()`.
 7. rebuild the grid with the survivors.
 8. balls: overlap fix for "the paddle slid into me", then up to
    `maxContactsPerStep` swept contacts in time order against walls, the
@@ -741,9 +744,9 @@ numbers differ and whose code does not. A ball carries its `kind`; the sim
 reads `damage` from the row, the renderer reads everything else. A split
 inherits its parent's kind, and `Sim.ballKind` is what `serve` hands the
 player, which is the hook an upgrade sets. Adding a variant is adding a row.
-Paddle upgrades should take the same shape: a table of rows, a field on the
-thing saying which row it is, and `Sim.blockAtPaddle` already being the one
-place that knows a body is touching it.
+The paddles take the same shape (`CONFIG.paddles`, below): a row each, a
+`paddleKind` on the run beside `ballKind`, and `Sim.blockAtPaddle` being the
+one place a row's `contact` is spent.
 
 One rule holds the set together: **a variant differs by hue, facet count and
 how far its glow reaches — never by a different kind of effect.** The shape of
@@ -1164,6 +1167,77 @@ spawns it over the paddle at the opening instead: it is caught by doing
 nothing, which is what carrying it earned. `Run.finish` clears it, because the
 board it was carried into is the board it was for.
 
+## The paddle: a table, and the HUD's in-rally half (2026-09-15)
+
+`CONFIG.paddles` is a row per paddle, the shape `balls` and `zombies` already
+have. `Sim.startBoard` copies the row's numbers onto `Sim.paddle` — width
+(times the perks' multiplier), height, the offset rule's reach and gain, how
+fast a held body slides off, what leaning on it costs, whether a catch holds
+— and nothing in the sim reads the row by name again. `Run.paddleKind` sits
+beside `ballKind`, `Ledger.paddle` hands it over, `Profile.paddle` remembers
+the choice between nights and `paddleFor` falls it back to the Cordon if the
+save names a row that is not earned. The Cordon IS the paddle the game
+shipped with, number for number, so a night on it replays as it always did.
+
+**Every row is a sidegrade.** The night is seeded and scrap never buys power,
+so a row changes the skill being tested, never strength — which is the perks'
+job, and they multiply whatever row is held. Two bounds hold across the
+table (`test/paddles.test.ts`): `slide` is above zero on every row, and no
+row times the widest perk stack can seal the lane.
+
+Two rows do something the Cordon does not, and both are one field:
+
+- **`contact`** (The Barrier): damage per second to a body leaning on the
+  bar, accumulated per body (`Zombie.contact`) and SPENT a whole point at a
+  time through `damage()` inside `blockAtPaddle` — so it staggers, shoves the
+  body back up the lane, scores and emits a `hit` like a ball would, and never
+  per tick, which would flinch and score a body a hundred and twenty times a
+  second.
+- **`sticky`** (The Net): `paddleBounce` computes the rebound it would have
+  given and then HOLDS the ball instead — `Ball.hold` is the offset it sat
+  down at (clamped just inside the ends) and `Ball.holdSpeed` the speed it
+  arrived with plus the gain. `stickToPaddle` reads `hold`, so a served ball
+  and a held one are the same code; `launch` serves a held ball by the offset
+  rule at that speed. The trade is time — the horde walks and a pierce window
+  burns while you hold — and never pace: re-serving at launch speed would
+  have made every catch a slower ball for ever, which is strength. Tap
+  already launched an attached ball, so the row cost no input.
+
+- **`active`** (The Ram): charges a tap spends while a ball is in flight —
+  `Sim.step` gives the tap to `launch` first and to `pulse` only when nothing
+  was waiting on the bar, so the one gesture never does both. ONE VERB: every
+  live body within `radius` of the nearest point of the bar's top edge is
+  shoved back up the lane through the same decaying, `knockMax`-bounded
+  channel a hit's knockback uses, and staggered; no damage, no score — it buys
+  time. `Sim.active` holds the charges and the clock they return on
+  (`updateModifiers`), and the rig draws them as the bar's END CAPS so they
+  never collide with the blast notches in the middle. A verb is the one thing
+  here that is a code path rather than a number, which is why there is one.
+
+**How a row is earned** is one of three fields, and `unlockedPaddles` is
+DERIVED off the profile the way a contract's progress is: `unlock` names a
+counter the profile already keeps (`ContractStat`, so a row can never ask
+for something new to be measured), `cost` is a scrap price `spend` takes,
+and `find` marks a row the road hands over — `Run.find(owned)` picks one the
+player does not own, stable for (run, node) like the draft, and W8 keeps it
+through `keepFind`. A row with none of them is open from the start.
+
+**The rig** (`render/paddle.ts`) draws every row: an InstancedMesh of ONE
+under `makeCelMaterial`, so it takes the lamp float, the rim and the haze
+like a prop, sampling `lampAt` at its own x each frame; emissive OFF on the
+body; one `MeshBasicMaterial` strip along the far edge of the top face
+(`render.paddle.edge`) that a drop state recolours and a catch flares; the
+blast charges as notches in that face, cream while held; and the shield as
+segments on the road just beneath, riding with the bar, at ground level so a
+body that got past walks over them. The geometry is rebuilt when the row or
+the perked width changes, once a board, never per frame. It hides with the
+chrome (`View.chrome`).
+
+**The ball test is measured.** `__zb.sample` reads the brightest pixel inside
+a sim-space box off the drawing buffer; `npm run shots` photographs every row
+at 22:00 and at noon and fails one whose paddle beats its ball. The margin's
+fade is time passing and is proved in `scripts/smoke.mjs`, not the stills.
+
 ## The stretch of a night that is not a board
 
 `main.ts` owns the policy and the shell owns the stack. A cleared board leads
@@ -1178,8 +1252,10 @@ know it: the map's action is a ROAD, and W7 has no Filled button because a
 draft has no default choice.
 
 Not built, and each for a reason: W4's ball sheet (one ball row — a picker
-with one thing in it is a screen that lies), W8's permanent item (P9 has the
-rows to own), and W9's three switches (audio is the first and there is none).
+with one thing in it is a screen that lies; the PADDLE's sheet is built in
+W4's shape, off the loadout's paddle slot) and W9's three switches (audio is
+the first and there is none). W8's permanent item is built: a find hands over
+a paddle row marked `find`, and pays scrap once there is none left to find.
 
 ## The profile (plan §8 P6)
 

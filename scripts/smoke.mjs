@@ -115,6 +115,15 @@ async function main() {
     const ticksPerSec = s.tick - t0;
     check(ticksPerSec > 100 && ticksPerSec < 140, 'sim steps ~120 ticks per real second', `${ticksPerSec}`);
 
+    // ── THE MARGIN DIMS WHILE A BALL IS IN FLIGHT, and only then ──
+    // A fade is time passing, so only a real-time harness can see it: the
+    // stills hold the clock. Before the serve the margin is up; after it,
+    // 30 %; and the instant no ball is in flight it comes back.
+    const marginOpacity = () => page.evaluate(() => Number(getComputedStyle(document.querySelector('.hud__margin')).opacity));
+    check(Math.abs((await marginOpacity()) - 1) < 0.02, 'the margin is at full strength before the serve', `${await marginOpacity()}`);
+    const missingHud = await page.evaluate(() => ['.hud__enc', '.hud__shield', '.hud__mods', '.hud__sub'].every((sel) => document.querySelector(sel) === null));
+    check(missingHud, 'the board title, shield pips and drop chips are gone from the margin');
+
     // ── touch: a drag moves the paddle relatively, then a tap launches ──
     const bandY = H * 0.86;
     const before = await paddleX();
@@ -130,6 +139,16 @@ async function main() {
     check(s.phase === 'playing' && s.balls === 1, 'a tap launches the ball', `phase=${s.phase} balls=${s.balls}`);
     const afterTap = await paddleX();
     check(Math.abs(afterTap - after) < 0.3, 'a tap does not jump the paddle under the thumb', `${after.toFixed(2)} → ${afterTap.toFixed(2)}`);
+    await page.waitForTimeout(250); // the 120 ms fade, and then some
+    const dimmed = await marginOpacity();
+    check(Math.abs(dimmed - 0.3) < 0.03, 'the margin dims to 30 % once the ball is in flight', `${dimmed}`);
+    // drop the ball below the floor: the SIM loses it (a life, a respawn),
+    // and the margin has to come back up with the fresh serve. Not by
+    // flipping `alive` — a ball the sim never saw lost is never served again
+    await page.evaluate(() => { for (const b of __zb.sim.balls) if (b.alive) b.y = b.py = -2; });
+    await page.waitForTimeout(950); // respawn is 0.7 s, then the 180 ms fade
+    const back = await marginOpacity();
+    check(Math.abs(back - 1) < 0.03, 'and comes back the instant no ball is in flight', `${back}`);
 
     // ── keyboard: arrows move, P pauses and resumes ─────────────────────
     const k0 = await paddleX();
@@ -195,10 +214,13 @@ async function main() {
     if (s.screen === 'draft' || s.screen === 'find') {
       const owed = s.screen;
       const before = s.scrap;
+      const ownedBefore = s.owned.length;
       await tap('[data-act="secondary"], [data-act="primary"]');
       await page.waitForTimeout(200);
       s = await state();
-      check(s.scrap > before, `a ${owed} pays before the map`, `scrap ${before} → ${s.scrap}`);
+      // a find hands over a paddle the player does not own, or pays scrap
+      // for one they do; a draft skipped banks scrap. Either way it PAYS
+      check(s.scrap > before || s.owned.length > ownedBefore, `a ${owed} pays before the map`, `scrap ${before} → ${s.scrap}, owned ${ownedBefore} → ${s.owned.length}`);
     }
     check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
 
@@ -261,6 +283,60 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     s = await state();
     check(s.banked === banked && s.nights === nights && s.best > 0, 'and it is still there after a reload', `scrap=${s.banked} nights=${s.nights} best=${s.best}`);
+
+    // ── the paddles: earned by the night, equipped on the shelf, remembered ──
+    // A whole night reaches 03:00, which opens the Blade, and the Net was
+    // found on the road; the Barrier's hundred and fifty is a second night's
+    // work. Equip one through the real screens and reload.
+    check(s.paddles.includes('blade') && s.paddles.includes('net'), 'a night to dawn earns the Blade, and the road hands over the Net', `open: ${s.paddles.join(',')}`);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Paddles' }).click();
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).click();
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.equipped === 'blade', 'tapping a paddle on the shelf equips it', `equipped=${s.equipped}`);
+    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    await page.waitForTimeout(200);
+    await tap('[data-act="primary"]'); // Into the night → loadout
+    await page.waitForTimeout(250);
+    const slot = await page.locator('.sh-layer:last-child .k-row', { hasText: 'Paddle' }).innerText();
+    check(slot.includes('The Blade'), 'the loadout\'s paddle slot names it', slot.replace(/\s+/g, ' '));
+    await tap('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.paddle === 'blade' && s.screen === null, 'and the board is played on it', `paddle=${s.paddle}`);
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.equipped === 'blade' && s.paddles.includes('net'), 'the choice and the unlocks survive a reload', `equipped=${s.equipped} open=${s.paddles.join(',')}`);
+
+    // ── a priced row: scrap buys it on the shelf, and buying is not equipping ──
+    // The night banked nowhere near the price, so the save is given the scrap
+    // by hand — the profile is the one thing a harness may write, since a
+    // player's disk can say anything and `read` has to take it
+    const cost = await page.evaluate(() => __zb.CONFIG.paddles.ram.cost);
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('zb.profile')); p.scrap = 500; localStorage.setItem('zb.profile', JSON.stringify(p)); });
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Paddles' }).click();
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // buys
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.owned.includes('ram') && s.banked === 500 - cost, 'scrap buys the Ram on the shelf', `owned=${s.owned.join(',')} scrap=${s.banked}`);
+    check(s.equipped === 'blade', 'buying is not equipping', `equipped=${s.equipped}`);
+    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // now equips
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.equipped === 'ram', 'a second tap equips it, on the shelf that stayed open', `equipped=${s.equipped}`);
 
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));

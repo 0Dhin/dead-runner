@@ -19,13 +19,19 @@ import { CONFIG, type DropKind } from '../../config.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, footnote, segmented } from '../kit/index.ts';
+import { button, chip, footnote, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
+import { paddleArt } from './loadout.ts';
 import './draft.css';
 
 export interface DraftActions {
   /** answered — the run walks on to the map */
   onDone(): void;
+}
+
+export interface FindActions extends DraftActions {
+  /** an item entered the permanent pool: the profile writes it down */
+  onKeep(id: string): void;
 }
 
 // ── W7 ────────────────────────────────────────────────────────────────────
@@ -72,11 +78,14 @@ const DROPS: { kind: DropKind; name: string; line: string }[] = [
   { kind: 'blast', name: 'Blast', line: 'One charge. The next contact takes everything around it.' },
 ];
 
-export function theFind(run: Run, a: DraftActions): Screen {
-  // The permanent half of a find needs somewhere to keep it and something to
-  // keep — P6's profile and P9's item rows. Until they land every find is the
-  // duplicate case the design already specifies, which pays scrap, so the
-  // screen is honest rather than a placeholder for a thing that does nothing.
+export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
+  // THE PERMANENT HALF. A find hands over a row the player does not own yet
+  // — a paddle marked `find` — and it enters the pool for good with no
+  // choice in it, which is what "a find" means. When there is nothing left
+  // to find it is the duplicate case the design already specifies, and pays
+  // scrap instead. `Run.find` is stable for (run, node), like the draft.
+  const item = run.find(owned);
+  const found = item ? CONFIG.paddles[item as keyof typeof CONFIG.paddles] : null;
   const paid = CONFIG.night.pay.duplicate;
   let chosen: DropKind = 'pierce';
 
@@ -107,9 +116,14 @@ export function theFind(run: Run, a: DraftActions): Screen {
     back: el('div', 'dr-halo', el('i', 'dr-halo__far'), el('i', 'dr-halo__near')),
     body: el('div', 'dr dr--find',
       el('div', 'dr__scroll',
-        el('div', { class: 'dr__eyebrow t-section', text: 'A cache' }),
-        el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
-        el('p', { class: 'dr__sub t-subhead', text: 'Banked. It outlives the night.' }),
+        el('div', { class: 'dr__eyebrow t-section', text: found ? 'A find' : 'A cache' }),
+        found
+          ? el('div', 'dr-item', paddleArt(found), el('div', 'dr-item__text',
+            el('h1', { class: 'dr__title t-large-title', text: found.name }),
+            chip('Paddle', 'state'),
+          ))
+          : el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
+        el('p', { class: 'dr__sub t-subhead', text: found ? `${found.line} It is yours for good.` : 'Banked. It outlives the night.' }),
         el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
         picker,
         el('div', 'dr-drop__card', dot, line),
@@ -118,7 +132,11 @@ export function theFind(run: Run, a: DraftActions): Screen {
         text: 'Take it into the night',
         style: 'filled',
         role: 'primary',
-        onTap: () => { run.bank(); run.carryDrop(chosen); a.onDone(); },
+        onTap: () => {
+          if (item) { run.keep(item); a.onKeep(item); } else run.bank();
+          run.carryDrop(chosen);
+          a.onDone();
+        },
       })),
     ),
   };

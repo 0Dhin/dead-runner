@@ -124,7 +124,12 @@ export function createFx(stage: Stage): Fx {
           stage.shake(0.35);
           break;
         case 'paddle':
-          ring(e.x, e.y, 0.15, 0.55, R.colors.paddle, 0.22, 0.7);
+          ring(e.x, e.y, 0.15, 0.55, CONFIG.paddles[sim.paddleKind].edge, 0.22, 0.7);
+          break;
+        case 'pulse':
+          // the shove, as a ring the size of its reach in the row's own colour
+          ring(e.x, e.y, 0.3, sim.active.radius, CONFIG.paddles[sim.paddleKind].edge, 0.5, 1.1);
+          stage.shake(0.1);
           break;
         case 'wall':
           // a ring, and a few grey chips off the barricade: the sound of

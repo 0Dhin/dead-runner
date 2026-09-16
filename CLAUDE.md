@@ -16,7 +16,8 @@ Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
 (`<` `>` six), and the HUD toast says where you are. `?node=0..6` does the
 same from a URL; `?cal=0..2` pins one of the three calibration boards at
-every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
+every node, which is what the shots harness photographs; `?paddle=blade`
+opens on a paddle row whether or not it is earned. `?hour=`, `?seed=`,
 `?auto`, `?play` as before.
 
 ## Invariants
@@ -29,13 +30,47 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   Bodies are blocked by the paddle, slide along it and come round the ends;
   they leave only by crossing the line beneath it. This replaced plan §2's
   rule that no ordinary zombie ever reaches the paddle (changed 2026-09-13 —
-  blocking them is the point now, and paddle upgrades will build on it).
-  The blocking lives in one place, `Sim.blockAtPaddle`, which is also where a
-  future kill-on-contact upgrade hooks in.
+  blocking them is the point now). The blocking lives in one place,
+  `Sim.blockAtPaddle`, which is also where a paddle that HURTS spends its
+  `contact` — a whole point at a time through `damage()`, never per tick.
 - **The paddle never yields and a board can never deadlock.** The push is
   one-way — a body in the way is shoved, the paddle is not — so a held body
-  must always be able to work its way off (`horde.paddleSlide`). A perfect
-  wall stalls the encounter, and the test suite catches it.
+  must always be able to work its way off (`PaddleDef.slide`, above zero on
+  every row). A perfect wall stalls the encounter, and the test suite catches
+  it — over the whole table, times the widest perk stack.
+- **A PADDLE IS A ROW, AND EVERY ROW IS A SIDEGRADE** (`CONFIG.paddles`,
+  2026-09-15). The sim copies a row's numbers onto `Sim.paddle` at a board's
+  opening and never reads the row by name again; the renderer reads its two
+  colours; the meta reads how it is earned (a feat off a counter the profile
+  keeps, a scrap price, or a find). Everyone walks the same seeded night and
+  scrap never buys power, so a row may change the SKILL being tested and
+  never the player's strength — strength stays in the perks, which multiply
+  whatever row is held. The Cordon is the paddle the game shipped with, number
+  for number. A sticky catch (the Net) HOLDS the ball at its offset and
+  re-serves it at the speed it arrived with: the trade is time, not pace.
+  **An ACTIVE is a field with ONE VERB** (`PaddleDef.active`, the Ram): a tap
+  while a ball is in flight spends a charge to shove and stagger what is
+  within reach of the bar, bounded by `knockMax` like every shove; the tap
+  goes to `launch` first, so it never serves and pulses at once. Its charges
+  are the bar's END CAPS, never the blast notches. A second verb is a
+  decision, not a row.
+- **THE PADDLE IS THE HUD** (`render/paddle.ts`, `app/hud.ts`). What changes
+  during a rally is drawn on the paddle — the shield as segments on the road
+  beneath it, blast charges as notches in its top face, a drop state as the
+  colour of its one emissive edge (the same colour the ball's glow takes).
+  The margin keeps only what is checked between rallies — score, the hour,
+  three thin lives marks, a hairline of progress — and DIMS to 30 % while a
+  ball is in flight (`Sim.inFlight`). The board's name is a toast at its
+  opening, said when the board is first SEEN (`announceBoard`), because a
+  toast fired under Tonight has faded before anyone can read it.
+- **The paddle's body is never emissive, and teal means STATE.** The body is
+  the cel material under the hour's light, sampling the lamp field at its own
+  x; only the edge and the notches glow. `--state` teal is the shield and
+  "equipped", never a body colour — one token driving the paddle and the pips
+  drawn on it was the collision. The BALL TEST is measured, not reasoned:
+  `npm run shots` reads the brightest pixel of the paddle and of the ball off
+  the drawing buffer at 22:00 and at noon (`__zb.sample`) and fails a row
+  that out-shouts the thing you are meant to track.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and spin are
   presentation: `CONFIG.ball.r` is the hit shape for every variant.

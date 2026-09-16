@@ -1,29 +1,29 @@
-// W3 Loadout — the screen between pressing Play and the first board
-// (docs/ui.md, plan §8 P5). Three slots as a grouped list with the choice on
-// the right, and the route above them.
+// W3 Loadout — the screen between pressing Play and the first board — and
+// W4, the sheet a slot opens to choose from (docs/ui.md, plan §8 P5, P9).
+// Three slots as a grouped list with the choice on the right, and the route
+// above them.
 //
-// TWO OF THE THREE SLOTS HAVE NOTHING IN THEM YET, and they are shown anyway.
-// That is the same rule the design already makes about a place's hour bands —
-// a band a place cannot open at is shown and DISABLED, never hidden, so the
-// player learns the shape of the thing. A slot that appears the week its
-// first row ships teaches nothing; a locked one says there will be a choice
-// here and what it will be about.
+// THE PADDLE SLOT IS LIVE. It opens the sheet W4 draws for the ball — tiles,
+// the states the kit has — and the choice is tonight's and every night's
+// after: the run takes it in and the profile remembers it. The perk slot is
+// still shown empty, and deliberately: a perk is drafted on the road, and a
+// slot that appears the week its first row ships teaches nothing (the same
+// rule the hour bands follow — shown and disabled, never hidden).
+//
+// A paddle is a SIDEGRADE (docs/night.md): every row is a trade, and the
+// sheet says what each one costs as plainly as what it gives.
 //
 // It is titled LOADOUT and backs to TONIGHT, and it carries nothing Tonight
 // already said. It was titled Tonight, repeated the route line and the banked
 // list, and ended in the same button — two screens in a row that looked the
 // same and asked the same thing, which reads as the app stuttering.
-//
-// The collection that fills them is P6 (which remembers what you own) and P9
-// (which has the rows to own). W4, the ball sheet, is what the Ball row opens
-// when there is more than one ball.
 
-import { CONFIG, type BallDef } from '../../config.ts';
-import type { Profile } from '../../meta/profile.ts';
+import { CONFIG, type BallDef, type PaddleDef, type PaddleKind } from '../../config.ts';
+import { type Profile, unlockedPaddles } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num, routeLine } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader } from '../kit/index.ts';
+import { button, chip, footnote, group, row, sectionHeader, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
@@ -33,6 +33,73 @@ export interface LoadoutActions {
   onBack(): void;
   /** the scrap in the nav bar goes where scrap is spent */
   onCollection(): void;
+  /** the paddle slot: W4's sheet, over this screen */
+  onChoosePaddle(): void;
+}
+
+export interface PaddleActions {
+  /** an unlocked row, taken into tonight and remembered */
+  onPick(kind: PaddleKind): void;
+  /** a priced row, bought — never on credit (`spend`) */
+  onBuy(kind: PaddleKind, cost: number): void;
+}
+
+const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+
+/** a paddle drawn as itself: its body colour with its lit edge along the far
+ *  side — the same two colours its row gives the renderer, read from the
+ *  row rather than copied into a stylesheet */
+export function paddleArt(def: PaddleDef): HTMLElement {
+  return el('span', { class: 'ld-bar', style: `--body:${hex(def.body)};--edge:${hex(def.edge)}`, 'aria-hidden': true });
+}
+
+/**
+ * Every paddle row as a tile, in the kit's states: equipped, owned (tap to
+ * equip), or locked with the way in written under it — the feat, the price,
+ * or that it is found on the road. The collection's shelf and the loadout's
+ * sheet are the same tiles, so the two can never disagree about a paddle.
+ */
+export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleActions): HTMLElement[] {
+  const open = unlockedPaddles(profile);
+  return (Object.keys(CONFIG.paddles) as PaddleKind[]).map((id) => {
+    const def = CONFIG.paddles[id];
+    const owned = open.includes(id);
+    const isEquipped = id === equipped;
+    const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
+    const note = isEquipped ? 'In your loadout'
+      : owned ? 'Tap to equip'
+        : def.cost !== undefined ? `${num(def.cost)} scrap`
+          : def.find ? 'Found on the road'
+            : def.unlock?.line ?? 'Locked';
+    return tile({
+      name: def.name,
+      line: def.line,
+      state: isEquipped ? 'equipped' : owned ? 'owned' : 'locked',
+      note,
+      noteTone: isEquipped ? 'state' : canBuy ? 'tint' : undefined,
+      art: paddleArt(def),
+      onTap: owned && !isEquipped ? () => a.onPick(id)
+        : canBuy ? () => a.onBuy(id, def.cost!)
+          : undefined,
+    });
+  });
+}
+
+/** W4's shape, for the paddle: a sheet over the loadout, the tiles two across */
+export function choosePaddle(run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen {
+  return {
+    id: 'paddle',
+    chrome: { sheet: true, scrim: 0.4 },
+    onGround: a.onClose,
+    body: el('div', 'ld-sheet',
+      el('div', 'ld-sheet__head',
+        el('h2', { class: 't-title-2', text: 'Choose a paddle' }),
+        el('p', { class: 'ld-sheet__line t-footnote', text: 'Each one tests a different skill. None is stronger.' }),
+      ),
+      el('div', 'ld-tiles', ...paddleTiles(profile, run.paddleKind, a)),
+      footnote('A paddle is earned by what you have done, or found on the road. Scrap never buys power.'),
+    ),
+  };
 }
 
 /** The route as a card: where tonight goes, how many forks are in it, and
@@ -53,6 +120,7 @@ function routeCard(run: Run): HTMLElement {
 
 export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
   const ball: BallDef = CONFIG.balls[run.ballKind];
+  const paddle = CONFIG.paddles[run.paddleKind];
   return {
     id: 'loadout',
     chrome: {
@@ -62,7 +130,6 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
     body: el('div', 'ld',
       sectionHeader({ title: 'What you take in' }),
       group(
-        // the one slot with something in it
         row({
           kind: 'value',
           title: 'Ball',
@@ -70,15 +137,17 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
           detail: 'Standard',
           // the ball's own cream, read from its row rather than copied into
           // this screen's CSS — P9's rows each bring their own
-          icon: el('span', { class: 'ld-dot', style: `--tone: #${ball.core.toString(16).padStart(6, '0')}` }),
+          icon: el('span', { class: 'ld-dot', style: `--tone: ${hex(ball.core)}` }),
         }),
+        // the one slot with a choice behind it: a Navigation row, because
+        // the chevron is what "this opens something" means (docs/ui.md)
         row({
-          kind: 'value',
+          kind: 'navigation',
           title: 'Paddle',
-          subtitle: 'The cordon’s last line, and what is left of it',
-          detail: 'Standard',
-          icon: el('span', 'ld-dot ld-dot--paddle'),
-          dim: true,
+          subtitle: paddle.line,
+          detail: paddle.name,
+          icon: el('span', { class: 'ld-dot', style: `--tone: ${hex(paddle.body)}` }),
+          onTap: a.onChoosePaddle,
         }),
         row({
           kind: 'value',
