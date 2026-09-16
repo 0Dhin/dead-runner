@@ -409,6 +409,7 @@ export function createBallRig(stage: Stage): BallRig {
         const g = glows.n++;
         glows.x[g] = gx;
         glows.y[g] = gy;
+        glows.h[g] = pos.y;
         glows.reach[g] = FX.light.reach * def.light;
         const gain = FX.light.gain * dark;
         glows.r[g] = glowTint.r * gain;

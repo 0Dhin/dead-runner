@@ -71,10 +71,14 @@ export interface Dressing {
   phase: Float32Array;
   color: Uint32Array;
   lit: Uint8Array;
-  /** the lamp light on each box, by group (see `light.ts`): sampled once,
-   *  because neither the box nor the lamp ever moves */
+  /** the lamp light on each box, by group, and where it comes from (see
+   *  `light.ts`): sampled once, because neither the box nor the lamp ever
+   *  moves */
   lampS: Float32Array;
   lampF: Float32Array;
+  lampDx: Float32Array;
+  lampDy: Float32Array;
+  lampDh: Float32Array;
   /** soft dark ground marks — the cast shadow under everything that stands,
    *  and the stains: centre, height, half-sizes, angle, and darkness */
   dn: number;
@@ -125,7 +129,7 @@ export function createDressing(): Dressing {
   return {
     n: 0, nLit: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
-    color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb),
+    color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
     gr: f(POOLS.practicals), gstretch: f(POOLS.practicals), gyaw: f(POOLS.practicals), ghalo: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
@@ -166,7 +170,7 @@ let lightsUsed = 0;
 let sceneName = '';
 
 const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
-const lamp: Lamp = { steady: 0, flicker: 0 };
+const lamp: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
 const cast: Casters = createCasters();
 
 const lift = (c: number, k: number): number => {
@@ -660,6 +664,9 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
     lampAt(cast, out.x[i], out.y[i], lamp);
     out.lampS[i] = lamp.steady;
     out.lampF[i] = lamp.flicker;
+    out.lampDx[i] = lamp.dx;
+    out.lampDy[i] = lamp.dy;
+    out.lampDh[i] = lamp.dh;
   }
   stains(scene, out, r);
   out.fxSeed = (r.next() * 4294967296) >>> 0;

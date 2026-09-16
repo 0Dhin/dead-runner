@@ -29,14 +29,21 @@
 //
 // Two falloffs, on purpose. A shadow's PULL is a half-distance curve
 // (`shadow.lampFalloff`) because that is about direction and has to stay
-// smooth far past where the light has gone. A lamp's LIGHT is the physical
-// one — a source at height h over a floor lights it as (h²/(h²+d²))^{p},
-// bright under, thinning out; p is 1.5 for a bare bulb and steeper for a
-// head that aims down, and 2.5 here is a cobra head — under a hood that ends
-// it at `reach`, and stretched along the lane the way such a head throws.
+// smooth far past where the light has gone. A lamp's LIGHT is a SKIRT and a
+// CORE (`set.lamp.skirt`, `set.lamp.core`): a soft wide skirt to the hood's
+// edge and a tight bright core under the head, the second in a colour of
+// its own. The physical term was tried and is the wrong half of the curve
+// here — a cobra head 4.2 up barely falls across a 3-unit hood — so it drew
+// a plateau, and a plateau with a soft edge is a stain.
+//
+// AND LIGHT HAS A DIRECTION (2026-09-16). What lands on a thing is a float
+// AND where it comes from — the lamps' heads, weighted by how much each
+// lands here — so the cel material can shade the lamp term by the face:
+// the kerb side of a barricade and the lamp side of a walker light up and
+// the far side keeps the shade floor. The same for the balls' light
+// (`glowAt`). Sim axes throughout: x across, y up the lane, h up.
 
 import { CONFIG } from '../../config.ts';
-import { smoothstep } from '../../math.ts';
 import type { Dressing } from './dress.ts';
 import type { SkyState } from '../sky.ts';
 
@@ -72,10 +79,14 @@ export interface Shadow {
 }
 
 /** what lamp light comes out as: the steady lamps' share and the flickering
- *  ones', each normalised so that directly under one lamp is 1 */
+ *  ones', each normalised so that directly under one lamp is 1 — and the
+ *  direction it comes FROM, unit length, straight up where no lamp reaches */
 export interface Lamp {
   steady: number;
   flicker: number;
+  dx: number;
+  dy: number;
+  dh: number;
 }
 
 /**
@@ -89,17 +100,23 @@ export interface Glows {
   n: number;
   x: Float32Array;
   y: Float32Array;
+  /** how high the light is: on the road, or in the bearer's hand */
+  h: Float32Array;
   reach: Float32Array;
   r: Float32Array;
   g: Float32Array;
   b: Float32Array;
 }
 
-/** what a moving light comes out as: a colour, linear, to add as emission */
-export interface Rgb {
+/** what a moving light comes out as: a colour, linear, to add as emission,
+ *  and the direction it comes from, unit length, up where nothing does */
+export interface Glow {
   r: number;
   g: number;
   b: number;
+  dx: number;
+  dy: number;
+  dh: number;
 }
 
 /**
@@ -122,30 +139,47 @@ export interface SceneLight {
 
 export function createGlows(): Glows {
   const f = (): Float32Array => new Float32Array(CONFIG.ball.maxBalls);
-  return { n: 0, x: f(), y: f(), reach: f(), r: f(), g: f(), b: f() };
+  return { n: 0, x: f(), y: f(), h: f(), reach: f(), r: f(), g: f(), b: f() };
 }
 
-/** The balls' light at (x, y). Allocation-free, for the horde: a squared
- *  falloff to the reach, summed over every ball, in the ball's own colour. */
-export function glowAt(g: Glows, x: number, y: number, out: Rgb): void {
+/** The balls' light at (x, y), on a thing whose middle is `height` up.
+ *  Allocation-free, for the horde: a squared falloff to the reach, summed
+ *  over every ball, in the ball's own colour, from the balls' direction. */
+export function glowAt(g: Glows, x: number, y: number, height: number, out: Glow): void {
   let r = 0;
   let gg = 0;
   let b = 0;
+  let vx = 0;
+  let vy = 0;
+  let vh = 0;
   for (let i = 0; i < g.n; i++) {
-    const dx = x - g.x[i];
-    const dy = y - g.y[i];
+    const ox = g.x[i] - x;
+    const oy = g.y[i] - y;
     const reach = g.reach[i];
-    const d2 = dx * dx + dy * dy;
+    const d2 = ox * ox + oy * oy;
     if (d2 >= reach * reach) continue;
     const k = 1 - Math.sqrt(d2) / reach;
     const w = k * k;
     r += g.r[i] * w;
     gg += g.g[i] * w;
     b += g.b[i] * w;
+    const oh = g.h[i] - height;
+    const m = Math.sqrt(d2 + oh * oh);
+    if (m > 1e-6) { vx += (ox / m) * w; vy += (oy / m) * w; vh += (oh / m) * w; }
   }
   out.r = r;
   out.g = gg;
   out.b = b;
+  unit(vx, vy, vh, out);
+}
+
+/** a direction, normalised — or straight up when nothing pulled */
+function unit(vx: number, vy: number, vh: number, out: { dx: number; dy: number; dh: number }): void {
+  const m = Math.sqrt(vx * vx + vy * vy + vh * vh);
+  if (m < 1e-6) { out.dx = 0; out.dy = 0; out.dh = 1; return; }
+  out.dx = vx / m;
+  out.dy = vy / m;
+  out.dh = vh / m;
 }
 
 export function createCasters(): Casters {
@@ -245,49 +279,72 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, gain:
   out.alpha = SH.opacity * Math.min(1, total) * gain;
 }
 
+/** the two terms of one lamp's pool at a point, written by `poolAt` */
+const pool = { skirt: 0, core: 0 };
+
 /**
- * How much of lamp `i` lands at (x, y). The offset is turned into the
- * lamp's own frame (the inverse of the dresser's `put` rotation) so the
- * pool can be longer along the lane than across it, and the hood is a soft
- * taper over `set.lamp.rim` of the reach.
- *
- * THE TAPER IS THE POOL'S SHAPE, not a trim on it — see `set.lamp.rim` for
- * the argument. The physical term barely falls inside a 3-unit hood slung
- * 4.2 up, so on its own it draws a plateau; every version of this that read
- * as a stain on the road was a version where the taper only touched the
- * rim.
+ * THE POOL'S SHAPE — what lamp `i` lands at (x, y), as its SKIRT and its
+ * CORE (`set.lamp`). The offset is turned into the lamp's own frame (the
+ * inverse of the dresser's `put` rotation) so a pool may still be longer
+ * along the lane than across, though the street lamp's is round now. The
+ * skirt is `(1 − d/reach)^skirt`: 1 under the head and falling from the
+ * first step out, gone at the hood, level nowhere — a dome was tried and
+ * photographed as discs, because level near the head is a plateau whatever
+ * the edge does. The core is a gaussian of `core.radius` on top, which is
+ * what the skirt alone never had — a bright centre the eye reads as a
+ * source.
  */
-function lampFrom(c: Casters, i: number, x: number, y: number): number {
+function poolAt(c: Casters, i: number, x: number, y: number): void {
   const dx = x - c.px[i];
   const dy = y - c.py[i];
   const ax = dx * c.cos[i] + dy * c.sin[i];
   const az = (dx * c.sin[i] - dy * c.cos[i]) / c.stretch[i];
   const d2 = ax * ax + az * az;
   const reach = c.reach[i];
-  if (d2 >= reach * reach) return 0;
-  const h2 = c.h[i] * c.h[i];
-  const k = h2 / (h2 + d2);
-  return k * k * Math.sqrt(k) * smoothstep((reach - Math.sqrt(d2)) / (LAMP.rim * reach));
+  if (d2 >= reach * reach) { pool.skirt = 0; pool.core = 0; return; }
+  pool.skirt = Math.pow(1 - Math.sqrt(d2) / reach, LAMP.skirt);
+  const cr = LAMP.core.radius;
+  pool.core = Math.exp(-d2 / (cr * cr));
 }
 
-/** The lamp light at (x, y), by group. Allocation-free, for the horde. */
+/** …and what lands on a THING there: the two as one number, normalised so
+ *  that directly under the head is 1 (`core.things` is the core's weight) */
+function lampFrom(c: Casters, i: number, x: number, y: number): number {
+  poolAt(c, i, x, y);
+  return (pool.skirt + pool.core * LAMP.core.things) / (1 + LAMP.core.things);
+}
+
+/** The lamp light at (x, y), by group, and the direction it comes from —
+ *  each lamp's HEAD pulling by how much of it lands here, so a thing between
+ *  two lamps is lit from between them. Allocation-free, for the horde. */
 export function lampAt(c: Casters, x: number, y: number, out: Lamp): void {
   let s = 0;
   let f = 0;
+  let vx = 0;
+  let vy = 0;
+  let vh = 0;
   for (let i = 0; i < c.n; i++) {
     const k = lampFrom(c, i, x, y);
+    if (k <= 0) continue;
     if (c.flicker[i]) f += k;
     else s += k;
+    const ox = c.x[i] - x;
+    const oy = c.y[i] - y;
+    const oh = c.h[i];
+    const m = Math.sqrt(ox * ox + oy * oy + oh * oh);
+    if (m > 1e-6) { vx += (ox / m) * k; vy += (oy / m) * k; vh += (oh / m) * k; }
   }
   out.steady = s;
   out.flicker = f;
+  unit(vx, vy, vh, out);
 }
 
 /**
  * The same question asked of every texel of the ground, into an RGBA byte
- * image the road multiplies itself by: R the steady lamps, G the flickering
- * ones, so one uniform a frame can stutter the second group without
- * touching the texture. `x0`/`y0` are the sim coordinates of texel (0, 0)
+ * image the road multiplies itself by: the SKIRT in R (steady lamps) and G
+ * (the flickering ones), the CORE in B and A the same way — so one uniform
+ * a frame can stutter the second group without touching the texture, and
+ * the core takes a colour of its own. `x0`/`y0` are the sim coordinates of texel (0, 0)
  * and the image runs +x across and +y up the lane; the shader turns a
  * world position back into this rectangle with two uniforms.
  *
@@ -295,6 +352,8 @@ export function lampAt(c: Casters, x: number, y: number, out: Lamp): void {
  * street is ~40k texels × four lamps, a few milliseconds where the dresser
  * is already spending a few.
  */
+const byte = (v: number): number => (v >= 1 ? 255 : Math.round(v * 255));
+
 export function bakeLampMap(c: Casters, x0: number, y0: number, w: number, h: number, texelsPerUnit: number, out: Uint8Array): void {
   const step = 1 / texelsPerUnit;
   let p = 0;
@@ -304,15 +363,16 @@ export function bakeLampMap(c: Casters, x0: number, y0: number, w: number, h: nu
       const x = x0 + (col + 0.5) * step;
       let s = 0;
       let f = 0;
+      let sc = 0;
+      let fc = 0;
       for (let i = 0; i < c.n; i++) {
-        const k = lampFrom(c, i, x, y);
-        if (c.flicker[i]) f += k;
-        else s += k;
+        poolAt(c, i, x, y);
+        if (c.flicker[i]) { f += pool.skirt; fc += pool.core; } else { s += pool.skirt; sc += pool.core; }
       }
-      out[p++] = s >= 1 ? 255 : Math.round(s * 255);
-      out[p++] = f >= 1 ? 255 : Math.round(f * 255);
-      out[p++] = 0;
-      out[p++] = 255;
+      out[p++] = byte(s);
+      out[p++] = byte(f);
+      out[p++] = byte(sc);
+      out[p++] = byte(fc);
     }
   }
 }

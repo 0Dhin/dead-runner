@@ -28,6 +28,14 @@
 // that moves through the street, and a body it passes has to brighten in
 // the ball's own colour or the ball is a sticker on the picture. Written
 // every frame for the horde and the bearer; zero on the props.
+//
+// AND EACH HAS A DIRECTION (`lampDir`, `glowDir`, a vec3 per instance, in
+// world space): the lamp term is shaded by the face through the SAME ramp
+// the key uses, so the kerb side of a barricade and the lamp side of a
+// walker light up and the far side keeps the shade floor — the bounce. A
+// light that lands on every face alike is paint; this is what makes the
+// orange on a thing read as light falling on it, for the price of one more
+// attribute. A GPU point light would give the same and cost every pixel.
 
 import {
   type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat,
@@ -87,11 +95,16 @@ export function makeCelMaterial(): MeshToonMaterial {
     shader.uniforms.uRimColor = RIM_COLOR;
     shader.uniforms.uRimPower = RIM_POWER;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 glowLight;\nvarying float vLampLight;\nvarying vec3 vGlowLight;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;');
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;')
+      // the directions come in world space and the fragment shades in view
+      // space, like three's own lights; the view matrix's rotation is the
+      // whole of the difference
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vGlowLight;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight + vGlowLight);')
+      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
+      // each light shaded by the face it lands on through the toon ramp —
+      // the shade floor is the bounce, so the far side is never black
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lampFace = getGradientIrradiance(normal, normalize(vLampDir + vec3(0.0, 1e-4, 0.0))).r;\nfloat glowFace = getGradientIrradiance(normal, normalize(vGlowDir + vec3(0.0, 1e-4, 0.0))).r;\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight * lampFace + vGlowLight * glowFace);')
       // the rim: on a box it is the sides — the faces the camera sees
       // edge-on — lit by the sky, and half-tinted by the thing's own colour
       // so a dark coat gets a dark-blue edge and not a white one
@@ -100,26 +113,35 @@ export function makeCelMaterial(): MeshToonMaterial {
   return m;
 }
 
-/**
- * The per-instance lamp float, on a geometry that is drawn instanced under
- * a cel material. Every such geometry gets one — a mesh whose geometry
- * lacked it would read GL's disabled-attribute default, which happens to be
- * zero and happens to be right, but "happens to" is how the shadows went
- * invisible once (see `shadow.ts`). Returns the attribute; write its
- * `array` and flag `needsUpdate`.
- */
-export function lampAttribute(geometry: BufferGeometry, count: number): InstancedBufferAttribute {
-  const a = new InstancedBufferAttribute(new Float32Array(count), 1);
+/** a light's two per-instance attributes: how much, and from where */
+export interface LightAttributes {
+  light: InstancedBufferAttribute;
+  /** world-space direction toward the light, three floats per instance */
+  dir: InstancedBufferAttribute;
+}
+
+function attribute(geometry: BufferGeometry, name: string, count: number, size: number): InstancedBufferAttribute {
+  const a = new InstancedBufferAttribute(new Float32Array(count * size), size);
   a.setUsage(DynamicDrawUsage);
-  geometry.setAttribute('lampLight', a);
+  geometry.setAttribute(name, a);
   return a;
 }
 
-/** …and the balls' light, a colour per instance, on the same terms. Every
- *  cel geometry gets one — zero on the things a ball never lights. */
-export function glowAttribute(geometry: BufferGeometry, count: number): InstancedBufferAttribute {
-  const a = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
-  a.setUsage(DynamicDrawUsage);
-  geometry.setAttribute('glowLight', a);
-  return a;
+/**
+ * The per-instance lamp light — a float and a direction — on a geometry
+ * that is drawn instanced under a cel material. Every such geometry gets
+ * them: a mesh whose geometry lacked them would read GL's disabled-attribute
+ * default, which happens to be zero and happens to be right, but "happens
+ * to" is how the shadows went invisible once (see `shadow.ts`). Write the
+ * arrays and flag `needsUpdate`.
+ */
+export function lampAttribute(geometry: BufferGeometry, count: number): LightAttributes {
+  return { light: attribute(geometry, 'lampLight', count, 1), dir: attribute(geometry, 'lampDir', count, 3) };
+}
+
+/** …and the balls' light, a colour and a direction per instance, on the
+ *  same terms. Every cel geometry gets them — zero on the things a ball
+ *  never lights. */
+export function glowAttribute(geometry: BufferGeometry, count: number): LightAttributes {
+  return { light: attribute(geometry, 'glowLight', count, 3), dir: attribute(geometry, 'glowDir', count, 3) };
 }

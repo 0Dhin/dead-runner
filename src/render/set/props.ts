@@ -61,7 +61,8 @@ export interface PropGlow {
    *  a real lamp, the sprite's half-size for a painted one */
   poolRadius: number;
   /** how much longer the pool is along the lane (the prop's local z) than
-   *  across it: a cobra head throws up and down the road, not a circle */
+   *  across it. The street lamp is round since 2026-09-16 — a stretched
+   *  pool read as a smear down the road, not as a head throwing along it */
   poolStretch?: number;
   /** how far the halo at the source reaches; 0 for none */
   haloRadius: number;
@@ -262,7 +263,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.32, 0.12, 0.28], [0.55, 4.28, 0], IRON_LIT),
       box([0.24, 0.05, 0.2], [0.55, 4.2, 0], { lit: 0xffc37a }),
     ],
-    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.0, poolStretch: 1.4, haloRadius: 1.15, color: 0xffa14a, mode: 'steady' },
+    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.0, haloRadius: 1.15, color: 0xffa14a, mode: 'steady' },
   },
   // The checkpoint's floodlight: a head on a mast over a generator, aimed
   // up the street (−z). Painted, not real — its pool lands on the breach

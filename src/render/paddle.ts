@@ -43,7 +43,7 @@ import {
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { lookPose, makePose, type Pose } from './gait.ts';
-import { type Lamp, type Rgb, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
+import { type Glow, type Lamp, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
@@ -112,8 +112,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
   // ── the meshes ──
   const geo = new BoxGeometry(1, 1, 1);
-  const lampLight = lampAttribute(geo, N_CEL);
-  const glowLight = glowAttribute(geo, N_CEL);
+  const lampAttr = lampAttribute(geo, N_CEL);
+  const glowAttr = glowAttribute(geo, N_CEL);
   const boxes = new InstancedMesh(geo, makeCelMaterial(), N_CEL);
   boxes.frustumCulled = false;
   boxes.castShadow = boxes.receiveShadow = true;
@@ -157,8 +157,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const palette = base.map((c) => c.clone());
   let litTint = -1;
   let litGain = -1;
-  const lamp: Lamp = { steady: 0, flicker: 0 };
-  const ballGlow: Rgb = { r: 0, g: 0, b: 0 };
+  const lamp: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
+  const ballGlow: Glow = { r: 0, g: 0, b: 0, dx: 0, dy: 0, dh: 1 };
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // scratch
@@ -272,13 +272,20 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
     // the lamps' light on the whole rig, sampled where it stands
     lampAt(light.casters, px, p.y, lamp);
-    (lampLight.array as Float32Array).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
-    lampLight.needsUpdate = true;
+    (lampAttr.light.array as Float32Array).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
     // …and a ball's, when one is passing or waiting on the box
-    glowAt(light.glows, px, p.y, ballGlow);
-    const ga = glowLight.array as Float32Array;
-    for (let i = 0; i < N_CEL; i++) { ga[i * 3] = ballGlow.r; ga[i * 3 + 1] = ballGlow.g; ga[i * 3 + 2] = ballGlow.b; }
-    glowLight.needsUpdate = true;
+    glowAt(light.glows, px, p.y, 0.7, ballGlow);
+    const ld = lampAttr.dir.array as Float32Array;
+    const ga = glowAttr.light.array as Float32Array;
+    const gd = glowAttr.dir.array as Float32Array;
+    for (let i = 0; i < N_CEL; i++) {
+      const j = i * 3;
+      ld[j] = lamp.dx; ld[j + 1] = lamp.dh; ld[j + 2] = -lamp.dy;
+      ga[j] = ballGlow.r; ga[j + 1] = ballGlow.g; ga[j + 2] = ballGlow.b;
+      gd[j] = ballGlow.dx; gd[j + 1] = ballGlow.dh; gd[j + 2] = -ballGlow.dy;
+    }
+    lampAttr.light.needsUpdate = lampAttr.dir.needsUpdate = true;
+    glowAttr.light.needsUpdate = glowAttr.dir.needsUpdate = true;
 
     // ── how it is moving: velocity off the drawn motion, a sprung lean ──
     if (Number.isNaN(lastX)) lastX = px;

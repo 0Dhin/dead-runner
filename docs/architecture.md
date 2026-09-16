@@ -22,7 +22,8 @@ src/sim/
 src/render/
   stage.ts               renderer, ortho camera + fit, lights, the arena furniture (sill/band/breach line), shake
   set/scenery.ts         THE SET: pooled ground/prop/light/decal/litter meshes, built once, rewritten per scene; applies the hour every frame
-  set/light.ts           THE LIGHT FIELD: casters, shadowAt, lampAt, bakeLampMap — headless, one maths for shadows, lamp light and the lightmap
+  set/light.ts           THE LIGHT FIELD: casters, shadowAt, lampAt, glowAt, bakeLampMap — headless, one maths for
+                         shadows, lamp light (a pool as skirt + core, with a direction) and the lightmap
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures

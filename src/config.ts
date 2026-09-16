@@ -1237,29 +1237,43 @@ export const CONFIG = {
        *
        *  It was 5, and 5 was tuned against two things that are both gone: a
        *  filmic tone curve that compressed it, and a pool shape that was a
-       *  plateau (`set.lamp.rim`). Under Neutral, with a real core, the same
-       *  number printed four orange discs over a predawn street and the road
-       *  disappeared under them. */
-      ground: 3,
+       *  plateau. Under Neutral, with a real core, the same number printed
+       *  four orange discs over a predawn street and the road disappeared
+       *  under them. Down again from 3 when the core got its own colour
+       *  (below), because a skirt that carries the whole brightness is the
+       *  stain. */
+      ground: 3.2,
       things: 0.7,
-      /** THE HOOD'S TAPER, as a fraction of the pool's reach.
+      /** A POOL IS A SKIRT AND A CORE (2026-09-16), and the two are what
+       *  stop it reading as paint. The skirt is `(1 − d/reach)^skirt`, a
+       *  PEAK: falling from the first step out and gone at the hood, with no
+       *  level ground anywhere — and the core is a gaussian of `radius`
+       *  under the head: bright, tight, and in a colour of its own, the
+       *  sodium pulled `white` of the way to white, so a pool goes from
+       *  white-yellow under the head to orange at its edge instead of one
+       *  orange scaled, which multiplied a blue road into brown at the rim.
+       *  The lightmap carries skirt and core by group in its four channels;
+       *  a THING standing in the pool takes the two as one number
+       *  (`things` is the core's weight in it), normalised so that under
+       *  the head is 1. `gain` is the core's brightness against the skirt's
+       *  `ground`.
        *
-       *  This is what decides whether a pool reads as LIGHT or as a STAIN,
-       *  and it is not obvious why. The physical term (`h²/(h²+d²)`) is
-       *  honest but it is the wrong half of the curve here: a cobra head 4.2
-       *  up with a 3-unit hood never gets far enough out for that term to
-       *  fall much — it runs 1.0 down to about 0.66 across the whole pool.
-       *  So the pool was a broad plateau with a soft cut at its rim, which
-       *  is a description of a stain.
+       *  What this replaced: one taper over the whole reach (`rim`, 1.0),
+       *  which was itself the fix for a plateau — the physical term
+       *  `h²/(h²+d²)` barely falls inside a 3-unit hood 4.2 up. A taper
+       *  covering the reach gave a disc with a soft edge and no core, and a
+       *  disc with a soft edge is a description of a stain. A DOME
+       *  `(1 − (d/reach)²)` was tried on the way here and photographed as
+       *  four brown discs at predawn: level near the head is a plateau
+       *  whatever the edge does. Anything flat anywhere reads as paint. The
+       *  pool is also ROUND now (`props.lamp` no longer stretches it along
+       *  the lane): the stretch read as a smear down the road.
        *
-       *  The taper is what has to supply the core, and it has to cover the
-       *  WHOLE radius to do it: at 1 the pool is full under the head, half
-       *  at half the reach, gone at the hood. It was 0.5 (a plateau, then a
-       *  rim) and 0.33 before that, and 0.33 is recorded in `set/light.ts`
-       *  as reading like "discs with an edge" — which it would, because a
-       *  tighter rim on a plateau is a harder edge on the same plateau. The
-       *  fix was in the other direction the whole time. */
-      rim: 1,
+       *  The brightness is against the road's albedo through a Lambert
+       *  divide by π, which is why `ground` is not 1: the core has to reach
+       *  white on a dark blue road. */
+      skirt: 1.5,
+      core: { radius: 1.0, gain: 1.6, white: 0.6, things: 0.6 },
       /** the lightmap's grain. Eight texels a unit is soft enough to hide
        *  the texel and sharp enough to keep a kerb's edge in a pool. */
       texelsPerUnit: 8,

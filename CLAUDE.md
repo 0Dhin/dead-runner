@@ -280,17 +280,38 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   rendered as a second night the moment shadows were real.
 - **A lamp is not a GPU light, and the hour is a table.** `set/light.ts` is
   one field with three users: baked into the ground as a lightmap the road
-  multiplies itself by, added onto props and bodies as one float per
-  instance (`lampLight`, emissive so it lights the shade side), and aimed
-  into every shadow. The only point light in the scene is the breach's.
-  `CONFIG.sky.frames` is the day as keyframes; an encounter names the hour
-  it opens at and the clock runs on at `sky.rate`. A place says what stands
-  where and what colour its lamps are; the sky says everything about the
-  light — key, fill, murk, haze, cel floor, body tint, how far on the lamps
-  are. A POOL needs a core or it is a stain: the hood's taper covers the
-  whole reach (`set.lamp.rim`), because the physical falloff barely moves
-  inside a 3-unit hood slung 4.2 up and on its own draws a plateau.
-  The run is authored night → dawn → morning.
+  multiplies itself by, added onto props and bodies as a float per instance
+  (`lampLight`, emissive so it lights the shade side), and aimed into every
+  shadow. The only point light in the scene is the breach's, and there will
+  be no more: three's forward path pays a point light on every pixel of
+  every lit surface, eight lamps is eight of those, and it would buy only a
+  direction — which is cheaper as an attribute. `CONFIG.sky.frames` is the
+  day as keyframes; an encounter names the hour it opens at and the clock
+  runs on at `sky.rate`. A place says what stands where and what colour its
+  lamps are; the sky says everything about the light — key, fill, murk,
+  haze, cel floor, body tint, how far on the lamps are. The run is authored
+  night → dawn → morning.
+- **A LIGHT ON A THING HAS A DIRECTION** (`lampDir`, `glowDir`, 2026-09-16).
+  `lampAt` returns where the lamp light comes from — the lamps' heads,
+  weighted by how much each lands there — and `glowAt` the same for the
+  balls, and the cel material shades each light's term by the face through
+  the SAME ramp the key uses, so the kerb side of a barricade and the lamp
+  side of a walker light up while the far side keeps the shade floor as the
+  bounce. A light that lands on every face alike is paint, and that was the
+  larger half of why a pool read as printed on the road. The props take
+  their direction once at dress, the horde and the bearer every frame.
+- **A POOL IS A SKIRT AND A CORE** (`set.lamp.skirt`, `set.lamp.core`). The
+  skirt is a dome to the hood's edge; the core is a tight gaussian under
+  the head in a colour of its own, the sodium pulled toward white, so a pool
+  runs white-yellow under the head to orange at the rim instead of one
+  orange scaled, which multiplied a blue road into brown. The lightmap's four
+  channels carry skirt and core by group; a thing in the pool takes the two
+  as one number normalised to 1 under the head. The pool is ROUND: the
+  stretch along the lane read as a smear. What this replaced, in order: the
+  physical `h²/(h²+d²)` (a plateau — it barely falls across a 3-unit hood
+  4.2 up), then one taper over the whole reach (a disc with a soft edge),
+  then a squared skirt (dark a unit out). A dome with a core is the first
+  shape that reads as a source.
 - **A SAVE IS NEVER TRUSTED.** `meta/profile.ts`'s `read` takes `unknown` and
   always returns a valid Profile, validating and salvaging FIELD BY FIELD —
   so a corrupt number costs one number, not the collection behind it. It never

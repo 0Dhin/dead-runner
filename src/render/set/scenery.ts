@@ -92,6 +92,9 @@ const LAMP = {
   uLampMap: { value: null as DataTexture | null },
   uLampSteady: { value: new Color(0, 0, 0) },
   uLampFlicker: { value: new Color(0, 0, 0) },
+  /** the CORE's colour, by group: the sodium pulled toward white */
+  uCoreSteady: { value: new Color(0, 0, 0) },
+  uCoreFlicker: { value: new Color(0, 0, 0) },
   uLampOrigin: { value: new Vector2() },
   uLampInvSize: { value: new Vector2() },
 };
@@ -115,8 +118,9 @@ function lampLit(m: MeshLambertMaterial): void {
       .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nvarying vec2 vLampUv;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nvec2 lampTexel = texture2D(uLampMap, vLampUv).rg;\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g;');
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nvarying vec2 vLampUv;')
+      // the skirt in rg and the core in ba, each by group (`bakeLampMap`)
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g + uCoreSteady * lampTexel.b + uCoreFlicker * lampTexel.a;');
   };
 }
 
@@ -210,6 +214,8 @@ export function createScenery(stage: Stage): Scenery {
   for (let i = 0; i < 64; i++) M.q.push([0, 0, 0, 1]);
   const mv: [number, number, number] = [0, 0, 0];
   const lampTint = new Color();
+  const coreTint = new Color();
+  const WHITE = new Color(0xffffff);
   const mistLamp = new Color();
 
   // ── on the ground: soft dark stains, and the painted light pools ──────
@@ -360,6 +366,10 @@ export function createScenery(stage: Stage): Scenery {
         props.setColorAt(np, color);
         propS[np] = D.lampS[i];
         propF[np] = D.lampF[i];
+        // where its lamp light comes from, once: sim axes to world
+        const pd = propLamp.dir.array as Float32Array;
+        pd[np * 3] = D.lampDx[i]; pd[np * 3 + 1] = D.lampDh[i]; pd[np * 3 + 2] = -D.lampDy[i];
+        propLamp.dir.needsUpdate = true;
         if (D.flap[i] && M.n < 64) {
           const m = M.n++;
           M.inst[m] = np;
@@ -537,6 +547,10 @@ export function createScenery(stage: Stage): Scenery {
     const ground = S.lamp.ground * on;
     LAMP.uLampSteady.value.copy(lampTint).multiplyScalar(ground);
     LAMP.uLampFlicker.value.copy(lampTint).multiplyScalar(ground * flick);
+    // the core: the same lamp pulled toward white, at its own gain
+    coreTint.copy(lampTint).lerp(WHITE, S.lamp.core.white).multiplyScalar(ground * S.lamp.core.gain);
+    LAMP.uCoreSteady.value.copy(coreTint);
+    LAMP.uCoreFlicker.value.copy(coreTint).multiplyScalar(flick);
     setLampTint(color.copy(lampTint).multiplyScalar(S.lamp.things));
     live.steady = on;
     live.flicker = on * flick;
@@ -544,9 +558,9 @@ export function createScenery(stage: Stage): Scenery {
     if (on !== wroteOn || flick !== wroteFlick) {
       wroteOn = on;
       wroteFlick = flick;
-      const arr = propLamp.array as Float32Array;
+      const arr = propLamp.light.array as Float32Array;
       for (let i = 0; i < props.count; i++) arr[i] = propS[i] * on + propF[i] * flick * on;
-      propLamp.needsUpdate = true;
+      propLamp.light.needsUpdate = true;
       // every lens and lit window takes the hour; a lamp's lens takes its
       // stutter as well, below
       lensK.fill(on, 0, lit.count);

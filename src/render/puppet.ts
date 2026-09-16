@@ -14,15 +14,15 @@
 
 import { approach, lerp, smoothstep } from '../math.ts';
 import {
-  BoxGeometry, Color, Euler, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BoxGeometry, Color, Euler, type InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
 import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
-import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
-import { type Lamp, type Rgb, type SceneLight, glowAt, lampAt } from './set/light.ts';
+import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
   POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flattenCorpse, flinchEnv,
@@ -135,12 +135,13 @@ export class Puppets {
    *  walks on, carried to its corpse. */
   private readonly tone = new Float32Array(LIVE + CORPSES).fill(1);
   private readonly warm = new Float32Array(LIVE + CORPSES);
-  /** the lamp light on each bone — see `cel.ts`; written for every body, every frame */
-  private readonly lampLight: InstancedBufferAttribute;
-  private readonly lamp: Lamp = { steady: 0, flicker: 0 };
+  /** the lamp light on each bone, and where it comes from — see `cel.ts`;
+   *  written for every body, every frame */
+  private readonly lampAttr: LightAttributes;
+  private readonly lamp: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
   /** …and the balls' light, in their own colour (`render/ball.ts`) */
-  private readonly glowLight: InstancedBufferAttribute;
-  private readonly glow: Rgb = { r: 0, g: 0, b: 0 };
+  private readonly glowAttr: LightAttributes;
+  private readonly glow: Glow = { r: 0, g: 0, b: 0, dx: 0, dy: 0, dh: 1 };
   /** the hour the palettes were last lit for, so a still sky costs nothing */
   private litTint = -1;
   private litGain = -1;
@@ -149,8 +150,8 @@ export class Puppets {
   constructor(private readonly stage: Stage) {
     const cap = (LIVE + CORPSES) * N;
     const geo = new BoxGeometry(1, 1, 1);
-    this.lampLight = lampAttribute(geo, cap);
-    this.glowLight = glowAttribute(geo, cap);
+    this.lampAttr = lampAttribute(geo, cap);
+    this.glowAttr = glowAttribute(geo, cap);
     this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
     // The horde casts and catches the key's shadow — one InstancedMesh, so
     // one extra draw in the depth pass for every body and every corpse.
@@ -231,16 +232,20 @@ export class Puppets {
   private lampOn(block: number, light: SceneLight, x: number, y: number): void {
     lampAt(light.casters, x, y, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
-    const arr = this.lampLight.array as Float32Array;
-    for (let i = 0; i < N; i++) arr[block * N + i] = k;
-    // and the balls': a body a ball passes lights up in the ball's colour
-    glowAt(light.glows, x, y, this.glow);
-    const g = this.glowLight.array as Float32Array;
+    const arr = this.lampAttr.light.array as Float32Array;
+    const ld = this.lampAttr.dir.array as Float32Array;
+    // and the balls': a body a ball passes lights up in the ball's colour,
+    // on the side the ball is — its middle is what the direction is taken to
+    glowAt(light.glows, x, y, 0.7, this.glow);
+    const g = this.glowAttr.light.array as Float32Array;
+    const gd = this.glowAttr.dir.array as Float32Array;
     for (let i = 0; i < N; i++) {
       const j = (block * N + i) * 3;
-      g[j] = this.glow.r;
-      g[j + 1] = this.glow.g;
-      g[j + 2] = this.glow.b;
+      arr[block * N + i] = k;
+      // sim axes to world: x is x, up is up, up the lane is −z
+      ld[j] = this.lamp.dx; ld[j + 1] = this.lamp.dh; ld[j + 2] = -this.lamp.dy;
+      g[j] = this.glow.r; g[j + 1] = this.glow.g; g[j + 2] = this.glow.b;
+      gd[j] = this.glow.dx; gd[j + 1] = this.glow.dh; gd[j + 2] = -this.glow.dy;
     }
   }
 
@@ -556,8 +561,8 @@ export class Puppets {
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = true;
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
-    this.lampLight.needsUpdate = true;
-    this.glowLight.needsUpdate = true;
+    this.lampAttr.light.needsUpdate = this.lampAttr.dir.needsUpdate = true;
+    this.glowAttr.light.needsUpdate = this.glowAttr.dir.needsUpdate = true;
   }
 
   /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
