@@ -41,6 +41,11 @@ const NUDGE = 1e-4;
 const GOLDEN = 0.618033988749895;
 
 export interface Modifiers {
+  /** ticks of pierce still WAITING for something to spend themselves on. A
+   *  window is granted ARMED and opens at the first body the ball touches —
+   *  see `grantPierce`. */
+  pierceArmed: number;
+  /** …and the tick it runs out, once it has opened. 0 is "not running". */
   pierceUntil: number;
   blast: number;
 }
@@ -98,7 +103,7 @@ export class Sim {
   readonly drops: Drop[] = [];
   readonly corpses: Corpse[] = [];
   private corpseHead = 0;
-  readonly mods: Modifiers = { pierceUntil: 0, blast: 0 };
+  readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, startedAt: 0 };
 
   readonly events: SimEvent[] = [];
@@ -184,7 +189,8 @@ export class Sim {
     for (const d of this.drops) d.alive = false;
     for (const c of this.corpses) c.used = false;
     this.corpseHead = 0;
-    this.mods.pierceUntil = m && m.pierce > 0 ? this.tick + Math.round(m.pierce * CONFIG.sim.hz) : 0;
+    this.mods.pierceArmed = this.mods.pierceUntil = 0;
+    if (m && m.pierce > 0) this.grantPierce(Math.round(m.pierce * CONFIG.sim.hz));
     this.mods.blast = m ? Math.min(m.blast, 3) : 0;
     this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
     this.stats.startedAt = this.tick;
@@ -340,6 +346,41 @@ export class Sim {
 
   piercing(): boolean {
     return this.tick < this.mods.pierceUntil;
+  }
+
+  /**
+   * Grant a pierce window — ARMED, not started. It opens at the first body
+   * the ball touches (`openPierce`).
+   *
+   * A window granted at a board's OPENING used to start counting there, and
+   * the horde walks in from beyond the ceiling: measured over the three
+   * calibration boards at four seeds, first contact is 8.4 to 14.8 seconds
+   * after the board opens, with the ball served at 0.01. So Lance's six
+   * seconds had always run out before a hit was possible — on every board,
+   * which made the perk worth nothing at all rather than merely short. The
+   * same was true of a pierce drop CARRIED between boards, since a carry
+   * falls over the paddle at the opening too.
+   *
+   * Blast never had the bug because a charge waits by nature; this is the one
+   * timed modifier learning the same manners (2026-09-15).
+   *
+   * Mid-fight nothing changes: the next contact is the very next thing that
+   * happens. And a window granted while one is RUNNING extends it, which is
+   * what stacking two pierce drops has always done.
+   */
+  private grantPierce(ticks: number): void {
+    if (ticks <= 0) return;
+    if (this.piercing()) this.mods.pierceUntil += ticks;
+    else this.mods.pierceArmed += ticks;
+  }
+
+  /** Open an armed window. Runs on contact and BEFORE the rebound is decided,
+   *  because the body that opens the window has to be the first one it pays
+   *  for — otherwise the perk reads as arriving a bounce late. */
+  private openPierce(): void {
+    if (this.mods.pierceArmed === 0) return;
+    this.mods.pierceUntil = this.tick + this.mods.pierceArmed;
+    this.mods.pierceArmed = 0;
   }
 
   // ── the tick ────────────────────────────────────────────────────────────
@@ -814,7 +855,10 @@ export class Sim {
         const hx = b.x - nx * b.r;
         const hy = b.y - ny * b.r;
         this.zombieContact(b, z, hx, hy, nx, ny);
-        if (!piercing) this.reflect(b, nx, ny);
+        // ASK AGAIN rather than reuse `piercing` from the top of this pass:
+        // an armed window opens on this very contact (`openPierce`), and it
+        // has to pay for the body that opened it.
+        if (!this.piercing()) this.reflect(b, nx, ny);
         // piercing: keep going; the body is now "start inside" for this ball
       }
     }
@@ -933,6 +977,7 @@ export class Sim {
   // ── zombies taking damage ───────────────────────────────────────────────
 
   private zombieContact(b: Ball, z: Zombie, hx: number, hy: number, nx: number, ny: number): void {
+    this.openPierce();
     this.stats.hits++;
     z.lastHitBy = b.id;
     z.lastHitTick = this.tick;
@@ -1037,8 +1082,7 @@ export class Sim {
   private applyDrop(kind: DropKind, x: number, y: number): void {
     this.emit('catch', x, y, 0, 0, 0, DROP_KINDS.indexOf(kind));
     if (kind === 'pierce') {
-      const base = Math.max(this.mods.pierceUntil, this.tick);
-      this.mods.pierceUntil = base + this.pierceTicks;
+      this.grantPierce(this.pierceTicks);
     } else if (kind === 'blast') {
       this.mods.blast = Math.min(this.mods.blast + 1, 3);
     } else {

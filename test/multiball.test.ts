@@ -60,17 +60,45 @@ describe('multi-ball', () => {
 });
 
 describe('pierce and blast', () => {
-  it('pierce is timed and extends when caught again', () => {
+  it('a caught pierce waits for a body, and two catches stack before it opens', () => {
     const sim = new Sim(6);
     placeBall(sim, 4.5, 5, 2, 8);
     dropOnPaddle(sim, 'pierce');
     sim.step({ move: 0, target: NaN, launch: false });
-    const until = sim.mods.pierceUntil;
-    expect(until - (sim.tick - 1)).toBe(ticks(CONFIG.drops.pierceTime)); // applied on the tick before the increment
+    // ARMED, not running: nothing has been hit, so nothing has been spent
+    expect(sim.piercing()).toBe(false);
+    expect(sim.mods.pierceArmed).toBe(ticks(CONFIG.drops.pierceTime));
     dropOnPaddle(sim, 'pierce');
     sim.step({ move: 0, target: NaN, launch: false });
-    expect(sim.mods.pierceUntil).toBe(until + ticks(CONFIG.drops.pierceTime));
+    expect(sim.mods.pierceArmed).toBe(2 * ticks(CONFIG.drops.pierceTime));
+
+    // and the first body opens the whole of it at once
+    const z = parkZombie(sim.zombies[0], 'walker', 4.5, 9, 99);
+    placeBall(sim, 4.5, 9 - z.r - CONFIG.ball.r - 0.02, 0, 6);
+    const openedAt = sim.tick;
+    sim.step({ move: 0, target: NaN, launch: false });
     expect(sim.piercing()).toBe(true);
+    expect(sim.mods.pierceArmed).toBe(0);
+    expect(sim.mods.pierceUntil).toBe(openedAt + 2 * ticks(CONFIG.drops.pierceTime));
+  });
+
+  it('…and a pierce caught while one is RUNNING extends it instead', () => {
+    const sim = new Sim(6);
+    // three separate ticks, because `updateBalls` runs before `updateDrops`:
+    // a catch and a hit in the same tick resolve hit-first, so the window
+    // cannot be caught and opened at once
+    placeBall(sim, 4.5, 5, 2, 8);
+    dropOnPaddle(sim, 'pierce');
+    sim.step({ move: 0, target: NaN, launch: false });   // armed
+    const z = parkZombie(sim.zombies[0], 'walker', 4.5, 9, 99);
+    placeBall(sim, 4.5, 9 - z.r - CONFIG.ball.r - 0.02, 0, 6);
+    sim.step({ move: 0, target: NaN, launch: false });   // opened
+    expect(sim.piercing()).toBe(true);
+    const until = sim.mods.pierceUntil;
+    dropOnPaddle(sim, 'pierce');
+    sim.step({ move: 0, target: NaN, launch: false });   // extended, not re-armed
+    expect(sim.mods.pierceArmed).toBe(0);
+    expect(sim.mods.pierceUntil).toBe(until + ticks(CONFIG.drops.pierceTime));
   });
 
   it('blast is a charge consumed by the next zombie contact, hurting everything in radius', () => {

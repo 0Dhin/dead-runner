@@ -1120,7 +1120,7 @@ join is a bag of five floats.
 CONFIG.perks   a row: a name, a line, and what it writes into RunMods
 Run.mods()     the perks held, added up — one COMBINE RULE PER FIELD
 Ledger.mods    handed to Sim.startBoard with the lives and the score
-Sim            paddle.w, maxShield, mods.blast, mods.pierceUntil, dropChance
+Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance
 ```
 
 The rules are per field rather than per perk, and that is the whole reason
@@ -1133,6 +1133,29 @@ per-board value; `mods` and `once` are separate keys so a row can be both.
 The sim's side is five fields it reads like any other tuning: it cannot tell a
 wider paddle from a lucky roll of the dice, and `test/perks.test.ts` asserts
 exactly that — a bare Sim and a perked one differ only in those numbers.
+
+### A window opens on the first body, not when the board does
+
+`Sim.grantPierce` hands out a pierce window ARMED: the clock starts at the
+first body the ball touches (`openPierce`), and the contact that opens it is
+the first one it pays for, so `moveBall` re-asks `piercing()` after the
+contact rather than reusing the value it read at the top of the pass.
+
+Because the horde walks in from beyond the ceiling, a window that started when
+the board did was spent on an empty street. Measured over the three
+calibration boards at four seeds, with the ball served at 0.01 s, first
+contact lands 8.4 to 14.8 seconds after the board opens — so Lance's six
+seconds had ALWAYS expired before a hit was possible, on all twelve. The perk
+was worth nothing, not merely short, and the same was true of a pierce drop
+CARRIED between boards, because a carry falls over the paddle at the opening
+too. With the window armed, it now opens on the first hit to the tick and
+lands 2–6 pierced hits a board.
+
+Blast never had this bug, and that is the shape the fix borrows: a charge
+waits by nature. This is the one timed modifier learning the same manners.
+Nothing changes mid-fight, where the next contact is the very next thing that
+happens — and a window granted while one is RUNNING still extends it, which
+is what stacking two pierce drops always did.
 
 **A carried drop FALLS, it is not applied.** W8's second half lets you take a
 drop into the next board. Applying a multi-ball at serve would launch the

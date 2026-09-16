@@ -110,6 +110,7 @@ export function hashSim(sim: Sim): number {
     f(d.x); f(d.y); mix(d.kind === 'multi' ? 0 : d.kind === 'pierce' ? 1 : 2);
   }
   f(sim.threat);
+  mix(sim.mods.pierceArmed);
   mix(sim.mods.pierceUntil);
   mix(sim.mods.blast);
   return h >>> 0;

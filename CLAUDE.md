@@ -215,6 +215,16 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
   value. A carried drop FALLS at the opening rather than being applied — a
   multi-ball applied at serve launches the ball before the player has touched
   the screen.
+- **A TIMED WINDOW OPENS ON THE FIRST BODY, not when the board does**
+  (`Sim.grantPierce`, armed; `openPierce`, opened). The horde walks in from
+  beyond the ceiling, so first contact is 8.4–14.8 s after a board opens —
+  measured, three calibration boards × four seeds, ball served at 0.01 s.
+  Lance's six seconds and a carried pierce drop's eight therefore expired
+  before a hit was possible on every board: worth nothing, not merely short.
+  The contact that opens a window is the first one it pays for, so `moveBall`
+  re-asks `piercing()` after the contact instead of reusing the value from the
+  top of the pass. Blast never had the bug because a CHARGE waits by nature —
+  that is the shape any future timed modifier should copy.
 - **The app is never wider than the widest phone** (`--app-max`, 430). The
   shell's panel and the in-play HUD are capped and centred; the BOARD is not,
   because the diorama already fills a wide window and the lane stays in the

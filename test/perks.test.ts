@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { autoRun, cal, stepN, ticks } from './helpers.ts';
+import { autoRun, cal, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 const noPerks = (): Run => new Run({ seed: 4242 });
 
@@ -81,10 +81,38 @@ describe('perks and the draft', () => {
     expect(sim.paddle.w).toBeCloseTo(bare.paddle.w * 1.2, 6);
     expect(sim.maxShield).toBe(4);
     expect(sim.mods.blast).toBe(1);
-    expect(sim.piercing()).toBe(true);
     expect(sim.dropChance).toBeCloseTo(bare.dropChance * 1.5, 6);
-    // …and the pierce runs out on its own
-    expect(sim.mods.pierceUntil).toBe(sim.tick + ticks(6));
+    // …and Lance is ARMED, not running: it opens at the first body the ball
+    // touches, because the horde is still walking in when a board opens
+    expect(sim.piercing()).toBe(false);
+    expect(sim.mods.pierceArmed).toBe(ticks(6));
+  });
+
+  it('Lance survives the walk-in and opens on the body that spends it', () => {
+    const run = noPerks();
+    run.owed = 'perk';
+    run.keep('lance');
+    const sim = new Sim(1, cal(0), run.ledger());
+
+    // the whole of the bug: first contact on a calibration board is 8 to 15
+    // seconds after it opens, and the window used to start at the opening —
+    // so six seconds of pierce had always expired before a hit was possible
+    stepN(sim, ticks(15));
+    expect(sim.mods.pierceArmed).toBe(ticks(6));
+    expect(sim.piercing()).toBe(false);
+
+    // …and it is still all there for the first body
+    const z = parkZombie(sim.zombies[0], 'walker', 4.5, 8, 99);
+    placeBall(sim, 4.5, 8 - z.r - CONFIG.ball.r - 0.02, 0, 6);
+    const openedAt = sim.tick;
+    stepN(sim, 1);
+    expect(sim.stats.hits).toBe(1);
+    expect(sim.piercing()).toBe(true);
+    expect(sim.mods.pierceArmed).toBe(0);
+    expect(sim.mods.pierceUntil).toBe(openedAt + ticks(6));
+    // the body that opened the window is the first one it pays for: the ball
+    // went THROUGH rather than bouncing off it
+    expect(sim.balls.find((b) => b.alive)!.vy).toBeGreaterThan(0);
   });
 
   it('a fourth pip is a pip: the breach refills to it', () => {

@@ -61,7 +61,8 @@ light. They are compiled out of a build. `?node=1&hour=6.5` does the same
 from a URL.
 
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
-bodies for 8 s), **orange** blast (the next zombie contact detonates).
+bodies for 8 s, counted from the first body it hits), **orange** blast (the
+next zombie contact detonates).
 
 The red line at the bottom is the breach, and **your paddle stands in front
 of it**. The paddle is solid: bodies walk into it, stop, and slide along it

@@ -1277,7 +1277,11 @@ export const CONFIG = {
     brace: { name: 'Brace', line: 'The paddle is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
     plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', mods: { shield: 4 } },
     primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', mods: { blast: 1 } },
-    lance: { name: 'Lance', line: 'The first six seconds of every board, the ball pierces.', mods: { pierce: 6 } },
+    // "of every board" was a lie the sim told: the window opened when the
+    // board did, and the horde is still walking in. It is armed now and opens
+    // at the first body the ball touches (`Sim.grantPierce`), so the copy says
+    // what actually happens.
+    lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', mods: { pierce: 6 } },
     scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', mods: { drops: 1.5 } },
     // the two that are paid once. A wide paddle every board and one more life
     // are not the same kind of thing, and a table that pretends they are ends
