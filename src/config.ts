@@ -1410,6 +1410,46 @@ export const CONFIG = {
      *  gives bodies a silhouette without breaking the breakout read. Never
      *  changes during play. */
     pitch: 34 * DEG,
+    /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the
+     *  camera's own axis rather than straight up.
+     *
+     *  The ball is a 0.17 sphere sitting ON the road, so it spans y 0–0.34. A
+     *  settled corpse rests on the road too (`groundLift` puts nothing under
+     *  the floor) and crests higher than that every single time — measured,
+     *  0.37 to 0.61 on one board. So a ball that passes over a corpse in the
+     *  SIM, where it collides only with live hitboxes, went straight through
+     *  it in the PICTURE, with the depth buffer quite correctly drawing the
+     *  body in front. Nothing was misordered; the ball was never in the air.
+     *
+     *  The camera is ORTHOGRAPHIC and never moves, so a step along its view
+     *  axis is pure depth: there is no perspective divide, the ball draws on
+     *  the same pixel it did, and the player still aims at the truth. Which
+     *  leaves a band, and BOTH ENDS ARE MEASURED — over 330 settled corpses
+     *  and 257 live bodies across the three calibration boards at three
+     *  seeds, read off the body mesh's own instance matrices and the live
+     *  camera, the way `shots.mjs` reads corpse heights:
+     *
+     *  · A corpse demands at most 0.673 before the ball clears it (a brute's;
+     *    a walker's tops out at 0.55, a runner's at 0.337).
+     *  · Go far enough and the ball starts showing through the LIVING, which
+     *    is an occlusion the player needs. The tightest case is a RUNNER —
+     *    the shortest body AND the narrowest, so the ball can get closest to
+     *    it before colliding. At contact range (`r` 0.32 + the ball's 0.17)
+     *    the ball sits under the runner's chest, which demands 0.707. Under
+     *    that, every live pixel the ball could legally hide behind still
+     *    hides it; over it, a runner's shins go transparent.
+     *
+     *  0.70 is the only place to stand, and the window is 0.03 wide. What
+     *  widens it is FLATTER BRUTE CORPSES, not a bigger number here — the
+     *  lower bound is entirely a brute's crest. If a sprawl change ever lifts
+     *  a corpse past 0.70, the ball starts clipping into it again, and the
+     *  pose is what to distrust (see `CORPSE_RISE_CHAIN`).
+     *
+     *  Drops ride it for the same reason: they bob at 0.36–0.48, under the
+     *  same corpses. The ground shadows do NOT — those belong to the road,
+     *  and lifting a shadow off the thing it is cast on is the one way to
+     *  make this look worse than it started (2026-09-15). */
+    chromeLift: 0.7,
     /** World units kept visible beside the lane. 0.65 shows the whole
      *  barricade the ball bounces off on a phone; it was 0.3 until the street
      *  arrived, and each 0.1 here costs about 1 % of the ball's size on a

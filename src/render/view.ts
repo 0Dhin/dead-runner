@@ -84,6 +84,12 @@ export function createView(stage: Stage): View {
   // the camera never rotates, so "facing the camera" is one quaternion, taken
   // once — the glow quads and the trail are billboards on it
   const faceCamera = stage.camera.quaternion.clone();
+  // …and "toward the camera" is one vector for the same reason. THE BOARD'S
+  // CHROME RIDES IT off the road: the camera is orthographic, so a step along
+  // its view axis is pure depth and moves nothing on screen, which is what
+  // lets the ball draw over a corpse it is passing above without lying about
+  // where it is (`render.chromeLift` carries the measurements).
+  const liftToCamera = stage.camera.getWorldDirection(new Vector3()).negate().multiplyScalar(R.chromeLift);
   const N_BALLS = CONFIG.ball.maxBalls;
   const TRAIL = Math.max(...Object.values(CONFIG.balls).map((d) => d.trail));
   const BALL_KINDS = Object.keys(CONFIG.balls) as BallKind[];
@@ -230,7 +236,7 @@ export function createView(stage: Stage): View {
       spin[b.id] = (spin[b.id] + def.spin * k * dt * Math.PI * 2) % (Math.PI * 2);
       qSpin.setFromAxisAngle(travel, spin[b.id]);
 
-      dummy.position.set(x, CONFIG.ball.r, z);
+      dummy.position.set(x, CONFIG.ball.r, z).add(liftToCamera);
       dummy.quaternion.copy(qSpin).multiply(qAim);
       dummy.scale.set(long, cross, cross);
       dummy.updateMatrix();
@@ -249,6 +255,8 @@ export function createView(stage: Stage): View {
       mesh.glow.setMatrixAt(slot, dummy.matrix);
       mesh.glow.setColorAt(slot, glowTint);
 
+      // …and the shadow does not ride the lift: it is the road's, not the
+      // ball's, and it restates x and z rather than inheriting the lifted ones
       dummy.position.set(x, 0.007, z);
       dummy.quaternion.identity();
       dummy.scale.setScalar(1);
@@ -269,7 +277,7 @@ export function createView(stage: Stage): View {
         for (let j = 1; j < fill; j++) {
           const u = 1 - j / def.trail;
           const idx = b.id * TRAIL + ((trailHead[b.id] - j + TRAIL) % TRAIL);
-          dummy.position.set(trailX[idx], CONFIG.ball.r, trailZ[idx]);
+          dummy.position.set(trailX[idx], CONFIG.ball.r, trailZ[idx]).add(liftToCamera);
           dummy.quaternion.copy(faceCamera);
           // widest at the head, narrowing to a point — and never snapping to
           // nothing, which is what made it read as three beads and a gap
@@ -364,13 +372,15 @@ export function createView(stage: Stage): View {
       if (!d.alive) continue;
       const x = wx(d.x);
       const z = wz(lerp(d.py, d.y, alpha));
-      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z);
+      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z).add(liftToCamera);
       dummy.rotation.set(0, time * 2.4 + d.id, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       drops.setMatrixAt(nd, dummy.matrix);
       drops.setColorAt(nd, dropColor[d.kind]);
-      dummy.position.y = 0.008;
+      // the ring is the road's: restate x and z, or it rides the lift with the
+      // drop and the mark slides off the spot the drop is actually on
+      dummy.position.set(x, 0.008, z);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       dropRings.setMatrixAt(nd, dummy.matrix);

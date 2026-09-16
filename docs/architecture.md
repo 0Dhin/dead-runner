@@ -762,6 +762,42 @@ A uniformly transparent shell does not read as light; it reads as a
 translucent solid, because its edge is as bright as its middle. Hence the
 sprite, and hence no post-processing bloom (`glow.ts` says why).
 
+### The chrome rides the view axis, so a corpse cannot swallow the ball
+
+The ball sits ON the road — a 0.17 sphere spanning y 0–0.34 — and a settled
+corpse rests on the road too, cresting 0.37–0.61. So a ball that passes over
+a corpse in the SIM, where it collides only with live hitboxes, went straight
+through it in the PICTURE. Nothing was misordered: the depth buffer correctly
+drew the taller thing in front, and the ball had simply never been in the air.
+
+The fix is `render.chromeLift`, and it works because the camera is
+ORTHOGRAPHIC and never moves: a step along its view axis is pure depth, with
+no perspective divide to shift the screen position. The ball draws on exactly
+the pixel it did — verified, the same css (222, 358) at lift 0, 0.35 and 0.70
+— so the player still aims at the truth while the ball wins the depth test.
+Drops ride it too; the ground shadows do not, because they are the road's.
+
+BOTH ENDS OF THE BAND ARE MEASURED, over 330 settled corpses and 257 live
+bodies across the three calibration boards at three seeds. A corpse demands
+at most 0.673 (a brute's; a walker 0.55, a runner 0.337). Go far enough and
+the ball starts showing through the LIVING, which is an occlusion the player
+needs — and the tightest case is a RUNNER, the shortest body and the
+narrowest, so the ball can get nearest to it before colliding: at contact
+range it sits under the runner's chest, which demands 0.707. 0.70 is the only
+place to stand and the window is 0.03 wide.
+
+WHAT WIDENS IT IS FLATTER BRUTE CORPSES, not a bigger number — the lower
+bound is entirely a brute's crest. A sprawl change that lifts a corpse past
+0.70 puts the ball back inside it, and the pose is what to distrust
+(`CORPSE_RISE_CHAIN` above is the same lesson).
+
+The first attempt at this number was reasoned rather than measured, and was
+wrong by half: it compared the ball and the corpse AT THE SAME z, but
+occlusion is decided at the same SCREEN POSITION, and the corpse geometry
+covering the ball's pixel is further up the lane than the ball is. That puts
+a second cosine in it. 0.35 looked right on paper and changed nothing in the
+picture, which is how it was caught.
+
 ## Rendering budget rules
 
 One directional + one hemisphere + the breach line's point light + up to

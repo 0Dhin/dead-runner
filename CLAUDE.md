@@ -39,6 +39,17 @@ every node, which is what the shots harness photographs. `?hour=`, `?seed=`,
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and spin are
   presentation: `CONFIG.ball.r` is the hit shape for every variant.
+- **…and the PICTURE has to agree, so the chrome rides the VIEW AXIS.** The
+  ball sits on the road and every settled corpse crests above it, so a ball
+  passing over a corpse went through it and the depth buffer was right. The
+  camera is orthographic and fixed, so a step along its view axis
+  (`render.chromeLift`, which drops also ride) is pure depth and moves nothing
+  on screen — the ball draws on the same pixel and still wins the test. Both
+  ends are measured and the window is 0.03 wide: a corpse demands up to 0.673,
+  and a runner at contact range starts going transparent at 0.707. What widens
+  it is a flatter brute corpse, not a bigger number. Occlusion is decided at
+  the same SCREEN POSITION, never the same z — reasoning it at the same z is
+  how the first value came out half what it needed to be.
 - **A family of things is a table, not a code path.** `CONFIG.zombies` and
   `CONFIG.balls` are rows both halves read; a new zombie or ball is a new row.
   Paddle upgrades should follow the same shape when they arrive. Ball variants
