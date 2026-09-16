@@ -6,8 +6,8 @@
 // puppets, each reading the sim on its own.
 
 import {
-  AdditiveBlending, Color, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Object3D,
-  OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
 import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -155,6 +155,49 @@ export function createView(stage: Stage): View {
   const dropHalos = pooled(glowQuad(), new MeshBasicMaterial({
     map: glowTexture(), transparent: true, opacity: DFX.haloOpacity, depthWrite: false, blending: AdditiveBlending,
   }), N_DROPS);
+  // ── the boarded cordon: the gap's planks, read off `sim.gapHp` ────────
+  // The one piece of the SET that changes mid-board, which is why it lives
+  // here and not in the dresser: the dresser's street is written once. A
+  // patched stretch of plywood over the broken barricade; every ball hit
+  // inside the span knocks planks down (`gapCrack`), and at zero the wall
+  // is open and the ball leaves through it. Falls in a scattered order and
+  // the survivors lean harder, because a wall that fails plank by plank is
+  // what teaches the mechanic without a word of copy.
+  const N_PLANKS = 5;
+  const FALL_ORDER = [2, 0, 4, 1, 3];
+  const plankGroup = new Group();
+  const plankMat = new MeshStandardMaterial({ color: 0x8f7854, roughness: 0.92 });
+  const planks: Mesh[] = [];
+  for (let i = 0; i < N_PLANKS; i++) {
+    const m = new Mesh(new BoxGeometry(0.16, 0.92, 1), plankMat);
+    m.castShadow = m.receiveShadow = true;
+    planks.push(m);
+    plankGroup.add(m);
+  }
+  plankGroup.visible = false;
+  scene.add(plankGroup);
+  /** each plank's own lean and seat, fixed per board by the encounter seed */
+  const plankLean = new Float32Array(N_PLANKS);
+  let gapLen = 0;
+  const showPlanks = (enc: EncounterDef): void => {
+    plankGroup.visible = !!enc.gap;
+    if (!enc.gap) return;
+    gapLen = enc.gap.to - enc.gap.from;
+    const step = gapLen / N_PLANKS;
+    for (let i = 0; i < N_PLANKS; i++) {
+      const m = planks[i];
+      const jitter = Math.sin(enc.seed * 0.7 + i * 5.13);
+      plankLean[i] = 0.05 + 0.06 * jitter;
+      m.scale.set(1, 1, step * 0.94);
+      m.position.set(
+        wx(enc.gap.wall === 'left' ? -0.02 : CONFIG.arena.w + 0.02),
+        0.46,
+        wz(enc.gap.from + (i + 0.5) * step),
+      );
+      m.rotation.set(0, jitter * 0.06, (enc.gap.wall === 'left' ? 1 : -1) * plankLean[i]);
+    }
+  };
+
   const faceCamera = stage.camera.quaternion.clone();
   // the mark on the road is LIGHT, not a sticker: the same soft additive
   // sprite the ball's pool is, in the drop's colour — an opaque coloured
@@ -309,6 +352,19 @@ export function createView(stage: Stage): View {
     dropRings.count = nd;
     dropRings.instanceMatrix.needsUpdate = true;
     if (dropRings.instanceColor) dropRings.instanceColor.needsUpdate = true;
+
+    // the boarded cordon fails plank by plank: hits knock them down in a
+    // scattered order and the survivors lean harder
+    if (plankGroup.visible) {
+      const max = CONFIG.board.hazard.gapHits;
+      const standing = sim.gapHp <= 0 ? 0 : Math.ceil((N_PLANKS * sim.gapHp) / max);
+      const strain = (max - sim.gapHp) / max;
+      for (let k = 0; k < N_PLANKS; k++) {
+        const m = planks[FALL_ORDER[k]];
+        m.visible = k < standing;
+        if (m.visible) m.rotation.x = strain * (0.1 + 0.05 * Math.sin(FALL_ORDER[k] * 3.7));
+      }
+    }
   }
 
   function consume(sim: Sim): void {
@@ -325,6 +381,7 @@ export function createView(stage: Stage): View {
   return {
     show(enc, l) {
       puppets.show(CONFIG.scenes[enc.scene]);
+      showPlanks(enc);
       light = l;
     },
     chrome(on) {

@@ -50,7 +50,7 @@ export type SceneKind = 'street';
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
-  | 'cases' | 'bikewreck'
+  | 'cases' | 'bikewreck' | 'dumpsterdown'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
@@ -1828,6 +1828,26 @@ export const CONFIG = {
         ],
       },
       {
+        // THE FLOOD: the late night as a crowd, not a queue. Walkers and
+        // runners only, full width, arrival gaps half everyone else's —
+        // the budget saturates the body cap fast and the street FILLS,
+        // which is what "more and more of them" has to mean when the pool
+        // is fixed: density is arrival time, not head count. CAPPED at 7.2
+        // for the shapes' own band law: past that the 28-body cap means
+        // the threat is not being spent, and a cheap arrangement has to
+        // bow out (the cost test caught it undershooting at 6.5 before
+        // the runner share came up).
+        name: 'flood',
+        minThreat: 5.5,
+        maxThreat: 7.2,
+        pushes: [
+          { share: 0.25, mix: { walker: 1 }, at: 0.5, gap: 0.55, from: 0.05, to: 0.95 },
+          { share: 0.3, mix: { runner: 1 }, at: 5, gap: 0.65, from: 0.15, to: 0.85 },
+          { share: 0.2, mix: { walker: 1 }, at: 8.5, gap: 0.5, from: 0.05, to: 0.95 },
+          { share: 0.25, mix: { walker: 0.5, runner: 0.5 }, at: 13, gap: 0.6, from: 0.1, to: 0.9 },
+        ],
+      },
+      {
         // speed first and weight behind it: the runners are through before
         // the brutes are in reach, so clearing fast is the only way out
         name: 'vanguard',
@@ -1883,6 +1903,14 @@ export const CONFIG = {
         ],
       },
       {
+        // the dumpster's return: TIPPED, because upright it hid the ball
+        // (the sight test read 0.11 behind 1.42 of steel). On its side it
+        // is 0.95 at the shoulder and the `hazard-dumpster` case measures it.
+        name: 'spill', line: 'A tipped dumpster spills across the lane.',
+        minThreat: 3, maxThreat: 99, weight: 3, jitter: 0.45,
+        blocks: [{ x: 4.3, y: 11.8, r: 0.95, prop: 'dumpsterdown' }],
+      },
+      {
         name: 'checkline', line: 'A barrier crosses half the street.',
         minThreat: 4.4, maxThreat: 99, weight: 2, jitter: 0.35,
         bars: [{ x0: 0, x1: 3.6, y: 12.4 }],
@@ -1892,16 +1920,18 @@ export const CONFIG = {
         minThreat: 5.2, maxThreat: 99, weight: 2, jitter: 0.3,
         bars: [{ x0: 0, x1: 2.9, y: 13.4 }, { x0: 6.1, x1: 9, y: 10.2 }],
       },
-      // the broken cordon: the ball leaves through it and is lost, so it is
-      // rare (weight 1), deep (threat 5+), and pays for itself — its own
-      // threat is rebated off the horde, so a gap board walks in lighter
+      // the failing cordon: BOARDED at the board's opening, and every ball
+      // hit inside the span knocks planks down (`hazard.gapHits`); open, it
+      // loses the ball like the bottom does. Rare (weight 1), deep (threat
+      // 5+), and it pays for itself — its own threat is rebated off the
+      // horde, so a gap board walks in lighter
       {
-        name: 'brokenWest', line: 'The barricade is down on the left.',
+        name: 'brokenWest', line: 'The barricade on the left is failing.',
         minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
         gap: { wall: 'left', from: 9.5, to: 12.5 },
       },
       {
-        name: 'brokenEast', line: 'The barricade is down on the right.',
+        name: 'brokenEast', line: 'The barricade on the right is failing.',
         minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
         gap: { wall: 'right', from: 8.5, to: 11.5 },
       },
@@ -1917,6 +1947,12 @@ export const CONFIG = {
       /** u/s a body held on a bar slides toward the open end — the paddle's
        *  own no-deadlock rule (`PaddleDef.slide`), at a rubble pace */
       barSlide: 0.8,
+      /** THE CORDON FAILS, IT DOES NOT START FAILED: ball hits inside the
+       *  gap's span before its boards give way and the wall is open. Three,
+       *  so the first crack is a warning, the second a threat, and the
+       *  third the hole — the player can refuse to feed it, which is what
+       *  makes a gap a skill test rather than an ambush. */
+      gapHits: 3,
       /** hazards keep this much lane clear of each wall (a ball's width and
        *  change), and stay between these y bounds: above the commit band,
        *  below where the horde walks in */

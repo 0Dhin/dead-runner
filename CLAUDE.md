@@ -131,12 +131,18 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   `lane` move past the open end — rubble changes a walker's mind, never
   just its position. A bar touches at most ONE wall. A GAP
   (`WallGapDef`, sides only — the far end is the horde's door and its wall
-  is invisible) is the one stretch the ball leaves through and is LOST;
-  it is rare (weight 1, threat 5+), carries its own threat REBATED off the
-  body budget, and must be SEEN: the dresser breaks the barricade across
-  it, drops a toppled piece in the gutter, and marks the lips (and a bar's
-  open end) with knocked-over amber warning lamps, blinking like the dead
-  signal. One source draws and collides: the dresser stands the same rows
+  is invisible) STARTS BOARDED AND FAILS UNDER HITS (2026-09-16,
+  `hazard.gapHits`): plywood planks patch the broken barricade, every ball
+  hit inside the span knocks planks down (`gapCrack`, then `gapBreak`),
+  and only at zero is the wall open and the ball lost through it — the
+  player can refuse to feed it, which is what makes a gap a skill test
+  rather than an ambush. The planks are drawn by `view.ts` off `Sim.gapHp`
+  — the ONE piece of the set that changes mid-board, which is why it is
+  not the dresser's. A gap is rare (weight 1, threat 5+), carries its own
+  threat REBATED off the body budget, and must be SEEN: the dresser breaks
+  the barricade across it, drops a toppled piece in the gutter, and marks
+  the lips (and a bar's open end) with knocked-over amber warning lamps,
+  blinking like the dead signal. One source draws and collides: the dresser stands the same rows
   the sim reads (`Dressing.hazardFrom` marks whose boxes are whose), and
   W6's preview says the hazard before it is walked into
   (`EncounterDef.hazardLine`; a gap wears the danger chip). Guardrails are

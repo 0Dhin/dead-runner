@@ -299,7 +299,13 @@ const CASES = [
   { name: 'hazard-wreck', q: 'seed=7&cal=1&play=1&layout=wreck', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
   { name: 'hazard-leavings', q: 'seed=7&cal=1&play=1&layout=strays', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
   { name: 'hazard-bar', q: 'seed=7&cal=1&play=1&layout=checkline', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
+  { name: 'hazard-dumpster', q: 'seed=7&cal=1&play=1&layout=spill', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
+  // the failing cordon, boarded — and the same wall after its planks give
   { name: 'hazard-gap', q: 'seed=7&cal=0&play=1&layout=brokenWest', run: (p) => p.evaluate((n) => __zb.step(n), s(14)) },
+  {
+    name: 'hazard-broken', q: 'seed=7&cal=0&play=1&layout=brokenWest',
+    run: (p) => p.evaluate((n) => { __zb.step(n); __zb.sim.gapHp = 0; __zb.step(6); }, s(14)),
+  },
   { name: 'brutes', q: 'seed=3&cal=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
     name: 'overrun', q: 'seed=5&cal=2&play=1',

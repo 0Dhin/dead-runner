@@ -166,6 +166,7 @@ export type EventKind =
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse'
+  | 'gapCrack' | 'gapBreak'
   | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a

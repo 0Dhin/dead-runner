@@ -147,6 +147,12 @@ export class Sim {
   gapWall = -1;
   gapFrom = 0;
   gapTo = 0;
+  /** THE CORDON FAILS, IT DOES NOT START FAILED (2026-09-16): a gap opens
+   *  BOARDED — `hazard.gapHits` planks' worth of wall — and every ball hit
+   *  inside the span knocks one down (`gapCrack`, then `gapBreak`). While
+   *  any hp stands the wall is solid; at 0 the stretch is open and the
+   *  ball leaves through it. The renderer draws the planks off this. */
+  gapHp = 0;
 
   readonly events: SimEvent[] = [];
   eventCount = 0;
@@ -277,6 +283,7 @@ export class Sim {
     this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
     this.gapFrom = enc.gap?.from ?? 0;
     this.gapTo = enc.gap?.to ?? 0;
+    this.gapHp = enc.gap ? CONFIG.board.hazard.gapHits : 0;
 
     for (const b of this.balls) b.alive = b.attached = false;
     for (const d of this.drops) d.alive = false;
@@ -1105,7 +1112,9 @@ export class Sim {
       let ny = 0;
       let zid = -1;
 
-      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, this.gapWall, this.gapFrom, this.gapTo)) {
+      // the boarded stretch is still a WALL until its planks are gone
+      const openWall = this.gapHp > 0 ? -1 : this.gapWall;
+      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, openWall, this.gapFrom, this.gapTo)) {
         bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
       }
       if (b.vy < 0 && b.y > p.y && sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
@@ -1153,6 +1162,13 @@ export class Sim {
       if (kind === 1 || kind === 4) {
         this.reflect(b, nx, ny);
         this.emit('wall', b.x, b.y, nx, ny, b.id);
+        // a hit on the boarded stretch knocks a plank down. The wall that
+        // was struck is the normal's to say: nx > 0 is the left one.
+        if (this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
+          && b.y > this.gapFrom && b.y < this.gapTo) {
+          this.gapHp--;
+          this.emit(this.gapHp === 0 ? 'gapBreak' : 'gapCrack', b.x, b.y, nx, ny, this.gapHp);
+        }
       } else if (kind === 2) {
         if (ny > 0.5) {
           b.x += nx * NUDGE; b.y += ny * NUDGE;
@@ -1183,7 +1199,7 @@ export class Sim {
     // belt and braces against drift: the ball never leaves the walls —
     // except through the one stretch the board says is open, where leaving
     // is the point
-    const inGap = this.gapWall >= 0 && b.y > this.gapFrom && b.y < this.gapTo;
+    const inGap = this.gapWall >= 0 && this.gapHp === 0 && b.y > this.gapFrom && b.y < this.gapTo;
     if (b.x < b.r) { if (!(inGap && this.gapWall === 0)) b.x = b.r; }
     else if (b.x > this.W - b.r) { if (!(inGap && this.gapWall === 1)) b.x = this.W - b.r; }
     if (b.y > this.H - b.r) b.y = this.H - b.r;

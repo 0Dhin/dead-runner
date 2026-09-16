@@ -85,11 +85,14 @@ describe('the layouts table', () => {
     // the headless tripwire that catches a tall row before it gets there.
     // The car is the one exception, measured clean because its circles
     // stand proud of its nose.
+    // 1.1, not 0.75: the tipped dumpster's air-side wheels top out at 1.07
+    // and the MEASURED sight cases pass it — this tripwire only exists to
+    // stop another 1.42 reaching the harness at all
     for (const l of CONFIG.board.layouts) {
       for (const b of l.blocks ?? []) {
         if (!b.prop || b.prop === 'car') continue;
         const top = Math.max(...PROPS[b.prop].boxes.map((bx) => bx.at[1] + bx.size[1] / 2));
-        expect(top, `${l.name}: '${b.prop}' is low enough to see past`).toBeLessThanOrEqual(0.75);
+        expect(top, `${l.name}: '${b.prop}' is low enough to see past`).toBeLessThanOrEqual(1.1);
       }
     }
   });
@@ -122,6 +125,28 @@ describe('the generator', () => {
         if (enc.gap) expect(node.threat).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+
+  it('a night escalates: more bodies and more hazards deeper in', () => {
+    // the progression, held as numbers over many nights: the small hours
+    // outnumber the first boards by half again or better, hazards are rare
+    // early and common late, and none of it is scripted — it all falls out
+    // of threat rising with depth
+    let sBodies = 0, sHz = 0, sN = 0;
+    let dBodies = 0, dHz = 0, dN = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+      const run = new Run({ seed });
+      for (const node of run.night.nodes) {
+        const enc = boardFor(run.seed, node);
+        const bodies = enc.waves.reduce((s, w) => s + w.count, 0);
+        const hz = (enc.blocks?.length ?? 0) + (enc.bars?.length ?? 0) + (enc.gap ? 1 : 0) > 0 ? 1 : 0;
+        if (node.depth <= 1) { sBodies += bodies; sHz += hz; sN++; }
+        else if (node.depth >= 5) { dBodies += bodies; dHz += hz; dN++; }
+      }
+    }
+    expect(dBodies / dN).toBeGreaterThan(1.5 * (sBodies / sN));
+    expect(dHz / dN).toBeGreaterThan(2 * (sHz / sN));
+    expect(sHz / sN).toBeLessThan(0.3);
   });
 
   it('jitter never walks a block out of the guardrails', () => {
@@ -166,26 +191,47 @@ describe('the ball and the hazards', () => {
     expect(b2.y).toBeGreaterThan(12);
   });
 
-  it('the gap is the one stretch of wall the ball leaves through, and it pays', () => {
+  it('the cordon fails plank by plank, and only then loses the ball', () => {
     const gap = { wall: 'left' as const, from: 9.5, to: 12.5 };
     const sim = new Sim(1, withHazards({ gap }));
+    const HITS = CONFIG.board.hazard.gapHits;
+    expect(sim.gapHp).toBe(HITS);
+
+    // every hit inside the span while boarded BOUNCES and takes a plank
+    let cracks = 0;
+    let breaks = 0;
+    for (let hit = 1; hit <= HITS; hit++) {
+      const b = placeBall(sim, 2, 11, -8, 0.8);
+      for (let i = 0; i < ticks(0.4) && b.vx < 0; i++) {
+        stepN(sim, 1);
+        cracks += events(sim, 'gapCrack');
+        breaks += events(sim, 'gapBreak');
+      }
+      if (hit < HITS) expect(b.vx, `hit ${hit} still bounces`).toBeGreaterThan(0);
+      expect(sim.gapHp).toBe(HITS - hit);
+    }
+    expect(cracks).toBe(HITS - 1);
+    expect(breaks).toBe(1);
+
+    // …and the next ball through the span is simply lost
     const lost = sim.stats.ballsLost;
     placeBall(sim, 2, 11, -8, 0.8);
     stepN(sim, ticks(1));
     expect(sim.stats.ballsLost).toBe(lost + 1);
 
-    // a shot at the same wall OUTSIDE the span still comes back
+    // a shot at the same wall OUTSIDE the span never takes a plank
     const sim2 = new Sim(1, withHazards({ gap }));
     const b2 = placeBall(sim2, 2, 15, -8, 0.8);
     stepN(sim2, ticks(0.3));
     expect(b2.vx).toBeGreaterThan(0);
-    expect(sim2.stats.ballsLost).toBe(0);
+    expect(sim2.gapHp).toBe(HITS);
 
     // …and the right wall is whole
     const sim3 = new Sim(1, withHazards({ gap }));
     const b3 = placeBall(sim3, 7, 11, 8, 0.8);
     stepN(sim3, ticks(0.3));
     expect(b3.vx).toBeLessThan(0);
+    expect(sim3.gapHp).toBe(HITS);
   });
 });
 

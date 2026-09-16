@@ -331,31 +331,81 @@ export const PROPS: Record<PropKind, PropDef> = {
   // of its nose; anything new here keeps its top under ~0.7 and the
   // `hazard-sight` shots case holds the whole table to it.
 
-  // what an evacuation drops: a heap of abandoned luggage, one case in the
-  // street's blue so the pile reads as belongings and not rubble
+  // what an evacuation drops: a heap of abandoned luggage — a big trunk
+  // under it all, cases at angles, one burst open with its clothes out,
+  // one duffel in the street's blue, straps and handles doing the talking
   cases: {
     paints: [0x6a5a4a, 0x565d52, 0x745c50],
     boxes: [
-      box([0.94, 0.36, 0.62], [-0.25, 0.18, 0.12], 'paint'),
-      box([0.72, 0.3, 0.52], [0.38, 0.15, -0.2], 0x3d4350),
-      box([0.62, 0.26, 0.46], [0.02, 0.5, 0.02], 0x59493c),
-      box([0.5, 0.24, 0.4], [-0.2, 0.12, -0.5], TARP),
-      box([0.44, 0.2, 0.34], [0.55, 0.1, 0.35], 0x424a44),
+      // the trunk everything else leans on, ribbed with two banding strips
+      box([1.0, 0.4, 0.66], [-0.22, 0.2, 0.1], 'paint'),
+      box([1.02, 0.04, 0.1], [-0.22, 0.32, -0.12], 0x2a2b2f),
+      box([1.02, 0.04, 0.1], [-0.22, 0.32, 0.3], 0x2a2b2f),
+      // a hard case propped against it at a lean, its handle proud
+      { size: [0.7, 0.3, 0.52], at: [0.42, 0.16, -0.22], color: 0x3d4350, yaw: 0.5 },
+      { size: [0.2, 0.05, 0.08], at: [0.44, 0.34, -0.24], color: 0x23252a, yaw: 0.5 },
+      // one on top of the trunk, skewed the other way, stickered
+      { size: [0.62, 0.26, 0.46], at: [-0.08, 0.53, 0.06], color: 0x59493c, yaw: -0.35 },
+      { size: [0.14, 0.015, 0.12], at: [-0.2, 0.665, 0.12], color: CHALK, yaw: -0.35 },
+      // the blue duffel slumped at the foot of the pile
+      { size: [0.56, 0.22, 0.36], at: [-0.3, 0.11, -0.52], color: TARP, yaw: 0.25 },
+      box([0.36, 0.05, 0.1], [-0.3, 0.24, -0.52], 0x1e3050),
+      // a small case BURST OPEN: two halves and what spilled, flat
+      { size: [0.44, 0.1, 0.34], at: [0.55, 0.05, 0.42], color: 0x424a44, yaw: 0.9 },
+      { size: [0.44, 0.03, 0.34], at: [0.83, 0.015, 0.58], color: 0x424a44, yaw: 1.5 },
+      box([0.5, 0.012, 0.44], [0.72, 0.006, 0.44], 0x8d8878),
+      box([0.3, 0.014, 0.26], [0.5, 0.007, 0.66], 0x6d6455),
       // a strap over the top case
-      box([0.64, 0.02, 0.08], [0.02, 0.64, 0.02], 0x2a2b2f),
+      { size: [0.64, 0.02, 0.08], at: [-0.08, 0.665, 0.02], color: 0x2a2b2f, yaw: -0.35 },
     ],
   },
-  // a motorbike down where its rider left it: frame low along the road,
-  // both wheels flat, one chrome glint off the tank
+  // a motorbike down where its rider left it: the frame at a skid's angle,
+  // front wheel wrenched the other way, tank and seat reading over it,
+  // a chrome pipe catching what light there is, and the spill it bled
   bikewreck: {
     boxes: [
-      box([1.35, 0.16, 0.3], [0, 0.2, 0], IRON),
-      box([0.5, 0.1, 0.44], [-0.35, 0.06, 0.05], RUBBER),
-      box([0.5, 0.1, 0.44], [0.55, 0.06, -0.05], RUBBER),
-      box([0.34, 0.14, 0.26], [0.05, 0.33, 0], 0x7a381f),
-      box([0.1, 0.06, 0.42], [0.5, 0.3, 0.06], CHALK),
+      // frame spine, angled the way it slid
+      { size: [1.25, 0.14, 0.22], at: [0, 0.18, 0], color: IRON, yaw: 0.18 },
+      // rear wheel flat under the frame; front wheel turned hard over
+      { size: [0.52, 0.09, 0.46], at: [-0.52, 0.05, -0.04], color: RUBBER, yaw: 0.18 },
+      { size: [0.52, 0.09, 0.46], at: [0.6, 0.05, 0.14], color: RUBBER, yaw: 0.85 },
+      // hub caps: one pale dot per wheel so they read as wheels from above
+      { size: [0.16, 0.1, 0.14], at: [-0.52, 0.06, -0.04], color: 0x54565c, yaw: 0.18 },
+      { size: [0.16, 0.1, 0.14], at: [0.6, 0.06, 0.14], color: 0x54565c, yaw: 0.85 },
+      // the tank in its one colour, the seat behind it
+      { size: [0.36, 0.16, 0.28], at: [0.08, 0.32, 0.02], color: 0x7a381f, yaw: 0.18 },
+      { size: [0.34, 0.1, 0.24], at: [-0.26, 0.28, -0.05], color: 0x1c1e24, yaw: 0.18 },
+      // handlebar across the front, and the chrome exhaust line
+      { size: [0.08, 0.05, 0.5], at: [0.48, 0.3, 0.1], color: CHALK, yaw: 0.85 },
+      { size: [0.9, 0.06, 0.08], at: [-0.15, 0.1, 0.2], color: 0x9a9da4, yaw: 0.18 },
       // the spill from its tank, flat on the road
-      box([0.5, 0.004, 0.34], [-0.3, 0.002, 0.2], 0x14161a),
+      { size: [0.6, 0.004, 0.4], at: [-0.28, 0.002, 0.24], color: 0x14161a, yaw: 0.5 },
+    ],
+  },
+  // THE DUMPSTER, BACK ON ITS SIDE (2026-09-16): upright it hid the ball —
+  // 1.42 of steel failed the sight test at 0.11 — so the one that blocks a
+  // lane is TIPPED: shoved over in the evacuation, lids fallen open, load
+  // spilled, wheels in the air. 0.95 at the shoulder, and the sight case
+  // measures it like everything else.
+  dumpsterdown: {
+    paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
+    boxes: [
+      // the body on its side: what was the front face is now the top
+      box([1.7, 0.95, 1.1], [0, 0.475, -0.1], 'paint'),
+      box([1.72, 0.06, 0.06], [0, 0.9, 0.35], 0x1e2224),
+      box([1.72, 0.06, 0.06], [0, 0.06, 0.35], 0x1e2224),
+      // the lids, fallen open onto the road in front of the opening
+      { size: [0.84, 0.06, 0.9], at: [-0.45, 0.03, 0.75], color: 0x1e2224, yaw: 0.12 },
+      { size: [0.84, 0.06, 0.9], at: [0.42, 0.03, 0.8], color: 0x1e2224, yaw: -0.2 },
+      // wheels in the air along the top edge
+      box([0.15, 0.14, 0.15], [-0.6, 1.0, -0.55], RUBBER),
+      box([0.15, 0.14, 0.15], [0.6, 1.0, -0.55], RUBBER),
+      // the load, spilled out of the mouth: bags and loose rubbish, low
+      { size: [0.5, 0.22, 0.44], at: [-0.35, 0.11, 0.62], color: 0x23262b, yaw: 0.6 },
+      { size: [0.42, 0.18, 0.36], at: [0.25, 0.09, 0.72], color: 0x2b2e26, yaw: -0.4 },
+      box([0.9, 0.015, 0.7], [0.05, 0.007, 0.85], 0x1b1d20),
+      // the tarp that was over it, half under the spill, lifting at its edge
+      { size: [0.6, 0.03, 0.5], at: [0.5, 0.05, 0.55], color: TARP, yaw: -0.3, flap: 0.25 },
     ],
   },
 

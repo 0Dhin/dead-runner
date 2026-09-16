@@ -325,7 +325,9 @@ function hazardRow(node: NightNode, seed: number): HTMLElement | null {
     kind: 'plain',
     title: 'The street',
     subtitle: enc.hazardLine,
-    chip: enc.gap ? chip('Open', 'danger') : undefined,
+    // the cordon starts BOARDED and fails under hits, so the warning is
+    // about weakness, not a hole that is already there
+    chip: enc.gap ? chip('Weak', 'danger') : undefined,
   });
 }
 

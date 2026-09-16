@@ -134,16 +134,20 @@ HAZARDS — `CONFIG.board.layouts`, the shapes' law applied to what stands
 still. A layout is a threat band, a weight and what it puts in the lane: a
 wreck or dumpsters the ball rebounds off and the horde streams around
 (circles), a barrier across half the street with the paddle's own
-no-deadlock slide (a bar), or — rare, deep-night, weight 1 — a BROKEN
-CORDON: a stretch of wall the ball sails out through and is lost, exactly
-as it is below the paddle. `clear` at weight 10 keeps hazards occasional,
+no-deadlock slide (a bar), or — rare, deep-night, weight 1 — a FAILING
+CORDON: a boarded stretch of wall that loses a plank to every ball hit
+inside its span, and once open loses the ball exactly as the bottom does.
+The player can refuse to feed it, which is what makes it a skill test
+rather than an ambush. `clear` at weight 10 keeps hazards occasional,
 nothing spawns one before threat 2.2, the calibration boards never carry
 one, and a gap's own threat is REBATED off the body budget, so a gap board
 walks in lighter — the hole is danger already paid for. Every hazard is
-said on W6's preview before it is walked into (`hazardLine`; a gap wears
-the danger chip and the barricade is visibly down between two blinking
+said on W6's preview before it is walked into (`hazardLine`; a gap wears the
+*Weak* danger chip and shows as a plywood patch between two blinking
 warning lamps), because a hole the ball dies through has to be a choice,
-never an ambush.
+never an ambush. The deepest boards may also draw the FLOOD — walkers and
+runners at half everyone's arrival gaps, the 28-body cap reached fast —
+so the small hours read as a crowd, not a queue.
 - **The shield carries across boards** and only a Shelter gives pips back.
   That is what a Shelter is FOR; refilling at every board made it a node type
   with nothing to do.
