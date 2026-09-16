@@ -66,6 +66,15 @@ export interface PropGlow {
   poolStretch?: number;
   /** how far the halo at the source reaches; 0 for none */
   haloRadius: number;
+  /** THE HEAD HANGS OVER ITS POOL, so put the pool where the head is DRAWN:
+   *  under this pitched camera a head `h` up projects `h·tan(pitch)` further
+   *  up the screen than the ground beneath it, and a pool put honestly under
+   *  it lands two units nearer the player on screen than the glowing head —
+   *  which reads as a lamp lighting the wrong patch of road. The dresser
+   *  slides the pool up the lane by that much, and the shadows and the lit
+   *  faces pivot on the pool (`light.ts`), so all three agree with the
+   *  picture. Not for a light that is AIMED somewhere (the floodlight). */
+  hang?: boolean;
   color: number;
   /** blink: a slow on/off, a dead signal on flash */
   mode: 'steady' | 'blink';
@@ -251,19 +260,21 @@ export const PROPS: Record<PropKind, PropDef> = {
   // the hit rings at 0.012, and a marking above them would eat the shadow.
   dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)] },
   // ── the lamps ─────────────────────────────────────────────────────────
-  // Stands on the kerb behind the barricade. The arm reaches over it for the
-  // lane and stops short of the line; the light lands well inside it.
+  // Stands on the kerb behind the barricade. The arm reaches over it to the
+  // lane's edge and stops there (the dress test holds it to that: the ball
+  // may not vanish behind a head); the light lands inside the lane, a unit
+  // past the head, and where the head is drawn (`hang`).
   lamp: {
     boxes: [
       box([0.34, 0.5, 0.34], [0, 0.25, 0], IRON),
       box([0.14, 2.2, 0.14], [0, 1.6, 0], IRON),
       box([0.1, 1.7, 0.1], [0, 3.55, 0], IRON),
-      box([0.62, 0.07, 0.09], [0.31, 4.36, 0], IRON),
-      box([0.3, 0.05, 0.05], [0.15, 4.22, 0], IRON),
-      box([0.32, 0.12, 0.28], [0.55, 4.28, 0], IRON_LIT),
-      box([0.24, 0.05, 0.2], [0.55, 4.2, 0], { lit: 0xffc37a }),
+      box([0.8, 0.07, 0.09], [0.4, 4.36, 0], IRON),
+      box([0.36, 0.05, 0.05], [0.18, 4.22, 0], IRON),
+      box([0.32, 0.12, 0.28], [0.7, 4.28, 0], IRON_LIT),
+      box([0.24, 0.05, 0.2], [0.7, 4.2, 0], { lit: 0xffc37a }),
     ],
-    glow: { at: [0.55, 4.18, 0], pool: [1.9, 0, 0], poolRadius: 3.0, haloRadius: 1.15, color: 0xffa14a, mode: 'steady' },
+    glow: { at: [0.7, 4.18, 0], pool: [1.7, 0, 0], poolRadius: 3.0, haloRadius: 1.15, color: 0xffa14a, mode: 'steady', hang: true },
   },
   // The checkpoint's floodlight: a head on a mast over a generator, aimed
   // up the street (−z). Painted, not real — its pool lands on the breach

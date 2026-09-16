@@ -398,8 +398,12 @@ function put(
     const gh = h + v3[1];
     const gy = y - v3[2];
     qRotate(q, g.pool[0], g.pool[1], g.pool[2], v3);
+    // a head that hangs over its pool: the pool goes where the head is
+    // DRAWN, which under the pitched camera is `h·tan(pitch)` up the lane of
+    // the ground beneath it (`PropGlow.hang`)
+    const hang = g.hang ? gh * Math.tan(CONFIG.render.pitch) : 0;
     pushGlow(
-      out, gx, gy, gh, x + v3[0], y - v3[2], yaw,
+      out, gx, gy, gh, x + v3[0], y - v3[2] + hang, yaw,
       g.poolRadius, g.poolStretch ?? 1, g.haloRadius, g.color,
       flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
       light, out.nLit > litBefore ? litBefore : -1, lensColor,

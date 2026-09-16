@@ -310,8 +310,21 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   stretch along the lane read as a smear. What this replaced, in order: the
   physical `h²/(h²+d²)` (a plateau — it barely falls across a 3-unit hood
   4.2 up), then one taper over the whole reach (a disc with a soft edge),
-  then a squared skirt (dark a unit out). A dome with a core is the first
+  then a squared skirt (dark a unit out). A peak with a core is the first
   shape that reads as a source.
+- **A POOL SITS WHERE ITS HEAD IS DRAWN** (`PropGlow.hang`, 2026-09-16).
+  Under this pitched camera a head 4.2 up projects `h·tan(pitch)` — 2.8
+  units — further up the screen than the ground beneath it, so a pool put
+  honestly under the head landed two units nearer the player on screen than
+  the glowing head, and the core was a unit further into the lane than the
+  arm reaches. Every board placed its lamps somewhere new and every board
+  showed a lamp lighting the wrong patch of road. The dresser slides a
+  hanging light's pool up the lane by that projection, the arm reaches to
+  the lane's edge (never over it — the ball may not vanish behind a head),
+  and the shadows and the lit faces PIVOT ON THE POOL rather than the post
+  (`Casters.x/y`), so the pool, the shadows and the lit sides of things
+  agree with the picture. A light that is AIMED somewhere, the floodlight,
+  keeps its authored pool.
 - **A SAVE IS NEVER TRUSTED.** `meta/profile.ts`'s `read` takes `unknown` and
   always returns a valid Profile, validating and salvaging FIELD BY FIELD —
   so a corrupt number costs one number, not the collection behind it. It never

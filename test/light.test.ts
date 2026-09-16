@@ -68,14 +68,15 @@ describe('the lamp field', () => {
     expect(at(c.px[i] + s * c.reach[i] * 0.6, c.py[i])).toBeGreaterThan(0.12);
   });
 
-  it('comes FROM the head: up and toward the post under a lamp, straight up where none reaches', () => {
+  it('comes FROM where the light hangs: straight down at the pool’s centre, from the pool’s side a unit off it, up where none reaches', () => {
     for (let i = 0; i < c.n; i++) {
       lampAt(c, c.px[i], c.py[i], out);
       expect(Math.hypot(out.dx, out.dy, out.dh)).toBeCloseTo(1, 6);
-      expect(out.dh, `lamp ${i} is above`).toBeGreaterThan(0.5);
-      // the head hangs over the road from the post: the light comes from the post's side
-      const toPost = Math.sign(c.x[i] - c.px[i]);
-      if (toPost !== 0) expect(Math.sign(out.dx), `lamp ${i} from the kerb`).toBe(toPost);
+      expect(out.dh, `lamp ${i} is above its pool`).toBeGreaterThan(0.9);
+      // a unit into the lane from the pool: the light comes back from the pool
+      const s = c.px[i] < W / 2 ? 1 : -1;
+      lampAt(c, c.px[i] + s, c.py[i], out);
+      expect(Math.sign(out.dx), `lamp ${i} from the pool's side`).toBe(-s);
     }
     lampAt(c, W / 2, 200, out);
     expect([out.dx, out.dy, out.dh]).toEqual([0, 0, 1]);
