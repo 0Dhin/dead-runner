@@ -53,7 +53,7 @@ component and no screen may name a colour, a size or a weight of its own.
 | Token | Value | Means |
 |---|---|---|
 | `tint` / `tint/soft` | `#ffa040` / 16 % | **the only interactive colour.** Lamp amber |
-| `semantic/state` | `#35e0c8` | in-game state (the paddle, a thing equipped) |
+| `semantic/state` | `#35e0c8` | in-game state (the shield's pips, a thing equipped) |
 | `semantic/danger` | `#ff453a` | loss, abandon, the hour that killed you |
 | `semantic/gold` | `#ffd166` | rating, stars, trophies |
 | `semantic/perk` | `#d9b8ff` | a run perk |
@@ -134,8 +134,8 @@ All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
 
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The paddle slot is live (2026-09-15):** a Navigation row naming the row held, opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
-| W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the PADDLE (2026-09-15)** — `choosePaddle`, four tiles two across in the kit's states, the way in written under a locked one (the feat, the price, or *Found on the road*). The ball's own sheet waits on a second ball row: a picker with one thing in it is a screen that lies |
+| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The shield slot is live (2026-09-15; the code's paddle row, the player's *Shield*):** a Navigation row naming the row held, opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
+| W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the SHIELD (2026-09-15)** — `choosePaddle`, *Choose a shield*, five tiles two across in the kit's states, each drawn as the shield the rig draws (`.ld-shield`), the way in written under a locked one (the feat, the price, or *Found on the road*). The ball's own sheet waits on a second ball row: a picker with one thing in it is a screen that lies |
 | W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Leave* on the left, the hour on the right), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
 | W6 | Node preview | **built** as a sheet over the map — grabber, the place and hour, the horde line, threat pips, what it pays, the road not taken, *Walk this road* and a plain *Back to the map*. The "capture" is the map, and the live board under it |
 | W7 | Take one | **built.** Three cards, each with a Small Tinted *Take* in its header; a Gray *Skip* banks scrap from the foot, and there is no Filled button anywhere on it |
@@ -207,11 +207,18 @@ a test (`npm run shots`, one case per screen).
   have to remember to hide them and none of them can be trusted to: the shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it.
-- **The paddle is the HUD (2026-09-15, the Figma's HUD page).** One rule
-  places everything: on the paddle if it changes during a rally, in the
-  margin if it is only checked between them. The shield is segments on the
-  road under the paddle, blast charges are notches in its top face, a drop
-  state is the colour of its edge (the same colour the ball's glow takes).
+- **The paddle is the HUD (2026-09-15, the Figma's HUD page) — and the
+  paddle is a SHIELD-BEARER (later the same day).** One rule places
+  everything: on the paddle if it changes during a rally, in the margin if
+  it is only checked between them. The paddle is drawn as a survivor braced
+  behind a riot shield, so the readouts live on the kit: the shield pips are
+  lit segments of the shield's top rim (two spans, clear of the helmet), the
+  blast charges are canisters on the bearer's back, an active's charges are
+  the shield's side frames, a drop state is the hue of the lit rim (the same
+  colour the ball's glow takes), and a bearer with no pips left sags. THE
+  PLAYER'S WORD IS SHIELD: the *Shields* shelf, the *Shield* slot, *Choose a
+  shield*, the find's chip, the perks' lines. `paddle` is the sim's word and
+  the code's, and never reaches the screen.
   The margin keeps score, the hour at 34 %, three thin lives marks and a
   1 px hairline of the board's progress across the top edge, and it DIMS to
   30 % while a ball is in flight — out over 120 ms on the serve, back over

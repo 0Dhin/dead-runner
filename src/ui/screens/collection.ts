@@ -63,9 +63,10 @@ export function collection(c: Between): Screen {
       ],
     },
     {
-      // a paddle is a SIDEGRADE (docs/night.md): what this shelf sells is a
-      // different skill to be tested, never a stronger player
-      name: 'Paddles',
+      // a shield is a SIDEGRADE (docs/night.md): what this shelf sells is a
+      // different skill to be tested, never a stronger player. SHIELD is the
+      // player's word for the code's paddle row, everywhere on screen
+      name: 'Shields',
       fill: () => paddleTiles(c.profile, c.run.paddleKind, {
         onPick(kind) { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }); },
         onBuy(kind, cost) { c.onProfile(spend(c.profile, cost, kind)); },
@@ -171,7 +172,7 @@ export function aPlace(c: Between, place: SceneKind): Screen {
     footnote('An hour card is earned by playing a place in that band. Practice does not earn one.'),
     sectionHeader({ title: 'The street' }),
     group(
-      row({ kind: 'plain', title: 'Halloway Street', subtitle: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your paddle is what is left of it.' }),
+      row({ kind: 'plain', title: 'Halloway Street', subtitle: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your shield is what is left of it.' }),
     ),
     button({ text: 'Practice here', style: 'filled', role: 'primary', onTap: () => c.onPractice(place, bandsOf(place)[0]) }),
   );

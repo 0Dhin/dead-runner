@@ -124,6 +124,12 @@ export interface BallDef {
 
 /**
  * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
+ * sim's box, drawn as a shield-bearer (`render/paddle.ts`). PADDLE IS THE
+ * CODE'S WORD AND SHIELD IS THE PLAYER'S: every string that reaches the
+ * screen — the collection's shelf, the loadout slot, the sheet, the find,
+ * the perks' lines — says shield; `paddles`, `Sim.paddle`, `Profile.paddle`
+ * and `?paddle=` stay, because renaming a save field is a migration for
+ * nothing. The
  * sim reads its numbers once at a board's opening and could not name it if
  * it tried (`Sim.startBoard`), the renderer reads its colours, and the meta
  * reads how it is earned. Adding a paddle is adding a row.
@@ -166,22 +172,21 @@ export interface PaddleDef {
    *  offset rule, at the speed it arrived with. Tap already launches an
    *  attached ball, so it costs no new input */
   sticky: boolean;
-  /** the body's colour. The cel ramp lights it, so the lit top face and the
-   *  shaded front face are the hour's to draw, not two paints */
+  /** the shield's colour — and the bearer's helmet, which is the one accent
+   *  the body takes from the row. The cel ramp lights it, so the lit top
+   *  and the shaded back are the hour's to draw, not two paints */
   body: number;
-  /** the one emissive strip, along the far edge of the top face. A drop
-   *  state recolours it; the body itself is never emissive */
+  /** the one emissive strip, the shield's top rim. A drop state recolours
+   *  it, a breach puts a segment of it out; the body is never emissive */
   edge: number;
-  /** corner radius. About 0.02 reads as steel; 0.1 was what made it a capsule */
-  bevel: number;
   /** AN ACTIVE: charges a tap spends while a ball is in flight. ONE VERB —
    *  a pulse that shoves and staggers every body within `radius` of the bar
    *  and sends it back up the lane at `force` — because a verb is the one
    *  thing here that is a code path rather than a number, and a second one
    *  is a decision to take on its own. `charges` is what a board opens with
    *  and the most it holds; one comes back every `recharge` seconds. The
-   *  charges are drawn as the bar's END CAPS (`render.paddle.cap`), so they
-   *  never collide with the blast notches in the middle. */
+   *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
+   *  so they never collide with the blast canisters on the bearer's back. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
   /** how it is earned — ONE of: a feat off a counter the profile already
    *  keeps (the contracts' shape, so a row can never name a new thing to
@@ -619,7 +624,7 @@ export const CONFIG = {
       name: 'The Cordon',
       line: 'What is left of the checkpoint. Every night is tuned against it.',
       w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
-      body: 0x5a6790, edge: 0xaebbe8, bevel: 0.02,
+      body: 0x5a6790, edge: 0xaebbe8,
     },
     // the blocker. Kill-on-contact is the upgrade `Sim.blockAtPaddle` was
     // written to take; the trade is a narrower bar and a flatter angle, so
@@ -629,7 +634,7 @@ export const CONFIG = {
       name: 'The Barrier',
       line: 'A body leaning on it is hurt, and slides off slower. Narrower, and it throws a flatter angle.',
       w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false,
-      body: 0xe0a92c, edge: 0xffd97a, bevel: 0.02,
+      body: 0xe0a92c, edge: 0xffd97a,
       unlock: { stat: 'kills', n: 150, line: 'Put a hundred and fifty of them down' },
     },
     // narrow, steep, fast: sharper angles and more speed on every catch. The
@@ -639,7 +644,7 @@ export const CONFIG = {
       name: 'The Blade',
       line: 'Narrow and steep, and the ball comes off it faster with every catch.',
       w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false,
-      body: 0x4a525c, edge: 0x35e0c8, bevel: 0.015,
+      body: 0x4a525c, edge: 0x35e0c8,
       unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in one night' },
     },
     // every catch holds the ball and a tap serves it from where it sits. The
@@ -651,7 +656,7 @@ export const CONFIG = {
       name: 'The Net',
       line: 'Every catch holds the ball. Tap to serve it from where it sits — while the horde keeps walking.',
       w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true,
-      body: 0xd8d2c4, edge: 0xf2eee4, bevel: 0.03,
+      body: 0xd8d2c4, edge: 0xf2eee4,
       find: true,
     },
     // the one row with an ACTIVE, and the one row scrap buys. A tap while
@@ -663,7 +668,7 @@ export const CONFIG = {
       name: 'The Ram',
       line: 'Tap while the ball is up to shove the crowd back. Two charges, slow to return. Narrower, and flatter.',
       w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
-      body: 0x2b58a8, edge: 0xa9c8ff, bevel: 0.02,
+      body: 0x2b58a8, edge: 0xa9c8ff,
       active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
       cost: 240,
     },
@@ -810,8 +815,8 @@ export const CONFIG = {
     multiCount: 2,
     multiSplit: 22 * DEG,
     /** blast: the next zombie contact detonates — area damage around the hit.
-     *  Charges are held up to `blastMax`, which is also how many notches the
-     *  paddle's top face carries (`render.paddle.notch`). */
+     *  Charges are held up to `blastMax`, which is also how many canisters
+     *  the bearer's pack carries (`render/bearer.ts`). */
     blastMax: 3,
     blastRadius: 1.9,
     blastDamage: 3,
@@ -1394,7 +1399,7 @@ export const CONFIG = {
    *  P9 fills this pool out to thirty rows and should not need to touch a
    *  line of the sim to do it. */
   perks: {
-    brace: { name: 'Brace', line: 'The paddle is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
+    brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
     plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', mods: { shield: 4 } },
     primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', mods: { blast: 1 } },
     // "of every board" was a lie the sim told: the window opened when the
@@ -1409,7 +1414,7 @@ export const CONFIG = {
     stitched: { name: 'Stitched', line: 'One more life, right now.', once: { lives: 1 } },
     salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', once: { scrap: 40 } },
     // …and one that is both, which is why `mods` and `once` are separate keys
-    outrider: { name: 'Outrider', line: 'A wider paddle and twenty scrap now.', mods: { paddle: 1.1 }, once: { scrap: 20 } },
+    outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', mods: { paddle: 1.1 }, once: { scrap: 20 } },
   } as Record<string, PerkDef>,
 
   /** THE BOARD GENERATOR — a threat number, and a table of arrangements to
@@ -1730,31 +1735,93 @@ export const CONFIG = {
     /** seconds over which a settled corpse sinks toward the floor's colour.
      *  The evidence of the fight stays; it stops competing with the living. */
     corpseFade: 10,
-    /** THE PADDLE'S FINISH — the shared look every row is drawn in: a cel
-     *  body under the hour's light, one emissive strip along the far edge
-     *  of the top face, the blast charges as notches in that face, and the
-     *  shield as segments on the road beneath it. THE PADDLE IS THE HUD:
-     *  what changes during a rally is drawn here, where the eyes already
-     *  are (docs/ui.md). Colours that mean a STATE live here once; a row
-     *  carries only its own body and edge. */
+    /** THE PADDLE IS A SHIELD-BEARER (`render/paddle.ts`, `render/bearer.ts`):
+     *  a survivor on the horde's own bone table, braced behind a riot shield
+     *  whose front face is the sim's paddle box. THE PADDLE IS STILL THE HUD
+     *  (docs/ui.md): the shield pips are the shield's own top rim in
+     *  segments, the blast charges are canisters on the bearer's back, an
+     *  active's charges are the shield's side frames, a drop state is the
+     *  hue the lit rim takes — and a bearer with no pips left sags. Colours
+     *  that mean a STATE live here once; a row carries only its shield's
+     *  body and rim. */
     paddle: {
-      /** the bar's height off the road */
-      height: 0.3,
-      /** the strip: how deep into the top face, how tall, and how bright.
-       *  Under the ball's core — the ball is what you track */
-      edge: { depth: 0.06, height: 0.03, glow: 0.8 },
-      /** the charge notches, and what an empty one is painted */
-      notch: { w: 0.2, d: 0.08, gap: 0.16, lit: 0xfff4d6, dark: 0x0c0e12 },
-      /** an active's charges: the bar's end caps, lit in the row's edge
-       *  colour while a charge is held */
-      cap: { w: 0.14, dark: 0x0c0e12 },
-      /** the shield segments: on the road, this far below the bar, in the
-       *  state teal the body gave up — and a spent one still drawn, dark */
-      segment: { d: 0.07, gap: 0.1, below: 0.2, on: 0x35e0c8, off: 0x1a2326 },
-      /** a catch flares the edge this much, decaying at `flashEase` */
+      /** THE SHIELD. Its base sits on the front edge of the sim's box and
+       *  its top leans back toward the bearer by `tilt`, so the box's edge
+       *  is where the ball meets it and the back face — the side the camera
+       *  sees — is a surface to read state off. 0.8 tall: enough to stand
+       *  behind, and under the ball's `chromeLift` at contact so the ball
+       *  still draws over it the frame it strikes. */
+      shield: {
+        height: 0.8,
+        tilt: 12 * DEG,
+        thick: 0.07,
+        /** how far a catch kicks it back into the bearer, and a bash
+         *  drives it forward (units) */
+        kick: 0.1,
+        bash: 0.22,
+        /** the dark structure: the back rib, the handles, and the side
+         *  frames on a row with no active */
+        frame: 0x1f2329,
+        /** the rim along the top — the one strip that glows, in as many
+         *  segments as the run may hold pips; a spent one still drawn,
+         *  dark. Under the ball's core — the ball is what you track. The
+         *  segments sit in two spans either side of `headGap`, the stretch
+         *  the bearer's helmet and shoulders cover from this camera: wide
+         *  enough to clear the chest (0.4) with the head turned. */
+        rim: { height: 0.045, depth: 0.075, glow: 0.8, gap: 0.06, headGap: 0.62, off: 0x1a2326 },
+        /** the side frames: an active's charges, lit in the row's rim
+         *  colour while held, else this */
+        cap: { w: 0.07, dark: 0x0c0e12 },
+        /** where the hands take it, on the back: half the spread between
+         *  them, and how high up the panel */
+        handles: { spread: 0.34, height: 0.6 },
+        /** grounded and leaned against the bearer between boards: how far
+         *  it leans, and how far behind the box's centre the bearer stands
+         *  to have it against the hips */
+        rest: { tilt: 0.35, standOff: 0.34 },
+        /** fallen forward, on the overrun */
+        down: { tilt: -1.15 },
+      },
+      /** THE BEARER. Height and build on the horde's table; the palette is
+       *  jacket / trousers / gloves and is lit by the hour the way the
+       *  horde's rot palettes are, so the two are one world. The helmet
+       *  takes the row's shield colour (`GEAR`). */
+      bearer: {
+        height: 1.72,
+        girth: 1.05,
+        /** how far behind the box's centre the pelvis stands while braced.
+         *  Set by the arms: the shoulders end up ~0.36 from the shield's
+         *  back and the hands reach it with the elbows just short of
+         *  straight, which is what a braced hold looks like */
+        standOff: 0.38,
+        palette: [0x3a4553, 0x262a31, 0x5c5145],
+        /** the eyes: a dark visor, never the horde's ember */
+        visor: 0x0d1014,
+        /** the blast canisters on the pack, held and spent */
+        canister: { lit: 0xfff4d6, dark: 0x0c0e12 },
+        /** THE LEAN: radians per unit/s of sideways speed, capped, on an
+         *  under-damped spring so a stop rocks back through neutral. At the
+         *  drag's top speed the feet cannot keep up and this is the read. */
+        leanPerSpeed: 0.055,
+        leanMax: 0.38,
+        leanOmega: 14,
+        leanZeta: 0.7,
+        /** the side-step: its width standing off, and how much wider it
+         *  gets by 2.5 units/s (metres at scale 1); the cadence past which
+         *  the feet stop pretending and the bearer skids */
+        step: 0.2,
+        stepGain: 0.14,
+        cadenceMax: 4.5,
+        /** 1/s the pose eases toward its targets — a living body, quicker
+         *  than the horde's 16 */
+        ease: 18,
+        /** seconds between re-grips, the standing bearer's idle break */
+        regripEvery: 9,
+      },
+      /** a catch flares the rim this much, decaying at `flashEase` */
       flash: 1.2,
       flashEase: 6,
-      /** how far a drop state pulls the edge toward its own colour */
+      /** how far a drop state pulls the rim toward its own colour */
       stateMix: 0.85,
     },
     colors: {

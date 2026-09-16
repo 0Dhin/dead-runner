@@ -27,8 +27,10 @@ src/render/
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
   view.ts                instanced balls/trails/drops, the hit ring + shadow under each body
-  paddle.ts              THE PADDLE RIG: a cel body, its emissive edge, the charge notches and the
-                         shield segments — the HUD's in-rally half, drawn from CONFIG.paddles
+  paddle.ts              THE SHIELD-BEARER RIG: a survivor braced behind the shield that IS the
+                         sim's paddle box; the HUD's in-rally half (rim pips, back canisters, caps)
+  bearer.ts              its pose generators (brace, rest, down, side-step, skid, catch, bash,
+                         glance, slump) and the two-bone arm solve that keeps the hands on it
   body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
@@ -1210,8 +1212,8 @@ Two rows do something the Cordon does not, and both are one field:
   shoved back up the lane through the same decaying, `knockMax`-bounded
   channel a hit's knockback uses, and staggered; no damage, no score — it buys
   time. `Sim.active` holds the charges and the clock they return on
-  (`updateModifiers`), and the rig draws them as the bar's END CAPS so they
-  never collide with the blast notches in the middle. A verb is the one thing
+  (`updateModifiers`), and the rig draws them as the shield's SIDE FRAMES so they
+  never collide with the blast canisters on the bearer's back. A verb is the one thing
   here that is a code path rather than a number, which is why there is one.
 
 **How a row is earned** is one of three fields, and `unlockedPaddles` is
@@ -1222,16 +1224,41 @@ and `find` marks a row the road hands over — `Run.find(owned)` picks one the
 player does not own, stable for (run, node) like the draft, and W8 keeps it
 through `keepFind`. A row with none of them is open from the start.
 
-**The rig** (`render/paddle.ts`) draws every row: an InstancedMesh of ONE
-under `makeCelMaterial`, so it takes the lamp float, the rim and the haze
-like a prop, sampling `lampAt` at its own x each frame; emissive OFF on the
-body; one `MeshBasicMaterial` strip along the far edge of the top face
-(`render.paddle.edge`) that a drop state recolours and a catch flares; the
-blast charges as notches in that face, cream while held; and the shield as
-segments on the road just beneath, riding with the bar, at ground level so a
-body that got past walks over them. The geometry is rebuilt when the row or
-the perked width changes, once a board, never per frame. It hides with the
-chrome (`View.chrome`).
+**The rig** (`render/paddle.ts`, `render/bearer.ts`, 2026-09-15) draws
+every row as a SHIELD-BEARER: a survivor on the horde's bone table
+(`compileSkeleton` at 1.72 / 1.05), braced behind a riot shield whose front
+face sits on the front edge of the sim's box and whose top leans back toward
+the bearer by `shield.tilt`. One InstancedMesh under `makeCelMaterial` holds
+the 27 bones, the helmet and pack (`GEAR`), and the shield's panel and dark
+frame — so all of it takes the lamp float, the rim and the haze like a prop,
+and casts the key's shadow; a second, unlit mesh holds what glows. The
+bearer's palette is lit by the hour the way the horde's is (`relight`); the
+panel is the row's `body`, the helmet takes it too.
+
+The pose is built the way a puppet's is — base generators that clear, then
+overlays that add, eased at 18/s, then FK — with two things a puppet does not
+have. The ARMS are SOLVED, not posed: on the way past the chest in the FK
+loop, `solveArm` puts each wrist on its handle in the chest's own frame
+(closed-form two-bone IK with a pole so the elbows go out and down, the dead
+kit's `rig/ik.ts` argument: on a hold the elbow is most of what the pose
+says). And the feet are wherever the paddle is: velocity comes off the drawn
+position, a side-step (`sideStep`, the lead foot out and the trail foot in,
+never crossing) rides distance up to `bearer.cadenceMax`, and above that a
+sprung lean (`leanOmega`/`leanZeta`, under-damped so a stop rocks back) and a
+skid say the rest. Events become envelopes: a catch is an absorb that rings
+down (`ring`) scaled by the ball's pace with the hit end of the shield kicking
+back further, a pulse is a bash, a breach a glance over the shoulder it went
+past with the rim flashing, a loss a slump; the head watches the nearest ball
+in flight, a held one on the shield, or the nearest body. `sim.phase` picks
+the stance: braced while ready/playing, standing with the shield grounded on
+`cleared` (visible in the 900 ms before the result screen), sunk on `over`.
+
+The readouts: the rim's segments are laid out every frame in TWO SPANS either
+side of `rim.headGap` (odd pips left, even right, from the outside in) because
+the helmet covers the middle of the rim from this camera and a pip behind it
+cannot be counted; a bridge across the gap keeps the strip one strip. The
+blast canisters ride the chest bone; the caps are the shield's side frames.
+It hides with the chrome (`View.chrome`).
 
 **The ball test is measured.** `__zb.sample` reads the brightest pixel inside
 a sim-space box off the drawing buffer; `npm run shots` photographs every row

@@ -3,7 +3,7 @@
 // Three slots as a grouped list with the choice on the right, and the route
 // above them.
 //
-// THE PADDLE SLOT IS LIVE. It opens the sheet W4 draws for the ball — tiles,
+// THE SHIELD SLOT IS LIVE — the paddle's row, in the player's word. It opens the sheet W4 draws for the ball — tiles,
 // the states the kit has — and the choice is tonight's and every night's
 // after: the run takes it in and the profile remembers it. The perk slot is
 // still shown empty, and deliberately: a perk is drafted on the road, and a
@@ -46,18 +46,24 @@ export interface PaddleActions {
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
-/** a paddle drawn as itself: its body colour with its lit edge along the far
- *  side — the same two colours its row gives the renderer, read from the
- *  row rather than copied into a stylesheet */
+/** a shield drawn as itself: the row's panel colour with its lit rim along
+ *  the top, dark frames at the ends and a grip rib across the back — the
+ *  same colours its row and the rig use, read from them rather than copied
+ *  into a stylesheet. THE PLAYER'S WORD IS SHIELD: the code's `paddle` is
+ *  the sim's box, and never reaches the screen. */
 export function paddleArt(def: PaddleDef): HTMLElement {
-  return el('span', { class: 'ld-bar', style: `--body:${hex(def.body)};--edge:${hex(def.edge)}`, 'aria-hidden': true });
+  return el('span', {
+    class: 'ld-shield',
+    style: `--body:${hex(def.body)};--edge:${hex(def.edge)};--frame:${hex(CONFIG.render.paddle.shield.frame)}`,
+    'aria-hidden': true,
+  });
 }
 
 /**
  * Every paddle row as a tile, in the kit's states: equipped, owned (tap to
  * equip), or locked with the way in written under it — the feat, the price,
  * or that it is found on the road. The collection's shelf and the loadout's
- * sheet are the same tiles, so the two can never disagree about a paddle.
+ * sheet are the same tiles, so the two can never disagree about a shield.
  */
 export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleActions): HTMLElement[] {
   const open = unlockedPaddles(profile);
@@ -85,7 +91,7 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleAct
   });
 }
 
-/** W4's shape, for the paddle: a sheet over the loadout, the tiles two across */
+/** W4's shape, for the shield: a sheet over the loadout, the tiles two across */
 export function choosePaddle(run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen {
   return {
     id: 'paddle',
@@ -93,11 +99,11 @@ export function choosePaddle(run: Run, profile: Profile, a: PaddleActions & { on
     onGround: a.onClose,
     body: el('div', 'ld-sheet',
       el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: 'Choose a paddle' }),
+        el('h2', { class: 't-title-2', text: 'Choose a shield' }),
         el('p', { class: 'ld-sheet__line t-footnote', text: 'Each one tests a different skill. None is stronger.' }),
       ),
       el('div', 'ld-tiles', ...paddleTiles(profile, run.paddleKind, a)),
-      footnote('A paddle is earned by what you have done, or found on the road. Scrap never buys power.'),
+      footnote('A shield is earned by what you have done, or found on the road. Scrap never buys power.'),
     ),
   };
 }
@@ -143,7 +149,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
         // the chevron is what "this opens something" means (docs/ui.md)
         row({
           kind: 'navigation',
-          title: 'Paddle',
+          title: 'Shield',
           subtitle: paddle.line,
           detail: paddle.name,
           icon: el('span', { class: 'ld-dot', style: `--tone: ${hex(paddle.body)}` }),

@@ -293,18 +293,18 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
-    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Paddles' }).click();
+    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Shields' }).click();
     await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).click();
     await page.waitForTimeout(250);
     s = await state();
-    check(s.equipped === 'blade', 'tapping a paddle on the shelf equips it', `equipped=${s.equipped}`);
+    check(s.equipped === 'blade', 'tapping a shield on the shelf equips it', `equipped=${s.equipped}`);
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Into the night → loadout
     await page.waitForTimeout(250);
-    const slot = await page.locator('.sh-layer:last-child .k-row', { hasText: 'Paddle' }).innerText();
-    check(slot.includes('The Blade'), 'the loadout\'s paddle slot names it', slot.replace(/\s+/g, ' '));
+    const slot = await page.locator('.sh-layer:last-child .k-row', { hasText: 'Shield' }).innerText();
+    check(slot.includes('The Blade'), 'the loadout\'s shield slot names it', slot.replace(/\s+/g, ' '));
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(250);
     s = await state();
@@ -326,7 +326,7 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
-    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Paddles' }).click();
+    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Shields' }).click();
     await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // buys
     await page.waitForTimeout(250);

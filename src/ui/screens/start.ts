@@ -26,8 +26,8 @@ import './start.css';
 /** the three gestures, written once: S2 lists them and the briefing sheet
  *  shows the same three to a player who asks later */
 const GESTURES = [
-  { title: 'Drag', line: 'Anywhere on the screen. The paddle follows your thumb.' },
-  { title: 'Tap', line: 'Serve the ball from the paddle.' },
+  { title: 'Drag', line: 'Anywhere on the screen. The shield follows your thumb.' },
+  { title: 'Tap', line: 'Serve the ball off the shield.' },
   { title: 'Survive', line: 'Until the sky goes grey. Every board is another hour of the night.' },
 ];
 

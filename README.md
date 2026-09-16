@@ -4,7 +4,7 @@
 [![Deploy](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml/badge.svg)](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml)
 
 A touch-first breakout game in a shallow 3D zombie diorama, played with the
-phone held upright in one hand. Steer a paddle with your thumb, keep a
+phone held upright in one hand. Steer a survivor's riot shield with your thumb, keep a
 lethal ball in play, and turn its rebounds against a horde of boxy prim
 zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
 Vite. No framework.
@@ -43,16 +43,17 @@ The app opens on the start menu — the horde already watching out of the murk.
 On a first launch it carries the three gestures instead of a best score, and
 after that *How to play* brings the same three back on a sheet.
 
-- **Touch (portrait):** drag anywhere to move the paddle (it follows your
+- **Touch (portrait):** drag anywhere to move the shield (it follows your
   thumb's motion, never jumps under it). Tap to launch — on The Net, to serve
   a ball it is holding, and on The Ram, while the ball is up, to shove the
-  crowd back. Nothing on screen says so. **The paddle is the
-  HUD:** your shield is the segments under it, blast charges are the notches
-  in its top, and a drop you are carrying colours its edge. The margin keeps
+  crowd back. Nothing on screen says so. **The paddle is a
+  survivor with a riot shield, and the shield is the HUD:** your shield pips
+  are the lit segments along its top rim, blast charges are the canisters on
+  the bearer's back, and a drop you are carrying colours the rim. The margin keeps
   the score, the hour and three marks for lives, and fades back while a ball
   is in the air. A landscape phone gets a prompt to turn upright; nothing is
   blocked.
-- **Mouse:** click once to launch; the paddle then tracks the cursor.
+- **Mouse:** click once to launch; the shield then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
 - **Pause** is a tap on the **top edge** of the screen. There is no button:
   nothing up there competes with the ball, and your thumb is never at the top
@@ -69,8 +70,8 @@ Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s, counted from the first body it hits), **orange** blast (the
 next zombie contact detonates).
 
-The red line at the bottom is the breach, and **your paddle stands in front
-of it**. The paddle is solid: bodies walk into it, stop, and slide along it
+The red line at the bottom is the breach, and **your bearer stands in front
+of it**. The shield is solid: bodies walk into it, stop, and slide along it
 until they come round an end, so sweeping it across the lane buys you time.
 It cannot hold for ever and it cannot hold the whole width — you have to
 choose, tick by tick, between blocking the horde and returning the ball.
@@ -186,8 +187,9 @@ src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
-src/render/       Three.js: stage (camera/lights/arena furniture), view (paddle,
-                  balls, drops, floor marks), body (the 27-box prim table), gait
+src/render/       Three.js: stage (camera/lights/arena furniture), view (balls,
+                  drops, floor marks), paddle + bearer (the shield-bearer the
+                  paddle is drawn as), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings),
                   instanced (the one way an InstancedMesh is set up),

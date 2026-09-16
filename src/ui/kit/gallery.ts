@@ -60,8 +60,8 @@ const app = el('div', 'kit-page',
   ),
 
   bay('v3 / Segmented',
-    segmented({ labels: ['Balls', 'Paddles', 'Perks'], selected: 0 }),
-    segmented({ labels: ['Balls', 'Paddles', 'Perks'], selected: 1 }),
+    segmented({ labels: ['Balls', 'Shields', 'Perks'], selected: 0 }),
+    segmented({ labels: ['Balls', 'Shields', 'Perks'], selected: 1 }),
     segmented({ labels: ['Night', 'Predawn', 'Morning'], selected: 0, disabled: [2] }),
   ),
 

@@ -52,25 +52,48 @@ opens on a paddle row whether or not it is earned. `?hour=`, `?seed=`,
   while a ball is in flight spends a charge to shove and stagger what is
   within reach of the bar, bounded by `knockMax` like every shove; the tap
   goes to `launch` first, so it never serves and pulses at once. Its charges
-  are the bar's END CAPS, never the blast notches. A second verb is a
-  decision, not a row.
-- **THE PADDLE IS THE HUD** (`render/paddle.ts`, `app/hud.ts`). What changes
-  during a rally is drawn on the paddle — the shield as segments on the road
-  beneath it, blast charges as notches in its top face, a drop state as the
-  colour of its one emissive edge (the same colour the ball's glow takes).
-  The margin keeps only what is checked between rallies — score, the hour,
-  three thin lives marks, a hairline of progress — and DIMS to 30 % while a
-  ball is in flight (`Sim.inFlight`). The board's name is a toast at its
-  opening, said when the board is first SEEN (`announceBoard`), because a
-  toast fired under Tonight has faded before anyone can read it.
-- **The paddle's body is never emissive, and teal means STATE.** The body is
-  the cel material under the hour's light, sampling the lamp field at its own
-  x; only the edge and the notches glow. `--state` teal is the shield and
-  "equipped", never a body colour — one token driving the paddle and the pips
-  drawn on it was the collision. The BALL TEST is measured, not reasoned:
-  `npm run shots` reads the brightest pixel of the paddle and of the ball off
-  the drawing buffer at 22:00 and at noon (`__zb.sample`) and fails a row
-  that out-shouts the thing you are meant to track.
+  are the shield's SIDE FRAMES (the bar's old end caps), never the blast
+  canisters. A second verb is a decision, not a row.
+- **THE PADDLE IS A SHIELD-BEARER** (`render/paddle.ts`, `render/bearer.ts`,
+  2026-09-15). The sim's paddle box is unchanged; what is DRAWN is a survivor
+  on the horde's own bone table, braced behind a riot shield whose front face
+  is the box's front edge. The bearer is posed, not animated: a braced base
+  pose, a side-step whose phase rides distance and never crosses its feet, a
+  sprung lean that skids past what feet can do (the drag's top speed is 40
+  u/s), and both arms SOLVED onto the shield's handles every frame
+  (`solveArm`, a two-bone IK with a pole, after the dead kit's). Events are
+  envelopes: a catch is an absorb that rings down, a bash a lunge, a breach a
+  glance over the shoulder it went past, a loss a slump; the head watches the
+  nearest ball. A cleared board stands the bearer up and grounds the shield
+  for the 900 ms before the result screen; an overrun sinks it.
+- **THE PADDLE IS STILL THE HUD** (`app/hud.ts`), and the readouts moved onto
+  the bearer: the SHIELD PIPS are the shield's top rim in lit segments, in two
+  spans either side of the stretch the helmet covers (`rim.headGap`), odd
+  left and even right, so no pip is ever behind the head; BLAST CHARGES are
+  canisters on the bearer's back, the surface this camera looks straight
+  down onto; an ACTIVE's charges are the shield's side frames; a DROP STATE
+  is the hue the lit rim takes (the ball's glow's colour); and a bearer with
+  no pips left SAGS (`bracePose`'s `worn`). The margin keeps only what is
+  checked between rallies — score, the hour, three thin lives marks, a
+  hairline of progress — and DIMS to 30 % while a ball is in flight
+  (`Sim.inFlight`). The board's name is a toast at its opening, said when the
+  board is first SEEN (`announceBoard`), because a toast fired under Tonight
+  has faded before anyone can read it. **PADDLE IS THE CODE'S WORD, SHIELD IS
+  THE PLAYER'S:** every string on screen says shield (the *Shields* shelf,
+  the *Shield* slot, *Choose a shield*, the find's chip, the perks' lines,
+  the shelf's `.ld-shield` art drawn from the row's colours); `CONFIG.paddles`,
+  `Sim.paddle`, `Profile.paddle` and `?paddle=` stay, because renaming a
+  save field is a migration for nothing.
+- **The shield's body is never emissive, and teal means STATE.** The panel
+  and the bearer are the cel material under the hour's light, sampling the
+  lamp field where they stand, the bearer's palette lit by the hour the way
+  the horde's is; only the rim, the canisters and the caps glow. A row
+  brings the shield's colour (which the helmet takes as the kit's one
+  accent) and the rim's, never a different kind of effect. `--state` teal is
+  the shield and "equipped", never a body colour. The BALL TEST is measured,
+  not reasoned: `npm run shots` reads the brightest pixel of the whole rig
+  and of the ball off the drawing buffer at 22:00 and at noon (`__zb.sample`)
+  and fails a row that out-shouts the thing you are meant to track.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and spin are
   presentation: `CONFIG.ball.r` is the hit shape for every variant.

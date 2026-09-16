@@ -64,7 +64,7 @@
   gap: 14px;
   padding-top: 6px;
 }
-.dr-item .ld-bar { width: 132px; height: 30px; }
+.dr-item .ld-shield { width: 140px; height: 56px; }
 .dr-item__text { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
 .dr--find .dr__scroll { gap: 8px; }

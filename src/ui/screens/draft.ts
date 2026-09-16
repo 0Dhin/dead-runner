@@ -80,7 +80,7 @@ const DROPS: { kind: DropKind; name: string; line: string }[] = [
 
 export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
   // THE PERMANENT HALF. A find hands over a row the player does not own yet
-  // — a paddle marked `find` — and it enters the pool for good with no
+  // — a shield row marked `find` — and it enters the pool for good with no
   // choice in it, which is what "a find" means. When there is nothing left
   // to find it is the duplicate case the design already specifies, and pays
   // scrap instead. `Run.find` is stable for (run, node), like the draft.
@@ -120,7 +120,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
         found
           ? el('div', 'dr-item', paddleArt(found), el('div', 'dr-item__text',
             el('h1', { class: 'dr__title t-large-title', text: found.name }),
-            chip('Paddle', 'state'),
+            chip('Shield', 'state'),
           ))
           : el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
         el('p', { class: 'dr__sub t-subhead', text: found ? `${found.line} It is yours for good.` : 'Banked. It outlives the night.' }),

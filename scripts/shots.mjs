@@ -130,7 +130,7 @@ const BALL_TEST = async (page) => {
     const r = __zb.CONFIG.ball.r;
     return {
       ball: __zb.sample(b.x - r, b.y - r, b.x + r, b.y + r, 0, 2 * r),
-      paddle: __zb.sample(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 0, __zb.CONFIG.render.paddle.height + 0.05),
+      paddle: __zb.sample(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 0, __zb.CONFIG.render.paddle.shield.height + 0.05),
     };
   });
   if (!r) return ['no ball in flight to measure against'];
@@ -296,6 +296,42 @@ const CASES = [
       __zb.sim.mods.pierceUntil = __zb.sim.tick + 8 * 120;
       __zb.step(30);
     }, s(14)),
+  },
+  // ── the bearer, close up: mid side-step at a walking pace, skidding
+  //    under a fast drag, and glancing back at a breach. The drag is
+  //    stated by moving the sim's paddle directly between idle steps —
+  //    the rig reads motion off the drawn position, not the input ──
+  ...[
+    { name: 'bearer-step', per: 0.028, n: 26 },
+    { name: 'bearer-skid', per: 0.1, n: 26 },
+  ].map((c) => ({
+    name: c.name, q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate(([n, per, steps]) => {
+      __zb.step(n);
+      for (let i = 0; i < steps; i++) { __zb.sim.paddle.x += per; __zb.step(1, false); }
+    }, [s(12), c.per, c.n]),
+  })),
+  {
+    name: 'bearer-breach', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      const z = __zb.sim.zombies.find((b) => b.alive);
+      z.x = __zb.sim.paddle.x + 1.2; z.y = 0.45;
+      __zb.step(1, false);
+      __zb.step(30, false);
+    }, s(12)),
+  },
+  {
+    name: 'bearer-catch', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate((n) => {
+      // step until a catch, then eight ticks into the absorb
+      let caught = false;
+      for (let i = 0; i < n && !caught; i++) {
+        __zb.step(1);
+        for (let k = 0; k < __zb.sim.eventCount; k++) if (__zb.sim.events[k].kind === 'paddle') caught = true;
+      }
+      __zb.step(8);
+    }, s(40)),
   },
   // ── the night's own screens (plan §8 P5) ──
   // Each one is reached the way a player reaches it: clear the board, let the
