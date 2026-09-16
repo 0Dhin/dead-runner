@@ -556,6 +556,37 @@ export interface WaveDef {
   to: number;
 }
 
+/** A solid the board stands in the lane: a circle the ball rebounds off and
+ *  the horde flows around. A block that names a `prop` is drawn as that prop
+ *  at its centre; one that does not is physics only — the extra circles a
+ *  long prop (a car) needs. */
+export interface LaneBlockDef {
+  x: number;
+  y: number;
+  r: number;
+  prop?: PropKind;
+}
+
+/** A barrier ACROSS the lane: an axis-aligned box from `x0` to `x1` at `y`,
+ *  `board.hazard.barHalf` thick. Solid to the ball and to the horde, with
+ *  the paddle's own slide rule so a body always works its way round the
+ *  open end — a bar may touch ONE wall and never both. */
+export interface LaneBarDef {
+  x0: number;
+  x1: number;
+  y: number;
+}
+
+/** A stretch of wall the cordon has FAILED at: the ball sails out through it
+ *  and is lost, exactly as it is below the paddle. Sides only — the far end
+ *  is the horde's door and its wall is invisible, and a gap in an invisible
+ *  wall cannot be telegraphed. */
+export interface WallGapDef {
+  wall: 'left' | 'right';
+  from: number;
+  to: number;
+}
+
 export interface EncounterDef {
   name: string;
   seed: number;
@@ -565,6 +596,37 @@ export interface EncounterDef {
    *  at `sky.rate`, so a board that opens before dawn can see the sun up. */
   hour: number;
   waves: WaveDef[];
+  /** WHAT STANDS IN THE WAY — the board's, never the scene's ("a scene
+   *  changes the set, never the game"). The sim collides with these; the
+   *  dresser draws them (`BoardLayout` is where they come from). */
+  blocks?: LaneBlockDef[];
+  bars?: LaneBarDef[];
+  gap?: WallGapDef;
+  /** the hazard said in the player's words, for W6's preview */
+  hazardLine?: string;
+}
+
+/** An arrangement of hazards a board can carry, the `shapes` law applied to
+ *  what stands still: a threat band, a weight beside its band-mates, and
+ *  what it puts in the lane. `clear` rows keep hazards occasional; a `gap`
+ *  row carries its own `threat`, which the generator spends FROM the body
+ *  budget — a broken cordon is danger already paid for. */
+export interface BoardLayout {
+  name: string;
+  /** the player's line for W6's preview. A clear layout has none. */
+  line?: string;
+  minThreat: number;
+  maxThreat: number;
+  weight: number;
+  /** how far the whole layout may slide from its authored spot, one seeded
+   *  draw per board — the same offset for every block, or a car would tear
+   *  apart */
+  jitter?: number;
+  /** effective threat the hazard itself carries, rebated off the budget */
+  threat?: number;
+  blocks?: LaneBlockDef[];
+  bars?: LaneBarDef[];
+  gap?: WallGapDef;
 }
 
 /** A node on the night's map, and the `Node` component's variants
@@ -1778,6 +1840,86 @@ export const CONFIG = {
         ],
       },
     ] as BoardShape[],
+
+    /** THE LAYOUTS — what stands in the lane, the `shapes` law applied to
+     *  hazards (2026-09-16). One row is drawn per generated board, weighted
+     *  within the threat band, seeded like everything else; the calibration
+     *  boards never carry one, because they are the tuning reference and
+     *  the pinned pictures. `clear` at weight 10 is what keeps hazards
+     *  OCCASIONAL — most boards are still an empty street, and no board
+     *  below threat 2.2 ever has one, so a night starts clean and roughens
+     *  as it deepens. Guardrails in `test/hazard.test.ts`: nothing in the
+     *  paddle band or the commit band, the lane never sealed, a bar never
+     *  touches both walls, a gap only where the barricade is real. */
+    layouts: [
+      { name: 'clear', minThreat: 0, maxThreat: 99, weight: 10 },
+      {
+        name: 'skip', line: 'A dumpster sits mid-lane.',
+        minThreat: 2.2, maxThreat: 99, weight: 3, jitter: 0.5,
+        blocks: [{ x: 4.5, y: 12, r: 0.85, prop: 'dumpster' }],
+      },
+      {
+        // the car is one prop and three circles: the drawn wreck is 4.5
+        // long, and a single circle that size would round its ends off by
+        // half a body
+        name: 'wreck', line: 'A wreck blocks the middle of the street.',
+        minThreat: 3.2, maxThreat: 99, weight: 3, jitter: 0.45,
+        blocks: [
+          { x: 4.2, y: 12.9, r: 0.8 },
+          { x: 4.2, y: 11.4, r: 0.8, prop: 'car' },
+          { x: 4.2, y: 9.9, r: 0.8 },
+        ],
+      },
+      {
+        name: 'strays', line: 'Dumped bins narrow the lane.',
+        minThreat: 3.8, maxThreat: 99, weight: 3, jitter: 0.4,
+        blocks: [
+          { x: 2.1, y: 13.6, r: 0.8, prop: 'dumpster' },
+          { x: 6.9, y: 9.8, r: 0.8, prop: 'dumpster' },
+        ],
+      },
+      {
+        name: 'checkline', line: 'A barrier crosses half the street.',
+        minThreat: 4.4, maxThreat: 99, weight: 2, jitter: 0.35,
+        bars: [{ x0: 0, x1: 3.6, y: 12.4 }],
+      },
+      {
+        name: 'pinch', line: 'Barriers pinch the lane from both sides.',
+        minThreat: 5.2, maxThreat: 99, weight: 2, jitter: 0.3,
+        bars: [{ x0: 0, x1: 2.9, y: 13.4 }, { x0: 6.1, x1: 9, y: 10.2 }],
+      },
+      // the broken cordon: the ball leaves through it and is lost, so it is
+      // rare (weight 1), deep (threat 5+), and pays for itself — its own
+      // threat is rebated off the horde, so a gap board walks in lighter
+      {
+        name: 'brokenWest', line: 'The barricade is down on the left.',
+        minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
+        gap: { wall: 'left', from: 9.5, to: 12.5 },
+      },
+      {
+        name: 'brokenEast', line: 'The barricade is down on the right.',
+        minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
+        gap: { wall: 'right', from: 8.5, to: 11.5 },
+      },
+    ] as BoardLayout[],
+
+    /** the hazards' own tuning */
+    hazard: {
+      /** the most circles and bars one board may carry — the sim's arrays */
+      maxBlocks: 4,
+      maxBars: 2,
+      /** half-thickness of a bar along the lane (a jersey is 0.6 wide) */
+      barHalf: 0.35,
+      /** u/s a body held on a bar slides toward the open end — the paddle's
+       *  own no-deadlock rule (`PaddleDef.slide`), at a rubble pace */
+      barSlide: 0.8,
+      /** hazards keep this much lane clear of each wall (a ball's width and
+       *  change), and stay between these y bounds: above the commit band,
+       *  below where the horde walks in */
+      wallClear: 1.0,
+      yMin: 7,
+      yMax: 16.5,
+    },
   },
 
   input: {

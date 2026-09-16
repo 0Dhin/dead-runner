@@ -313,6 +313,19 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   }));
 }
 
+/** what stands in the board's lane, if anything — a broken cordon carries
+ *  the danger tone, an obstacle stays plain */
+function hazardRow(node: NightNode, seed: number): HTMLElement | null {
+  const enc = boardFor(seed, node);
+  if (!enc.hazardLine) return null;
+  return row({
+    kind: 'plain',
+    title: 'The street',
+    subtitle: enc.hazardLine,
+    chip: enc.gap ? chip('Open', 'danger') : undefined,
+  });
+}
+
 export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
   const def = CONFIG.night.types[node.type];
   const pay = PAYS[def.pays];
@@ -334,6 +347,10 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
       group(
         row({ kind: 'value', title: 'Threat', detail: pips(node.threat) }),
         row({ kind: 'plain', title: 'What walks in', subtitle: hordeLine(node, run.seed) }),
+        // the board's hazard, said before it is walked into: a wreck is a
+        // surprise once, a choice every time after — and a broken cordon
+        // is the one thing a player must never meet unwarned
+        hazardRow(node, run.seed),
         // …and what it pays. `bodyCount` is deliberately NOT a row: "15
         // bodies" beside "15 walkers" is the same fact twice, and a preview
         // that repeats itself reads as having less to say than it does

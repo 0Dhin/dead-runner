@@ -45,9 +45,23 @@ let startNode = Math.max(0, Number(params.get('node') ?? 0) || 0);
 /** …and `?cal=1` pins one of the three calibration boards at every node, so
  *  the screenshot harness photographs the same board it always has, whatever
  *  the night generates (`CONFIG.run.calibration`). */
-const calParam = params.has('cal')
+const calParamBase = params.has('cal')
   ? CONFIG.run.calibration[Math.min(CONFIG.run.calibration.length - 1, Math.max(0, Number(params.get('cal')) || 0))]
   : null;
+/** `?layout=wreck` lays a named layout's hazards onto the pinned board,
+ *  verbatim and unjittered, so the shots harness photographs the same
+ *  hazards it always has. Dev and harness only; the calibration rows
+ *  themselves stay clean. */
+const layoutRow = CONFIG.board.layouts.find((l) => l.name === params.get('layout'));
+const calParam = calParamBase && layoutRow
+  ? {
+    ...calParamBase,
+    ...(layoutRow.blocks ? { blocks: layoutRow.blocks } : {}),
+    ...(layoutRow.bars ? { bars: layoutRow.bars } : {}),
+    ...(layoutRow.gap ? { gap: layoutRow.gap } : {}),
+    ...(layoutRow.line ? { hazardLine: layoutRow.line } : {}),
+  }
+  : calParamBase;
 const seedParam = params.get('seed');
 /** `?paddle=blade` and `?ball=frost` open every night on that row whether or
  *  not it is earned — the shots harness photographs each row this way. Dev

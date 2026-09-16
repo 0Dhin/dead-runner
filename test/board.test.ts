@@ -123,9 +123,15 @@ describe('the board generator', () => {
 
   it('the autopilot clears a generated board at every threat a night uses', () => {
     // the generator's own version of the clear-time test the three authored
-    // boards have always had — an unclearable board is a night that cannot end
+    // boards have always had — an unclearable board is a night that cannot end.
+    //
+    // HAZARDS STRIPPED, deliberately: this test holds the HORDE tuning, and
+    // a broken cordon eats balls whoever is holding the paddle — losing a
+    // gap board is its design, not a tuning failure. Hazard clearability
+    // has its own tests (`test/hazard.test.ts`), which ask a hazard board
+    // to END, not to be won.
     for (const t of [1, 2.5, 4, 5.5, 7, 8.5]) {
-      const board = boardFor(777, ask(t));
+      const board = { ...boardFor(777, ask(t)), blocks: undefined, bars: undefined, gap: undefined };
       const sim = new Sim(777, board);
       const at = autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
       expect(at, `threat ${t} did not end in 300 s`).toBeGreaterThan(0);

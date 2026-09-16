@@ -18,7 +18,8 @@ or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
 same from a URL; `?cal=0..2` pins one of the three calibration boards at
 every node, which is what the shots harness photographs; `?paddle=blade`
 opens on a paddle row whether or not it is earned, and `?ball=frost` on a
-ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
+ball row; `?layout=wreck` lays a named hazard layout onto the pinned board,
+unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
 
 ## Invariants
 
@@ -112,7 +113,39 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   drawn trade of a shorter glow, because sight is the guardrail.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and roll are
-  presentation: `CONFIG.ball.r` is the hit shape for every row.
+  presentation: `CONFIG.ball.r` is the hit shape for every row. The board's
+  HAZARDS are arcade-owned (below), so a wreck rebounds and a corpse still
+  never does.
+- **A HAZARD IS THE BOARD'S, NEVER THE SCENE'S** (2026-09-16, the street
+  levels pass). What stands in the lane is gameplay, so it lives on the
+  ENCOUNTER (`EncounterDef.blocks/bars/gap`) and comes from
+  `CONFIG.board.layouts` — the `shapes` law applied to what stands still: a
+  threat band, a weight, one row drawn per generated board, seeded. `clear`
+  at weight 10 keeps hazards occasional, nothing spawns one under threat
+  2.2, and the CALIBRATION BOARDS never carry one — they are the tuning
+  reference. A BLOCK is a static circle (the ball rebounds, the horde
+  flows around it on crowd pressure and its own drift — no pathfinding, no
+  formation); a BAR is a box with the paddle's slide rule, PLUS a mind:
+  the slide alone stalemated against a body's own drift (measured, two
+  walkers parked on the corner after 120 s), so a held body's `tx` AND
+  `lane` move past the open end — rubble changes a walker's mind, never
+  just its position. A bar touches at most ONE wall. A GAP
+  (`WallGapDef`, sides only — the far end is the horde's door and its wall
+  is invisible) is the one stretch the ball leaves through and is LOST;
+  it is rare (weight 1, threat 5+), carries its own threat REBATED off the
+  body budget, and must be SEEN: the dresser breaks the barricade across
+  it, drops a toppled piece in the gutter, and marks the lips (and a bar's
+  open end) with knocked-over amber warning lamps, blinking like the dead
+  signal. One source draws and collides: the dresser stands the same rows
+  the sim reads (`Dressing.hazardFrom` marks whose boxes are whose), and
+  W6's preview says the hazard before it is walked into
+  (`EncounterDef.hazardLine`; a gap wears the danger chip). Guardrails are
+  tests (`test/hazard.test.ts`): the lane is never sealed for the widest
+  body, nothing stands in the paddle or commit bands, an unplayed bar
+  board still empties, and a hazard board always ENDS — a gap board is
+  allowed to be lost, which is its design, so the horde-tuning clearability
+  test strips hazards first. `?layout=<name>` pins a row onto a cal board
+  for the shots harness.
 - **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
   is: one module draws the sphere, its halo and trail, its two shadows, the
   pool it lights on the road and the light it lands on bodies, and reads the
@@ -223,7 +256,9 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   paddle, ball, sill and breach line are the same in every scene. Nothing
   dressed may stand where the ball flies or the horde walks — flat things
   only inside the lane, nothing below head height in the corridor
-  (`test/dress.test.ts`). Under this camera a face toward the lane is
+  (`test/dress.test.ts`) — with ONE exception: the BOARD's own hazards,
+  which the dresser stands from the same rows the sim collides with
+  (`Dressing.hazardFrom`; see the hazards bullet). Under this camera a face toward the lane is
   invisible, so the walls are a BARRICADE LINE of pieces with visible tops
   laid flush to the lane (the test walks it for gaps); and a tall thing at
   the far end projects off the top of the frame, so the far anchor is light,

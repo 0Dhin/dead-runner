@@ -331,7 +331,9 @@ export function createScenery(stage: Stage): Scenery {
   function show(enc: EncounterDef): SceneLight {
     const sc = CONFIG.scenes[enc.scene];
     const G = sc.ground;
-    dress(sc, enc.seed, D);
+    // the board's hazards ride in with the encounter: the same rows the sim
+    // collides with, stood up as props
+    dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap });
 
     // ground
     const tex = textures[enc.scene];

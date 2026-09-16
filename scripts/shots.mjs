@@ -245,6 +245,13 @@ const CASES = [
       __zb.step(30);
     }, s(16)),
   },
+  // THE BOARD'S HAZARDS (`?layout=` pins a named layout onto the cal board):
+  // the wreck the horde streams around, the bar with its open end, and the
+  // broken cordon the ball dies through — which must read as DOWN, or the
+  // first loss through it is the game cheating
+  { name: 'hazard-wreck', q: 'seed=7&cal=1&play=1&layout=wreck', run: (p) => p.evaluate((n) => __zb.step(n), s(22)) },
+  { name: 'hazard-bar', q: 'seed=7&cal=1&play=1&layout=checkline', run: (p) => p.evaluate((n) => __zb.step(n), s(22)) },
+  { name: 'hazard-gap', q: 'seed=7&cal=0&play=1&layout=brokenWest', run: (p) => p.evaluate((n) => __zb.step(n), s(14)) },
   { name: 'brutes', q: 'seed=3&cal=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
     name: 'overrun', q: 'seed=5&cal=2&play=1',

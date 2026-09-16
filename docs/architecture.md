@@ -1202,6 +1202,37 @@ answers for it. Walking on without answering banks it, which is exactly what
 leaving the screen does, so the rule is stated once: a skipped draft and a
 find you already own are the two places scrap comes from mid-night.
 
+### The hazards: what stands in the lane (2026-09-16)
+
+A generated board may carry HAZARDS — `EncounterDef.blocks/bars/gap` — drawn
+by `layoutFor` from `CONFIG.board.layouts` the way its horde is drawn from
+`shapes`: one weighted row per board within the threat band, seeded, with
+one whole-layout jitter (per-block jitter would tear a car off its own
+circles). The generator rebates a gap layout's `threat` off the body budget
+before spending it.
+
+The sim copies the rows into fixed slots at `startBoard` and owns every
+consequence: the ball sweeps blocks (circles) and bars (boxes) as
+arcade-owned surfaces — corpses still never change a rebound — and the gap
+is a stretch of the wall sweep that reports no hit, after which the ball is
+simply lost, the bottom's rule through another door. The horde takes
+`blockAtHazards`, between `separate` and `blockAtPaddle`: circles push
+one-way at the separation rate and the crowd streams around them on its own
+drift; bars carry the paddle's slide rule PLUS a mind-change — a held
+body's `tx` and `lane` move past the open end, because slide alone
+stalemated against the body's own drift (measured: walkers parked on a
+corner for 120 s, twice, at two strict-bound bugs). A bar touches at most
+one wall.
+
+The dresser draws the same rows (`dress`'s `hazard` argument;
+`Dressing.hazardFrom` marks whose boxes are whose): blocks become props at
+their circles, bars become jerseys laid across the lane, and a gap breaks
+the barricade line, drops a toppled piece in the gutter, and marks its lips
+— and any bar's open end — with knocked-over amber lamps blinking in the
+dead signal's mode. W6's preview reads `hazardLine` so nothing is met
+unwarned. Guardrails live in `test/hazard.test.ts`; the horde-tuning
+clearability test strips hazards, because losing a gap board is its design.
+
 ## The draft, and how a perk reaches the board (plan §8 P5)
 
 A perk changes how a board plays, and the sim may not know one exists. The

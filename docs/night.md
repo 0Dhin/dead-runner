@@ -128,6 +128,22 @@ What building it added to the model:
   names what it may be offered `against` — pressure against pay — because a
   fork of two hordes is not a decision, and W6's whole job is showing the
   road not taken.
+
+**The street fights back (2026-09-16):** a generated board may also carry
+HAZARDS — `CONFIG.board.layouts`, the shapes' law applied to what stands
+still. A layout is a threat band, a weight and what it puts in the lane: a
+wreck or dumpsters the ball rebounds off and the horde streams around
+(circles), a barrier across half the street with the paddle's own
+no-deadlock slide (a bar), or — rare, deep-night, weight 1 — a BROKEN
+CORDON: a stretch of wall the ball sails out through and is lost, exactly
+as it is below the paddle. `clear` at weight 10 keeps hazards occasional,
+nothing spawns one before threat 2.2, the calibration boards never carry
+one, and a gap's own threat is REBATED off the body budget, so a gap board
+walks in lighter — the hole is danger already paid for. Every hazard is
+said on W6's preview before it is walked into (`hazardLine`; a gap wears
+the danger chip and the barricade is visibly down between two blinking
+warning lamps), because a hole the ball dies through has to be a choice,
+never an ambush.
 - **The shield carries across boards** and only a Shelter gives pips back.
   That is what a Shelter is FOR; refilling at every board made it a node type
   with nothing to do.

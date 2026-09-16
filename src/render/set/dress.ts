@@ -19,7 +19,7 @@
 // Everything at x < −gutter stands on the pavement (pavementHeight); the
 // barricade stands on the road at height 0, flush to the lane's edge.
 
-import { CONFIG, type DressRule, type PropKind, type SceneDef, type Tilt } from '../../config.ts';
+import { CONFIG, type DressRule, type LaneBarDef, type LaneBlockDef, type PropKind, type SceneDef, type Tilt, type WallGapDef } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { PROPS, type PropDef, extent } from './props.ts';
@@ -53,6 +53,10 @@ export interface Dressing {
   /** boxes: cel-lit and glowing together, `lit` says which */
   n: number;
   nLit: number;
+  /** boxes from this index on are the BOARD's hazards, not the scene's
+   *  dressing — the one exception to "nothing dressed stands in the lane",
+   *  and the test reads it (`test/dress.test.ts`, `test/hazard.test.ts`) */
+  hazardFrom: number;
   x: Float32Array;
   h: Float32Array;
   y: Float32Array;
@@ -127,7 +131,7 @@ export function createDressing(): Dressing {
   const nb = POOLS.props + POOLS.lit;
   const f = (n: number): Float32Array => new Float32Array(n);
   return {
-    n: 0, nLit: 0,
+    n: 0, nLit: 0, hazardFrom: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
     color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
@@ -168,6 +172,22 @@ function rectBlocked(x0: number, x1: number, y0: number, y1: number): boolean {
 
 let lightsUsed = 0;
 let sceneName = '';
+/** the board's gap while `dress` runs, read by `line` */
+let hazardGap: WallGapDef | null = null;
+
+/** the cordon's warning amber — the knocked-over lamps that mark a bar's
+ *  open end and a gap's lips, blinking like the dead signal does */
+const HAZARD_WARN = 0xffa53c;
+
+/** WHAT THE BOARD STANDS IN THE LANE (`EncounterDef.blocks/bars/gap`): the
+ *  sim collides with these rows and the dresser draws them, one source, so
+ *  the picture and the physics cannot drift. The only things allowed to
+ *  stand where the ball flies. */
+export interface BoardHazard {
+  blocks?: readonly LaneBlockDef[];
+  bars?: readonly LaneBarDef[];
+  gap?: WallGapDef;
+}
 
 const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 const lamp: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
@@ -438,8 +458,23 @@ function put(
 function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'line' }>, r: Prng): void {
   const [from, to] = span(rule);
   for (const right of [false, true]) {
+    // THE BROKEN CORDON: across the board's gap this side lays nothing but
+    // one toppled piece in the gutter — the barricade visibly DOWN where
+    // the sim's wall is open, because a hole the ball dies through has to
+    // be seen before it is learned
+    const g = hazardGap && (hazardGap.wall === 'right') === right ? hazardGap : null;
+    let toppled = false;
     let y = from;
     while (y < to - 0.5) {
+      if (g && y + 3.2 > g.from && y < g.to) {
+        if (!toppled) {
+          toppled = true;
+          put(scene, out, r, 'jersey', right ? W + 1.05 : -1.05, (g.from + g.to) / 2, (r.next() - 0.5) * 0.5,
+            -1, false, false, -1, false, 0, (right ? -1 : 1) * Math.PI / 2);
+        }
+        y = g.to + 0.2;
+        continue;
+      }
       let kind = pick(rule.kinds, r);
       let e = extent(kind);
       const blocked = (): boolean => {
@@ -609,7 +644,7 @@ function stains(scene: SceneDef, out: Dressing, r: Prng): void {
   }
 }
 
-export function dress(scene: SceneDef, seed: number, out: Dressing): void {
+export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: BoardHazard): void {
   // decorrelated from the sim's own (run seed + encounter seed) stream out of
   // tidiness, not necessity: it is a different generator either way
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
@@ -618,6 +653,9 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   feet.n = 0;
   lightsUsed = 0;
   sceneName = scene.name;
+  // the board's broken cordon, if it has one: `line` reads this and leaves
+  // the barricade visibly down across the span the sim's wall is open
+  hazardGap = hazard?.gap ?? null;
   for (const rule of scene.dress) {
     switch (rule.rule) {
       case 'place':
@@ -653,6 +691,50 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   // gets no REAL light and casts nothing: the fog already has the bodies up
   // there at black, so what it buys is the silhouette, not the lighting, and
   // the lamp at the top of the corridor is the warm source that close.
+  // ── the board's hazards, drawn. The sim's rows stood up as real props —
+  // one source, so the picture and the physics cannot drift — placed after
+  // the scene's rules and before the light pass, so a wreck shadows and
+  // takes lamp light like everything else on the street. A block that
+  // names no prop is a long prop's extra circle and draws nothing.
+  out.hazardFrom = out.n;
+  if (hazard) {
+    for (const hb of hazard.blocks ?? []) {
+      if (!hb.prop) continue;
+      const def = PROPS[hb.prop];
+      // what fled noses at the player (`flee`); anything else lands askew
+      const yaw = def.flee ? (r.next() - 0.5) * 0.5 : (r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.7;
+      put(scene, out, r, hb.prop, hb.x, hb.y, yaw);
+    }
+    for (const bar of hazard.bars ?? []) {
+      // jerseys laid ACROSS the lane from the closed end, the cordon's own
+      // piece turned side-on; the last piece pulls in so the span ends
+      // where the sim's box does
+      const len = PROPS.jersey.span as number;
+      const pieces = Math.max(1, Math.ceil((bar.x1 - bar.x0) / len));
+      for (let i = 0; i < pieces; i++) {
+        const cx = Math.min(bar.x0 + (i + 0.5) * len, bar.x1 - len / 2);
+        put(scene, out, r, 'jersey', cx, bar.y, Math.PI / 2, -1, false, false, -1, false);
+      }
+      // …and the cordon marks its own open end: a knocked-over warning
+      // lamp, amber, still blinking. A dark barrier at night is a wall the
+      // ball hits unannounced, and you must see what you are hitting.
+      for (const end of [bar.x0, bar.x1]) {
+        if (end < 0.5 || end > W - 0.5) continue;
+        const ex = end + (end === bar.x0 ? -0.35 : 0.35);
+        pushGlow(out, ex, bar.y, 0.35, ex, bar.y, 0, 0.55, 1, 0.6, HAZARD_WARN, GLOW_BLINK, false, -1, 0);
+      }
+    }
+    // the broken cordon's own lips get the same lamps: the one stretch of
+    // wall the ball dies through has to say so before it is learned
+    if (hazard.gap) {
+      const g = hazard.gap;
+      const gx = g.wall === 'left' ? -0.3 : W + 0.3;
+      for (const gy of [g.from + 0.2, g.to - 0.2]) {
+        pushGlow(out, gx, gy, 0.35, gx, gy, 0, 0.55, 1, 0.6, HAZARD_WARN, GLOW_BLINK, false, -1, 0);
+      }
+    }
+  }
+
   const b = scene.backlight;
   if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.y, 0, b.radius, 1, b.halo, b.color, GLOW_FIRE, false, -1, 0);
 
