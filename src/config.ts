@@ -901,8 +901,31 @@ export const CONFIG = {
      *  (`render.paddle.shield.hold` has why it is in the hand at all.) */
     liftIn: 0.2,
     serveBlend: 0.16,
-    /** the shadow under it, as a caster `2r` tall for the lamps' maths */
-    shadowGain: 0.9,
+  },
+
+  /** THE DROPS' FINISH (2026-09-16): a drop is drawn in the ball's own
+   *  material (`energyMaterial`) — the core banded against the hour's key,
+   *  the shade side in its own glow, the fresnel rim, the hot dot — so a
+   *  pickup and the thing you track speak one lighting language. The old
+   *  finish was white-emissive MeshStandard plastic that washed colourless
+   *  at night and took the street light like a prop, which is the opposite
+   *  of what an energy object is. */
+  dropFx: {
+    /** how far the core is lifted from the glow toward white: the body
+     *  colour, derived rather than authored so a drop can never drift off
+     *  its own token (`render.colors`, tokens.css) */
+    coreLift: 0.66,
+    /** the halo, as a multiple of the drop's radius — deliberately under
+     *  the ball's (2.0–3.4): a pickup glows, the ball SHINES, and the
+     *  horde and the ball stay the loudest things in the frame */
+    halo: 1.8,
+    /** …and how strong. Constant across the hours like the ball's */
+    haloOpacity: 0.34,
+    /** the light it lays on the road, as a multiple of the drop's radius —
+     *  the same soft additive sprite the ball's pool is, never an opaque
+     *  disc, which read as a game token stuck to the street */
+    pool: 2.6,
+    poolOpacity: 0.5,
   },
 
   /** What a body does between decisions, shared by every type.

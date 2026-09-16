@@ -6,16 +6,16 @@
 // puppets, each reading the sim on its own.
 
 import {
-  CircleGeometry, Color, CylinderGeometry, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
-  RingGeometry, Vector3,
+  AdditiveBlending, Color, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Object3D,
+  OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
 import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
-import { glowTexture } from './glow.ts';
+import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
-import { createBallRig } from './ball.ts';
+import { createBallRig, energyMaterial } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -114,26 +114,57 @@ export function createView(stage: Stage): View {
   // colour alone fails small, fogged and colourblind. One pooled mesh per
   // form; the proportions here are structural (the way the bearer's GEAR
   // is), the motion numbers are the row's.
+  //
+  // THE FINISH IS THE BALL'S OWN (`energyMaterial`, `render.dropFx`): the
+  // gems and the lance are CUT — flat faces, so every facet takes its own
+  // band against the key, which is what reads as crystal — the canister is
+  // smooth, and each mesh is one kind, so its glow colour is written into
+  // the instance colours ONCE here and never per frame. A small halo sits
+  // over each drop, under the ball's, because a pickup glows and the ball
+  // shines.
   const N_DROPS = CONFIG.pools.drops;
-  const dropMat = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.3 });
+  const DFX = CONFIG.dropFx;
+  /** a drop's body colour: its own glow lifted toward white, so it can
+   *  never drift off its token */
+  const coreOf = (kind: DropKind): number => new Color(R.colors[kind]).lerp(new Color(0xffffff), DFX.coreLift).getHex();
+  const dropGlow = (mesh: InstancedMesh, kind: DropKind, capacity: number): InstancedMesh => {
+    for (let i = 0; i < capacity; i++) mesh.setColorAt(i, dropColor[kind]);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    // the shader's flash attribute is the ball's hit flare; a drop never
+    // flares, and an explicitly zeroed attribute beats a driver's default
+    mesh.geometry.setAttribute('aFlash', new InstancedBufferAttribute(new Float32Array(capacity), 1));
+    return mesh;
+  };
   // the split as an object: three small orbs, drawn three instances per drop,
   // ORBITING — the one form whose motion is its shape
-  const dropOrbs = pooled(new OctahedronGeometry(CONFIG.drops.r * 0.58, 0), dropMat, N_DROPS * 3);
+  const dropOrbs = dropGlow(pooled(new OctahedronGeometry(CONFIG.drops.r * 0.58, 0), energyMaterial(coreOf('multi'), true), N_DROPS * 3), 'multi', N_DROPS * 3);
   /** how far off centre a cluster's orb rides */
   const ORBIT = CONFIG.drops.r * 0.72;
   // the through-shot as an object: a needle, stretched the way the shot goes
   const lanceGeo = new OctahedronGeometry(CONFIG.drops.r, 0);
   lanceGeo.scale(0.45, 2.05, 0.45);
-  const dropLances = pooled(lanceGeo, dropMat, N_DROPS);
+  const dropLances = dropGlow(pooled(lanceGeo, energyMaterial(coreOf('pierce'), true), N_DROPS), 'pierce', N_DROPS);
   // the blast as the CANISTER the bearer carries — same object, found then
-  // worn (`render/bearer.ts` CANISTER is 1:3; so is this)
-  const dropCans = pooled(new CylinderGeometry(CONFIG.drops.r * 0.38, CONFIG.drops.r * 0.38, CONFIG.drops.r * 2.2, 10), dropMat, N_DROPS);
+  // worn (`render/bearer.ts` CANISTER is 1:3; so is this). Smooth, so the
+  // flat top cap takes the key's full band: a lit lid over a shaded tin
+  const dropCans = dropGlow(pooled(new CylinderGeometry(CONFIG.drops.r * 0.38, CONFIG.drops.r * 0.38, CONFIG.drops.r * 2.2, 10), energyMaterial(coreOf('blast'), false), N_DROPS), 'blast', N_DROPS);
   const dropMesh: Record<'cluster' | 'lance' | 'canister', InstancedMesh> = {
     cluster: dropOrbs, lance: dropLances, canister: dropCans,
   };
-  const dropShadowGeo = new CircleGeometry(CONFIG.drops.r, 12);
-  dropShadowGeo.rotateX(-Math.PI / 2);
-  const dropRings = pooled(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
+  // the halo: the ball's sprite at pickup scale, a colour per instance
+  const dropHalos = pooled(glowQuad(), new MeshBasicMaterial({
+    map: glowTexture(), transparent: true, opacity: DFX.haloOpacity, depthWrite: false, blending: AdditiveBlending,
+  }), N_DROPS);
+  const faceCamera = stage.camera.quaternion.clone();
+  // the mark on the road is LIGHT, not a sticker: the same soft additive
+  // sprite the ball's pool is, in the drop's colour — an opaque coloured
+  // disc under a cut crystal read as a game token, not a thing in the street
+  const dropPoolGeo = new PlaneGeometry(2, 2);
+  dropPoolGeo.rotateX(-Math.PI / 2);
+  const dropRings = pooled(dropPoolGeo, new MeshBasicMaterial({
+    map: glowTexture(), transparent: true, opacity: DFX.poolOpacity, depthWrite: false, blending: AdditiveBlending,
+  }), N_DROPS);
+  dropRings.renderOrder = LAYER.pool;
 
 
   function update(sim: Sim, alpha: number, dt: number): void {
@@ -237,7 +268,6 @@ export function createView(stage: Stage): View {
           dummy.scale.setScalar(1);
           dummy.updateMatrix();
           dropOrbs.setMatrixAt(n.cluster, dummy.matrix);
-          dropOrbs.setColorAt(n.cluster, dropColor[d.kind]);
           n.cluster++;
         }
       } else {
@@ -248,14 +278,21 @@ export function createView(stage: Stage): View {
         dummy.scale.setScalar(pulse);
         dummy.updateMatrix();
         mesh.setMatrixAt(n[row.form], dummy.matrix);
-        mesh.setColorAt(n[row.form], dropColor[d.kind]);
         n[row.form]++;
       }
-      // the ring is the road's: restate x and z, or it rides the lift with the
-      // drop and the mark slides off the spot the drop is actually on
-      dummy.position.set(x, 0.008, z);
+      // the halo, facing the camera over the drop: a pickup glows, under
+      // what the ball spends (`dropFx.halo` vs the rows' 2.0–3.4)
+      dummy.position.set(x, bob, z).add(liftToCamera);
+      dummy.quaternion.copy(faceCamera);
+      dummy.scale.setScalar(CONFIG.drops.r * DFX.halo);
+      dummy.updateMatrix();
+      dropHalos.setMatrixAt(nd, dummy.matrix);
+      dropHalos.setColorAt(nd, dropColor[d.kind]);
+      // the pool is the road's: restate x and z, or it rides the lift with
+      // the drop and the light slides off the spot the drop is actually on
+      dummy.position.set(x, 0.006, z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
+      dummy.scale.setScalar(CONFIG.drops.r * DFX.pool);
       dummy.updateMatrix();
       dropRings.setMatrixAt(nd, dummy.matrix);
       dropRings.setColorAt(nd, dropColor[d.kind]);
@@ -265,8 +302,10 @@ export function createView(stage: Stage): View {
       const mesh = dropMesh[form];
       mesh.count = n[form];
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    dropHalos.count = nd;
+    dropHalos.instanceMatrix.needsUpdate = true;
+    if (dropHalos.instanceColor) dropHalos.instanceColor.needsUpdate = true;
     dropRings.count = nd;
     dropRings.instanceMatrix.needsUpdate = true;
     if (dropRings.instanceColor) dropRings.instanceColor.needsUpdate = true;
@@ -292,7 +331,7 @@ export function createView(stage: Stage): View {
       paddle.chrome(on);
       balls.chrome(on);
       rings.visible = on;
-      dropOrbs.visible = dropLances.visible = dropCans.visible = on;
+      dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
       dropRings.visible = on;
     },
     update, consume, reset,

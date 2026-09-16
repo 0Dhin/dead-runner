@@ -158,26 +158,37 @@ function additiveSprite(opacity = 1): MeshBasicMaterial {
   return new MeshBasicMaterial({ map: glowTexture(), transparent: true, opacity, depthWrite: false, blending: AdditiveBlending });
 }
 
-function ballMaterial(def: BallDef): ShaderMaterial {
+/**
+ * The material of anything that IS energy — the ball's, and since 2026-09-16
+ * the drops', so a pickup and the thing you track speak one lighting
+ * language: the core banded against the hour's key, the shade side falling
+ * to the GLOW's hue (which rides per-instance colour), a fresnel rim, one
+ * hot dot. The key/view uniforms are module singletons the ball rig writes
+ * once a frame, and every material made here shares them by reference —
+ * which is why the drops light correctly without owning an update path.
+ */
+export function energyMaterial(core: number, cut: boolean, seam = 0): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    defines: def.cut ? { CUT: '' } : {},
+    defines: cut ? { CUT: '' } : {},
     uniforms: {
-      uCore: { value: new Color(def.core) },
+      uCore: { value: new Color(core) },
       uKeyDir: KEY_DIR,
       uKeyTint: KEY_TINT,
       uViewDir: VIEW_DIR,
       uShade: { value: FX.shade },
       uRim: { value: FX.rim },
       uHighlight: { value: FX.highlight },
-      uSeam: { value: def.seam },
+      uSeam: { value: seam },
       uSeamWidth: { value: FX.seamWidth },
     },
-    // NEVER FOGGED: nothing in play is, and the ball is what you track
+    // NEVER FOGGED: nothing in play is, and this is what you track
     fog: false,
   });
 }
+
+const ballMaterial = (def: BallDef): ShaderMaterial => energyMaterial(def.core, def.cut === true, def.seam);
 
 export function createBallRig(stage: Stage): BallRig {
   const { scene, wx, wz } = stage;

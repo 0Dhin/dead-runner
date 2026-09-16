@@ -393,7 +393,13 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   spin, stillness, and a heartbeat; stillness is one on purpose. Every
   screen that names a drop draws the same shape (`dropArt`) in the same
   token colour (`--drop-*`), and `npm run shots` keeps a still of all three
-  falling abreast (the `drops` case).
+  falling abreast (the `drops` case). **The finish is the ball's own**
+  (`energyMaterial`, `CONFIG.dropFx`, 2026-09-16): the gems and the lance
+  are cut so every facet takes its own band against the key, the canister
+  is smooth so its lid reads lit over a shaded tin, the shade side is the
+  glow's hue, and the mark on the road is soft additive LIGHT, never an
+  opaque disc — a pickup glows, the ball SHINES, and the halo and pool
+  sizes in `dropFx` are held under the ball's on purpose.
 - **A TIMED WINDOW OPENS ON THE FIRST BODY, not when the board does**
   (`Sim.grantPierce`, armed; `openPierce`, opened). The horde walks in from
   beyond the ceiling, so first contact is 8.4–14.8 s after a board opens —

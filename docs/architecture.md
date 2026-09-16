@@ -28,7 +28,8 @@ src/render/
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
   view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
-                         lance, canister — over one shared family ring), the hit ring + shadow
+                         lance, canister — in the ball's own `energyMaterial`, each with a
+                         halo and a pool of light on the road), the hit ring + shadow
                          under each body; calls the two rigs
   ball.ts                THE BALL RIG: one material for the set, the roll, both shadows, the
                          pool on the road and the light on bodies (`SceneLight.glows`), the
