@@ -1242,16 +1242,19 @@ export const CONFIG = {
        *  under them. Down again from 3 when the core got its own colour
        *  (below), because a skirt that carries the whole brightness is the
        *  stain. */
-      ground: 3.2,
+      ground: 3.0,
       things: 0.7,
       /** A POOL IS A SKIRT AND A CORE (2026-09-16), and the two are what
        *  stop it reading as paint. The skirt is `(1 − d/reach)^skirt`, a
        *  PEAK: falling from the first step out and gone at the hood, with no
        *  level ground anywhere — and the core is a gaussian of `radius`
        *  under the head: bright, tight, and in a colour of its own, the
-       *  sodium pulled `white` of the way to white, so a pool goes from
-       *  white-yellow under the head to orange at its edge instead of one
-       *  orange scaled, which multiplied a blue road into brown at the rim.
+       *  sodium pulled `mix` of the way to `hot`, a yellower sodium, so a
+       *  pool goes from amber under the head to orange at its edge. NEVER
+       *  toward white: the core was pulled 60 % to white once, and orange-
+       *  white multiplied into a blue-grey road is pink-grey, which is what
+       *  bleach looks like on asphalt (2026-09-16). A pool stays saturated
+       *  all the way in, the way sodium does.
        *  The lightmap carries skirt and core by group in its four channels;
        *  a THING standing in the pool takes the two as one number
        *  (`things` is the core's weight in it), normalised so that under
@@ -1270,10 +1273,16 @@ export const CONFIG = {
        *  the lane): the stretch read as a smear down the road.
        *
        *  The brightness is against the road's albedo through a Lambert
-       *  divide by π, which is why `ground` is not 1: the core has to reach
-       *  white on a dark blue road. */
+       *  divide by π, which is why `ground` is not 1.
+       *
+       *  `flatten` is how far the road's GRAIN fades where the light is
+       *  full. Glare on lit asphalt flattens its speckle; a lit patch with
+       *  the same mottle as the dark road beside it reads as a mark on the
+       *  surface, not light on it — and that mottle, with the grey, was the
+       *  stain. */
       skirt: 1.5,
-      core: { radius: 1.0, gain: 1.6, white: 0.6, things: 0.6 },
+      core: { radius: 0.8, gain: 1.3, hot: 0xffcf66, mix: 0.7, things: 0.6 },
+      flatten: 0.75,
       /** the lightmap's grain. Eight texels a unit is soft enough to hide
        *  the texel and sharp enough to keep a kerb's edge in a pool. */
       texelsPerUnit: 8,

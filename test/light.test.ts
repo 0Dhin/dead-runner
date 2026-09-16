@@ -104,9 +104,10 @@ describe('the lamp field', () => {
     for (let p = 0; p < bytes.length; p += 4) {
       if (bytes[p] || bytes[p + 1] || bytes[p + 2] || bytes[p + 3]) lit++;
     }
-    // a good part of the street is in some light, most of it is not
-    expect(lit / (w * h)).toBeGreaterThan(0.1);
-    expect(lit / (w * h)).toBeLessThan(0.6);
+    // some of the street is in light, most of it is not — the dark between
+    // lamps is the point of a pool that reaches 2.2 on a road 9 wide
+    expect(lit / (w * h)).toBeGreaterThan(0.05);
+    expect(lit / (w * h)).toBeLessThan(0.4);
     // and the texel under each lamp agrees with the field
     for (let i = 0; i < c.n; i++) {
       const col = Math.floor((c.px[i] - x0) * tpu);

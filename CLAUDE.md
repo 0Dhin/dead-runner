@@ -300,18 +300,27 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   bounce. A light that lands on every face alike is paint, and that was the
   larger half of why a pool read as printed on the road. The props take
   their direction once at dress, the horde and the bearer every frame.
-- **A POOL IS A SKIRT AND A CORE** (`set.lamp.skirt`, `set.lamp.core`). The
-  skirt is a dome to the hood's edge; the core is a tight gaussian under
-  the head in a colour of its own, the sodium pulled toward white, so a pool
-  runs white-yellow under the head to orange at the rim instead of one
-  orange scaled, which multiplied a blue road into brown. The lightmap's four
-  channels carry skirt and core by group; a thing in the pool takes the two
-  as one number normalised to 1 under the head. The pool is ROUND: the
-  stretch along the lane read as a smear. What this replaced, in order: the
-  physical `h²/(h²+d²)` (a plateau — it barely falls across a 3-unit hood
-  4.2 up), then one taper over the whole reach (a disc with a soft edge),
-  then a squared skirt (dark a unit out). A peak with a core is the first
-  shape that reads as a source.
+- **A POOL IS A SKIRT AND A CORE, AMBER ALL THE WAY IN, AND SMOOTH INSIDE**
+  (`set.lamp.skirt`, `set.lamp.core`, `set.lamp.flatten`). The skirt is a
+  peak to the hood's edge; the core is a tight gaussian under the head in a
+  colour of its own, the sodium pulled toward a HOTTER SODIUM, never toward
+  white — orange-white multiplied into a blue-grey road is pink-grey, which
+  is what bleach looks like on asphalt, and that plus the road's grain
+  showing through was "the stained white area under the street lights"
+  (2026-09-16). The grain FLATTENS where the light is full, because glare on
+  lit asphalt does and a lit patch with the dark road's mottle reads as a
+  mark on the surface. The pool reaches 2.2 on a road 9 wide, so the dark
+  between lamps stays dark, and the head's own halo is the loudest thing.
+  The lightmap's four channels carry skirt and core by group; a thing in the
+  pool takes the two as one number normalised to 1 under the head. The pool
+  is ROUND: the stretch along the lane read as a smear. What the shape
+  replaced, in order: the physical `h²/(h²+d²)` (a plateau — it barely
+  falls across a 3-unit hood 4.2 up), then one taper over the whole reach (a
+  disc with a soft edge), then a squared skirt (dark a unit out), then a
+  dome (discs again). A peak with a core is the first shape that reads as a
+  source. A cone of light in the air was on the list and was left out: it
+  exists to connect a head to a pool drawn below it, and the pool sits
+  beside the head here with the halo already spilling into it.
 - **A POOL SITS WHERE ITS HEAD IS DRAWN** (`PropGlow.hang`, 2026-09-16).
   Under this pitched camera a head 4.2 up projects `h·tan(pitch)` — 2.8
   units — further up the screen than the ground beneath it, so a pool put

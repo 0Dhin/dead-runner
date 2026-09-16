@@ -274,7 +274,10 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.32, 0.12, 0.28], [0.7, 4.28, 0], IRON_LIT),
       box([0.24, 0.05, 0.2], [0.7, 4.2, 0], { lit: 0xffc37a }),
     ],
-    glow: { at: [0.7, 4.18, 0], pool: [1.7, 0, 0], poolRadius: 3.0, haloRadius: 1.15, color: 0xffa14a, mode: 'steady', hang: true },
+    // the pool reaches 2.2 on a 9-wide road, so the dark between lamps
+    // stays dark — at 3 the street was spots — and the head's own halo is
+    // the loudest thing, so the pool reads as the head's consequence
+    glow: { at: [0.7, 4.18, 0], pool: [1.5, 0, 0], poolRadius: 2.2, haloRadius: 1.5, color: 0xffa14a, mode: 'steady', hang: true },
   },
   // The checkpoint's floodlight: a head on a mast over a generator, aimed
   // up the street (−z). Painted, not real — its pool lands on the breach
