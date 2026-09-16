@@ -146,6 +146,13 @@ export function createFx(stage: Stage): Fx {
         case 'drop':
           ring(e.x, e.y, 0.1, 0.5, R.colors[DROPS[e.value] ?? 'multi'], 0.3);
           break;
+        case 'ballLost':
+          // said WHERE it happened, which matters most when the ball left
+          // through a broken cordon mid-wall — a life mark dropping with no
+          // ring at the hole reads as the game cheating. Below the paddle
+          // the ring is off screen and costs nothing.
+          ring(e.x, e.y, 0.2, 1.1, R.colors.breach, 0.45, 0.9);
+          break;
         default:
           break;
       }

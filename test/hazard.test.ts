@@ -12,6 +12,7 @@ import { Run } from '../src/meta/run.ts';
 import { boardFor } from '../src/meta/board.ts';
 import { createDressing, dress } from '../src/render/set/dress.ts';
 import { boxBounds } from '../src/render/set/dress.ts';
+import { PROPS } from '../src/render/set/props.ts';
 import { autoRun, cal, events, placeBall, stepN, ticks } from './helpers.ts';
 
 const W = CONFIG.arena.w;
@@ -73,6 +74,22 @@ describe('the layouts table', () => {
         }
         widest = Math.max(widest, W - x);
         expect(widest, `${l.name} at y=${y.toFixed(1)} keeps a corridor`).toBeGreaterThanOrEqual(2 * WIDEST);
+      }
+    }
+  });
+
+  it('a mid-lane prop stays LOW, so the ball can never vanish behind it', () => {
+    // measured, not reasoned: the 1.42 dumpster hid the ball completely at
+    // its closest reachable point (`__zb.sample` read 0.11). The real
+    // guardrail is the GPU (`hazard-sight` in the shots harness); this is
+    // the headless tripwire that catches a tall row before it gets there.
+    // The car is the one exception, measured clean because its circles
+    // stand proud of its nose.
+    for (const l of CONFIG.board.layouts) {
+      for (const b of l.blocks ?? []) {
+        if (!b.prop || b.prop === 'car') continue;
+        const top = Math.max(...PROPS[b.prop].boxes.map((bx) => bx.at[1] + bx.size[1] / 2));
+        expect(top, `${l.name}: '${b.prop}' is low enough to see past`).toBeLessThanOrEqual(0.75);
       }
     }
   });
@@ -215,7 +232,7 @@ describe('the horde and the hazards', () => {
 
 describe('the dresser and the hazards', () => {
   it('hazard props stand in the lane, and only hazard props', () => {
-    const enc = withHazards({ blocks: [{ x: 4.5, y: 12, r: 0.85, prop: 'dumpster' }], bars: [{ x0: 0, x1: 3.6, y: 14.5 }] });
+    const enc = withHazards({ blocks: [{ x: 4.5, y: 12, r: 0.8, prop: 'cases' }], bars: [{ x0: 0, x1: 3.6, y: 14.5 }] });
     const d = createDressing();
     dress(CONFIG.scenes.street, enc.seed, d, { blocks: enc.blocks, bars: enc.bars });
     expect(d.hazardFrom).toBeLessThan(d.n); // something was stood up

@@ -145,7 +145,18 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   board still empties, and a hazard board always ENDS — a gap board is
   allowed to be lost, which is its design, so the horde-tuning clearability
   test strips hazards first. `?layout=<name>` pins a row onto a cal board
-  for the shots harness.
+  for the shots harness. **THE SIGHT TEST IS MEASURED** (the `hazard-sight`
+  checks, 2026-09-16): the ball is parked at the closest reachable point on
+  every side of every hazard and its brightest pixel read — a 1.42-tall
+  dumpster hid it completely (0.11), which is why the mid-lane props are
+  purpose-built LOW (`cases`, `bikewreck`, tops ≤ 0.75, held by test) and
+  the car passes only because its circles stand proud of its nose. A ball
+  lost through the gap draws a ring WHERE it left (`fx`, `ballLost`) — a
+  life mark dropping with no ring at the hole reads as the game cheating —
+  and the road-not-taken row carries the other road's hazard line too. A
+  decal pushed during dressing is silently clobbered by the shadow pass's
+  slot reservation; hazard skids and stains are collected and pushed beside
+  `stains()`, after it.
 - **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
   is: one module draws the sphere, its halo and trail, its two shadows, the
   pool it lights on the road and the light it lands on bodies, and reads the

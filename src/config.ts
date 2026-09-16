@@ -50,6 +50,7 @@ export type SceneKind = 'street';
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
+  | 'cases' | 'bikewreck'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
@@ -1854,9 +1855,12 @@ export const CONFIG = {
     layouts: [
       { name: 'clear', minThreat: 0, maxThreat: 99, weight: 10 },
       {
-        name: 'skip', line: 'A dumpster sits mid-lane.',
+        // the mid-lane props are LOW on purpose — the ball must never
+        // vanish behind one (`render/set/props.ts`, the hazards section,
+        // and the `hazard-sight` shots case)
+        name: 'leavings', line: 'Dropped luggage sits mid-lane.',
         minThreat: 2.2, maxThreat: 99, weight: 3, jitter: 0.5,
-        blocks: [{ x: 4.5, y: 12, r: 0.85, prop: 'dumpster' }],
+        blocks: [{ x: 4.5, y: 12, r: 0.8, prop: 'cases' }],
       },
       {
         // the car is one prop and three circles: the drawn wreck is 4.5
@@ -1871,11 +1875,11 @@ export const CONFIG = {
         ],
       },
       {
-        name: 'strays', line: 'Dumped bins narrow the lane.',
+        name: 'strays', line: 'What they dropped narrows the lane.',
         minThreat: 3.8, maxThreat: 99, weight: 3, jitter: 0.4,
         blocks: [
-          { x: 2.1, y: 13.6, r: 0.8, prop: 'dumpster' },
-          { x: 6.9, y: 9.8, r: 0.8, prop: 'dumpster' },
+          { x: 2.1, y: 13.6, r: 0.8, prop: 'cases' },
+          { x: 6.9, y: 9.8, r: 0.75, prop: 'bikewreck' },
         ],
       },
       {

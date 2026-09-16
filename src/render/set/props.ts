@@ -323,6 +323,42 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.3, 0.06, 0.3], [0, 0.96, 0], 0x22282a),
     ],
   },
+  // ── the board's own hazards ────────────────────────────────────────────
+  // What stands MID-LANE stays LOW — measured, not reasoned: the ball rides
+  // `chromeLift` and a 1.42 dumpster hid it completely in the band just
+  // up-lane of its circle (`__zb.sample` read 0.11 at the closest reachable
+  // point, 2026-09-16). The car passes only because its circles stand proud
+  // of its nose; anything new here keeps its top under ~0.7 and the
+  // `hazard-sight` shots case holds the whole table to it.
+
+  // what an evacuation drops: a heap of abandoned luggage, one case in the
+  // street's blue so the pile reads as belongings and not rubble
+  cases: {
+    paints: [0x6a5a4a, 0x565d52, 0x745c50],
+    boxes: [
+      box([0.94, 0.36, 0.62], [-0.25, 0.18, 0.12], 'paint'),
+      box([0.72, 0.3, 0.52], [0.38, 0.15, -0.2], 0x3d4350),
+      box([0.62, 0.26, 0.46], [0.02, 0.5, 0.02], 0x59493c),
+      box([0.5, 0.24, 0.4], [-0.2, 0.12, -0.5], TARP),
+      box([0.44, 0.2, 0.34], [0.55, 0.1, 0.35], 0x424a44),
+      // a strap over the top case
+      box([0.64, 0.02, 0.08], [0.02, 0.64, 0.02], 0x2a2b2f),
+    ],
+  },
+  // a motorbike down where its rider left it: frame low along the road,
+  // both wheels flat, one chrome glint off the tank
+  bikewreck: {
+    boxes: [
+      box([1.35, 0.16, 0.3], [0, 0.2, 0], IRON),
+      box([0.5, 0.1, 0.44], [-0.35, 0.06, 0.05], RUBBER),
+      box([0.5, 0.1, 0.44], [0.55, 0.06, -0.05], RUBBER),
+      box([0.34, 0.14, 0.26], [0.05, 0.33, 0], 0x7a381f),
+      box([0.1, 0.06, 0.42], [0.5, 0.3, 0.06], CHALK),
+      // the spill from its tank, flat on the road
+      box([0.5, 0.004, 0.34], [-0.3, 0.002, 0.2], 0x14161a),
+    ],
+  },
+
   dumpster: {
     paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
     boxes: [

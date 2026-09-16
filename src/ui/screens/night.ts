@@ -304,10 +304,13 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   if (!other) return null;
   const def = CONFIG.night.types[other.type];
   const pay = PAYS[def.pays];
+  // the other road's hazard rides its subtitle: a fork against a broken
+  // cordon is exactly the comparison this row exists for
+  const hz = boardFor(run.seed, other).hazardLine;
   return group(row({
     kind: 'navigation',
     title: def.label,
-    subtitle: hordeLine(other, run.seed),
+    subtitle: hz ? `${hordeLine(other, run.seed)} · ${hz}` : hordeLine(other, run.seed),
     chip: pay ? chip(pay.text, pay.tone) : undefined,
     onTap: () => { shell.pop(); shell.push(() => nodePreview(run, other, a, shell)); },
   }));

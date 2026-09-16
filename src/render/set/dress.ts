@@ -697,13 +697,30 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   // takes lamp light like everything else on the street. A block that
   // names no prop is a long prop's extra circle and draws nothing.
   out.hazardFrom = out.n;
+  const hazardDecals: [number, number, number, number, number, number][] = [];
   if (hazard) {
     for (const hb of hazard.blocks ?? []) {
       if (!hb.prop) continue;
       const def = PROPS[hb.prop];
-      // what fled noses at the player (`flee`); anything else lands askew
+      // what fled noses at the player (`flee`); anything else lands askew —
+      // and a car that DIED mid-lane is burnt out, never showroom paint
       const yaw = def.flee ? (r.next() - 0.5) * 0.5 : (r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.7;
-      put(scene, out, r, hb.prop, hb.x, hb.y, yaw);
+      put(scene, out, r, hb.prop, hb.x, hb.y, yaw, def.flee ? 0x38362f : -1);
+      // …and the mark of how it got there: skids up-lane of a thing that
+      // fled (it braked hard to stop here), a grime stain under a heap.
+      // COLLECTED, not pushed: the shadow pass below resets `dn` to
+      // reserve its slots, and a decal pushed before it is silently
+      // overwritten — the scene's own stains go after it for the same
+      // reason. Flat, so the lane rule never sees them.
+      if (def.flee) {
+        for (const side of [-0.42, 0.42]) {
+          // the tracks' own convention: long axis in sx, angle π/2 to run
+          // down the lane, skewed by the wreck's yaw
+          hazardDecals.push([hb.x + side + (r.next() - 0.5) * 0.1, hb.y + 2.6, 1.4, 0.13, Math.PI / 2 + yaw, 0.4]);
+        }
+      } else {
+        hazardDecals.push([hb.x, hb.y, 1.5, 1.2, r.next() * Math.PI, 0.3]);
+      }
     }
     for (const bar of hazard.bars ?? []) {
       // jerseys laid ACROSS the lane from the closed end, the cordon's own
@@ -755,6 +772,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
     out.lampDh[i] = lamp.dh;
   }
   stains(scene, out, r);
+  for (const [dx2, dy2, sx2, sz2, a2, al2] of hazardDecals) pushDecal(out, dx2, dy2, 0.004, sx2, sz2, a2, al2);
   out.fxSeed = (r.next() * 4294967296) >>> 0;
   // at full lamps, so a dressing is whole on its own; the scenery re-throws
   // it for the hour the board actually opens at

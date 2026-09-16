@@ -112,6 +112,53 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
 const GROUNDED = (page) => corpseFloor(page, 0.02, 0.55);
 
 /**
+ * THE SIGHT TEST, measured like the ball test: the ball must never vanish
+ * behind a hazard. Empties the horde, parks the ball at the closest
+ * reachable point on every side of every block and up-lane of every bar,
+ * and reads its brightest pixel — a 1.42-tall dumpster failed this at 0.11
+ * (2026-09-16), which is why the mid-lane props are low. Runs AFTER the
+ * screenshot, so the stills stay honest.
+ */
+const SIGHT = (page) => page.evaluate(() => {
+  const bad = [];
+  const sim = __zb.sim;
+  for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+  const b = sim.balls[0];
+  b.alive = true;
+  b.attached = false;
+  sim.phase = 'playing';
+  const r = __zb.CONFIG.ball.r;
+  const spots = [];
+  for (let k = 0; k < sim.hzBlockN; k++) {
+    const h = sim.hzBlocks[k];
+    const d = h.r + r + 0.06;
+    spots.push([h.x, h.y + d], [h.x, h.y - d], [h.x - d, h.y], [h.x + d, h.y]);
+  }
+  for (let k = 0; k < sim.hzBarN; k++) {
+    const bar = sim.hzBars[k];
+    const mx = Math.max(0.4, Math.min(sim.W - 0.4, (bar.x0 + bar.x1) / 2));
+    spots.push([mx, bar.y1 + r + 0.06]);
+  }
+  // a spot INSIDE a neighbouring circle is not a place the ball can be —
+  // the down-lane spot of a car's nose circle sits under its own roof
+  const reachable = (x, y) => {
+    for (let k = 0; k < sim.hzBlockN; k++) {
+      const h = sim.hzBlocks[k];
+      if (Math.hypot(x - h.x, y - h.y) < h.r + r - 0.01) return false;
+    }
+    return true;
+  };
+  for (const [x, y] of spots) {
+    if (x < r + 0.05 || x > sim.W - r - 0.05 || y > sim.H - r || y < 3) continue;
+    if (!reachable(x, y)) continue;
+    for (let j = 0; j < 12; j++) { b.x = b.px = x; b.y = b.py = y; b.vx = 0; b.vy = 0.01; __zb.step(1); }
+    const v = __zb.sample(b.x - r, b.y - r, b.x + r, b.y + r, 0, 2 * r);
+    if (v < 0.5) bad.push(`ball dim (${v.toFixed(2)}) behind a hazard at (${x.toFixed(2)}, ${y.toFixed(2)})`);
+  }
+  return bad;
+});
+
+/**
  * THE BALL TEST, measured. The ball is what you track, so it must be the
  * brightest thing on the road; a paddle that out-shouts it pulls the eye to
  * the slow object. The harness reads the brightest pixel inside each one's
@@ -249,8 +296,9 @@ const CASES = [
   // the wreck the horde streams around, the bar with its open end, and the
   // broken cordon the ball dies through — which must read as DOWN, or the
   // first loss through it is the game cheating
-  { name: 'hazard-wreck', q: 'seed=7&cal=1&play=1&layout=wreck', run: (p) => p.evaluate((n) => __zb.step(n), s(22)) },
-  { name: 'hazard-bar', q: 'seed=7&cal=1&play=1&layout=checkline', run: (p) => p.evaluate((n) => __zb.step(n), s(22)) },
+  { name: 'hazard-wreck', q: 'seed=7&cal=1&play=1&layout=wreck', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
+  { name: 'hazard-leavings', q: 'seed=7&cal=1&play=1&layout=strays', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
+  { name: 'hazard-bar', q: 'seed=7&cal=1&play=1&layout=checkline', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
   { name: 'hazard-gap', q: 'seed=7&cal=0&play=1&layout=brokenWest', run: (p) => p.evaluate((n) => __zb.step(n), s(14)) },
   { name: 'brutes', q: 'seed=3&cal=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
