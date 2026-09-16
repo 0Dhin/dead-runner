@@ -21,7 +21,11 @@
 
 /* ── how a screen arrives ──────────────────────────────────────────────
  * A sheet rises, a pushed page slides in from the right, a replaced page
- * fades. Transform and opacity only, and none of it under Reduce Motion. */
+ * fades — and a tab replaced by a tab does none of them, so it carries no
+ * class at all (`enterOf` in shell.ts says why). Note that `--fade` is the
+ * one that animates the whole LAYER rather than the panel: it is the
+ * arrival of a screen over the board, scrim and all.
+ * Transform and opacity only, and none of it under Reduce Motion. */
 @keyframes sh-fade { from { opacity: 0; } }
 @keyframes sh-rise { from { translate: 0 100%; } }
 @keyframes sh-push { from { translate: 28px 0; opacity: 0; } }

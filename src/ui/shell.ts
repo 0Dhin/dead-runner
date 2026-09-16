@@ -100,12 +100,39 @@ function cutWindow(layer: HTMLElement, ground: HTMLElement, body: HTMLElement, w
   };
 }
 
+/** how a screen arrives, or null for a swap with no animation at all */
+type Enter = 'fade' | 'push' | 'rise' | null;
+
+/**
+ * HOW IT ARRIVES. A sheet rises; a page pushed over another slides in from
+ * the right; a page that replaces the whole stack fades. Apple's feel is
+ * mostly motion, and these are all the shell has.
+ *
+ * A TAB REPLACED BY A TAB arrives with none of them. The fade is on the whole
+ * LAYER, and the layer carries the ground the scrim is painted on — so fading
+ * a tab in fades its scrim in with it, and the board behind comes up to full
+ * brightness for the length of the animation and then goes back down. That is
+ * a flash of the street on every tap of the tab bar, and on every redraw after
+ * a contract is claimed. It is NOT a gap: `replace` unmounts and mounts in one
+ * synchronous block, so nothing paints between the two. A native tab bar does
+ * not animate between tabs either — a tab is a place you are already in
+ * (2026-09-15).
+ */
+function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
+  if (screen.chrome?.sheet) return 'rise';
+  if (over) return 'push';
+  // both sides declare the tab bar: this is a move ALONG it, not a screen
+  // arriving over the board
+  if (prev?.chrome?.tabs && screen.chrome?.tabs) return null;
+  return 'fade';
+}
+
 export function createShell(host: HTMLElement = document.body): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
   const stack: { screen: Screen; layer: HTMLElement; dispose?: () => void }[] = [];
 
-  function draw(screen: Screen, over: boolean): { layer: HTMLElement; dispose?: () => void } {
+  function draw(screen: Screen, over: boolean, prev: Screen | null): { layer: HTMLElement; dispose?: () => void } {
     const c = screen.chrome ?? {};
     const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
@@ -123,11 +150,8 @@ export function createShell(host: HTMLElement = document.body): Shell {
       class: `sh-ground${screen.window ? ' sh-ground--window' : ''}`,
       style: screen.window ? '' : c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
-    // HOW IT ARRIVES. A sheet rises; a page pushed over another slides in
-    // from the right; a page that replaces the whole stack fades. Apple's
-    // feel is mostly motion, and the three are all the shell has.
-    const enter = c.sheet ? 'sh-layer--rise' : over ? 'sh-layer--push' : 'sh-layer--fade';
-    const layer = el('div', { class: `sh-layer ${enter}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
+    const enter = enterOf(screen, prev, over);
+    const layer = el('div', { class: `sh-layer${enter ? ` sh-layer--${enter}` : ''}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
     // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
     // page panel covers the scrim entirely, so a handler on it never fires.
     // A control handles its own tap; everything else is the ground.
@@ -172,9 +196,9 @@ export function createShell(host: HTMLElement = document.body): Shell {
     });
   }
 
-  function mount(make: ScreenFactory): void {
+  function mount(make: ScreenFactory, prev: Screen | null = null): void {
     const screen = make();
-    const { layer, dispose } = draw(screen, stack.length > 0);
+    const { layer, dispose } = draw(screen, stack.length > 0, prev);
     root.append(layer);
     stack.push({ screen, layer, dispose });
     announce();
@@ -191,7 +215,12 @@ export function createShell(host: HTMLElement = document.body): Shell {
 
   return {
     push: mount,
-    replace(make) { if (stack.length) unmount(); mount(make); },
+    replace(make) {
+      // what is going holds the answer to how what comes next arrives
+      const prev = stack.length ? stack[stack.length - 1].screen : null;
+      if (prev) unmount();
+      mount(make, prev);
+    },
     pop: unmount,
     clear() { while (stack.length) unmount(); announce(); },
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),

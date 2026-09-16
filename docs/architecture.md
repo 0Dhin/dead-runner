@@ -849,6 +849,18 @@ rises, a page pushed over another slides in from the right, a page that
 replaces the stack fades. Transform and opacity only, off under Reduce
 Motion. There are no exit animations.
 
+**A TAB REPLACED BY A TAB arrives with none of them** (`enterOf`). The fade
+is the one animation that runs on the whole LAYER rather than on the panel,
+and the layer carries the ground the scrim is painted on — so fading a tab
+in fades its 0.82 scrim in with it, and the board behind comes up to full
+brightness for 180 ms and goes back down. Every tap of the tab bar flashed
+the street, as did every redraw after a contract was claimed. It was never a
+gap: `replace` unmounts and mounts in one synchronous block, so nothing
+paints between the two, and the fix is to ask for no animation rather than
+to close anything. A native tab bar does not animate between tabs either — a
+tab is a place you are already in, not a screen arriving over the game
+(2026-09-15).
+
 **The board's chrome hides under a screen.** The paddle, balls, hit rings,
 drops (`View.chrome`) and the breach line with its lamp (`Stage.chrome`) are
 the game's UI in world space; `main.ts` turns them off whenever anything but

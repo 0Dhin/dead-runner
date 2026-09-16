@@ -350,6 +350,10 @@ is a rule now.
   state and nothing moved: a sheet rises, a pushed page slides in, a replaced
   page fades, and a button row lifts a step under the thumb — all transform
   and opacity, none of it under Reduce Motion.
+- **A tab does not arrive.** Moving along the tab bar is a swap with no
+  animation: the fade runs on the whole layer, scrim included, so fading one
+  tab in flashed the street behind it on every tap. You are already inside
+  the tab bar; nothing is arriving over the game.
 - **Copy is the player's.** "Rows", "the config", "tuned against", "the bug
   this replaced", "designed and not yet built", a lamp's hex colour and the
   lane's dimensions were all on screen. The frames' amber notes are for us;
