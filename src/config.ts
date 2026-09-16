@@ -50,7 +50,7 @@ export type SceneKind = 'street';
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
-  | 'cases' | 'bikewreck' | 'dumpsterdown'
+  | 'cases' | 'binspill' | 'dumpsterdown'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
@@ -1899,7 +1899,7 @@ export const CONFIG = {
         minThreat: 3.8, maxThreat: 99, weight: 3, jitter: 0.4,
         blocks: [
           { x: 2.1, y: 13.6, r: 0.8, prop: 'cases' },
-          { x: 6.9, y: 9.8, r: 0.75, prop: 'bikewreck' },
+          { x: 6.9, y: 9.8, r: 0.75, prop: 'binspill' },
         ],
       },
       {

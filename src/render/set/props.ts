@@ -359,27 +359,25 @@ export const PROPS: Record<PropKind, PropDef> = {
       { size: [0.64, 0.02, 0.08], at: [-0.08, 0.665, 0.02], color: 0x2a2b2f, yaw: -0.35 },
     ],
   },
-  // a motorbike down where its rider left it: the frame at a skid's angle,
-  // front wheel wrenched the other way, tank and seat reading over it,
-  // a chrome pipe catching what light there is, and the spill it bled
-  bikewreck: {
+  // bins knocked over in the rush, their load across the road — the tipped
+  // dumpster's small cousin. This slot was a fallen MOTORBIKE twice: parts
+  // at honest angles read as a box spill, wheels-as-octagons read as
+  // throwing stars — at half a unit on a night road a bike does not
+  // survive the box language, and a prop that needs explaining is a prop
+  // removed. Bins read because the street already taught them.
+  binspill: {
+    paints: [0x3d5147, 0x51473d, 0x474b52],
     boxes: [
-      // frame spine, angled the way it slid
-      { size: [1.25, 0.14, 0.22], at: [0, 0.18, 0], color: IRON, yaw: 0.18 },
-      // rear wheel flat under the frame; front wheel turned hard over
-      { size: [0.52, 0.09, 0.46], at: [-0.52, 0.05, -0.04], color: RUBBER, yaw: 0.18 },
-      { size: [0.52, 0.09, 0.46], at: [0.6, 0.05, 0.14], color: RUBBER, yaw: 0.85 },
-      // hub caps: one pale dot per wheel so they read as wheels from above
-      { size: [0.16, 0.1, 0.14], at: [-0.52, 0.06, -0.04], color: 0x54565c, yaw: 0.18 },
-      { size: [0.16, 0.1, 0.14], at: [0.6, 0.06, 0.14], color: 0x54565c, yaw: 0.85 },
-      // the tank in its one colour, the seat behind it
-      { size: [0.36, 0.16, 0.28], at: [0.08, 0.32, 0.02], color: 0x7a381f, yaw: 0.18 },
-      { size: [0.34, 0.1, 0.24], at: [-0.26, 0.28, -0.05], color: 0x1c1e24, yaw: 0.18 },
-      // handlebar across the front, and the chrome exhaust line
-      { size: [0.08, 0.05, 0.5], at: [0.48, 0.3, 0.1], color: CHALK, yaw: 0.85 },
-      { size: [0.9, 0.06, 0.08], at: [-0.15, 0.1, 0.2], color: 0x9a9da4, yaw: 0.18 },
-      // the spill from its tank, flat on the road
-      { size: [0.6, 0.004, 0.4], at: [-0.28, 0.002, 0.24], color: 0x14161a, yaw: 0.5 },
+      // two bins on their sides at a tumble's angles
+      { size: [0.52, 0.5, 0.72], at: [-0.3, 0.25, 0.05], color: 'paint', yaw: 0.35 },
+      { size: [0.5, 0.48, 0.7], at: [0.42, 0.24, -0.18], color: 'paint', yaw: -0.75 },
+      // their lids, fallen flat ahead of the mouths
+      { size: [0.5, 0.04, 0.5], at: [-0.42, 0.02, 0.62], color: 0x24272b, yaw: 0.5 },
+      { size: [0.48, 0.04, 0.48], at: [0.95, 0.02, -0.4], color: 0x24272b, yaw: -0.4 },
+      // the load, low: bags and a sheet of litter
+      { size: [0.42, 0.2, 0.36], at: [0.05, 0.1, 0.5], color: 0x23262b, yaw: 0.9 },
+      { size: [0.34, 0.16, 0.3], at: [0.72, 0.08, 0.3], color: 0x2b2e26, yaw: -0.3 },
+      box([0.8, 0.012, 0.6], [0.3, 0.006, 0.55], 0x1b1d20),
     ],
   },
   // THE DUMPSTER, BACK ON ITS SIDE (2026-09-16): upright it hid the ball —
