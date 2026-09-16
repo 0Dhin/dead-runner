@@ -124,9 +124,12 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   It ROLLS about the axis across its path, the stretch applied in world
   space (T·A·S·A⁻¹·R) so the roll never tumbles the ellipsoid, the
   orientation carried as a quaternion so a rebound reverses the roll rather
-  than snapping it. It throws THE SAME SHADOWS THE HORDE DOES: the key's
-  real one from an invisible proxy at the UNLIFTED position, and a lamp
-  sprite that goes out with the lamps. THE ENERGY GOES INTO THE WORLD: the
+  than snapping it. It throws THE KEY'S REAL SHADOW AND ONLY THAT, from an
+  invisible proxy at the UNLIFTED position — the horde's second shadow, the
+  lamps' sprite, was dropped from the ball (2026-09-16): it exists only
+  while the lamps are on, which is exactly when the glow is brightest, and
+  a ball that lights the road cannot also lay a dark smear inside its own
+  pool. THE ENERGY GOES INTO THE WORLD: the
   halo hugs the ball, and the glow is spent as a pool on the road and as
   `SceneLight.glows` — the balls' light, a colour per instance every cel
   material adds beside the lamps' float (`glowLight`) — both fading with
@@ -231,7 +234,15 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   `render.keyShadow` is one directional light over one fixed ortho box —
   affordable only because the camera never moves and the set is 9 × 20 of
   boxes, which is why it is §3's exception and eight lamps are not. The key
-  is not in `set/light.ts` at all: one light, one shadow system.
+  is not in `set/light.ts` at all: one light, one shadow system. **Its PCF
+  radius is load-bearing** (`keyShadow.radius`, 2026-09-16): at three's
+  default of 1 the 2.3 cm texels draw their own stair-stepped edges, and
+  every real shadow in the game reads as a second, low-quality one beside
+  the lamps' soft sprites. At night the map carries nearly the whole
+  picture — the shadow lab measured the sprites near-invisible away from a
+  lamp — so its edge quality IS the game's shadow quality. THE BALL is the
+  one thing that casts into the map but takes no lamp sprite (its own glow
+  would fill one; see `render/ball.ts`).
 - **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
   the lamps' PROXIMITY, which says nothing about whether any of them is lit,
   so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss

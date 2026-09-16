@@ -1941,6 +1941,15 @@ export const CONFIG = {
        *  detaches a shadow from the feet that cast it. */
       bias: -0.0004,
       normalBias: 0.05,
+      /** PCF blur, in shadow-map texels — the softness knob `stage.ts`'s
+       *  choice of PCFShadowMap was made FOR, and which then went unwired
+       *  for two days: at radius 1 (three's default) the 2.3 cm texels drew
+       *  their own edges, and every shadow in the game — the bearer's, a
+       *  lamp post's, a truck's — had visible stair-steps, which is what "a
+       *  second, low-quality shadow" turned out to mean (2026-09-16). Picked
+       *  by A/B on a frozen night frame: 3 still steps, 8 washes out the
+       *  contact at the feet, 5 reads as penumbra. */
+      radius: 5,
       /** HOW DARK A CAST SHADOW GETS, 0..1 (three's `shadow.intensity`).
        *  1 takes the key away completely, which leaves the hemisphere fill
        *  as the only light — and the fill IS a colour at every hour, so a

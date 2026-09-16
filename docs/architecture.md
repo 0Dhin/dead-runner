@@ -354,6 +354,16 @@ lamps is eight depth passes and that is plan §3's budget rule doing its job;
 there is still no point light for a street lamp, and the only point light in
 the scene is the breach's.
 
+**Its PCF radius is load-bearing** (`keyShadow.radius`, 2026-09-16). The
+box is 48 units over 2048 texels — 2.3 cm each — and at three's default
+radius of 1 those texels draw their own stair-stepped edges. Beside the
+lamps' soft sprites that read as a second, LOW-QUALITY shadow on the bearer
+and on every prop, and at night the map is nearly the whole picture: with
+the sprites alone on a 22:00 frame the street is almost bare (the shadow
+lab, `scratchpad`), because a sprite's darkness is the lamps' proximity and
+most of the street is dark between lamps. Radius 5, picked by A/B on a
+frozen frame — 3 still steps, 8 washes the contact out of the feet.
+
 **Why the key is the exception to §3.** A shadow map costs (casters × the
 light's own pass) and is usually unbounded on both. Here neither is: the
 camera is a FIXED orthographic one over a 9 × 20 arena, so one box covers
@@ -799,13 +809,17 @@ Stretch, squash and roll are presentation; `CONFIG.ball.r` is the hit shape
 for every row. A rebound is still detected as a CHANGE OF DIRECTION rather
 than from an event, which catches walls, the paddle and bodies alike.
 
-**It throws the same shadows the horde does.** The key's real shadow comes
-from an invisible twin (`colorWrite` and `depthWrite` off; the depth pass
-swaps in its own material) at the UNLIFTED position, because the drawn
+**It throws the key's real shadow, and only that (2026-09-16).** The shadow
+comes from an invisible twin (`colorWrite` and `depthWrite` off; the depth
+pass swaps in its own material) at the UNLIFTED position, because the drawn
 sphere rides `chromeLift` and a shadow cast from up there lands a unit off
-under a low key. The lamps' shadow is a round sprite through `shadowAt`,
-stretched away from the lamps, per unit of a `2r` caster, and it goes out
-with them. A held ball throws only the key's.
+under a low key. It briefly threw the horde's lamp sprite too, and that was
+a contradiction drawn on the road: the sprite exists only while the lamps
+are on, which is exactly when the ball's own glow is brightest, and a thing
+that lights the road cannot also lay a dark smear inside its own pool — its
+own light would fill a lamp's shadow. The shadow lab measured the sprite
+near-invisible everywhere but directly under a lamp, where `minLength`
+smeared it longer than the ball.
 
 **The energy goes into the world.** The halo hugs the ball (`halo` is a
 multiple of the radius) and the glow is spent where light lands: a pool on

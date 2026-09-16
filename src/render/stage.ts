@@ -132,6 +132,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     key.shadow.bias = KS.bias;
     key.shadow.normalBias = KS.normalBias;
     key.shadow.intensity = KS.intensity;
+    key.shadow.radius = KS.radius;
   }
   scene.add(key, key.target);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
