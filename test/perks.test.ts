@@ -33,7 +33,7 @@ describe('perks and the draft', () => {
   });
 
   it('nothing held is the bag the game was tuned at', () => {
-    expect(noPerks().mods()).toEqual({ paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1 });
+    expect(noPerks().mods()).toEqual({ paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1 });
   });
 
   it('each field combines by its own rule', () => {
@@ -52,6 +52,44 @@ describe('perks and the draft', () => {
     run.owed = 'perk';
     run.keep('primed');
     expect(run.mods().blast).toBe(1); // charges ADD
+
+    run.owed = 'perk';
+    run.keep('heft');    // knock ×1.35
+    run.owed = 'perk';
+    run.keep('juggernaut'); // knock ×2
+    expect(run.mods().knock).toBeCloseTo(2.7, 6); // shoves MULTIPLY
+  });
+
+  it('a knock perk multiplies the BALL ROW’s shove, not a constant', () => {
+    const run = noPerks();
+    run.owed = 'perk';
+    run.keep('heft');
+    const bare = new Sim(1, cal(0));
+    const sim = new Sim(1, cal(0), run.ledger());
+    expect(sim.ball.knock).toBeCloseTo(bare.ball.knock * 1.35, 6);
+  });
+
+  it('every row names a tier and a slot, and the tiers have weight', () => {
+    for (const [id, def] of Object.entries(CONFIG.perks)) {
+      expect(CONFIG.night.tierWeight[def.tier], `${id} has a weighted tier`).toBeGreaterThan(0);
+      expect(['shield', 'ball', 'night'], `${id} has a footprint`).toContain(def.slot);
+    }
+    // commons must carry the draft: rarity is a promise about odds, and a
+    // pool with fewer commons than prized rows breaks it
+    const byTier = (t: string): number => Object.values(CONFIG.perks).filter((d) => d.tier === t).length;
+    expect(byTier('common')).toBeGreaterThanOrEqual(byTier('scarce'));
+    expect(byTier('scarce')).toBeGreaterThanOrEqual(byTier('prized'));
+  });
+
+  it('the draft deals commons more often than prized, over many nights', () => {
+    // deterministic, not statistical hand-waving: a fixed span of seeds is a
+    // fixed set of drafts, and the tier weights say commons must lead
+    const seen: Record<string, number> = { common: 0, scarce: 0, prized: 0 };
+    for (let seed = 1; seed <= 200; seed++) {
+      for (const id of new Run({ seed }).draft()) seen[CONFIG.perks[id].tier]++;
+    }
+    expect(seen.common).toBeGreaterThan(seen.scarce);
+    expect(seen.scarce).toBeGreaterThan(seen.prized);
   });
 
   it('a once-paid perk pays once and is not in the bag', () => {

@@ -15,13 +15,13 @@
 // On both, the action is pinned to the FOOT. It sat under the content, which
 // put it at a different height on every screen of the night.
 
-import { CONFIG, type DropKind } from '../../config.ts';
+import { CONFIG, type DropKind, type PerkTier } from '../../config.ts';
 import { type Run, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, footnote, segmented } from '../kit/index.ts';
+import { button, chip, footnote, segmented, type Tone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, paddleArt } from './loadout.ts';
+import { ballArt, dropArt, paddleArt, perkGlyph } from './loadout.ts';
 import './draft.css';
 
 export interface DraftActions {
@@ -36,12 +36,28 @@ export interface FindActions extends DraftActions {
 
 // ── W7 ────────────────────────────────────────────────────────────────────
 
+/** a tier ON SCREEN is a chip and a tone, never a border or a bigger card
+ *  (`ui/kit/chip.ts`); a common carries no label at all, because "Common"
+ *  on two of three cards is noise. Scarce borrows the perk violet, prized
+ *  the gold — meanings already in force, no new colour. */
+const TIER_CHIP: Record<PerkTier, { text: string; tone: Tone } | null> = {
+  common: null,
+  scarce: { text: 'Scarce', tone: 'perk' },
+  prized: { text: 'Prized', tone: 'gold' },
+};
+
 export function takeOne(run: Run, a: DraftActions): Screen {
   const cards = run.draft().map((id) => {
     const def = CONFIG.perks[id];
+    const tier = TIER_CHIP[def.tier];
+    // the card leads with the perk's FOOTPRINT — the glyph every surface
+    // that names a perk leads with, so a card met here is recognisable on
+    // the collection's shelf and in the pause sheet
     return el('div', 'dr-card',
       el('div', 'dr-card__head',
+        perkGlyph(def.slot),
         el('h3', { class: 'dr-card__name t-headline', text: def.name }),
+        tier ? chip(tier.text, tier.tone) : null,
         button({ text: 'Take', style: 'tinted', small: true, onTap: () => { run.keep(id); a.onDone(); } }),
       ),
       el('p', { class: 'dr-card__line t-subhead', text: def.line }),
@@ -72,11 +88,9 @@ export function takeOne(run: Run, a: DraftActions): Screen {
 
 // ── W8 ────────────────────────────────────────────────────────────────────
 
-const DROPS: { kind: DropKind; name: string; line: string }[] = [
-  { kind: 'multi', name: 'Multi-ball', line: 'Splits every ball in play the moment you catch it.' },
-  { kind: 'pierce', name: 'Pierce', line: 'Eight seconds of a ball that does not stop at the first body.' },
-  { kind: 'blast', name: 'Blast', line: 'One charge. The next contact takes everything around it.' },
-];
+/** the drops' words and shapes live in `CONFIG.drops.kinds`, read here and
+ *  by the renderer alike, so the picker and the street can never disagree */
+const DROPS = Object.keys(CONFIG.drops.kinds) as DropKind[];
 
 export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
   // THE PERMANENT HALF. A find hands over a row the player does not own yet
@@ -94,18 +108,19 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
   // chevron on each was promising they opened something. The kit already had
   // the right component — three choices, one picked — so this is one fewer
   // variant rather than one more.
-  let pick = DROPS.findIndex((d) => d.kind === chosen);
-  const dot = el('span', 'dr-drop');
+  let pick = DROPS.indexOf(chosen);
+  // the drop drawn AS ITSELF — the silhouette the street will show, not a
+  // coloured dot, so the card teaches the shape before the board does
+  const art = el('span', 'dr-drop__art');
   const line = el('p', { class: 'dr-drop__line t-subhead' });
   const show = (): void => {
-    const d = DROPS[pick];
-    chosen = d.kind;
-    dot.style.setProperty('--drop', `var(--drop-${d.kind})`);
-    line.textContent = d.line;
+    chosen = DROPS[pick];
+    art.replaceChildren(dropArt(chosen));
+    line.textContent = CONFIG.drops.kinds[chosen].line;
   };
   show();
   const picker = segmented({
-    labels: DROPS.map((d) => d.name),
+    labels: DROPS.map((k) => CONFIG.drops.kinds[k].name),
     selected: pick,
     onPick: (i) => { pick = i; show(); },
   });
@@ -127,7 +142,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
         el('p', { class: 'dr__sub t-subhead', text: found ? `${found.def.line} It is yours for good.` : 'Banked. It outlives the night.' }),
         el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
         picker,
-        el('div', 'dr-drop__card', dot, line),
+        el('div', 'dr-drop__card', art, line),
       ),
       el('div', 'dr__foot', button({
         text: 'Take it into the night',

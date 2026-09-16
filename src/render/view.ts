@@ -6,7 +6,7 @@
 // puppets, each reading the sim on its own.
 
 import {
-  CircleGeometry, Color, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
+  CircleGeometry, Color, CylinderGeometry, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
   RingGeometry, Vector3,
 } from 'three';
 import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
@@ -108,12 +108,29 @@ export function createView(stage: Stage): View {
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // ── drops ─────────────────────────────────────────────────────────────
+  // A DROP IS A ROW (`CONFIG.drops.kinds`): the family says "pickup" with
+  // what every kind shares — the ground ring, the bob, the glow, one fall
+  // speed — and WHICH pickup is the row's silhouette and motion, because
+  // colour alone fails small, fogged and colourblind. One pooled mesh per
+  // form; the proportions here are structural (the way the bearer's GEAR
+  // is), the motion numbers are the row's.
   const N_DROPS = CONFIG.pools.drops;
-  const drops = pooled(
-    new OctahedronGeometry(CONFIG.drops.r, 0),
-    new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.3 }),
-    N_DROPS,
-  );
+  const dropMat = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.3 });
+  // the split as an object: three small orbs, drawn three instances per drop,
+  // ORBITING — the one form whose motion is its shape
+  const dropOrbs = pooled(new OctahedronGeometry(CONFIG.drops.r * 0.58, 0), dropMat, N_DROPS * 3);
+  /** how far off centre a cluster's orb rides */
+  const ORBIT = CONFIG.drops.r * 0.72;
+  // the through-shot as an object: a needle, stretched the way the shot goes
+  const lanceGeo = new OctahedronGeometry(CONFIG.drops.r, 0);
+  lanceGeo.scale(0.45, 2.05, 0.45);
+  const dropLances = pooled(lanceGeo, dropMat, N_DROPS);
+  // the blast as the CANISTER the bearer carries — same object, found then
+  // worn (`render/bearer.ts` CANISTER is 1:3; so is this)
+  const dropCans = pooled(new CylinderGeometry(CONFIG.drops.r * 0.38, CONFIG.drops.r * 0.38, CONFIG.drops.r * 2.2, 10), dropMat, N_DROPS);
+  const dropMesh: Record<'cluster' | 'lance' | 'canister', InstancedMesh> = {
+    cluster: dropOrbs, lance: dropLances, canister: dropCans,
+  };
   const dropShadowGeo = new CircleGeometry(CONFIG.drops.r, 12);
   dropShadowGeo.rotateX(-Math.PI / 2);
   const dropRings = pooled(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
@@ -201,31 +218,57 @@ export function createView(stage: Stage): View {
     blood.count = nb2;
     blood.instanceMatrix.needsUpdate = true;
 
+    // three motion signatures, one per row: the cluster's orbs orbit fast,
+    // the lance is needle-still, the canister beats like a heart — so a kind
+    // still reads at a glance when its colour cannot (fog, night, small)
+    const n: Record<'cluster' | 'lance' | 'canister', number> = { cluster: 0, lance: 0, canister: 0 };
     let nd = 0;
     for (const d of sim.drops) {
       if (!d.alive) continue;
+      const row = CONFIG.drops.kinds[d.kind];
       const x = wx(d.x);
       const z = wz(lerp(d.py, d.y, alpha));
-      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z).add(liftToCamera);
-      dummy.rotation.set(0, time * 2.4 + d.id, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      drops.setMatrixAt(nd, dummy.matrix);
-      drops.setColorAt(nd, dropColor[d.kind]);
+      const bob = 0.42 + Math.sin(time * 4 + d.id) * 0.06;
+      if (row.form === 'cluster') {
+        for (let k = 0; k < 3; k++) {
+          const a = time * row.spin + d.id + (k * Math.PI * 2) / 3;
+          dummy.position.set(x + Math.cos(a) * ORBIT, bob + Math.sin(a * 2) * 0.03, z + Math.sin(a) * ORBIT).add(liftToCamera);
+          dummy.rotation.set(0, a, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          dropOrbs.setMatrixAt(n.cluster, dummy.matrix);
+          dropOrbs.setColorAt(n.cluster, dropColor[d.kind]);
+          n.cluster++;
+        }
+      } else {
+        const mesh = dropMesh[row.form];
+        const pulse = row.pulse > 0 ? 1 + 0.12 * Math.sin(time * row.pulse * Math.PI * 2 + d.id) : 1;
+        dummy.position.set(x, bob, z).add(liftToCamera);
+        dummy.rotation.set(0, time * row.spin + d.id, 0);
+        dummy.scale.setScalar(pulse);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(n[row.form], dummy.matrix);
+        mesh.setColorAt(n[row.form], dropColor[d.kind]);
+        n[row.form]++;
+      }
       // the ring is the road's: restate x and z, or it rides the lift with the
       // drop and the mark slides off the spot the drop is actually on
       dummy.position.set(x, 0.008, z);
       dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
       dummy.updateMatrix();
       dropRings.setMatrixAt(nd, dummy.matrix);
       dropRings.setColorAt(nd, dropColor[d.kind]);
       nd++;
     }
-    drops.count = nd;
+    for (const form of ['cluster', 'lance', 'canister'] as const) {
+      const mesh = dropMesh[form];
+      mesh.count = n[form];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
     dropRings.count = nd;
-    drops.instanceMatrix.needsUpdate = true;
     dropRings.instanceMatrix.needsUpdate = true;
-    if (drops.instanceColor) drops.instanceColor.needsUpdate = true;
     if (dropRings.instanceColor) dropRings.instanceColor.needsUpdate = true;
   }
 
@@ -249,7 +292,7 @@ export function createView(stage: Stage): View {
       paddle.chrome(on);
       balls.chrome(on);
       rings.visible = on;
-      drops.visible = on;
+      dropOrbs.visible = dropLances.visible = dropCans.visible = on;
       dropRings.visible = on;
     },
     update, consume, reset,

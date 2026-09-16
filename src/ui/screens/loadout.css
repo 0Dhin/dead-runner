@@ -100,6 +100,67 @@
 .k-tile--locked .ld-ball { opacity: 0.35; box-shadow: none; }
 .k-tile--locked .ld-shield { opacity: 0.35; box-shadow: none; }
 
+/* a drop as itself: the silhouette it cuts in the street (`ld-drop--` is the
+ * row's `form`), in `--drop`, the same token the diorama paints it. The glow
+ * is the family; the shape is the kind. Nothing here names a colour. */
+.ld-drop {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  --drop: var(--drop-multi);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--drop) 55%, transparent));
+}
+/* the split as an object: three orbs */
+.ld-drop--cluster {
+  background:
+    radial-gradient(circle at 50% 24%, var(--drop) 0 4.4px, transparent 5px),
+    radial-gradient(circle at 25% 72%, var(--drop) 0 4.4px, transparent 5px),
+    radial-gradient(circle at 75% 72%, var(--drop) 0 4.4px, transparent 5px);
+}
+/* the through-shot: a needle */
+.ld-drop--lance::before {
+  content: '';
+  position: absolute;
+  inset: 0 34%;
+  background: var(--drop);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* the canister the bearer carries: a slim tin with a brighter cap */
+.ld-drop--canister::before {
+  content: '';
+  position: absolute;
+  inset: 8% 32%;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--drop) 55%, white) 0 18%, var(--drop) 18%);
+}
+
+/* a perk's FOOTPRINT — the surface you watch it work on. The colours are
+ * meanings already in force: the shield's teal, the ball's white, the perk
+ * violet for the night's ledger. A fixed box, the shape scaled inside it,
+ * so the glyph sits in a row and in a tile's art alike. */
+.ld-perk { display: block; flex: none; width: 16px; height: 16px; }
+.ld-perk--big { width: 44px; height: 44px; }
+.ld-perk--shield {
+  background: var(--state);
+  border-radius: 22% 22% 50% 50% / 26% 26% 58% 58%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--state) 40%, transparent);
+}
+.ld-perk--ball {
+  background: var(--label-primary);
+  border-radius: 50%;
+  scale: 0.86;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--label-primary) 35%, transparent);
+}
+.ld-perk--night {
+  background: var(--perk);
+  rotate: 45deg;
+  scale: 0.68;
+  border-radius: 12%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--perk) 45%, transparent);
+}
+
 /* A flex column SHRINKS its children by default, so a page taller than the
  * screen compresses into itself instead of scrolling — and compressed rows
  * sit on top of the button underneath them. `.sh-body` is the scroller;

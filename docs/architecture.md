@@ -27,7 +27,9 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
-  view.ts                the drops, the hit ring + shadow under each body; calls the two rigs
+  view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
+                         lance, canister — over one shared family ring), the hit ring + shadow
+                         under each body; calls the two rigs
   ball.ts                THE BALL RIG: one material for the set, the roll, both shadows, the
                          pool on the road and the light on bodies (`SceneLight.glows`), the
                          waiting ball drawn in the bearer's hand
@@ -1188,23 +1190,34 @@ find you already own are the two places scrap comes from mid-night.
 ## The draft, and how a perk reaches the board (plan §8 P5)
 
 A perk changes how a board plays, and the sim may not know one exists. The
-join is a bag of five floats.
+join is a bag of six floats.
 
 ```text
-CONFIG.perks   a row: a name, a line, and what it writes into RunMods
+CONFIG.perks   a row: a name, a line, a tier, a slot, and what it writes into RunMods
 Run.mods()     the perks held, added up — one COMBINE RULE PER FIELD
 Ledger.mods    handed to Sim.startBoard with the lives and the score
-Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance
+Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance, ball.knock
 ```
 
 The rules are per field rather than per perk, and that is the whole reason
-this stays a table: widths MULTIPLY, pips take the BEST, charges ADD. Five
-lines in `Run.mods()`, and P9 can pour twenty more rows in without touching
-code. A perk whose effect is not a number — one more life, a handful of scrap
-— is paid ONCE on taking it (`PerkDef.once`) rather than pretending to be a
-per-board value; `mods` and `once` are separate keys so a row can be both.
+this stays a table: widths, rates and shoves MULTIPLY, pips and windows take
+the BEST, charges ADD. Six lines in `Run.mods()`, and P9 can pour twenty more
+rows in without touching code — the way to those rows is small/large/paired
+versions of the floats that exist, and a new float only when a new dial is
+worth drawing (the VISIBLE-FOOTPRINT RULE in `CONFIG.perks`: every row must
+land on something the player watches). A perk whose effect is not a number —
+one more life, a handful of scrap — is paid ONCE on taking it
+(`PerkDef.once`) rather than pretending to be a per-board value; `mods` and
+`once` are separate keys so a row can be both.
 
-The sim's side is five fields it reads like any other tuning: it cannot tell a
+A row also names a TIER and a SLOT, and both stop at the meta: the tier is
+the draft's odds (`Run.draft` weights the walk by `night.tierWeight`,
+6:3:1, still seeded and stable per (run, node)) and the label the screens
+hang on the card; the slot is the footprint glyph every surface leads with.
+Rarity lives on perks only — a shield or a ball is a sidegrade by law, and
+a rarity frame on one would promise power the table does not hold.
+
+The sim's side is six fields it reads like any other tuning: it cannot tell a
 wider paddle from a lucky roll of the dice, and `test/perks.test.ts` asserts
 exactly that — a bare Sim and a perked one differ only in those numbers.
 

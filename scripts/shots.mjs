@@ -179,6 +179,8 @@ const CASES = [
     // the balls: their shelf (the first), and their sheet (the first
     // Navigation row of the loadout)
     { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
+    // the perks: the footprint glyphs and the tier notes are this shelf's job
+    { name: 'perks-shelf', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)'] },
     { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
     { name: 'balls-shelf', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
@@ -228,6 +230,20 @@ const CASES = [
       await p.waitForTimeout(1300); // the result screen lands after 0.9 s
     },
     check: GROUNDED,
+  },
+  {
+    // THE DROPS' SILHOUETTES, all three rows falling abreast — the cluster,
+    // the lance, the canister (`CONFIG.drops.kinds`). Which pickup a drop is
+    // has to survive the night palette in the street, not just the tokens on
+    // a screen, and only a picture can say so.
+    name: 'drops', q: 'seed=7&cal=0&play=1',
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      __zb.sim.dropAt('multi', 2.2, 9);
+      __zb.sim.dropAt('pierce', 4.5, 9);
+      __zb.sim.dropAt('blast', 6.8, 9);
+      __zb.step(30);
+    }, s(16)),
   },
   { name: 'brutes', q: 'seed=3&cal=2&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(48)), check: GROUNDED },
   {
