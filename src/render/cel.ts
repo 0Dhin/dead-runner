@@ -22,6 +22,12 @@
 // not a brighter albedo, because a lamp has to light the SHADE side of a body
 // that walks under it, and albedo can only scale what the key already gave.
 // The float is written every frame for the horde and once for the props.
+//
+// THE BALLS' LIGHT (2026-09-16) is the same idea with a colour: `glowLight`,
+// a vec3 per instance, added as emission the same way. A ball is a light
+// that moves through the street, and a body it passes has to brighten in
+// the ball's own colour or the ball is a sticker on the picture. Written
+// every frame for the horde and the bearer; zero on the props.
 
 import {
   type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat,
@@ -81,11 +87,11 @@ export function makeCelMaterial(): MeshToonMaterial {
     shader.uniforms.uRimColor = RIM_COLOR;
     shader.uniforms.uRimPower = RIM_POWER;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nvarying float vLampLight;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;');
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 glowLight;\nvarying float vLampLight;\nvarying vec3 vGlowLight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLampTint * vLampLight;')
+      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vGlowLight;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight + vGlowLight);')
       // the rim: on a box it is the sides — the faces the camera sees
       // edge-on — lit by the sky, and half-tinted by the thing's own colour
       // so a dark coat gets a dark-blue edge and not a white one
@@ -106,5 +112,14 @@ export function lampAttribute(geometry: BufferGeometry, count: number): Instance
   const a = new InstancedBufferAttribute(new Float32Array(count), 1);
   a.setUsage(DynamicDrawUsage);
   geometry.setAttribute('lampLight', a);
+  return a;
+}
+
+/** …and the balls' light, a colour per instance, on the same terms. Every
+ *  cel geometry gets one — zero on the things a ball never lights. */
+export function glowAttribute(geometry: BufferGeometry, count: number): InstancedBufferAttribute {
+  const a = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  a.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('glowLight', a);
   return a;
 }

@@ -165,7 +165,8 @@ What building it added to the model:
 | | What it is | Earned by |
 |---|---|---|
 | **Scrap** | the currency. Buys rows in the collection, never power | skipping a draft, duplicate finds, banking on a loss. *(Built 2026-09-15 — `Profile.scrap`, and `spend` never lets it go on credit.)* |
-| **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them. *(Built for paddles: The Net is a `find` row.)* |
+| **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them. *(Built: the Net and the Frost are `find` rows, one pool across both tables.)* |
+| **Balls** | `CONFIG.balls` — five rows, every one a SIDEGRADE like a paddle: a different skill tested (pace, control, momentum), never a stronger player | a scrap price (Ember 400, Bowling 600), a find on the road (Frost), or a feat off a counter the profile keeps (the Lantern, hidden until three dawns). The Standard is open from the start |
 | **Paddles** | `CONFIG.paddles` — five rows, every one a SIDEGRADE: a different skill tested, never a stronger player | a feat off a counter the profile keeps (The Barrier: 150 put down; The Blade: reach 03:00), a find on the road (The Net), or a scrap price (The Ram, 240 — a placeholder until the economy page lands). The Cordon is open from the start |
 | **Hour cards** | per place, per hour band — the collection's progress pips | playing a place in that band. *(Built: three bands (`CONFIG.night.bands`) as a bitmask per place, so W19's row of three is a lookup.)* |
 | **Places** | the five above | hours survived, never scrap. *(Built: `CONFIG.unlocks` is a row per place against `deepest` / `nests` / `dawns`; a place with no row is open from the start. P8 fills it as the places land.)* |

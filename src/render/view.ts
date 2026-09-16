@@ -1,20 +1,21 @@
 // The presentation: every moving thing the sim owns, drawn instanced. Reads
 // the sim, never writes it. Bodies are the prim puppets (puppet.ts — stage
-// two of the plan's representation ladder, §3); this file keeps the paddle,
-// balls, drops, and the honest hit ring + shadow under every body. The
-// paddle itself is `paddle.ts` — a rig the way the bodies are puppets.
+// two of the plan's representation ladder, §3); this file keeps the drops,
+// and the honest hit ring + shadow under every body. The paddle is
+// `paddle.ts` and the ball is `ball.ts` — rigs the way the bodies are
+// puppets, each reading the sim on its own.
 
 import {
-  AdditiveBlending, CircleGeometry, Color, IcosahedronGeometry, InstancedMesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion,
+  CircleGeometry, Color, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
   RingGeometry, Vector3,
 } from 'three';
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
+import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
-import { approach, lerp, smoothstep } from '../math.ts';
-import { glowQuad, glowTexture } from './glow.ts';
+import { lerp, smoothstep } from '../math.ts';
+import { glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
+import { createBallRig } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -59,6 +60,8 @@ export function createView(stage: Stage): View {
     pierce: new Color(R.colors.pierce),
     blast: new Color(R.colors.blast),
   };
+  /** a chilled body's ring takes the Frost's own hue */
+  const chillColor = new Color(CONFIG.balls.frost.glow);
 
   // this file packs live instances from the front and sets `count` per frame,
   // so unlike fx/puppet it starts every mesh empty
@@ -68,74 +71,16 @@ export function createView(stage: Stage): View {
     return m;
   };
 
-  // ── paddle: its own rig, and the HUD's in-rally half ──
+  // ── the paddle and the ball: their own rigs, and the HUD's in-rally half ──
   const paddle = createPaddleRig(stage);
+  const balls = createBallRig(stage);
 
-  // ── balls ─────────────────────────────────────────────────────────────
-  // A ball is a CORE (opaque, lit, faceted — its identity) inside a GLOW
-  // (additive, unlit — its energy), trailing the glow colour behind it. One
-  // pair of meshes per variant in CONFIG.balls, because variants may differ in
-  // facet count and so cannot share a geometry; an unused variant draws
-  // nothing, since its count stays 0.
-  const glowSprite = glowTexture();
-  // the camera never rotates, so "facing the camera" is one quaternion, taken
-  // once — the glow quads and the trail are billboards on it
-  const faceCamera = stage.camera.quaternion.clone();
-  // …and "toward the camera" is one vector for the same reason. THE BOARD'S
-  // CHROME RIDES IT off the road: the camera is orthographic, so a step along
-  // its view axis is pure depth and moves nothing on screen, which is what
-  // lets the ball draw over a corpse it is passing above without lying about
-  // where it is (`render.chromeLift` carries the measurements).
+  // "toward the camera" is one vector, because the camera never rotates. THE
+  // BOARD'S CHROME RIDES IT off the road: the camera is orthographic, so a
+  // step along its view axis is pure depth and moves nothing on screen, which
+  // is what lets a drop draw over a corpse it is falling past without lying
+  // about where it is (`render.chromeLift` carries the measurements).
   const liftToCamera = stage.camera.getWorldDirection(new Vector3()).negate().multiplyScalar(R.chromeLift);
-  const N_BALLS = CONFIG.ball.maxBalls;
-  const TRAIL = Math.max(...Object.values(CONFIG.balls).map((d) => d.trail));
-  const BALL_KINDS = Object.keys(CONFIG.balls) as BallKind[];
-  const ballMesh: Record<string, { core: InstancedMesh; glow: InstancedMesh }> = {};
-  for (const k of BALL_KINDS) {
-    const def = CONFIG.balls[k];
-    ballMesh[k] = {
-      core: pooled(
-        new IcosahedronGeometry(CONFIG.ball.r, def.facets),
-        new MeshStandardMaterial({ color: def.core, emissive: def.core, emissiveIntensity: 0.75, roughness: 0.35, flatShading: true }),
-        N_BALLS,
-      ),
-      glow: pooled(
-        glowQuad(),
-        new MeshBasicMaterial({
-          map: glowSprite, transparent: true, opacity: def.glowOpacity,
-          depthWrite: false, blending: AdditiveBlending,
-        }),
-        N_BALLS,
-      ),
-    };
-  }
-  const shadowGeo = new CircleGeometry(CONFIG.ball.r * 1.35, 18);
-  shadowGeo.rotateX(-Math.PI / 2);
-  const shadows = pooled(shadowGeo, shadowMaterial(null, null, 0.6), N_BALLS);
-  const trail = pooled(
-    glowQuad(),
-    new MeshBasicMaterial({ map: glowSprite, transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending }),
-    N_BALLS * TRAIL,
-  );
-  // per ball, carried between frames: its spin, and how much a contact is
-  // still squashing and flaring it
-  const spin = new Float32Array(N_BALLS);
-  const squash = new Float32Array(N_BALLS);
-  const flash = new Float32Array(N_BALLS);
-  const lastVx = new Float32Array(N_BALLS);
-  const lastVy = new Float32Array(N_BALLS);
-  const travel = new Vector3();
-  const axisX = new Vector3(1, 0, 0);
-  const qAim = new Quaternion();
-  const qSpin = new Quaternion();
-  const glowTint = new Color();
-  // per ball, a ring of recent world positions (x, z), sampled on a clock so
-  // trail length is a distance, not a frame count
-  const trailX = new Float32Array(N_BALLS * TRAIL);
-  const trailZ = new Float32Array(N_BALLS * TRAIL);
-  const trailHead = new Int32Array(N_BALLS);
-  const trailFill = new Int32Array(N_BALLS);
-  let trailClock = 0;
 
   // ── zombies: the honest hit ring, and the shadow each one throws ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
@@ -178,123 +123,17 @@ export function createView(stage: Stage): View {
     time += dt;
     const tick = sim.tick;
 
-    // ── balls ───────────────────────────────────────────────────────────
-    // Identity stays in the CORE; the ball's STATE tints only the GLOW, so an
-    // upgraded ball still reads as itself while it is empowered.
-    const FX = CONFIG.ballFx;
+    // ── the ball, and the paddle that shows its state ───────────────────
+    // Identity stays in the ball's CORE; its STATE tints only the GLOW, so
+    // an upgraded ball still reads as itself — and the paddle's rim takes
+    // the same colour, so the two readouts agree. The paddle goes first
+    // because a waiting ball is drawn in the bearer's hand; the balls' light
+    // (`SceneLight.glows`) therefore reaches the bearer a frame late, which
+    // nobody can see.
     const piercing = sim.piercing();
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
-    // …and the paddle's edge takes the same state, so the two readouts agree
     paddle.update(sim, alpha, dt, light, stateColor);
-    const sampleTrail = (trailClock += dt) >= FX.trailStep;
-    if (sampleTrail) trailClock = 0;
-    const counts: Record<string, number> = {};
-    for (const k of BALL_KINDS) counts[k] = 0;
-    let nb = 0;
-    let nt = 0;
-    for (const b of sim.balls) {
-      if (!b.alive) { trailFill[b.id] = 0; squash[b.id] = flash[b.id] = 0; continue; }
-      const def = CONFIG.balls[b.kind];
-      const x = wx(lerp(b.px, b.x, alpha));
-      const z = wz(lerp(b.py, b.y, alpha));
-      const speed = Math.hypot(b.vx, b.vy);
-
-      // A REBOUND IS A CHANGE OF DIRECTION, whoever caused it. Reading it off
-      // the velocity catches walls, the paddle and bodies alike, and needs no
-      // ball id on the events — which 'hit' and 'kill' do not carry, since
-      // their id is the zombie's.
-      if (!b.attached && speed > 0) {
-        const dot = (b.vx * lastVx[b.id] + b.vy * lastVy[b.id]) / Math.max(1e-6, speed * Math.hypot(lastVx[b.id], lastVy[b.id]));
-        // both components, because a dead-centre paddle catch leaves vx
-        // exactly 0 (sin(0)) and testing vx alone reads that as "no previous
-        // sample" — losing the squash on the very next rebound
-        const hadLast = lastVx[b.id] !== 0 || lastVy[b.id] !== 0;
-        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
-      }
-      lastVx[b.id] = b.vx;
-      lastVy[b.id] = b.vy;
-      squash[b.id] *= 1 - approach(FX.squashEase, dt);
-      flash[b.id] *= 1 - approach(FX.flashEase, dt);
-
-      // Along the direction of travel: longer the faster it goes, shorter the
-      // moment it lands a hit. Volume is preserved, so it thins as it
-      // stretches. The hit shape never changes — this is presentation.
-      const k = Math.min(1, speed / FX.stretchAt);
-      const long = Math.max(0.35, 1 + (FX.stretch - 1) * k - FX.squash * squash[b.id]);
-      const cross = 1 / Math.sqrt(long);
-      if (speed > 1e-4) travel.set(b.vx / speed, 0, -b.vy / speed);
-      else travel.set(1, 0, 0);
-      qAim.setFromUnitVectors(axisX, travel);
-      spin[b.id] = (spin[b.id] + def.spin * k * dt * Math.PI * 2) % (Math.PI * 2);
-      qSpin.setFromAxisAngle(travel, spin[b.id]);
-
-      dummy.position.set(x, CONFIG.ball.r, z).add(liftToCamera);
-      dummy.quaternion.copy(qSpin).multiply(qAim);
-      dummy.scale.set(long, cross, cross);
-      dummy.updateMatrix();
-      const slot = counts[b.kind]++;
-      const mesh = ballMesh[b.kind];
-      mesh.core.setMatrixAt(slot, dummy.matrix);
-
-      // the glow: the variant's colour, pulled toward whatever state the ball
-      // is in, and flared by a fresh contact
-      glowTint.set(def.glow);
-      if (stateColor !== null) glowTint.lerp(color.set(stateColor), 0.75);
-      glowTint.multiplyScalar(1 + FX.flash * flash[b.id]);
-      dummy.quaternion.copy(faceCamera);
-      dummy.scale.setScalar(CONFIG.ball.r * def.halo);
-      dummy.updateMatrix();
-      mesh.glow.setMatrixAt(slot, dummy.matrix);
-      mesh.glow.setColorAt(slot, glowTint);
-
-      // …and the shadow does not ride the lift: it is the road's, not the
-      // ball's, and it restates x and z rather than inheriting the lifted ones
-      dummy.position.set(x, 0.007, z);
-      dummy.quaternion.identity();
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      shadows.setMatrixAt(nb, dummy.matrix);
-      nb++;
-
-      if (!b.attached) {
-        if (sampleTrail) {
-          const h = trailHead[b.id] = (trailHead[b.id] + 1) % TRAIL;
-          trailX[b.id * TRAIL + h] = x;
-          trailZ[b.id * TRAIL + h] = z;
-          if (trailFill[b.id] < TRAIL) trailFill[b.id]++;
-        }
-        // taper in BOTH size and brightness — a trail that only shrinks reads
-        // as a string of beads, one that only fades reads as a smear
-        const fill = Math.min(trailFill[b.id], def.trail);
-        for (let j = 1; j < fill; j++) {
-          const u = 1 - j / def.trail;
-          const idx = b.id * TRAIL + ((trailHead[b.id] - j + TRAIL) % TRAIL);
-          dummy.position.set(trailX[idx], CONFIG.ball.r, trailZ[idx]).add(liftToCamera);
-          dummy.quaternion.copy(faceCamera);
-          // widest at the head, narrowing to a point — and never snapping to
-          // nothing, which is what made it read as three beads and a gap
-          dummy.scale.setScalar(CONFIG.ball.r * (0.4 + 1.1 * u));
-          dummy.updateMatrix();
-          trail.setMatrixAt(nt, dummy.matrix);
-          trail.setColorAt(nt, color.copy(glowTint).multiplyScalar(u * u));
-          nt++;
-        }
-      } else {
-        trailFill[b.id] = 0;
-      }
-    }
-    for (const k of BALL_KINDS) {
-      const m = ballMesh[k];
-      m.core.count = m.glow.count = counts[k];
-      m.core.instanceMatrix.needsUpdate = true;
-      m.glow.instanceMatrix.needsUpdate = true;
-      if (m.glow.instanceColor) m.glow.instanceColor.needsUpdate = true;
-    }
-    shadows.count = nb;
-    trail.count = nt;
-    shadows.instanceMatrix.needsUpdate = true;
-    trail.instanceMatrix.needsUpdate = true;
-    if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
+    balls.update(sim, alpha, dt, light, stateColor, paddle.held);
 
     // the horde: bodies are puppets; here only the floor marks. A body's ring
     // is its honest hit shape, and it goes red the moment that body commits to
@@ -312,6 +151,9 @@ export function createView(stage: Stage): View {
       rings.setMatrixAt(nh, dummy.matrix);
       color.copy(typeColor[z.type]);
       if (z.commitAt >= 0) color.lerp(red, 0.75 + 0.25 * Math.sin(time * 14));
+      // chilled by the Frost: the ring goes to ice, and stays there while
+      // the chill does — the one readout the chill has
+      if (z.chillUntil > tick) color.lerp(chillColor, 0.7);
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
       // Its LAMP shadow: anchored at the feet, stretched away from the
@@ -393,15 +235,7 @@ export function createView(stage: Stage): View {
   }
 
   function reset(): void {
-    trailFill.fill(0);
-    // …and every per-ball carry-over. A stale lastV reads as a direction
-    // change on the first frame of the next run, i.e. a rebound that never
-    // happened, complete with its squash and flare.
-    spin.fill(0);
-    squash.fill(0);
-    flash.fill(0);
-    lastVx.fill(0);
-    lastVy.fill(0);
+    balls.reset();
     paddle.reset();
     puppets.reset();
   }
@@ -413,9 +247,7 @@ export function createView(stage: Stage): View {
     },
     chrome(on) {
       paddle.chrome(on);
-      for (const k of BALL_KINDS) { ballMesh[k].core.visible = on; ballMesh[k].glow.visible = on; }
-      shadows.visible = on;
-      trail.visible = on;
+      balls.chrome(on);
       rings.visible = on;
       drops.visible = on;
       dropRings.visible = on;

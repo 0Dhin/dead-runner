@@ -212,7 +212,7 @@ describe('the Net holds the ball', () => {
     const b = sim.attachedBall()!;
     expect(b.hold).toBe(0);
     stepN(sim, 1, { move: 0, target: NaN, launch: true });
-    expect(speedOf(b)).toBeCloseTo(CONFIG.ball.speed, 6);
+    expect(speedOf(b)).toBeCloseTo(CONFIG.balls.standard.speed, 6);
   });
 
   it('the autopilot still reaches dawn on it — a held ball is served by the tap it already sends', () => {
@@ -340,9 +340,12 @@ describe('how a paddle is earned', () => {
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
     const run = new Run({ seed: 4242 });
-    expect(run.find([])).toBe('net');
+    // the pool is every `find` row across the tables: the Net, and the Frost
+    expect(['net', 'frost']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
-    expect(run.find(['net'])).toBeNull();
+    expect(run.find(['frost'])).toBe('net');
+    expect(run.find(['net'])).toBe('frost');
+    expect(run.find(['net', 'frost'])).toBeNull();
   });
 
   it('the run takes the paddle in and the ledger hands it to every board', () => {

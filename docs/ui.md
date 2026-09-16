@@ -130,12 +130,12 @@ Seventeen between-night and in-night screens, three start screens. Marked
 
 ### Inside a night
 
-All eight are **built** (P5, 2026-09-15); W4 waits on a second ball to pick.
+All eight are **built** (P5, 2026-09-15; W4 for the ball on 2026-09-16).
 
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The shield slot is live (2026-09-15; the code's paddle row, the player's *Shield*):** a Navigation row naming the row held, opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
-| W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the SHIELD (2026-09-15)** — `choosePaddle`, *Choose a shield*, five tiles two across in the kit's states, each drawn as the shield the rig draws (`.ld-shield`), the way in written under a locked one (the feat, the price, or *Found on the road*). The ball's own sheet waits on a second ball row: a picker with one thing in it is a screen that lies |
+| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The shield slot is live (2026-09-15; the code's paddle row, the player's *Shield*) and the ball slot with it (2026-09-16):** Navigation rows naming the row held, each opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
+| W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the SHIELD (2026-09-15) and for the BALL (2026-09-16)** — `choosePaddle` and `chooseBall`, five tiles two across in the kit's states, each drawn as the rig draws it (`.ld-shield`, `.ld-ball` from the row's own colours), the way in written under a locked one (the feat, the price, or *Found on the road*). The sheet's sixth tile, the *Unknown ball*, is the hidden Lantern: the kit's question mark with the feat and its progress under it until three dawns reveal it. Of the sheet's rows, Scatter was not taken and Ember's trade changed from a shorter glow to pace (`docs/brief.md`) |
 | W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Leave* on the left, the hour on the right), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
 | W6 | Node preview | **built** as a sheet over the map — grabber, the place and hour, the horde line, threat pips, what it pays, the road not taken, *Walk this road* and a plain *Back to the map*. The "capture" is the map, and the live board under it |
 | W7 | Take one | **built.** Three cards, each with a Small Tinted *Take* in its header; a Gray *Skip* banks scrap from the foot, and there is no Filled button anywhere on it |
@@ -151,8 +151,8 @@ Built in P7 (2026-09-15) except the two noted.
 | | Screen | Its state |
 |---|---|---|
 | W2 | Tonight | **built, reworked 2026-09-15.** Home as a Today page: scrap in the nav bar, one hero card that is a WINDOW onto the live board with the date in tracked caps and a Small Filled *Play* on it, the daily as one row, and *Next* — the contract nearest to paying |
-| W12 | Collection | **built** as a hub. The collector's number is HOUR CARDS rather than things owned, because it is the one that moves: "1 of 1" teaches nothing. Two shelves today (Balls, Perks) and rows to Places, The horde and Practice |
-| W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it. **Not built:** it is a page for a thing you own, and there is one ball to own (P9) |
+| W12 | Collection | **built** as a hub. The collector's number is HOUR CARDS rather than things owned, because it is the one that moves: "1 of 1" teaches nothing. Three shelves (Balls, Shields, Perks) — the first two the same tiles their W4 sheets show — and rows to Places, The horde and Practice |
+| W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it. **Not built:** the rows exist now (2026-09-16), and the page waits on the roster settling and on a record per ball to show |
 | W14 | The horde | **built.** The bestiary as one grouped list, off the collection; hidden variants are tertiary text with a hint, never a dashed box |
 | W15 | Contracts | **built.** Reminders-style, as ONE grouped list: a check circle, the task, the pay in the tint as *+60*, a progress line. Progress is derived off the profile's counters |
 | W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you. **Not built:** a rank needs a FIELD to rank against, and this game has no server. Your own daily score is on W2 |

@@ -26,7 +26,10 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
-  view.ts                instanced balls/trails/drops, the hit ring + shadow under each body
+  view.ts                the drops, the hit ring + shadow under each body; calls the two rigs
+  ball.ts                THE BALL RIG: one material for the set, the roll, both shadows, the
+                         pool on the road and the light on bodies (`SceneLight.glows`), the
+                         waiting ball drawn in the bearer's hand
   paddle.ts              THE SHIELD-BEARER RIG: a survivor braced behind the shield that IS the
                          sim's paddle box; the HUD's in-rally half (rim pips, back canisters, caps)
   bearer.ts              its pose generators (brace, rest, down, side-step, skid, catch, bash,
@@ -735,33 +738,97 @@ bound across bodies and frames. That was the shaking hands.
 
 ## The ball, and adding another one
 
-A ball is three parts, and the split is what lets variants exist without new
-code: a **core** (opaque, lit, faceted — its identity), a **glow** (additive,
-unlit, the soft sprite from `glow.ts` — its energy), and a **trail** of that
-same glow colour tapering in size and brightness behind it.
+`CONFIG.balls` is a row per ball, the same shape of table as `CONFIG.paddles`
+and on the same law (2026-09-16): **a row is a sidegrade.** The sim copies a
+row onto `Sim.ball` at `startBoard` — speed, cap, damage, knock, gain, drops,
+and the two verbs as a tick count (`chillTicks`, `chillPace`) and a flag
+(`plough`) — and never reads the row by name again. Every ball on a board is
+the same row: `serve` hands out `ballKind` and a split inherits its parent's
+kind, so the board has one set of numbers and not one per ball. `Run.ballKind`
+sits beside `paddleKind`, the ledger carries both, and the profile remembers
+both (`unlockedBalls`, `ballFor`, on the paddles' terms: a feat off a counter,
+a price, or a find — `Run.find` draws from one pool across both tables).
+Adding a ball is adding a row.
 
-`CONFIG.balls` is a row per variant, the same shape of table as
-`CONFIG.zombies` — which is already how this codebase describes a family whose
-numbers differ and whose code does not. A ball carries its `kind`; the sim
-reads `damage` from the row, the renderer reads everything else. A split
-inherits its parent's kind, and `Sim.ballKind` is what `serve` hands the
-player, which is the hook an upgrade sets. Adding a variant is adding a row.
-The paddles take the same shape (`CONFIG.paddles`, below): a row each, a
-`paddleKind` on the run beside `ballKind`, and `Sim.blockAtPaddle` being the
-one place a row's `contact` is spent.
+The verbs, and where each is spent: **chill** is written on the body at
+`zombieContact` (`Zombie.chillUntil`) and read in `moveZombies`, where it
+scales the forward goal — the walk, the press and the run at the line alike,
+so a chilled body that has committed still crosses slowly — and in `damage`,
+where it lengthens the stagger. **plough** is one condition in `moveBall`: a
+ball that put the body DOWN does not reflect; one that only hurt it still
+does, which is what keeps a heavy ball a ball and not a pierce that never
+ends. `knock` scales the shove through the same `damage()` dial. The
+autopilot reaches dawn on every row and every row is replay state
+(`test/balls.test.ts`).
 
-One rule holds the set together: **a variant differs by hue, facet count and
-how far its glow reaches — never by a different kind of effect.** The shape of
-the light is shared. A state the ball is in (pierce, blast) tints the GLOW and
-leaves the core alone, so an upgraded ball still reads as itself while it is
-empowered.
+### How it is drawn (`render/ball.ts`)
 
-Motion is presentation only and never touches a rebound (`CONFIG.ball.r` is
-the hit shape for every variant): the core stretches along its travel with
-speed and squashes on contact, volume preserved, and spins so the facets
-catch the light. A rebound is detected as a CHANGE OF DIRECTION rather than
-from an event, which catches walls, the paddle and bodies alike — `hit` and
-`kill` carry the zombie's id, not the ball's.
+The ball is a rig the way the paddle is, and the reason is what the old
+drawing looked like: a flat-shaded icosahedron with its own colour as
+emissive at three quarters, so the lit and shade sides came out the same
+value and Neutral tone mapping clipped the cream to white, under an additive
+halo three radii wide that blurred the silhouette into the road. No
+terminator, no highlight, no shadow that separated from the road. A bright
+round smear — "it looks 2D".
+
+**One material for the set.** A small `ShaderMaterial`, one instance per
+row so rows can differ in geometry: the row's core colour banded against the
+hour's key the way the cel world is (the direction `aimKey` puts the light
+at, so the terminator agrees with every shadow), with a shade floor
+(`ballFx.shade`) below which the shade side becomes the GLOW's hue rather
+than black — the ball is its own light, and the ball test has to pass at
+22:00; a fresnel rim in the glow colour, which is what reads as round; one
+hot specular dot toward the key; and a seam band in the glow colour about the
+roll's equator, because a smooth sphere spins invisibly. Rows differ by
+attributes (`core`, `glow`, `seam`, `facets`, `cut`, `light`), never by
+shader; the Frost is `cut`, flat-shaded off screen-space derivatives. The
+key's tint is normalised before it reaches the lit side, so the row's core is
+the brightness and the hour only warms or cools it. A STATE (pierce, blast)
+tints the glow — the shade side, the rim, the halo, the trail, the light —
+and never the core.
+
+**It rolls.** About the axis across its path, at the row's `spin`, with the
+orientation accumulated as a quaternion so a rebound reverses the roll
+rather than snapping the sphere. The stretch along the travel is applied in
+WORLD space — the instance matrix is `T · A·S·A⁻¹ · R`, the aim, the scale,
+the aim back, then the roll — so the roll never tumbles the ellipsoid.
+Stretch, squash and roll are presentation; `CONFIG.ball.r` is the hit shape
+for every row. A rebound is still detected as a CHANGE OF DIRECTION rather
+than from an event, which catches walls, the paddle and bodies alike.
+
+**It throws the same shadows the horde does.** The key's real shadow comes
+from an invisible twin (`colorWrite` and `depthWrite` off; the depth pass
+swaps in its own material) at the UNLIFTED position, because the drawn
+sphere rides `chromeLift` and a shadow cast from up there lands a unit off
+under a low key. The lamps' shadow is a round sprite through `shadowAt`,
+stretched away from the lamps, per unit of a `2r` caster, and it goes out
+with them. A held ball throws only the key's.
+
+**The energy goes into the world.** The halo hugs the ball (`halo` is a
+multiple of the radius) and the glow is spent where light lands: a pool on
+the road under the ball (additive, in the road, at `LAYER.pool`) and
+`SceneLight.glows` — the balls this frame as colours with a reach, asked the
+lamps' own question by `glowAt` for every body and the bearer, and added as
+emission through `glowLight`, a vec3 per instance beside the lamps' float
+(`cel.ts`). Both fade with the hour's `lamps`: light on a noon road is
+nothing and costs nothing. Props take none.
+
+**A waiting ball is held up in the bearer's hand.** The sim seats it a
+`NUDGE` beyond the box's front edge (below), and from this camera that spot
+is behind the shield AND behind the bearer's own chest, which is about a
+unit nearer the camera than the ball; the lift that wins over a corpse is
+nowhere near enough, so at rest the ball was a glow leaking round the
+bearer's back. Two other answers failed first — balancing it on the rim (the
+rim and the helmet project to the same screen height and the helmet is
+nearer) and leaning the shield back to 26° so its top cleared the ball
+(measured on the GPU: no change, because the panel was never the occluder).
+So the near hand comes off its handle and cups it beside the helmet
+(`render.paddle.shield.hold`, in the root frame, mirrored to the side a Net
+catch landed on), the rig exposes where (`PaddleRig.held`), the ball rig
+draws it there at true depth, and a serve blends the drawn ball from the hand
+onto the sim's own ball over `ballFx.serveBlend`, which reads as the throw;
+the lift ramps in over `liftIn` after that. The paddle rig therefore updates
+before the ball rig, and the bearer takes the balls' light a frame late.
 
 A uniformly transparent shell does not read as light; it reads as a
 translucent solid, because its edge is as bright as its middle. Hence the
@@ -812,7 +879,8 @@ is Lambert, not Standard: it is the one material under every light on
 every pixel. Everything that moves is an `InstancedMesh` with
 `DynamicDrawUsage`; dead slots are zero-scale matrices. 22–27 draw calls
 and 36–38k triangles with 24 bodies, 24 corpses and the dressed street on
-screen. One extra call per ball variant in play (its core and its glow).
+screen. One extra call per ball row in play (its sphere), plus the set's
+shared halo, trail, caster, shadow and pool meshes.
 Pixel ratio capped at 2.
 
 `shots.mjs` finds the body mesh by NAME (`bodies`), not by picking the

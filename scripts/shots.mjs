@@ -175,9 +175,13 @@ const CASES = [
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', 'text=The horde'] },
     { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
-    // the paddles: the collection's shelf, and W4's sheet off the loadout
+    // the paddles: the collection's shelf, and W4's sheet off the loadout;
+    // the balls: their shelf (the first), and their sheet (the first
+    // Navigation row of the loadout)
     { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
-    { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
+    { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
+    { name: 'balls-shelf', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
     q: 'seed=7',
@@ -235,6 +239,30 @@ const CASES = [
       await p.waitForTimeout(1300);
     },
   },
+  // ── the ball: waiting on the shield, close up, at the two hours the
+  //    design tests at. No autopilot, so nothing ever serves it: this is the
+  //    rest the shield leans back for (`render.paddle.shield.wait`) ──
+  ...[{ name: 'ball-rest-night', hour: 22 }, { name: 'ball-rest-noon', hour: 12 }].map((c) => ({
+    name: c.name, q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n, false), s(6));
+    },
+  })),
+  // ── every ball row in flight, close up, at both hours, under the ball
+  //    test. `?ball=` pins the row whether or not it is earned ──
+  ...['standard', 'ember', 'frost', 'bowling', 'lantern'].flatMap((kind) => [
+    { name: `ball-${kind}-night`, hour: 22 },
+    { name: `ball-${kind}-noon`, hour: 12 },
+  ].map((c) => ({
+    name: c.name, q: `seed=7&cal=0&play=1&ball=${kind}`, size: { width: 1440, height: 900, dpr: 2 },
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n), s(15));
+      await p.evaluate(IN_FLIGHT, 600);
+    },
+    check: BALL_TEST,
+  }))),
   {
     // the ball itself, big enough to judge: several of them, mid-flight, with
     // pierce up so the glow's state tint is visible against the core's own

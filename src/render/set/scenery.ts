@@ -25,7 +25,7 @@ import {
 import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { lampAttribute, makeCelMaterial, setCelShade, setLampTint, setRim } from '../cel.ts';
+import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setLampTint, setRim } from '../cel.ts';
 import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
@@ -33,7 +33,7 @@ import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
 import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, throwShadows } from './dress.ts';
-import { type SceneLight, bakeLampMap, casters, createCasters } from './light.ts';
+import { type SceneLight, bakeLampMap, casters, createCasters, createGlows } from './light.ts';
 import { GRAIN_MEAN, grainTexture } from './ground.ts';
 
 const W = CONFIG.arena.w;
@@ -129,7 +129,7 @@ export function createScenery(stage: Stage): Scenery {
   let time = 0;
 
   // ── the light the horde reads: the scenery's, kept current every frame ──
-  const live: SceneLight = { casters: createCasters(), sky: createSkyState(), steady: 1, flicker: 1 };
+  const live: SceneLight = { casters: createCasters(), sky: createSkyState(), steady: 1, flicker: 1, glows: createGlows() };
   const sky = live.sky;
   let hour = 0;
   /** the lamp level the props' shadows were last thrown for */
@@ -184,6 +184,7 @@ export function createScenery(stage: Stage): Scenery {
   // boxes are unlit and carry their light in their colour.
   const propGeo = new BoxGeometry(1, 1, 1);
   const propLamp = lampAttribute(propGeo, P.props);
+  glowAttribute(propGeo, P.props); // zero: a ball lights bodies, not the street's furniture
   const props = instanced(scene, propGeo, makeCelMaterial(), P.props);
   // Every box the dresser stands is a caster and a catcher. One InstancedMesh
   // is one extra draw in the depth pass however many props are in it, which is
@@ -264,6 +265,7 @@ export function createScenery(stage: Stage): Scenery {
   // ── litter: scraps the wind carries up the street ─────────────────────
   const litterGeo = new BoxGeometry(1, 1, 1);
   lampAttribute(litterGeo, P.litter); // zero: a scrap is too small to read as lit
+  glowAttribute(litterGeo, P.litter);
   const litter = instanced(scene, litterGeo, makeCelMaterial(), P.litter);
   // scraps blowing down the street catch the light but throw nothing: a
   // shadow off a sheet of paper is a texel of noise, and it is one more mesh

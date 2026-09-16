@@ -92,8 +92,18 @@ export class Sim {
 
   rng = new Prng(0);
 
-  /** What `serve` hands the player. One variant today; an upgrade sets this. */
+  /** What `serve` hands the player. The loadout sets it (`Ledger.ball`). */
   ballKind: BallKind = 'standard';
+  /** THE BALL'S ROW, copied once by `startBoard` the way the paddle's is:
+   *  from here on a rebound, a hit and a catch read seven numbers and never
+   *  look a row up (`CONFIG.balls`). Every ball on a board is the same row —
+   *  `serve` hands out `ballKind` and a split inherits its parent — so the
+   *  board has one set of numbers, not one per ball. */
+  readonly ball = {
+    speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap, damage: CONFIG.balls.standard.damage,
+    knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
+    chillTicks: 0, chillPace: 1, plough: false,
+  };
   /** …and which paddle row the board is played on. The row's numbers are
    *  copied onto `paddle` at the opening; nothing below ever reads the row
    *  by name again (`CONFIG.paddles`). */
@@ -161,7 +171,7 @@ export class Sim {
         x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
-        staggerUntil: 0, lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
+        staggerUntil: 0, chillUntil: 0, lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
@@ -197,6 +207,18 @@ export class Sim {
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
     if (ledger?.ball) this.ballKind = ledger.ball;
     if (ledger?.paddle) this.paddleKind = ledger.paddle;
+    // the ball's row, copied: seven numbers, and the two verbs as a tick
+    // count and a flag (`BallDef`)
+    const br = CONFIG.balls[this.ballKind];
+    const bl = this.ball;
+    bl.speed = br.speed;
+    bl.cap = br.cap;
+    bl.damage = br.damage;
+    bl.knock = br.knock;
+    bl.gain = br.gain;
+    bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
+    bl.chillPace = br.chill ? br.chill.pace : 1;
+    bl.plough = br.plough === true;
     // the row, copied: from here on the paddle is six numbers and a flag,
     // and a perk's width multiplies the row's rather than a constant
     const row = CONFIG.paddles[this.paddleKind];
@@ -216,7 +238,7 @@ export class Sim {
     a.staggerTicks = row.active ? Math.round(row.active.stagger * CONFIG.sim.hz) : 0;
     a.rechargeTicks = row.active ? Math.round(row.active.recharge * CONFIG.sim.hz) : 0;
     a.nextAt = -1;
-    this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1);
+    this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1) * br.drops;
     // per-encounter stream: the run seed picks the family, the encounter seed
     // keeps two encounters of one run from sharing a sequence
     this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
@@ -295,6 +317,7 @@ export class Sim {
         z.commitAt = -1;
         z.kx = z.ky = 0;
         z.staggerUntil = 0;
+        z.chillUntil = 0;
         z.lastHitBy = -1;
         z.lastHitTick = -1;
         z.contact = 0;
@@ -508,8 +531,8 @@ export class Sim {
         b.vy = b.holdSpeed * Math.cos(a);
       } else {
         const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
-        b.vx = CONFIG.ball.speed * Math.sin(a);
-        b.vy = CONFIG.ball.speed * Math.cos(a);
+        b.vx = this.ball.speed * Math.sin(a);
+        b.vy = this.ball.speed * Math.cos(a);
       }
       // Onto the paddle FIRST. `launch` runs from `step` before
       // `updateBalls`, so a ball that detaches here never gets this tick's
@@ -612,6 +635,10 @@ export class Sim {
       if (!z.alive) continue;
       const def = z.def;
       const stunned = this.tick < z.staggerUntil;
+      // CHILLED: the row's pace on everything it wants to do forward — the
+      // walk, the press and the run at the line alike, so a chilled body
+      // that has committed still crosses slowly rather than lunging
+      const chill = this.tick < z.chillUntil ? this.ball.chillPace : 1;
 
       if (!stunned && this.tick >= z.nextDecide) this.decide(z);
 
@@ -637,11 +664,11 @@ export class Sim {
       let goal = 0;
       if (!stunned) {
         if (z.commitAt >= 0) {
-          goal = this.tick >= z.commitAt + this.commitTicks ? B.commitSpeed : 0;
+          goal = this.tick >= z.commitAt + this.commitTicks ? B.commitSpeed * chill : 0;
         } else if (holding || z.paused) {
           goal = 0;
         } else {
-          goal = def.speed * z.pace * (z.pressing ? H.pressBoost : 1);
+          goal = def.speed * z.pace * (z.pressing ? H.pressBoost : 1) * chill;
         }
       }
       z.vy += (goal - z.vy) * easeV;
@@ -971,7 +998,12 @@ export class Sim {
         // ASK AGAIN rather than reuse `piercing` from the top of this pass:
         // an armed window opens on this very contact (`openPierce`), and it
         // has to pay for the body that opened it.
-        if (!this.piercing()) this.reflect(b, nx, ny);
+        //
+        // PLOUGH (`BallDef.plough`): a row that carries on through a body it
+        // put down. A kill is the one case — a body it merely hurt still
+        // returns it, which is what keeps a heavy ball a ball and not a
+        // pierce that never ends.
+        if (!this.piercing() && !(this.ball.plough && !z.alive)) this.reflect(b, nx, ny);
         // piercing: keep going; the body is now "start inside" for this ball
       }
     }
@@ -1068,8 +1100,9 @@ export class Sim {
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
     const a = u * p.maxAngle;
-    let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain;
-    if (speed > CONFIG.ball.cap) speed = CONFIG.ball.cap;
+    // the paddle's gain, at the ball row's pace, under the ball row's cap
+    let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain * this.ball.gain;
+    if (speed > this.ball.cap) speed = this.ball.cap;
     if (p.sticky) {
       // HELD, not returned: the ball sits where it was caught (kept clear of
       // the very end, where half of it would hang off) and waits for a tap.
@@ -1124,20 +1157,25 @@ export class Sim {
       }
       return;
     }
-    // the hit travels the way the ball was going: into the body
-    this.damage(z, CONFIG.balls[b.kind].damage, -nx, -ny);
+    // the hit travels the way the ball was going: into the body — with the
+    // row's damage and shove, and its chill if it has one
+    if (this.ball.chillTicks > 0) z.chillUntil = this.tick + this.ball.chillTicks;
+    this.damage(z, this.ball.damage, -nx, -ny, this.ball.knock);
   }
 
-  private damage(z: Zombie, amount: number, dx: number, dy: number): void {
+  /** `knock` scales the shove and the stagger both — a chilling row's longer
+   *  stagger and a heavy row's harder shove come through the one dial */
+  private damage(z: Zombie, amount: number, dx: number, dy: number, knock = 1): void {
     z.hp -= amount;
     if (z.hp <= 0) {
       this.kill(z, dx, dy);
       return;
     }
-    z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz);
+    const chilled = this.tick < z.chillUntil;
+    z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz * (chilled ? 1.5 : 1));
     const max = CONFIG.horde.knockMax;
-    z.kx = clamp(z.kx + dx * z.def.knock, -max, max);
-    z.ky = clamp(z.ky + dy * z.def.knock, -max, max);
+    z.kx = clamp(z.kx + dx * z.def.knock * knock, -max, max);
+    z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
     this.score += CONFIG.score.hit;
     this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
   }

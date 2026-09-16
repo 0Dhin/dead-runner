@@ -17,8 +17,8 @@ or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
 (`<` `>` six), and the HUD toast says where you are. `?node=0..6` does the
 same from a URL; `?cal=0..2` pins one of the three calibration boards at
 every node, which is what the shots harness photographs; `?paddle=blade`
-opens on a paddle row whether or not it is earned. `?hour=`, `?seed=`,
-`?auto`, `?play` as before.
+opens on a paddle row whether or not it is earned, and `?ball=frost` on a
+ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
 
 ## Invariants
 
@@ -94,9 +94,56 @@ opens on a paddle row whether or not it is earned. `?hour=`, `?seed=`,
   not reasoned: `npm run shots` reads the brightest pixel of the whole rig
   and of the ball off the drawing buffer at 22:00 and at noon (`__zb.sample`)
   and fails a row that out-shouts the thing you are meant to track.
+- **A BALL IS A ROW, AND EVERY ROW IS A SIDEGRADE** (`CONFIG.balls`,
+  2026-09-16), the paddles' law on the balls' table. The sim copies a row's
+  numbers onto `Sim.ball` at a board's opening (speed, cap, damage, knock,
+  gain, drops, the chill, the plough) and never reads the row by name
+  again; every ball on a board is the same row, because `serve` hands out
+  `ballKind` and a split inherits its parent. A row changes the SKILL being
+  tested — pace (Ember), control (Frost), momentum (Bowling) — never the
+  player's strength. The Standard is the ball the game shipped with, number
+  for number. A row's verbs are `chill` (a hit body walks at a fraction of
+  its pace for a while, with a longer stagger) and `plough` (it carries on
+  through a body it PUT DOWN, and is still returned by one it only hurt); a
+  third verb is a decision, not a row. It is earned like a paddle — a feat, a
+  price, or a find — and a `hidden` row is the shelf's question mark until
+  its feat is done. The Figma's Scatter was not taken (a split is the multi
+  drop's state; three balls is strength, not skill) and neither was Ember's
+  drawn trade of a shorter glow, because sight is the guardrail.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
-  effects never change a rebound. Its stretch, squash and spin are
-  presentation: `CONFIG.ball.r` is the hit shape for every variant.
+  effects never change a rebound. Its stretch, squash and roll are
+  presentation: `CONFIG.ball.r` is the hit shape for every row.
+- **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
+  is: one module draws the sphere, its halo and trail, its two shadows, the
+  pool it lights on the road and the light it lands on bodies, and reads the
+  sim. ONE MATERIAL FOR THE SET: the row's core banded against the hour's
+  key with a shade floor (the shade side is the GLOW's hue, never black —
+  the ball is its own light), a fresnel rim in the glow colour, one hot
+  specular dot, and a seam band so a rolling ball reads as rolling; rows
+  differ by attributes, never by shader (the Frost is `cut`, flat-shaded).
+  It ROLLS about the axis across its path, the stretch applied in world
+  space (T·A·S·A⁻¹·R) so the roll never tumbles the ellipsoid, the
+  orientation carried as a quaternion so a rebound reverses the roll rather
+  than snapping it. It throws THE SAME SHADOWS THE HORDE DOES: the key's
+  real one from an invisible proxy at the UNLIFTED position, and a lamp
+  sprite that goes out with the lamps. THE ENERGY GOES INTO THE WORLD: the
+  halo hugs the ball, and the glow is spent as a pool on the road and as
+  `SceneLight.glows` — the balls' light, a colour per instance every cel
+  material adds beside the lamps' float (`glowLight`) — both fading with
+  the hour's `lamps`. The old look was a flat-shaded emissive icosahedron
+  under a halo three radii wide: no terminator, no highlight, no shadow, a
+  bright round smear.
+- **A WAITING BALL IS HELD UP IN THE BEARER'S HAND** (`shield.hold`,
+  `PaddleRig.held`), beside the helmet, and drawn there; the serve blends
+  it from the hand onto the sim's own ball over `ballFx.serveBlend`, which
+  reads as the throw, and the lift ramps in after. Geometry, not mood: the
+  sim seats a waiting ball just beyond the box's front edge, and from this
+  camera that spot is behind the shield AND behind the bearer's own chest,
+  a unit nearer the camera than the ball — no lift short of a unit shows
+  it, so at rest the ball was a glow leaking round the bearer's back. Two
+  other answers failed: on the rim (the rim and the helmet project to the
+  same screen height, and the helmet is nearer) and leaning the shield back
+  to 26° (measured: no change, the panel was never the occluder).
 - **…and the PICTURE has to agree, so the chrome rides the VIEW AXIS.** The
   ball sits on the road and every settled corpse crests above it, so a ball
   passing over a corpse went through it and the depth buffer was right. The
@@ -108,12 +155,12 @@ opens on a paddle row whether or not it is earned. `?hour=`, `?seed=`,
   it is a flatter brute corpse, not a bigger number. Occlusion is decided at
   the same SCREEN POSITION, never the same z — reasoning it at the same z is
   how the first value came out half what it needed to be.
-- **A family of things is a table, not a code path.** `CONFIG.zombies` and
-  `CONFIG.balls` are rows both halves read; a new zombie or ball is a new row.
-  Paddle upgrades should follow the same shape when they arrive. Ball variants
-  differ by hue, facet count and glow reach — never by a different kind of
-  effect — and a STATE (pierce, blast) tints the glow, never the core, so an
-  upgraded ball still reads as itself.
+- **A family of things is a table, not a code path.** `CONFIG.zombies`,
+  `CONFIG.balls` and `CONFIG.paddles` are rows both halves read; a new
+  zombie, ball or paddle is a new row. A ball row brings its two colours,
+  how far its light reaches, whether it is cut or smooth and how strong its
+  seam is — never a different kind of effect — and a STATE (pierce, blast)
+  tints the glow, never the core, so an upgraded ball still reads as itself.
 - **No physics from render dt.** The loop accumulates and steps `sim.dt`;
   fx are presentation-only.
 - **Bodies are boxes, in two draw calls.** `render/body.ts` is the bone

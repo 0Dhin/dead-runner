@@ -64,11 +64,20 @@ Under `npm run dev` there are keys for *looking* at the game rather than
 playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to
 wind the clock an hour (`<` `>` for six), so any board can be seen in any
 light. They are compiled out of a build. `?node=1&hour=6.5` does the same
-from a URL.
+from a URL, and `?paddle=blade` or `?ball=frost` opens on a row whether or
+not it is earned.
 
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s, counted from the first body it hits), **orange** blast (the
 next zombie contact detonates).
+
+Balls: five, chosen in the loadout, every one a trade and none stronger. The
+**Standard**; **Ember**, which drops a brute in one but is fast and gets
+faster; **Frost**, which chills what it hits for two seconds and is slow
+itself; **Bowling**, heavy, which ploughs through what it puts down and never
+gets fast; and one revealed by reaching dawn three times. A ball is bought
+with scrap, found on the road, or earned by a feat — never a stronger player.
+The bearer holds the waiting ball up in one hand; a tap throws it.
 
 The red line at the bottom is the breach, and **your bearer stands in front
 of it**. The shield is solid: bodies walk into it, stop, and slide along it
@@ -187,7 +196,7 @@ src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
-src/render/       Three.js: stage (camera/lights/arena furniture), view (balls,
+src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig), view (drops,
                   drops, floor marks), paddle + bearer (the shield-bearer the
                   paddle is drawn as), body (the 27-box prim table), gait
                   (pose generators), puppet (posed bodies + corpses, two

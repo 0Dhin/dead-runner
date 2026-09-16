@@ -191,7 +191,13 @@ export class Run {
    * is owned; the app tells it, because the profile is the profile's.
    */
   find(owned: readonly string[]): string | null {
-    const pool = (Object.keys(CONFIG.paddles) as PaddleKind[]).filter((id) => CONFIG.paddles[id].find && !owned.includes(id));
+    // every `find` row across the tables a find can hand over — paddles and
+    // balls — that the player does not yet own, paddles first so the pool's
+    // order is stable when a table grows
+    const pool: string[] = [
+      ...(Object.keys(CONFIG.paddles) as PaddleKind[]).filter((id) => CONFIG.paddles[id].find),
+      ...(Object.keys(CONFIG.balls) as BallKind[]).filter((id) => CONFIG.balls[id].find),
+    ].filter((id) => !owned.includes(id));
     if (pool.length === 0) return null;
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
     return pool[Math.floor(r.next() * pool.length)];

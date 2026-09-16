@@ -514,7 +514,11 @@ And the rules that keep twenty screens from becoming twenty dialects:
       verb, a shove); the loadout's paddle slot, W4's
       sheet for it, a Paddles shelf, and W8's permanent item. With them the
       paddle's finish and the HUD moving onto it (the two Figma pages,
-      `docs/brief.md`).
+      `docs/brief.md`). **The balls landed second (2026-09-16):**
+      `CONFIG.balls`, five rows on the paddles' law, two verbs (a chill, a
+      plough), the ball slot and W4's sheet for it, the Balls shelf, a hidden
+      row, the find pool widened — and the ball rebuilt as a rig with one
+      material for the set (`render/ball.ts`, `docs/brief.md`).
 
 P1–P3 are the shell standing up with nothing new behind it. P4–P5 are the run
 becoming a night. P6–P9 are content, and they are the part that scales with

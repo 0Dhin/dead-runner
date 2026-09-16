@@ -4,10 +4,10 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { CONFIG, type EncounterDef, type PaddleKind, type SceneKind } from './config.ts';
+import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
+import { ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { load, save } from './app/save.ts';
 import { spend } from './meta/profile.ts';
@@ -24,7 +24,7 @@ import { createShell } from './ui/shell.ts';
 import { createRunScreens } from './ui/screens/run.ts';
 import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
-import { choosePaddle, loadout } from './ui/screens/loadout.ts';
+import { chooseBall, choosePaddle, loadout } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -52,6 +52,8 @@ const seedParam = params.get('seed');
 /** `?paddle=blade` opens every night on that row whether or not it is earned
  *  — the shots harness photographs each row this way. Dev and harness only. */
 const paddleParam = (params.get('paddle') ?? '') in CONFIG.paddles ? params.get('paddle') as PaddleKind : null;
+/** …and `?ball=ember`, the same way, for the ball rows */
+const ballParam = (params.get('ball') ?? '') in CONFIG.balls ? params.get('ball') as BallKind : null;
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
@@ -111,7 +113,7 @@ function freshSeed(): number {
 /** A run over tonight's route, through the places the profile has opened. A
  *  place unlocks by a feat, so a new player's nights are all street. */
 function newNight(seed: number): Run {
-  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile) });
+  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile) });
 }
 
 /**
@@ -253,9 +255,10 @@ function openLoadout(): void {
 function loadoutScreen(): ReturnType<typeof loadout> {
   return loadout(run, {
     // the board was opened under Tonight with the ledger as it stood then; a
-    // paddle chosen since has to reach it, and the board has not ticked
+    // paddle or a ball chosen since has to reach it, and the board has not
+    // ticked
     onStart() {
-      if (sim.paddleKind !== run.paddleKind) sim.startBoard(run.board(), run.ledger());
+      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind) sim.startBoard(run.board(), run.ledger());
       shell.clear();
     },
     onBack: () => shell.pop(),
@@ -274,6 +277,22 @@ function loadoutScreen(): ReturnType<typeof loadout> {
         profile = spend(profile, cost, kind);
         save(profile);
         shell.replace(() => choosePaddle(run, profile, this));
+      },
+      onClose: () => shell.pop(),
+    })),
+    // …and for the ball, the same sheet on the same terms
+    onChooseBall: () => shell.push(() => chooseBall(run, profile, {
+      onPick(kind) {
+        run.ballKind = kind;
+        profile = { ...profile, ball: kind };
+        save(profile);
+        shell.pop();
+        shell.replace(loadoutScreen);
+      },
+      onBuy(kind, cost) {
+        profile = spend(profile, cost, kind);
+        save(profile);
+        shell.replace(() => chooseBall(run, profile, this));
       },
       onClose: () => shell.pop(),
     })),
@@ -296,7 +315,7 @@ function startPractice(scene: SceneKind, band: number): void {
   // practice is not the daily and must not be the same board twice, so this
   // is the ONE place that still wants a seed off the clock
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile) });
+  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile) });
   begin();
 }
 
@@ -536,8 +555,9 @@ window.__zb = {
     return {
       phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
       encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
-      paddle: sim.paddleKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
+      paddle: sim.paddleKind, ball: sim.ballKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
       owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
+      ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
       node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
       survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,

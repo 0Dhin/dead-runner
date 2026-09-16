@@ -1,14 +1,15 @@
 // W12 The collection, and the four screens off it: W18 Places, W19 a place,
 // W14 The horde, and W20 Practice (docs/ui.md, plan §8 P7).
 //
-// The collection is a HUB more than a shop. What is in it today is one ball,
-// the perk pool as a reference, one place and three bodies — so the number at
-// the top is the one that actually grows with play: HOUR CARDS, a pip per
-// place per band. A collector's number that reads "1 of 1" teaches nothing.
+// The collection is a HUB more than a shop. What is in it is five balls and
+// five shields (each shelf the same tiles its W4 sheet shows, so the two can
+// never disagree), the perk pool as a reference, one place and three bodies
+// — and the number at the top is the one that actually grows with play:
+// HOUR CARDS, a pip per place per band. A collector's number that reads
+// "1 of 1" teaches nothing.
 //
-// W13, an item's own page, is not here. It is a product page for something
-// you own, and there is exactly one ball to own; it goes in when P9 gives the
-// collection rows worth a page each.
+// W13, an item's own page, is not here yet: a product page for something you
+// own, waiting on the roster settling.
 //
 // EVERY LINE HERE IS THE PLAYER'S. The footnotes used to say "rows", "the
 // config" and "the bug this replaced" — our notes, shipped. A player owns
@@ -19,7 +20,7 @@ import { bandsOf, cardsFor, spend, unlockedPlaces } from '../../meta/profile.ts'
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, tile } from '../kit/index.ts';
-import { paddleTiles } from './loadout.ts';
+import { ballTiles, paddleTiles } from './loadout.ts';
 import type { Screen } from '../shell.ts';
 import { bandList, betweenPage, type Between } from './between-shell.ts';
 import './between.css';
@@ -46,21 +47,14 @@ export function collection(c: Between): Screen {
 
   const shelves: { name: string; fill(): Node[] }[] = [
     {
+      // a ball is a SIDEGRADE like a shield: a different skill tested, never
+      // a stronger player. The hidden row is the shelf's question mark until
+      // its feat is done (`ballTiles`)
       name: 'Balls',
-      fill: () => [
-        ...Object.entries(CONFIG.balls).map(([id, def]) => tile({
-          name: id === 'standard' ? 'Standard' : id,
-          line: `${def.facets > 1 ? 'Faceted' : 'Smooth'} · ${def.damage} damage`,
-          state: id === c.run.ballKind ? 'equipped' : 'owned',
-          note: id === c.run.ballKind ? 'In your loadout' : 'Owned',
-          noteTone: id === c.run.ballKind ? 'state' : undefined,
-          colour: `#${def.core.toString(16).padStart(6, '0')}`,
-        })),
-        // the shelf is not full, and the kit's Hidden tile is how a shelf
-        // says so: one ball beside an empty slot read as a grid that had
-        // failed to load. Named nothing, because it is nothing yet (P9).
-        tile({ name: 'Unknown', line: 'Out there in the night.', state: 'hidden' }),
-      ],
+      fill: () => ballTiles(c.profile, c.run.ballKind, {
+        onPick(kind) { c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }); },
+        onBuy(kind, cost) { c.onProfile(spend(c.profile, cost, kind)); },
+      }),
     },
     {
       // a shield is a SIDEGRADE (docs/night.md): what this shelf sells is a

@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type ContractStat, type PaddleKind, type SceneKind } from '../config.ts';
+import { CONFIG, type BallKind, type ContractStat, type PaddleKind, type SceneKind } from '../config.ts';
 import type { Run } from './run.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -49,6 +49,8 @@ export interface Profile {
    *  Cordon if the save names a row this build does not have — and checked
    *  against what is unlocked when a night is made, not here */
   paddle: PaddleKind;
+  /** …and the ball, on the same terms; the Standard is the fallback */
+  ball: BallKind;
   /** THE FEATS PLACES UNLOCK ON. `deepest` is hours past dusk, so it is one
    *  number that only grows rather than a clock that wraps at midnight. */
   deepest: number;
@@ -70,6 +72,7 @@ export function emptyProfile(): Profile {
     scrap: 0,
     owned: [],
     paddle: 'cordon',
+    ball: 'standard',
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -159,6 +162,7 @@ export function read(input: unknown): Profile {
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
     paddle: typeof raw.paddle === 'string' && raw.paddle in CONFIG.paddles ? raw.paddle as PaddleKind : 'cordon',
+    ball: typeof raw.ball === 'string' && raw.ball in CONFIG.balls ? raw.ball as BallKind : 'standard',
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -317,6 +321,25 @@ export function unlockedPaddles(p: Profile): PaddleKind[] {
  *  still (or yet) earned */
 export function paddleFor(p: Profile): PaddleKind {
   return unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon';
+}
+
+/** The balls a player may take in — the paddles' rule, on the balls' table:
+ *  derived off the counters and `owned`, never incremented. */
+export function unlockedBalls(p: Profile): BallKind[] {
+  const out: BallKind[] = [];
+  for (const id of Object.keys(CONFIG.balls) as BallKind[]) {
+    const def = CONFIG.balls[id];
+    if (p.owned.includes(id)) { out.push(id); continue; }
+    if (def.cost !== undefined || def.find) continue;
+    if (def.unlock && statOf(p, def.unlock.stat) < def.unlock.n) continue;
+    out.push(id);
+  }
+  return out;
+}
+
+/** the ball a night opens with: the one the profile remembers, if earned */
+export function ballFor(p: Profile): BallKind {
+  return unlockedBalls(p).includes(p.ball) ? p.ball : 'standard';
 }
 
 /** a find kept: the row enters the permanent pool. Idempotent, like `spend` */

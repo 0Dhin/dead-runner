@@ -118,6 +118,9 @@ export interface Zombie {
   kx: number;
   ky: number;
   staggerUntil: number;
+  /** CHILLED by a ball whose row chills (`BallDef.chill`): it walks at the
+   *  row's pace until this tick. 0 is not chilled. */
+  chillUntil: number;
   /** pierce guard: which ball last hurt this body and when */
   lastHitBy: number;
   lastHitTick: number;

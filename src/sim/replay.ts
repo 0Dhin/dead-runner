@@ -100,7 +100,7 @@ export function hashSim(sim: Sim): number {
     mix(z.pending ? 1 : 0);
     if (!z.alive) continue;
     f(z.x); f(z.y); f(z.vx); f(z.vy); f(z.tx); f(z.kx); f(z.ky);
-    mix(z.hp); mix(z.staggerUntil); mix(z.nextDecide); mix(z.commitAt);
+    mix(z.hp); mix(z.staggerUntil); mix(z.chillUntil); mix(z.nextDecide); mix(z.commitAt);
     mix(z.paused ? 1 : 0); mix(z.pressing ? 1 : 0); mix(z.holdUntil); mix(z.orbitSign);
     mix(z.nearUntil); mix(z.rng.state());
   }

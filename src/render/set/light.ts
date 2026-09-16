@@ -79,9 +79,34 @@ export interface Lamp {
 }
 
 /**
+ * THE MOVING LIGHTS — the balls in play this frame — asked the lamps' own
+ * question: how much of each lands on a thing at (x, y). A lamp is a texel
+ * and a float; a ball is a colour and a reach, rewritten every frame by the
+ * ball rig (`render/ball.ts`) and read by every body and the bearer through
+ * `glowAt`, the way `lampAt` is. Sim coordinates, like everything here.
+ */
+export interface Glows {
+  n: number;
+  x: Float32Array;
+  y: Float32Array;
+  reach: Float32Array;
+  r: Float32Array;
+  g: Float32Array;
+  b: Float32Array;
+}
+
+/** what a moving light comes out as: a colour, linear, to add as emission */
+export interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+/**
  * Everything the horde needs to know about the light it is standing in,
  * owned by the scenery and handed to the view once per board. The scenery
- * mutates it every frame; nothing else writes to it.
+ * mutates it every frame; nothing else writes to it — except `glows`,
+ * which the ball rig fills, because the balls are the view's.
  */
 export interface SceneLight {
   casters: Casters;
@@ -91,6 +116,36 @@ export interface SceneLight {
    *  multiplies `lampAt`'s two numbers by these and is done */
   steady: number;
   flicker: number;
+  /** the balls' light on things this frame */
+  glows: Glows;
+}
+
+export function createGlows(): Glows {
+  const f = (): Float32Array => new Float32Array(CONFIG.ball.maxBalls);
+  return { n: 0, x: f(), y: f(), reach: f(), r: f(), g: f(), b: f() };
+}
+
+/** The balls' light at (x, y). Allocation-free, for the horde: a squared
+ *  falloff to the reach, summed over every ball, in the ball's own colour. */
+export function glowAt(g: Glows, x: number, y: number, out: Rgb): void {
+  let r = 0;
+  let gg = 0;
+  let b = 0;
+  for (let i = 0; i < g.n; i++) {
+    const dx = x - g.x[i];
+    const dy = y - g.y[i];
+    const reach = g.reach[i];
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= reach * reach) continue;
+    const k = 1 - Math.sqrt(d2) / reach;
+    const w = k * k;
+    r += g.r[i] * w;
+    gg += g.g[i] * w;
+    b += g.b[i] * w;
+  }
+  out.r = r;
+  out.g = gg;
+  out.b = b;
 }
 
 export function createCasters(): Casters {

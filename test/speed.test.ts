@@ -10,9 +10,9 @@ describe('ball speed', () => {
     for (let i = 0; i < 60; i++) {
       b = placeBall(sim, sim.paddle.x, CONFIG.paddle.y + 1, 0, -speedOf(b));
       stepN(sim, 20);
-      expect(speedOf(b)).toBeLessThanOrEqual(CONFIG.ball.cap + 1e-9);
+      expect(speedOf(b)).toBeLessThanOrEqual(CONFIG.balls.standard.cap + 1e-9);
     }
-    expect(speedOf(b)).toBeCloseTo(CONFIG.ball.cap, 9);
+    expect(speedOf(b)).toBeCloseTo(CONFIG.balls.standard.cap, 9);
   });
 
   it('wall and zombie rebounds preserve speed and keep the anti-stall vertical floor', () => {
@@ -22,7 +22,7 @@ describe('ball speed', () => {
       for (const b of s.balls) {
         if (!b.alive || b.attached) continue;
         const sp = speedOf(b);
-        expect(sp).toBeLessThanOrEqual(CONFIG.ball.cap + 1e-6);
+        expect(sp).toBeLessThanOrEqual(CONFIG.balls.standard.cap + 1e-6);
         expect(Math.abs(b.vy)).toBeGreaterThanOrEqual(CONFIG.ball.minVertical * sp - 1e-6);
         expect(b.x).toBeGreaterThanOrEqual(b.r - 1e-6);
         expect(b.x).toBeLessThanOrEqual(s.W - b.r + 1e-6);

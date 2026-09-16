@@ -15,13 +15,13 @@
 // On both, the action is pinned to the FOOT. It sat under the content, which
 // put it at a different height on every screen of the night.
 
-import { CONFIG, type DropKind } from '../../config.ts';
+import { CONFIG, type BallKind, type DropKind, type PaddleKind } from '../../config.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
 import { button, chip, footnote, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { paddleArt } from './loadout.ts';
+import { ballArt, paddleArt } from './loadout.ts';
 import './draft.css';
 
 export interface DraftActions {
@@ -80,12 +80,15 @@ const DROPS: { kind: DropKind; name: string; line: string }[] = [
 
 export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
   // THE PERMANENT HALF. A find hands over a row the player does not own yet
-  // — a shield row marked `find` — and it enters the pool for good with no
-  // choice in it, which is what "a find" means. When there is nothing left
-  // to find it is the duplicate case the design already specifies, and pays
-  // scrap instead. `Run.find` is stable for (run, node), like the draft.
+  // — a shield or a ball row marked `find` — and it enters the pool for good
+  // with no choice in it, which is what "a find" means. When there is
+  // nothing left to find it is the duplicate case the design already
+  // specifies, and pays scrap instead. `Run.find` is stable for (run,
+  // node), like the draft.
   const item = run.find(owned);
-  const found = item ? CONFIG.paddles[item as keyof typeof CONFIG.paddles] : null;
+  const foundPaddle = item && item in CONFIG.paddles ? CONFIG.paddles[item as PaddleKind] : null;
+  const foundBall = item && !foundPaddle && item in CONFIG.balls ? CONFIG.balls[item as BallKind] : null;
+  const found = foundPaddle ?? foundBall;
   const paid = CONFIG.night.pay.duplicate;
   let chosen: DropKind = 'pierce';
 
@@ -118,9 +121,9 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
       el('div', 'dr__scroll',
         el('div', { class: 'dr__eyebrow t-section', text: found ? 'A find' : 'A cache' }),
         found
-          ? el('div', 'dr-item', paddleArt(found), el('div', 'dr-item__text',
+          ? el('div', 'dr-item', foundPaddle ? paddleArt(foundPaddle) : ballArt(foundBall!), el('div', 'dr-item__text',
             el('h1', { class: 'dr__title t-large-title', text: found.name }),
-            chip('Shield', 'state'),
+            chip(foundPaddle ? 'Shield' : 'Ball', 'state'),
           ))
           : el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
         el('p', { class: 'dr__sub t-subhead', text: found ? `${found.line} It is yours for good.` : 'Banked. It outlives the night.' }),

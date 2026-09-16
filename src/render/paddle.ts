@@ -41,9 +41,9 @@ import {
   CANISTER, CANISTER_PITCH, GEAR, bashPose, bracePose, catchPose, downPose, glancePose, leanPose, regripPose, restPose,
   sideStep, skidPose, slumpPose, solveArm,
 } from './bearer.ts';
-import { lampAttribute, makeCelMaterial } from './cel.ts';
+import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { lookPose, makePose, type Pose } from './gait.ts';
-import { type Lamp, type SceneLight, type Shadow, lampAt, shadowAt } from './set/light.ts';
+import { type Lamp, type Rgb, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
@@ -81,6 +81,11 @@ export interface PaddleRig {
   update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null): void;
   /** once per sim step: catches, bashes, breaches and losses become motion */
   consume(sim: Sim): void;
+  /** WHERE A WAITING BALL IS DRAWN: the world point in the bearer's hand,
+   *  and how far the hand has it (0 in flight, 1 held). The ball rig blends
+   *  its drawn position to this, because the sim's own spot is behind the
+   *  bearer from this camera (`render.paddle.shield.hold`). */
+  held(out: Vector3): number;
   reset(): void;
   chrome(on: boolean): void;
 }
@@ -108,6 +113,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   // ── the meshes ──
   const geo = new BoxGeometry(1, 1, 1);
   const lampLight = lampAttribute(geo, N_CEL);
+  const glowLight = glowAttribute(geo, N_CEL);
   const boxes = new InstancedMesh(geo, makeCelMaterial(), N_CEL);
   boxes.frustumCulled = false;
   boxes.castShadow = boxes.receiveShadow = true;
@@ -152,6 +158,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let litTint = -1;
   let litGain = -1;
   const lamp: Lamp = { steady: 0, flicker: 0 };
+  const ballGlow: Rgb = { r: 0, g: 0, b: 0 };
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // scratch
@@ -200,6 +207,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let serveT = 99;
   let shoveT = 99;
   let restBlend = 0;
+  /** 1 while a ball waits on the box: the free hand holds it up (`SH.hold`),
+   *  on the side a Net catch landed on, the right for a serve */
+  let held = 0;
+  let heldSide = 1;
+  const heldLocal = new Vector3();
+  const heldHand = new Vector3();
+  const heldWorld = new Vector3();
 
   /** the bearer's palette in the hour's light — the horde's rule, so the
    *  two are the same world (`Puppets.light`) */
@@ -260,6 +274,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     lampAt(light.casters, px, p.y, lamp);
     (lampLight.array as Float32Array).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
     lampLight.needsUpdate = true;
+    // …and a ball's, when one is passing or waiting on the box
+    glowAt(light.glows, px, p.y, ballGlow);
+    const ga = glowLight.array as Float32Array;
+    for (let i = 0; i < N_CEL; i++) { ga[i * 3] = ballGlow.r; ga[i * 3 + 1] = ballGlow.g; ga[i * 3 + 2] = ballGlow.b; }
+    glowLight.needsUpdate = true;
 
     // ── how it is moving: velocity off the drawn motion, a sprung lean ──
     if (Number.isNaN(lastX)) lastX = px;
@@ -284,6 +303,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     down += ((sim.phase === 'over' ? 1 : 0) - down) * approach(2.5, dt);
     restBlend = (1 - set) * (1 - down);
     worn += ((1 - sim.shield / Math.max(1, sim.maxShield)) - worn) * approach(2, dt);
+    // A BALL WAITING: the free hand holds it up beside the helmet (`SH.hold`
+    // has the geometry), and the serve throws it from there
+    const waiting = sim.attachedBall();
+    if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
+    held += ((waiting ? 1 : 0) - held) * approach(12, dt);
 
     // ── the events' envelopes ──
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt;
@@ -334,6 +358,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       best = d2;
       wantLook = -Math.atan2(dx, Math.max(0.05, dy));
       wantPitch = b.attached ? -0.55 : -Math.atan2(1.1, Math.sqrt(d2));
+      // a held ball is beside the helmet, in the hand: glance at it there
+      if (b.attached) { wantLook = -0.5 * heldSide; wantPitch = -0.2; }
     }
     if (best === Infinity) {
       for (let i = 0; i < sim.zombieCount; i++) {
@@ -380,6 +406,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     handR.set(SH.handles.spread, SH.handles.height, hb).applyMatrix4(mShield);
     rest.set(SH.handles.spread * 0.8, SH.height + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
     handR.lerp(rest, restBlend);
+    // …and while a ball waits, the near hand comes off its handle and cups
+    // the ball from below, beside the helmet — the ball rig draws the ball
+    // where `held` says
+    heldLocal.set(SH.hold.x * heldSide, SH.hold.y, SH.hold.z).applyMatrix4(mRoot);
+    heldWorld.copy(heldLocal).add(group.position);
+    heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
+    (heldSide > 0 ? handR : handL).lerp(heldHand, held * set);
     compose(mRoot, set * (1 - down), 1 - down);
 
     // ── write the cel draw: the body, its gear, the shield's parts ──
@@ -497,7 +530,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         case 'paddle': {
           // the absorb scales with the ball's pace; the hit end leads
           const v = Math.hypot(e.nx, e.ny);
-          catchMag = v > 0 ? 0.55 + 0.45 * Math.min(1, v / CONFIG.ball.cap) : 0.8;
+          catchMag = v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8;
           catchU = e.value;
           catchT = 0;
           flash = 1;
@@ -527,10 +560,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   return {
     update,
     consume,
+    held(out) {
+      out.copy(heldWorld);
+      return held;
+    },
     reset() {
       flash = breachFlash = 0;
       catchT = bashT = glanceT = slumpT = serveT = shoveT = 99;
       lean = leanVel = vx = 0;
+      held = 0;
       lastX = NaN;
     },
     chrome(on) { group.visible = on; },

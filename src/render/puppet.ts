@@ -21,8 +21,8 @@ import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
-import { lampAttribute, makeCelMaterial } from './cel.ts';
-import { type Lamp, type SceneLight, lampAt } from './set/light.ts';
+import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { type Lamp, type Rgb, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
   POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flattenCorpse, flinchEnv,
@@ -138,6 +138,9 @@ export class Puppets {
   /** the lamp light on each bone — see `cel.ts`; written for every body, every frame */
   private readonly lampLight: InstancedBufferAttribute;
   private readonly lamp: Lamp = { steady: 0, flicker: 0 };
+  /** …and the balls' light, in their own colour (`render/ball.ts`) */
+  private readonly glowLight: InstancedBufferAttribute;
+  private readonly glow: Rgb = { r: 0, g: 0, b: 0 };
   /** the hour the palettes were last lit for, so a still sky costs nothing */
   private litTint = -1;
   private litGain = -1;
@@ -147,6 +150,7 @@ export class Puppets {
     const cap = (LIVE + CORPSES) * N;
     const geo = new BoxGeometry(1, 1, 1);
     this.lampLight = lampAttribute(geo, cap);
+    this.glowLight = glowAttribute(geo, cap);
     this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
     // The horde casts and catches the key's shadow — one InstancedMesh, so
     // one extra draw in the depth pass for every body and every corpse.
@@ -229,6 +233,15 @@ export class Puppets {
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
     const arr = this.lampLight.array as Float32Array;
     for (let i = 0; i < N; i++) arr[block * N + i] = k;
+    // and the balls': a body a ball passes lights up in the ball's colour
+    glowAt(light.glows, x, y, this.glow);
+    const g = this.glowLight.array as Float32Array;
+    for (let i = 0; i < N; i++) {
+      const j = (block * N + i) * 3;
+      g[j] = this.glow.r;
+      g[j + 1] = this.glow.g;
+      g[j + 2] = this.glow.b;
+    }
   }
 
   reset(): void {
@@ -544,6 +557,7 @@ export class Puppets {
     if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = true;
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
     this.lampLight.needsUpdate = true;
+    this.glowLight.needsUpdate = true;
   }
 
   /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
