@@ -167,10 +167,13 @@ jobs:
             exit 0
           fi
 
-          # one line per commit: short sha linked to it, subject, author
+          # One line per commit: short sha linked to it, then the subject. NOT
+          # the author — a push is one person's, and the "Pushed by" field
+          # below says so once. Per commit it was the same name fifteen times
+          # over, which read as noise rather than as information.
           BODY=$(printf '%s' "$COMMITS" | jq -r '
             if . == null or length == 0 then empty
-            else .[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0]) — \(.author.name)"
+            else .[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0])"
             end' | head -15 | cut -c1-300)
 
           # a manual re-deploy has no commits attached to the event
