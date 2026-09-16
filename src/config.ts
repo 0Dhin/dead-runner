@@ -92,6 +92,21 @@ export interface ZombieDef {
 }
 
 /**
+ * HOW A ROW IS EARNED — the shape a paddle and a ball share, and the one
+ * `unlockedIn` reads: ONE of a feat off a counter the profile already keeps
+ * (the contracts' shape, so a row can never name a new thing to measure), a
+ * scrap price, or a find on the road. None of them: open from the start. A
+ * `hidden` feat row is the shelf's question mark until its feat is done,
+ * with the feat and its progress written under it.
+ */
+export interface Earned {
+  unlock?: { stat: ContractStat; n: number; line: string };
+  cost?: number;
+  find?: boolean;
+  hidden?: boolean;
+}
+
+/**
  * A BALL is a row, the same shape of table as `paddles` (2026-09-16): the
  * sim copies its numbers onto `Sim.ball` at a board's opening and never
  * reads the row by name again; the renderer reads its look; the meta reads
@@ -111,7 +126,7 @@ export interface ZombieDef {
  * STATE (pierce, blast) tints the glow and never the core, so an upgraded
  * ball still reads as itself.
  */
-export interface BallDef {
+export interface BallDef extends Earned {
   name: string;
   /** one line of what it changes, in the player's words */
   line: string;
@@ -155,13 +170,6 @@ export interface BallDef {
   /** multiplier on how far its light reaches the road and the bodies it
    *  passes (`ballFx.light`) */
   light: number;
-  // ── how it is earned: ONE of these, or none for open from the start ──
-  unlock?: { stat: ContractStat; n: number; line: string };
-  cost?: number;
-  find?: boolean;
-  /** a feat row shown as an unknown until it is earned — the shelf's
-   *  question mark, with the feat and its progress written under it */
-  hidden?: boolean;
 }
 
 /**
@@ -187,7 +195,7 @@ export interface BallDef {
  * deadlock), and `w` times the widest perk stack still leaves a brute an end
  * to get round (`test/horde.test.ts` on the paddle sealing the lane).
  */
-export interface PaddleDef {
+export interface PaddleDef extends Earned {
   name: string;
   /** the line under it on the shelf. What it does, in the player's words */
   line: string;
@@ -230,13 +238,6 @@ export interface PaddleDef {
    *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
    *  so they never collide with the blast canisters on the bearer's back. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
-  /** how it is earned — ONE of: a feat off a counter the profile already
-   *  keeps (the contracts' shape, so a row can never name a new thing to
-   *  measure), a scrap price, or a find on the road. None of them: open
-   *  from the start. */
-  unlock?: { stat: ContractStat; n: number; line: string };
-  cost?: number;
-  find?: boolean;
 }
 
 /** the stretch of lane a rule runs over; omitted, the whole set */

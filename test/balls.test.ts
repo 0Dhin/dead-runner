@@ -6,7 +6,7 @@ import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { hashSim } from '../src/sim/replay.ts';
 import type { SimInput } from '../src/sim/types.ts';
-import { cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
+import { alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
 // THE BALL TABLE (docs/brief.md, docs/night.md). A ball is a row the sim
 // reads once at a board's opening, the way a paddle is; every row is a
@@ -17,12 +17,6 @@ const KINDS = Object.keys(CONFIG.balls) as BallKind[];
 
 /** a sim opened on a row, on a fresh sheet — what `Run.ledger` hands over */
 const on = (kind: BallKind, seed = 1): Sim => new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, ball: kind });
-
-/** one body on the board, parked where it is put */
-function alone(sim: Sim): void {
-  for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
-  sim.zombieCount = 1;
-}
 
 /** a ball sent straight up at a parked body from just below it; returns
  *  the tick count until the first hit or kill */

@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type BallKind, type ContractStat, type PaddleKind, type SceneKind } from '../config.ts';
+import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind } from '../config.ts';
 import type { Run } from './run.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -298,17 +298,18 @@ export function unlockedPlaces(p: Profile): SceneKind[] {
 }
 
 /**
- * The paddles a player may take in. DERIVED, never incremented, the way a
- * contract's progress is: a row with no way in is open from the start, a feat
- * row is open the moment the counter says so (so a paddle added in a later
- * build is already earned by the history that earned it), and a bought or
- * found row is in `owned`. A save that names an unearned paddle falls back
- * to the Cordon where the night is made, not here.
+ * The rows of an earned table a player may take in — paddles and balls
+ * alike (`Earned`). DERIVED, never incremented, the way a contract's
+ * progress is: a row with no way in is open from the start, a feat row is
+ * open the moment the counter says so (so a row added in a later build is
+ * already earned by the history that earned it), and a bought or found row
+ * is in `owned`. A save that names an unearned row falls back to the table's
+ * first row where the night is made, not here.
  */
-export function unlockedPaddles(p: Profile): PaddleKind[] {
-  const out: PaddleKind[] = [];
-  for (const id of Object.keys(CONFIG.paddles) as PaddleKind[]) {
-    const def = CONFIG.paddles[id];
+export function unlockedIn<K extends string>(table: Record<K, Earned>, p: Profile): K[] {
+  const out: K[] = [];
+  for (const id of Object.keys(table) as K[]) {
+    const def = table[id];
     if (p.owned.includes(id)) { out.push(id); continue; }
     if (def.cost !== undefined || def.find) continue;
     if (def.unlock && statOf(p, def.unlock.stat) < def.unlock.n) continue;
@@ -317,30 +318,13 @@ export function unlockedPaddles(p: Profile): PaddleKind[] {
   return out;
 }
 
-/** the paddle a night opens with: the one the profile remembers, if it is
- *  still (or yet) earned */
-export function paddleFor(p: Profile): PaddleKind {
-  return unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon';
-}
+export const unlockedPaddles = (p: Profile): PaddleKind[] => unlockedIn(CONFIG.paddles, p);
+export const unlockedBalls = (p: Profile): BallKind[] => unlockedIn(CONFIG.balls, p);
 
-/** The balls a player may take in — the paddles' rule, on the balls' table:
- *  derived off the counters and `owned`, never incremented. */
-export function unlockedBalls(p: Profile): BallKind[] {
-  const out: BallKind[] = [];
-  for (const id of Object.keys(CONFIG.balls) as BallKind[]) {
-    const def = CONFIG.balls[id];
-    if (p.owned.includes(id)) { out.push(id); continue; }
-    if (def.cost !== undefined || def.find) continue;
-    if (def.unlock && statOf(p, def.unlock.stat) < def.unlock.n) continue;
-    out.push(id);
-  }
-  return out;
-}
-
-/** the ball a night opens with: the one the profile remembers, if earned */
-export function ballFor(p: Profile): BallKind {
-  return unlockedBalls(p).includes(p.ball) ? p.ball : 'standard';
-}
+/** the row a night opens with: the one the profile remembers, if it is
+ *  still (or yet) earned — else the one the game shipped with */
+export const paddleFor = (p: Profile): PaddleKind => (unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon');
+export const ballFor = (p: Profile): BallKind => (unlockedBalls(p).includes(p.ball) ? p.ball : 'standard');
 
 /** a find kept: the row enters the permanent pool. Idempotent, like `spend` */
 export function keepFind(p: Profile, id: string): Profile {

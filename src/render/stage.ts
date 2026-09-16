@@ -15,8 +15,8 @@ import {
 } from 'three';
 import { CONFIG } from '../config.ts';
 import { fogFar, fogNear, setHaze } from './fog.ts';
+import { keyDirection } from './sky.ts';
 
-const DEG = Math.PI / 180;
 
 /**
  * WHAT SITS OVER WHAT on the ground. Everything down there is a transparent
@@ -224,22 +224,15 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     aimKey(color, intensity, elevation, azimuth) {
       key.color.set(color);
       key.intensity = intensity;
-      // The floor is the shadow map's, and it clamps the LIGHT rather than
-      // just its camera: a shadow cast from a different angle than the one
-      // the shading is lit from disagrees with its own terminator, which
-      // reads worse than a slightly higher sun. `keyShadow.minElevation`
-      // has the argument; the shipped frames are authored clear of it.
-      const el = Math.max(KS.on ? KS.minElevation : 0, elevation) * DEG;
-      const az = azimuth * DEG;
-      // The direction from the scene TOWARD the light. A directional light
+      // The direction from the scene TOWARD the light (`keyDirection`, which
+      // also holds the shadow map's elevation floor). A directional light
       // only has a direction — but the shadow camera is a real camera AT
       // this position, so the distance is not arbitrary once one is on: it
       // has to put every caster between the shadow camera's near and far.
       // Half the far plane leaves the whole `extent` box either side of the
       // set with room to spare.
-      const D = KS.far / 2;
-      const flat = D * Math.cos(el);
-      key.position.set(Math.sin(az) * flat, D * Math.sin(el), -Math.cos(az) * flat);
+      keyDirection(elevation, azimuth, key.position);
+      key.position.multiplyScalar(KS.far / 2);
     },
     atmosphere(murk, haze, span) {
       // The MURK is what the air in the street is; the HAZE is what the far

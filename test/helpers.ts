@@ -53,6 +53,12 @@ export function parkZombie(z: Zombie, type: 'walker' | 'runner' | 'brute', x: nu
   return z;
 }
 
+/** one body on the board, parked where it is put: every other slot emptied */
+export function alone(sim: Sim): void {
+  for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+  sim.zombieCount = 1;
+}
+
 export function events(sim: Sim, kind: string): number {
   let n = 0;
   for (let i = 0; i < sim.eventCount; i++) if (sim.events[i].kind === kind) n++;

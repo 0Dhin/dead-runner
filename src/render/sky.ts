@@ -11,6 +11,27 @@
 import { CONFIG, type SkyDef } from '../config.ts';
 import { smoothstep } from '../math.ts';
 
+const DEG = Math.PI / 180;
+
+/**
+ * THE DIRECTION TOWARD THE KEY, from the hour's elevation and azimuth in
+ * degrees — the one `Stage.aimKey` puts the light at and the one the ball's
+ * shading is lit from, so a sphere's terminator agrees with every shadow.
+ * The floor is the shadow map's, and it clamps the LIGHT rather than just
+ * its camera: a shadow cast from a different angle than the one the shading
+ * is lit from disagrees with its own terminator, which reads worse than a
+ * slightly higher sun (`keyShadow.minElevation` has the argument; the
+ * shipped frames are authored clear of it). Writes x, y, z into `out`.
+ */
+export function keyDirection(elevation: number, azimuth: number, out: { x: number; y: number; z: number }): void {
+  const KS = CONFIG.render.keyShadow;
+  const el = Math.max(KS.on ? KS.minElevation : 0, elevation) * DEG;
+  const az = azimuth * DEG;
+  out.x = Math.sin(az) * Math.cos(el);
+  out.y = Math.sin(el);
+  out.z = -Math.cos(az) * Math.cos(el);
+}
+
 export interface SkyState {
   keyColor: number;
   keyIntensity: number;

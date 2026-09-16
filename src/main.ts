@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
+import { type Profile, ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { load, save } from './app/save.ts';
 import { spend } from './meta/profile.ts';
@@ -20,11 +20,11 @@ import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
-import { createShell } from './ui/shell.ts';
+import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens } from './ui/screens/run.ts';
 import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
-import { chooseBall, choosePaddle, loadout } from './ui/screens/loadout.ts';
+import { type PickActions, chooseBall, choosePaddle, loadout } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -49,11 +49,15 @@ const calParam = params.has('cal')
   ? CONFIG.run.calibration[Math.min(CONFIG.run.calibration.length - 1, Math.max(0, Number(params.get('cal')) || 0))]
   : null;
 const seedParam = params.get('seed');
-/** `?paddle=blade` opens every night on that row whether or not it is earned
- *  — the shots harness photographs each row this way. Dev and harness only. */
-const paddleParam = (params.get('paddle') ?? '') in CONFIG.paddles ? params.get('paddle') as PaddleKind : null;
-/** …and `?ball=ember`, the same way, for the ball rows */
-const ballParam = (params.get('ball') ?? '') in CONFIG.balls ? params.get('ball') as BallKind : null;
+/** `?paddle=blade` and `?ball=frost` open every night on that row whether or
+ *  not it is earned — the shots harness photographs each row this way. Dev
+ *  and harness only. */
+const rowParam = <K extends string>(table: Record<K, unknown>, key: string): K | null => {
+  const v = params.get(key) ?? '';
+  return v in table ? v as K : null;
+};
+const paddleParam = rowParam<PaddleKind>(CONFIG.paddles, 'paddle');
+const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
@@ -263,40 +267,34 @@ function loadoutScreen(): ReturnType<typeof loadout> {
     },
     onBack: () => shell.pop(),
     onCollection: () => { shell.pop(); showTab('collection'); },
-    // W4's shape, for the paddle: a sheet over the loadout. The choice is
-    // the run's for tonight and the profile's for every night after
-    onChoosePaddle: () => shell.push(() => choosePaddle(run, profile, {
-      onPick(kind) {
-        run.paddleKind = kind;
-        profile = { ...profile, paddle: kind };
-        save(profile);
-        shell.pop();
-        shell.replace(loadoutScreen);
-      },
-      onBuy(kind, cost) {
-        profile = spend(profile, cost, kind);
-        save(profile);
-        shell.replace(() => choosePaddle(run, profile, this));
-      },
-      onClose: () => shell.pop(),
-    })),
-    // …and for the ball, the same sheet on the same terms
-    onChooseBall: () => shell.push(() => chooseBall(run, profile, {
-      onPick(kind) {
-        run.ballKind = kind;
-        profile = { ...profile, ball: kind };
-        save(profile);
-        shell.pop();
-        shell.replace(loadoutScreen);
-      },
-      onBuy(kind, cost) {
-        profile = spend(profile, cost, kind);
-        save(profile);
-        shell.replace(() => chooseBall(run, profile, this));
-      },
-      onClose: () => shell.pop(),
-    })),
+    // W4's shape for each live slot: a sheet over the loadout
+    onChoosePaddle: chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }),
+    onChooseBall: chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }),
   }, profile);
+}
+
+/** A W4 sheet's wiring, the same for the shield and the ball: a pick is the
+ *  run's for tonight and the profile's for every night after; a priced row
+ *  is bought first, never on credit, and the sheet redraws to show it. */
+function chooser<K extends string>(
+  open: (run: Run, profile: Profile, a: PickActions<K> & { onClose(): void }) => Screen,
+  equip: (kind: K) => void,
+): () => void {
+  const a = {
+    onPick(kind: K) {
+      equip(kind);
+      save(profile);
+      shell.pop();
+      shell.replace(loadoutScreen);
+    },
+    onBuy(kind: K, cost: number) {
+      profile = spend(profile, cost, kind);
+      save(profile);
+      shell.replace(() => open(run, profile, a));
+    },
+    onClose: () => shell.pop(),
+  };
+  return () => shell.push(() => open(run, profile, a));
 }
 
 /**

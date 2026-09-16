@@ -22,7 +22,7 @@
 // list, and ended in the same button — two screens in a row that looked the
 // same and asked the same thing, which reads as the app stuttering.
 
-import { CONFIG, type BallDef, type BallKind, type PaddleDef, type PaddleKind } from '../../config.ts';
+import { CONFIG, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
@@ -43,17 +43,15 @@ export interface LoadoutActions {
   onChooseBall(): void;
 }
 
-export interface PaddleActions {
+/** what a sheet or a shelf can do with a row of an earned table */
+export interface PickActions<K extends string> {
   /** an unlocked row, taken into tonight and remembered */
-  onPick(kind: PaddleKind): void;
+  onPick(kind: K): void;
   /** a priced row, bought — never on credit (`spend`) */
-  onBuy(kind: PaddleKind, cost: number): void;
+  onBuy(kind: K, cost: number): void;
 }
-
-export interface BallActions {
-  onPick(kind: BallKind): void;
-  onBuy(kind: BallKind, cost: number): void;
-}
+export type PaddleActions = PickActions<PaddleKind>;
+export type BallActions = PickActions<BallKind>;
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -71,34 +69,47 @@ export function paddleArt(def: PaddleDef): HTMLElement {
 }
 
 /**
- * Every paddle row as a tile, in the kit's states: equipped, owned (tap to
- * equip), or locked with the way in written under it — the feat, the price,
- * or that it is found on the road. The collection's shelf and the loadout's
- * sheet are the same tiles, so the two can never disagree about a shield.
+ * ONE ROW AS A TILE, in the kit's states: equipped, owned (tap to equip), or
+ * locked with the way in written under it — the feat, the price, or that it
+ * is found on the road; a HIDDEN row still locked is the question mark with
+ * the feat and its progress under it, because a locked tile that names what
+ * it is has already been revealed. The collection's shelves and the
+ * loadout's sheets are these same tiles, so the two can never disagree
+ * about a row. `noun` is the player's word for the table: shield, ball.
  */
+function earnedTile<K extends string>(
+  id: K, def: Earned & { name: string; line: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
+  art: HTMLElement, a: PickActions<K>,
+): HTMLElement {
+  if (def.hidden && !owned && def.unlock) {
+    const at = Math.min(def.unlock.n, statOf(profile, def.unlock.stat));
+    return tile({ name: `Unknown ${noun}`, line: `${def.unlock.line}.`, state: 'hidden', note: `${at} of ${def.unlock.n} so far` });
+  }
+  const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
+  const note = equipped ? 'In your loadout'
+    : owned ? 'Tap to equip'
+      : def.cost !== undefined ? `${num(def.cost)} scrap`
+        : def.find ? 'Found on the road'
+          : def.unlock?.line ?? 'Locked';
+  return tile({
+    name: def.name,
+    line: def.line,
+    state: equipped ? 'equipped' : owned ? 'owned' : 'locked',
+    note,
+    noteTone: equipped ? 'state' : canBuy ? 'tint' : undefined,
+    art,
+    onTap: owned && !equipped ? () => a.onPick(id)
+      : canBuy ? () => a.onBuy(id, def.cost!)
+        : undefined,
+  });
+}
+
+/** every paddle row as a tile */
 export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleActions): HTMLElement[] {
   const open = unlockedPaddles(profile);
   return (Object.keys(CONFIG.paddles) as PaddleKind[]).map((id) => {
     const def = CONFIG.paddles[id];
-    const owned = open.includes(id);
-    const isEquipped = id === equipped;
-    const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
-    const note = isEquipped ? 'In your loadout'
-      : owned ? 'Tap to equip'
-        : def.cost !== undefined ? `${num(def.cost)} scrap`
-          : def.find ? 'Found on the road'
-            : def.unlock?.line ?? 'Locked';
-    return tile({
-      name: def.name,
-      line: def.line,
-      state: isEquipped ? 'equipped' : owned ? 'owned' : 'locked',
-      note,
-      noteTone: isEquipped ? 'state' : canBuy ? 'tint' : undefined,
-      art: paddleArt(def),
-      onTap: owned && !isEquipped ? () => a.onPick(id)
-        : canBuy ? () => a.onBuy(id, def.cost!)
-          : undefined,
-    });
+    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(def), a);
   });
 }
 
@@ -113,73 +124,36 @@ export function ballArt(def: BallDef): HTMLElement {
   });
 }
 
-/** Every ball row as a tile, on the paddles' terms — and a HIDDEN row as the
- *  kit's question mark until its feat is done, the feat and its progress
- *  written under it, because a locked tile that names what it is has
- *  already been revealed. */
+/** every ball row as a tile */
 export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
   return (Object.keys(CONFIG.balls) as BallKind[]).map((id) => {
     const def = CONFIG.balls[id];
-    const owned = open.includes(id);
-    if (def.hidden && !owned && def.unlock) {
-      const at = Math.min(def.unlock.n, statOf(profile, def.unlock.stat));
-      return tile({ name: 'Unknown ball', line: `${def.unlock.line}.`, state: 'hidden', note: `${at} of ${def.unlock.n} so far` });
-    }
-    const isEquipped = id === equipped;
-    const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
-    const note = isEquipped ? 'In your loadout'
-      : owned ? 'Tap to equip'
-        : def.cost !== undefined ? `${num(def.cost)} scrap`
-          : def.find ? 'Found on the road'
-            : def.unlock?.line ?? 'Locked';
-    return tile({
-      name: def.name,
-      line: def.line,
-      state: isEquipped ? 'equipped' : owned ? 'owned' : 'locked',
-      note,
-      noteTone: isEquipped ? 'state' : canBuy ? 'tint' : undefined,
-      art: ballArt(def),
-      onTap: owned && !isEquipped ? () => a.onPick(id)
-        : canBuy ? () => a.onBuy(id, def.cost!)
-          : undefined,
-    });
+    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(def), a);
   });
 }
 
-/** W4, for the ball: the sheet it was drawn for */
-export function chooseBall(run: Run, profile: Profile, a: BallActions & { onClose(): void }): Screen {
+/** W4: a sheet over the loadout, the tiles two across, for either live slot */
+function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: () => void): Screen {
   return {
-    id: 'ball',
+    id,
     chrome: { sheet: true, scrim: 0.4 },
-    onGround: a.onClose,
+    onGround: onClose,
     body: el('div', 'ld-sheet',
       el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: 'Choose a ball' }),
+        el('h2', { class: 't-title-2', text: title }),
         el('p', { class: 'ld-sheet__line t-footnote', text: 'Each one tests a different skill. None is stronger.' }),
       ),
-      el('div', 'ld-tiles', ...ballTiles(profile, run.ballKind, a)),
-      footnote('A ball is earned by what you have done, found on the road, or bought. Scrap never buys power.'),
+      el('div', 'ld-tiles', ...tiles),
+      footnote('Earned by what you have done, found on the road, or bought. Scrap never buys power.'),
     ),
   };
 }
 
-/** W4's shape, for the shield: a sheet over the loadout, the tiles two across */
-export function choosePaddle(run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen {
-  return {
-    id: 'paddle',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: a.onClose,
-    body: el('div', 'ld-sheet',
-      el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: 'Choose a shield' }),
-        el('p', { class: 'ld-sheet__line t-footnote', text: 'Each one tests a different skill. None is stronger.' }),
-      ),
-      el('div', 'ld-tiles', ...paddleTiles(profile, run.paddleKind, a)),
-      footnote('A shield is earned by what you have done, or found on the road. Scrap never buys power.'),
-    ),
-  };
-}
+export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen =>
+  chooseSheet('paddle', 'Choose a shield', paddleTiles(profile, run.paddleKind, a), a.onClose);
+export const chooseBall = (run: Run, profile: Profile, a: BallActions & { onClose(): void }): Screen =>
+  chooseSheet('ball', 'Choose a ball', ballTiles(profile, run.ballKind, a), a.onClose);
 
 /** The route as a card: where tonight goes, how many forks are in it, and
  *  what it ends at. Not a capture — the map is two taps away and a picture of

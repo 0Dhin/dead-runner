@@ -15,7 +15,7 @@
 //
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type Pay, type RunMods, type SceneKind } from '../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -66,6 +66,15 @@ export interface RunOpts {
    *  nights; the app hands it over here rather than reaching in afterwards */
   paddle?: PaddleKind;
   ball?: BallKind;
+}
+
+/** what a find's id names, across the tables a find can hand over */
+export type Found = { kind: 'paddle'; def: PaddleDef } | { kind: 'ball'; def: BallDef };
+
+export function foundRow(id: string): Found | null {
+  if (id in CONFIG.paddles) return { kind: 'paddle', def: CONFIG.paddles[id as PaddleKind] };
+  if (id in CONFIG.balls) return { kind: 'ball', def: CONFIG.balls[id as BallKind] };
+  return null;
 }
 
 export class Run {

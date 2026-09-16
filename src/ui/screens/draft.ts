@@ -15,8 +15,8 @@
 // On both, the action is pinned to the FOOT. It sat under the content, which
 // put it at a different height on every screen of the night.
 
-import { CONFIG, type BallKind, type DropKind, type PaddleKind } from '../../config.ts';
-import type { Run } from '../../meta/run.ts';
+import { CONFIG, type DropKind } from '../../config.ts';
+import { type Run, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
 import { button, chip, footnote, segmented } from '../kit/index.ts';
@@ -86,9 +86,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
   // specifies, and pays scrap instead. `Run.find` is stable for (run,
   // node), like the draft.
   const item = run.find(owned);
-  const foundPaddle = item && item in CONFIG.paddles ? CONFIG.paddles[item as PaddleKind] : null;
-  const foundBall = item && !foundPaddle && item in CONFIG.balls ? CONFIG.balls[item as BallKind] : null;
-  const found = foundPaddle ?? foundBall;
+  const found = item ? foundRow(item) : null;
   const paid = CONFIG.night.pay.duplicate;
   let chosen: DropKind = 'pierce';
 
@@ -121,12 +119,12 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
       el('div', 'dr__scroll',
         el('div', { class: 'dr__eyebrow t-section', text: found ? 'A find' : 'A cache' }),
         found
-          ? el('div', 'dr-item', foundPaddle ? paddleArt(foundPaddle) : ballArt(foundBall!), el('div', 'dr-item__text',
-            el('h1', { class: 'dr__title t-large-title', text: found.name }),
-            chip(foundPaddle ? 'Shield' : 'Ball', 'state'),
+          ? el('div', 'dr-item', found.kind === 'paddle' ? paddleArt(found.def) : ballArt(found.def), el('div', 'dr-item__text',
+            el('h1', { class: 'dr__title t-large-title', text: found.def.name }),
+            chip(found.kind === 'paddle' ? 'Shield' : 'Ball', 'state'),
           ))
           : el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
-        el('p', { class: 'dr__sub t-subhead', text: found ? `${found.line} It is yours for good.` : 'Banked. It outlives the night.' }),
+        el('p', { class: 'dr__sub t-subhead', text: found ? `${found.def.line} It is yours for good.` : 'Banked. It outlives the night.' }),
         el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
         picker,
         el('div', 'dr-drop__card', dot, line),

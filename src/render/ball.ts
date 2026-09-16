@@ -54,7 +54,7 @@ import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { type Glows, type SceneLight, type Shadow, shadowAt } from './set/light.ts';
-import type { SkyState } from './sky.ts';
+import { keyDirection } from './sky.ts';
 import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
@@ -64,7 +64,6 @@ const BALL_R = CONFIG.ball.r;
 const N = CONFIG.ball.maxBalls;
 const KINDS = Object.keys(CONFIG.balls) as BallKind[];
 const TRAIL = Math.max(...KINDS.map((k) => CONFIG.balls[k].trail));
-const DEG = Math.PI / 180;
 
 export interface BallRig {
   /** per frame. `stateColor` is the drop state the ball is in, or null —
@@ -152,6 +151,11 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** the soft sprite, additive: the halo, the trail and the pool are all this */
+function additiveSprite(opacity = 1): MeshBasicMaterial {
+  return new MeshBasicMaterial({ map: glowTexture(), transparent: true, opacity, depthWrite: false, blending: AdditiveBlending });
+}
+
 function ballMaterial(def: BallDef): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERT,
@@ -173,17 +177,8 @@ function ballMaterial(def: BallDef): ShaderMaterial {
   });
 }
 
-/** the direction TOWARD the key, from the hour — the same one `aimKey` puts
- *  the light at, so the sphere's terminator agrees with every shadow */
-function keyDir(sky: SkyState, out: Vector3): void {
-  const el = Math.max(R.keyShadow.on ? R.keyShadow.minElevation : 0, sky.elevation) * DEG;
-  const az = sky.azimuth * DEG;
-  out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-}
-
 export function createBallRig(stage: Stage): BallRig {
   const { scene, wx, wz } = stage;
-  const sprite = glowTexture();
   // the camera never rotates: "facing it" is one quaternion and "toward it"
   // one vector, both taken once. The chrome rides the second off the road
   // (`render.chromeLift`)
@@ -214,9 +209,9 @@ export function createBallRig(stage: Stage): BallRig {
   const caster = instanced(scene, new IcosahedronGeometry(BALL_R, 1), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), N);
   caster.castShadow = true;
   // the halo: the energy, hugging the ball
-  const halo = instanced(scene, glowQuad(), new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending }), N);
+  const halo = instanced(scene, glowQuad(), additiveSprite(), N);
   // the trail, the same sprite tapering behind
-  const trail = instanced(scene, glowQuad(), new MeshBasicMaterial({ map: sprite, transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending }), N * TRAIL);
+  const trail = instanced(scene, glowQuad(), additiveSprite(0.8), N * TRAIL);
   trail.name = 'ballTrail';
   halo.name = 'ballHalo';
   // the lamps' shadow: a round sprite stretched away from them, the horde's
@@ -229,7 +224,7 @@ export function createBallRig(stage: Stage): BallRig {
   // gone by day
   const poolGeo = new PlaneGeometry(2, 2);
   poolGeo.rotateX(-Math.PI / 2);
-  const pools = instanced(scene, poolGeo, new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending }), N);
+  const pools = instanced(scene, poolGeo, additiveSprite(), N);
   pools.renderOrder = LAYER.pool;
 
   // ── per ball, carried between frames ──
@@ -289,7 +284,7 @@ export function createBallRig(stage: Stage): BallRig {
     // the hand, in sim coordinates, for the light it throws from there
     const handX = hand.x + CONFIG.arena.w / 2;
     const handY = CONFIG.arena.h / 2 - hand.z;
-    keyDir(sky, KEY_DIR.value);
+    keyDirection(sky.elevation, sky.azimuth, KEY_DIR.value);
     // the key's colour, normalised, so the lit side takes its warmth or its
     // cool without taking its brightness — the row's core is the brightness
     color.set(sky.keyColor);
