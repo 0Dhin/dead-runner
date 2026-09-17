@@ -25,7 +25,7 @@ import {
 import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setLampTint, setRim } from '../cel.ts';
+import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../cel.ts';
 import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
@@ -35,7 +35,8 @@ import { createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
 import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, throwShadows } from './dress.ts';
 import { type SceneLight, bakeLampMap, casters, createCasters, createGlows } from './light.ts';
-import { GRAIN_MEAN, grainTexture } from './ground.ts';
+import { GRAIN_MEAN, grainTexture, roadMacroTexture } from './ground.ts';
+import { createLife } from './life.ts';
 
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
@@ -104,6 +105,7 @@ const LAMP = {
   uLampFlat: { value: 0 },
   uLampOrigin: { value: new Vector2() },
   uLampInvSize: { value: new Vector2() },
+  uMacroMap: { value: null as DataTexture | null },
 };
 
 /**
@@ -114,7 +116,7 @@ const LAMP = {
  * the road's own colour and grain multiply it: a pool sits IN the road,
  * where the old additive sprite sat on it and flattened the surface.
  */
-function lampLit(m: MeshLambertMaterial): void {
+function lampLit(m: MeshLambertMaterial, macro = false): void {
   m.onBeforeCompile = (shader) => {
     // …and the fog's haze, for the reason `render/cel.ts` states at its own
     // hook: an own `onBeforeCompile` shadows the prototype's, which is where
@@ -125,12 +127,19 @@ function lampLit(m: MeshLambertMaterial): void {
       .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;' + (macro ? '\nuniform sampler2D uMacroMap;' : ''))
       // THE GRAIN FLATTENS UNDER THE LIGHT (`set.lamp.flatten`): the map is
       // a modulation about the material's own colour, so mixing back toward
       // `diffuse` by how lit the texel is takes the speckle out where glare
       // would. A lit patch with the dark road's mottle reads as a stain.
-      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nfloat lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);')
+      // THE ROAD MACRO (2026-09-17): the composed whole-street layer, times
+      // the grain tile — composition the tile could never carry, sampled at
+      // the lamp map's own UV. The glare flatten applies to BOTH (a lit
+      // patch keeps neither speckle nor wear — glare is glare). The
+      // pavement keeps the plain single-sample path.
+      .replace('#include <map_fragment>', macro
+        ? '#include <map_fragment>\nvec4 macroT = texture2D(uMacroMap, vLampUv);\ndiffuseColor.rgb *= macroT.rgb * 1.6667;\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nfloat lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);'
+        : '#include <map_fragment>\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nfloat lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);')
       // the skirt in rg and the core in ba, each by group (`bakeLampMap`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g + uCoreSteady * lampTexel.b + uCoreFlicker * lampTexel.a;');
   };
@@ -141,6 +150,7 @@ export function createScenery(stage: Stage): Scenery {
   const dummy = new Object3D();
   const color = new Color();
   const D = createDressing();
+  const life = createLife(stage);
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time = 0;
 
@@ -166,7 +176,7 @@ export function createScenery(stage: Stage): Scenery {
   // baked into per board.
   const aniso = stage.renderer.capabilities.getMaxAnisotropy();
   const TPU = S.lamp.texelsPerUnit;
-  const textures = {} as Record<SceneKind, { road: DataTexture; pavement: DataTexture; lamps: DataTexture; x0: number; w: number; h: number }>;
+  const textures = {} as Record<SceneKind, { road: DataTexture; pavement: DataTexture; macro: DataTexture; lamps: DataTexture; x0: number; w: number; h: number }>;
   for (const kind of Object.keys(CONFIG.scenes) as SceneKind[]) {
     const g = CONFIG.scenes[kind].ground;
     const x0 = -g.gutter - g.pavementWidth;
@@ -176,10 +186,17 @@ export function createScenery(stage: Stage): Scenery {
     lamps.minFilter = lamps.magFilter = LinearFilter;
     lamps.wrapS = lamps.wrapT = ClampToEdgeWrapping;
     lamps.generateMipmaps = false;
-    textures[kind] = { road: grainTexture(g.roadGrain, 3, aniso), pavement: grainTexture(g.pavementGrain, 11, aniso), lamps, x0, w, h };
+    // the macro shares the lamp map's rect exactly, so the shader reuses
+    // `vLampUv` and the second fetch replaces the old anti-tile's
+    textures[kind] = {
+      road: grainTexture(g.roadGrain, 3, aniso),
+      pavement: grainTexture(g.pavementGrain, 11, aniso),
+      macro: roadMacroTexture(g.macro, 97, aniso, x0, NEAR, W - 2 * x0, LENGTH, W, g.gutter),
+      lamps, x0, w, h,
+    };
   }
   const roadMat = new MeshLambertMaterial();
-  lampLit(roadMat);
+  lampLit(roadMat, true);
   const roadGeo = new PlaneGeometry(1, LENGTH);
   const road = new Mesh(roadGeo, roadMat);
   road.rotation.x = -Math.PI / 2;
@@ -344,6 +361,7 @@ export function createScenery(stage: Stage): Scenery {
     // the board's hazards ride in with the encounter: the same rows the sim
     // collides with, stood up as props
     dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap });
+    life.show(sc, enc.seed);
 
     // ground
     const tex = textures[enc.scene];
@@ -420,6 +438,7 @@ export function createScenery(stage: Stage): Scenery {
     bakeLampMap(live.casters, tex.x0, NEAR, tex.w, tex.h, TPU, tex.lamps.image.data as Uint8Array);
     tex.lamps.needsUpdate = true;
     LAMP.uLampMap.value = tex.lamps;
+    LAMP.uMacroMap.value = tex.macro;
     // texel (0, 0) is sim (x0, NEAR); world x = sim x − W/2 and world z =
     // H/2 − sim y, so v runs against z
     LAMP.uLampOrigin.value.set(tex.x0 - W / 2, H / 2 - NEAR);
@@ -523,6 +542,10 @@ export function createScenery(stage: Stage): Scenery {
     stage.atmosphere(sky.fog, sky.haze, sky.fogSpan);
     setCelShade(sky.shade);
     setShadowTint(color.set(sky.shadow));
+    // the same hour's hue, into the cel ramp's dark end and the grounding —
+    // warm light, cool shadow, everywhere at once (`cel.ts`, 2026-09-17)
+    setShadeHue(color.set(sky.shadow));
+    setGrounding(S.grounding.k, S.grounding.h);
     setRim(color.set(sky.fillSky).multiplyScalar(S.rim.gain), S.rim.power);
     if (Math.abs(sky.lamps - thrownLamps) > SH.rethrow || Number.isNaN(thrownLamps)) {
       thrownLamps = sky.lamps;
@@ -535,6 +558,12 @@ export function createScenery(stage: Stage): Scenery {
 
   function update(dt: number): void {
     time += dt;
+    // THE GUST (2026-09-17): the wind is a slow constant plus BURSTS — two
+    // incommensurate sines summed and floored, so every twenty seconds or
+    // so everything on the wind kicks together for a moment and then dies
+    // back. Pure functions of `time`: deterministic under a stepped clock,
+    // nothing to seed.
+    const gust = Math.max(0, Math.sin(time * 0.23) + Math.sin(time * 0.101 + 1.7) - 1.35) * 2.4;
     if (sweepT >= 0) {
       // the sweep replaces the clock's own rate while it runs, then hands
       // the clock back at the hour it landed on
@@ -552,8 +581,8 @@ export function createScenery(stage: Stage): Scenery {
       for (let m = 0; m < M.n; m++) {
         const i = M.box[m];
         const ph = D.phase[i];
-        const gust = 0.55 + 0.45 * Math.sin(time * 0.43 + ph * 0.7);
-        const w = Math.sin(time * 2.1 + ph) * gust + 0.3 * Math.sin(time * 5.7 + ph * 1.3) * gust;
+        const swell = (0.55 + 0.45 * Math.sin(time * 0.43 + ph * 0.7)) * (1 + gust);
+        const w = Math.sin(time * 2.1 + ph) * swell + 0.3 * Math.sin(time * 5.7 + ph * 1.3) * swell;
         // swing about the top edge: the centre hangs sy/2 below the hinge
         // along the swung box's own −y
         const sq = qMul(M.q[m], qAxisAngle([0, 0, 1], D.flap[i] * w));
@@ -625,10 +654,10 @@ export function createScenery(stage: Stage): Scenery {
     // litter: carried up the street, swaying about its line, now and then
     // lifted by a gust; past the far end it comes round again at the near
     for (let i = 0; i < L.n; i++) {
-      L.y[i] += L.speed[i] * dt;
+      L.y[i] += L.speed[i] * (1 + gust) * dt;
       L.x[i] = L.home[i] + Math.sin(time * L.sway[i] + L.phase[i]) * 0.6;
-      L.yaw[i] += L.spin[i] * dt;
-      if (L.vh[i] === 0 && L.h[i] < 0.02 + pavementHeight && hopRng.next() < 0.25 * dt) L.vh[i] = 1.2 + hopRng.next() * 1.6;
+      L.yaw[i] += L.spin[i] * (1 + gust * 0.7) * dt;
+      if (L.vh[i] === 0 && L.h[i] < 0.02 + pavementHeight && hopRng.next() < (0.25 + gust * 0.8) * dt) L.vh[i] = 1.2 + hopRng.next() * 1.6 + gust * 0.5;
       if (L.vh[i] !== 0) {
         L.h[i] += L.vh[i] * dt;
         L.vh[i] -= 7 * dt;
@@ -652,6 +681,10 @@ export function createScenery(stage: Stage): Scenery {
     }
     if (Z.n && mist.instanceColor) mist.instanceColor.needsUpdate = true;
     writeMist();
+
+    // …and the street's own life (`set/life.ts`): the rats, the bats, the
+    // steam — reading the same light everything else does, and the wind
+    life.update(dt, live, gust);
   }
 
   return {

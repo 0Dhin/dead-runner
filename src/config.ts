@@ -67,6 +67,7 @@ export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
   | 'cases' | 'binspill' | 'dumpsterdown'
+  | 'window' | 'windowwarm'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
@@ -388,6 +389,11 @@ export interface SceneDef {
     /** the two surfaces' procedural grain — see `render/set/ground.ts` */
     roadGrain: GrainDef;
     pavementGrain: GrainDef;
+    /** THE ROAD MACRO (`roadMacroTexture`, 2026-09-17): one composed,
+     *  non-repeating layer over the whole street — washes, pours, the
+     *  wheels' worn bands, kerb grime, wandering cracks — times the grain
+     *  tile. Composition the tile could never carry. */
+    macro: { wash: number; washTint: number; pour: number; tracks: number; gutter: number; cracks: number; crackDepth: number };
   };
   /** THE PLACE'S LAMPS: what colour they burn and how hard at full — the
    *  sky says how far on they are (`SkyDef.lamps`). Every lamp the dresser
@@ -398,10 +404,12 @@ export interface SceneDef {
   /** soft dark blotches on the ground: how many, and their size range; and
    *  the four faint tyre tracks down the lane where the traffic ran, at
    *  this darkness (0 for none) */
-  stains: { count: number; size: [number, number]; opacity: number; tracks: number;
-    /** darkness of the long grime strip along each kerb — where water and
-     *  dirt collect on a real road; 0 for none */
-    gutter: number; };
+  stains: { count: number; size: [number, number]; opacity: number; tracks: number };
+  /** THE STREET BREATHES (`render/set/life.ts`, 2026-09-17): how much
+   *  ambient life this place has — rats in its gutters, bats over its far
+   *  lane, steam off its grates (sim x, y per vent). Presentation only,
+   *  gameplay-blind; the motion's own numbers are `set.life`'s. */
+  life: { rats: number; bats: boolean; steam: [number, number][] };
   /** the one thing that moves: scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
   /** LOW GROUND MIST drifting through a stretch of the lane, lit by whatever
@@ -1187,9 +1195,11 @@ export const CONFIG = {
         gutter: 1.1,
         pavementWidth: 3.5,
         pavementHeight: 0.13,
-        // retuned for the road pass (2026-09-17): less blob, more grit and
-        // fleck, and a streak term — the blotches alone read as felt
-        roadGrain: { period: 2.4, coarse: 0.15, fine: 0.16, specks: 0.03, tint: 0.1, streak: 0.1 },
+        // the tile is GRIT ONLY since the macro arrived (2026-09-17): the
+        // washes, hue and composition live in `macro`; blob and tint here
+        // would fight it at two scales
+        roadGrain: { period: 2.4, coarse: 0.09, fine: 0.16, specks: 0.03, tint: 0.04, streak: 0.09 },
+        macro: { wash: 0.12, washTint: 0.14, pour: 0.055, tracks: 0.1, gutter: 0.18, cracks: 5, crackDepth: 0.17 },
         pavementGrain: { period: 1.2, coarse: 0.12, fine: 0.06, specks: 0.004, lines: 2, lineDepth: 0.35, tint: 0.06 },
       },
       // Sodium. The sky is cold at night (`sky.frames`) and every warm thing
@@ -1197,9 +1207,11 @@ export const CONFIG = {
       // first cut lit key and lamps both sodium and the picture was brown
       // mush. The gain is how hard a lamp burns at full; the hour dims it.
       lamp: { color: 0xffa040, gain: 1.0 },
-      // tracks lifted from 0.14 (2026-09-17): at that they were sub-
-      // perceptual and the road read as never driven
-      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.28, gutter: 0.2 },
+      // tracks and gutter grime moved INTO the road macro (2026-09-17):
+      // decals multiplied the hour's shadow colour and could double-darken
+      // under the baked bands; the stains keep only the blotches
+      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0 },
+      life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]] },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
       mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
       // Something is burning further up Halloway Street. It is never on
@@ -1238,6 +1250,19 @@ export const CONFIG = {
         { rule: 'repeat', kind: 'kerb', x: -0.85, every: 1 },
         { rule: 'repeat', kind: 'kerb', x: 9.85, every: 1 },
         { rule: 'repeat', kind: 'dash', x: 4.5, every: 3 },
+        // the road's history (2026-09-17): a couple of repaving patches and
+        // a few tar snakes, seeded per board — the surface stops being one
+        // statistical stretch. Surface, never signage (the arrows lesson).
+        // patches AND tar were tried on the road and CUT (2026-09-17): a
+        // cel-lit box on the Lambert road cannot hold a near-road value
+        // across every hour, and both read as objects. The road's history —
+        // pours, wear, cracks — is BAKED now (`ground.macro`); the arrows
+        // lesson generalises to anything on the road that reads as a thing.
+        // left in a hurry: two windows still lit on the fronts, the blue of
+        // a screen in a dark room, riding the flicker
+        { rule: 'place', kind: 'window', x: -4.62, y: 8.6, flicker: true },
+        { rule: 'place', kind: 'window', x: 13.62, y: 18.2, yaw: Math.PI, flicker: true },
+        { rule: 'place', kind: 'windowwarm', x: -4.62, y: 21.4 },
         // THE CHECKPOINT, on the apron: a sandbag wall across the lane with
         // a gate in the middle, and a floodlight on a generator aimed up
         // the street — cool light against the sodium, painted only
@@ -1557,6 +1582,32 @@ export const CONFIG = {
      *  a fresnel; here it is the sky's fill colour at this gain, falling
      *  off by this power. */
     rim: { gain: 0.45, power: 3 },
+    /** THE GROUNDING (2026-09-17): everything cel-lit darkens toward the
+     *  hour's shadow hue over its last `h` units above the road — painted
+     *  contact occlusion, `k` of the way at the ground plane. The other
+     *  half of the painterly pass beside the tinted ramp (`cel.ts`). */
+    grounding: { k: 0.32, h: 0.5 },
+    /** THE STREET BREATHES (`render/set/life.ts`): the motion tables for
+     *  the ambient life a scene asks for (`SceneDef.life`). None of these
+     *  may borrow a drop's motion signature — fast spin, stillness,
+     *  heartbeat are taken (`drops.kinds`); a scamper, a flap and a slow
+     *  rise are none of them. */
+    life: {
+      /** the rat: a dark box that waits, then dashes the gutter — u/s, the
+       *  dash's length, the wait between, the serpentine's width */
+      rats: {
+        size: [0.13, 0.09, 0.3] as [number, number, number], color: 0x1d1c20,
+        speed: [2.4, 3.4] as [number, number], run: [2.5, 6.5] as [number, number], wait: [1.5, 7] as [number, number], wobble: 0.09,
+        /** a ball's glow this close BOLTS a rat away — read from the light
+         *  the ball throws, never from the sim */
+        fear: 2.4,
+      },
+      /** the flight: a loose handful crossing the far lane between long
+       *  silences, wings as two boxes rolling counter-phase */
+      bats: { wing: [0.38, 0.02, 0.13] as [number, number, number], color: 0x0e0e13, count: [3, 5] as [number, number], height: [5.2, 7.0] as [number, number], speed: [5.5, 8] as [number, number], every: [24, 46] as [number, number], band: [12, 24] as [number, number], flap: 21 },
+      /** the grates: two soft quads per vent looping up `rise` units */
+      steam: { size: [0.7, 1.5] as [number, number], rise: 1.7, speed: [0.3, 0.42] as [number, number], gain: 0.1, drift: 0.55 },
+    },
     /** how much of a painted fire survives daylight — it is a fire, not a
      *  lamp, and does not go out at dawn; it just stops mattering */
     fireByDay: 0.3,

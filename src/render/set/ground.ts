@@ -18,7 +18,7 @@
 // third: it is DIRECTIONAL — wear polish and tar drag down the lane — and
 // direction is exactly what the blobs could not say.
 
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
 import type { GrainDef } from '../../config.ts';
 import { lerp, smoothstep } from '../../math.ts';
 
@@ -89,6 +89,126 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
   tex.generateMipmaps = true;
   // the road recedes at a grazing angle; without this it turns to mush a few
   // units up the lane
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// ── THE ROAD MACRO (2026-09-17) ───────────────────────────────────────────
+//
+// The tile alone was judged twice and lost twice: a repeating square can
+// carry GRIT but never COMPOSITION — no wear that follows the lane, no crack
+// that wanders eight units, no pour that happens once. So the road is now
+// two maps: this one, baked ONCE over the whole street (the lamp map's own
+// rect, so the shader reuses `vLampUv` and pays one fetch), times the small
+// grain tile for the per-texel grit the macro's texels are too coarse for.
+// Painterly on purpose: washes and strokes, not photo speckle — the layers
+// are a painter's, big to small: warm/cool washes, pour zones, the wheels'
+// worn bands, the gutters' grime, then a handful of cracks walked down the
+// lane by a Prng and stamped as soft dark strokes.
+
+export interface MacroDef {
+  /** value amplitude of the two big washes, and how far they pull the hue */
+  wash: number;
+  washTint: number;
+  /** value step of the pour zones (soft-thresholded blobs) */
+  pour: number;
+  /** darkness of the four wheel bands, and of the kerbside grime */
+  tracks: number;
+  gutter: number;
+  /** how many cracks wander the lane, and how dark they cut */
+  cracks: number;
+  crackDepth: number;
+}
+
+/** stored around this mean; the shader multiplies it back out */
+export const MACRO_MEAN = 0.6;
+
+export function roadMacroTexture(
+  o: MacroDef, seed: number, anisotropy: number,
+  simX0: number, simY0: number, simW: number, simH: number, laneW: number, gutterW: number,
+): DataTexture {
+  const w = 256;
+  const h = 1024;
+  const data = new Uint8Array(w * h * 4);
+  const rng = (() => { let s2 = seed >>> 0; return () => { s2 = (Math.imul(s2, 1664525) + 1013904223) >>> 0; return s2 / 4294967296; }; })();
+
+  // the cracks: polylines walked down the lane, splatted into a field
+  const crack = new Float32Array(w * h);
+  const splat = (sx: number, sy: number, k: number): void => {
+    const px = ((sx - simX0) / simW) * w;
+    const py = ((sy - simY0) / simH) * h;
+    const R = 1.3;
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const x = Math.round(px + dx);
+        const y = Math.round(py + dy);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const d2 = (px - x) * (px - x) + (py - y) * (py - y);
+        const g = Math.exp(-d2 / (R * R)) * k;
+        const i = y * w + x;
+        if (g > crack[i]) crack[i] = g;
+      }
+    }
+  };
+  const walkCrack = (x: number, y: number, len: number, k: number, drift: number): void => {
+    let heading = (rng() < 0.5 ? 1 : -1) * (0.12 + rng() * 0.25); // radians off down-lane — near-parallel, or it reads as a skid
+    for (let t = 0; t < len; t += 0.06) {
+      heading += (rng() - 0.5) * 0.14;
+      heading *= 0.985; // it keeps coming back to the lane's own direction
+      x += Math.sin(heading) * 0.06 + drift * 0.002;
+      y += Math.cos(heading) * 0.06;
+      if (x < simX0 + 0.4 || x > simX0 + simW - 0.4 || y > simY0 + simH - 0.5) break;
+      splat(x, y, k * (0.75 + rng() * 0.25));
+      // a branch, occasionally, that dies quickly
+      if (rng() < 0.006) walkCrack(x, y, 0.7 + rng() * 1.2, k * 0.7, drift);
+    }
+  };
+  for (let c = 0; c < o.cracks; c++) {
+    walkCrack(simX0 + 1 + rng() * (simW - 2), simY0 + rng() * simH * 0.9, 2.5 + rng() * 7, 1, (rng() - 0.5) * 2);
+  }
+
+  // the wheels' four lines, wobbling a little as real wear does
+  const laneMid = laneW / 2;
+  const trackX = [laneW * 0.25 - 0.8, laneW * 0.25 + 0.8, laneW * 0.75 - 0.8, laneW * 0.75 + 0.8];
+
+  for (let py = 0; py < h; py++) {
+    const v = py / h;
+    for (let px = 0; px < w; px++) {
+      const u = px / w;
+      const sx = simX0 + u * simW;
+      // washes: two scales of value, one of hue — the painter's ground
+      const n1 = value2(u, v, 3, 11, seed + 3);
+      const n2 = value2(u, v, 7, 29, seed + 11);
+      const hue = value2(u, v, 2, 7, seed + 17) * o.washTint;
+      let m = 1 + o.wash * n1 + o.wash * 0.6 * n2;
+      // pours: soft-thresholded zones a step lighter or darker
+      const p = value2(u, v, 3, 6, seed + 23);
+      m += o.pour * (smoothstep(Math.min(1, Math.abs(p) * 4)) * (p > 0 ? 1 : -1));
+      // the wheels' worn bands, inside the lane only
+      const wobble = value2(0.5, v, 1, 9, seed + 31) * 0.5;
+      for (const tx of trackX) {
+        const d = sx - (tx + wobble);
+        m *= 1 - o.tracks * Math.exp(-(d * d) / (0.45 * 0.45));
+      }
+      // grime toward each kerb
+      const toKerb = Math.abs(sx - laneMid) - (laneMid + gutterW - 1.1);
+      if (toKerb > 0) m *= 1 - o.gutter * Math.min(1, toKerb / 1.0);
+      // the cracks cut last, over everything
+      m *= 1 - o.crackDepth * crack[py * w + px];
+      const to255 = (k: number): number => Math.max(0, Math.min(255, Math.round(MACRO_MEAN * m * k * 255)));
+      const i = (py * w + px) * 4;
+      data[i] = to255(1 + hue);
+      data[i + 1] = to255(1 + hue * 0.15);
+      data[i + 2] = to255(1 - hue);
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new DataTexture(data, w, h, RGBAFormat);
+  tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
   return tex;

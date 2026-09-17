@@ -256,6 +256,30 @@ export const PROPS: Record<PropKind, PropDef> = {
   // Everything flat stays under 0.007 — the ball's shadow disc sits there,
   // the hit rings at 0.012, and a marking above them would eat the shadow.
   dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)], wear: { skip: 0.15, len: [0.5, 1], fade: [0.45, 1] } },
+  // A WINDOW STILL LIT on a facade — somebody left in a hurry and the TV is
+  // still going. The lens is the blue of a screen in a dark room; placed
+  // with `flicker` its glow rides the stutter, which is what a TV does to a
+  // wall. Painted light only (never a real caster): it spills a soft pool
+  // on the pavement below and lights nothing.
+  window: {
+    noFoot: true,
+    boxes: [
+      box([0.1, 0.62, 0.86], [0.02, 2.32, 0], 0x14171c),
+      box([0.08, 0.5, 0.72], [0.05, 2.32, 0], { lit: 0x86a8d8 }),
+      box([0.1, 0.05, 0.86], [0.03, 2.02, 0], 0x33363d),
+    ],
+    glow: { at: [0.1, 2.32, 0], pool: [0.9, 0, 0], poolRadius: 1.5, haloRadius: 0.55, color: 0x7ea2d4, mode: 'steady' },
+  },
+  // …and one left on WARM — a kitchen bulb, steady, against the TVs' blue
+  windowwarm: {
+    noFoot: true,
+    boxes: [
+      box([0.1, 0.52, 0.7], [0.02, 2.62, 0], 0x14171c),
+      box([0.08, 0.4, 0.56], [0.05, 2.62, 0], { lit: 0xffd9a0 }),
+      box([0.1, 0.05, 0.7], [0.03, 2.36, 0], 0x33363d),
+    ],
+    glow: { at: [0.1, 2.62, 0], pool: [0.8, 0, 0], poolRadius: 1.3, haloRadius: 0.5, color: 0xffc98a, mode: 'steady' },
+  },
   // ── the lamps ─────────────────────────────────────────────────────────
   // Stands on the kerb behind the barricade. The arm reaches over it to the
   // lane's edge and stops there (the dress test holds it to that: the ball

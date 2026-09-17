@@ -422,8 +422,14 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   kit without the tone map that goes with it, and under ACES every warm hour
   came out brown. It also stops hiding things that are too bright, so the
   backlight's radius and the lamps' ground gain both had to come down with
-  it. The cel shade side is colour; a rim of sky lights every face edge-on
-  to the camera (`set.rim`); the ground's grain has a hue (`GrainDef.tint`)
+  it. THE SHADE HAS A HUE (`cel.ts`, 2026-09-17): the toon ramp's dark end
+  pulls toward the hour's own shadow colour (`SkyDef.shadow`, hue-only) and
+  blends to white at the lit end — warm light, cool shadow, the BotW move,
+  on every cel thing at once; and everything cel-lit GROUNDS
+  (`set.grounding`): its last half-unit darkens toward that hue, painted
+  contact occlusion. The lamp/glow bounce terms keep the scalar band
+  (`celBand`) — a lamp shaded through a blue ramp would blue the lamp. A
+  rim of sky lights every face edge-on to the camera (`set.rim`); the ground's grain has a hue (`GrainDef.tint`)
   and is the only BLOB mottle on it (drifting cloud cover was a second and is
   gone — tiled at 34 units over a 9-wide street it never passed, it sat there
   reading as dirt); THE ROAD READS AS DRIVEN (the road pass, 2026-09-17):
@@ -432,8 +438,22 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   and gutter decals dark enough to see (`stains.tracks`, `stains.gutter`),
   and the centre dashes WORN (`PropDef.wear`: some short, some dim, some
   gone, rolled per board) — directional wear is not a second blob, and
-  factory-fresh paint on a ruined street was the tell; and things move on
-  the wind (`PropBox.flap`). Bloom, outlines and post remain off the table.
+  factory-fresh paint on a ruined street was the tell. THE ROAD IS TWO MAPS
+  (2026-09-17, `roadMacroTexture`): a composed, non-repeating MACRO layer
+  baked once over the whole street — warm/cool washes, pour zones, the
+  wheels' worn bands, kerb grime, and a handful of cracks WALKED down the
+  lane by a Prng (near-parallel: diagonal cracks read as skids) — times
+  the grain tile, which since then carries GRIT ONLY. The macro shares the
+  lamp map's rect so the shader reuses `vLampUv`; the glare flatten eats
+  both. A tile can carry texture but never COMPOSITION, and the tile alone
+  was judged twice and lost twice. Tar hairline props and repaving-patch
+  props were both tried on the road and CUT: a cel-lit box on the Lambert
+  road cannot hold a near-road value across every hour, and anything on
+  the road that reads as a THING fails — the arrows lesson generalises,
+  surface never signage. Things move on the wind (`PropBox.flap`),
+  and the wind GUSTS (two incommensurate sines, floored — deterministic):
+  every twenty-odd seconds the litter, the flaps and the hop chance kick
+  together and die back. Bloom, outlines and post remain off the table.
 - **The street has a story and every prop serves it.** Halloway Street is an
   evacuation corridor cordoned down the lane: barriers line the route, what
   fled is nosed toward the player (`PropDef.flee`), the checkpoint on the
@@ -443,6 +463,25 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   a QUATERNION (`Dressing.qx..qw`): a prop can lean (`Tilt`) or lie on its
   side (`PropDef.topple`) and is dropped to the ground; `boxBounds` is how a
   test reads its footprint. Things found together are a `cluster` rule.
+- **THE STREET BREATHES, AND ITS LIFE IS GAMEPLAY-BLIND** (`render/set/
+  life.ts`, `SceneDef.life`, `set.life`, 2026-09-17). Rats — body, head
+  and swishing tail, three boxes — that sit up, then dash with a
+  dart-stop-dart hitch along the INNER PAVEMENT EDGE of the far half
+  (measured: the gutter is where the barricade stands, so a gutter rat
+  played to sandbags, and the phone's converging frame keeps no near
+  pavement); a loose flight of bats in the DARK HOURS ONLY (`sky.lamps`
+  gates the flights), weaving and BANKING into their own turns, wings
+  beating asymmetric — quick down, slow recover — with the body riding
+  the beat; steam leaning down-wind off the grates, harder in a gust; two
+  windows still lit on the fronts, one television-blue on the flicker and
+  one kitchen-warm and steady. Nothing collides or writes back, and
+  nothing borrows a drop's motion signature (fast spin, stillness,
+  heartbeat are taken). The ONE thing life reads from play is the balls'
+  own light (`SceneLight.glows`): a glow landing within `rats.fear` BOLTS
+  a rat away, flat out, no hitches — reading, never influencing.
+  Decisions roll a Prng off the dresser's seed, so a pinned still is the
+  same picture twice. Two draws: one box mesh (cel, casting the key's
+  shadow — a noon rat is grounded), one steam quad mesh.
 - **A low key may not come ACROSS the canyon.** The set is facades 3.2–6.5
   tall set back 4.6 either side of a 9-wide lane; a key low in the sky at an
   azimuth near 90 or 270 throws the near wall over the whole road, and the

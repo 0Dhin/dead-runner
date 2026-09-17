@@ -57,12 +57,28 @@ ramp.minFilter = LinearFilter;
 ramp.magFilter = LinearFilter;
 ramp.generateMipmaps = false;
 
+/** THE SHADE HAS A HUE (2026-09-17). BotW's painter's move: a shadow is a
+ *  different COLOUR, not a darker one — noon shade runs blue, dusk violet.
+ *  The ramp used to be a grey lift; now its dark end pulls toward the
+ *  hour's own shadow hue (`SkyDef.shadow`, the same colour the sprite
+ *  shadows are drawn in, normalised so it is hue only) and blends to white
+ *  at the lit end. The hemisphere fill still colours the shade bands; this
+ *  tints the KEY's own terminator, which is where the eye reads it. */
+const SHADE_HUE = { value: new Color(1, 1, 1) };
+const SHADE_FLOOR = { value: 0.45 };
+/** THE GROUNDING (`set.grounding`): everything cel-lit darkens toward the
+ *  shade hue over its last half-unit above the road — painted contact
+ *  occlusion, the other half of why BotW props sit IN their world. */
+const GROUND_K = { value: 0 };
+const GROUND_H = { value: 0.5 };
+
 let shadeNow = -1;
 
 /** Slide the shade floor. Affects every cel material; a no-op if unchanged. */
 export function setCelShade(shade: number): void {
   if (shade === shadeNow) return;
   shadeNow = shade;
+  SHADE_FLOOR.value = shade;
   for (let i = 0; i < BANDS.length; i++) data[i] = Math.round((shade + (1 - shade) * BANDS[i]) * 255);
   ramp.needsUpdate = true;
 }
@@ -83,6 +99,16 @@ export function setRim(c: Color, power: number): void {
   RIM_POWER.value = power;
 }
 
+export function setShadeHue(c: Color): void {
+  const mean = Math.max(1e-4, (c.r + c.g + c.b) / 3);
+  SHADE_HUE.value.copy(c).multiplyScalar(1 / mean);
+}
+
+export function setGrounding(k: number, h: number): void {
+  GROUND_K.value = k;
+  GROUND_H.value = Math.max(1e-3, h);
+}
+
 export function makeCelMaterial(): MeshToonMaterial {
   const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
   m.onBeforeCompile = (shader) => {
@@ -94,17 +120,29 @@ export function makeCelMaterial(): MeshToonMaterial {
     shader.uniforms.uLampTint = LAMP_TINT;
     shader.uniforms.uRimColor = RIM_COLOR;
     shader.uniforms.uRimPower = RIM_POWER;
+    shader.uniforms.uShadeHue = SHADE_HUE;
+    shader.uniforms.uShadeFloor = SHADE_FLOOR;
+    shader.uniforms.uGroundK = GROUND_K;
+    shader.uniforms.uGroundH = GROUND_H;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;')
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;')
       // the directions come in world space and the fragment shades in view
       // space, like three's own lights; the view matrix's rotation is the
       // whole of the difference
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;')
+      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;\nuniform vec3 uShadeHue;\nuniform float uShadeFloor;\nuniform float uGroundK;\nuniform float uGroundH;')
+      // THE TINTED RAMP: three's chunk returns a grey band; this one pulls
+      // the dark end toward the hour's shadow hue and blends to white at
+      // full light — warm light, cool shadow, per material, for free. The
+      // lamp/glow face terms keep the SCALAR band (celBand): a lamp's
+      // bounce shaded by a blue-tinted ramp would blue the lamp.
+      .replace('#include <gradientmap_pars_fragment>', 'uniform sampler2D gradientMap;\nfloat celBand(const in vec3 normal, const in vec3 lightDirection) {\n\tfloat dotNL = dot(normal, lightDirection);\n\treturn texture2D(gradientMap, vec2(dotNL * 0.5 + 0.5, 0.0)).r;\n}\nvec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {\n\tfloat v = celBand(normal, lightDirection);\n\tfloat w = clamp((v - uShadeFloor) / max(1e-3, 1.0 - uShadeFloor), 0.0, 1.0);\n\treturn v * mix(uShadeHue, vec3(1.0), w);\n}')
+      // the grounding, just before the fog has its say
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(1.0), uShadeHue * 0.8, (1.0 - smoothstep(0.0, uGroundH, vWorldY)) * uGroundK);\n#include <fog_fragment>')
       // each light shaded by the face it lands on through the toon ramp —
       // the shade floor is the bounce, so the far side is never black
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lampFace = getGradientIrradiance(normal, normalize(vLampDir + vec3(0.0, 1e-4, 0.0))).r;\nfloat glowFace = getGradientIrradiance(normal, normalize(vGlowDir + vec3(0.0, 1e-4, 0.0))).r;\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight * lampFace + vGlowLight * glowFace);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lampFace = celBand(normal, normalize(vLampDir + vec3(0.0, 1e-4, 0.0)));\nfloat glowFace = celBand(normal, normalize(vGlowDir + vec3(0.0, 1e-4, 0.0)));\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight * lampFace + vGlowLight * glowFace);')
       // the rim: on a box it is the sides — the faces the camera sees
       // edge-on — lit by the sky, and half-tinted by the thing's own colour
       // so a dark coat gets a dark-blue edge and not a white one

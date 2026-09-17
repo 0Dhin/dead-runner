@@ -35,6 +35,8 @@ src/render/
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures (512-texel tiles; blob mottle +
                          per-texel grit + flecks + the `streak` wear term along the lane, 2026-09-17)
+  set/life.ts            THE STREET BREATHES: rats on the far pavement edge, bats across the far
+                         lane, steam off the grates — gameplay-blind, seeded, two draws (2026-09-17)
   view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
                          lance, canister — in the ball's own `energyMaterial`, each with a
                          halo and a pool of light on the road), the hit ring + shadow
@@ -543,6 +545,79 @@ MENU DOLLY (`render.camera.menu`), a slide down-lane under Tonight's tab
 so the hero window frames the mid-lane instead of the fogged corridor,
 eased home before a serve matters; a pure translation, proved by the smoke
 harness like every real-time claim.
+
+**The road is TWO MAPS** (2026-09-17, `roadMacroTexture` in `ground.ts`).
+The tile alone was judged twice and lost twice: a repeating square can
+carry GRIT but never COMPOSITION — no wear that follows the lane, no crack
+that wanders eight units, no pour that happens once. So the road multiplies
+a composed MACRO layer, baked once per scene over the whole street at the
+lamp map's own rect (the shader reuses `vLampUv`; one fetch, replacing the
+short-lived anti-tile blend), by the small grain tile, which since then is
+grit only (`roadGrain` retuned: blob and tint down, the macro carries
+both). The macro's layers are a painter's, big to small: two warm/cool
+washes, soft-thresholded pour zones, the wheels' four worn bands wobbling
+as real wear does, grime rising toward each kerb, and a handful of cracks
+WALKED down the lane by a Prng and splatted as soft strokes — kept
+near-parallel to the lane, because a diagonal crack reads as a skid, and
+kept faint, because at full depth they read as oil. The wheel-track and
+gutter DECALS retired into the bake (a decal multiplied the hour's shadow
+colour and could double-darken under the baked bands). Tar hairline props
+and repaving-patch props were both tried on the road and CUT: a cel-lit
+box on the Lambert road cannot hold a near-road value across every hour —
+two lighting models, one target — and anything on the road that reads as
+a THING fails. The arrows lesson generalises; only surface passes.
+
+## The painterly pass (2026-09-17)
+
+Two shader-level moves, both driven by the hour's existing table, both free:
+
+- **The shade has a HUE** (`cel.ts`). The toon ramp's dark end pulls toward
+  the hour's shadow colour (`SkyDef.shadow`, normalised to hue only) and
+  blends to white at full light — warm light, cool shadow, the BotW
+  painter's move, landing on every cel-lit thing at once because the ramp
+  is shared. The lamp and glow bounce terms deliberately keep the SCALAR
+  band (`celBand`): a sodium lamp shaded through a blue-tinted ramp would
+  come out blue.
+- **Everything grounds** (`set.grounding`): the last half-unit above the
+  road darkens toward the same hue — painted contact occlusion, one line
+  before the fog has its say. Bodies' boots, prop bases and facade feet
+  all sit down into the street for it.
+
+## The street breathes (2026-09-17)
+
+`render/set/life.ts`, stood by `Scenery.show` on the dresser's seed and
+updated beside the litter and the mist. A scene says how much life it has
+(`SceneDef.life`); the motion's numbers are `CONFIG.set.life`'s. The laws:
+
+- **Gameplay-blind.** Nothing collides, nothing reads the ball, and nothing
+  may borrow a drop's motion signature — fast spin, stillness and heartbeat
+  are taken (`drops.kinds`); a rat's scamper, a bat's flap and steam's slow
+  rise are none of them.
+- **Rats live on the INNER PAVEMENT EDGE of the FAR HALF**, both measured:
+  the gutter was the first home and the barricade line stands exactly
+  there, so a gutter rat played to an audience of sandbags; and the phone's
+  frame converges on the paddle row, so near-lane pavement is off its
+  screen entirely. Three boxes — body, head, swishing tail — that sit up
+  at rest, stretch into the sprint, and dash with a dart-stop-dart hitch;
+  they take the lamps' light and cast the key's shadow like everything
+  else. THE BALL IS A PREDATOR'S EYE: a glow landing within `rats.fear`
+  bolts a rat away, flat out, no hitches — read from `SceneLight.glows`,
+  the light the ball already throws, never from the sim.
+- **Bats fly the DARK HOURS only** (`sky.lamps` gates a flight): a loose
+  three-to-five crossing the far lane between long silences, each WEAVING
+  on its own sine and BANKING into the turn (the weave's derivative is the
+  roll), wings beating asymmetric — quick downstroke, slow recover — with
+  the body knot riding the beat.
+- **Steam leans down-wind** as it rises off the grates — three puffs a
+  vent, harder in a gust — soft additive quads billboarded about Y, taking
+  the haze by hand the way every additive thing does.
+- **The wind GUSTS** (in `scenery.update`): two incommensurate sines summed
+  and floored — a pure function of time, deterministic under a stepped
+  clock — so every twenty-odd seconds the litter's drift, its hop chance
+  and the props' flap all kick together and die back.
+
+Cost: one InstancedMesh of boxes (cel material, casting nothing) and one of
+steam quads — two draws — and a Prng per board.
 
 **Lamp light on a thing is EMISSIVE, not albedo.** The cel material takes
 an instanced float, `lampLight`, and adds the thing's own colour times the

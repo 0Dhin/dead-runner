@@ -684,17 +684,8 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
  *  traffic's own tracks: four faint worn lines down the lane, a wheel's
  *  width either side of each half's centre, the way a road actually wears */
 function stains(scene: SceneDef, out: Dressing, r: Prng): void {
-  const { count, size, opacity, tracks, gutter } = scene.stains;
+  const { count, size, opacity, tracks } = scene.stains;
   const G = scene.ground;
-  // the gutters: a soft grime strip along each kerb, where a real road
-  // collects its dirt — with the tracks, the across-the-lane shading that
-  // says DRIVEN: dark at the kerbs, worn along the wheel lines, clean where
-  // nothing runs (2026-09-17)
-  if (gutter > 0) {
-    for (const x of [0.30, W - 0.30]) {
-      pushDecal(out, x, (NEAR + FAR) / 2, 0.003, (FAR - NEAR) / 2 + 2, 0.55, Math.PI / 2, gutter);
-    }
-  }
   if (tracks > 0) {
     for (const x of [W * 0.25 - 0.8, W * 0.25 + 0.8, W * 0.75 - 0.8, W * 0.75 + 0.8]) {
       pushDecal(out, x, (NEAR + FAR) / 2, 0.003, (FAR - NEAR) / 2 + 2, 0.42, Math.PI / 2, tracks);
