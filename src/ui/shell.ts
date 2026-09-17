@@ -61,6 +61,11 @@ export interface Shell {
   covered(): boolean;
   /** how many screens are stacked — 1 is a tab, more is pushed over one */
   depth(): number;
+  /** REDRAW THE WHOLE STACK with new state, in place and without motion: the
+   *  same screens, bottom to top, remade. What a change of state from a
+   *  pushed page needs — equipping a shield on its page has to redraw the
+   *  shelf and the hub beneath it, or backing out shows yesterday. */
+  rebuild(makes: ScreenFactory[]): void;
 }
 
 /** the window's rounded corners, which the mask has to draw itself: a CSS
@@ -134,7 +139,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
   host.append(root);
   const stack: { screen: Screen; layer: HTMLElement; dispose?: () => void }[] = [];
 
-  function draw(screen: Screen, over: boolean, prev: Screen | null): { layer: HTMLElement; dispose?: () => void } {
+  function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: () => void } {
     const c = screen.chrome ?? {};
     const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
@@ -152,7 +157,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
       class: `sh-ground${screen.window ? ' sh-ground--window' : ''}`,
       style: screen.window ? '' : c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
-    const enter = enterOf(screen, prev, over);
+    const enter = still ? null : enterOf(screen, prev, over);
     const layer = el('div', { class: `sh-layer${enter ? ` sh-layer--${enter}` : ''}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
     // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
     // page panel covers the scrim entirely, so a handler on it never fires.
@@ -203,9 +208,9 @@ export function createShell(host: HTMLElement = document.body): Shell {
     });
   }
 
-  function mount(make: ScreenFactory, prev: Screen | null = null): void {
+  function mount(make: ScreenFactory, prev: Screen | null = null, still = false): void {
     const screen = make();
-    const { layer, dispose } = draw(screen, stack.length > 0, prev);
+    const { layer, dispose } = draw(screen, stack.length > 0, prev, still);
     root.append(layer);
     stack.push({ screen, layer, dispose });
     announce();
@@ -233,5 +238,10 @@ export function createShell(host: HTMLElement = document.body): Shell {
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
     depth: () => stack.length,
+    rebuild(makes) {
+      // unmount and mount in one synchronous block, so nothing paints between
+      while (stack.length) unmount();
+      for (const make of makes) mount(make, null, true);
+    },
   };
 }

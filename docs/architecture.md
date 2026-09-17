@@ -1157,7 +1157,7 @@ src/ui/tokens.css     every colour, size, weight and the type ramp — 1:1 with
                       the Figma collection "UI v3", and the only place any of
                       them is written
 src/ui/el.ts          el / set / fill / svg. The whole view machinery
-src/ui/kit/           the twelve components, one file each, named as in Figma
+src/ui/kit/           the thirteen components, one file each, named as in Figma
 src/ui/kit/kit.css    their styles, sectioned per component
 src/ui/shell.ts       the screen stack, the chrome, the sheets
 src/ui/format.ts      how a number and the clock are written on screen
@@ -1165,8 +1165,10 @@ src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
                       endings, `start.ts` S1/S2, `murk.ts` the eye field behind
                       them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3,
                       `between.ts` W2/W15/W17 and the tab router,
-                      `collection.ts` W12/W14/W18/W19/W20,
-                      `between-shell.ts` the context and the page shape both use
+                      `collection.ts` W12/W14/W18/W19/W20 and the shelf pages,
+                      `item.ts` W13 for every table and W22 Drops,
+                      `between-shell.ts` the context, the page shape and the
+                      trail a pushed page carries (`Page`, `stackOf`)
 kit.html              the kit page: every component in every state at 393
 ```
 
@@ -1349,7 +1351,10 @@ holding them apart from it.
 ```text
 meta/night.ts   nightFor(seed, places) → Night: nodes, layers, start, dawn
 meta/board.ts   boardFor(runSeed, node) → EncounterDef
-meta/run.ts     Run: the ledger, the roads, the totals, what a node pays
+meta/run.ts     Run: the ledger, the roads, the totals, what a node pays;
+                save() / restore() for a night left for now
+meta/record.ts  a record per row — what a ball, a shield, a survivor has done
+meta/salvage.ts the checks both saves read with: a count, an own key, a list
 ```
 
 **THE ROUTE IS A LAYERED DAG**, seven deep, layers of one or two, every node
@@ -1635,13 +1640,129 @@ for nothing on screen.
 
 Two screens deliberately have no primary button, and the smoke test has to
 know it: the map's action is a ROAD, and W7 has no Filled button because a
-draft has no default choice.
+draft has no default choice. The map's back slot is *Tonight* and KEEPS the
+night (below, "A night can be left"); it used to be *Leave* and end it.
 
 Not built, and each for a reason: W4's ball sheet (one ball row — a picker
 with one thing in it is a screen that lies; the PADDLE's sheet is built in
 W4's shape, off the loadout's paddle slot) and W9's three switches (audio is
 the first and there is none). W8's permanent item is built: a find hands over
 a paddle row marked `find`, and pays scrap once there is none left to find.
+
+## A night can be left, and come back to (2026-09-17)
+
+The design's Leave/Abandon pair and W2's Continue row both waited on one
+thing: a run that survives leaving it. This is that run, and the rule it
+runs on is that **a night is two things to save, and one of them was
+already a replay.**
+
+```text
+meta/run.ts      Run.save() → SavedRun · Run.restore(unknown) → { run, board } | null
+sim/replay.ts    BoardLog · logOf(sim, opened, frames) · rebuild(seed, board, log) → Sim | null
+app/save.ts      zb.run — loadRun / saveRun / clearRun, beside the profile's key
+main.ts          the policy: kept · suspended · persist · restoreNight · suspend · resume · giveUp
+```
+
+**Two exits, never one.** *Leave for now* keeps the night: the board stops
+where it is (the loop already refuses to tick a board under a screen), the
+run is written down, and Tonight's hero card becomes *Continue*, saying
+where it stands. *Give up the night* is the old Leave — scrap kept, score
+and perks gone, the attempt spent — moved behind the game's one confirm
+sheet (`giveUpSheet`), because on a phone a Destructive button a row under
+Resume is a slip away and the thing it spends is the day's only attempt.
+The map's back slot says *Tonight* and keeps the night too; ending one from
+the map state is Tonight's business. Practice keeps its two buttons: it pays
+nothing and has nothing to come back to.
+
+**Between boards the save is the ledger.** `Run.save()` is every decision a
+night has made — the node, the road walked and its stars, lives, shield,
+score, scrap, perks, the carried drop, the two rows, the totals, what is
+owed, whether the board is over — and nothing the night could re-derive: the
+route comes back from the seed and the places it was drawn through, the
+board from `boardFor`, the draft and the find from the seeds that already
+make them stable for (run, node). It is written whenever the ledger changes
+hands (a board opened, a board finished, a draft answered, a road taken, a
+row equipped) and whenever the player might not come back (pausing, leaving
+for now, the tab going hidden, `pagehide`). A finished night, or one not yet
+begun — Play makes a run and opens its board under Tonight; "Into the night"
+is when it BEGINS — is erased rather than kept.
+
+**Mid-board the save is the ledger the board opened with, plus its input
+log.** The sim is deterministic from (seed, input log) and `startBoard`
+reseeds every stream per (run seed, encounter seed), so a board in progress
+needs no snapshot: `BoardLog` is the tick it opened at (the sim's clock runs
+on across a night, and a night's board time is measured off it), the
+`Ledger` it opened with, the recorder's sparse frames since, and `hashSim`
+of where it stands. `rebuild` opens a fresh Sim at that tick on that ledger,
+plays the log into it, and hands the result back only if the hash agrees —
+otherwise `null`, and the board restarts as it opened. That refusal is the
+whole answer to "what if a deploy changed the sim under a saved night": an
+honest restart, never a silently wrong board. Nothing in the sim became
+serialisable, and nothing in it has to stay so. The recorder became
+per-board for this (`Recorder` takes a log to continue), and it has to be
+the board's OWN opening ledger that is saved rather than `run.ledger()`
+now, because a shield swapped on a shelf mid-night is the next board's and
+the board under way must come back on the row it was playing. A rebuilt
+board's corpses arrive settled — the puppets clock a fall off the corpse's
+own tick — and its detached parts do not arrive at all, which is the one
+visible seam and the right one.
+
+**A run is KEPT only when it is the daily.** `Run.day` is the date the night
+is the daily of, or 0 — practice, `?seed=`, `?cal=`, `?node=`, an unearned
+row, the dev keys, and the harness's `?play`, `?auto` and `?hold` are all 0
+— and `kept()` is `day > 0`, plus `?keep` for the harness. So a dev URL can
+never overwrite the player's waiting night, no autopilot can play it, and
+`restoreNight` never reads one back into a shaped boot. `persist` writes
+once per state: the tab going hidden fires blur, visibilitychange and
+pagehide in a row, and each lands there. The same number
+replaced the clock in `recordDaily`: a night begun on the 15th and finished
+on the 16th spends the 15th's attempt and leaves the 16th's open, which is
+what the daily has to mean once a night can outlive its day. (It also
+closed a latent hole: a practice board, day 0, can no longer record the
+day's scored attempt.)
+
+**Read like the profile, refused unlike it.** `Run.restore` takes `unknown`
+and checks every field, but where the profile salvages field by field, a run
+is refused whole when a field it cannot do without is wrong — lives that are
+not a count, a node the route does not have, a path that is not a walk from
+Start road by road to where the run stands, stars off their path, an owed
+pay on a board still open. A night with an unknown number of lives is not a
+night, and the loss is bounded in a way a profile's never is: one
+unfinished night, its attempt still open. What is forgiven is what a build
+can change under a save: a perk or place this build lacks is dropped, a row
+falls back to the one the game shipped with, and a board log that will not
+read costs the log, so the board restarts. `RUN_SAVE_VERSION` is dropped, not
+migrated — a saved night lives a day or two. `test/run.test.ts` throws the
+mangled saves at it; `test/replay.test.ts` proves the rebuild hash for hash
+on a board deep into a night whose clock did not start at zero.
+
+**One run at a time.** The app holds one board and one run, and a waiting
+night holds both, so Play is not offered while one waits (the hero is
+Continue) and practice is shown disabled with the reason — stashing a night
+to practise beside it was the alternative, and two runs in flight is the
+kind of state that leaks. *Continue* lands on the pause sheet over a board
+still in play, never mid-rally; uncovers a board that ENDED before it was
+left — the 900 ms before its card, or a log that ran to its ending — so the
+ending lands the way it always does (settling it at boot would have banked
+a finished night with its dawn never seen, which review caught); and leads
+on to the stretch between boards (draft, find, map) for a settled one. The title's one action reads *Back to the night* and goes
+to Tonight.
+
+**The loadout on the road.** The map carries a *Loadout* row and the
+loadout screen has a `road` mode (backs to The Night, no route card, the
+perk slot names what is held, *Done*); the collection's shelves already
+write onto `run.paddleKind`/`ballKind`, which with a waiting night is the
+night itself. The sim copies a row at `startBoard` and never reads it again,
+so a swap is the next board's by construction, and every row being a
+sidegrade is what makes a mid-night swap a choice of skill against a road
+rather than a change of strength.
+
+**What is real-time is the smoke test's to prove**, as ever: a board that
+does not tick under the tabs, a reload that brings the board back tick for
+tick with the same score and the same bodies standing, Continue landing on
+the pause sheet, a night left on the map coming back to the map, and the
+confirm ending a night with nothing left on the disk. `scripts/smoke.mjs`
+boots with `?seed=7&keep` for exactly this.
 
 ## The clear ceremony (2026-09-17)
 
@@ -1713,7 +1834,8 @@ the one piece a player would be genuinely upset to lose.
 
 ```text
 meta/profile.ts   the schema, read(unknown) → Profile, and what a night does
-app/save.ts       localStorage, and nothing else
+meta/salvage.ts   the checks it reads with — shared with the saved run
+app/save.ts       localStorage, and nothing else: the profile, and the night
 ```
 
 **A SAVE IS NEVER TRUSTED.** It comes back off a player's disk: from an older
@@ -1762,7 +1884,9 @@ who opens the app on the same day walks the same route — which is what makes
 the daily a fair contest and what `meta/daily.ts` was built for. The run had
 been on a random seed until P6, which quietly made the loadout's own copy
 untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
-night is not.
+night is not — and since 2026-09-17 it is scored to `Run.day`, the day the
+night began, not the clock at its end, because a night left for now can end
+tomorrow.
 
 ## The between-night screens, and what the stack had to learn (plan §8 P7)
 

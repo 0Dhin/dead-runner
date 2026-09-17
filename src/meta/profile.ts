@@ -21,8 +21,10 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
+import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
+import { count, ids, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
  *  `zb.best` number the game kept before there was a profile at all. */
@@ -56,6 +58,16 @@ export interface ProfileStats {
   /** overruns per hour band — W17's one chart that teaches, which is why it
    *  is counted per band rather than as a total */
   overruns: number[];
+  /** A RECORD PER ROW (2026-09-17, `meta/record.ts`): what each ball and
+   *  each shield has done on the boards it was held on, what each survivor
+   *  has done on the nights walked as them, and how many nights each perk
+   *  was held to the end. The collection's item pages read them; a future
+   *  feat on a row can be written against them. Keyed tables, rebuilt from
+   *  TODAY's keys like `killsBy`. */
+  balls: Record<BallKind, RowRecord>;
+  paddles: Record<PaddleKind, RowRecord>;
+  survivors: Record<SurvivorKind, NightRecord>;
+  perks: Record<string, number>;
 }
 
 export interface Profile {
@@ -70,6 +82,8 @@ export interface Profile {
   paddle: PaddleKind;
   /** …and the ball, on the same terms; the Standard is the fallback */
   ball: BallKind;
+  /** …and the survivor, on the same terms; the Sentry is the fallback */
+  survivor: SurvivorKind;
   /** THE FEATS PLACES UNLOCK ON. `deepest` is hours past dusk, so it is one
    *  number that only grows rather than a clock that wraps at midnight. */
   deepest: number;
@@ -92,6 +106,7 @@ export function emptyProfile(): Profile {
     owned: [],
     paddle: 'cordon',
     ball: 'standard',
+    survivor: 'sentry',
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -102,6 +117,10 @@ export function emptyProfile(): Profile {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
       recent: [], days: 0, firstDay: 0, overruns: bandArray(),
+      balls: recordsFor(Object.keys(CONFIG.balls) as BallKind[], emptyRowRecord),
+      paddles: recordsFor(Object.keys(CONFIG.paddles) as PaddleKind[], emptyRowRecord),
+      survivors: recordsFor(Object.keys(CONFIG.survivors) as SurvivorKind[], emptyNightRecord),
+      perks: {},
     },
     daily: { day: 0, score: 0 },
   };
@@ -117,23 +136,21 @@ function rebuilt<K extends string>(base: Record<K, number>, raw: unknown): Recor
   return out;
 }
 
+/** …and a keyed table OF RECORDS, the same rule two levels down: today's
+ *  keys, today's fields, a poisoned count costs one number */
+function rebuiltRecords<K extends string, R extends object>(base: Record<K, R>, raw: unknown): Record<K, R> {
+  const src = isObj(raw) ? raw : {};
+  const out = {} as Record<K, R>;
+  for (const k of Object.keys(base) as K[]) {
+    const rec = { ...base[k] } as Record<string, number>;
+    const from = isObj(src[k]) ? src[k] : {};
+    for (const f of Object.keys(rec)) rec[f] = count(from[f]);
+    out[k] = rec as unknown as R;
+  }
+  return out;
+}
+
 // ── reading a save ────────────────────────────────────────────────────────
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** a finite, non-negative integer, or the default. NaN and Infinity are the
- *  two that survive `typeof v === 'number'` and then poison every sum they
- *  reach, which is exactly the shape of bug a save file introduces. */
-function count(v: unknown, fallback = 0): number {
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
-}
-
-/** the strings in a list, deduped. Anything else in it is dropped rather than
- *  dropping the list */
-function ids(v: unknown): string[] {
-  if (!Array.isArray(v)) return [];
-  return [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 64))];
-}
 
 /** a record of counters, keeping the entries that are counters */
 function counters(v: unknown): Record<string, number> {
@@ -192,8 +209,9 @@ export function read(input: unknown): Profile {
     v: SAVE_VERSION,
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
-    paddle: typeof raw.paddle === 'string' && raw.paddle in CONFIG.paddles ? raw.paddle as PaddleKind : 'cordon',
-    ball: typeof raw.ball === 'string' && raw.ball in CONFIG.balls ? raw.ball as BallKind : 'standard',
+    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+    ball: isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard',
+    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -221,6 +239,11 @@ export function read(input: unknown): Profile {
       // the band table can GROW between builds, so the array is rebuilt at
       // today's length rather than trusted at yesterday's
       overruns: base.stats.overruns.map((_, i) => count(overruns[i])),
+      balls: rebuiltRecords(base.stats.balls, stats.balls),
+      paddles: rebuiltRecords(base.stats.paddles, stats.paddles),
+      survivors: rebuiltRecords(base.stats.survivors, stats.survivors),
+      // a perk this build no longer has is forgotten with its count
+      perks: Object.fromEntries(Object.entries(counters(stats.perks)).filter(([id]) => isRow(CONFIG.perks, id))),
     },
     daily: { day: count(daily.day), score: count(daily.score) },
   };
@@ -252,7 +275,10 @@ export function recordNight(p: Profile, run: Run): Profile {
 
   const out: Profile = {
     ...p, cards: { ...p.cards }, contracts: { ...p.contracts },
-    stats: { ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns] },
+    stats: {
+      ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns],
+      balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), survivors: copyRecords(p.stats.survivors), perks: { ...p.stats.perks },
+    },
   };
 
   out.scrap += run.scrap;
@@ -268,6 +294,20 @@ export function recordNight(p: Profile, run: Run): Profile {
   out.stats.breaches += run.totals.breaches;
   out.stats.best = Math.max(out.stats.best, run.score);
   out.stats.recent = [...p.stats.recent, run.score].slice(-20);
+  // THE RECORD PER ROW: the boards each ball and shield was held on, tallied
+  // by the run per board (`Run.finish`); the night as its survivor; the
+  // perks held at the end, one night each
+  for (const k of Object.keys(out.stats.balls) as BallKind[]) addRecord(out.stats.balls[k], run.totals.byBall[k]);
+  for (const k of Object.keys(out.stats.paddles) as PaddleKind[]) addRecord(out.stats.paddles[k], run.totals.byPaddle[k]);
+  const who = out.stats.survivors[run.survivorKind];
+  if (who) {
+    who.nights++;
+    if (run.outcome === 'dawn') who.dawns++;
+    who.boards += run.totals.boards;
+    who.kills += run.totals.kills;
+    who.best = Math.max(who.best, run.score);
+  }
+  for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
 
   for (const node of run.path) {
     const deep = pastDusk(node.hour);
@@ -378,11 +418,13 @@ export function unlockedIn<K extends string>(table: Record<K, Earned>, p: Profil
 
 export const unlockedPaddles = (p: Profile): PaddleKind[] => unlockedIn(CONFIG.paddles, p);
 export const unlockedBalls = (p: Profile): BallKind[] => unlockedIn(CONFIG.balls, p);
+export const unlockedSurvivors = (p: Profile): SurvivorKind[] => unlockedIn(CONFIG.survivors, p);
 
 /** the row a night opens with: the one the profile remembers, if it is
  *  still (or yet) earned — else the one the game shipped with */
 export const paddleFor = (p: Profile): PaddleKind => (unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon');
 export const ballFor = (p: Profile): BallKind => (unlockedBalls(p).includes(p.ball) ? p.ball : 'standard');
+export const survivorFor = (p: Profile): SurvivorKind => (unlockedSurvivors(p).includes(p.survivor) ? p.survivor : 'sentry');
 
 /** a find kept: the row enters the permanent pool. Idempotent, like `spend` */
 export function keepFind(p: Profile, id: string): Profile {

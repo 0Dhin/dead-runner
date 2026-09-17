@@ -12,7 +12,7 @@ import { CONFIG } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import {
   SAVE_VERSION, bandOf, cardsFor, claim, contractDone, contractsAfter, dailyOpen,
-  emptyProfile, pastDusk, read, recordDaily, recordNight, spend, unlockedPlaces, type Profile,
+  emptyProfile, pastDusk, read, recordDaily, recordNight, spend, survivorFor, unlockedPlaces, unlockedSurvivors, type Profile,
 } from '../src/meta/profile.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -320,5 +320,136 @@ describe('the stats page counters (2026-09-17)', () => {
     p = recordDaily(p, 20260917, 50);
     expect(p.stats.days).toBe(2);
     expect(p.stats.firstDay).toBe(20260915);
+  });
+});
+
+describe('the attempt is the night’s day, not the clock’s (2026-09-17)', () => {
+  it('a night with no day — practice, a seed — never records the daily', () => {
+    const p = emptyProfile();
+    expect(recordDaily(p, 0, 900)).toBe(p);
+    expect(recordDaily(p, 0, 900).daily.day).toBe(0);
+  });
+
+  it('a night begun on the 15th and finished on the 16th spends the 15th, and leaves the 16th open', () => {
+    let p = emptyProfile();
+    p = recordDaily(p, 20260915, 1200);
+    expect(p.daily).toEqual({ day: 20260915, score: 1200 });
+    expect(dailyOpen(p, 20260916)).toBe(true);
+    expect(dailyOpen(p, 20260915)).toBe(false);
+    // a second night of the 15th, finished later, is practice against yourself
+    expect(recordDaily(p, 20260915, 5000).daily.score).toBe(1200);
+  });
+});
+
+describe('a record per row (2026-09-17)', () => {
+  /** a night played on the autopilot, its rows swapped between two boards */
+  function nightSwapping(seed: number): { p: Profile; run: Run } {
+    const run = new Run({ seed, day: 20260917, survivor: 'sentry' });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    let boards = 0;
+    for (;;) {
+      autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+      run.finish(sim);
+      if (run.done) break;
+      if (run.owed === 'perk') run.keep(run.draft()[0]); else if (run.owed) run.bank();
+      run.go();
+      // after the first board the night swaps to the Blade and Ember
+      if (++boards === 1) { run.paddleKind = 'blade'; run.ballKind = 'ember'; }
+      sim.startBoard(run.board(), run.ledger());
+    }
+    return { p: recordNight(emptyProfile(), run), run };
+  }
+
+  it('the boards are tallied on the row that was held for them, per board', () => {
+    const { p, run } = nightSwapping(7);
+    const t = run.totals;
+    expect(t.byPaddle.cordon.boards).toBe(1);
+    expect(t.byPaddle.blade.boards).toBe(run.totals.boards + (run.outcome === 'dawn' ? 0 : 1) - 1);
+    expect(t.byBall.standard.boards).toBe(1);
+    expect(t.byBall.ember.boards).toBe(t.byPaddle.blade.boards);
+    // every board's kills land somewhere, and the rows add up to the night
+    const paddleKills = Object.values(t.byPaddle).reduce((s, r) => s + r.kills, 0);
+    const ballKills = Object.values(t.byBall).reduce((s, r) => s + r.kills, 0);
+    expect(paddleKills).toBe(t.kills);
+    expect(ballKills).toBe(t.kills);
+    // …and the points on the rows are the night's score
+    expect(Object.values(t.byBall).reduce((s, r) => s + r.points, 0)).toBe(run.score);
+    // cleared never exceeds boards
+    for (const r of [...Object.values(t.byBall), ...Object.values(t.byPaddle)]) expect(r.cleared).toBeLessThanOrEqual(r.boards);
+    // the profile took them
+    expect(p.stats.balls.ember.boards).toBe(t.byBall.ember.boards);
+    expect(p.stats.paddles.blade.kills).toBe(t.byPaddle.blade.kills);
+    expect(p.stats.balls.frost.boards).toBe(0);
+  });
+
+  it('a night is one survivor, and the perks held are counted a night each', () => {
+    const { p, run } = nightSwapping(42);
+    expect(p.stats.survivors.sentry.nights).toBe(1);
+    expect(p.stats.survivors.sentry.dawns).toBe(run.outcome === 'dawn' ? 1 : 0);
+    expect(p.stats.survivors.sentry.boards).toBe(run.totals.boards);
+    expect(p.stats.survivors.sentry.best).toBe(run.score);
+    for (const id of run.perks) expect(p.stats.perks[id]).toBe(1);
+    // two nights add
+    const again = recordNight(p, run);
+    expect(again.stats.survivors.sentry.nights).toBe(2);
+    expect(again.stats.balls.ember.boards).toBe(2 * p.stats.balls.ember.boards);
+  });
+
+  it('practice records nothing, on any row', () => {
+    const run = new Run({ seed: 5, practice: true });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    run.finish(sim);
+    const p = recordNight(emptyProfile(), run);
+    expect(p.stats.balls.standard.boards).toBe(0);
+    expect(p.stats.survivors.sentry.nights).toBe(0);
+  });
+
+  it('an old save salvages the record tables to zeros, two levels down, at today\'s keys', () => {
+    const p = read(JSON.stringify({
+      v: 1,
+      survivor: 'nobody',
+      stats: {
+        balls: { ember: { boards: 3, kills: NaN, points: 900 }, plasma: { boards: 9 } },
+        paddles: 'none',
+        survivors: { sentry: { nights: 2, best: -1 } },
+        perks: { brace: 4, 'ghost-perk': 2, heft: NaN },
+      },
+    }));
+    expect(p.survivor).toBe('sentry');
+    expect(p.stats.balls.ember).toEqual({ boards: 3, cleared: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 900 });
+    expect(p.stats.balls.standard.boards).toBe(0);
+    expect((p.stats.balls as Record<string, unknown>).plasma).toBeUndefined();
+    expect(p.stats.paddles.cordon.boards).toBe(0);
+    expect(p.stats.survivors.sentry).toEqual({ nights: 2, dawns: 0, boards: 0, kills: 0, best: 0 });
+    expect(p.stats.perks).toEqual({ brace: 4 });
+    wellFormed(p);
+  });
+});
+
+describe('the survivor is a row (2026-09-17)', () => {
+  it('the Sentry is open from the start and is what a night opens as', () => {
+    const p = emptyProfile();
+    expect(unlockedSurvivors(p)).toEqual(['sentry']);
+    expect(survivorFor(p)).toBe('sentry');
+    expect(survivorFor({ ...p, survivor: 'nobody' as never })).toBe('sentry');
+    expect(new Run({ seed: 1, survivor: survivorFor(p) }).survivorKind).toBe('sentry');
+  });
+
+  it('a row name off the prototype chain falls back (found in review)', () => {
+    const p = read(JSON.stringify({ v: 1, paddle: 'constructor', ball: 'toString', survivor: '__proto__', stats: { perks: { constructor: 3, brace: 1 } } }));
+    expect(p.paddle).toBe('cordon');
+    expect(p.ball).toBe('standard');
+    expect(p.survivor).toBe('sentry');
+    expect(p.stats.perks).toEqual({ brace: 1 });
+  });
+
+  it('every survivor row is complete: a name, a line, three cloth colours', () => {
+    for (const [id, def] of Object.entries(CONFIG.survivors)) {
+      expect(def.name.length, id).toBeGreaterThan(0);
+      expect(def.line.length, id).toBeGreaterThan(0);
+      expect(def.palette).toHaveLength(3);
+      for (const c of def.palette) expect(Number.isInteger(c) && c >= 0 && c <= 0xffffff).toBe(true);
+    }
   });
 });

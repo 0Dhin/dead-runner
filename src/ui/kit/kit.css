@@ -3,7 +3,7 @@
  * Measured off the 393-wide Figma frames; see docs/ui.md for the variants. */
 
 .k-btn, .k-row, .k-sec__action, .k-nav__back, .k-nav__action,
-.k-seg__item, .k-tabs__item, .k-tile, .k-switch {
+.k-seg__item, .k-tabs__item, .k-tile, .k-switch, .k-shelf__arrow {
   -webkit-appearance: none;
   appearance: none;
   border: 0;
@@ -264,6 +264,66 @@ button.k-tile:active { opacity: 0.72; }
 .k-tile__name { color: var(--label-primary); }
 .k-tile__line { color: var(--label-secondary); }
 .k-tile__note { margin-top: 4px; color: var(--label-secondary); }
+
+/* ── Shelf — Tiles in a scrolling row ────────────────────────────────── */
+.k-shelf { position: relative; }
+.k-shelf__row {
+  display: flex;
+  align-items: flex-start; /* a button centres its content when stretched: keep each tile its own height */
+  gap: 12px;
+  padding: 0 var(--inset) 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--inset);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.k-shelf__row::-webkit-scrollbar { display: none; }
+/* a hand on it: no snap to fight the drag, and the tiles are not text */
+.k-shelf.is-dragging .k-shelf__row { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.k-shelf.is-dragging .k-tile { pointer-events: none; }
+/* a step narrower than the grid's 172, so the third tile peeks at 393 */
+.k-shelf__row > .k-tile { width: 156px; scroll-snap-align: start; }
+/* THE ARROWS: a mouse has no flick, so a shelf pages on a pair that appear
+ * on hover, at the edges, over the peeking tile — and never on a touch
+ * screen, where the thumb is the affordance. Hidden at either end and when
+ * everything already fits. */
+.k-shelf__arrow {
+  position: absolute;
+  top: 38px; /* centred on the 100-tall art */
+  display: none;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bg-card2);
+  color: var(--label-primary);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.k-shelf__arrow--prev { left: 4px; }
+.k-shelf__arrow--prev svg { rotate: 180deg; }
+.k-shelf__arrow--next { right: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .k-shelf__arrow { display: flex; }
+  .k-shelf:hover .k-shelf__arrow { opacity: 1; }
+  .k-shelf.is-start .k-shelf__arrow--prev,
+  .k-shelf.is-end .k-shelf__arrow--next,
+  .k-shelf.is-fit .k-shelf__arrow { opacity: 0; pointer-events: none; }
+}
+/* on a shelf a tile IDENTIFIES and its page explains: the line is clamped
+ * to two, the note to one, so a row of tiles stays a row */
+.k-shelf .k-tile__line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.k-shelf .k-tile__note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Node — the map's circles ────────────────────────────────────────── */
 .k-node-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }

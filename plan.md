@@ -501,6 +501,26 @@ And the rules that keep twenty screens from becoming twenty dialects:
       page needs more than one item to own (P9), and the daily's histogram
       needs a field to rank against, which is a server this game does not
       have. Both are in `docs/ui.md`'s Open.
+- [x] **P7b · A night can be left and come back to.** *(2026-09-17)* The
+      design's Leave/Abandon pair and W2's Continue row, which waited on a
+      run that survives leaving it: `Run.save/restore` (a saved night read
+      like the profile, refused whole when a field it cannot do without is
+      wrong), a board in progress kept as its opening ledger plus input log
+      and REBUILT from them on reload (`sim/replay.ts`, hash-checked, an
+      honest restart when a build changed the sim), the loadout on the
+      map between boards, and the attempt scored to the night's own day.
+      *Exit met:* `scripts/smoke.mjs` leaves a board mid-play, reloads, and
+      comes back tick for tick; leaves on the map and comes back to it; and
+      gives a night up through its confirm.
+- [x] **P7c · The collection's pages.** *(2026-09-17)* W12 rebuilt as
+      shelves (a new kit Shelf), W13 built for every table — a ball, a
+      shield, a perk, the survivor — with the trade as paired bars, a record
+      per row (`meta/record.ts`, tallied per board), the way in and one
+      pinned action; W22 Drops; and `CONFIG.survivors`, a table of one that
+      the rig wears, the profile remembers and the run carries, so the
+      characters to come are rows. *Exit met:* `scripts/smoke.mjs` equips
+      and buys through the pages and sees the hub beneath redrawn;
+      `npm run shots` photographs the hub and every kind of page.
 - [ ] **P8 · The places.** The Car Park, then the Park, then the Underpass,
       then the Rooftop — one `CONFIG.scenes` row each, one rule of the lane
       each, enforced by a test the way `test/dress.test.ts` already enforces

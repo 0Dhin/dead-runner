@@ -82,7 +82,7 @@ Each of the five has a `-soft` at 16 % for chips and haloes.
 Inter is the stand-in for SF Pro, which we may not ship. The face is named
 once, in `tokens.css`; every style is a class.
 
-## The kit — twelve components, and that is the whole vocabulary
+## The kit — thirteen components, and that is the whole vocabulary
 
 Measured off the 393-wide frames. Content inset is **16** everywhere: a group
 is 361 wide inside a 393 screen, and a row's own padding is 16 again.
@@ -97,6 +97,7 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 | **Tab bar** | Active = Tonight · Collection · Contracts · Settings | 393 × 83, material |
 | **Nav bar** | Kind = Large · Inline | 393 × 95 / 393 × 44 |
 | **Tile** | State = Owned · Equipped · Locked · Hidden · New | 172 × 204 |
+| **Shelf** | — | a scrolling row of Tiles at 156 wide, two in view and a third peeking, scroll-snapped (2026-09-17) |
 | **Node** | Type = Start · Horde · Brutes · Cache · Shelter · Nest · Dawn | 52 × 52 |
 | **Toggle** | State = On · Off | 51 × 31 |
 | **Status bar** | — | 393 × 54 |
@@ -134,13 +135,13 @@ All eight are **built** (P5, 2026-09-15; W4 for the ball on 2026-09-16).
 
 | | Screen | Its state |
 |---|---|---|
-| W3 | Loadout | **built.** Three slots as a grouped list, the choice on the right; the route as a card. **The shield slot is live (2026-09-15; the code's paddle row, the player's *Shield*) and the ball slot with it (2026-09-16):** Navigation rows naming the row held, each opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said |
+| W3 | Loadout | **built.** Four slots as a grouped list, the choice on the right; the route as a card. **The SURVIVOR slot leads (2026-09-17)**, a Value row naming the one there is until a second row makes it a picker — shown, never hidden, the perk slot's rule. **The shield slot is live (2026-09-15; the code's paddle row, the player's *Shield*) and the ball slot with it (2026-09-16):** Navigation rows naming the row held, each opening W4's sheet; the choice is the run's for tonight and the profile's after. The perk slot is empty and SHOWN — the same rule the hour bands follow, because a slot that appears the week its first row ships teaches nothing. Titled *Loadout*, backs to *Tonight*, and repeats nothing Tonight said. **It also opens on the road (2026-09-17)** off the map's *Loadout* row, backing to *The Night* with no route card and the perk slot naming what is held, ending in *Done*: what is chosen there is the next board's |
 | W4 | Choose a ball | a material sheet, six tiles in five states. **Built for the SHIELD (2026-09-15) and for the BALL (2026-09-16)** — `choosePaddle` and `chooseBall`, five tiles two across in the kit's states, each drawn as the rig draws it (`.ld-shield`, `.ld-ball` from the row's own colours), the way in written under a locked one (the feat, the price, or *Found on the road*). The sheet's sixth tile, the *Unknown ball*, is the hidden Lantern: the kit's question mark with the feat and its progress under it until three dawns reveal it. Of the sheet's rows, Scatter was not taken and Ember's trade changed from a shorter glow to pace (`docs/brief.md`) |
-| W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Leave* on the left, the hour on the right), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
+| W5 | The Night | **built, and reworked 2026-09-15.** The run map: an inline nav bar (*Tonight* on the left — it keeps the night, since 2026-09-17 — the hour on the right), a *Loadout* row at the foot naming what the next board is played with (2026-09-17; the sim copies a row at a board's opening, so a swap here is the next board's), the sky clock as a hairline progress counting boards to dawn, nodes as circles, the road taken in amber, a **place band** in the gutter naming where each stretch sits. See below — the lines not matching the choices turned out to be the graph's fault, not the drawing's |
 | W6 | Node preview | **built** as a sheet over the map — grabber, the place and hour, the horde line, threat pips, what it pays, the road not taken, *Walk this road* and a plain *Back to the map*. The "capture" is the map, and the live board under it. **A board's hazard is said here first (2026-09-16):** *The street* row carries the layout's line ("A wreck blocks the middle of the street."), and a broken cordon wears the danger chip (*Open*) — a hole the ball dies through has to be a choice, never an ambush |
 | W7 | Take one | **built.** Three cards, each with a Small Tinted *Take* in its header; a Gray *Skip* banks scrap from the foot, and there is no Filled button anywhere on it. **The card's anatomy (2026-09-16):** it leads with the perk's FOOTPRINT glyph — teal shield, white ball, violet night diamond — and a Scarce or Prized row carries its tier as a chip (violet, gold); a common carries no label, because "Common" on two of three cards is noise. The tier chip is not the old *Perk* chip come back: that one said the same thing on every card, this one says a different thing on some |
 | W8 | The find | **built**: the halo (two soft rings at 6 % and 14 %, no effects), the pay-out, and the drop to carry — each drop drawn AS ITSELF (`dropArt`: the cluster, the lance, the canister, the same silhouettes the street shows). The permanent ITEM half waits on P6's profile to remember one and P9's rows to be one |
-| W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave the night (Gray), with a footnote saying what leaving costs. **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. The design's Abandon keeps a run to come back to and there is no resumable run yet, so it is not there; the three switches wait on something to switch |
+| W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave for now (Gray) · Give up the night (Destructive), with a footnote saying what each costs. **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. **The design's Leave/Abandon pair landed 2026-09-17** as *Leave for now* — the night waits, exactly here, on Tonight — and *Give up the night*, which asks first (the one confirm sheet in the game: what stays, what goes, Destructive over Gray) because it spends the day's attempt. Practice keeps Resume · Stop practising. The three switches wait on something to switch |
 | W10 | Overrun | **built.** The loss, on the live street it happened on. Red exactly twice. What you KEEP comes before what you lost. The foot is pinned: *Walk it again* (the attempt is spent, so it is practice) over a plain *Home*, and both lead through Tonight |
 | W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory, and the same pinned foot as W10. **The day breaks behind it (2026-09-17):** the clock sweeps to full morning in real time under the scrim (`render.ceremony.dawn`) — lamps dying, shadows softening — and the card lands as a ceremony: eyebrow, *Dawn*, the score counted up from zero, the stars, *Your best night.* when it is, then the two lists |
 
@@ -150,9 +151,11 @@ Built in P7 (2026-09-15) except the two noted.
 
 | | Screen | Its state |
 |---|---|---|
-| W2 | Tonight | **built, reworked 2026-09-15.** Home as a Today page: scrap in the nav bar, one hero card that is a WINDOW onto the live board with the date in tracked caps and a Small Filled *Play* on it, the daily as one row, and *Next* — the contract nearest to paying |
-| W12 | Collection | **built** as a hub. The collector's number is HOUR CARDS rather than things owned, because it is the one that moves: "1 of 1" teaches nothing. Three shelves (Balls, Shields, Perks) — the first two the same tiles their W4 sheets show — and rows to Places, The horde and Practice. **The Perks shelf teaches the draft's odds (2026-09-16):** each tile's art is the row's footprint glyph (the same one its draft card leads with) and its note is the tier said plainly — *Offered often* / *Offered rarely* (violet) / *Almost never offered* (gold) — because "Common" as a label teaches nothing and the odds are what a player wants to know |
-| W13 | An item (Ember) | product-page rhythm: art, name, a line in its own colour, the trade against Standard as paired bars, then your record with it. **Not built:** the rows exist now (2026-09-16), and the page waits on the roster settling and on a record per ball to show |
+| W2 | Tonight | **built, reworked 2026-09-15.** Home as a Today page: scrap in the nav bar, one hero card that is a WINDOW onto the live board with the date in tracked caps and a Small Filled *Play* on it, the daily as one row, and *Next* — the contract nearest to paying. **With a night waiting (2026-09-17) the hero IS that night** — the design's Continue row grown into the card: the board left paused shows through the window, the eyebrow says whose night and *Unfinished*, the line where it stands (*Paused on board 4 of 7 · Cache · 01:40*), the fact its score and lives, the action *Continue*; the daily row reads *Under way* and its footnote says why Play is not on offer; a Destructive *Give up the night* sits under it, behind W9's confirm |
+| W12 | Collection | **built, and rebuilt as SHELVES (2026-09-17).** The collector's number is what is yours over what there is — shields, balls and survivors — with a hairline of it and the hour cards beside (the cards alone read "1 of 1" when the collection was five things). Then the SURVIVOR as a row with their art, then a Shelf per table under a header carrying the count earned and *See all* — Shields, Balls, Perks — and rows to Places, The horde, Drops and Practice. **A tile OPENS ITS PAGE**; equipping and buying moved onto the page's one button, because a shelf you can only look at is what makes a collection feel like one. A segmented control showing one shelf of three was the shape before. **The Perks shelf teaches the draft's odds (2026-09-16):** each tile's art is the row's footprint glyph and its note is the tier said plainly — *Offered often* / *Offered rarely* (violet) / *Almost never offered* (gold) |
+| W13 | An item | **built (2026-09-17), for every table:** a ball, a shield, a perk, the survivor. The design's rhythm, kept: the row as itself on a card with its state chip; the name; one tinted line saying where it stands with you (*Ball · yours · in your loadout*); its line; WHAT CHANGES against the baseline (Standard, the Cordon) as PAIRED BARS — the row's in its own colour over the baseline's in grey, the delta in quiet ink, **never green or red, because every row is a sidegrade and a coloured delta would argue with the game**; what it DOES as rows (chill, plough, hold, hurt, shove); YOUR RECORD with it — boards and cleared, put down, hits, lost or through, points — tallied per board off the row the board was held on (`meta/record.ts`), since a night can swap rows; the way in, as a feat with its progress; and ONE action pinned above the tab bar — *Take it in*, *Buy · 400 scrap*, or a Gray disabled reason. A hidden row is the question mark and the feat, nothing revealed. A change here redraws the whole stack under it (`Shell.rebuild`), so backing out never shows yesterday. A perk's page says what it writes in words, where you see it, the odds, and the nights it was held; the survivor's, what they bring, their nights, and the roster once there is one |
+| W22 | Drops | **built (2026-09-17)**, off the collection: the three drops drawn as themselves with how many of each you have caught, and how a drop shows on the ball and the bearer |
+| W23 | A survivor | **built (2026-09-17)** in W13's shape, for the one row there is: *The Sentry*, who brings nothing but nerve and says so. The table (`CONFIG.survivors`) is what makes a second character a row: name, line, cloth the rig wears, and an ability the page already knows how to read. Equipping is the next night's; a night is walked as one survivor |
 | W14 | The horde | **built.** The bestiary as one grouped list, off the collection; hidden variants are tertiary text with a hint, never a dashed box |
 | W15 | Contracts | **built.** Reminders-style, as ONE grouped list: a check circle, the task, the pay in the tint as *+60*, a progress line. Progress is derived off the profile's counters |
 | W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you. **Not built:** a rank needs a FIELD to rank against, and this game has no server. Your own daily score is on W2 |
@@ -355,8 +358,10 @@ is a rule now.
   attempt is spent, because that is what it is.
 - **A destructive button must buy something.** Leave and Abandon both ended
   the night and both spent the daily; the only difference was that Abandon
-  threw your scrap away. It is gone until there is a resumable run for Leave
-  to keep, which is what the design's pair actually means.
+  threw your scrap away, so it went. It came back on 2026-09-17 the day a
+  run could be kept: *Leave for now* keeps the night, and *Give up the
+  night* — Destructive, behind a confirm — is what ends it. The pair means
+  something now.
 - **A sheet is felt over what is beneath; a page is not.** The shell put base
   black behind every layer above the bottom one, which hid the map under its
   own node preview — the one thing that sheet is for. A PAGE over a screen
@@ -441,10 +446,13 @@ differently.
 - **W9's three switches.** The design names three and we have nothing to
   switch: audio is the first of them and there is none. Two dead toggles
   beside a live one is worse than three that are not there yet.
-- **W9's Abandon, and W2's Continue row.** Both want a run that survives
-  leaving it — the design's Leave keeps the run to come back to from Tonight,
-  and Abandon is what ends it. Until a run can be written to the profile
-  mid-night there is one way out, and it is called Leave.
+- ~~**W9's Abandon, and W2's Continue row.**~~ **Built 2026-09-17.** A run
+  is written down (`zb.run`, beside the profile) between boards and, with
+  a board open, as that board's input log; the pause sheet's *Leave for
+  now* keeps it, Tonight's hero offers it back as *Continue*, and *Give up
+  the night* ends it behind a confirm. What is deliberately NOT built: a
+  second run beside a waiting one (practice is disabled while a night
+  waits), and Continue straight into a rally (it lands on the pause sheet).
 - **The four coming places** are locked rows on W18 with the feat that opens
   each (`CONFIG.night.coming`). That is a promise P8 has to keep: a player
   who reaches 01:00 is owed the Park.

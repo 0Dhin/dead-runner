@@ -5,7 +5,7 @@
 import { el } from '../el.ts';
 import {
   button, chip, row, group, footnote, sectionHeader, segmented, tabBar, navBar,
-  tile, mapNode, toggle, statusBar, homeIndicator, logotype,
+  tile, shelf, mapNode, toggle, statusBar, homeIndicator, logotype,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
 
@@ -84,6 +84,14 @@ const app = el('div', 'kit-page',
     note: NOTE[state],
     noteTone: NOTE_TONE[state],
     colour: state === 'new' ? 'var(--tint)' : undefined,
+  })))),
+
+  bay('v3 / Shelf', shelf(TILES.map((state) => tile({
+    name: state === 'hidden' ? 'Unknown ball' : 'Ember',
+    line: state === 'hidden' ? 'Survive the night three times to reveal.' : 'More damage, but a shorter glow.',
+    state,
+    note: NOTE[state],
+    noteTone: NOTE_TONE[state],
   })))),
 
   bay('v3 / Node', el('div', 'nodes', ...NODES.map((t, i) => mapNode(t, i === 0 ? 'taken' : i === 1 ? 'here' : 'ahead')))),

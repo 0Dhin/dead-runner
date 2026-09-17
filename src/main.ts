@@ -4,17 +4,17 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind } from './config.ts';
+import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Profile, ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
+import { type Profile, ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
-import { load, save } from './app/save.ts';
+import { clearRun, load, loadRun, save, saveRun } from './app/save.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
-import { Recorder } from './sim/replay.ts';
-import type { SimInput } from './sim/types.ts';
+import { Recorder, logOf, rebuild } from './sim/replay.ts';
+import type { Ledger, SimInput } from './sim/types.ts';
 import { approach, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
 import { BONE_COUNT } from './render/body.ts';
@@ -23,10 +23,10 @@ import { createFx } from './render/fx.ts';
 import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
-import { createRunScreens } from './ui/screens/run.ts';
+import { createRunScreens, giveUpSheet } from './ui/screens/run.ts';
 import { nightMap } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
-import { type PickActions, chooseBall, choosePaddle, loadout } from './ui/screens/loadout.ts';
+import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSurvivor, loadout } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -70,7 +70,7 @@ const seedParam = params.get('seed');
  *  and harness only. */
 const rowParam = <K extends string>(table: Record<K, unknown>, key: string): K | null => {
   const v = params.get(key) ?? '';
-  return v in table ? v as K : null;
+  return Object.hasOwn(table, v) ? v as K : null;
 };
 const paddleParam = rowParam<PaddleKind>(CONFIG.paddles, 'paddle');
 const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
@@ -89,6 +89,20 @@ let auto = params.has('auto');
 // races the RAF loop: under load the game steps a few ticks first, and two
 // runs of the same (seed, tick) case are then not the same picture.
 let hold = params.has('hold');
+/** `?keep` KEEPS a run that is not the daily — `?seed=7&keep` — across
+ *  reloads, so the real-time harness can prove a night comes back. Without
+ *  it only the daily is ever written down or read back (`kept`), so a dev
+ *  URL can never overwrite the player's own waiting night. */
+const keepParam = params.has('keep');
+
+/** Is this run SHAPED by a switch — a seed, a pinned board, a depth, an
+ *  unearned row, or a harness's way in (`play`, `auto`, `hold`)? Then it is
+ *  nobody's daily: it is scored for nothing and, without `?keep`, never
+ *  written down or read back — so no dev URL can overwrite the player's
+ *  waiting night, and no autopilot can play it. Read live, because the dev
+ *  keys move `startNode`. */
+const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam
+  || params.has('play') || params.has('auto') || params.has('hold');
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
@@ -110,11 +124,23 @@ const scenery = createScenery(stage);
 
 let profile = load();
 let banked = false;
-let run = newNight(seedParam ? Number(seedParam) >>> 0 : freshSeed());
+let run = newNight(seedParam ? Number(seedParam) >>> 0 : freshSeed(), shaped() ? 0 : dayNumber());
 let sim = new Sim(run.seed, run.board(), run.ledger());
+/** WHAT THE OPEN BOARD OPENED WITH. A board in progress is saved as this
+ *  ledger plus its input log and rebuilt from them (`sim/replay.ts`), and
+ *  it has to be THIS ledger rather than `run.ledger()` now: a shield swapped
+ *  on a shelf mid-night is the next board's, and the board under way must
+ *  come back on the row it was playing. */
+let opened: Ledger = run.ledger();
+/** the open board's input log — one per board, because a board is what is
+ *  rebuilt. `walk` and `begin` start a fresh one. */
 let recorder = new Recorder();
 let running = false;
 let paused = false;
+/** THE NIGHT HAS BEGUN: the player went into its first board. Play makes a
+ *  run and opens its board under Tonight; until "Into the night" that run
+ *  is a route being read, not a night to come back to. */
+let begun = false;
 let acc = 0;
 /** delay before a result screen, so the last kill's feedback lands first */
 let screenAt = -1;
@@ -142,23 +168,154 @@ function freshSeed(): number {
 }
 
 /** A run over tonight's route, through the places the profile has opened. A
- *  place unlocks by a feat, so a new player's nights are all street. */
-function newNight(seed: number): Run {
-  return new Run({ seed, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile) });
+ *  place unlocks by a feat, so a new player's nights are all street. `day`
+ *  is whose daily it is, or 0 for a night that is nobody's. */
+function newNight(seed: number, day: number): Run {
+  return new Run({ seed, day, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorFor(profile) });
 }
 
 /**
  * The night is over: fold it into the profile and write it down. Guarded,
- * because two paths end a night — the last board finishing, and the pause
- * sheet's two ways out — and a night banked twice is a night paid twice.
+ * because two paths end a night — the last board finishing, and giving it
+ * up — and a night banked twice is a night paid twice.
  */
 function bankNight(): void {
   if (banked) return;
   banked = true;
   profile = recordNight(profile, run);
-  // …and the day's one scored attempt, if it has not been spent already
-  if (!seedParam && !calParam) profile = recordDaily(profile, dayNumber(), run.score);
+  // …and the scored attempt of the day the night WAS — a night left for now
+  // can end tomorrow and still spends the day it began (`Run.day`; 0 for a
+  // night that is nobody's daily, which `recordDaily` refuses)
+  profile = recordDaily(profile, run.day, run.score);
   save(profile);
+  // and there is nothing left to come back to
+  persist();
+}
+
+// ── a night can be left, and come back to ─────────────────────────────────
+
+/** is this run one the disk keeps? The daily is; practice never is (it pays
+ *  nothing and has nothing to come back to); a shaped run only under `?keep` */
+const kept = (): boolean => !run.practice && (run.day > 0 || keepParam);
+
+/** A NIGHT IS UNDER WAY and could be continued: begun, not over, not
+ *  practice. What Tonight's hero turns into Continue for, and what the
+ *  title's one action goes back to. */
+const suspended = (): boolean => running && begun && !run.done && !run.practice;
+
+/**
+ * WRITE THE NIGHT DOWN, or erase it. Called wherever the ledger changes
+ * hands — a board opened, a board finished, a draft answered, a road taken,
+ * a row equipped — and whenever the player might not come back: pausing,
+ * leaving for now, the tab going hidden, the page unloading. A board open
+ * under it goes as its input log (`logOf`): its opening ledger, every input
+ * since, and a hash of where it stands, so a reload rebuilds it tick for
+ * tick. A finished night, or one not yet begun, is nothing to keep.
+ */
+let persisted = '';
+function persist(): void {
+  if (!kept()) return;
+  if (!begun || run.done) { clearRun(); persisted = ''; return; }
+  // the tab going hidden fires blur, visibilitychange and pagehide in a row,
+  // each landing here; the same state is written once
+  const stamp = [run.seed, run.node.id, run.settled, sim.tick, recorder.frames.length, run.paddleKind, run.ballKind, run.survivorKind,
+    run.perks.length, run.scrap, run.owed, run.carry, run.lives, run.score, run.shield].join('|');
+  if (stamp === persisted) return;
+  persisted = stamp;
+  saveRun(run.save(!run.settled && running ? logOf(sim, opened, recorder.frames) : null));
+}
+
+/** the sim opens the run's current board — freshly built, or the sim it has
+ *  — and the ledger it opens with is written down beside a new log */
+function openSim(fresh: boolean): void {
+  opened = run.ledger();
+  if (fresh) sim = new Sim(run.seed, run.board(), opened);
+  else sim.startBoard(run.board(), opened);
+  recorder = new Recorder();
+}
+
+/**
+ * THE NIGHT THAT WAS WAITING, if the disk has one and this boot is the
+ * player's rather than a dev URL's (`shaped`; `?keep` overrides for the
+ * harness). The run comes back as its ledger; a board that was open comes
+ * back REBUILT from its log (`rebuild`), or — if the log will not replay to
+ * the state it claims, because a build changed the sim under it — restarted
+ * as it opened, on the row it opened with. Either way the board is paused:
+ * Continue lands on the pause sheet, never mid-rally. A board whose log ran
+ * to its ENDING is left exactly there — not settled here at boot, which
+ * would bank a finished night with its dawn never seen (found in review,
+ * 2026-09-17) — and Continue uncovers it so the ending lands the way it
+ * always does, through the frame loop's 900 ms.
+ */
+function restoreNight(): boolean {
+  if (shaped() && !keepParam) return false;
+  const saved = Run.restore(loadRun());
+  if (!saved) { clearRun(); return false; }
+  run = saved.run;
+  opened = run.ledger();
+  sim = new Sim(run.seed, run.board(), opened);
+  recorder = new Recorder();
+  if (saved.board) {
+    opened = saved.board.ledger;
+    const back = rebuild(run.seed, run.board(), saved.board);
+    if (back) { sim = back; recorder = new Recorder(saved.board.frames); }
+    else sim = new Sim(run.seed, run.board(), opened);
+  }
+  begun = true;
+  banked = false;
+  announced = null;
+  input.reset(); view.reset(); fx.reset();
+  setScene();
+  running = true;
+  paused = true;
+  acc = 0;
+  screenAt = -1;
+  return true;
+}
+
+/** LEAVE FOR NOW: the night waits exactly where it is. A board under way
+ *  stays paused under the tabs — the loop never ticks a board under a
+ *  screen anyway — and the run is written down; Tonight offers it back. */
+function suspend(): void {
+  if (!run.settled) paused = true;
+  persist();
+  showTab('tonight');
+}
+
+/** …and CONTINUE: back onto the pause sheet over the board left open, or
+ *  onto the stretch between boards the night was left at. Never straight
+ *  into a rally — a ball mid-flight after ten minutes away is not fair. */
+function resume(): void {
+  if (!suspended()) return;
+  if (!run.settled) {
+    // a board that ENDED before it was left — the 900 ms before its card, or
+    // a log that ran to its ending — is uncovered so the ending lands; a
+    // board still in play waits on the pause sheet
+    const over = sim.phase === 'cleared' || sim.phase === 'over';
+    paused = !over;
+    screens.show(over ? null : 'pause', view0());
+    return;
+  }
+  betweenBoards();
+}
+
+/** GIVE THE NIGHT UP, after the sheet has asked: the old Leave. What was
+ *  banked is kept, the attempt is spent, and the ending says you walked. */
+function giveUp(): void {
+  if (run.done) return;
+  run.leave();
+  bankNight();
+  paused = false;
+  screenAt = -1;
+  screens.show('over', view0());
+}
+
+/** the confirm, over whatever asked — the pause sheet or Tonight. Practice
+ *  is never asked: there is nothing to lose */
+function askGiveUp(): void {
+  if (run.practice) { giveUp(); return; }
+  // ending it spends the night's attempt only if that day's is still open
+  shell.push(() => giveUpSheet(run, shell, giveUp, run.day > 0 && dailyOpen(profile, run.day)));
 }
 
 /** what the HUD's centre column says: which board of the night, and its name */
@@ -181,11 +338,14 @@ function openBoard(): void {
   acc = 0;
   screenAt = -1;
   screens.show(null, view0());
+  persist();
 }
 
 /** dress the board the sim is on — the place, and the light the horde stands
  *  in — and name it if we have arrived somewhere new */
 function setScene(): void {
+  // who stands behind the shield: the run's survivor wears their row
+  view.wear(CONFIG.survivors[run.survivorKind]);
   view.show(sim.encounter, scenery.show(sim.encounter));
   if (Number.isFinite(hourParam)) scenery.clock(hourParam);
   announce = true;
@@ -204,32 +364,46 @@ const hud = createHud();
 const shell = createShell();
 const screens = createRunScreens(shell, {
   // Play does not open a board: it opens Tonight, which is the between-night
-  // home and the only place the tab bar exists (W2)
-  onPlay() { enterDisplayNow(); newRun(true); },
+  // home and the only place the tab bar exists (W2) — and with a night
+  // waiting, Tonight is where it is offered back, so nothing new is made
+  onPlay() { enterDisplayNow(); if (suspended()) showTab('tonight'); else newRun(true); },
   onResume() { paused = false; screens.show(null, view0()); },
   // AN ENDING LEADS HOME. Another go opens the loadout over Tonight, so the
   // player passes the screen that says the day's attempt is spent; it used to
   // drop them straight into board one of a new night, unscored and unsaid.
+  // A practice board goes back to the shelf it was started from — over
+  // TONIGHT'S run, made afresh: the finished practice run used to stay as
+  // "the run", and Play then walked into its finished board.
   onRestart() {
-    if (run.practice) { screens.show(null, view0()); showTab('collection'); return; }
+    if (run.practice) { newRun(true); showTab('collection'); return; }
     newRun(true);
-    openLoadout();
+    openLoadout('night');
   },
   onHome() {
-    if (run.practice) { screens.show(null, view0()); showTab('collection'); return; }
+    if (run.practice) { newRun(true); showTab('collection'); return; }
     newRun(true);
   },
   // a cleared board leads to what the node owed and then to the map. The map
   // is where the next board is chosen, so nothing here picks a road.
   onNext() { betweenBoards(); },
-  onLeave() { endNight(); },
+  onSuspend() { suspend(); },
+  onGiveUp() { askGiveUp(); },
   // the best comes off the HUD and onto the endings, where comparing is the
   // point: the profile's, or tonight's if it has already beaten it
 }, () => Math.max(profile.stats.best, run.score, sim.score));
 const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
 
-function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 : freshSeed()): void {
-  run = newNight(seed);
+/**
+ * A new night. `seed` given is a harness's or a dev key's and is nobody's
+ * daily (`day` 0); otherwise it is the date's, unless a switch shaped it.
+ * Through the loadout, the night has not BEGUN until "Into the night";
+ * opened straight onto its board — `?play`, `__zb.play`, the dev keys — it
+ * has, there being no other moment for it to.
+ */
+function newRun(viaLoadout = false, seed?: number, day?: number): void {
+  const s = seed ?? (seedParam ? Number(seedParam) >>> 0 : freshSeed());
+  run = newNight(s, day ?? (seed === undefined && !shaped() ? dayNumber() : 0));
+  begun = !viaLoadout;
   begin();
   // the board is dressed and waiting underneath while Tonight is read
   if (viaLoadout) showTab('tonight');
@@ -238,8 +412,7 @@ function newRun(viaLoadout = false, seed = seedParam ? Number(seedParam) >>> 0 :
 /** a new RUN's first board: everything `openBoard` does, plus the things that
  *  belong to a run rather than to a board */
 function begin(): void {
-  sim = new Sim(run.seed, run.board(), run.ledger());
-  recorder = new Recorder();
+  openSim(true);
   announced = null;
   banked = false;
   openBoard();
@@ -254,15 +427,27 @@ function between(): Between {
   return {
     profile,
     run,
+    // a board open under the screens is the SIM's to count; between boards
+    // the run has the ledger back
+    suspended: suspended()
+      ? { midBoard: !run.settled, score: run.settled ? run.score : sim.score, lives: run.settled ? run.lives : sim.lives }
+      : null,
     day: dayNumber(),
     shell,
     onTab: showTab,
-    onPlay: openLoadout,
+    onPlay: () => openLoadout('night'),
+    onContinue: resume,
+    onGiveUp: askGiveUp,
     onPractice: startPractice,
-    onProfile(next) {
+    onProfile(next, stack) {
       profile = next;
       save(profile);
-      showTab((shell.top() as TabId) ?? 'tonight');
+      // a row equipped on a shelf is the waiting night's next board's
+      persist();
+      // a change made on a PUSHED page redraws the whole stack under it,
+      // so backing out never shows yesterday; a tab redraws itself
+      if (stack) shell.rebuild(stack(between()));
+      else showTab((shell.top() as TabId) ?? 'tonight');
     },
   };
 }
@@ -281,26 +466,55 @@ function showTab(id: TabId): void {
   shell.replace(() => tabScreen(id, between()));
 }
 
-/** W3: the last thing between Tonight and the first board */
-function openLoadout(): void {
-  shell.push(loadoutScreen);
+/** W3: the last thing between Tonight and the first board — or, on the
+ *  `road`, a page over the map that changes what the next board is played
+ *  with. The sim copies a row at a board's opening and never reads it
+ *  again, so nothing here reaches into a board (docs/night.md). */
+function openLoadout(mode: LoadoutMode): void {
+  shell.push(() => loadoutScreen(mode));
 }
 
-function loadoutScreen(): ReturnType<typeof loadout> {
+function loadoutScreen(mode: LoadoutMode): Screen {
+  const redraw = (): void => shell.replace(() => loadoutScreen(mode));
   return loadout(run, {
-    // the board was opened under Tonight with the ledger as it stood then; a
-    // paddle or a ball chosen since has to reach it, and the board has not
-    // ticked
     onStart() {
-      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind) sim.startBoard(run.board(), run.ledger());
+      if (mode === 'road') { backToMap(); return; }
+      // the board was opened under Tonight with the ledger as it stood then;
+      // a paddle or a ball chosen since has to reach it, and the board has
+      // not ticked — and a survivor chosen since has to reach the rig, which
+      // wears at the scene and not at the sim. THE NIGHT BEGINS HERE, and is
+      // written down from here on
+      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind) openSim(false);
+      view.wear(CONFIG.survivors[run.survivorKind]);
+      begun = true;
+      persist();
       shell.clear();
     },
-    onBack: () => shell.pop(),
-    onCollection: () => { shell.pop(); showTab('collection'); },
+    onBack: () => { if (mode === 'road') backToMap(); else shell.pop(); },
+    // the scrap in the bar goes where scrap is spent. From the road that
+    // means leaving the night for now, which a settled night does for free
+    onCollection: () => { shell.pop(); if (mode === 'road') persist(); showTab('collection'); },
     // W4's shape for each live slot: a sheet over the loadout
-    onChoosePaddle: chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }),
-    onChooseBall: chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }),
-  }, profile);
+    onChoosePaddle: chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw),
+    onChooseBall: chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }, redraw),
+    // the survivor slot opens a picker only once there is a choice to make;
+    // a night under way keeps its survivor — the rig wears them at the
+    // next board's opening (`setScene`), and a night is one survivor
+    onChooseSurvivor: unlockedSurvivors(profile).length > 1 && !suspended()
+      ? chooser<SurvivorKind>(chooseSurvivor, (kind) => { run.survivorKind = kind; profile = { ...profile, survivor: kind }; }, redraw)
+      : undefined,
+  }, profile, mode);
+}
+
+/** the map, as the shell makes it: the one place a road is chosen */
+const mapScreen = (): Screen => nightMap(run, { onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road') }, shell);
+
+/** back from the road's loadout: the map is REMADE, not uncovered — its
+ *  Loadout row names what the next board is played with, and a swap on the
+ *  page over it had left the row saying yesterday (found in review) */
+function backToMap(): void {
+  shell.pop();
+  shell.rebuild([mapScreen]);
 }
 
 /** A W4 sheet's wiring, the same for the shield and the ball: a pick is the
@@ -309,13 +523,15 @@ function loadoutScreen(): ReturnType<typeof loadout> {
 function chooser<K extends string>(
   open: (run: Run, profile: Profile, a: PickActions<K> & { onClose(): void }) => Screen,
   equip: (kind: K) => void,
+  redraw: () => void,
 ): () => void {
   const a = {
     onPick(kind: K) {
       equip(kind);
       save(profile);
+      persist();
       shell.pop();
-      shell.replace(loadoutScreen);
+      redraw();
     },
     onBuy(kind: K, cost: number) {
       profile = spend(profile, cost, kind);
@@ -343,15 +559,16 @@ function startPractice(scene: SceneKind, band: number): void {
   // practice is not the daily and must not be the same board twice, so this
   // is the ONE place that still wants a seed off the clock
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile) });
+  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorFor(profile) });
+  begun = true;
   begin();
 }
 
-/** the board that is being played, the night it sits in, and whether today's
- *  scored attempt is already gone — what every screen around the board is
- *  drawn from */
-function view0(): { sim: Sim; run: Run; spent: boolean } {
-  return { sim, run, spent: !dailyOpen(profile, dayNumber()) };
+/** the board that is being played, the night it sits in, whether today's
+ *  scored attempt is already gone, and whether a night is waiting — what
+ *  every screen around the board is drawn from */
+function view0(): { sim: Sim; run: Run; spent: boolean; resume: boolean } {
+  return { sim, run, spent: !dailyOpen(profile, dayNumber()), resume: suspended() };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -364,8 +581,11 @@ function view0(): { sim: Sim; run: Run; spent: boolean } {
 function betweenBoards(): void {
   screens.show(null, view0());
   // a practice board is one board and leads nowhere: it goes back to the
-  // shelf it was started from rather than onto a route it is not walking
-  if (run.practice) { showTab('collection'); return; }
+  // shelf it was started from, over tonight's run made afresh
+  if (run.practice) { newRun(true); showTab('collection'); return; }
+  // what the node owed has been answered by the time this is called again,
+  // and a run between boards is a ledger: written down as one
+  persist();
   if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards }));
   // a find hands over a row the player does not own yet, or pays scrap for
   // one they do; the profile is what remembers it, so the app writes it down
@@ -375,35 +595,30 @@ function betweenBoards(): void {
       onKeep(id) { profile = keepFind(profile, id); save(profile); },
     }));
   }
-  else shell.push(() => nightMap(run, { onWalk: walk, onLeave: endNight }, shell));
+  else shell.push(mapScreen);
 }
 
 /** take a road: the board on that node opens, dressed for its place and hour */
 function walk(node: NightNode): void {
   run.go(node);
-  sim.startBoard(run.board(), run.ledger());
+  openSim(false);
   openBoard();
-}
-
-/** the way out of a night that is not an ending: the pause sheet's Leave and
- *  the map's. What was banked is kept; the day's attempt is spent, and the
- *  sheet says so. (The design's third way out, Abandon, keeps a run to come
- *  back to; there is no resumable run yet, so there is no button.) */
-function endNight(): void {
-  run.leave(true);
-  bankNight();
-  paused = false;
-  screenAt = -1;
-  screens.show('over', view0());
 }
 
 function togglePause(): void {
   if (!running || screens.current() !== null && screens.current() !== 'pause') return;
   paused = !paused;
   screens.show(paused ? 'pause' : null, view0());
+  // a pause is the moment a phone gets put down
+  if (paused) persist();
 }
 
-onHidden(() => { if (running && !paused && screens.current() === null) togglePause(); });
+onHidden(() => {
+  if (running && !paused && screens.current() === null) togglePause();
+  else persist();
+});
+// the tab being closed or the app swapped out is the reload this is for
+window.addEventListener('pagehide', persist);
 
 const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 let idleInput = false;
@@ -492,12 +707,23 @@ function frame(now: number): void {
     perf.stepMs += (performance.now() - t0 - perf.stepMs) * 0.05;
   }
   if (running && screens.current() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
-    if (screenAt < 0) screenAt = now + 900;
+    // A BOARD ALREADY TAKEN BACK NEVER SHOWS ITS ENDING AGAIN. Before
+    // 2026-09-17 a finished practice board stayed as "the run" after its
+    // ending: Play then walked into it, this branch showed the ending once
+    // more, and Done led round again — a victory screen you could never
+    // get past. The endings make a fresh run now; this is the guard that
+    // makes the loop impossible by construction rather than by policy: a
+    // settled board uncovered by mistake goes home, or on to the map.
+    if (run.settled) {
+      screenAt = -1;
+      if (run.done) newRun(true); else betweenBoards();
+    } else if (screenAt < 0) screenAt = now + 900;
     else if (now >= screenAt) {
       // the ledger comes back to the run here, before anything reads it: the
-      // result screens are the first thing to show a night-level number
+      // result screens are the first thing to show a night-level number —
+      // and the night is written down as it now stands
       run.finish(sim);
-      if (run.done) bankNight();
+      if (run.done) bankNight(); else persist();
       const endId = run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared';
       // THE DAY BREAKS BEHIND THE DAWN SCREEN (`render.ceremony.dawn`):
       // the clock winds forward live — lamps dying, the key climbing, the
@@ -559,7 +785,8 @@ if (import.meta.env.DEV) {
   installDev({
     board: () => run.depth,
     // a new run opened at that node, since a night's ledger cannot be rewound
-    open(i) { startNode = i; newRun(); said(); },
+    // — and nobody's daily, so it is never written down over the player's
+    open(i) { startNode = i; newRun(false, undefined, 0); said(); },
     wind(hours) { scenery.clock(scenery.hour() + hours); said(); },
     view(dPitch, dFar) {
       const DEG = Math.PI / 180;
@@ -572,8 +799,9 @@ if (import.meta.env.DEV) {
 }
 
 // ── start ───────────────────────────────────────────────────────────────
-// the title sits over the first board's street, so it is dressed before Play
-view.show(sim.encounter, scenery.show(sim.encounter));
+// a night left for now comes back first, board and all; otherwise the title
+// sits over the first board's street, so it is dressed before Play
+if (!restoreNight()) view.show(sim.encounter, scenery.show(sim.encounter));
 if (params.has('play')) newRun();
 else screens.show('title', view0());
 
@@ -650,6 +878,7 @@ window.__zb = {
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
       node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
       survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
+      begun, settled: run.settled, suspended: suspended(), day: run.day,
       banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,
       daily: profile.daily.day, dailyScore: profile.daily.score,
       screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,

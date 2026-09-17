@@ -1,0 +1,81 @@
+/* W13 An item, and the pages cut from its shape (a shield, a perk, a
+ * survivor). LAYOUT only — every colour is a token or the row's own,
+ * handed in as `--row` by the screen; nothing here names one. */
+
+.it {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 calc(var(--tabbar-h) + var(--inset) + env(safe-area-inset-bottom, 0px));
+}
+.it > * { flex: none; }
+.it > .k-group,
+.it > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
+
+/* the hero: the row as itself, large, on a card, with its state in the
+ * corner — the product page's opening beat */
+.it-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 168px;
+  margin: 4px var(--inset) 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.it-hero__chip { position: absolute; top: 10px; left: 10px; }
+.it-hero .ld-ball { width: 76px; height: 76px; }
+.it-hero .ld-shield { width: 168px; height: 68px; border-top-width: 7px; }
+.it-hero .ld-perk--big { width: 68px; height: 68px; }
+.it-unknown { color: var(--label-tertiary); }
+
+.it-name { margin: 0 var(--inset); color: var(--label-primary); }
+/* the kind-and-state line, in the tint: the one line on the page that says
+ * where this row stands with you */
+.it-kind { margin: 2px var(--inset) 0; color: var(--tint); }
+.it-line { margin: 8px var(--inset) 6px; color: var(--label-secondary); }
+
+/* ── the trade: paired bars against the baseline ─────────────────────────
+ * The row's bar above in its own colour, the baseline's below in quiet
+ * grey; the delta on the right. No good or bad: every row is a sidegrade,
+ * and colouring a delta green or red would say otherwise. */
+.it-stat { position: relative; padding: 12px var(--inset) 13px; }
+.it-stat + .it-stat::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--inset);
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
+}
+.it-stat__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.it-stat__label { color: var(--label-primary); }
+.it-stat__delta { color: var(--label-tertiary); font-variant-numeric: tabular-nums; }
+.it-stat__delta.is-diff { color: var(--label-secondary); }
+.it-stat__bars { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.it-stat__bar,
+.it-stat__base { display: block; height: 5px; border-radius: 3px; min-width: 0; }
+.it-stat__bar { background: var(--row, var(--tint)); }
+.it-stat__base { background: var(--label-quaternary); }
+
+/* ── the way in: a feat and how far along it is ───────────────────────── */
+.it-feat { padding: 12px var(--inset) 14px; }
+.it-feat__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.it-feat__line { color: var(--label-primary); }
+.it-feat__at { color: var(--label-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.it-feat__bar {
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: var(--bg-card2);
+  overflow: hidden;
+}
+.it-feat__bar i { display: block; height: 100%; background: var(--tint); }
+
+/* ── the one action, under the name where the App Store keeps it: in view
+ * before a scroll, and never painted over the trade. It was pinned above
+ * the tab bar for a moment and drew itself across the rows beneath. ───── */
+.it-foot { margin: 6px var(--inset) 10px; }

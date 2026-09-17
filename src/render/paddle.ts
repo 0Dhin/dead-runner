@@ -88,6 +88,9 @@ export interface PaddleRig {
   held(out: Vector3): number;
   reset(): void;
   chrome(on: boolean): void;
+  /** WHOSE CLOTH: the survivor row's palette (`CONFIG.survivors`), jacket,
+   *  trousers, gloves. The hour relights it on the next frame. */
+  wear(palette: readonly number[]): void;
 }
 
 /** a sharp attack then a damped ring-down, so a recoil comes back through
@@ -153,7 +156,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   });
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
-  const base = BR.palette.map((c) => new Color(c));
+  // the cloth is the survivor's (`CONFIG.survivors`); the first row dresses
+  // the rig until `wear` says otherwise, so a harness with no night still
+  // has a bearer
+  const base = Object.values(CONFIG.survivors)[0].palette.map((c) => new Color(c));
   const palette = base.map((c) => c.clone());
   let litTint = -1;
   let litGain = -1;
@@ -586,5 +592,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       lastX = NaN;
     },
     chrome(on) { group.visible = on; },
+    wear(cloth) {
+      for (let i = 0; i < base.length; i++) base[i].set(cloth[i] ?? cloth[0]);
+      litTint = -1; // relit from the new base on the next frame
+    },
   };
 }

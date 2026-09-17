@@ -2,10 +2,19 @@
 // input changed — and a fresh Sim fed the same log reproduces the run tick
 // for tick. `hashSim` folds every field that matters into one number so a
 // divergence anywhere is a one-line assertion.
+//
+// THAT IS ALSO HOW A BOARD IN PROGRESS SURVIVES A RELOAD (2026-09-17). A
+// night the player leaves for now is written to disk between boards as a
+// ledger, and mid-board as that ledger plus this log (`BoardLog`): what the
+// board opened with, every input since, and a hash of where it got to.
+// `rebuild` plays the log into a fresh Sim and refuses the result if the
+// hash disagrees — a build that changed the sim under a saved night turns a
+// silently wrong board into an honest restart. Nothing in the sim is
+// snapshotted, so nothing in the sim has to stay serialisable.
 
-import type { EncounterDef } from '../config.ts';
+import { CONFIG, type EncounterDef } from '../config.ts';
 import { Sim } from './sim.ts';
-import type { SimInput } from './types.ts';
+import type { Ledger, SimInput } from './types.ts';
 
 export interface Frame {
   tick: number;
@@ -15,11 +24,25 @@ export interface Frame {
 }
 
 export class Recorder {
-  readonly frames: Frame[] = [];
+  readonly frames: Frame[];
   private lastMove = 0;
   private lastTarget = NaN;
   private lastLaunch = false;
   private any = false;
+
+  /** A recorder that CONTINUES a log: the frames it is handed are the
+   *  board's so far, and the next `record` compares against their tail —
+   *  so a night rebuilt from its log keeps one log, not two halves. */
+  constructor(frames: Frame[] = []) {
+    this.frames = frames.slice();
+    const tail = this.frames[this.frames.length - 1];
+    if (tail) {
+      this.any = true;
+      this.lastMove = tail.move;
+      this.lastTarget = tail.target;
+      this.lastLaunch = tail.launch;
+    }
+  }
 
   record(tick: number, input: SimInput): void {
     if (
@@ -61,6 +84,54 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
   const input: SimInput = { move: 0, target: NaN, launch: false };
   for (let t = 0; t < ticks; t++) sim.step(player.inputAt(sim.tick, input));
   return sim;
+}
+
+/**
+ * A BOARD IN PROGRESS, as the save keeps it: the tick it opened at (the
+ * sim's clock runs on across a night, and a night's board time is measured
+ * off it), the ledger it opened with — the run's paddle may have been
+ * swapped on a shelf since, and the board must come back on the row it was
+ * playing — every input since, and the tick and hash of where it stands.
+ */
+export interface BoardLog {
+  startedAt: number;
+  ledger: Ledger;
+  frames: Frame[];
+  ticks: number;
+  hash: number;
+}
+
+/** an hour of ticks: longer than any board can be. A log claiming more is
+ *  not one of ours, and is refused before it can spin a boot */
+export const MAX_BOARD_TICKS = 60 * 60 * CONFIG.sim.hz;
+
+export function logOf(sim: Sim, opened: Ledger, frames: readonly Frame[]): BoardLog {
+  return { startedAt: sim.stats.startedAt, ledger: opened, frames: frames.slice(), ticks: sim.tick, hash: hashSim(sim) };
+}
+
+/**
+ * The board a log describes, rebuilt: a fresh Sim opened at the same tick on
+ * the same ledger, the log played into it, and the hash checked. `null` when
+ * the result is not the state the log claims — the build changed the sim
+ * under a saved night, or the log was tampered with — so the caller restarts
+ * the board as it opened rather than resuming something that never happened.
+ *
+ * The clock is set BEFORE the board is opened, because `startBoard`
+ * schedules the horde off the tick it is called at; opening at zero and
+ * winding forward would walk every body in late.
+ */
+export function rebuild(seed: number, board: EncounterDef, log: BoardLog): Sim | null {
+  if (log.ticks < log.startedAt || log.ticks - log.startedAt > MAX_BOARD_TICKS) return null;
+  const sim = new Sim(seed, board, log.ledger);
+  sim.tick = log.startedAt;
+  sim.startBoard(board, log.ledger);
+  const player = new Player(log.frames);
+  const input: SimInput = { move: 0, target: NaN, launch: false };
+  // a finished board still ticks under `step`, and the frame loop can step a
+  // board a tick or two past its ending inside one frame, so the log's clock
+  // is simply run out — the hash is what says whether this is the board
+  while (sim.tick < log.ticks) sim.step(player.inputAt(sim.tick, input));
+  return hashSim(sim) === log.hash ? sim : null;
 }
 
 const f64 = new Float64Array(1);

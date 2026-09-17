@@ -40,6 +40,8 @@
   align-items: center;
   gap: 10px;
 }
+/* the loadout row is a grouped list of one, and takes the foot's width */
+.ng-foot > .k-group { width: 100%; }
 
 /* ── the sky clock ─────────────────────────────────────────────────────── */
 

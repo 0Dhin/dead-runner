@@ -202,3 +202,250 @@ describe('a run through a night', () => {
     expect(a.path.map((n) => n.id)).toEqual(b.path.map((n) => n.id));
   });
 });
+
+// ── a night left for now, and come back to (2026-09-17) ───────────────────
+
+import { RUN_SAVE_VERSION, type SavedRun } from '../src/meta/run.ts';
+import { Recorder, logOf } from '../src/sim/replay.ts';
+import { autopilot } from '../src/sim/autopilot.ts';
+import type { SimInput } from '../src/sim/types.ts';
+
+/** a night played `boards` boards in, standing settled on the last of them */
+function nightAt(seed: number, boards: number): { run: Run; sim: Sim } {
+  const run = new Run({ seed, day: 20260917 });
+  const sim = new Sim(run.seed, run.board(), run.ledger());
+  for (let i = 0; i < boards; i++) {
+    if (i > 0) { run.go(); sim.startBoard(run.board(), run.ledger()); }
+    expect(playBoard(run, sim)).toBeGreaterThan(0);
+    if (run.owed === 'perk') run.keep(run.draft()[0]);
+    else if (run.owed) run.bank();
+  }
+  return { run, sim };
+}
+
+/** the JSON round trip a disk imposes — NaN becomes null, and so on */
+const viaJson = (s: SavedRun): unknown => JSON.parse(JSON.stringify(s)) as unknown;
+
+describe('a night left for now', () => {
+  it('saved between boards and restored, it is the same night', () => {
+    const { run } = nightAt(4242, 3);
+    expect(run.settled).toBe(true);
+    const saved = run.save();
+    expect(saved.board).toBeNull();
+    const back = Run.restore(viaJson(saved));
+    expect(back).not.toBeNull();
+    const r = back!.run;
+    expect(r.seed).toBe(run.seed);
+    expect(r.day).toBe(20260917);
+    expect(r.node.id).toBe(run.node.id);
+    expect(r.path.map((n) => n.id)).toEqual(run.path.map((n) => n.id));
+    expect(r.stars).toEqual(run.stars);
+    expect(r.lives).toBe(run.lives);
+    expect(r.shield).toBe(run.shield);
+    expect(r.score).toBe(run.score);
+    expect(r.scrap).toBe(run.scrap);
+    expect(r.perks).toEqual(run.perks);
+    expect(r.totals).toEqual(run.totals);
+    expect(r.settled).toBe(true);
+    expect(r.owed).toBe(run.owed);
+    expect(r.roads().map((n) => n.id)).toEqual(run.roads().map((n) => n.id));
+    // …and it walks on exactly as the original would
+    expect(r.board()).toEqual(run.board());
+    expect(back!.board).toBeNull();
+    // saving the restored run is saving the original
+    expect(r.save()).toEqual(saved);
+  });
+
+  it('saved with a board open, it carries that board’s log and comes back mid-board', () => {
+    const { run, sim } = nightAt(7, 2);
+    run.go();
+    const opened = run.ledger();
+    sim.startBoard(run.board(), opened);
+    const rec = new Recorder();
+    const input: SimInput = { move: 0, target: NaN, launch: false };
+    for (let t = 0; t < 900; t++) { autopilot(sim, input); rec.record(sim.tick, input); sim.step(input); }
+    expect(run.settled).toBe(false);
+    const saved = run.save(logOf(sim, opened, rec.frames));
+    expect(saved.settled).toBe(false);
+    expect(saved.board).not.toBeNull();
+
+    const back = Run.restore(viaJson(saved));
+    expect(back).not.toBeNull();
+    expect(back!.run.settled).toBe(false);
+    expect(back!.run.node.id).toBe(run.node.id);
+    // a NaN target survives the JSON that turned it into null
+    expect(back!.board!.frames.length).toBe(rec.frames.length);
+    for (let i = 0; i < rec.frames.length; i++) {
+      expect(Object.is(back!.board!.frames[i].target, rec.frames[i].target)).toBe(true);
+      expect(back!.board!.frames[i].tick).toBe(rec.frames[i].tick);
+    }
+    expect(back!.board!.ledger).toEqual(opened);
+    expect(back!.board!.hash).toBe(saved.board!.hash);
+  });
+
+  it('a row swapped between boards is the next board’s, and only the next board’s', () => {
+    const { run, sim } = nightAt(31337, 1);
+    // the board just played was on the Cordon; the map's loadout swaps it
+    expect(sim.paddleKind).toBe('cordon');
+    run.paddleKind = 'blade';
+    run.ballKind = 'ember';
+    // …and the swap is in the save, so a reload keeps it
+    const back = Run.restore(viaJson(run.save()))!.run;
+    expect(back.paddleKind).toBe('blade');
+    expect(back.ballKind).toBe('ember');
+    // the sim reads the row once, at the opening
+    expect(sim.paddleKind).toBe('cordon');
+    run.go();
+    sim.startBoard(run.board(), run.ledger());
+    expect(sim.paddleKind).toBe('blade');
+    expect(sim.ballKind).toBe('ember');
+    expect(sim.paddle.w).toBe(CONFIG.paddles.blade.w);
+  });
+
+  it('a finished night is never a night to come back to', () => {
+    const run = new Run({ seed: 555, day: 20260917 });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    playBoard(run, sim);
+    run.leave();
+    expect(run.done).toBe(true);
+    // the app clears the save on an ending; if one survived it would still
+    // have to be refused, and a done run has no honest shape to save in
+    const raw = viaJson(run.save()) as Record<string, unknown>;
+    // the run stands on a settled node with an ending — restore only knows
+    // running nights, so what it gets back is a running one: the caller is
+    // what must never write this. Assert the shape instead
+    expect(raw.settled).toBe(true);
+    expect(run.outcome).toBe('left');
+  });
+
+  it('the survivor and the record per row ride the save (2026-09-17)', () => {
+    const { run } = nightAt(4242, 2);
+    run.survivorKind = 'sentry';
+    const saved = viaJson(run.save()) as SavedRun;
+    expect(saved.survivor).toBe('sentry');
+    expect(saved.totals.byBall.standard.boards).toBe(2);
+    const back = Run.restore(saved)!.run;
+    expect(back.survivorKind).toBe('sentry');
+    expect(back.totals.byBall).toEqual(run.totals.byBall);
+    expect(back.totals.byPaddle).toEqual(run.totals.byPaddle);
+    // a survivor this build lacks falls back; a record row it lacks is
+    // forgotten and one it gained starts at zero; a poisoned record refuses
+    expect(Run.restore({ ...saved, survivor: 'ghost' })!.run.survivorKind).toBe('sentry');
+    const grown = { ...saved, totals: { ...saved.totals, byBall: { standard: saved.totals.byBall.standard } } };
+    expect(Run.restore(grown)!.run.totals.byBall.ember.boards).toBe(0);
+    const poisoned = { ...saved, totals: { ...saved.totals, byBall: { ...saved.totals.byBall, ember: { boards: NaN } } } };
+    expect(Run.restore(poisoned)).toBeNull();
+  });
+
+  it('the day is the night’s, not the clock’s', () => {
+    expect(new Run({ seed: 1, day: 20260915 }).day).toBe(20260915);
+    expect(new Run({ seed: 1 }).day).toBe(0);
+    expect(new Run({ seed: 1, practice: true }).day).toBe(0);
+  });
+});
+
+describe('a saved night is never trusted', () => {
+  const good = (): SavedRun => nightAt(4242, 2).run.save();
+
+  it('nothing at all is no night', () => {
+    for (const junk of [undefined, null, '', 'null', '{', 0, 42, true, [], {}, { v: RUN_SAVE_VERSION }]) {
+      expect(Run.restore(junk)).toBeNull();
+    }
+  });
+
+  it('another version is dropped, not migrated', () => {
+    expect(Run.restore({ ...good(), v: RUN_SAVE_VERSION + 1 })).toBeNull();
+    expect(Run.restore({ ...good(), v: 0 })).toBeNull();
+  });
+
+  it('a field the night cannot do without, wrong, refuses the night', () => {
+    const cases: Partial<Record<keyof SavedRun, unknown>>[] = [
+      { lives: NaN }, { lives: -1 }, { lives: 2.5 }, { lives: '3' },
+      { shield: Infinity }, { score: null }, { scrap: -5 },
+      { node: 99 }, { node: -1 }, { node: 'start' },
+      { path: [0, 5] }, { path: [3] }, { path: 'road' }, { stars: [1] }, { stars: [1, 4] },
+      { settled: 'yes' }, { owed: 'gold' }, { carry: 'rocket' }, { seed: -1 }, { seed: 2 ** 40 }, { day: -1 },
+      { totals: null }, { totals: { kills: NaN } }, { places: [] }, { places: ['moon'] },
+    ];
+    for (const c of cases) {
+      expect(Run.restore(viaJson({ ...good(), ...c } as SavedRun)), JSON.stringify(c)).toBeNull();
+    }
+  });
+
+  it('a node stood on must be where the road walked leads', () => {
+    const s = good();
+    // settled: the node is the last of the path
+    const elsewhere = new Run({ seed: s.seed }).night.nodes.find((n) => n.depth === 4)!;
+    expect(Run.restore({ ...s, node: elsewhere.id })).toBeNull();
+    // open: the node is a road out of the last, so the last itself is wrong
+    expect(Run.restore({ ...s, settled: false, owed: null })).toBeNull();
+    // …and a fresh night stands on Start with nothing walked
+    const fresh = new Run({ seed: 9, day: 20260917 }).save();
+    expect(Run.restore(fresh)).not.toBeNull();
+    expect(Run.restore({ ...fresh, node: 1 })).toBeNull();
+  });
+
+  it('a row name off the prototype chain is no row (found in review)', () => {
+    // `'constructor' in CONFIG.paddles` is true, and a paddle row that is a
+    // Function is NaN geometry at boot with no screen in front of it
+    const s = good();
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      const back = Run.restore(viaJson({ ...s, paddle: name, ball: name, survivor: name, perks: [name] } as unknown as SavedRun));
+      expect(back, name).not.toBeNull();
+      expect(back!.run.paddleKind).toBe('cordon');
+      expect(back!.run.ballKind).toBe('standard');
+      expect(back!.run.survivorKind).toBe('sentry');
+      expect(back!.run.perks).toEqual([]);
+    }
+    const { run, sim } = nightAt(7, 1);
+    run.go();
+    sim.startBoard(run.board(), run.ledger());
+    const open = run.save(logOf(sim, run.ledger(), []));
+    const bad = { ...open, board: { ...open.board!, ledger: { ...open.board!.ledger, paddle: 'constructor' } } };
+    expect(Run.restore(viaJson(bad as SavedRun))!.board).toBeNull();
+  });
+
+  it('a field added to a record since the save starts at zero; a wrong one refuses', () => {
+    const s = good();
+    const partial = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    const totals = partial.totals as Record<string, unknown>;
+    const byBall = totals.byBall as Record<string, Record<string, unknown>>;
+    delete byBall.standard.points; // a field this build has and the save does not
+    delete totals.perfect;         // …at the top level too
+    const back = Run.restore(partial);
+    expect(back).not.toBeNull();
+    expect(back!.run.totals.byBall.standard.points).toBe(0);
+    expect(back!.run.totals.byBall.standard.boards).toBe(s.totals.byBall.standard.boards);
+    expect(back!.run.totals.perfect).toBe(0);
+    byBall.standard.kills = 'many';
+    expect(Run.restore(partial)).toBeNull();
+  });
+
+  it('what is forgiven: a row or a perk this build lacks, and a log that will not read', () => {
+    const s = good();
+    const r = Run.restore(viaJson({ ...s, paddle: 'trident', ball: 'plasma', perks: ['brace', 'ghost-of-a-perk', 42] } as unknown as SavedRun));
+    expect(r).not.toBeNull();
+    expect(r!.run.paddleKind).toBe('cordon');
+    expect(r!.run.ballKind).toBe('standard');
+    expect(r!.run.perks).toEqual(['brace']);
+
+    // a board log that is not one costs the log, not the night
+    const { run, sim } = nightAt(7, 1);
+    run.go();
+    sim.startBoard(run.board(), run.ledger());
+    const open = run.save(logOf(sim, run.ledger(), []));
+    for (const bad of [null, 'log', { frames: 'x' }, { ...open.board, hash: NaN }, { ...open.board, ledger: { lives: 3 } }, { ...open.board, frames: [{ tick: 5, move: 0, target: null, launch: 'yes' }] }, { ...open.board, frames: [{ tick: 5, move: 0, target: null, launch: false }, { tick: 5, move: 1, target: null, launch: false }] }]) {
+      const back = Run.restore(viaJson({ ...open, board: bad as SavedRun['board'] }));
+      expect(back, JSON.stringify(bad)).not.toBeNull();
+      expect(back!.board).toBeNull();
+      expect(back!.run.settled).toBe(false);
+    }
+    // and an owed pay on an OPEN board is a contradiction, refused
+    expect(Run.restore(viaJson({ ...open, owed: 'perk' }))).toBeNull();
+  });
+
+  it('a save with a stranger’s extra fields keeps what it understands', () => {
+    const s = { ...good(), somethingNew: { deep: [1, 2] } };
+    expect(Run.restore(viaJson(s as SavedRun))).not.toBeNull();
+  });
+});

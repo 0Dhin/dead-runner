@@ -14,7 +14,7 @@
 import { CONFIG, type DropKind, type SceneKind, type ZombieType } from '../../config.ts';
 import { cardsFor, claim, contractDone } from '../../meta/profile.ts';
 import { el, svg } from '../el.ts';
-import { cssHex, num, routeLine } from '../format.ts';
+import { cssHex, hhmm, num, routeLine } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
@@ -40,11 +40,40 @@ function dateLine(day: number): string {
  * shows through, dressed for tonight's first node, so it is the street you
  * are about to walk rather than a picture of one. A gradient inside the card
  * puts the text on the road, which is where v3 says it sits.
+ *
+ * WHEN A NIGHT IS WAITING (2026-09-17) the card is that night: the street in
+ * the window is the board left paused, the eyebrow says whose night it is
+ * and that it is unfinished, the line says where it stands, the fact is
+ * the score and lives in hand, and the one action is Continue. This is the
+ * design's Continue row, grown into the card — a half-played night is the
+ * most important thing on the home page, so it is the hero, not a row.
  */
 function tonightCard(c: Between, spent: boolean): HTMLElement {
+  const p = c.profile;
+  const s = c.suspended;
+  if (s) {
+    const node = c.run.node;
+    const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
+    return el('div', 'bt-hero',
+      el('div', 'bt-hero__scrim'),
+      el('div', 'bt-hero__text',
+        el('div', { class: 'bt-hero__eyebrow t-section', text: `${dateLine(c.run.day)} · Unfinished` }),
+        el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[node.scene].name }),
+        el('p', {
+          class: 'bt-hero__line t-subhead',
+          text: s.midBoard
+            ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
+            : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`,
+        }),
+        el('div', 'bt-hero__row',
+          el('div', { class: 'bt-hero__fact t-footnote', text: `Score ${num(s.score)} · ${s.lives} ${s.lives === 1 ? 'life' : 'lives'}` }),
+          button({ text: 'Continue', style: 'filled', small: true, role: 'primary', onTap: c.onContinue }),
+        ),
+      ),
+    );
+  }
   const first = c.run.night.nodes[c.run.night.start];
   const forks = c.run.night.layers.filter((l) => l.length > 1).length;
-  const p = c.profile;
   return el('div', 'bt-hero',
     el('div', 'bt-hero__scrim'),
     el('div', 'bt-hero__text',
@@ -62,6 +91,37 @@ function tonightCard(c: Between, spent: boolean): HTMLElement {
       ),
     ),
   );
+}
+
+/** what the daily's row and footnote say, given what is under way. A night
+ *  waiting is TODAY's attempt under way, or an older day's still to finish —
+ *  it spends its own day when it ends, so today's stays open behind it and
+ *  the footnote has to say why Play is not on offer. */
+function dailyLines(c: Between, spent: boolean): { detail: string; tone: 'tint' | undefined; note: string } {
+  const p = c.profile;
+  const s = c.suspended;
+  if (s && c.run.day === c.day) {
+    // the attempt is under way only if today's is still open: a second
+    // night on a spent day risks nothing, and must not claim to
+    if (spent) return { detail: num(p.daily.score), tone: 'tint', note: 'Spent. The night under way is practice against yourself; finish it or give it up before another.' };
+    return { detail: 'Under way', tone: 'tint', note: 'Tonight’s attempt is under way. Finish it or give it up; it is spent when the night ends, however it ends.' };
+  }
+  if (s) {
+    const whose = c.run.day > 0 ? `from ${dateLine(c.run.day)} ` : '';
+    return {
+      detail: spent ? num(p.daily.score) : 'Open',
+      tone: spent ? 'tint' : undefined,
+      note: `An unfinished night ${whose}is waiting. Finish it or give it up before tonight’s can begin.`,
+    };
+  }
+  // ONE attempt, and every ending spends it — an overrun and a walk-away
+  // as much as a dawn. It said "finish a night and it counts", which is
+  // not what `bankNight` does
+  return {
+    detail: spent ? num(p.daily.score) : 'Open',
+    tone: spent ? 'tint' : undefined,
+    note: spent ? 'Spent. The route is still open: walk it again for practice.' : 'One scored attempt a day, however the night ends.',
+  };
 }
 
 /**
@@ -87,6 +147,7 @@ export function tonight(c: Between): Screen {
   const spent = p.daily.day === c.day;
   const next = nextContract(c);
   const hero = tonightCard(c, spent);
+  const daily = dailyLines(c, spent);
   const screen = betweenPage(c, { id: 'tonight', title: 'Tonight' },
     hero,
     sectionHeader({ title: 'The daily' }),
@@ -95,16 +156,15 @@ export function tonight(c: Between): Screen {
         kind: 'value',
         title: 'Scored attempt',
         subtitle: 'Everyone walks the same route today',
-        detail: spent ? num(p.daily.score) : 'Open',
-        detailTone: spent ? 'tint' : undefined,
+        detail: daily.detail,
+        detailTone: daily.tone,
       }),
     ),
-    // ONE attempt, and every ending spends it — an overrun and a walk-away
-    // as much as a dawn. It said "finish a night and it counts", which is
-    // not what `bankNight` does
-    footnote(spent
-      ? 'Spent. The route is still open: walk it again for practice.'
-      : 'One scored attempt a day, however the night ends.'),
+    footnote(daily.note),
+    // THE WAY TO END A WAITING NIGHT lives here, on the home page, because
+    // the map's way out no longer ends anything and a night left on the map
+    // has no pause sheet to end it from. Destructive, and it asks first.
+    c.suspended ? button({ text: 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
     next ? sectionHeader({ title: 'Next', action: { text: 'See all', onTap: () => c.onTab('contracts') } }) : null,
     next ? group(contractRow(c, next)) : null,
   );
@@ -387,7 +447,7 @@ function deepestHour(pastDusk: number): string {
 // ── the tab bar's four ────────────────────────────────────────────────────
 
 export function tabScreen(id: TabId, c: Between): Screen {
-  if (id === 'collection') return collection(c);
+  if (id === 'collection') return collection(c, [collection]);
   if (id === 'contracts') return contracts(c);
   if (id === 'settings') return settings(c);
   return tonight(c);

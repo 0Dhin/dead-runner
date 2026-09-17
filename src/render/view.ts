@@ -9,7 +9,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
-import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
+import { CONFIG, type DropKind, type EncounterDef, type SurvivorDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
@@ -32,6 +32,8 @@ export interface View {
    *  own object, which it keeps current every frame. Everything else here is
    *  game furniture and looks the same in every scene. */
   show(enc: EncounterDef, light: SceneLight): void;
+  /** who stands behind the shield: the survivor row's cloth (`CONFIG.survivors`) */
+  wear(survivor: SurvivorDef): void;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -402,5 +404,6 @@ export function createView(stage: Stage): View {
       dropRings.visible = on;
     },
     update, consume, reset,
+    wear(def) { paddle.wear(def.palette); },
   };
 }

@@ -14,12 +14,21 @@
 //   - The LEGACY key is read once and folded in. `zb.best` is what the game
 //     kept before there was a profile, and a player who has been here since
 //     then keeps their best score (`MIGRATIONS[0]`).
+//
+// THE NIGHT UNDER WAY lives under its own key (2026-09-17). A profile is
+// forever and a run is a day or two, so they are not one record: the run is
+// written whenever it changes hands and erased when the night ends, and a
+// run that will not read (`Run.restore` says) costs the run, never the
+// profile beside it.
 
 import { emptyProfile, read, type Profile } from '../meta/profile.ts';
+import type { SavedRun } from '../meta/run.ts';
 
 const KEY = 'zb.profile';
 /** what the game kept before there was a profile: a bare number */
 const LEGACY_BEST = 'zb.best';
+/** the night left for now, if there is one */
+const RUN_KEY = 'zb.run';
 
 function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -41,4 +50,21 @@ export function load(): Profile {
  *  not an error state, it is a session that will not be remembered. */
 export function save(p: Profile): void {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
+}
+
+/** The saved night as JSON left it, or null. `Run.restore` is what decides
+ *  whether it is a night at all; this only fetches it. */
+export function loadRun(): unknown {
+  const raw = item(RUN_KEY);
+  if (raw === null) return null;
+  try { return JSON.parse(raw) as unknown; } catch { return null; }
+}
+
+export function saveRun(s: SavedRun): void {
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
+}
+
+/** the night is over, or was never one worth keeping */
+export function clearRun(): void {
+  try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
 }

@@ -21,9 +21,17 @@
 // already said. It was titled Tonight, repeated the route line and the banked
 // list, and ended in the same button — two screens in a row that looked the
 // same and asked the same thing, which reads as the app stuttering.
+//
+// IT ALSO OPENS ON THE ROAD (2026-09-17), off the map between boards, in the
+// `road` mode: it backs to The Night, drops the route card (the map behind
+// it IS the route), and its perk slot names what is held. What is chosen
+// there is the NEXT board's — the sim copies a row at a board's opening and
+// never reads it again — and only the next board's, so swapping a shield
+// mid-night is choosing the skill to be tested against a road, never a
+// change of strength (docs/night.md).
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot } from '../../config.ts';
-import { type Profile, statOf, unlockedBalls, unlockedPaddles } from '../../meta/profile.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorDef, type SurvivorKind } from '../../config.ts';
+import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { cssHex, num, routeLine } from '../format.ts';
@@ -31,8 +39,12 @@ import { button, chip, footnote, group, row, sectionHeader, tile } from '../kit/
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
+/** before the first board (`night`), or between boards off the map (`road`) */
+export type LoadoutMode = 'night' | 'road';
+
 export interface LoadoutActions {
-  /** into the night: the first board opens */
+  /** the primary: into the night before the first board, or back to the map
+   *  between them (Done) */
   onStart(): void;
   onBack(): void;
   /** the scrap in the nav bar goes where scrap is spent */
@@ -41,17 +53,28 @@ export interface LoadoutActions {
   onChoosePaddle(): void;
   /** …and the ball slot's */
   onChooseBall(): void;
+  /** …and the survivor's, once there is more than one to choose from. A
+   *  picker with one thing in it is a screen that lies, so with one row the
+   *  slot is a Value row and this is left out. */
+  onChooseSurvivor?(): void;
 }
 
-/** what a sheet or a shelf can do with a row of an earned table */
+/** What a sheet or a shelf can do with a row of an earned table. A PICKER
+ *  (W4's sheets) takes `onPick`/`onBuy`: a tap equips or buys. A BROWSER
+ *  (the collection's shelves, 2026-09-17) takes `onOpen`: a tap opens the
+ *  row's own page, where equipping and buying live behind its one button
+ *  — a shelf you can only look at is what makes a collection feel like one. */
 export interface PickActions<K extends string> {
   /** an unlocked row, taken into tonight and remembered */
-  onPick(kind: K): void;
+  onPick?(kind: K): void;
   /** a priced row, bought — never on credit (`spend`) */
-  onBuy(kind: K, cost: number): void;
+  onBuy?(kind: K, cost: number): void;
+  /** browse: open the row's page */
+  onOpen?(kind: K): void;
 }
 export type PaddleActions = PickActions<PaddleKind>;
 export type BallActions = PickActions<BallKind>;
+export type SurvivorActions = PickActions<SurvivorKind>;
 
 /** a shield drawn as itself: the row's panel colour with its lit rim along
  *  the top, dark frames at the ends and a grip rib across the back — the
@@ -88,6 +111,39 @@ export function perkGlyph(slot: PerkSlot, big = false): HTMLElement {
 }
 
 /**
+ * THE WAY INTO A ROW, in words: what its tile's note says and what its page's
+ * one button is for. One function, so a tile and a page can never disagree
+ * about whether a row is yours, for sale, on the road, or behind a feat.
+ */
+export interface WayIn {
+  state: 'equipped' | 'owned' | 'locked' | 'hidden';
+  /** the tile's bottom line */
+  note: string;
+  noteTone?: 'state' | 'tint';
+  /** a priced row the player can afford right now */
+  canBuy: boolean;
+  /** a feat still to do: the counter's progress toward it */
+  feat?: { line: string; at: number; n: number };
+}
+
+export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: boolean, browse: boolean): WayIn {
+  const feat = def.unlock && !owned
+    ? { line: def.unlock.line, at: Math.min(def.unlock.n, statOf(profile, def.unlock.stat)), n: def.unlock.n }
+    : undefined;
+  if (def.hidden && !owned && feat) return { state: 'hidden', note: `${feat.at} of ${feat.n} so far`, canBuy: false, feat };
+  const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
+  if (equipped) return { state: 'equipped', note: 'In your loadout', noteTone: 'state', canBuy: false };
+  if (owned) return { state: 'owned', note: browse ? 'Yours' : 'Tap to equip', canBuy: false };
+  return {
+    state: 'locked',
+    note: def.cost !== undefined ? `${num(def.cost)} scrap` : def.find ? 'Found on the road' : feat?.line ?? 'Locked',
+    noteTone: canBuy ? 'tint' : undefined,
+    canBuy,
+    feat,
+  };
+}
+
+/**
  * ONE ROW AS A TILE, in the kit's states: equipped, owned (tap to equip), or
  * locked with the way in written under it — the feat, the price, or that it
  * is found on the road; a HIDDEN row still locked is the question mark with
@@ -95,31 +151,33 @@ export function perkGlyph(slot: PerkSlot, big = false): HTMLElement {
  * it is has already been revealed. The collection's shelves and the
  * loadout's sheets are these same tiles, so the two can never disagree
  * about a row. `noun` is the player's word for the table: shield, ball.
+ *
+ * In a BROWSER (`a.onOpen`) every tile opens its page, the hidden one
+ * included — the page is where the feat is read in full.
  */
 function earnedTile<K extends string>(
   id: K, def: Earned & { name: string; line: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
   art: HTMLElement, a: PickActions<K>,
 ): HTMLElement {
-  if (def.hidden && !owned && def.unlock) {
-    const at = Math.min(def.unlock.n, statOf(profile, def.unlock.stat));
-    return tile({ name: `Unknown ${noun}`, line: `${def.unlock.line}.`, state: 'hidden', note: `${at} of ${def.unlock.n} so far` });
+  const browse = !!a.onOpen;
+  const w = wayIn(def, profile, owned, equipped, browse);
+  if (w.state === 'hidden') {
+    return tile({
+      name: `Unknown ${noun}`, line: `${w.feat!.line}.`, state: 'hidden', note: w.note,
+      onTap: browse ? () => a.onOpen!(id) : undefined,
+    });
   }
-  const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
-  const note = equipped ? 'In your loadout'
-    : owned ? 'Tap to equip'
-      : def.cost !== undefined ? `${num(def.cost)} scrap`
-        : def.find ? 'Found on the road'
-          : def.unlock?.line ?? 'Locked';
   return tile({
     name: def.name,
     line: def.line,
-    state: equipped ? 'equipped' : owned ? 'owned' : 'locked',
-    note,
-    noteTone: equipped ? 'state' : canBuy ? 'tint' : undefined,
+    state: w.state,
+    note: w.note,
+    noteTone: w.noteTone,
     art,
-    onTap: owned && !equipped ? () => a.onPick(id)
-      : canBuy ? () => a.onBuy(id, def.cost!)
-        : undefined,
+    onTap: browse ? () => a.onOpen!(id)
+      : owned && !equipped ? () => a.onPick?.(id)
+        : w.canBuy ? () => a.onBuy?.(id, def.cost!)
+          : undefined,
   });
 }
 
@@ -152,6 +210,27 @@ export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions):
   });
 }
 
+/** THE SURVIVOR DRAWN AS THEMSELVES: the helmet — which takes the shield's
+ *  colour, as the rig's does (`GEAR`) — over a dark visor, over shoulders
+ *  in the row's jacket. The rig's silhouette from this camera, in three
+ *  boxes of CSS. `--helmet` is the equipped shield's `body`. */
+export function survivorArt(def: SurvivorDef, helmet: number, big = false): HTMLElement {
+  return el('span', {
+    class: `ld-survivor${big ? ' ld-survivor--big' : ''}`,
+    style: `--jacket:${cssHex(def.palette[0])};--helmet:${cssHex(helmet)};--visor:${cssHex(CONFIG.render.paddle.bearer.visor)}`,
+    'aria-hidden': true,
+  });
+}
+
+/** every survivor row as a tile */
+export function survivorTiles(profile: Profile, equipped: SurvivorKind, helmet: number, a: SurvivorActions): HTMLElement[] {
+  const open = unlockedSurvivors(profile);
+  return (Object.keys(CONFIG.survivors) as SurvivorKind[]).map((id) => {
+    const def = CONFIG.survivors[id];
+    return earnedTile(id, def, 'survivor', profile, open.includes(id), id === equipped, survivorArt(def, helmet), a);
+  });
+}
+
 /** W4: a sheet over the loadout, the tiles two across, for either live slot */
 function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: () => void): Screen {
   return {
@@ -173,6 +252,8 @@ export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { on
   chooseSheet('paddle', 'Choose a shield', paddleTiles(profile, run.paddleKind, a), a.onClose);
 export const chooseBall = (run: Run, profile: Profile, a: BallActions & { onClose(): void }): Screen =>
   chooseSheet('ball', 'Choose a ball', ballTiles(profile, run.ballKind, a), a.onClose);
+export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
+  chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, CONFIG.paddles[run.paddleKind].body, a), a.onClose);
 
 /** The route as a card: where tonight goes, how many forks are in it, and
  *  what it ends at. Not a capture — the map is two taps away and a picture of
@@ -190,18 +271,33 @@ function routeCard(run: Run): HTMLElement {
   );
 }
 
-export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
+export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: LoadoutMode = 'night'): Screen {
   const ball: BallDef = CONFIG.balls[run.ballKind];
   const paddle = CONFIG.paddles[run.paddleKind];
+  const road = mode === 'road';
+  const held = run.perks.map((id) => CONFIG.perks[id].name);
+  const who = CONFIG.survivors[run.survivorKind];
   return {
     id: 'loadout',
     chrome: {
-      nav: { title: 'Loadout', kind: 'large', back: { text: 'Tonight', onTap: a.onBack }, action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } },
+      nav: { title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack }, action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } },
       scrim: 0.72,
     },
     body: el('div', 'ld',
       sectionHeader({ title: 'What you take in' }),
       group(
+        // WHO, first (2026-09-17): the survivor is a row like the rest
+        // (`CONFIG.survivors`), and the slot is a Navigation row the day
+        // there is a second to choose; until then a Value row that names
+        // the one there is — shown, never hidden, like the perk slot
+        row({
+          kind: a.onChooseSurvivor ? 'navigation' : 'value',
+          title: 'Survivor',
+          subtitle: who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
+          detail: who.name,
+          icon: survivorArt(who, paddle.body),
+          onTap: a.onChooseSurvivor,
+        }),
         // the two slots with a choice behind them: Navigation rows, because
         // the chevron is what "this opens something" means (docs/ui.md).
         // Each dot is the row's own colour, read from it, never a stylesheet's
@@ -221,19 +317,22 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
           icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }),
           onTap: a.onChoosePaddle,
         }),
+        // on the road the slot says what IS held — a perk is drafted, never
+        // packed, so it is read here and chosen elsewhere
         row({
           kind: 'value',
           title: 'Perk',
-          subtitle: 'Drafted on the road, not packed before it',
-          detail: 'None',
+          subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road, not packed before it',
+          detail: held.length ? held.join(', ') : 'None',
+          detailTone: held.length ? 'perk' : undefined,
           icon: el('span', 'ld-dot ld-dot--perk'),
-          dim: true,
+          dim: held.length === 0,
         }),
       ),
-      footnote('Perks vanish at dawn. Scrap does not.'),
-      sectionHeader({ title: 'Tonight' }),
-      routeCard(run),
-      button({ text: 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
+      footnote(road ? 'What you pick here is carried into the next board. Perks vanish at dawn. Scrap does not.' : 'Perks vanish at dawn. Scrap does not.'),
+      road ? null : sectionHeader({ title: 'Tonight' }),
+      road ? null : routeCard(run),
+      button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };
 }

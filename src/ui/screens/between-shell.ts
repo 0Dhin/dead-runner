@@ -17,24 +17,55 @@ import type { SceneKind } from '../../config.ts';
 import { el } from '../el.ts';
 import { bandRange, num } from '../format.ts';
 import { group, row } from '../kit/index.ts';
-import type { Screen, Shell } from '../shell.ts';
+import type { Screen, ScreenFactory, Shell } from '../shell.ts';
 import type { TabId } from '../kit/index.ts';
 
 export interface Between {
   profile: Profile;
-  /** tonight's run, made but not begun — the route the Tonight card reads */
+  /** tonight's run: made but not begun, so the route the Tonight card reads
+   *  — or the night UNDER WAY, when `suspended` says there is one, in which
+   *  case a row equipped on a shelf is the next board's */
   run: Run;
+  /** A NIGHT LEFT FOR NOW, waiting to be continued — where it stands, as the
+   *  hero card says it. `midBoard` is a board open under the screens (the
+   *  score and lives are the sim's, since it owns them until the board
+   *  ends); otherwise the run is on the map. Null when tonight has not begun. */
+  suspended: { midBoard: boolean; score: number; lives: number } | null;
   /** today, as YYYYMMDD, for the daily's one scored attempt */
   day: number;
   shell: Shell;
   onTab(id: TabId): void;
   /** into tonight: the loadout, and then the first board */
   onPlay(): void;
+  /** back into the night under way: the paused board, or the map */
+  onContinue(): void;
+  /** end the night under way — the app asks first, then banks what was kept */
+  onGiveUp(): void;
   /** a practice board: a place, and which hour band to open it at. Pays zero */
   onPractice(scene: SceneKind, band: number): void;
-  /** the profile changed — claiming a contract, buying a row. The app writes
-   *  it down and redraws whichever tab is up. */
-  onProfile(next: Profile): void;
+  /** the profile changed — claiming a contract, buying a row, equipping
+   *  one. The app writes it down and redraws whichever tab is up; a page
+   *  PUSHED over a tab names the whole stack to redraw instead (`Page`,
+   *  `stackOf`), so the shelf and the hub beneath it are current when the
+   *  player backs out. */
+  onProfile(next: Profile, stack?: (c: Between) => ScreenFactory[]): void;
+}
+
+/**
+ * A SCREEN THAT KNOWS ITS TRAIL. The collection is a stack — hub, shelf,
+ * item — and a change made on the top of it has to redraw everything under
+ * it. So a collection page is a function of the context AND of the pages
+ * from the tab down to itself, and `stackOf` turns that trail into the
+ * factories `Shell.rebuild` wants. `open` pushes a child with its trail.
+ */
+export type Page = (c: Between, here: Page[]) => Screen;
+
+export function stackOf(here: Page[]): (c: Between) => ScreenFactory[] {
+  return (c) => here.map((page, i) => () => page(c, here.slice(0, i + 1)));
+}
+
+export function openPage(c: Between, here: Page[], child: Page): void {
+  c.shell.push(() => child(c, [...here, child]));
 }
 
 export interface PageOpts {

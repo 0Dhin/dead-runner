@@ -57,8 +57,20 @@ after that *How to play* brings the same three back on a sheet.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
 - **Pause** is a tap on the **top edge** of the screen. There is no button:
   nothing up there competes with the ball, and your thumb is never at the top
-  of the screen mid-rally. The sheet has two ways on: *Resume*, or *Leave
-  the night*, which keeps the scrap and spends the day's one scored attempt.
+  of the screen mid-rally. The sheet has three ways on: *Resume*; *Leave for
+  now*, which keeps the night exactly where it is — check your contracts,
+  browse the collection, close the tab, come back tomorrow, and *Continue*
+  on Tonight puts you back on the pause sheet over the same board; or *Give
+  up the night*, which asks first, keeps the scrap and spends the day's one
+  scored attempt. The map's way out is *Tonight*, and it keeps the night too.
+- **Loadout between boards:** the map carries a *Loadout* row, and the
+  collection's pages equip while a night waits. A shield or ball swapped
+  there is the next board's — every row is a sidegrade, so it changes the
+  skill being tested, never your strength.
+- **The collection** is shelves: your survivor, then every shield, ball and
+  perk, each with its own page showing the trade against the baseline, what
+  it does, your record with it, and the one button that takes it in or buys
+  it. Drops, Places, The horde and Practice are a row each beneath.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
 playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to

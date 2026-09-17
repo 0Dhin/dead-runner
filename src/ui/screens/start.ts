@@ -49,6 +49,9 @@ function breachLine(): HTMLElement {
 export interface StartOpts {
   sim: Sim;
   best: number;
+  /** a night left for now is waiting under this screen: the place and the
+   *  hour are already its, and the one action is going back to it */
+  resume?: boolean;
   onPlay(): void;
   onHowToPlay(): void;
 }
@@ -75,7 +78,7 @@ export function startScreen(o: StartOpts): Screen {
       first
         ? null
         : el('div', { class: 'start__best t-footnote', text: `Your best ${num(o.best)}` }),
-      button({ text: first ? 'Play Night One' : 'Play Tonight', style: 'filled', role: 'primary', onTap: o.onPlay }),
+      button({ text: o.resume ? 'Back to the night' : first ? 'Play Night One' : 'Play Tonight', style: 'filled', role: 'primary', onTap: o.onPlay }),
       first ? null : button({ text: 'How to play', style: 'plain', role: 'secondary', onTap: o.onHowToPlay }),
     ),
   };

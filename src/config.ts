@@ -37,6 +37,7 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
 /** Paddle variants — `paddles`, a row each. The Cordon is the one every night
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
 export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
+export type SurvivorKind = 'sentry';
 export type DropKind = 'multi' | 'pierce' | 'blast';
 
 /** One drop, as a row — the player's words for it, and the silhouette it
@@ -278,6 +279,32 @@ export interface PaddleDef extends Earned {
    *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
    *  so they never collide with the blast canisters on the bearer's back. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
+}
+
+/**
+ * A SURVIVOR is a row (2026-09-17): who stands behind the shield. The
+ * renderer reads the palette (`render/paddle.ts`, lit by the hour the way
+ * the horde's is), the meta reads how it is earned, the collection reads
+ * the words — the same three readers a ball or a shield has. There is one
+ * row, the one the game shipped with, and the table exists so that a second
+ * is a row and not a code path: adding a survivor is adding a row.
+ *
+ * An ABILITY is what a survivor brings beyond the shield and the ball, and
+ * it is a VERB — the way a paddle's active is (`PaddleDef.active`). The
+ * base row has none and says so; the mechanism lands with the first row
+ * that carries one, and its words are here so the page can already read
+ * them. Whether a survivor is a sidegrade (a different way to hold the
+ * line) or the game's second strength axis after the perks is a decision
+ * that first row will make; the table does not prejudge it.
+ */
+export interface SurvivorDef extends Earned {
+  name: string;
+  /** who they are, in the player's words */
+  line: string;
+  /** jacket, trousers, gloves — the bearer's cloth, lit by the hour. The
+   *  helmet is not here: it takes the shield's colour (`GEAR`) */
+  palette: [number, number, number];
+  ability?: { name: string; line: string };
 }
 
 /** the stretch of lane a rule runs over; omitted, the whole set */
@@ -900,6 +927,19 @@ export const CONFIG = {
       cost: 240,
     },
   } as Record<PaddleKind, PaddleDef>,
+
+  /** THE SURVIVORS, one row each (`SurvivorDef`). The Sentry is the one
+   *  the game shipped with — the cordon's last officer, whose cloth was
+   *  `render.paddle.bearer.palette` until the table took it. Open from the
+   *  start, with no ability: the shield, the ball and nerve are the whole
+   *  of it, and the page says so rather than leaving a slot empty. */
+  survivors: {
+    sentry: {
+      name: 'The Sentry',
+      line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
+      palette: [0x3a4553, 0x262a31, 0x5c5145],
+    },
+  } as Record<SurvivorKind, SurvivorDef>,
 
   ball: {
     r: 0.17,
@@ -2627,10 +2667,11 @@ export const CONFIG = {
         /** fallen forward, on the overrun */
         down: { tilt: -1.15 },
       },
-      /** THE BEARER. Height and build on the horde's table; the palette is
-       *  jacket / trousers / gloves and is lit by the hour the way the
-       *  horde's rot palettes are, so the two are one world. The helmet
-       *  takes the row's shield colour (`GEAR`). */
+      /** THE BEARER. Height and build on the horde's table; the cloth is
+       *  the SURVIVOR row's (`survivors[].palette`, jacket / trousers /
+       *  gloves) and is lit by the hour the way the horde's rot palettes
+       *  are, so the two are one world. The helmet takes the row's shield
+       *  colour (`GEAR`). */
       bearer: {
         height: 1.72,
         girth: 1.05,
@@ -2639,7 +2680,6 @@ export const CONFIG = {
          *  back and the hands reach it with the elbows just short of
          *  straight, which is what a braced hold looks like */
         standOff: 0.38,
-        palette: [0x3a4553, 0x262a31, 0x5c5145],
         /** the eyes: a dark visor, never the horde's ember */
         visor: 0x0d1014,
         /** the blast canisters on the pack, held and spent */

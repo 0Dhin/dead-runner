@@ -13,6 +13,7 @@ export { segmented } from './segmented.ts';
 export { tabBar, type TabId } from './tabbar.ts';
 export { navBar, type NavOpts } from './navbar.ts';
 export { tile, type TileState, type TileOpts } from './tile.ts';
+export { shelf } from './shelf.ts';
 export { mapNode, type NodeType, type NodeState } from './node.ts';
 export { toggle } from './toggle.ts';
 export { statusBar, homeIndicator } from './phone.ts';

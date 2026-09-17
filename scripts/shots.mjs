@@ -236,14 +236,23 @@ const CASES = [
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', 'text=The horde'] },
     { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
-    // the paddles: the collection's shelf, and W4's sheet off the loadout;
-    // the balls: their shelf (the first), and their sheet (the first
-    // Navigation row of the loadout)
-    { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
+    // THE COLLECTION'S PAGES (2026-09-17): the shelf pages off *See all*,
+    // and W13's item pages off a tile — a shield, a ball, a perk, the
+    // survivor, the drops. The hub itself is `collection` above
+    { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 1)'] },
+    { name: 'balls-shelf', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 2)'] },
     // the perks: the footprint glyphs and the tier notes are this shelf's job
-    { name: 'perks-shelf', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)'] },
+    { name: 'perks-shelf', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 3)'] },
+    { name: 'item-shield', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 1) .k-tile:nth-child(3)'] },
+    { name: 'item-ball', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)'] },
+    { name: 'item-ball-baseline', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(1)'] },
+    { name: 'item-perk', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 3) .k-tile:nth-child(1)'] },
+    { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row--navigation'] },
+    // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
+    { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
+    // W4's sheets off the loadout: the shield's (the second Navigation row,
+    // after the survivor's Value row) and the ball's
     { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
-    { name: 'balls-shelf', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
@@ -254,6 +263,21 @@ const CASES = [
       for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
     },
   })),
+  // THE SHELF AS A SLIDER on a desktop (2026-09-17): the arrows appear on
+  // hover for a fine pointer and page the shelf; a phone never shows them
+  {
+    name: 'collection-wide', q: 'seed=7', size: { width: 1440, height: 900, dpr: 1 }, mouse: true,
+    run: async (p) => {
+      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play
+      await p.waitForTimeout(300);
+      await p.click('.k-tabs__item:nth-child(2)');
+      await p.waitForTimeout(280);
+      await p.locator('.sh-layer:last-child .k-shelf__arrow--next').first().click({ force: true });
+      await p.waitForTimeout(500);
+      await p.hover('.sh-layer:last-child .k-shelf__row');
+      await p.waitForTimeout(250);
+    },
+  },
   // the horde walking in out of the dark, before a ball is even launched
   { name: 'entering', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
   { name: 'fight', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
@@ -382,6 +406,9 @@ const CASES = [
   // that the threat has bought runners and the crowd is at its thickest
   { name: 'night', q: 'seed=7&node=4&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(20)), check: GROUNDED },
   { name: 'paused', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
+  // a night LEFT FOR NOW: the pause sheet's Gray, and Tonight's hero is the
+  // waiting night with Continue on it (2026-09-17)
+  { name: 'waiting', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); await p.click('.sh-layer:last-child [data-act="secondary"]'); await p.waitForTimeout(400); } },
   // a desktop framing, for the letterbox
   // the same street by the clock: the grey before dawn, the sun coming up
   // across the lane, and full morning — the second and third boards' hours
@@ -514,7 +541,9 @@ async function main() {
     for (const c of CASES) {
       if (ONLY.length && !ONLY.includes(c.name)) continue;
       const size = c.size ?? { width: WIDTH, height: HEIGHT, dpr: DPR };
-      const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.dpr, hasTouch: true });
+      // a phone, unless the case asks for a MOUSE: the shelf's arrows are a
+      // hover affordance a touch screen never shows
+      const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.dpr, hasTouch: !c.mouse });
       const page = await ctx.newPage();
       const errors = [];
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

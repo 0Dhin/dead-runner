@@ -232,8 +232,12 @@ function roads(run: Run, spots: Map<number, Spot>, height: number): SVGSVGElemen
 export interface NightActions {
   /** walk a road: the board on that node opens */
   onWalk(node: NightNode): void;
-  /** leave the night from the map */
-  onLeave(): void;
+  /** LEAVE FOR NOW, from the map: the night waits here, and Tonight offers
+   *  it back. Nothing ends — the map's way out used to end the night, and
+   *  ending it now is Tonight's business, behind a confirm. */
+  onHome(): void;
+  /** change what the next board is played with: the loadout, over the map */
+  onLoadout(): void;
 }
 
 export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
@@ -280,8 +284,10 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     // hour rides the trailing one. It was a Gray button at the foot — the one
     // action you least want pressed, given the most reachable place on the
     // screen. The map has no Filled button at all: its action is a road.
+    // The slot names where it goes — Tonight — because the night is kept,
+    // not left (2026-09-17).
     chrome: {
-      nav: { kind: 'inline', title: 'The Night', back: { text: 'Leave', onTap: a.onLeave }, detail: hhmm(run.node.hour) },
+      nav: { kind: 'inline', title: 'The Night', back: { text: 'Tonight', onTap: a.onHome }, detail: hhmm(run.node.hour) },
       scrim: 0.34,
     },
     back: el('div', 'ng-veil'),
@@ -289,6 +295,17 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
       clock(run),
       el('div', 'ng-stage', field),
       el('div', 'ng-foot',
+        // WHAT THE NEXT BOARD IS PLAYED WITH, changeable here: the sim copies
+        // a row at a board's opening and never reads it again, so a shield
+        // swapped on the map is the next board's and only the next board's
+        // — a row is a sidegrade, so a fork against a broken cordon may be
+        // met with the Net without anyone's strength changing (docs/night.md)
+        group(row({
+          kind: 'navigation',
+          title: 'Loadout',
+          detail: `${CONFIG.paddles[run.paddleKind].name} · ${CONFIG.balls[run.ballKind].name}`,
+          onTap: a.onLoadout,
+        })),
         el('div', { class: 'ng-hint t-footnote', text: run.node.roads.length > 1 ? 'Two roads. Tap one to see what is down it.' : 'Tap the road ahead.' }),
       ),
     ),

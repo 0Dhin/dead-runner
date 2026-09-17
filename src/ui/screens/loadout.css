@@ -136,6 +136,45 @@
   background: linear-gradient(to bottom, color-mix(in srgb, var(--drop) 55%, white) 0 18%, var(--drop) 18%);
 }
 
+/* THE SURVIVOR AS THEMSELVES (2026-09-17): the rig's silhouette from this
+ * camera in three boxes — helmet, visor, shoulders. `--helmet` is the
+ * equipped shield's colour, which is the one accent the bearer takes from
+ * the row (`GEAR`); `--jacket` is the survivor row's; `--visor` the rig's.
+ * Nothing here names a colour. */
+.ld-survivor {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 46px;
+}
+.ld-survivor::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  width: 22px;
+  height: 21px;
+  border-radius: 11px 11px 5px 5px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 50%, color-mix(in srgb, var(--helmet) 80%, black));
+  box-shadow: inset 0 -6px 0 var(--visor), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.ld-survivor::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40px;
+  height: 23px;
+  border-radius: 12px 12px 4px 4px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+}
+.ld-survivor--big { scale: 1.9; margin: 20px; }
+/* in a row's icon slot the art is scaled to the slot, wherever the row is */
+.k-row__icon .ld-survivor { scale: 0.62; margin: -8px -6px; }
+.k-tile--locked .ld-survivor { opacity: 0.35; }
+
 /* a perk's FOOTPRINT — the surface you watch it work on. The colours are
  * meanings already in force: the shield's teal, the ball's white, the perk
  * violet for the night's ledger. A fixed box, the shape scaled inside it,

@@ -34,6 +34,8 @@ export interface View {
   sim: Sim;
   run: Run;
   spent: boolean;
+  /** a night is under way and waiting: the title's one action goes back to it */
+  resume: boolean;
 }
 
 export interface RunActions {
@@ -45,8 +47,11 @@ export interface RunActions {
   onHome(): void;
   /** the board is over and answered — on to the map */
   onNext(): void;
-  /** end the night from the pause sheet, banking what was earned */
-  onLeave(): void;
+  /** LEAVE FOR NOW: the night waits, exactly where it is, on Tonight */
+  onSuspend(): void;
+  /** GIVE THE NIGHT UP: it ends, banking what was earned. The pause sheet
+   *  asks the app for it; the app asks the player first (`giveUpSheet`). */
+  onGiveUp(): void;
 }
 
 function centred(...kids: (Node | null)[]): HTMLElement {
@@ -328,14 +333,16 @@ function cleared(v: View, a: RunActions): Screen {
  *  is reached by tapping the top edge — the design took the pause button off
  *  the HUD, so nothing competes with the ball (docs/ui.md).
  *
- *  TWO ACTIONS, not three. Resume is the Filled one and Leave is Gray. The
- *  design's third, Abandon, keeps the run alive to come back to and ends it
- *  otherwise; without a run that can be resumed it was a button whose only
- *  effect was to throw your scrap away, so it is gone until there is a run to
- *  keep. Leaving says what it costs, because on a phone the footnote under a
- *  Gray button is where a consequence is read. The design's three switches
- *  wait on something to switch — audio is the first of them and there is
- *  none yet. */
+ *  THREE WAYS ON (2026-09-17). Resume is the Filled one. LEAVE FOR NOW is
+ *  Gray — the neutral role — and costs nothing: the board stops where it
+ *  is, the night is written down, and Tonight offers it back. GIVE UP THE
+ *  NIGHT is Destructive and asks first (`giveUpSheet`), because it spends
+ *  the day's one attempt and a phone thumb slips. This is the design's
+ *  Leave/Abandon pair, which waited on a night that could be kept; the two
+ *  used to both end the night, differing only in whether you kept your
+ *  scrap, and a destructive button has to buy something. Practice keeps
+ *  its two — a practice board pays nothing and has nothing to come back to.
+ *  The design's three switches wait on something to switch. */
 function paused(v: View, a: RunActions): Screen {
   const { sim, run } = v;
   const held = run.perks.map((id) => CONFIG.perks[id].name);
@@ -356,11 +363,41 @@ function paused(v: View, a: RunActions): Screen {
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
       run.practice
-        ? button({ text: 'Stop practising', style: 'gray', role: 'secondary', onTap: () => a.onLeave() })
-        : button({ text: 'Leave the night', style: 'gray', role: 'secondary', onTap: () => a.onLeave() }),
+        ? button({ text: 'Stop practising', style: 'gray', role: 'secondary', onTap: () => a.onGiveUp() })
+        : button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
       run.practice
         ? null
-        : footnote('Leaving ends the night and spends today’s attempt. Scrap is kept; perks are not.'),
+        : button({ text: 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
+      run.practice
+        ? null
+        : footnote('Leave for now and the night waits for you on Tonight, exactly here. Giving it up ends it: scrap is kept, the score and perks are not.'),
+    ),
+  };
+}
+
+/**
+ * ARE YOU SURE. The one confirm in the game, and it earns its place: giving
+ * up spends the day's one scored attempt, and on a phone a destructive
+ * button one row under Resume is a slip away. A sheet over whatever asked —
+ * the pause sheet, or Tonight — with the cost said once and the way back
+ * Gray. Practice never asks: there is nothing to lose.
+ */
+export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, spends: boolean): Screen {
+  return {
+    id: 'giveup',
+    chrome: { sheet: true, scrim: 0.4 },
+    onGround: () => shell.pop(),
+    body: el('div', 'run__sheet',
+      el('div', 'run__sheet-head',
+        el('h2', { class: 'run__title t-title-2', text: 'Give up the night?' }),
+        el('div', { class: 'run__line t-footnote', text: `${CONFIG.scenes[run.node.scene].name} · board ${run.depth + 1} of ${run.length}` }),
+      ),
+      group(
+        row({ kind: 'value', title: 'Scrap banked', subtitle: 'Stays yours', detail: num(run.scrap + CONFIG.night.pay.overrun * run.totals.boards) }),
+        row({ kind: 'value', title: 'Score and perks', subtitle: spends ? 'Lost, and the night’s attempt is spent' : 'Lost', detail: 'Gone', detailTone: 'danger' }),
+      ),
+      button({ text: 'Give up the night', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),
+      button({ text: 'Keep it', style: 'gray', role: 'secondary', onTap: () => shell.pop() }),
     ),
   };
 }
@@ -373,6 +410,7 @@ function build(id: RunScreenId, v: View, best: number, a: RunActions, shell: She
     return startScreen({
       sim: v.sim,
       best,
+      resume: v.resume,
       onPlay: () => a.onPlay(),
       onHowToPlay: () => shell.push(() => briefingSheet(shell)),
     });

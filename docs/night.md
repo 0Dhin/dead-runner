@@ -197,7 +197,22 @@ so the small hours read as a crowd, not a queue.
 - **Overrun.** The night you lose. What you KEEP is listed before what you
   lost, and once the day's attempt is spent the button reads *Walk it again*
   — the scored attempt is spent, the night is not. Every ending spends it: a
-  dawn, an overrun, and leaving from the pause sheet alike.
+  dawn, an overrun, and giving the night up alike.
+- **Leaving for now (2026-09-17).** Not an ending. From the pause sheet or
+  the map the night is kept exactly where it is — the board paused under
+  the tabs, the run written down — and Tonight's hero card becomes
+  *Continue*, saying where it stands. It survives closing the tab: a board
+  in progress is saved as the ledger it opened with plus every input since,
+  and is rebuilt from them tick for tick (`docs/architecture.md`). The
+  night spends ITS OWN day's attempt when it ends, however many days later
+  that is; today's stays open behind it, but Play is not offered while a
+  night waits — one run at a time, and practice is shown disabled until it
+  is finished or given up. *Give up the night* is the old Leave, behind the
+  game's one confirm: scrap kept, score and perks gone, the attempt spent.
+  Between boards the loadout is a row on the map, and the shelves equip
+  onto the waiting night: a row swapped mid-night is the NEXT board's, and
+  since every row is a sidegrade it changes the skill tested, never the
+  strength.
 
 ## What outlives a night
 
@@ -207,10 +222,12 @@ so the small hours read as a crowd, not a queue.
 | **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them. *(Built: the Net and the Frost are `find` rows, one pool across both tables.)* |
 | **Balls** | `CONFIG.balls` — five rows, every one a SIDEGRADE like a paddle: a different skill tested (pace, control, momentum), never a stronger player | a scrap price (Ember 400, Bowling 600), a find on the road (Frost), or a feat off a counter the profile keeps (the Lantern, hidden until three dawns). The Standard is open from the start |
 | **Paddles** | `CONFIG.paddles` — five rows, every one a SIDEGRADE: a different skill tested, never a stronger player | a feat off a counter the profile keeps (The Barrier: 150 put down; The Blade: reach 03:00), a find on the road (The Net), or a scrap price (The Ram, 240 — a placeholder until the economy page lands). The Cordon is open from the start |
+| **Survivors** | `CONFIG.survivors` — who stands behind the shield (2026-09-17). One row, the Sentry, with no ability; the table is laid so a second character is a row: name, line, the cloth the rig wears, and an ability the collection's page can already read. Whether an ability makes a survivor a sidegrade or the game's second strength axis after the perks is the first such row's decision | the same `Earned` shape as a ball or a shield — a feat, a find or a price per row. The Sentry is open from the start |
+| **A record per row** | `meta/record.ts` — what each ball and shield has done on the boards it was held on, what each survivor has done on their nights, how many nights each perk was held to the end. The item pages read it; a future feat on a row can be written against it, the way a contract is written against the profile's counters | play. Tallied per BOARD off the row the board was held on, because a night can swap rows between boards |
 | **Hour cards** | per place, per hour band — the collection's progress pips | playing a place in that band. *(Built: three bands (`CONFIG.night.bands`) as a bitmask per place, so W19's row of three is a lookup.)* |
 | **Places** | the five above | hours survived, never scrap. *(Built: `CONFIG.unlocks` is a row per place against `deepest` / `nests` / `dawns`; a place with no row is open from the start. P8 fills it as the places land.)* |
 | **Contracts** | Reminders-style tasks that pay in scrap; one always steers at the collection, which is a contract selling the collection — the healthiest kind of ad | play |
-| **The daily** | everyone walks the same seeded route and is scored against the field | one scored attempt a day |
+| **The daily** | everyone walks the same seeded route and is scored against the field | one scored attempt a day — spent when the night ENDS, and scored to the day the night began, so a night left for now on the 15th and finished on the 16th spends the 15th |
 | **Practice** | any unlocked place, any hour band it can open at, on demand. **Pays zero** — zero scrap, zero finds, zero hour cards | unlocking a place |
 
 Practice paying nothing is load-bearing: it keeps the collection fillable only

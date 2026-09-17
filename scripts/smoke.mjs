@@ -55,7 +55,9 @@ async function main() {
     const paddleX = () => page.evaluate(() => __zb.sim.paddle.x);
 
     // ── title → play by tapping the screen ─────────────────────────────
-    await page.goto(`${server.url}/?seed=7`);
+    // `keep` writes this seeded night down the way the daily is, so the
+    // reloads below can prove a night comes back (main.ts, `kept`)
+    await page.goto(`${server.url}/?seed=7&keep`);
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
@@ -82,8 +84,11 @@ async function main() {
     }
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(160);
+    // by the ROW's title: a tile is a button too, and the Net's line has
+    // "the horde" in it (2026-09-17)
+    const rowTitled = (title) => page.locator(`.sh-layer:last-child .k-row:has(.k-row__title:text-is("${title}"))`);
     for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Practice', 'practice']]) {
-      await page.getByRole('button', { name: label, exact: false }).first().click();
+      await rowTitled(label).click();
       await page.waitForTimeout(200);
       s = await state();
       check(s.screen === id, `the collection opens ${label}`, `screen=${s.screen}`);
@@ -258,6 +263,33 @@ async function main() {
     }
     check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
 
+    // ── LEFT ON THE MAP (2026-09-17): between boards the night is a ledger,
+    // and the loadout is a row on the map — what is chosen there is the next
+    // board's. The map's way out leaves the night waiting on Tonight, and a
+    // reload brings it back to the map.
+    await tap('.ng-foot .k-row'); // Loadout
+    await page.waitForTimeout(220);
+    s = await state();
+    check(s.screen === 'loadout', 'the map opens the loadout between boards', `screen=${s.screen}`);
+    await tap('[data-act="primary"]'); // Done
+    await page.waitForTimeout(200);
+    s = await state();
+    check(s.screen === 'map', 'and Done returns to the map', `screen=${s.screen}`);
+    await tap('.k-nav__back'); // Tonight
+    await page.waitForTimeout(220);
+    s = await state();
+    check(s.screen === 'tonight' && s.suspended && s.settled, 'the map\'s way out leaves the night waiting on Tonight', `screen=${s.screen} suspended=${s.suspended}`);
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.screen === 'title' && s.suspended && s.settled && s.survived === 1, 'a night left on the map survives a reload', `screen=${s.screen} survived=${s.survived}`);
+    await tap('[data-act="primary"]'); // Back to the night → Tonight
+    await page.waitForTimeout(250);
+    await tap('.bt-hero [data-act="primary"]'); // Continue
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'map' && s.node === 0, 'and Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
+
     // tap a road, then walk it
     await tap('.ng-hit');
     await page.waitForTimeout(200);
@@ -267,6 +299,64 @@ async function main() {
     await page.waitForTimeout(300);
     s = await state();
     check(s.node === 1 && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'walking the road opens the night’s second board', `node=${s.node}/${s.nodes} board=${s.encounter} phase=${s.phase}`);
+
+    // ── A NIGHT CAN BE LEFT MID-BOARD AND COME BACK TO (2026-09-17) ────
+    // Leave for now from the pause sheet: the board stops where it is, the
+    // tabs open over it and nothing ticks, and a RELOAD rebuilds the board
+    // from its input log tick for tick (`sim/replay.ts`, `rebuild`). Real
+    // time and a real reload, so it is this harness's to prove and not a
+    // test's; the stills hold the clock and never reload.
+    await page.evaluate(() => __zb.setAuto(true));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => __zb.setAuto(false));
+    await page.keyboard.press('KeyP');
+    await page.waitForTimeout(120);
+    s = await state();
+    check(s.screen === 'pause' && s.tick > 0, 'the second board is paused mid-play', `tick=${s.tick} alive=${s.alive}`);
+    await tap('[data-act="secondary"]'); // Leave for now
+    await page.waitForTimeout(220);
+    s = await state();
+    const leftAt = s.tick;
+    const leftScore = s.score;
+    const leftAlive = s.alive;
+    check(s.screen === 'tonight' && s.paused && s.suspended && !s.settled, 'Leave for now puts the night on Tonight, paused mid-board', `screen=${s.screen} tick=${leftAt}`);
+    const heroText = (await page.locator('.sh-layer:last-child .bt-hero').innerText()).replace(/\s+/g, ' ');
+    check(/Continue/.test(heroText) && /Paused on board 2 of/.test(heroText), 'the hero card is the waiting night', heroText);
+    // the tabs over a waiting board: nothing ticks under them
+    await page.click('.k-tabs__item:nth-child(3)'); // Contracts
+    await page.waitForTimeout(300);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.tick === leftAt, 'a board left for now does not tick under the tabs', `${s.tick - leftAt} ticks`);
+    // practice would take the board and the run: shown, disabled, said why
+    await rowTitled('Practice').click();
+    await page.waitForTimeout(200);
+    const practiceOff = await page.locator('.sh-layer:last-child [data-act="primary"]').isDisabled();
+    check(practiceOff, 'practice is disabled while a night is under way');
+    await tap('.k-nav__back');
+    await page.waitForTimeout(160);
+    // the reload: the board comes back where it was left, on the pause sheet
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.screen === 'title' && s.suspended && s.node === 1 && s.tick === leftAt && s.score === leftScore && s.alive === leftAlive,
+      'a reload rebuilds the board from its log, tick for tick',
+      `screen=${s.screen} node=${s.node} tick=${s.tick} (was ${leftAt}) score=${s.score} (was ${leftScore}) alive=${s.alive} (was ${leftAlive})`);
+    const titleBtn = await page.locator('.sh-layer:last-child [data-act="primary"]').innerText();
+    check(titleBtn === 'Back to the night', 'the title\'s one action goes back to it', titleBtn);
+    await tap('[data-act="primary"]'); // Back to the night → Tonight
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'tonight', 'and lands on Tonight', `screen=${s.screen}`);
+    await tap('.bt-hero [data-act="primary"]'); // Continue
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'pause' && s.paused && s.tick === leftAt, 'Continue lands on the pause sheet, never mid-rally', `screen=${s.screen} tick=${s.tick}`);
+    await tap('[data-act="primary"]'); // Resume
+    await page.waitForTimeout(500);
+    s = await state();
+    check(!s.paused && s.screen === null && s.tick > leftAt && s.node === 1, 'Resume carries on where the night left off', `tick ${leftAt} → ${s.tick}`);
 
     // ── P5's exit: a whole night, start to dawn, through the real screens ──
     // The board is played by the autopilot at sim speed; every screen between
@@ -342,17 +432,32 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
-    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Shields' }).click();
-    await page.waitForTimeout(200);
+    // ── THE COLLECTION'S PAGES (2026-09-17): a tile opens the row's page,
+    // and the page's one button equips. The hub under it redraws, so the
+    // shelf shows the change when the player backs out.
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).click();
     await page.waitForTimeout(250);
     s = await state();
-    check(s.equipped === 'blade', 'tapping a shield on the shelf equips it', `equipped=${s.equipped}`);
+    check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield on the shelf opens its page', `screen=${s.screen}`);
+    const bars = await page.locator('.sh-layer:last-child .it-stat').count();
+    check(bars >= 4, 'the page shows the trade against the Cordon as paired bars', `${bars} stats`);
+    await tap('[data-act="primary"]'); // Take it in
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.equipped === 'blade' && s.screen === 'shield-blade', 'its one button equips it, on the page', `equipped=${s.equipped} screen=${s.screen}`);
+    const footText = await page.locator('.sh-layer:last-child .it-foot .k-btn').innerText();
+    check(footText === 'In your loadout', 'and the page now says so', footText);
+    await tap('.k-nav__back'); // Shields shelf → hub
+    await page.waitForTimeout(200);
+    s = await state();
+    const bladeNote = await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).locator('.k-tile__note').innerText();
+    check(s.screen === 'collection' && bladeNote === 'In your loadout', 'the hub beneath was redrawn with the change', `screen=${s.screen} note="${bladeNote}"`);
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Into the night → loadout
     await page.waitForTimeout(250);
-    const slot = await page.locator('.sh-layer:last-child .k-row', { hasText: 'Shield' }).innerText();
+    // by the row's title: the Survivor row above it says "shield" in its line
+    const slot = await page.locator('.sh-layer:last-child .k-row:has(.k-row__title:text-is("Shield"))').innerText();
     check(slot.includes('The Blade'), 'the loadout\'s shield slot names it', slot.replace(/\s+/g, ' '));
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(250);
@@ -375,17 +480,96 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
-    await page.locator('.sh-layer:last-child .k-seg__item', { hasText: 'Shields' }).click();
+    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // its page
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'shield-ram', 'a priced shield opens its page', `screen=${s.screen}`);
+    await tap('[data-act="primary"]'); // Buy · 240 scrap
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.owned.includes('ram') && s.banked === 500 - cost, 'scrap buys the Ram on its page', `owned=${s.owned.join(',')} scrap=${s.banked}`);
+    check(s.equipped === 'blade' && s.screen === 'shield-ram', 'buying is not equipping, and the page stays', `equipped=${s.equipped} screen=${s.screen}`);
+    await tap('[data-act="primary"]'); // Take it in
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.equipped === 'ram', 'the same button now equips it', `equipped=${s.equipped}`);
+    await tap('.k-nav__back');
     await page.waitForTimeout(200);
-    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // buys
+
+    // ── GIVE UP THE NIGHT, from Tonight, behind its confirm (2026-09-17) ──
+    // The night begun on the Blade above is still waiting under these tabs;
+    // the Ram just equipped is the NEXT board's, and the board under way
+    // keeps the row it opened with. Giving up asks first, Keep it keeps it,
+    // and the confirm ends the night as walking away — and leaves nothing
+    // on the disk to come back to.
+    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    await page.waitForTimeout(200);
+    s = await state();
+    check(s.suspended && s.paddle === 'blade' && s.equipped === 'ram', 'the board under way keeps its row; the shelf\'s pick is the next board\'s', `paddle=${s.paddle} equipped=${s.equipped}`);
+    await page.locator('.sh-layer:last-child .k-btn--destructive').click(); // Give up the night
     await page.waitForTimeout(250);
     s = await state();
-    check(s.owned.includes('ram') && s.banked === 500 - cost, 'scrap buys the Ram on the shelf', `owned=${s.owned.join(',')} scrap=${s.banked}`);
-    check(s.equipped === 'blade', 'buying is not equipping', `equipped=${s.equipped}`);
-    await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // now equips
+    check(s.screen === 'giveup' && s.suspended, 'giving up asks first', `screen=${s.screen}`);
+    await tap('[data-act="secondary"]'); // Keep it
+    await page.waitForTimeout(220);
+    s = await state();
+    check(s.screen === 'tonight' && s.suspended, 'Keep it keeps it', `screen=${s.screen}`);
+    await page.locator('.sh-layer:last-child .k-btn--destructive').click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Give up the night, confirmed
     await page.waitForTimeout(250);
     s = await state();
-    check(s.equipped === 'ram', 'a second tap equips it, on the shelf that stayed open', `equipped=${s.equipped}`);
+    check(s.screen === 'over' && s.outcome === 'left' && !s.suspended, 'the confirm ends the night as walking away', `screen=${s.screen} outcome=${s.outcome}`);
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.screen === 'title' && !s.suspended && !s.running, 'and nothing is left to come back to', `suspended=${s.suspended} running=${s.running}`);
+
+    // ── THE VICTORY-SCREEN LOOP THAT WAS (2026-09-17). A finished practice
+    // board used to stay as "the run" after Done: Play walked back into it,
+    // the loop showed its ending again, and Done led round for ever. Play
+    // a practice board out, take Done, and prove Play opens a FRESH board.
+    await tap('[data-act="primary"]'); // Play Tonight → Tonight
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(200);
+    await rowTitled('Practice').click();
+    await page.waitForTimeout(200);
+    await tap('[data-act="primary"]'); // Start practice
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.screen === null && s.phase === 'ready', 'a practice board opens', `screen=${s.screen} phase=${s.phase}`);
+    await page.evaluate(() => __zb.hold(true));
+    await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
+    await page.evaluate(() => __zb.hold(false));
+    await page.waitForTimeout(1300);
+    s = await state();
+    // a practice board that is cleared ends on the board's own card, with
+    // Done on it; a lost one on the overrun screen — either way the card
+    // that used to come round for ever
+    check(s.screen === 'cleared' || s.screen === 'over', 'the practice board ends on its ending screen', `screen=${s.screen}`);
+    await tap('[data-act="primary"]'); // Done → the collection
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.screen === 'collection' && !s.settled, 'Done leads back to the collection, over a fresh run', `screen=${s.screen} settled=${s.settled}`);
+    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    await page.waitForTimeout(200);
+    await tap('.bt-hero [data-act="primary"]'); // Play / Walk it again
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.screen === null && s.phase === 'ready' && !s.settled, 'and Play after practice opens a fresh board, not the ending again', `screen=${s.screen} phase=${s.phase} settled=${s.settled}`);
+    await page.waitForTimeout(1200);
+    s = await state();
+    check(s.screen === null, 'which stays open', `screen=${s.screen}`);
+    // and end it, so the disk is clean for the corrupt-save boot below
+    await page.keyboard.press('KeyP');
+    await page.waitForTimeout(120);
+    await page.locator('.sh-layer:last-child .k-btn--destructive').click(); // Give up the night
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]');
+    await page.waitForTimeout(250);
 
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));

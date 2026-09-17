@@ -54,11 +54,26 @@
 .bt-hero__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bt-hero__fact { color: var(--label-secondary); }
 
-/* ── W12's collector number ────────────────────────────────────────────── */
+/* ── W12's collector number (2026-09-17): yours over what there is, a
+ * hairline of it, the hour cards beside ──────────────────────────────── */
 
-.bt-count { padding: 0 var(--inset) 8px; }
-.bt-count__n { margin: 0; color: var(--label-primary); }
-.bt-count__l { color: var(--label-secondary); }
+.bt-collected { padding: 0 var(--inset) 10px; }
+.bt-collected__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bt-collected__n { margin: 0; color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.bt-collected__c { color: var(--label-tertiary); white-space: nowrap; }
+.bt-collected__l { margin-top: 2px; color: var(--label-secondary); }
+.bt-collected__bar {
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: var(--bg-card2);
+  overflow: hidden;
+}
+.bt-collected__bar i { display: block; height: 100%; background: var(--tint); }
+
+/* a shelf sits flush under its header; the hub's other children keep the
+ * page's own rhythm */
+.bt > .k-shelf { margin: 0 0 6px; }
 
 /* the tile grid, scrolling under the material tab bar */
 .bt-grid {

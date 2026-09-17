@@ -13,18 +13,28 @@
 // (docs/night.md), and it is why `perks` lives on the run and `scrap` is what
 // the run hands the profile at the end of it.
 //
+// A NIGHT CAN BE LEFT AND COME BACK TO (2026-09-17). `save()` is the ledger
+// as a plain record, and `restore()` reads one back — off a disk, so it is
+// read the way the profile is: `unknown` in, and a run out only if every
+// field is the thing it claims to be. A board in progress rides along as its
+// input log (`BoardLog`, `sim/replay.ts`); the run only carries it.
+//
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
+import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
 import { nightFor, type Night, type NightNode } from './night.ts';
+import { ids, isCount, isObj, isRow } from './salvage.ts';
+import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
 
-/** How a night ends. It is still `running` right up until Dawn is cleared.
- *  `left` is the pause sheet's two buttons: walking away is not being
- *  overrun, and a result screen that calls it that is lying to the player. */
+/** How a night ends. It is still `running` right up until Dawn is cleared —
+ *  and a night LEFT FOR NOW is still running: it is written down and waits.
+ *  `left` is giving it up: walking away is not being overrun, and a result
+ *  screen that calls it that is lying to the player. */
 export type Outcome = 'running' | 'dawn' | 'overrun' | 'left';
 
 /** What the night's totals are, for the results screens and P6's stats. The
@@ -44,11 +54,29 @@ export interface Totals {
   /** sim ticks spent ON boards — not wall-clock, and not the map time between
    *  them. What W11 means by how long the night took */
   ticks: number;
+  /** THE RECORD PER ROW, per board (`meta/record.ts`): what each ball and
+   *  each shield did on the boards it was held on this night. A night can
+   *  change its row between boards, so the board is the unit, and the sim's
+   *  own row at `finish` says whose the board was. */
+  byBall: Record<BallKind, RowRecord>;
+  byPaddle: Record<PaddleKind, RowRecord>;
 }
+
+const emptyTotals = (): Totals => ({
+  kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
+  drops: { multi: 0, pierce: 0, blast: 0 }, perfect: 0, boards: 0, ticks: 0,
+  byBall: recordsFor(Object.keys(CONFIG.balls) as BallKind[], emptyRowRecord),
+  byPaddle: recordsFor(Object.keys(CONFIG.paddles) as PaddleKind[], emptyRowRecord),
+});
 
 export interface RunOpts {
   /** the run's seed. The daily's is the date's (`meta/daily.ts`) */
   seed: number;
+  /** THE DAY THIS NIGHT IS THE DAILY OF, as YYYYMMDD — or 0 for a night that
+   *  is not the daily: practice, a `?seed=`, a dev key. It is the run's
+   *  rather than read off the clock when the night ends, because a night
+   *  left for now can end tomorrow, and it is the 15th's attempt it spends. */
+  day?: number;
   /** what the profile has unlocked. Until P6 that is the street */
   places?: readonly SceneKind[];
   /** a route made elsewhere — the daily's, or a fixed one in a test */
@@ -71,14 +99,16 @@ export interface RunOpts {
    *  nights; the app hands it over here rather than reaching in afterwards */
   paddle?: PaddleKind;
   ball?: BallKind;
+  /** …and who walks it. The renderer wears the row; the sim never learns */
+  survivor?: SurvivorKind;
 }
 
 /** what a find's id names, across the tables a find can hand over */
 export type Found = { kind: 'paddle'; def: PaddleDef } | { kind: 'ball'; def: BallDef };
 
 export function foundRow(id: string): Found | null {
-  if (id in CONFIG.paddles) return { kind: 'paddle', def: CONFIG.paddles[id as PaddleKind] };
-  if (id in CONFIG.balls) return { kind: 'ball', def: CONFIG.balls[id as BallKind] };
+  if (isRow(CONFIG.paddles, id)) return { kind: 'paddle', def: CONFIG.paddles[id] };
+  if (isRow(CONFIG.balls, id)) return { kind: 'ball', def: CONFIG.balls[id] };
   return null;
 }
 
@@ -87,6 +117,9 @@ export class Run {
   readonly night: Night;
   readonly pin: EncounterDef | null;
   readonly practice: boolean;
+  /** the places the route was drawn through — written into the save so a
+   *  restored night is the same route, whatever has opened since */
+  readonly places: readonly SceneKind[];
 
   /** where the player is standing */
   node: NightNode;
@@ -112,27 +145,30 @@ export class Run {
   /** …and which paddle. The loadout's Paddle row opens the sheet; the
    *  profile keeps the choice between nights (`Profile.paddle`). */
   paddleKind: PaddleKind = 'cordon';
+  /** …and WHO. A night is walked as one survivor (`CONFIG.survivors`); the
+   *  renderer wears the row's cloth and the profile keeps a record per
+   *  survivor. The sim never learns — there is nothing yet for it to learn. */
+  survivorKind: SurvivorKind = 'sentry';
 
-  readonly totals: Totals = {
-    kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
-    drops: { multi: 0, pierce: 0, blast: 0 }, perfect: 0, boards: 0, ticks: 0,
-  };
+  readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
   /** what the node just cleared owes, until a screen answers for it: a draft
    *  to take or skip, an item to keep or bank. `null` between times. */
   owed: Pay | null = null;
   /** the board on this node is over — the next thing is a road, not a tick */
-  private settled = false;
+  private boardOver = false;
 
   constructor(o: RunOpts) {
     this.seed = o.seed >>> 0;
-    this.night = o.night ?? nightFor(this.seed, o.places);
+    this.places = o.places ?? CONFIG.night.places;
+    this.night = o.night ?? nightFor(this.seed, this.places, o.day ?? 0);
     this.pin = o.pin ?? null;
     this.practice = o.practice ?? false;
     const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
+    if (o.survivor) this.survivorKind = o.survivor;
   }
 
   /** how deep into the night, 0-based — the map's column, and `n of seven` */
@@ -145,8 +181,20 @@ export class Run {
     return this.night.layers.length;
   }
 
+  /** the day whose attempt this night spends, or 0 for one that is nobody's daily */
+  get day(): number {
+    return this.night.day;
+  }
+
   get done(): boolean {
     return this.outcome !== 'running';
+  }
+
+  /** BETWEEN BOARDS: the board on this node has finished and been taken back,
+   *  and what is next is a screen and a road. False while a board is open,
+   *  which is when the sim owns the ledger and this run's copy is stale. */
+  get settled(): boolean {
+    return this.boardOver;
   }
 
   /** The board the player is standing on. Stable for (run, node): re-entering
@@ -245,7 +293,20 @@ export class Run {
    * answers for it.
    */
   finish(sim: Sim): void {
-    if (this.done || this.settled) return;
+    if (this.done || this.boardOver) return;
+    // the board's own points are the ledger's score at its end less at its
+    // opening, and they land on the rows that were held for it
+    const cleared = sim.phase === 'cleared';
+    for (const rec of [this.totals.byBall[sim.ballKind], this.totals.byPaddle[sim.paddleKind]]) {
+      if (!rec) continue;
+      rec.boards++;
+      if (cleared) rec.cleared++;
+      rec.kills += sim.stats.kills;
+      rec.hits += sim.stats.hits;
+      rec.breaches += sim.stats.breaches;
+      rec.ballsLost += sim.stats.ballsLost;
+      rec.points += Math.max(0, sim.score - this.score);
+    }
     this.lives = sim.lives;
     this.score = sim.score;
     this.shield = sim.shield;
@@ -260,7 +321,7 @@ export class Run {
     this.totals.ticks += sim.tick - sim.stats.startedAt;
     // the drop was carried INTO this board, and this board is over
     this.carry = null;
-    this.settled = true;
+    this.boardOver = true;
 
     // the road walked includes the board that ended it: W10 puts the loss on
     // a capture of WHERE it happened, so the last node is not lost with it
@@ -308,15 +369,14 @@ export class Run {
   }
 
   /**
-   * End the night from the pause sheet. Leaving keeps what was banked —
-   * Gray is the neutral role and banking scrap is what it is for — and
-   * abandoning does not, which is the whole difference between the two
-   * buttons and why one of them is Destructive (docs/ui.md).
+   * GIVE THE NIGHT UP, from the pause sheet or from Tonight. It ends here:
+   * what was banked is kept (scrap outlives a night however it ends), the
+   * score and the perks are not, and the attempt is spent. Leaving FOR NOW is
+   * not this — that is `save()`, and the night is still running.
    */
-  leave(keepScrap = true): void {
+  leave(): void {
     if (this.done) return;
-    if (keepScrap) this.scrap += CONFIG.night.pay.overrun * this.totals.boards;
-    else this.scrap = 0;
+    this.scrap += CONFIG.night.pay.overrun * this.totals.boards;
     this.owed = null;
     this.outcome = 'left';
   }
@@ -330,12 +390,246 @@ export class Run {
    */
   go(to: NightNode | number = this.node.roads[0]): NightNode {
     if (this.done) throw new Error('the night is over');
-    if (!this.settled) throw new Error('the board on this node has not finished');
+    if (!this.boardOver) throw new Error('the board on this node has not finished');
     const id = typeof to === 'number' ? to : to.id;
     if (!this.node.roads.includes(id)) throw new Error(`no road from ${this.node.id} to ${id}`);
     if (this.owed) this.bank();
     this.node = this.night.nodes[id];
-    this.settled = false;
+    this.boardOver = false;
     return this.node;
   }
+
+  // ── leaving for now ─────────────────────────────────────────────────────
+
+  /**
+   * The night as a record, to come back to. Everything a night has decided
+   * — where it stands, what it holds, what it has been paid — and, while a
+   * board is open, that board's log. Never a finished night: an ending is
+   * folded into the profile and there is nothing left to come back to.
+   */
+  save(board: BoardLog | null = null): SavedRun {
+    return {
+      v: RUN_SAVE_VERSION,
+      seed: this.seed,
+      day: this.day,
+      places: this.places.slice(),
+      node: this.node.id,
+      path: this.path.map((n) => n.id),
+      stars: this.stars.slice(),
+      lives: this.lives,
+      shield: this.shield,
+      score: this.score,
+      scrap: this.scrap,
+      perks: this.perks.slice(),
+      carry: this.carry,
+      ball: this.ballKind,
+      paddle: this.paddleKind,
+      survivor: this.survivorKind,
+      totals: {
+        ...this.totals,
+        killsBy: { ...this.totals.killsBy },
+        drops: { ...this.totals.drops },
+        byBall: copyRecords(this.totals.byBall),
+        byPaddle: copyRecords(this.totals.byPaddle),
+      },
+      owed: this.owed,
+      settled: this.boardOver,
+      board: this.boardOver ? null : board,
+    };
+  }
+
+  /**
+   * A saved night read back, or null. Read the way the profile is read —
+   * `unknown` in, nothing trusted — but where a profile SALVAGES field by
+   * field, a run is REFUSED whole when a field it cannot do without is wrong:
+   * a night with an unknown number of lives is not a night, and the loss is
+   * bounded (one unfinished night, its attempt unspent) where a profile's
+   * would not be. What is forgiven: a perk or a place this build no longer
+   * has is dropped, a row it no longer has falls back to the one the game
+   * shipped with, and a board log that will not replay is handed back as
+   * null beside a run that is otherwise whole, so the board restarts.
+   */
+  static restore(raw: unknown): { run: Run; board: BoardLog | null } | null {
+    if (!isObj(raw) || raw.v !== RUN_SAVE_VERSION) return null;
+    if (!isCount(raw.seed) || raw.seed > 0xffffffff) return null;
+    if (!isCount(raw.day)) return null;
+    const scenes = Object.keys(CONFIG.scenes) as SceneKind[];
+    const places = ids(raw.places).filter((p): p is SceneKind => scenes.includes(p as SceneKind));
+    if (places.length === 0) return null;
+    const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
+    const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon';
+    const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';
+    const run = new Run({ seed: raw.seed, day: raw.day, places, ball, paddle, survivor });
+    const night = run.night;
+
+    // the road walked has to be one that CAN be walked: from Start, road by
+    // road, ending where the run stands (a settled node is on it; an open
+    // one is a road out of its last)
+    if (!Array.isArray(raw.path) || !Array.isArray(raw.stars) || raw.stars.length !== raw.path.length) return null;
+    if (!isCount(raw.node) || raw.node >= night.nodes.length) return null;
+    if (typeof raw.settled !== 'boolean') return null;
+    const path: NightNode[] = [];
+    for (const id of raw.path) {
+      if (!isCount(id) || id >= night.nodes.length) return null;
+      const from = path[path.length - 1];
+      if (from ? !from.roads.includes(id) : id !== night.start) return null;
+      path.push(night.nodes[id]);
+    }
+    const last = path[path.length - 1];
+    if (raw.settled ? last?.id !== raw.node : (last ? !last.roads.includes(raw.node) : raw.node !== night.start)) return null;
+    for (const n of raw.stars) if (!isCount(n) || n > 3) return null;
+    if (!isCount(raw.lives) || !isCount(raw.shield) || !isCount(raw.score) || !isCount(raw.scrap)) return null;
+    // a run standing on a node with no board open and no ending is settled
+    // by definition; an unsettled run cannot be owed anything yet
+    if (raw.owed !== null && raw.owed !== 'perk' && raw.owed !== 'find') return null;
+    if (raw.owed !== null && !raw.settled) return null;
+    const drops = Object.keys(CONFIG.drops.kinds) as DropKind[];
+    if (raw.carry !== null && !drops.includes(raw.carry as DropKind)) return null;
+    const totals = readTotals(raw.totals);
+    if (!totals) return null;
+
+    run.node = night.nodes[raw.node];
+    run.path.push(...path);
+    run.stars.push(...(raw.stars as number[]));
+    run.lives = raw.lives;
+    run.shield = raw.shield;
+    run.score = raw.score;
+    run.scrap = raw.scrap;
+    // a perk this build does not have is forgotten, not fatal — the run
+    // holds rows only, exactly as `keep` insists
+    run.perks.push(...ids(raw.perks).filter((id) => isRow(CONFIG.perks, id)));
+    run.carry = raw.carry as DropKind | null;
+    Object.assign(run.totals, totals);
+    run.owed = raw.owed as Pay | null;
+    run.boardOver = raw.settled;
+
+    return { run, board: raw.settled ? null : readLog(raw.board) };
+  }
+}
+
+/** Bumped when a field here is renamed or changes meaning. A saved night
+ *  from another version is dropped, not migrated: it lives a day or two,
+ *  and the loss is one unfinished night with its attempt still open. */
+export const RUN_SAVE_VERSION = 1;
+
+/** the night as written down — `Run.save` and `Run.restore` are the two
+ *  ends of it, and `app/save.ts` is where it lives */
+export interface SavedRun {
+  v: number;
+  seed: number;
+  day: number;
+  places: SceneKind[];
+  node: number;
+  path: number[];
+  stars: number[];
+  lives: number;
+  shield: number;
+  score: number;
+  scrap: number;
+  perks: string[];
+  carry: DropKind | null;
+  ball: BallKind;
+  paddle: PaddleKind;
+  survivor: SurvivorKind;
+  totals: Totals;
+  owed: Pay | null;
+  /** between boards (true) or with a board open (false, and `board` says where it stands) */
+  settled: boolean;
+  board: BoardLog | null;
+}
+
+/** A COUNT READ BACK FROM A SAVE WITH A RULE FOR ITS ABSENCE: a field this
+ *  build has and the save does not — an addition since, which does not bump
+ *  `RUN_SAVE_VERSION` — is zero, the honest value; a field present must be
+ *  a count, or the night is refused. `undefined` for a refusal. */
+function countOrZero(v: unknown): number | undefined {
+  if (v === undefined) return 0;
+  return isCount(v) ? v : undefined;
+}
+
+/** a record table read back: a row or a field added since the save starts
+ *  at zero, and what is present must be counts through and through */
+function readRows<K extends string>(base: Record<K, RowRecord>, raw: unknown): Record<K, RowRecord> | null {
+  const src = isObj(raw) ? raw : {};
+  const out = {} as Record<K, RowRecord>;
+  for (const k of Object.keys(base) as K[]) {
+    const rec = emptyRowRecord();
+    const from = src[k];
+    if (from !== undefined) {
+      if (!isObj(from)) return null;
+      for (const f of Object.keys(rec) as (keyof RowRecord)[]) {
+        const n = countOrZero(from[f]);
+        if (n === undefined) return null;
+        rec[f] = n;
+      }
+    }
+    out[k] = rec;
+  }
+  return out;
+}
+
+function readTotals(raw: unknown): Totals | null {
+  if (!isObj(raw)) return null;
+  const out = emptyTotals();
+  for (const k of ['kills', 'hits', 'breaches', 'ballsLost', 'livesLost', 'perfect', 'boards', 'ticks'] as const) {
+    const n = countOrZero(raw[k]);
+    if (n === undefined) return null;
+    out[k] = n;
+  }
+  const by = isObj(raw.killsBy) ? raw.killsBy : {};
+  for (const t of Object.keys(out.killsBy) as ZombieType[]) {
+    const n = countOrZero(by[t]);
+    if (n === undefined) return null;
+    out.killsBy[t] = n;
+  }
+  const dr = isObj(raw.drops) ? raw.drops : {};
+  for (const k of Object.keys(out.drops) as DropKind[]) {
+    const n = countOrZero(dr[k]);
+    if (n === undefined) return null;
+    out.drops[k] = n;
+  }
+  const byBall = readRows(out.byBall, raw.byBall);
+  const byPaddle = readRows(out.byPaddle, raw.byPaddle);
+  if (!byBall || !byPaddle) return null;
+  out.byBall = byBall;
+  out.byPaddle = byPaddle;
+  return out;
+}
+
+/** a number as JSON left it — `NaN` comes back as `null`, and a paddle
+ *  target of "none" is NaN, so the log has to be read with that in mind */
+const finiteOr = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+/** the board log, or null if it is not one — which is not fatal to the run:
+ *  the board restarts as it opened instead */
+function readLog(raw: unknown): BoardLog | null {
+  if (!isObj(raw) || !isObj(raw.ledger) || !Array.isArray(raw.frames)) return null;
+  if (!isCount(raw.startedAt) || !isCount(raw.ticks) || !isCount(raw.hash)) return null;
+  if (raw.ticks < raw.startedAt || raw.ticks - raw.startedAt > MAX_BOARD_TICKS || raw.frames.length > MAX_BOARD_TICKS) return null;
+  const L = raw.ledger;
+  if (!isCount(L.lives) || !isCount(L.score) || !isCount(L.shield)) return null;
+  if (!isRow(CONFIG.balls, L.ball) || !isRow(CONFIG.paddles, L.paddle)) return null;
+  const drops = Object.keys(CONFIG.drops.kinds) as DropKind[];
+  const carry = L.carry === null || L.carry === undefined ? null : drops.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
+  if (carry === undefined) return null;
+  if (!isObj(L.mods)) return null;
+  const mods = {} as RunMods;
+  for (const k of ['paddle', 'shield', 'blast', 'pierce', 'drops', 'knock'] as const) {
+    if (typeof L.mods[k] !== 'number' || !Number.isFinite(L.mods[k])) return null;
+    mods[k] = L.mods[k] as number;
+  }
+  const frames: Frame[] = [];
+  let lastTick = -1;
+  for (const f of raw.frames) {
+    if (!isObj(f) || !isCount(f.tick) || f.tick <= lastTick || typeof f.launch !== 'boolean') return null;
+    lastTick = f.tick;
+    frames.push({ tick: f.tick, move: finiteOr(f.move, 0), target: finiteOr(f.target, NaN), launch: f.launch });
+  }
+  return {
+    startedAt: raw.startedAt,
+    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, mods, carry },
+    frames,
+    ticks: raw.ticks,
+    hash: raw.hash,
+  };
 }
