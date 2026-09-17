@@ -22,8 +22,9 @@ src/sim/
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
   stage.ts               renderer at the screen's quality tier (render.perf), the perspective camera placed from
-                         camera.ts + the follow, the punch-in and the shake, lights (the key's shadow at the
-                         hour's strength), the backdrop, the arena furniture (sill/band/breach line)
+                         camera.ts + the follow, the punch-in, the menu dolly and the shake, lights (the key's shadow at the
+                         hour's strength), the backdrop, the arena furniture (sill and breach line —
+                         the control band's quad is gone, 2026-09-17: its edge sliced the lamp pools)
   camera.ts              THE CAMERA AS NUMBERS — headless: the eye solved from the pitch (a table by aspect), the
                          convergence (the far end's scale) and the screen's aspect
   lift.ts                the chrome lift a ball or drop may take where it is: full over corpses, none at contact
@@ -32,7 +33,8 @@ src/render/
                          shadows, lamp light (a pool as skirt + core, with a direction) and the lightmap
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
-  set/ground.ts          procedural asphalt/paving grain textures
+  set/ground.ts          procedural asphalt/paving grain textures (512-texel tiles; blob mottle +
+                         per-texel grit + flecks + the `streak` wear term along the lane, 2026-09-17)
   view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
                          lance, canister — in the ball's own `energyMaterial`, each with a
                          halo and a pool of light on the road), the hit ring + shadow
@@ -47,7 +49,10 @@ src/render/
   body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
                          arm drift/lag, look, coil, lunge, flinch, corpse sprawl
-  puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
+  puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes);
+                         the dismemberment masks (a hit costs a forearm, a kill throws a part)
+  parts.ts               THE DETACHED PARTS: flying/landed limb chains in the same two meshes,
+                         a ring pool — flight, one bounce, ease flat, fade like a corpse
   cel.ts                 the toon ramp (MeshToonMaterial) + the per-instance lamp float patched into it
   sky.ts                 the day as keyframes, blended per hour — headless
   glow.ts                the soft radial sprite every glowing thing is made of
@@ -515,10 +520,29 @@ through the same patch as the lightmap. At `period` 34 the dominant blob was
 — there was one permanent stain over the whole playfield, moving the road's
 direct light by a quarter. It read as dirt, and it was most of why the
 asphalt looked like a stained carpet. The grain has a hue of its own at 2.4
-units and is the mottle that earns its keep; two mottles at two scales on
-one surface is one too many. The texture, the four uniforms, the shader line
-and the per-frame drift all came out with it — git has them if a scene ever
-wants weather, and it will want a tile nearer the arena's own width.
+units and is the blob mottle that earns its keep; two blob mottles at two
+scales on one surface is one too many. The texture, the four uniforms, the
+shader line and the per-frame drift all came out with it — git has them if a
+scene ever wants weather, and it will want a tile nearer the arena's own
+width.
+
+**The road reads as DRIVEN** (the road pass, 2026-09-17). The blobs alone
+read as felt at noon, and the answer was not more blobs, it was DIRECTION
+and GRIT: a `streak` grain term stretched along the lane (`GrainDef.streak`
+— wear polish and tar drag; rectangular value noise, `value2`), the
+per-texel grit and flecks lifted and the tiles raised to 512 texels (256
+magnified past a texel per pixel in the near field and blurred to mush),
+the wheel tracks darkened to visibility and a grime strip laid along each
+kerb (`stains.tracks`, `stains.gutter` — decals, since an across-the-lane
+profile cannot live in a square tile), and the centre dashes WORN
+(`PropDef.wear`, applied in `put`: some short, some dim, some gone, rolled
+off the dresser's stream). The 2026-09-16 lesson stands — the road stays
+plain of MARKINGS (arrows and a crossing read as clutter) — this pass is
+surface, not signage. And the camera gained one move outside play: the
+MENU DOLLY (`render.camera.menu`), a slide down-lane under Tonight's tab
+so the hero window frames the mid-lane instead of the fogged corridor,
+eased home before a serve matters; a pure translation, proved by the smoke
+harness like every real-time claim.
 
 **Lamp light on a thing is EMISSIVE, not albedo.** The cel material takes
 an instanced float, `lampLight`, and adds the thing's own colour times the
@@ -668,7 +692,7 @@ low sun across the lane at sunrise, and a clean bright road by morning that
 the horde stands out on.
 
 **A scene changes the set, never the game.** The arena, camera, paddle,
-ball, sill, band and breach line are identical in every scene and live in
+ball, sill and breach line are identical in every scene and live in
 `stage.ts`/`view.ts`; `scenery.ts` does not know they exist. Nothing a scene
 places may stand where the ball flies or where the horde walks: inside the
 lane only FLAT things (markings, covers, patches, all under the ball's
@@ -812,6 +836,67 @@ wrote just the fifteen bones they had an opinion about, and since the puppet
 reuses one scratch array for every body, the hands and fingers — written by
 no base and added to by the posture overlay every frame — accumulated without
 bound across bodies and frames. That was the shaking hands.
+
+**Dismemberment is masks and a pool, and the sim never learns limbs exist**
+(`CONFIG.render.dismember`, `PARTS` in `body.ts`, `render/parts.ts`,
+2026-09-17). A detachable part is a CLOSED SUBTREE of the bone table —
+derived from `PARENT`, never listed, so nothing leaves without its parent or
+stays behind under what left; three parts is the table (two forearm chains,
+the head) and `test/parts.test.ts` holds the closure. The rules:
+
+- **A hit that costs hp costs a forearm, and the LIVING body wears it** —
+  persistent damage you can read at a glance, so a brute down both forearms
+  is nearly done. The wear is DERIVED (`def.hp − hp` says how many forearms
+  should be gone), never counted, so a hit the renderer missed self-heals on
+  the next one; the mask carries onto the corpse — ON THE KILL EVENT
+  (`killMask`, 2026-09-17), never read from the live block at the corpse's
+  first drawn frame: the sim reuses zombie slots, and a new body activating
+  the slot in between cleared the mask, so the corpse grew its arm back
+  beside the part it had already thrown. Anything a corpse needs from the
+  body it was crosses when the body dies, not later.
+- **A kill throws a part with the blow** — the head under its roll (and
+  always, once there are no forearms left), a forearm otherwise, sometimes a
+  second alongside. The head is a kill's alone: lit eyes are the tell a body
+  is still running, so a living body never loses its head. **A blast takes
+  EVERYTHING the body still has** — it is the spectacle moment, and
+  `blastDamage` means a blast kill is never a partial anyway; the renderer
+  knows a kill is a blast's because the blast event precedes its kills in
+  the same batch. A hit and a kill landing in one frame (blast + ball) hand
+  the hit's unspent throw to the corpse, so the forearm still flies.
+- **The death itself POPS** (2026-09-17, the deaths pass): the fresh corpse
+  burns white for `KILL_FLASH` seconds — the stagger's flash, spent once on
+  death, because a body that folds without a pop reads as fainting — and its
+  drawn slide rides the row's knock (`SLIDE × Sim.ball.knock`), so a heavy
+  ball BOWLS a body over and a light one drops it where it stood. `fx.ts`
+  answers with two bursts on purpose — the type colour is the spray that
+  says WHICH body burst, `colors.gore` (a dark desaturated crimson, well
+  away from `breach`'s alarm red — gore is decoration, never information)
+  is the low heavy fan that says it BURST — and a brute going down shakes
+  the frame.
+- **The masks are applied in `Puppets.write`, in the one place** — the pose
+  path keeps posing the stump it cannot see, the way no pose generator knows
+  where the floor is. `groundLift` skips masked bones so a corpse cannot rest
+  on an arm it no longer has.
+- **A flying part is instances in the SAME two meshes** (`Parts`, a ring pool
+  of `dismember.pool`, oldest reused) — zero extra draw calls, and the key's
+  real shadow map takes the parts for free. Flight is render dt, which is
+  legal (fx are presentation): with the blow at `launch + the body's knock ×
+  the ball's` — the sim's own shove language, so a runner's forearm sails and
+  a brute's drops at its feet — one bounce, then it eases flat and the litter
+  fades into the road on the corpse's own clock. It detaches at the bone's
+  drawn transform on the same frame the mask hides the bone, so nothing pops.
+  **How it lies is derived, not authored**: a part whose captured chain has a
+  clear LONG axis settles with that axis horizontal — the most-down-face rule
+  alone stood a forearm on its end whenever its length happened to be the
+  most vertical thing about it — and a stubby part (the head) puts its
+  most-downward face flat down.
+- **Every roll is `breakSigOf(id, gen)`** (`gait.ts`, the sprawl's discipline)
+  — pure in its inputs, so a seed's board breaks the same way in every run
+  and the shots harness photographs the same picture twice.
+
+The harness consequence: the `bodies` mesh's count stopped being a whole
+number of bodies when the part pool moved in, so `shots.mjs` and `lift.mjs`
+read bones-per-block from `__zb.bones` instead of dividing.
 
 ## The ball, and adding another one
 
@@ -1482,6 +1567,59 @@ with one thing in it is a screen that lies; the PADDLE's sheet is built in
 W4's shape, off the loadout's paddle slot) and W9's three switches (audio is
 the first and there is none). W8's permanent item is built: a find hands over
 a paddle row marked `find`, and pays scrap once there is none left to find.
+
+## The clear ceremony (2026-09-17)
+
+Winning has a choreography, and every piece of it is presentation — the sim,
+the run and the shell never learn it is happening. `CONFIG.render.ceremony`
+holds the street's numbers; `CONFIG.score.verdicts` the words.
+
+**The 900 ms first.** On a CLEARED board (never a loss — defeat is quiet),
+`main.ts` runs presentation time at `ceremony.slow` through the punch-in, so
+the last kill's fall and its thrown parts tumble through the dolly in slow
+time. This leaned on a fix: a corpse's fall rode the sim's tick, which STOPS
+the moment a board resolves, so the board's final corpse — exactly the one
+with its whole fall left to play — froze standing through the ending. The
+fall now runs on whichever clock is further along (`Downed.wall`): tick time
+while the sim runs and when a harness fast-forwards, drawn time when it has
+stopped. In the same window the breach line's red DIES (`ceremony.redOut`,
+`Stage.update`'s third argument — the threat is over and the line going out
+is the street saying so; at the bottom of the fade the line is hidden
+outright, because a black bar is not "no line"), and the ball FLIES HOME to
+the bearer's hand (`ceremony.recall`): the serve blend run in reverse, the
+paddle rig raising the free hand (`recall` beside `held`), the ball rig
+gliding the drawn ball onto it with the trail following. The recall must
+finish inside the window — the chrome hides under the screen. The ball's
+stretch is gated by the hand blend for this: the sim froze it at speed, and
+a ball arriving in a palm pre-stretched read wrong (the gate also fixed a
+serve LEAVING the hand pre-stretched). The hazard-sight harness had to learn
+one thing: emptying the horde resolves the board and sends the parked ball
+home, so `SIGHT` leaves the sim owed one pending body it never spawns.
+
+**Then the tally is PLAYED, not printed** (`ceremony()` in
+`ui/screens/run.ts`). The cleared card lands in cues: the name stamps in,
+the rally subtotal is on the card at once, the bonus lines land and the
+number ROLLS to take them (two gears — an exponential that snaps the last
+points, floored so a big bonus arrives rather than crawls), the stars light
+one by one, and the VERDICT answers them in the player's voice
+(`score.verdicts`: *Still standing.* / *The shield held.* / *Not one
+through.* — the sim's own star rule, named). The button is tappable from the
+first frame and only REVEALED last; a tap anywhere lands the whole card,
+because a ceremony is a reward, never a wait; reduced motion gets the
+finished card outright. All wall-clock rAF and CSS on transform/opacity,
+released by `Screen.release`.
+
+**And the dawn ending runs the sky.** When the night is won, `main.ts` kicks
+`Scenery.sweep` (`ceremony.dawn`): the clock winds to full morning in real
+time behind the scrim — lamps dying, the key climbing, the murk lifting —
+the whole lighting rig as the fireworks, eased, then handed back to
+`sky.rate` at the hour it landed on. The target is `dawn.to` OR `rise` hours
+past wherever the clock stands, whichever is later, because the clock runs
+during a board and a long seventh board ends past `to` (measured). Setting
+the clock, or a new board's `show`, cancels a sweep. Real-time claims are
+the smoke harness's to prove: `scripts/smoke.mjs` asserts the rolled score
+reaches the sim's total, the stars light, the verdict lands, and the hour
+advances behind the dawn screen.
 
 ## The profile (plan §8 P6)
 

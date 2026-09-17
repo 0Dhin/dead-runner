@@ -15,8 +15,9 @@ import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
 import type { SimInput } from './sim/types.ts';
-import { smoothstep } from './math.ts';
+import { approach, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
+import { BONE_COUNT } from './render/body.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createScenery } from './render/set/scenery.ts';
@@ -419,6 +420,12 @@ function stepOnce(): void {
  *  full the moment anything commits. The sim computes it; this is only the
  *  name the render loop calls it by. */
 const pulse = (): number => sim.threat;
+const CEREMONY = CONFIG.render.ceremony;
+/** how much of the breach line's red is left. THE RED DIES WHEN THE BOARD
+ *  IS WON (`render.ceremony.redOut`) — the threat is over, and the line
+ *  going out as the bearer stands down is the street saying so. A loss
+ *  keeps its red, and a fresh board eases it back in. */
+let breachRed = 1;
 
 // ── loop ────────────────────────────────────────────────────────────────
 const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0, hz: 0 };
@@ -488,7 +495,13 @@ function frame(now: number): void {
       // result screens are the first thing to show a night-level number
       run.finish(sim);
       if (run.done) bankNight();
-      screens.show(run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared', view0());
+      const endId = run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared';
+      // THE DAY BREAKS BEHIND THE DAWN SCREEN (`render.ceremony.dawn`):
+      // the clock winds forward live — lamps dying, the key climbing, the
+      // murk lifting — the whole lighting rig as the fireworks. Proved by
+      // `scripts/smoke.mjs`, the way anything about time passing is.
+      if (endId === 'dawn') scenery.sweep(Math.max(CEREMONY.dawn.to, scenery.hour() + CEREMONY.dawn.rise), CEREMONY.dawn.seconds);
+      screens.show(endId, view0());
       screenAt = -1;
     }
   }
@@ -505,14 +518,26 @@ function frame(now: number): void {
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();
   stage.follow(stage.wx(sim.paddle.x));
+  // THE MENU DOLLY (`render.camera.menu`): Tonight's hero window is a hole
+  // to the live street, and the card happens to sit over the fogged
+  // corridor — the dolly slides the camera down-lane so the window frames
+  // the mid-lane instead, and eases home the moment play is next.
+  stage.menu((screens.current() as string | null) === 'tonight' ? 1 : 0);
   // THE PUNCH-IN rides the 900 ms above: eased in over the window, and let
   // go the moment a screen covers the board (the chrome is hidden under
   // one, so there is nobody to dolly toward). `render.camera.punch`.
   stage.punch(screenAt >= 0 ? smoothstep((now - (screenAt - 900)) / 900) : 0, stage.wx(sim.paddle.x), stage.wz(sim.paddle.y - 0.4));
-  stage.update(dt, pulse());
+  // THE LAST KILL HANGS (`render.ceremony.slow`): through the punch-in on
+  // a CLEARED board, presentation time runs slow — the sim is over, and fx
+  // and puppets integrate render dt, so the final body's fall and its
+  // thrown parts tumble through the dolly in slow time. A loss gets none:
+  // defeat is quiet. The camera and the clock stay on real time.
+  const slowmo = screenAt >= 0 && sim.phase === 'cleared' ? CEREMONY.slow : 1;
+  breachRed += ((sim.phase === 'cleared' ? 0 : 1) - breachRed) * approach(CEREMONY.redOut, dt);
+  stage.update(dt, pulse(), breachRed);
   scenery.update(dt);
-  view.update(sim, alpha, dt);
-  fx.update(dt);
+  view.update(sim, alpha, dt * slowmo);
+  fx.update(dt * slowmo);
   hud.update(sim, dt * 1000, scenery.hour());
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
@@ -556,6 +581,10 @@ declare global {
 interface ZbDebug {
   readonly sim: Sim;
   CONFIG: typeof CONFIG;
+  /** bones per body block in the 'bodies' mesh. The harness used to derive
+   *  this by dividing the mesh's count, which stopped working when the
+   *  detached-parts pool moved into the same mesh (`render/parts.ts`). */
+  bones: number;
   /** freeze the RAF-driven stepping so `step` is the only clock */
   hold(on: boolean): void;
   /** advance n ticks — the autopilot plays, or nobody does (idle input; the
@@ -585,6 +614,7 @@ interface ZbDebug {
 window.__zb = {
   get sim() { return sim; },
   CONFIG,
+  bones: BONE_COUNT,
   hold(on) { hold = on; },
   step(n, useAuto = true) {
     const was = auto;
@@ -620,6 +650,7 @@ window.__zb = {
       banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,
       daily: profile.daily.day, dailyScore: profile.daily.score,
       screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
+      hour: scenery.hour(),
     };
   },
   perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),

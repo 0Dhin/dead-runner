@@ -56,12 +56,17 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
   const dt = 1 / hz;
   const boxes = __zb.scene.getObjectByName('bodies');
   if (!boxes || !boxes.isInstancedMesh) return ['no mesh named "bodies" in the scene'];
-  // Both derived, never written down: the mesh holds one block per live slot
-  // then one per corpse slot, and a wrong count here reads straight across
-  // body boundaries and reports nonsense rather than failing.
+  // Derived, never written down: the mesh holds one block per live slot,
+  // then one per corpse slot, then the detached-parts pool — so the bone
+  // count comes from the app (`__zb.bones`) rather than by dividing the
+  // mesh's count, which stopped being a whole number of bodies when the
+  // parts moved in. A wrong count here reads straight across body
+  // boundaries and reports nonsense rather than failing.
   const LIVE = __zb.sim.zombies.length;
-  const N = boxes.count / (LIVE + __zb.sim.corpses.length);
-  if (!Number.isInteger(N)) return [`body mesh is ${boxes.count} instances, not a whole number of bodies`];
+  const N = __zb.bones;
+  if (!Number.isInteger(N) || boxes.count < (LIVE + __zb.sim.corpses.length) * N) {
+    return [`body mesh is ${boxes.count} instances, under ${LIVE + __zb.sim.corpses.length} bodies of ${N} bones`];
+  }
   const a = boxes.instanceMatrix.array;
   const bad = [];
   let n = 0;
@@ -123,6 +128,15 @@ const SIGHT = (page) => page.evaluate(() => {
   const bad = [];
   const sim = __zb.sim;
   for (let i = 0; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+  // …but leave the board OWED one body it will never see: an empty horde
+  // resolves the board CLEARED on the next step, and a cleared board's ball
+  // flies home to the bearer's hand (`render.ceremony.recall`) instead of
+  // sitting where this test parks it. Pending and never due, it draws
+  // nothing and keeps the board honest about still being in play.
+  if (sim.zombieCount > 0) {
+    sim.zombies[0].pending = true;
+    sim.zombies[0].enterTick = sim.tick + 1e9;
+  }
   const b = sim.balls[0];
   b.alive = true;
   b.attached = false;

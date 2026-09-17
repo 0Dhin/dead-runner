@@ -276,6 +276,14 @@ export function boxBounds(d: Dressing, i: number): { ex: number; ey: number; top
   return { ex, ey, top, bottom };
 }
 
+/** a colour dimmed to `k` of itself — worn paint, per channel */
+function dimColor(c: number, k: number): number {
+  const r = Math.round(((c >> 16) & 255) * k);
+  const g = Math.round(((c >> 8) & 255) * k);
+  const b = Math.round((c & 255) * k);
+  return (r << 16) | (g << 8) | b;
+}
+
 function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean): void {
   if (lit) {
     if (out.nLit >= POOLS.lit) throw new Error(`scene '${sceneName}' needs more than ${POOLS.lit} lit boxes (pools.lit)`);
@@ -393,6 +401,14 @@ function put(
 ): void {
   const def = PROPS[kind];
   if (paint < 0) paint = def.paints ? pick(def.paints, r) : 0x808080;
+  // worn paint (`PropDef.wear`): maybe gone, else shortened and dimmed
+  let wearLen = 1;
+  let wearDim = 1;
+  if (def.wear) {
+    if (r.next() < def.wear.skip) return;
+    wearLen = r.range(def.wear.len[0], def.wear.len[1]);
+    wearDim = r.range(def.wear.fade[0], def.wear.fade[1]);
+  }
   const q = pose(yaw, pitch, roll);
   const all = propBounds(def, q, false);
   const lift = pitch || roll ? -Math.min(0, all.minY) : 0;
@@ -405,7 +421,8 @@ function put(
     const color = typeof b.color === 'number' ? b.color : b.color === 'paint' ? paint : b.color.lit;
     if (lit && out.nLit === litBefore) lensColor = color;
     qRotate(q, b.at[0], b.at[1], b.at[2], v3);
-    pushBox(out, x + v3[0], h + v3[1], y - v3[2], b.size, b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q, color, lit);
+    const size = wearLen !== 1 ? [b.size[0], b.size[1], b.size[2] * wearLen] as V3 : b.size;
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q, wearDim !== 1 ? dimColor(color, wearDim) : color, lit);
     if (b.flap) {
       out.flap[out.n - 1] = b.flap;
       out.phase[out.n - 1] = r.next() * TAU;
@@ -667,8 +684,17 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
  *  traffic's own tracks: four faint worn lines down the lane, a wheel's
  *  width either side of each half's centre, the way a road actually wears */
 function stains(scene: SceneDef, out: Dressing, r: Prng): void {
-  const { count, size, opacity, tracks } = scene.stains;
+  const { count, size, opacity, tracks, gutter } = scene.stains;
   const G = scene.ground;
+  // the gutters: a soft grime strip along each kerb, where a real road
+  // collects its dirt — with the tracks, the across-the-lane shading that
+  // says DRIVEN: dark at the kerbs, worn along the wheel lines, clean where
+  // nothing runs (2026-09-17)
+  if (gutter > 0) {
+    for (const x of [0.30, W - 0.30]) {
+      pushDecal(out, x, (NEAR + FAR) / 2, 0.003, (FAR - NEAR) / 2 + 2, 0.55, Math.PI / 2, gutter);
+    }
+  }
   if (tracks > 0) {
     for (const x of [W * 0.25 - 0.8, W * 0.25 + 0.8, W * 0.75 - 0.8, W * 0.75 + 0.8]) {
       pushDecal(out, x, (NEAR + FAR) / 2, 0.003, (FAR - NEAR) / 2 + 2, 0.42, Math.PI / 2, tracks);

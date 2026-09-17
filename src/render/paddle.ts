@@ -211,6 +211,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
    *  on the side a Net catch landed on, the right for a serve */
   let held = 0;
   let heldSide = 1;
+  /** THE RECALL (`render.ceremony`): a cleared board calls the ball home —
+   *  the free hand comes up to take it while the bearer stands down, and
+   *  the ball rig glides the ball onto it (`ball.ts`). Rest normally gates
+   *  the hold pose off (`held * set`), so the recall carries its own gate. */
+  let recall = 0;
   const heldLocal = new Vector3();
   const heldHand = new Vector3();
   const heldWorld = new Vector3();
@@ -314,7 +319,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // has the geometry), and the serve throws it from there
     const waiting = sim.attachedBall();
     if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
-    held += ((waiting ? 1 : 0) - held) * approach(12, dt);
+    recall += ((sim.phase === 'cleared' ? 1 : 0) - recall) * approach(8, dt);
+    held += ((waiting || sim.phase === 'cleared' ? 1 : 0) - held) * approach(12, dt);
 
     // ── the events' envelopes ──
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt;
@@ -419,7 +425,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     heldLocal.set(SH.hold.x * heldSide, SH.hold.y, SH.hold.z).applyMatrix4(mRoot);
     heldWorld.copy(heldLocal).add(group.position);
     heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
-    (heldSide > 0 ? handR : handL).lerp(heldHand, held * set);
+    (heldSide > 0 ? handR : handL).lerp(heldHand, held * Math.max(set, recall));
     compose(mRoot, set * (1 - down), 1 - down);
 
     // ── write the cel draw: the body, its gear, the shield's parts ──
@@ -576,6 +582,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       catchT = bashT = glanceT = slumpT = serveT = shoveT = 99;
       lean = leanVel = vx = 0;
       held = 0;
+      recall = 0;
       lastX = NaN;
     },
     chrome(on) { group.visible = on; },

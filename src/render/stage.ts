@@ -1,5 +1,5 @@
 // The stage: renderer, the fixed camera, the lights, and the arena FURNITURE
-// — sill, band, breach line — which is the game's and is the same in every
+// — sill and breach line — which is the game's and is the same in every
 // scene. The place itself (ground, kerbs, lamps, what the horde walks out
 // of) is render/set/scenery.ts, which recolours the lights and fog here per
 // scene. Things that move each frame live in view.ts and fx.ts.
@@ -81,8 +81,15 @@ export interface Stage {
   /** THE PUNCH-IN (`render.camera.punch`): `k` 0..1 is how far in, and
    *  (x, z) is the bearer in world. Eases out on its own when `k` drops. */
   punch(k: number, x: number, z: number): void;
-  /** per-frame: breach-line pulse, the follow and the shake */
-  update(dt: number, pulse: number): void;
+  /** THE MENU DOLLY (`render.camera.menu`): `k` 0..1 is how far down-lane
+   *  the camera slides while Tonight's hero window frames the street.
+   *  Eased both ways; a pure translation, like every camera move here. */
+  menu(k: number): void;
+  /** per-frame: breach-line pulse, the follow and the shake. `red` is how
+   *  much of the breach line's red is left — 1 in play, eased to 0 once a
+   *  board is CLEARED (`render.ceremony.redOut`): the threat is over and
+   *  the red goes out. A loss keeps its red. */
+  update(dt: number, pulse: number, red?: number): void;
   /** the breach line and its lamp: the board's chrome, off under a screen
    *  (see `View.chrome`) */
   chrome(on: boolean): void;
@@ -138,6 +145,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const target = new Vector3();
   const shakeOff = new Vector3();
   let shakeAmt = 0;
+  let menuK = 0;
+  let menuWant = 0;
   let aspect = 1;
   /** the follow: where the camera is across the lane, and where it wants to be */
   let pan = 0;
@@ -150,8 +159,11 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const dolly = new Vector3();
   function place(): void {
     const x = pan + shakeOff.x;
-    camera.position.set(x, eye.y, eye.z + shakeOff.z);
-    target.set(x, eye.y - Math.cos(spec.pitch) * eye.depth, eye.z + shakeOff.z - Math.sin(spec.pitch) * eye.depth);
+    // the menu dolly rides the same z as the shake: a slide down-lane,
+    // target carried with it, so nothing on screen turns
+    const mz = shakeOff.z + menuK * R.camera.menu.slide;
+    camera.position.set(x, eye.y, eye.z + mz);
+    target.set(x, eye.y - Math.cos(spec.pitch) * eye.depth, eye.z + mz - Math.sin(spec.pitch) * eye.depth);
     if (punch > 1e-4) {
       // a dolly along the line to the bearer, the target carried with it, so
       // the move is a translation and he stays on his pixel
@@ -226,16 +238,11 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   sill.renderOrder = LAYER.furniture;
   scene.add(sill);
 
-  // the control band: the thumb's territory, faintly lit. Faint — on a real
-  // road at 0.22 it read as a sheet of blue film.
-  const band = new Mesh(
-    new PlaneGeometry(W, CONFIG.band.top),
-    new MeshBasicMaterial({ color: R.colors.band, transparent: true, opacity: 0.12, depthWrite: false }),
-  );
-  band.rotation.x = -Math.PI / 2;
-  band.position.set(0, 0.006, H / 2 - CONFIG.band.top / 2);
-  band.renderOrder = LAYER.furniture;
-  scene.add(band);
+  // The control band's quad is GONE (2026-09-17). It was the thumb's
+  // territory faintly lit — 0.22 read as a sheet of blue film, 0.12 read as
+  // a hard edge slicing the lamp pools where it ended, and the drag is
+  // relative from anywhere so nothing on screen needs to say where a thumb
+  // may rest. `CONFIG.band.top` stays: the sim spawns a carried drop off it.
 
   // THE BACKDROP: the sky the corridor ends in. A quad across the far end
   // of the set in the hour's haze — the colour the road, the facades and the
@@ -260,6 +267,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   scene.add(backdrop);
 
   // the breach line
+  let chromeOn = true;
+  let redNow = 1;
   const breachColor = new Color(R.colors.breach);
   const breachMat = new MeshBasicMaterial({ color: breachColor });
   const breach = new Mesh(new BoxGeometry(W, 0.05, 0.08), breachMat);
@@ -342,24 +351,34 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     },
     follow(x) { panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
     punch(k, x, z) { punchWant = clamp(k, 0, 1); focus.set(x, 0.9, z); },
+    menu(k) { menuWant = clamp(k, 0, 1); },
     spec: () => spec,
     view(pitch, farScale) { setCamera(pitch, farScale); fit(); },
     chrome(on) {
-      breach.visible = on;
-      breachGlow.visible = on;
-      lamp.visible = on;
+      chromeOn = on;
+      breach.visible = on && redNow > 0.02;
+      breachGlow.visible = on && redNow > 0.02;
+      lamp.visible = on && redNow > 0.02;
     },
-    update(dt, pulse) {
-      // breach line: pulses on the windup, glows steady otherwise
+    update(dt, pulse, red = 1) {
+      // breach line: pulses on the windup, glows steady otherwise — and the
+      // whole of it dies with `red` when the board is won (a black bar is
+      // not "no line", so at the bottom of the fade it is hidden outright)
+      redNow = red;
       const k = 1 + pulse * 2.2;
-      breachMat.color.copy(breachColor).multiplyScalar(k);
-      breachGlow.material.opacity = 0.12 + pulse * 0.3;
-      lamp.intensity = 18 + pulse * 40;
+      breachMat.color.copy(breachColor).multiplyScalar(k * red);
+      breachGlow.material.opacity = (0.12 + pulse * 0.3) * red;
+      lamp.intensity = (18 + pulse * 40) * red;
+      const show = chromeOn && red > 0.02;
+      breach.visible = show;
+      breachGlow.visible = show;
+      lamp.visible = show;
       // the follow, lerped tight (see `render.camera.follow` for why tight);
       // the punch-in goes IN as told (main eases it over the ending's 900 ms)
       // and comes OUT on its own lerp
       pan += (panWant - pan) * approach(R.camera.follow.rate, dt);
       punch = punchWant > punch ? punchWant : punch + (punchWant - punch) * approach(R.camera.punch.rate, dt);
+      menuK += (menuWant - menuK) * approach(menuWant > menuK ? R.camera.menu.in : R.camera.menu.out, dt);
       // camera shake: a decaying jitter, pan only, so the read never rotates
       if (shakeAmt > 0.001) {
         shakeT += dt * 60;

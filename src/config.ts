@@ -353,6 +353,10 @@ export interface GrainDef {
   tint?: number;
   /** fraction of texels that are a bright or dark fleck */
   specks: number;
+  /** amplitude of grain STRETCHED along the lane — wear polish and tar
+   *  drag, the directional term that makes a surface read as driven.
+   *  0/absent for none (pavement is walked, not driven). */
+  streak?: number;
   /** grout lines per tile edge (0 for none), and how dark they cut */
   lines?: number;
   lineDepth?: number;
@@ -394,7 +398,10 @@ export interface SceneDef {
   /** soft dark blotches on the ground: how many, and their size range; and
    *  the four faint tyre tracks down the lane where the traffic ran, at
    *  this darkness (0 for none) */
-  stains: { count: number; size: [number, number]; opacity: number; tracks: number };
+  stains: { count: number; size: [number, number]; opacity: number; tracks: number;
+    /** darkness of the long grime strip along each kerb — where water and
+     *  dirt collect on a real road; 0 for none */
+    gutter: number; };
   /** the one thing that moves: scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
   /** LOW GROUND MIST drifting through a stretch of the lane, lit by whatever
@@ -1180,7 +1187,9 @@ export const CONFIG = {
         gutter: 1.1,
         pavementWidth: 3.5,
         pavementHeight: 0.13,
-        roadGrain: { period: 2.4, coarse: 0.22, fine: 0.1, specks: 0.012, tint: 0.1 },
+        // retuned for the road pass (2026-09-17): less blob, more grit and
+        // fleck, and a streak term — the blotches alone read as felt
+        roadGrain: { period: 2.4, coarse: 0.15, fine: 0.16, specks: 0.03, tint: 0.1, streak: 0.1 },
         pavementGrain: { period: 1.2, coarse: 0.12, fine: 0.06, specks: 0.004, lines: 2, lineDepth: 0.35, tint: 0.06 },
       },
       // Sodium. The sky is cold at night (`sky.frames`) and every warm thing
@@ -1188,7 +1197,9 @@ export const CONFIG = {
       // first cut lit key and lamps both sodium and the picture was brown
       // mush. The gain is how hard a lamp burns at full; the hour dims it.
       lamp: { color: 0xffa040, gain: 1.0 },
-      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.14 },
+      // tracks lifted from 0.14 (2026-09-17): at that they were sub-
+      // perceptual and the road read as never driven
+      stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.28, gutter: 0.2 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
       mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
       // Something is burning further up Halloway Street. It is never on
@@ -1643,6 +1654,12 @@ export const CONFIG = {
     hit: 10,
     clearBonus: 500,
     lifeBonus: 200,
+    /** THE VERDICT, by stars − 1 (2026-09-17). Stars alone are furniture; a
+     *  named verdict gives them teeth, in the player's own glossary voice.
+     *  The star rule is the sim's (`resolveOutcome`): 1 = cleared bleeding,
+     *  2 = every life kept but bodies crossed (the shield ate them), 3 =
+     *  nothing crossed the line at all. */
+    verdicts: ['Still standing.', 'The shield held.', 'Not one through.'],
   },
 
   run: {
@@ -2179,6 +2196,15 @@ export const CONFIG = {
        *  goes; `rate` the lerp that eases it back out once a screen has
        *  covered the board. */
       punch: { in: 0.4, rate: 5 },
+      /** THE MENU DOLLY (2026-09-17): under Tonight's hero window the
+       *  camera slides `slide` units down-lane — a pure translation, never
+       *  a turn — so the window frames the mid-lane's lamps and wrecks
+       *  instead of the fogged corridor the card happens to sit over. It
+       *  eases in at `in` (1/s) while Tonight is up and home at `out` once
+       *  play starts, quick enough that the thumb's mapping is settled
+       *  before a serve matters. The punch-in stays the one camera move IN
+       *  PLAY; a menu is not a rally. */
+      menu: { slide: 7, in: 1.2, out: 5 },
     },
     /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the ray
      *  from the thing to the eye (`render/lift.ts`).
@@ -2419,6 +2445,73 @@ export const CONFIG = {
     /** seconds over which a settled corpse sinks toward the floor's colour.
      *  The evidence of the fight stays; it stops competing with the living. */
     corpseFade: 10,
+    /** DISMEMBERMENT (`render/parts.ts`, `render/puppet.ts`). Presentation
+     *  only: the sim never learns limbs exist, a flying part never touches a
+     *  rebound, and everything here is keyed off (id, gen) so the same board
+     *  breaks the same way in every run of a seed. A hit that costs hp
+     *  knocks a forearm off the LIVING body (wear you can read at a glance —
+     *  a brute down both forearms is nearly done); a kill throws a part with
+     *  the blow, the head only ever on a kill, because lit eyes are the tell
+     *  a body is running. Parts are box chains from the body's own table
+     *  (`PARTS` in body.ts), drawn from the same two InstancedMeshes as the
+     *  horde — zero extra draw calls — and they land as litter that fades
+     *  the way corpses do. */
+    dismember: {
+      /** detached parts kept at once — a ring, the oldest reused */
+      pool: 24,
+      /** launch speed: base + the body's own knock × the ball's, u/s. The
+       *  sim's shove already speaks this language (a runner flies, a brute
+       *  barely moves), so a part rides the same numbers. */
+      launch: 2.0,
+      launchPerKnock: 0.9,
+      /** upward toss u/s, plus a per-part deterministic spread */
+      up: 3.2,
+      upVary: 1.6,
+      /** presentation gravity, u/s². Real 9.8 reads floaty at arcade pace. */
+      gravity: 20,
+      /** tumble rate, rad/s, ± its own spread */
+      spin: 11,
+      /** the first bounce keeps this much of the fall */
+      bounce: 0.3,
+      /** chance a kill takes the head rather than a forearm */
+      headChance: 0.4,
+      /** …and that a second forearm rides along */
+      extra: 0.35,
+      /** seconds the landing eases from tumble to lying flat */
+      settle: 0.16,
+      /** seconds a thrown head's eyes take to go out */
+      eyeFade: 1.1,
+    },
+    /** THE CLEAR CEREMONY (2026-09-17). What the 900 ms between a board
+     *  ending and its screen does, and what the endings do behind theirs —
+     *  presentation only, none of it can touch the sim. The count-up and
+     *  the verdict live on the screens (`ui/screens/run.ts`); these are the
+     *  street's own beats. */
+    ceremony: {
+      /** presentation time through the punch-in on a CLEARED board — the
+       *  sim is over, fx and puppets integrate render dt, so the last
+       *  kill's parts tumble through the dolly in slow time. A loss gets
+       *  no slow-mo: defeat is quiet. */
+      slow: 0.35,
+      /** seconds (of that slowed time) the ball takes to fly home to the
+       *  bearer's hand once the board is won — the weapon sheathed. Must
+       *  finish inside the 900 ms window: the chrome hides under the
+       *  screen, and a ball still mid-recall would pop out. */
+      recall: 0.2,
+      /** 1/s the breach line's red dies once the board is cleared — the
+       *  threat is over and the red goes out; a loss keeps its red */
+      redOut: 3.5,
+      /** the dawn ending winds the clock forward LIVE behind its screen —
+       *  the whole lighting rig as the fireworks: lamps dying, the key
+       *  climbing, the murk lifting. `to` is the morning it lands on — or
+       *  `rise` hours past wherever the clock already stands, whichever is
+       *  later, because the clock runs during a board and a long last
+       *  board can end past `to` (measured: the harness's seventh board
+       *  cleared at 08:30). `seconds` is real time. Proved by
+       *  `scripts/smoke.mjs` — anything about time passing is, never by a
+       *  still. */
+      dawn: { to: 8.5, rise: 2, seconds: 7 },
+    },
     /** THE PADDLE IS A SHIELD-BEARER (`render/paddle.ts`, `render/bearer.ts`):
      *  a survivor on the horde's own bone table, braced behind a riot shield
      *  whose front face is the sim's paddle box. THE PADDLE IS STILL THE HUD
@@ -2527,7 +2620,6 @@ export const CONFIG = {
     },
     colors: {
       breach: 0xff3b3b,
-      band: 0x223140,
       /** the ball's ceiling — the sill the horde steps over and the ball does not */
       sill: 0x4a5468,
       walker: 0x6fa05f,
@@ -2536,6 +2628,12 @@ export const CONFIG = {
       corpse: 0x3a3d45,
       /** what flies off the wall when the ball hits it */
       chip: 0x8e8c88,
+      /** what flies out of a BODY — a dark, desaturated crimson, well away
+       *  from `breach`'s alarm red: gore is decoration, never information,
+       *  and a bright red chip next to the commit tint would lie. It reads
+       *  against the night road because the burst carries the type colour
+       *  beside it; on its own it would vanish, which is the restraint. */
+      gore: 0x5e1816,
       /** what a body leaves on the road — multiplied in, so it darkens
        *  whatever it lies on rather than painting over it */
       blood: 0x5e1010,

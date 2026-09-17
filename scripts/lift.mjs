@@ -77,7 +77,9 @@ try {
         if (__zb.sim.phase !== 'playing' && __zb.sim.phase !== 'ready') return null;
         const mesh = __zb.scene.getObjectByName('bodies');
         const LIVE = __zb.sim.zombies.length;
-        const N = mesh.count / (LIVE + __zb.sim.corpses.length);
+        // from the app, not by dividing the count — the detached-parts pool
+        // lives in the same mesh past the bodies' blocks (shots.mjs's note)
+        const N = __zb.bones;
         const a = mesh.instanceMatrix.array;
         const e = __zb.camera.position;
         const live = [], corpses = [];

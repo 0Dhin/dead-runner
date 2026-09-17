@@ -11,18 +11,23 @@
 // and cool against each other, so the road is never one flat grey with
 // noise on it. It is the painter's trick, and it is most of what "painterly"
 // means on a surface with no detail to speak of — and since 2026-09-14 it is
-// the ONLY mottle on the road. There was a second — drifting cloud cover,
-// tiled at 34 units over a 9-wide street — and at that size it never passed,
-// it just sat there reading as dirt. Two mottles at two scales on one
-// surface is one too many.
+// the ONLY blob mottle on the road. There was a second — drifting cloud
+// cover, tiled at 34 units over a 9-wide street — and at that size it never
+// passed, it just sat there reading as dirt. Two blob mottles at two scales
+// on one surface is one too many. The `streak` term (2026-09-17) is not a
+// third: it is DIRECTIONAL — wear polish and tar drag down the lane — and
+// direction is exactly what the blobs could not say.
 
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
 import type { GrainDef } from '../../config.ts';
 import { lerp, smoothstep } from '../../math.ts';
 
 export const GRAIN_MEAN = 0.8;
-/** tile size in texels; a power of two, for the mipmaps */
-const SIZE = 256;
+/** tile size in texels; a power of two, for the mipmaps. 512 since the road
+ *  pass (2026-09-17): at 256 the near field magnified past a texel per pixel
+ *  and the per-texel grit blurred to mush — which read as felt, not asphalt.
+ *  1 MB per texture, a couple of textures a scene; the phone can afford it. */
+const SIZE = 512;
 
 const hash = (x: number, y: number, seed: number): number => {
   let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ seed;
@@ -31,22 +36,26 @@ const hash = (x: number, y: number, seed: number): number => {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
 
-/** tileable value noise on a `cells`² lattice, in [−0.5, 0.5] */
-function value(u: number, v: number, cells: number, seed: number): number {
-  const fx = u * cells;
-  const fy = v * cells;
+/** tileable value noise on a `cu` × `cv` lattice, in [−0.5, 0.5] — the two
+ *  cell counts are what lets a grain be STRETCHED: many cells across and few
+ *  along is a streak down the lane */
+function value2(u: number, v: number, cu: number, cv: number, seed: number): number {
+  const fx = u * cu;
+  const fy = v * cv;
   const x0 = Math.floor(fx);
   const y0 = Math.floor(fy);
   const tx = smoothstep(fx - x0);
   const ty = smoothstep(fy - y0);
-  const x1 = (x0 + 1) % cells;
-  const y1 = (y0 + 1) % cells;
+  const x1 = (x0 + 1) % cu;
+  const y1 = (y0 + 1) % cv;
   const a = hash(x0, y0, seed);
   const b = hash(x1, y0, seed);
   const c = hash(x0, y1, seed);
   const d = hash(x1, y1, seed);
   return lerp(lerp(a, b, tx), lerp(c, d, tx), ty) - 0.5;
 }
+
+const value = (u: number, v: number, cells: number, seed: number): number => value2(u, v, cells, cells, seed);
 
 export function grainTexture(o: GrainDef, seed: number, anisotropy: number): DataTexture {
   const size = SIZE;
@@ -57,6 +66,9 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
       const u = px / size;
       const v = py / size;
       let m = 1 + o.coarse * value(u, v, 5, seed) + o.coarse * 0.5 * value(u, v, 17, seed + 7) + o.fine * (hash(px, py, seed + 13) - 0.5) * 2;
+      // the streak: grain stretched ALONG the lane (v), the polish and tar
+      // drag a driven road carries — the directional term the mottle lacked
+      if (o.streak) m += o.streak * (value2(u, v, 27, 3, seed + 41) + 0.6 * value2(u, v, 53, 5, seed + 47));
       const fleck = hash(px, py, seed + 29);
       if (fleck < o.specks) m *= 1.35;
       else if (fleck < o.specks * 2) m *= 0.7;

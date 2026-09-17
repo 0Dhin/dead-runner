@@ -93,6 +93,12 @@ async function main() {
     await page.click('.k-tabs__item:nth-child(1)'); // back to Tonight
     await page.waitForTimeout(200);
 
+    // ── the menu dolly (`render.camera.menu`): under Tonight's hero window
+    // the camera slides down-lane so the card frames the mid-lane, and it
+    // eases home for play — a real-time camera move, so it is proved here
+    await page.waitForTimeout(1200);
+    const zTonight = await page.evaluate(() => __zb.camera.position.z);
+
     await tap('[data-act="primary"]'); // the hero card: Into the night
     await page.waitForTimeout(250);
     s = await state();
@@ -114,6 +120,11 @@ async function main() {
     s = await state();
     const ticksPerSec = s.tick - t0;
     check(ticksPerSec > 100 && ticksPerSec < 140, 'sim steps ~120 ticks per real second', `${ticksPerSec}`);
+
+    // …and by now the menu dolly has eased home: the board is framed for
+    // play, a couple of units nearer than Tonight's window held it
+    const zBoard = await page.evaluate(() => __zb.camera.position.z);
+    check(zTonight - zBoard > 2, 'the menu dolly frames the street for Tonight and eases home for play', `z ${zTonight.toFixed(2)} → ${zBoard.toFixed(2)}`);
 
     // ── THE MARGIN DIMS WHILE A BALL IS IN FLIGHT, and only then ──
     // A fade is time passing, so only a real-time harness can see it: the
@@ -205,6 +216,17 @@ async function main() {
     }
     check(s.screen === 'cleared', 'the autopilot clears the night’s first board and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
     check(s.corpses === s.kills && s.kills > 0, 'every kill is still on the floor at the result screen', `corpses=${s.corpses} kills=${s.kills}`);
+    // ── the ceremony lands (2026-09-17): the rolled score reaches the sim's
+    // own total, the stars light, the verdict answers. Wall-clock animation,
+    // so it is this harness's to prove, not a still's.
+    await page.waitForTimeout(2900);
+    const tally = await page.evaluate(() => ({
+      score: document.querySelector('.run__score--tally')?.textContent ?? '',
+      verdict: document.querySelector('.run__verdict')?.textContent ?? '',
+      lit: document.querySelectorAll('.run__star.is-lit').length,
+    }));
+    check(Number(tally.score.replace(/\D/g, '')) === s.score, 'the cleared ceremony rolls the score to the sim’s total', `card="${tally.score}" sim=${s.score}`);
+    check(tally.lit > 0 && tally.verdict.length > 0, 'the stars light and the verdict lands', `lit=${tally.lit} verdict="${tally.verdict}"`);
     // ── the stretch of the night that is not a board (plan §8 P5) ──
     // a cleared board leads to what the node owed, then to the map, and the
     // map is the only place a road is chosen
@@ -275,6 +297,14 @@ async function main() {
       `screen=${s.screen} survived=${s.survived}/${s.nodes} perks=${(s.perks ?? []).join(',') || 'none'} scrap=${s.scrap}`,
     );
     await page.evaluate(() => __zb.hold(false));
+
+    // ── the day breaks behind the dawn screen (`render.ceremony.dawn`):
+    // the clock sweeps to morning in real time — exactly the kind of claim
+    // a still can never prove, which is why it is asserted here
+    const dawnHour = s.hour;
+    await page.waitForTimeout(2500);
+    s = await state();
+    check(s.hour - dawnHour > 0.5, 'the day breaks behind the dawn screen', `hour ${dawnHour.toFixed(2)} → ${s.hour.toFixed(2)}`);
 
     // the frame rate is measured while a board is still live — after the
     // reloads below there is only a title screen, which draws nothing

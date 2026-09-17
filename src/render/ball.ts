@@ -351,6 +351,14 @@ export function createBallRig(stage: Stage): BallRig {
       if (b.attached) {
         lift[b.id] *= 1 - approach(20, dt);
         rest[b.id] += (inHand - rest[b.id]) * approach(25, dt);
+      } else if (sim.phase === 'cleared') {
+        // THE RECALL (`render.ceremony.recall`): the board is won and the
+        // ball flies home to the bearer's hand — the same blend the serve
+        // spends, run the other way, with the trail following it in. The
+        // sim froze the ball where the last body fell; only the DRAWN ball
+        // travels.
+        lift[b.id] *= 1 - approach(10, dt);
+        rest[b.id] = Math.min(1, rest[b.id] + dt / CONFIG.render.ceremony.recall);
       } else {
         lift[b.id] = Math.min(1, lift[b.id] + dt / FX.liftIn);
         rest[b.id] = Math.max(0, rest[b.id] - dt / FX.serveBlend);
@@ -360,7 +368,10 @@ export function createBallRig(stage: Stage): BallRig {
       // Along the direction of travel: longer the faster it goes, shorter the
       // moment it lands a hit. Volume is preserved, so it thins as it
       // stretches. The hit shape never changes — this is presentation.
-      const k = Math.min(1, speed / FX.stretchAt);
+      // Gated by the hand blend: a ball IN the hand is round whatever the
+      // sim's frozen speed says (the recall), and one leaving it takes its
+      // stretch up as it goes rather than departing pre-stretched.
+      const k = Math.min(1, speed / FX.stretchAt) * (1 - inHandNow);
       const long = Math.max(0.35, 1 + (FX.stretch - 1) * k - FX.squash * squash[b.id]);
       const cross = 1 / Math.sqrt(long);
       if (!b.attached && speed > 1e-4) {

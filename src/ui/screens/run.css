@@ -89,3 +89,48 @@
 .run__result--lost .run__title { color: var(--danger); }
 
 .run__stars--big { font-size: 17px; letter-spacing: 0.04em; margin-top: 2px; }
+
+/* ── THE CEREMONY (2026-09-17) ─────────────────────────────────────────────
+ * The tally is played, not printed: `run.ts`'s `ceremony` reveals `.run__cue`
+ * elements at their cues, rolls the score, and lights the stars one by one.
+ * All of it is transitions on transform and opacity — nothing lays out
+ * twice — and reduced motion lands the finished card outright. */
+
+.run__cue { opacity: 0; transform: translateY(8px); }
+.run__cue.is-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.32s ease-out, transform 0.32s ease-out;
+}
+/* the title lands like a stamp: from above and slightly large */
+.run__cue--stamp { transform: translateY(-6px) scale(1.12); }
+
+.run__score--tally { font-variant-numeric: tabular-nums; }
+
+.run__bonus {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 240px;
+}
+.run__bonus-why { color: var(--label-secondary); }
+.run__bonus-pts { color: var(--gold); font-variant-numeric: tabular-nums; }
+
+.run__stars--tally { display: flex; gap: 10px; justify-content: center; }
+.run__star { color: var(--label-quaternary); }
+.run__star--off { opacity: 0.55; }
+.run__star.is-lit { color: var(--gold); animation: run-star 0.42s ease-out; }
+@keyframes run-star {
+  0% { transform: scale(2.1); opacity: 0; }
+  55% { transform: scale(0.92); opacity: 1; }
+  100% { transform: scale(1); }
+}
+/* three of three: the row itself glows for a beat */
+.run__stars--perfect { text-shadow: 0 0 14px color-mix(in srgb, var(--gold) 55%, transparent); }
+
+.run__verdict { margin: 0; color: var(--label-primary); letter-spacing: 0.02em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .run__cue, .run__cue.is-in { transition: none; transform: none; }
+  .run__star.is-lit { animation: none; }
+}

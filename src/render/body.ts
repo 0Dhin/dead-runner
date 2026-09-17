@@ -182,3 +182,54 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1): Skeleton {
   });
   return sk;
 }
+
+// ── THE DETACHABLE PARTS ──────────────────────────────────────────────────
+//
+// Dismemberment's table: which chains of the body can come off. A part is a
+// SUBTREE — the FK root plus everything under it, derived from PARENT rather
+// than listed, so a bone added under a hand later leaves with the hand
+// instead of hanging in the air where the wrist was. Three parts is the
+// table on purpose: the forearms are what the living give up (wear you can
+// read), the head is a kill's alone — a living body keeps its lit eyes,
+// because the eyes are the tell that something behind them is running.
+//
+// Render domain, presentation only: the sim never learns this table exists.
+
+export interface PartDef {
+  key: 'forearmL' | 'forearmR' | 'head';
+  /** FK root of the chain; a detached part flies in this bone's frame */
+  root: number;
+  /** the root and every descendant, in FK order */
+  bones: number[];
+  /** bit b set = bone b leaves with this part (eyes included) */
+  mask: number;
+  /** may come off a body that is still walking */
+  live: boolean;
+}
+
+/** every bone at or under `root`, in FK order — PARENT is topological */
+const subtree = (root: number): number[] => {
+  const inPart = new Uint8Array(BONE_COUNT);
+  inPart[root] = 1;
+  const bones: number[] = [root];
+  for (let i = root + 1; i < BONE_COUNT; i++) {
+    if (PARENT[i] >= 0 && inPart[PARENT[i]]) { inPart[i] = 1; bones.push(i); }
+  }
+  return bones;
+};
+
+const part = (key: PartDef['key'], rootName: string, live: boolean): PartDef => {
+  const root = B[rootName];
+  const bones = subtree(root);
+  return { key, root, bones, mask: bones.reduce((m, b) => m | (1 << b), 0), live };
+};
+
+export const PARTS: PartDef[] = [
+  part('forearmL', 'foreArmL', true),
+  part('forearmR', 'foreArmR', true),
+  part('head', 'head', false),
+];
+
+/** the widest part, in bones — the part pool reserves this many instance
+ *  slots per part, so the table can be read for the mesh's capacity */
+export const PART_BONES_MAX = Math.max(...PARTS.map((p) => p.bones.length));

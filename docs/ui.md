@@ -142,7 +142,7 @@ All eight are **built** (P5, 2026-09-15; W4 for the ball on 2026-09-16).
 | W8 | The find | **built**: the halo (two soft rings at 6 % and 14 %, no effects), the pay-out, and the drop to carry — each drop drawn AS ITSELF (`dropArt`: the cluster, the lance, the canister, the same silhouettes the street shows). The permanent ITEM half waits on P6's profile to remember one and P9's rows to be one |
 | W9 | Paused | **built.** The board stays visible through the material. Resume (Filled) · Leave the night (Gray), with a footnote saying what leaving costs. **Reached by tapping the top edge — there is no pause button**, and the button is gone from the HUD. The design's Abandon keeps a run to come back to and there is no resumable run yet, so it is not there; the three switches wait on something to switch |
 | W10 | Overrun | **built.** The loss, on the live street it happened on. Red exactly twice. What you KEEP comes before what you lost. The foot is pinned: *Walk it again* (the attempt is spent, so it is practice) over a plain *Home*, and both lead through Tonight |
-| W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory, and the same pinned foot as W10 |
+| W11 | Dawn | **built.** The win, on the live morning. Score and stars on the image, then two lists that are memory, and the same pinned foot as W10. **The day breaks behind it (2026-09-17):** the clock sweeps to full morning in real time under the scrim (`render.ceremony.dawn`) — lamps dying, shadows softening — and the card lands as a ceremony: eyebrow, *Dawn*, the score counted up from zero, the stars, *Your best night.* when it is, then the two lists |
 
 ### Between nights — these four carry the tab bar
 

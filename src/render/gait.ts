@@ -107,6 +107,31 @@ export const gaitSigOf = (id: number): GaitSig => ({
   sprawl: fr(id * 0.9092974268),
 });
 
+/** How a body comes APART, the way `sprawl` is how it comes to rest: pure
+ *  rolls off (id, gen), so a seed's board breaks the same way every run and
+ *  the shots harness photographs the same picture twice. `gen` is the corpse
+ *  slot's generation — the same walker slot killed twice in a night does not
+ *  lose the same part the same way. The thresholds the rolls are compared to
+ *  are `CONFIG.render.dismember`'s; nothing here reads config. */
+export interface BreakSig {
+  /** which forearm the living gives up first */
+  leftFirst: boolean;
+  /** roll vs `dismember.headChance` — a kill takes the head under it */
+  head: number;
+  /** roll vs `dismember.extra` — a second forearm rides along under it */
+  extra: number;
+  /** 0..1 spreads on the throw, so a volley is not parts in lockstep */
+  toss: number;
+  spin: number;
+}
+export const breakSigOf = (id: number, gen: number): BreakSig => ({
+  leftFirst: fr(id * 0.754877666246693 + 0.29) < 0.5,
+  head: fr(id * 0.618033988749895 + gen * 0.381966011250105 + 0.11),
+  extra: fr(id * 0.909297426825682 + gen * 0.236067977499790 + 0.53),
+  toss: fr(id * 0.569840290998053 + gen * 0.618033988749895 + 0.37),
+  spin: fr(id * 0.318309886183791 + gen * 0.754877666246693 + 0.71),
+});
+
 export interface GaitIn {
   phase: number;
   /** thigh swing amplitude (rad) */

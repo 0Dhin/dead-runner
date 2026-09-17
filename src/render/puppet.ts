@@ -20,15 +20,16 @@ import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { BONE_COUNT, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
+import { BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
-  POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, coilPose, corpsePose, flattenCorpse, flinchEnv,
-  flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
+  POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, coilPose, corpsePose, flattenCorpse,
+  flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
   type GaitSig, type Pose,
 } from './gait.ts';
+import { Parts } from './parts.ts';
 
 // A live body's instance block IS its sim slot, and a corpse's is its corpse
 // slot, so both of these have to be the sim's own pool sizes — not numbers
@@ -36,8 +37,15 @@ import {
 const LIVE = CONFIG.pools.zombies;
 const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
+const DISMEMBER = CONFIG.render.dismember;
 const FALL_SECONDS = 0.5;
 const SETTLE_SECONDS = FALL_SECONDS + 0.6;
+/** seconds a fresh corpse burns white — the stagger's flash, spent once on
+ *  death, because a body that folds without a pop reads as fainting */
+const KILL_FLASH = 0.22;
+/** the corpse's drawn slide at a knock of 1; the row's knock scales it, so
+ *  a heavy ball BOWLS a body over and a light one drops it where it stood */
+const SLIDE = 0.35;
 const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
 /** how far a head may turn to watch the paddle (rad) */
 const LOOK_MAX = 0.85;
@@ -91,6 +99,18 @@ interface Downed {
   /** sunk all the way to the floor's colour; nothing more to write */
   faded: boolean;
   type: ZombieType;
+  /** parts (bits into `PARTS`) the kill throws, on the first drawn frame —
+   *  the throw needs this frame's composed bones, so it waits for them */
+  fly: number;
+  /** drawn seconds since this corpse appeared. The fall's clock is the
+   *  sim's tick, which STOPS the moment a board resolves — and the board's
+   *  LAST kill is exactly the corpse that then still has its whole fall to
+   *  play, so it froze standing through the cleared ceremony. The fall runs
+   *  on whichever clock is further along: tick time when the sim runs (and
+   *  when a harness fast-forwards, so stills stay settled), drawn time when
+   *  it has stopped — which is also what lets the final fall play in slow
+   *  time through the punch-in (`render.ceremony.slow`). */
+  wall: number;
 }
 
 export class Puppets {
@@ -102,6 +122,32 @@ export class Puppets {
   private readonly live: Live[] = [];
   private readonly downed: Downed[] = [];
   private readonly blockDark = new Uint8Array(LIVE + CORPSES);
+  /** DISMEMBERMENT (`CONFIG.render.dismember`, `render/parts.ts`). Per block,
+   *  which BONES are gone (a bit per bone, `PARTS[..].mask`); `write` hides
+   *  them in the one place, never per pose generator — the overlay law's
+   *  cousin. A live block's mask carries onto its corpse. */
+  private readonly lost = new Uint32Array(LIVE + CORPSES);
+  /** parts (bits into `PARTS`) a LIVING body throws this frame, and the sim
+   *  direction of the blow that took them — set in `consume`, spent after
+   *  the body's bones are composed */
+  private readonly flyLive = new Uint32Array(LIVE);
+  private readonly flyDir = new Float32Array(LIVE * 2);
+  /** killed by a blast this batch: the blast takes EVERYTHING still on the
+   *  body — it is the spectacle moment, and `blastDamage` means a blast
+   *  kill is never a partial anyway. The blast event precedes its kills in
+   *  the same batch (sim.ts emits in that order), which is the whole
+   *  mechanism; a ball kill in the same tick riding along is more shower
+   *  in a blast tick, not a bug worth state. */
+  private readonly blastKill = new Uint8Array(LIVE);
+  /** the wear as of the KILL, stashed per slot on the event and consumed at
+   *  the corpse's first drawn frame. The corpse must not read the live
+   *  block's mask then: the sim reuses zombie slots, and a new body
+   *  activating the slot in between clears it — the corpse then GREW ITS
+   *  ARM BACK beside the part it had already thrown (2026-09-17). `killFly`
+   *  is the same stash for a throw the hit queued but the death outran. */
+  private readonly killMask = new Uint32Array(LIVE);
+  private readonly killFly = new Uint32Array(LIVE);
+  private readonly parts: Parts;
 
   // scratch — the pose path allocates nothing
   private readonly world: Matrix4[] = [];
@@ -148,7 +194,11 @@ export class Puppets {
   private time = 0;
 
   constructor(private readonly stage: Stage) {
-    const cap = (LIVE + CORPSES) * N;
+    // the bodies' blocks, then the detached parts' — the parts pool rides in
+    // the SAME two meshes (the "two draw calls" invariant, kept on purpose),
+    // in slots after every body's, so block arithmetic never learns about it
+    const bodyCap = (LIVE + CORPSES) * N;
+    const cap = bodyCap + DISMEMBER.pool * PART_BONES_MAX;
     const geo = new BoxGeometry(1, 1, 1);
     this.lampAttr = lampAttribute(geo, cap);
     this.glowAttr = glowAttribute(geo, cap);
@@ -158,9 +208,11 @@ export class Puppets {
     this.boxes.castShadow = this.boxes.receiveShadow = true;
     // the shot harness measures corpses off this mesh's raw matrices and has
     // to find it among every other InstancedMesh in the scene by name — the
-    // set's prop mesh is the same geometry and material
+    // set's prop mesh is the same geometry and material. It learns the block
+    // layout from `__zb.bones`: the mesh's count stopped being a whole number
+    // of bodies when the part pool moved in.
     this.boxes.name = 'bodies';
-    this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES) * 2);
+    this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES + DISMEMBER.pool) * 2);
 
     this.skel = {} as never;
     this.boxLocal = {} as never;
@@ -190,16 +242,18 @@ export class Puppets {
       });
     }
     for (let j = 0; j < CORPSES; j++) {
-      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, type: 'walker' });
+      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, type: 'walker', fly: 0, wall: 0 });
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
+    this.parts = new Parts(this.boxes, this.eyes, bodyCap, (LIVE + CORPSES) * 2, this.lampAttr, this.glowAttr, this.zero.matrix);
     this.reset();
   }
 
   /** Stand the horde in a new place: the road is what a corpse sinks into. */
   show(scene: SceneDef): void {
     this.groundTint.set(scene.ground.road);
+    this.parts.show(scene.ground.road);
   }
 
   /**
@@ -251,8 +305,14 @@ export class Puppets {
 
   reset(): void {
     for (const l of this.live) l.active = false;
-    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; }
+    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; }
     this.blockDark.fill(0);
+    this.lost.fill(0);
+    this.flyLive.fill(0);
+    this.blastKill.fill(0);
+    this.killMask.fill(0);
+    this.killFly.fill(0);
+    this.parts.reset();
     for (let b = 0; b < LIVE + CORPSES; b++) this.darken(b);
   }
 
@@ -266,10 +326,24 @@ export class Puppets {
    * struck is thrown.
    */
   consume(sim: Sim): void {
+    let blastSeen = false;
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
+      if (e.kind === 'blast') { blastSeen = true; continue; }
       const hit = e.kind === 'hit' || e.kind === 'kill';
       if (!hit && e.kind !== 'near') continue;
+      // a kill after a blast in the same batch is the blast's (see the
+      // field's note) — marked before the drawn-body guard, because a blast
+      // dismembers what it kills whether or not a frame ever drew it alive.
+      // The wear and any unspent throw cross HERE, on the event (see
+      // `killMask`'s note): the live block's own mask may belong to a new
+      // body by the time the corpse is first drawn.
+      if (e.kind === 'kill') {
+        if (blastSeen) this.blastKill[e.id] = 1;
+        this.killMask[e.id] = this.lost[e.id];
+        this.killFly[e.id] = this.flyLive[e.id];
+        this.flyLive[e.id] = 0;
+      }
       const l = this.live[e.id];
       if (!l || !l.active) continue;
       if (!hit && l.flinch.t < l.flinch.span * 0.7) continue; // a real one is still playing
@@ -286,6 +360,30 @@ export class Puppets {
       l.flinch.t = 0;
       l.flinch.mag = hit ? 1 : 0.34;
       l.flinch.span = hit ? Math.max(0.2, sim.zombies[e.id].def.stagger + 0.1) : 0.34;
+
+      // WEAR: a hit that cost hp costs a forearm, and the part FLIES with the
+      // blow — persistent damage you can read at a glance (a brute down both
+      // forearms is nearly done), and it survives onto the corpse. The head
+      // is a kill's alone: lit eyes are the tell a body is still running.
+      // Derived, not counted — `def.hp − hp` says how many forearms should be
+      // gone, so a hit the renderer never saw self-heals on the next one.
+      if (e.kind === 'hit') {
+        const z = sim.zombies[e.id];
+        const want = Math.min(2, z.def.hp - z.hp);
+        const leftFirst = breakSigOf(e.id, z.hp).leftFirst;
+        let have = (this.lost[e.id] & PARTS[0].mask ? 1 : 0) + (this.lost[e.id] & PARTS[1].mask ? 1 : 0);
+        for (let n = 0; n < 2; n++) {
+          const p = leftFirst ? n : 1 - n;
+          if (have >= want || this.lost[e.id] & PARTS[p].mask) continue;
+          this.lost[e.id] |= PARTS[p].mask;
+          this.flyLive[e.id] |= 1 << p;
+          have++;
+        }
+        if (this.flyLive[e.id]) {
+          this.flyDir[e.id * 2] = e.nx;
+          this.flyDir[e.id * 2 + 1] = e.ny;
+        }
+      }
     }
   }
 
@@ -339,6 +437,11 @@ export class Puppets {
         posturePose(this.pA, POSTURES[z.type], l.sig, REACH_WALK);
         l.angles.set(this.pA);
         this.blockDark[z.id] = 0;
+        this.lost[z.id] = 0;
+        this.flyLive[z.id] = 0;
+        // killMask, killFly and blastKill are NOT cleared here: they are a
+        // dead body's stash for its corpse, and this activation may be the
+        // very slot reuse the stash exists to survive
         this.paint(z.id, z.type, 1, 0, 0);
       }
       // velocity from the DRAWN motion, smoothed — the gait rides distance
@@ -444,12 +547,19 @@ export class Puppets {
       this.vScale.setScalar(l.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
-      this.write(z.id, z.type);
+      this.write(z.id, z.type, 0, this.lost[z.id]);
       this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha));
 
       // tint: a hurt brute darkens, a committed body reddens, a stagger flashes
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
       this.paint(z.id, z.type, hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0);
+
+      // a hit knocked something off: it detaches at the bone's drawn
+      // transform, on the same frame the mask hides the bone — no pop
+      if (this.flyLive[z.id]) {
+        this.throwParts(z.id, this.flyLive[z.id], z.type, 0, this.flyDir[z.id * 2], this.flyDir[z.id * 2 + 1], def.knock, sim.ball.knock, z.id, z.hp);
+        this.flyLive[z.id] = 0;
+      }
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -468,6 +578,7 @@ export class Puppets {
         d.type = c.type;
         d.settled = false;
         d.faded = false;
+        d.wall = 0;
         d.sig = gaitSigOf(c.id * 7 + c.gen * 13 + j);
         const src = this.live[c.id];
         if (src && src.type === c.type) {
@@ -495,6 +606,40 @@ export class Puppets {
         // WHICH WAY IT LANDED DECIDES WHICH WAY LIMP IS. Same dot product the
         // flinch uses for "forward": positive means it went down on its face.
         flattenCorpse(d.target, c.dx * d.fx - c.dy * d.fz > 0 ? -1 : 1);
+        // THE KILL'S OWN PARTS. The wear the body carried crosses with its
+        // pose; then the kill throws one more — the head under its roll (and
+        // always, once there is no forearm left to give), a forearm
+        // otherwise, sometimes a second alongside. Rolled off (id, gen) like
+        // the sprawl, so a seed's board breaks the same way every run. The
+        // throw itself waits for this corpse's first composed frame (below):
+        // the part leaves from where the bone is drawn.
+        let mask = this.killMask[c.id];
+        this.killMask[c.id] = 0;
+        const sig = breakSigOf(c.id, c.gen);
+        const lostL = (mask & PARTS[0].mask) !== 0;
+        const lostR = (mask & PARTS[1].mask) !== 0;
+        let fly = 0;
+        const blast = this.blastKill[c.id] !== 0;
+        this.blastKill[c.id] = 0;
+        if (blast) {
+          // a blast takes everything the body still has
+          for (let p = 0; p < PARTS.length; p++) if (!(mask & PARTS[p].mask)) fly |= 1 << p;
+        } else {
+          if (sig.head < DISMEMBER.headChance || (lostL && lostR)) fly = 1 << 2;
+          else fly = 1 << (sig.leftFirst ? (lostL ? 1 : 0) : (lostR ? 0 : 1));
+          if (sig.extra < DISMEMBER.extra) {
+            if (!lostL && !(fly & 1)) fly |= 1;
+            else if (!lostR && !(fly & 2)) fly |= 2;
+          }
+        }
+        // a hit and the kill can land in one frame (blast + ball): the hit's
+        // forearm was masked in `consume` but its throw never spent — the
+        // live loop skips a dead body — so it flies from the corpse instead
+        fly |= this.killFly[c.id];
+        this.killFly[c.id] = 0;
+        for (let p = 0; p < PARTS.length; p++) if (fly & (1 << p)) mask |= PARTS[p].mask;
+        this.lost[block] = mask;
+        d.fly = fly;
         this.blockDark[block] = 0;
         this.paint(block, c.type, 0.85, 0, 0, true);
       }
@@ -509,7 +654,8 @@ export class Puppets {
         if (k >= 1) d.faded = true;
         continue;
       }
-      const age = (tick - c.tick) * sim.dt + alpha * sim.dt;
+      d.wall += dt;
+      const age = Math.max((tick - c.tick) * sim.dt + alpha * sim.dt, d.wall);
       const u = Math.min(1, age / FALL_SECONDS);
       const e = smoothstep(u);
       const kFall = approach(9, dt);
@@ -543,19 +689,36 @@ export class Puppets {
         this.q.setFromAxisAngle(this.axis.set(dx, 0, dz), d.roll * e);
         this.qFall.premultiply(this.q);
       }
-      // the slide, clamped so a body killed near the ceiling never ends up
+      // the slide rides the row's knock — the sim's own shove dial — so a
+      // heavy ball BOWLS the body over and a light one drops it where it
+      // stood; clamped so a body killed near the ceiling never ends up
       // lying outside the arena it died in
-      const cy = Math.min(c.y + dz * -0.35 * e, CONFIG.arena.h - 0.35);
-      this.v.set(wx(c.x) + dx * 0.35 * e, 0, wz(cy));
+      const slide = SLIDE * Math.min(2, sim.ball.knock);
+      const cy = Math.min(c.y + dz * -slide * e, CONFIG.arena.h - 0.35);
+      this.v.set(wx(c.x) + dx * slide * e, 0, wz(cy));
       this.mFall.compose(this.v, this.qFall, this.vScale.setScalar(1));
       this.v.set(0, ROOT_HEIGHT * s + 0.12 * s * e, 0);
       this.vScale.setScalar(d.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
       this.compose(sk, a, this.mRoot, 0, 0);
-      this.write(block, c.type, this.groundLift(c.type));
+      const lift = this.groundLift(c.type, this.lost[block]);
+      this.write(block, c.type, lift, this.lost[block]);
+      if (d.fly) {
+        this.throwParts(block, d.fly, c.type, lift, c.dx, c.dy, CONFIG.zombies[c.type].knock, sim.ball.knock, c.id, c.gen);
+        d.fly = 0;
+      }
+      // the impact pops white and burns off as the body goes down — the
+      // stagger's flash spent once on death; repainted every fall frame so
+      // the last one (flash 0) restores the corpse's colours exactly
+      this.paint(block, c.type, 0.85, 0, Math.max(0, 1 - age / KILL_FLASH) * 0.85, true);
       if (age > SETTLE_SECONDS) d.settled = true;
     }
+
+    // ── the detached ────────────────────────────────────────────────────
+    // after both loops, so a part thrown this frame integrates from the
+    // transform it was captured at; its writes ride the flags below
+    this.parts.update(dt, light);
 
     this.boxes.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
@@ -563,6 +726,30 @@ export class Puppets {
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
     this.lampAttr.light.needsUpdate = this.lampAttr.dir.needsUpdate = true;
     this.glowAttr.light.needsUpdate = this.glowAttr.dir.needsUpdate = true;
+  }
+
+  /** Throw every part in `fly` (bits into `PARTS`) off the block's CURRENT
+   *  composed bones, with the blow. The speed speaks the sim's own shove
+   *  language — the body's knock × the ball's — so a runner's forearm sails
+   *  and a brute's drops at its feet; `(id, key)` seeds each part's own
+   *  tumble so a pair never flies in lockstep. */
+  private throwParts(
+    block: number, fly: number, type: ZombieType, lift: number,
+    nx: number, ny: number, bodyKnock: number, ballKnock: number, id: number, key: number,
+  ): void {
+    const sk = this.skel[type];
+    const locals = this.boxLocal[type];
+    const speed = DISMEMBER.launch + bodyKnock * ballKnock * DISMEMBER.launchPerKnock;
+    for (let p = 0; p < PARTS.length; p++) {
+      if (!(fly & (1 << p))) continue;
+      const def = PARTS[p];
+      // sim direction to world: x is x, up the lane is −z
+      this.parts.spawn(
+        def, sk, locals, this.world, lift, block * N,
+        def.key === 'head' ? this.eyeColor[type] : null,
+        nx, -ny, speed, breakSigOf(id, key + 89 * (p + 1)),
+      );
+    }
   }
 
   /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
@@ -597,10 +784,12 @@ export class Puppets {
    * whole board: every settled corpse had geometry under the floor, a walker by
    * up to 0.59 and a brute by 0.82 — about 40 % of its height.
    */
-  private groundLift(type: ZombieType): number {
+  private groundLift(type: ZombieType, lost = 0): number {
     const locals = this.boxLocal[type];
     let min = Infinity;
     for (let i = 0; i < N; i++) {
+      // a bone that has come off cannot prop the body — or drag it down
+      if (lost & (1 << i)) continue;
       this.mDraw.multiplyMatrices(this.world[i], locals[i]);
       const e = this.mDraw.elements;
       // the geometry is a unit cube, so the box's half-extent along world Y is
@@ -614,12 +803,21 @@ export class Puppets {
 
   /** Write a block's boxes and eyes from the composed world matrices, raised by
    *  `lift` so the body rests ON the floor rather than through it. The lift is
-   *  rigid: the sprawl keeps the shape it was authored with. */
-  private write(block: number, type: ZombieType, lift = 0): void {
+   *  rigid: the sprawl keeps the shape it was authored with. `lost` is the
+   *  block's dismemberment mask (a bit per bone): a bone that has come off is
+   *  written zero-scale HERE, in the one place, never per pose generator —
+   *  the pose path keeps posing the stump it cannot see. */
+  private write(block: number, type: ZombieType, lift = 0, lost = 0): void {
     const locals = this.boxLocal[type];
     const sk = this.skel[type];
     let eye = 0;
     for (let i = 0; i < N; i++) {
+      const gone = (lost & (1 << i)) !== 0;
+      if (gone) {
+        if (sk.slot[i] === -2) this.eyes.setMatrixAt(block * 2 + eye++, this.zero.matrix);
+        this.boxes.setMatrixAt(block * N + i, this.zero.matrix);
+        continue;
+      }
       this.mDraw.multiplyMatrices(this.world[i], locals[i]);
       if (lift !== 0) this.mDraw.elements[13] += lift;
       if (sk.slot[i] === -2) {

@@ -53,6 +53,87 @@ function centred(...kids: (Node | null)[]): HTMLElement {
   return el('div', 'run', el('div', 'run__card', ...kids));
 }
 
+// ── THE CEREMONY ──────────────────────────────────────────────────────────
+// The tally is PLAYED, not printed (2026-09-17): elements land at their
+// cues, the score ROLLS through its bonus steps, the stars light one by
+// one, and the verdict answers. A tap anywhere lands everything at once —
+// a ceremony is a reward, never a wait — and reduced motion gets the
+// finished card outright. All wall-clock and DOM: the sim, the run and the
+// shell never learn any of this is happening.
+
+interface Ceremony {
+  /** reveal `elm` at `at` ms — it gets the hidden class now, `is-in` then */
+  reveal<T extends HTMLElement | null>(elm: T, at: number, cls?: string): T;
+  /** run anything else at a cue (a star lighting, a class landing) */
+  act(at: number, fn: () => void): void;
+  /** roll `elm`'s text from `from`; each step ADDS to the target at its cue */
+  tally(elm: HTMLElement, from: number): (add: number, at: number) => void;
+  /** hand this to the Screen: stops the clock and the listeners */
+  release(): void;
+}
+
+function ceremony(root: HTMLElement): Ceremony {
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const acts: { at: number; fn: () => void; done: boolean }[] = [];
+  let raf = 0;
+  let skipped = reduce;
+  let shown = 0;
+  let target = 0;
+  let scoreEl: HTMLElement | null = null;
+  let last = performance.now();
+  const t0 = last;
+
+  const frame = (): void => {
+    raf = 0;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const t = skipped ? Infinity : now - t0;
+    let waiting = false;
+    for (const a of acts) {
+      if (a.done) continue;
+      if (a.at <= t) { a.done = true; a.fn(); } else waiting = true;
+    }
+    if (scoreEl) {
+      // toward the target on two gears — an exponential that snaps the last
+      // few points, floored so a big bonus still ARRIVES rather than crawls
+      if (skipped) shown = target;
+      else if (shown < target) shown = Math.min(target, shown + Math.max((target - shown) * 8 * dt, 900 * dt));
+      scoreEl.textContent = num(Math.round(shown));
+      if (shown < target) waiting = true;
+    }
+    if (waiting) raf = requestAnimationFrame(frame);
+  };
+
+  const skip = (): void => {
+    if (skipped) return;
+    skipped = true;
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+  root.addEventListener('pointerdown', skip, { capture: true, passive: true });
+  raf = requestAnimationFrame(frame);
+
+  return {
+    reveal(elm, at, cls = 'run__cue') {
+      if (!elm) return elm;
+      elm.classList.add(...cls.split(' '));
+      acts.push({ at, fn: () => elm.classList.add('is-in'), done: false });
+      return elm;
+    },
+    act(at, fn) { acts.push({ at, fn, done: false }); },
+    tally(elm, from) {
+      scoreEl = elm;
+      shown = target = from;
+      elm.textContent = num(from);
+      return (add, at) => { acts.push({ at, fn: () => { target += add; }, done: false }); };
+    },
+    release() {
+      if (raf) cancelAnimationFrame(raf);
+      root.removeEventListener('pointerdown', skip, { capture: true });
+    },
+  };
+}
+
 function stars(n: number): HTMLElement {
   return el('div', 'run__stars',
     el('span', { class: 'run__stars-on', text: '★'.repeat(n) }),
@@ -137,57 +218,108 @@ function overrun(v: View, best: number, a: RunActions): Screen {
 function dawn(v: View, best: number, a: RunActions): Screen {
   const { run } = v;
   const earned = run.stars.reduce((s, n) => s + n, 0);
+  // THE DAY BREAKS BEHIND THIS SCREEN (`render.ceremony.dawn`, kicked in
+  // main.ts): the sky sweeps to morning under the scrim while the tally
+  // lands — the night's score counted up over the street it survived.
+  const body = el('div', 'run run--result');
+  const c = ceremony(body);
+  const scoreEl = el('div', { class: 'run__score t-title-1' });
+  c.tally(scoreEl, 0)(run.score, 500);
+  // banked before this screen builds (main.ts), so a run that set the best
+  // IS the best here; a practice run banks nothing and must not claim it
+  const bestLine = !run.practice && run.score > 0 && run.score >= best
+    ? el('div', { class: 'run__verdict t-subhead', text: 'Your best night.' })
+    : null;
+
+  body.append(
+    el('div', 'run__scroll',
+      el('div', 'run__result',
+        // the score and the stars sit ON the morning, above everything else
+        c.reveal(el('div', { class: 'run__eyebrow t-section', text: 'You made it to' }), 0),
+        c.reveal(el('h1', { class: 'run__title t-large-title', text: 'Dawn' }), 300, 'run__cue run__cue--stamp'),
+        c.reveal(scoreEl, 600),
+        c.reveal(el('div', { class: 'run__stars run__stars--big' },
+          el('span', { class: 'run__stars-on', text: `★ ${earned}` }),
+          el('span', { class: 'run__stars-off', text: ` / ${run.length * 3}` }),
+        ), 1150),
+        bestLine ? c.reveal(bestLine, 1450) : null,
+
+        // the two lists that are MEMORY: where you went, and what it gave
+        c.reveal(sectionHeader({ title: 'The road you walked' }), 1600),
+        c.reveal(route(run), 1600),
+        c.reveal(sectionHeader({ title: 'What outlives it' }), 1850),
+        c.reveal(ledger([
+          ['Scrap banked', num(run.scrap)],
+          ['Put down', num(run.totals.kills)],
+          ['Time on the boards', `${Math.round(run.totals.ticks / CONFIG.sim.hz / 60)} min`],
+          ['Best night', num(best)],
+        ]), 1850),
+      ),
+    ),
+    endingFoot(v, a),
+  );
+
   return {
     id: 'dawn',
     // the morning is the brightest picture the game has, and v3's scrims run
     // darker than Apple's for exactly this reason: the text sits on the road
     chrome: { scrim: 0.66 },
-    body: el('div', 'run run--result',
-      el('div', 'run__scroll',
-        el('div', 'run__result',
-          // the score and the stars sit ON the morning, above everything else
-          el('div', { class: 'run__eyebrow t-section', text: 'You made it to' }),
-          el('h1', { class: 'run__title t-large-title', text: 'Dawn' }),
-          el('div', { class: 'run__score t-title-1', text: num(run.score) }),
-          el('div', { class: 'run__stars run__stars--big' },
-            el('span', { class: 'run__stars-on', text: `★ ${earned}` }),
-            el('span', { class: 'run__stars-off', text: ` / ${run.length * 3}` }),
-          ),
-
-          // the two lists that are MEMORY: where you went, and what it gave
-          sectionHeader({ title: 'The road you walked' }),
-          route(run),
-          sectionHeader({ title: 'What outlives it' }),
-          ledger([
-            ['Scrap banked', num(run.scrap)],
-            ['Put down', num(run.totals.kills)],
-            ['Time on the boards', `${Math.round(run.totals.ticks / CONFIG.sim.hz / 60)} min`],
-            ['Best night', num(best)],
-          ]),
-        ),
-      ),
-      endingFoot(v, a),
-    ),
+    body,
+    release: () => c.release(),
   };
 }
 
 // ── the board cleared, between the board and the map ──────────────────────
 
+/** one landed bonus: the reason on the left, what it paid on the right */
+function bonusLine(why: string, pts: number): HTMLElement {
+  return el('div', 'run__bonus',
+    el('span', { class: 'run__bonus-why t-subhead', text: why }),
+    el('span', { class: 'run__bonus-pts t-subhead', text: `+${num(pts)}` }),
+  );
+}
+
+/**
+ * W-CLEARED, replayed as a ceremony (2026-09-17). The rally score is on the
+ * card at once; the bonuses land and the number ROLLS to take them; the
+ * stars light one by one, the third hardest; the verdict answers the stars
+ * (`CONFIG.score.verdicts`). The button is tappable from the first frame —
+ * revealed last, never gated — and a tap anywhere lands the whole card.
+ */
 function cleared(v: View, a: RunActions): Screen {
   const { sim, run } = v;
-  return {
-    id: 'cleared',
-    chrome: { scrim: 0.55 },
-    body: centred(
-      el('h1', { class: 'run__title t-large-title', text: `${sim.encounter.name} cleared` }),
-      stars(sim.stars),
-      el('p', { class: 'run__line t-subhead', text: `${num(sim.score)} pts · ${sim.stats.kills} put down` }),
-      button({
-        text: run.practice ? 'Done' : run.owed ? 'Take stock' : 'The road on',
-        style: 'filled', role: 'primary', onTap: () => a.onNext(),
-      }),
-    ),
-  };
+  const S = CONFIG.score;
+  const livesBonus = sim.lives * S.lifeBonus;
+  const subtotal = sim.score - S.clearBonus - livesBonus;
+  const verdict = S.verdicts[Math.max(0, Math.min(S.verdicts.length, sim.stars) - 1)];
+
+  const body = centred();
+  const card = body.firstChild as HTMLElement;
+  const c = ceremony(body);
+  const starEls = [0, 1, 2].map((i) => el('span', { class: `run__star${i < sim.stars ? '' : ' run__star--off'}`, text: '★' }));
+  const starWrap = el('div', 'run__stars run__stars--tally', ...starEls);
+  const scoreEl = el('div', { class: 'run__score run__score--tally t-title-1' });
+  const add = c.tally(scoreEl, subtotal);
+  add(S.clearBonus, 800);
+  add(livesBonus, 1120);
+  for (let i = 0; i < sim.stars; i++) c.act(1500 + i * 260, () => starEls[i].classList.add('is-lit'));
+  if (sim.stars === 3) c.act(1500 + 2 * 260, () => starWrap.classList.add('run__stars--perfect'));
+
+  card.append(
+    c.reveal(el('h1', { class: 'run__title t-large-title', text: `${sim.encounter.name} cleared` }), 0, 'run__cue run__cue--stamp'),
+    c.reveal(scoreEl, 260),
+    c.reveal(el('p', { class: 'run__line t-subhead', text: `${sim.stats.kills} put down` }), 380),
+    c.reveal(bonusLine('Board cleared', S.clearBonus), 800),
+    c.reveal(bonusLine(sim.lives > 1 ? `Lives in hand × ${sim.lives}` : 'A life in hand', livesBonus), 1120),
+    c.reveal(starWrap, 1400),
+    c.reveal(el('div', { class: 'run__verdict t-subhead', text: verdict }), 2180),
+    c.reveal(button({
+      text: run.practice ? 'Done' : run.owed ? 'Take stock' : 'The road on',
+      style: 'filled', role: 'primary', onTap: () => a.onNext(),
+    }), 2420),
+  );
+
+  return { id: 'cleared', chrome: { scrim: 0.55 }, body, release: () => c.release() };
 }
 
 // ── W9 · Paused ───────────────────────────────────────────────────────────

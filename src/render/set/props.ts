@@ -94,6 +94,12 @@ export interface PropDef {
   /** chance, when scattered, of lying on its side — knocked over in the
    *  rush: a bin, a cone, a sawhorse */
   topple?: number;
+  /** WORN (2026-09-17): a marking that has been driven over for years.
+   *  Each placement rolls its own — `skip` gone entirely, length scaled
+   *  within `len`, paint dimmed within `fade` — off the dresser's stream,
+   *  so a board's wear is its seed's. Factory-fresh paint on a ruined
+   *  street was the tell. */
+  wear?: { skip: number; len: [number, number]; fade: [number, number] };
 }
 
 const box = (size: V3, at: V3, color: PropColor, yaw?: number): PropBox => (yaw === undefined ? { size, at, color } : { size, at, color, yaw });
@@ -249,7 +255,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   // ── on the road ────────────────────────────────────────────────────────
   // Everything flat stays under 0.007 — the ball's shadow disc sits there,
   // the hit rings at 0.012, and a marking above them would eat the shadow.
-  dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)] },
+  dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)], wear: { skip: 0.15, len: [0.5, 1], fade: [0.45, 1] } },
   // ── the lamps ─────────────────────────────────────────────────────────
   // Stands on the kerb behind the barricade. The arm reaches over it to the
   // lane's edge and stops there (the dress test holds it to that: the ball

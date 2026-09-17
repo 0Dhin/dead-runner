@@ -186,7 +186,7 @@ describe('the set', () => {
       // the shadows are the first `stand.n` decals and the stains the rest;
       // a board with props must have more than the stains alone
       expect(d.stand.n).toBeGreaterThan(20);
-      expect(d.dn).toBe(d.stand.n + scene.stains.count + (scene.stains.tracks > 0 ? 4 : 0));
+      expect(d.dn).toBe(d.stand.n + scene.stains.count + (scene.stains.tracks > 0 ? 4 : 0) + (scene.stains.gutter > 0 ? 2 : 0));
       const flat = new Set(Object.entries(PROPS).filter(([, v]) => v.flat).map(([k]) => k));
       expect(flat.size).toBeGreaterThan(0); // there ARE markings, and they got none
     });

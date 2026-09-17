@@ -97,15 +97,24 @@ export function createFx(stage: Stage): Fx {
       const e = sim.events[i];
       switch (e.kind) {
         case 'hit': {
+          // the type's chips carry the read; a few gore chips say WOUNDED —
+          // this is the hit that just cost the body a forearm (puppet.ts)
           const t = sim.zombies[e.id].type;
           burst(e.x, e.y, 0.5, 5, e.nx, e.ny, 1.4, 4, R.colors[t]);
+          burst(e.x, e.y, 0.55, 4, e.nx, e.ny, 1.1, 3.2, R.colors.gore, 0.7);
           ring(e.x, e.y, 0.25, 0.8, 0xffffff, 0.25, 0.6);
           break;
         }
         case 'kill': {
+          // two bursts on purpose: the type colour is the spray that says
+          // WHICH body burst, the gore is the low, heavy fan that says it
+          // BURST — one burst in a mixed colour said neither
           const t = sim.zombies[e.id].type;
           burst(e.x, e.y, 0.6, 14, e.nx, e.ny, 2.4, 5, R.colors[t], 1.4);
+          burst(e.x, e.y, 0.45, 10, e.nx, e.ny, 1.8, 3.6, R.colors.gore, 1.1);
           ring(e.x, e.y, 0.3, 1.5, R.colors[t], 0.4);
+          // the biggest body landing is felt, not just seen
+          if (t === 'brute') stage.shake(0.14);
           break;
         }
         case 'blast':

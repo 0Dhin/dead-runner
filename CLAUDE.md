@@ -231,6 +231,28 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   table; `render/puppet.ts` draws every zombie and corpse from one
   InstancedMesh (+ one for eyes). A new body feature is a pose generator in
   `render/gait.ts`, not a new mesh.
+- **DISMEMBERMENT IS MASKS AND A POOL, AND THE SIM NEVER LEARNS LIMBS EXIST**
+  (`CONFIG.render.dismember`, `PARTS` in `body.ts`, `render/parts.ts`,
+  2026-09-17). A hit that costs hp costs a forearm and the LIVING body wears
+  it (derived from `def.hp − hp`, never counted, so a missed event
+  self-heals; the mask carries onto the corpse); a kill throws a part with
+  the blow — the head only ever on a kill, because lit eyes are the tell a
+  body is running. A part is a CLOSED SUBTREE of the bone table, derived
+  from `PARENT` (`test/parts.test.ts` holds the closure); the masks are
+  applied in `Puppets.write`, in the one place, never per pose generator;
+  flying parts are instances in the SAME two meshes (a ring pool, zero
+  extra draw calls, the key's shadow for free), thrown at `launch + the
+  body's knock × the ball's` so a runner's forearm sails and a brute's
+  drops at its feet, landing flat and fading on the corpse's clock. Every
+  roll is `breakSigOf(id, gen)` — pure, so a seed breaks the same way every
+  run. A part never touches a rebound. The `bodies` mesh's count stopped
+  being a whole number of bodies, so the harnesses read `__zb.bones`.
+  THE DEATH ITSELF POPS: the fresh corpse burns white (`KILL_FLASH`), its
+  slide rides the row's knock, a blast takes EVERYTHING the body still has,
+  fx answers with the type's spray plus a `colors.gore` fan (gore is
+  decoration, never information — dark crimson, never `breach`'s red), and
+  a brute going down shakes the frame. A LONG part lies with its length
+  horizontal — the face-down rule alone stood forearms on end.
 - **The murk is stated UP THE LANE, not in view depth** (`render/fog.ts`,
   a ShaderChunk patch so it reaches every material, reinterpreting three's
   `fogNear`/`fogFar` as arena units). Depth fog is wrong under this pitched
@@ -283,11 +305,15 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   third of the screen); the spawn line is the sim's and did not move. The
   FOLLOW takes `follow.gain` of the paddle's x, lerped tight (a heavy lerp
   has the world catching up under the paddle after the thumb stops); the
-  PUNCH-IN is the one camera move, a dolly toward the bearer along the line
-  it already sees him down, on the 900 ms before a result screen, never in
-  a rally; the shake is a jitter. All three are translations: the paddle
-  stays a horizontal line, and the drag maps through the paddle's row
-  (`unitsPerPixel`, `simXFromClient` project that row). It was a fixed
+  PUNCH-IN is the one camera move IN PLAY, a dolly toward the bearer along
+  the line it already sees him down, on the 900 ms before a result screen,
+  never in a rally; the MENU DOLLY (`render.camera.menu`, 2026-09-17)
+  slides down-lane under Tonight's tab so the hero window frames the
+  mid-lane's lamps instead of the fogged corridor the card sits over, and
+  eases home before a serve matters; the shake is a jitter. All of them are
+  translations: the paddle stays a horizontal line, and the drag maps
+  through the paddle's row (`unitsPerPixel`, `simXFromClient` project that
+  row). It was a fixed
   orthographic camera pitched 34° until then, which showed the bearer as a
   helmet and two boots — nothing about a camera makes him BIGGER (his row
   has to fit the width), but a low one shows his back, legs and arms, and
@@ -398,10 +424,16 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   backlight's radius and the lamps' ground gain both had to come down with
   it. The cel shade side is colour; a rim of sky lights every face edge-on
   to the camera (`set.rim`); the ground's grain has a hue (`GrainDef.tint`)
-  and is now the ONLY mottle on it (drifting cloud cover was the other and is
+  and is the only BLOB mottle on it (drifting cloud cover was a second and is
   gone — tiled at 34 units over a 9-wide street it never passed, it sat there
-  reading as dirt); and things move on the wind
-  (`PropBox.flap`). Bloom, outlines and post remain off the table.
+  reading as dirt); THE ROAD READS AS DRIVEN (the road pass, 2026-09-17):
+  a `streak` grain term stretched along the lane, grit and flecks crisped
+  (512-texel tiles — 256 magnified to mush in the near field), wheel-track
+  and gutter decals dark enough to see (`stains.tracks`, `stains.gutter`),
+  and the centre dashes WORN (`PropDef.wear`: some short, some dim, some
+  gone, rolled per board) — directional wear is not a second blob, and
+  factory-fresh paint on a ruined street was the tell; and things move on
+  the wind (`PropBox.flap`). Bloom, outlines and post remain off the table.
 - **The street has a story and every prop serves it.** Halloway Street is an
   evacuation corridor cordoned down the lane: barriers line the route, what
   fled is nosed toward the player (`PropDef.flee`), the checkpoint on the
@@ -616,8 +648,30 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   a player into a board unannounced. Nothing on screen says "row", "config",
   "tuned" or how the game is built — the Figma's amber notes are ours, not
   the player's. One glossary: *Score*, *Best night*, *put down*, the perk
-  tiers *Scarce* · *Prized* (a common is unlabelled), and the bands Night ·
-  The small hours · Morning.
+  tiers *Scarce* · *Prized* (a common is unlabelled), the bands Night ·
+  The small hours · Morning, and the verdicts *Still standing.* · *The
+  shield held.* · *Not one through.* (`CONFIG.score.verdicts`, the sim's
+  star rule named).
+- **WINNING HAS A CHOREOGRAPHY, AND ALL OF IT IS PRESENTATION**
+  (`CONFIG.render.ceremony`, 2026-09-17; `docs/architecture.md` has the
+  full account). Through the punch-in on a CLEARED board — never a loss,
+  defeat is quiet — presentation time runs slow so the last kill tumbles
+  through the dolly (a corpse's fall runs on whichever clock is further
+  along, `Downed.wall`, because the sim's tick stops at resolve and froze
+  the final corpse standing); the breach line's red DIES (the threat is
+  over — `Stage.update`'s third argument); and the ball FLIES HOME to the
+  bearer's hand (the serve blend reversed, finished inside the 900 ms
+  because the chrome hides under the screen). Then the tally is PLAYED,
+  not printed (`ceremony()` in `ui/screens/run.ts`): cues, a rolling
+  score, stars lit one by one, the verdict answering — the button tappable
+  from the first frame and a tap landing the whole card, because a
+  ceremony is a reward, never a wait; reduced motion gets the finished
+  card outright. The dawn ending winds the CLOCK to morning behind its
+  scrim (`Scenery.sweep`, to `dawn.to` or `rise` hours past wherever the
+  clock stands — a long last board ends past a fixed target). The
+  hazard-sight harness leaves the sim owed one pending body, or emptying
+  the horde resolves the board and recalls the parked ball. Real-time
+  claims are `scripts/smoke.mjs`'s to prove, and it does.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

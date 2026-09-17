@@ -23,7 +23,7 @@ import {
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, Vector2,
 } from 'three';
 import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
-import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
+import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setLampTint, setRim } from '../cel.ts';
 import { bindHaze } from '../fog.ts';
@@ -54,6 +54,10 @@ export interface Scenery {
   /** read the clock, and set it — for a still, or a look, at a chosen hour */
   hour(): number;
   clock(hour: number): void;
+  /** THE DAWN SWEEP (`render.ceremony.dawn`): wind the clock forward to
+   *  `to` over `seconds` of real time, eased — the day breaking live
+   *  behind the ending's screen. Setting the clock cancels it. */
+  sweep(to: number, seconds: number): void;
 }
 
 const hash1 = (n: number): number => {
@@ -144,6 +148,11 @@ export function createScenery(stage: Stage): Scenery {
   const live: SceneLight = { casters: createCasters(), sky: createSkyState(), steady: 1, flicker: 1, glows: createGlows() };
   const sky = live.sky;
   let hour = 0;
+  // the dawn sweep's envelope; −1 when the clock runs at its own rate
+  let sweepFrom = 0;
+  let sweepTo = 0;
+  let sweepLen = 1;
+  let sweepT = -1;
   /** the lamp level the props' shadows were last thrown for */
   let thrownLamps = NaN;
   /** the lamp state the props and lenses were last written for */
@@ -479,6 +488,7 @@ export function createScenery(stage: Stage): Scenery {
     // the clock, and everything it lights — written now so the first frame
     // is right, and every frame after
     hour = enc.hour;
+    sweepT = -1;
     thrownLamps = NaN;
     wroteOn = wroteFlick = -1;
     applySky();
@@ -525,7 +535,15 @@ export function createScenery(stage: Stage): Scenery {
 
   function update(dt: number): void {
     time += dt;
-    hour += dt * CONFIG.sky.rate;
+    if (sweepT >= 0) {
+      // the sweep replaces the clock's own rate while it runs, then hands
+      // the clock back at the hour it landed on
+      sweepT = Math.min(1, sweepT + dt / sweepLen);
+      hour = sweepFrom + (sweepTo - sweepFrom) * smoothstep(sweepT);
+      if (sweepT >= 1) sweepT = -1;
+    } else {
+      hour += dt * CONFIG.sky.rate;
+    }
     applySky();
 
     // on the wind: a gust is a slow swell under a quicker flutter, and each
@@ -642,7 +660,17 @@ export function createScenery(stage: Stage): Scenery {
     hour: () => wrapHour(hour),
     clock(h) {
       hour = h;
+      sweepT = -1;
       applySky();
+    },
+    sweep(to, seconds) {
+      // only ever forward: a run ends before morning, and a sweep asked to
+      // run the day backwards is a bug upstream, not a picture to draw
+      if (to <= hour) return;
+      sweepFrom = hour;
+      sweepTo = to;
+      sweepLen = Math.max(0.1, seconds);
+      sweepT = 0;
     },
   };
 }
