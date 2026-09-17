@@ -32,7 +32,10 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures
-  view.ts                the drops, the hit ring + shadow under each body; calls the two rigs
+  view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
+                         lance, canister — in the ball's own `energyMaterial`, each with a
+                         halo and a pool of light on the road), the hit ring + shadow
+                         under each body; calls the two rigs
   ball.ts                THE BALL RIG: one material for the set, the roll, both shadows, the
                          pool on the road and the light on bodies (`SceneLight.glows`), the
                          waiting ball drawn in the bearer's hand
@@ -391,8 +394,22 @@ switch and the config has the smaller-map trade written down.
 `shadowSoft`, 2026-09-16). One strength (0.86) for the whole day was right
 under the moon and a slab by day: at noon the hemisphere fill is bright, so
 a cast shadow should be light, blue and soft, which is what BotW's midday
-shadows are and why its world never looks lit by a lamp. The softness is
-three's PCF radius — the same tap count at any value, so it is free. The
+shadows are and why its world never looks lit by a lamp.
+
+**And the softness is LOAD-BEARING, with a measured floor.** It is three's
+PCF radius — the taps' spread in shadow-map texels, the same tap count at
+any value, so the whole range is free — and it was a single fixed 5 before
+it became the hour's. That 5 was found by A/B on a frozen night frame, and
+the numbers around it are why the hour's range is authored inside 4.5–6.5
+and never under it: at three's default of 1 the texels draw their own
+stair-stepped edges, which beside the lamps' soft sprites reads as a
+second, LOW-QUALITY shadow on the bearer and on every prop; 3 still steps;
+8 washes the contact out of the feet. At night the map is nearly the whole
+picture — with the sprites alone on a 22:00 frame the street is almost bare
+(the shadow lab), because a sprite's darkness is the lamps' proximity and
+most of the street is dark between them — so its edge quality IS the game's
+shadow quality. A phone's map is 1024, whose texels are coarser, so the
+floor matters more there and not less. The
 daytime keys also learned the canyon rule: 08:30 and an authored 15:00 sit
 high and nearer the lane's axis, so a facade's shadow is a strip along one
 kerb rather than the whole road (which is what the blend from noon to five
@@ -855,13 +872,17 @@ Stretch, squash and roll are presentation; `CONFIG.ball.r` is the hit shape
 for every row. A rebound is still detected as a CHANGE OF DIRECTION rather
 than from an event, which catches walls, the paddle and bodies alike.
 
-**It throws the same shadows the horde does.** The key's real shadow comes
-from an invisible twin (`colorWrite` and `depthWrite` off; the depth pass
-swaps in its own material) at the UNLIFTED position, because the drawn
+**It throws the key's real shadow, and only that (2026-09-16).** The shadow
+comes from an invisible twin (`colorWrite` and `depthWrite` off; the depth
+pass swaps in its own material) at the UNLIFTED position, because the drawn
 sphere rides `chromeLift` and a shadow cast from up there lands a unit off
-under a low key. The lamps' shadow is a round sprite through `shadowAt`,
-stretched away from the lamps, per unit of a `2r` caster, and it goes out
-with them. A held ball throws only the key's.
+under a low key. It briefly threw the horde's lamp sprite too, and that was
+a contradiction drawn on the road: the sprite exists only while the lamps
+are on, which is exactly when the ball's own glow is brightest, and a thing
+that lights the road cannot also lay a dark smear inside its own pool — its
+own light would fill a lamp's shadow. The shadow lab measured the sprite
+near-invisible everywhere but directly under a lamp, where `minLength`
+smeared it longer than the ball.
 
 **The energy goes into the world.** The halo hugs the ball (`halo` is a
 multiple of the radius) and the glow is spent where light lands: a pool on
@@ -1251,26 +1272,68 @@ answers for it. Walking on without answering banks it, which is exactly what
 leaving the screen does, so the rule is stated once: a skipped draft and a
 find you already own are the two places scrap comes from mid-night.
 
+### The hazards: what stands in the lane (2026-09-16)
+
+A generated board may carry HAZARDS — `EncounterDef.blocks/bars/gap` — drawn
+by `layoutFor` from `CONFIG.board.layouts` the way its horde is drawn from
+`shapes`: one weighted row per board within the threat band, seeded, with
+one whole-layout jitter (per-block jitter would tear a car off its own
+circles). The generator rebates a gap layout's `threat` off the body budget
+before spending it.
+
+The sim copies the rows into fixed slots at `startBoard` and owns every
+consequence: the ball sweeps blocks (circles) and bars (boxes) as
+arcade-owned surfaces — corpses still never change a rebound — and the gap
+is a stretch of the wall sweep that reports no hit, after which the ball is
+simply lost, the bottom's rule through another door. The horde takes
+`blockAtHazards`, between `separate` and `blockAtPaddle`: circles push
+one-way at the separation rate and the crowd streams around them on its own
+drift; bars carry the paddle's slide rule PLUS a mind-change — a held
+body's `tx` and `lane` move past the open end, because slide alone
+stalemated against the body's own drift (measured: walkers parked on a
+corner for 120 s, twice, at two strict-bound bugs). A bar touches at most
+one wall.
+
+The dresser draws the same rows (`dress`'s `hazard` argument;
+`Dressing.hazardFrom` marks whose boxes are whose): blocks become props at
+their circles, bars become jerseys laid across the lane, and a gap breaks
+the barricade line, drops a toppled piece in the gutter, and marks its lips
+— and any bar's open end — with knocked-over amber lamps blinking in the
+dead signal's mode. W6's preview reads `hazardLine` so nothing is met
+unwarned. Guardrails live in `test/hazard.test.ts`; the horde-tuning
+clearability test strips hazards, because losing a gap board is its design.
+
 ## The draft, and how a perk reaches the board (plan §8 P5)
 
 A perk changes how a board plays, and the sim may not know one exists. The
-join is a bag of five floats.
+join is a bag of six floats.
 
 ```text
-CONFIG.perks   a row: a name, a line, and what it writes into RunMods
+CONFIG.perks   a row: a name, a line, a tier, a slot, and what it writes into RunMods
 Run.mods()     the perks held, added up — one COMBINE RULE PER FIELD
 Ledger.mods    handed to Sim.startBoard with the lives and the score
-Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance
+Sim            paddle.w, maxShield, mods.blast, mods.pierceArmed, dropChance, ball.knock
 ```
 
 The rules are per field rather than per perk, and that is the whole reason
-this stays a table: widths MULTIPLY, pips take the BEST, charges ADD. Five
-lines in `Run.mods()`, and P9 can pour twenty more rows in without touching
-code. A perk whose effect is not a number — one more life, a handful of scrap
-— is paid ONCE on taking it (`PerkDef.once`) rather than pretending to be a
-per-board value; `mods` and `once` are separate keys so a row can be both.
+this stays a table: widths, rates and shoves MULTIPLY, pips and windows take
+the BEST, charges ADD. Six lines in `Run.mods()`, and P9 can pour twenty more
+rows in without touching code — the way to those rows is small/large/paired
+versions of the floats that exist, and a new float only when a new dial is
+worth drawing (the VISIBLE-FOOTPRINT RULE in `CONFIG.perks`: every row must
+land on something the player watches). A perk whose effect is not a number —
+one more life, a handful of scrap — is paid ONCE on taking it
+(`PerkDef.once`) rather than pretending to be a per-board value; `mods` and
+`once` are separate keys so a row can be both.
 
-The sim's side is five fields it reads like any other tuning: it cannot tell a
+A row also names a TIER and a SLOT, and both stop at the meta: the tier is
+the draft's odds (`Run.draft` weights the walk by `night.tierWeight`,
+6:3:1, still seeded and stable per (run, node)) and the label the screens
+hang on the card; the slot is the footprint glyph every surface leads with.
+Rarity lives on perks only — a shield or a ball is a sidegrade by law, and
+a rarity frame on one would promise power the table does not hold.
+
+The sim's side is six fields it reads like any other tuning: it cannot tell a
 wider paddle from a lucky roll of the dice, and `test/perks.test.ts` asserts
 exactly that — a bare Sim and a perked one differ only in those numbers.
 

@@ -128,6 +128,26 @@ What building it added to the model:
   names what it may be offered `against` — pressure against pay — because a
   fork of two hordes is not a decision, and W6's whole job is showing the
   road not taken.
+
+**The street fights back (2026-09-16):** a generated board may also carry
+HAZARDS — `CONFIG.board.layouts`, the shapes' law applied to what stands
+still. A layout is a threat band, a weight and what it puts in the lane: a
+wreck or dumpsters the ball rebounds off and the horde streams around
+(circles), a barrier across half the street with the paddle's own
+no-deadlock slide (a bar), or — rare, deep-night, weight 1 — a FAILING
+CORDON: a boarded stretch of wall that loses a plank to every ball hit
+inside its span, and once open loses the ball exactly as the bottom does.
+The player can refuse to feed it, which is what makes it a skill test
+rather than an ambush. `clear` at weight 10 keeps hazards occasional,
+nothing spawns one before threat 2.2, the calibration boards never carry
+one, and a gap's own threat is REBATED off the body budget, so a gap board
+walks in lighter — the hole is danger already paid for. Every hazard is
+said on W6's preview before it is walked into (`hazardLine`; a gap wears the
+*Weak* danger chip and shows as a plywood patch between two blinking
+warning lamps), because a hole the ball dies through has to be a choice,
+never an ambush. The deepest boards may also draw the FLOOD — walkers and
+runners at half everyone's arrival gaps, the 28-body cap reached fast —
+so the small hours read as a crowd, not a queue.
 - **The shield carries across boards** and only a Shelter gives pips back.
   That is what a Shelter is FOR; refilling at every board made it a node type
   with nothing to do.
@@ -142,9 +162,25 @@ What building it added to the model:
   *Take*; there is deliberately no Filled button, because there is no default
   choice. *Skip* is Gray and banks scrap. **Perks vanish at dawn; scrap does
   not** — that sentence is the whole economy in six words. *(Built 2026-09-15.
-  A perk is a row that writes into a bag of five floats the sim applies and
+  A perk is a row that writes into a bag of six floats the sim applies and
   cannot name — `CONFIG.perks`, and `docs/architecture.md` for the join. The
   draft is stable for (run, node), so leaving the screen is not a reroll.)*
+
+  **Tiers, and the footprint (2026-09-16).** A perk names a TIER — Common ·
+  Scarce · Prized — and the draft deals by it, 6:3:1, weighted without
+  replacement and still seeded per (run, node): a prized row is the same
+  rare sight for everyone on the same night. On screen a tier is a chip and
+  a tone (Scarce violet, Prized gold; a common carries no label), never a
+  border or a bigger card. Rarity lives on perks ONLY — a shield or a ball
+  is a sidegrade by law, and a rarity frame on one would promise power the
+  table does not hold; perks are the game's one strength axis, which is
+  what makes a rarer tier honest there. A row also names its FOOTPRINT —
+  Shield, Ball or Night, the surface you watch it work on — drawn as a
+  glyph (teal shield, white ball, violet diamond) that leads every card,
+  tile and sheet that names a perk. The rule under the pool: EVERY ROW MUST
+  LAND ON SOMETHING DRAWN — a wider bar, a harder shove, a canister on the
+  pack — because a perk the player cannot see working is a number they
+  forget they took.
 - **The find.** The one permanent moment in a run, so the one moment with a
   flourish. An item enters your pool for good; a duplicate pays scrap instead.
   Then you choose a drop to carry into the next board. *(Built 2026-09-15 —
@@ -154,7 +190,10 @@ What building it added to the model:
   `keepFind` writes it into the profile), and once there is nothing left to
   find it is the duplicate case, which pays scrap. The drop FALLS at the
   next board's opening rather than being applied on the paddle: a multi-ball
-  applied at serve would launch the ball before the player had touched it.)*
+  applied at serve would launch the ball before the player had touched it.
+  The picker draws each drop AS ITSELF — the silhouette its row cuts in the
+  street (`CONFIG.drops.kinds`): the cluster, the lance, the canister — so
+  the card teaches the shape before the board shows it.)*
 - **Overrun.** The night you lose. What you KEEP is listed before what you
   lost, and once the day's attempt is spent the button reads *Walk it again*
   — the scored attempt is spent, the night is not. Every ending spends it: a

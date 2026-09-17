@@ -151,8 +151,20 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-seg__item:disabled { color: var(--label-quaternary); cursor: default; }
 
-/* ── Tab bar — material, and content scrolls under it ────────────────── */
+/* ── Tab bar — material, and content scrolls under it ──────────────────
+ * CHROME OUTRANKS CONTENT, AND SAYS SO (2026-09-16). The bar is the one
+ * thing here that content is deliberately slid beneath (`.sh-body`'s
+ * negative bottom margin), so its place in the paint order has to be
+ * stated, not inherited from an effect: `backdrop-filter` happens to make
+ * a stacking context, and for a while that was the only thing holding the
+ * bar above the scroll. Where the filter does not run — hardware
+ * acceleration off, reduced transparency, a browser without it — the bar
+ * fell back into normal flow and the scrolling text painted straight over
+ * the tabs, labels and all (measured in the Browser pane: turning the
+ * blur off put "The horde" on top of "Tonight"). */
 .k-tabs {
+  position: relative;
+  z-index: 1;
   display: flex;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -160,6 +172,19 @@ button.k-row:active { background: var(--bg-card2); }
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: inset 0 var(--hairline) 0 var(--separator);
+}
+/* …and where the blur cannot run, the material spends its translucency
+ * instead: a bar you can read text through is not a bar. Same rule when
+ * the reader has asked for less transparency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .k-tabs { background: var(--bg-material-opaque); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .k-tabs {
+    background: var(--bg-material-opaque);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .k-tabs__item {
   flex: 1;

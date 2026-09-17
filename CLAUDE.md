@@ -25,8 +25,9 @@ the HUD toast says where you are. `?quality=phone|wide` pins the tier.
 camera (degrees from vertical; the far end's scale against the paddle row's);
 `?cal=0..2` pins one of the three calibration boards at every node, which is
 what the shots harness photographs; `?paddle=blade` opens on a paddle row
-whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
-`?seed=`, `?auto`, `?play` as before.
+whether or not it is earned, and `?ball=frost` on a ball row;
+`?layout=wreck` lays a named hazard layout onto the pinned board,
+unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
 
 ## Invariants
 
@@ -120,7 +121,56 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   drawn trade of a shorter glow, because sight is the guardrail.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and roll are
-  presentation: `CONFIG.ball.r` is the hit shape for every row.
+  presentation: `CONFIG.ball.r` is the hit shape for every row. The board's
+  HAZARDS are arcade-owned (below), so a wreck rebounds and a corpse still
+  never does.
+- **A HAZARD IS THE BOARD'S, NEVER THE SCENE'S** (2026-09-16, the street
+  levels pass). What stands in the lane is gameplay, so it lives on the
+  ENCOUNTER (`EncounterDef.blocks/bars/gap`) and comes from
+  `CONFIG.board.layouts` — the `shapes` law applied to what stands still: a
+  threat band, a weight, one row drawn per generated board, seeded. `clear`
+  at weight 10 keeps hazards occasional, nothing spawns one under threat
+  2.2, and the CALIBRATION BOARDS never carry one — they are the tuning
+  reference. A BLOCK is a static circle (the ball rebounds, the horde
+  flows around it on crowd pressure and its own drift — no pathfinding, no
+  formation); a BAR is a box with the paddle's slide rule, PLUS a mind:
+  the slide alone stalemated against a body's own drift (measured, two
+  walkers parked on the corner after 120 s), so a held body's `tx` AND
+  `lane` move past the open end — rubble changes a walker's mind, never
+  just its position. A bar touches at most ONE wall. A GAP
+  (`WallGapDef`, sides only — the far end is the horde's door and its wall
+  is invisible) STARTS BOARDED AND FAILS UNDER HITS (2026-09-16,
+  `hazard.gapHits`): plywood planks patch the broken barricade, every ball
+  hit inside the span knocks planks down (`gapCrack`, then `gapBreak`),
+  and only at zero is the wall open and the ball lost through it — the
+  player can refuse to feed it, which is what makes a gap a skill test
+  rather than an ambush. The planks are drawn by `view.ts` off `Sim.gapHp`
+  — the ONE piece of the set that changes mid-board, which is why it is
+  not the dresser's. A gap is rare (weight 1, threat 5+), carries its own
+  threat REBATED off the body budget, and must be SEEN: the dresser breaks
+  the barricade across it, drops a toppled piece in the gutter, and marks
+  the lips (and a bar's open end) with knocked-over amber warning lamps,
+  blinking like the dead signal. One source draws and collides: the dresser stands the same rows
+  the sim reads (`Dressing.hazardFrom` marks whose boxes are whose), and
+  W6's preview says the hazard before it is walked into
+  (`EncounterDef.hazardLine`; a gap wears the danger chip). Guardrails are
+  tests (`test/hazard.test.ts`): the lane is never sealed for the widest
+  body, nothing stands in the paddle or commit bands, an unplayed bar
+  board still empties, and a hazard board always ENDS — a gap board is
+  allowed to be lost, which is its design, so the horde-tuning clearability
+  test strips hazards first. `?layout=<name>` pins a row onto a cal board
+  for the shots harness. **THE SIGHT TEST IS MEASURED** (the `hazard-sight`
+  checks, 2026-09-16): the ball is parked at the closest reachable point on
+  every side of every hazard and its brightest pixel read — a 1.42-tall
+  dumpster hid it completely (0.11), which is why the mid-lane props are
+  purpose-built LOW (`cases`, `bikewreck`, tops ≤ 0.75, held by test) and
+  the car passes only because its circles stand proud of its nose. A ball
+  lost through the gap draws a ring WHERE it left (`fx`, `ballLost`) — a
+  life mark dropping with no ring at the hole reads as the game cheating —
+  and the road-not-taken row carries the other road's hazard line too. A
+  decal pushed during dressing is silently clobbered by the shadow pass's
+  slot reservation; hazard skids and stains are collected and pushed beside
+  `stains()`, after it.
 - **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
   is: one module draws the sphere, its halo and trail, its two shadows, the
   pool it lights on the road and the light it lands on bodies, and reads the
@@ -132,9 +182,12 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   It ROLLS about the axis across its path, the stretch applied in world
   space (T·A·S·A⁻¹·R) so the roll never tumbles the ellipsoid, the
   orientation carried as a quaternion so a rebound reverses the roll rather
-  than snapping it. It throws THE SAME SHADOWS THE HORDE DOES: the key's
-  real one from an invisible proxy at the UNLIFTED position, and a lamp
-  sprite that goes out with the lamps. THE ENERGY GOES INTO THE WORLD: the
+  than snapping it. It throws THE KEY'S REAL SHADOW AND ONLY THAT, from an
+  invisible proxy at the UNLIFTED position — the horde's second shadow, the
+  lamps' sprite, was dropped from the ball (2026-09-16): it exists only
+  while the lamps are on, which is exactly when the glow is brightest, and
+  a ball that lights the road cannot also lay a dark smear inside its own
+  pool. THE ENERGY GOES INTO THE WORLD: the
   halo hugs the ball, and the glow is spent as a pool on the road and as
   `SceneLight.glows` — the balls' light, a colour per instance every cel
   material adds beside the lamps' float (`glowLight`) — both fading with
@@ -276,8 +329,10 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   paddle, ball, sill and breach line are the same in every scene. Nothing
   dressed may stand where the ball flies or the horde walks — flat things
   only inside the lane, nothing below head height in the corridor
-  (`test/dress.test.ts`). A face toward the lane is near edge-on from a
-  camera looking straight up it, so the walls are a BARRICADE LINE of
+  (`test/dress.test.ts`) — with ONE exception: the BOARD's own hazards,
+  which the dresser stands from the same rows the sim collides with
+  (`Dressing.hazardFrom`; see the hazards bullet). A face toward the lane
+  is near edge-on from a camera looking straight up it, so the walls are a BARRICADE LINE of
   pieces with visible tops laid flush to the lane (the test walks it for
   gaps); and THE STREET ENDS AT A JUNCTION (`crossing` rule, 2026-09-16):
   a row of fronts across the lane at the corridor's end, so the road's far
@@ -298,15 +353,24 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   affordable only because the camera is pinned over a 9 × 24 set of boxes
   (it slides a unit and dollies once, and one box covers all of it), which
   is why it is §3's exception and eight lamps are not. The key is not in
-  `set/light.ts` at all: one light, one shadow system. **Its darkness and
-  softness are the HOUR'S** (`SkyDef.shadowStrength`, `shadowSoft`,
-  2026-09-16): 0.86 and hard under the moon, ~0.55 and wide at noon, the
-  way BotW's midday shadows are light and blue because the sky-fill is
-  strong. One strength for the whole day was a slab across the lane by
-  day. **And a low key may not come ACROSS the canyon** applies to the
-  daytime keys too: 08:30 and 15:00 are authored high and nearer the
-  lane's axis so a facade's shadow is a strip along one kerb, not the
-  whole road.
+  `set/light.ts` at all: one light, one shadow system. THE BALL is the one
+  thing that casts into the map but takes no lamp sprite (its own glow
+  would fill one; see `render/ball.ts`). **Its darkness and its PCF RADIUS
+  are the HOUR'S** (`SkyDef.shadowStrength`, `shadowSoft`, 2026-09-16):
+  0.86 and tight under the moon, ~0.55 and wide at noon, the way BotW's
+  midday shadows are light and blue because the sky-fill is strong — one
+  strength for the whole day was a slab across the lane. The radius is
+  load-bearing and the floor under it is measured, not free: at three's
+  default of 1 the map's texels draw their own stair-stepped edges and
+  every real shadow reads as a second, low-quality one beside the lamps'
+  soft sprites, and an A/B on a frozen frame put the right value near 5 —
+  so the hour's range is authored AROUND that, never under it, and a
+  phone's 1024 map (`render.perf.tiers`) has coarser texels still. At
+  night the map carries nearly the whole picture, the sprites being
+  near-invisible away from a lamp, so its edge quality IS the game's.
+  **And a low key may not come ACROSS the canyon** applies to the daytime
+  keys too: 08:30 and 15:00 are authored high and nearer the lane's axis
+  so a facade's shadow is a strip along one kerb, not the whole road.
 - **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
   the lamps' PROXIMITY, which says nothing about whether any of them is lit,
   so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss
@@ -427,16 +491,42 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
 - **The night is the DATE's.** `dailySeed()` seeds the run, so everyone who
   opens the app on the same day walks the same route. One scored attempt a
   day — the attempt is spent, the night is not.
-- **A perk is a row that writes five floats; the sim never learns its name.**
+- **A perk is a row that writes six floats; the sim never learns its name.**
   `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
   reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,
-  charges, pierce, drop chance. The combine rule is per FIELD, not per perk
-  (widths multiply, pips take the best, charges add), which is what lets P9
-  pour rows in without touching code; a perk whose effect is not a number is
-  paid ONCE on taking it (`PerkDef.once`) rather than faking a per-board
-  value. A carried drop FALLS at the opening rather than being applied — a
-  multi-ball applied at serve launches the ball before the player has touched
-  the screen.
+  charges, pierce, drop chance, knock. The combine rule is per FIELD, not per
+  perk (widths, rates and shoves multiply, pips and windows take the best,
+  charges add), which is what lets P9 pour rows in without touching code; a
+  perk whose effect is not a number is paid ONCE on taking it
+  (`PerkDef.once`) rather than faking a per-board value. A carried drop FALLS
+  at the opening rather than being applied — a multi-ball applied at serve
+  launches the ball before the player has touched the screen. **A row names
+  a TIER and a FOOTPRINT, and both stop at the meta** (2026-09-16): the tier
+  is the draft's odds (`night.tierWeight`, 6:3:1, weighted without
+  replacement in `Run.draft`, still seeded per (run, node)) and a chip on
+  the screens — never a border, never on a shield or ball row, which are
+  sidegrades and would be lied about by a rarity frame; the footprint
+  (shield · ball · night) is the glyph every surface that names a perk leads
+  with. THE VISIBLE-FOOTPRINT RULE: every row must land on something DRAWN —
+  a perk the player cannot see working is a number they forget they took.
+- **A DROP IS A ROW AND CUTS ITS OWN SILHOUETTE** (`CONFIG.drops.kinds`,
+  `render/view.ts`, 2026-09-16). The family says "pickup" with what every
+  kind shares — the ground ring, the bob, the glow, one fall speed — and
+  WHICH pickup is the row's form and motion, because colour alone fails
+  small, fogged and colourblind: multi a CLUSTER of three orbs orbiting
+  fast, pierce a LANCE held needle-still, blast a CANISTER beating like a
+  heart — the same canister the bearer carries, so the pickup and the
+  readout it becomes are one object. The three motion signatures are fast
+  spin, stillness, and a heartbeat; stillness is one on purpose. Every
+  screen that names a drop draws the same shape (`dropArt`) in the same
+  token colour (`--drop-*`), and `npm run shots` keeps a still of all three
+  falling abreast (the `drops` case). **The finish is the ball's own**
+  (`energyMaterial`, `CONFIG.dropFx`, 2026-09-16): the gems and the lance
+  are cut so every facet takes its own band against the key, the canister
+  is smooth so its lid reads lit over a shaded tin, the shade side is the
+  glow's hue, and the mark on the road is soft additive LIGHT, never an
+  opaque disc — a pickup glows, the ball SHINES, and the halo and pool
+  sizes in `dropFx` are held under the ball's on purpose.
 - **A TIMED WINDOW OPENS ON THE FIRST BODY, not when the board does**
   (`Sim.grantPierce`, armed; `openPierce`, opened). The horde walks in from
   beyond the ceiling, so first contact is 8.4–14.8 s after a board opens —
@@ -479,6 +569,22 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   showing through the gaps. A SHEET never gets the black: it is felt over
   what is beneath, and the node preview exists to show the map above it. A
   screen declares one number; the shell decides what it is stated against.
+- **CHROME OUTRANKS CONTENT, AND SAYS SO** (2026-09-16). A screen's content
+  scrolls UNDER the tab bar on purpose, so the bar's place in the paint
+  order is load-bearing and has to be STATED (`.k-tabs`: `position:
+  relative; z-index: 1`), never inherited from an effect — for two days
+  nothing but `backdrop-filter` incidentally making a stacking context held
+  it there, so anywhere the filter does not run (hardware acceleration off,
+  reduced transparency, a browser without it) the bar dropped into normal
+  flow and the scrolling text painted over the tabs and their labels.
+  Hit-testing still said the bar was on top, which is why this reads as a
+  paint bug and not a z-order one, and why it was found by LOOKING: turning
+  the blur off in the Browser pane put "The horde" on top of "Tonight". The
+  other half is `.sh-body`'s `isolation: isolate`, so nothing a screen
+  stacks inside the scroller can climb out over the chrome; and a bar whose
+  blur cannot run takes `--bg-material-opaque` (also under
+  `prefers-reduced-transparency`), because frosted glass with nothing
+  blurred behind it is just 12 % of the text showing through.
 - **The board's chrome hides under a screen.** Paddle, ball, rings, drops and
   the breach line are the game's UI in world space (`View.chrome`,
   `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
@@ -499,8 +605,9 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   opens the loadout over Tonight and the plain button is Home; nothing drops
   a player into a board unannounced. Nothing on screen says "row", "config",
   "tuned" or how the game is built — the Figma's amber notes are ours, not
-  the player's. One glossary: *Score*, *Best night*, *put down*, and the
-  bands Night · The small hours · Morning.
+  the player's. One glossary: *Score*, *Best night*, *put down*, the perk
+  tiers *Scarce* · *Prized* (a common is unlabelled), and the bands Night ·
+  The small hours · Morning.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

@@ -38,12 +38,35 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
 export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
 export type DropKind = 'multi' | 'pierce' | 'blast';
+
+/** One drop, as a row — the player's words for it, and the silhouette it
+ *  cuts in the street. WHAT SAYS "PICKUP" is everything the rows share (the
+ *  ground ring, the bob, the glow, one fall speed); WHICH pickup is the
+ *  row's form and motion, because colour alone fails small, fogged, and
+ *  colourblind. The colours stay in `render.colors` and tokens.css under
+ *  the one-colour-both-halves rule. */
+export interface DropRowDef {
+  name: string;
+  /** the line on W8's picker card. Say what it does, not how it feels. */
+  line: string;
+  /** the silhouette `render/view.ts` cuts: a cluster of three orbiting orbs
+   *  (the split, drawn as an object), a lance (the through-shot), or a
+   *  canister — the SAME canister the bearer carries on his back, so the
+   *  pickup and the readout it becomes are one object. */
+  form: 'cluster' | 'lance' | 'canister';
+  /** rad/s about the vertical — the motion signature that still reads when
+   *  the silhouette is too small to. The cluster's orbs ORBIT at this rate. */
+  spin: number;
+  /** Hz of a scale pulse, 0 for none — the blast's heartbeat */
+  pulse: number;
+}
 /** The places a board is set in. One today; `scenes` grows a row per place. */
 export type SceneKind = 'street';
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
+  | 'cases' | 'binspill' | 'dumpsterdown'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
@@ -475,9 +498,22 @@ export interface SkyDef {
    *  stylisation a cast shadow does not go through; a little deeper than
    *  the form shadow is right, too much reads as a hole in the road. */
   shadowStrength: number;
-  /** …and how SOFT its edge is (three's `shadow.radius`, PCF taps spread
-   *  in texels — the same tap count at any value, so it costs nothing).
-   *  Hard at night under a moon, wide by day under a sky. */
+  /** …and how SOFT its edge is: three's `shadow.radius`, the PCF taps'
+   *  spread in shadow-map texels — the same tap count at any value, so the
+   *  whole range costs the same. Tighter at night under a moon, wider by
+   *  day under a sky.
+   *
+   *  THE BAND IS MEASURED AND THE FLOOR IS REAL. It was a single fixed 5,
+   *  found by A/B on a frozen night frame (2026-09-16): at 1, three's
+   *  default, the map's texels draw their own edges and every shadow in the
+   *  game — the bearer's, a lamp post's, a truck's — has visible
+   *  stair-steps, which is what "a second, low-quality shadow beside the
+   *  lamps' soft sprites" turned out to mean; 3 still steps; 8 washes out
+   *  the contact at the feet; 5 reads as penumbra. So the hour's range is
+   *  authored INSIDE 4.5–6.5 and never under it — the day/night difference
+   *  is a shade of penumbra, not a licence to go hard. A phone's map is
+   *  1024 (`render.perf.tiers`), whose texels are coarser still, so the
+   *  floor matters more there, not less. */
   shadowSoft: number;
 }
 
@@ -485,10 +521,11 @@ export interface SkyDef {
  * WHAT A RUN CARRIES INTO A BOARD, as a bag of numbers.
  *
  * The sim applies this at `startBoard` and has no idea a perk exists: it
- * reads five floats, the way it reads any other tuning. That is what keeps
+ * reads six floats, the way it reads any other tuning. That is what keeps
  * "the sim never knows about the meta" true while a draft is changing how the
  * board plays — a perk is a row that writes into this bag, never a branch in
- * the sim.
+ * the sim. Growing the pool means growing THIS vocabulary a float at a time,
+ * never adding a branch: each new float is a dial on something already drawn.
  */
 export interface RunMods {
   /** multiplier on the paddle's width */
@@ -501,6 +538,8 @@ export interface RunMods {
   pierce: number;
   /** multiplier on the chance a kill drops something */
   drops: number;
+  /** multiplier on the ball's knock — how hard a hit shoves a body back */
+  knock: number;
 }
 
 /** The counters a contract may be written against. Every one of them is a
@@ -518,12 +557,38 @@ export interface ContractDef {
   pay: number;
 }
 
+/** How often a perk turns up in a draft, and the label the screens hang on
+ *  it. Rarity lives on PERKS ONLY — never on a shield or a ball, which are
+ *  sidegrades by law and would be lied about by a rarity frame. Perks are
+ *  the game's one strength axis, and the draft is seeded per (run, node),
+ *  so a rarer tier is the same rare sight for everyone on the same night.
+ *  On screen a tier is A CHIP AND A TONE, never a border or a bigger card
+ *  (`ui/kit/chip.ts`). */
+export type PerkTier = 'common' | 'scarce' | 'prized';
+
+/** Where a perk SHOWS — the surface you watch it work on. `shield` is the
+ *  bar and its bearer, `ball` is what the ball does to a body, `night` is
+ *  the run's ledger (lives, scrap, what falls). Every screen that names a
+ *  perk leads with this glyph, so a perk met in a draft is recognisable on
+ *  the shelf and in the pause sheet. */
+export type PerkSlot = 'shield' | 'ball' | 'night';
+
 /** A perk: one row, one line of copy, and what it writes into `RunMods`.
- *  Perks vanish at dawn; scrap does not (docs/night.md). */
+ *  Perks vanish at dawn; scrap does not (docs/night.md).
+ *
+ *  THE VISIBLE-FOOTPRINT RULE (2026-09-16): every row must land on
+ *  something DRAWN — a wider bar, a harder shove, a canister on the pack, a
+ *  fourth pip. A perk the player cannot see working is a number they forget
+ *  they took; an economy perk earns its place by paying at a moment the
+ *  player watches (a life landing, scrap banking), not by a hidden rate. */
 export interface PerkDef {
   name: string;
   /** the line under it on the draft card. Say what it does, not how it feels */
   line: string;
+  /** how often the draft deals it (`night.tierWeight`) */
+  tier: PerkTier;
+  /** where it shows — the glyph every surface leads with */
+  slot: PerkSlot;
   /** written into the run's bag for every board after it is taken */
   mods?: Partial<RunMods>;
   /** …or paid once, on taking it, because a life is not a per-board number */
@@ -543,6 +608,37 @@ export interface WaveDef {
   to: number;
 }
 
+/** A solid the board stands in the lane: a circle the ball rebounds off and
+ *  the horde flows around. A block that names a `prop` is drawn as that prop
+ *  at its centre; one that does not is physics only — the extra circles a
+ *  long prop (a car) needs. */
+export interface LaneBlockDef {
+  x: number;
+  y: number;
+  r: number;
+  prop?: PropKind;
+}
+
+/** A barrier ACROSS the lane: an axis-aligned box from `x0` to `x1` at `y`,
+ *  `board.hazard.barHalf` thick. Solid to the ball and to the horde, with
+ *  the paddle's own slide rule so a body always works its way round the
+ *  open end — a bar may touch ONE wall and never both. */
+export interface LaneBarDef {
+  x0: number;
+  x1: number;
+  y: number;
+}
+
+/** A stretch of wall the cordon has FAILED at: the ball sails out through it
+ *  and is lost, exactly as it is below the paddle. Sides only — the far end
+ *  is the horde's door and its wall is invisible, and a gap in an invisible
+ *  wall cannot be telegraphed. */
+export interface WallGapDef {
+  wall: 'left' | 'right';
+  from: number;
+  to: number;
+}
+
 export interface EncounterDef {
   name: string;
   seed: number;
@@ -552,6 +648,37 @@ export interface EncounterDef {
    *  at `sky.rate`, so a board that opens before dawn can see the sun up. */
   hour: number;
   waves: WaveDef[];
+  /** WHAT STANDS IN THE WAY — the board's, never the scene's ("a scene
+   *  changes the set, never the game"). The sim collides with these; the
+   *  dresser draws them (`BoardLayout` is where they come from). */
+  blocks?: LaneBlockDef[];
+  bars?: LaneBarDef[];
+  gap?: WallGapDef;
+  /** the hazard said in the player's words, for W6's preview */
+  hazardLine?: string;
+}
+
+/** An arrangement of hazards a board can carry, the `shapes` law applied to
+ *  what stands still: a threat band, a weight beside its band-mates, and
+ *  what it puts in the lane. `clear` rows keep hazards occasional; a `gap`
+ *  row carries its own `threat`, which the generator spends FROM the body
+ *  budget — a broken cordon is danger already paid for. */
+export interface BoardLayout {
+  name: string;
+  /** the player's line for W6's preview. A clear layout has none. */
+  line?: string;
+  minThreat: number;
+  maxThreat: number;
+  weight: number;
+  /** how far the whole layout may slide from its authored spot, one seeded
+   *  draw per board — the same offset for every block, or a car would tear
+   *  apart */
+  jitter?: number;
+  /** effective threat the hazard itself carries, rebated off the budget */
+  threat?: number;
+  blocks?: LaneBlockDef[];
+  bars?: LaneBarDef[];
+  gap?: WallGapDef;
 }
 
 /** A node on the night's map, and the `Node` component's variants
@@ -892,8 +1019,31 @@ export const CONFIG = {
      *  (`render.paddle.shield.hold` has why it is in the hand at all.) */
     liftIn: 0.2,
     serveBlend: 0.16,
-    /** the shadow under it, as a caster `2r` tall for the lamps' maths */
-    shadowGain: 0.9,
+  },
+
+  /** THE DROPS' FINISH (2026-09-16): a drop is drawn in the ball's own
+   *  material (`energyMaterial`) — the core banded against the hour's key,
+   *  the shade side in its own glow, the fresnel rim, the hot dot — so a
+   *  pickup and the thing you track speak one lighting language. The old
+   *  finish was white-emissive MeshStandard plastic that washed colourless
+   *  at night and took the street light like a prop, which is the opposite
+   *  of what an energy object is. */
+  dropFx: {
+    /** how far the core is lifted from the glow toward white: the body
+     *  colour, derived rather than authored so a drop can never drift off
+     *  its own token (`render.colors`, tokens.css) */
+    coreLift: 0.66,
+    /** the halo, as a multiple of the drop's radius — deliberately under
+     *  the ball's (2.0–3.4): a pickup glows, the ball SHINES, and the
+     *  horde and the ball stay the loudest things in the frame */
+    halo: 1.8,
+    /** …and how strong. Constant across the hours like the ball's */
+    haloOpacity: 0.34,
+    /** the light it lays on the road, as a multiple of the drop's radius —
+     *  the same soft additive sprite the ball's pool is, never an opaque
+     *  disc, which read as a game token stuck to the street */
+    pool: 2.6,
+    poolOpacity: 0.5,
   },
 
   /** What a body does between decisions, shared by every type.
@@ -973,6 +1123,26 @@ export const CONFIG = {
     fallSpeed: 2.4,
     r: 0.26,
     weights: { multi: 4, pierce: 3, blast: 3 } satisfies Record<DropKind, number>,
+    /** THE DROPS AS A TABLE (`DropRowDef`): name, line, silhouette, motion.
+     *  Both halves read it — the renderer for the shape in the street, W8
+     *  for the words on the picker — so a drop met in play and a drop named
+     *  on a screen are the same thing twice. The pierce lance is
+     *  needle-still on purpose: three motion signatures are fast spin,
+     *  stillness, and a heartbeat, and stillness is one of them. */
+    kinds: {
+      multi: {
+        name: 'Multi-ball', line: 'Splits every ball in play the moment you catch it.',
+        form: 'cluster', spin: 3.0, pulse: 0,
+      },
+      pierce: {
+        name: 'Pierce', line: 'Eight seconds of a ball that does not stop at the first body.',
+        form: 'lance', spin: 0.6, pulse: 0,
+      },
+      blast: {
+        name: 'Blast', line: 'One charge. The next contact takes everything around it.',
+        form: 'canister', spin: 0, pulse: 1.4,
+      },
+    } satisfies Record<DropKind, DropRowDef>,
     /** pierce: every ball passes through zombies for this long */
     pierceTime: 8,
     /** multi: extra balls spawned per live ball */
@@ -1137,7 +1307,7 @@ export const CONFIG = {
         // the darkest thing on a street full of lamps
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
-        shadowStrength: 0.86, shadowSoft: 1.2,
+        shadowStrength: 0.86, shadowSoft: 4.5,
       },
       // the small hours hold; the sky only starts to grey after four
       {
@@ -1152,7 +1322,7 @@ export const CONFIG = {
         mist: 0x1a1c26,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
-        shadowStrength: 0.86, shadowSoft: 1.2,
+        shadowStrength: 0.86, shadowSoft: 4.5,
       },
       // PREDAWN — the moon is down and nothing has replaced it yet: a faint
       // grey-blue from everywhere, lamps still carrying the street
@@ -1168,7 +1338,7 @@ export const CONFIG = {
         mist: 0x3a3e4a,
         shadow: 0x1c2230,
         bodies: { tint: 0xd8dce8, gain: 1.08 },
-        shadowStrength: 0.8, shadowSoft: 1.5,
+        shadowStrength: 0.8, shadowSoft: 5,
       },
       // SUNRISE — a hard warm sun barely off the horizon, DOWN THE LANE and
       // a little to the right, so the horde is backlit walking out of it and
@@ -1195,7 +1365,7 @@ export const CONFIG = {
         mist: 0x525866,
         shadow: 0x283052,
         bodies: { tint: 0xffe4cc, gain: 1.0 },
-        shadowStrength: 0.74, shadowSoft: 1.8,
+        shadowStrength: 0.74, shadowSoft: 5.5,
       },
       // MORNING — the sun has colour still but is up; lamps are off and the
       // street is a street
@@ -1211,7 +1381,7 @@ export const CONFIG = {
         mist: 0x50586a,
         shadow: 0x3a4a72,
         bodies: { tint: 0xffffff, gain: 1.0 },
-        shadowStrength: 0.62, shadowSoft: 2.2,
+        shadowStrength: 0.62, shadowSoft: 6,
       },
       // DAY — high and white; short flat shadows
       {
@@ -1226,7 +1396,7 @@ export const CONFIG = {
         mist: 0x5a6272,
         shadow: 0x4a5c8a,
         bodies: { tint: 0xffffff, gain: 1.0 },
-        shadowStrength: 0.55, shadowSoft: 2.6,
+        shadowStrength: 0.55, shadowSoft: 6.5,
       },
       // MID-AFTERNOON — authored (2026-09-16), because the blend from noon to
       // five swung the key square across the canyon on its way round and a
@@ -1244,7 +1414,7 @@ export const CONFIG = {
         mist: 0x586070,
         shadow: 0x445890,
         bodies: { tint: 0xffffff, gain: 1.0 },
-        shadowStrength: 0.58, shadowSoft: 2.4,
+        shadowStrength: 0.58, shadowSoft: 6.5,
       },
       // the afternoon runs the morning backward; the sun crosses to the left
       {
@@ -1259,7 +1429,7 @@ export const CONFIG = {
         mist: 0x525a68,
         shadow: 0x3c4470,
         bodies: { tint: 0xfff4e6, gain: 1.0 },
-        shadowStrength: 0.64, shadowSoft: 2.2,
+        shadowStrength: 0.64, shadowSoft: 6,
       },
       // DUSK — the lamps come on into a sky that is still not black
       {
@@ -1274,7 +1444,7 @@ export const CONFIG = {
         mist: 0x3c3846,
         shadow: 0x262038,
         bodies: { tint: 0xe8dcd8, gain: 1.05 },
-        shadowStrength: 0.76, shadowSoft: 1.6,
+        shadowStrength: 0.76, shadowSoft: 5,
       },
       // NIGHT again by nine; this and the midnight frame are the same look
       {
@@ -1289,7 +1459,7 @@ export const CONFIG = {
         mist: 0x1a1c26,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
-        shadowStrength: 0.86, shadowSoft: 1.2,
+        shadowStrength: 0.86, shadowSoft: 4.5,
       },
     ] as SkyDef[],
   },
@@ -1560,6 +1730,11 @@ export const CONFIG = {
     /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
      *  button on the screen — there is no default choice (docs/ui.md). */
     draft: 3,
+    /** …and its odds by tier, weighted without replacement (`Run.draft`).
+     *  6:3:1 — commons carry the draft, a prized row is the rare sight the
+     *  shelf's copy promises ("Almost never offered"). Change one and the
+     *  other has to follow. */
+    tierWeight: { common: 6, scarce: 3, prized: 1 } as Record<PerkTier, number>,
     /** THE HOUR BANDS a place keeps a card for, in hours past dusk (`from`),
      *  so they are one number that only grows across a night rather than a
      *  clock that wraps at midnight. Three of them, which is what W19 draws
@@ -1620,29 +1795,47 @@ export const CONFIG = {
 
   /** THE PERK POOL. A draft offers three of these and they last until dawn.
    *
-   *  Every row either writes into `RunMods` — five floats the sim applies at
+   *  Every row either writes into `RunMods` — six floats the sim applies at
    *  a board's opening and could not name if it tried — or is paid once on
    *  taking it, because a life is not a per-board number. There is no perk
    *  whose effect is a branch somewhere, and there never should be: plan §8
    *  P9 fills this pool out to thirty rows and should not need to touch a
-   *  line of the sim to do it. */
+   *  line of the sim to do it. The way to those thirty is small/large/paired
+   *  versions of the floats that exist, and a new float when a new dial is
+   *  worth drawing — never a branch.
+   *
+   *  Ordered by tier, commons first. A tier is the draft's odds
+   *  (`night.tierWeight`) and a label; a slot is the glyph every screen
+   *  leads with. The widest width stack every row allows together must keep
+   *  `w × stack + 4·widest-body ≤ arena.w` (test/paddles.test.ts) — a
+   *  perfect wall stalls the encounter. */
   perks: {
-    brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', mods: { paddle: 1.2 } },
-    plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', mods: { shield: 4 } },
-    primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', mods: { blast: 1 } },
+    // ── common ──────────────────────────────────────────────────────────
+    brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', tier: 'common', slot: 'shield', mods: { paddle: 1.2 } },
+    // …and one that is both mods and once, which is why they are separate keys
+    outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', tier: 'common', slot: 'shield', mods: { paddle: 1.1 }, once: { scrap: 20 } },
     // "of every board" was a lie the sim told: the window opened when the
     // board did, and the horde is still walking in. It is armed now and opens
     // at the first body the ball touches (`Sim.grantPierce`), so the copy says
     // what actually happens.
-    lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', mods: { pierce: 6 } },
-    scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', mods: { drops: 1.5 } },
-    // the two that are paid once. A wide paddle every board and one more life
-    // are not the same kind of thing, and a table that pretends they are ends
-    // up with a "per board" life
-    stitched: { name: 'Stitched', line: 'One more life, right now.', once: { lives: 1 } },
-    salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', once: { scrap: 40 } },
-    // …and one that is both, which is why `mods` and `once` are separate keys
-    outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', mods: { paddle: 1.1 }, once: { scrap: 20 } },
+    lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', tier: 'common', slot: 'ball', mods: { pierce: 6 } },
+    heft: { name: 'Heft', line: 'Every hit shoves them back harder.', tier: 'common', slot: 'ball', mods: { knock: 1.35 } },
+    scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', tier: 'common', slot: 'night', mods: { drops: 1.5 } },
+    salvage: { name: 'Salvage', line: 'Forty scrap, banked before you walk on.', tier: 'common', slot: 'night', once: { scrap: 40 } },
+    // ── scarce ──────────────────────────────────────────────────────────
+    plate: { name: 'Plate', line: 'A fourth shield pip, and it refills with the rest.', tier: 'scarce', slot: 'shield', mods: { shield: 4 } },
+    bulwark: { name: 'Bulwark', line: 'The shield is near half again as wide.', tier: 'scarce', slot: 'shield', mods: { paddle: 1.45 } },
+    primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', tier: 'scarce', slot: 'ball', mods: { blast: 1 } },
+    bandolier: { name: 'Bandolier', line: 'Every board opens with two blasts armed.', tier: 'scarce', slot: 'ball', mods: { blast: 2 } },
+    // the once-paid pair. A wide paddle every board and one more life are not
+    // the same kind of thing, and a table that pretends they are ends up with
+    // a "per board" life
+    stitched: { name: 'Stitched', line: 'One more life, right now.', tier: 'scarce', slot: 'night', once: { lives: 1 } },
+    gleaner: { name: 'Gleaner', line: 'Twice as many kills leave something behind.', tier: 'scarce', slot: 'night', mods: { drops: 2 } },
+    // ── prized ──────────────────────────────────────────────────────────
+    phalanx: { name: 'Phalanx', line: 'A wider shield, and a fourth pip that refills with the rest.', tier: 'prized', slot: 'shield', mods: { paddle: 1.3, shield: 4 } },
+    juggernaut: { name: 'Juggernaut', line: 'Every hit shoves them back twice as hard.', tier: 'prized', slot: 'ball', mods: { knock: 2 } },
+    lifeline: { name: 'Lifeline', line: 'Two more lives, right now.', tier: 'prized', slot: 'night', once: { lives: 2 } },
   } as Record<string, PerkDef>,
 
   /** THE BOARD GENERATOR — a threat number, and a table of arrangements to
@@ -1731,6 +1924,26 @@ export const CONFIG = {
         ],
       },
       {
+        // THE FLOOD: the late night as a crowd, not a queue. Walkers and
+        // runners only, full width, arrival gaps half everyone else's —
+        // the budget saturates the body cap fast and the street FILLS,
+        // which is what "more and more of them" has to mean when the pool
+        // is fixed: density is arrival time, not head count. CAPPED at 7.2
+        // for the shapes' own band law: past that the 28-body cap means
+        // the threat is not being spent, and a cheap arrangement has to
+        // bow out (the cost test caught it undershooting at 6.5 before
+        // the runner share came up).
+        name: 'flood',
+        minThreat: 5.5,
+        maxThreat: 7.2,
+        pushes: [
+          { share: 0.25, mix: { walker: 1 }, at: 0.5, gap: 0.55, from: 0.05, to: 0.95 },
+          { share: 0.3, mix: { runner: 1 }, at: 5, gap: 0.65, from: 0.15, to: 0.85 },
+          { share: 0.2, mix: { walker: 1 }, at: 8.5, gap: 0.5, from: 0.05, to: 0.95 },
+          { share: 0.25, mix: { walker: 0.5, runner: 0.5 }, at: 13, gap: 0.6, from: 0.1, to: 0.9 },
+        ],
+      },
+      {
         // speed first and weight behind it: the runners are through before
         // the brutes are in reach, so clearing fast is the only way out
         name: 'vanguard',
@@ -1744,6 +1957,105 @@ export const CONFIG = {
         ],
       },
     ] as BoardShape[],
+
+    /** THE LAYOUTS — what stands in the lane, the `shapes` law applied to
+     *  hazards (2026-09-16). One row is drawn per generated board, weighted
+     *  within the threat band, seeded like everything else; the calibration
+     *  boards never carry one, because they are the tuning reference and
+     *  the pinned pictures. `clear` at weight 10 is what keeps hazards
+     *  OCCASIONAL — most boards are still an empty street, and no board
+     *  below threat 2.2 ever has one, so a night starts clean and roughens
+     *  as it deepens. Guardrails in `test/hazard.test.ts`: nothing in the
+     *  paddle band or the commit band, the lane never sealed, a bar never
+     *  touches both walls, a gap only where the barricade is real. */
+    layouts: [
+      { name: 'clear', minThreat: 0, maxThreat: 99, weight: 10 },
+      {
+        // the mid-lane props are LOW on purpose — the ball must never
+        // vanish behind one (`render/set/props.ts`, the hazards section,
+        // and the `hazard-sight` shots case)
+        name: 'leavings', line: 'Dropped luggage sits mid-lane.',
+        minThreat: 2.2, maxThreat: 99, weight: 3, jitter: 0.5,
+        blocks: [{ x: 4.5, y: 12, r: 0.8, prop: 'cases' }],
+      },
+      {
+        // the car is one prop and three circles: the drawn wreck is 4.5
+        // long, and a single circle that size would round its ends off by
+        // half a body
+        name: 'wreck', line: 'A wreck blocks the middle of the street.',
+        minThreat: 3.2, maxThreat: 99, weight: 3, jitter: 0.45,
+        blocks: [
+          { x: 4.2, y: 12.9, r: 0.8 },
+          { x: 4.2, y: 11.4, r: 0.8, prop: 'car' },
+          { x: 4.2, y: 9.9, r: 0.8 },
+        ],
+      },
+      {
+        name: 'strays', line: 'What they dropped narrows the lane.',
+        minThreat: 3.8, maxThreat: 99, weight: 3, jitter: 0.4,
+        blocks: [
+          { x: 2.1, y: 13.6, r: 0.8, prop: 'cases' },
+          { x: 6.9, y: 9.8, r: 0.75, prop: 'binspill' },
+        ],
+      },
+      {
+        // the dumpster's return: TIPPED, because upright it hid the ball
+        // (the sight test read 0.11 behind 1.42 of steel). On its side it
+        // is 0.95 at the shoulder and the `hazard-dumpster` case measures it.
+        name: 'spill', line: 'A tipped dumpster spills across the lane.',
+        minThreat: 3, maxThreat: 99, weight: 3, jitter: 0.45,
+        blocks: [{ x: 4.3, y: 11.8, r: 0.95, prop: 'dumpsterdown' }],
+      },
+      {
+        name: 'checkline', line: 'A barrier crosses half the street.',
+        minThreat: 4.4, maxThreat: 99, weight: 2, jitter: 0.35,
+        bars: [{ x0: 0, x1: 3.6, y: 12.4 }],
+      },
+      {
+        name: 'pinch', line: 'Barriers pinch the lane from both sides.',
+        minThreat: 5.2, maxThreat: 99, weight: 2, jitter: 0.3,
+        bars: [{ x0: 0, x1: 2.9, y: 13.4 }, { x0: 6.1, x1: 9, y: 10.2 }],
+      },
+      // the failing cordon: BOARDED at the board's opening, and every ball
+      // hit inside the span knocks planks down (`hazard.gapHits`); open, it
+      // loses the ball like the bottom does. Rare (weight 1), deep (threat
+      // 5+), and it pays for itself — its own threat is rebated off the
+      // horde, so a gap board walks in lighter
+      {
+        name: 'brokenWest', line: 'The barricade on the left is failing.',
+        minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
+        gap: { wall: 'left', from: 9.5, to: 12.5 },
+      },
+      {
+        name: 'brokenEast', line: 'The barricade on the right is failing.',
+        minThreat: 5, maxThreat: 99, weight: 1, threat: 1.2,
+        gap: { wall: 'right', from: 8.5, to: 11.5 },
+      },
+    ] as BoardLayout[],
+
+    /** the hazards' own tuning */
+    hazard: {
+      /** the most circles and bars one board may carry — the sim's arrays */
+      maxBlocks: 4,
+      maxBars: 2,
+      /** half-thickness of a bar along the lane (a jersey is 0.6 wide) */
+      barHalf: 0.35,
+      /** u/s a body held on a bar slides toward the open end — the paddle's
+       *  own no-deadlock rule (`PaddleDef.slide`), at a rubble pace */
+      barSlide: 0.8,
+      /** THE CORDON FAILS, IT DOES NOT START FAILED: ball hits inside the
+       *  gap's span before its boards give way and the wall is open. Three,
+       *  so the first crack is a warning, the second a threat, and the
+       *  third the hole — the player can refuse to feed it, which is what
+       *  makes a gap a skill test rather than an ambush. */
+      gapHits: 3,
+      /** hazards keep this much lane clear of each wall (a ball's width and
+       *  change), and stay between these y bounds: above the commit band,
+       *  below where the horde walks in */
+      wallClear: 1.0,
+      yMin: 7,
+      yMax: 16.5,
+    },
   },
 
   input: {
@@ -2072,6 +2384,9 @@ export const CONFIG = {
        *  detaches a shadow from the feet that cast it. */
       bias: -0.0004,
       normalBias: 0.05,
+      /** The PCF blur is NOT here: it is the hour's, with the darkness
+       *  (`SkyDef.shadowSoft`), and that doc carries the A/B this entry was
+       *  found by. */
       /** HOW DARK A CAST SHADOW GETS, 0..1 (three's `shadow.intensity`).
        *  1 takes the key away completely, which leaves the hemisphere fill
        *  as the only light — and the fill IS a colour at every hour, so a

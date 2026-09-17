@@ -255,8 +255,15 @@ async function main() {
       // A screen. Two of them have no primary to press, and both for a
       // reason: the map's action is a road, and the draft deliberately has no
       // Filled button because there is no default choice (docs/ui.md).
+      //
+      // Drafts are SKIPPED, deliberately: skipping banks scrap every time,
+      // which makes "the night is folded into the profile" a fact of the
+      // walk rather than of which rows this seed's drafts happen to offer —
+      // taking the first card left banked at 0 the day the tier weights
+      // reshuffled the pool (2026-09-16). Taking is covered above, at the
+      // first owed screen, and in test/perks.test.ts.
       if (s.screen === 'map') await tap('.ng-hit');
-      else if (s.screen === 'draft') await tap('.dr-card .k-btn');
+      else if (s.screen === 'draft') await tap('.dr__foot .k-btn');
       else await tap('[data-act="primary"]');
       await page.waitForTimeout(260);
     }

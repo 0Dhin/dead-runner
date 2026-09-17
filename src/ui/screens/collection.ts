@@ -15,12 +15,12 @@
 // config" and "the bug this replaced" — our notes, shipped. A player owns
 // balls and places, not rows.
 
-import { CONFIG, type SceneKind, type ZombieType } from '../../config.ts';
+import { CONFIG, type PerkTier, type SceneKind, type ZombieType } from '../../config.ts';
 import { bandsOf, cardsFor, spend, unlockedPlaces } from '../../meta/profile.ts';
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, tile } from '../kit/index.ts';
-import { ballTiles, paddleTiles } from './loadout.ts';
+import { button, chip, footnote, group, row, sectionHeader, segmented, tile, type Tone } from '../kit/index.ts';
+import { ballTiles, paddleTiles, perkGlyph } from './loadout.ts';
 import type { Screen } from '../shell.ts';
 import { bandList, betweenPage, type Between } from './between-shell.ts';
 import './between.css';
@@ -35,6 +35,16 @@ function cardCount(c: Between): { at: number; of: number } {
   for (const place of places) at += cardsFor(c.profile, place).filter(Boolean).length;
   return { at, of: places.length * CONFIG.night.bands.length };
 }
+
+/** a tier on the shelf is its ODDS said plainly — how often the road offers
+ *  it — because "Common" as a label teaches nothing and "never offered" is
+ *  what a player actually wants to know about a prized row. The tones are
+ *  the draft card's: violet for scarce, gold for prized. */
+const PERK_NOTE: Record<PerkTier, { text: string; tone?: Tone }> = {
+  common: { text: 'Offered often' },
+  scarce: { text: 'Offered rarely', tone: 'perk' },
+  prized: { text: 'Almost never offered', tone: 'gold' },
+};
 
 /** the shelf on show, kept across redraws: equipping or buying redraws the
  *  tab, and coming back to the Balls shelf every time was the tell */
@@ -69,14 +79,21 @@ export function collection(c: Between): Screen {
     {
       name: 'Perks',
       // not owned and never bought: a perk is drafted on the road and vanishes
-      // at dawn, so the shelf is a REFERENCE and says so
-      fill: () => Object.values(CONFIG.perks).map((def) => tile({
-        name: def.name,
-        line: def.line,
-        state: 'owned',
-        note: 'Found on the road',
-        colour: 'var(--perk)',
-      })),
+      // at dawn, so the shelf is a REFERENCE and says so — and what it
+      // teaches is the draft's odds. The note is the tier said as how often
+      // the road offers it, the art the same footprint glyph the draft card
+      // leads with, so a card met at 02:00 is recognisable here.
+      fill: () => Object.values(CONFIG.perks).map((def) => {
+        const t = PERK_NOTE[def.tier];
+        return tile({
+          name: def.name,
+          line: def.line,
+          state: 'owned',
+          note: t.text,
+          noteTone: t.tone,
+          art: perkGlyph(def.slot, true),
+        });
+      }),
     },
   ];
 

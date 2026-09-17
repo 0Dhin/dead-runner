@@ -15,6 +15,11 @@
   /* sheets, the tab bar, the pause overlay — with a backdrop blur, so the
    * scene stays visible underneath and the game never feels closed */
   --bg-material: #15171ee0;
+  /* the same material with the translucency spent: what a bar falls back to
+   * where `backdrop-filter` does not run (hardware acceleration off, reduced
+   * transparency, a browser without it). Frosted glass with no blur behind it
+   * is not frosted glass, it is 12 % of the text showing through. */
+  --bg-material-opaque: #15171e;
   --separator: #f5f5f724;
 
   /* ── ink ──────────────────────────────────────────────────────────── */

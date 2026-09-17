@@ -95,19 +95,36 @@ export function sweepCircleAABB(
 }
 
 /** Circle swept against the INSIDE of the arena: walls at x = 0, x = W and
- *  y = H; the bottom is open (that's where balls are lost). */
+ *  y = H; the bottom is open (that's where balls are lost).
+ *
+ *  A wall may carry ONE GAP (`WallGapDef`, the board's broken cordon):
+ *  `gapWall` is 0 for the left wall, 1 for the right, −1 for none, and a
+ *  crossing whose contact point lies a ball's radius inside [gapFrom,
+ *  gapTo] reports no hit — the ball sails out and is lost. A crossing at
+ *  the gap's lip still bounces, so the edges are walls, not soft. */
 export function sweepCircleWalls(
   px: number, py: number, dx: number, dy: number, r: number,
   W: number, H: number, out: Hit,
+  gapWall = -1, gapFrom = 0, gapTo = 0,
 ): boolean {
   let best = 2;
   let found = false;
   if (dx < 0) {
     const t = (r - px) / dx; // reach x = r
-    if (t >= 0 && t <= 1 && t < best) { best = t; out.t = t; out.nx = 1; out.ny = 0; found = true; }
+    if (t >= 0 && t <= 1 && t < best) {
+      const cy = py + t * dy;
+      if (!(gapWall === 0 && cy > gapFrom + r && cy < gapTo - r)) {
+        best = t; out.t = t; out.nx = 1; out.ny = 0; found = true;
+      }
+    }
   } else if (dx > 0) {
     const t = (W - r - px) / dx;
-    if (t >= 0 && t <= 1 && t < best) { best = t; out.t = t; out.nx = -1; out.ny = 0; found = true; }
+    if (t >= 0 && t <= 1 && t < best) {
+      const cy = py + t * dy;
+      if (!(gapWall === 1 && cy > gapFrom + r && cy < gapTo - r)) {
+        best = t; out.t = t; out.nx = -1; out.ny = 0; found = true;
+      }
+    }
   }
   if (dy > 0) {
     const t = (H - r - py) / dy;

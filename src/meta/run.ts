@@ -153,13 +153,13 @@ export class Run {
   }
 
   /**
-   * What the perks held add up to. Each FIELD has its own rule — widths
-   * multiply, pips take the best, charges add — and that is five lines here
-   * rather than a rule per perk, which is what keeps `CONFIG.perks` a table
-   * P9 can pour rows into without touching code.
+   * What the perks held add up to. Each FIELD has its own rule — widths,
+   * rates and shoves multiply, pips and windows take the best, charges add —
+   * and that is six lines here rather than a rule per perk, which is what
+   * keeps `CONFIG.perks` a table P9 can pour rows into without touching code.
    */
   mods(): RunMods {
-    const out: RunMods = { paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1 };
+    const out: RunMods = { paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1 };
     for (const id of this.perks) {
       const m = CONFIG.perks[id]?.mods;
       if (!m) continue;
@@ -168,6 +168,7 @@ export class Run {
       if (m.blast) out.blast += m.blast;
       if (m.pierce) out.pierce = Math.max(out.pierce, m.pierce);
       if (m.drops) out.drops *= m.drops;
+      if (m.knock) out.knock *= m.knock;
     }
     return out;
   }
@@ -176,13 +177,25 @@ export class Run {
    * The cards a Take One offers: three of them, never one already held, and
    * stable for (run, node) — leaving the screen and coming back is the same
    * draft, or a player could reroll by tapping away.
+   *
+   * Weighted by TIER, without replacement (`night.tierWeight`): commons
+   * carry the draft and a prized row is a rare sight — the same rare sight
+   * for everyone, because the walk is seeded per (run, node) like the rest.
    */
   draft(): string[] {
     const pool = Object.keys(CONFIG.perks).filter((id) => !this.perks.includes(id));
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x6c078965)) >>> 0);
     const out: string[] = [];
     for (let i = 0; i < CONFIG.night.draft && pool.length; i++) {
-      out.push(pool.splice(Math.floor(r.next() * pool.length), 1)[0]);
+      let total = 0;
+      for (const id of pool) total += CONFIG.night.tierWeight[CONFIG.perks[id].tier];
+      let roll = r.next() * total;
+      let pick = pool.length - 1;
+      for (let j = 0; j < pool.length; j++) {
+        roll -= CONFIG.night.tierWeight[CONFIG.perks[pool[j]].tier];
+        if (roll < 0) { pick = j; break; }
+      }
+      out.push(pool.splice(pick, 1)[0]);
     }
     return out;
   }

@@ -21,7 +21,7 @@
 // Headless, like all of `src/meta/`: it never imports three and never touches
 // the DOM.
 
-import { CONFIG, type EncounterDef, type PushShape, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, type BoardLayout, type EncounterDef, type PushShape, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 
@@ -83,6 +83,23 @@ function shapeFor(node: NightNode, r: Prng): (typeof CONFIG.board.shapes)[number
   return from[Math.floor(r.next() * from.length)];
 }
 
+/** Which hazards stand in this board's lane: one layout row, weighted within
+ *  the threat band (`CONFIG.board.layouts`). Drawn AFTER the shape, so
+ *  adding layouts moved no board that already existed. `clear` rows at high
+ *  weight are what keep hazards occasional. */
+function layoutFor(node: NightNode, r: Prng): BoardLayout {
+  const pool = CONFIG.board.layouts.filter((l) => l.minThreat <= node.threat && node.threat <= l.maxThreat);
+  if (pool.length === 0) return CONFIG.board.layouts[0];
+  let total = 0;
+  for (const l of pool) total += l.weight;
+  let roll = r.next() * total;
+  for (const l of pool) {
+    roll -= l.weight;
+    if (roll < 0) return l;
+  }
+  return pool[pool.length - 1];
+}
+
 /** the board's own seed: stable for (run, node), so re-entering a board plays
  *  the same one and the daily is the same night for everybody */
 export const boardSeed = (runSeed: number, node: NightNode): number =>
@@ -94,7 +111,26 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const seed = boardSeed(runSeed, node);
   const r = new Prng(seed);
   const shape = shapeFor(node, r);
-  const budget = Math.max(B.minBodies, Math.round(B.budget.base + B.budget.per * node.threat));
+  const layout = layoutFor(node, r);
+  // a gap layout carries threat of its own, and it is REBATED off the body
+  // budget: a broken cordon is danger already paid for, so a gap board
+  // walks in lighter rather than harder-plus-a-hole
+  const spent = Math.max(0.5, node.threat - (layout.threat ?? 0));
+  const budget = Math.max(B.minBodies, Math.round(B.budget.base + B.budget.per * spent));
+
+  // one seeded slide for the WHOLE layout — per-block jitter would tear a
+  // car off its own circles — clamped so nothing walks into the wall
+  // clearance the guardrails demand
+  const HZ = B.hazard;
+  const j = layout.jitter ?? 0;
+  const jx = j ? (r.next() - 0.5) * 2 * j : 0;
+  const jy = j ? (r.next() - 0.5) * 2 * j : 0;
+  const blocks = layout.blocks?.map((hb) => ({
+    ...hb,
+    x: Math.min(CONFIG.arena.w - HZ.wallClear - hb.r, Math.max(HZ.wallClear + hb.r, hb.x + jx)),
+    y: Math.min(HZ.yMax, Math.max(HZ.yMin, hb.y + jy)),
+  }));
+  const bars = layout.bars?.map((bar) => ({ ...bar, y: Math.min(HZ.yMax, Math.max(HZ.yMin, bar.y + jy)) }));
 
   const counts = shape.pushes.map(none);
   let purse = 0;
@@ -123,6 +159,10 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     scene: node.scene,
     hour: node.hour,
     waves: waves(shape.pushes, counts),
+    ...(blocks ? { blocks } : {}),
+    ...(bars ? { bars } : {}),
+    ...(layout.gap ? { gap: layout.gap } : {}),
+    ...(layout.line ? { hazardLine: layout.line } : {}),
   };
 }
 

@@ -6,17 +6,17 @@
 // puppets, each reading the sim on its own.
 
 import {
-  CircleGeometry, Color, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
-  RingGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
 import { CONFIG, type DropKind, type EncounterDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
-import { glowTexture } from './glow.ts';
+import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { liftAt } from './lift.ts';
-import { createBallRig } from './ball.ts';
+import { createBallRig, energyMaterial } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -110,15 +110,106 @@ export function createView(stage: Stage): View {
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
   // ── drops ─────────────────────────────────────────────────────────────
+  // A DROP IS A ROW (`CONFIG.drops.kinds`): the family says "pickup" with
+  // what every kind shares — the ground ring, the bob, the glow, one fall
+  // speed — and WHICH pickup is the row's silhouette and motion, because
+  // colour alone fails small, fogged and colourblind. One pooled mesh per
+  // form; the proportions here are structural (the way the bearer's GEAR
+  // is), the motion numbers are the row's.
+  //
+  // THE FINISH IS THE BALL'S OWN (`energyMaterial`, `render.dropFx`): the
+  // gems and the lance are CUT — flat faces, so every facet takes its own
+  // band against the key, which is what reads as crystal — the canister is
+  // smooth, and each mesh is one kind, so its glow colour is written into
+  // the instance colours ONCE here and never per frame. A small halo sits
+  // over each drop, under the ball's, because a pickup glows and the ball
+  // shines.
   const N_DROPS = CONFIG.pools.drops;
-  const drops = pooled(
-    new OctahedronGeometry(CONFIG.drops.r, 0),
-    new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.3 }),
-    N_DROPS,
-  );
-  const dropShadowGeo = new CircleGeometry(CONFIG.drops.r, 12);
-  dropShadowGeo.rotateX(-Math.PI / 2);
-  const dropRings = pooled(dropShadowGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }), N_DROPS);
+  const DFX = CONFIG.dropFx;
+  /** a drop's body colour: its own glow lifted toward white, so it can
+   *  never drift off its token */
+  const coreOf = (kind: DropKind): number => new Color(R.colors[kind]).lerp(new Color(0xffffff), DFX.coreLift).getHex();
+  const dropGlow = (mesh: InstancedMesh, kind: DropKind, capacity: number): InstancedMesh => {
+    for (let i = 0; i < capacity; i++) mesh.setColorAt(i, dropColor[kind]);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    // the shader's flash attribute is the ball's hit flare; a drop never
+    // flares, and an explicitly zeroed attribute beats a driver's default
+    mesh.geometry.setAttribute('aFlash', new InstancedBufferAttribute(new Float32Array(capacity), 1));
+    return mesh;
+  };
+  // the split as an object: three small orbs, drawn three instances per drop,
+  // ORBITING — the one form whose motion is its shape
+  const dropOrbs = dropGlow(pooled(new OctahedronGeometry(CONFIG.drops.r * 0.58, 0), energyMaterial(coreOf('multi'), true), N_DROPS * 3), 'multi', N_DROPS * 3);
+  /** how far off centre a cluster's orb rides */
+  const ORBIT = CONFIG.drops.r * 0.72;
+  // the through-shot as an object: a needle, stretched the way the shot goes
+  const lanceGeo = new OctahedronGeometry(CONFIG.drops.r, 0);
+  lanceGeo.scale(0.45, 2.05, 0.45);
+  const dropLances = dropGlow(pooled(lanceGeo, energyMaterial(coreOf('pierce'), true), N_DROPS), 'pierce', N_DROPS);
+  // the blast as the CANISTER the bearer carries — same object, found then
+  // worn (`render/bearer.ts` CANISTER is 1:3; so is this). Smooth, so the
+  // flat top cap takes the key's full band: a lit lid over a shaded tin
+  const dropCans = dropGlow(pooled(new CylinderGeometry(CONFIG.drops.r * 0.38, CONFIG.drops.r * 0.38, CONFIG.drops.r * 2.2, 10), energyMaterial(coreOf('blast'), false), N_DROPS), 'blast', N_DROPS);
+  const dropMesh: Record<'cluster' | 'lance' | 'canister', InstancedMesh> = {
+    cluster: dropOrbs, lance: dropLances, canister: dropCans,
+  };
+  // the halo: the ball's sprite at pickup scale, a colour per instance
+  const dropHalos = pooled(glowQuad(), new MeshBasicMaterial({
+    map: glowTexture(), transparent: true, opacity: DFX.haloOpacity, depthWrite: false, blending: AdditiveBlending,
+  }), N_DROPS);
+  // ── the boarded cordon: the gap's planks, read off `sim.gapHp` ────────
+  // The one piece of the SET that changes mid-board, which is why it lives
+  // here and not in the dresser: the dresser's street is written once. A
+  // patched stretch of plywood over the broken barricade; every ball hit
+  // inside the span knocks planks down (`gapCrack`), and at zero the wall
+  // is open and the ball leaves through it. Falls in a scattered order and
+  // the survivors lean harder, because a wall that fails plank by plank is
+  // what teaches the mechanic without a word of copy.
+  const N_PLANKS = 5;
+  const FALL_ORDER = [2, 0, 4, 1, 3];
+  const plankGroup = new Group();
+  const plankMat = new MeshStandardMaterial({ color: 0x8f7854, roughness: 0.92 });
+  const planks: Mesh[] = [];
+  for (let i = 0; i < N_PLANKS; i++) {
+    const m = new Mesh(new BoxGeometry(0.16, 0.92, 1), plankMat);
+    m.castShadow = m.receiveShadow = true;
+    planks.push(m);
+    plankGroup.add(m);
+  }
+  plankGroup.visible = false;
+  scene.add(plankGroup);
+  /** each plank's own lean and seat, fixed per board by the encounter seed */
+  const plankLean = new Float32Array(N_PLANKS);
+  let gapLen = 0;
+  const showPlanks = (enc: EncounterDef): void => {
+    plankGroup.visible = !!enc.gap;
+    if (!enc.gap) return;
+    gapLen = enc.gap.to - enc.gap.from;
+    const step = gapLen / N_PLANKS;
+    for (let i = 0; i < N_PLANKS; i++) {
+      const m = planks[i];
+      const jitter = Math.sin(enc.seed * 0.7 + i * 5.13);
+      plankLean[i] = 0.05 + 0.06 * jitter;
+      m.scale.set(1, 1, step * 0.94);
+      m.position.set(
+        wx(enc.gap.wall === 'left' ? -0.02 : CONFIG.arena.w + 0.02),
+        0.46,
+        wz(enc.gap.from + (i + 0.5) * step),
+      );
+      m.rotation.set(0, jitter * 0.06, (enc.gap.wall === 'left' ? 1 : -1) * plankLean[i]);
+    }
+  };
+
+  const faceCamera = stage.camera.quaternion.clone();
+  // the mark on the road is LIGHT, not a sticker: the same soft additive
+  // sprite the ball's pool is, in the drop's colour — an opaque coloured
+  // disc under a cut crystal read as a game token, not a thing in the street
+  const dropPoolGeo = new PlaneGeometry(2, 2);
+  dropPoolGeo.rotateX(-Math.PI / 2);
+  const dropRings = pooled(dropPoolGeo, new MeshBasicMaterial({
+    map: glowTexture(), transparent: true, opacity: DFX.poolOpacity, depthWrite: false, blending: AdditiveBlending,
+  }), N_DROPS);
+  dropRings.renderOrder = LAYER.pool;
 
 
   function update(sim: Sim, alpha: number, dt: number): void {
@@ -203,34 +294,87 @@ export function createView(stage: Stage): View {
     blood.count = nb2;
     blood.instanceMatrix.needsUpdate = true;
 
+    // three motion signatures, one per row: the cluster's orbs orbit fast,
+    // the lance is needle-still, the canister beats like a heart — so a kind
+    // still reads at a glance when its colour cannot (fog, night, small)
+    const n: Record<'cluster' | 'lance' | 'canister', number> = { cluster: 0, lance: 0, canister: 0 };
     let nd = 0;
     for (const d of sim.drops) {
       if (!d.alive) continue;
+      const row = CONFIG.drops.kinds[d.kind];
       const x = wx(d.x);
       const z = wz(lerp(d.py, d.y, alpha));
-      const dy = lerp(d.py, d.y, alpha);
-      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z);
-      dummy.position.add(lift.copy(stage.camera.position).sub(dummy.position).normalize().multiplyScalar(liftAt(sim, d.x, dy)));
-      dummy.rotation.set(0, time * 2.4 + d.id, 0);
-      dummy.scale.setScalar(1);
+      const bob = 0.42 + Math.sin(time * 4 + d.id) * 0.06;
+      // THIS DROP'S OWN STEP TOWARD THE EYE (`render/lift.ts`), which took
+      // the place of one vector for the whole board when the camera stopped
+      // being orthographic: a drop at the lane's edge is seen down a
+      // different ray from one in the middle, and the camera slides. Taken
+      // once per drop and added at each of the three places below, exactly
+      // as the constant was — the orbit's 0.2 units cannot change the ray.
+      dummy.position.set(x, bob, z);
+      lift.copy(stage.camera.position).sub(dummy.position).normalize().multiplyScalar(liftAt(sim, d.x, lerp(d.py, d.y, alpha)));
+      if (row.form === 'cluster') {
+        for (let k = 0; k < 3; k++) {
+          const a = time * row.spin + d.id + (k * Math.PI * 2) / 3;
+          dummy.position.set(x + Math.cos(a) * ORBIT, bob + Math.sin(a * 2) * 0.03, z + Math.sin(a) * ORBIT).add(lift);
+          dummy.rotation.set(0, a, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          dropOrbs.setMatrixAt(n.cluster, dummy.matrix);
+          n.cluster++;
+        }
+      } else {
+        const mesh = dropMesh[row.form];
+        const pulse = row.pulse > 0 ? 1 + 0.12 * Math.sin(time * row.pulse * Math.PI * 2 + d.id) : 1;
+        dummy.position.set(x, bob, z).add(lift);
+        dummy.rotation.set(0, time * row.spin + d.id, 0);
+        dummy.scale.setScalar(pulse);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(n[row.form], dummy.matrix);
+        n[row.form]++;
+      }
+      // the halo, facing the camera over the drop: a pickup glows, under
+      // what the ball spends (`dropFx.halo` vs the rows' 2.0–3.4)
+      dummy.position.set(x, bob, z).add(lift);
+      dummy.quaternion.copy(faceCamera);
+      dummy.scale.setScalar(CONFIG.drops.r * DFX.halo);
       dummy.updateMatrix();
-      drops.setMatrixAt(nd, dummy.matrix);
-      drops.setColorAt(nd, dropColor[d.kind]);
-      // the ring is the road's: restate x and z, or it rides the lift with the
-      // drop and the mark slides off the spot the drop is actually on
-      dummy.position.set(x, 0.008, z);
+      dropHalos.setMatrixAt(nd, dummy.matrix);
+      dropHalos.setColorAt(nd, dropColor[d.kind]);
+      // the pool is the road's: restate x and z, or it rides the lift with
+      // the drop and the light slides off the spot the drop is actually on
+      dummy.position.set(x, 0.006, z);
       dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(CONFIG.drops.r * DFX.pool);
       dummy.updateMatrix();
       dropRings.setMatrixAt(nd, dummy.matrix);
       dropRings.setColorAt(nd, dropColor[d.kind]);
       nd++;
     }
-    drops.count = nd;
+    for (const form of ['cluster', 'lance', 'canister'] as const) {
+      const mesh = dropMesh[form];
+      mesh.count = n[form];
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    dropHalos.count = nd;
+    dropHalos.instanceMatrix.needsUpdate = true;
+    if (dropHalos.instanceColor) dropHalos.instanceColor.needsUpdate = true;
     dropRings.count = nd;
-    drops.instanceMatrix.needsUpdate = true;
     dropRings.instanceMatrix.needsUpdate = true;
-    if (drops.instanceColor) drops.instanceColor.needsUpdate = true;
     if (dropRings.instanceColor) dropRings.instanceColor.needsUpdate = true;
+
+    // the boarded cordon fails plank by plank: hits knock them down in a
+    // scattered order and the survivors lean harder
+    if (plankGroup.visible) {
+      const max = CONFIG.board.hazard.gapHits;
+      const standing = sim.gapHp <= 0 ? 0 : Math.ceil((N_PLANKS * sim.gapHp) / max);
+      const strain = (max - sim.gapHp) / max;
+      for (let k = 0; k < N_PLANKS; k++) {
+        const m = planks[FALL_ORDER[k]];
+        m.visible = k < standing;
+        if (m.visible) m.rotation.x = strain * (0.1 + 0.05 * Math.sin(FALL_ORDER[k] * 3.7));
+      }
+    }
   }
 
   function consume(sim: Sim): void {
@@ -247,13 +391,14 @@ export function createView(stage: Stage): View {
   return {
     show(enc, l) {
       puppets.show(CONFIG.scenes[enc.scene]);
+      showPlanks(enc);
       light = l;
     },
     chrome(on) {
       paddle.chrome(on);
       balls.chrome(on);
       rings.visible = on;
-      drops.visible = on;
+      dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
       dropRings.visible = on;
     },
     update, consume, reset,

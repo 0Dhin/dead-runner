@@ -1,6 +1,6 @@
 // THE BALL IS A RIG (2026-09-16), the way the paddle is: everything drawn
 // for a ball lives here and reads the sim — the sphere, its halo and trail,
-// the two shadows it throws, the pool it lights on the road, and the light
+// the shadow it throws, the pool it lights on the road, and the light
 // it lands on the bodies it passes. `view.ts` calls it once a frame.
 //
 // WHY IT LOOKED FLAT. The core was a flat-shaded icosahedron with its own
@@ -24,10 +24,13 @@
 //     in WORLD space (T · A·S·A⁻¹ · R) so the roll never tumbles the
 //     ellipsoid. The orientation is accumulated as a quaternion, so a
 //     rebound starts it rolling the other way rather than snapping.
-//   · IT THROWS THE SAME SHADOWS THE HORDE DOES: the key's real shadow, cast
-//     by an invisible proxy at the UNLIFTED position so the lift never
-//     displaces it, and a lamp sprite that swings round each lamp it passes
-//     and goes out with them (`shadowAt`).
+//   · IT THROWS THE KEY'S REAL SHADOW AND ONLY THAT, cast by an invisible
+//     proxy at the UNLIFTED position so the lift never displaces it. The
+//     horde's second shadow — the lamps' sprite — was dropped from the ball
+//     (2026-09-16): it exists only while the lamps are on, which is exactly
+//     when the glow is brightest, and a ball that lights the road cannot
+//     also lay a dark smear inside its own pool. The one real shadow is
+//     what grounds it.
 //   · THE ENERGY GOES INTO THE WORLD. The halo hugs the ball; the glow is
 //     spent as a pool on the road under it and as light on the bodies
 //     within reach (`SceneLight.glows`, read by every cel material the way
@@ -54,9 +57,8 @@ import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { liftAt } from './lift.ts';
-import { type Glows, type SceneLight, type Shadow, shadowAt } from './set/light.ts';
+import { type Glows, type SceneLight } from './set/light.ts';
 import { keyDirection } from './sky.ts';
-import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
 const FX = CONFIG.ballFx;
@@ -157,25 +159,36 @@ function additiveSprite(opacity = 1): MeshBasicMaterial {
   return new MeshBasicMaterial({ map: glowTexture(), transparent: true, opacity, depthWrite: false, blending: AdditiveBlending });
 }
 
-function ballMaterial(def: BallDef): ShaderMaterial {
+/**
+ * The material of anything that IS energy — the ball's, and since 2026-09-16
+ * the drops', so a pickup and the thing you track speak one lighting
+ * language: the core banded against the hour's key, the shade side falling
+ * to the GLOW's hue (which rides per-instance colour), a fresnel rim, one
+ * hot dot. The key/view uniforms are module singletons the ball rig writes
+ * once a frame, and every material made here shares them by reference —
+ * which is why the drops light correctly without owning an update path.
+ */
+export function energyMaterial(core: number, cut: boolean, seam = 0): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    defines: def.cut ? { CUT: '' } : {},
+    defines: cut ? { CUT: '' } : {},
     uniforms: {
-      uCore: { value: new Color(def.core) },
+      uCore: { value: new Color(core) },
       uKeyDir: KEY_DIR,
       uKeyTint: KEY_TINT,
       uShade: { value: FX.shade },
       uRim: { value: FX.rim },
       uHighlight: { value: FX.highlight },
-      uSeam: { value: def.seam },
+      uSeam: { value: seam },
       uSeamWidth: { value: FX.seamWidth },
     },
-    // NEVER FOGGED: nothing in play is, and the ball is what you track
+    // NEVER FOGGED: nothing in play is, and this is what you track
     fog: false,
   });
 }
+
+const ballMaterial = (def: BallDef): ShaderMaterial => energyMaterial(def.core, def.cut === true, def.seam);
 
 export function createBallRig(stage: Stage): BallRig {
   const { scene, wx, wz } = stage;
@@ -216,12 +229,15 @@ export function createBallRig(stage: Stage): BallRig {
   const trail = instanced(scene, glowQuad(), additiveSprite(0.8), N * TRAIL);
   trail.name = 'ballTrail';
   halo.name = 'ballHalo';
-  // the lamps' shadow: a round sprite stretched away from them, the horde's
-  // maths — and the road's, so it never rides the lift
-  const shadowGeo = new PlaneGeometry(2, 2);
-  shadowGeo.rotateX(-Math.PI / 2);
-  const shadows = instanced(scene, shadowGeo, shadowMaterial(glowTexture(), shadowGeo, 1), N);
-  shadows.renderOrder = LAYER.shadow;
+  // NO LAMP SPRITE ANY MORE (2026-09-16). The ball used to throw the horde's
+  // second shadow too, and it was a contradiction drawn on the road: the
+  // sprite only exists when the lamps are on, the glow is at its brightest
+  // exactly then, and a ball that lights the road cannot also lay a dark
+  // smear inside its own pool — its own light would fill a lamp's shadow.
+  // Measured before removal (the shadow lab, sprites alone at 22:00): the
+  // sprite was near-invisible anyway, except directly under a lamp where
+  // `set.shadow.minLength` (0.45) smeared it LONGER than the ball. The key's
+  // real shadow below is the one that grounds the ball, and it stays.
   // the pool it lights on the road under it: additive, in the road, and
   // gone by day
   const poolGeo = new PlaneGeometry(2, 2);
@@ -268,7 +284,6 @@ export function createBallRig(stage: Stage): BallRig {
   const mR = new Matrix4();
   const m = new Matrix4();
   const scale = new Vector3();
-  const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
   let on = true;
 
   function clear(id: number): void {
@@ -304,7 +319,6 @@ export function createBallRig(stage: Stage): BallRig {
     const counts: Record<string, number> = {};
     for (const k of KINDS) counts[k] = 0;
     let nb = 0;
-    let ns = 0;
     let nt = 0;
     for (const b of sim.balls) {
       if (!b.alive) { clear(b.id); continue; }
@@ -401,19 +415,6 @@ export function createBallRig(stage: Stage): BallRig {
       m.compose(pos.set(pos.x, 0.005, pos.z), qRoll.identity(), scale.setScalar(FX.light.pool * def.light));
       pools.setMatrixAt(nb, m);
       pools.setColorAt(nb, color.copy(glowTint).multiplyScalar(FX.light.poolGain * dark));
-      // …and the lamps' shadow, swinging round each lamp as the ball passes.
-      // The sprite assumes a caster on the ground, so a held ball throws none
-      shadowAt(light.casters, gx, gy, 2 * BALL_R, sky.lamps * (1 - inHandNow), cast);
-      if (cast.alpha > 0.005) {
-        const r = BALL_R * 1.1;
-        const half = (cast.len + r) / 2;
-        pos.set(x + cast.dx * half, 0.008, z - cast.dy * half);
-        qRoll.setFromAxisAngle(axis.set(0, 1, 0), Math.atan2(cast.dy, cast.dx));
-        m.compose(pos, qRoll, scale.set(half + r * 0.5, 1, r * 0.9));
-        shadows.setMatrixAt(ns, m);
-        shadows.setColorAt(ns, color.setScalar(cast.alpha * FX.shadowGain));
-        ns++;
-      }
       // …and its light on the bodies within reach, in its own colour
       if (dark > 0) {
         const g = glows.n++;
@@ -474,9 +475,8 @@ export function createBallRig(stage: Stage): BallRig {
       if (c.mesh.instanceColor) c.mesh.instanceColor.needsUpdate = true;
     }
     halo.count = caster.count = pools.count = nb;
-    shadows.count = ns;
     trail.count = nt;
-    for (const mesh of [halo, caster, pools, shadows, trail]) {
+    for (const mesh of [halo, caster, pools, trail]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -487,7 +487,7 @@ export function createBallRig(stage: Stage): BallRig {
     chrome(visible) {
       on = visible;
       for (const k of KINDS) core[k].mesh.visible = visible;
-      halo.visible = caster.visible = pools.visible = shadows.visible = trail.visible = visible;
+      halo.visible = caster.visible = pools.visible = trail.visible = visible;
     },
     reset() {
       // every per-ball carry-over. A stale lastV reads as a direction change

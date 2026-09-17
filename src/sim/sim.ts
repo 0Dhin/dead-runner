@@ -133,6 +133,27 @@ export class Sim {
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, startedAt: 0 };
 
+  /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
+   *  `startBoard` into fixed slots like everything else. Blocks are circles
+   *  the ball rebounds off and the horde flows around; bars are boxes with
+   *  the paddle's slide rule; the gap is the one stretch of wall the ball
+   *  leaves through and is lost. They are ARCADE-OWNED hitboxes — the rule
+   *  that corpses and effects never change a rebound is untouched. */
+  readonly hzBlocks = Array.from({ length: CONFIG.board.hazard.maxBlocks }, () => ({ x: 0, y: 0, r: 0 }));
+  hzBlockN = 0;
+  readonly hzBars = Array.from({ length: CONFIG.board.hazard.maxBars }, () => ({ x0: 0, y0: 0, x1: 0, y1: 0 }));
+  hzBarN = 0;
+  /** −1 none, 0 left wall, 1 right wall */
+  gapWall = -1;
+  gapFrom = 0;
+  gapTo = 0;
+  /** THE CORDON FAILS, IT DOES NOT START FAILED (2026-09-16): a gap opens
+   *  BOARDED — `hazard.gapHits` planks' worth of wall — and every ball hit
+   *  inside the span knocks one down (`gapCrack`, then `gapBreak`). While
+   *  any hp stands the wall is solid; at 0 the stretch is open and the
+   *  ball leaves through it. The renderer draws the planks off this. */
+  gapHp = 0;
+
   readonly events: SimEvent[] = [];
   eventCount = 0;
 
@@ -214,7 +235,8 @@ export class Sim {
     bl.speed = br.speed;
     bl.cap = br.cap;
     bl.damage = br.damage;
-    bl.knock = br.knock;
+    // a perk's knock multiplies the ROW's, the way a width does the paddle's
+    bl.knock = br.knock * (m ? m.knock : 1);
     bl.gain = br.gain;
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
@@ -242,6 +264,26 @@ export class Sim {
     // per-encounter stream: the run seed picks the family, the encounter seed
     // keeps two encounters of one run from sharing a sequence
     this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
+
+    // the board's hazards, copied into fixed slots. A row past the caps is
+    // authoring error and dropped here rather than crashing a night.
+    this.hzBlockN = 0;
+    for (const hb of enc.blocks ?? []) {
+      if (this.hzBlockN >= this.hzBlocks.length) break;
+      const slot = this.hzBlocks[this.hzBlockN++];
+      slot.x = hb.x; slot.y = hb.y; slot.r = hb.r;
+    }
+    this.hzBarN = 0;
+    const barHalf = CONFIG.board.hazard.barHalf;
+    for (const bar of enc.bars ?? []) {
+      if (this.hzBarN >= this.hzBars.length) break;
+      const slot = this.hzBars[this.hzBarN++];
+      slot.x0 = bar.x0; slot.x1 = bar.x1; slot.y0 = bar.y - barHalf; slot.y1 = bar.y + barHalf;
+    }
+    this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
+    this.gapFrom = enc.gap?.from ?? 0;
+    this.gapTo = enc.gap?.to ?? 0;
+    this.gapHp = enc.gap ? CONFIG.board.hazard.gapHits : 0;
 
     for (const b of this.balls) b.alive = b.attached = false;
     for (const d of this.drops) d.alive = false;
@@ -477,6 +519,7 @@ export class Sim {
     this.moveZombies();
     this.rebuildGrid();
     this.separate();
+    this.blockAtHazards();
     this.blockAtPaddle();
     this.breachCheck();
     this.rebuildGrid();
@@ -749,6 +792,99 @@ export class Sim {
   }
 
   /**
+   * THE BOARD'S HAZARDS ARE SOLID TO THE HORDE, the way the paddle is — and
+   * one-way, the way the paddle is: a hazard never yields.
+   *
+   * A BLOCK is a circle: the push is radial, a fraction of the overlap per
+   * tick like `separate`, and the body takes all of it. Crowd pressure plus
+   * each body's own wandering drift is what streams a rank around a wreck —
+   * there is no pathfinding and no formation, exactly as the invariant
+   * demands.
+   *
+   * A BAR is a box, and a box across a body's line of walk is the deadlock
+   * shape, so it carries the paddle's own slide rule: a body held on it
+   * slides toward the end WITH ROOM (`hazard.barSlide`) — a bar may touch
+   * one wall, so the open end always exists, and the layouts test holds
+   * that. Bodies above a bar walking down would otherwise balance on it
+   * for as long as the board runs.
+   */
+  private blockAtHazards(): void {
+    if (this.hzBlockN === 0 && this.hzBarN === 0) return;
+    const rate = Math.min(1, CONFIG.horde.separate * this.dt);
+    const slide = CONFIG.board.hazard.barSlide * this.dt;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive) continue;
+
+      for (let k = 0; k < this.hzBlockN; k++) {
+        const h = this.hzBlocks[k];
+        let dx = z.x - h.x;
+        let dy = z.y - h.y;
+        const min = z.r + h.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min) continue;
+        let d = Math.sqrt(d2);
+        if (d < 1e-5) { dx = 1; dy = 0; d = 1; }
+        const push = (min - d) * rate;
+        z.x += (dx / d) * push;
+        z.y += (dy / d) * push;
+      }
+
+      for (let k = 0; k < this.hzBarN; k++) {
+        const bar = this.hzBars[k];
+        if (z.y - z.r > bar.y1 || z.y + z.r < bar.y0 || z.x - z.r > bar.x1 || z.x + z.r < bar.x0) continue;
+        if (z.x > bar.x0 && z.x < bar.x1 && z.y > bar.y0 && z.y < bar.y1) {
+          // centre inside (swept there by the crowd): leave by the nearest face
+          const left = z.x - bar.x0 + z.r;
+          const right = bar.x1 - z.x + z.r;
+          const down = z.y - bar.y0 + z.r;
+          const up = bar.y1 - z.y + z.r;
+          const m = Math.min(left, right, down, up);
+          if (m === up) { z.y = bar.y1 + z.r; if (z.vy > 0) z.vy = 0; }
+          else if (m === down) z.y = bar.y0 - z.r;
+          else if (m === left) z.x = bar.x0 - z.r;
+          else z.x = bar.x1 + z.r;
+        } else {
+          const cx = z.x < bar.x0 ? bar.x0 : z.x > bar.x1 ? bar.x1 : z.x;
+          const cy = z.y < bar.y0 ? bar.y0 : z.y > bar.y1 ? bar.y1 : z.y;
+          let dx = z.x - cx;
+          let dy = z.y - cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= z.r * z.r) continue;
+          const d = Math.sqrt(d2);
+          if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
+          z.x = cx + dx * z.r;
+          z.y = cy + dy * z.r;
+          // held on the bar walking down: stop advancing, keep the lateral
+          if (dy > 0.3 && z.vy > 0) z.vy = 0;
+        }
+        // …and slide toward the end with room, never into a wall — AND
+        // move the body's own walk past that end: target AND home lane.
+        // The slide alone stalemated — a body whose drift lay on the far
+        // side walked into the corner at exactly the rate the slide pushed
+        // it out, and stood there for as long as the board ran (measured:
+        // two walkers at the corner after 120 s). Retargeting `tx` alone
+        // was not enough either, because the next decide samples around
+        // `lane` and sent it straight back (measured again: one walker,
+        // shuttling). Moving the lane is a permanent mind-change, which is
+        // what rubble in the road IS to a walker — and it keeps the fix in
+        // character: its own walk carries it round, never a force.
+        // a hand past the resolved-contact boundary on purpose: the push
+        // above parks a held body at EXACTLY bar.y1 + z.r, and a strict
+        // bound left that body outside the very branch that frees it
+        if (z.y > bar.y0 - z.r - 0.1 && z.y < bar.y1 + z.r + 0.1) {
+          let dir = z.x < (bar.x0 + bar.x1) / 2 ? -1 : 1;
+          if (dir < 0 && bar.x0 < 2 * z.r) dir = 1;
+          else if (dir > 0 && bar.x1 > this.W - 2 * z.r) dir = -1;
+          z.x += dir * slide;
+          z.tx = z.lane = dir > 0 ? Math.min(this.W - z.r, bar.x1 + 2 * z.r) : Math.max(z.r, bar.x0 - 2 * z.r);
+        }
+        this.clampX(z);
+      }
+    }
+  }
+
+  /**
    * THE PADDLE IS SOLID TO THE HORDE. Blocking bodies with it is the point of
    * the thing (decided 2026-09-13, replacing plan §2's rule that no ordinary
    * zombie ever reaches the paddle at all).
@@ -901,7 +1037,9 @@ export class Sim {
         continue;
       }
       this.moveBall(b);
-      if (b.y < CONFIG.ball.loseY) this.loseBall(b);
+      // lost below the paddle — or out through the broken cordon, which is
+      // the same loss by another door
+      if (b.y < CONFIG.ball.loseY || b.x < -b.r || b.x > this.W + b.r) this.loseBall(b);
     }
   }
 
@@ -938,6 +1076,33 @@ export class Sim {
       }
     }
 
+    // a split can bear a child beside a hazard, and a sweep cannot see a
+    // ball that STARTS inside one: push it out first, the paddle's own rule
+    for (let k = 0; k < this.hzBlockN; k++) {
+      const h = this.hzBlocks[k];
+      const dx = b.x - h.x;
+      const dy = b.y - h.y;
+      const min = b.r + h.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2);
+      if (d > 1e-5) { b.x = h.x + (dx / d) * (min + NUDGE); b.y = h.y + (dy / d) * (min + NUDGE); }
+      else b.y = h.y + min + NUDGE;
+    }
+    for (let k = 0; k < this.hzBarN; k++) {
+      const bar = this.hzBars[k];
+      if (!circleOverlapsAABB(b.x, b.y, b.r, bar.x0, bar.y0, bar.x1, bar.y1)) continue;
+      const dl = b.x - (bar.x0 - b.r);
+      const dr = bar.x1 + b.r - b.x;
+      const dd = b.y - (bar.y0 - b.r);
+      const du = bar.y1 + b.r - b.y;
+      const m = Math.min(dl, dr, dd, du);
+      if (m === du) b.y = bar.y1 + b.r + NUDGE;
+      else if (m === dd) b.y = bar.y0 - b.r - NUDGE;
+      else if (m === dl) b.x = bar.x0 - b.r - NUDGE;
+      else b.x = bar.x1 + b.r + NUDGE;
+    }
+
     this.hitCount = 0;
     let remaining = 1;
     const hit = this.hit;
@@ -950,11 +1115,27 @@ export class Sim {
       let ny = 0;
       let zid = -1;
 
-      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit)) {
+      // the boarded stretch is still a WALL until its planks are gone
+      const openWall = this.gapHp > 0 ? -1 : this.gapWall;
+      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, openWall, this.gapFrom, this.gapTo)) {
         bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
       }
       if (b.vy < 0 && b.y > p.y && sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
         bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
+      }
+      // the board's hazards: solid, arcade-owned, and they rebound like the
+      // wall they are — a handful per board at most, so no grid
+      for (let k = 0; k < this.hzBlockN; k++) {
+        const h = this.hzBlocks[k];
+        if (sweepPointCircle(b.x, b.y, mx, my, h.x, h.y, b.r + h.r, hit) && hit.t < bestT) {
+          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny;
+        }
+      }
+      for (let k = 0; k < this.hzBarN; k++) {
+        const bar = this.hzBars[k];
+        if (sweepCircleAABB(b.x, b.y, mx, my, b.r, bar.x0, bar.y0, bar.x1, bar.y1, hit) && hit.t < bestT) {
+          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny;
+        }
       }
       const reach = b.r + this.maxZombieR;
       const n = this.grid.query(
@@ -981,9 +1162,16 @@ export class Sim {
       b.y += my * bestT;
       remaining *= 1 - bestT;
 
-      if (kind === 1) {
+      if (kind === 1 || kind === 4) {
         this.reflect(b, nx, ny);
         this.emit('wall', b.x, b.y, nx, ny, b.id);
+        // a hit on the boarded stretch knocks a plank down. The wall that
+        // was struck is the normal's to say: nx > 0 is the left one.
+        if (this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
+          && b.y > this.gapFrom && b.y < this.gapTo) {
+          this.gapHp--;
+          this.emit(this.gapHp === 0 ? 'gapBreak' : 'gapCrack', b.x, b.y, nx, ny, this.gapHp);
+        }
       } else if (kind === 2) {
         if (ny > 0.5) {
           b.x += nx * NUDGE; b.y += ny * NUDGE;
@@ -1011,9 +1199,12 @@ export class Sim {
       }
     }
 
-    // belt and braces against drift: the ball never leaves the walls
-    if (b.x < b.r) b.x = b.r;
-    else if (b.x > this.W - b.r) b.x = this.W - b.r;
+    // belt and braces against drift: the ball never leaves the walls —
+    // except through the one stretch the board says is open, where leaving
+    // is the point
+    const inGap = this.gapWall >= 0 && this.gapHp === 0 && b.y > this.gapFrom && b.y < this.gapTo;
+    if (b.x < b.r) { if (!(inGap && this.gapWall === 0)) b.x = b.r; }
+    else if (b.x > this.W - b.r) { if (!(inGap && this.gapWall === 1)) b.x = this.W - b.r; }
     if (b.y > this.H - b.r) b.y = this.H - b.r;
   }
 

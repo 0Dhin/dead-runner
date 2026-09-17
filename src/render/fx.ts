@@ -146,6 +146,24 @@ export function createFx(stage: Stage): Fx {
         case 'drop':
           ring(e.x, e.y, 0.1, 0.5, R.colors[DROPS[e.value] ?? 'multi'], 0.3);
           break;
+        case 'gapCrack':
+          // a plank down: splinters off the boards, and a warning ring
+          burst(e.x, e.y, 0.5, 8, e.nx, e.ny, 1.6, 4, 0x74603f, 0.9);
+          ring(e.x, e.y, 0.15, 0.7, 0xffa53c, 0.35, 0.8);
+          break;
+        case 'gapBreak':
+          // the cordon gives way: the loudest thing a wall ever does here
+          burst(e.x, e.y, 0.6, 22, e.nx, e.ny, 2.6, 6, 0x74603f, 1.4);
+          ring(e.x, e.y, 0.3, 1.6, 0xffa53c, 0.55, 1.3);
+          stage.shake(0.2);
+          break;
+        case 'ballLost':
+          // said WHERE it happened, which matters most when the ball left
+          // through a broken cordon mid-wall — a life mark dropping with no
+          // ring at the hole reads as the game cheating. Below the paddle
+          // the ring is off screen and costs nothing.
+          ring(e.x, e.y, 0.2, 1.1, R.colors.breach, 0.45, 0.9);
+          break;
         default:
           break;
       }

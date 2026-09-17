@@ -304,13 +304,31 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   if (!other) return null;
   const def = CONFIG.night.types[other.type];
   const pay = PAYS[def.pays];
+  // the other road's hazard rides its subtitle: a fork against a broken
+  // cordon is exactly the comparison this row exists for
+  const hz = boardFor(run.seed, other).hazardLine;
   return group(row({
     kind: 'navigation',
     title: def.label,
-    subtitle: hordeLine(other, run.seed),
+    subtitle: hz ? `${hordeLine(other, run.seed)} · ${hz}` : hordeLine(other, run.seed),
     chip: pay ? chip(pay.text, pay.tone) : undefined,
     onTap: () => { shell.pop(); shell.push(() => nodePreview(run, other, a, shell)); },
   }));
+}
+
+/** what stands in the board's lane, if anything — a broken cordon carries
+ *  the danger tone, an obstacle stays plain */
+function hazardRow(node: NightNode, seed: number): HTMLElement | null {
+  const enc = boardFor(seed, node);
+  if (!enc.hazardLine) return null;
+  return row({
+    kind: 'plain',
+    title: 'The street',
+    subtitle: enc.hazardLine,
+    // the cordon starts BOARDED and fails under hits, so the warning is
+    // about weakness, not a hole that is already there
+    chip: enc.gap ? chip('Weak', 'danger') : undefined,
+  });
 }
 
 export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
@@ -334,6 +352,10 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
       group(
         row({ kind: 'value', title: 'Threat', detail: pips(node.threat) }),
         row({ kind: 'plain', title: 'What walks in', subtitle: hordeLine(node, run.seed) }),
+        // the board's hazard, said before it is walked into: a wreck is a
+        // surprise once, a choice every time after — and a broken cordon
+        // is the one thing a player must never meet unwarned
+        hazardRow(node, run.seed),
         // …and what it pays. `bodyCount` is deliberately NOT a row: "15
         // bodies" beside "15 walkers" is the same fact twice, and a preview
         // that repeats itself reads as having less to say than it does
