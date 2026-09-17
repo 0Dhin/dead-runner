@@ -275,6 +275,9 @@ function showTab(id: TabId): void {
     profile = contractsAfter({ ...profile, contracts: { ...profile.contracts, collection: 1 } });
     save(profile);
   }
+  // a tab tapped from a page PUSHED over one unwinds to the tab layer
+  // first — replace alone stranded the parent beneath the new tab
+  while (shell.depth() > 1) shell.pop();
   shell.replace(() => tabScreen(id, between()));
 }
 

@@ -18,7 +18,7 @@
 import { CONFIG, type PerkTier, type SceneKind, type ZombieType } from '../../config.ts';
 import { bandsOf, cardsFor, spend, unlockedPlaces } from '../../meta/profile.ts';
 import { el, fill } from '../el.ts';
-import { num } from '../format.ts';
+import { cssHex, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, tile, type Tone } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph } from './loadout.ts';
 import type { Screen } from '../shell.ts';
@@ -139,7 +139,7 @@ const RULE: Record<SceneKind, string> = {
 export function places(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
   const all = Object.keys(CONFIG.scenes) as SceneKind[];
-  return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection' },
+  return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
     // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
     // would have nowhere to put the one rule. Every place is on it — the four
     // still to come are locked rows with the feat that opens them, which is
@@ -173,7 +173,7 @@ export function places(c: Between): Screen {
 export function aPlace(c: Between, place: SceneKind): Screen {
   const def = CONFIG.scenes[place];
   const got = cardsFor(c.profile, place);
-  return betweenPage(c, { id: 'place', title: def.name, back: 'Places' },
+  return betweenPage(c, { id: 'place', title: def.name, back: 'Places', tab: 'collection' },
     el('div', 'bt-rule',
       el('div', { class: 'bt-rule__eyebrow t-section', text: 'What changes here' }),
       el('p', { class: 'bt-rule__line t-body', text: 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' }),
@@ -200,7 +200,7 @@ const BEHAVIOUR: Record<ZombieType, string> = {
 
 export function horde(c: Between): Screen {
   const types = Object.keys(CONFIG.zombies) as ZombieType[];
-  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection' },
+  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection', tab: 'collection' },
     // one grouped list, and a variant you have not met is tertiary text with a
     // hint — never a dashed box
     group(...types.map((t) => {
@@ -209,7 +209,7 @@ export function horde(c: Between): Screen {
         kind: 'plain',
         title: t[0].toUpperCase() + t.slice(1),
         subtitle: BEHAVIOUR[t],
-        icon: el('span', { class: 'bt-body', style: `--tone: #${z.palette[0].toString(16).padStart(6, '0')}` }),
+        icon: el('span', { class: 'bt-body', style: `--tone: ${cssHex(z.palette[0])}` }),
         chip: chip(`${z.hp} ${z.hp === 1 ? 'hit' : 'hits'}`, 'neutral'),
       });
     })),
@@ -280,7 +280,7 @@ export function practice(c: Between): Screen {
   }
   draw();
 
-  return betweenPage(c, { id: 'practice', title: 'Practice', back: 'Collection' },
+  return betweenPage(c, { id: 'practice', title: 'Practice', back: 'Collection', tab: 'collection' },
     sectionHeader({ title: 'Place' }),
     group(...rows.values()),
     sectionHeader({ title: 'Hour' }),

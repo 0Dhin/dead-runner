@@ -1,5 +1,6 @@
-// THE BETWEEN-NIGHT SCREENS — W2 Tonight, W15 Contracts and W17 Stats, and
-// the tab bar all four of them hang off (docs/ui.md, plan §8 P7).
+// THE BETWEEN-NIGHT SCREENS — W2 Tonight, W15 Contracts, W21 Settings and
+// W17 Stats (a page off Settings since 2026-09-17), and the tab bar the four
+// tabs hang off (docs/ui.md, plan §8 P7).
 //
 // These are the only screens in the game that carry a tab bar. There is none
 // inside a run: nothing may compete with the ball. Each is a PAGE with a
@@ -10,14 +11,16 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { CONFIG, type SceneKind } from '../../config.ts';
+import { CONFIG, type DropKind, type SceneKind, type ZombieType } from '../../config.ts';
 import { cardsFor, claim, contractDone } from '../../meta/profile.ts';
-import { el } from '../el.ts';
-import { num, routeLine } from '../format.ts';
+import { el, svg } from '../el.ts';
+import { cssHex, num, routeLine } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
-import { bandList, betweenPage, type Between } from './between-shell.ts';
+import { dropArt } from './loadout.ts';
+import { briefingSheet } from './start.ts';
+import { betweenPage, type Between } from './between-shell.ts';
 import './between.css';
 
 // ── W2 · Tonight ──────────────────────────────────────────────────────────
@@ -153,7 +156,34 @@ export function contracts(c: Between): Screen {
   );
 }
 
-// ── W17 · Stats ───────────────────────────────────────────────────────────
+// ── W21 · Settings ────────────────────────────────────────────────────────
+//
+// The fourth tab. A HUB the way the collection is: the pages that are about
+// the PLAYER rather than the game live behind it, stats first. It exists
+// because Stats stopped being one screen's worth — and because the day a
+// real switch arrives (audio is still first in that queue), this is where
+// it goes. No dead toggles in the meantime: a switch that switches nothing
+// is furniture.
+
+export function settings(c: Between): Screen {
+  return betweenPage(c, { id: 'settings', title: 'Settings' },
+    group(
+      row({
+        kind: 'navigation', title: 'Stats',
+        subtitle: 'The nights, the horde, where it ends',
+        onTap: () => c.shell.push(() => stats(c)),
+      }),
+      row({
+        kind: 'navigation', title: 'How to play',
+        subtitle: 'The shield, the ball, and the line',
+        onTap: () => c.shell.push(() => briefingSheet(c.shell)),
+      }),
+    ),
+    footnote('Your progress lives in this browser. One scored attempt a day; practice pays nothing.'),
+  );
+}
+
+// ── W17 · Stats, off Settings ─────────────────────────────────────────────
 
 /** which bands have been played ANYWHERE — the union of every place's cards */
 function playedBands(c: Between): boolean[] {
@@ -161,14 +191,128 @@ function playedBands(c: Between): boolean[] {
   return CONFIG.night.bands.map((_, i) => places.some((k) => cardsFor(c.profile, k)[i]));
 }
 
-/** one of W17's four: the label ABOVE the number, as Health draws its tiles,
- *  and one secondary fact under it. Named for what it is, so it does not
- *  read as the kit's Tile component, which is a different thing entirely */
+/** one of the header's four: the label ABOVE the number, as Health draws its
+ *  tiles, and one secondary fact under it. Named for what it is, so it does
+ *  not read as the kit's Tile component, which is a different thing */
 function statTile(label: string, value: string, sub: string): HTMLElement {
   return el('div', 'bt-stat',
     el('div', { class: 'bt-stat__l t-footnote', text: label }),
     el('div', { class: 'bt-stat__n t-title-1', text: value }),
     el('div', { class: 'bt-stat__s t-caption', text: sub }),
+  );
+}
+
+/**
+ * THE HORDE LEDGER — the stats page's centrepiece. The lifetime count, then
+ * one proportional bar split by kind in each kind's own ring colour, then a
+ * legend row per kind with the same body glyph the collection draws. A
+ * number is a fact; the BAR is the story — most players will find they have
+ * put down a wall of walkers and a handful of brutes, which is the horde's
+ * own mix read back at them.
+ */
+function hordeLedger(c: Between): HTMLElement {
+  const p = c.profile.stats;
+  const types = Object.keys(CONFIG.zombies) as ZombieType[];
+  const split = types.reduce((n, t) => n + p.killsBy[t], 0);
+  const R = CONFIG.render.colors;
+  return el('div', 'bt-horde',
+    el('div', 'bt-horde__head',
+      el('div', { class: 'bt-horde__n t-title-1', text: num(p.kills) }),
+      el('div', { class: 'bt-horde__l t-footnote', text: 'put down' }),
+    ),
+    split > 0 ? el('div', 'bt-horde__bar', ...types.map((t) => p.killsBy[t] > 0
+      ? el('i', { style: `flex: ${p.killsBy[t]}; background: ${cssHex(R[t])}` })
+      : null)) : null,
+    ...types.map((t) => {
+      const n = p.killsBy[t];
+      const share = split > 0 ? ` · ${Math.round((n / split) * 100)} %` : '';
+      return el('div', 'bt-horde__row',
+        // the same colour the BAR wears — the ring colour is the kind's UI
+        // identity, and a legend that disagrees with its own bar reads off
+        el('span', { class: 'bt-body', style: `--tone: ${cssHex(R[t])}` }),
+        el('span', { class: 'bt-horde__t t-body', text: t[0].toUpperCase() + t.slice(1) + 's' }),
+        el('span', { class: 'bt-horde__c t-subhead', text: num(n) + share }),
+      );
+    }),
+    footnote(split < p.kills
+      ? `${num(p.breaches)} got through. Kinds are counted from your next night on.`
+      : `${num(p.breaches)} got through.`),
+  );
+}
+
+/** the drops CAUGHT, each drawn as itself (`dropArt`) — a catch is a save,
+ *  and the same silhouette that fell in the street says which */
+function dropLedger(c: Between): HTMLElement {
+  const kinds = Object.keys(CONFIG.drops.kinds) as DropKind[];
+  return el('div', 'bt-drops', ...kinds.map((k) => el('div', 'bt-drops__cell',
+    dropArt(k),
+    el('div', { class: 'bt-drops__n t-title-2', text: num(c.profile.stats.drops[k]) }),
+    el('div', { class: 'bt-drops__l t-caption', text: CONFIG.drops.kinds[k].name }),
+  )));
+}
+
+/**
+ * YOUR NIGHTS — the last twenty scored, oldest to newest, the best lit
+ * amber. A run of bars is the shape of a player getting better, and no
+ * single number says that.
+ */
+function nightSpark(recent: number[], best: number): HTMLElement | null {
+  if (recent.length < 2) return null;
+  const most = Math.max(1, ...recent);
+  return el('div', 'bt-spark',
+    el('div', 'bt-spark__bars', ...recent.map((n) => el('i', {
+      class: n === most ? 'is-best' : '',
+      style: `height: ${Math.max(6, Math.round((n / most) * 100))}%`,
+    }))),
+    footnote(`Your last ${recent.length} nights. Amber is the best of them${most >= best ? ' — and your best ever' : ''}.`),
+  );
+}
+
+/**
+ * THE NIGHT DIAL — the run's ten hours as an arc, dusk on the left, morning
+ * on the right, each band's stretch lit once you have played it, and the
+ * deepest hour you have reached sitting in the middle like a watch face.
+ * It replaced a three-row list that said the same thing without once
+ * looking like a night.
+ */
+function nightDial(c: Between): HTMLElement {
+  const played = playedBands(c);
+  const bands = CONFIG.night.bands;
+  const span = CONFIG.night.span;
+  const cx = 150;
+  const cy = 138;
+  const R = 112;
+  const at = (h: number): [number, number] => {
+    const a = Math.PI - (Math.PI * h) / span;
+    return [cx + R * Math.cos(a), cy - R * Math.sin(a)];
+  };
+  const arc = (h0: number, h1: number): string => {
+    const [x0, y0] = at(h0);
+    const [x1, y1] = at(h1);
+    return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+  const parts: string[] = [];
+  bands.forEach((b, i) => {
+    parts.push(`<path class="bt-dial__arc${played[i] ? ' is-played' : ''}" d="${arc(b.from + 0.12, b.to - 0.12)}"/>`);
+  });
+  if (c.profile.deepest > 0) {
+    const [dx, dy] = at(Math.min(span, c.profile.deepest));
+    parts.push(`<circle class="bt-dial__deep" cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="5"/>`);
+  }
+  const dial = svg(300, parts.join(''), { viewBox: '0 0 300 150', class: 'bt-dial__svg', height: 150 });
+  const centre = c.profile.deepest > 0
+    ? [el('div', { class: 'bt-dial__n t-title-1', text: deepestHour(c.profile.deepest) }), el('div', { class: 'bt-dial__l t-caption', text: 'deepest so far' })]
+    : [el('div', { class: 'bt-dial__n t-title-1', text: '22:00' }), el('div', { class: 'bt-dial__l t-caption', text: 'the night starts here' })];
+  return el('div', 'bt-dial',
+    el('div', 'bt-dial__face', dial, el('div', 'bt-dial__centre', ...centre)),
+    el('div', 'bt-dial__ends',
+      el('span', { class: 't-caption', text: '22:00' }),
+      el('span', { class: 't-caption', text: '08:00' }),
+    ),
+    el('div', 'bt-dial__legend', ...bands.map((b, i) => el('span', {
+      class: `bt-dial__band t-caption${played[i] ? ' is-played' : ''}`,
+      text: b.name,
+    }))),
   );
 }
 
@@ -193,24 +337,43 @@ function overrunChart(c: Between): HTMLElement {
   );
 }
 
+/** lifetime board time as the clock would say it */
+function boardTime(ticks: number): string {
+  const min = Math.floor(ticks / CONFIG.sim.hz / 60);
+  if (min < 1) return 'Under a minute';
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
 export function stats(c: Between): Screen {
   const p = c.profile;
   const cleared = p.stats.boards;
-  const played = playedBands(c);
   const deep = p.deepest > 0 ? `Deepest ${deepestHour(p.deepest)}` : 'Nowhere yet';
-  return betweenPage(c, { id: 'stats', title: 'Stats' },
+  return betweenPage(c, { id: 'stats', title: 'Stats', back: 'Settings', tab: 'settings' },
     el('div', 'bt-stats',
       statTile('Nights', num(p.stats.nights), `${num(p.dawns)} reached dawn`),
-      statTile('Boards', num(cleared), p.stats.nights ? `${(cleared / p.stats.nights).toFixed(1)} a night` : 'None yet'),
-      statTile('Put down', num(p.stats.kills), `${num(p.stats.breaches)} got through`),
       statTile('Best night', num(p.stats.best), deep),
+      statTile('Boards', num(cleared), p.stats.nights ? `${(cleared / p.stats.nights).toFixed(1)} a night` : 'None yet'),
+      statTile('Perfect boards', num(p.stats.perfect), 'Not one through.'),
     ),
+    nightSpark(p.stats.recent, p.stats.best),
+    sectionHeader({ title: 'The horde' }),
+    hordeLedger(c),
+    sectionHeader({ title: 'Drops caught' }),
+    dropLedger(c),
     sectionHeader({ title: 'Where it ends' }),
     overrunChart(c),
-    // the second list is MEMORY too: where you have been, by hour. A seed
-    // number was here and it is a debug value wearing a list's clothes
-    sectionHeader({ title: 'Hours you have played' }),
-    bandList(played, 'Played'),
+    sectionHeader({ title: 'The night' }),
+    nightDial(c),
+    sectionHeader({ title: 'The long haul' }),
+    group(
+      row({ kind: 'value', title: 'Time on the boards', detail: boardTime(p.stats.ticks) }),
+      row({ kind: 'value', title: 'Days you showed up', detail: p.stats.days > 0 ? num(p.stats.days) : '—' }),
+      p.stats.firstDay > 0 ? row({ kind: 'value', title: 'Surviving since', detail: dateLine(p.stats.firstDay) }) : null,
+      row({ kind: 'value', title: 'Hits landed', detail: num(p.stats.hits) }),
+      row({ kind: 'value', title: 'Balls lost', detail: num(p.stats.ballsLost) }),
+      row({ kind: 'value', title: 'Nests cleared', detail: num(p.nests) }),
+    ),
   );
 }
 
@@ -226,6 +389,6 @@ function deepestHour(pastDusk: number): string {
 export function tabScreen(id: TabId, c: Between): Screen {
   if (id === 'collection') return collection(c);
   if (id === 'contracts') return contracts(c);
-  if (id === 'stats') return stats(c);
+  if (id === 'settings') return settings(c);
   return tonight(c);
 }

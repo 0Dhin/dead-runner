@@ -40,9 +40,13 @@ export interface Between {
 export interface PageOpts {
   id: string;
   title: string;
-  /** a page pushed OVER a tab names where it came from, and carries no tab
-   *  bar of its own: you are inside something now, not beside it */
+  /** a page pushed OVER a tab names where it came from */
   back?: string;
+  /** …and KEEPS the tab bar, naming the tab it lives under — the bar
+   *  beneath showed through the scrim as dead buttons otherwise
+   *  (2026-09-17): visible chrome is tappable chrome. Tapping a tab
+   *  unwinds the stack (`showTab`). */
+  tab?: TabId;
 }
 
 /**
@@ -67,7 +71,9 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
         // Tapping it goes where scrap is spent.
         action: { text: `${num(c.profile.scrap)} scrap`, onTap: () => c.onTab('collection') },
       },
-      ...(o.back ? {} : { tabs: { active: o.id as TabId, onPick: c.onTab } }),
+      ...(o.back
+        ? (o.tab ? { tabs: { active: o.tab, onPick: c.onTab } } : {})
+        : { tabs: { active: o.id as TabId, onPick: c.onTab } }),
       scrim: 0.82,
     },
     body: el('div', 'bt', ...body),

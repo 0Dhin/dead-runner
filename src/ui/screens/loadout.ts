@@ -26,7 +26,7 @@ import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type P
 import { type Profile, statOf, unlockedBalls, unlockedPaddles } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
-import { num, routeLine } from '../format.ts';
+import { cssHex, num, routeLine } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
@@ -53,8 +53,6 @@ export interface PickActions<K extends string> {
 export type PaddleActions = PickActions<PaddleKind>;
 export type BallActions = PickActions<BallKind>;
 
-const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-
 /** a shield drawn as itself: the row's panel colour with its lit rim along
  *  the top, dark frames at the ends and a grip rib across the back — the
  *  same colours its row and the rig use, read from them rather than copied
@@ -63,7 +61,7 @@ const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 export function paddleArt(def: PaddleDef): HTMLElement {
   return el('span', {
     class: 'ld-shield',
-    style: `--body:${hex(def.body)};--edge:${hex(def.edge)};--frame:${hex(CONFIG.render.paddle.shield.frame)}`,
+    style: `--body:${cssHex(def.body)};--edge:${cssHex(def.edge)};--frame:${cssHex(CONFIG.render.paddle.shield.frame)}`,
     'aria-hidden': true,
   });
 }
@@ -140,7 +138,7 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleAct
 export function ballArt(def: BallDef): HTMLElement {
   return el('span', {
     class: 'ld-ball',
-    style: `--core:${hex(def.core)};--glow:${hex(def.glow)}`,
+    style: `--core:${cssHex(def.core)};--glow:${cssHex(def.glow)}`,
     'aria-hidden': true,
   });
 }
@@ -212,7 +210,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
           title: 'Ball',
           subtitle: ball.line,
           detail: ball.name,
-          icon: el('span', { class: 'ld-dot', style: `--tone: ${hex(ball.core)}` }),
+          icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }),
           onTap: a.onChooseBall,
         }),
         row({
@@ -220,7 +218,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile): Screen {
           title: 'Shield',
           subtitle: paddle.line,
           detail: paddle.name,
-          icon: el('span', { class: 'ld-dot', style: `--tone: ${hex(paddle.body)}` }),
+          icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }),
           onTap: a.onChoosePaddle,
         }),
         row({

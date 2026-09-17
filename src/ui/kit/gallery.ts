@@ -69,7 +69,7 @@ const app = el('div', 'kit-page',
     tabBar('tonight', () => {}),
     tabBar('collection', () => {}),
     tabBar('contracts', () => {}),
-    tabBar('stats', () => {}),
+    tabBar('settings', () => {}),
   ),
 
   bay('v3 / Nav bar',

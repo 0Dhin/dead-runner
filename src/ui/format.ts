@@ -35,3 +35,6 @@ export const deepest = (pastDusk: number): string =>
  *  itself. */
 export const routeLine = (boards: number, forks: number): string =>
   `${boards} boards from ${hhmm(CONFIG.night.from)} to dawn, with ${forks} ${forks === 1 ? 'fork' : 'forks'} on the way.`;
+
+/** a config colour (0xRRGGBB) as CSS — the one place the pad lives */
+export const cssHex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;

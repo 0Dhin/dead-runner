@@ -24,7 +24,7 @@
 // first and the crowd is shoved aside around them. Runners arc in rather than
 // marching straight. And any body the ball nearly hits flinches away from it.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
@@ -55,10 +55,14 @@ export interface Modifiers {
  *  across boards any more. */
 export interface Stats {
   kills: number;
+  /** …and who they were (P6's stats page splits the horde ledger by kind) */
+  killsBy: Record<ZombieType, number>;
   hits: number;
   breaches: number;
   ballsLost: number;
   livesLost: number;
+  /** drops CAUGHT, by kind — a catch is a save, and the stats page says so */
+  drops: Record<DropKind, number>;
   /** the tick the board opened at, so elapsed is a subtraction */
   startedAt: number;
 }
@@ -131,7 +135,10 @@ export class Sim {
   readonly corpses: Corpse[] = [];
   private corpseHead = 0;
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
-  readonly stats: Stats = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, startedAt: 0 };
+  readonly stats: Stats = {
+    kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0,
+  };
 
   /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
    *  `startBoard` into fixed slots like everything else. Blocks are circles
@@ -293,6 +300,8 @@ export class Sim {
     if (m && m.pierce > 0) this.grantPierce(Math.round(m.pierce * CONFIG.sim.hz));
     this.mods.blast = m ? Math.min(m.blast, CONFIG.drops.blastMax) : 0;
     this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
+    this.stats.killsBy.walker = this.stats.killsBy.runner = this.stats.killsBy.brute = 0;
+    this.stats.drops.multi = this.stats.drops.pierce = this.stats.drops.blast = 0;
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
@@ -1377,6 +1386,7 @@ export class Sim {
   private kill(z: Zombie, dx: number, dy: number): void {
     z.alive = false;
     this.stats.kills++;
+    this.stats.killsBy[z.type]++;
     this.score += z.def.score;
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
@@ -1438,6 +1448,7 @@ export class Sim {
   }
 
   private applyDrop(kind: DropKind, x: number, y: number): void {
+    this.stats.drops[kind]++;
     this.emit('catch', x, y, 0, 0, 0, DROP_KINDS.indexOf(kind));
     if (kind === 'pierce') {
       this.grantPierce(this.pierceTicks);

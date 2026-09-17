@@ -550,7 +550,9 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   `typeof v === 'number'` and then poison every sum they reach, so a count
   demands `Number.isFinite` and non-negative. A table that can GROW between
   builds (the hour bands) is rebuilt at today's length, never trusted at
-  yesterday's. The version is for RENAMES, not validation: a field that simply
+  yesterday's — and a KEYED counter table (`killsBy`, `drops`) is rebuilt
+  from TODAY's keys: a stranger key is forgotten, a missing one starts at
+  zero, a poisoned count costs one number. The version is for RENAMES, not validation: a field that simply
   appeared gets its default from the salvage pass, and a save from the FUTURE
   falls through it rather than being refused. localStorage lives in
   `app/save.ts` alone, so the profile stays headless and testable.
@@ -641,6 +643,15 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   `translate: -50% -50%` centres what you put it on — the kit's Node wrapper
   is a circle AND its caption, so the map takes the caption out of flow or a
   labelled node draws 15 px above the point its roads run to.
+- **VISIBLE CHROME IS TAPPABLE CHROME** (2026-09-17). A page pushed over a
+  tab KEEPS the tab bar live (`PageOpts.tab` — stats under Settings, the
+  collection's pages under Collection): the covered layer's bar showed
+  through the scrim as dead buttons, which reads as a broken app, not a
+  hierarchy. A tab tapped from a pushed page unwinds the stack first
+  (`showTab`, `Shell.depth`), so nothing is ever stranded beneath a tab; a
+  SHEET risen over a tabbed page pads its foot clear of the bar
+  (`sh-layer--overtabs`) — its material showed the bar through itself,
+  under the sheet's own button.
 - **A covered layer goes INERT, and a scrim is stated against THE BOARD.**
   The stack keeps what is underneath in the DOM on purpose, so `shell.ts`
   makes everything but the top layer inert (a button under another screen is

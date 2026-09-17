@@ -90,6 +90,8 @@
   -webkit-backdrop-filter: blur(40px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/* a sheet risen over a tab bar clears it (`shell.ts` sets the class) */
+.sh-layer--overtabs .sh-panel--sheet { padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 .sh-grabber {
   flex: none;
   width: 36px;

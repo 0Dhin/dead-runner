@@ -15,7 +15,7 @@
 //
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind } from '../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -31,10 +31,15 @@ export type Outcome = 'running' | 'dawn' | 'overrun' | 'left';
  *  sim's own `Stats` is one board; these are all of them added up. */
 export interface Totals {
   kills: number;
+  killsBy: Record<ZombieType, number>;
   hits: number;
   breaches: number;
   ballsLost: number;
   livesLost: number;
+  /** drops caught, by kind */
+  drops: Record<DropKind, number>;
+  /** boards cleared with three stars: no life lost, not one through */
+  perfect: number;
   boards: number;
   /** sim ticks spent ON boards — not wall-clock, and not the map time between
    *  them. What W11 means by how long the night took */
@@ -108,7 +113,10 @@ export class Run {
    *  profile keeps the choice between nights (`Profile.paddle`). */
   paddleKind: PaddleKind = 'cordon';
 
-  readonly totals: Totals = { kills: 0, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0, boards: 0, ticks: 0 };
+  readonly totals: Totals = {
+    kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, perfect: 0, boards: 0, ticks: 0,
+  };
   outcome: Outcome = 'running';
   /** what the node just cleared owes, until a screen answers for it: a draft
    *  to take or skip, an item to keep or bank. `null` between times. */
@@ -242,6 +250,9 @@ export class Run {
     this.score = sim.score;
     this.shield = sim.shield;
     this.totals.kills += sim.stats.kills;
+    for (const t of Object.keys(this.totals.killsBy) as ZombieType[]) this.totals.killsBy[t] += sim.stats.killsBy[t];
+    for (const k of Object.keys(this.totals.drops) as DropKind[]) this.totals.drops[k] += sim.stats.drops[k];
+    if (sim.stars === 3) this.totals.perfect++;
     this.totals.hits += sim.stats.hits;
     this.totals.breaches += sim.stats.breaches;
     this.totals.ballsLost += sim.stats.ballsLost;

@@ -20,7 +20,7 @@ const nodeOf = (type: NodeType): NightNode => ({
  *  can move the ledger is what the node pays */
 const clearedFree = (): Sim => ({
   phase: 'cleared', lives: 3, score: 10, shield: 1, stars: 3, tick: 600,
-  stats: { kills: 1, hits: 1, breaches: 0, ballsLost: 0, livesLost: 0, startedAt: 0 },
+  stats: { kills: 1, killsBy: { walker: 1, runner: 0, brute: 0 }, hits: 1, breaches: 0, ballsLost: 0, livesLost: 0, drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0 },
 } as Sim);
 
 /** play the board on the run's current node to its end */

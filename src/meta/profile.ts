@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind } from '../config.ts';
+import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -32,8 +32,27 @@ export interface ProfileStats {
   nights: number;
   boards: number;
   kills: number;
+  /** …and who they were. Older saves salvage to zeros, so the split can be
+   *  BEHIND `kills` — the stats page says "counted from your next night"
+   *  rather than lying with a bar that adds up. */
+  killsBy: Record<ZombieType, number>;
   breaches: number;
   best: number;
+  /** boards cleared at three stars: no life lost, not one through */
+  perfect: number;
+  /** drops CAUGHT, by kind — the saves the road offered and you took */
+  drops: Record<DropKind, number>;
+  /** ball hits landed, and balls lost past the shield */
+  hits: number;
+  ballsLost: number;
+  /** sim ticks spent ON boards, lifetime — what "time on the boards" means */
+  ticks: number;
+  /** the last twenty nights' scores, oldest first — the Your-nights spark */
+  recent: number[];
+  /** scored DAYS showed up, and the first of them (YYYYMMDD) — how long
+   *  this player has been surviving, in calendar terms */
+  days: number;
+  firstDay: number;
   /** overruns per hour band — W17's one chart that teaches, which is why it
    *  is counted per band rather than as a total */
   overruns: number[];
@@ -79,12 +98,24 @@ export function emptyProfile(): Profile {
     cards: {},
     contracts: {},
     claimed: [],
-    stats: { nights: 0, boards: 0, kills: 0, breaches: 0, best: 0, overruns: bandArray() },
+    stats: {
+      nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
+      perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
+      recent: [], days: 0, firstDay: 0, overruns: bandArray(),
+    },
     daily: { day: 0, score: 0 },
   };
 }
 
 const bandArray = (): number[] => CONFIG.night.bands.map(() => 0);
+
+/** a keyed counter table rebuilt at TODAY's keys off whatever the save has */
+function rebuilt<K extends string>(base: Record<K, number>, raw: unknown): Record<K, number> {
+  const src = isObj(raw) ? raw : {};
+  const out = {} as Record<K, number>;
+  for (const k of Object.keys(base) as K[]) out[k] = count(src[k]);
+  return out;
+}
 
 // ── reading a save ────────────────────────────────────────────────────────
 
@@ -173,8 +204,20 @@ export function read(input: unknown): Profile {
       nights: count(stats.nights),
       boards: count(stats.boards),
       kills: count(stats.kills),
+      // keyed tables are rebuilt from TODAY's keys, the band rule applied
+      // sideways: a kind added later starts at zero, a kind removed is
+      // quietly forgotten, and a poisoned count costs one number
+      killsBy: rebuilt(base.stats.killsBy, stats.killsBy),
       breaches: count(stats.breaches),
       best: count(stats.best),
+      perfect: count(stats.perfect),
+      drops: rebuilt(base.stats.drops, stats.drops),
+      hits: count(stats.hits),
+      ballsLost: count(stats.ballsLost),
+      ticks: count(stats.ticks),
+      recent: (Array.isArray(stats.recent) ? stats.recent : []).slice(-20).map((v) => count(v)),
+      days: count(stats.days),
+      firstDay: count(stats.firstDay),
       // the band table can GROW between builds, so the array is rebuilt at
       // today's length rather than trusted at yesterday's
       overruns: base.stats.overruns.map((_, i) => count(overruns[i])),
@@ -207,14 +250,24 @@ export function recordNight(p: Profile, run: Run): Profile {
   // collection fillable only by real nights and the daily a fair contest.
   if (run.practice) return p;
 
-  const out: Profile = { ...p, cards: { ...p.cards }, contracts: { ...p.contracts }, stats: { ...p.stats, overruns: [...p.stats.overruns] } };
+  const out: Profile = {
+    ...p, cards: { ...p.cards }, contracts: { ...p.contracts },
+    stats: { ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns] },
+  };
 
   out.scrap += run.scrap;
   out.stats.nights++;
   out.stats.boards += run.totals.boards;
   out.stats.kills += run.totals.kills;
+  for (const t of Object.keys(out.stats.killsBy) as ZombieType[]) out.stats.killsBy[t] += run.totals.killsBy[t];
+  for (const k of Object.keys(out.stats.drops) as DropKind[]) out.stats.drops[k] += run.totals.drops[k];
+  out.stats.perfect += run.totals.perfect;
+  out.stats.hits += run.totals.hits;
+  out.stats.ballsLost += run.totals.ballsLost;
+  out.stats.ticks += run.totals.ticks;
   out.stats.breaches += run.totals.breaches;
   out.stats.best = Math.max(out.stats.best, run.score);
+  out.stats.recent = [...p.stats.recent, run.score].slice(-20);
 
   for (const node of run.path) {
     const deep = pastDusk(node.hour);
@@ -266,7 +319,12 @@ export const contractDone = (p: Profile, id: string): boolean =>
  */
 export function recordDaily(p: Profile, day: number, score: number): Profile {
   if (day <= 0 || p.daily.day === day) return p;
-  return { ...p, daily: { day, score } };
+  // a fresh scored day is a day SHOWED UP — the calendar half of the stats
+  return {
+    ...p,
+    stats: { ...p.stats, days: p.stats.days + 1, firstDay: p.stats.firstDay || day },
+    daily: { day, score },
+  };
 }
 
 /** whether today's scored attempt is still there to be spent */

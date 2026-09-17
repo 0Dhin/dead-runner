@@ -22,7 +22,7 @@ new look wants a new *variant of a kit component*, not a new div.
 | Grouped inset lists | 17 pt title, secondary detail, a chevron on anything that opens, inset separators, a section header above and a footnote below that explains | — |
 | Materials | Sheets, the tab bar and the pause overlay are translucent blurred material, so the scene stays visible under them | Blur costs GPU on a phone already drawing a horde. Ship it on sheets first; **measure before the tab bar** |
 | Large titles, back chevron | Every between-night screen opens with a large title and a back chevron naming where you came from. Night screens use inline titles — the map IS the title | — |
-| A tab bar, always | Four tabs between nights: Tonight, Collection, Contracts, Stats | **No tab bar inside a run.** Nothing may compete with the ball |
+| A tab bar, always | Four tabs between nights: Tonight, Collection, Contracts, Settings | **No tab bar inside a run.** Nothing may compete with the ball |
 | Imagery does the talking | Hero cards are real captures of tonight's street, App Store Today style, with a scrim and the title on top. Art slots use captures, never a grey box with a glyph | Apple's imagery is bright; ours is night. Scrims run darker and text sits on the road, not the sky |
 | Restraint | One primary action per screen, at most one chip per row, whitespace as a component. **A screen must still read with its colour removed** | Apple explains nothing. Our amber notes explain everything — for us, not the player |
 
@@ -94,7 +94,7 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 | **Row** | Kind = Navigation · Value · Toggle · Plain | 361 × 63 (× 81 with a subtitle) |
 | **Section header** | — | 393 × 45 — tracked caps left, an optional tinted action right |
 | **Segmented** | Selected = 1 · 2 · 3 | 361 × 32 |
-| **Tab bar** | Active = Tonight · Collection · Contracts · Stats | 393 × 83, material |
+| **Tab bar** | Active = Tonight · Collection · Contracts · Settings | 393 × 83, material |
 | **Nav bar** | Kind = Large · Inline | 393 × 95 / 393 × 44 |
 | **Tile** | State = Owned · Equipped · Locked · Hidden · New | 172 × 204 |
 | **Node** | Type = Start · Horde · Brutes · Cache · Shelter · Nest · Dawn | 52 × 52 |
@@ -156,7 +156,8 @@ Built in P7 (2026-09-15) except the two noted.
 | W14 | The horde | **built.** The bestiary as one grouped list, off the collection; hidden variants are tertiary text with a hint, never a dashed box |
 | W15 | Contracts | **built.** Reminders-style, as ONE grouped list: a check circle, the task, the pay in the tint as *+60*, a progress line. Progress is derived off the profile's counters |
 | W16 | Daily results | your rank as one big number, the field as a histogram with a single tinted bar, the three around you. **Not built:** a rank needs a FIELD to rank against, and this game has no server. Your own daily score is on W2 |
-| W17 | Stats | **built.** Four tiles (label above the number, one fact under it), one chart that teaches (overruns by hour band, exactly one bar tinted — and a sentence rather than empty axes until there is one), one list |
+| W17 | Stats | **built, and rebuilt as a page off Settings (2026-09-17).** Four tiles (Nights · Best night · Boards · Perfect boards, the verdict's own words under the last), then YOUR NIGHTS — the last twenty scored as a spark of bars, the best lit amber — THE HORDE LEDGER (the lifetime count over one proportional bar split by kind in the kinds' ring colours, the legend wearing the same colour as its segment), the drops caught drawn as themselves (`dropArt`), the one chart that teaches (overruns by band), THE NIGHT DIAL — the run's ten hours as an arc, dusk left and morning right, each band lit once played, the deepest hour sitting in the middle like a watch face (it replaced a three-row list that said the same without once looking like a night) — and the long haul (board time, days showed up, surviving since, hits, balls lost, nests). New profile counters behind it (kills and drops by kind, perfect boards, hits, balls lost, ticks, the last twenty scores, days and first day), all salvage-safe: a keyed table is rebuilt from today's keys, and an old save's split "counts from your next night on" rather than lying with a bar that does not add up |
+| W21 | Settings | **built (2026-09-17).** The fourth tab, a hub the way the collection is: Stats and How to play behind navigation rows, a footnote saying where the save lives. No dead toggles — the day a real switch arrives (audio first), this is its home |
 | W18 | Collection — Places | **built.** A list, not a grid: name, the one rule, hour-card pips, and while locked the feat that opens it. All five places are on it — the four still to come are `CONFIG.night.coming`, locked rows whose feat P8 has to honour |
 | W19 | A place | **built** for Halloway Street: the one rule stated plainly, the hour cards as a row of three, and what stands there |
 | W20 | Practice | **built.** The only place a player picks a level. Unscored, pays nothing — said once, in the footnote — and the rule lives in `recordNight`, not in whoever starts one |

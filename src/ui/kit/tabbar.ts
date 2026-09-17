@@ -10,7 +10,7 @@
 
 import { el, svg } from '../el.ts';
 
-export type TabId = 'tonight' | 'collection' | 'contracts' | 'stats';
+export type TabId = 'tonight' | 'collection' | 'contracts' | 'settings';
 
 const TABS: { id: TabId; label: string; glyph: string }[] = [
   { id: 'tonight', label: 'Tonight', glyph: '<circle cx="12" cy="12" r="7.5" fill="currentColor"/>' },
@@ -23,8 +23,10 @@ const TABS: { id: TabId; label: string; glyph: string }[] = [
     glyph: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" fill="currentColor"/><rect x="3" y="10.8" width="14" height="2.4" rx="1.2" fill="currentColor"/><rect x="3" y="15.6" width="10" height="2.4" rx="1.2" fill="currentColor"/>',
   },
   {
-    id: 'stats', label: 'Stats',
-    glyph: '<rect x="3.5" y="13" width="4" height="8" rx="1.4" fill="currentColor"/><rect x="10" y="8" width="4" height="13" rx="1.4" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="17.5" rx="1.4" fill="currentColor"/>',
+    // sliders, not a gear: the kit's glyphs are flat rectangles and dots,
+    // and a gear at 26 px is a blurry flower
+    id: 'settings', label: 'Settings',
+    glyph: '<rect x="3" y="5.2" width="18" height="2.2" rx="1.1" fill="currentColor"/><circle cx="9" cy="6.3" r="2.7" fill="currentColor"/><rect x="3" y="10.9" width="18" height="2.2" rx="1.1" fill="currentColor"/><circle cx="15.5" cy="12" r="2.7" fill="currentColor"/><rect x="3" y="16.6" width="18" height="2.2" rx="1.1" fill="currentColor"/><circle cx="7.5" cy="17.7" r="2.7" fill="currentColor"/>',
   },
 ];
 

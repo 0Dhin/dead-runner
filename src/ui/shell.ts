@@ -59,6 +59,8 @@ export interface Shell {
   top(): string | null;
   /** is anything on the stack hiding the board entirely? */
   covered(): boolean;
+  /** how many screens are stacked — 1 is a tab, more is pushed over one */
+  depth(): number;
 }
 
 /** the window's rounded corners, which the mask has to draw itself: a CSS
@@ -186,6 +188,11 @@ export function createShell(host: HTMLElement = document.body): Shell {
     else delete document.documentElement.dataset.screen;
     stack.forEach((s, i) => {
       s.layer.inert = i < stack.length - 1;
+      // a SHEET over a tabbed page ends its content above the bar beneath —
+      // the material shows the bar through itself, and a button sitting on
+      // a bar it cannot reach read as blocked (2026-09-17)
+      s.layer.classList.toggle('sh-layer--overtabs',
+        !!s.screen.chrome?.sheet && stack.slice(0, i).some((b) => !!b.screen.chrome?.tabs));
       // A screen's scrim is stated against THE BOARD — the game is never gone.
       // A PAGE over another screen would show that screen's text through the
       // gaps between its groups, which reads as a rendering fault rather than
@@ -225,5 +232,6 @@ export function createShell(host: HTMLElement = document.body): Shell {
     clear() { while (stack.length) unmount(); announce(); },
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
+    depth: () => stack.length,
   };
 }

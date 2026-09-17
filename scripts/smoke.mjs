@@ -74,8 +74,8 @@ async function main() {
     // `npm run shots` holds the frame clock, which is why this lives here.
     const idleFrom = s.tick;
     // ── the four tabs, and the screens off the collection (plan §8 P7) ──
-    for (const id of ['collection', 'contracts', 'stats', 'tonight']) {
-      await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'stats'].indexOf(id) + 1})`);
+    for (const id of ['collection', 'contracts', 'settings', 'tonight']) {
+      await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'settings'].indexOf(id) + 1})`);
       await page.waitForTimeout(160);
       s = await state();
       check(s.screen === id, `the ${id} tab opens`, `screen=${s.screen}`);
@@ -90,6 +90,18 @@ async function main() {
       await tap('.k-nav__back');
       await page.waitForTimeout(160);
     }
+    // ── Settings is the fourth tab, and Stats is a page off it (W21/W17) ──
+    await page.click('.k-tabs__item:nth-child(4)');
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Stats', exact: false }).first().click();
+    await page.waitForTimeout(220);
+    s = await state();
+    check(s.screen === 'stats', 'Settings opens the stats page', `screen=${s.screen}`);
+    await tap('.k-nav__back');
+    await page.waitForTimeout(160);
+    s = await state();
+    check(s.screen === 'settings', 'and its back chevron returns to Settings', `screen=${s.screen}`);
+
     await page.click('.k-tabs__item:nth-child(1)'); // back to Tonight
     await page.waitForTimeout(200);
 

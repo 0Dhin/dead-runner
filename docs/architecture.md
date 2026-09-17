@@ -1698,6 +1698,16 @@ advances behind the dawn screen.
 
 ## The profile (plan §8 P6)
 
+**The stats counters (2026-09-17).** `ProfileStats` grew what W17's rebuilt
+page shows: kills BY KIND, drops caught BY KIND, perfect boards (three
+stars), hits, balls lost, and lifetime board ticks — each fed from
+`Sim.stats` through `Run.totals` at `finish`, each salvaged field by field.
+The keyed tables extend the band rule sideways: rebuilt from TODAY's keys,
+so a kind added later starts at zero, a stranger key is forgotten, and a
+poisoned count costs one number. An old save's split can therefore sit
+BEHIND its lifetime total, and the page says "counted from your next night
+on" rather than drawing a bar that does not add up.
+
 What outlives a night, and the only long-lived state the game has — so it is
 the one piece a player would be genuinely upset to lose.
 
@@ -1755,6 +1765,23 @@ untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
 night is not.
 
 ## The between-night screens, and what the stack had to learn (plan §8 P7)
+
+**Visible chrome is tappable chrome** (2026-09-17). A page pushed over a
+tab keeps the tab bar live (`PageOpts.tab`): the covered layer's bar showed
+through the scrim as dead buttons. A tab tapped from a pushed page unwinds
+the stack before switching (`showTab` pops to depth 1 — `Shell.depth` exists
+for exactly this), and a sheet risen over a tabbed page pads its foot clear
+of the bar (`sh-layer--overtabs` in `shell.ts`'s sync pass).
+
+**Settings is the fourth tab** (W21, 2026-09-17; Stats was). A hub the way
+the collection is: Stats and How to play live behind navigation rows, and
+the day a real switch arrives (audio is still first in that queue) this is
+its home — no dead toggles in the meantime. W17 Stats, now a page off it,
+was rebuilt around the HORDE LEDGER: the lifetime count over one
+proportional bar split by kind in the kinds' ring colours (`render.colors`
+— the legend wears the same colour as its bar segment on purpose), the
+drops caught drawn as themselves (`dropArt`), the overrun chart, the
+long-haul list and the hours played.
 
 Four tabs — Tonight, Collection, Contracts, Stats — and the screens off them.
 They share one context and ONE PAGE SHAPE (`between-shell.ts`) rather than a

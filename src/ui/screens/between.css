@@ -210,3 +210,112 @@
 /* the chosen row in a picker. A row's state is normally its detail, but a
  * place picker is a set of equals and the choice has to survive a glance */
 .bt-chosen { background: var(--tint-soft); }
+
+/* ── W17's horde ledger and drop ledger (2026-09-17) ──────────────────────
+ * Layout only: the bar's segment colours are the game's own type colours
+ * (`render.colors`, the hit rings') and the body glyph is `.bt-body`, both
+ * handed in by the screen. */
+
+.bt-horde {
+  margin: 0 var(--inset);
+  padding: 16px var(--inset);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bt-horde__head { display: flex; align-items: baseline; gap: 8px; }
+.bt-horde__n { margin: 0; color: var(--label-primary); }
+.bt-horde__l { color: var(--label-secondary); }
+.bt-horde__bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  gap: 2px;
+}
+.bt-horde__bar i { display: block; border-radius: 2px; }
+.bt-horde__row { display: flex; align-items: center; gap: 10px; }
+.bt-horde__t { flex: 1; color: var(--label-primary); }
+.bt-horde__c { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.bt-horde .k-footnote { padding: 0; }
+
+.bt-drops {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0 var(--inset);
+}
+.bt-drops__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 12px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.bt-drops__n { margin: 0; color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.bt-drops__l { color: var(--label-tertiary); }
+
+/* ── W17's night spark and night dial (2026-09-17) ────────────────────────
+ * Layout and state colours from tokens only. The spark is the last twenty
+ * nights; the dial is the run's ten hours as an arc with the deepest hour
+ * as its face. */
+
+.bt-spark {
+  margin: 0 var(--inset);
+  padding: 14px var(--inset) 10px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.bt-spark__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 56px;
+}
+.bt-spark__bars i {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: var(--label-quaternary);
+}
+.bt-spark__bars i.is-best { background: var(--gold); }
+.bt-spark .k-footnote { padding: 8px 0 0; }
+
+.bt-dial {
+  margin: 0 var(--inset);
+  padding: 16px var(--inset) 12px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bt-dial__face { position: relative; }
+.bt-dial__svg { display: block; width: 100%; height: auto; }
+.bt-dial__arc {
+  fill: none;
+  stroke: var(--label-quaternary);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.bt-dial__arc.is-played { stroke: var(--gold); }
+.bt-dial__deep { fill: var(--label-primary); }
+.bt-dial__centre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bt-dial__n { margin: 0; color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.bt-dial__l { color: var(--label-tertiary); }
+.bt-dial__ends { display: flex; justify-content: space-between; color: var(--label-tertiary); padding: 0 2px; }
+.bt-dial__legend { display: flex; justify-content: space-between; gap: 8px; }
+.bt-dial__band { color: var(--label-quaternary); }
+.bt-dial__band.is-played { color: var(--gold); }
