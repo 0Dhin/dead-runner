@@ -688,66 +688,42 @@ is how `smoke.mjs` proves a night comes back across a reload.
   pause sheet is the one exception. And Tonight's hero is a WINDOW
   (`Screen.window`): the shell masks the card out of its ground and the live
   street shows through — never a capture, never a grey card.
-- **THE COLLECTION IS SHELVES AND PAGES, AND A SURVIVOR IS A ROW**
-  (2026-09-17; `ui/screens/collection.ts`, `item.ts`, `kit/shelf.ts`,
-  `CONFIG.survivors`, `meta/record.ts`). The hub shows every table at once
-  as a horizontal Shelf (a new kit component: 156-wide tiles, two in view
-  and a third peeking) under a header carrying the count earned and *See
-  all*; a TILE OPENS THE ROW'S PAGE (W13, built for balls, shields, perks
-  and the survivor), and equipping and buying live behind the page's one
-  pinned button — a picker's tiles (W4's sheets) still equip on tap, which
-  is `PickActions.onOpen` versus `onPick`. THE PAGE IS A TRADE, NEVER A
-  RATING: paired bars against the baseline row, the row's bar in its own
-  colour over the baseline's grey, the delta in quiet ink and never green
-  or red, because every row is a sidegrade and a coloured delta would argue
-  with the game. A RECORD PER ROW (`Profile.stats.balls/paddles/survivors/
-  perks`, `Run.totals.byBall/byPaddle`) is tallied PER BOARD off the row
-  the sim held at `finish` — a night can swap rows now — and is the counter
-  any future feat or upgrade on a row is written against, derived and never
-  incremented like a contract's. THE SURVIVOR is who stands behind the
-  shield: one row (the Sentry, no ability, and the page says so), the rig
-  WEARS the row's cloth (`PaddleRig.wear`, `view.wear` at `setScene`), the
-  profile remembers it, the run carries it, a night is walked as ONE
-  survivor; the loadout's slot is a Value row until a second row makes it a
-  picker. A change made on a pushed page redraws the WHOLE STACK under it
-  (`Shell.rebuild`, `Between.onProfile(next, stackOf(here))`; a collection
-  page is a `Page` that knows its trail), or backing out shows yesterday.
-  A hidden row's page is the question mark and the feat, nothing revealed.
+- **THE COLLECTION IS SHELVES AND PAGES** (2026-09-17; `ui/screens/
+  collection.ts`, `item.ts`, `horde.ts`, `kit/shelf.ts`). Every table is a
+  horizontal Shelf (a slider on every pointer: flick, drag, hover arrows,
+  wheel); a TILE OPENS THE ROW'S PAGE and equipping and buying live behind
+  the page's one button (`PickActions.onOpen` browses, `onPick` picks — W4's
+  sheets still equip on tap). A page shows a TRADE, never a rating: paired
+  bars against the baseline row, the delta in quiet ink, never green or red,
+  because every row is a sidegrade. Bodies have pages too, and their words
+  (`ZombieDef.name/role/line/tell/counter/counters`) live on the row, so a
+  new body is a row and its page is free. A RECORD PER ROW (`meta/record.ts`,
+  `Profile.stats.balls/paddles/survivors/perks`) is tallied PER BOARD off the
+  row the sim held at `finish` — a night can swap rows — and is what a future
+  feat or upgrade on a row is written against. A change on a pushed page
+  redraws the WHOLE STACK under it (`Shell.rebuild`, `stackOf(here)`).
+- **A SURVIVOR IS A ROW** (`CONFIG.survivors`): who stands behind the
+  shield. One row, the Sentry, no ability, and the page says so. The rig
+  wears the row's cloth (`PaddleRig.wear`), the profile remembers it, the
+  run carries it, a night is walked as ONE survivor; the loadout's slot is a
+  Value row until a second row makes it a picker.
 - **A NIGHT CAN BE LEFT FOR NOW, AND IT COMES BACK EXACTLY** (2026-09-17;
-  `Run.save/restore`, `sim/replay.ts`'s `BoardLog`/`rebuild`, `app/save.ts`'s
-  `zb.run`, the policy in `main.ts`). Two exits, never one: LEAVE FOR NOW
-  (the pause sheet's Gray, the map's back slot) keeps the night — the board
-  stops where it is under the tabs, the run is written down, Tonight's hero
-  becomes *Continue* — and GIVE UP THE NIGHT (Destructive, behind the one
-  confirm in the game, on the pause sheet and on Tonight) is the old Leave:
-  scrap kept, score and perks gone, the attempt spent. Between boards the
-  save is the ledger; MID-BOARD it is the ledger the board OPENED with plus
-  the recorder's sparse input log and `hashSim` of where it stands, and a
-  reload REBUILDS the board from them (the sim is deterministic from (seed,
-  log) and `startBoard` reseeds per board, so nothing in the sim is
-  snapshotted and nothing has to stay serialisable). A log that will not
-  replay to its hash — a build changed the sim under a saved night —
-  restarts the board as it opened, on the row it opened with; Continue
-  lands on the pause sheet over a board still in play, never mid-rally,
-  and UNCOVERS a board that ended before it was left so its ending lands
-  through the loop's 900 ms — never settled or banked at boot, which would
-  spend a night whose dawn was never seen. A run is KEPT only when
-  it is the daily (`Run.day > 0`; practice and every dev switch are day 0,
-  `?play`/`?auto`/`?hold` included), plus `?keep` for the harness — so a dev URL can never overwrite the
-  player's waiting night, and `recordDaily` takes `run.day` rather than the
-  clock, which is what lets a night begun on the 15th end on the 16th and
-  spend the 15th (it also stopped a practice board recording the daily).
-  The saved run is READ LIKE THE PROFILE but REFUSED WHOLE when a field it
-  cannot do without is wrong — a night with an unknown number of lives is
-  not a night, and the loss is one unfinished night with its attempt open;
-  a perk or place this build lacks is dropped, a row falls back, a bad log
-  costs the log. ONE RUN AT A TIME: Play is not offered while a night
-  waits, and practice is shown disabled with the reason. A row swapped on
-  the map's Loadout row or a shelf is the NEXT board's and only the next
-  board's — the sim copies a row at the opening and never reads it again —
-  which is why the open board's own ledger has to be the one saved.
-  Real-time claims here (a board that does not tick under the tabs, a
-  reload that comes back tick for tick) are `scripts/smoke.mjs`'s to prove.
+  `Run.save/restore`, `sim/replay.ts` `BoardLog`/`rebuild`, `app/save.ts`
+  `zb.run`, the policy in `main.ts`; `docs/architecture.md` has the full
+  account). Two exits: LEAVE FOR NOW keeps the night — the board stops under
+  the tabs, the run is written down, Tonight's hero becomes *Continue* — and
+  GIVE UP THE NIGHT, behind the one confirm, is the old Leave. Mid-board the
+  save is the ledger the board OPENED with plus the input log and `hashSim`;
+  a reload REBUILDS the board from them, and a log that will not replay
+  restarts the board as it opened. A board that ended before it was left is
+  never settled at boot: Continue uncovers it and the ending lands normally.
+  A run is KEPT only when it is the daily (`Run.day > 0`; practice and every
+  dev or harness switch are day 0, `?keep` excepted), and `recordDaily`
+  takes `run.day`, so a night begun on the 15th and ended on the 16th spends
+  the 15th. The saved run is refused whole when an essential field is wrong;
+  row names are checked as OWN keys. ONE RUN AT A TIME: Play is not offered
+  while a night waits, practice is disabled. A row swapped mid-night is the
+  NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
 - **A BOARD UNDER A SCREEN DOES NOT TICK.** The frame loop's `live` asks
   `screens.current() === null`, because Play opens the board and THEN puts
   Tonight over it — and `ready` is not a waiting phase, so `step` spawns the

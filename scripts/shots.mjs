@@ -234,7 +234,10 @@ const CASES = [
     { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
     { name: 'stats', taps: ['.k-tabs__item:nth-child(4)'] },
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
-    { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', 'text=The horde'] },
+    // by the row's title: the Net's line has "the horde" in it
+    { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },
+    // W14b: the heavy's page, off the roster
+    { name: 'body', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Brute"))'] },
     { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
     // THE COLLECTION'S PAGES (2026-09-17): the shelf pages off *See all*,
     // and W13's item pages off a tile — a shield, a ball, a perk, the

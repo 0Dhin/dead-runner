@@ -92,6 +92,17 @@ async function main() {
       await page.waitForTimeout(200);
       s = await state();
       check(s.screen === id, `the collection opens ${label}`, `screen=${s.screen}`);
+      if (id === 'horde') {
+        // W14b: a body's own page off the roster, and back (2026-09-17)
+        await rowTitled('Runner').click();
+        await page.waitForTimeout(220);
+        s = await state();
+        check(s.screen === 'body-runner', 'a body on the roster opens its page', `screen=${s.screen}`);
+        const works = await page.locator('.sh-layer:last-child .k-row--navigation').count();
+        check(works >= 2, 'with what works against it as rows that open their pages', `${works} rows`);
+        await tap('.k-nav__back');
+        await page.waitForTimeout(160);
+      }
       await tap('.k-nav__back');
       await page.waitForTimeout(160);
     }

@@ -73,7 +73,33 @@ export type PropKind =
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
 
+/** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
+ *  player's words. The horde's page draws these as rows that open the
+ *  row named, so the bestiary teaches by pointing at the collection. */
+export interface Counter {
+  kind: 'ball' | 'paddle' | 'drop' | 'perk';
+  id: string;
+  why: string;
+}
+
 export interface ZombieDef {
+  // ── the bestiary (W14, 2026-09-17): what the collection says of it. The
+  // words live on the row so a new body is a row and its page is free ──
+  name: string;
+  /** its place in the crowd, three or four words: "the mass of the horde" */
+  role: string;
+  /** how it behaves, as the player sees it — not how the sim decides it */
+  line: string;
+  /** how to spot it: build, colour, eyes, gait */
+  tell: string;
+  /** how to hold the line against it */
+  counter: string;
+  /** the rows that work against it, each opening its own page */
+  counters: Counter[];
+  /** an unknown body until one is put down: a question mark and a hint on
+   *  the horde's page, never a dashed box */
+  hidden?: boolean;
+  // ── the sim's numbers ──
   /** collision radius — the ONE hit shape the ball ever sees (plan §2) */
   r: number;
   hp: number;
@@ -1116,6 +1142,15 @@ export const CONFIG = {
   zombies: {
     // The shambler. Slow, stops often, barely tracks — the horde's body.
     walker: {
+      name: 'Walker',
+      role: 'The mass of the horde',
+      line: 'Slow, and in no hurry. Hangs back in the crowd, then comes on when it decides to.',
+      tell: 'Sallow and stooped, with red eyes. It stops more than it walks, and most of any crowd is these.',
+      counter: 'Let it come. It stands more than it walks, so aim where it is rather than where it is going. One hit is enough.',
+      counters: [
+        { kind: 'drop', id: 'pierce', why: 'Threads a whole rank of them in one flight.' },
+        { kind: 'ball', id: 'frost', why: 'Chills the crowd it stands in.' },
+      ],
       r: 0.42, hp: 1, speed: 0.68, drift: 0.4, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
       spread: 1.5, track: 0.12, paceVary: 0.18, stagger: 0.45, knock: 2.2, score: 50,
       mass: 1, orbit: 0.09, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
@@ -1123,6 +1158,16 @@ export const CONFIG = {
     },
     // The runner. Rarely stops, cuts across lanes, and actually comes for you.
     runner: {
+      name: 'Runner',
+      role: 'The fast one',
+      line: 'Fast, and comes in on a curve. Flinches away from a ball that nearly hits it.',
+      tell: 'Lighter and quicker than the rest, with amber eyes. It cuts across the lane and rarely stands still.',
+      counter: 'It gives up waiting early and curves in. Catch it wide and early; a near miss startles it, which buys a moment.',
+      counters: [
+        { kind: 'ball', id: 'frost', why: 'Half pace for two seconds is a runner caught.' },
+        { kind: 'paddle', id: 'blade', why: 'A fast ball for a fast body.' },
+        { kind: 'paddle', id: 'net', why: 'Hold the ball, and serve it to where the runner is going to be.' },
+      ],
       r: 0.32, hp: 1, speed: 1.23, drift: 1.17, idleFrac: 0.1, decideMin: 0.9, decideMax: 2.2,
       spread: 2.6, track: 0.42, paceVary: 0.22, stagger: 0.3, knock: 3.0, score: 80,
       // light, and it comes in on a curve rather than straight down the alley
@@ -1131,6 +1176,17 @@ export const CONFIG = {
     },
     // The brute. Never stops, never swerves, and everything queues behind it.
     brute: {
+      name: 'Brute',
+      role: 'The heavy',
+      line: 'Heavy. Holds near the front and takes three hits; the crowd parts around it.',
+      tell: 'A head taller and broader, grey, with orange eyes. It never swerves, and everything queues behind it.',
+      counter: 'Three hits, or one that hits for three. Do not let it reach the shield: it leans, and the crowd behind it follows.',
+      counters: [
+        { kind: 'ball', id: 'ember', why: 'Hits for three. A brute in one.' },
+        { kind: 'ball', id: 'bowling', why: 'Ploughs through it and on into what queues behind.' },
+        { kind: 'drop', id: 'blast', why: 'Takes everything around the hit.' },
+        { kind: 'paddle', id: 'barrier', why: 'Hurts a body leaning on it.' },
+      ],
       r: 0.6, hp: 3, speed: 0.44, drift: 0.2, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
       spread: 0.9, track: 0, paceVary: 0.1, stagger: 0.6, knock: 1.1, score: 200,
       // heavy, straight, and it goes to the front — the crowd parts around it

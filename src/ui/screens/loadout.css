@@ -175,6 +175,68 @@
 .k-row__icon .ld-survivor { scale: 0.62; margin: -8px -6px; }
 .k-tile--locked .ld-survivor { opacity: 0.35; }
 
+/* A BODY DRAWN AS ITSELF (W14, 2026-09-17): the prim rig's silhouette in six
+ * boxes — head, chest, two arms, two legs — in the row's own rot palette
+ * (`--skin` is slot 0, head and chest; `--cloth` slot 1, the pelvis and
+ * thighs; `--hands` slot 2), the eyes lit in the row's eye colour, the whole
+ * scaled by the row's height and girth against the walker's. `--ring` is
+ * the kind's hit-ring colour, the same one its bar on the stats page wears,
+ * as a glow under the feet. Nothing here names a colour. */
+.ld-zombie {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 56px;
+  --skin: #000; --cloth: #000; --hands: #000; --eyes: #f00; --ring: transparent; --h: 1; --g: 1;
+  transform-origin: 50% 100%;
+  transform: scale(var(--g), var(--h));
+}
+.ld-zombie i {
+  position: absolute;
+  display: block;
+  border-radius: 2px;
+  background: var(--skin);
+}
+.ld-zombie__head { left: 13px; top: 0; width: 14px; height: 14px; border-radius: 3px; }
+.ld-zombie__head::before,
+.ld-zombie__head::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  width: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--eyes);
+  box-shadow: 0 0 5px var(--eyes), 0 0 1px var(--eyes);
+}
+.ld-zombie__head::before { left: 3px; }
+.ld-zombie__head::after { right: 3px; }
+.ld-zombie__chest { left: 10px; top: 15px; width: 20px; height: 18px; }
+.ld-zombie__arm { top: 16px; width: 6px; height: 19px; background: linear-gradient(to bottom, var(--skin) 0 62%, var(--hands) 62%); }
+.ld-zombie__arm--l { left: 3px; }
+.ld-zombie__arm--r { right: 3px; }
+.ld-zombie__leg { top: 34px; width: 7px; height: 22px; background: linear-gradient(to bottom, var(--cloth) 0 55%, color-mix(in srgb, var(--cloth) 55%, black) 55%); }
+.ld-zombie__leg--l { left: 12px; }
+.ld-zombie__leg--r { right: 12px; }
+/* the stand it is on, in the kind's colour: the hit ring, as the street draws it */
+.ld-zombie::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -5px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ring) 70%, transparent);
+  filter: blur(2px);
+}
+/* in a row's icon slot, scaled to it */
+.k-row__icon .ld-zombie { scale: 0.5; margin: -14px -10px; }
+/* on a page's hero, large — scaled about its centre, so the tallest body
+ * (the brute, 1.28× the walker) still fits the card with its head on */
+.it-hero .ld-zombie { scale: 1.55; transform-origin: 50% 50%; margin: 0 0 6px; }
+
 /* a perk's FOOTPRINT — the surface you watch it work on. The colours are
  * meanings already in force: the shield's teal, the ball's white, the perk
  * violet for the night's ledger. A fixed box, the shape scaled inside it,

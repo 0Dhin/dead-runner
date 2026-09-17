@@ -1167,6 +1167,7 @@ src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
                       `between.ts` W2/W15/W17 and the tab router,
                       `collection.ts` W12/W14/W18/W19/W20 and the shelf pages,
                       `item.ts` W13 for every table and W22 Drops,
+                      `horde.ts` W14 the bestiary and W14b a body's page,
                       `between-shell.ts` the context, the page shape and the
                       trail a pushed page carries (`Page`, `stackOf`)
 kit.html              the kit page: every component in every state at 393

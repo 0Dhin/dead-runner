@@ -1,6 +1,6 @@
 // W12 THE COLLECTION, and the pages off it: the shelf pages, W18 Places,
-// W19 a place, W14 The horde, W20 Practice; W13 an item and W22 Drops live
-// in `item.ts` (docs/ui.md, plan §8 P7 · reworked 2026-09-17).
+// W19 a place, W20 Practice; W13 an item and W22 Drops live in `item.ts`,
+// W14 The horde in `horde.ts` (docs/ui.md, plan §8 P7 · reworked 2026-09-17).
 //
 // THE HUB IS SHELVES, NOT A SWITCH. It used to be one segmented control
 // showing one of three shelves; now every table is on the page at once as
@@ -24,9 +24,9 @@
 // balls and places, not rows.
 
 import { CONFIG, type BallKind, type PaddleKind, type SceneKind, type ZombieType } from '../../config.ts';
+import { hordePage } from './horde.ts';
 import { bandsOf, cardsFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el, fill } from '../el.ts';
-import { cssHex, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
@@ -117,7 +117,11 @@ export const collection: Page = (c, here) => {
         subtitle: `${unlockedPlaces(p).length} of ${Object.keys(CONFIG.scenes).length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} hour cards`,
         onTap: () => c.shell.push(() => places(c)),
       }),
-      row({ kind: 'navigation', title: 'The horde', subtitle: 'What walks at you, and what it is worth', onTap: () => c.shell.push(() => horde(c)) }),
+      row({
+        kind: 'navigation', title: 'The horde',
+        subtitle: `${(Object.keys(CONFIG.zombies) as ZombieType[]).filter((t) => (p.stats.killsBy[t] ?? 0) > 0).length} of ${Object.keys(CONFIG.zombies).length} kinds met · how the crowd works`,
+        onTap: () => openPage(c, here, hordePage),
+      }),
       row({ kind: 'navigation', title: 'Drops', subtitle: 'What falls when a body goes down, and what it does', onTap: () => openPage(c, here, dropsPage) }),
       row({ kind: 'navigation', title: 'Practice', subtitle: 'Any place, any hour. Pays nothing.', onTap: () => c.shell.push(() => practice(c)) }),
     ),
@@ -215,40 +219,6 @@ export function aPlace(c: Between, place: SceneKind): Screen {
     // take both. Shown and disabled, never hidden, so the player learns why
     c.suspended ? footnote('Finish the night under way, or give it up on Tonight, before practising.') : null,
     button({ text: 'Practice here', style: 'filled', role: 'primary', disabled: c.suspended !== null, onTap: () => c.onPractice(place, bandsOf(place)[0]) }),
-  );
-}
-
-// ── W14 · The horde ───────────────────────────────────────────────────────
-
-/** what each body does, as the player sees it — not how the sim decides it */
-const BEHAVIOUR: Record<ZombieType, string> = {
-  walker: 'Slow, and in no hurry. Hangs back in the crowd, then comes on when it decides to.',
-  runner: 'Fast, and comes in on a curve. Flinches away from a ball that nearly hits it.',
-  brute: 'Heavy. Holds near the front and takes three hits; the crowd parts around it.',
-};
-
-export function horde(c: Between): Screen {
-  const types = Object.keys(CONFIG.zombies) as ZombieType[];
-  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection', tab: 'collection' },
-    // one grouped list, and a variant you have not met is tertiary text with a
-    // hint — never a dashed box
-    group(...types.map((t) => {
-      const z = CONFIG.zombies[t];
-      return row({
-        kind: 'plain',
-        title: t[0].toUpperCase() + t.slice(1),
-        subtitle: BEHAVIOUR[t],
-        icon: el('span', { class: 'bt-body', style: `--tone: ${cssHex(z.palette[0])}` }),
-        chip: chip(`${z.hp} ${z.hp === 1 ? 'hit' : 'hits'}`, 'neutral'),
-      });
-    })),
-    sectionHeader({ title: 'Points' }),
-    group(...types.map((t) => row({
-      kind: 'value',
-      title: t[0].toUpperCase() + t.slice(1),
-      detail: num(CONFIG.zombies[t].score),
-    }))),
-    footnote('Every body walks its own walk. There is no formation, so no two crowds come at you the same way.'),
   );
 }
 

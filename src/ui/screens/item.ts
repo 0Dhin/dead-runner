@@ -32,7 +32,7 @@ import './item.css';
 
 // ── the page shape ────────────────────────────────────────────────────────
 
-interface ItemOpts {
+export interface ItemOpts {
   id: string;
   back: string;
   name: string;
@@ -47,7 +47,7 @@ interface ItemOpts {
   foot: Node | null;
 }
 
-function itemScreen(c: Between, o: ItemOpts): Screen {
+export function itemScreen(c: Between, o: ItemOpts): Screen {
   return {
     id: o.id,
     chrome: {
@@ -137,7 +137,7 @@ function hiddenPage(c: Between, id: string, back: string, noun: string, feat: No
 
 // ── the trade, as paired bars ─────────────────────────────────────────────
 
-interface Stat<D> { key: keyof D; label: string; fmt: 'abs' | 'mult' | 'deg' }
+export interface Stat<D> { key: keyof D; label: string; fmt: 'abs' | 'mult' | 'deg' }
 
 const DEG = 180 / Math.PI;
 const tidy = (n: number): string => String(+n.toFixed(2));
@@ -152,12 +152,13 @@ function said(v: number, fmt: Stat<unknown>['fmt']): string {
 /** …and against the baseline */
 function delta(v: number, b: number, fmt: Stat<unknown>['fmt']): string {
   if (v === b) return 'same';
+  if (v === 0) return 'none';
   if (fmt === 'deg') return `${v > b ? '+' : '−'}${Math.round(Math.abs(v - b) * DEG)}°`;
   if (fmt === 'mult') return b === 0 ? said(v, 'abs') : `×${tidy(v / b)}`;
-  return v === 0 ? 'none' : `${v > b ? '+' : '−'}${tidy(Math.abs(v - b))}`;
+  return `${v > b ? '+' : '−'}${tidy(Math.abs(v - b))}`;
 }
 
-function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<D>[], isBase: boolean): HTMLElement {
+export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<D>[], isBase: boolean): HTMLElement {
   return group(...stats.map((s) => {
     const v = def[s.key] as unknown as number;
     const b = base[s.key] as unknown as number;
