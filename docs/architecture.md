@@ -20,8 +20,9 @@ src/sim/
   autopilot.ts           a paddle that plays itself (tests, harness)
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
-  stage.ts               renderer, the perspective camera placed from camera.ts + the follow, the punch-in and
-                         the shake, lights, the backdrop, the arena furniture (sill/band/breach line)
+  stage.ts               renderer at the screen's quality tier (render.perf), the perspective camera placed from
+                         camera.ts + the follow, the punch-in and the shake, lights (the key's shadow at the
+                         hour's strength), the backdrop, the arena furniture (sill/band/breach line)
   camera.ts              THE CAMERA AS NUMBERS — headless: the eye solved from the pitch (a table by aspect), the
                          convergence (the far end's scale) and the screen's aspect
   lift.ts                the chrome lift a ball or drop may take where it is: full over corpses, none at contact
@@ -385,6 +386,18 @@ set is boxes, the friendliest geometry a depth pass gets. Measured by flipping `
 depth-only triangles a frame. The fill (4 M texels at 2048²) is the part a
 phone would feel and is not yet measured on one; `keyShadow.on` is the
 switch and the config has the smaller-map trade written down.
+
+**Its darkness and softness are the hour's** (`SkyDef.shadowStrength`,
+`shadowSoft`, 2026-09-16). One strength (0.86) for the whole day was right
+under the moon and a slab by day: at noon the hemisphere fill is bright, so
+a cast shadow should be light, blue and soft, which is what BotW's midday
+shadows are and why its world never looks lit by a lamp. The softness is
+three's PCF radius — the same tap count at any value, so it is free. The
+daytime keys also learned the canyon rule: 08:30 and an authored 15:00 sit
+high and nearer the lane's axis, so a facade's shadow is a strip along one
+kerb rather than the whole road (which is what the blend from noon to five
+had been doing on its way round). The map itself is the quality tier's:
+1024 texels on a phone, 2048 on a wide window (`render.perf.tiers`).
 
 **What it changed.** The key came OUT of `set/light.ts` entirely — no
 direction, no stretch, no weight — so a sprite is the lamps' shadow alone.

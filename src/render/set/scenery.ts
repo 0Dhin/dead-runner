@@ -504,7 +504,7 @@ export function createScenery(stage: Stage): Scenery {
    */
   function applySky(): void {
     skyAt(hour, sky);
-    stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth);
+    stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);
     stage.fill.color.set(sky.fillSky);
     stage.fill.groundColor.set(sky.fillGround);
     stage.fill.intensity = sky.fillIntensity;

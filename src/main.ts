@@ -16,7 +16,7 @@ import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
 import type { SimInput } from './sim/types.ts';
 import { smoothstep } from './math.ts';
-import { createStage, type Stage } from './render/stage.ts';
+import { createStage, type Stage, tierFor } from './render/stage.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createScenery } from './render/set/scenery.ts';
@@ -78,7 +78,8 @@ let hold = params.has('hold');
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
 try {
-  stage = createStage(canvas);
+  // `?quality=phone|wide` pins the tier (`render.perf`); otherwise the screen decides
+  stage = createStage(canvas, tierFor(params.get('quality')));
 } catch (e) {
   fatal('This browser could not start WebGL 2, which Zombie Breakout needs. ' + (e as Error).message, e);
   throw e;
@@ -406,11 +407,30 @@ function stepOnce(): void {
 const pulse = (): number => sim.threat;
 
 // ── loop ────────────────────────────────────────────────────────────────
-const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0 };
+const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0, hz: 0 };
 let last = performance.now();
 let chromeShown = true;
+/** the display's own rate, as the interval between animation frames, eased */
+let rafMs = 1000 / 60;
+let lastRaf = last;
+let rafCount = 0;
 
 function frame(now: number): void {
+  // THE CAP (`render.perf.fps`): the loop runs at the display's rate, and a
+  // 120 Hz phone is twice the GPU work for nothing. When the display is
+  // well over the cap, only every Nth frame runs — the rest are skipped
+  // whole, no dt, no step, no draw — and the time they covered lands in
+  // the next frame's dt. N is the display's rate over the cap, rounded, so
+  // 120 and 240 Hz render at 60, 144 at 72, and 90 keeps its 90 rather
+  // than juddering at 45 (the 1.5× threshold).
+  const raw = now - lastRaf;
+  lastRaf = now;
+  if (raw > 0 && raw < 100) rafMs += (raw - rafMs) * 0.1;
+  perf.hz = 1000 / rafMs;
+  const cap = CONFIG.render.perf.fps;
+  const every = perf.hz > cap * 1.5 ? Math.max(1, Math.round(perf.hz / cap)) : 1;
+  if (++rafCount % every !== 0) return;
+
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.1) dt = 0.1; // a tab-out is not a physics event
@@ -505,6 +525,7 @@ if (import.meta.env.DEV) {
       stage.view(s.pitch + dPitch * DEG, s.farScale + dFar);
       hud.toast(`camera · pitch ${Math.round(s.pitch / DEG)}° · far end ${s.farScale.toFixed(2)}`);
     },
+    perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr`,
   });
 }
 
@@ -587,7 +608,7 @@ window.__zb = {
       screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
     };
   },
-  perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps) }),
+  perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),
   replay: () => ({ seed: sim.seed, board: sim.encounter, frames: recorder.frames.slice() }),
   hud, fx, view,
   scene: stage.scene,

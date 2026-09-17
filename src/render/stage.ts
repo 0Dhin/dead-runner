@@ -42,14 +42,17 @@ const H = CONFIG.arena.h;
 export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
+  /** the quality tier this stage was built at (`render.perf.tiers`) */
+  tier: Tier;
   /** perspective, looking up the lane; its position is the EYE, which the
    *  chrome's lift and every billboard read live (it slides with the paddle) */
   camera: PerspectiveCamera;
   /** the fill — a scene sets its colours and strength */
   fill: HemisphereLight;
   /** …and the key, which a scene also AIMS: elevation above the horizon and
-   *  azimuth around it, in degrees. Low is what makes the long shadows. */
-  aimKey(color: number, intensity: number, elevation: number, azimuth: number): void;
+   *  azimuth around it, in degrees. Low is what makes the long shadows. The
+   *  hour also says how dark its cast shadow is and how soft its edge. */
+  aimKey(color: number, intensity: number, elevation: number, azimuth: number, shadowStrength: number, shadowSoft: number): void;
   /** WHAT THE CORRIDOR FADES INTO, in two colours: the MURK (the air at
    *  road level), the HAZE (what the far end and everything high resolves
    *  to, and what the sky behind everything is painted), and how far up the
@@ -85,7 +88,16 @@ export interface Stage {
   chrome(on: boolean): void;
 }
 
-export function createStage(canvas: HTMLCanvasElement): Stage {
+export type Tier = keyof typeof CONFIG.render.perf.tiers;
+
+/** the quality tier for the screen the game booted on (`render.perf`) */
+export function tierFor(quality: string | null): Tier {
+  if (quality === 'phone' || quality === 'wide') return quality;
+  return Math.min(window.innerWidth, window.innerHeight) < R.perf.phoneUnder ? 'phone' : 'wide';
+}
+
+export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null)): Stage {
+  const T = R.perf.tiers[tier];
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   // NEUTRAL, NOT ACES. The sibling kit this cel material came from says why
   // in one line — a filmic curve desaturates toward grey, which is the exact
@@ -176,7 +188,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const key = new DirectionalLight(0xffe6c8, 2.4);
   if (KS.on) {
     key.castShadow = true;
-    key.shadow.mapSize.set(KS.size, KS.size);
+    key.shadow.mapSize.set(T.shadow, T.shadow);
     // The box never moves and never needs to: the camera is fixed and the
     // set is 9 × 20 plus its corridor, so one ortho frustum covers every
     // shadow the game can draw. No cascade, no per-frame refit — the two
@@ -192,7 +204,6 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     cam.updateProjectionMatrix();
     key.shadow.bias = KS.bias;
     key.shadow.normalBias = KS.normalBias;
-    key.shadow.intensity = KS.intensity;
   }
   scene.add(key, key.target);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
@@ -269,7 +280,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     const w = window.innerWidth;
     const h = window.innerHeight;
     cssW = w;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, R.maxPixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, T.pixelRatio));
     renderer.setSize(w, h, false);
     aspect = w / h;
     fit();
@@ -291,11 +302,14 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   return {
     renderer,
     scene,
+    tier,
     camera,
     fill,
-    aimKey(color, intensity, elevation, azimuth) {
+    aimKey(color, intensity, elevation, azimuth, shadowStrength, shadowSoft) {
       key.color.set(color);
       key.intensity = intensity;
+      key.shadow.intensity = shadowStrength;
+      key.shadow.radius = shadowSoft;
       // The direction from the scene TOWARD the light (`keyDirection`, which
       // also holds the shadow map's elevation floor). A directional light
       // only has a direction — but the shadow camera is a real camera AT

@@ -18,7 +18,9 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
 (`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
-the far end in or push it out), and the HUD toast says where you are.
+the far end in or push it out), `f` toggles the frame-cost readout (fps of
+the display's Hz, render and step ms, draws, tris, the quality tier), and
+the HUD toast says where you are. `?quality=phone|wide` pins the tier.
 `?node=0..6` does the same from a URL; `?pitch=42&far=0.74` re-aims the
 camera (degrees from vertical; the far end's scale against the paddle row's);
 `?cal=0..2` pins one of the three calibration boards at every node, which is
@@ -281,7 +283,10 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   a row of fronts across the lane at the corridor's end, so the road's far
   edge is under a building, the side facades run into it, and the set is
   never seen ending — the low camera had put the road's end on a phone's
-  screen as a straight line. It stands in the deep haze, which PLATEAUS at
+  screen as a straight line. (At the shipped 42° the phone's top edge lands
+  eleven units past the ceiling, on the road, so the junction itself sits
+  just above the frame; it is what a lower camera sees, and what keeps the
+  far road from ever running out.) It stands in the deep haze, which PLATEAUS at
   `fog.hazeMax` so it keeps a silhouette, and the backlight burns behind
   its roofline (its glow in the air well past the fronts, so only the
   roofline cuts it; its light on the road a separate pool short of the
@@ -293,7 +298,15 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   affordable only because the camera is pinned over a 9 × 24 set of boxes
   (it slides a unit and dollies once, and one box covers all of it), which
   is why it is §3's exception and eight lamps are not. The key is not in
-  `set/light.ts` at all: one light, one shadow system.
+  `set/light.ts` at all: one light, one shadow system. **Its darkness and
+  softness are the HOUR'S** (`SkyDef.shadowStrength`, `shadowSoft`,
+  2026-09-16): 0.86 and hard under the moon, ~0.55 and wide at noon, the
+  way BotW's midday shadows are light and blue because the sky-fill is
+  strong. One strength for the whole day was a slab across the lane by
+  day. **And a low key may not come ACROSS the canyon** applies to the
+  daytime keys too: 08:30 and 15:00 are authored high and nearer the
+  lane's axis so a facade's shadow is a strip along one kerb, not the
+  whole road.
 - **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
   the lamps' PROXIMITY, which says nothing about whether any of them is lit,
   so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss
@@ -434,6 +447,18 @@ whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
   re-asks `piercing()` after the contact instead of reusing the value from the
   top of the pass. Blast never had the bug because a CHARGE waits by nature —
   that is the shape any future timed modifier should copy.
+- **THE PHONE IS THE BUDGET, and the levers are fill and refresh**
+  (`render.perf`, 2026-09-16). The scene is cheap where phones are strong
+  (36 draw calls, 80 k triangles, everything instanced, lamps as
+  attributes, the lightmap baked); what a phone feels is pixels per second.
+  So: the loop RENDERS AT MOST `perf.fps` (60) — a 120 or 240 Hz display
+  runs every Nth frame whole, the sim being fixed-step and indifferent —
+  and a QUALITY TIER is chosen at boot by the screen (`phoneUnder`): a
+  phone gets a 1024 shadow map, a wide window 2048; both cap the pixel
+  ratio at 2. No post-processing pass, ever — bloom, SSAO, grading are
+  each another full screen read and written, and that is the first thing a
+  phone feels. What none of this measures is a battery: `npm run dev` on
+  the LAN and the `f` readout on the device is the test.
 - **The app is never wider than the widest phone** (`--app-max`, 430). The
   shell's panel and the in-play HUD are capped and centred; the BOARD is not,
   because the diorama already fills a wide window and the lane stays in the

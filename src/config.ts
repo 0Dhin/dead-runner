@@ -463,6 +463,22 @@ export interface SkyDef {
    *  this at any hour, which keeps the horde legible when it is dark and is
    *  why `gain` can stay modest. */
   bodies: { tint: number; gain: number };
+  /** HOW DARK THE KEY'S CAST SHADOW GETS, 0..1 (three's `shadow.intensity`),
+   *  BY THE HOUR. 1 takes the key away completely and leaves the hemisphere
+   *  fill, which IS a colour at every hour — so a shadow comes out blue by
+   *  day and indigo at night without anything tinting it, the same rule
+   *  `render/shadow.ts` states for the sprites. It was one number (0.86)
+   *  for the whole day until 2026-09-16, and by day that was a slab: at
+   *  noon the fill is bright and the world's shadows should be too, the
+   *  way BotW's are — light, blue, and soft. Night keeps 0.86, since the
+   *  dark is the reveal. The cel ramp's shade floor (`shade`) is a
+   *  stylisation a cast shadow does not go through; a little deeper than
+   *  the form shadow is right, too much reads as a hole in the road. */
+  shadowStrength: number;
+  /** …and how SOFT its edge is (three's `shadow.radius`, PCF taps spread
+   *  in texels — the same tap count at any value, so it costs nothing).
+   *  Hard at night under a moon, wide by day under a sky. */
+  shadowSoft: number;
 }
 
 /**
@@ -1121,6 +1137,7 @@ export const CONFIG = {
         // the darkest thing on a street full of lamps
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
+        shadowStrength: 0.86, shadowSoft: 1.2,
       },
       // the small hours hold; the sky only starts to grey after four
       {
@@ -1135,6 +1152,7 @@ export const CONFIG = {
         mist: 0x1a1c26,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
+        shadowStrength: 0.86, shadowSoft: 1.2,
       },
       // PREDAWN — the moon is down and nothing has replaced it yet: a faint
       // grey-blue from everywhere, lamps still carrying the street
@@ -1150,6 +1168,7 @@ export const CONFIG = {
         mist: 0x3a3e4a,
         shadow: 0x1c2230,
         bodies: { tint: 0xd8dce8, gain: 1.08 },
+        shadowStrength: 0.8, shadowSoft: 1.5,
       },
       // SUNRISE — a hard warm sun barely off the horizon, DOWN THE LANE and
       // a little to the right, so the horde is backlit walking out of it and
@@ -1168,20 +1187,21 @@ export const CONFIG = {
         hour: 6.6,
         key: { color: 0xffb474, intensity: 4.2, elevation: 12, azimuth: 14 },
         fill: { sky: 0x8090b8, ground: 0x3a2c22, intensity: 1.8 },
-        fog: 0x2e2230,
-        haze: 0xb08a7c,
+        fog: 0x2a2a36,
+        haze: 0xc09a86,
         fogSpan: 1.05,
         shade: 0.4,
         lamps: 0.35,
-        mist: 0x584e5e,
-        shadow: 0x2c2846,
+        mist: 0x525866,
+        shadow: 0x283052,
         bodies: { tint: 0xffe4cc, gain: 1.0 },
+        shadowStrength: 0.74, shadowSoft: 1.8,
       },
       // MORNING — the sun has colour still but is up; lamps are off and the
       // street is a street
       {
         hour: 8.5,
-        key: { color: 0xfff0d8, intensity: 5.4, elevation: 32, azimuth: 88 },
+        key: { color: 0xffeecf, intensity: 5.4, elevation: 36, azimuth: 40 },
         fill: { sky: 0x9ab0d8, ground: 0x5a5048, intensity: 1.65 },
         fog: 0x434e62,
         haze: 0xb4c0cc,
@@ -1191,12 +1211,13 @@ export const CONFIG = {
         mist: 0x50586a,
         shadow: 0x3a4a72,
         bodies: { tint: 0xffffff, gain: 1.0 },
+        shadowStrength: 0.62, shadowSoft: 2.2,
       },
       // DAY — high and white; short flat shadows
       {
         hour: 12,
-        key: { color: 0xffffff, intensity: 5.5, elevation: 56, azimuth: 165 },
-        fill: { sky: 0xb0c4e0, ground: 0x6a6058, intensity: 2.6 },
+        key: { color: 0xfff3dd, intensity: 5.5, elevation: 56, azimuth: 165 },
+        fill: { sky: 0xb0c4e0, ground: 0x76685a, intensity: 2.6 },
         fog: 0x5c687e,
         haze: 0xd0dae4,
         fogSpan: 1.25,
@@ -1205,11 +1226,30 @@ export const CONFIG = {
         mist: 0x5a6272,
         shadow: 0x4a5c8a,
         bodies: { tint: 0xffffff, gain: 1.0 },
+        shadowStrength: 0.55, shadowSoft: 2.6,
+      },
+      // MID-AFTERNOON — authored (2026-09-16), because the blend from noon to
+      // five swung the key square across the canyon on its way round and a
+      // facade's shadow crossed the whole lane. Kept high and nearer the
+      // lane's axis, so the shadow is a strip along one kerb.
+      {
+        hour: 15,
+        key: { color: 0xfff0d4, intensity: 5.0, elevation: 44, azimuth: 300 },
+        fill: { sky: 0xa8bcd8, ground: 0x72665a, intensity: 2.4 },
+        fog: 0x56617a,
+        haze: 0xcad4e0,
+        fogSpan: 1.22,
+        shade: 0.47,
+        lamps: 0,
+        mist: 0x586070,
+        shadow: 0x445890,
+        bodies: { tint: 0xffffff, gain: 1.0 },
+        shadowStrength: 0.58, shadowSoft: 2.4,
       },
       // the afternoon runs the morning backward; the sun crosses to the left
       {
         hour: 17,
-        key: { color: 0xffe0b8, intensity: 4.4, elevation: 22, azimuth: 296 },
+        key: { color: 0xffe0b8, intensity: 4.4, elevation: 26, azimuth: 325 },
         fill: { sky: 0x98a8cc, ground: 0x584a40, intensity: 2.0 },
         fog: 0x4e5468,
         haze: 0xbcc0ca,
@@ -1219,11 +1259,12 @@ export const CONFIG = {
         mist: 0x525a68,
         shadow: 0x3c4470,
         bodies: { tint: 0xfff4e6, gain: 1.0 },
+        shadowStrength: 0.64, shadowSoft: 2.2,
       },
       // DUSK — the lamps come on into a sky that is still not black
       {
         hour: 19,
-        key: { color: 0xd8a890, intensity: 2.2, elevation: 11, azimuth: 312 },
+        key: { color: 0xd8a890, intensity: 2.2, elevation: 12, azimuth: 330 },
         fill: { sky: 0x606c90, ground: 0x2a201c, intensity: 1.3 },
         fog: 0x1d1b26,
         haze: 0x4e4757,
@@ -1233,6 +1274,7 @@ export const CONFIG = {
         mist: 0x3c3846,
         shadow: 0x262038,
         bodies: { tint: 0xe8dcd8, gain: 1.05 },
+        shadowStrength: 0.76, shadowSoft: 1.6,
       },
       // NIGHT again by nine; this and the midnight frame are the same look
       {
@@ -1247,6 +1289,7 @@ export const CONFIG = {
         mist: 0x1a1c26,
         shadow: 0x0c0e1a,
         bodies: { tint: 0xdde5f7, gain: 1.3 },
+        shadowStrength: 0.86, shadowSoft: 1.2,
       },
     ] as SkyDef[],
   },
@@ -1719,7 +1762,35 @@ export const CONFIG = {
   },
 
   render: {
-    maxPixelRatio: 2,
+    /** MOBILE. Two levers a phone feels and a picture does not — the game is
+     *  cheap where phones are strong (36 draw calls, 80 k triangles, all of
+     *  it instanced, lamps as attributes, the lightmap baked) and what costs
+     *  on a phone is FILL and REFRESH. `npm run dev` on the LAN and the dev
+     *  readout (`f`) is the test; nothing here can measure a battery. */
+    perf: {
+      /** frames RENDERED per second, at most. The loop runs at the display's
+       *  rate, and every ProMotion iPhone and most Androids run 120 Hz —
+       *  twice the GPU work and heat for a picture nobody can tell apart.
+       *  The sim is fixed-step and does not care. The loop halves the
+       *  display's rate when it is well over this (1.5×, so a 90 Hz screen
+       *  keeps its 90 rather than juddering at 45), never thirds it. */
+      fps: 60,
+      /** THE QUALITY TIER, by the screen: a phone is a screen whose shorter
+       *  CSS side is under this; everything else is `wide`. `?quality=`
+       *  overrides. Decided at boot. */
+      phoneUnder: 500,
+      tiers: {
+        /** the key's shadow map, square, texels a side — 2048 is ~2.7 cm a
+         *  texel over the `keyShadow.extent` box and 4 M depth texels a
+         *  frame, which is bandwidth a phone feels; 1024 is 5.5 cm, which
+         *  on a body 25 px tall nobody sees. And the device pixel ratio the
+         *  canvas is capped at: 2 on both for now — a 3× phone renders at
+         *  two-thirds of native and the HUD is DOM, so it stays crisp;
+         *  1.5 is the next step down if the readout on a device says so. */
+        phone: { shadow: 1024, pixelRatio: 2 },
+        wide: { shadow: 2048, pixelRatio: 2 },
+      },
+    },
     /** THE CAMERA: a pitch by aspect, a convergence, a follow and one move
      *  (`render/camera.ts` is the maths, `stage.ts` builds three's camera
      *  from it). It looks straight up the lane — never a yaw, never a roll —
@@ -1985,8 +2056,6 @@ export const CONFIG = {
        *  against 2.3) at a quarter of the fill — but it clips the facades'
        *  own shadows, which at these elevations run past 24 units. */
       on: true,
-      /** depth map, square. 2048 is ~2.3 cm a texel over the box below. */
-      size: 2048,
       /** half-width of the shadow camera's box, world units, centred on the
        *  lane. It has to hold the casters AND the ground their shadows fall
        *  on: at the lowest key the arena allows, a 2-unit brute throws about
@@ -2017,7 +2086,6 @@ export const CONFIG = {
        *  little of that is right (a cast shadow should be deeper than a form
        *  shadow); too much and it reads as a hole in the road rather than a
        *  shadow on it. This is the dial for it. */
-      intensity: 0.86,
       /** THE FLOOR ON THE KEY'S ELEVATION, degrees. A SAFETY NET, not a
        *  tuning knob: below about 10° a grazing depth pass over a flat road
        *  is mostly acne, and the shadows grow faster than any affordable

@@ -49,6 +49,9 @@ export interface SkyState {
   shadow: number;
   bodyTint: number;
   bodyGain: number;
+  /** how dark the key's cast shadow gets, and how soft its edge (`SkyDef`) */
+  shadowStrength: number;
+  shadowSoft: number;
 }
 
 export function createSkyState(): SkyState {
@@ -56,6 +59,7 @@ export function createSkyState(): SkyState {
     keyColor: 0, keyIntensity: 0, elevation: 0, azimuth: 0,
     fillSky: 0, fillGround: 0, fillIntensity: 0,
     fog: 0, haze: 0, fogSpan: 1, shade: 0.45, lamps: 1, mist: 0, shadow: 0, bodyTint: 0xffffff, bodyGain: 1,
+    shadowStrength: 0.86, shadowSoft: 1,
   };
 }
 
@@ -116,6 +120,8 @@ function blend(a: SkyDef, b: SkyDef, t: number, out: SkyState): void {
   out.fillSky = mixHex(a.fill.sky, b.fill.sky, t);
   out.fillGround = mixHex(a.fill.ground, b.fill.ground, t);
   out.fillIntensity = mix(a.fill.intensity, b.fill.intensity, t);
+  out.shadowStrength = mix(a.shadowStrength, b.shadowStrength, t);
+  out.shadowSoft = mix(a.shadowSoft, b.shadowSoft, t);
   out.fog = mixHex(a.fog, b.fog, t);
   out.haze = mixHex(a.haze, b.haze, t);
   out.fogSpan = mix(a.fogSpan, b.fogSpan, t);
