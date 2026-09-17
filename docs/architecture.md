@@ -17,7 +17,8 @@ src/sim/
   grid.ts                uniform spatial grid (candidate bodies for a sweep)
   prng.ts                mulberry32
   types.ts               Ball, Zombie, Drop, Corpse, SimEvent, SimInput, Phase, Ledger
-  autopilot.ts           a paddle that plays itself (tests, harness)
+  autopilot.ts           the REFERENCE PLAYER: predicts the landing folding wall bounces, and aims the catch at the
+                         most advanced body it can reach — it defends the line (tests, harness)
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
   stage.ts               renderer at the screen's quality tier (render.perf), the perspective camera placed from

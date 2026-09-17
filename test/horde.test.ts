@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
+import type { SimInput } from '../src/sim/types.ts';
 import { cal, autoRun, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 const B = CONFIG.breach;
@@ -270,7 +271,32 @@ describe('the breach line', () => {
         expect(gap, `body ${z.id} is ${(z.r - gap).toFixed(3)} inside the paddle`).toBeGreaterThan(z.r - 0.06);
       }
     });
-    // …and the point of the change: they DO get past the paddle now
+    expect(deepest).toBeGreaterThanOrEqual(B.y);
+  });
+
+  // …and the point of the change: they DO get past the paddle. Proved with
+  // the paddle PARKED rather than with the autopilot — it used to be the
+  // same run as above, which asked a mediocre reference player to let one
+  // through, and the day the autopilot learned to defend the line
+  // (2026-09-16) nothing on a calibration board ever did. The sim's rule
+  // does not depend on how well anyone plays: a body blocked by the bar
+  // slides along it and comes round an end, and the only way off the board
+  // is the line beneath it.
+  it('a body blocked by the paddle works round it and crosses the line', () => {
+    const sim = new Sim(38, cal(2));
+    const input: SimInput = { move: 0, target: CONFIG.arena.w / 2, launch: false };
+    let deepest = Infinity;
+    let breaches = 0;
+    for (let i = 0; i < ticks(120); i++) {
+      sim.step(input);
+      for (let k = 0; k < sim.eventCount; k++) if (sim.events[k].kind === 'breach') breaches++;
+      for (let j = 0; j < sim.zombieCount; j++) {
+        const z = sim.zombies[j];
+        if (z.alive) deepest = Math.min(deepest, z.y);
+      }
+      if (sim.phase === 'over') break;
+    }
+    expect(breaches, 'nothing ever crossed the line').toBeGreaterThan(0);
     expect(deepest, 'nothing ever reached the ground below the paddle').toBeLessThan(CONFIG.paddle.y);
   });
 

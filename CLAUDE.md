@@ -488,6 +488,16 @@ unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   is already as far along as the player's history says, and a row can never
   introduce a new thing to measure. **A place unlocks by a FEAT, never scrap**
   (`CONFIG.unlocks`; a place with no row is open from the start).
+- **THE AUTOPILOT DEFENDS THE LINE, and a test may not lean on it being
+  bad** (`sim/autopilot.ts`, 2026-09-16). It is the reference player: tests
+  prove encounters clearable with it and `scripts/smoke.mjs` plays a whole
+  night on it. It aims a catch at the MOST ADVANCED body it can reach
+  rather than the one nearest where the ball lands — measured on the merged
+  street, every life it lost over a night was a BREACH and not a dropped
+  ball, so that myopia was the whole of the gap between it and a player. A
+  test that wants to see a body get past the paddle parks the paddle and
+  watches; it must never ask the reference to play badly, because the day
+  the reference improves the rule it was proving looks broken.
 - **The night is the DATE's.** `dailySeed()` seeds the run, so everyone who
   opens the app on the same day walks the same route. One scored attempt a
   day — the attempt is spent, the night is not.
