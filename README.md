@@ -62,10 +62,11 @@ after that *How to play* brings the same three back on a sheet.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
 playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to
-wind the clock an hour (`<` `>` for six), so any board can be seen in any
-light. They are compiled out of a build. `?node=1&hour=6.5` does the same
-from a URL, and `?paddle=blade` or `?ball=frost` opens on a row whether or
-not it is earned.
+wind the clock an hour (`<` `>` for six), `-` `=` to lower or raise the
+camera (`_` `+` to pull the far end in or push it out), so any board can be
+seen in any light from any angle. They are compiled out of a build.
+`?node=1&hour=6.5&pitch=42&far=0.74` does the same from a URL, and
+`?paddle=blade` or `?ball=frost` opens on a row whether or not it is earned.
 
 Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s, counted from the first body it hits), **orange** blast (the

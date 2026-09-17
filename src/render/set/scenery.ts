@@ -29,6 +29,7 @@ import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setLampTint
 import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
+import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
@@ -585,7 +586,14 @@ export function createScenery(stage: Stage): Scenery {
       else if (mode === GLOW_STEADY || reduceMotion) k = on;
       else k = on * (mode === GLOW_FLICKER ? stutter(time, glowPhase[g]) : blink(time + glowPhase[g] * 0.01));
       if (!real) pools.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.poolGain * k));
-      halos.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.haloGain * k));
+      // a halo is drawn unfogged (a source shows through haze), but it still
+      // goes WITH DISTANCE: the deep haze dims it by hand, the way the fog
+      // would if an additive sprite could take the fog chunk (`hazeAt`).
+      // Since the camera came down the far lamps are on screen, and a head
+      // at the corridor's end burning at full was a lamp floating in the sky
+      // — except a FIRE, which is the far anchor: something burning past
+      // the street, whose glow is the one thing meant to come through
+      halos.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.haloGain * k * (mode === GLOW_FIRE ? 1 : 1 - hazeAt(D.gy[g], sky.fogSpan))));
       const lens = D.glens[g];
       if (lens >= 0) lensK[lens] = k;
     }
@@ -616,7 +624,11 @@ export function createScenery(stage: Stage): Scenery {
     for (let i = 0; i < Z.n; i++) {
       Z.y[i] += Z.speed[i] * dt;
       if (Z.y[i] > Z.to) Z.y[i] = Z.from;
-      mist.setColorAt(i, color.set(sky.mist).lerp(mistLamp, on).multiplyScalar(S.mistGain * Z.jitter[i]));
+      // …and dissolves into the deep haze with distance, by hand, because
+      // an additive quad cannot take the fog chunk (`hazeAt`): a bank of
+      // mist lying on a road the haze has already taken was a brighter
+      // patch with a hard far edge, the corridor's end drawn in mist
+      mist.setColorAt(i, color.set(sky.mist).lerp(mistLamp, on).multiplyScalar(S.mistGain * Z.jitter[i] * (1 - hazeAt(Z.y[i], sky.fogSpan))));
     }
     if (Z.n && mist.instanceColor) mist.instanceColor.needsUpdate = true;
     writeMist();

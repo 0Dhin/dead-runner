@@ -53,9 +53,9 @@ const POOLS = CONFIG.pools;
 
 /** The lights of a scene that throw one, in the form the maths wants. */
 export interface Casters {
-  /** the lamps that were granted a real light: where their light HANGS —
-   *  the pool's centre, which for a lamp is where its head is drawn
-   *  (`PropGlow.hang`) — and how high. Shadows are thrown from here and
+  /** the lamps that were granted a real light: where their light LANDS —
+   *  the pool's centre, a unit into the lane from the head for a lamp
+   *  (`PropGlow.pool`) — and how high. Shadows are thrown from here and
    *  faces are lit from here, so the pool, the shadows and the lit sides
    *  of things agree with each other and with the picture … */
   n: number;
@@ -201,7 +201,7 @@ export function casters(d: Dressing, flickerMode: number, out: Casters): void {
   for (let g = 0; g < d.gn; g++) {
     if (d.glight[g] < 0) continue; // painted light casts nothing
     const i = out.n++;
-    // the light hangs over its pool, not over its post
+    // the light stands over its pool, not over its post
     out.x[i] = d.gpx[g];
     out.y[i] = d.gpy[g];
     out.h[i] = d.gh[g];

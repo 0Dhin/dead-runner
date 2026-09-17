@@ -38,6 +38,9 @@ describe('the set', () => {
         if (d.y[i] + ey < Math.min(CONFIG.ball.loseY, CONFIG.breach.y) - 0.3) continue;
         // in the ball's box nothing else is allowed at all …
         if (d.y[i] - ey < H && d.y[i] + ey > CONFIG.ball.loseY) bad.push(`${where}: stands in the ball's box`);
+        // … past where any body can appear the street may END (the junction
+        // the far end runs into stands across the lane) …
+        else if (d.y[i] - ey > H + CONFIG.spawn.at + CONFIG.spawn.jitter + 0.5) continue;
         // … and in the corridor only above the tallest head, with room
         else if (bottom < TALLEST + 0.6) bad.push(`${where}: in the horde's corridor`);
       }

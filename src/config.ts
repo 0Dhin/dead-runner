@@ -10,10 +10,26 @@
 //
 // A zombie's body is a 1.75-unit adult (the prim rig in render/body.ts) at
 // `height / 1.75`, so one arena unit is about a metre and the arena is a
-// 9 m × 20 m alley. Bodies walk IN from beyond the ceiling (spawn.at) — the
+// 9 m × 24 m street. Bodies walk IN from beyond the ceiling (spawn.at) — the
 // ball stops at h, they do not.
 
 const DEG = Math.PI / 180;
+/** THE LANE'S LENGTH. 20 until the camera came down (2026-09-16): the low
+ *  camera spent a third of a phone's frame on the corridor and the sky, so
+ *  the play area grew into it — the ball's ceiling sits a quarter of the
+ *  way down the phone now. Everything in the sim derives from it. What it
+ *  changes in play: a body spawns `spawn.at` above the ceiling whatever
+ *  the length, so it reaches the ball's box at the same 5.3–11.4 s it did
+ *  (measured, three calibration boards × four seeds, both lengths); what
+ *  it has more of is the walk from there to the breach line — four units,
+ *  about six seconds for a walker — so a body is in play longer before it
+ *  threatens the line, and flights to the sill are a fifth longer. The
+ *  paces stayed: a longer board is a longer board, and hurried gaits were
+ *  the alternative. */
+const ARENA_H = 24;
+/** how far the set runs past the ceiling — the corridor the horde walks in
+ *  from, and the street's far end (`render.corridor`, the junction) */
+const CORRIDOR = 14;
 
 export type ZombieType = 'walker' | 'runner' | 'brute';
 /** Ball variants. One today; upgrades add rows, not code paths. */
@@ -292,7 +308,13 @@ export type DressRule =
    *  ROOF, so a facade is mostly its roof: a surface of its own colour
    *  (`roofPaints`) with a parapet, and clutter from `roof` at `roofDensity`
    *  pieces per square unit */
-  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[]; roof: PropKind[]; roofDensity: number });
+  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[]; roof: PropKind[]; roofDensity: number })
+  /** THE JUNCTION: fronts ACROSS the lane at `at`, facing the player, from
+   *  `reach` beyond either kerb — the street ends at a cross street rather
+   *  than in mid-air. Blocks side by side of `width`, `depth` deep and
+   *  `height` tall, windows on the face toward the player, a parapet and a
+   *  roof. No roof clutter: it stands in the haze and is a silhouette. */
+  | { rule: 'crossing'; at: number; reach: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[] };
 
 /** One procedural ground surface: how big a tile is on the ground, and how
  *  much variation is in it. */
@@ -364,7 +386,7 @@ export interface SceneDef {
    *  horde walks out of a glow instead of out of nothing. It is a row here
    *  and not a prop because nothing may stand in the corridor, and because
    *  the point is that you never see what is burning. */
-  backlight: { y: number; height: number; color: number; radius: number; halo: number } | null;
+  backlight: { y: number; height: number; color: number; halo: number; pool: { y: number; radius: number } } | null;
   dress: DressRule[];
 }
 
@@ -589,12 +611,16 @@ export const CONFIG = {
     maxStepsPerFrame: 8,
   },
 
-  arena: { w: 9, h: 20 },
+  arena: { w: 9, h: ARENA_H },
 
   spawn: {
     /** how far ABOVE the ball's ceiling a body appears. It walks down from
      *  there into play, so nothing is ever simply placed on the board. Deep
-     *  enough to be inside the fog when it appears (see render.lead). */
+     *  enough to be inside the fog when it appears: the murk's close
+     *  (`render.fog.from + depth`) may not pass this less `jitter`. It is a
+     *  SIM number — a camera pass moves the fog to it, never it to the fog
+     *  (2026-09-16: a unit more of walk moved the crowd's worst overlap
+     *  past the horde test's tolerance, and first contact by a second). */
     at: 4.5,
     /** ± jitter on that, so a group does not materialise on one line */
     jitter: 1.1,
@@ -978,7 +1004,7 @@ export const CONFIG = {
       lamp: { color: 0xffa040, gain: 1.0 },
       stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0.14 },
       litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
-      mist: { count: 7, color: 0x6a5238, size: [4, 8], from: 12, to: 27 },
+      mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
       // Something is burning further up Halloway Street. It is never on
       // screen — it sits past the fog, and all it does is put a glow behind
       // the horde as it walks in.
@@ -995,7 +1021,14 @@ export const CONFIG = {
       // what a tone map that does not desaturate is FOR — it stops hiding
       // things that are too bright. At 7 the frame's top edge is 61 % out
       // and the glow is a gradient into the corridor again.
-      backlight: { y: 27, height: 1.8, color: 0x8f3f14, radius: 7, halo: 5 },
+      // …and it burns BEHIND THE JUNCTION now (2026-09-16): the glow in the
+      // air sits well past the far fronts, so their roofline cuts it and
+      // nothing else does — a billboard is tilted toward the camera, and
+      // one centred on the fronts had its lower half in front of them,
+      // which drew a straight line across a phone. Its light on the road is
+      // a separate pool, short of the road's end, where the old one ran out
+      // of ground and drew the same line in orange.
+      backlight: { y: ARENA_H + CORRIDOR + 14, height: 10, color: 0x8f3f14, halo: 14, pool: { y: ARENA_H + 6, radius: 7 } },
       // THE FICTION: an evacuation corridor was cordoned down the middle of
       // Halloway Street. Barriers line the route so the traffic could get
       // out, the traffic did not, and what it left is nosed toward the
@@ -1020,10 +1053,10 @@ export const CONFIG = {
         // all of them real — the corridor one the horde walks in under is
         // the one that stutters. Placed before the line so no car stands
         // through a post.
-        { rule: 'repeat', kind: 'lamp', x: -0.9, from: 2.5, to: 24, every: 6.5, mirror: true, lights: [0, 1, 2, 3], flicker: [3], lean: 0.05 },
-        // The far end is light, not geometry (see props.ts): a dead signal on
-        // the corner, blinking amber onto the road where the bodies appear.
-        { rule: 'place', kind: 'signal', x: -0.9, y: 19.6 },
+        { rule: 'repeat', kind: 'lamp', x: -0.9, from: 2.5, every: 6.5, mirror: true, lights: [0, 1, 2, 3, 4, 5], flicker: [3], lean: 0.05 },
+        // A dead signal on the corner, blinking amber onto the road where the
+        // bodies appear — the far end used to be light and nothing else.
+        { rule: 'place', kind: 'signal', x: -0.9, y: ARENA_H - 0.4 },
         // THE BARRICADE — what the ball hits. Mostly concrete, with sandbags,
         // plywood and the odd abandoned car worked into it.
         { rule: 'line', kinds: ['jersey', 'jersey', 'jersey', 'sandbags', 'hoarding', 'car', 'jersey', 'sandbags', 'van'], gap: [0, 0.12] },
@@ -1031,6 +1064,13 @@ export const CONFIG = {
           rule: 'facade', setback: 4.6, depth: 8, width: [2.6, 5.5], height: [3.2, 6.5],
           paints: [0x2b2320, 0x262a30, 0x2e2a26, 0x1f2226, 0x30282a], litChance: 0.14,
           roofPaints: [0x2a2a2e, 0x33302c, 0x2c2e30, 0x302c2a], roof: ['rooftop', 'vent', 'vent', 'tank', 'hatch', 'skylight'], roofDensity: 0.09,
+        },
+        // THE JUNCTION the street runs into: fronts across the lane at the
+        // corridor's end, facing the player, tall enough to make a roofline
+        // against the backlight. In the haze, so a silhouette (`fog.hazeMax`).
+        {
+          rule: 'crossing', at: ARENA_H + CORRIDOR, reach: 16, depth: 9, width: [3.5, 8], height: [6, 15],
+          paints: [0x2b2320, 0x262a30, 0x2e2a26, 0x1f2226, 0x30282a], litChance: 0.12, roofPaints: [0x2a2a2e, 0x33302c, 0x2c2e30],
         },
         { rule: 'scatter', kinds: ['police'], count: 1, band: [1.0, 2.4], from: -1, to: 12 },
         { rule: 'scatter', kinds: ['car', 'van'], count: 2, band: [1.0, 2.4] },
@@ -1374,12 +1414,12 @@ export const CONFIG = {
      *  Allocated once; a scene swap rewrites and never grows them. The
      *  dresser refuses a scene that would not fit rather than drawing part
      *  of one. */
-    props: 1152,
-    lit: 128,
-    decals: 160,
-    practicals: 24,
-    litter: 20,
-    mist: 10,
+    props: 1700,
+    lit: 220,
+    decals: 220,
+    practicals: 32,
+    litter: 26,
+    mist: 14,
     /** real lamps a scene may grant. A caster slot, not a GPU light: since
      *  2026-09-14 a lamp is baked and summed, and the only point light in the
      *  scene is the breach's. */
@@ -1680,65 +1720,156 @@ export const CONFIG = {
 
   render: {
     maxPixelRatio: 2,
-    /** camera pitch from straight-down. 0 is pure top-down; a slight pitch
-     *  gives bodies a silhouette without breaking the breakout read. Never
-     *  changes during play. */
-    pitch: 34 * DEG,
-    /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the
-     *  camera's own axis rather than straight up.
+    /** THE CAMERA: a pitch by aspect, a convergence, a follow and one move
+     *  (`render/camera.ts` is the maths, `stage.ts` builds three's camera
+     *  from it). It looks straight up the lane — never a yaw, never a roll —
+     *  so the paddle stays a horizontal line on screen and a drag maps to it
+     *  with no maths.
+     *
+     *  It was a fixed ORTHOGRAPHIC camera pitched 34° from straight-down
+     *  until 2026-09-16, and from up there the bearer was a helmet, two
+     *  shoulder pads and a pair of boots under a bar: every pose the rig
+     *  has — the side-step, the sprung lean, both arms solved onto the
+     *  handles, the absorb, the bash, the glance back — lives in the trunk
+     *  and the arms, and the trunk and the arms were under the helmet. The
+     *  lane also ran parallel to the top of the frame, so the street the
+     *  dresser builds 4.6 units back either side was invisible on a phone.
+     *
+     *  THE FIT (`camera.ts`, `solveEye`): the bottom of the screen is
+     *  PINNED `marginBottom` below the arena's near edge, so the paddle
+     *  sits the same distance above the thumb's edge on every phone; the
+     *  depth to the PADDLE'S ROW is the convergence's (`farScale`); and
+     *  then either the far point sits on the top edge (a wide window: the
+     *  field is solved for it) or the lane plus `margin` spans the width at
+     *  the paddle's row (every phone: the far end and the sky are whatever
+     *  the pitch leaves). Nothing about a camera can make the bearer
+     *  BIGGER: he stands on the row that has to fit the width, so his
+     *  scale is pinned at (screen width ÷ lane) in any camera. What
+     *  lowering it buys is his projected height (h·sin(pitch): 0.56h at
+     *  34°, 0.8h at 53°) and WHICH SIDE of him is seen. */
+    camera: {
+      /** PITCH from straight-down (0 is top-down, 90 is along the road) —
+       *  A TABLE BY ASPECT, blended between `between[0]` (a 20:9 phone) and
+       *  `between[1]` (a desktop window). The phone is steeper because a
+       *  tall screen hands the frame to the sky as the camera comes down:
+       *  measured on a 393 × 852 phone, the ball's ceiling sits 22 % from
+       *  the top at 34°, 31 % at 42°, 39 % at 50° — play is 71, 62 and
+       *  55 % of the screen — while a wide window is height-bound and
+       *  shows no sky at any of them. 42° on the phone keeps the bearer a
+       *  third taller than the old camera and seen from behind; 50° on the
+       *  desktop is the picture as it was chosen. */
+      pitch: { phone: 42 * DEG, wide: 50 * DEG, between: [393 / 852, 1.6] },
+      /** THE CONVERGENCE, as what you see: the SILL row's on-screen scale
+       *  against the PADDLE row's. It fixes the depth to the paddle row
+       *  (a row Δ further up the lane sits Δ·sin(pitch) deeper), and the
+       *  field of view follows from the fit. A ratio rather than an angle
+       *  because the picture is the ratio: one 28° field converged the
+       *  street to 0.58 on a phone and 0.74 on a desktop, whose
+       *  height-bound fit stood the eye twice as far back, and the phone
+       *  read as "too tilted". 1 is the old orthographic picture (parallel
+       *  kerbs, a flat street, the ball the same size everywhere); low is
+       *  over the shoulder with the far end — where the ball ricochets —
+       *  small. A straight world line is a straight screen line at any
+       *  value, so the aim stays honest; what a low value costs is SIGHT at
+       *  the far end, and sight is the guardrail. */
+      farScale: 0.74,
+      /** THE FOLLOW: the camera slides across with the paddle, at a
+       *  fraction of its travel, lerped tight. Pan only — the paddle is a
+       *  horizontal line whatever the camera does. `gain` is how much of
+       *  the paddle's x the camera takes (the fit does NOT reserve it: at
+       *  the paddle's extremes the far kerb's edge slides up to `gain·W/2`
+       *  off the frame at the paddle's row, and reserving it cost 6 % of
+       *  the ball, 2026-09-16), and `rate` is the lerp: tight, not
+       *  heavy, because the drag maps thumb-delta to paddle-delta and a
+       *  camera that lags has the world catching up under the paddle after
+       *  the thumb has stopped, which reads as drift. Kept small because
+       *  the drag tops out at 40 u/s: at 0.15 a flick moves the picture
+       *  at 6 u/s, and much more is a shake. */
+      follow: { gain: 0.15, rate: 12 },
+      /** THE PUNCH-IN: the one camera move the game makes, on the 900 ms
+       *  between a board's end and its result screen — the eye dollies
+       *  toward the bearer along the line it already sees him down, so he
+       *  stays on his pixel and grows while he stands the shield up (or
+       *  goes down under the overrun). A pure translation, no rotation,
+       *  and never during a rally: a zoom under the thumb changes the
+       *  units a drag maps through. `in` is how far along that line it
+       *  goes; `rate` the lerp that eases it back out once a screen has
+       *  covered the board. */
+      punch: { in: 0.4, rate: 5 },
+    },
+    /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the ray
+     *  from the thing to the eye (`render/lift.ts`).
      *
      *  The ball is a 0.17 sphere sitting ON the road, so it spans y 0–0.34. A
      *  settled corpse rests on the road too (`groundLift` puts nothing under
-     *  the floor) and crests higher than that every single time — measured,
-     *  0.37 to 0.61 on one board. So a ball that passes over a corpse in the
-     *  SIM, where it collides only with live hitboxes, went straight through
-     *  it in the PICTURE, with the depth buffer quite correctly drawing the
-     *  body in front. Nothing was misordered; the ball was never in the air.
+     *  the floor) and crests higher than that every single time. So a ball
+     *  that passes over a corpse in the SIM, where it collides only with
+     *  live hitboxes, went straight through it in the PICTURE, with the
+     *  depth buffer quite correctly drawing the body in front. Nothing was
+     *  misordered; the ball was never in the air.
      *
-     *  The camera is ORTHOGRAPHIC and never moves, so a step along its view
-     *  axis is pure depth: there is no perspective divide, the ball draws on
-     *  the same pixel it did, and the player still aims at the truth. Which
-     *  leaves a band, and BOTH ENDS ARE MEASURED — over 330 settled corpses
-     *  and 257 live bodies across the three calibration boards at three
-     *  seeds, read off the body mesh's own instance matrices and the live
-     *  camera, the way `shots.mjs` reads corpse heights:
+     *  A step ALONG THE RAY TO THE EYE is pure depth: the ball stays on the
+     *  same ray, so it draws on the same pixel it did, and the player still
+     *  aims at the truth. Which leaves two demands, and BOTH ARE MEASURED
+     *  (`npm run lift`: every settled corpse and every live body on the
+     *  three calibration boards at two seeds, the body mesh's own instance
+     *  matrices cast against from the live camera on the phone, 441 corpses
+     *  and 710 bodies on 2026-09-16 at the phone's 42°, on the 24 lane):
      *
-     *  · A corpse demands at most 0.673 before the ball clears it (a brute's;
-     *    a walker's tops out at 0.55, a runner's at 0.337).
-     *  · Go far enough and the ball starts showing through the LIVING, which
-     *    is an occlusion the player needs. The tightest case is a RUNNER —
-     *    the shortest body AND the narrowest, so the ball can get closest to
-     *    it before colliding. At contact range (`r` 0.32 + the ball's 0.17)
-     *    the ball sits under the runner's chest, which demands 0.707. Under
-     *    that, every live pixel the ball could legally hide behind still
-     *    hides it; over it, a runner's shins go transparent.
+     *  · A corpse demands up to 1.12 before a ball on the road behind it
+     *    draws in front (a brute's; a walker's 0.78, a runner's 0.55) — the
+     *    ray from the ball has to get past the corpse's whole LENGTH now,
+     *    not only its crest, because it leaves the road at 48° rather than
+     *    the old camera's 56°.
+     *  · A live body at contact range ALLOWS only 0.12 (a runner's trunk,
+     *    the ball behind it; a walker's 0.45, a brute's 0.52) before the
+     *    ball starts showing through it, which is an occlusion the player
+     *    needs.
      *
-     *  0.70 is the only place to stand, and the window is 0.03 wide. What
-     *  widens it is FLATTER BRUTE CORPSES, not a bigger number here — the
-     *  lower bound is entirely a brute's crest. If a sprawl change ever lifts
-     *  a corpse past 0.70, the ball starts clipping into it again, and the
-     *  pose is what to distrust (see `CORPSE_RISE_CHAIN`).
+     *  Under the old camera those were 0.673 and 0.707 and one number stood
+     *  in the gap. There is no gap now, so the lift is SITUATIONAL: `far`
+     *  (a fifth over the worst corpse, since which body draws which sprawl
+     *  reshuffles with the deaths) with nothing living within `reach` of
+     *  the ball's edge, sliding to `near` at contact. The slide is along the ray, so nothing moves on
+     *  screen — only the depth test sees it — and it takes two or three
+     *  frames at full pace. What it gives up: a ball at contact with a body
+     *  that is also passing over a corpse clips the corpse for those frames.
      *
-     *  Drops ride it for the same reason: they bob at 0.36–0.48, under the
-     *  same corpses. The ground shadows do NOT — those belong to the road,
-     *  and lifting a shadow off the thing it is cast on is the one way to
-     *  make this look worse than it started (2026-09-15). */
-    chromeLift: 0.7,
-    /** World units kept visible beside the lane. 0.65 shows the whole
-     *  barricade the ball bounces off on a phone; it was 0.3 until the street
-     *  arrived, and each 0.1 here costs about 1 % of the ball's size on a
-     *  width-bound screen, which is most tall phones. */
-    margin: 0.65,
-    /** …and above/below the PLAY area. The corridor above (`lead`) is what the
-     *  HUD sits over, so the top margin is nearly nothing. */
+     *  These numbers are the CAMERA'S: re-measure them when `camera.pitch`
+     *  moves (a lower camera needs more of `far` and allows less of
+     *  `near`). Drops ride the same lift for the same reason; the ground
+     *  shadows do NOT — those belong to the road, and lifting a shadow off
+     *  the thing it is cast on is the one way to make this look worse than
+     *  it started (2026-09-15). */
+    chromeLift: { far: 1.35, near: 0.08, reach: 0.5 },
+    /** World units kept visible beside the lane AT THE PADDLE'S ROW. Enough
+     *  to show the barricade the ball bounces off on a phone; it was 0.3
+     *  until the street arrived and 0.65 until the camera came down, and
+     *  each 0.1 here costs about 1 % of the ball's size on a width-bound
+     *  screen, which is every tall phone. The follow's travel is not
+     *  reserved on top of it (`camera.follow`). */
+    margin: 0.5,
+    /** …above the far point when a WIDE window is height-bound (a phone
+     *  never is: its far end is whatever the pitch leaves it), and below the
+     *  arena's near edge on every screen — the bottom of the frame is pinned
+     *  there, so the breach line sits a unit above the thumb's edge. Each
+     *  unit here is about 4 % of a phone's screen taken from play. */
     marginTop: 0.3,
-    marginBottom: 0.5,
+    marginBottom: 1.0,
     /** how much of the entry corridor the camera shows above the ball's
      *  ceiling: the distance over which a body walks out of the dark and into
      *  play. Less than `spawn.at`, so nothing pops into existence on screen. */
     lead: 2.7,
-    /** …and how far the set actually reaches, so it has no visible far edge */
-    corridor: 9.5,
+    /** …and how far the set actually reaches. The street runs out INSIDE
+     *  the haze (the deep haze has taken all but `fog.hazeMax` of it by
+     *  `from + hazeDepth`), and the road ENDS AT A JUNCTION — a row of
+     *  fronts across the lane (`crossing` rule) — so nothing is ever seen
+     *  ending: the road's far edge is under a building, the side facades
+     *  run into it, and the backlight burns behind its roofline. It was
+     *  9.5 with no junction until 2026-09-16, when the low camera put the
+     *  road's end on a phone's screen as a straight line where the
+     *  backlight's pool ran out of ground. */
+    corridor: CORRIDOR,
     /** …and how far it runs the other way, below the paddle's edge: the floor
      *  a tall phone shows under the breach line */
     apron: 3,
@@ -1753,10 +1884,35 @@ export const CONFIG = {
       /** It was 0.4 until 2026-09-14, which put the murk's leading edge
        *  within half a unit of the SILL — the one hard bright horizontal
        *  line the game draws. The two landed on top of each other and read
-       *  as a single cut across the picture. Keep this clear of the sill. */
-      from: 0.9,
-      /** …and over how many units it closes, at the hour's `fogSpan` of 1 */
-      depth: 1.6,
+       *  as a single cut across the picture. Keep this clear of the sill.
+       *  0.9 until the camera came down (2026-09-16): with the far end on
+       *  screen the close moved from 2.5 past the ceiling to 3.4, as far as
+       *  it can go — `spawn.at` less its jitter — so the road and the
+       *  arriving crowd fill more of the frame's top before the haze does;
+       *  everything past the close is one colour, and on a phone that band
+       *  was a third of the screen. A body still appears behind the curtain. */
+      from: 1.2,
+      /** …and over how many units it closes, at the hour's `fogSpan` of 1.
+       *  `from + depth` may not pass `spawn.at − spawn.jitter` (3.4). */
+      depth: 2.2,
+      /** …and over how many units the DEEP HAZE closes — the second close,
+       *  with no height term, that takes the facades' tops and the far
+       *  lamps' posts as well as the road (`render/fog.ts`). It starts at
+       *  `from` like the murk and stretches with the hour's `fogSpan` the
+       *  same way. Longer than `depth`, so the rooftops just past the
+       *  ceiling still show through the murk, and shorter than `corridor`
+       *  (9.5), so nothing the set ends in is ever seen ending. */
+      hazeDepth: 6.5,
+      /** …and HOW FAR IT GETS: the deep haze plateaus here rather than at
+       *  1, so a thing at the far end keeps this much less of its own
+       *  colour against the sky — a silhouette. That is what lets the
+       *  junction the street ends at, and the last lamps' pools, read as
+       *  faint shapes IN the haze instead of vanishing into it, the way a
+       *  distant skyline does in real fog. The murk still closes fully at
+       *  ground level, so the far road is gone and a body still appears
+       *  behind the curtain (`spawn.at`); only what stands up out of the
+       *  murk keeps the 7 %. 1 was the old behaviour. */
+      hazeMax: 0.93,
       /** HOW HARD IT CLOSES, as the `k` in `1 − exp(−k·u²)` where u is the
        *  fraction of the way from `from` to the far end. Squaring the
        *  fraction is the borrowed trick (the sibling kit's `exp(−τ²)`): it
@@ -1835,7 +1991,7 @@ export const CONFIG = {
        *  lane. It has to hold the casters AND the ground their shadows fall
        *  on: at the lowest key the arena allows, a 2-unit brute throws about
        *  eight units, so the box is the set plus that. */
-      extent: 24,
+      extent: 28,
       /** …and how deep along the light, which is cheap (it is depth range,
        *  not texels) so it is generous. */
       far: 120,

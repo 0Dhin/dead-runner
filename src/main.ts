@@ -15,6 +15,7 @@ import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder } from './sim/replay.ts';
 import type { SimInput } from './sim/types.ts';
+import { smoothstep } from './math.ts';
 import { createStage, type Stage } from './render/stage.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
@@ -61,6 +62,12 @@ const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
+/** `?pitch=42&far=0.74` re-aim the camera — the pitch in degrees, the
+ *  convergence as the far end's scale — how the shots grid photographs the
+ *  dial, and a look at it without editing the table. The dev keys move the
+ *  same two numbers. */
+const pitchParam = params.has('pitch') ? Number(params.get('pitch')) : NaN;
+const farParam = params.has('far') ? Number(params.get('far')) : NaN;
 let auto = params.has('auto');
 // `?hold=1` boots with the frame loop's clock already frozen, so a harness can
 // take control before a single tick has run. Without it `__zb.hold(true)`
@@ -75,6 +82,10 @@ try {
 } catch (e) {
   fatal('This browser could not start WebGL 2, which Zombie Breakout needs. ' + (e as Error).message, e);
   throw e;
+}
+if (Number.isFinite(pitchParam) || Number.isFinite(farParam)) {
+  const s = stage.spec();
+  stage.view(Number.isFinite(pitchParam) ? pitchParam * (Math.PI / 180) : s.pitch, Number.isFinite(farParam) ? farParam : s.farScale);
 }
 
 const view = createView(stage);
@@ -459,6 +470,11 @@ function frame(now: number): void {
 
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();
+  stage.follow(stage.wx(sim.paddle.x));
+  // THE PUNCH-IN rides the 900 ms above: eased in over the window, and let
+  // go the moment a screen covers the board (the chrome is hidden under
+  // one, so there is nobody to dolly toward). `render.camera.punch`.
+  stage.punch(screenAt >= 0 ? smoothstep((now - (screenAt - 900)) / 900) : 0, stage.wx(sim.paddle.x), stage.wz(sim.paddle.y - 0.4));
   stage.update(dt, pulse());
   scenery.update(dt);
   view.update(sim, alpha, dt);
@@ -483,6 +499,12 @@ if (import.meta.env.DEV) {
     // a new run opened at that node, since a night's ledger cannot be rewound
     open(i) { startNode = i; newRun(); said(); },
     wind(hours) { scenery.clock(scenery.hour() + hours); said(); },
+    view(dPitch, dFar) {
+      const DEG = Math.PI / 180;
+      const s = stage.spec();
+      stage.view(s.pitch + dPitch * DEG, s.farScale + dFar);
+      hud.toast(`camera · pitch ${Math.round(s.pitch / DEG)}° · far end ${s.farScale.toFixed(2)}`);
+    },
   });
 }
 
@@ -537,6 +559,7 @@ window.__zb = {
     // trails are where a real frame loop would have them
     for (let i = 0; i < n; i++) {
       stepOnce();
+      stage.follow(stage.wx(sim.paddle.x));
       stage.update(sim.dt, pulse());
       scenery.update(sim.dt);
       fx.update(sim.dt);

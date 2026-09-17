@@ -19,9 +19,12 @@ export interface Dev {
   open(i: number): void;
   /** wind the clock, in hours; the board keeps playing */
   wind(hours: number): void;
+  /** re-aim the camera by a step: the pitch in degrees, and the far end's
+   *  scale (`render.camera.farScale`) */
+  view(dPitch: number, dFar: number): void;
 }
 
-const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
@@ -36,6 +39,10 @@ export function installDev(dev: Dev): void {
       case '.': dev.wind(1); return;
       case '<': dev.wind(-6); return;
       case '>': dev.wind(6); return;
+      case '-': dev.view(-2, 0); return;
+      case '=': dev.view(2, 0); return;
+      case '_': dev.view(0, -0.04); return;
+      case '+': dev.view(0, 0.04); return;
       default:
     }
     // 1-9 open a board directly; anything else is the game's or the page's

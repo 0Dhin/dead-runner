@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
-import { GLOW_FLICKER, NEAR, createDressing, dress } from '../src/render/set/dress.ts';
+import { FAR, GLOW_FLICKER, NEAR, createDressing, dress } from '../src/render/set/dress.ts';
 import { type Glow, type Lamp, bakeLampMap, casters, createCasters, createGlows, glowAt, lampAt } from '../src/render/set/light.ts';
 
 const scene = CONFIG.scenes.street;
@@ -97,7 +97,7 @@ describe('the lamp field', () => {
     const tpu = CONFIG.set.lamp.texelsPerUnit;
     const x0 = -scene.ground.gutter - scene.ground.pavementWidth;
     const w = Math.ceil((W - 2 * x0) * tpu);
-    const h = Math.ceil((30 - NEAR) * tpu);
+    const h = Math.ceil((FAR + 1 - NEAR) * tpu); // the whole street: the lamps run to its end
     const bytes = new Uint8Array(w * h * 4);
     bakeLampMap(c, x0, NEAR, w, h, tpu, bytes);
     let lit = 0;
@@ -113,7 +113,11 @@ describe('the lamp field', () => {
       const col = Math.floor((c.px[i] - x0) * tpu);
       const row = Math.floor((c.py[i] - NEAR) * tpu);
       const p = (row * w + col) * 4;
-      expect(bytes[p + (c.flicker[i] ? 1 : 0)], `lamp ${i} skirt`).toBeGreaterThan(240);
+      // the texel CONTAINING the pool's centre, whose own centre can sit up
+      // to half a texel (1/16 unit) off it — where a peaked skirt has
+      // already dropped a few percent. 240 exactly, measured, since the
+      // pools stopped being slid off their texel grid (2026-09-16)
+      expect(bytes[p + (c.flicker[i] ? 1 : 0)], `lamp ${i} skirt`).toBeGreaterThan(230);
       expect(bytes[p + (c.flicker[i] ? 0 : 1)], `lamp ${i} other skirt`).toBeLessThan(20);
       // the core rides in the blue and alpha bytes, by the same groups
       expect(bytes[p + 2 + (c.flicker[i] ? 1 : 0)], `lamp ${i} core`).toBeGreaterThan(240);

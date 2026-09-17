@@ -398,12 +398,17 @@ function put(
     const gh = h + v3[1];
     const gy = y - v3[2];
     qRotate(q, g.pool[0], g.pool[1], g.pool[2], v3);
-    // a head that hangs over its pool: the pool goes where the head is
-    // DRAWN, which under the pitched camera is `h·tan(pitch)` up the lane of
-    // the ground beneath it (`PropGlow.hang`)
-    const hang = g.hang ? gh * Math.tan(CONFIG.render.pitch) : 0;
+    // The pool lands where the prop says, under the head. It used to be
+    // slid up the lane to where the head was DRAWN (`PropGlow.hang`, one
+    // day old): under the orthographic camera a head 4.2 up drew 2.8 units
+    // up the screen of the ground beneath it with nothing to say which of
+    // the two it was, and the pool read as the lamp lighting the wrong
+    // patch of road. The perspective camera draws the post LEANING out
+    // from its foot to its head, which is the cue ortho lacked — the same
+    // rule under it put a far lamp's pool fourteen units up the lane from
+    // its post, and the honest pool reads right (measured, 2026-09-16).
     pushGlow(
-      out, gx, gy, gh, x + v3[0], y - v3[2] + hang, yaw,
+      out, gx, gy, gh, x + v3[0], y - v3[2], yaw,
       g.poolRadius, g.poolStretch ?? 1, g.haloRadius, g.color,
       flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
       light, out.nLit > litBefore ? litBefore : -1, lensColor,
@@ -588,6 +593,41 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
   }
 }
 
+/**
+ * THE JUNCTION: fronts across the lane at the corridor's end, facing the
+ * player. The same building as `facade`, turned to face down the street, and
+ * without the roof clutter: it stands in the deep haze and is seen as a
+ * roofline against the backlight (`fog.hazeMax` is what keeps it a
+ * silhouette rather than nothing). It is what the road ENDS at — the road's
+ * far edge is under it, the side facades run into it — so the set is never
+ * seen ending. Windows on the face toward the player only.
+ */
+function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>, r: Prng): void {
+  const from = -rule.reach;
+  const to = W + rule.reach;
+  const cy = rule.at + rule.depth / 2;
+  let x = from;
+  while (x < to - 0.5) {
+    let w = r.range(rule.width[0], rule.width[1]);
+    if (to - (x + w) < rule.width[0]) w = to - x;
+    const hgt = r.range(rule.height[0], rule.height[1]);
+    const paint = pick(rule.paints, r);
+    const cx = x + w / 2;
+    pushBox(out, cx, hgt / 2, cy, [w, hgt, rule.depth], UPRIGHT, paint, false);
+    pushBox(out, cx, hgt + 0.11, cy, [w + 0.04, 0.22, rule.depth + 0.12], UPRIGHT, lift(paint, 0.12), false);
+    pushBox(out, cx, hgt + 0.03, cy, [w - 0.4, 0.06, rule.depth - 0.4], UPRIGHT, pick(rule.roofPaints, r), false);
+    for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
+      for (let col = 0; col < 8; col++) {
+        const wx = x + 0.7 + col * 1.15;
+        if (wx > x + w - 0.6) break;
+        const lit = r.next() < rule.litChance;
+        pushBox(out, wx, row, rule.at - 0.03, [0.55, 0.75, 0.05], UPRIGHT, lit ? 0x8a5a24 : 0x0e1216, lit);
+      }
+    }
+    x += w;
+  }
+}
+
 /** dark blotches, most of them in the lane where the traffic was — and the
  *  traffic's own tracks: four faint worn lines down the lane, a wheel's
  *  width either side of each half's centre, the way a road actually wears */
@@ -636,6 +676,9 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
       case 'cluster':
         cluster(scene, out, rule, r);
         break;
+      case 'crossing':
+        crossing(out, rule, r);
+        break;
       case 'line':
         line(scene, out, rule, r);
         break;
@@ -654,7 +697,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing): void {
   // there at black, so what it buys is the silhouette, not the lighting, and
   // the lamp at the top of the corridor is the warm source that close.
   const b = scene.backlight;
-  if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.y, 0, b.radius, 1, b.halo, b.color, GLOW_FIRE, false, -1, 0);
+  if (b) pushGlow(out, W / 2, b.y, b.height, W / 2, b.pool.y, 0, b.pool.radius, 1, b.halo, b.color, GLOW_FIRE, false, -1, 0);
 
   // Now that every lamp is up: the shadow of everything standing takes the
   // first `stand.n` decal slots — reserved here, thrown below and again

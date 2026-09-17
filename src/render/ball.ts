@@ -53,12 +53,12 @@ import type { Sim } from '../sim/sim.ts';
 import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
+import { liftAt } from './lift.ts';
 import { type Glows, type SceneLight, type Shadow, shadowAt } from './set/light.ts';
 import { keyDirection } from './sky.ts';
 import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
-const R = CONFIG.render;
 const FX = CONFIG.ballFx;
 const BALL_R = CONFIG.ball.r;
 const N = CONFIG.ball.maxBalls;
@@ -79,8 +79,6 @@ export interface BallRig {
 // instance of it points at, so one write a frame reaches the whole set.
 const KEY_DIR = { value: new Vector3(0, 1, 0) };
 const KEY_TINT = { value: new Color(1, 1, 1) };
-const VIEW_DIR = { value: new Vector3(0, 1, 0) };
-
 const VERT = /* glsl */ `
 attribute float aFlash;
 varying vec3 vNormalW;
@@ -111,7 +109,6 @@ const FRAG = /* glsl */ `
 uniform vec3 uCore;
 uniform vec3 uKeyDir;
 uniform vec3 uKeyTint;
-uniform vec3 uViewDir;
 uniform float uShade;
 uniform float uRim;
 uniform float uHighlight;
@@ -139,11 +136,15 @@ void main() {
   // the seam: a band of the glow's hue about the roll's equator
   float seam = (1.0 - smoothstep(uSeamWidth, uSeamWidth + 0.06, abs(vNormalL.y))) * uSeam;
   col = mix(col, col * glowHue * 0.7, seam);
-  // the rim: the edge lit by its own glow, which is what reads as round
-  float fres = pow(1.0 - clamp(dot(n, uViewDir), 0.0, 1.0), 3.0);
+  // the rim: the edge lit by its own glow, which is what reads as round.
+  // The view direction is per fragment (three's own cameraPosition): under
+  // a converging camera a ball at the lane's edge is seen down a different
+  // ray from one in the middle
+  vec3 viewDir = normalize(cameraPosition - vPosW);
+  float fres = pow(1.0 - clamp(dot(n, viewDir), 0.0, 1.0), 3.0);
   col += vGlow * fres * uRim;
   // the one hot dot toward the key
-  vec3 h = normalize(uKeyDir + uViewDir);
+  vec3 h = normalize(uKeyDir + viewDir);
   col += pow(max(dot(n, h), 0.0), 48.0) * uHighlight * mix(vec3(1.0), uKeyTint, 0.25);
   col *= 1.0 + 0.5 * vFlash;
   gl_FragColor = vec4(col, 1.0);
@@ -165,7 +166,6 @@ function ballMaterial(def: BallDef): ShaderMaterial {
       uCore: { value: new Color(def.core) },
       uKeyDir: KEY_DIR,
       uKeyTint: KEY_TINT,
-      uViewDir: VIEW_DIR,
       uShade: { value: FX.shade },
       uRim: { value: FX.rim },
       uHighlight: { value: FX.highlight },
@@ -179,16 +179,18 @@ function ballMaterial(def: BallDef): ShaderMaterial {
 
 export function createBallRig(stage: Stage): BallRig {
   const { scene, wx, wz } = stage;
-  // the camera never rotates: "facing it" is one quaternion and "toward it"
-  // one vector, both taken once. The chrome rides the second off the road
-  // (`render.chromeLift`)
-  const faceCamera = stage.camera.quaternion.clone();
-  const toCamera = stage.camera.getWorldDirection(new Vector3()).negate();
-  VIEW_DIR.value.copy(toCamera);
-  // the camera's pitch from vertical, for turning a ground step into a
-  // screen direction: a step of dz up the lane is dz·cos(pitch) up the
-  // screen, and the camera never rolls, so x is x
-  const pitchCos = Math.cos(R.pitch);
+  // the camera never ROTATES, so "facing it" is one quaternion — read each
+  // frame all the same, because a dev key can re-pitch it. Its position is
+  // the EYE, and the chrome rides the ray to it off the road
+  // (`render.chromeLift`): one ray per ball, since the camera slides across
+  // with the paddle. Its right and up are what turn a ground step into the
+  // direction it takes across the screen (the trail's quads are turned to
+  // their segment in the camera plane).
+  const faceCamera = new Quaternion();
+  const eye = stage.camera.position;
+  const toCamera = new Vector3();
+  const camRight = new Vector3();
+  const camUp = new Vector3();
 
   // ── the spheres: one mesh per row, since rows differ in geometry ──
   const core: Record<string, { mesh: InstancedMesh; flash: InstancedBufferAttribute }> = {};
@@ -280,6 +282,9 @@ export function createBallRig(stage: Stage): BallRig {
 
   function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number): void {
     const sky = light.sky;
+    faceCamera.copy(stage.camera.quaternion);
+    camRight.set(1, 0, 0).applyQuaternion(faceCamera);
+    camUp.set(0, 1, 0).applyQuaternion(faceCamera);
     const inHand = held(hand);
     // the hand, in sim coordinates, for the light it throws from there
     const handX = hand.x + CONFIG.arena.w / 2;
@@ -360,7 +365,12 @@ export function createBallRig(stage: Stage): BallRig {
       mS.makeScale(long, cross, cross);
       mR.makeRotationFromQuaternion(spin[b.id]);
       m.copy(mA).multiply(mS).multiply(mAi).multiply(mR);
-      pos.set(x, BALL_R, z).addScaledVector(toCamera, R.chromeLift * lift[b.id]).lerp(hand, inHandNow);
+      // the lift: what the neighbourhood allows (`render/lift.ts`), ramped
+      // in after the serve, along this ball's own ray to the eye
+      const lifted = liftAt(sim, bx, by) * lift[b.id];
+      pos.set(x, BALL_R, z);
+      toCamera.copy(eye).sub(pos).normalize();
+      pos.addScaledVector(toCamera, lifted).lerp(hand, inHandNow);
       m.setPosition(pos);
       const slot = counts[b.kind]++;
       const c = core[b.kind];
@@ -437,13 +447,15 @@ export function createBallRig(stage: Stage): BallRig {
           const prev = b.id * TRAIL + ((trailHead[b.id] - j + 1 + TRAIL) % TRAIL);
           const dx = trailX[prev] - trailX[idx];
           const dz = trailZ[prev] - trailZ[idx];
-          // the segment as the camera sees it: x is x, a step up the lane
-          // foreshortens by the pitch
-          const sx = dx;
-          const sy = -dz * pitchCos;
+          // the segment as the camera sees it: its parts along the camera's
+          // own right and up, which foreshortens a step up the lane by the
+          // pitch (dy is 0, so those terms are dropped)
+          const sx = dx * camRight.x + dz * camRight.z;
+          const sy = dx * camUp.x + dz * camUp.z;
           const len = Math.hypot(sx, sy);
           const wide = BALL_R * (0.3 + 0.9 * u);
-          pos.set((trailX[prev] + trailX[idx]) / 2, BALL_R, (trailZ[prev] + trailZ[idx]) / 2).addScaledVector(toCamera, R.chromeLift);
+          pos.set((trailX[prev] + trailX[idx]) / 2, BALL_R, (trailZ[prev] + trailZ[idx]) / 2);
+          pos.addScaledVector(toCamera.copy(eye).sub(pos).normalize(), lifted);
           qSeg.setFromAxisAngle(Z, Math.atan2(sy, sx));
           m.compose(pos, qRoll.copy(faceCamera).multiply(qSeg), scale.set(len * 0.75 + wide, wide, 1));
           trail.setMatrixAt(nt, m);

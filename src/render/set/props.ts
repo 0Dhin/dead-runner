@@ -66,15 +66,6 @@ export interface PropGlow {
   poolStretch?: number;
   /** how far the halo at the source reaches; 0 for none */
   haloRadius: number;
-  /** THE HEAD HANGS OVER ITS POOL, so put the pool where the head is DRAWN:
-   *  under this pitched camera a head `h` up projects `h·tan(pitch)` further
-   *  up the screen than the ground beneath it, and a pool put honestly under
-   *  it lands two units nearer the player on screen than the glowing head —
-   *  which reads as a lamp lighting the wrong patch of road. The dresser
-   *  slides the pool up the lane by that much, and the shadows and the lit
-   *  faces pivot on the pool (`light.ts`), so all three agree with the
-   *  picture. Not for a light that is AIMED somewhere (the floodlight). */
-  hang?: boolean;
   color: number;
   /** blink: a slow on/off, a dead signal on flash */
   mode: 'steady' | 'blink';
@@ -263,7 +254,10 @@ export const PROPS: Record<PropKind, PropDef> = {
   // Stands on the kerb behind the barricade. The arm reaches over it to the
   // lane's edge and stops there (the dress test holds it to that: the ball
   // may not vanish behind a head); the light lands inside the lane, a unit
-  // past the head, and where the head is drawn (`hang`).
+  // past the head. The pool is under the head, honestly: the camera draws
+  // the post leaning from its foot up to the head, and that is what says
+  // the head is HIGH rather than further up the lane (`dress.ts` has the
+  // day the pool was slid to where the head was drawn, and why not now).
   lamp: {
     boxes: [
       box([0.34, 0.5, 0.34], [0, 0.25, 0], IRON),
@@ -277,7 +271,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     // the pool reaches 2.2 on a 9-wide road, so the dark between lamps
     // stays dark — at 3 the street was spots — and the head's own halo is
     // the loudest thing, so the pool reads as the head's consequence
-    glow: { at: [0.7, 4.18, 0], pool: [1.5, 0, 0], poolRadius: 2.2, haloRadius: 1.5, color: 0xffa14a, mode: 'steady', hang: true },
+    glow: { at: [0.7, 4.18, 0], pool: [1.5, 0, 0], poolRadius: 2.2, haloRadius: 1.5, color: 0xffa14a, mode: 'steady' },
   },
   // The checkpoint's floodlight: a head on a mast over a generator, aimed
   // up the street (−z). Painted, not real — its pool lands on the breach

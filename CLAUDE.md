@@ -11,14 +11,20 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   picture and the feel are the things tests cannot see; look at the PNGs.
 - `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
   393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
+- `npm run lift` — measure the chrome lift's two bounds from the live camera
+  (what a corpse demands, what a live body allows). Run it whenever
+  `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
 
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
-(`<` `>` six), and the HUD toast says where you are. `?node=0..6` does the
-same from a URL; `?cal=0..2` pins one of the three calibration boards at
-every node, which is what the shots harness photographs; `?paddle=blade`
-opens on a paddle row whether or not it is earned, and `?ball=frost` on a
-ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
+(`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
+the far end in or push it out), and the HUD toast says where you are.
+`?node=0..6` does the same from a URL; `?pitch=42&far=0.74` re-aims the
+camera (degrees from vertical; the far end's scale against the paddle row's);
+`?cal=0..2` pins one of the three calibration boards at every node, which is
+what the shots harness photographs; `?paddle=blade` opens on a paddle row
+whether or not it is earned, and `?ball=frost` on a ball row. `?hour=`,
+`?seed=`, `?auto`, `?play` as before.
 
 ## Invariants
 
@@ -70,8 +76,8 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   the bearer: the SHIELD PIPS are the shield's top rim in lit segments, in two
   spans either side of the stretch the helmet covers (`rim.headGap`), odd
   left and even right, so no pip is ever behind the head; BLAST CHARGES are
-  canisters on the bearer's back, the surface this camera looks straight
-  down onto; an ACTIVE's charges are the shield's side frames; a DROP STATE
+  canisters on the bearer's back, the surface this camera looks down onto;
+  an ACTIVE's charges are the shield's side frames; a DROP STATE
   is the hue the lit rim takes (the ball's glow's colour); and a bearer with
   no pips left SAGS (`bracePose`'s `worn`). The margin keeps only what is
   checked between rallies — score, the hour, three thin lives marks, a
@@ -144,17 +150,20 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   other answers failed: on the rim (the rim and the helmet project to the
   same screen height, and the helmet is nearer) and leaning the shield back
   to 26° (measured: no change, the panel was never the occluder).
-- **…and the PICTURE has to agree, so the chrome rides the VIEW AXIS.** The
-  ball sits on the road and every settled corpse crests above it, so a ball
-  passing over a corpse went through it and the depth buffer was right. The
-  camera is orthographic and fixed, so a step along its view axis
-  (`render.chromeLift`, which drops also ride) is pure depth and moves nothing
-  on screen — the ball draws on the same pixel and still wins the test. Both
-  ends are measured and the window is 0.03 wide: a corpse demands up to 0.673,
-  and a runner at contact range starts going transparent at 0.707. What widens
-  it is a flatter brute corpse, not a bigger number. Occlusion is decided at
-  the same SCREEN POSITION, never the same z — reasoning it at the same z is
-  how the first value came out half what it needed to be.
+- **…and the PICTURE has to agree, so the chrome rides the RAY TO THE EYE,
+  and takes what the neighbourhood allows.** The ball sits on the road and
+  every settled corpse crests above it, so a ball passing over a corpse went
+  through it and the depth buffer was right. A step along the ray from the
+  ball to the eye (`render.chromeLift`, `render/lift.ts`, which drops also
+  ride) is pure depth and moves nothing on screen — the ball draws on the
+  same pixel and still wins the test. Both demands are MEASURED (`npm run
+  lift`) and under this camera they no longer leave a gap: a brute's corpse
+  demands 1.10 and a runner's trunk at contact allows 0.10 before the ball
+  shows through it. So the lift is SITUATIONAL — `far` with nothing living
+  within `reach` of the ball, `near` at contact, the slide along the ray so
+  only the depth test sees it. Re-measure when the pitch moves. Occlusion is
+  decided at the same SCREEN POSITION, never the same z — reasoning it at
+  the same z is how the first value came out half what it needed to be.
 - **A family of things is a table, not a code path.** `CONFIG.zombies`,
   `CONFIG.balls` and `CONFIG.paddles` are rows both halves read; a new
   zombie, ball or paddle is a new row. A ball row brings its two colours,
@@ -176,8 +185,13 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   CLOSES as `1 − exp(−k·u²)` (`fog.close`) — the square is a flat foot and a
   fast close, which Beer-Lambert cannot give at once. And its edge WANDERS
   (`fog.billow`, `fog.mottle`) — fog of one variable is a horizontal band
-  however well the rest is shaped. Nothing in play is ever fogged: you must
-  see what you are hitting.
+  however well the rest is shaped. A second close, the DEEP HAZE
+  (`fog.hazeDepth`), has no height term and takes all but `fog.hazeMax` of
+  everything by the corridor's end, because the corridor's end is on
+  screen now — the few percent left is the silhouette the junction and the
+  last pools keep against the sky, while the murk still takes the road
+  itself, so a body still appears behind the curtain. Nothing in play is
+  ever fogged: you must see what you are hitting.
 - **The murk is TWO COLOURS, and that is what stops it drawing a line.**
   `SkyDef.fog` is the air at road level; `SkyDef.haze` is what the far end
   and everything high resolves to, and is what the background is painted.
@@ -189,9 +203,49 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   other way. The haze rides `Material.prototype.onBeforeCompile`, so every
   material gets it and there is no list; the two hooks that shadow the
   prototype (`cel.ts`, the road's) call `bindHaze` themselves.
-- **Portrait.** The arena is 9 wide × 20 deep; the phone is held upright.
+- **Portrait.** The arena is 9 wide × 24 deep (20 until the camera came
+  down, 2026-09-16: the low camera had a third of a phone's frame on the
+  corridor and the sky, so play grew into it); the phone is held upright.
   `arena.h` is the BALL's ceiling — the set continues past it, and that is
-  the corridor the horde walks in from.
+  the corridor the horde walks in from. A body spawns `spawn.at` above the
+  ceiling whatever the length, so the walk-in is the same; what a longer
+  lane adds is the walk from the ceiling to the breach line.
+- **THE CAMERA IS PERSPECTIVE, LOW, STRAIGHT UP THE LANE, AND IT SLIDES —
+  NEVER TURNS** (`render.camera`, `render/camera.ts`, 2026-09-16). A PITCH
+  BY ASPECT (`pitch.phone` 42°, `pitch.wide` 50°, blended between — a tall
+  screen hands the frame to the sky as the camera comes down, a wide one
+  never shows any) and a CONVERGENCE stated as what you see (`farScale`,
+  the sill row's scale against the paddle row's — a field of view is an
+  angle, and one angle converged the street to 0.58 on a phone and 0.74 on
+  a desktop) are the two numbers; the eye is SOLVED from them and the
+  screen's aspect: the bottom edge pinned `marginBottom` below the arena's
+  near edge on every screen, the depth to the paddle row fixed by the
+  convergence, then the far point on the top edge (a wide window) or the
+  lane plus `margin` spanning the width at the paddle's row (every phone) —
+  so the far end and the sky are whatever the pitch leaves, never a smaller
+  paddle. The fog's close moved up to `spawn.at − jitter` for the same
+  reason (everything past it is one colour, and on a phone that band was a
+  third of the screen); the spawn line is the sim's and did not move. The
+  FOLLOW takes `follow.gain` of the paddle's x, lerped tight (a heavy lerp
+  has the world catching up under the paddle after the thumb stops); the
+  PUNCH-IN is the one camera move, a dolly toward the bearer along the line
+  it already sees him down, on the 900 ms before a result screen, never in
+  a rally; the shake is a jitter. All three are translations: the paddle
+  stays a horizontal line, and the drag maps through the paddle's row
+  (`unitsPerPixel`, `simXFromClient` project that row). It was a fixed
+  orthographic camera pitched 34° until then, which showed the bearer as a
+  helmet and two boots — nothing about a camera makes him BIGGER (his row
+  has to fit the width), but a low one shows his back, legs and arms, and
+  converges the street. Under a low camera the corridor's END is on screen,
+  so the haze has a second close with no height term (`fog.hazeDepth`) and
+  the set ends in a BACKDROP painted the haze (`stage.ts`) — the background
+  is cleared raw while every fragment is tone-mapped, and the difference
+  drew a line across the picture at the corridor's end. Things drawn
+  unfogged because they are additive (the mist, the lamps' halos) take the
+  same curtain by hand (`hazeAt`). Everything that reads the camera reads it
+  LIVE (`stage.camera.position`, its quaternion) — nothing captures a
+  direction at boot, because the dev keys re-pitch it and the follow moves
+  it.
 - **The horde has no formation.** Every body owns its position, pace, drift
   target and breach commit, and carries its own `Prng`. Anything that would
   make them act together is the bug this replaced.
@@ -220,18 +274,26 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   paddle, ball, sill and breach line are the same in every scene. Nothing
   dressed may stand where the ball flies or the horde walks — flat things
   only inside the lane, nothing below head height in the corridor
-  (`test/dress.test.ts`). Under this camera a face toward the lane is
-  invisible, so the walls are a BARRICADE LINE of pieces with visible tops
-  laid flush to the lane (the test walks it for gaps); and a tall thing at
-  the far end projects off the top of the frame, so the far anchor is light,
-  not geometry. The horde is LIT by the hour (`sky.frames[].bodies`, a
+  (`test/dress.test.ts`). A face toward the lane is near edge-on from a
+  camera looking straight up it, so the walls are a BARRICADE LINE of
+  pieces with visible tops laid flush to the lane (the test walks it for
+  gaps); and THE STREET ENDS AT A JUNCTION (`crossing` rule, 2026-09-16):
+  a row of fronts across the lane at the corridor's end, so the road's far
+  edge is under a building, the side facades run into it, and the set is
+  never seen ending — the low camera had put the road's end on a phone's
+  screen as a straight line. It stands in the deep haze, which PLATEAUS at
+  `fog.hazeMax` so it keeps a silhouette, and the backlight burns behind
+  its roofline (its glow in the air well past the fronts, so only the
+  roofline cuts it; its light on the road a separate pool short of the
+  road's end). The horde is LIT by the hour (`sky.frames[].bodies`, a
   normalised light multiplied into the one set of rot palettes), never
   repainted for a place.
 - **The KEY has a real shadow map; every LAMP still throws a sprite.**
   `render.keyShadow` is one directional light over one fixed ortho box —
-  affordable only because the camera never moves and the set is 9 × 20 of
-  boxes, which is why it is §3's exception and eight lamps are not. The key
-  is not in `set/light.ts` at all: one light, one shadow system.
+  affordable only because the camera is pinned over a 9 × 24 set of boxes
+  (it slides a unit and dollies once, and one box covers all of it), which
+  is why it is §3's exception and eight lamps are not. The key is not in
+  `set/light.ts` at all: one light, one shadow system.
 - **A sprite shadow goes OUT with the lamps.** Its darkness is the sum of
   the lamps' PROXIMITY, which says nothing about whether any of them is lit,
   so `shadowAt` takes the hour's `lamps` gain and draws nothing at 0. Miss
@@ -321,19 +383,18 @@ ball row. `?hour=`, `?seed=`, `?auto`, `?play` as before.
   source. A cone of light in the air was on the list and was left out: it
   exists to connect a head to a pool drawn below it, and the pool sits
   beside the head here with the halo already spilling into it.
-- **A POOL SITS WHERE ITS HEAD IS DRAWN** (`PropGlow.hang`, 2026-09-16).
-  Under this pitched camera a head 4.2 up projects `h·tan(pitch)` — 2.8
-  units — further up the screen than the ground beneath it, so a pool put
-  honestly under the head landed two units nearer the player on screen than
-  the glowing head, and the core was a unit further into the lane than the
-  arm reaches. Every board placed its lamps somewhere new and every board
-  showed a lamp lighting the wrong patch of road. The dresser slides a
-  hanging light's pool up the lane by that projection, the arm reaches to
-  the lane's edge (never over it — the ball may not vanish behind a head),
-  and the shadows and the lit faces PIVOT ON THE POOL rather than the post
-  (`Casters.x/y`), so the pool, the shadows and the lit sides of things
-  agree with the picture. A light that is AIMED somewhere, the floodlight,
-  keeps its authored pool.
+- **A POOL SITS UNDER ITS HEAD, HONESTLY — and for one day it did not**
+  (`PropGlow.hang`, made and retired 2026-09-16). Under the orthographic
+  camera a head 4.2 up drew 2.8 units further up the screen than the ground
+  beneath it with nothing to say which of the two it was, so an honest pool
+  read as the lamp lighting the wrong patch of road, and the dresser slid
+  the pool to where the head was drawn. The perspective camera draws the
+  post LEANING from its foot to its head — the cue ortho never had — and
+  under it the same rule put a far lamp's pool fourteen units up the lane
+  from its post (a shallow ray lands a long way off) while the honest pool
+  read right. Measured both ways; the honest one stayed. The arm still
+  reaches to the lane's edge and never over it, and the shadows and the lit
+  faces still PIVOT ON THE POOL rather than the post (`Casters.x/y`).
 - **A SAVE IS NEVER TRUSTED.** `meta/profile.ts`'s `read` takes `unknown` and
   always returns a valid Profile, validating and salvaging FIELD BY FIELD —
   so a corrupt number costs one number, not the collection behind it. It never

@@ -84,6 +84,12 @@ const F = CONFIG.render.fog;
 const ORIGIN = CONFIG.arena.h / 2;
 /** halve the density every `fog.half` units up */
 const RISE = Math.LN2 / F.half;
+/** the deep haze closes over `hazeDepth` where the murk closes over `depth`:
+ *  the same fraction of the way, scaled */
+const DEEP = F.depth / F.hazeDepth;
+/** …and only this far: the sky is never quite reached, so a far thing keeps
+ *  a silhouette (`fog.hazeMax`) */
+const HAZE_MAX = F.hazeMax;
 
 const glsl = (n: number): string => n.toFixed(5);
 
@@ -148,13 +154,32 @@ ShaderChunk.fog_pars_fragment = /* glsl */`
 // the sky and meets the background at the same value). The mottle rides the
 // murk only — the haze is the background's own colour and varying it would
 // put the seam straight back.
+//
+// TWO CLOSES, since the camera came down (2026-09-16). The MURK is the one
+// above: it lies in the street and thins with height, so the road at the
+// far end goes first and a rooftop shows through. The DEEP HAZE is the
+// second: the same curve over `fog.hazeDepth` instead of `fog.depth`, with
+// NO height term, so by the corridor's end it has taken everything — the
+// facades' tops, the far lamps' posts, the backdrop the set ends in. It has
+// to exist because the far end is on screen now: under the old camera the
+// corridor's end was above the top of the frame, and a rooftop that never
+// resolved was never seen not to. The two combine as transmittances
+// (1 − (1 − murk)(1 − haze)), which is what two media in a line do. The
+// deep haze PLATEAUS at `fog.hazeMax` rather than 1: what stands up out of
+// the murk at the far end keeps a few percent of its own colour, which is
+// a silhouette — the junction's roofline against the backlight, the last
+// pools as faint warm patches — while the murk still takes the road itself.
 ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
 	float fogN = fogBillow( vFogWorld.xz );
 	float fogEdge = fogN * ${glsl(F.billow)};
-	float fogUp = clamp( ( ( ${glsl(ORIGIN)} - vFogWorld.z ) - fogNear - fogEdge ) / max( fogFar - fogNear, 0.001 ), 0.0, 1.0 );
+	float fogRaw = ( ( ${glsl(ORIGIN)} - vFogWorld.z ) - fogNear - fogEdge ) / max( fogFar - fogNear, 0.001 );
+	float fogUp = clamp( fogRaw, 0.0, 1.0 );
+	float fogDeep = clamp( fogRaw * ${glsl(DEEP)}, 0.0, 1.0 );
 	float fogLow = exp( - max( vFogWorld.y, 0.0 ) * ${glsl(RISE)} );
-	float fogAmt = ( 1.0 - exp( - ${glsl(F.close)} * fogUp * fogUp ) ) * fogLow;
+	float fogMurkAmt = ( 1.0 - exp( - ${glsl(F.close)} * fogUp * fogUp ) ) * fogLow;
+	float fogHazeAmt = ${glsl(HAZE_MAX)} * ( 1.0 - exp( - ${glsl(F.close)} * fogDeep * fogDeep ) );
+	float fogAmt = 1.0 - ( 1.0 - fogMurkAmt ) * ( 1.0 - fogHazeAmt );
 	vec3 fogMurk = fogColor * ( 1.0 + ${glsl(F.mottle)} * fogN );
 	vec3 fogAir = mix( fogMurk, uHaze, max( 1.0 - fogLow, fogUp ) );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogAir, clamp( fogAmt, 0.0, 1.0 ) );
@@ -190,6 +215,19 @@ Material.prototype.onBeforeCompile = function onBeforeCompile(shader): void {
 
 /** where the murk starts, in arena units up the lane */
 export const fogNear = (): number => CONFIG.arena.h + F.from;
+
+/** THE DEEP HAZE at a point `y` up the lane, 0..1 — the shader's own second
+ *  close, without the billow, for the things drawn UNFOGGED that still have
+ *  to go with distance: the mist quads and the lamps' halos, which are
+ *  additive and cannot take the fog chunk (fog on an additive sprite ADDS
+ *  the haze colour to what is behind it, which brightens the far end it is
+ *  meant to fade into). Scaling their colour by (1 − this) is the same
+ *  curtain, applied by hand. */
+export function hazeAt(y: number, span: number): number {
+  const raw = (y - fogNear()) / Math.max(0.001, fogFar(span) - fogNear());
+  const deep = Math.min(1, Math.max(0, raw * DEEP));
+  return HAZE_MAX * (1 - Math.exp(-F.close * deep * deep));
+}
 
 /** …and where it closes, which is the hour's to stretch (`SkyDef.fogSpan`) */
 export const fogFar = (span: number): number => fogNear() + F.depth * span;

@@ -15,6 +15,7 @@ import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
 import { glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
+import { liftAt } from './lift.ts';
 import { createBallRig } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
@@ -75,12 +76,13 @@ export function createView(stage: Stage): View {
   const paddle = createPaddleRig(stage);
   const balls = createBallRig(stage);
 
-  // "toward the camera" is one vector, because the camera never rotates. THE
-  // BOARD'S CHROME RIDES IT off the road: the camera is orthographic, so a
-  // step along its view axis is pure depth and moves nothing on screen, which
-  // is what lets a drop draw over a corpse it is falling past without lying
-  // about where it is (`render.chromeLift` carries the measurements).
-  const liftToCamera = stage.camera.getWorldDirection(new Vector3()).negate().multiplyScalar(R.chromeLift);
+  // THE BOARD'S CHROME RIDES THE RAY TO THE EYE off the road: a step along
+  // the ray a thing is seen down is pure depth and moves nothing on screen,
+  // which is what lets a drop draw over a corpse it is falling past without
+  // lying about where it is (`render.chromeLift`, `render/lift.ts` carry the
+  // measurements). One ray per thing, off the live camera, because it slides
+  // with the paddle.
+  const lift = new Vector3();
 
   // ── zombies: the honest hit ring, and the shadow each one throws ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
@@ -206,7 +208,9 @@ export function createView(stage: Stage): View {
       if (!d.alive) continue;
       const x = wx(d.x);
       const z = wz(lerp(d.py, d.y, alpha));
-      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z).add(liftToCamera);
+      const dy = lerp(d.py, d.y, alpha);
+      dummy.position.set(x, 0.42 + Math.sin(time * 4 + d.id) * 0.06, z);
+      dummy.position.add(lift.copy(stage.camera.position).sub(dummy.position).normalize().multiplyScalar(liftAt(sim, d.x, dy)));
       dummy.rotation.set(0, time * 2.4 + d.id, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();

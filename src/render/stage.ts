@@ -6,14 +6,19 @@
 //
 // Coordinates. Sim (x, y) → world (x − W/2, 0, H/2 − y): the arena floor is
 // the XZ plane, sim "up the arena" is world −Z, and the camera sits on +Z
-// looking down and away. It never rotates during play (plan §1) — the paddle
-// stays a horizontal line on screen so a drag maps to it without any math.
+// looking down and up the lane. It never rotates during play (plan §1) — the
+// paddle stays a horizontal line on screen so a drag maps to it without any
+// math — but it does SLIDE: across with the paddle (`render.camera.follow`)
+// and under the shake, both pure translations. Where it stands is
+// `render/camera.ts`, solved from the screen's aspect.
 
 import {
   BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping,
-  OrthographicCamera, PCFShadowMap, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { CONFIG } from '../config.ts';
+import { approach, clamp } from '../math.ts';
+import { type CameraSpec, type Eye, cameraAt, followMax, paddleRowZ, setCamera, solveEye } from './camera.ts';
 import { fogFar, fogNear, setHaze } from './fog.ts';
 import { keyDirection } from './sky.ts';
 
@@ -33,13 +38,13 @@ const KS = R.keyShadow;
 const W = CONFIG.arena.w;
 /** the ball's ceiling, and the near end of the entry corridor */
 const H = CONFIG.arena.h;
-/** the tallest body, for fitting the pitched view */
-const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
 
 export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
-  camera: OrthographicCamera;
+  /** perspective, looking up the lane; its position is the EYE, which the
+   *  chrome's lift and every billboard read live (it slides with the paddle) */
+  camera: PerspectiveCamera;
   /** the fill — a scene sets its colours and strength */
   fill: HemisphereLight;
   /** …and the key, which a scene also AIMS: elevation above the horizon and
@@ -61,7 +66,19 @@ export interface Stage {
   simXFromClient(clientX: number): number;
   /** kick the camera; decays on its own */
   shake(amount: number): void;
-  /** per-frame: breach-line pulse and shake decay */
+  /** THE FOLLOW: where the paddle is across the lane (world x), each frame.
+   *  The camera takes a fraction of it, lerped tight (`render.camera.follow`) */
+  follow(x: number): void;
+  /** the camera this screen is using: the pitch (radians, from
+   *  straight-down) and the convergence (`render.camera.farScale`) */
+  spec(): CameraSpec;
+  /** re-aim, pinning both for every aspect — the dev keys and `?pitch=`
+   *  `?far=`. Refits on the spot. */
+  view(pitch: number, farScale: number): void;
+  /** THE PUNCH-IN (`render.camera.punch`): `k` 0..1 is how far in, and
+   *  (x, z) is the bearer in world. Eases out on its own when `k` drops. */
+  punch(k: number, x: number, z: number): void;
+  /** per-frame: breach-line pulse, the follow and the shake */
   update(dt: number, pulse: number): void;
   /** the breach line and its lamp: the board's chrome, off under a screen
    *  (see `View.chrome`) */
@@ -97,17 +114,61 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const hazeColor = new Color(0x000000);
 
   // ── camera ────────────────────────────────────────────────────────────
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const DIST = 60;
-  // the target sits up the arena (−Z) by half the visible entry corridor plus
-  // the margin imbalance, so the corridor is what the HUD sits over and the
-  // paddle keeps its room at the bottom
-  const target = new Vector3(0, 0, -(R.lead + R.marginTop - R.marginBottom) / 2);
-  const basePos = new Vector3(0, Math.cos(R.pitch) * DIST, Math.sin(R.pitch) * DIST).add(target);
+  // Perspective, looking straight up the lane at the pitch, never yawed or
+  // rolled. The EYE is solved from the screen's aspect (`render/camera.ts`
+  // has the fit: bottom edge pinned below the arena, the lane spanning the
+  // width at the paddle's row); the follow slides it across with the paddle
+  // and the shake jitters it, both translations. `place` sets it from those
+  // three every frame.
+  const camera = new PerspectiveCamera(50, 1, 0.5, 400);
+  const spec: CameraSpec = { pitch: 0, farScale: 0 };
+  const eye: Eye = { y: 0, z: 0, vfov: 0, depth: 0 };
+  const target = new Vector3();
   const shakeOff = new Vector3();
   let shakeAmt = 0;
-  camera.position.copy(basePos);
-  camera.lookAt(target);
+  let aspect = 1;
+  /** the follow: where the camera is across the lane, and where it wants to be */
+  let pan = 0;
+  let panWant = 0;
+  /** the punch-in: how far along the line to the bearer the eye has gone,
+   *  where it wants to be, and where the bearer is */
+  let punch = 0;
+  let punchWant = 0;
+  const focus = new Vector3();
+  const dolly = new Vector3();
+  function place(): void {
+    const x = pan + shakeOff.x;
+    camera.position.set(x, eye.y, eye.z + shakeOff.z);
+    target.set(x, eye.y - Math.cos(spec.pitch) * eye.depth, eye.z + shakeOff.z - Math.sin(spec.pitch) * eye.depth);
+    if (punch > 1e-4) {
+      // a dolly along the line to the bearer, the target carried with it, so
+      // the move is a translation and he stays on his pixel
+      dolly.copy(focus).sub(camera.position).multiplyScalar(punch * R.camera.punch.in);
+      camera.position.add(dolly);
+      target.add(dolly);
+    }
+    camera.lookAt(target);
+    // current before the render, because the input maps the thumb through
+    // this camera between frames
+    camera.updateMatrixWorld();
+  }
+  function fit(): void {
+    solveEye(cameraAt(aspect, spec), aspect, eye);
+    camera.fov = eye.vfov * 2 * 180 / Math.PI;
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    place();
+  }
+  // the paddle row's two ends on screen (NDC), which is what the thumb's
+  // pixels are mapped through: the drag steers on that row, and under a
+  // converging camera every row has its own scale
+  const rowA = new Vector3();
+  const rowB = new Vector3();
+  function rowOnScreen(): void {
+    const z = paddleRowZ();
+    rowA.set(-W / 2, 0, z).project(camera);
+    rowB.set(W / 2, 0, z).project(camera);
+  }
 
   // ── lights: the key (the hour says what colour and from where), a fill,
   //    and one red lamp on the breach line — the only point light in the
@@ -165,6 +226,28 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   band.renderOrder = LAYER.furniture;
   scene.add(band);
 
+  // THE BACKDROP: the sky the corridor ends in. A quad across the far end
+  // of the set in the hour's haze — the colour the road, the facades and the
+  // murk all resolve to out there — so the set's end meets the same value
+  // above it and there is nothing to draw an edge against. It exists
+  // because the far end is ON SCREEN since the camera came down
+  // (2026-09-16): under the old one the corridor's end sat above the top of
+  // the frame and `scene.background` could stand in for the sky. It cannot
+  // now: the background is cleared raw, while every fragment goes through
+  // the tone map and the fog, so a road fogged to the haze met a background
+  // painted the haze at a different value — a line across the picture at
+  // the corridor's end, with the sky black above it. A quad is a material
+  // like everything else, so the fog resolves it the same way it resolves
+  // the road. The background stays painted the haze for whatever the quad
+  // does not cover on a wide window.
+  // It stands well past the corridor's end — behind the junction the street
+  // runs into and the backlight burning over it — so it is behind
+  // everything, and a billboard at the far end can lean back into nothing.
+  const backdropMat = new MeshBasicMaterial({ color: 0x000000 });
+  const backdrop = new Mesh(new PlaneGeometry(400, 160), backdropMat);
+  backdrop.position.set(0, 79, -H / 2 - R.corridor - 14);
+  scene.add(backdrop);
+
   // the breach line
   const breachColor = new Color(R.colors.breach);
   const breachMat = new MeshBasicMaterial({ color: breachColor });
@@ -188,19 +271,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     cssW = w;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, R.maxPixelRatio));
     renderer.setSize(w, h, false);
-    // the play area projects to H·cos(pitch) tall, plus the slice of entry
-    // corridor the camera shows; the far bodies add their height·sin(pitch)
-    const viewH = (H + R.lead) * Math.cos(R.pitch) + TALLEST * Math.sin(R.pitch) + R.marginTop + R.marginBottom;
-    const viewW = W + 2 * R.margin;
-    const aspect = w / h;
-    let hw: number;
-    let hh: number;
-    if (aspect > viewW / viewH) { hh = viewH / 2; hw = hh * aspect; } else { hw = viewW / 2; hh = hw / aspect; }
-    camera.left = -hw;
-    camera.right = hw;
-    camera.top = hh;
-    camera.bottom = -hh;
-    camera.updateProjectionMatrix();
+    aspect = w / h;
+    fit();
   }
   window.addEventListener('resize', resize);
   resize();
@@ -242,17 +314,22 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       fog.color.set(murk);
       setHaze(hazeColor.set(haze));
       background.set(haze);
+      backdropMat.color.set(haze);
       fog.far = fogFar(span);
     },
     resize,
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,
-    unitsPerPixel: () => (camera.right - camera.left) / cssW,
-    simXFromClient: (clientX) => camera.left + (clientX / cssW) * (camera.right - camera.left) + W / 2,
+    unitsPerPixel: () => { rowOnScreen(); return W / (((rowB.x - rowA.x) / 2) * cssW); },
+    simXFromClient: (clientX) => { rowOnScreen(); return (((clientX / cssW) * 2 - 1 - rowA.x) / (rowB.x - rowA.x)) * W; },
     shake(amount) {
       if (reduceMotion) return;
       shakeAmt = Math.min(0.6, shakeAmt + amount);
     },
+    follow(x) { panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
+    punch(k, x, z) { punchWant = clamp(k, 0, 1); focus.set(x, 0.9, z); },
+    spec: () => spec,
+    view(pitch, farScale) { setCamera(pitch, farScale); fit(); },
     chrome(on) {
       breach.visible = on;
       breachGlow.visible = on;
@@ -264,6 +341,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       breachMat.color.copy(breachColor).multiplyScalar(k);
       breachGlow.material.opacity = 0.12 + pulse * 0.3;
       lamp.intensity = 18 + pulse * 40;
+      // the follow, lerped tight (see `render.camera.follow` for why tight);
+      // the punch-in goes IN as told (main eases it over the ending's 900 ms)
+      // and comes OUT on its own lerp
+      pan += (panWant - pan) * approach(R.camera.follow.rate, dt);
+      punch = punchWant > punch ? punchWant : punch + (punchWant - punch) * approach(R.camera.punch.rate, dt);
       // camera shake: a decaying jitter, pan only, so the read never rotates
       if (shakeAmt > 0.001) {
         shakeT += dt * 60;
@@ -273,8 +355,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
         shakeOff.set(0, 0, 0);
         shakeAmt = 0;
       }
-      camera.position.copy(basePos).add(shakeOff);
-      camera.lookAt(target.x + shakeOff.x, target.y, target.z + shakeOff.z);
+      place();
     },
   };
 }

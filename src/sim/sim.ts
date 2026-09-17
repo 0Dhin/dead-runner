@@ -425,7 +425,10 @@ export class Sim {
    * A window granted at a board's OPENING used to start counting there, and
    * the horde walks in from beyond the ceiling: measured over the three
    * calibration boards at four seeds, first contact is 8.4 to 14.8 seconds
-   * after the board opens, with the ball served at 0.01. So Lance's six
+   * after the board opens, with the ball served at 0.01 (and the lane's
+   * length does not move it: a body spawns `spawn.at` above the ceiling
+   * whatever `arena.h` is, and crosses it at the same 5.3–11.4 s on the 20
+   * and the 24 lane, measured 2026-09-16). So Lance's six
    * seconds had always run out before a hit was possible — on every board,
    * which made the perk worth nothing at all rather than merely short. The
    * same was true of a pierce drop CARRIED between boards, since a carry

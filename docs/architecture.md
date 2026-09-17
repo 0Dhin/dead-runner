@@ -20,7 +20,11 @@ src/sim/
   autopilot.ts           a paddle that plays itself (tests, harness)
   replay.ts              Recorder / Player / replay() / hashSim()
 src/render/
-  stage.ts               renderer, ortho camera + fit, lights, the arena furniture (sill/band/breach line), shake
+  stage.ts               renderer, the perspective camera placed from camera.ts + the follow, the punch-in and
+                         the shake, lights, the backdrop, the arena furniture (sill/band/breach line)
+  camera.ts              THE CAMERA AS NUMBERS — headless: the eye solved from the pitch (a table by aspect), the
+                         convergence (the far end's scale) and the screen's aspect
+  lift.ts                the chrome lift a ball or drop may take where it is: full over corpses, none at contact
   set/scenery.ts         THE SET: pooled ground/prop/light/decal/litter meshes, built once, rewritten per scene; applies the hour every frame
   set/light.ts           THE LIGHT FIELD: casters, shadowAt, lampAt, glowAt, bakeLampMap — headless, one maths for
                          shadows, lamp light (a pool as skirt + core, with a direction) and the lightmap
@@ -127,7 +131,7 @@ folds float *bits*.
 
 ## The entry corridor
 
-The arena is 9 × 20, and that is the BALL's box: walls at x = 0 and x = W, a
+The arena is 9 × 24, and that is the BALL's box: walls at x = 0 and x = W, a
 ceiling at y = H. The set keeps going past the ceiling for another 9.5 units,
 and that stretch is where bodies appear and walk in from. There is no back
 wall, because the horde has to come through where one would be; what marks
@@ -154,6 +158,24 @@ difference between fog and a fade: it LIES in the street, so the road at the
 far end goes before the crowd standing on it and a distant rooftop still
 shows through. Nothing in play is ever fogged (`fog.from` puts the near edge
 clear of the sill) — that is a fairness rule as much as a look.
+
+**And a second close, the DEEP HAZE, takes everything** (`fog.hazeDepth`,
+2026-09-16): the same curve over a longer run, with no height term, so by
+the corridor's end the facades' tops and the far lamps' posts have gone the
+way the road did, and the set ends in a backdrop painted the haze
+(`stage.ts`). The two combine as transmittances. It exists because the
+corridor's end is ON SCREEN since the camera came down — under the old one
+it sat above the top of the frame, and a rooftop that never resolved was
+never seen not to. It PLATEAUS at `fog.hazeMax` (0.93) rather than 1: what
+stands up out of the murk at the far end keeps a few percent of its own
+colour, which is a silhouette — the junction's roofline against the
+backlight, the last lamps' pools as faint warm patches — while the murk
+still closes fully at ground level, so the far road is gone and a body
+still appears behind the curtain. The things drawn unfogged because they
+are additive (the mist quads, the lamps' halos) take the same curtain by
+hand, through `hazeAt`, since fog on an additive sprite adds the haze to
+what is behind it and brightens the very end it should fade into; the
+fire's halo is exempt, being the one glow meant to come through.
 
 **And it closes as `1 − exp(−k·u²)`** on the fraction `u` of the way from
 `fogNear` to `fogFar` (`fog.close`). The square is borrowed from the sibling
@@ -332,10 +354,12 @@ of its own colour inside the parapet (`roofPaints`) and clutter at
 `roofDensity` per square unit from `roof` (AC units, vents, tanks, hatches,
 skylights), each readable from its top.
 
-**The walls are a barricade line.** Under the pitched orthographic camera a
-face toward the lane is edge-on and invisible — the old 0.5-high wall slabs
-never read, and the ball bounced off nothing. What reads is a thing's TOP
-and its face toward the paddle, so the `line` rule lays pieces with a wide
+**The walls are a barricade line.** Under a camera looking straight up the
+lane a face toward the lane is near edge-on — the old 0.5-high wall slabs
+never read, and the ball bounced off nothing (the perspective camera shows
+those faces at a grazing angle now, which helps, and changes nothing about
+the rule). What reads is a thing's TOP and its face toward the paddle, so
+the `line` rule lays pieces with a wide
 top and a profiled end (Jersey barriers, sandbag walls, plywood hoardings,
 the odd abandoned car) end to end along the lane's edge, each placed at its
 own half-width so its inner face IS the edge. `test/dress.test.ts` walks
@@ -354,10 +378,10 @@ the scene is the breach's.
 
 **Why the key is the exception to §3.** A shadow map costs (casters × the
 light's own pass) and is usually unbounded on both. Here neither is: the
-camera is a FIXED orthographic one over a 9 × 20 arena, so one box covers
-the whole visible world and never moves — no cascade, no per-frame refit —
-and everything in the set is boxes, the friendliest geometry a depth pass
-gets. Measured by flipping `keyShadow.on`: two draw calls and ~30 k
+camera is pinned over a 9 × 24 arena — it slides a unit either way with the
+paddle and dollies once, for the ending, and one fixed box covers all of
+that — so there is no cascade and no per-frame refit, and everything in the
+set is boxes, the friendliest geometry a depth pass gets. Measured by flipping `keyShadow.on`: two draw calls and ~30 k
 depth-only triangles a frame. The fill (4 M texels at 2048²) is the part a
 phone would feel and is not yet measured on one; `keyShadow.on` is the
 switch and the config has the smaller-map trade written down.
@@ -631,16 +655,37 @@ are replay state, and a set that borrowed one would change how a body
 walked the moment a bin was added. Same board, same street; two boards in
 one place, two streets.
 
-**What the camera can show decides the art.** Under the orthographic pitch
-nothing converges, so a phone sees the lane, half a unit of kerb either
-side (`render.margin`), and the corridor — pavements and fronts exist for
-wide screens. And a thing at height h projects h·tan(pitch) further UP the
-arena: a tall anchor at the top of the corridor lands above the frame, and
-brought into view it would hide the strip the horde walks in on. An
-overpass was tried and could not be seen. So the far end is light — the
-last lamp stutters, a dead signal on the corner blinks — and light is the
-one thing drawn unfogged, because a source is what should show through
-haze. Everything else the fog eats as before.
+**What the camera can show decides the art.** The camera is perspective
+now, low, and looks straight up the lane (`render.camera`, 2026-09-16; it
+was orthographic and pitched 34° from vertical until then) — 42° on a
+phone and 50° on a wide window, since a tall screen hands the frame to the
+sky as the camera comes down, and converging to `farScale` on both, since a
+field of view is an angle and the same angle converged the street twice as
+hard on the phone. So the street
+CONVERGES: a phone sees the lane, `render.margin` of kerb either side at
+the paddle's row, and past that the pavements, the fronts' inner faces and
+the cars' noses that used to exist for wide screens only — and the far end
+of the corridor is on screen, dissolving into the deep haze and a backdrop
+painted the same colour, with sky above it. What used to be true is worth
+keeping in mind: under the orthographic pitch nothing converged, a thing at
+height h projected h·tan(pitch) further UP the arena with no cue that it
+was height rather than distance, and a tall anchor at the top of the
+corridor landed above the frame (an overpass was tried and could not be
+seen). **The street ends at a junction now** (`crossing`, 2026-09-16):
+fronts across the lane at the corridor's end, facing the player, the road's
+far edge under them and the side facades running into them, so nothing is
+ever seen ending — the low camera had put the road's end on a phone as a
+straight line where the backlight's pool ran out of ground. It stands in
+the deep haze and reads as a roofline (the haze plateaus at `hazeMax`),
+with the backlight burning behind it: the glow in the air sits well past
+the fronts so that only their roofline cuts it — a billboard is tilted
+toward the camera, and one centred on the fronts had its lower half in
+front of them — and its light on the road is a separate pool short of the
+road's end. The far anchor is still light — the last lamp stutters, a dead
+signal on the corner blinks — and light is the one thing drawn unfogged,
+because a source is what should show through haze; but a far source goes
+WITH DISTANCE now (`hazeAt`), or a lamp at the corridor's end burns at full
+in the sky.
 
 Adding a scene: a row in `CONFIG.scenes` (and its kind in `SceneKind`), any
 new props as rows in `PROPS` (and `PropKind`), a `scene:` on the encounters
@@ -835,7 +880,7 @@ A uniformly transparent shell does not read as light; it reads as a
 translucent solid, because its edge is as bright as its middle. Hence the
 sprite, and hence no post-processing bloom (`glow.ts` says why).
 
-### The chrome rides the view axis, so a corpse cannot swallow the ball
+### The chrome rides the ray to the eye, so a corpse cannot swallow the ball
 
 The ball sits ON the road — a 0.17 sphere spanning y 0–0.34 — and a settled
 corpse rests on the road too, cresting 0.37–0.61. So a ball that passes over
@@ -843,33 +888,41 @@ a corpse in the SIM, where it collides only with live hitboxes, went straight
 through it in the PICTURE. Nothing was misordered: the depth buffer correctly
 drew the taller thing in front, and the ball had simply never been in the air.
 
-The fix is `render.chromeLift`, and it works because the camera is
-ORTHOGRAPHIC and never moves: a step along its view axis is pure depth, with
-no perspective divide to shift the screen position. The ball draws on exactly
-the pixel it did — verified, the same css (222, 358) at lift 0, 0.35 and 0.70
-— so the player still aims at the truth while the ball wins the depth test.
-Drops ride it too; the ground shadows do not, because they are the road's.
+The fix is `render.chromeLift` (`render/lift.ts`): the ball is drawn a step
+ALONG THE RAY FROM IT TO THE EYE, which is pure depth — it stays on the same
+ray, so it draws on exactly the pixel it did and the player still aims at
+the truth while the ball wins the depth test. Under the old orthographic
+camera every ray was the view axis and the lift was one vector for the
+whole board (verified then: the same css (222, 358) at lift 0, 0.35 and
+0.70); it is one ray per thing now, read off the live camera, because the
+camera slides. Drops ride it too; the ground shadows do not, because they
+are the road's.
 
-BOTH ENDS OF THE BAND ARE MEASURED, over 330 settled corpses and 257 live
-bodies across the three calibration boards at three seeds. A corpse demands
-at most 0.673 (a brute's; a walker 0.55, a runner 0.337). Go far enough and
-the ball starts showing through the LIVING, which is an occlusion the player
-needs — and the tightest case is a RUNNER, the shortest body and the
-narrowest, so the ball can get nearest to it before colliding: at contact
-range it sits under the runner's chest, which demands 0.707. 0.70 is the only
-place to stand and the window is 0.03 wide.
+BOTH DEMANDS ARE MEASURED, and `npm run lift` is the measurement: every
+settled corpse and every live body on the three calibration boards at two
+seeds, the body mesh's own instance matrices cast against from the live
+camera (260 corpses, 520 bodies, 2026-09-16). A corpse DEMANDS up to 1.10
+before a ball on the road behind it draws in front (a brute's; a walker
+0.89, a runner 0.54) — the ray has to get past the corpse's whole LENGTH
+now, not just its crest, because it leaves the road at 40° rather than 56°.
+A live body at contact range ALLOWS only 0.10 before the ball shows through
+it (a runner's trunk, the ball behind it; a walker 0.29, a brute 0.41), and
+that is an occlusion the player needs.
 
-WHAT WIDENS IT IS FLATTER BRUTE CORPSES, not a bigger number — the lower
-bound is entirely a brute's crest. A sprawl change that lifts a corpse past
-0.70 puts the ball back inside it, and the pose is what to distrust
-(`CORPSE_RISE_CHAIN` above is the same lesson).
+Under the old camera those were 0.673 and 0.707, and 0.70 stood in the gap.
+There is no gap now, so the lift is SITUATIONAL: `far` (1.15) with nothing
+living within `reach` (0.5) of the ball's edge, sliding to `near` (0.08) at
+contact. The slide is along the ray, so only the depth test sees it, and it
+takes two or three frames at full pace. What it gives up: a ball at contact
+with a body while passing over a corpse clips the corpse for those frames.
+The numbers are the camera's — re-measure when `render.camera.pitch` moves.
 
-The first attempt at this number was reasoned rather than measured, and was
-wrong by half: it compared the ball and the corpse AT THE SAME z, but
+The first attempt at the old number was reasoned rather than measured, and
+was wrong by half: it compared the ball and the corpse AT THE SAME z, but
 occlusion is decided at the same SCREEN POSITION, and the corpse geometry
 covering the ball's pixel is further up the lane than the ball is. That puts
 a second cosine in it. 0.35 looked right on paper and changed nothing in the
-picture, which is how it was caught.
+picture, which is how it was caught — and why the bounds are a script now.
 
 ## Rendering budget rules
 
