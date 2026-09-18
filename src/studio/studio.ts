@@ -37,8 +37,8 @@
 // Dev only. Nothing under `src/studio/` is imported by the app, so a build
 // never sees it (`studio.html` is not an entry, the way `kit.html` is not).
 
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Vector3 } from 'three';
-import { CONFIG } from '../config.ts';
+import { Color, DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
+import { CONFIG, type SurvivorDef } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
 import { setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
@@ -78,6 +78,17 @@ export interface Studio {
   readonly stand: { x: number; y: number };
   /** drive one frame of presentation at `dt` — every rig reads the sim */
   frame(dt: number): void;
+  /** DRESS THE BEARER, and say who is driving. The bearer is the one rig
+   *  that is not posed off the sim alone: who stands behind the shield is
+   *  pushed in (`View.wear`, as `main.ts` does at a board's opening), and a
+   *  row with a visor lights it for the unit and dims it for the thumb
+   *  (`View.drive`). Both are the SITTER's business — how to stand the thing
+   *  up — which is why they are here and the camera is not. */
+  wear(def: SurvivorDef, unit: boolean): void;
+  /** …and WITHOUT THE SHIELD: a survivor row is the person, and the shield
+   *  is a row of its own with its own art. `render/paddle.ts` says why a
+   *  portrait cannot carry one. */
+  bare(on: boolean): void;
   /** where the sitter's head should look, in sim units off the stand: the
    *  studio puts the thing a head watches to the camera's side */
   readonly gazeAt: number;
@@ -107,6 +118,14 @@ export interface StudioRig {
   list(): { group: string; id: string; label: string }[];
   /** photograph one */
   shoot(id: string): Shot;
+  /** GIVE THE GPU BACK, once every shot is taken: the context goes, the
+   *  canvas goes, and what is left is a page of plain DOM and its pictures.
+   *  `npm run studio` calls it before capturing the contact sheet, because a
+   *  screenshot over a live WebGL context with a preserved drawing buffer
+   *  hung — intermittently, and for as long as it was given (2026-09-18).
+   *  Nothing calls it under `npm run dev`; a person looking at the page
+   *  wants the studio still loaded. */
+  close(): void;
 }
 
 export function createStudio(canvas: HTMLCanvasElement): StudioRig {
@@ -176,38 +195,72 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   const light: SceneLight = { casters: createCasters(), sky, steady: 0, flicker: 0, glows: createGlows() };
   view.show(sim.encounter, light);
 
-  // ── the camera ───────────────────────────────────────────────────────────
+  // ── the lens ─────────────────────────────────────────────────────────────
   // The stand is the arena's middle, which puts the sitter at the world
   // origin and in the middle of the key's one fixed shadow box.
   const stand = { x: CONFIG.arena.w / 2, y: CONFIG.arena.h / 2 };
-  const camera = new PerspectiveCamera(50, S.size.w / S.size.h, 0.5, 60);
-  {
+  // IT IS THE STAGE'S OWN CAMERA, re-aimed — not a second one beside it.
+  // Everything that reads the camera reads it LIVE (`render/stage.ts`): the
+  // ball's halo turns to face it, its lift rides the ray to it, a drop's
+  // does too. A studio camera the rigs had never heard of would have drawn
+  // every halo edge-on and every lift down the wrong ray, and the render
+  // would still have come out — just wrong, in a way only a picture shows.
+  const camera = stage.camera;
+  /** ONE AIM PER FRAME, and the frames are one per FAMILY (`studio.frame`):
+   *  the bodies' box would draw a ball as a dot. What is shared is what makes
+   *  the pictures a set — the yaw, the pitch and the distance. Only the fov
+   *  (solved from the box) and what the lens is aimed at differ, so two
+   *  sitters in different boxes are still lit the same and seen from the same
+   *  side; a picture never says "this was taken somewhere else". */
+  const aims: Record<string, { eye: Vector3; at: Vector3; fov: number }> = {};
+  for (const [key, frame] of Object.entries(S.frame)) {
     // The PIVOT the camera stands around: the sitter's own axis, at the
     // frame's middle above the floor — so the floor lands `frame.floor` up
-    // from the bottom edge for every sitter alike.
-    const pivot = new Vector3(stage.wx(stand.x), S.frame.h / 2 - S.frame.floor, stage.wz(stand.y));
+    // from the bottom edge for every sitter in that box alike.
+    const pivot = new Vector3(stage.wx(stand.x), frame.h / 2 - frame.floor, stage.wz(stand.y));
     const yaw = knob('yaw', S.camera.yaw) * DEG;
     const pitch = knob('pitch', S.camera.pitch) * DEG;
-    camera.position.set(
-      pivot.x + Math.sin(yaw) * Math.cos(pitch) * S.camera.dist,
-      pivot.y + Math.sin(pitch) * S.camera.dist,
-      pivot.z + Math.cos(yaw) * Math.cos(pitch) * S.camera.dist,
-    );
-    // …and what it looks AT is that axis nudged across the frame
-    // (`studio.camera.aim`). The nudge turns the camera rather than moving it:
-    // moving it would carry the pivot along and nothing would shift at all.
-    camera.lookAt(pivot.x + knob('aim', S.camera.aim), pivot.y, pivot.z);
-    // the fov that makes `frame.h` exactly the image's height at the target's
-    // depth — the frame is the authored number and the angle is derived, the
-    // way the game's eye is solved from its convergence rather than typed
-    camera.fov = 2 * Math.atan(S.frame.h / 2 / S.camera.dist) / DEG;
+    aims[key] = {
+      eye: new Vector3(
+        pivot.x + Math.sin(yaw) * Math.cos(pitch) * S.camera.dist,
+        pivot.y + Math.sin(pitch) * S.camera.dist,
+        pivot.z + Math.cos(yaw) * Math.cos(pitch) * S.camera.dist,
+      ),
+      // …and what it looks AT is that axis nudged across the frame (the
+      // frame's `aim`). The nudge turns the camera rather than moving it:
+      // moving it would carry the pivot along and nothing would shift at all.
+      at: new Vector3(pivot.x + knob('aim', frame.aim), pivot.y, pivot.z),
+      // the fov that makes `frame.h` exactly the image's height at the
+      // target's depth — the frame is the authored number and the angle is
+      // derived, the way the game's eye is solved from its convergence
+      fov: 2 * Math.atan(frame.h / 2 / S.camera.dist) / DEG,
+    };
+  }
+  /** Aim the lens for a family, BEFORE the sitter is posed: a rig that reads
+   *  the camera reads it on the frames it is given to settle, not just on the
+   *  one that is captured. */
+  function aim(key: string): void {
+    const a = aims[key];
+    if (!a) throw new Error(`studio: no frame called "${key}" in CONFIG.studio.frame`);
+    camera.position.copy(a.eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(a.at);
+    camera.fov = a.fov;
+    camera.aspect = S.size.w / S.size.h;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
 
   // ── the board, between sitters ───────────────────────────────────────────
   /** Nothing alive, nothing down, nothing in flight: a sitter arrives on an
-   *  empty board and every rig's own state goes with it (`View.reset`). */
+   *  empty board and every rig's own state goes with it (`View.reset`).
+   *
+   *  THE PADDLE GOES HOME TOO. It is the subject of one family of sitters
+   *  (the survivors, which stand it on the mark) and the thing a body's head
+   *  WATCHES for every other, so a paddle left up-lane by the sitter before
+   *  would turn the next one's head somewhere else — the order of the table
+   *  would be in the pictures. Its row is the Cordon for the same reason a
+   *  body stands in slot 6: the baseline, not whatever was held last. */
   function clear(): void {
     for (let i = 0; i < sim.zombieCount; i++) {
       const z = sim.zombies[i];
@@ -216,6 +269,11 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     }
     for (const c of sim.corpses) c.used = false;
     for (const b of sim.balls) b.alive = false;
+    sim.paddle.y = CONFIG.paddle.y;
+    sim.paddleKind = 'cordon';
+    view.wear(CONFIG.survivors.sentry);
+    view.drive(false);
+    view.bare(false);
     view.reset();
   }
 
@@ -228,7 +286,13 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     for (const n of names) {
       const m = scene.getObjectByName(n);
       if (!m) throw new Error(`studio: no mesh named "${n}" in the scene — name it where it is built`);
-      m.visible = true;
+      // …AND EVERY PARENT UP TO THE SCENE. Visibility in three is inherited,
+      // so showing a mesh whose group was just hidden shows nothing: the
+      // horde's two meshes hang straight off the scene, the bearer's hang off
+      // the rig's own group, and the first survivor portrait came back empty
+      // for exactly that (measured — 0.0 % ink, which is what the harness is
+      // for). Walking up is right for whatever rig names a mesh next.
+      for (let o: Object3D | null = m; o && o !== scene; o = o.parent) o.visible = true;
     }
   }
 
@@ -266,6 +330,8 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     gazeAt: stand.x + knob('gaze', S.gaze),
     walkFrames: WALK_FRAMES,
     frame(dt) { view.update(sim, 1, dt); },
+    wear(def, unit) { view.wear(def); view.drive(unit); },
+    bare(on) { view.bare(on); },
   };
 
   // A SITTER IS FOUND BY ITS ID, so two of them cannot share one: the second
@@ -290,6 +356,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     shoot(id) {
       const s = find(id);
       clear();
+      aim(s.frame);
       // the head watches the thing the sim calls the paddle; the studio parks
       // it to the camera's side (`studio.gaze`) so a face turns toward the lens
       sim.paddle.x = sim.paddle.px = studio.gazeAt;
@@ -305,6 +372,11 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
       // antialiased edges instead of darkening them against nothing. WebP
       // rather than PNG, and lossy: `studio.quality` carries the measurement.
       return { ...measure(), url: canvas.toDataURL('image/webp', S.quality) };
+    },
+    close() {
+      renderer.forceContextLoss();
+      renderer.dispose();
+      canvas.remove();
     },
   };
 }

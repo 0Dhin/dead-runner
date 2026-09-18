@@ -1,7 +1,7 @@
 // W3 Loadout — the screen between pressing Play and the first board — and
 // W4, the sheet a slot opens to choose from (docs/ui.md, plan §8 P5, P9).
-// Three slots as a grouped list with the choice on the right, and the route
-// above them.
+// Three slots as a grouped list with the choice on the right, and the one
+// button under them.
 //
 // THE BALL SLOT AND THE SHIELD SLOT ARE LIVE. Each opens W4's sheet — tiles,
 // the states the kit has — and the choice is tonight's and every night's
@@ -20,22 +20,29 @@
 // It is titled LOADOUT and backs to TONIGHT, and it carries nothing Tonight
 // already said. It was titled Tonight, repeated the route line and the banked
 // list, and ended in the same button — two screens in a row that looked the
-// same and asked the same thing, which reads as the app stuttering.
+// same and asked the same thing, which reads as the app stuttering. The last
+// of that repetition went on 2026-09-18: a ROUTE CARD (the places, the board
+// count, the fork line) sat under a second "Tonight" header saying what the
+// hero card one tap back had just said, and it was 151 px of a screen whose
+// own primary would not fit — at 375 × 667 the body ran 78 px over, so
+// "Into the night" could only be reached by scrolling. The screen is the
+// three slots and the button now, and fits every phone the kit is drawn for.
 //
 // IT ALSO OPENS ON THE ROAD (2026-09-17), off the map between boards, in the
-// `road` mode: it backs to The Night, drops the route card (the map behind
-// it IS the route), and its perk slot names what is held. What is chosen
-// there is the NEXT board's — the sim copies a row at a board's opening and
+// `road` mode: it backs to The Night, says Done rather than Into the night,
+// and its perk slot names what is held. What is chosen there is the NEXT
+// board's — the sim copies a row at a board's opening and
 // never reads it again — and only the next board's, so swapping a shield
 // mid-night is choosing the skill to be tested against a road, never a
 // change of strength (docs/night.md).
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorDef, type SurvivorKind } from '../../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
+import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
-import { cssHex, num, routeLine } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, tile } from '../kit/index.ts';
+import { cssHex, num } from '../format.ts';
+import { button, footnote, group, row, sectionHeader, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
@@ -53,9 +60,12 @@ export interface LoadoutActions {
   onChoosePaddle(): void;
   /** …and the ball slot's */
   onChooseBall(): void;
-  /** …and the survivor's, once there is more than one to choose from. A
-   *  picker with one thing in it is a screen that lies, so with one row the
-   *  slot is a Value row and this is left out. */
+  /** …and the survivor's, once the TABLE has more than one row — not once
+   *  more than one is EARNED. A sheet showing one row owned and the rest
+   *  locked with the way in is how the ball and shield slots already work,
+   *  and it is where a player finds out a survivor other than the Sentry
+   *  exists. Left out on the road, where a night is walked as one survivor
+   *  (`main.ts`); the row then says so rather than going quietly flat. */
   onChooseSurvivor?(): void;
 }
 
@@ -76,30 +86,47 @@ export type PaddleActions = PickActions<PaddleKind>;
 export type BallActions = PickActions<BallKind>;
 export type SurvivorActions = PickActions<SurvivorKind>;
 
-/** a shield drawn as itself: the row's panel colour with its lit rim along
- *  the top, dark frames at the ends and a grip rib across the back — the
- *  same colours its row and the rig use, read from them rather than copied
- *  into a stylesheet. THE PLAYER'S WORD IS SHIELD: the code's `paddle` is
- *  the sim's box, and never reaches the screen. */
+/** A SHIELD DRAWN AS ITSELF, and the one row family that is NOT photographed
+ *  (2026-09-18). The rig draws seven boxes — a panel, a grip rib, two
+ *  handles, two struts and a foot — and this draws the same parts in the same
+ *  two colours, read off the row: a faithful front-on elevation of a flat
+ *  thing, where a studio portrait would be a foreshortened slab seen
+ *  three-quarter from behind, and a shield WITH its bearer would be the same
+ *  person five times over in a frame already measured too narrow to hold one.
+ *
+ *  WHAT IT WAS LYING ABOUT WAS WIDTH, and only width. Every row drew at 96 px
+ *  while `w` runs 2.2 down to the Blade's 1.6 — 73 % of the Cordon — on a
+ *  table whose whole premise is that a narrower bar is the trade. So the
+ *  element is scaled off the row against the baseline: scale is information
+ *  here exactly as it is in the studio's one frame per family, and the two
+ *  answers to it differ only in how the picture is made.
+ *
+ *  THE PLAYER'S WORD IS SHIELD: the code's `paddle` is the sim's box, and
+ *  never reaches the screen. */
 export function paddleArt(def: PaddleDef): HTMLElement {
   return el('span', {
     class: 'ld-shield',
-    style: `--body:${cssHex(def.body)};--edge:${cssHex(def.edge)};--frame:${cssHex(CONFIG.render.paddle.shield.frame)}`,
+    style: `--body:${cssHex(def.body)};--edge:${cssHex(def.edge)};--frame:${cssHex(CONFIG.render.paddle.shield.frame)}`
+      + `;--w:${(def.w / CONFIG.paddles.cordon.w).toFixed(3)};--h:${(def.h / CONFIG.paddles.cordon.h).toFixed(3)}`,
     'aria-hidden': true,
   });
 }
 
-/** a drop drawn as itself: the same silhouette it cuts in the street
- *  (`CONFIG.drops.kinds`, `render/view.ts`) in the same token colour the
- *  diorama paints it — a cluster of three, a lance, a canister. A drop met
- *  in play and a drop named on a screen are the same thing twice. */
-export function dropArt(kind: DropKind): HTMLElement {
-  return el('span', {
-    class: `ld-drop ld-drop--${CONFIG.drops.kinds[kind].form}`,
-    style: `--drop: var(--drop-${kind})`,
-    'aria-hidden': true,
-  });
-}
+/** A DROP AS ITSELF: the row PHOTOGRAPHED, in the frame it shares with the
+ *  balls — because the two tables make one claim together (`dropFx.halo` is
+ *  authored UNDER the balls': a pickup glows, the ball SHINES) and one box
+ *  is what lets two shelves say it. A drop met in play and a drop named on a
+ *  screen are the same thing twice.
+ *
+ *  The CSS it replaced had the SILHOUETTE right, which is the information —
+ *  colour alone fails small, fogged and colourblind. What the picture adds
+ *  is the finish, which is the ball's own (`energyMaterial`): the gems and
+ *  the lance cut so every facet takes its own band, the canister smooth so
+ *  its lid reads lit over a shaded tin. What neither can carry is the row's
+ *  MOTION signature — the orbit, the stillness, the heartbeat; that lives in
+ *  the street. */
+export const dropArt = (kind: DropKind, big = false): HTMLElement =>
+  portraitPlate(portrait('drops', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** a perk's FOOTPRINT, drawn: where you will watch it work. Every screen
  *  that names a perk leads with this glyph, so a perk met in a draft is
@@ -190,55 +217,52 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleAct
   });
 }
 
-/** a ball drawn as itself: the row's core lit from above and falling to
- *  its glow's hue, the glow around it — the two colours the rig draws it
- *  from (`render/ball.ts`), read off the row rather than copied */
-export function ballArt(def: BallDef): HTMLElement {
-  return el('span', {
-    class: 'ld-ball',
-    style: `--core:${cssHex(def.core)};--glow:${cssHex(def.glow)}`,
-    'aria-hidden': true,
-  });
-}
+/** A BALL AS ITSELF: the row PHOTOGRAPHED in the studio (`src/studio/`,
+ *  `npm run studio`), at rest on its own light, in the frame the balls and
+ *  the drops share.
+ *
+ *  It replaced a radial gradient, which drew the two colours faithfully and
+ *  said nothing about the two things the rows actually differ in: the FINISH
+ *  (the Frost is `cut`, flat-shaded and faceted where the rest are smooth,
+ *  and the seam band about the roll's equator runs 0 to 0.55) and the GLOW
+ *  (a halo 2.0 across on a Bowling and 3.4 on a Lantern, which is that row's
+ *  whole claim). Four of the five were one orb in different hues. `big` is a
+ *  page's hero; the default is a row's icon. */
+export const ballArt = (kind: BallKind, big = false): HTMLElement =>
+  portraitPlate(portrait('balls', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** every ball row as a tile */
 export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
   return (Object.keys(CONFIG.balls) as BallKind[]).map((id) => {
     const def = CONFIG.balls[id];
-    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(def), a);
+    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(id), a);
   });
 }
 
-/** THE SURVIVOR DRAWN AS THEMSELVES: the rig's silhouette from this
- *  camera — behind and above — in a few boxes of CSS, a variant per row
- *  (`.ld-survivor--<kind>`, `loadout.css`). The Sentry's helmet takes the
- *  shield's colour, as the rig's does, over a dark visor, over shoulders
- *  in the row's jacket; the Keeper is a backward cap in the same colour, a
- *  face, a ponytail, gloves either side and her number; the Relief a boxy
- *  head with its lit bar and crest over pauldrons and piston legs. Every colour is the row's
- *  own, read off it, never a stylesheet's. `--helmet` is the equipped
- *  shield's `body`. */
-export function survivorArt(def: SurvivorDef, helmet: number, big = false): HTMLElement {
-  const kind = (Object.keys(CONFIG.survivors) as SurvivorKind[]).find((k) => CONFIG.survivors[k] === def) ?? 'sentry';
-  const face = def.morph?.head?.color ?? def.palette[0];
-  const visor = def.visor ? def.visor.lit : def.eyes;
-  // hair, when the row has any: the first box hung on the head that is
-  // neither the shield's colour nor the kit's dark
-  const hair = def.gear.find((g) => g.bone === 'head' && typeof g.color === 'number' && g.color !== 0x1f2329 && g.color !== 0x23272e)?.color;
-  return el('span', {
-    class: `ld-survivor ld-survivor--${kind}${big ? ' ld-survivor--big' : ''}`,
-    style: `--jacket:${cssHex(def.palette[0])};--legs:${cssHex(def.palette[1])};--hands:${cssHex(def.palette[2])};--face:${cssHex(face)};--helmet:${cssHex(helmet)};--visor:${cssHex(visor)};--hair:${cssHex(typeof hair === 'number' ? hair : def.palette[0])}`,
-    'aria-hidden': true,
-  }, el('i', 'ld-survivor__a'), el('i', 'ld-survivor__b'), el('i', 'ld-survivor__c'), el('i', 'ld-survivor__d'));
-}
+/** A SURVIVOR AS THEMSELVES: the row PHOTOGRAPHED in the studio
+ *  (`src/studio/`, `npm run studio`), braced and seen FROM BEHIND — which is
+ *  the only side of a survivor a player has ever seen, and the side every
+ *  row's identity was authored onto: the Keeper's cap worn backward, her
+ *  ponytail and her number; the Relief's crest, its rams and its lit visor;
+ *  the Sentry's helmet and pack. It stands on its own jacket colour
+ *  (`standColour`), the same accent its page is drawn in.
+ *
+ *  It replaced four boxes of CSS with a variant per row — a fair silhouette
+ *  and a poor survivor, and one that had to be taught every new row by hand
+ *  in a stylesheet. The shield is NOT in the picture: it is a row of its own
+ *  (`CONFIG.paddles`) with art of its own, and the same Cordon three times
+ *  would be the one thing these three had in common. `big` is a page's hero;
+ *  the default is a row's icon. */
+export const survivorArt = (kind: SurvivorKind, big = false): HTMLElement =>
+  portraitPlate(portrait('survivors', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** every survivor row as a tile */
-export function survivorTiles(profile: Profile, equipped: SurvivorKind, helmet: number, a: SurvivorActions): HTMLElement[] {
+function survivorTiles(profile: Profile, equipped: SurvivorKind, a: SurvivorActions): HTMLElement[] {
   const open = unlockedSurvivors(profile);
   return (Object.keys(CONFIG.survivors) as SurvivorKind[]).map((id) => {
     const def = CONFIG.survivors[id];
-    return earnedTile(id, def, 'survivor', profile, open.includes(id), id === equipped, survivorArt(def, helmet), a);
+    return earnedTile(id, def, 'survivor', profile, open.includes(id), id === equipped, survivorArt(id), a);
   });
 }
 
@@ -264,23 +288,7 @@ export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { on
 export const chooseBall = (run: Run, profile: Profile, a: BallActions & { onClose(): void }): Screen =>
   chooseSheet('ball', 'Choose a ball', ballTiles(profile, run.ballKind, a), a.onClose);
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
-  chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, CONFIG.paddles[run.paddleKind].body, a), a.onClose);
-
-/** The route as a card: where tonight goes, how many forks are in it, and
- *  what it ends at. Not a capture — the map is two taps away and a picture of
- *  it would be a worse map. */
-function routeCard(run: Run): HTMLElement {
-  const forks = run.night.layers.filter((l) => l.length > 1).length;
-  const places = [...new Set(run.night.nodes.map((n) => CONFIG.scenes[n.scene].name))];
-  return el('div', 'ld-route',
-    el('div', 'ld-route__head',
-      el('div', { class: 'ld-route__where t-headline', text: places.join(' · ') }),
-      chip(`${run.length} boards`, 'tint'),
-    ),
-    // one wording of one fact, shared with Tonight's hero card
-    el('p', { class: 'ld-route__line t-subhead', text: `${routeLine(run.length, forks)} Everyone plays the same night.` }),
-  );
-}
+  chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, a), a.onClose);
 
 export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: LoadoutMode = 'night'): Screen {
   const ball: BallDef = CONFIG.balls[run.ballKind];
@@ -304,9 +312,17 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: a.onChooseSurvivor ? 'navigation' : 'value',
           title: 'Survivor',
-          subtitle: who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
+          // A SLOT THAT CANNOT BE OPENED SAYS WHY, where the finger lands.
+          // The ball and the shield are the next board's on the road; the
+          // survivor is the NIGHT's, so this slot alone goes flat there —
+          // and a row that simply loses its chevron between two that keep
+          // theirs reads as broken, not as a rule (2026-09-18). It is the
+          // same sentence the survivor's own page puts under its button.
+          subtitle: !a.onChooseSurvivor && road
+            ? 'A night is walked as one survivor. A change is the next night’s.'
+            : who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
           detail: who.name,
-          icon: survivorArt(who, paddle.body),
+          icon: survivorArt(run.survivorKind),
           onTap: a.onChooseSurvivor,
         }),
         // the two slots with a choice behind them: Navigation rows, because
@@ -341,8 +357,6 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         }),
       ),
       footnote(road ? 'What you pick here is carried into the next board. Perks vanish at dawn. Scrap does not.' : 'Perks vanish at dawn. Scrap does not.'),
-      road ? null : sectionHeader({ title: 'Tonight' }),
-      road ? null : routeCard(run),
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

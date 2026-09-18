@@ -1858,8 +1858,8 @@ on to the stretch between boards (draft, find, map) for a settled one. The title
 to Tonight.
 
 **The loadout on the road.** The map carries a *Loadout* row and the
-loadout screen has a `road` mode (backs to The Night, no route card, the
-perk slot names what is held, *Done*); the collection's shelves already
+loadout screen has a `road` mode (backs to The Night, the perk slot names
+what is held, *Done*); the collection's shelves already
 write onto `run.paddleKind`/`ballKind`, which with a waiting night is the
 night itself. The sim copies a row at `startBoard` and never reads it again,
 so a swap is the next board's by construction, and every row being a
@@ -2047,8 +2047,19 @@ owned it, the two imported each other in a circle. Nothing holds state; a tab
 is rebuilt from the profile each time it is drawn, which is why claiming a
 contract is `onProfile(claim(...))` and a redraw.
 
-Two things the shell had to learn, both found by a screen rather than a test:
+Three things the shell had to learn, all found by a screen rather than a test:
 
+- **A LAYER CONTAINS ITS OWN PAINT ORDER** (`.sh-layer`'s `isolation:
+  isolate`, 2026-09-18). A rank stated inside a screen has to stop at that
+  screen. `.k-tabs` states `z-index: 1` so content scrolls under the bar, but
+  a layer is `position: absolute; z-index: auto` and a panel `position:
+  relative; z-index: auto` — neither makes a stacking context, so that 1
+  resolved all the way up in `.sh-root` and the bar painted above every
+  SIBLING layer, the ones pushed on top of it included. The loadout pushed
+  over Tonight had Tonight's tab bar drawn across *Into the night* wherever
+  the button reached the foot (375 × 667). The covered layer is inert, so the
+  tap still landed: a paint bug, not a z-order one, and the inverse of
+  *visible chrome is tappable chrome* — a bar you can see and cannot press.
 - **A COVERED LAYER GOES INERT.** The stack keeps what is underneath in the
   DOM on purpose — that is what lets the map sit behind its own sheet — but a
   button under another screen is still focusable, still in the accessibility
@@ -2095,10 +2106,32 @@ purpose-built portrait rig would have been fewer moving parts and would have
 drifted from the game's look by the second change to either of them. What the
 studio owns is only what a studio owns: the frame, the camera and the light.
 
-**One frame for the whole table, never fitted per row.** Scale is information —
-the brute's page says it is a head taller than a walker and its portrait has to
-agree — so every sitter is shot in the same world box (`studio.frame`), which
-is why the walker stands at 66 % of its frame and the brute at 89 %.
+**One frame per FAMILY, never fitted per row.** Scale is information — the
+brute's page says it is a head taller than a walker and its portrait has to
+agree — so every sitter in a family is shot in the same world box
+(`studio.frame`), which is why the walker stands at 63 % of its frame and the
+brute at 85 %. There are two boxes, not one for everything: a ball is 0.34
+across and a brute 2.2 tall, and the rule is about comparing a row with its own
+TABLE. Nobody needs to see that a ball is a tenth of a brute; everybody needs
+to see that the Blade is narrower than the Cordon. `body` holds the horde and
+the survivors; `energy` holds the balls and the drops, which share on purpose —
+they share a material, and `dropFx.halo` is authored under the balls' (a pickup
+glows, the ball SHINES), so one box is what lets the two shelves say it. What
+does NOT vary is the lens: one yaw, one pitch, one distance, one light, so a
+picture never says "this was taken somewhere else".
+
+One box per family means it moves for the whole family. When the survivors
+joined, `body`'s `h` and `floor` each grew by 0.09 — the same amount on
+purpose, so the top stays exactly where it was above the floor and all the new
+room is under the feet, where a brace puts them — and everything in it was
+re-shot.
+
+**It is the stage's OWN camera, re-aimed** — not a second one beside it.
+Everything that reads the camera reads it live: the ball's halo turns to face
+it, the ball's lift and the drops' ride the ray to it. A studio camera the rigs
+had never heard of would have drawn every halo edge-on and every lift down the
+wrong ray, and the render would still have come out — just wrong, in a way only
+a picture shows.
 
 **The background is nothing.** The stage takes a transparent clear and a
 preserved drawing buffer (`StageOpts.studio`, the game's only use of either),
@@ -2121,19 +2154,26 @@ has the rest.
 
 **What is in the shot is stated by MESH NAME.** Everything in the scene is
 hidden and the sitter's own meshes are shown, which is why `render/puppet.ts`
-names its eyes mesh as well as its boxes. A name the scene does not have
-throws: the silent version of that failure is a portrait with something else's
-shadow in it.
+names its eyes mesh as well as its boxes and `render/paddle.ts` and
+`render/view.ts` name theirs. A name the scene does not have throws: the silent
+version of that failure is a portrait with something else's shadow in it. And
+`only` walks UP to the scene, because visibility is inherited — the horde's two
+meshes hang straight off the scene and the bearer's off the rig's own group, so
+showing a mesh whose group had just been hidden showed nothing, and the first
+survivor portrait came back at 0.0 % ink.
 
-**The sitters are a table** (`studio/subjects.ts`), and the horde's rows are
-derived off `CONFIG.zombies` rather than written down — a new body is a new
-portrait for the price of the command. A row owes three things: where its file
-goes, which meshes are in the shot, and how to stand the thing up. Nothing in
-it touches the lens, which is what makes a portrait taken next year match the
-ones taken today.
+**The sitters are a table** (`studio/subjects.ts`), and every family's rows are
+derived off its own config table rather than written down — the horde, the
+survivors, the balls and the drops each off theirs — so a new row is a new
+portrait for the price of the command. A row owes four things: where its file
+goes, which world box it is shot in, which meshes are in the shot, and how to
+stand the thing up. Nothing in it touches the lens, which is what makes a
+portrait taken next year match the ones taken today.
 
-Three things were found by taking the pictures rather than by reasoning about
-them, and all three are now numbers or calls in the code:
+### What each family taught
+
+**The horde, three things found by taking the pictures rather than by reasoning
+about them:**
 
 - **A body is walked, not posed.** The gait rides DISTANCE (see The puppets),
   so the only way to a stride from out here is to cover the ground for it:
@@ -2145,15 +2185,83 @@ them, and all three are now numbers or calls in the code:
   last half-unit above the ROAD, and there is no road: at the set's value it
   came out as blue paint up a body's shins, which on an icon reads as wet
   trousers rather than as contact.
-- **The camera does not aim at the sitter's own axis** (`studio.camera.aim`).
-  The undead carriage holds the arms out FRONT, and under a three-quarter
-  camera "out front" is off to one side of the frame: the silhouette sat at
-  41 % of the width until the aim was nudged across.
+- **The camera does not aim at the sitter's own axis** (`frame.aim`). The
+  undead carriage holds the arms out FRONT, and under a three-quarter camera
+  "out front" is off to one side of the frame: the silhouette sat at 41 % of
+  the width until the aim was nudged across.
+
+**Which slot a body stands in is not 0.** Every block takes its own tone,
+warmth and height off its slot id so that a crowd is not clones; slot 0 draws
+14 % dark and 7 % short. Slot 6 is the one whose tone and jitter both land
+within half a percent of 1 over the whole pool — the row as authored, rather
+than one body's variation on it.
+
+**And the first thing the studio found was a bug in the game.** It parks a body
+and aims its head at a mark, which is a thing nothing else in the repo does —
+and the head turned the wrong way. That is the horde's own head-watch, inverted
+since it was written (see The puppets); a portrait would have shipped with
+every face turned off the lens and the tool would have been blamed.
+
+**The survivors came second, and the camera did not move for them.** The lens
+stands at the near end, the side the game's own camera is on. A body walks
+TOWARD that end, so it is met face-on; the bearer stands braced AGAINST it, so
+the same lens takes his back — which is the only side of a survivor a player
+has ever seen, and the side every row's identity was authored onto (the
+Keeper's backward cap, her ponytail and her number; the Relief's crest, rams
+and lit visor). Three things were theirs alone:
+
+- **The shield is not in the picture.** It is 2.2 wide against a frame 1.84
+  across, so it cannot fit the box the horde is shot in without shrinking every
+  body in the collection — and it is the same Cordon on all three rows, which
+  is noise in a picture whose job is telling three survivors apart. A survivor
+  row is the PERSON; the shield is `CONFIG.paddles`, a row with art of its own.
+  `PaddleRig.bare` is the switch, and nothing in the game turns it on: the
+  shield's cel boxes are the last block so the draw count says it, and its lit
+  parts (the rim, its bridge, the caps) are zeroed the way an unheld pip is,
+  while the canisters on the bearer's back and a machine's visor stay.
+- **A sitter is posed, not walked** — the opposite of a body. The bearer's
+  side-step rides distance too, but a brace with its feet under it is what the
+  row is known by, so it is stood on the mark with no drag behind it and given
+  `studio.settle` frames to arrive: the lean is sprung and both arms are SOLVED
+  onto handles that are no longer drawn.
+- **A rig's clock had to be reset** — `PaddleRig.reset`, and `View.reset` when
+  the drops arrived. The breath, the idle sway, the re-grip and a drop's bob
+  all ride those clocks, which neither `reset` cleared, so a portrait's phase
+  depended on how many sitters had been shot before it and `--only relief` was
+  a different picture from the same row in a full run. Nothing in a rally could
+  tell; the studio could.
+
+**The balls and the drops came third, and they are what the CSS was actually
+lying about.** A shield's CSS draws every part the rig draws in the row's own
+colours — the studio's own header calls that a fair shield — but a ball drew
+one radial gradient, and the ball rows differ in exactly what a gradient
+cannot carry: the FINISH (the Frost is `cut`, flat-shaded and faceted where the
+rest are smooth; the seam band about the roll's equator runs 0 to 0.55) and the
+GLOW (a halo 2.0 across on a Bowling, 3.4 on a Lantern, which is that row's
+whole claim). Four of the five were one orb in four hues. The drops' CSS had
+their SILHOUETTE right, which is the information — colour alone fails small,
+fogged and colourblind — so what their pictures add is only the finish; they
+went with the balls because the two tables make one claim together and
+photographed balls beside drawn drops would have broken it. Two notes, both
+measured:
+
+- **A ball is photographed at a CRAWL, not at a stop** (`studio.crawl`). Its
+  stretch and its roll both ride speed, and a portrait wants the object rather
+  than a moment of travel — but at a dead stop the stretch has no direction to
+  be aimed along and the matrix is built from a zero vector. 0.01 u/s leaves
+  the stretch at 1.000 and the roll at nothing.
+- **The frame is sized by its outliers, and both are in the drops.** The pierce
+  lance stands 72 % of the energy box's height and the Lantern's halo reaches
+  very nearly its width: the first attempt cropped the lance, the second cropped it at the
+  other end, and a third left the Lantern's glow cut at 13 % alpha along the
+  bottom edge — invisible to the harness, which measures the box at alpha 128,
+  and visible in the file. The box is the union of the two, with margin.
 
 **The frame is measured.** Every shot reports the ink it carries and the
 bounding box of it, read straight off the drawing buffer, and `npm run studio`
 fails a sitter that draws nothing or that the frame crops — which is how the
-brute's shoulder was caught on the first run. The numbers are also the tuning
+brute's shoulder was caught on the first run, and the pierce lance on the
+balls' first frame. The numbers are also the tuning
 loop: `--q "yaw=34&frames=150" --dry` sweeps the framing without an edit, the
 way `?pitch=` and `?far=` re-aim the game's camera, and what it settles on goes
 into `CONFIG.studio`.
@@ -2170,7 +2278,25 @@ the head turned the wrong way. That is the horde's own head-watch, inverted
 since it was written (see The puppets); a portrait would have shipped with
 every face turned off the lens and the tool would have been blamed.
 
+**Two things the harness itself had to learn** when the table went from six
+sitters to fourteen, both of them about a run that simply takes longer.
+
+A freshly spawned Vite finishes optimising its dependencies a second or two in
+and RELOADS the page, destroying the execution context mid-shoot: with six
+sitters that always landed before the first shot, with fourteen it landed in
+the middle, at a different sitter each run. The harness waits for the page to
+go quiet and treats a lost context as a reload rather than a failure — every
+shot is self-contained, so taking it again gives the same picture.
+
+And the CONTACT SHEET could not be captured over a live WebGL context. The
+screenshot hung, intermittently and for as long as it was given, three minutes
+included. `StudioRig.close()` drops the context and the canvas once every shot
+is taken, and the capture is an ordinary one rather than `fullPage` — the
+viewport is grown to the page instead of Chromium stitching it beyond the
+viewport. Which is also why the sheet is a GRID: columns keep it about one
+screen tall however many sitters there are, so an ordinary screenshot fits.
+
 The pictures are the only binaries in the repo and `ASSETS.md` carries their
 row. They are regenerated, never copied: the command that made them is in the
 repo, the app finds them through one glob, and `test/studio.test.ts` fails a
-row with no picture and a picture with no row.
+row with no picture and a picture with no row, once per table.

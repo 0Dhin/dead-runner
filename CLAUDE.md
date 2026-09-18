@@ -697,6 +697,15 @@ is how `smoke.mjs` proves a night comes back across a reload.
   blur cannot run takes `--bg-material-opaque` (also under
   `prefers-reduced-transparency`), because frosted glass with nothing
   blurred behind it is just 12 % of the text showing through.
+  **…AND A LAYER CONTAINS ITS OWN PAINT ORDER** (`.sh-layer`'s `isolation:
+  isolate`, 2026-09-18): a rank stated inside a screen has to STOP at that
+  screen, and the bar's did not — neither a layer nor a panel made a stacking
+  context, so the bar's 1 resolved up in `.sh-root` and painted over every
+  SIBLING layer, the ones PUSHED ON TOP of it included. Tonight's bar was
+  drawn across the loadout's *Into the night* on any screen short enough for
+  the button to reach the foot. The covered layer is inert, so the tap still
+  landed: a paint bug, and the inverse of visible chrome is tappable chrome —
+  a bar you can see and cannot press.
 - **The board's chrome hides under a screen.** Paddle, ball, rings, drops and
   the breach line are the game's UI in world space (`View.chrome`,
   `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
@@ -840,33 +849,55 @@ is how `smoke.mjs` proves a night comes back across a reload.
 - **…BUT A ROW'S ART IS A CAPTURE, AND THE STUDIO IS THE CAMERA**
   (`src/studio/`, `CONFIG.studio`, 2026-09-18). The rule above is about a
   PLACE: the street is live, already being drawn, and a still of it is
-  strictly less. A ROW is the other case — a body is not on screen while you
-  read about it, and drawing one live into a 30 px icon would put a renderer
-  in the shell. So a row is PHOTOGRAPHED in the game's own renderer
-  (`createStage` + `createView` + a headless `Sim`, so every rig poses itself
-  off the sim as it does in the street) and the picture ships: `src/ui/art/`,
-  WebP with alpha (lossy, and safe because WEBP KEEPS ALPHA LOSSLESS — the
-  silhouette edge is bit-exact at every quality; 188 kB of PNG became 26 kB),
-  read
-  by key through one glob (`ui/art.ts`), on a plate the UI draws from tokens.
-  ONE FRAME FOR THE WHOLE TABLE, never fitted per row, because SCALE IS
-  INFORMATION — the brute stands at 89 % of its frame and the walker at 66 %,
-  which is the claim its page makes in words. The background is NOTHING (a
-  transparent clear and a preserved buffer, `StageOpts.studio`, the game's
-  only use of either); what is in the shot is stated BY MESH NAME and a name
-  the scene lacks throws; the sitters are a TABLE derived off `CONFIG.zombies`
-  (`studio/subjects.ts`), so a new body is a new portrait for the price of the
+  strictly less. A ROW is the other case — it is not on screen while you read
+  about it, and drawing one live into a 30 px icon would put a renderer in the
+  shell. So a row is PHOTOGRAPHED in the game's own renderer (`createStage` +
+  `createView` + a headless `Sim`, so every rig poses itself off the sim as it
+  does in the street) and the picture ships: `src/ui/art/`, WebP with alpha
+  (lossy, and safe because WEBP KEEPS ALPHA LOSSLESS — the silhouette edge is
+  bit-exact at every quality), read by key through one glob (`ui/art.ts`), on
+  a plate the UI draws from tokens.
+  ONE FRAME PER FAMILY, never fitted per row, because SCALE IS INFORMATION —
+  the brute stands at 85 % of its frame and the walker at 63 %, which is the
+  claim its page makes in words. Two boxes (`studio.frame`): `body` for the
+  horde and the survivors, `energy` for the balls and the drops. Not one for
+  everything, because the rule is a row against its own TABLE — nobody needs
+  to see that a ball is a tenth of a brute — and a frame MOVES for the whole
+  family, so everything in it is re-shot when it does. What never varies is
+  the LENS (one yaw, pitch, distance and light), and it is the STAGE's own
+  camera RE-AIMED, never a second one beside it: the halo turns to face it and
+  the lift rides the ray to it. The background is NOTHING (a transparent clear
+  and a preserved buffer, `StageOpts.studio`, the game's only use of either).
+  What is in the shot is stated BY MESH NAME — a name the scene lacks throws,
+  and `only` walks UP to the scene because visibility is inherited. The
+  sitters are a TABLE derived off each family's own config
+  (`studio/subjects.ts`), so a new row is a new portrait for the price of the
   command. THE FRAME IS MEASURED — every shot reports its ink and its bounding
-  box off the drawing buffer and the harness fails an empty or cropped one
-  (it caught the brute's shoulder on the first run). Three things only the
-  pictures could say: a body is WALKED onto its mark rather than posed (the
-  gait rides distance, and its legs arrived together at the first guess); the
-  GROUNDING is off in here (it darkens the last half-unit above a road there
-  is none of, and read as wet trousers); and the camera does not aim at the
-  sitter's own axis (`camera.aim` — the arms are held out FRONT, which under
-  a three-quarter camera is off to one side). The slot a body stands in is 6,
-  not 0: a block's tone and height are its slot's, and slot 0 draws 14 % dark
-  and 7 % short.
+  box off the drawing buffer and the harness fails an empty or cropped one.
+  Four things only the pictures could say: a body is WALKED onto its mark
+  rather than posed (the gait rides distance) and a survivor is POSED rather
+  than walked (a brace is what the row is known by); the GROUNDING is off in
+  here (it darkens the last half-unit above a road there is none of); the
+  camera does not aim at a body's own axis (`frame.aim` — the arms are held
+  out FRONT); and a rig's own CLOCK has to be reset (`PaddleRig.reset`,
+  `View.reset` — the breath, the sway and a drop's bob ride it, so a
+  portrait's phase depended on how many sitters came before it). The slot a
+  body stands in is 6, not 0: slot 0 draws 14 % dark and 7 % short.
+  A SURVIVOR IS SHOT FROM BEHIND AND THE CAMERA DID NOT MOVE FOR IT — the
+  lens is at the near end, so a body walking toward it is met face-on and a
+  bearer braced against it shows his back, which is the only side of a
+  survivor a player has ever seen. THE SHIELD IS NOT IN THAT PICTURE
+  (`PaddleRig.bare`, which nothing in the game turns on): 2.2 wide against a
+  1.84 frame, and the same Cordon on all three rows.
+  **WHAT IS PHOTOGRAPHED IS WHAT THE CSS WOULD LIE ABOUT** (docs/ui.md has
+  the table). The horde, the survivors, the balls and the drops are; SHIELDS
+  are NOT — `.ld-shield` draws every part the rig draws in the row's own
+  colours, and what it lied about was WIDTH alone, which is a box scaled off
+  the row (`w` runs 2.2 down to the Blade's 1.6) and not a render pass. PERKS
+  are not either: `perkGlyph` is a FOOTPRINT, three glyphs for fifteen rows,
+  and a perk writes six floats — there is no object. A ball is shot at a
+  CRAWL (`studio.crawl`): its stretch and roll ride speed, and at a dead stop
+  the stretch has no direction to be aimed along.
 - **The shell is a kit, and a colour lives once.** `src/ui/tokens.css` is
   every colour, size and weight, 1:1 with the Figma "UI v3" collection;
   `src/ui/kit/` is the thirteen components every screen is assembled from

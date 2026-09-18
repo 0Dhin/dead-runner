@@ -66,7 +66,8 @@ after that *How to play* brings the same three back on a sheet.
 - **Loadout between boards:** the map carries a *Loadout* row, and the
   collection's pages equip while a night waits. A shield or ball swapped
   there is the next board's — every row is a sidegrade, so it changes the
-  skill being tested, never your strength.
+  skill being tested, never your strength. A night is walked as ONE
+  survivor, so swapping one mid-night is the next night's.
 - **The collection** is shelves: your survivor, then every shield, ball and
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys

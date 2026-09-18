@@ -14,6 +14,20 @@
   flex-direction: column;
   justify-content: flex-end;
   pointer-events: auto;
+  /* A LAYER CONTAINS ITS OWN PAINT ORDER. `.k-tabs` states `z-index: 1` so
+     content scrolls under the bar (kit.css) — but a layer is `position:
+     absolute; z-index: auto` and a panel `position: relative; z-index:
+     auto`, so neither made a stacking context and that 1 resolved all the
+     way up in `.sh-root`. The bar therefore painted above every SIBLING
+     layer, including the ones pushed on top of it: the loadout pushed over
+     Tonight had Tonight's tab bar drawn across "Into the night" on any
+     screen short enough for the button to reach the foot (measured at
+     375 × 667, 2026-09-18). The layer beneath is inert, so hit-testing
+     still reached the button — a paint bug, not a z-order one, the same
+     signature as the one the bar's z-index was added to fix. Isolating
+     keeps the rank where it means something (inside the panel) and stops
+     it escaping the screen that declared it. */
+  isolation: isolate;
 }
 /* a page over another screen sits on the base rather than on what it
  * covers: see `announce()` in shell.ts for why. A sheet never does. */

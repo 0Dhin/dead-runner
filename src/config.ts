@@ -1099,7 +1099,12 @@ export const CONFIG = {
     keeper: {
       name: 'The Keeper',
       line: 'Sunday-league goalkeeper, still in her gloves. What gets past the shield’s edge, she dives for — and pays for.',
-      ability: { name: 'The dive', line: 'A ball about to miss the shield’s edge, with your thumb already moving hard toward it, is saved. She is down for half a second after: the shield frozen, the line open.' },
+      // ONE LINE, and the numbers carry the rest. An ability's line is the
+      // subtitle of a SLOT ROW on the loadout and in the collection, where
+      // three sentences wrapped to five lines and pushed the screen's own
+      // button off the foot (2026-09-18); the page it opens says how far
+      // past the edge and how long down, in its own rows
+      ability: { name: 'The dive', line: 'A ball slipping past the shield’s edge is caught — and she is down for half a second after.' },
       // a keeper's purple over black shorts, the socks in the shirt's colour
       // (the shins' own paint), the gloves a pale grey-cream held under
       // the ball's brightness — the ball test reads the whole rig
@@ -1158,7 +1163,9 @@ export const CONFIG = {
     relief: {
       name: 'The Relief',
       line: 'The unit that takes the watch you have already stood. It holds a street you have held, and hands over one you have not.',
-      ability: { name: 'Takes the watch', line: 'On a board whose place and hour you have cleared by hand, it plays itself and banks nothing — no score, no finds, no draft. Anywhere else, the shield is yours. Your thumb outranks it at any moment.' },
+      // …and the same for the unit: the watches it may stand are a list on
+      // its page, not a clause in a row
+      ability: { name: 'Takes the watch', line: 'It plays any place and hour you have cleared by hand, and banks nothing. Your thumb outranks it.' },
       // gunmetal plate, a darker frame, pale hydraulics. A person's height
       // and near a person's width: the unit stands in for one
       palette: [0x4a5160, 0x2c3138, 0x8a9099],
@@ -3097,13 +3104,38 @@ export const CONFIG = {
      *  does it in 25 — and that encoder is a dependency this repo does not
      *  need, because the master of record here is the command, not the file. */
     quality: 0.9,
-    /** THE FRAME, in arena units: the world box every row is shot in, and how
-     *  far above the frame's bottom edge the floor sits. ONE box for the whole
-     *  table, never fitted per row, because SCALE IS INFORMATION — a brute is
-     *  a head taller than a walker and its portrait has to say so. `h` clears
-     *  the tallest row with its head-bob; `floor` keeps the feet off the
-     *  bottom edge, where the plate draws its stand. */
-    frame: { h: 2.45, floor: 0.18 },
+    /** THE FRAMES, in arena units: the world box a row is shot in, how far
+     *  above the frame's bottom edge the floor sits, and what the camera
+     *  looks at across it. ONE BOX PER FAMILY, never fitted per row, because
+     *  SCALE IS INFORMATION — a brute is a head taller than a walker and its
+     *  portrait has to say so; a Lantern throws a wider glow than a Bowling
+     *  and so does its picture. Per family and not one for everything
+     *  (2026-09-18, when the balls came in): the rule is a row against its
+     *  own TABLE, and nobody needs to see that a ball is a tenth of a brute.
+     *  The LENS stays shared, which is what makes the pictures a set.
+     *
+     *  BODY is the horde and the survivors. Both numbers grew by 0.09 when
+     *  the survivors joined, by the same amount on purpose: the top stays
+     *  exactly where it was above the floor, so the brute's head keeps the
+     *  clearance it was tuned for, and all the new room is under the feet —
+     *  where a BRACE puts them (the bearer's stance splays and sinks a little
+     *  below the road, measured at camera pitch 0, so it is the pose and not
+     *  the projection, and the Keeper's landed flush on the bottom edge).
+     *
+     *  ENERGY is the balls and the drops, sharing a box on purpose: they
+     *  share a material and `dropFx.halo` is authored UNDER the balls' ("a
+     *  pickup glows, the ball SHINES"), so one box is what lets the two
+     *  shelves say it. Its height clears the pierce lance and its width the
+     *  widest halo in either table (the Lantern's, 2 × 0.17 × 3.4); the
+     *  `floor` puts the pivot between a ball at its own radius and a drop
+     *  bobbing at 0.42, because both float and neither has feet, and `aim` is
+     *  0 because there are no arms held out to one side.
+     *
+     *  A box moves for its whole family, so everything in it is re-shot. */
+    frame: {
+      body: { h: 2.54, floor: 0.27, aim: -0.16 },
+      energy: { h: 1.73, floor: 0.40, aim: 0 },
+    } as Record<string, { h: number; floor: number; aim: number }>,
     /** THE STUDIO CAMERA: a three-quarter front view — off the subject's own
      *  facing by `yaw`, above the horizon by `pitch`, `dist` back (degrees,
      *  arena units). The fov is SOLVED from the frame and the distance, the
@@ -3112,13 +3144,14 @@ export const CONFIG = {
      *  game's own camera looks 48° down the lane and would photograph the
      *  back of a body's head.
      *
-     *  `aim` is what the camera looks AT, across the frame from the sitter's
-     *  own axis in arena units — and it is not 0 because the undead carriage
-     *  holds the arms out FRONT, and under a three-quarter camera "out front"
-     *  is off to one side of the frame. Measured, not reasoned: the silhouette
-     *  sat at 41 % of the width before this (`npm run studio` reports the box
-     *  of every shot, which is the number to read if this ever needs moving). */
-    camera: { yaw: 34, pitch: 13, dist: 7.5, aim: -0.16 },
+     *  (The frame's `aim` is what the camera looks AT, across the frame from
+     *  the sitter's own axis in arena units — and the bodies' is not 0
+     *  because the undead carriage holds the arms out FRONT, and under a
+     *  three-quarter camera "out front" is off to one side of the frame.
+     *  Measured, not reasoned: the silhouette sat at 41 % of the width before
+     *  it was nudged, and `npm run studio` reports the box of every shot,
+     *  which is the number to read if it ever needs moving again.) */
+    camera: { yaw: 34, pitch: 13, dist: 7.5 },
     /** WHICH BODY SLOT the subject stands in, and it is not 0. Every block
      *  takes its own `tone`, `warm` and `jitter` off its slot id so that a
      *  crowd is not clones (`render/puppet.ts`) — slot 0 draws 14 % dark and
@@ -3134,6 +3167,20 @@ export const CONFIG = {
      *  body's stride. It arrives ON the mark — the walk starts that far
      *  up-lane of it. */
     walk: { frames: 150, dt: 1 / 60 },
+    /** …and THE SETTLE, for a sitter that is posed rather than walked (the
+     *  survivors). The bearer's lean is sprung and both arms are SOLVED onto
+     *  the shield's handles every frame (`solveArm`), so a rig dropped on its
+     *  mark takes a moment to arrive at its brace; the breath and the idle
+     *  sway ride the same clock, which `PaddleRig.reset` zeroes so the pose is
+     *  the same picture twice. Frames of `walk.dt`, like the walk-in. */
+    settle: 40,
+    /** THE CRAWL a ball is photographed at, in units/s, and the "almost" is
+     *  load-bearing. Its stretch and its roll both ride speed
+     *  (`render/ball.ts`), so a portrait wants it still — but at a dead stop
+     *  the stretch has no direction to be aimed along and the matrix is built
+     *  from a zero vector. This leaves `long` at 1.000 and the roll at
+     *  nothing, and gives the frame a direction to use. */
+    crawl: 0.01,
     /** how far to the camera's side the thing a head is watching stands, in
      *  arena units off the subject: the head turns toward the lens instead of
      *  staring past it (`lookPose`, clamped at 0.85 rad). Lit eyes are the

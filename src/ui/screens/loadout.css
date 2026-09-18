@@ -15,19 +15,6 @@
  * `.k-footnote` carry their own), so a group is 361 inside 393 */
 .ld > .k-group { margin: 0 var(--inset); }
 
-/* the route as a card: the same `bg/card` a group is, because it IS a group
- * with one thing in it */
-.ld-route {
-  margin: 0 var(--inset) 6px;
-  padding: 14px var(--inset);
-  border-radius: var(--radius-card);
-  background: var(--bg-card);
-}
-
-.ld-route__head { display: flex; align-items: center; gap: 8px; }
-.ld-route__where { flex: 1; min-width: 0; color: var(--label-primary); }
-.ld-route__line { margin: 6px 0 0; color: var(--label-secondary); }
-
 /* a slot's leading dot, in the colour of what lives in that slot: the ball is
  * the game's own cream, the shield its row's colour, a perk its violet */
 .ld-dot {
@@ -74,8 +61,14 @@
  * inline by `paddleArt` — none is named here */
 .ld-shield {
   display: block;
-  width: 96px;
-  height: 40px;
+  /* 96 × 40 is the CORDON's size, and every other row is drawn against it:
+     `--w` and `--h` are its own `w`/`h` over the baseline's, set inline by
+     `paddleArt`. Drawn at one size, the shelf said every shield was the same
+     width, on a table where a narrower bar IS the trade (the Blade is 73 %
+     of the Cordon). A box, not a `scale`, so the rim's 4 px edge and the
+     frames' 5 px stay the weight they were drawn at whatever the row. */
+  width: calc(96px * var(--w, 1));
+  height: calc(40px * var(--h, 1));
   border-radius: 3px 3px 2px 2px;
   border-top: 4px solid var(--edge);
   background:
@@ -84,165 +77,7 @@
     linear-gradient(to bottom, color-mix(in srgb, var(--body) 86%, white), var(--body) 45%, color-mix(in srgb, var(--body) 78%, black));
   box-shadow: 0 -2px 12px color-mix(in srgb, var(--edge) 60%, transparent), 0 8px 16px rgba(0, 0, 0, 0.45);
 }
-/* the ball as the rig draws it: the row's core lit from the upper left, its
- * shade side falling to the glow's hue, the glow around it. `--core` and
- * `--glow` are the row's, set inline by `ballArt`; nothing here names one */
-.ld-ball {
-  display: block;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.85) 0 6%, transparent 14%),
-    radial-gradient(circle at 38% 34%, var(--core) 0 38%, color-mix(in srgb, var(--core) 55%, var(--glow)) 72%, color-mix(in srgb, var(--glow) 70%, black) 100%);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--glow) 55%, transparent), 0 6px 12px rgba(0, 0, 0, 0.45);
-}
-.k-tile--locked .ld-ball { opacity: 0.35; box-shadow: none; }
 .k-tile--locked .ld-shield { opacity: 0.35; box-shadow: none; }
-
-/* a drop as itself: the silhouette it cuts in the street (`ld-drop--` is the
- * row's `form`), in `--drop`, the same token the diorama paints it. The glow
- * is the family; the shape is the kind. Nothing here names a colour. */
-.ld-drop {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  --drop: var(--drop-multi);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--drop) 55%, transparent));
-}
-/* the split as an object: three orbs */
-.ld-drop--cluster {
-  background:
-    radial-gradient(circle at 50% 24%, var(--drop) 0 4.4px, transparent 5px),
-    radial-gradient(circle at 25% 72%, var(--drop) 0 4.4px, transparent 5px),
-    radial-gradient(circle at 75% 72%, var(--drop) 0 4.4px, transparent 5px);
-}
-/* the through-shot: a needle */
-.ld-drop--lance::before {
-  content: '';
-  position: absolute;
-  inset: 0 34%;
-  background: var(--drop);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-/* the canister the bearer carries: a slim tin with a brighter cap */
-.ld-drop--canister::before {
-  content: '';
-  position: absolute;
-  inset: 8% 32%;
-  border-radius: 3px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--drop) 55%, white) 0 18%, var(--drop) 18%);
-}
-
-/* THE SURVIVOR AS THEMSELVES (2026-09-17): the rig's silhouette from this
- * camera in three boxes — helmet, visor, shoulders. `--helmet` is the
- * equipped shield's colour, which is the one accent the bearer takes from
- * the row (`GEAR`); `--jacket` is the survivor row's; `--visor` the rig's.
- * Nothing here names a colour. */
-.ld-survivor {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 40px;
-  height: 46px;
-}
-.ld-survivor i { position: absolute; display: none; }
-.ld-survivor--keeper i, .ld-survivor--relief i { display: block; }
-/* THE SENTRY: the helmet dome in the shield's colour over its visor, over
- * the jacket's shoulders */
-.ld-survivor::before {
-  content: '';
-  position: absolute;
-  left: 9px;
-  top: 0;
-  width: 22px;
-  height: 21px;
-  border-radius: 11px 11px 5px 5px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 50%, color-mix(in srgb, var(--helmet) 80%, black));
-  box-shadow: inset 0 -6px 0 var(--visor), 0 3px 8px rgba(0, 0, 0, 0.45);
-}
-.ld-survivor::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 23px;
-  border-radius: 12px 12px 4px 4px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
-}
-/* THE KEEPER: a face under a backward cap in the shield's colour, its peak
- * along the bottom toward the camera; the jersey's shoulders; a glove
- * either side; her number on her back */
-.ld-survivor--keeper::before {
-  height: 20px;
-  border-radius: 10px 10px 6px 6px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 55%, color-mix(in srgb, var(--face) 85%, black) 56%, var(--face));
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
-}
-.ld-survivor--keeper .ld-survivor__a {
-  left: 8px; top: 15px; width: 24px; height: 4px; border-radius: 2px;
-  background: color-mix(in srgb, var(--helmet) 70%, black);
-}
-.ld-survivor--keeper .ld-survivor__b,
-.ld-survivor--keeper .ld-survivor__c {
-  bottom: 2px; width: 9px; height: 11px; border-radius: 3px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--hands) 85%, white), var(--hands));
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
-}
-.ld-survivor--keeper .ld-survivor__b { left: -3px; }
-.ld-survivor--keeper .ld-survivor__c { right: -3px; }
-.ld-survivor--keeper::after {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
-  /* the 1 */
-  background-image:
-    linear-gradient(var(--hands), var(--hands)),
-    linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
-  background-size: 3px 11px, 100% 100%;
-  background-position: 19px 9px, 0 0;
-  background-repeat: no-repeat;
-}
-/* …and her ponytail, down the nape under the cap */
-.ld-survivor--keeper .ld-survivor__d {
-  left: 18px; top: 17px; width: 4px; height: 12px; border-radius: 2px;
-  background: var(--hair);
-}
-/* THE RELIEF: a boxy head with its lit bar under a crest in the shield's
- * colour, pauldrons wider than a person's, piston legs on flat feet, an
- * antenna off one shoulder */
-.ld-survivor--relief::before {
-  left: 12px; top: 2px; width: 16px; height: 17px;
-  border-radius: 3px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 22%, color-mix(in srgb, var(--jacket) 70%, black) 23%, color-mix(in srgb, var(--jacket) 85%, black));
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
-}
-.ld-survivor--relief .ld-survivor__a {
-  left: 11px; top: 9px; width: 18px; height: 4px; border-radius: 1px;
-  background: var(--visor);
-  box-shadow: 0 0 6px var(--visor), 0 0 2px var(--visor);
-}
-.ld-survivor--relief .ld-survivor__b {
-  left: 33px; top: -3px; width: 2px; height: 20px; border-radius: 1px;
-  background: color-mix(in srgb, var(--jacket) 60%, black);
-}
-.ld-survivor--relief .ld-survivor__c {
-  left: 9px; bottom: 0; width: 22px; height: 11px;
-  background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--legs) 85%, white), var(--legs) 60%, color-mix(in srgb, var(--hands) 80%, black) 61%, color-mix(in srgb, var(--hands) 70%, black)) 0 0 / 8px 100% no-repeat,
-    linear-gradient(to bottom, color-mix(in srgb, var(--legs) 85%, white), var(--legs) 60%, color-mix(in srgb, var(--hands) 80%, black) 61%, color-mix(in srgb, var(--hands) 70%, black)) 100% 0 / 8px 100% no-repeat;
-}
-.ld-survivor--relief .ld-survivor__d { display: none; }
-.ld-survivor--relief::after {
-  bottom: 9px; height: 17px; border-radius: 5px 5px 3px 3px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
-}
-.ld-survivor--big { scale: 1.9; margin: 20px; }
-/* in a row's icon slot the art is scaled to the slot, wherever the row is */
-.k-row__icon .ld-survivor { scale: 0.62; margin: -8px -6px; }
-.k-tile--locked .ld-survivor { opacity: 0.35; }
 
 /* A PORTRAIT (2026-09-18): the row photographed in the studio
  * (`src/studio/`, `npm run studio`) and dropped in as an image. The file is
@@ -254,8 +89,9 @@
  * in for the rig, which is fair for a shield (a panel and a rim) and a lie
  * for a posed body with lit eyes.
  *
- * THE STAND is the kind's hit-ring colour — the same one its bar on the stats
- * page wears — sat at the frame's own floor. A gradient and not a blur, so it
+ * THE STAND is the row's own colour (`standColour`) — a body's hit ring, the
+ * same one its bar on the stats page wears; a survivor's jacket, the same one
+ * its page is accented in — sat at the frame's own floor. A gradient and not a blur, so it
  * holds its shape from a 30 px icon to a 148 px hero.
  *
  * The boxes are 3:4, which is the master's aspect: an `object-fit: contain`
@@ -287,8 +123,14 @@
   height: 9%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--ring) 72%, transparent), transparent 78%);
 }
-/* a page's hero: one master serves both sizes */
+/* a page's hero: one master serves every size */
 .ld-portrait--big { width: 111px; height: 148px; }
+/* …and a TILE's art slot is 100 tall (`.k-tile__art`), so a portrait stands
+ * in it at the size between — a shelf of survivors is pictures, not pins.
+ * Stated here rather than passed as a third class: which size a portrait
+ * takes is a property of where it is standing, and every tile is the same
+ * slot. */
+.k-tile__art .ld-portrait { width: 66px; height: 88px; }
 .k-tile--locked .ld-portrait { opacity: 0.35; }
 
 /* a perk's FOOTPRINT — the surface you watch it work on. The colours are

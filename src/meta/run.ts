@@ -103,12 +103,14 @@ export interface RunOpts {
   survivor?: SurvivorKind;
 }
 
-/** what a find's id names, across the tables a find can hand over */
-export type Found = { kind: 'paddle'; def: PaddleDef } | { kind: 'ball'; def: BallDef };
+/** what a find's id names, across the tables a find can hand over. The ROW
+ *  KEY comes back beside the row, because a picture is looked up by the same
+ *  string the row is (`ui/art.ts`) and a def carries no name of its own */
+export type Found = { kind: 'paddle'; id: PaddleKind; def: PaddleDef } | { kind: 'ball'; id: BallKind; def: BallDef };
 
 export function foundRow(id: string): Found | null {
-  if (isRow(CONFIG.paddles, id)) return { kind: 'paddle', def: CONFIG.paddles[id] };
-  if (isRow(CONFIG.balls, id)) return { kind: 'ball', def: CONFIG.balls[id] };
+  if (isRow(CONFIG.paddles, id)) return { kind: 'paddle', id, def: CONFIG.paddles[id] };
+  if (isRow(CONFIG.balls, id)) return { kind: 'ball', id, def: CONFIG.balls[id] };
   return null;
 }
 

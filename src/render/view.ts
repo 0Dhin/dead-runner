@@ -37,6 +37,8 @@ export interface View {
   wear(survivor: SurvivorDef): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
   drive(unit: boolean): void;
+  /** the studio's: the bearer without the shield (`PaddleRig.bare`) */
+  bare(on: boolean): void;
   /** the harness's way to pose an event: a dive to `side` */
   demo(what: 'dive', side: number): void;
   update(sim: Sim, alpha: number, dt: number): void;
@@ -164,6 +166,14 @@ export function createView(stage: Stage): View {
   const dropHalos = pooled(glowQuad(), new MeshBasicMaterial({
     map: glowTexture(), transparent: true, opacity: DFX.haloOpacity, depthWrite: false, blending: AdditiveBlending,
   }), N_DROPS);
+  // NAMED, because the studio states a shot BY MESH NAME (`studio/studio.ts`)
+  // and a drop's portrait is the form AND the glow over it — the pool below
+  // is the ROAD's, and there is no road in there. One name per form, because
+  // a shot of the cluster must not carry the lance's mesh in it.
+  dropOrbs.name = 'dropCluster';
+  dropLances.name = 'dropLance';
+  dropCans.name = 'dropCanister';
+  dropHalos.name = 'dropHalos';
   // ── the boarded cordon: the gap's planks, read off `sim.gapHp` ────────
   // The one piece of the SET that changes mid-board, which is why it lives
   // here and not in the dresser: the dresser's street is written once. A
@@ -393,6 +403,12 @@ export function createView(stage: Stage): View {
     balls.reset();
     paddle.reset();
     puppets.reset();
+    // the drops' bob and their orbit ride this clock, so a board opens on the
+    // same beat every time — the rule `PaddleRig.reset` keeps for the same
+    // reason. Nothing in a rally can tell; the STUDIO can, and did: without
+    // it a drop's portrait was caught at whatever phase the sitters before it
+    // had wound the clock to, so `--only pierce` and a full run disagreed.
+    time = 0;
   }
 
   return {
@@ -411,6 +427,7 @@ export function createView(stage: Stage): View {
     update, consume, reset,
     wear(def) { paddle.wear(def); },
     drive(unit) { paddle.drive(unit); },
+    bare(on) { paddle.bare(on); },
     demo(what, side) { paddle.demo(what, side); },
   };
 }

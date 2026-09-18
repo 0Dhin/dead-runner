@@ -84,6 +84,10 @@
 }
 
 .dr-drop__art { flex: none; display: block; }
+/* the card that teaches the shape before the board does, so the portrait
+   stands between a row's icon and a tile's — the one screen where which
+   drop you are carrying is a decision rather than a label */
+.dr-drop__art .ld-portrait { width: 45px; height: 60px; }
 
 .dr-drop__line { margin: 0; color: var(--label-secondary); }
 

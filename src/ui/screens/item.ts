@@ -22,6 +22,7 @@
 import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
 import { spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
+import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, type Tone } from '../kit/index.ts';
@@ -226,7 +227,7 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
   const isBase = kind === 'standard';
   const st = standing(w, 'Ball');
   return itemScreen(c, {
-    id: `ball-${kind}`, back: 'Balls', name: def.name, line: def.line, art: ballArt(def), colour: def.core,
+    id: `ball-${kind}`, back: 'Balls', name: def.name, line: def.line, art: ballArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: isBase ? 'The baseline · every ball is measured against it' : 'What changes · against Standard' }),
@@ -268,7 +269,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
   const isBase = kind === 'cordon';
   const st = standing(w, 'Shield');
   return itemScreen(c, {
-    id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(def), colour: def.body,
+    id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(def), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: isBase ? 'The baseline · every shield is measured against it' : 'What changes · against the Cordon' }),
@@ -383,12 +384,11 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   const w = wayIn(def, c.profile, owned, c.profile.survivor === kind, true);
   if (w.state === 'hidden') return hiddenPage(c, `survivor-${kind}`, 'Collection', 'survivor', w.feat!);
   const st = standing(w, 'Survivor');
-  const helmet = CONFIG.paddles[c.run.paddleKind].body;
   // typed through string: with one row in the table the literal type makes
   // "every other row" `never`, and the roster is exactly what a second row adds
   const others = (Object.keys(CONFIG.survivors) as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
-    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: survivorArt(def, helmet, true), colour: def.palette[0],
+    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: survivorArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: 'What they bring' }),
@@ -417,6 +417,10 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
           return row({
             kind: 'navigation', title: ow.state === 'hidden' ? 'Unknown survivor' : o.name,
             subtitle: ow.state === 'hidden' ? `${ow.feat!.line}.` : o.line, detail: ow.note, dim: ow.state === 'locked' || ow.state === 'hidden',
+            // the row as itself, the way the horde's roster does it — and
+            // nothing for one still HIDDEN, whose whole point is that you
+            // have not seen it yet
+            icon: ow.state === 'hidden' ? undefined : survivorArt(k),
             onTap: () => openPage(c, here, survivorPage(k)),
           });
         }))

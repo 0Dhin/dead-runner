@@ -52,8 +52,14 @@
   /* THE DROPS, and these are the game's own — the same three values
    * `CONFIG.render.colors` paints them in the diorama. A drop named on a
    * screen and a drop falling down the street have to be the same colour or
-   * the screen is teaching the wrong thing, so they live here once and both
-   * halves read them. */
+   * the screen is teaching the wrong thing.
+   *
+   * Nothing in the kit reads them since 2026-09-18, when a drop stopped being
+   * three CSS shapes and became a PHOTOGRAPH: the colour is in the picture,
+   * and the stand under it comes off `CONFIG.render.colors` through
+   * `standColour`, so there is one source rather than two that have to agree.
+   * They stay because this file is 1:1 with the Figma collection, and because
+   * a screen that ever needs to say "pierce" in ink should say it in this. */
   --drop-multi: #4fd1ff;
   --drop-pierce: #c07cff;
   --drop-blast: #ff9a3c;

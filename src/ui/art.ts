@@ -18,7 +18,7 @@
 // fallback silhouette would let the hole ship quietly. What is here instead is
 // a word in the console under `npm run dev`, for whoever just added a row.
 
-import { CONFIG } from '../config.ts';
+import { CONFIG, type BallKind, type PaddleKind, type SurvivorKind } from '../config.ts';
 import { el } from './el.ts';
 import { cssHex } from './format.ts';
 
@@ -31,11 +31,26 @@ export function portrait(group: string, id: string): string | null {
   return src;
 }
 
-/** THE COLOUR THE GAME DRAWS A KIND IN: its hit ring in the street, its bar on
- *  the stats page, the stand under its portrait. A sitter with no colour of its
- *  own — which is everything but the horde — stands on the corpse grey. */
-export const standColour = (id: string): number =>
-  (CONFIG.render.colors as Record<string, number>)[id] ?? CONFIG.render.colors.corpse;
+/**
+ * THE COLOUR A ROW STANDS ON: the stand under its portrait, and the accent the
+ * row's own page is drawn in — one answer, so the two can never disagree.
+ *
+ * Each table answers in its own terms, because each has one colour that IS the
+ * row. A body's hit ring and a drop's token are `render.colors` — the same
+ * values the diorama paints them. A SURVIVOR's is its jacket and a SHIELD's is
+ * its panel. A BALL's is its GLOW rather than its core: the core is near-white
+ * on most rows, and the glow is the light it actually lays on the road, which
+ * is the thing a plate's stand stands in for. Anything with none of its own
+ * takes the corpse grey.
+ */
+export function standColour(id: string): number {
+  const colors = CONFIG.render.colors as Record<string, number>;
+  if (colors[id] !== undefined) return colors[id];
+  if (Object.hasOwn(CONFIG.survivors, id)) return CONFIG.survivors[id as SurvivorKind].palette[0];
+  if (Object.hasOwn(CONFIG.balls, id)) return CONFIG.balls[id as BallKind].glow;
+  if (Object.hasOwn(CONFIG.paddles, id)) return CONFIG.paddles[id as PaddleKind].body;
+  return colors.corpse;
+}
 
 /** A PORTRAIT ON ITS PLATE (`.ld-portrait`): the picture is the body alone on
  *  alpha, and the ground under it is drawn here from tokens. `cls` is the size

@@ -1,33 +1,47 @@
 // THE ART IS PART OF THE ROW LANDING (2026-09-18).
 //
-// A body's portrait is shot in the studio (`src/studio/`, `npm run studio`) and
-// read by key (`ui/art.ts`, `bodyArt`), so a row added to `CONFIG.zombies`
-// without a shoot is a hole in the bestiary that nothing else would say a word
-// about — the screen draws its plate, the roster keeps its count, and the only
-// tell is an icon that is not there. This is that word.
+// A row's portrait is shot in the studio (`src/studio/`, `npm run studio`) and
+// read by key (`ui/art.ts`, `bodyArt`, `survivorArt`), so a row added to
+// `CONFIG.zombies` or `CONFIG.survivors` without a shoot is a hole in the
+// collection that nothing else would say a word about — the screen draws its
+// plate, the shelf keeps its count, and the only tell is an icon that is not
+// there. This is that word.
 //
 // It goes through the app's OWN lookup rather than reading the directory, so
-// what is proved is the thing the screen does: that `portrait('horde', t)`
-// resolves. The second test globs the folder directly, which makes the pair a
+// what is proved is the thing the screen does: that `portrait(group, id)`
+// resolves. The second test globs each folder directly, which makes the pair a
 // cross-check — a lookup whose pattern stopped matching the files on disk fails
 // the first, and a picture left behind by a renamed row fails the second.
+//
+// ONE TABLE PER FOLDER, and the folder is the group the screen asks for: the
+// horde under `horde/`, the survivors under `survivors/`. A family added to
+// `studio/subjects.ts` adds a row here and nothing else.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type ZombieType } from '../src/config.ts';
+import { CONFIG } from '../src/config.ts';
 import { portrait } from '../src/ui/art.ts';
 
-const types = Object.keys(CONFIG.zombies) as ZombieType[];
-const FILES = import.meta.glob('../src/ui/art/horde/*.webp', { eager: true, query: '?url', import: 'default' });
+const HORDE = import.meta.glob('../src/ui/art/horde/*.webp', { eager: true, query: '?url', import: 'default' });
+const SURVIVORS = import.meta.glob('../src/ui/art/survivors/*.webp', { eager: true, query: '?url', import: 'default' });
+const BALLS = import.meta.glob('../src/ui/art/balls/*.webp', { eager: true, query: '?url', import: 'default' });
+const DROPS = import.meta.glob('../src/ui/art/drops/*.webp', { eager: true, query: '?url', import: 'default' });
 
-describe('every body has been photographed', () => {
+const TABLES: { group: string; rows: string[]; files: Record<string, unknown> }[] = [
+  { group: 'horde', rows: Object.keys(CONFIG.zombies), files: HORDE },
+  { group: 'survivors', rows: Object.keys(CONFIG.survivors), files: SURVIVORS },
+  { group: 'balls', rows: Object.keys(CONFIG.balls), files: BALLS },
+  { group: 'drops', rows: Object.keys(CONFIG.drops.kinds), files: DROPS },
+];
+
+describe.each(TABLES)('every $group row has been photographed', ({ group, rows, files }) => {
   it('has a portrait the screen can find', () => {
-    for (const t of types) expect(portrait('horde', t), `horde/${t} — run npm run studio`).toBeTruthy();
+    for (const id of rows) expect(portrait(group, id), `${group}/${id} — run npm run studio`).toBeTruthy();
   });
 
   // the other direction: a row renamed or dropped leaves its picture behind,
   // and a file nothing reads is a file nobody notices is stale
   it('and nothing is photographed that is not a row', () => {
-    const shot = Object.keys(FILES).map((f) => f.slice(f.lastIndexOf('/') + 1, -'.webp'.length));
-    expect(shot.slice().sort()).toEqual(types.slice().sort());
+    const shot = Object.keys(files).map((f) => f.slice(f.lastIndexOf('/') + 1, -'.webp'.length));
+    expect(shot.slice().sort()).toEqual(rows.slice().sort());
   });
 });

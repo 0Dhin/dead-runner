@@ -57,16 +57,41 @@ async function main() {
   let failed = 0;
   let wrote = 0;
   try {
-    const page = await browser.newPage({ viewport: { width: 900, height: 1200 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1240, height: 1200 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
+    /** THE STUDIO CAN BE RELOADED UNDER US, and the longer the table gets the
+     *  likelier it is: a freshly spawned Vite finishes optimising its
+     *  dependencies a second or two in and reloads the page, which destroys
+     *  the execution context mid-shoot ("most likely because of a
+     *  navigation"). With six sitters it always landed before the first
+     *  shot; with fourteen it landed in the middle, at a different sitter
+     *  each run (2026-09-18). So: wait for the page to go quiet before
+     *  starting, and treat a lost context as a reload rather than a failure —
+     *  every shot is self-contained, so re-waiting and taking it again gives
+     *  the same picture. */
+    const ready = async () => {
+      await page.waitForFunction(() => window.__studio !== undefined, null, { timeout: 20_000 });
+      return page.evaluate(() => window.__studio.list());
+    };
     await page.goto(`${server.url}/studio.html?${arg('q', '')}`);
-    await page.waitForFunction(() => window.__studio !== undefined, null, { timeout: 20_000 });
-    const sitters = await page.evaluate(() => window.__studio.list());
+    await ready();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    const sitters = await ready();
+    /** take one, once more if the page went out from under it */
+    const shoot = async (id) => {
+      try {
+        return await page.evaluate((x) => window.__studio.shoot(x), id);
+      } catch (e) {
+        if (!/Execution context was destroyed|Target closed/.test(String(e))) throw e;
+        await ready();
+        return page.evaluate((x) => window.__studio.shoot(x), id);
+      }
+    };
     for (const s of sitters) {
       if (ONLY.length && !ONLY.includes(s.id)) continue;
-      const shot = await page.evaluate((id) => window.__studio.shoot(id), s.id);
+      const shot = await shoot(s.id);
       const complaints = [];
       if (shot.ink < INK[0] || shot.ink > INK[1]) complaints.push(`ink ${(shot.ink * 100).toFixed(1)} % is outside ${INK[0] * 100}–${INK[1] * 100} %`);
       for (const [edge, v] of [['left', shot.left], ['top', shot.top], ['right', 1 - shot.right], ['bottom', 1 - shot.bottom]]) {
@@ -94,8 +119,24 @@ async function main() {
     }
     // the contact sheet: every sitter at the three sizes the app uses, over
     // the collection's own card. The art is judged here, not in the files.
+    // A generous timeout because the sheet grows with the table: a full-page
+    // capture is stitched scroll by scroll, and fourteen sitters is a page
+    // seven thousand pixels tall with a live WebGL context on it, which ran
+    // past Playwright's 30 s default (2026-09-18).
     mkdirSync(SHEET.slice(0, SHEET.lastIndexOf('/')) || '.', { recursive: true });
-    await page.screenshot({ path: SHEET, fullPage: true });
+    // THE GPU GOES BACK FIRST, and the capture is an ordinary one — neither
+    // is optional here (2026-09-18). A screenshot over this page hung,
+    // intermittently and for as long as it was given, three minutes included:
+    // it carries a live WebGL context with a preserved drawing buffer, and
+    // `fullPage` asks Chromium to stitch it with capture-beyond-viewport.
+    // `close()` drops the context and the canvas, and growing the viewport to
+    // the page means an ordinary screenshot fits it — which is also why the
+    // sheet is a grid: it stays about one screen tall however many sitters
+    // there are.
+    await page.evaluate(() => window.__studio.close());
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 1240, height: Math.min(4000, tall) });
+    await page.screenshot({ path: SHEET, timeout: 60_000 });
     if (errors.length) {
       failed++;
       for (const e of errors) console.error(`  error: ${e}`);

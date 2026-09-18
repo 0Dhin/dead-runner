@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Profile, ballFor, contractsAfter, dailyOpen, heldByHand, keepFind, paddleFor, recordDaily, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from './meta/profile.ts';
+import { type Profile, ballFor, contractsAfter, dailyOpen, heldByHand, keepFind, paddleFor, recordDaily, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
 import { clearRun, load, loadRun, loadSettings, save, saveRun, saveSettings } from './app/save.ts';
 import { spend } from './meta/profile.ts';
@@ -558,10 +558,21 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     // W4's shape for each live slot: a sheet over the loadout
     onChoosePaddle: chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw),
     onChooseBall: chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }, redraw),
-    // the survivor slot opens a picker only once there is a choice to make;
-    // a night under way keeps its survivor — the rig wears them at the
-    // next board's opening (`setScene`), and a night is one survivor
-    onChooseSurvivor: unlockedSurvivors(profile).length > 1 && !suspended()
+    // THE SURVIVOR SLOT OPENS ITS SHEET WHENEVER THERE IS A TABLE TO BROWSE,
+    // which is the test the ball and shield slots pass by not having one.
+    // It used to ask how many rows were UNLOCKED — written when the table
+    // held one row (the Sentry) and "more than one to choose from" and "more
+    // than one row" were the same sentence; the Keeper and the Relief landed
+    // the commit after and it was not revisited, so the one slot of the three
+    // that could teach you a survivor exists stayed shut until you had
+    // already earned one elsewhere (2026-09-18). A sheet with one row owned
+    // does not lie: it shows the others locked with the way in, exactly as
+    // the ball's does with the Lantern.
+    //
+    // A night under way still keeps its survivor — the rig wears them at a
+    // board's opening (`setScene`) and a night is walked as one — and the
+    // row says so where the finger lands rather than just going flat.
+    onChooseSurvivor: Object.keys(CONFIG.survivors).length > 1 && !suspended()
       ? chooser<SurvivorKind>(chooseSurvivor, (kind) => { run.survivorKind = kind; profile = { ...profile, survivor: kind }; }, redraw)
       : undefined,
   }, profile, mode);

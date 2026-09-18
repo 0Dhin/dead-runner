@@ -134,7 +134,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
       el('div', 'dr__scroll',
         el('div', { class: 'dr__eyebrow t-section', text: found ? 'A find' : 'A cache' }),
         found
-          ? el('div', 'dr-item', found.kind === 'paddle' ? paddleArt(found.def) : ballArt(found.def), el('div', 'dr-item__text',
+          ? el('div', 'dr-item', found.kind === 'paddle' ? paddleArt(found.def) : ballArt(found.id, true), el('div', 'dr-item__text',
             el('h1', { class: 'dr__title t-large-title', text: found.def.name }),
             chip(found.kind === 'paddle' ? 'Shield' : 'Ball', 'state'),
           ))

@@ -115,6 +115,10 @@ export interface PaddleRig {
   /** WHO IS DRIVING, for a row with a visor: the unit (lit) or the thumb
    *  (dim). Rows without one ignore it. */
   drive(unit: boolean): void;
+  /** THE STUDIO'S, and nothing in the game turns it on: draw the bearer
+   *  WITHOUT the shield — the person a survivor row is, rather than the
+   *  same Cordon three times. See `update` for why a portrait needs it. */
+  bare(on: boolean): void;
   /** the harness's way to see an event without the sim producing one: a
    *  dive to `side` (±1), from a standing brace */
   demo(what: 'dive', side: number): void;
@@ -154,6 +158,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   group.add(boxes);
   const lights = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }), N_LIGHT);
   lights.frustumCulled = false;
+  // NAMED because the studio states a shot BY MESH NAME (`studio/studio.ts`),
+  // and a survivor's portrait needs both of this rig's meshes: the body and
+  // the shield are `paddle`, but the lit rim, the canisters, the caps and a
+  // machine's VISOR are here — and the visor is the Relief's whole tell
+  lights.name = 'paddleLights';
   group.add(lights);
   const color = new Color();
   const tmp = new Color();
@@ -289,6 +298,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let diveX = 0;
   /** the visor: whether the unit is driving, and a blink on a lost ball */
   let driving = false;
+  /** THE STUDIO'S: draw the bearer without the shield (`bare`, below) */
+  let bare = false;
   let blinkT = 99;
   const heldLocal = new Vector3();
   const heldHand = new Vector3();
@@ -631,6 +642,23 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         lights.setMatrixAt(I_VISOR + i, mDraw.makeScale(0, 0, 0));
       }
     }
+    // A BARE BEARER — the shield's own boxes off, and nothing else touched.
+    // It exists for the studio's portrait of the PERSON (`src/studio/`): the
+    // shield is 2.2 wide against a frame 1.84 across, so it cannot fit the
+    // box the horde is photographed in without shrinking every body in the
+    // collection — and it is the same Cordon on all three rows, which is
+    // noise in a picture whose whole job is telling three survivors apart.
+    // The cel boxes are the LAST block, so the draw count says it; the lit
+    // parts are not contiguous (the canisters ride the bearer's back and the
+    // visor its head, and both stay), so the rim, its bridge and the caps
+    // are zeroed the way an unheld pip already is. Never on in the game.
+    boxes.count = bare ? I_PANEL : N_CEL;
+    if (bare) {
+      for (let i = 0; i < N_SEG; i++) shieldPart(i, lights, 0, -1, 0, 0, 0, 0);
+      shieldPart(I_BRIDGE, lights, 0, -1, 0, 0, 0, 0);
+      shieldPart(I_CAP, lights, 0, -1, 0, 0, 0, 0);
+      shieldPart(I_CAP + 1, lights, 0, -1, 0, 0, 0, 0);
+    }
     lights.instanceMatrix.needsUpdate = true;
 
     // ── colours ──
@@ -751,19 +779,37 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       out.copy(heldWorld);
       return held;
     },
+    /** A BOARD OPENS ON A BEARER STANDING NEUTRAL, which means the SMOOTHED
+     *  state goes as well as the event timers — everything below is either a
+     *  clock or a value eased toward a target every frame, and each one was
+     *  carrying the last board's ending into the next board's first frames.
+     *  `worn` is the one a player could have seen: it tracks a shield with no
+     *  pips left, so a fresh board after a spent one opened with the bearer
+     *  sagging until it eased back up.
+     *
+     *  The STUDIO is what found it. `bouncePhase` is the Keeper's bounce and
+     *  nothing cleared it, so her portrait drifted by half a percent of its
+     *  pixels with every sitter shot before her — invisible in a rally, and a
+     *  file that changed on every run of `npm run studio`. */
     reset() {
       flash = breachFlash = 0;
       catchT = bashT = glanceT = slumpT = serveT = shoveT = diveT = blinkT = 99;
+      catchMag = catchU = glanceMag = 0;
       lean = leanVel = vx = 0;
       held = 0;
       recall = 0;
       lastX = NaN;
       scanT = 0;
       scanIdx = 0;
+      time = 0;
+      phase = bouncePhase = 0;
+      moving = down = worn = look = pitch = restBlend = 0;
+      set = 1;
     },
     chrome(on) { group.visible = on; },
     wear(def) { if (def !== row) dress(def); },
     drive(unit) { driving = unit; },
+    bare(on) { bare = on; },
     demo(what, side) {
       if (what !== 'dive') return;
       diveT = 0;

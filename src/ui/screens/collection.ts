@@ -77,7 +77,6 @@ function collected(have: number, total: number, cards: { at: number; of: number 
 
 export const collection: Page = (c, here) => {
   const p = c.profile;
-  const helmet = CONFIG.paddles[c.run.paddleKind].body;
   const who = CONFIG.survivors[p.survivor];
   const have = { paddles: unlockedPaddles(p).length, balls: unlockedBalls(p).length, survivors: unlockedSurvivors(p).length };
   const of = {
@@ -96,7 +95,7 @@ export const collection: Page = (c, here) => {
       kind: 'navigation',
       title: who.name,
       subtitle: who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
-      icon: survivorArt(who, helmet),
+      icon: survivorArt(p.survivor),
       chip: chip('Equipped', 'state'),
       onTap: () => openPage(c, here, survivorPage(p.survivor)),
     })),

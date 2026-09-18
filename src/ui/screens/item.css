@@ -26,7 +26,6 @@
   overflow: hidden;
 }
 .it-hero__chip { position: absolute; top: 10px; left: 10px; }
-.it-hero .ld-ball { width: 76px; height: 76px; }
 .it-hero .ld-shield { width: 168px; height: 68px; border-top-width: 7px; }
 .it-hero .ld-perk--big { width: 68px; height: 68px; }
 .it-unknown { color: var(--label-tertiary); }

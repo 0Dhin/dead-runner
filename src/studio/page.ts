@@ -24,8 +24,12 @@ canvas.style.display = 'none';
 document.body.append(canvas);
 
 const page = el('div', 'st-page',
-  el('div', { class: 'st-head t-footnote', text: `the studio · ${CONFIG.studio.size.w}×${CONFIG.studio.size.h} · a row's icon, the size between, a page's hero` }),
+  el('div', { class: 'st-head t-footnote', text: `the studio · ${CONFIG.studio.size.w}×${CONFIG.studio.size.h} · a row's icon, a tile, a page's hero` }),
 );
+// the sitters in columns: the sheet grows with the table, and a page that
+// grows only downward eventually outruns a full-page capture (studio.html)
+const grid = el('div', 'st-grid');
+page.append(grid);
 document.body.append(page);
 
 try {
@@ -37,15 +41,17 @@ try {
     // the app uses it at — the point of the sheet is to judge the picture
     // where it will be seen, not at 384 × 512
     const plate = (cls: string): HTMLElement => portraitPlate(src, standColour(s.id), cls);
-    page.append(el('div', 'st-sitter',
+    grid.append(el('div', 'st-sitter',
       el('div', 'st-sitter__name',
         el('div', { class: 't-headline', text: s.label }),
         el('div', { class: 'st-sitter__id t-footnote', text: `${s.group}/${s.id}` }),
       ),
-      plate(''),
-      plate('st-mid'),
-      plate('ld-portrait--big'),
-      el('span', 'st-white', plate('st-mid')),
+      el('div', 'st-sitter__sizes',
+        plate(''),
+        plate('st-mid'),
+        plate('ld-portrait--big'),
+        el('span', 'st-white', plate('st-mid')),
+      ),
     ));
   }
 } catch (e) {

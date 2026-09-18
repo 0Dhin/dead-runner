@@ -17,6 +17,9 @@ repo's own geometry, taken by this repo's own renderer.
 | Group | Where it lives | Source | License | Rights |
 |---|---|---|---|---|
 | The horde's portraits | `src/ui/art/horde/*.webp` | Generated here by `npm run studio` (`src/studio/`, `scripts/studio.mjs`) from `CONFIG.zombies` and the prim rig | Original work, this repo's own | Ours outright. Nothing sampled, traced or imported; the geometry is `render/body.ts`, the colours are the rows' own palettes, the light is `CONFIG.studio` |
+| The survivors' portraits | `src/ui/art/survivors/*.webp` | The same command, from `CONFIG.survivors` and the bearer rig (`render/paddle.ts`, `render/bearer.ts`) — braced, shield off, seen from behind | Original work, this repo's own | Ours outright, on the same terms: the geometry is the prim bone table with each row's own gear and morph, the colours are the rows' palettes |
+| The balls' portraits | `src/ui/art/balls/*.webp` | The same command, from `CONFIG.balls` and the ball rig (`render/ball.ts`) — at rest, on its own light | Original work, this repo's own | Ours outright, on the same terms: the geometry is an icosahedron at the row's own facet count, the colours and the glow are the row's |
+| The drops' portraits | `src/ui/art/drops/*.webp` | The same command, from `CONFIG.drops.kinds` and the drop rig (`render/view.ts`), in the balls' own frame and the balls' own material | Original work, this repo's own | Ours outright, on the same terms: the forms are primitives at the row's size, the colours are the drop tokens |
 
 **The format, and what is inside a file.** WebP, lossy at `studio.quality`,
 written by the canvas itself so no encoder is a dependency here. The three
@@ -33,7 +36,7 @@ No checksum column: these are not copied in, they are REGENERATED — the
 command that made them is in the repo, and re-running it is the check. What a
 row's portrait has to satisfy is enforced twice over: the harness measures
 every shot (it fails an empty frame or a cropped one) and `test/studio.test.ts`
-fails a row with no picture and a picture with no row.
+fails a row with no picture and a picture with no row, once per table.
 
 **The rule this does not bend:** a binary that is not generated from something
 already in this repo still needs a row below and a provenance record before it
