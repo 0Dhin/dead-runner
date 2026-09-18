@@ -95,6 +95,8 @@ html[data-screen] .toast { opacity: 0; pointer-events: none; }
 .hud__score { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
 /* ambient: the clock is the night's shape, not a decision */
 .hud__hour { padding-top: 5px; font-size: 11px; letter-spacing: 0.08em; line-height: 1; color: var(--ink); opacity: 0.34; }
+/* who holds the shield, on a Relief night — read between rallies like the rest */
+.hud__watch { padding-top: 4px; font-size: 9px; letter-spacing: 0.14em; line-height: 1; color: var(--ink); opacity: 0.55; }
 /* lives as thin marks — a glyph the diorama would not be ashamed of */
 .hud__lives { display: flex; gap: 5px; padding-top: 4px; }
 .hud__lives i { width: 2px; height: 11px; border-radius: 1px; background: rgba(245, 245, 247, 0.2); }

@@ -1,9 +1,16 @@
 // THE SHIELD-BEARER'S POSES — a living human on the same 27-box table the
 // horde walks on (`body.ts`), and the pose generators only a bearer needs:
 // a braced stance behind a shield, a side-step that never crosses its feet,
-// the absorb of a catch, the bash, the glance back at a breach, and a
-// two-bone arm solve so both hands are ON the shield whatever the body is
-// doing. Render domain — Math.sin is fine here.
+// the absorb of a catch, the bash, the glance back at a breach, a keeper's
+// bounce and her dive, a machine's snap — and a two-bone arm solve so both
+// hands are ON the shield whatever the body is doing. Render domain —
+// Math.sin is fine here.
+//
+// WHICH BODY is a row (`SurvivorDef.motion`, 2026-09-18): the base poses
+// take the row's stance and breathing, the events pick their envelope off
+// the row in `paddle.ts`. The generators here know nothing about who they
+// are posing — a keeper's set and a machine's rigid base are the same
+// `bracePose` with different numbers.
 //
 // The same rule as `gait.ts`: a BASE generator (`bracePose`, `restPose`,
 // `downPose`) clears the array and writes a complete pose; an OVERLAY adds.
@@ -25,6 +32,7 @@
 // pose says, and a solve that picks its own elbow says nothing.
 
 import { Euler, Matrix4, Vector3 } from 'three';
+import type { SurvivorMotion } from '../config.ts';
 import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import type { Pose } from './gait.ts';
@@ -70,15 +78,16 @@ function grip(t: Pose, curl: number): void {
  * over it. `worn` is how much of the shield is gone (0 at full pips, 1 at
  * none): a bearer with nothing left sags — folds further, holds its head
  * lower — which is the one readout drawn on the BODY rather than on the
- * kit. A BASE generator. Returns the pelvis drop (metres at scale 1).
+ * kit. The stance is the ROW's (`motion.stance`): a keeper's set is wider
+ * and less deep, a machine's base does not bend at all; and a machine
+ * does not breathe. A BASE generator. Returns the pelvis drop (metres at
+ * scale 1).
  */
-export function bracePose(t: Pose, worn: number, clock: number): number {
+export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotion): number {
   t.fill(0);
-  const thigh = 0.9;
-  const knee = 1.5;
-  const wide = 0.32;
+  const { thigh, knee, wide } = m.stance;
   legs(t, thigh, knee, wide);
-  const breathe = Math.sin(clock * 1.35);
+  const breathe = Math.sin(clock * 1.35) * m.breathe;
   set(t, B.pelvis, -0.06);
   set(t, B.belly, -0.16 - 0.1 * worn + 0.008 * breathe);
   set(t, B.chest, -0.2 - 0.12 * worn + 0.014 * breathe);
@@ -98,16 +107,17 @@ export function bracePose(t: Pose, worn: number, clock: number): number {
  * AT REST — the board is cleared. Standing, weight shifting from hip to
  * hip on a slow clock, the shield grounded and leaned against the body
  * with one hand on its rim (the rig solves that hand; the other hangs).
- * A BASE generator. Returns the pelvis drop.
+ * A machine stands dead level (`motion.sway` 0) and does not breathe. A
+ * BASE generator. Returns the pelvis drop.
  */
-export function restPose(t: Pose, clock: number): number {
+export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
   t.fill(0);
   const thigh = 0.05;
   const knee = 0.12;
   const wide = 0.14;
   legs(t, thigh, knee, wide);
-  const breathe = Math.sin(clock * 1.1);
-  const sway = Math.sin(clock * 0.35);
+  const breathe = Math.sin(clock * 1.1) * m.breathe;
+  const sway = Math.sin(clock * 0.35) * m.sway;
   set(t, B.pelvis, 0, 0, 0.045 * sway);
   set(t, B.belly, -0.06 + 0.008 * breathe, 0, 0.01 * sway);
   set(t, B.chest, -0.1 + 0.014 * breathe, 0, -0.02 * sway);
@@ -124,15 +134,16 @@ export function restPose(t: Pose, clock: number): number {
 /**
  * OVERRUN — the night's last board went. Sunk onto bent knees, the trunk
  * folded, the head hanging, the arms slack; the shield lies fallen in
- * front. A BASE generator. Returns the pelvis drop.
+ * front. A machine powers down the same way, and does not breathe doing
+ * it. A BASE generator. Returns the pelvis drop.
  */
-export function downPose(t: Pose, clock: number): number {
+export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
   t.fill(0);
   const thigh = 0.75;
   const knee = 1.7;
   const wide = 0.3;
   legs(t, thigh, knee, wide);
-  const breathe = Math.sin(clock * 1.6);
+  const breathe = Math.sin(clock * 1.6) * m.breathe;
   set(t, B.pelvis, -0.1);
   set(t, B.belly, -0.35 + 0.01 * breathe);
   set(t, B.chest, -0.4 + 0.02 * breathe);
@@ -279,6 +290,72 @@ export function regripPose(t: Pose, k: number): void {
   addX(t, B.head, 0.07 * k);
 }
 
+/**
+ * THE READY BOUNCE — a keeper's set position is never still: up on the
+ * toes and down, the heels off the ground on the up-beat, the knees giving
+ * a hair. `phase` is the bob's clock, `amp` its height (metres at scale 1),
+ * `w` how much is wanted. An OVERLAY. Returns the pelvis rise (negative
+ * drop).
+ */
+export function bouncePose(t: Pose, phase: number, amp: number, w: number): number {
+  if (w <= 0 || amp <= 0) return 0;
+  const k = (0.5 - 0.5 * Math.cos(phase)) * w;
+  // the heels lift: the toe stays down, so the foot pitches toe-down at
+  // the ankle (−x on a foot), the knee straightens a little with it
+  for (const b of [B.footL, B.footR]) addX(t, b, -0.35 * k);
+  for (const b of [B.shinL, B.shinR]) addX(t, b, 0.12 * k);
+  for (const b of [B.thighL, B.thighR]) addX(t, b, -0.06 * k);
+  addX(t, B.chest, 0.02 * k);
+  return -amp * k;
+}
+
+/**
+ * THE DIVE — the body's half of the Keeper's save (the rig moves the root
+ * and solves the near arm to the ball). `side` ±1 is which end of the
+ * shield the ball went past; `out` is the stretch (0 braced, 1 fully
+ * extended toward the ball); `down` is how far she has gone to the ground
+ * (1 lying on her side). The far leg DRIVES: it goes straight and back and
+ * trails away, toe pointed; the near leg tucks. The shoulders turn to the
+ * ball and the trunk bends toward it. On the ground the head tips along
+ * the body toward the ball and lifts to watch it go — the one thing a
+ * keeper never stops doing. An OVERLAY.
+ */
+export function divePose(t: Pose, side: number, out: number, down: number): void {
+  if (out <= 0 && down <= 0) return;
+  const far = side > 0 ? 'L' : 'R';
+  const near = side > 0 ? 'R' : 'L';
+  // the far leg: driven straight and back, trailing away from the ball
+  addX(t, B[`thigh${far}`], -0.45 * out);
+  addX(t, B[`shin${far}`], 1.15 * out);
+  addX(t, B[`foot${far}`], -0.3 * out);
+  addZ(t, B[`thigh${far}`], -side * 0.28 * out);
+  // the near leg: tucked, the knee drawn up
+  addX(t, B[`thigh${near}`], 0.55 * out);
+  addX(t, B[`shin${near}`], -0.25 * out);
+  addZ(t, B[`thigh${near}`], side * 0.1 * out);
+  // the trunk: shoulders round to the ball, a bend toward it
+  addY(t, B.chest, -side * 0.55 * out);
+  addZ(t, B.belly, -side * 0.22 * out);
+  addZ(t, B.chest, -side * 0.18 * out);
+  addX(t, B.belly, 0.1 * out);
+  // on the ground: the head along the body toward the ball, lifted to
+  // watch it, the near shoulder low
+  addZ(t, B.neck, -side * 0.3 * down);
+  addZ(t, B.head, -side * 0.35 * down);
+  addX(t, B.neck, 0.12 * down);
+  addX(t, B.head, 0.22 * down);
+  addZ(t, B.pelvis, side * 0.12 * down);
+}
+
+/** A machine's breach: no flinch, no shoulder — the head SNAPS round to
+ *  the side it went past and holds the fix. `side` ±1. An OVERLAY. */
+export function snapPose(t: Pose, side: number, k: number): void {
+  if (k <= 0) return;
+  addY(t, B.neck, -0.35 * side * k);
+  addY(t, B.head, -0.8 * side * k);
+  addX(t, B.head, -0.06 * k);
+}
+
 // ── the arm solve ─────────────────────────────────────────────────────────
 
 const vD = new Vector3();
@@ -355,27 +432,11 @@ export function solveArm(
 }
 
 // ── the kit ───────────────────────────────────────────────────────────────
-
-/** A box hung on a bone that the body table does not have: the helmet, and
- *  the pack the charges ride in. Offsets and sizes are at scale 1, in the
- *  bone's own frame, and scale the way `compileSkeleton` scales a bone. */
-export interface GearDef {
-  bone: number;
-  offset: [number, number, number];
-  size: [number, number, number];
-  /** a fixed colour, or 'row' — the paddle row's body colour, which is what
-   *  ties a bearer and its shield into one kit */
-  color: number | 'row';
-}
-
-export const GEAR: GearDef[] = [
-  // the helmet: a shell over the top half of the head, a shade wider, in
-  // the row's colour — the one accent the body carries
-  { bone: B.head, offset: [0, 0.19, 0.005], size: [0.275, 0.13, 0.29], color: 'row' },
-  // the pack on the upper back, which the camera looks straight down onto:
-  // where the blast charges are carried
-  { bone: B.chest, offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
-];
+//
+// THE KIT IS THE ROW'S (`SurvivorDef.gear`, 2026-09-18): the helmet, the
+// pack, a cap, a mast — boxes hung on named bones, resolved by the rig.
+// What stays here is the one thing every row shares because the HUD is
+// drawn against it: where the blast canisters sit.
 
 /** …and where on the chest the blast canisters sit, one per charge: across
  *  the pack's back, proud of it by half their depth */

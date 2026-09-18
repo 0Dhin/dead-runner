@@ -22,6 +22,7 @@
 // profile beside it.
 
 import { emptyProfile, read, type Profile } from '../meta/profile.ts';
+import { readSettings, type Settings } from '../meta/settings.ts';
 import type { SavedRun } from '../meta/run.ts';
 
 const KEY = 'zb.profile';
@@ -29,6 +30,8 @@ const KEY = 'zb.profile';
 const LEGACY_BEST = 'zb.best';
 /** the night left for now, if there is one */
 const RUN_KEY = 'zb.run';
+/** the player's switches (`meta/settings.ts`) */
+const SETTINGS_KEY = 'zb.settings';
 
 function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -67,4 +70,14 @@ export function saveRun(s: SavedRun): void {
 /** the night is over, or was never one worth keeping */
 export function clearRun(): void {
   try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
+}
+
+/** the settings, salvaged; the defaults when there are none or they will
+ *  not read. Never throws. */
+export function loadSettings(): Settings {
+  return readSettings(item(SETTINGS_KEY));
+}
+
+export function saveSettings(s: Settings): void {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
 }

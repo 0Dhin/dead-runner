@@ -148,6 +148,10 @@
   width: 40px;
   height: 46px;
 }
+.ld-survivor i { position: absolute; display: none; }
+.ld-survivor--keeper i, .ld-survivor--relief i { display: block; }
+/* THE SENTRY: the helmet dome in the shield's colour over its visor, over
+ * the jacket's shoulders */
 .ld-survivor::before {
   content: '';
   position: absolute;
@@ -169,6 +173,71 @@
   border-radius: 12px 12px 4px 4px;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+}
+/* THE KEEPER: a face under a backward cap in the shield's colour, its peak
+ * along the bottom toward the camera; the jersey's shoulders; a glove
+ * either side; her number on her back */
+.ld-survivor--keeper::before {
+  height: 20px;
+  border-radius: 10px 10px 6px 6px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 55%, color-mix(in srgb, var(--face) 85%, black) 56%, var(--face));
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.ld-survivor--keeper .ld-survivor__a {
+  left: 8px; top: 15px; width: 24px; height: 4px; border-radius: 2px;
+  background: color-mix(in srgb, var(--helmet) 70%, black);
+}
+.ld-survivor--keeper .ld-survivor__b,
+.ld-survivor--keeper .ld-survivor__c {
+  bottom: 2px; width: 9px; height: 11px; border-radius: 3px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--hands) 85%, white), var(--hands));
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.ld-survivor--keeper .ld-survivor__b { left: -3px; }
+.ld-survivor--keeper .ld-survivor__c { right: -3px; }
+.ld-survivor--keeper::after {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
+  /* the 1 */
+  background-image:
+    linear-gradient(var(--hands), var(--hands)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
+  background-size: 3px 11px, 100% 100%;
+  background-position: 19px 9px, 0 0;
+  background-repeat: no-repeat;
+}
+/* …and her ponytail, down the nape under the cap */
+.ld-survivor--keeper .ld-survivor__d {
+  left: 18px; top: 17px; width: 4px; height: 12px; border-radius: 2px;
+  background: var(--hair);
+}
+/* THE RELIEF: a boxy head with its lit bar under a crest in the shield's
+ * colour, pauldrons wider than a person's, piston legs on flat feet, an
+ * antenna off one shoulder */
+.ld-survivor--relief::before {
+  left: 12px; top: 2px; width: 16px; height: 17px;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--helmet) 80%, white), var(--helmet) 22%, color-mix(in srgb, var(--jacket) 70%, black) 23%, color-mix(in srgb, var(--jacket) 85%, black));
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.ld-survivor--relief .ld-survivor__a {
+  left: 11px; top: 9px; width: 18px; height: 4px; border-radius: 1px;
+  background: var(--visor);
+  box-shadow: 0 0 6px var(--visor), 0 0 2px var(--visor);
+}
+.ld-survivor--relief .ld-survivor__b {
+  left: 33px; top: -3px; width: 2px; height: 20px; border-radius: 1px;
+  background: color-mix(in srgb, var(--jacket) 60%, black);
+}
+.ld-survivor--relief .ld-survivor__c {
+  left: 9px; bottom: 0; width: 22px; height: 11px;
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--legs) 85%, white), var(--legs) 60%, color-mix(in srgb, var(--hands) 80%, black) 61%, color-mix(in srgb, var(--hands) 70%, black)) 0 0 / 8px 100% no-repeat,
+    linear-gradient(to bottom, color-mix(in srgb, var(--legs) 85%, white), var(--legs) 60%, color-mix(in srgb, var(--hands) 80%, black) 61%, color-mix(in srgb, var(--hands) 70%, black)) 100% 0 / 8px 100% no-repeat;
+}
+.ld-survivor--relief .ld-survivor__d { display: none; }
+.ld-survivor--relief::after {
+  bottom: 9px; height: 17px; border-radius: 5px 5px 3px 3px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--jacket) 80%, white), var(--jacket) 40%, color-mix(in srgb, var(--jacket) 75%, black));
 }
 .ld-survivor--big { scale: 1.9; margin: 20px; }
 /* in a row's icon slot the art is scaled to the slot, wherever the row is */

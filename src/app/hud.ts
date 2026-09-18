@@ -38,10 +38,14 @@ export interface Hud {
    *  a title. The night is the RUN's to know (`meta/run.ts`), so it is told.
    *  On arriving somewhere new the place is named over it, on the same card:
    *  two cards in a row were one card nobody read. */
-  board(text: string, place?: string): void;
+  board(text: string, sub?: string): void;
   consume(sim: Sim): void;
   /** …and anything else worth a line for a moment (the dev keys use it) */
   toast(text: string): void;
+  /** WHO HOLDS THE SHIELD, under the hour, on a Relief night: the unit,
+   *  you, or the unit standing down for a board it has not held. `null`
+   *  on any other night. */
+  watch(text: string | null): void;
 }
 
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
@@ -52,13 +56,14 @@ const MARKS = CONFIG.run.lives + 2;
 export function createHud(): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
   const hour = el('div', { class: 'hud__hour' });
+  const watch = el('div', { class: 'hud__watch', hidden: true });
   const marks = Array.from({ length: MARKS }, () => el('i'));
   const lives = el('div', { class: 'hud__lives', 'aria-label': 'lives' }, ...marks);
   const bar = el('i');
   const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
   const margin = el('div', 'hud__margin',
     el('div', 'hud__col hud__col--left', score),
-    el('div', 'hud__col hud__col--centre', hour),
+    el('div', 'hud__col hud__col--centre', hour, watch),
     el('div', 'hud__col hud__col--right', lives),
   );
   const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin);
@@ -67,7 +72,7 @@ export function createHud(): Hud {
   const toast = el('div', { class: 'toast', 'aria-live': 'polite' }, toastLine, toastSub);
   document.body.append(hud, toast);
 
-  const last = { score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false };
+  const last = { score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as string | null };
   let toastUntil = 0;
   let now = 0;
 
@@ -114,6 +119,9 @@ export function createHud(): Hud {
         case 'breach': say(e.value > 0 ? 'BREACH  −1 SHIELD' : 'BREACH  −1 LIFE', 1300); break;
         case 'lifeLost': if (e.y === 0) say('BALL LOST', 1000); break;
         case 'pierceEnd': say('pierce over', 800); break;
+        // the Keeper's save, said the moment it lands — the one event on
+        // the shield worth a word, because it is the one you did not expect
+        case 'dive': say('SAVE', 900); break;
         default: break;
       }
     }
@@ -122,7 +130,13 @@ export function createHud(): Hud {
   return {
     update,
     consume,
-    board: (text, place) => (place ? say(place, 2000, text) : say(text, 1500)),
+    board: (text, sub) => (sub ? say(sub, 2000, text) : say(text, 1500)),
     toast: (text) => say(text, 1400),
+    watch(text) {
+      if (text === last.watch) return;
+      last.watch = text;
+      watch.hidden = text === null;
+      watch.textContent = text ?? '';
+    },
   };
 }

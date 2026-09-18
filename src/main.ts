@@ -7,9 +7,9 @@ import { Vector3 } from 'three';
 import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Profile, ballFor, contractsAfter, dailyOpen, keepFind, paddleFor, recordDaily, recordNight, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from './meta/profile.ts';
+import { type Profile, ballFor, contractsAfter, dailyOpen, heldByHand, keepFind, paddleFor, recordDaily, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
-import { clearRun, load, loadRun, save, saveRun } from './app/save.ts';
+import { clearRun, load, loadRun, loadSettings, save, saveRun, saveSettings } from './app/save.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
@@ -74,6 +74,12 @@ const rowParam = <K extends string>(table: Record<K, unknown>, key: string): K |
 };
 const paddleParam = rowParam<PaddleKind>(CONFIG.paddles, 'paddle');
 const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
+/** `?survivor=keeper` opens on a survivor row whether or not it is earned,
+ *  and `?held` counts every board as one held by hand — so
+ *  `?survivor=relief&held` is a Relief that holds every board, which is
+ *  how the harnesses watch it drive. Dev and harness only. */
+const survivorParam = rowParam<SurvivorKind>(CONFIG.survivors, 'survivor');
+const heldParam = params.has('held');
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
@@ -101,14 +107,14 @@ const keepParam = params.has('keep');
  *  written down or read back — so no dev URL can overwrite the player's
  *  waiting night, and no autopilot can play it. Read live, because the dev
  *  keys move `startNode`. */
-const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam
+const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam || !!survivorParam || heldParam
   || params.has('play') || params.has('auto') || params.has('hold');
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
 try {
   // `?quality=phone|wide` pins the tier (`render.perf`); otherwise the screen decides
-  stage = createStage(canvas, tierFor(params.get('quality')));
+  stage = createStage(canvas, tierFor(params.get('quality') ?? (loadSettings().quality === 'auto' ? null : loadSettings().quality)));
 } catch (e) {
   fatal('This browser could not start WebGL 2, which Zombie Breakout needs. ' + (e as Error).message, e);
   throw e;
@@ -123,6 +129,15 @@ const fx = createFx(stage);
 const scenery = createScenery(stage);
 
 let profile = load();
+/** THE PLAYER'S SWITCHES (`meta/settings.ts`): read live by the loop, the
+ *  stage and the input, and applied the moment the tab hands a new record
+ *  back. The URL's `?quality=` outranks the quality setting, for the
+ *  harnesses. */
+let settings = loadSettings();
+function applySettings(): void {
+  stage.allowShake(settings.shake);
+  if (!params.has('quality')) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
+}
 let banked = false;
 let run = newNight(seedParam ? Number(seedParam) >>> 0 : freshSeed(), shaped() ? 0 : dayNumber());
 let sim = new Sim(run.seed, run.board(), run.ledger());
@@ -171,7 +186,7 @@ function freshSeed(): number {
  *  place unlocks by a feat, so a new player's nights are all street. `day`
  *  is whose daily it is, or 0 for a night that is nobody's. */
 function newNight(seed: number, day: number): Run {
-  return new Run({ seed, day, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorFor(profile) });
+  return new Run({ seed, day, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorParam ?? survivorFor(profile) });
 }
 
 /**
@@ -232,7 +247,38 @@ function openSim(fresh: boolean): void {
   if (fresh) sim = new Sim(run.seed, run.board(), opened);
   else sim.startBoard(run.board(), opened);
   recorder = new Recorder();
+  watch();
 }
+
+/**
+ * WHO HOLDS THIS BOARD. The Relief holds a board whose place and hour the
+ * player has cleared by hand (`reliefHolds` — the profile's record, or this
+ * night's own), and hands over any other. Decided here, where a board
+ * opens, and never mid-board: the run reads it back at `finish` to strike
+ * the board from the tally. `?held` counts every board as held, for the
+ * harnesses. Nothing here reaches the sim: who drives is input.
+ */
+function watch(): void {
+  run.watch = (heldParam && CONFIG.survivors[run.survivorKind].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
+}
+
+/** THE THUMB OUTRANKS THE RELIEF: the unit drives a board it holds unless
+ *  a touch, a drag or a key is on the shield, or was within the grace
+ *  (`input.reliefGrace`) — then the thumb drives, and lifting it hands the
+ *  shield back. The visor says which (`View.drive`). */
+const unitDrives = (): boolean => run.watch === 'relief' && !input.driving(performance.now());
+const reliefServeTicks = Math.round(CONFIG.input.reliefServe * CONFIG.sim.hz);
+
+/** the HUD's line under the hour on a Relief night: who has the shield */
+function watchLine(unit: boolean): string | null {
+  if (!CONFIG.survivors[run.survivorKind].relief) return null;
+  if (run.watch !== 'relief') return 'RELIEF STANDS DOWN';
+  return unit ? 'RELIEF HOLDS' : 'YOURS';
+}
+/** the last handover said, so the card lands once per change and never
+ *  more often than the card can be read */
+let saidUnit = false;
+let saidAt = -Infinity;
 
 /**
  * THE NIGHT THAT WAS WAITING, if the disk has one and this boot is the
@@ -264,6 +310,7 @@ function restoreNight(): boolean {
   begun = true;
   banked = false;
   announced = null;
+  watch();
   input.reset(); view.reset(); fx.reset();
   setScene();
   running = true;
@@ -332,6 +379,8 @@ function boardLine(): string {
  */
 function openBoard(): void {
   input.reset(); view.reset(); fx.reset();
+  saidUnit = run.watch === 'relief';
+  saidAt = -Infinity;
   setScene();
   running = true;
   paused = false;
@@ -352,12 +401,16 @@ function setScene(): void {
 }
 
 /** the board is in front of the player now: name where it is set, if that
- *  is new, and then the board — the HUD carries neither as a title */
+ *  is new, and then the board — the HUD carries neither as a title. With
+ *  the Relief along, the card says who has the watch: the unit, or you */
 function announceBoard(): void {
   announce = false;
   const fresh = sim.encounter.scene !== announced;
   announced = sim.encounter.scene;
-  hud.board(boardLine(), fresh ? CONFIG.scenes[announced].name : undefined);
+  const parts: string[] = [];
+  if (fresh) parts.push(CONFIG.scenes[announced].name);
+  if (CONFIG.survivors[run.survivorKind].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours — an hour it has not held here');
+  hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
 
 const hud = createHud();
@@ -391,7 +444,8 @@ const screens = createRunScreens(shell, {
   // the best comes off the HUD and onto the endings, where comparing is the
   // point: the profile's, or tonight's if it has already beaten it
 }, () => Math.max(profile.stats.best, run.score, sim.score));
-const input = createInput(canvas, stage, () => sim.paddle.x, togglePause);
+const input = createInput(canvas, stage, () => sim.paddle.x, togglePause, () => CONFIG.input.drag[settings.drag]);
+applySettings();
 
 /**
  * A new night. `seed` given is a harness's or a dev key's and is nobody's
@@ -426,6 +480,13 @@ function begin(): void {
 function between(): Between {
   return {
     profile,
+    settings,
+    onSettings(next) {
+      settings = next;
+      saveSettings(next);
+      applySettings();
+      showTab('settings');
+    },
     run,
     // a board open under the screens is the SIM's to count; between boards
     // the run has the ledger back
@@ -484,7 +545,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
       // not ticked — and a survivor chosen since has to reach the rig, which
       // wears at the scene and not at the sim. THE NIGHT BEGINS HERE, and is
       // written down from here on
-      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind) openSim(false);
+      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind || sim.survivorKind !== run.survivorKind) openSim(false);
       view.wear(CONFIG.survivors[run.survivorKind]);
       begun = true;
       persist();
@@ -507,7 +568,11 @@ function loadoutScreen(mode: LoadoutMode): Screen {
 }
 
 /** the map, as the shell makes it: the one place a road is chosen */
-const mapScreen = (): Screen => nightMap(run, { onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road') }, shell);
+const mapScreen = (): Screen => nightMap(run, {
+  onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road'),
+  // with the Relief along, the preview says who will hold each road
+  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => heldParam || heldByHand(profile, run, node) : undefined,
+}, shell);
 
 /** back from the road's loadout: the map is REMADE, not uncovered — its
  *  Loadout row names what the next board is played with, and a swap on the
@@ -559,7 +624,7 @@ function startPractice(scene: SceneKind, band: number): void {
   // practice is not the daily and must not be the same board twice, so this
   // is the ONE place that still wants a seed off the clock
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorFor(profile) });
+  run = new Run({ seed, practice: true, pin: boardFor(seed, node), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorParam ?? survivorFor(profile) });
   begun = true;
   begin();
 }
@@ -613,8 +678,15 @@ function togglePause(): void {
   if (paused) persist();
 }
 
-onHidden(() => {
-  if (running && !paused && screens.current() === null) togglePause();
+onHidden((why) => {
+  // THE UNIT KEEPS THE WATCH through a blur: a Relief board plays on while
+  // you look away, click elsewhere or take the mouse off the pane — that is
+  // what it is for. A hidden tab still pauses: nothing can be watched, and
+  // the loop stops with it anyway. And the player can turn the pause off
+  // altogether (`Settings.pauseOnLeave`): the board plays on, and is still
+  // written down in case they do not come back.
+  const unitHolds = why === 'blur' && run.watch === 'relief';
+  if (settings.pauseOnLeave && running && !paused && screens.current() === null && !unitHolds) togglePause();
   else persist();
 });
 // the tab being closed or the app swapped out is the reload this is for
@@ -624,8 +696,20 @@ const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 let idleInput = false;
 
 function stepOnce(): void {
-  if (auto) autopilot(sim, inp);
-  else if (idleInput) { inp.move = IDLE.move; inp.target = IDLE.target; inp.launch = IDLE.launch; }
+  // nobody plays when a harness says so (a still must not be disturbed);
+  // otherwise the reference player drives for a harness (`auto`) and for
+  // the Relief on a board it holds — unless the thumb is on the shield
+  if (idleInput) { inp.move = IDLE.move; inp.target = IDLE.target; inp.launch = IDLE.launch; }
+  else if (auto) autopilot(sim, inp);
+  else if (unitDrives()) {
+    // the controls are still polled, so a tap made while the unit drove is
+    // spent now and not the moment the thumb next takes the shield; and
+    // the unit waits a beat before serving a fresh board, so the card
+    // saying it has the watch is read before the ball is up
+    input.poll(inp);
+    autopilot(sim, inp);
+    if (sim.tick - sim.stats.startedAt < reliefServeTicks) inp.launch = false;
+  }
   else input.poll(inp);
   recorder.record(sim.tick, inp);
   sim.step(inp);
@@ -666,7 +750,9 @@ function frame(now: number): void {
   lastRaf = now;
   if (raw > 0 && raw < 100) rafMs += (raw - rafMs) * 0.1;
   perf.hz = 1000 / rafMs;
-  const cap = CONFIG.render.perf.fps;
+  // the cap is the player's to lift (`Settings.frameRate`): at the
+  // display's own rate every frame runs whole
+  const cap = settings.frameRate === 'display' ? Infinity : CONFIG.render.perf.fps;
   const every = perf.hz > cap * 1.5 ? Math.max(1, Math.round(perf.hz / cap)) : 1;
   if (++rafCount % every !== 0) return;
 
@@ -765,6 +851,16 @@ function frame(now: number): void {
   breachRed += ((sim.phase === 'cleared' ? 0 : 1) - breachRed) * approach(CEREMONY.redOut, dt);
   stage.update(dt, pulse(), breachRed);
   scenery.update(dt);
+  // WHO HAS THE SHIELD, said three ways: the visor, the line under the
+  // hour, and a card on the handover itself
+  const unit = unitDrives();
+  view.drive(unit);
+  hud.watch(running ? watchLine(unit) : null);
+  if (live && run.watch === 'relief' && unit !== saidUnit && now - saidAt > 1500) {
+    saidUnit = unit;
+    saidAt = now;
+    hud.toast(unit ? 'The Relief takes the shield' : 'Yours');
+  }
   view.update(sim, alpha, dt * slowmo);
   fx.update(dt * slowmo);
   hud.update(sim, dt * 1000, scenery.hour());
@@ -873,6 +969,7 @@ window.__zb = {
       phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
       encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
       paddle: sim.paddleKind, ball: sim.ballKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
+      survivor: run.survivorKind, watch: run.watch, driving: unitDrives(), dives: sim.stats.dives, held: { ...profile.held },
       owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
       ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
       corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,

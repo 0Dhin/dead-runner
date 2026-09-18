@@ -538,7 +538,15 @@ And the rules that keep twenty screens from becoming twenty dialects:
       `CONFIG.balls`, five rows on the paddles' law, two verbs (a chill, a
       plough), the ball slot and W4's sheet for it, the Balls shelf, a hidden
       row, the find pool widened — and the ball rebuilt as a rig with one
-      material for the set (`render/ball.ts`, `docs/brief.md`).
+      material for the set (`render/ball.ts`, `docs/brief.md`). **The
+      survivors landed third (2026-09-18):** `CONFIG.survivors`, three rows
+      on the paddles' law — the Keeper's dive (a sim verb) and the Relief's
+      watch (input, and a rule about what a board banks) — the rig dressed
+      by the row (build, gear, morph, motion), W4's sheet for the slot, the
+      Relief's page and the map's preview; `test/survivors.test.ts`, `npm
+      run shots` photographs both rigs and the dive's three beats, and
+      `scripts/smoke.mjs` proves a Relief board plays itself and the thumb
+      outranks it.
 
 P1–P3 are the shell standing up with nothing new behind it. P4–P5 are the run
 becoming a night. P6–P9 are content, and they are the part that scales with

@@ -71,6 +71,28 @@ after that *How to play* brings the same three back on a sheet.
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys
   it. Drops, Places, The horde and Practice are a row each beneath.
+- **Survivors** are who stands behind the shield, and every one is a
+  different way to hold the line, never a stronger one. *The Sentry* is
+  nerve alone. *The Keeper* (found on the road) dives for a ball about to
+  miss the shield's edge when your thumb is already moving hard toward it —
+  a save, and then she is down for half a second with the line open. *The
+  Relief* (revealed after your first dawn) is a unit that takes the watch
+  you have already stood: on a board whose place and hour you have cleared
+  by hand it plays itself and banks nothing — no score, no finds, no draft —
+  and hands over any board you have not. Your hand outranks it at any
+  moment: a finger or a key while it is down and a second after; a mouse
+  by clicking in, and for as long as it is over the board and moving —
+  park it or take it off the board and the unit has the shield back. The
+  line under the hour says who holds it, and a board the unit holds plays
+  on when the window loses focus. The map's preview says who will hold
+  each road.
+- **Settings** (the fourth tab) carries the game's switches: *Pause when
+  you leave* (off, and a board plays on while you are away — the Relief
+  keeps a watch it holds either way), *Screen shake*, the drag's feel
+  (Light · Normal · Heavy), the frame rate (60 a second saves the battery;
+  the display's own rate is smoother on a 120 Hz phone) and the quality
+  (Auto by the screen, or pinned). Every one takes effect the moment it is
+  thrown and is kept in this browser.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
 playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to

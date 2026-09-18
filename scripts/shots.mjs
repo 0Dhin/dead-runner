@@ -460,6 +460,88 @@ const CASES = [
       for (let i = 0; i < steps; i++) { __zb.sim.paddle.x += per; __zb.step(1, false); }
     }, [s(12), c.per, c.n]),
   })),
+  // ── THE SURVIVORS (2026-09-18): every row at the two hours, under the
+  //    ball test — a purple keeper and a gunmetal machine both have to stay
+  //    under the ball at noon; then the Keeper's dive at its three beats
+  //    (the stretch, the landing, the push-up), posed through `view.demo`
+  //    because a real one is a fixed tick only by luck; the Relief on its
+  //    short quick stride under a fast drag, snapping its mast at a breach, and
+  //    holding the watch with its visor lit (`?held` makes it hold) ──
+  ...['keeper', 'relief'].flatMap((kind) => [
+    { name: `survivor-${kind}-night`, hour: 22 },
+    { name: `survivor-${kind}-noon`, hour: 12 },
+  ].map((c) => ({
+    name: c.name,
+    q: `seed=7&cal=0&play=1&survivor=${kind}&held`,
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n), s(15));
+      await p.evaluate(IN_FLIGHT, 600);
+    },
+    check: BALL_TEST,
+  }))),
+  ...[
+    { name: 'keeper-dive-stretch', after: 0.1 },
+    { name: 'keeper-dive-down', after: 0.33 },
+    { name: 'keeper-dive-up', after: 0.62 },
+  ].map((c) => ({
+    name: c.name, q: 'seed=7&cal=0&play=1&survivor=keeper', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate(([n, k]) => {
+      __zb.step(n);
+      __zb.view.demo('dive', 1);
+      __zb.step(k, false);
+    }, [s(12), s(c.after)]),
+  })),
+  {
+    name: 'relief-stride', q: 'seed=7&cal=0&play=1&survivor=relief&held', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate(([n, per, steps]) => {
+      __zb.step(n);
+      for (let i = 0; i < steps; i++) { __zb.sim.paddle.x += per; __zb.step(1, false); }
+    }, [s(12), 0.1, 26]),
+  },
+  {
+    name: 'relief-breach', q: 'seed=7&cal=0&play=1&survivor=relief&held', size: { width: 1440, height: 900, dpr: 2 },
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      const z = __zb.sim.zombies.find((b) => b.alive);
+      z.x = __zb.sim.paddle.x + 1.2; z.y = 0.45;
+      __zb.step(1, false);
+      __zb.step(16, false);
+    }, s(12)),
+  },
+  // ── the survivors on the shelves: the chooser sheet with all three rows
+  //    earned (a profile written before the boot), and the Relief's page
+  //    with the watches it can take ──
+  {
+    name: 'survivor-sheet', q: 'seed=7&cal=0',
+    run: async (p) => {
+      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
+      await p.reload();
+      await p.waitForFunction(() => window.__zb !== undefined);
+      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play → Tonight
+      await p.waitForTimeout(250);
+      await p.click('.sh-layer:last-child [data-act="primary"]'); // → the loadout
+      await p.waitForTimeout(250);
+      await p.click('.sh-layer:last-child .k-row--navigation'); // the survivor slot
+      await p.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'item-survivor-relief', q: 'seed=7&cal=0',
+    run: async (p) => {
+      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
+      await p.reload();
+      await p.waitForFunction(() => window.__zb !== undefined);
+      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play → Tonight
+      await p.waitForTimeout(250);
+      await p.click('.k-tabs__item:nth-child(2)'); // Collection
+      await p.waitForTimeout(250);
+      await p.click('.sh-layer:last-child .k-group .k-row--navigation'); // the survivor's page
+      await p.waitForTimeout(300);
+      await p.click('.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Relief"))');
+      await p.waitForTimeout(400);
+    },
+  },
   {
     name: 'bearer-breach', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate((n) => {

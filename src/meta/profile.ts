@@ -23,6 +23,7 @@
 
 import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
+import { bandOf, pastDusk, type NightNode } from './night.ts';
 import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
 import { count, ids, isObj, isRow } from './salvage.ts';
 
@@ -91,6 +92,11 @@ export interface Profile {
   dawns: number;
   /** hour cards: a bitmask of the bands played, per place */
   cards: Partial<Record<SceneKind, number>>;
+  /** THE WATCHES STOOD: a bitmask of the bands CLEARED BY HAND, per place
+   *  — what the Relief may hold (`reliefHolds`). Cleared, not played, and
+   *  by the thumb, not the unit: a board the Relief held marks nothing,
+   *  and practice pays nothing here as everywhere. */
+  held: Partial<Record<SceneKind, number>>;
   /** how far each contract has got, by id, and which have been paid */
   contracts: Record<string, number>;
   claimed: string[];
@@ -111,6 +117,7 @@ export function emptyProfile(): Profile {
     nests: 0,
     dawns: 0,
     cards: {},
+    held: {},
     contracts: {},
     claimed: [],
     stats: {
@@ -216,6 +223,7 @@ export function read(input: unknown): Profile {
     nests: count(raw.nests),
     dawns: count(raw.dawns),
     cards: counters(raw.cards) as Profile['cards'],
+    held: counters(raw.held) as Profile['held'],
     contracts: counters(raw.contracts),
     claimed: ids(raw.claimed),
     stats: {
@@ -251,16 +259,9 @@ export function read(input: unknown): Profile {
 
 // ── what a night does to it ───────────────────────────────────────────────
 
-/** which hour band an hour-past-dusk falls in */
-export function bandOf(pastDusk: number): number {
-  const bands = CONFIG.night.bands;
-  for (let i = 0; i < bands.length; i++) if (pastDusk < bands[i].to) return i;
-  return bands.length - 1;
-}
-
-/** a node's hour as hours past dusk — one number that only grows across a
- *  night, where the clock itself wraps at midnight */
-export const pastDusk = (hour: number): number => (hour - CONFIG.night.from + 24) % 24;
+// the night's own clock — `meta/night.ts` — re-said here because the profile
+// is where a night's hours are folded in, and its tests ask for them here
+export { bandOf, pastDusk };
 
 /**
  * Fold a finished night into the profile. Everything the night earned lands
@@ -274,7 +275,7 @@ export function recordNight(p: Profile, run: Run): Profile {
   if (run.practice) return p;
 
   const out: Profile = {
-    ...p, cards: { ...p.cards }, contracts: { ...p.contracts },
+    ...p, cards: { ...p.cards }, held: { ...p.held }, contracts: { ...p.contracts },
     stats: {
       ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns],
       balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), survivors: copyRecords(p.stats.survivors), perks: { ...p.stats.perks },
@@ -319,9 +320,34 @@ export function recordNight(p: Profile, run: Run): Profile {
   }
   if (run.outcome === 'dawn') out.dawns++;
   if (run.outcome === 'overrun') out.stats.overruns[bandOf(pastDusk(run.node.hour))]++;
+  // the watches stood by hand this night (`Run.held`): a place's bands,
+  // OR'd in — what the Relief may hold from the next night on
+  for (const scene of Object.keys(run.held) as SceneKind[]) out.held[scene] = (out.held[scene] ?? 0) | (run.held[scene] ?? 0);
 
   return contractsAfter(out);
 }
+
+// ── who holds a board ─────────────────────────────────────────────────────
+
+/**
+ * HAS THIS PLACE, IN THIS HOUR, BEEN HELD BY HAND — by the profile's record
+ * or by this night's own (`Run.held`, so a board cleared earlier tonight
+ * counts tonight). The band is the hour's (`bandOf`), the same three the
+ * hour cards keep, so "the Park in the small hours" is one bit.
+ */
+export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
+  const bit = 1 << bandOf(pastDusk(node.hour));
+  return (((p.held[node.scene] ?? 0) | (run.held[node.scene] ?? 0)) & bit) !== 0;
+}
+
+/** THE RELIEF HOLDS A BOARD the player has already held by hand, and no
+ *  other. Read where a board opens (`main.ts`), never mid-board. */
+export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): boolean =>
+  CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node);
+
+/** the watches stood in a place, one boolean per band — the Relief's page */
+export const heldFor = (p: Profile, place: SceneKind): boolean[] =>
+  CONFIG.night.bands.map((_, i) => ((p.held[place] ?? 0) & (1 << i)) !== 0);
 
 /** the counter each contract stat reads — and each paddle's feat, which is
  *  the same shape on purpose. One place, so a row can never name something

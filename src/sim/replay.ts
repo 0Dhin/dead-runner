@@ -184,5 +184,6 @@ export function hashSim(sim: Sim): number {
   mix(sim.mods.pierceArmed);
   mix(sim.mods.pierceUntil);
   mix(sim.mods.blast);
+  mix(sim.diveUntil);
   return h >>> 0;
 }

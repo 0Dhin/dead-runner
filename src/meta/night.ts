@@ -196,3 +196,17 @@ export function tonight(now: Date = new Date(), places?: readonly SceneKind[]): 
 }
 
 export const roadsFrom = (night: Night, id: number): NightNode[] => night.nodes[id].roads.map((r) => night.nodes[r]);
+
+// ── the clock, as the night counts it ─────────────────────────────────────
+
+/** a node's hour as hours past dusk — one number that only grows across a
+ *  night, where the clock itself wraps at midnight */
+export const pastDusk = (hour: number): number => (hour - CONFIG.night.from + 24) % 24;
+
+/** which hour band an hour-past-dusk falls in (`CONFIG.night.bands`) — the
+ *  three the hour cards and the watches stood are kept in */
+export function bandOf(pastDusk: number): number {
+  const bands = CONFIG.night.bands;
+  for (let i = 0; i < bands.length; i++) if (pastDusk < bands[i].to) return i;
+  return bands.length - 1;
+}

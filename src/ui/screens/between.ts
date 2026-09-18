@@ -13,9 +13,10 @@
 
 import { CONFIG, type DropKind, type SceneKind, type ZombieType } from '../../config.ts';
 import { cardsFor, claim, contractDone } from '../../meta/profile.ts';
+import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num, routeLine } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, type TabId } from '../kit/index.ts';
+import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
 import { dropArt } from './loadout.ts';
@@ -225,8 +226,45 @@ export function contracts(c: Between): Screen {
 // it goes. No dead toggles in the meantime: a switch that switches nothing
 // is furniture.
 
+/** a segmented choice inside a group, one per line of a setting */
+function choice<T extends string>(labels: string[], of: readonly T[], value: T, pick: (v: T) => void): HTMLElement {
+  return el('div', 'bt-seg', segmented({ labels, selected: Math.max(0, of.indexOf(value)), onPick: (i) => pick(of[i]) }));
+}
+
+/**
+ * THE GAME'S SWITCHES (2026-09-18), every one a real one: the loop, the
+ * stage or the input reads it live the moment it is thrown, and
+ * `meta/settings.ts` is the record. Then the hub as it was — Stats and How
+ * to play — and the footnote saying where the save lives.
+ */
 export function settings(c: Between): Screen {
+  const s = c.settings;
+  const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch });
   return betweenPage(c, { id: 'settings', title: 'Settings' },
+    sectionHeader({ title: 'Game' }),
+    group(
+      row({
+        kind: 'toggle', title: 'Pause when you leave',
+        subtitle: 'The board pauses when the window loses focus or the tab is hidden.',
+        on: s.pauseOnLeave, onToggle: (on) => set({ pauseOnLeave: on }),
+      }),
+      row({
+        kind: 'toggle', title: 'Screen shake',
+        subtitle: 'The frame kicks when a brute goes down, a blast lands, a body gets through.',
+        on: s.shake, onToggle: (on) => set({ shake: on }),
+      }),
+    ),
+    footnote('With the pause off, a board plays on while you are away. The Relief keeps a watch it holds either way.'),
+    sectionHeader({ title: 'Drag' }),
+    group(choice(['Light', 'Normal', 'Heavy'], DRAG_FEELS, s.drag, (drag) => set({ drag }))),
+    footnote('How far the shield moves for a thumb’s travel.'),
+    sectionHeader({ title: 'Frame rate' }),
+    group(choice(['60 a second', 'The display’s'], FRAME_RATES, s.frameRate, (frameRate) => set({ frameRate }))),
+    footnote('Sixty saves the battery. A 120 Hz display is smoother at its own rate, and spends more for it.'),
+    sectionHeader({ title: 'Quality' }),
+    group(choice(['Auto', 'Phone', 'Full'], QUALITIES, s.quality, (quality) => set({ quality }))),
+    footnote('Auto is chosen by the screen: a phone gets a lighter shadow map. Full on a phone costs battery.'),
+    sectionHeader({ title: 'More' }),
     group(
       row({
         kind: 'navigation', title: 'Stats',

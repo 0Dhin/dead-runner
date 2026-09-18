@@ -69,6 +69,12 @@ export interface Stage {
   simXFromClient(clientX: number): number;
   /** kick the camera; decays on its own */
   shake(amount: number): void;
+  /** the player's switch on the shake (`Settings.shake`); the OS's
+   *  reduced-motion wish is honoured underneath it either way */
+  allowShake(on: boolean): void;
+  /** CHANGE THE QUALITY TIER LIVE (`Settings.quality`): the key's shadow
+   *  map is rebuilt at the tier's size and the pixel ratio recapped */
+  retier(next: Tier): void;
   /** THE FOLLOW: where the paddle is across the lane (world x), each frame.
    *  The camera takes a fraction of it, lerped tight (`render.camera.follow`) */
   follow(x: number): void;
@@ -104,7 +110,7 @@ export function tierFor(quality: string | null): Tier {
 }
 
 export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null)): Stage {
-  const T = R.perf.tiers[tier];
+  let T = R.perf.tiers[tier];
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   // NEUTRAL, NOT ACES. The sibling kit this cel material came from says why
   // in one line — a filmic curve desaturates toward grey, which is the exact
@@ -306,12 +312,13 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   scene.fog = fog;
 
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shakeOn = true;
   let shakeT = 0;
 
   return {
     renderer,
     scene,
-    tier,
+    get tier() { return tier; },
     camera,
     fill,
     aimKey(color, intensity, elevation, azimuth, shadowStrength, shadowSoft) {
@@ -346,8 +353,22 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     unitsPerPixel: () => { rowOnScreen(); return W / (((rowB.x - rowA.x) / 2) * cssW); },
     simXFromClient: (clientX) => { rowOnScreen(); return (((clientX / cssW) * 2 - 1 - rowA.x) / (rowB.x - rowA.x)) * W; },
     shake(amount) {
-      if (reduceMotion) return;
+      if (reduceMotion || !shakeOn) return;
       shakeAmt = Math.min(0.6, shakeAmt + amount);
+    },
+    allowShake(on) { shakeOn = on; },
+    retier(next) {
+      if (next === tier) return;
+      tier = next;
+      T = R.perf.tiers[next];
+      if (KS.on) {
+        key.shadow.mapSize.set(T.shadow, T.shadow);
+        // the map is allocated at its size on first use: drop it and the
+        // next frame builds one at the new size
+        key.shadow.map?.dispose();
+        key.shadow.map = null;
+      }
+      resize();
     },
     follow(x) { panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
     punch(k, x, z) { punchWant = clamp(k, 0, 1); focus.set(x, 0.9, z); },

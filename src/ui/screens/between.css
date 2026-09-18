@@ -334,3 +334,6 @@
 .bt-dial__legend { display: flex; justify-content: space-between; gap: 8px; }
 .bt-dial__band { color: var(--label-quaternary); }
 .bt-dial__band.is-played { color: var(--gold); }
+
+/* a segmented choice sitting in a settings group */
+.bt-seg { padding: 10px 16px; }

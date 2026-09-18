@@ -37,7 +37,7 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
 /** Paddle variants — `paddles`, a row each. The Cordon is the one every night
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
 export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
-export type SurvivorKind = 'sentry';
+export type SurvivorKind = 'sentry' | 'keeper' | 'relief';
 export type DropKind = 'multi' | 'pierce' | 'blast';
 
 /** One drop, as a row — the player's words for it, and the silhouette it
@@ -309,28 +309,126 @@ export interface PaddleDef extends Earned {
 
 /**
  * A SURVIVOR is a row (2026-09-17): who stands behind the shield. The
- * renderer reads the palette (`render/paddle.ts`, lit by the hour the way
- * the horde's is), the meta reads how it is earned, the collection reads
- * the words — the same three readers a ball or a shield has. There is one
- * row, the one the game shipped with, and the table exists so that a second
- * is a row and not a code path: adding a survivor is adding a row.
+ * renderer reads the build, the kit and the motion (`render/paddle.ts`, lit
+ * by the hour the way the horde's is), the sim reads the one verb a row may
+ * carry, the meta reads how it is earned, the collection reads the words —
+ * the same readers a ball or a shield has, plus the rig's. Three rows: the
+ * Sentry the game shipped with, and two that make the table a table.
  *
- * An ABILITY is what a survivor brings beyond the shield and the ball, and
- * it is a VERB — the way a paddle's active is (`PaddleDef.active`). The
- * base row has none and says so; the mechanism lands with the first row
- * that carries one, and its words are here so the page can already read
- * them. Whether a survivor is a sidegrade (a different way to hold the
- * line) or the game's second strength axis after the perks is a decision
- * that first row will make; the table does not prejudge it.
+ * EVERY ROW IS A SIDEGRADE (decided 2026-09-18, with the Keeper): a
+ * survivor changes what the PERSON does — the horde's relationship to you,
+ * what your body does at the moments the shield and ball are not the thing
+ * — and never the player's strength, which stays in the perks. A strength
+ * axis on a character row would have made the daily unfair between players
+ * who own different rows, and scrap never buys power.
+ *
+ * A VERB on a survivor is the sim's, the way a paddle's active is
+ * (`PaddleDef.active`): the Keeper's `dive`. The Relief carries none — it
+ * is INPUT, never sim: the app hands the reference player the thumb on a
+ * board the player has already held by hand (`relief`, `main.ts`), and the
+ * sim never learns who is driving. A third verb is a decision, not a row.
+ *
+ * THE MODEL IS THE ROW'S TOO: a build on the horde's morph rule, a kit of
+ * boxes hung on named bones (`gear`), a per-bone reshaping (`morph` — the
+ * Keeper's gloves, the Relief's tracked base), and the motion tics that
+ * make a body read as itself (`motion`). The camera looks at the bearer
+ * from behind and above, so every row's identity is on its back, its
+ * shoulders and the top of its head.
  */
 export interface SurvivorDef extends Earned {
   name: string;
   /** who they are, in the player's words */
   line: string;
-  /** jacket, trousers, gloves — the bearer's cloth, lit by the hour. The
-   *  helmet is not here: it takes the shield's colour (`GEAR`) */
+  /** jacket, trousers, gloves — the bearer's three palette slots (head and
+   *  torso; pelvis, thighs and shins; forearms and hands), lit by the hour.
+   *  A bone the morph gives its own colour (a face, a sock) is relit too. */
   palette: [number, number, number];
   ability?: { name: string; line: string };
+  /** height in arena units (the prim rig is 1.75 at scale 1) and the width
+   *  multiplier on its boxes — the horde's own two morph numbers */
+  build: { height: number; girth: number };
+  /** the eyes' paint: a dark visor, a face's dark eyes. A row with a `visor`
+   *  draws a LIT bar over them while it is driving (`render/paddle.ts`). */
+  eyes: number;
+  /** THE RELIEF'S READOUT: the sensor bar lit while the unit holds the
+   *  watch, dimmed while the thumb does, dark on an overrun. The one
+   *  emissive thing on a body, and it says who is in control. */
+  visor?: { lit: number; dim: number };
+  /** boxes hung on named bones, at scale 1, in the bone's frame. `'row'`
+   *  is the shield row's colour — the one accent a body takes from the kit */
+  gear: SurvivorGear[];
+  /** per-bone reshaping, by bone name (`render/body.ts`): a size, a box
+   *  offset, a pivot, a colour of its own, or hidden. Metres at scale 1. */
+  morph?: Record<string, BoneMorph>;
+  motion: SurvivorMotion;
+  /** THE DIVE (the Keeper): a ball about to miss the shield's edge by up to
+   *  `reach` while the shield is moving toward it at `speed` or more is
+   *  SAVED — caught at the edge, by the offset rule — and the bearer is down
+   *  for `down` seconds: the paddle is frozen and blocks no body. A save
+   *  with a real price, auto-triggered off the drag's own speed, so it costs
+   *  no new gesture. */
+  dive?: { reach: number; speed: number; down: number };
+  /** THE RELIEF: on a board whose place and hour band the player has
+   *  cleared by hand, the reference player (`sim/autopilot.ts`) holds the
+   *  shield; on any other it hands over. A board it holds banks nothing —
+   *  no score, no finds, no draft (`Run.finish`). */
+  relief?: true;
+}
+
+export interface SurvivorGear {
+  bone: string;
+  offset: [number, number, number];
+  size: [number, number, number];
+  color: number | 'row';
+}
+
+export interface BoneMorph {
+  size?: [number, number, number];
+  offset?: [number, number, number];
+  pivot?: [number, number, number];
+  color?: number;
+  hide?: true;
+}
+
+/**
+ * HOW A BODY MOVES, as a table — the tics that make the Relief a machine
+ * and the Keeper a keeper without a pose generator per row. The rig reads
+ * these every frame; a base pose takes `stance`, and each event picks its
+ * envelope off the row.
+ */
+export interface SurvivorMotion {
+  /** the brace: thigh forward, knee back, feet splayed (radians). The riot
+   *  line's low wide stance; a keeper's set; a machine's none */
+  stance: { thigh: number; knee: number; wide: number };
+  /** breathing amplitude on the trunk, 1 the Sentry's, 0 a machine's */
+  breathe: number;
+  /** THE SIDE-STEP: its width standing off and how much wider it gets by
+   *  2.5 units/s (metres at scale 1), and the cadence past which the feet
+   *  stop pretending and the bearer skids — a riot line's measured step, a
+   *  keeper's athletic one, a servo's short quick shuffle */
+  stride: { step: number; gain: number; cadenceMax: number };
+  /** 1/s the pose eases toward its targets — a living body 18, a servo 30 */
+  ease: number;
+  /** what a catch does to the body: the absorb's magnitude, and its ring
+   *  (attack seconds, decay 1/s, hz) — a body gives and rings down through
+   *  the knees, a machine takes it stiff and short */
+  absorb: number;
+  ring: [number, number, number];
+  /** a breach: 'glance' over the shoulder it went past, 'snap' the head
+   *  round to it and hold — a machine reacts, it does not flinch */
+  breach: 'glance' | 'snap';
+  /** a lost ball: the shoulders 'slump', or nothing */
+  loss: 'slump' | 'none';
+  /** the idle break: a re-'grip' of the shield, or a stepped 'scan' of the
+   *  street with the head */
+  idle: 'grip' | 'scan';
+  /** 1/s the head tracks what it watches — 5 a person, 14 a sensor */
+  look: number;
+  /** the ready bounce on the toes (metres at scale 1), a keeper's set
+   *  position; 0 for none */
+  bounce: number;
+  /** weight shifting hip to hip at rest, 1 a person, 0 a machine */
+  sway: number;
 }
 
 /** the stretch of lane a rule runs over; omitted, the whole set */
@@ -954,16 +1052,177 @@ export const CONFIG = {
     },
   } as Record<PaddleKind, PaddleDef>,
 
-  /** THE SURVIVORS, one row each (`SurvivorDef`). The Sentry is the one
-   *  the game shipped with — the cordon's last officer, whose cloth was
-   *  `render.paddle.bearer.palette` until the table took it. Open from the
-   *  start, with no ability: the shield, the ball and nerve are the whole
-   *  of it, and the page says so rather than leaving a slot empty. */
+  /** THE SURVIVORS, one row each (`SurvivorDef`): who stands behind the
+   *  shield. Every row is a sidegrade — a different way to hold the line.
+   *
+   *    The Sentry  the one the game shipped with. No trick and no edge.
+   *    The Keeper  an amateur goalkeeper, gloves and all: THE DIVE. A ball
+   *                about to miss the shield's edge by a hand's width, with
+   *                the thumb already moving hard toward it, is saved — and
+   *                she is down for half a second, the line open behind
+   *                her. Dramatic saves with a real price. Found on the road.
+   *    The Relief  the unit that takes the watch you have already stood: a
+   *                humanoid riot-control automaton. On a board
+   *                whose place and hour you have cleared by hand it plays
+   *                itself (the reference player), banks nothing, and hands
+   *                over on any board you have not. Your thumb outranks it.
+   *                Hidden until you have reached dawn once by hand.
+   *
+   *  Not taken: the Warden (a whistle at the serve that gathered the street
+   *  toward her) — a good verb, and the third; two are the table.
+   *
+   *  Gear and morph offsets are metres at scale 1 in the bone's own frame
+   *  (`render/body.ts`: +Y up the bone, the face at −Z, so +Z is the back
+   *  — the side this camera sees, which is why a row's detail goes on its
+   *  back: rams, plates, a ponytail, a number). The pack the blast
+   *  canisters ride in is on every row, because the canisters are drawn
+   *  against it. */
   survivors: {
     sentry: {
       name: 'The Sentry',
       line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
       palette: [0x3a4553, 0x262a31, 0x5c5145],
+      build: { height: 1.72, girth: 1.05 },
+      eyes: 0x0d1014,
+      gear: [
+        // the helmet: a shell over the top half of the head, a shade wider,
+        // in the shield's colour — the one accent the body carries
+        { bone: 'head', offset: [0, 0.19, 0.005], size: [0.275, 0.13, 0.29], color: 'row' },
+        { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
+      ],
+      motion: {
+        stance: { thigh: 0.9, knee: 1.5, wide: 0.32 },
+        breathe: 1, stride: { step: 0.2, gain: 0.14, cadenceMax: 4.5 }, ease: 18, absorb: 1, ring: [0.04, 7, 19],
+        breach: 'glance', loss: 'slump', idle: 'grip', look: 5, bounce: 0, sway: 1,
+      },
+    },
+    keeper: {
+      name: 'The Keeper',
+      line: 'Sunday-league goalkeeper, still in her gloves. What gets past the shield’s edge, she dives for — and pays for.',
+      ability: { name: 'The dive', line: 'A ball about to miss the shield’s edge, with your thumb already moving hard toward it, is saved. She is down for half a second after: the shield frozen, the line open.' },
+      // a keeper's purple over black shorts, the socks in the shirt's colour
+      // (the shins' own paint), the gloves a pale grey-cream held under
+      // the ball's brightness — the ball test reads the whole rig
+      palette: [0x5d3f8c, 0x1e1e24, 0xb3ab9c],
+      build: { height: 1.84, girth: 1.0 },
+      eyes: 0x14100e,
+      gear: [
+        // a cap worn BACKWARD in the shield's colour: the peak faces the
+        // camera, which is the one place a peak can be seen from up here
+        { bone: 'head', offset: [0, 0.2, 0.01], size: [0.25, 0.075, 0.27], color: 'row' },
+        { bone: 'head', offset: [0, 0.19, 0.19], size: [0.2, 0.025, 0.12], color: 'row' },
+        { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
+        // her hair: the mass at the back under the cap, and a ponytail down
+        // the nape — the silhouette cue this camera can see
+        { bone: 'head', offset: [0, 0.135, 0.15], size: [0.15, 0.06, 0.09], color: 0x3a2418 },
+        { bone: 'head', offset: [0, 0.09, 0.165], size: [0.055, 0.2, 0.055], color: 0x3a2418 },
+        // the collar
+        { bone: 'chest', offset: [0, 0.245, 0], size: [0.17, 0.04, 0.17], color: 0x7a5cad },
+        // the 1 on her back, on the small of it below the pack: a bar, its
+        // flag, its foot
+        { bone: 'belly', offset: [0, 0.095, 0.113], size: [0.055, 0.17, 0.012], color: 0xe6e2d8 },
+        { bone: 'belly', offset: [-0.038, 0.165, 0.113], size: [0.036, 0.03, 0.012], color: 0xe6e2d8 },
+        { bone: 'belly', offset: [0, 0.02, 0.113], size: [0.12, 0.028, 0.012], color: 0xe6e2d8 },
+        // elbow pads on the back of each elbow, and the hoops on her socks
+        { bone: 'foreArmL', offset: [0, 0.005, 0.065], size: [0.12, 0.09, 0.05], color: 0x2a2a30 },
+        { bone: 'foreArmR', offset: [0, 0.005, 0.065], size: [0.12, 0.09, 0.05], color: 0x2a2a30 },
+        { bone: 'shinL', offset: [0, -0.09, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
+        { bone: 'shinL', offset: [0, -0.15, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
+        { bone: 'shinR', offset: [0, -0.09, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
+        { bone: 'shinR', offset: [0, -0.15, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
+      ],
+      morph: {
+        head: { color: 0x9a7a62 },
+        shinL: { color: 0x5d3f8c }, shinR: { color: 0x5d3f8c },
+        foreArmL: { size: [0.115, 0.25, 0.125] }, foreArmR: { size: [0.115, 0.25, 0.125] },
+        // the gloves: big blocky keeper's gloves, the fingers moved down
+        // to the bigger palm's edge
+        handL: { size: [0.15, 0.13, 0.085], offset: [0, -0.065, 0] },
+        handR: { size: [0.15, 0.13, 0.085], offset: [0, -0.065, 0] },
+        indexL: { size: [0.036, 0.085, 0.045], offset: [0, -0.042, 0], pivot: [-0.05, -0.13, 0] },
+        indexR: { size: [0.036, 0.085, 0.045], offset: [0, -0.042, 0], pivot: [0.05, -0.13, 0] },
+        fingersL: { size: [0.08, 0.09, 0.045], offset: [0, -0.045, 0], pivot: [0.02, -0.13, 0] },
+        fingersR: { size: [0.08, 0.09, 0.045], offset: [0, -0.045, 0], pivot: [-0.02, -0.13, 0] },
+        thumbL: { size: [0.042, 0.075, 0.048], offset: [0, -0.037, 0], pivot: [-0.075, -0.055, -0.01] },
+        thumbR: { size: [0.042, 0.075, 0.048], offset: [0, -0.037, 0], pivot: [0.075, -0.055, -0.01] },
+      },
+      motion: {
+        // a keeper's SET: wider than the riot line, less deep, on the toes
+        stance: { thigh: 0.72, knee: 1.22, wide: 0.44 },
+        breathe: 1, stride: { step: 0.24, gain: 0.16, cadenceMax: 4.2 }, ease: 24, absorb: 1, ring: [0.04, 7, 19],
+        breach: 'glance', loss: 'slump', idle: 'grip', look: 6, bounce: 0.022, sway: 1,
+      },
+      dive: { reach: 0.55, speed: 9, down: 0.55 },
+      find: true,
+    },
+    relief: {
+      name: 'The Relief',
+      line: 'The unit that takes the watch you have already stood. It holds a street you have held, and hands over one you have not.',
+      ability: { name: 'Takes the watch', line: 'On a board whose place and hour you have cleared by hand, it plays itself and banks nothing — no score, no finds, no draft. Anywhere else, the shield is yours. Your thumb outranks it at any moment.' },
+      // gunmetal plate, a darker frame, pale hydraulics. A person's height
+      // and near a person's width: the unit stands in for one
+      palette: [0x4a5160, 0x2c3138, 0x8a9099],
+      build: { height: 1.74, girth: 1.04 },
+      eyes: 0x0b0d10,
+      visor: { lit: 0xcfe6ff, dim: 0x2a3540 },
+      gear: [
+        // the crest along the crown, in the shield's colour: the kit's accent
+        { bone: 'head', offset: [0, 0.245, 0], size: [0.08, 0.05, 0.21], color: 'row' },
+        // a hood over the back bar
+        { bone: 'head', offset: [0, 0.155, 0.11], size: [0.2, 0.025, 0.05], color: 0x1f2329 },
+        // the rack the canisters ride on, deeper than a pack
+        { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.32, 0.2, 0.1], color: 0x23272e },
+        // the antenna, off the rack's corner, and its tip
+        { bone: 'chest', offset: [0.145, 0.36, 0.145], size: [0.025, 0.4, 0.025], color: 0x1f2329 },
+        { bone: 'chest', offset: [0.145, 0.57, 0.145], size: [0.05, 0.03, 0.05], color: 0x7d6a3a },
+        // a hydraulic spine down the waist's back
+        { bone: 'belly', offset: [0, 0.085, 0.115], size: [0.06, 0.15, 0.025], color: 0x8a9099 },
+        // unit bands on the pauldrons, painted, never lit
+        { bone: 'shoulderL', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 0x7d6a3a },
+        { bone: 'shoulderR', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 0x7d6a3a },
+        // the elbow and knee actuators
+        { bone: 'foreArmL', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
+        { bone: 'foreArmR', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
+        { bone: 'shinL', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
+        { bone: 'shinR', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
+        // the rams on the back of each thigh, and the calf plates
+        { bone: 'thighL', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 0x8a9099 },
+        { bone: 'thighR', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 0x8a9099 },
+        { bone: 'shinL', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 0x4a5160 },
+        { bone: 'shinR', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 0x4a5160 },
+      ],
+      morph: {
+        // a plated trunk over a waist joint
+        pelvis: { size: [0.34, 0.18, 0.26] },
+        belly: { size: [0.26, 0.17, 0.22] },
+        chest: { size: [0.42, 0.27, 0.28] },
+        neck: { size: [0.13, 0.09, 0.13] },
+        // a boxy head. The eyes are two bars: one across its face, and
+        // one across its BACK — the side this camera sees — so the lit
+        // visor is a readout and not a rumour
+        head: { size: [0.21, 0.23, 0.21] },
+        eyeL: { size: [0.19, 0.05, 0.02], offset: [0.055, 0.03, 0.025] },
+        eyeR: { size: [0.19, 0.05, 0.02], offset: [-0.055, 0.03, 0.245] },
+        maw: { hide: true }, jaw: { hide: true },
+        shoulderL: { size: [0.19, 0.15, 0.19] }, shoulderR: { size: [0.19, 0.15, 0.19] },
+        armL: { size: [0.09, 0.33, 0.09] }, armR: { size: [0.09, 0.33, 0.09] },
+        foreArmL: { size: [0.12, 0.25, 0.12] }, foreArmR: { size: [0.12, 0.25, 0.12] },
+        handL: { size: [0.09, 0.09, 0.055] }, handR: { size: [0.09, 0.09, 0.055] },
+        // piston legs on flat rubber feet
+        thighL: { size: [0.14, 0.43, 0.16] }, thighR: { size: [0.14, 0.43, 0.16] },
+        shinL: { size: [0.12, 0.4, 0.14] }, shinR: { size: [0.12, 0.4, 0.14] },
+        footL: { size: [0.13, 0.07, 0.3], color: 0x1a1d22 }, footR: { size: [0.13, 0.07, 0.3], color: 0x1a1d22 },
+      },
+      motion: {
+        // a mech's crouch: knees bent, feet planted wide, and it never
+        // breathes; a short quick servo shuffle for a step
+        stance: { thigh: 0.42, knee: 0.75, wide: 0.3 },
+        breathe: 0, stride: { step: 0.16, gain: 0.06, cadenceMax: 6 }, ease: 30, absorb: 0.35, ring: [0.025, 14, 30],
+        breach: 'snap', loss: 'none', idle: 'scan', look: 14, bounce: 0, sway: 0,
+      },
+      relief: true,
+      unlock: { stat: 'dawns', n: 1, line: 'Reach dawn once to reveal' },
+      hidden: true,
     },
   } as Record<SurvivorKind, SurvivorDef>,
 
@@ -2226,6 +2485,9 @@ export const CONFIG = {
     /** touch drag: arena units the paddle moves per arena unit the finger
      *  moves — 1 is direct; a little over feels responsive on a small screen */
     dragGain: 1.15,
+    /** …and the player's choice on top of it (`Settings.drag`): a lighter
+     *  or heavier hand, as a multiplier on `dragGain` */
+    drag: { light: 0.8, normal: 1, heavy: 1.35 },
     /** a press shorter than this with less movement than tapSlop is a tap */
     tapMs: 220,
     tapSlop: 12,
@@ -2235,6 +2497,17 @@ export const CONFIG = {
      *  above everything the game is drawn in — the ball's ceiling is further
      *  down than this on every phone in `npm run shots`. */
     topEdge: 56,
+    /** THE THUMB OUTRANKS THE RELIEF: a touch, a drag or a key takes the
+     *  shield off the unit for as long as it lasts and this long after,
+     *  then the unit resumes (`main.ts`). A MOUSE steers by hovering, so
+     *  its hand is "on" while it is over the board and has moved within
+     *  this long: park it, or take it off the board, and the unit has the
+     *  shield back. Long enough to steer through a moment, short enough
+     *  that lifting the thumb hands it back. */
+    reliefGrace: 1.0,
+    /** …and the unit waits this long before serving a board it holds, so
+     *  the card saying it has the watch is read before the ball is up */
+    reliefServe: 0.8,
   },
 
   render: {
@@ -2729,15 +3002,11 @@ export const CONFIG = {
        *  are, so the two are one world. The helmet takes the row's shield
        *  colour (`GEAR`). */
       bearer: {
-        height: 1.72,
-        girth: 1.05,
         /** how far behind the box's centre the pelvis stands while braced.
          *  Set by the arms: the shoulders end up ~0.36 from the shield's
          *  back and the hands reach it with the elbows just short of
          *  straight, which is what a braced hold looks like */
         standOff: 0.38,
-        /** the eyes: a dark visor, never the horde's ember */
-        visor: 0x0d1014,
         /** the blast canisters on the pack, held and spent */
         canister: { lit: 0xfff4d6, dark: 0x0c0e12 },
         /** THE LEAN: radians per unit/s of sideways speed, capped, on an
@@ -2747,17 +3016,21 @@ export const CONFIG = {
         leanMax: 0.38,
         leanOmega: 14,
         leanZeta: 0.7,
-        /** the side-step: its width standing off, and how much wider it
-         *  gets by 2.5 units/s (metres at scale 1); the cadence past which
-         *  the feet stop pretending and the bearer skids */
-        step: 0.2,
-        stepGain: 0.14,
-        cadenceMax: 4.5,
-        /** 1/s the pose eases toward its targets — a living body, quicker
-         *  than the horde's 16 */
-        ease: 18,
         /** seconds between re-grips, the standing bearer's idle break */
         regripEvery: 9,
+        /** THE DIVE'S CHOREOGRAPHY (the Keeper), seconds from the save:
+         *  the stretch to full extension (explosive — the sim has already
+         *  rebounded the ball off the glove, so the arm has to be there),
+         *  the landing on her side, how long she lies, and the get-up on
+         *  the near arm. `up` is longer than the sim's `down`: the shield
+         *  is live again before she is fully back behind it, which reads
+         *  as scrambling. `shift` is how far the pelvis throws toward the
+         *  ball (metres at scale 1); `bounceHz` the set position's bob. */
+        dive: { stretch: 0.09, land: 0.3, hold: 0.42, up: 0.8, shift: 0.5, bounceHz: 2.1 },
+        /** THE RELIEF'S SCAN: the mast steps through this many fixes
+         *  across ±`scanArc`, one every `scanEvery` seconds, while nothing
+         *  is in flight */
+        scan: { steps: 7, arc: 0.7, every: 0.9 },
       },
       /** a catch flares the rim this much, decaying at `flashEase` */
       flash: 1.2,

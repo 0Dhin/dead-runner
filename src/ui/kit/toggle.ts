@@ -1,6 +1,5 @@
 // v3 / Toggle — 51 × 31. The iOS switch, and the only thing that is ever
-// `--switch-on` green. The game's settings are three of these and nothing
-// else: there is no settings screen.
+// `--switch-on` green. Settings' switches are these (W21), each a real one.
 
 import { el } from '../el.ts';
 

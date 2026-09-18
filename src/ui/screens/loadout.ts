@@ -210,16 +210,27 @@ export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions):
   });
 }
 
-/** THE SURVIVOR DRAWN AS THEMSELVES: the helmet — which takes the shield's
- *  colour, as the rig's does (`GEAR`) — over a dark visor, over shoulders
- *  in the row's jacket. The rig's silhouette from this camera, in three
- *  boxes of CSS. `--helmet` is the equipped shield's `body`. */
+/** THE SURVIVOR DRAWN AS THEMSELVES: the rig's silhouette from this
+ *  camera — behind and above — in a few boxes of CSS, a variant per row
+ *  (`.ld-survivor--<kind>`, `loadout.css`). The Sentry's helmet takes the
+ *  shield's colour, as the rig's does, over a dark visor, over shoulders
+ *  in the row's jacket; the Keeper is a backward cap in the same colour, a
+ *  face, a ponytail, gloves either side and her number; the Relief a boxy
+ *  head with its lit bar and crest over pauldrons and piston legs. Every colour is the row's
+ *  own, read off it, never a stylesheet's. `--helmet` is the equipped
+ *  shield's `body`. */
 export function survivorArt(def: SurvivorDef, helmet: number, big = false): HTMLElement {
+  const kind = (Object.keys(CONFIG.survivors) as SurvivorKind[]).find((k) => CONFIG.survivors[k] === def) ?? 'sentry';
+  const face = def.morph?.head?.color ?? def.palette[0];
+  const visor = def.visor ? def.visor.lit : def.eyes;
+  // hair, when the row has any: the first box hung on the head that is
+  // neither the shield's colour nor the kit's dark
+  const hair = def.gear.find((g) => g.bone === 'head' && typeof g.color === 'number' && g.color !== 0x1f2329 && g.color !== 0x23272e)?.color;
   return el('span', {
-    class: `ld-survivor${big ? ' ld-survivor--big' : ''}`,
-    style: `--jacket:${cssHex(def.palette[0])};--helmet:${cssHex(helmet)};--visor:${cssHex(CONFIG.render.paddle.bearer.visor)}`,
+    class: `ld-survivor ld-survivor--${kind}${big ? ' ld-survivor--big' : ''}`,
+    style: `--jacket:${cssHex(def.palette[0])};--legs:${cssHex(def.palette[1])};--hands:${cssHex(def.palette[2])};--face:${cssHex(face)};--helmet:${cssHex(helmet)};--visor:${cssHex(visor)};--hair:${cssHex(typeof hair === 'number' ? hair : def.palette[0])}`,
     'aria-hidden': true,
-  });
+  }, el('i', 'ld-survivor__a'), el('i', 'ld-survivor__b'), el('i', 'ld-survivor__c'), el('i', 'ld-survivor__d'));
 }
 
 /** every survivor row as a tile */

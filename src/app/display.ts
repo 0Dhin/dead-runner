@@ -22,7 +22,10 @@ export function enterDisplayNow(): void {
   } catch { /* no fullscreen here */ }
 }
 
-export function onHidden(cb: () => void): void {
-  document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); });
-  window.addEventListener('blur', cb);
+/** the page went away — the tab hidden, or the window merely losing focus
+ *  (a click elsewhere, the mouse leaving a pane). The two are told apart
+ *  because the Relief keeps the watch through a blur (`main.ts`). */
+export function onHidden(cb: (why: 'hidden' | 'blur') => void): void {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cb('hidden'); });
+  window.addEventListener('blur', () => cb('blur'));
 }

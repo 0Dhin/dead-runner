@@ -561,6 +561,17 @@ is how `smoke.mjs` proves a night comes back across a reload.
   appeared gets its default from the salvage pass, and a save from the FUTURE
   falls through it rather than being refused. localStorage lives in
   `app/save.ts` alone, so the profile stays headless and testable.
+- **SETTINGS ARE A RECORD, SALVAGED LIKE THE PROFILE, AND EVERY SWITCH IS
+  REAL** (`meta/settings.ts`, `zb.settings`, 2026-09-18). `readSettings`
+  takes `unknown` and answers a valid record field by field; the live
+  record sits in `main.ts` and `applySettings()` pushes it to where it is
+  read — the stage (`allowShake`, `retier`), the frame loop's cap, `onHidden`
+  (`pauseOnLeave`, with the Relief's blur rule inside it), the input's drag
+  feel. A setting names a CHOICE and `CONFIG` holds the numbers behind it
+  (`input.drag`, `render.perf`); a setting the loop does not read does not
+  go on the tab (W21: no dead toggles). `?quality=` outranks the setting,
+  for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
+  survives a reload and a blur, and throwing the switch writes the record.
 - **A contract's progress is DERIVED off a counter the profile already keeps**
   (`ContractStat`), never incremented — so a contract added in a later build
   is already as far along as the player's history says, and a row can never
@@ -702,11 +713,60 @@ is how `smoke.mjs` proves a night comes back across a reload.
   row the sim held at `finish` — a night can swap rows — and is what a future
   feat or upgrade on a row is written against. A change on a pushed page
   redraws the WHOLE STACK under it (`Shell.rebuild`, `stackOf(here)`).
-- **A SURVIVOR IS A ROW** (`CONFIG.survivors`): who stands behind the
-  shield. One row, the Sentry, no ability, and the page says so. The rig
-  wears the row's cloth (`PaddleRig.wear`), the profile remembers it, the
-  run carries it, a night is walked as ONE survivor; the loadout's slot is a
-  Value row until a second row makes it a picker.
+- **A SURVIVOR IS A ROW, AND EVERY ROW IS A SIDEGRADE** (`CONFIG.survivors`,
+  2026-09-18): who stands behind the shield. Three rows — the Sentry the
+  game shipped with, THE KEEPER and THE RELIEF — and a survivor changes what
+  the PERSON does, never the player's strength, which stays in the perks (a
+  strength axis on a character row would make the daily unfair between
+  players who own different rows). Four readers: the rig DRESSES the row
+  (`build`, `gear` hung on named bones, a per-bone `morph`, the `motion`
+  tics — the horde's morph rule applied to the bearer, so the Relief's
+  piston legs and the Keeper's gloves are numbers in the row and
+  `render/paddle.ts` is built once at the widest row's capacity); the sim
+  copies its ONE VERB at a board's opening (`Sim.survivor`, the Keeper's
+  `dive`); the meta earns it (`Earned`); the collection reads its words.
+  THE DIVE (`Sim.moveBall`): a ball whose centre crosses the shield's top
+  plane past an end of the box by ≤ `reach`, with the shield moving TOWARD
+  it at ≥ `speed`, is caught at the edge by the offset rule and the bearer
+  is DOWN for `down` — the paddle frozen (`updatePaddle`) and blocking no
+  body (`blockAtPaddle`): a save with a price, auto-triggered off the drag's
+  own speed, no new gesture; replay state (`hashSim` folds `diveUntil`).
+  THE RELIEF IS INPUT, NEVER SIM: on a board whose place × hour band the
+  player has CLEARED BY HAND (`Profile.held` beside the hour cards, plus
+  this night's own `Run.held` — cleared, not played; by the thumb, not the
+  unit; never in practice) the reference player holds the shield
+  (`reliefHolds`, decided in `main.ts` where a board opens, kept on
+  `Run.watch`); on any other it hands over. A BOARD THE RELIEF HELD BANKS
+  NOTHING (`Run.finish`): no score, no record, no find, no draft, not a
+  board survived — lives and pips come back as the sim left them, and a
+  shelter's pips still land. THE HAND OUTRANKS IT (`Input.driving`): a
+  finger down or a key held takes the shield for as long as it lasts plus
+  `input.reliefGrace`; a MOUSE steers by hovering, so its hand is on while
+  it is over the board and has moved within the grace — park it, or take it
+  off the board, and the unit has the shield back (found 2026-09-18: a
+  clicked-in mouse never "lifted", so the unit never got the shield back).
+  THE UNIT KEEPS THE WATCH THROUGH A BLUR (`onHidden` says which): a Relief
+  board plays on when the window loses focus, which is what it is for; a
+  hidden tab still pauses. The unit waits `input.reliefServe` before serving
+  a fresh board so the card is read first. Who has the shield is said three
+  ways: the VISOR — the one lit thing on a body, a bar across the head's
+  BACK where this camera can see it — the line under the hour (`hud.watch`:
+  RELIEF HOLDS · YOURS · RELIEF STANDS DOWN), and a card on the handover
+  itself. Hidden until one dawn by hand.
+  `?survivor=<row>` and `?held` are the harnesses' way in; a Relief board
+  playing itself in real time is `scripts/smoke.mjs`'s to prove, and it
+  does. The camera sees the bearer from behind and above, so a row's
+  identity lives on its back, its shoulders and the top of its head — the
+  Keeper's cap is worn BACKWARD, her ponytail and number are on her back,
+  the Relief's rams and calf plates are on the backs of its legs. The rig's
+  motion is a table (`SurvivorMotion`): the base poses take the row's
+  stance and breathing, the stride is the row's (a servo's is short and
+  quick), each event picks its envelope off the row (a glance or a snap, a
+  slump or nothing, a re-grip or a stepped scan), and the dive
+  is the one event with a choreography of its own (`bearer.dive`, posed for
+  the stills through `View.demo`). A survivor's verbs are two; a third is a
+  decision, not a row — the Warden (a whistle at the serve that gathered
+  the street) was designed and not taken.
 - **A NIGHT CAN BE LEFT FOR NOW, AND IT COMES BACK EXACTLY** (2026-09-17;
   `Run.save/restore`, `sim/replay.ts` `BoardLog`/`rebuild`, `app/save.ts`
   `zb.run`, the policy in `main.ts`; `docs/architecture.md` has the full

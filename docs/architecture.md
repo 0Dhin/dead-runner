@@ -1353,7 +1353,8 @@ holding them apart from it.
 meta/night.ts   nightFor(seed, places) → Night: nodes, layers, start, dawn
 meta/board.ts   boardFor(runSeed, node) → EncounterDef
 meta/run.ts     Run: the ledger, the roads, the totals, what a node pays;
-                save() / restore() for a night left for now
+                save() / restore() for a night left for now; who holds the
+                open board (`watch`) and the watches stood by hand (`held`)
 meta/record.ts  a record per row — what a ball, a shield, a survivor has done
 meta/salvage.ts the checks both saves read with: a count, an own key, a list
 ```
@@ -1625,6 +1626,94 @@ cannot be counted; a bridge across the gap keeps the strip one strip. The
 blast canisters ride the chest bone; the caps are the shield's side frames.
 It hides with the chrome (`View.chrome`).
 
+### The survivors: the row the rig wears (2026-09-18)
+
+WHO the bearer is became a row with the Keeper and the Relief
+(`CONFIG.survivors`, `SurvivorDef`), and the rig became a thing that is
+DRESSED rather than built: `createPaddleRig` allocates its two meshes once at
+the widest row's capacity (`N_GEAR` is the longest gear list) and `wear(def)`
+recompiles the skeleton at the row's `build` with its `morph` — per-bone
+size, offset, pivot, hidden, or a colour of its own, in metres at scale 1,
+resolved by `compileSkeleton` — hangs the row's `gear` on named bones, sets
+the palette and the per-bone colours (both relit by the hour: a morph's
+colour is never a raw paint), and swaps the motion table. Every envelope in
+`update` reads that table (`SurvivorMotion`): the base poses take the row's
+`stance` and `breathe`; the catch's ring is the row's `ring` at its
+`absorb`; a breach is a `glance` or a `snap` (the machine's head is round in
+forty milliseconds and holds); a loss slumps or does nothing but blink the
+visor; the idle break is a re-`grip` or a stepped `scan` of the street; the
+head tracks at the row's `look` rate; the side-step is the row's `stride`
+(a servo's is short and quick). The camera sees the bearer from behind and
+above, so a row's identity is on its back, shoulders and crown: the Keeper's
+cap is worn backward, her ponytail hangs down the nape and her number sits
+below the pack; the Relief — a humanoid mech in a wide crouch, rams on the
+backs of its thighs, calf plates, knee and elbow actuators, a crest in the
+shield's colour — carries its visor as two bars, one across the head's face
+and one across its BACK, and it is the one lit thing on a body: lit while
+the unit drives, dim while the hand does, dark on an overrun
+(`PaddleRig.drive`).
+
+THE DIVE is the one event with a choreography of its own
+(`render.paddle.bearer.dive`). From the sim's `dive` event the rig takes
+the side and where the glove met the ball, and runs four weights off one
+clock: the stretch (`easeOut` over `stretch`, explosive — the sim has
+already rebounded the ball, so the arm has to be there), the body to the
+ground (`land`), the lie (`hold`), the get-up (`up`). The root is thrown
+toward the ball by `shift`, lowered to a lying height, rolled onto its side
+and twisted a little chest-down; `divePose` drives the far leg straight and
+back with the near one tucked, turns the shoulders and bends the trunk to
+the ball, and on the ground tips the head along the body toward it; the
+near arm leaves its handle for the catch point at the shield's front plane,
+then for the ground under the shoulder to push up on, then home; the shield
+sags one-handed (a little roll and yaw, a dip). The absorb envelope is
+suppressed for the save — the dive has a body of its own. `View.demo('dive',
+side)` poses one without the sim, which is how `npm run shots` photographs
+its three beats. The Keeper's set position bounces on the toes
+(`bouncePose`, `motion.bounce`, at `dive.bounceHz`) while still.
+
+In the sim the dive is three numbers copied at `startBoard`
+(`Sim.survivor`) and one tick (`diveUntil`): at the end of `moveBall`, a
+ball whose centre crossed the top plane this tick (read off `py`, the tick's
+opening position, so a ball put back on the plane cannot dive twice) past an
+end of the box by no more than `reach`, with `paddle.vx` toward it at
+`speed` or more, is put on the plane and through `paddleBounce` (which
+clamps `u` to ±1, so a save leaves at the full angle; a sticky row holds
+it), and the bearer is down: `updatePaddle` freezes the box and
+`blockAtPaddle` returns early, so the line is open for `down`. `hashSim`
+folds `diveUntil`; the board log's ledger carries the survivor row so a
+rebuilt board dives like the one that was left.
+
+THE RELIEF never reaches the sim. `reliefHolds(profile, run)`
+(`meta/profile.ts`) says whether the unit holds the board a run stands on:
+the row is the Relief and the node's place × hour band has been cleared by
+hand — `Profile.held`, a bitmask per place beside the hour cards, OR'd with
+`Run.held`, the same for this night, so a board cleared earlier tonight
+counts tonight. `main.ts` decides it where a board opens (`watch()`, at
+`openSim` and `restoreNight`) onto `Run.watch`, never mid-board; `stepOnce`
+hands the autopilot the input while `unitDrives()` — the watch is the
+unit's and no hand is on the shield. `Input.driving` is per input kind: a
+finger down or a key held, or either within `input.reliefGrace` of lifting;
+and a MOUSE that has clicked in steers by hovering, so its hand is on while
+it is over the board and has moved within the grace — park it or take it
+off the board and the unit has the shield back (the first rule counted only
+pointer-down, and a clicked-in mouse never lifted). The controls are still
+polled while the unit drives, so a tap made then is spent then; the unit
+holds its serve for `input.reliefServe` on a fresh board so the card is
+read first. `onHidden` tells a blur from a hidden tab, and a blur does not
+pause a board the unit holds — it plays on while you look away, which is
+what it is for. Who has the shield is said three ways: the visor, the line
+under the hour (`Hud.watch`), and a card on the handover, at most one per
+1.5 s. `Run.finish`
+STRIKES a board the unit held: no points, no row records, no totals, not a
+board survived, no draft or find owed — lives and pips come back as the sim
+left them, a shelter's pips still land — and only a board the thumb held
+marks `Run.held` with its band; `recordNight` folds `held` into the
+profile, and practice, as everywhere, folds nothing. `?survivor=<row>`
+opens on a row unearned and `?held` counts every board as held (both
+`shaped`, so nobody's daily), which is how the harnesses watch it drive; the
+map's preview says who will hold a road (`NightActions.holds`), and the
+board's toast says who has the watch.
+
 **The ball test is measured.** `__zb.sample` reads the brightest pixel inside
 a sim-space box off the drawing buffer; `npm run shots` photographs every row
 at 22:00 and at noon and fails one whose paddle beats its ball. The margin's
@@ -1888,6 +1977,26 @@ untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
 night is not — and since 2026-09-17 it is scored to `Run.day`, the day the
 night began, not the clock at its end, because a night left for now can end
 tomorrow.
+
+### The settings (2026-09-18)
+
+`meta/settings.ts` is the profile's shape for the player's switches: a
+small record (`pauseOnLeave`, `shake`, `drag`, `frameRate`, `quality`) with
+`readSettings(unknown)` salvaging it field by field — a boolean that is not
+one, a choice that is not one of the table's keys, costs that field alone.
+It lives under `zb.settings` (`app/save.ts`, `loadSettings`/`saveSettings`)
+beside the profile and the run, never inside them. `main.ts` holds the live
+record and `applySettings()` pushes it where it is read: `Stage.allowShake`
+gates the frame's kick under the OS's reduced-motion wish, `Stage.retier`
+rebuilds the key's shadow map at the tier's size and recaps the pixel ratio
+(the URL's `?quality=` outranks the setting, for the harnesses), the frame
+loop's cap is `render.perf.fps` or none, `onHidden` asks `pauseOnLeave`
+before pausing (the Relief's blur rule sits inside it), and the input takes
+the drag's feel as a multiplier on `input.dragGain` (`CONFIG.input.drag`).
+A setting never carries a number the player tunes — it names a choice, and
+`CONFIG` holds the numbers behind it. The tab (`between.ts`, W21) hands a
+new record back through `Between.onSettings`, which saves, applies and
+redraws.
 
 ## The between-night screens, and what the stack had to learn (plan §8 P7)
 

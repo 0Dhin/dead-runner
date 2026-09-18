@@ -17,6 +17,7 @@
 // Angles are local YXZ eulers applied inside the base rotation. On a hanging
 // limb +x swings it FORWARD; on an upright bone +x tips it BACK.
 
+import type { BoneMorph } from '../config.ts';
 import { type Quat, qAxisAngle, qMul } from '../math.ts';
 
 export type V3 = [number, number, number];
@@ -144,8 +145,15 @@ export interface Skeleton {
  * the boxes and the lateral pivots (a brute is broad, a runner wiry) — the
  * dead kit's morph rule: a bone's own geometry by its region, its pivot by
  * the parent's, here reduced to one length axis and one width axis.
+ *
+ * `morph` RESHAPES BONES BY NAME (`SurvivorDef.morph`, 2026-09-18): a box
+ * size, a box offset, a pivot, or hidden (a zero box), each in metres at
+ * scale 1 and scaled the way the table's own numbers are. The chain's
+ * lengths are whatever the pivots say, so a row that turns two legs into a
+ * tracked base by resizing the thighs and shins still stands on the ground.
+ * Geometry only: a morph's colour is the rig's to relight.
  */
-export function compileSkeleton(height = BODY_HEIGHT, girth = 1): Skeleton {
+export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<string, BoneMorph>): Skeleton {
   const n = BONE_COUNT;
   const s = height / BODY_HEIGHT;
   const g = s * girth;
@@ -173,6 +181,13 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1): Skeleton {
     sk.size[i * 3] = d.geom[0] * g;
     sk.size[i * 3 + 1] = d.geom[1] * s;
     sk.size[i * 3 + 2] = d.geom[2] * g;
+    const m = morph?.[name];
+    if (m) {
+      if (m.size) { sk.size[i * 3] = m.size[0] * g; sk.size[i * 3 + 1] = m.size[1] * s; sk.size[i * 3 + 2] = m.size[2] * g; }
+      if (m.offset) { sk.offset[i * 3] = m.offset[0] * g; sk.offset[i * 3 + 1] = m.offset[1] * s; sk.offset[i * 3 + 2] = m.offset[2] * g; }
+      if (m.pivot) { sk.pivot[i * 3] = m.pivot[0] * g; sk.pivot[i * 3 + 1] = m.pivot[1] * s; sk.pivot[i * 3 + 2] = m.pivot[2] * g; }
+      if (m.hide) sk.size[i * 3] = sk.size[i * 3 + 1] = sk.size[i * 3 + 2] = 0;
+    }
     const r = d.rot ?? [0, 0, 0, 1];
     sk.rot.set(r, i * 4);
     sk.hasRot[i] = d.rot ? 1 : 0;

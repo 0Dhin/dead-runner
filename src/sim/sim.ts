@@ -24,7 +24,7 @@
 // first and the crowd is shoved aside around them. Runners arc in rather than
 // marching straight. And any body the ball nearly hits flinches away from it.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type ZombieType, type SurvivorKind } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
@@ -65,6 +65,8 @@ export interface Stats {
   drops: Record<DropKind, number>;
   /** the tick the board opened at, so elapsed is a subtraction */
   startedAt: number;
+  /** saves off the shield's edge (`SurvivorDef.dive`) — the Keeper's tally */
+  dives: number;
 }
 
 export class Sim {
@@ -112,6 +114,17 @@ export class Sim {
    *  copied onto `paddle` at the opening; nothing below ever reads the row
    *  by name again (`CONFIG.paddles`). */
   paddleKind: PaddleKind = 'cordon';
+  /** …and who holds it. The row's one verb is copied onto `survivor` at
+   *  the opening (`CONFIG.survivors`); who DRIVES is input, never here. */
+  survivorKind: SurvivorKind = 'sentry';
+  /** THE SURVIVOR'S VERB, if the row has one (`SurvivorDef.dive`): how far
+   *  past an end of the box a ball may be saved, how fast the shield must be
+   *  moving toward it, and the ticks the bearer is down after. `reach` 0 is
+   *  a row without one. Written by `startBoard`. */
+  readonly survivor = { reach: 0, speed: 0, downTicks: 0 };
+  /** DOWN: the tick the bearer is on the ground until after a dive — the
+   *  paddle frozen and blocking nothing. −1 standing. */
+  diveUntil = -1;
 
   /** The paddle: where it is, and THIS BOARD's copy of its row — size, the
    *  offset rule's reach and gain, how fast a held body slides off it, what
@@ -137,7 +150,7 @@ export class Sim {
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = {
     kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
-    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0,
   };
 
   /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
@@ -235,6 +248,13 @@ export class Sim {
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
     if (ledger?.ball) this.ballKind = ledger.ball;
     if (ledger?.paddle) this.paddleKind = ledger.paddle;
+    if (ledger?.survivor) this.survivorKind = ledger.survivor;
+    // the survivor's one verb, copied: three numbers, or none
+    const sv = CONFIG.survivors[this.survivorKind].dive;
+    this.survivor.reach = sv ? sv.reach : 0;
+    this.survivor.speed = sv ? sv.speed : 0;
+    this.survivor.downTicks = sv ? Math.round(sv.down * CONFIG.sim.hz) : 0;
+    this.diveUntil = -1;
     // the ball's row, copied: seven numbers, and the two verbs as a tick
     // count and a flag (`BallDef`)
     const br = CONFIG.balls[this.ballKind];
@@ -302,6 +322,7 @@ export class Sim {
     this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
     this.stats.killsBy.walker = this.stats.killsBy.runner = this.stats.killsBy.brute = 0;
     this.stats.drops.multi = this.stats.drops.pierce = this.stats.drops.blast = 0;
+    this.stats.dives = 0;
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
@@ -550,6 +571,9 @@ export class Sim {
 
   private updatePaddle(input: SimInput): void {
     const p = this.paddle;
+    // DOWN AFTER A DIVE: the bearer is on the ground and the shield goes
+    // nowhere, whatever the thumb does — the price of the save
+    if (this.tick < this.diveUntil) { p.vx = 0; this.syncBox(); return; }
     let target = p.x;
     if (!Number.isNaN(input.target)) target = input.target;
     else if (input.move !== 0) target = p.x + input.move * CONFIG.paddle.keySpeed * this.dt;
@@ -918,6 +942,9 @@ export class Sim {
    * three times rather than ground down.
    */
   private blockAtPaddle(): void {
+    // …and a bearer on the ground behind it blocks nobody: the line is OPEN
+    // for the dive's `down`, which is what makes the save a decision
+    if (this.tick < this.diveUntil) return;
     const p = this.paddle;
     const { x0, x1, y0, y1 } = this.box;
     const owed = p.contact * this.dt;
@@ -1205,6 +1232,36 @@ export class Sim {
         // pierce that never ends.
         if (!this.piercing() && !(this.ball.plough && !z.alive)) this.reflect(b, nx, ny);
         // piercing: keep going; the body is now "start inside" for this ball
+      }
+    }
+
+    // THE DIVE (`SurvivorDef.dive`, the Keeper). The ball's centre crossed
+    // the shield's top plane this tick past an end of the box by no more
+    // than `reach`, with the shield moving TOWARD it at `speed` or more, and
+    // the bearer is standing: it is saved — caught at the edge by the
+    // offset rule (`paddleBounce` clamps `u` to ±1, so a save leaves at the
+    // full angle; a sticky row holds it like any catch) — and the bearer
+    // goes down for `downTicks`, the paddle frozen (`updatePaddle`) and
+    // blocking no body (`blockAtPaddle`). The sweep above never saw the box,
+    // or it would have rebounded already: this is a ball that was lost.
+    // Reaching the edge's plane is read off `py`, the tick's opening
+    // position, so a ball put back on the plane here cannot dive twice.
+    const sv = this.survivor;
+    if (sv.reach > 0 && this.tick >= this.diveUntil && b.vy < 0 && !b.attached) {
+      const plane = py1 + b.r;
+      if (b.py > plane && b.y <= plane) {
+        const t = (b.py - plane) / (b.py - b.y);
+        const xc = b.px + (b.x - b.px) * t;
+        const miss = xc < px0 ? px0 - xc : xc > px1 ? xc - px1 : 0;
+        const side = xc < p.x ? -1 : 1;
+        if (miss > 0 && miss <= sv.reach && p.vx * side >= sv.speed) {
+          b.x = xc;
+          b.y = plane + NUDGE;
+          this.paddleBounce(b);
+          this.diveUntil = this.tick + sv.downTicks;
+          this.stats.dives++;
+          this.emit('dive', xc, plane, side, 0, b.id, miss);
+        }
       }
     }
 

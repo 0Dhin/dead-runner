@@ -20,7 +20,7 @@
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
 import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { spend, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
@@ -357,6 +357,26 @@ function nightRecord(r: NightRecord): (Node | null)[] {
   ];
 }
 
+/** the Relief's page: the boards it will hold, as the places and hours
+ *  cleared by hand — a pip per band, the hour cards' own shape */
+function watchesStood(c: Between): (Node | null)[] {
+  const places = unlockedPlaces(c.profile);
+  return [
+    sectionHeader({ title: 'The watches it can take' }),
+    group(...places.map((place) => {
+      const held = heldFor(c.profile, place);
+      const names = CONFIG.night.bands.filter((_, i) => held[i]).map((b) => b.name);
+      return row({
+        kind: 'plain',
+        title: CONFIG.scenes[place].name,
+        subtitle: names.length ? names.join(' · ') : 'No hour held here yet. Clear one by hand and it can take it.',
+        dim: names.length === 0,
+      });
+    })),
+    footnote('It holds a place in an hour you have cleared yourself — not one it held for you, and not in practice.'),
+  ];
+}
+
 export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   const def = CONFIG.survivors[kind];
   const owned = unlockedSurvivors(c.profile).includes(kind);
@@ -372,9 +392,19 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: 'What they bring' }),
-      group(def.ability
-        ? row({ kind: 'plain', title: def.ability.name, subtitle: def.ability.line })
-        : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield and the ball are the whole of it, and the helmet takes the shield’s colour.' })),
+      group(
+        def.ability
+          ? row({ kind: 'plain', title: def.ability.name, subtitle: def.ability.line })
+          : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield and the ball are the whole of it, and the helmet takes the shield’s colour.' }),
+        // the dive's numbers, in the player's words: how far past the edge,
+        // and the price
+        def.dive ? row({ kind: 'value', title: 'Reaches past the edge', detail: `${def.dive.reach.toFixed(1)} units` }) : null,
+        def.dive ? row({ kind: 'value', title: 'Down after a save', detail: `${def.dive.down.toFixed(1)} s` }) : null,
+      ),
+      // THE WATCHES STOOD: which places, in which hours, the Relief may
+      // hold — the profile's record of what you have cleared by hand, one
+      // row per place with its three bands
+      ...(def.relief ? watchesStood(c) : []),
       ...nightRecord(c.profile.stats.survivors[kind]),
       // THE ROSTER, when there is one: every other survivor, locked rows
       // with the way in, the same list the places keep — it says what there

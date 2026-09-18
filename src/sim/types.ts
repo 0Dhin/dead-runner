@@ -1,4 +1,4 @@
-import type { BallKind, DropKind, PaddleKind, RunMods, ZombieDef, ZombieType } from '../config.ts';
+import type { BallKind, DropKind, PaddleKind, RunMods, SurvivorKind, ZombieDef, ZombieType } from '../config.ts';
 import type { Prng } from './prng.ts';
 
 /**
@@ -20,6 +20,11 @@ export interface Ledger {
   /** …and which paddle row the board is played on. Read once at the opening
    *  like the ball's row; the sim never learns its name (`CONFIG.paddles`). */
   paddle?: PaddleKind;
+  /** …and who holds it. Read once at the opening like the rows above: the
+   *  survivor's one verb is copied onto `Sim.survivor` and never looked up
+   *  again (`CONFIG.survivors`). The Relief is not here — who DRIVES is
+   *  input, and the sim never learns. */
+  survivor?: SurvivorKind;
   /** what the run's perks add up to, as five floats. The sim applies them and
    *  could not name a perk if it tried (`RunMods` in config.ts). */
   mods?: RunMods;
@@ -165,7 +170,7 @@ export type EventKind =
   | 'hit' | 'kill' | 'blast'
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
-  | 'pulse'
+  | 'pulse' | 'dive'
   | 'gapCrack' | 'gapBreak'
   | 'cleared' | 'over';
 

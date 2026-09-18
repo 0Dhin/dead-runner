@@ -238,6 +238,10 @@ export interface NightActions {
   onHome(): void;
   /** change what the next board is played with: the loadout, over the map */
   onLoadout(): void;
+  /** WITH THE RELIEF ALONG: whether the unit will hold this node's board
+   *  (a place and hour cleared by hand) or hand it over. Absent for any
+   *  other survivor, and the preview says nothing. */
+  holds?(node: NightNode): boolean;
 }
 
 export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
@@ -377,6 +381,15 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
         // bodies" beside "15 walkers" is the same fact twice, and a preview
         // that repeats itself reads as having less to say than it does
         row({ kind: 'plain', title: 'What it pays', subtitle: pay ? pay.line : 'Nothing but the road on' }),
+        // …and who holds it, when the Relief is along: a board it holds
+        // banks nothing, and the preview is where that is a choice
+        a.holds
+          ? row({
+            kind: 'plain', title: 'Who holds it',
+            subtitle: a.holds(node) ? 'The Relief. You have held this hour here; it plays itself and banks nothing.' : 'You. The Relief has not held this hour here.',
+            chip: a.holds(node) ? chip('Relief', 'neutral') : undefined,
+          })
+          : null,
       ),
       other ? el('div', { class: 'ng-pre__other t-section', text: 'The road not taken' }) : null,
       other,

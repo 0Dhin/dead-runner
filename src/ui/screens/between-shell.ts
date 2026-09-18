@@ -12,6 +12,7 @@
 
 import { CONFIG } from '../../config.ts';
 import type { Profile } from '../../meta/profile.ts';
+import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
 import type { SceneKind } from '../../config.ts';
 import { el } from '../el.ts';
@@ -22,6 +23,10 @@ import type { TabId } from '../kit/index.ts';
 
 export interface Between {
   profile: Profile;
+  /** the player's switches (`meta/settings.ts`), and the app applying a
+   *  new record: saved, applied live, the tab redrawn */
+  settings: Settings;
+  onSettings(next: Settings): void;
   /** tonight's run: made but not begun, so the route the Tonight card reads
    *  — or the night UNDER WAY, when `suspended` says there is one, in which
    *  case a row equipped on a shelf is the next board's */

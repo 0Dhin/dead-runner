@@ -27,7 +27,7 @@ import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
 import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
-import { nightFor, type Night, type NightNode } from './night.ts';
+import { bandOf, nightFor, pastDusk, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
 
@@ -149,6 +149,18 @@ export class Run {
    *  renderer wears the row's cloth and the profile keeps a record per
    *  survivor. The sim never learns — there is nothing yet for it to learn. */
   survivorKind: SurvivorKind = 'sentry';
+  /** WHO HOLDS THE OPEN BOARD: the thumb, or the Relief
+   *  (`CONFIG.survivors[].relief`). Decided where a board opens
+   *  (`reliefHolds`, `main.ts`) and read back at `finish`: a board the unit
+   *  held is STRUCK from the tally — no score, no record, no find, no
+   *  draft, not a board survived — and marks no watch as stood. Lives and
+   *  pips come back as the sim left them: a unit that loses a life has lost
+   *  yours. Never saved: it is derived again wherever a board opens. */
+  watch: 'hand' | 'relief' = 'hand';
+  /** THE WATCHES STOOD THIS NIGHT: bands cleared by hand, per place — the
+   *  profile's `held` in miniature, so a board cleared earlier tonight is
+   *  one the Relief may hold tonight, and `recordNight` folds it in. */
+  readonly held: Partial<Record<SceneKind, number>> = {};
 
   readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
@@ -205,7 +217,7 @@ export class Run {
 
   /** …and what it opens with. The sim takes this and hands it back. */
   ledger(): Ledger {
-    return { lives: this.lives, score: this.score, shield: this.shield, ball: this.ballKind, paddle: this.paddleKind, mods: this.mods(), carry: this.carry };
+    return { lives: this.lives, score: this.score, shield: this.shield, ball: this.ballKind, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(), carry: this.carry };
   }
 
   /**
@@ -294,31 +306,37 @@ export class Run {
    */
   finish(sim: Sim): void {
     if (this.done || this.boardOver) return;
-    // the board's own points are the ledger's score at its end less at its
-    // opening, and they land on the rows that were held for it
     const cleared = sim.phase === 'cleared';
-    for (const rec of [this.totals.byBall[sim.ballKind], this.totals.byPaddle[sim.paddleKind]]) {
-      if (!rec) continue;
-      rec.boards++;
-      if (cleared) rec.cleared++;
-      rec.kills += sim.stats.kills;
-      rec.hits += sim.stats.hits;
-      rec.breaches += sim.stats.breaches;
-      rec.ballsLost += sim.stats.ballsLost;
-      rec.points += Math.max(0, sim.score - this.score);
+    // A BOARD THE RELIEF HELD BANKS NOTHING — not its points, not its
+    // kills, not a board survived: it is the road on, and only that. What
+    // it can LOSE is real, so lives and pips come back as the sim left them.
+    const struck = this.watch === 'relief';
+    if (!struck) {
+      // the board's own points are the ledger's score at its end less at its
+      // opening, and they land on the rows that were held for it
+      for (const rec of [this.totals.byBall[sim.ballKind], this.totals.byPaddle[sim.paddleKind]]) {
+        if (!rec) continue;
+        rec.boards++;
+        if (cleared) rec.cleared++;
+        rec.kills += sim.stats.kills;
+        rec.hits += sim.stats.hits;
+        rec.breaches += sim.stats.breaches;
+        rec.ballsLost += sim.stats.ballsLost;
+        rec.points += Math.max(0, sim.score - this.score);
+      }
+      this.score = sim.score;
+      this.totals.kills += sim.stats.kills;
+      for (const t of Object.keys(this.totals.killsBy) as ZombieType[]) this.totals.killsBy[t] += sim.stats.killsBy[t];
+      for (const k of Object.keys(this.totals.drops) as DropKind[]) this.totals.drops[k] += sim.stats.drops[k];
+      if (sim.stars === 3) this.totals.perfect++;
+      this.totals.hits += sim.stats.hits;
+      this.totals.breaches += sim.stats.breaches;
+      this.totals.ballsLost += sim.stats.ballsLost;
+      this.totals.livesLost += sim.stats.livesLost;
+      this.totals.ticks += sim.tick - sim.stats.startedAt;
     }
     this.lives = sim.lives;
-    this.score = sim.score;
     this.shield = sim.shield;
-    this.totals.kills += sim.stats.kills;
-    for (const t of Object.keys(this.totals.killsBy) as ZombieType[]) this.totals.killsBy[t] += sim.stats.killsBy[t];
-    for (const k of Object.keys(this.totals.drops) as DropKind[]) this.totals.drops[k] += sim.stats.drops[k];
-    if (sim.stars === 3) this.totals.perfect++;
-    this.totals.hits += sim.stats.hits;
-    this.totals.breaches += sim.stats.breaches;
-    this.totals.ballsLost += sim.stats.ballsLost;
-    this.totals.livesLost += sim.stats.livesLost;
-    this.totals.ticks += sim.tick - sim.stats.startedAt;
     // the drop was carried INTO this board, and this board is over
     this.carry = null;
     this.boardOver = true;
@@ -327,7 +345,6 @@ export class Run {
     // a capture of WHERE it happened, so the last node is not lost with it
     this.path.push(this.node);
     this.stars.push(sim.stars);
-
     if (sim.phase !== 'cleared') {
       // banked on a loss — what you KEEP is listed before what you lost (W10),
       // and this is the "kept" half
@@ -336,10 +353,17 @@ export class Run {
       return;
     }
 
-    this.totals.boards++;
+    if (!struck) {
+      this.totals.boards++;
+      // THE WATCH STOOD: this place, in this hour, cleared by the thumb —
+      // what the Relief may hold from here on (`heldByHand`)
+      this.held[this.node.scene] = (this.held[this.node.scene] ?? 0) | (1 << bandOf(pastDusk(this.node.hour)));
+    }
     const pays = CONFIG.night.types[this.node.type].pays;
+    // a shelter's pips land whoever held the board — the shield still has
+    // to hold — but a draft or a find is the thumb's to earn
     if (pays === 'shield') this.shield = Math.min(CONFIG.breach.shield, this.shield + CONFIG.night.pay.shield);
-    else if (pays !== 'none') this.owed = pays;
+    else if (pays !== 'none' && !struck) this.owed = pays;
 
     // no road out of it is Dawn. The perks are NOT cleared here: they vanish
     // by the run being over, and W11's two lists are what you were holding
@@ -433,6 +457,7 @@ export class Run {
         byPaddle: copyRecords(this.totals.byPaddle),
       },
       owed: this.owed,
+      held: { ...this.held },
       settled: this.boardOver,
       board: this.boardOver ? null : board,
     };
@@ -487,6 +512,20 @@ export class Run {
     if (raw.carry !== null && !drops.includes(raw.carry as DropKind)) return null;
     const totals = readTotals(raw.totals);
     if (!totals) return null;
+    // the watches stood: a field added since the save is empty, the honest
+    // value; one present is a bitmask per place this build knows, or the
+    // night is refused
+    const held: Partial<Record<SceneKind, number>> = {};
+    if (raw.held !== undefined) {
+      if (!isObj(raw.held)) return null;
+      const all = (1 << CONFIG.night.bands.length) - 1;
+      for (const k of Object.keys(raw.held)) {
+        if (!scenes.includes(k as SceneKind)) continue;
+        const n = raw.held[k];
+        if (!isCount(n)) return null;
+        held[k as SceneKind] = n & all;
+      }
+    }
 
     run.node = night.nodes[raw.node];
     run.path.push(...path);
@@ -500,6 +539,7 @@ export class Run {
     run.perks.push(...ids(raw.perks).filter((id) => isRow(CONFIG.perks, id)));
     run.carry = raw.carry as DropKind | null;
     Object.assign(run.totals, totals);
+    Object.assign(run.held, held);
     run.owed = raw.owed as Pay | null;
     run.boardOver = raw.settled;
 
@@ -533,6 +573,8 @@ export interface SavedRun {
   survivor: SurvivorKind;
   totals: Totals;
   owed: Pay | null;
+  /** bands cleared by hand this night, per place (`Run.held`) */
+  held: Partial<Record<SceneKind, number>>;
   /** between boards (true) or with a board open (false, and `board` says where it stands) */
   settled: boolean;
   board: BoardLog | null;
@@ -609,6 +651,9 @@ function readLog(raw: unknown): BoardLog | null {
   const L = raw.ledger;
   if (!isCount(L.lives) || !isCount(L.score) || !isCount(L.shield)) return null;
   if (!isRow(CONFIG.balls, L.ball) || !isRow(CONFIG.paddles, L.paddle)) return null;
+  // a survivor this build does not have, or a log from before there was
+  // one on the ledger, is the row the game shipped with
+  const survivor: SurvivorKind = isRow(CONFIG.survivors, L.survivor) ? L.survivor : 'sentry';
   const drops = Object.keys(CONFIG.drops.kinds) as DropKind[];
   const carry = L.carry === null || L.carry === undefined ? null : drops.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
   if (carry === undefined) return null;
@@ -627,7 +672,7 @@ function readLog(raw: unknown): BoardLog | null {
   }
   return {
     startedAt: raw.startedAt,
-    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, mods, carry },
+    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, survivor, mods, carry },
     frames,
     ticks: raw.ticks,
     hash: raw.hash,

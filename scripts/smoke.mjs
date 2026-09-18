@@ -582,6 +582,87 @@ async function main() {
     await tap('[data-act="primary"]');
     await page.waitForTimeout(250);
 
+    // ── THE RELIEF DRIVES, in real time (2026-09-18). `?survivor=relief&held`
+    // is a Relief that holds every board: the shield plays itself with
+    // nobody touching the screen — a serve with no tap is the proof — and
+    // THE THUMB OUTRANKS IT: a drag takes the shield, lifting it hands it
+    // back after the grace. Only a real-time harness can see any of this.
+    await page.goto(`${server.url}/?seed=7&survivor=relief&held&play`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.screen === null && s.survivor === 'relief' && s.watch === 'relief' && s.driving, 'a Relief board opens with the unit holding the watch', `screen=${s.screen} survivor=${s.survivor} watch=${s.watch} driving=${s.driving}`);
+    await page.waitForTimeout(2500);
+    s = await state();
+    check(s.phase === 'playing' && s.tick > 120, 'the unit serves and plays with nobody touching the screen', `phase=${s.phase} tick=${s.tick}`);
+    await touchDrag(page, 215, 720, 150, 720, 10);
+    s = await state();
+    check(!s.driving && s.watch === 'relief', 'a drag takes the shield off the unit', `driving=${s.driving}`);
+    await page.waitForTimeout(1500);
+    s = await state();
+    check(s.driving, 'and lifting the thumb hands it back', `driving=${s.driving}`);
+    // A MOUSE steers by hovering, so its hand is on while it is over the
+    // board and moving: a click takes the shield, a parked mouse hands it
+    // back after the grace, moving it takes it again, and taking it off
+    // the board hands it back at once
+    await page.mouse.move(215, 700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(240, 700);
+    s = await state();
+    check(!s.driving, 'a click takes the shield off the unit', `driving=${s.driving}`);
+    await page.waitForTimeout(1500);
+    s = await state();
+    check(s.driving, 'a parked mouse hands it back', `driving=${s.driving}`);
+    await page.mouse.move(200, 690);
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.driving, 'moving the mouse takes it again', `driving=${s.driving}`);
+    await page.evaluate(() => document.getElementById('scene').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })));
+    s = await state();
+    check(s.driving, 'and taking the mouse off the board hands it back at once', `driving=${s.driving}`);
+    // …and losing the window's focus does not pause a board the unit holds
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.paused && s.screen === null, 'the unit keeps the watch through a blur', `paused=${s.paused} screen=${s.screen}`);
+    // …and the Sentry on the same URL holds nothing: no unit, no watch
+    await page.goto(`${server.url}/?seed=7&survivor=sentry&held&play`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.watch === 'hand' && !s.driving, 'the watch is the Relief\'s alone', `watch=${s.watch} driving=${s.driving}`);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForTimeout(60);
+    s = await state();
+    check(s.paused, 'and a blur still pauses a board the thumb holds', `paused=${s.paused}`);
+    // …unless the player has turned the pause off (W21, `Settings.pauseOnLeave`)
+    await page.evaluate(() => localStorage.setItem('zb.settings', JSON.stringify({ pauseOnLeave: false })));
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.paused && s.screen === null, 'with the pause turned off, leaving does not pause', `paused=${s.paused} screen=${s.screen}`);
+    // and the switch itself is on the Settings tab: throwing it writes the record
+    await page.goto(`${server.url}/?seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(4)'); // Settings
+    await page.waitForTimeout(200);
+    const switches = await page.locator('.sh-layer:last-child .k-switch').count();
+    check(switches >= 2, 'Settings carries the game\'s switches', `${switches} switches`);
+    const pauseBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.settings') ?? '{}').pauseOnLeave);
+    await page.locator('.sh-layer:last-child .k-switch').first().click();
+    await page.waitForTimeout(200);
+    const pauseAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.settings') ?? '{}').pauseOnLeave);
+    check(pauseBefore === false && pauseAfter === true, 'throwing a switch writes the record and the tab redraws', `${pauseBefore} → ${pauseAfter}`);
+    await page.evaluate(() => localStorage.removeItem('zb.settings'));
+    await page.goto(`${server.url}/?seed=7&keep`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));
     await page.reload();

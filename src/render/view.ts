@@ -32,8 +32,13 @@ export interface View {
    *  own object, which it keeps current every frame. Everything else here is
    *  game furniture and looks the same in every scene. */
   show(enc: EncounterDef, light: SceneLight): void;
-  /** who stands behind the shield: the survivor row's cloth (`CONFIG.survivors`) */
+  /** who stands behind the shield: the survivor row (`CONFIG.survivors`) —
+   *  its build, kit, cloth and motion, dressed onto the rig */
   wear(survivor: SurvivorDef): void;
+  /** who is driving, for a row with a visor: the unit, or the thumb */
+  drive(unit: boolean): void;
+  /** the harness's way to pose an event: a dive to `side` */
+  demo(what: 'dive', side: number): void;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -404,6 +409,8 @@ export function createView(stage: Stage): View {
       dropRings.visible = on;
     },
     update, consume, reset,
-    wear(def) { paddle.wear(def.palette); },
+    wear(def) { paddle.wear(def); },
+    drive(unit) { paddle.drive(unit); },
+    demo(what, side) { paddle.demo(what, side); },
   };
 }
