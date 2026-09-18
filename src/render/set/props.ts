@@ -259,11 +259,29 @@ function steps(depth: number): PropBox[] {
   return out;
 }
 
-/** an octagon (or rounder) of stone: `n` squares turned in equal steps */
-function turned(size: number, h: number, y: number, color: PropColor, n = 4, x = 0, z = 0): PropBox[] {
-  const out: PropBox[] = [];
-  for (let k = 0; k < n; k++) out.push({ size: [size, h, size], at: [x, y, z], color, yaw: (k * Math.PI) / (2 * n) });
-  return out;
+/**
+ * A ROUND platform, built from boxes INSCRIBED in it (2026-09-18).
+ *
+ * This replaced `turned`, which stacked same-size SQUARES at equal angles
+ * and called the union an octagon. It is not one: a square's corner stands
+ * 1.41× as far out as its own edge, so the union of any number of them is a
+ * STAR with points at 1.41 and valleys at 1.0 — 41 % of ripple, and from a
+ * camera looking down on it a bandstand floor wore sixteen teeth, a fountain
+ * basin was a cog and the roundabout was a red asterisk.
+ *
+ * The fix is rectangles whose four CORNERS sit exactly on the circle
+ * (`cos θ`, `sin θ` at equal steps), so every box is inside the disc and
+ * nothing can poke out of it. Three of them give a twelve-sided silhouette
+ * that varies by 8 %, four give sixteen sides and 2 % — for the same box
+ * count the star cost, or one fewer.
+ */
+const DISC = {
+  3: [[0.924, 0.383], [0.707, 0.707], [0.383, 0.924]],
+  4: [[0.981, 0.195], [0.831, 0.556], [0.556, 0.831], [0.195, 0.981]],
+} as const;
+
+function disc(size: number, h: number, y: number, color: PropColor, n: 3 | 4 = 3, x = 0, z = 0): PropBox[] {
+  return DISC[n].map(([a, b]) => box([size * a, h, size * b], [x, y, z], color));
 }
 
 /** THE BANDSTAND in the garden: a sixteen-sided stone floor with a step,
@@ -272,11 +290,13 @@ function turned(size: number, h: number, y: number, color: PropColor, n = 4, x =
  *  there. Forty-odd boxes; it is the garden's centrepiece. */
 function bandstand(): PropBox[] {
   const out: PropBox[] = [
-    ...turned(3.4, 0.35, 0.175, STONE),
+    // the floor takes the FINE disc: it is the widest round thing in the
+    // park and the camera looks straight down on it
+    ...disc(3.4, 0.35, 0.175, STONE, 4),
     box([1.2, 0.18, 0.5], [0, 0.09, 1.95], STONE_PALE),
-    ...turned(3.9, 0.2, 2.9, 0x2e3a3a),
-    ...turned(2.6, 0.35, 3.15, 0x35423f),
-    ...turned(1.3, 0.35, 3.45, 0x3a4844),
+    ...disc(3.9, 0.2, 2.9, 0x2e3a3a, 4),
+    ...disc(2.6, 0.35, 3.15, 0x35423f),
+    ...disc(1.3, 0.35, 3.45, 0x3a4844),
     box([0.16, 0.5, 0.16], [0, 3.85, 0], IRON),
     box([0.24, 0.24, 0.24], [0, 4.1, 0], IRON),
   ];
@@ -295,11 +315,11 @@ function bandstand(): PropBox[] {
  *  a pedestal, a bowl, a column and an urn */
 function fountain(): PropBox[] {
   return [
-    ...turned(2.8, 0.55, 0.275, STONE),
-    ...turned(2.9, 0.08, 0.59, STONE_PALE),
-    ...turned(2.2, 0.5, 0.25, 0x2a2c26),
+    ...disc(2.8, 0.55, 0.275, STONE, 4),
+    ...disc(2.9, 0.08, 0.59, STONE_PALE, 4),
+    ...disc(2.2, 0.5, 0.25, 0x2a2c26),
     box([0.5, 0.9, 0.5], [0, 0.95, 0], STONE_PALE),
-    ...turned(1.3, 0.18, 1.45, STONE_PALE, 2),
+    ...disc(1.3, 0.18, 1.45, STONE_PALE),
     box([1.0, 0.1, 1.0], [0, 1.5, 0], 0x2a2c26),
     box([0.28, 0.6, 0.28], [0, 1.85, 0], STONE),
     box([0.44, 0.4, 0.44], [0, 2.3, 0], STONE_PALE),
@@ -883,41 +903,20 @@ export const PROPS: Record<PropKind, PropDef> = {
       { size: [0.34, 0.5, 0.34], at: [0, 7.7, 0], color: STONE_PALE, yaw: Math.PI / 4 },
     ],
   },
-  // THE PLAYGROUND in the garden: swings on an A-frame, one seat still
-  // moving on the wind; a slide with its ladder; a roundabout
-  swings: {
-    boxes: [
-      { size: [0.1, 2.4, 0.1], at: [-0.5, 1.15, 1.2], color: PAINT_GREEN, roll: 0.34 },
-      { size: [0.1, 2.4, 0.1], at: [0.5, 1.15, 1.2], color: PAINT_GREEN, roll: -0.34 },
-      { size: [0.1, 2.4, 0.1], at: [-0.5, 1.15, -1.2], color: PAINT_GREEN, roll: 0.34 },
-      { size: [0.1, 2.4, 0.1], at: [0.5, 1.15, -1.2], color: PAINT_GREEN, roll: -0.34 },
-      box([0.12, 0.12, 2.9], [0, 2.35, 0], PAINT_GREEN),
-      { size: [0.42, 1.75, 0.05], at: [0, 1.42, 0.55], color: 0x1e1f22, flap: 0.22 },
-      { size: [0.42, 1.75, 0.05], at: [0, 1.42, -0.55], color: 0x1e1f22 },
-    ],
-  },
-  slide: {
-    boxes: [
-      { size: [0.06, 2.0, 0.06], at: [-1.0, 1.0, 0.26], color: PAINT_GREEN, roll: -0.22 },
-      { size: [0.06, 2.0, 0.06], at: [-1.0, 1.0, -0.26], color: PAINT_GREEN, roll: -0.22 },
-      box([0.06, 0.05, 0.5], [-1.14, 0.35, 0], IRON_LIT),
-      box([0.06, 0.05, 0.5], [-1.06, 0.75, 0], IRON_LIT),
-      box([0.06, 0.05, 0.5], [-0.98, 1.15, 0], IRON_LIT),
-      box([0.06, 0.05, 0.5], [-0.9, 1.55, 0], IRON_LIT),
-      box([0.7, 0.08, 0.7], [-0.4, 1.98, 0], PAINT_GREEN),
-      box([0.7, 0.4, 0.05], [-0.4, 2.2, 0.35], PAINT_GREEN),
-      box([0.7, 0.4, 0.05], [-0.4, 2.2, -0.35], PAINT_GREEN),
-      { size: [2.5, 0.08, 0.6], at: [0.95, 1.05, 0], color: 0x9a9a8e, roll: -0.66 },
-      { size: [2.5, 0.22, 0.05], at: [0.95, 1.12, 0.3], color: PAINT_RED, roll: -0.66 },
-      { size: [2.5, 0.22, 0.05], at: [0.95, 1.12, -0.3], color: PAINT_RED, roll: -0.66 },
-    ],
-  },
+  // THE PLAYGROUND was three props and is one (2026-09-18). The SWINGS
+  // (an A-frame of leaning posts, a beam and two hanging seats) and the
+  // SLIDE (stringers, a ladder, a platform and a chute on a roll) were
+  // built out of thin uprights, and from a camera forty units up looking
+  // down into a sunken garden a thin upright is a stick: both read as a
+  // jumble of loose sticks rather than as anything, at every hour. The
+  // roundabout survives because it is FLAT and round, which is what this
+  // camera reads best — the same reason the bandstand's floor and the
+  // fountain's basin are the garden's two strongest shapes.
   roundabout: {
     boxes: [
       box([0.3, 0.5, 0.3], [0, 0.25, 0], IRON),
-      box([2.0, 0.1, 2.0], [0, 0.3, 0], PAINT_RED),
-      { size: [2.0, 0.1, 2.0], at: [0, 0.3, 0], color: PAINT_RED, yaw: Math.PI / 6 },
-      { size: [2.0, 0.1, 2.0], at: [0, 0.3, 0], color: PAINT_RED, yaw: Math.PI / 3 },
+      // …a DISC, not three squares turned into a twelve-pointed red star
+      ...disc(2.0, 0.1, 0.3, PAINT_RED, 4),
       box([0.06, 0.6, 0.06], [0.75, 0.6, 0], IRON_LIT),
       box([0.06, 0.6, 0.06], [-0.75, 0.6, 0], IRON_LIT),
       box([0.06, 0.6, 0.06], [0, 0.6, 0.75], IRON_LIT),

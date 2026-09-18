@@ -54,11 +54,16 @@ export interface TreeRecipe {
 export const RECIPES: Record<TreeKind, TreeRecipe> = {
   // the park's oak: a wide low crown on a short clear trunk. Twelve limbs is
   // what shows under a crown from this camera — the rest is leaves
-  oak: { height: 6.8, trunk: 0.34, stems: 1, crown: { cy: 0.66, rx: 0.4, ry: 0.3 }, attractors: 80, tropism: 0.1, budget: 12, leaves: 14, leaf: [0.5, 0.68], flare: true },
+  // THE LEAF BOXES ARE THE GRAIN OF THE TREE (2026-09-18): at [0.5, 0.68]
+  // of the crown's half-width a leaf was 1.4–1.9 units across — nearly the
+  // crown's own radius — so an oak was five enormous cubes and read in
+  // daylight as a stack of crates. Finer and more of them: the count is the
+  // silhouette, and the crown's area wants about (rx / leaf)² of them.
+  oak: { height: 6.8, trunk: 0.34, stems: 1, crown: { cy: 0.66, rx: 0.4, ry: 0.3 }, attractors: 80, tropism: 0.1, budget: 12, leaves: 22, leaf: [0.3, 0.42], flare: true },
   // the bare tree is ALL limbs, so it spends twice the wood and no leaves
   bare: { height: 6.4, trunk: 0.3, stems: 1, crown: { cy: 0.66, rx: 0.38, ry: 0.32 }, attractors: 80, tropism: 0.02, budget: 24, leaves: 0, leaf: [0, 0], flare: true },
   // a bush: three stems from the ground into one low crown, few boxes
-  bush: { height: 2.3, trunk: 0.06, stems: 3, crown: { cy: 0.5, rx: 0.55, ry: 0.42 }, attractors: 40, tropism: 0.05, budget: 6, leaves: 7, leaf: [0.5, 0.7], flare: false },
+  bush: { height: 2.3, trunk: 0.06, stems: 3, crown: { cy: 0.5, rx: 0.55, ry: 0.42 }, attractors: 40, tropism: 0.05, budget: 6, leaves: 10, leaf: [0.38, 0.52], flare: false },
 };
 
 /** Segment length, kill and influence radii — the kit's own proportions,
@@ -75,8 +80,10 @@ const R_MAX = 0.036;
  *  past this — a straight box across a bent chain misses its own nodes */
 const MAX_SEG = 0.22;
 const BEND = 0.55;
-/** leaf boxes keep this far apart, as a fraction of the crown's half-width */
-const LEAF_SEP = 0.45;
+/** leaf boxes keep this far apart, as a fraction of the crown's half-width.
+ *  0.45 until the leaves got finer (2026-09-18) — at the old spacing a
+ *  smaller leaf box simply left holes in the crown instead of filling it. */
+const LEAF_SEP = 0.3;
 const TAU = Math.PI * 2;
 
 interface Node {

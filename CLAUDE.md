@@ -241,11 +241,27 @@ but present). What stays in a deploy build is the SINK's four null checks in
   along the trip (`trip`: the edging); a `scatter` or `cluster` names a
   `side`; `treeline` is the park's `crossing`; a `PropBox` may `roll` (a
   tent's roof, a leaning limb, a slide's chute); a lawn's grain carries
-  MOWN STRIPES (`GrainDef.stripes`). Twenty-four props, all boxes, every
+  MOWN STRIPES (`GrainDef.stripes`). Twenty-five props, all boxes, every
   one built for THIS camera: a lamp is its lantern; a bench is its slats;
-  a bandstand is a sixteen-sided floor, eight posts, three roof tiers and
-  a festoon; the gate's piers and arch stand over the lane past where any
+  a bandstand is a round floor, eight posts, three roof tiers and a
+  festoon; the gate's piers and arch stand over the lane past where any
   body can appear; and the trees are GROWN (below).
+- **A ROUND THING IS BOXES INSCRIBED IN IT, AND A THIN UPRIGHT IS A STICK**
+  (`disc` in `render/set/props.ts`, 2026-09-18). The bandstand's floor, the
+  fountain's basin and the roundabout's deck were built by `turned` —
+  same-size SQUARES stacked at equal angles, called an octagon. The union
+  of those is a STAR: a square's corner stands 1.41× as far out as its own
+  edge, so the silhouette rippled 41 % and this camera, which looks down
+  on all three, drew a sixteen-toothed cog, a gear and a red asterisk.
+  `disc` builds the same shape from RECTANGLES whose four corners sit
+  exactly ON the circle, so every box is inside the disc and nothing can
+  poke out: three of them ripple 8 %, four ripple 2 %, for the same box
+  count or one fewer. And the PLAYGROUND lost two of its three: the swings
+  (an A-frame, a beam, two hanging seats) and the slide (stringers, a
+  ladder, a chute on a roll) were made of thin uprights, and from forty
+  units up looking down into a sunken garden a thin upright is a loose
+  stick — both read as a jumble at every hour. The roundabout stayed
+  because it is FLAT and ROUND, which is what this camera reads best.
 - **FOLIAGE IS LIT BY ITS CROWN, AND THE TREES ARE GROWN** (`cel.ts`,
   `render/set/grow.ts`, `PropBox.leaf`, `PropDef.crown`, `set.foliage`,
   2026-09-18, after the dead kit's tree). The first oak was a crown in

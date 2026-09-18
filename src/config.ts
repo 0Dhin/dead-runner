@@ -75,7 +75,7 @@ export type PropKind =
   // THE PARK (2026-09-18): the terrace's edge and what stands beyond it
   | 'railing' | 'balustrade' | 'edging' | 'retaining' | 'steps' | 'rubble' | 'globelamp'
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
-  | 'gate' | 'obelisk' | 'swings' | 'slide' | 'roundabout' | 'kiosk' | 'tuft' | 'leaves';
+  | 'gate' | 'obelisk' | 'roundabout' | 'kiosk' | 'tuft' | 'leaves';
 
 /** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
  *  player's words. The horde's page draws these as rows that open the
@@ -1895,9 +1895,10 @@ export const CONFIG = {
         // below the terrace, in the dark, where the fallen land
         { rule: 'place', kind: 'bandstand', x: -5.6, y: 13.5, yaw: 0.3 },
         { rule: 'place', kind: 'fountain', x: -4.8, y: 24.5 },
-        { rule: 'place', kind: 'swings', x: -4.6, y: 5.5, yaw: 0.2 },
-        { rule: 'place', kind: 'slide', x: -7.2, y: 7.8, yaw: 2.4 },
-        { rule: 'place', kind: 'roundabout', x: -6.8, y: 3.6 },
+        // the playground is the roundabout alone now (2026-09-18): the
+        // swings and the slide were thin uprights, and a thin upright seen
+        // from this camera down in the garden is a loose stick
+        { rule: 'place', kind: 'roundabout', x: -6.2, y: 5.5 },
         { rule: 'scatter', kinds: ['flowerbed'], count: 4, band: [2.0, 7.5], from: 9, to: ARENA_H + 6, side: 'left' },
         { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left', scale: [0.8, 1.15] },
         { rule: 'scatter', kinds: ['bush'], count: 3, band: [2.4, 8], from: 0, to: ARENA_H + 4, side: 'left', scale: [0.7, 1.1] },
@@ -2227,7 +2228,12 @@ export const CONFIG = {
      *  so a crown is a hundred greens rather than one. `sway` is a crown's
      *  lean on the wind at its top, in units, done in the vertex shader so
      *  it costs the CPU nothing; `swayHz` is the beat. */
-    foliage: { blend: 0.9, lot: 0.09, hue: 0.14, sway: 0.08, swayHz: 1.4 },
+    /** `hue` was 0.14 and is 0.05 (2026-09-18): a wide hue lot put a yellow
+     *  box beside a mint one beside a teal one inside ONE crown, and at a
+     *  hue that wide every box reads as its own object — a stack of painted
+     *  crates. A crown is one colour with the LIGHT grading across it; the
+     *  lot varies value, which reads as depth, and barely touches hue. */
+    foliage: { blend: 0.9, lot: 0.13, hue: 0.05, sway: 0.08, swayHz: 1.4 },
     /** THE STREET BREATHES (`render/set/life.ts`): the motion tables for
      *  the ambient life a scene asks for (`SceneDef.life`). None of these
      *  may borrow a drop's motion signature — fast spin, stillness,
@@ -2342,8 +2348,10 @@ export const CONFIG = {
      *  and the tuft clumps are new, so a park board stands ~1560. A pool
      *  is CAPACITY, not cost — the mesh draws `count` instances, and the
      *  buffers behind 2000 are a few hundred kilobytes — and the tests
-     *  hold every board under 90 % of it so the next place has room. */
-    props: 2000,
+     *  hold every board under 90 % of it so the next place has room. 2200
+     *  since the leaves got finer the same day (a crown is its grain, and
+     *  an oak went 26 boxes → 36): a park board stands ~1710. */
+    props: 2200,
     lit: 220,
     decals: 220,
     practicals: 32,

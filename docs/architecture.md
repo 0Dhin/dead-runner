@@ -34,6 +34,8 @@ src/render/
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
   set/grow.ts            GROWN TREES: space colonisation + the pipe model, collapsed to a box per limb
                          under a budget, leaf boxes in the crown; four archetypes a kind at load
+                         (`disc` in props.ts is the other shape rule: a round thing is boxes
+                         INSCRIBED in it, never same-size squares turned — those union to a star)
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures (512-texel tiles; blob mottle +
                          per-texel grit + flecks + the `streak` wear term along the lane, 2026-09-17)
