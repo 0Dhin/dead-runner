@@ -36,9 +36,21 @@
 // light that lands on every face alike is paint; this is what makes the
 // orange on a thing read as light falling on it, for the price of one more
 // attribute. A GPU point light would give the same and cost every pixel.
+//
+// FOLIAGE IS LIT BY ITS CROWN (2026-09-18, after the dead kit's tree). A
+// leaf box carries the CROWN it belongs to — a centre and a vertical aspect —
+// and the vertex shader replaces the box's own normal with the ellipsoid's
+// at that vertex. It is the classic foliage trick: a heap of cards (or
+// boxes) each lit by its own faces is a heap; the same heap shaded with the
+// crown's surface normal is one volume with a light side and a shade side
+// under the cel ramp, and the moon, the lamps and the ball grade across it.
+// The same attributes carry a SWAY — phase and reach — done here on the
+// vertex, in world units, sheared up the box's height, so a crown moves on
+// the wind without a matrix write. Two attributes per instance, zero on
+// everything that is not a leaf, and no new draw.
 
 import {
-  type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat,
+  type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat, Vector2,
 } from 'three';
 import { bindHaze } from './fog.ts';
 
@@ -109,6 +121,14 @@ export function setGrounding(k: number, h: number): void {
   GROUND_H.value = Math.max(1e-3, h);
 }
 
+/** THE WIND the foliage sways on: the set's clock in beats (`set.foliage.
+ *  swayHz` folded in by the caller) and its gust — one uniform, every cel
+ *  material, written once a frame by `scenery.update`. */
+const WIND = { value: new Vector2(0, 0) };
+export function setWind(beat: number, gust: number): void {
+  WIND.value.set(beat, gust);
+}
+
 export function makeCelMaterial(): MeshToonMaterial {
   const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
   m.onBeforeCompile = (shader) => {
@@ -124,12 +144,28 @@ export function makeCelMaterial(): MeshToonMaterial {
     shader.uniforms.uShadeFloor = SHADE_FLOOR;
     shader.uniforms.uGroundK = GROUND_K;
     shader.uniforms.uGroundH = GROUND_H;
+    shader.uniforms.uWind = WIND;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;')
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nattribute vec4 crown;\nattribute vec3 leaf;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;')
+      // THE CROWN'S NORMAL: a leaf box's vertex takes the normal of the
+      // crown ellipsoid at that vertex (the box's world position against the
+      // crown's centre, the vertical squashed by the aspect), blended over
+      // the box's own by `leaf.x`. In view space like everything three
+      // shades with; the view matrix has no scale, so its rotation is the
+      // whole conversion. Before `normal_vertex`, which is where `vNormal`
+      // is taken — so the fragment's rim, the key and the lamp faces all
+      // see the crown and none of them sees a box.
+      .replace('#include <normal_vertex>', '#ifdef USE_INSTANCING\nif (leaf.x > 0.0) {\n\tvec3 crownD = (modelMatrix * (instanceMatrix * vec4(position, 1.0))).xyz - crown.xyz;\n\tcrownD.y /= max(1e-3, crown.w * crown.w);\n\ttransformedNormal = normalize(mix(normalize(transformedNormal), mat3(viewMatrix) * normalize(crownD), leaf.x));\n}\n#endif\n#include <normal_vertex>')
       // the directions come in world space and the fragment shades in view
       // space, like three's own lights; the view matrix's rotation is the
-      // whole of the difference
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
+      // whole of the difference.
+      // THE SWAY: a leaf box SHEARS up the wind — a slow swell under a beat
+      // and its overtone, kicked by the gust — by `leaf.z` world units at
+      // its top and nothing at its foot, so a crown leans rather than
+      // slides. The offset is stated in the world (up the lane, a little
+      // across) and taken back through the instance's own basis, so a
+      // yawed box leans the same way as its neighbour.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (leaf.z > 0.0) {\n\tfloat swell = 0.7 + 0.3 * sin(uWind.x * 0.31 + leaf.y * 0.7);\n\tfloat sw = (sin(uWind.x + leaf.y) + 0.35 * sin(uWind.x * 2.7 + leaf.y * 1.3)) * swell * (1.0 + uWind.y);\n\tvec3 swayW = vec3(0.35, 0.0, -1.0) * (leaf.z * sw * (position.y + 0.5));\n\tmat3 im = mat3(instanceMatrix);\n\ttransformed += (transpose(im) * swayW) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));\n}\n#endif\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;\nuniform vec3 uShadeHue;\nuniform float uShadeFloor;\nuniform float uGroundK;\nuniform float uGroundH;')
       // THE TINTED RAMP: three's chunk returns a grey band; this one pulls
@@ -182,4 +218,21 @@ export function lampAttribute(geometry: BufferGeometry, count: number): LightAtt
  *  never lights. */
 export function glowAttribute(geometry: BufferGeometry, count: number): LightAttributes {
   return { light: attribute(geometry, 'glowLight', count, 3), dir: attribute(geometry, 'glowDir', count, 3) };
+}
+
+/** THE FOLIAGE's two attributes (see the header): the crown a leaf box is
+ *  lit by — centre in world space, and its vertical aspect in w — and the
+ *  leaf's own three numbers: how far the crown's normal replaces the box's,
+ *  its sway phase, and its sway in world units at the box's top. Every cel
+ *  geometry gets them, zeroed, on `lampAttribute`'s own argument: GL's
+ *  default for an attribute nobody bound is (0, 0, 0, 1), and only the
+ *  switches living in `leaf`, whose default is all zeros, makes that off
+ *  rather than a crown at the origin. Written once, at dress time. */
+export interface FoliageAttributes {
+  crown: InstancedBufferAttribute;
+  leaf: InstancedBufferAttribute;
+}
+
+export function foliageAttribute(geometry: BufferGeometry, count: number): FoliageAttributes {
+  return { crown: attribute(geometry, 'crown', count, 4), leaf: attribute(geometry, 'leaf', count, 3) };
 }

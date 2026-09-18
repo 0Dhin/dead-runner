@@ -32,6 +32,8 @@ src/render/
   set/light.ts           THE LIGHT FIELD: casters, shadowAt, lampAt, glowAt, bakeLampMap — headless, one maths for
                          shadows, lamp light (a pool as skirt + core, with a direction) and the lightmap
   set/props.ts           the prop table — every prop a list of boxes, like body.ts
+  set/grow.ts            GROWN TREES: space colonisation + the pipe model, collapsed to a box per limb
+                         under a budget, leaf boxes in the crown; four archetypes a kind at load
   set/dress.ts           scene rules → placed boxes, from the encounter's own Prng; imports no three
   set/ground.ts          procedural asphalt/paving grain textures (512-texel tiles; blob mottle +
                          per-texel grit + flecks + the `streak` wear term along the lane, 2026-09-17)

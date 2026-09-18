@@ -299,6 +299,31 @@ describe('the set', () => {
     expect(real).toBe(6);
   });
 
+  // THE FOLIAGE (2026-09-18): a leaf box is lit by its crown and sways; a
+  // box that is not a leaf carries neither, so the shader's switch is off
+  it('lights its foliage by the crown, and nothing else', () => {
+    let leaves = 0;
+    let swaying = 0;
+    for (let i = 0; i < d.n; i++) {
+      if (d.leafK[i] <= 0) {
+        expect(d.leafAmp[i]).toBe(0);
+        continue;
+      }
+      leaves++;
+      if (d.leafAmp[i] > 0) swaying++;
+      expect(d.leafK[i]).toBeLessThanOrEqual(1);
+      // the crown it belongs to stands near it, over the ground it stands on
+      expect(Math.hypot(d.crownX[i] - d.x[i], d.crownY[i] - d.y[i]), `leaf ${i} crown`).toBeLessThan(6);
+      expect(d.crownA[i]).toBeGreaterThan(0);
+    }
+    expect(leaves).toBeGreaterThan(60);
+    expect(swaying).toBeGreaterThan(30);
+    // …and the street grew none: its stream is the stream it was
+    const s = createDressing();
+    dress(CONFIG.scenes.street, 7, s);
+    for (let i = 0; i < s.n; i++) expect(s.leafK[i]).toBe(0);
+  });
+
   it('is the same park for the same seed', () => {
     const e = createDressing();
     dress(PARK, enc.seed, e, { gap: enc.gap });

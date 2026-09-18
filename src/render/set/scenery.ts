@@ -25,7 +25,7 @@ import {
 import { CONFIG, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../cel.ts';
+import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
@@ -226,6 +226,9 @@ export function createScenery(stage: Stage): Scenery {
   const propGeo = new BoxGeometry(1, 1, 1);
   const propLamp = lampAttribute(propGeo, P.props);
   glowAttribute(propGeo, P.props); // zero: a ball lights bodies, not the street's furniture
+  // the crowns the leaf boxes are lit by, and their sway — written once a
+  // board with the matrices, read by the vertex shader every frame
+  const propLeaf = foliageAttribute(propGeo, P.props);
   const props = instanced(scene, propGeo, makeCelMaterial(), P.props);
   // Every box the dresser stands is a caster and a catcher. One InstancedMesh
   // is one extra draw in the depth pass however many props are in it, which is
@@ -309,6 +312,7 @@ export function createScenery(stage: Stage): Scenery {
   const litterGeo = new BoxGeometry(1, 1, 1);
   lampAttribute(litterGeo, P.litter); // zero: a scrap is too small to read as lit
   glowAttribute(litterGeo, P.litter);
+  foliageAttribute(litterGeo, P.litter); // zero: a scrap is no leaf
   const litter = instanced(scene, litterGeo, makeCelMaterial(), P.litter);
   // scraps blowing down the street catch the light but throw nothing: a
   // shadow off a sheet of paper is a texel of noise, and it is one more mesh
@@ -418,6 +422,12 @@ export function createScenery(stage: Stage): Scenery {
         const pd = propLamp.dir.array as Float32Array;
         pd[np * 3] = D.lampDx[i]; pd[np * 3 + 1] = D.lampDh[i]; pd[np * 3 + 2] = -D.lampDy[i];
         propLamp.dir.needsUpdate = true;
+        // the crown it is lit by (sim axes to world) and its sway; a still
+        // crown for anyone who asked for less motion
+        const cr = propLeaf.crown.array as Float32Array;
+        cr[np * 4] = wx(D.crownX[i]); cr[np * 4 + 1] = D.crownH[i]; cr[np * 4 + 2] = wz(D.crownY[i]); cr[np * 4 + 3] = D.crownA[i];
+        const lf = propLeaf.leaf.array as Float32Array;
+        lf[np * 3] = D.leafK[i]; lf[np * 3 + 1] = D.leafPhase[i]; lf[np * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
         if (D.flap[i] && M.n < 64) {
           const m = M.n++;
           M.inst[m] = np;
@@ -435,6 +445,7 @@ export function createScenery(stage: Stage): Scenery {
     props.count = np;
     lit.count = nl;
     props.instanceMatrix.needsUpdate = lit.instanceMatrix.needsUpdate = true;
+    propLeaf.crown.needsUpdate = propLeaf.leaf.needsUpdate = true;
     if (props.instanceColor) props.instanceColor.needsUpdate = true;
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
@@ -576,6 +587,8 @@ export function createScenery(stage: Stage): Scenery {
     // back. Pure functions of `time`: deterministic under a stepped clock,
     // nothing to seed.
     const gust = Math.max(0, Math.sin(time * 0.23) + Math.sin(time * 0.101 + 1.7) - 1.35) * 2.4;
+    // the foliage sways on the same wind, in the vertex shader: one uniform
+    setWind(time * S.foliage.swayHz, gust);
     if (sweepT >= 0) {
       // the sweep replaces the clock's own rate while it runs, then hands
       // the clock back at the hour it landed on

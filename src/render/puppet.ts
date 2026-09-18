@@ -21,7 +21,7 @@ import type { Sim } from '../sim/sim.ts';
 import { instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
-import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
@@ -213,6 +213,7 @@ export class Puppets {
     const geo = new BoxGeometry(1, 1, 1);
     this.lampAttr = lampAttribute(geo, cap);
     this.glowAttr = glowAttribute(geo, cap);
+    foliageAttribute(geo, cap); // zero: a body is no leaf, and the attribute has to exist (see cel.ts)
     this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
     // The horde casts and catches the key's shadow — one InstancedMesh, so
     // one extra draw in the depth pass for every body and every corpse.

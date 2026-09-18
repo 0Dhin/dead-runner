@@ -58,7 +58,7 @@ import {
   CANISTER, CANISTER_PITCH, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
   restPose, sideStep, skidPose, slumpPose, snapPose, solveArm,
 } from './bearer.ts';
-import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { lookPose, makePose, type Pose } from './gait.ts';
 import { type Glow, type Lamp, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -151,6 +151,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const geo = new BoxGeometry(1, 1, 1);
   const lampAttr = lampAttribute(geo, N_CEL);
   const glowAttr = glowAttribute(geo, N_CEL);
+  foliageAttribute(geo, N_CEL); // zero: the bearer is no leaf, and the attribute has to exist (see cel.ts)
   const boxes = new InstancedMesh(geo, makeCelMaterial(), N_CEL);
   boxes.frustumCulled = false;
   boxes.castShadow = boxes.receiveShadow = true;

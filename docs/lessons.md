@@ -84,3 +84,20 @@ The runner is deliberately measured off the kit's jog and sprint rather than
 its zombie walk: far less folded, an 87° elbow that genuinely swings, and a
 leg that does travel behind the hip. It is a different animal, and the
 numbers say so.
+
+## The park's trees (2026-09-18)
+
+Read `../dead` a third time, for its tree (`content/scenery/tree/view.ts`,
+ADR 0094), its grass (ADRs 0098, 0099) and its scatter. What the kit DRAWS
+does not fit here — a grown tree there is thousands of triangles and two
+draws of its own, its material is TSL on WebGPU, its grass is a compute
+pass — and none of that crossed over. Three ideas inside it did.
+
+| Read | Lesson | Applied |
+|---|---|---|
+| `tree/view.ts` — every leaf card is shaded "with the normal of the crown's SURFACE at that point rather than its own — the classic foliage trick, and under the cel ramp it is what turns a heap of cards into one lit volume" | Foliage reads as a volume when its normals are the volume's, whatever the geometry is | `cel.ts`: two instanced attributes (the crown's centre and aspect; the leaf's blend, sway phase and reach) and a vertex-shader override of the normal before `vNormal`. Our crown had its lighting PAINTED in three layers and then lit again per box, and read as a pile. Zero cost: no new draw, no new box |
+| the same file's leaf material — a per-card lightness by height and depth, a hue lot swinging "a little warm or cool round the tint, so a crown is a hundred greens rather than one", a per-card sway phase "more the higher it sits" | Variation is per LEAF and paint is not light | `lotColor` in `dress.ts` (one leaf colour a tree, a small lot per box, lifted toward the top), and the sway in the cel vertex shader off the set's own gust — CPU-free, where our `flap` movers are posed per frame and capped at 64 |
+| `tree/view.ts` — space colonisation (Runions et al.), Murray's pipe model "so the trunk is thick because the crown is wide", tropism, jitter, twelve archetypes a kind grown once and cached | A grown tree spreads to fill its crown; a placed one is the same tree stamped | `render/set/grow.ts`: the same growth, collapsed to a box per limb under a budget spent thickest-first, four archetypes a kind, leaf boxes at the twigs. The bare tree stopped reading as antennae |
+| ADR 0098 — "real fields are not random, they are CLUMPY" (Sucker Punch's golf course); grass "takes the TERRAIN's normal as its own" | Uniform scatter is the tell | Tuft `cluster`s replace most of the uniform tuft scatter; a tuft's crown sits far below the ground so its faces take the lawn's up normal |
+| `scatter.ts` — "a stand keeps most cells as trees and grows them bigger, with … bushes at its edge" | A stand has an edge and a size | `bush` (three stems, grown), bushes at the lawn's edge and loose in the garden, a `scale` range on `repeat`/`scatter`/`treeline`, the far lawn's stand at 1.0–1.35 |
+| `docs/landscape.md` — "Tree LOD (a grown tree is ~3–6k triangles and ~380 of them draw individually, twice with shadows …) — named, not built"; 700 draws "the one to measure first" | The kit's far trees are its own open problem | Not taken: the treeline keeps its five-box tree; the pool went 1700 → 2000 as capacity, and `npm run shots` reads the same 37 draws and +3.8 % triangles |

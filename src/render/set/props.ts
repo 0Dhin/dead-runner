@@ -28,6 +28,7 @@
 
 import type { PropKind } from '../../config.ts';
 import type { V3 } from '../body.ts';
+import { type GrownTree, growTree } from './grow.ts';
 
 /** A box's colour: fixed, the instance's paint slot, or lit (drawn unlit and
  *  glowing, from the second mesh). */
@@ -48,6 +49,25 @@ export interface PropBox {
    *  up to this many radians — a hanging sheet. Makes the box a mover the
    *  scenery poses every frame. */
   flap?: number;
+  /** A LEAF (2026-09-18): lit by the prop's CROWN rather than by its own
+   *  six faces (`PropDef.crown`, `cel.ts`), its colour drawn a lot light or
+   *  dark and warm or cool at dress time, and swaying on the wind in the
+   *  vertex shader — a crown of these reads as one volume and moves as one
+   *  thing, for no matrix write and no draw. */
+  leaf?: boolean;
+}
+
+/** THE CROWN a prop's leaf boxes are lit by: its centre in prop space and
+ *  its radii, across and up. The cel material shades a leaf box with the
+ *  ellipsoid's normal where the box sits, not the box's own, and the two
+ *  radii are what keep a poplar's column from being lit like a ball.
+ *  `blend` overrides `set.foliage.blend` for a prop whose facets should
+ *  keep a little of themselves (a clipped hedge). */
+export interface CrownDef {
+  at: V3;
+  rx: number;
+  ry: number;
+  blend?: number;
 }
 
 /**
@@ -77,6 +97,12 @@ export interface PropGlow {
 
 export interface PropDef {
   boxes: PropBox[];
+  /** ARCHETYPES (2026-09-18): the grown trees come four to a kind, and the
+   *  dresser stands one at random per placement — `boxes` is the first of
+   *  them, and what the line rule and the footprint tests read */
+  variants?: PropBox[][];
+  /** the crown its leaf boxes are lit by (`PropBox.leaf`) */
+  crown?: CrownDef;
   glow?: PropGlow;
   /** the palette its paint slot is drawn from when a rule gives none */
   paints?: number[];
@@ -128,9 +154,11 @@ const STONE_DARK = 0x4a473f;
 const TREAD = 0x8a8578;
 const BARK = 0x3a3028;
 const BARK_LIGHT = 0x4a3d30;
-const LEAF = [0x2f3d22, 0x38482a, 0x4a4a24];
-const LEAF_DEEP = 0x26321c;
-const LEAF_LIT = [0x525a2e, 0x5f552c];
+// …ONE leaf colour a tree, since 2026-09-18: the light side and the shade
+// side are the crown normal's (`cel.ts`), and the per-box lots are the
+// dresser's (`set.foliage.lot`); the deep-shade and lit-top layers this
+// used to carry were lighting baked into paint, and read as different boxes
+const LEAF = [0x34432a, 0x3c4d2c, 0x47482a];
 const CANVAS = [0x7a745a, 0x6e6a52, 0x8f8d80];
 // the park's municipal paint: a bandstand green, a playground red
 const PAINT_GREEN = 0x2e4a3a;
@@ -298,53 +326,34 @@ function flowerbed(): PropBox[] {
   ];
 }
 
-/** THE OAK (see `tree`) */
-function oak(): PropBox[] {
-  const out: PropBox[] = [
-    box([0.46, 1.5, 0.46], [0, 0.75, 0], BARK),
-    box([0.36, 1.7, 0.36], [0.02, 2.2, 0], BARK),
-    { size: [0.7, 0.26, 0.24], at: [0.2, 0.13, 0.15], color: BARK, yaw: 0.5 },
-    { size: [0.7, 0.24, 0.24], at: [-0.2, 0.12, -0.1], color: BARK, yaw: -1.2 },
-    { size: [0.6, 0.22, 0.22], at: [0, 0.11, 0.25], color: BARK, yaw: 2.2 },
-  ];
-  const limbs: [number, number, number][] = [[0.4, 0.55, 0.2], [-0.35, -0.5, -0.25], [0.1, 0.45, -0.4], [-0.15, -0.6, 0.35]];
-  for (const [x, roll, z] of limbs) out.push({ size: [0.16, 1.5, 0.16], at: [x, 3.0, z], color: BARK_LIGHT, yaw: z * 2, roll });
-  out.push(
-    { size: [2.5, 1.0, 2.1], at: [0, 3.5, 0], color: LEAF_DEEP, yaw: 0.2 },
-    { size: [2.2, 1.1, 2.4], at: [0.3, 3.7, -0.2], color: LEAF_DEEP, yaw: 1.1 },
-    { size: [2.1, 1.3, 1.9], at: [-0.4, 4.3, 0.3], color: 'paint', yaw: 0.6 },
-    { size: [2.3, 1.2, 2.0], at: [0.4, 4.5, 0.1], color: 'paint', yaw: 1.5 },
-    { size: [1.8, 1.2, 1.7], at: [-0.2, 4.9, -0.5], color: 'paint', yaw: -0.4 },
-    { size: [1.5, 1.0, 1.4], at: [0.5, 5.4, 0.3], color: LEAF_LIT[0], yaw: 0.9 },
-    { size: [1.3, 0.9, 1.3], at: [-0.5, 5.5, -0.2], color: LEAF_LIT[1], yaw: 0.2 },
-    { size: [0.9, 0.7, 0.9], at: [0.1, 6.0, 0], color: LEAF_LIT[0], yaw: 1.2 },
-  );
-  return out;
-}
+/** THE GROWN TREES (`grow.ts`, 2026-09-18): four archetypes a kind, grown
+ *  at load and shared; the dresser stands one per placement at a scale of
+ *  its own. The oak and the bare tree used to be one hand-placed table
+ *  each — every oak the same oak, and a bare tree six limbs at fixed rolls
+ *  that read as antennae from above. */
+const OAKS = [11, 12, 13, 14].map((seed) => growTree('oak', seed, BARK, BARK_LIGHT));
+const BARES = [21, 22, 23, 24].map((seed) => growTree('bare', seed, BARK, BARK_LIGHT));
+const BUSHES = [31, 32, 33, 34].map((seed) => growTree('bush', seed, BARK, BARK_LIGHT));
+const grown = (list: GrownTree[], paints?: number[]): PropDef => ({
+  ...(paints ? { paints } : {}),
+  boxes: list[0].boxes,
+  variants: list.map((g) => g.boxes),
+  crown: list[0].crown,
+});
 
-/** THE POPLAR: a column of shade with a lit tip, nine units tall */
+/** THE POPLAR: a column nine units tall. One leaf colour since the crown
+ *  normal (2026-09-18) — the column's shade side and lit tip are the
+ *  LIGHT's now, graded over a tall narrow ellipsoid, where they used to be
+ *  three paints stacked (and read as three boxes stacked). */
 function poplar(): PropBox[] {
   return [
     box([0.3, 2.2, 0.3], [0, 1.1, 0], BARK),
-    { size: [1.2, 2.2, 1.2], at: [0, 3.0, 0], color: LEAF_DEEP, yaw: 0.2 },
-    { size: [1.15, 2.2, 1.15], at: [0.05, 4.6, 0], color: 'paint', yaw: 0.7 },
-    { size: [0.95, 1.8, 0.95], at: [-0.05, 6.3, 0.05], color: 'paint', yaw: 1.2 },
-    { size: [0.6, 1.2, 0.6], at: [0, 7.6, 0], color: LEAF_LIT[1], yaw: 0.4 },
-    { size: [0.3, 0.6, 0.3], at: [0, 8.4, 0], color: LEAF_LIT[1], yaw: 0.9 },
+    { size: [1.2, 2.2, 1.2], at: [0, 3.0, 0], color: 'paint', yaw: 0.2, leaf: true },
+    { size: [1.15, 2.2, 1.15], at: [0.05, 4.6, 0], color: 'paint', yaw: 0.7, leaf: true },
+    { size: [0.95, 1.8, 0.95], at: [-0.05, 6.3, 0.05], color: 'paint', yaw: 1.2, leaf: true },
+    { size: [0.6, 1.2, 0.6], at: [0, 7.6, 0], color: 'paint', yaw: 0.4, leaf: true },
+    { size: [0.3, 0.6, 0.3], at: [0, 8.4, 0], color: 'paint', yaw: 0.9, leaf: true },
   ];
-}
-
-/** a bare tree: a trunk, limbs leaning out of it, twigs off the limbs */
-function bareTree(): PropBox[] {
-  const out: PropBox[] = [box([0.34, 1.8, 0.34], [0, 0.9, 0], BARK), box([0.26, 1.6, 0.26], [0.02, 2.5, 0], BARK)];
-  const limbs: [number, number, number, number][] = [
-    [0.4, 0.6, 0.2, 0.3], [-0.45, -0.7, -0.2, -0.5], [0.15, 0.4, -0.45, 1.3], [-0.2, -0.45, 0.4, -1.5], [0.35, 0.8, -0.1, 2.2], [-0.3, -0.85, 0.15, 0.9],
-  ];
-  for (const [x, roll, z, yaw] of limbs) {
-    out.push({ size: [0.13, 1.7, 0.13], at: [x, 3.6, z], color: BARK, yaw, roll });
-    out.push({ size: [0.06, 1.0, 0.06], at: [x * 2.6, 4.5, z * 2.6], color: BARK_LIGHT, yaw: yaw + 0.8, roll: roll * 1.4 });
-  }
-  return out;
 }
 
 /** the treeline's tree: a trunk and a rounded crown, five boxes — a
@@ -352,10 +361,10 @@ function bareTree(): PropBox[] {
 function farTree(): PropBox[] {
   return [
     box([0.4, 2.6, 0.4], [0, 1.3, 0], BARK),
-    { size: [2.6, 1.6, 2.4], at: [0, 3.6, 0], color: LEAF_DEEP, yaw: 0.3 },
-    { size: [2.2, 1.6, 2.2], at: [0.2, 4.6, -0.1], color: 'paint', yaw: 0.9 },
-    { size: [1.6, 1.2, 1.6], at: [-0.1, 5.6, 0.1], color: 'paint', yaw: 0.2 },
-    { size: [1.0, 0.8, 1.0], at: [0.1, 6.3, 0], color: LEAF_LIT[0], yaw: 1.1 },
+    { size: [2.6, 1.6, 2.4], at: [0, 3.6, 0], color: 'paint', yaw: 0.3, leaf: true },
+    { size: [2.2, 1.6, 2.2], at: [0.2, 4.6, -0.1], color: 'paint', yaw: 0.9, leaf: true },
+    { size: [1.6, 1.2, 1.6], at: [-0.1, 5.6, 0.1], color: 'paint', yaw: 0.2, leaf: true },
+    { size: [1.0, 0.8, 1.0], at: [0.1, 6.3, 0], color: 'paint', yaw: 1.1, leaf: true },
   ];
 }
 
@@ -829,17 +838,22 @@ export const PROPS: Record<PropKind, PropDef> = {
   // grade across, and its shadow lies across the lawn. A poplar is the
   // tall narrow one, a column of shade with a lit tip. A bare tree is
   // limbs and twigs. The treeline is the cheap silhouette.
-  tree: { paints: LEAF, boxes: oak() },
-  poplar: { paints: LEAF, boxes: poplar() },
-  treebare: { boxes: bareTree() },
-  treefar: { paints: LEAF, boxes: farTree() },
-  // a clipped hedge with an uneven top — a row of them is the lawn's back
+  tree: grown(OAKS, LEAF),
+  poplar: { paints: LEAF, boxes: poplar(), crown: { at: [0, 5.3, 0], rx: 0.6, ry: 3.6 } },
+  treebare: grown(BARES),
+  treefar: { paints: LEAF, boxes: farTree(), crown: { at: [0, 4.8, 0], rx: 1.3, ry: 1.9 } },
+  // a bush at a stand's edge and loose in the garden: three stems into one
+  // low crown, the kit's scatter rule that a stand has an edge
+  bush: grown(BUSHES, LEAF),
+  // a clipped hedge with an uneven top — a row of them is the lawn's back.
+  // Leaves too, on a low blend: a hedge keeps its clipped faces
   hedge: {
+    crown: { at: [0, 0.75, 0], rx: 0.7, ry: 0.65, blend: 0.6 },
     boxes: [
-      box([0.9, 1.1, 3.9], [0, 0.55, 0], 0x28331c),
-      box([0.95, 0.36, 1.6], [0, 1.24, -1.0], 0x2e3a22),
-      box([0.9, 0.3, 1.4], [0, 1.2, 0.9], 0x2a3620),
-      box([0.62, 0.26, 0.8], [0.02, 1.32, 0.1], 0x33402a),
+      { size: [0.9, 1.1, 3.9], at: [0, 0.55, 0], color: 0x28331c, leaf: true },
+      { size: [0.95, 0.36, 1.6], at: [0, 1.24, -1.0], color: 0x2e3a22, leaf: true },
+      { size: [0.9, 0.3, 1.4], at: [0, 1.2, 0.9], color: 0x2a3620, leaf: true },
+      { size: [0.62, 0.26, 0.8], at: [0.02, 1.32, 0.1], color: 0x33402a, leaf: true },
     ],
   },
   bandstand: {
@@ -933,13 +947,17 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   // grass: tufts standing out of the lawn's grain, so it is a lawn and
-  // not a green floor. Three small boxes, no footprint, scattered thick.
+  // not a green floor. Three small boxes, no footprint, in CLUMPS (the
+  // kit's grass lesson: a field is not random, it is clumpy). A crown far
+  // below the ground gives every face the lawn's own up normal, so a tuft
+  // is lit as surface, the way the kit lights a blade with the terrain's.
   tuft: {
     noFoot: true,
+    crown: { at: [0, -6, 0], rx: 1, ry: 1, blend: 0.8 },
     boxes: [
-      { size: [0.1, 0.2, 0.06], at: [0, 0.1, 0], color: 0x4a5a30, yaw: 0.3 },
-      { size: [0.08, 0.16, 0.06], at: [0.07, 0.08, 0.02], color: 0x55632f, yaw: -0.8 },
-      { size: [0.09, 0.14, 0.05], at: [-0.06, 0.07, -0.03], color: 0x3f4d28, yaw: 1.4 },
+      { size: [0.1, 0.2, 0.06], at: [0, 0.1, 0], color: 0x4a5a30, yaw: 0.3, leaf: true },
+      { size: [0.08, 0.16, 0.06], at: [0.07, 0.08, 0.02], color: 0x55632f, yaw: -0.8, leaf: true },
+      { size: [0.09, 0.14, 0.05], at: [-0.06, 0.07, -0.03], color: 0x3f4d28, yaw: 1.4, leaf: true },
     ],
   },
   // …and the leaves on the path: flat drifts, rust, worn like a marking —

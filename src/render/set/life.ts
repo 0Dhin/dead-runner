@@ -18,7 +18,7 @@
 import { AdditiveBlending, BoxGeometry, Color, Matrix4, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { CONFIG, type SceneDef } from '../../config.ts';
 import { Prng } from '../../sim/prng.ts';
-import { glowAttribute, lampAttribute, makeCelMaterial } from '../cel.ts';
+import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from '../cel.ts';
 import { glowTexture } from '../glow.ts';
 import { hazeAt } from '../fog.ts';
 import { instanced } from '../instanced.ts';
@@ -48,6 +48,7 @@ export function createLife(stage: Stage): Life {
   const geo = new BoxGeometry(1, 1, 1);
   const lampA = lampAttribute(geo, CAP); // written per frame for the rats; zero on wings
   glowAttribute(geo, CAP); // zero: the ball lights bodies, not the vermin
+  foliageAttribute(geo, CAP); // zero: a rat is no leaf, and the attribute has to exist (see cel.ts)
   const boxes = instanced(scene, geo, makeCelMaterial(), CAP);
   boxes.castShadow = boxes.receiveShadow = true;
   const steam = instanced(

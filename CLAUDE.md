@@ -241,13 +241,46 @@ but present). What stays in a deploy build is the SINK's four null checks in
   along the trip (`trip`: the edging); a `scatter` or `cluster` names a
   `side`; `treeline` is the park's `crossing`; a `PropBox` may `roll` (a
   tent's roof, a leaning limb, a slide's chute); a lawn's grain carries
-  MOWN STRIPES (`GrainDef.stripes`). Twenty-three props, all boxes, every
-  one built for THIS camera: an oak is a flared trunk, limbs leaning out of
-  it and a crown in three layers (deep shade below, the leaf colour, a lit
-  top) so the moon grades across it and its shadow lies over the path; a
-  lamp is its lantern; a bench is its slats; a bandstand is a sixteen-sided
-  floor, eight posts, three roof tiers and a festoon; the gate's piers and
-  arch stand over the lane past where any body can appear.
+  MOWN STRIPES (`GrainDef.stripes`). Twenty-four props, all boxes, every
+  one built for THIS camera: a lamp is its lantern; a bench is its slats;
+  a bandstand is a sixteen-sided floor, eight posts, three roof tiers and
+  a festoon; the gate's piers and arch stand over the lane past where any
+  body can appear; and the trees are GROWN (below).
+- **FOLIAGE IS LIT BY ITS CROWN, AND THE TREES ARE GROWN** (`cel.ts`,
+  `render/set/grow.ts`, `PropBox.leaf`, `PropDef.crown`, `set.foliage`,
+  2026-09-18, after the dead kit's tree). The first oak was a crown in
+  three PAINTED layers — deep shade below, the leaf colour, a lit top —
+  and under the cel ramp every box was lit again by its own six faces, so
+  the lit-top boxes read as separate yellow blocks and a crown as a pile.
+  The kit's trick is the classic foliage one: shade every leaf card with
+  the normal of the CROWN's surface where it sits, not its own, and a heap
+  becomes one volume with a light side and a shade side. Here that is two
+  attributes per instance — the crown's centre and vertical aspect, and
+  the leaf's blend, sway phase and sway reach — written at dress time and
+  read in the cel vertex shader, which replaces the normal before
+  `vNormal` is taken so the key, the lamps, the ball glow and the rim all
+  see the crown; a SWAY shears each leaf box up the wind in the same
+  shader, so a crown moves as one thing for no matrix write. Zero on every
+  box that is not a leaf, on every cel geometry (the GL default for a
+  missing attribute is (0, 0, 0, 1), which is why the switch lives in the
+  vec3). ONE leaf colour a tree, with a per-box LOT — a little light or
+  dark, warm or cool, lifted toward the top — off the dresser's stream: a
+  crown is a hundred greens rather than one, and the light is the
+  light's. The oak, the bare tree and the bush are grown by SPACE
+  COLONISATION with radii by Murray's pipe model, collapsed to a box per
+  limb under a budget spent thickest-first, four archetypes a kind at
+  load (`PropDef.variants`, the dresser picks one), leaf boxes at the
+  twigs' ends strictly INSIDE the crown; a `repeat`, `scatter` or
+  `treeline` may give each placement a SCALE. The grass is CLUMPY (tuft
+  `cluster`s, the kit's grass lesson), a stand has bushes at its edge,
+  and the far lawn's stand grows bigger. What was NOT taken from the kit:
+  its leaf cards as geometry, its TSL material, its GPU grass, its water —
+  a tree there is thousands of triangles and two draws, and the park
+  stays one draw of unit cubes (`npm run shots` reads 37 draws and
+  +3.8 % triangles). `test/grow.test.ts` holds the budget, the foot, the
+  spread, the crown and the yaw/roll maths; `test/park.test.ts` holds
+  every leaf to a crown and the street to none. Two things a still cannot
+  say: the sway (real time) and the look on a phone.
 - **A CROWD IS BODIES ON THE BOARD, NEVER A PICTURE OF THEM BESIDE IT**
   (`SceneDef.horde`, `pools.zombies` 64, 2026-09-18). A far crowd of
   silhouettes — a mass in the murk beyond the ceiling, then bands pressing

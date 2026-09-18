@@ -74,7 +74,7 @@ export type PropKind =
   | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight'
   // THE PARK (2026-09-18): the terrace's edge and what stands beyond it
   | 'railing' | 'balustrade' | 'edging' | 'retaining' | 'steps' | 'rubble' | 'globelamp'
-  | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
+  | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
   | 'gate' | 'obelisk' | 'swings' | 'slide' | 'roundabout' | 'kiosk' | 'tuft' | 'leaves';
 
 /** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
@@ -475,7 +475,7 @@ export interface Tilt {
 }
 export type DressRule =
   | (Tilt & { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean })
-  | (Range & Tilt & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[] })
+  | (Range & Tilt & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[]; scale?: [number, number] })
   /** THE BARRICADE LINE. `kinds` is drawn from for both sides unless a side
    *  names its own (`left`, `right` — the Park's railing on one side and
    *  balustrade on the other); `fallen` is what lies in the BOARD's gap,
@@ -486,8 +486,11 @@ export type DressRule =
    *  `at`, from `reach` beyond either kerb, one every `every` units with
    *  some depth to the row, so the promenade ends in a wood rather than in
    *  mid-air. Silhouettes in the haze, like the street's fronts. */
-  | { rule: 'treeline'; at: number; reach: number; kinds: PropKind[]; every: [number, number]; depth: number }
-  | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[]; side?: 'left' | 'right' })
+  | { rule: 'treeline'; at: number; reach: number; kinds: PropKind[]; every: [number, number]; depth: number; scale?: [number, number] }
+  /** …`scale` (2026-09-18) on a `repeat`, `scatter` or `treeline`: each
+   *  placement at its own size in that range — a stand of trees is not
+   *  one tree stamped, and a matrix scale is free */
+  | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[]; side?: 'left' | 'right'; scale?: [number, number] })
   /** an ANCHOR placed like a scatter, with SATELLITES at offsets in its own
    *  frame (x across, z along, before its yaw), each with a chance of being
    *  there — bins beside a dumpster, cones round a sawhorse: things that
@@ -1871,13 +1874,22 @@ export const CONFIG = {
         // over the lawn, never the path; their shadows across it), the
         // hedge along its back up to where the field opens, the kiosk and
         // the memorial beyond, benches on the strip, grass in the grain
-        { rule: 'repeat', kind: 'tree', x: 11.8, from: 3, to: ARENA_H + 1, every: 6.5, lean: 0.04 },
+        // (a unit further out since the trees grew, 2026-09-18: a grown
+        // crown reaches its radius plus half a leaf box, and nothing may
+        // stand over the lane — `test/park.test.ts` walks every box)
+        { rule: 'repeat', kind: 'tree', x: 13.0, from: 3, to: ARENA_H + 1, every: 6.5, lean: 0.04, scale: [0.85, 1.1] },
         { rule: 'repeat', kind: 'hedge', x: 13.6, from: -3, to: ARENA_H + 2, every: 4 },
         { rule: 'place', kind: 'kiosk', x: 15.6, y: 6.5, yaw: -0.5 },
         { rule: 'place', kind: 'obelisk', x: 15.2, y: 21, yaw: 0.2 },
-        { rule: 'scatter', kinds: ['poplar', 'tree', 'poplar'], count: 5, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right' },
+        { rule: 'scatter', kinds: ['poplar', 'tree', 'poplar'], count: 5, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right', scale: [0.8, 1.2] },
+        // bushes at the stand's edge, the kit's scatter rule
+        { rule: 'scatter', kinds: ['bush'], count: 4, band: [4.4, 8.6], from: 4, to: ARENA_H + 4, side: 'right', scale: [0.8, 1.3] },
         { rule: 'cluster', anchor: 'bench', around: [{ kind: 'bin', at: [1.3, 0], chance: 0.8 }], count: 3, band: [0.5, 2.0], from: 0, to: ARENA_H + 2, side: 'right' },
-        { rule: 'scatter', kinds: ['tuft'], count: 30, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
+        // THE GRASS IS CLUMPY (2026-09-18): tufts in clumps of up to five,
+        // and a few loose — a field is not random (the kit's grass lesson,
+        // and Ghost of Tsushima's: uniform scatter reads as a golf course)
+        { rule: 'cluster', anchor: 'tuft', around: [{ kind: 'tuft', at: [0.32, 0.12], chance: 0.9 }, { kind: 'tuft', at: [-0.26, 0.3], chance: 0.85 }, { kind: 'tuft', at: [0.1, -0.34], chance: 0.8 }, { kind: 'tuft', at: [-0.3, -0.18], chance: 0.6 }], count: 9, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
+        { rule: 'scatter', kinds: ['tuft'], count: 8, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
         // THE SUNKEN GARDEN: the bandstand with its festoon still lit, a dry
         // fountain, the playground, the beds, bare trees and an oak or two —
         // below the terrace, in the dark, where the fallen land
@@ -1887,15 +1899,18 @@ export const CONFIG = {
         { rule: 'place', kind: 'slide', x: -7.2, y: 7.8, yaw: 2.4 },
         { rule: 'place', kind: 'roundabout', x: -6.8, y: 3.6 },
         { rule: 'scatter', kinds: ['flowerbed'], count: 4, band: [2.0, 7.5], from: 9, to: ARENA_H + 6, side: 'left' },
-        { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left' },
+        { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left', scale: [0.8, 1.15] },
+        { rule: 'scatter', kinds: ['bush'], count: 3, band: [2.4, 8], from: 0, to: ARENA_H + 4, side: 'left', scale: [0.7, 1.1] },
         { rule: 'scatter', kinds: ['bench', 'bin'], count: 3, band: [1.8, 6], from: 9, to: ARENA_H + 4, side: 'left' },
         // THE FIELD: the promenade opens onto the great lawn through the
         // park gate, trees loose across the lawn, and the wood the whole
         // thing ends at — the park's junction, a roofline of canopies
         // against the fire
         { rule: 'place', kind: 'gate', x: 4.5, y: ARENA_H + CORRIDOR - 3.5 },
-        { rule: 'scatter', kinds: ['treefar', 'poplar'], count: 6, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2 },
-        { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 18, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3 },
+        // a STAND on the great lawn: bigger trees, the way the kit's scatter
+        // grows a stand's trees, with the cheap far tree among them
+        { rule: 'scatter', kinds: ['tree', 'treefar', 'poplar'], count: 6, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2, scale: [1.0, 1.35] },
+        { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 18, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3, scale: [0.9, 1.3] },
       ],
     },
   } as Record<SceneKind, SceneDef>,
@@ -2201,6 +2216,18 @@ export const CONFIG = {
      *  contact occlusion, `k` of the way at the ground plane. The other
      *  half of the painterly pass beside the tinted ramp (`cel.ts`). */
     grounding: { k: 0.32, h: 0.5 },
+    /** THE FOLIAGE (2026-09-18, after the dead kit's tree). A leaf box is
+     *  lit by the normal of its CROWN's surface where it sits, not by its
+     *  own six faces (`cel.ts`, `PropBox.leaf`, `PropDef.crown`) — the
+     *  trick that turns a heap of cards, or boxes, into one volume with a
+     *  light side and a shade side under the cel ramp. `blend` is how far
+     *  the crown's normal replaces the box's (1 loses the facets entirely;
+     *  a prop may override it). `lot` and `hue` are the per-box paint
+     *  jitter a crown takes at dress time — light or dark, warm or cool —
+     *  so a crown is a hundred greens rather than one. `sway` is a crown's
+     *  lean on the wind at its top, in units, done in the vertex shader so
+     *  it costs the CPU nothing; `swayHz` is the beat. */
+    foliage: { blend: 0.9, lot: 0.09, hue: 0.14, sway: 0.08, swayHz: 1.4 },
     /** THE STREET BREATHES (`render/set/life.ts`): the motion tables for
      *  the ambient life a scene asks for (`SceneDef.life`). None of these
      *  may borrow a drop's motion signature — fast spin, stillness,
@@ -2310,7 +2337,13 @@ export const CONFIG = {
      *  Allocated once; a scene swap rewrites and never grows them. The
      *  dresser refuses a scene that would not fit rather than drawing part
      *  of one. */
-    props: 1700,
+    /** 1700 until the park's trees grew (2026-09-18): a grown oak is 26
+     *  boxes to the hand-placed 17, a bare tree 26 to 14, and the bushes
+     *  and the tuft clumps are new, so a park board stands ~1560. A pool
+     *  is CAPACITY, not cost — the mesh draws `count` instances, and the
+     *  buffers behind 2000 are a few hundred kilobytes — and the tests
+     *  hold every board under 90 % of it so the next place has room. */
+    props: 2000,
     lit: 220,
     decals: 220,
     practicals: 32,

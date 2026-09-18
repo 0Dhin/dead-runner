@@ -20,9 +20,9 @@
 // barricade stands on the road at height 0, flush to the lane's edge.
 
 import { CONFIG, type DressRule, type LaneBarDef, type LaneBlockDef, type PropKind, type SceneDef, type Tilt, type WallGapDef } from '../../config.ts';
-import { type Quat, qAxisAngle, qMul, qRotate } from '../../math.ts';
+import { type Quat, clamp, qAxisAngle, qMul, qRotate } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { PROPS, type PropDef, extent } from './props.ts';
+import { PROPS, type PropBox, type PropDef, extent } from './props.ts';
 import { type Casters, type Lamp, type Shadow, casters, createCasters, lampAt, shadowAt } from './light.ts';
 import type { V3 } from '../body.ts';
 
@@ -83,6 +83,17 @@ export interface Dressing {
   lampDx: Float32Array;
   lampDy: Float32Array;
   lampDh: Float32Array;
+  /** THE FOLIAGE (`PropBox.leaf`, 2026-09-18): the crown a leaf box is lit
+   *  by — its centre (sim x / height / sim y) and its vertical aspect — and
+   *  the box's own blend, sway phase and sway reach. `leafK` is 0 on
+   *  everything that is not a leaf, and `cel.ts` reads it as the switch. */
+  crownX: Float32Array;
+  crownH: Float32Array;
+  crownY: Float32Array;
+  crownA: Float32Array;
+  leafK: Float32Array;
+  leafPhase: Float32Array;
+  leafAmp: Float32Array;
   /** soft dark ground marks — the cast shadow under everything that stands,
    *  and the stains: centre, height, half-sizes, angle, and darkness */
   dn: number;
@@ -134,6 +145,7 @@ export function createDressing(): Dressing {
     n: 0, nLit: 0, hazardFrom: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
     color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
+    crownX: f(nb), crownH: f(nb), crownY: f(nb), crownA: f(nb), leafK: f(nb), leafPhase: f(nb), leafAmp: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
     gr: f(POOLS.practicals), gstretch: f(POOLS.practicals), gyaw: f(POOLS.practicals), ghalo: f(POOLS.practicals), gcolor: new Uint32Array(POOLS.practicals), gmode: new Uint8Array(POOLS.practicals), glight: new Int8Array(POOLS.practicals),
@@ -238,20 +250,20 @@ const UPRIGHT: Quat = [0, 0, 0, 1];
 const v3: [number, number, number] = [0, 0, 0];
 const bounds = { ex: 0, ey: 0, minY: 0, maxY: 0 };
 
-function propBounds(def: PropDef, q: Quat, ground: boolean): typeof bounds {
+function propBounds(boxes: readonly PropBox[], q: Quat, ground: boolean, scale = 1): typeof bounds {
   let ex = 0;
   let ey = 0;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const b of def.boxes) {
-    if (ground && b.at[1] - b.size[1] / 2 > 0.6) continue;
+  for (const b of boxes) {
+    if (ground && (b.at[1] - b.size[1] / 2) * scale > 0.6) continue;
     const bq = boxQuat(q, b);
-    qRotate(q, b.at[0], b.at[1], b.at[2], v3);
+    qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
     const cx = v3[0];
     const cy = v3[1];
     const cz = v3[2];
     for (let k = 0; k < 8; k++) {
-      qRotate(bq, (k & 1 ? 0.5 : -0.5) * b.size[0], (k & 2 ? 0.5 : -0.5) * b.size[1], (k & 4 ? 0.5 : -0.5) * b.size[2], v3);
+      qRotate(bq, (k & 1 ? 0.5 : -0.5) * b.size[0] * scale, (k & 2 ? 0.5 : -0.5) * b.size[1] * scale, (k & 4 ? 0.5 : -0.5) * b.size[2] * scale, v3);
       ex = Math.max(ex, Math.abs(cx + v3[0]));
       ey = Math.max(ey, Math.abs(cz + v3[2]));
       minY = Math.min(minY, cy + v3[1]);
@@ -306,6 +318,20 @@ function dimColor(c: number, k: number): number {
   return (r << 16) | (g << 8) | b;
 }
 
+/** A LEAF'S LOT (2026-09-18): the leaf colour swung a little light or dark
+ *  and a little warm or cool, per box, off the dresser's stream — the dead
+ *  kit's card lots, so a crown is a hundred greens rather than one. `up`
+ *  is where in the crown the box sits, and lifts it toward the top, where
+ *  the sky gets at the leaves. Paint, not light: the light is the crown
+ *  normal's, and this is what keeps the lit side from being one flat green. */
+function lotColor(c: number, r: Prng, up: number): number {
+  const F = CONFIG.set.foliage;
+  const v = (1 + F.lot * (r.next() * 2 - 1)) * (0.92 + 0.16 * up);
+  const h = F.hue * (r.next() * 2 - 1);
+  const ch = (x: number, k: number): number => Math.max(0, Math.min(255, Math.round(x * v * k)));
+  return (ch((c >> 16) & 255, 1 + h) << 16) | (ch((c >> 8) & 255, 1) << 8) | ch(c & 255, 1 - h);
+}
+
 function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean): void {
   if (lit) {
     if (out.nLit >= POOLS.lit) throw new Error(`scene '${sceneName}' needs more than ${POOLS.lit} lit boxes (pools.lit)`);
@@ -325,6 +351,8 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Qu
   out.qz[i] = q[2];
   out.qw[i] = q[3];
   out.flap[i] = 0;
+  out.leafK[i] = 0;
+  out.leafAmp[i] = 0;
   out.color[i] = color;
   out.lit[i] = lit ? 1 : 0;
 }
@@ -419,9 +447,12 @@ export function throwShadows(d: Dressing, gain: number): void {
  */
 function put(
   scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, x: number, y: number, yaw: number,
-  paint = -1, light = false, flicker = false, hOverride = -1, foot = true, pitch = 0, roll = 0,
+  paint = -1, light = false, flicker = false, hOverride = -1, foot = true, pitch = 0, roll = 0, scale = 1,
 ): void {
   const def = PROPS[kind];
+  // an ARCHETYPE, where the table grew several (the trees) — drawn only for
+  // a prop that has them, so the street's stream is the stream it was
+  const boxes = def.variants ? def.variants[Math.floor(r.next() * def.variants.length)] : def.boxes;
   if (paint < 0) paint = def.paints ? pick(def.paints, r) : 0x808080;
   // worn paint (`PropDef.wear`): maybe gone, else shortened and dimmed
   let wearLen = 1;
@@ -432,31 +463,62 @@ function put(
     wearDim = r.range(def.wear.fade[0], def.wear.fade[1]);
   }
   const q = pose(yaw, pitch, roll);
-  const all = propBounds(def, q, false);
+  const all = propBounds(boxes, q, false, scale);
   const lift = pitch || roll ? -Math.min(0, all.minY) : 0;
   const top = all.maxY + lift;
   const h = (hOverride >= 0 ? hOverride : groundHeightAt(scene, x)) + lift;
   const litBefore = out.nLit;
   let lensColor = 0;
-  for (const b of def.boxes) {
+  // THE CROWN its leaf boxes are lit by, in sim space, and the prop's own
+  // sway phase — one a prop, so a crown moves as one thing and the boxes
+  // inside it lag it a little
+  const crown = def.crown;
+  const F = CONFIG.set.foliage;
+  let cx = 0;
+  let ch = 0;
+  let cy = 0;
+  let phase = 0;
+  if (crown) {
+    qRotate(q, crown.at[0] * scale, crown.at[1] * scale, crown.at[2] * scale, v3);
+    cx = x + v3[0];
+    ch = h + v3[1];
+    cy = y - v3[2];
+    phase = r.next() * TAU;
+  }
+  for (const b of boxes) {
     const lit = typeof b.color === 'object';
-    const color = typeof b.color === 'number' ? b.color : b.color === 'paint' ? paint : b.color.lit;
+    let color = typeof b.color === 'number' ? b.color : b.color === 'paint' ? paint : b.color.lit;
     if (lit && out.nLit === litBefore) lensColor = color;
-    qRotate(q, b.at[0], b.at[1], b.at[2], v3);
-    const size = wearLen !== 1 ? [b.size[0], b.size[1], b.size[2] * wearLen] as V3 : b.size;
+    const leaf = !!b.leaf && !!crown && !lit;
+    // where in the crown a leaf sits, 0 at its bottom to 1 at its top
+    const up = leaf && crown ? clamp((b.at[1] - (crown.at[1] - crown.ry)) / (2 * crown.ry), 0, 1) : 0;
+    if (leaf) color = lotColor(color, r, up);
+    qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
+    const size: V3 = [b.size[0] * scale, b.size[1] * scale, b.size[2] * scale * wearLen];
     pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? dimColor(color, wearDim) : color, lit);
+    const i = out.n - 1;
+    if (leaf && crown) {
+      out.crownX[i] = cx;
+      out.crownH[i] = ch;
+      out.crownY[i] = cy;
+      out.crownA[i] = crown.ry / crown.rx;
+      out.leafK[i] = crown.blend ?? F.blend;
+      out.leafPhase[i] = phase + (r.next() - 0.5) * 1.2;
+      // the higher it sits the further it goes: the full sway at the crown's top
+      out.leafAmp[i] = F.sway * scale * clamp(b.at[1] / (crown.at[1] + crown.ry), 0, 1);
+    }
     if (b.flap) {
-      out.flap[out.n - 1] = b.flap;
-      out.phase[out.n - 1] = r.next() * TAU;
+      out.flap[i] = b.flap;
+      out.phase[i] = r.next() * TAU;
     }
   }
   if (def.glow) {
     const g = def.glow;
-    qRotate(q, g.at[0], g.at[1], g.at[2], v3);
+    qRotate(q, g.at[0] * scale, g.at[1] * scale, g.at[2] * scale, v3);
     const gx = x + v3[0];
     const gh = h + v3[1];
     const gy = y - v3[2];
-    qRotate(q, g.pool[0], g.pool[1], g.pool[2], v3);
+    qRotate(q, g.pool[0] * scale, g.pool[1] * scale, g.pool[2] * scale, v3);
     // The pool lands where the prop says, under the head. It used to be
     // slid up the lane to where the head was DRAWN (`PropGlow.hang`, one
     // day old): under the orthographic camera a head 4.2 up drew 2.8 units
@@ -476,7 +538,7 @@ function put(
   // a marking has no footprint and casts no shadow; nor does a roof prop,
   // which is not on the ground the camera can see under
   if (hOverride >= 0 || def.noFoot || def.flat) return;
-  const { ex, ey } = propBounds(def, q, true);
+  const { ex, ey } = propBounds(boxes, q, true, scale);
   if (foot) addFoot(x, y, ex, ey);
   const st = out.stand;
   if (st.n < STAND_CAP) {
@@ -559,12 +621,12 @@ function loosePose(def: PropDef, r: Prng): { yaw: number; roll: number } {
 }
 
 /** try to stand `kind` on a pavement band, `attempts` times; true if it stood */
-function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band: [number, number], from: number, to: number, paint: number, attempts: number, side?: 'left' | 'right'): { x: number; y: number; yaw: number } | null {
+function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band: [number, number], from: number, to: number, paint: number, attempts: number, side?: 'left' | 'right', scale = 1): { x: number; y: number; yaw: number } | null {
   const G = scene.ground;
   const def = PROPS[kind];
   for (let attempt = 0; attempt < attempts; attempt++) {
     const { yaw, roll } = loosePose(def, r);
-    const { ex, ey } = propBounds(def, pose(yaw, 0, roll), true);
+    const { ex, ey } = propBounds(def.boxes, pose(yaw, 0, roll), true, scale);
     // the prop's own reach back toward the kerb is the floor on the band,
     // the building fronts the ceiling
     const lo = Math.max(band[0], ex + 0.05);
@@ -575,7 +637,7 @@ function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band:
     const x = left ? -d : W + d;
     const y = r.range(from + ey, to - ey);
     if (rectBlocked(x - ex, x + ex, y - ey, y + ey)) continue;
-    put(scene, out, r, kind, x, y, yaw, paint, false, false, -1, true, 0, roll);
+    put(scene, out, r, kind, x, y, yaw, paint, false, false, -1, true, 0, roll, scale);
     return { x, y, yaw };
   }
   return null;
@@ -589,7 +651,10 @@ function scatter(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule
   for (let k = 0; k < rule.count; k++) {
     const kind = pick(rule.kinds, r);
     const paint = rule.paints ? pick(rule.paints, r) : -1;
-    tryStand(scene, out, r, kind, rule.band, from, to, paint, 20, rule.side);
+    // a SCALE of its own where the rule gives a range (the trees): a stand
+    // is not one tree stamped, and a matrix scale costs nothing
+    const scale = rule.scale ? r.range(rule.scale[0], rule.scale[1]) : 1;
+    tryStand(scene, out, r, kind, rule.band, from, to, paint, 20, rule.side, scale);
   }
 }
 
@@ -613,7 +678,7 @@ function cluster(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule
       const y = at.y + ox * sn - oz * c;
       const { roll } = loosePose(def, r);
       const yaw = at.yaw + (sat.yaw ?? 0) + r.range(-0.35, 0.35);
-      const { ex, ey } = propBounds(def, pose(yaw, 0, roll), true);
+      const { ex, ey } = propBounds(def.boxes, pose(yaw, 0, roll), true);
       const outFrom = Math.abs(x < W / 2 ? -x : x - W) - G.gutter;
       if (outFrom - ex < 0.05 || outFrom + ex > G.pavementWidth) continue;
       if (rectBlocked(x - ex, x + ex, y - ey, y + ey)) continue;
@@ -721,7 +786,8 @@ function treeline(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rul
   let x = -rule.reach;
   while (x < W + rule.reach) {
     const y = rule.at + r.range(-rule.depth, rule.depth);
-    put(scene, out, r, pick(rule.kinds, r), x, y, r.next() * TAU, -1, false, false, -1, false);
+    const scale = rule.scale ? r.range(rule.scale[0], rule.scale[1]) : 1;
+    put(scene, out, r, pick(rule.kinds, r), x, y, r.next() * TAU, -1, false, false, -1, false, 0, 0, scale);
     x += r.range(rule.every[0], rule.every[1]);
   }
 }
@@ -770,8 +836,9 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
         let i = 0;
         for (let y = from; y <= to + 1e-6; y += rule.every, i++) {
           const right = !!rule.mirror && (i & 1) === 1;
+          const scale = rule.scale ? r.range(rule.scale[0], rule.scale[1]) : 1;
           put(scene, out, r, rule.kind, right ? W - rule.x : rule.x, y, (rule.yaw ?? 0) + (right ? Math.PI : 0), -1,
-            rule.lights?.includes(i) ?? false, rule.flicker?.includes(i) ?? false, -1, true, ...tiltOf(rule, r));
+            rule.lights?.includes(i) ?? false, rule.flicker?.includes(i) ?? false, -1, true, ...tiltOf(rule, r), scale);
         }
         break;
       }
