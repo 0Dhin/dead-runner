@@ -49,6 +49,17 @@ export interface PropBox {
    *  up to this many radians — a hanging sheet. Makes the box a mover the
    *  scenery poses every frame. */
   flap?: number;
+  /** DRAWN AS A CYLINDER (2026-09-18), in a second mesh of its own: `size`
+   *  is the diameter across x and z and the height in y, so an uneven size
+   *  is an elliptical column. A round thing wants to BE round — a bandstand
+   *  floor, a fountain basin, a roundabout deck — and no arrangement of
+   *  boxes is a circle (see the `disc` this replaced, and the star before
+   *  it). The whole set's round things are one extra draw call, because
+   *  they are one more instanced geometry and nothing else about them
+   *  differs: same cel material, same lamp light, same shadow. A cylinder
+   *  is bounded by its own box, so every footprint and lane test reads it
+   *  conservatively and no rule had to learn about it. */
+  round?: boolean;
   /** A LEAF (2026-09-18): lit by the prop's CROWN rather than by its own
    *  six faces (`PropDef.crown`, `cel.ts`), its colour drawn a lot light or
    *  dark and warm or cool at dress time, and swaying on the wind in the
@@ -259,50 +270,33 @@ function steps(depth: number): PropBox[] {
   return out;
 }
 
-/**
- * A ROUND platform, built from boxes INSCRIBED in it (2026-09-18).
- *
- * This replaced `turned`, which stacked same-size SQUARES at equal angles
- * and called the union an octagon. It is not one: a square's corner stands
- * 1.41× as far out as its own edge, so the union of any number of them is a
- * STAR with points at 1.41 and valleys at 1.0 — 41 % of ripple, and from a
- * camera looking down on it a bandstand floor wore sixteen teeth, a fountain
- * basin was a cog and the roundabout was a red asterisk.
- *
- * The fix is rectangles whose four CORNERS sit exactly on the circle
- * (`cos θ`, `sin θ` at equal steps), so every box is inside the disc and
- * nothing can poke out of it. Three of them give a twelve-sided silhouette
- * that varies by 8 %, four give sixteen sides and 2 % — for the same box
- * count the star cost, or one fewer.
- */
-const DISC = {
-  3: [[0.924, 0.383], [0.707, 0.707], [0.383, 0.924]],
-  4: [[0.981, 0.195], [0.831, 0.556], [0.556, 0.831], [0.195, 0.981]],
-} as const;
+/** a round thing, as one cylinder instance: `size` is its diameter */
+const round = (size: number, h: number, y: number, color: PropColor, x = 0, z = 0): PropBox => ({ size: [size, h, size], at: [x, y, z], color, round: true });
 
-function disc(size: number, h: number, y: number, color: PropColor, n: 3 | 4 = 3, x = 0, z = 0): PropBox[] {
-  return DISC[n].map(([a, b]) => box([size * a, h, size * b], [x, y, z], color));
-}
-
-/** THE BANDSTAND in the garden: a sixteen-sided stone floor with a step,
- *  eight posts with a rail between them, a three-tier roof and a finial,
- *  and the festoon still lit under the eaves — the one warm light down
- *  there. Forty-odd boxes; it is the garden's centrepiece. */
+/** THE BANDSTAND in the garden: a round stone plinth with a step up to it,
+ *  eight turned posts with a rail between them, a three-tier roof and a
+ *  finial, and the festoon still lit under the eaves — the one warm light
+ *  down there, and the garden's centrepiece. Round things are CYLINDERS
+ *  since 2026-09-18: the floor and the roof were stacks of turned squares
+ *  and wore sixteen teeth apiece from a camera that looks straight down
+ *  on them. */
 function bandstand(): PropBox[] {
   const out: PropBox[] = [
-    // the floor takes the FINE disc: it is the widest round thing in the
-    // park and the camera looks straight down on it
-    ...disc(3.4, 0.35, 0.175, STONE, 4),
+    // the plinth, the floor proud of it, and the step up at the entrance
+    round(3.7, 0.22, 0.11, STONE_DARK),
+    round(3.4, 0.16, 0.3, STONE),
     box([1.2, 0.18, 0.5], [0, 0.09, 1.95], STONE_PALE),
-    ...disc(3.9, 0.2, 2.9, 0x2e3a3a, 4),
-    ...disc(2.6, 0.35, 3.15, 0x35423f),
-    ...disc(1.3, 0.35, 3.45, 0x3a4844),
-    box([0.16, 0.5, 0.16], [0, 3.85, 0], IRON),
-    box([0.24, 0.24, 0.24], [0, 4.1, 0], IRON),
+    // three roof tiers and the finial
+    round(3.9, 0.2, 2.9, 0x2e3a3a),
+    round(2.6, 0.35, 3.15, 0x35423f),
+    round(1.3, 0.35, 3.45, 0x3a4844),
+    round(0.16, 0.5, 3.85, IRON),
+    round(0.3, 0.26, 4.12, IRON),
   ];
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
-    out.push({ size: [0.14, 2.5, 0.14], at: [Math.cos(a) * 1.45, 1.6, Math.sin(a) * 1.45], color: PAINT_GREEN, yaw: -a });
+    // a turned column, not a square post
+    out.push(round(0.16, 2.5, 1.6, PAINT_GREEN, Math.cos(a) * 1.45, Math.sin(a) * 1.45));
     const b = a + Math.PI / 8;
     // the rail, all round but the entrance, and the festoon between the posts
     if (k !== 2) out.push({ size: [1.1, 0.06, 0.06], at: [Math.cos(b) * 1.45, 0.95, Math.sin(b) * 1.45], color: PAINT_GREEN, yaw: -(b + Math.PI / 2) });
@@ -311,19 +305,20 @@ function bandstand(): PropBox[] {
   return out;
 }
 
-/** the dry fountain: an octagonal basin with leaves in it and a pale rim,
- *  a pedestal, a bowl, a column and an urn */
+/** the dry fountain: a round basin with leaves gone to silt in it and a
+ *  pale rim, a pedestal, two bowls and an urn — nine cylinders, where it
+ *  was nineteen boxes pretending to be circles */
 function fountain(): PropBox[] {
   return [
-    ...disc(2.8, 0.55, 0.275, STONE, 4),
-    ...disc(2.9, 0.08, 0.59, STONE_PALE, 4),
-    ...disc(2.2, 0.5, 0.25, 0x2a2c26),
-    box([0.5, 0.9, 0.5], [0, 0.95, 0], STONE_PALE),
-    ...disc(1.3, 0.18, 1.45, STONE_PALE),
-    box([1.0, 0.1, 1.0], [0, 1.5, 0], 0x2a2c26),
-    box([0.28, 0.6, 0.28], [0, 1.85, 0], STONE),
-    box([0.44, 0.4, 0.44], [0, 2.3, 0], STONE_PALE),
-    box([0.3, 0.2, 0.3], [0, 2.6, 0], STONE),
+    round(2.8, 0.55, 0.275, STONE),
+    round(2.9, 0.08, 0.59, STONE_PALE),
+    round(2.2, 0.5, 0.25, 0x2a2c26),
+    round(0.5, 0.9, 0.95, STONE_PALE),
+    round(1.3, 0.18, 1.45, STONE_PALE),
+    round(1.0, 0.1, 1.5, 0x2a2c26),
+    round(0.28, 0.6, 1.85, STONE),
+    round(0.44, 0.4, 2.3, STONE_PALE),
+    round(0.3, 0.2, 2.6, STONE),
   ];
 }
 
@@ -914,9 +909,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   // fountain's basin are the garden's two strongest shapes.
   roundabout: {
     boxes: [
-      box([0.3, 0.5, 0.3], [0, 0.25, 0], IRON),
-      // …a DISC, not three squares turned into a twelve-pointed red star
-      ...disc(2.0, 0.1, 0.3, PAINT_RED, 4),
+      round(0.3, 0.5, 0.25, IRON),
+      // …a real disc: this was three squares turned into a red asterisk
+      round(2.0, 0.12, 0.3, PAINT_RED),
       box([0.06, 0.6, 0.06], [0.75, 0.6, 0], IRON_LIT),
       box([0.06, 0.6, 0.06], [-0.75, 0.6, 0], IRON_LIT),
       box([0.06, 0.6, 0.06], [0, 0.6, 0.75], IRON_LIT),

@@ -19,13 +19,14 @@
 // with two uniforms. The only point light in the scene is the breach's.
 
 import {
-  AdditiveBlending, BoxGeometry, ClampToEdgeWrapping, Color, DataTexture, LinearFilter, Mesh, MeshBasicMaterial,
+  AdditiveBlending, BoxGeometry, type BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture,
+  type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, Vector2,
 } from 'three';
 import { CONFIG, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
+import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
@@ -148,6 +149,28 @@ function lampLit(m: MeshLambertMaterial, macro = false): void {
   };
 }
 
+/**
+ * A CEL-LIT INSTANCE SET: one geometry's mesh, the light and foliage
+ * attributes every cel geometry owes, and the lamp light on each instance
+ * by group — sampled once at dress time, re-scaled by the hour every frame.
+ *
+ * The set has TWO of these and would have had one, but a round thing wants
+ * to BE round (`PropBox.round`, 2026-09-18) and a cylinder is a different
+ * geometry, which is a different draw. Nothing else about them differs: same
+ * cel material, same lamp field, same shadow, same pass. So the difference
+ * is one struct and one extra draw call for every round thing in the set,
+ * rather than a second code path.
+ */
+interface Batch {
+  mesh: InstancedMesh;
+  lamp: LightAttributes;
+  leaf: FoliageAttributes;
+  /** the lamp light on each instance, by group */
+  s: Float32Array;
+  f: Float32Array;
+  n: number;
+}
+
 export function createScenery(stage: Stage): Scenery {
   const { scene, wx, wz } = stage;
   const dummy = new Object3D();
@@ -223,22 +246,29 @@ export function createScenery(stage: Stage): Scenery {
   // ── the boxes: cel-lit, and the ones that glow ────────────────────────
   // The props' geometry carries the lamp float (see `cel.ts`); the lit
   // boxes are unlit and carry their light in their colour.
-  const propGeo = new BoxGeometry(1, 1, 1);
-  const propLamp = lampAttribute(propGeo, P.props);
-  glowAttribute(propGeo, P.props); // zero: a ball lights bodies, not the street's furniture
-  // the crowns the leaf boxes are lit by, and their sway — written once a
-  // board with the matrices, read by the vertex shader every frame
-  const propLeaf = foliageAttribute(propGeo, P.props);
-  const props = instanced(scene, propGeo, makeCelMaterial(), P.props);
   // Every box the dresser stands is a caster and a catcher. One InstancedMesh
   // is one extra draw in the depth pass however many props are in it, which is
   // the whole reason the key can afford a map here (`render.keyShadow`).
-  props.castShadow = props.receiveShadow = true;
+  const makeBatch = (geometry: BufferGeometry, cap: number): Batch => {
+    const lamp = lampAttribute(geometry, cap);
+    glowAttribute(geometry, cap); // zero: a ball lights bodies, not the street's furniture
+    // the crowns the leaf boxes are lit by, and their sway — written once a
+    // board with the matrices, read by the vertex shader every frame
+    const leaf = foliageAttribute(geometry, cap);
+    const mesh = instanced(scene, geometry, makeCelMaterial(), cap);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.count = 0;
+    return { mesh, lamp, leaf, s: new Float32Array(cap), f: new Float32Array(cap), n: 0 };
+  };
+  const boxes = makeBatch(new BoxGeometry(1, 1, 1), P.props);
+  // A UNIT CYLINDER: diameter 1 across x and z and height 1, so a `size`
+  // scales it exactly as it scales the unit cube beside it and an uneven
+  // one is an elliptical column. This is the whole cost of round things —
+  // one geometry, one mesh, one draw, for every circle in the set.
+  const round = makeBatch(new CylinderGeometry(0.5, 0.5, 1, S.roundSides), P.round);
+  const batches = [boxes, round];
   const lit = instanced(scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), P.lit);
-  props.count = lit.count = 0;
-  /** the lamp light on each PROP (the dressing's is per box, lit ones included) */
-  const propS = new Float32Array(P.props);
-  const propF = new Float32Array(P.props);
+  lit.count = 0;
   /** each lit box's lens factor: 1, or its lamp's stutter — and which
    *  dressed box it is, so the hour can recolour it without a search */
   const lensK = new Float32Array(P.lit);
@@ -397,10 +427,10 @@ export function createScenery(stage: Stage): Scenery {
     paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), floorAt(-G.gutter - 1), paveL.position.z);
     paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), G.pavementHeight, paveR.position.z);
 
-    // boxes
+    // boxes, and the round things beside them: one write, two meshes
     M.n = 0;
-    let np = 0;
     let nl = 0;
+    boxes.n = round.n = 0;
     for (let i = 0; i < D.n; i++) {
       dummy.position.set(wx(D.x[i]), D.h[i], wz(D.y[i]));
       dummy.quaternion.set(D.qx[i], D.qy[i], D.qz[i], D.qw[i]);
@@ -413,40 +443,46 @@ export function createScenery(stage: Stage): Scenery {
         lensK[nl] = 1;
         litBox[nl] = i;
         nl++;
-      } else {
-        props.setMatrixAt(np, dummy.matrix);
-        props.setColorAt(np, color);
-        propS[np] = D.lampS[i];
-        propF[np] = D.lampF[i];
-        // where its lamp light comes from, once: sim axes to world
-        const pd = propLamp.dir.array as Float32Array;
-        pd[np * 3] = D.lampDx[i]; pd[np * 3 + 1] = D.lampDh[i]; pd[np * 3 + 2] = -D.lampDy[i];
-        propLamp.dir.needsUpdate = true;
-        // the crown it is lit by (sim axes to world) and its sway; a still
-        // crown for anyone who asked for less motion
-        const cr = propLeaf.crown.array as Float32Array;
-        cr[np * 4] = wx(D.crownX[i]); cr[np * 4 + 1] = D.crownH[i]; cr[np * 4 + 2] = wz(D.crownY[i]); cr[np * 4 + 3] = D.crownA[i];
-        const lf = propLeaf.leaf.array as Float32Array;
-        lf[np * 3] = D.leafK[i]; lf[np * 3 + 1] = D.leafPhase[i]; lf[np * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
-        if (D.flap[i] && M.n < 64) {
-          const m = M.n++;
-          M.inst[m] = np;
-          M.box[m] = i;
-          M.q[m][0] = D.qx[i]; M.q[m][1] = D.qy[i]; M.q[m][2] = D.qz[i]; M.q[m][3] = D.qw[i];
-          // a flapping box hangs from its top edge
-          qRotate(M.q[m], 0, D.sy[i] / 2, 0, mv);
-          M.hx[m] = wx(D.x[i]) + mv[0];
-          M.hy[m] = D.h[i] + mv[1];
-          M.hz[m] = wz(D.y[i]) + mv[2];
-        }
-        np++;
+        continue;
+      }
+      const b = D.round[i] ? round : boxes;
+      const k = b.n++;
+      b.mesh.setMatrixAt(k, dummy.matrix);
+      b.mesh.setColorAt(k, color);
+      b.s[k] = D.lampS[i];
+      b.f[k] = D.lampF[i];
+      // where its lamp light comes from, once: sim axes to world
+      const pd = b.lamp.dir.array as Float32Array;
+      pd[k * 3] = D.lampDx[i]; pd[k * 3 + 1] = D.lampDh[i]; pd[k * 3 + 2] = -D.lampDy[i];
+      // the crown it is lit by (sim axes to world) and its sway; a still
+      // crown for anyone who asked for less motion
+      const cr = b.leaf.crown.array as Float32Array;
+      cr[k * 4] = wx(D.crownX[i]); cr[k * 4 + 1] = D.crownH[i]; cr[k * 4 + 2] = wz(D.crownY[i]); cr[k * 4 + 3] = D.crownA[i];
+      const lf = b.leaf.leaf.array as Float32Array;
+      lf[k * 3] = D.leafK[i]; lf[k * 3 + 1] = D.leafPhase[i]; lf[k * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
+      // a mover is a BOX: nothing round hangs on the wind, and the pose
+      // below writes into the box mesh by instance
+      if (b === boxes && D.flap[i] && M.n < 64) {
+        const m = M.n++;
+        M.inst[m] = k;
+        M.box[m] = i;
+        M.q[m][0] = D.qx[i]; M.q[m][1] = D.qy[i]; M.q[m][2] = D.qz[i]; M.q[m][3] = D.qw[i];
+        // a flapping box hangs from its top edge
+        qRotate(M.q[m], 0, D.sy[i] / 2, 0, mv);
+        M.hx[m] = wx(D.x[i]) + mv[0];
+        M.hy[m] = D.h[i] + mv[1];
+        M.hz[m] = wz(D.y[i]) + mv[2];
       }
     }
-    props.count = np;
+    for (const b of batches) {
+      b.mesh.count = b.n;
+      b.mesh.instanceMatrix.needsUpdate = true;
+      b.lamp.dir.needsUpdate = true;
+      b.leaf.crown.needsUpdate = b.leaf.leaf.needsUpdate = true;
+      if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
+    }
     lit.count = nl;
-    props.instanceMatrix.needsUpdate = lit.instanceMatrix.needsUpdate = true;
-    propLeaf.crown.needsUpdate = propLeaf.leaf.needsUpdate = true;
-    if (props.instanceColor) props.instanceColor.needsUpdate = true;
+    lit.instanceMatrix.needsUpdate = true;
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
     // the props' shadows (thrown for the night key; the first sky pass below
@@ -616,9 +652,9 @@ export function createScenery(stage: Stage): Scenery {
         dummy.quaternion.set(sq[0], sq[1], sq[2], sq[3]);
         dummy.scale.set(D.sx[i], D.sy[i], D.sz[i]);
         dummy.updateMatrix();
-        props.setMatrixAt(M.inst[m], dummy.matrix);
+        boxes.mesh.setMatrixAt(M.inst[m], dummy.matrix);
       }
-      if (M.n) props.instanceMatrix.needsUpdate = true;
+      if (M.n) boxes.mesh.instanceMatrix.needsUpdate = true;
     }
 
     // ── the lamps: how far on the hour has them, and the stutter of the
@@ -641,9 +677,11 @@ export function createScenery(stage: Stage): Scenery {
     if (on !== wroteOn || flick !== wroteFlick) {
       wroteOn = on;
       wroteFlick = flick;
-      const arr = propLamp.light.array as Float32Array;
-      for (let i = 0; i < props.count; i++) arr[i] = propS[i] * on + propF[i] * flick * on;
-      propLamp.light.needsUpdate = true;
+      for (const b of batches) {
+        const arr = b.lamp.light.array as Float32Array;
+        for (let i = 0; i < b.n; i++) arr[i] = b.s[i] * on + b.f[i] * flick * on;
+        b.lamp.light.needsUpdate = true;
+      }
       // every lens and lit window takes the hour; a lamp's lens takes its
       // stutter as well, below
       lensK.fill(on, 0, lit.count);

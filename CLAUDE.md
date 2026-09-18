@@ -246,57 +246,50 @@ but present). What stays in a deploy build is the SINK's four null checks in
   a bandstand is a round floor, eight posts, three roof tiers and a
   festoon; the gate's piers and arch stand over the lane past where any
   body can appear; and the trees are GROWN (below).
-- **A ROUND THING IS BOXES INSCRIBED IN IT, AND A THIN UPRIGHT IS A STICK**
-  (`disc` in `render/set/props.ts`, 2026-09-18). The bandstand's floor, the
-  fountain's basin and the roundabout's deck were built by `turned` —
-  same-size SQUARES stacked at equal angles, called an octagon. The union
-  of those is a STAR: a square's corner stands 1.41× as far out as its own
-  edge, so the silhouette rippled 41 % and this camera, which looks down
-  on all three, drew a sixteen-toothed cog, a gear and a red asterisk.
-  `disc` builds the same shape from RECTANGLES whose four corners sit
-  exactly ON the circle, so every box is inside the disc and nothing can
-  poke out: three of them ripple 8 %, four ripple 2 %, for the same box
-  count or one fewer. And the PLAYGROUND lost two of its three: the swings
+- **A ROUND THING IS A CYLINDER, AND A THIN UPRIGHT IS A STICK**
+  (`PropBox.round`, `pools.round`, `set.roundSides`, 2026-09-18). The
+  bandstand's floor, the fountain's basin and the roundabout's deck were
+  built by `turned` — same-size SQUARES stacked at equal angles, called an
+  octagon. The union of those is a STAR: a square's corner stands 1.41× as
+  far out as its own edge, so the silhouette rippled 41 % and this camera,
+  which looks straight down on all three, drew a sixteen-toothed cog, a
+  gear and a red asterisk. An inscribed-rectangle `disc` fixed the ripple
+  (8 %) and was itself replaced the same day, because a round thing wants
+  to BE round: a `round` box is drawn from a UNIT CYLINDER in a second
+  instanced mesh — diameter 1 across x and z, height 1, so a `size` scales
+  it exactly as it scales the unit cube and an uneven one is an elliptical
+  column. That is the whole cost of circles in this set: ONE extra
+  geometry, and two draws (the main pass and the depth pass) for every
+  round thing on the board, paid only where there is one — the street's
+  round mesh has a count of zero and draws nothing, which is why it still
+  reads 37 draws and the park reads 39. A cylinder is bounded by its own
+  box, so every footprint and every lane test reads it conservatively and
+  no rule had to learn it exists. The bandstand is 12 of them (plinth,
+  floor, three roof tiers, finial, eight turned columns), the fountain 9,
+  the roundabout 2. And the PLAYGROUND lost two of its three: the swings
   (an A-frame, a beam, two hanging seats) and the slide (stringers, a
   ladder, a chute on a roll) were made of thin uprights, and from forty
-  units up looking down into a sunken garden a thin upright is a loose
-  stick — both read as a jumble at every hour. The roundabout stayed
-  because it is FLAT and ROUND, which is what this camera reads best.
-- **FOLIAGE IS LIT BY ITS CROWN, AND THE TREES ARE GROWN** (`cel.ts`,
-  `render/set/grow.ts`, `PropBox.leaf`, `PropDef.crown`, `set.foliage`,
-  2026-09-18, after the dead kit's tree). The first oak was a crown in
-  three PAINTED layers — deep shade below, the leaf colour, a lit top —
-  and under the cel ramp every box was lit again by its own six faces, so
-  the lit-top boxes read as separate yellow blocks and a crown as a pile.
-  The kit's trick is the classic foliage one: shade every leaf card with
-  the normal of the CROWN's surface where it sits, not its own, and a heap
-  becomes one volume with a light side and a shade side. Here that is two
-  attributes per instance — the crown's centre and vertical aspect, and
-  the leaf's blend, sway phase and sway reach — written at dress time and
-  read in the cel vertex shader, which replaces the normal before
-  `vNormal` is taken so the key, the lamps, the ball glow and the rim all
-  see the crown; a SWAY shears each leaf box up the wind in the same
-  shader, so a crown moves as one thing for no matrix write. Zero on every
-  box that is not a leaf, on every cel geometry (the GL default for a
-  missing attribute is (0, 0, 0, 1), which is why the switch lives in the
-  vec3). ONE leaf colour a tree, with a per-box LOT — a little light or
-  dark, warm or cool, lifted toward the top — off the dresser's stream: a
-  crown is a hundred greens rather than one, and the light is the
-  light's. The oak, the bare tree and the bush are grown by SPACE
-  COLONISATION with radii by Murray's pipe model, collapsed to a box per
-  limb under a budget spent thickest-first, four archetypes a kind at
-  load (`PropDef.variants`, the dresser picks one), leaf boxes at the
-  twigs' ends strictly INSIDE the crown; a `repeat`, `scatter` or
-  `treeline` may give each placement a SCALE. The grass is CLUMPY (tuft
-  `cluster`s, the kit's grass lesson), a stand has bushes at its edge,
-  and the far lawn's stand grows bigger. What was NOT taken from the kit:
-  its leaf cards as geometry, its TSL material, its GPU grass, its water —
-  a tree there is thousands of triangles and two draws, and the park
-  stays one draw of unit cubes (`npm run shots` reads 37 draws and
-  +3.8 % triangles). `test/grow.test.ts` holds the budget, the foot, the
-  spread, the crown and the yaw/roll maths; `test/park.test.ts` holds
-  every leaf to a crown and the street to none. Two things a still cannot
-  say: the sway (real time) and the look on a phone.
+  units up looking into a sunken garden a thin upright is a loose stick —
+  both read as a jumble at every hour. The roundabout stayed because it is
+  FLAT and ROUND, which is what this camera reads best.
+- **A CROWN IS A FOOTPRINT, A BENCH FACES SOMETHING, AND AN AVENUE IS NOT
+  A WALL** (2026-09-18, the placement pass). Three faults, one cause —
+  nothing in the rules knew what a thing LOOKS like, only where its feet
+  were. (1) `propBounds`' `ground` flag counts only boxes low enough to
+  stand in the way, so a lamp's arm cannot fence off the pavement behind
+  it; a bush's feet are its three stems, so the scatter happily stood its
+  whole canopy on top of the roundabout. A LEAF box now counts however
+  high it sits, because a canopy is exactly how much room a tree takes on
+  a lawn. (2) Benches were a `scatter` on a band at any angle, so half of
+  them had their backs to the thing worth sitting for: on the promenade
+  they are a `repeat` at a fixed yaw facing the path, and in the garden
+  they say what they LOOK AT (`DressRule.face`, a sim point the dresser
+  solves the yaw from — two at the bandstand, one at the fountain). (3)
+  Nine trees on the right flank closed into one unbroken mass the moment
+  the crowns grew; an avenue is trees you can see the path BETWEEN, so it
+  is three at nine units with two behind, and the hedge stops at the near
+  half so the far one opens onto the field instead of fencing it. A park
+  board went ~1710 boxes → ~1400.
 - **A CROWD IS BODIES ON THE BOARD, NEVER A PICTURE OF THEM BESIDE IT**
   (`SceneDef.horde`, `pools.zombies` 64, 2026-09-18). A far crowd of
   silhouettes — a mass in the murk beyond the ceiling, then bands pressing

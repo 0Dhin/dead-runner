@@ -50,9 +50,11 @@ const SH = CONFIG.set.shadow;
 /** Everything a scene swap writes into the meshes. Positions are sim x /
  *  height / sim y; `scenery.ts` does the one conversion to world. */
 export interface Dressing {
-  /** boxes: cel-lit and glowing together, `lit` says which */
+  /** boxes: cel-lit and glowing together, `lit` and `round` say which mesh
+   *  each one is drawn from, and each mesh has a pool of its own */
   n: number;
   nLit: number;
+  nRound: number;
   /** boxes from this index on are the BOARD's hazards, not the scene's
    *  dressing — the one exception to "nothing dressed stands in the lane",
    *  and the test reads it (`test/dress.test.ts`, `test/hazard.test.ts`) */
@@ -75,6 +77,10 @@ export interface Dressing {
   phase: Float32Array;
   color: Uint32Array;
   lit: Uint8Array;
+  /** drawn as a CYLINDER rather than a box (`PropBox.round`) — a second
+   *  mesh in `scenery.ts`, and the one extra draw the whole set pays for
+   *  every round thing in it */
+  round: Uint8Array;
   /** the lamp light on each box, by group, and where it comes from (see
    *  `light.ts`): sampled once, because neither the box nor the lamp ever
    *  moves */
@@ -139,12 +145,12 @@ export interface Dressing {
 const STAND_CAP = 128;
 
 export function createDressing(): Dressing {
-  const nb = POOLS.props + POOLS.lit;
+  const nb = POOLS.props + POOLS.lit + POOLS.round;
   const f = (n: number): Float32Array => new Float32Array(n);
   return {
-    n: 0, nLit: 0, hazardFrom: 0,
+    n: 0, nLit: 0, nRound: 0, hazardFrom: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
-    color: new Uint32Array(nb), lit: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
+    color: new Uint32Array(nb), lit: new Uint8Array(nb), round: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
     crownX: f(nb), crownH: f(nb), crownY: f(nb), crownA: f(nb), leafK: f(nb), leafPhase: f(nb), leafAmp: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
@@ -220,6 +226,13 @@ const pick = <T>(list: readonly T[], r: Prng): T => list[Math.floor(r.next() * l
 /** a rule's tilt: what it says, plus a random lean along the lane */
 const tiltOf = (rule: Tilt, r: Prng): [number, number] => [(rule.pitch ?? 0) + (rule.lean ? r.range(-rule.lean, rule.lean) : 0), rule.roll ?? 0];
 
+/** THE YAW THAT POINTS A PROP AT A PLACE (`DressRule.face`, 2026-09-18).
+ *  A prop's front is its +z, and prop +z lands on sim (sin yaw, −cos yaw),
+ *  so this is that solved backwards. It exists so a bench can say it is
+ *  looking at the bandstand: the benches were scattered at any angle and
+ *  half of them sat with their backs to the thing worth sitting for. */
+const facing = (x: number, y: number, at: [number, number]): number => Math.atan2(at[0] - x, -(at[1] - y));
+
 /** a rule's stretch of lane: what it says, or the whole set */
 const span = (rule: { from?: number; to?: number }): [number, number] => [rule.from ?? NEAR, rule.to ?? FAR];
 
@@ -256,7 +269,14 @@ function propBounds(boxes: readonly PropBox[], q: Quat, ground: boolean, scale =
   let minY = Infinity;
   let maxY = -Infinity;
   for (const b of boxes) {
-    if (ground && (b.at[1] - b.size[1] / 2) * scale > 0.6) continue;
+    // A CROWN IS A FOOTPRINT (2026-09-18). `ground` exists so a lamp's arm
+    // does not fence off the pavement behind it — only what is low enough
+    // to stand in the way counts. A LEAF box is the exception and counts
+    // however high it sits, because a canopy is exactly how much room a
+    // tree takes on a lawn: a bush whose footprint was its three stems
+    // stood its whole canopy on top of the roundabout, and the rules that
+    // keep things apart never saw it.
+    if (ground && !b.leaf && (b.at[1] - b.size[1] / 2) * scale > 0.6) continue;
     const bq = boxQuat(q, b);
     qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
     const cx = v3[0];
@@ -332,11 +352,14 @@ function lotColor(c: number, r: Prng, up: number): number {
   return (ch((c >> 16) & 255, 1 + h) << 16) | (ch((c >> 8) & 255, 1) << 8) | ch(c & 255, 1 - h);
 }
 
-function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean): void {
+function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean, round = false): void {
   if (lit) {
     if (out.nLit >= POOLS.lit) throw new Error(`scene '${sceneName}' needs more than ${POOLS.lit} lit boxes (pools.lit)`);
     out.nLit++;
-  } else if (out.n - out.nLit >= POOLS.props) {
+  } else if (round) {
+    if (out.nRound >= POOLS.round) throw new Error(`scene '${sceneName}' needs more than ${POOLS.round} round boxes (pools.round)`);
+    out.nRound++;
+  } else if (out.n - out.nLit - out.nRound >= POOLS.props) {
     throw new Error(`scene '${sceneName}' needs more than ${POOLS.props} prop boxes (pools.props)`);
   }
   const i = out.n++;
@@ -355,6 +378,7 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Qu
   out.leafAmp[i] = 0;
   out.color[i] = color;
   out.lit[i] = lit ? 1 : 0;
+  out.round[i] = round ? 1 : 0;
 }
 
 /** Record a light: where it is, where it lands, how it behaves. The one
@@ -495,7 +519,7 @@ function put(
     if (leaf) color = lotColor(color, r, up);
     qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
     const size: V3 = [b.size[0] * scale, b.size[1] * scale, b.size[2] * scale * wearLen];
-    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? dimColor(color, wearDim) : color, lit);
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? dimColor(color, wearDim) : color, lit, b.round);
     const i = out.n - 1;
     if (leaf && crown) {
       out.crownX[i] = cx;
@@ -817,7 +841,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   // decorrelated from the sim's own (run seed + encounter seed) stream out of
   // tidiness, not necessity: it is a different generator either way
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
-  out.n = out.nLit = out.dn = out.gn = 0;
+  out.n = out.nLit = out.nRound = out.dn = out.gn = 0;
   out.stand.n = 0;
   feet.n = 0;
   lightsUsed = 0;
@@ -829,7 +853,8 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   for (const rule of scene.dress) {
     switch (rule.rule) {
       case 'place':
-        put(scene, out, r, rule.kind, rule.x, rule.y, rule.yaw ?? 0, rule.paint ?? -1, !!rule.light, !!rule.flicker, -1, true, ...tiltOf(rule, r));
+        put(scene, out, r, rule.kind, rule.x, rule.y, rule.face ? facing(rule.x, rule.y, rule.face) : rule.yaw ?? 0,
+          rule.paint ?? -1, !!rule.light, !!rule.flicker, -1, true, ...tiltOf(rule, r));
         break;
       case 'repeat': {
         const [from, to] = span(rule);

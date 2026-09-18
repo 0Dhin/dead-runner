@@ -239,7 +239,6 @@ export function tonight(now: Date = new Date(), places?: readonly SceneKind[]): 
   return nightFor(dailySeed(now), places, dayNumber(now));
 }
 
-export const roadsFrom = (night: Night, id: number): NightNode[] => night.nodes[id].roads.map((r) => night.nodes[r]);
 
 // ── the clock, as the night counts it ─────────────────────────────────────
 

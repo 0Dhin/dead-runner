@@ -474,7 +474,11 @@ export interface Tilt {
   lean?: number;
 }
 export type DressRule =
-  | (Tilt & { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean })
+  /** …and `face` (2026-09-18) says what a placed prop LOOKS AT, as a sim
+   *  point, instead of the yaw that would point it there: a bench that is
+   *  meant to face the bandstand says so, and the angle is solved rather
+   *  than hand-written and unreadable. A prop's front is its +z. */
+  | (Tilt & { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; face?: [number, number]; paint?: number; light?: boolean; flicker?: boolean })
   | (Range & Tilt & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[]; scale?: [number, number] })
   /** THE BARRICADE LINE. `kinds` is drawn from for both sides unless a side
    *  names its own (`left`, `right` — the Park's railing on one side and
@@ -1870,21 +1874,32 @@ export const CONFIG = {
         { rule: 'place', kind: 'noticeboard', x: 10.7, y: 0.6, yaw: -0.4 },
         // leaves drifted against the path's edges, a few, worn
         { rule: 'repeat', kind: 'leaves', x: 0.9, from: 1, to: ARENA_H + 8, every: 3.7, mirror: true, yaw: 0.4 },
-        // THE RIGHT LAWN: an avenue of oaks along the railing (their crowns
+        // THE RIGHT LAWN: an AVENUE of oaks along the railing (their crowns
         // over the lawn, never the path; their shadows across it), the
-        // hedge along its back up to where the field opens, the kiosk and
-        // the memorial beyond, benches on the strip, grass in the grain
-        // (a unit further out since the trees grew, 2026-09-18: a grown
-        // crown reaches its radius plus half a leaf box, and nothing may
-        // stand over the lane — `test/park.test.ts` walks every box)
-        { rule: 'repeat', kind: 'tree', x: 13.0, from: 3, to: ARENA_H + 1, every: 6.5, lean: 0.04, scale: [0.85, 1.1] },
-        { rule: 'repeat', kind: 'hedge', x: 13.6, from: -3, to: ARENA_H + 2, every: 4 },
+        // hedge along its back, the kiosk and the memorial beyond, benches
+        // on the strip, grass in the grain.
+        // THE LAWN WAS A WALL (2026-09-18): nine trees on one flank — four
+        // oaks at 6.5, five more scattered behind them — closed into one
+        // unbroken mass of foliage the moment the crowns grew. An avenue is
+        // trees you can see the path BETWEEN, so it is three at 9, with two
+        // behind; the hedge stops at the near half so the far one opens onto
+        // the field rather than fencing it. (The oaks stand a unit further
+        // out than they did: a grown crown reaches its radius plus half a
+        // leaf box, and nothing may stand over the lane — `test/park.test.ts`
+        // walks every box.)
+        { rule: 'repeat', kind: 'tree', x: 13.0, from: 4, to: ARENA_H + 1, every: 9, lean: 0.04, scale: [0.85, 1.1] },
+        { rule: 'repeat', kind: 'hedge', x: 13.6, from: -3, to: 11, every: 4 },
         { rule: 'place', kind: 'kiosk', x: 15.6, y: 6.5, yaw: -0.5 },
         { rule: 'place', kind: 'obelisk', x: 15.2, y: 21, yaw: 0.2 },
-        { rule: 'scatter', kinds: ['poplar', 'tree', 'poplar'], count: 5, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right', scale: [0.8, 1.2] },
+        { rule: 'scatter', kinds: ['poplar', 'tree'], count: 2, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right', scale: [0.8, 1.2] },
         // bushes at the stand's edge, the kit's scatter rule
-        { rule: 'scatter', kinds: ['bush'], count: 4, band: [4.4, 8.6], from: 4, to: ARENA_H + 4, side: 'right', scale: [0.8, 1.3] },
-        { rule: 'cluster', anchor: 'bench', around: [{ kind: 'bin', at: [1.3, 0], chance: 0.8 }], count: 3, band: [0.5, 2.0], from: 0, to: ARENA_H + 2, side: 'right' },
+        { rule: 'scatter', kinds: ['bush'], count: 3, band: [4.4, 8.6], from: 4, to: ARENA_H + 4, side: 'right', scale: [0.8, 1.3] },
+        // A BENCH FACES THE PATH, evenly along it, which is what a
+        // promenade's benches do — they were scattered at any angle on a
+        // band, so they stood at nothing in particular and some of them
+        // sat with their backs to the walk
+        { rule: 'repeat', kind: 'bench', x: 11.4, from: 5, to: ARENA_H, every: 7.5, yaw: -Math.PI / 2 },
+        { rule: 'scatter', kinds: ['bin'], count: 2, band: [0.5, 2.2], from: 0, to: ARENA_H + 2, side: 'right' },
         // THE GRASS IS CLUMPY (2026-09-18): tufts in clumps of up to five,
         // and a few loose — a field is not random (the kit's grass lesson,
         // and Ghost of Tsushima's: uniform scatter reads as a golf course)
@@ -1899,10 +1914,16 @@ export const CONFIG = {
         // swings and the slide were thin uprights, and a thin upright seen
         // from this camera down in the garden is a loose stick
         { rule: 'place', kind: 'roundabout', x: -6.2, y: 5.5 },
+        // …and the garden's benches LOOK AT SOMETHING (`face`): two at the
+        // bandstand across the grass, one at the fountain. Placed before
+        // the scatters below, so the beds and the bare trees keep off them.
+        { rule: 'place', kind: 'bench', x: -3.4, y: 11.6, face: [-5.6, 13.5] },
+        { rule: 'place', kind: 'bench', x: -8.0, y: 11.4, face: [-5.6, 13.5] },
+        { rule: 'place', kind: 'bench', x: -2.9, y: 23.2, face: [-4.8, 24.5] },
         { rule: 'scatter', kinds: ['flowerbed'], count: 4, band: [2.0, 7.5], from: 9, to: ARENA_H + 6, side: 'left' },
         { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left', scale: [0.8, 1.15] },
         { rule: 'scatter', kinds: ['bush'], count: 3, band: [2.4, 8], from: 0, to: ARENA_H + 4, side: 'left', scale: [0.7, 1.1] },
-        { rule: 'scatter', kinds: ['bench', 'bin'], count: 3, band: [1.8, 6], from: 9, to: ARENA_H + 4, side: 'left' },
+        { rule: 'scatter', kinds: ['bin'], count: 2, band: [1.8, 6], from: 9, to: ARENA_H + 4, side: 'left' },
         // THE FIELD: the promenade opens onto the great lawn through the
         // park gate, trees loose across the lawn, and the wood the whole
         // thing ends at — the park's junction, a roofline of canopies
@@ -1910,7 +1931,7 @@ export const CONFIG = {
         { rule: 'place', kind: 'gate', x: 4.5, y: ARENA_H + CORRIDOR - 3.5 },
         // a STAND on the great lawn: bigger trees, the way the kit's scatter
         // grows a stand's trees, with the cheap far tree among them
-        { rule: 'scatter', kinds: ['tree', 'treefar', 'poplar'], count: 6, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2, scale: [1.0, 1.35] },
+        { rule: 'scatter', kinds: ['tree', 'treefar', 'poplar'], count: 5, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2, scale: [1.0, 1.35] },
         { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 18, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3, scale: [0.9, 1.3] },
       ],
     },
@@ -2234,6 +2255,11 @@ export const CONFIG = {
      *  crates. A crown is one colour with the LIGHT grading across it; the
      *  lot varies value, which reads as depth, and barely touches hue. */
     foliage: { blend: 0.9, lot: 0.13, hue: 0.05, sway: 0.08, swayHz: 1.4 },
+    /** sides on a ROUND prop's cylinder (`PropBox.round`). Sixteen reads as
+     *  a circle at every distance this camera sees a bandstand from, and is
+     *  64 triangles an instance against a box's twelve — on the few dozen
+     *  round things a board stands, nothing. */
+    roundSides: 16,
     /** THE STREET BREATHES (`render/set/life.ts`): the motion tables for
      *  the ambient life a scene asks for (`SceneDef.life`). None of these
      *  may borrow a drop's motion signature — fast spin, stillness,
@@ -2349,9 +2375,14 @@ export const CONFIG = {
      *  is CAPACITY, not cost — the mesh draws `count` instances, and the
      *  buffers behind 2000 are a few hundred kilobytes — and the tests
      *  hold every board under 90 % of it so the next place has room. 2200
-     *  since the leaves got finer the same day (a crown is its grain, and
-     *  an oak went 26 boxes → 36): a park board stands ~1710. */
+     *  since the leaves got finer (a crown is its grain, and an oak went
+     *  26 boxes → 36); a park board stands ~1400 of it now that a crown is
+     *  its own FOOTPRINT and the right lawn is an avenue, not a wall. */
     props: 2200,
+    /** …and the ROUND things (`PropBox.round`), which are a cylinder
+     *  geometry and so a mesh and a draw of their own. A bandstand is 12
+     *  of them, a fountain 9, a roundabout 2. */
+    round: 96,
     lit: 220,
     decals: 220,
     practicals: 32,

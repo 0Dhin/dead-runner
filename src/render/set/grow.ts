@@ -63,7 +63,12 @@ export const RECIPES: Record<TreeKind, TreeRecipe> = {
   // the bare tree is ALL limbs, so it spends twice the wood and no leaves
   bare: { height: 6.4, trunk: 0.3, stems: 1, crown: { cy: 0.66, rx: 0.38, ry: 0.32 }, attractors: 80, tropism: 0.02, budget: 24, leaves: 0, leaf: [0, 0], flare: true },
   // a bush: three stems from the ground into one low crown, few boxes
-  bush: { height: 2.3, trunk: 0.06, stems: 3, crown: { cy: 0.5, rx: 0.55, ry: 0.42 }, attractors: 40, tropism: 0.05, budget: 6, leaves: 10, leaf: [0.38, 0.52], flare: false },
+  // A BUSH IS A MASS, NOT A SPRINKLE: ten leaves at 0.38–0.52 of a crown
+  // 1.27 wide never touched each other, so a bush read from above as a
+  // handful of cubes dropped on the grass. Covering a crown's silhouette
+  // takes about (rx / leaf)² of them, and a bush is small enough that a
+  // proportionally BIGGER leaf still has grain at this distance.
+  bush: { height: 2.3, trunk: 0.06, stems: 3, crown: { cy: 0.5, rx: 0.45, ry: 0.4 }, attractors: 40, tropism: 0.05, budget: 6, leaves: 14, leaf: [0.55, 0.72], flare: false },
 };
 
 /** Segment length, kill and influence radii — the kit's own proportions,

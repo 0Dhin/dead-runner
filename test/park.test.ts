@@ -290,8 +290,12 @@ describe('the set', () => {
   });
 
   it('fits its pools with room to spare, and grants its lamps', () => {
-    expect(d.n - d.nLit).toBeLessThan(CONFIG.pools.props * 0.9);
+    expect(d.n - d.nLit - d.nRound).toBeLessThan(CONFIG.pools.props * 0.9);
     expect(d.nLit).toBeLessThan(CONFIG.pools.lit * 0.9);
+    // the round things (`PropBox.round`) are their own mesh and their own
+    // pool — the bandstand, the fountain and the roundabout
+    expect(d.nRound).toBeGreaterThan(15);
+    expect(d.nRound).toBeLessThan(CONFIG.pools.round * 0.9);
     expect(d.dn).toBeLessThan(CONFIG.pools.decals * 0.9);
     expect(d.gn).toBeLessThan(CONFIG.pools.practicals * 0.9);
     let real = 0;
