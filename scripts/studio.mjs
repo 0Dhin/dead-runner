@@ -4,8 +4,8 @@
  *
  * The shelves and the bestiary draw a row as itself, and for a posed body that
  * means a picture of the rig: `studio.html` stands one sitter at a time in the
- * game's own renderer, on one frame under one light, and hands back a PNG with
- * alpha. This writes those PNGs where the app reads them (`src/ui/art/`) — so
+ * game's own renderer, on one frame under one light, and hands back a WebP
+ * with alpha. This writes those where the app reads them (`src/ui/art/`) — so
  * a row's art is regenerated with one command, and a new row is a shot rather
  * than a drawing.
  *
@@ -72,7 +72,7 @@ async function main() {
       for (const [edge, v] of [['left', shot.left], ['top', shot.top], ['right', 1 - shot.right], ['bottom', 1 - shot.bottom]]) {
         if (v < EDGE) complaints.push(`cropped at the ${edge} (${(v * 100).toFixed(1)} % clear)`);
       }
-      const file = `${OUT}/${s.group}/${s.id}.png`;
+      const file = `${OUT}/${s.group}/${s.id}.webp`;
       const png = Buffer.from(shot.url.slice(shot.url.indexOf(',') + 1), 'base64');
       if (!has('dry')) {
         mkdirSync(`${OUT}/${s.group}`, { recursive: true });
@@ -93,7 +93,7 @@ async function main() {
       );
     }
     // the contact sheet: every sitter at the three sizes the app uses, over
-    // the collection's own card. The art is judged here, not in the PNGs.
+    // the collection's own card. The art is judged here, not in the files.
     mkdirSync(SHEET.slice(0, SHEET.lastIndexOf('/')) || '.', { recursive: true });
     await page.screenshot({ path: SHEET, fullPage: true });
     if (errors.length) {

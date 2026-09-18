@@ -16,7 +16,18 @@ repo's own geometry, taken by this repo's own renderer.
 
 | Group | Where it lives | Source | License | Rights |
 |---|---|---|---|---|
-| The horde's portraits | `src/ui/art/horde/*.png` | Generated here by `npm run studio` (`src/studio/`, `scripts/studio.mjs`) from `CONFIG.zombies` and the prim rig | Original work, this repo's own | Ours outright. Nothing sampled, traced or imported; the geometry is `render/body.ts`, the colours are the rows' own palettes, the light is `CONFIG.studio` |
+| The horde's portraits | `src/ui/art/horde/*.webp` | Generated here by `npm run studio` (`src/studio/`, `scripts/studio.mjs`) from `CONFIG.zombies` and the prim rig | Original work, this repo's own | Ours outright. Nothing sampled, traced or imported; the geometry is `render/body.ts`, the colours are the rows' own palettes, the light is `CONFIG.studio` |
+
+**The format, and what is inside a file.** WebP, lossy at `studio.quality`,
+written by the canvas itself so no encoder is a dependency here. The three
+bodies are 26 kB where the same frames as PNG were 188 kB; what makes lossy
+safe for a silhouette is that WebP keeps ALPHA LOSSLESS at every quality —
+measured, alpha RMSE exactly 0, against a colour error of 0.0045 RMSE on an
+image the app downscales between 2.6× and 12×. Each file carries an sRGB ICC
+profile (456 bytes) and NOTHING else: no EXIF, no timestamp, no camera or
+software tag, nothing that could identify a machine. The colour space is the
+one piece of metadata a picture of this kind owes — it is what makes it land
+the same on a P3 phone as on an sRGB monitor.
 
 No checksum column: these are not copied in, they are REGENERATED — the
 command that made them is in the repo, and re-running it is the check. What a

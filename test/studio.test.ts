@@ -17,7 +17,7 @@ import { CONFIG, type ZombieType } from '../src/config.ts';
 import { portrait } from '../src/ui/art.ts';
 
 const types = Object.keys(CONFIG.zombies) as ZombieType[];
-const FILES = import.meta.glob('../src/ui/art/horde/*.png', { eager: true, query: '?url', import: 'default' });
+const FILES = import.meta.glob('../src/ui/art/horde/*.webp', { eager: true, query: '?url', import: 'default' });
 
 describe('every body has been photographed', () => {
   it('has a portrait the screen can find', () => {
@@ -27,7 +27,7 @@ describe('every body has been photographed', () => {
   // the other direction: a row renamed or dropped leaves its picture behind,
   // and a file nothing reads is a file nobody notices is stale
   it('and nothing is photographed that is not a row', () => {
-    const shot = Object.keys(FILES).map((f) => f.slice(f.lastIndexOf('/') + 1, -4));
+    const shot = Object.keys(FILES).map((f) => f.slice(f.lastIndexOf('/') + 1, -'.webp'.length));
     expect(shot.slice().sort()).toEqual(types.slice().sort());
   });
 });

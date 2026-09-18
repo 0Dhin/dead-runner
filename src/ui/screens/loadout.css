@@ -245,7 +245,7 @@
 .k-tile--locked .ld-survivor { opacity: 0.35; }
 
 /* A PORTRAIT (2026-09-18): the row photographed in the studio
- * (`src/studio/`, `npm run studio`) and dropped in as an image. The PNG is
+ * (`src/studio/`, `npm run studio`) and dropped in as an image. The file is
  * the BODY ALONE on alpha, shot in ONE shared world frame for the whole
  * table — so a brute reads a head taller than a walker, every file is the
  * same size, and the only colours the image carries are the row's own rot
@@ -268,7 +268,16 @@
   height: 40px;
   --ring: transparent;
 }
-.ld-portrait__shot { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* the long-press callout and text selection are already off document-wide
+ * (`styles.css`); this is the desktop half — a picture in a row is decoration
+ * and may not be dragged out of it */
+.ld-portrait__shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
 .ld-portrait::after {
   content: '';
   position: absolute;

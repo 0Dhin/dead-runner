@@ -3076,9 +3076,27 @@ export const CONFIG = {
    *  game's own material and never a second look. */
   studio: {
     /** the master, in px, one per row: a row's 30 px icon and a page's 148 px
-     *  hero are the same file, downscaled by CSS — big enough that the hero is
-     *  still sharp on a 3× phone. Portrait, because a body is. */
+     *  hero are the same file, downscaled by CSS. Portrait, because a body is.
+     *  It covers the hero to a device pixel ratio of 3.46 — every iPhone is 3
+     *  and effectively every Android is under that, and the game's own canvas
+     *  is capped at 2 (`render.perf`) while a DOM image is not, which makes
+     *  the portrait the sharpest thing on the screen. A 4× phone would
+     *  upsample it about 15 %; the answer to that is this number, not a
+     *  second file. */
     size: { w: 384, h: 512 },
+    /** WEBP, AND LOSSY ON PURPOSE (2026-09-18). Measured against the same
+     *  frame as a PNG: 188 kB of PNG for the three bodies became 25 kB at
+     *  0.9, for a colour error of 0.0045 RMSE — 0.04 % of pixels off by more
+     *  than 1 %, on an image the app then downscales between 2.6× and 12×.
+     *  What makes lossy safe here is that WEBP KEEPS ALPHA LOSSLESS at every
+     *  quality (measured: alpha RMSE exactly 0), so the silhouette edge — the
+     *  thing that would ring on flat cel art — is bit-exact.
+     *
+     *  Do NOT raise this to 1: the canvas encoder is lossy at every setting,
+     *  and 1 spends 50 kB to be *not* lossless, where a real lossless encoder
+     *  does it in 25 — and that encoder is a dependency this repo does not
+     *  need, because the master of record here is the command, not the file. */
+    quality: 0.9,
     /** THE FRAME, in arena units: the world box every row is shot in, and how
      *  far above the frame's bottom edge the floor sits. ONE box for the whole
      *  table, never fitted per row, because SCALE IS INFORMATION — a brute is

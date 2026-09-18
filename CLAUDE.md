@@ -844,7 +844,10 @@ is how `smoke.mjs` proves a night comes back across a reload.
   read about it, and drawing one live into a 30 px icon would put a renderer
   in the shell. So a row is PHOTOGRAPHED in the game's own renderer
   (`createStage` + `createView` + a headless `Sim`, so every rig poses itself
-  off the sim as it does in the street) and the PNG ships: `src/ui/art/`, read
+  off the sim as it does in the street) and the picture ships: `src/ui/art/`,
+  WebP with alpha (lossy, and safe because WEBP KEEPS ALPHA LOSSLESS — the
+  silhouette edge is bit-exact at every quality; 188 kB of PNG became 26 kB),
+  read
   by key through one glob (`ui/art.ts`), on a plate the UI draws from tokens.
   ONE FRAME FOR THE WHOLE TABLE, never fitted per row, because SCALE IS
   INFORMATION — the brute stands at 89 % of its frame and the walker at 66 %,

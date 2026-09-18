@@ -8,7 +8,10 @@
 // _headers` caches for a year, so a re-shot portrait is a new filename and
 // invalidates itself. Nothing else in the app knows where the files are, and
 // the build is what resolves them — a path typed into a screen would be a
-// string nobody checks.
+// string nobody checks. (A picture under Vite's 4 kB inline limit comes back
+// as a data URL instead of a path. Nothing here cares, and neither does an
+// `<img>`, but it is worth knowing before wondering where the file went —
+// the smallest portrait today is 5.8 kB.)
 //
 // A MISSING FILE IS A HOLE, and the guard is a test (`test/studio.test.ts`)
 // rather than a runtime fallback: a portrait is part of a row landing, and a
@@ -19,11 +22,11 @@ import { CONFIG } from '../config.ts';
 import { el } from './el.ts';
 import { cssHex } from './format.ts';
 
-const FILES = import.meta.glob('./art/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const FILES = import.meta.glob('./art/*/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 /** the row's portrait, or null if it has not been shot */
 export function portrait(group: string, id: string): string | null {
-  const src = FILES[`./art/${group}/${id}.png`] ?? null;
+  const src = FILES[`./art/${group}/${id}.webp`] ?? null;
   if (import.meta.env.DEV && !src) console.error(`no portrait for ${group}/${id} — run npm run studio`);
   return src;
 }
@@ -43,5 +46,20 @@ export function portraitPlate(src: string | null, ring: number, cls = ''): HTMLE
     class: `ld-portrait${cls ? ` ${cls}` : ''}`,
     style: `--ring:${cssHex(ring)}`,
     'aria-hidden': true,
-  }, src ? el('img', { class: 'ld-portrait__shot', src, alt: '' }) : null);
+  }, src ? el('img', {
+    class: 'ld-portrait__shot',
+    src,
+    // the master's own size, so the box is known before the bytes arrive.
+    // The plate is a fixed size in CSS either way, so nothing here reflows —
+    // this is the intrinsic size stated rather than inferred.
+    width: CONFIG.studio.size.w,
+    height: CONFIG.studio.size.h,
+    // a decorative image on a list that is being scrolled: never block the
+    // frame on decoding one
+    decoding: 'async',
+    // the row is the button and the picture is decoration, so it has no
+    // accessible name of its own — the row's title already says "Walker",
+    // and a described image would have a screen reader say it twice
+    alt: '',
+  }) : null);
 }

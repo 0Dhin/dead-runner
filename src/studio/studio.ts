@@ -28,9 +28,11 @@
 // throws, which is the loud failure: a silent one would be a portrait with
 // something else's shadow in it.
 //
-// THE BACKGROUND IS NOTHING. The PNG carries alpha and the plate behind it is
-// the UI's, drawn from tokens (`.ld-portrait`) — bake a background in and the
-// collection's one card colour would be living inside three hundred PNGs.
+// THE BACKGROUND IS NOTHING. The picture carries alpha and the plate behind it
+// is the UI's, drawn from tokens (`.ld-portrait`) — bake a background in and the
+// collection's one card colour would be living inside three hundred files. The
+// format is WebP, lossy, and `studio.quality` carries the measurement that says
+// why that is safe for a silhouette.
 //
 // Dev only. Nothing under `src/studio/` is imported by the app, so a build
 // never sees it (`studio.html` is not an entry, the way `kit.html` is not).
@@ -91,7 +93,7 @@ export interface Studio {
  *  drawn at all, and that the frame did not crop it. Reasoning about framing
  *  from the numbers in `CONFIG.studio` is exactly how a clipped head ships. */
 export interface Shot {
-  /** a PNG data URL at `studio.size` */
+  /** a WebP data URL at `studio.size` (`studio.quality`) */
   url: string;
   ink: number;
   left: number;
@@ -300,8 +302,9 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
       // both reads are in the same task as the render — the drawing buffer is
       // preserved for exactly this (`StageOpts.studio`), and the canvas is
       // premultiplied, which is what makes `toDataURL` un-premultiply the
-      // antialiased edges instead of darkening them against nothing
-      return { ...measure(), url: canvas.toDataURL('image/png') };
+      // antialiased edges instead of darkening them against nothing. WebP
+      // rather than PNG, and lossy: `studio.quality` carries the measurement.
+      return { ...measure(), url: canvas.toDataURL('image/webp', S.quality) };
     },
   };
 }

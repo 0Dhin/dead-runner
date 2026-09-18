@@ -2102,9 +2102,22 @@ is why the walker stands at 66 % of its frame and the brute at 89 %.
 
 **The background is nothing.** The stage takes a transparent clear and a
 preserved drawing buffer (`StageOpts.studio`, the game's only use of either),
-so the PNG carries alpha and the plate behind it is the UI's, drawn from tokens
-(`.ld-portrait`). Bake a background in and the collection's card colour would
-be living inside every picture.
+so the picture carries alpha and the plate behind it is the UI's, drawn from
+tokens (`.ld-portrait`). Bake a background in and the collection's card colour
+would be living inside every picture.
+
+**WebP, lossy, and the canvas writes it** (2026-09-18) — `studio.quality`. The
+three bodies are 26 kB where the same frames as PNG were 188 kB. Lossy is safe
+for a silhouette because WEBP KEEPS ALPHA LOSSLESS at every quality: measured,
+alpha RMSE exactly 0, against a colour error of 0.0045 RMSE — 0.04 % of pixels
+off by more than 1 %, on an image the app downscales between 2.6× and 12×. Two
+things that measurement settled and reasoning would not have: quality 1 is NOT
+lossless (the canvas encoder is lossy at every setting, and 1 spends 50 kB to
+be not-lossless where a real lossless encoder does it in 25), and true lossless
+would need an encoder added to the repo to produce a file three times the size
+of the one we ship — for a master whose record of truth is the command, not the
+file. The files carry an sRGB ICC profile and no other metadata; `ASSETS.md`
+has the rest.
 
 **What is in the shot is stated by MESH NAME.** Everything in the scene is
 hidden and the sitter's own meshes are shown, which is why `render/puppet.ts`

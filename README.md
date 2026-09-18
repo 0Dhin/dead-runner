@@ -166,9 +166,9 @@ npm run shots      # real-GPU screenshots of pinned moments → ./shots, the sam
                    #   raised no error and every settled corpse is on the
                    #   floor rather than through it or standing in it
 npm run studio     # the collection's art: every row photographed in the game's
-                   #   own renderer → src/ui/art/, plus a contact sheet at
-                   #   shots/studio.png. Also measured — a shot that is empty
-                   #   or that the frame crops fails the run
+                   #   own renderer → src/ui/art/ as WebP with alpha, plus a
+                   #   contact sheet at shots/studio.png. Also measured — a shot
+                   #   that is empty or that the frame crops fails the run
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
 ```
 
