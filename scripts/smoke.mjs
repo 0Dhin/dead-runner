@@ -663,6 +663,102 @@ async function main() {
     await page.goto(`${server.url}/?seed=7&keep`);
     await page.waitForFunction(() => window.__zb !== undefined);
 
+    // ── ?unlock MUST NOT BE ABLE TO TOUCH THE PLAYER'S SAVE (2026-09-18) ──
+    // The switch exists so the collection, the prices, the hidden rows and the
+    // contracts can be looked at without playing for them (`app/unlock.ts`),
+    // and the whole of its safety is that `app/save.ts` is the only door to
+    // storage. That is a claim about a WHOLE SESSION of destructive things,
+    // which is this harness's to prove and not a unit test's.
+    //
+    // THE RECORDS ARE SEEDED AT DOCUMENT START, not from a live page. A page
+    // with the game running on it legitimately clears an unreadable `zb.run`
+    // on its way out (`persist()` → `clearRun()`, since `begun` is false), so
+    // seeding from one and then navigating had the fixture eaten before the
+    // unlocked session began — which read as a leak and was the harness's own
+    // doing. An init script puts them on the disk before any app code runs,
+    // which is the real shape of it anyway: they were already there.
+    //
+    // An UNREADABLE run is the fixture on purpose. It is exactly the thing a
+    // normal boot deletes, so a sandbox that leaves it alone is a sandbox
+    // whose guard is demonstrably on the `clearRun` path and not just the
+    // `saveRun` one.
+    const KEPT = {
+      'zb.profile': JSON.stringify({
+        v: 4, scrap: 77, owned: ['frost'], paddle: 'cordon', ball: 'frost', survivor: 'sentry',
+        deepest: 2, nests: 0, dawns: 0, cards: {}, held: {}, contracts: {}, claimed: [],
+        stats: {
+          nights: 3, boards: 9, kills: 120, killsBy: { walker: 80, runner: 30, brute: 10 },
+          breaches: 4, best: 4200, perfect: 1, drops: { multi: 2, pierce: 1, blast: 0 },
+          hits: 300, ballsLost: 5, ticks: 9000, recent: [4200], days: 3, firstDay: 20260910, overruns: [1, 0, 0],
+        },
+        daily: { day: 0, score: 0 },
+      }),
+      'zb.run': JSON.stringify({ not: 'a readable run' }),
+      'zb.settings': JSON.stringify({ pauseOnLeave: false }),
+    };
+    const records = () => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), Object.keys(KEPT));
+    await ctx.addInitScript((kept) => {
+      // ONCE, and the flag is what makes it once: an init script stays armed
+      // for the whole context, so every later navigation in this harness —
+      // the corrupt-save case below included — has to see what the app left
+      // rather than a fresh fixture. The flag is never cleared.
+      if (localStorage.getItem('zb.seeded')) return;
+      for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+      localStorage.setItem('zb.seeded', '1');
+    }, KEPT);
+
+    await page.goto(`${server.url}/?unlock`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.banked === 9999 && s.day === 0, '?unlock boots on an unlocked profile, and it is nobody\'s daily', `scrap=${s.banked} day=${s.day}`);
+    check(!s.suspended, '…and it does not see the player\'s waiting night', `suspended=${s.suspended}`);
+    check((await records()).join('') === Object.values(KEPT).join(''), '…and BOOTING under it changed nothing on the disk');
+
+    // now do the damage: claim, buy, equip, throw a switch, begin a night
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(3)'); // Contracts
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-btn').first().click(); // claim one
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(300);
+    await page.locator('.sh-layer:last-child .k-tile:has-text("The Ram")').first().click();
+    await page.waitForTimeout(400);
+    await page.locator('.sh-layer:last-child .k-btn').first().click(); // take it in
+    await page.waitForTimeout(400);
+    await tap('.k-nav__back');
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(4)'); // Settings
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-switch').first().click();
+    await page.waitForTimeout(250);
+    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // the loadout
+    await page.waitForTimeout(300);
+    // Into the night: the run BEGINS here, which is the moment `persist()`
+    // writes it down — the write this switch has to be unable to make
+    await tap('[data-act="primary"]');
+    await page.waitForTimeout(1200);
+    s = await state();
+    check(s.begun && s.running, '…and a night under it plays normally', `begun=${s.begun} running=${s.running}`);
+
+    const now = await records();
+    const names = Object.keys(KEPT);
+    for (let i = 0; i < names.length; i++) {
+      check(now[i] === KEPT[names[i]], `${names[i]} survives an unlocked session untouched`,
+        now[i] === KEPT[names[i]] ? '' : `was ${String(KEPT[names[i]]).slice(0, 44)} … now ${String(now[i]).slice(0, 44)}`);
+    }
+    // …and a normal boot still finds the player's own profile exactly as it was
+    await page.goto(`${server.url}/`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.banked === 77 && s.owned.join() === 'frost', 'and a normal boot still finds the player\'s own profile', `scrap=${s.banked} owned=${s.owned.join()}`);
+    await page.evaluate(() => { localStorage.removeItem('zb.run'); localStorage.removeItem('zb.settings'); });
+
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));
     await page.reload();

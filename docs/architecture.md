@@ -1971,9 +1971,14 @@ app that is about owning things could only be reached by playing for it or by
 editing `zb.profile` by hand. `?unlock` boots on a profile with every row
 owned, scrap in the bank, the feats long past, every hour card and every watch,
 and every contract done but UNCLAIMED, because claiming is the thing there is
-to look at. `sandbox()` then makes every read answer from memory and every
-write stop at this file — the profile, the night under way and the settings
-alike — so the player's own save is neither read nor overwritten. That is the
+to look at. `sandbox()` then makes every WRITE stop at this file — the
+profile, the night under way and the settings alike — so a dev session cannot
+change the player's save. Reads split on purpose: the profile and the run
+answer from memory, because they are progress and an unlocked session must
+neither inherit a real night nor delete one (which is why `clearRun` is
+guarded and not only `saveRun` — a normal boot really does remove a run it
+cannot read, and that is correct); the settings are read LIVE, because they
+are preferences, so a dev session runs at the quality and drag feel you use. That is the
 rule `shaped()` keeps for runs, applied to the other half of the save, and
 `?unlock` joins `shaped()` too so an unlocked session can never spend a daily.
 

@@ -45,10 +45,20 @@ function item(key: string): string | null {
  * THE SANDBOX (`?unlock`, dev only — `app/unlock.ts` says why it exists).
  *
  * A profile handed in here becomes the session's, and NOTHING is written down
- * from then on: the profile, the night under way and the settings all stop at
- * this file, which is the point of this file being the only one that touches
- * localStorage. The player's own save is not read and not overwritten — the
- * same rule `shaped()` keeps for runs, applied to the other half of the save.
+ * from then on: every write below stops at this file, which is the whole point
+ * of this file being the only one that touches localStorage. The player's own
+ * save cannot be changed by a dev session — the rule `shaped()` keeps for
+ * runs, applied to the other half of the save.
+ *
+ * READS are not all sealed, and the difference is deliberate. The PROFILE and
+ * the RUN answer from memory: they are progress, and an unlocked session must
+ * neither inherit a real night nor be able to delete one (`clearRun` is
+ * guarded for that reason, not just `saveRun` — a normal boot really does
+ * remove a run it cannot read). The SETTINGS are read live, because they are
+ * preferences and not progress: a dev session should run at the quality and
+ * the drag feel you actually use. Throwing a switch in one still works for the
+ * session — the live record is `main.ts`'s — it just does not survive a
+ * reload, which is the safe direction.
  *
  * It is a variable rather than a parameter on `load()` because the sink has
  * to change for every write that follows, and those are scattered across the

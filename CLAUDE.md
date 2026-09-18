@@ -45,10 +45,13 @@ a page's states, buying, the two hidden rows, the contracts, the stats —
 could only be reached by playing for it. This boots on a profile with every
 row owned, 9,999 scrap, the feats long past, every hour card and every
 watch, and every contract done but UNCLAIMED (claiming is the thing there is
-to look at). THE PLAYER'S SAVE IS NEITHER READ NOR WRITTEN: `app/save.ts` is
-the only file that touches storage, so `sandbox()` makes every read answer
-from memory and every write stop there — the profile, the night and the
-settings alike. It is the one dev switch genuinely NOT in the live game: it
+to look at). THE PLAYER'S SAVE CANNOT BE CHANGED BY IT: `app/save.ts` is
+the only file that touches storage, so `sandbox()` makes EVERY WRITE stop
+there — profile, night and settings alike. Reads split on purpose: the
+profile and the run answer from memory (progress, and an unlocked session
+must neither inherit a real night nor delete one — `clearRun` is guarded for
+that reason, since a normal boot really does remove a run it cannot read),
+while the settings are read LIVE, being preferences rather than progress. It is the one dev switch genuinely NOT in the live game: it
 sits behind `import.meta.env.DEV`, so `unlock.ts` tree-shakes out of the
 bundle entirely — where the run-shaping params above are read
 unconditionally and do ship (harmless, since a shaped run is nobody's daily,
