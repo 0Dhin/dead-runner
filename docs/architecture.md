@@ -64,6 +64,7 @@ src/input/input.ts       pointer + keyboard → SimInput
 src/app/
   hud.ts                 the MARGIN (score, hour, lives, progress; dims in flight) and the toasts
   save.ts                localStorage, and the only part of the save that touches one
+  unlock.ts              ?unlock: everything open, written nowhere. Dev only
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
@@ -1961,6 +1962,31 @@ non-negative integer. A list keeps its strings and drops everything else
 rather than dropping the list. And the band array is rebuilt at TODAY's length
 rather than trusted at yesterday's, because a table in `CONFIG` can grow
 between builds and a save cannot know that.
+
+**AND BECAUSE IT IS THE ONLY FILE THAT TOUCHES STORAGE, it is where a dev
+session can be sealed off from it** (`?unlock`, `app/unlock.ts`, 2026-09-18).
+Every other dev switch shapes the RUN — `?paddle=blade` plays a row whether or
+not it is earned — and none of them touches what you OWN, so the half of the
+app that is about owning things could only be reached by playing for it or by
+editing `zb.profile` by hand. `?unlock` boots on a profile with every row
+owned, scrap in the bank, the feats long past, every hour card and every watch,
+and every contract done but UNCLAIMED, because claiming is the thing there is
+to look at. `sandbox()` then makes every read answer from memory and every
+write stop at this file — the profile, the night under way and the settings
+alike — so the player's own save is neither read nor overwritten. That is the
+rule `shaped()` keeps for runs, applied to the other half of the save, and
+`?unlock` joins `shaped()` too so an unlocked session can never spend a daily.
+
+It is the one dev switch genuinely absent from the live game: it sits behind
+`import.meta.env.DEV`, so `unlock.ts` tree-shakes out of the bundle entirely —
+where the run-shaping params are read unconditionally and do ship, harmless
+since a shaped run is nobody's daily, but present. What does stay in a deploy
+build is the sink itself: four `if (sandboxed)` checks in `save.ts` that are
+always false, 114 bytes of the bundle, which is the price of the guarantee
+being enforced in the one place storage is touched rather than asserted from
+the outside. `test/unlock.test.ts` asks the app's own lookups
+whether everything is open, so the day a row lands with a feat steeper than the
+numbers here, the switch fails loudly instead of quietly leaving one row shut.
 
 **The version is for RENAMES, not for validation.** A field that simply
 appeared gets its default from the salvage pass and needs no migration; a

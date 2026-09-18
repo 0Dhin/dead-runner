@@ -9,7 +9,8 @@ import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type Profile, ballFor, contractsAfter, dailyOpen, heldByHand, keepFind, paddleFor, recordDaily, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
 import { dailySeed, dayNumber } from './meta/daily.ts';
-import { clearRun, load, loadRun, loadSettings, save, saveRun, saveSettings } from './app/save.ts';
+import { clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
+import { unlockedProfile } from './app/unlock.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
@@ -100,15 +101,22 @@ let hold = params.has('hold');
  *  it only the daily is ever written down or read back (`kept`), so a dev
  *  URL can never overwrite the player's own waiting night. */
 const keepParam = params.has('keep');
+/** `?unlock` OPENS EVERYTHING, on a profile that stops at `app/save.ts`: every
+ *  row owned, scrap in the bank, the feats long past, every hour card and
+ *  every watch — and nothing written down. The switch every other one is not:
+ *  the rest shape the RUN, and none of them touches what you OWN, so half the
+ *  app could only be reached by playing for it. Dev server only, and compiled
+ *  out for real (`app/unlock.ts`). */
+const unlockParam = import.meta.env.DEV && params.has('unlock');
 
 /** Is this run SHAPED by a switch — a seed, a pinned board, a depth, an
- *  unearned row, or a harness's way in (`play`, `auto`, `hold`)? Then it is
- *  nobody's daily: it is scored for nothing and, without `?keep`, never
- *  written down or read back — so no dev URL can overwrite the player's
- *  waiting night, and no autopilot can play it. Read live, because the dev
- *  keys move `startNode`. */
+ *  unearned row, an unlocked profile, or a harness's way in (`play`, `auto`,
+ *  `hold`)? Then it is nobody's daily: it is scored for nothing and, without
+ *  `?keep`, never written down or read back — so no dev URL can overwrite the
+ *  player's waiting night, and no autopilot can play it. Read live, because
+ *  the dev keys move `startNode`. */
 const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam || !!survivorParam || heldParam
-  || params.has('play') || params.has('auto') || params.has('hold');
+  || unlockParam || params.has('play') || params.has('auto') || params.has('hold');
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
@@ -128,6 +136,10 @@ const view = createView(stage);
 const fx = createFx(stage);
 const scenery = createScenery(stage);
 
+// `?unlock`: the session's profile is an unlocked one held in memory, and
+// `app/save.ts` stops every write — so the player's own save is neither read
+// nor overwritten. Folded out of a deploy build with the module it calls.
+if (import.meta.env.DEV && unlockParam) sandbox(unlockedProfile());
 let profile = load();
 /** THE PLAYER'S SWITCHES (`meta/settings.ts`): read live by the loop, the
  *  stage and the input, and applied the moment the tab hands a new record

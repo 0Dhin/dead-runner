@@ -20,6 +20,10 @@
 // written whenever it changes hands and erased when the night ends, and a
 // run that will not read (`Run.restore` says) costs the run, never the
 // profile beside it.
+//
+// AND BECAUSE THIS IS THE ONLY FILE THAT TOUCHES STORAGE, it is where a dev
+// session can be sealed off from the player's save: `sandbox()` (`?unlock`,
+// dev only) makes every read answer from memory and every write stop here.
 
 import { emptyProfile, read, type Profile } from '../meta/profile.ts';
 import { readSettings, type Settings } from '../meta/settings.ts';
@@ -37,8 +41,28 @@ function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
+/**
+ * THE SANDBOX (`?unlock`, dev only — `app/unlock.ts` says why it exists).
+ *
+ * A profile handed in here becomes the session's, and NOTHING is written down
+ * from then on: the profile, the night under way and the settings all stop at
+ * this file, which is the point of this file being the only one that touches
+ * localStorage. The player's own save is not read and not overwritten — the
+ * same rule `shaped()` keeps for runs, applied to the other half of the save.
+ *
+ * It is a variable rather than a parameter on `load()` because the sink has
+ * to change for every write that follows, and those are scattered across the
+ * app by nature: a shelf equipping a row, a contract claimed, a night ending.
+ */
+let sandboxed: Profile | null = null;
+
+export function sandbox(p: Profile): void {
+  sandboxed = p;
+}
+
 /** Load, salvaging whatever is there. Never throws, never returns null. */
 export function load(): Profile {
+  if (sandboxed) return sandboxed;
   const raw = item(KEY);
   if (raw !== null) return read(raw);
 
@@ -52,23 +76,27 @@ export function load(): Profile {
 /** …and store it. A failure here is silent on purpose: a private window is
  *  not an error state, it is a session that will not be remembered. */
 export function save(p: Profile): void {
+  if (sandboxed) { sandboxed = p; return; }
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
 }
 
 /** The saved night as JSON left it, or null. `Run.restore` is what decides
  *  whether it is a night at all; this only fetches it. */
 export function loadRun(): unknown {
+  if (sandboxed) return null;
   const raw = item(RUN_KEY);
   if (raw === null) return null;
   try { return JSON.parse(raw) as unknown; } catch { return null; }
 }
 
 export function saveRun(s: SavedRun): void {
+  if (sandboxed) return;
   try { localStorage.setItem(RUN_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
 }
 
 /** the night is over, or was never one worth keeping */
 export function clearRun(): void {
+  if (sandboxed) return;
   try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
 }
 
@@ -79,5 +107,6 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(s: Settings): void {
+  if (sandboxed) return;
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
 }

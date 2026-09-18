@@ -32,11 +32,29 @@ what the shots harness photographs; `?paddle=blade` opens on a paddle row
 whether or not it is earned, and `?ball=frost` on a ball row;
 `?layout=wreck` lays a named hazard layout onto the pinned board,
 unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before. Any of `seed`,
-`cal`, `node`, `paddle`, `ball`, `play`, `auto`, `hold` makes the run
-nobody's daily — unscored, never written to `zb.run`, and the disk's
+`cal`, `node`, `paddle`, `ball`, `play`, `auto`, `hold`, `unlock` makes the
+run nobody's daily — unscored, never written to `zb.run`, and the disk's
 waiting night is never read back under it — so a dev URL cannot touch or
 play the player's own night; `?keep` writes such a run down anyway, which
 is how `smoke.mjs` proves a night comes back across a reload.
+
+**`?unlock` OPENS EVERYTHING, AND WRITES NOTHING** (`app/unlock.ts`,
+2026-09-18). Every other switch shapes the RUN; none of them touches what
+you OWN, so the half of the app that is about owning things — the shelves,
+a page's states, buying, the two hidden rows, the contracts, the stats —
+could only be reached by playing for it. This boots on a profile with every
+row owned, 9,999 scrap, the feats long past, every hour card and every
+watch, and every contract done but UNCLAIMED (claiming is the thing there is
+to look at). THE PLAYER'S SAVE IS NEITHER READ NOR WRITTEN: `app/save.ts` is
+the only file that touches storage, so `sandbox()` makes every read answer
+from memory and every write stop there — the profile, the night and the
+settings alike. It is the one dev switch genuinely NOT in the live game: it
+sits behind `import.meta.env.DEV`, so `unlock.ts` tree-shakes out of the
+bundle entirely — where the run-shaping params above are read
+unconditionally and do ship (harmless, since a shaped run is nobody's daily,
+but present). What stays in a deploy build is the SINK's four null checks in
+`save.ts`, 114 bytes, always false.
+`test/unlock.test.ts` fails the day a new row's feat outruns it.
 
 ## Invariants
 
