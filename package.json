@@ -17,7 +17,8 @@
     "shots": "node scripts/shots.mjs",
     "lift": "node scripts/lift.mjs",
     "deploy": "vite build && wrangler deploy",
-    "kit": "node scripts/kit.mjs"
+    "kit": "node scripts/kit.mjs",
+    "studio": "node scripts/studio.mjs"
   },
   "dependencies": {
     "three": "^0.186.0"

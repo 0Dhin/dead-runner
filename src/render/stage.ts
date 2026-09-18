@@ -109,9 +109,20 @@ export function tierFor(quality: string | null): Tier {
   return Math.min(window.innerWidth, window.innerHeight) < R.perf.phoneUnder ? 'phone' : 'wide';
 }
 
-export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null)): Stage {
+export interface StageOpts {
+  /** THE STUDIO's, and only the studio's (`src/studio/`): a TRANSPARENT clear
+   *  and a preserved drawing buffer, so a portrait carries its own alpha and
+   *  can be read straight back off the canvas. The game leaves both off — an
+   *  opaque clear is one less blend on every phone frame, and a preserved
+   *  buffer denies the driver the swap it would rather do. */
+  studio?: boolean;
+}
+
+export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null), opts: StageOpts = {}): Stage {
   let T = R.perf.tiers[tier];
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const studio = opts.studio === true;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: studio, preserveDrawingBuffer: studio, powerPreference: 'high-performance' });
+  if (studio) renderer.setClearAlpha(0);
   // NEUTRAL, NOT ACES. The sibling kit this cel material came from says why
   // in one line — a filmic curve desaturates toward grey, which is the exact
   // opposite of a painted look — and this game shipped the material without

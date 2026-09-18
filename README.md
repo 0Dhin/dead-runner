@@ -165,6 +165,10 @@ npm run shots      # real-GPU screenshots of pinned moments → ./shots, the sam
                    #   as well as photographs: a run is only clean if the page
                    #   raised no error and every settled corpse is on the
                    #   floor rather than through it or standing in it
+npm run studio     # the collection's art: every row photographed in the game's
+                   #   own renderer → src/ui/art/, plus a contact sheet at
+                   #   shots/studio.png. Also measured — a shot that is empty
+                   #   or that the frame crops fails the run
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
 ```
 
@@ -241,10 +245,15 @@ src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig
                   glow (the soft sprite every glowing thing shares),
                   set/ (the place a board is played in: prop table, dresser,
                   ground textures, the pooled scenery meshes)
+src/studio/       dev only: the room a row is photographed in for the
+                  collection's art (one frame, one light, one camera), and
+                  the table of what can sit for one
+src/ui/art/       what it shot — the only binaries in the repo (`ASSETS.md`)
 src/input/        pointer/keyboard → SimInput
 src/app/          HUD, display niceties, error traps
 src/main.ts       boot + the accumulator loop
 test/             vitest, sim only
-scripts/          shots.mjs (stills), smoke.mjs (interaction)
+scripts/          shots.mjs (stills), smoke.mjs (interaction),
+                  studio.mjs (the collection's art), kit.mjs, lift.mjs
 docs/             brief, architecture, lessons taken from ../dead
 ```

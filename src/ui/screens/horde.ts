@@ -1,12 +1,12 @@
 // W14 THE HORDE — the bestiary — and W14b, a body's own page (docs/ui.md,
 // reworked 2026-09-17 in the collection's shape).
 //
-// A PLACE TO LEARN. The roster leads: every kind of body drawn as itself
-// (`bodyArt`, the rig's silhouette in the row's own rot palette with its
-// eyes lit), its place in the crowd, how many hits it takes and what it is
-// worth, each row opening a page. Under it, HOW THE HORDE WORKS — the four
-// rules of the crowd that the game never says aloud while a ball is in
-// flight: no formation, the mass, the commit, the line.
+// A PLACE TO LEARN. The roster leads: every kind of body as itself (`bodyArt`
+// — the row photographed in the studio, `src/studio/`), its place in the
+// crowd, how many hits it takes and what it is worth, each row opening a
+// page. Under it, HOW THE HORDE WORKS — the four rules of the crowd that the
+// game never says aloud while a ball is in flight: no formation, the mass,
+// the commit, the line.
 //
 // A body's page is W13's rhythm cut for a body: how it MOVES against the
 // walker as paired bars (pace, toughness, weight, size, how much it comes
@@ -20,8 +20,9 @@
 // `hidden` row is a question mark and a hint until one is put down.
 
 import { CONFIG, type Counter, type ZombieDef, type ZombieType } from '../../config.ts';
+import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
-import { cssHex, num } from '../format.ts';
+import { num } from '../format.ts';
 import { chip, footnote, group, row, sectionHeader } from '../kit/index.ts';
 import { ballPage, dropsPage, itemScreen, paddlePage, perkPage, trade, type Stat } from './item.ts';
 import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
@@ -32,30 +33,19 @@ const BASE: ZombieType = 'walker';
  *  literal without `hidden` has no `hidden` to read */
 const ZOMBIES = CONFIG.zombies as Record<ZombieType, ZombieDef>;
 
-/** A BODY DRAWN AS ITSELF: six boxes in the row's palette, eyes lit,
- *  scaled by the row's height and girth against the walker's, on a stand in
- *  the kind's hit-ring colour (`render.colors`, the stats page's bar). */
-export function bodyArt(type: ZombieType): HTMLElement {
-  const def = ZOMBIES[type];
-  const base = ZOMBIES[BASE];
-  const ring = (CONFIG.render.colors as Record<string, number>)[type] ?? CONFIG.render.colors.corpse;
-  return el('span', {
-    class: 'ld-zombie',
-    style: [
-      `--skin:${cssHex(def.palette[0])}`, `--cloth:${cssHex(def.palette[1])}`, `--hands:${cssHex(def.palette[2])}`,
-      `--eyes:${cssHex(def.eyes)}`, `--ring:${cssHex(ring)}`,
-      `--h:${(def.height / base.height).toFixed(3)}`, `--g:${(def.girth / base.girth).toFixed(3)}`,
-    ].join(';'),
-    'aria-hidden': true,
-  },
-    el('i', 'ld-zombie__head'),
-    el('i', 'ld-zombie__chest'),
-    el('i', 'ld-zombie__arm ld-zombie__arm--l'),
-    el('i', 'ld-zombie__arm ld-zombie__arm--r'),
-    el('i', 'ld-zombie__leg ld-zombie__leg--l'),
-    el('i', 'ld-zombie__leg ld-zombie__leg--r'),
-  );
-}
+/** A BODY AS ITSELF: the row PHOTOGRAPHED in the studio (`src/studio/`,
+ *  `npm run studio`), on a stand in the kind's hit-ring colour
+ *  (`render.colors`, the same colour its bar on the stats page wears). One
+ *  master per row, the frame shared by the whole table — so the brute is
+ *  visibly a head taller than the walker, which its page claims in words two
+ *  screens along.
+ *
+ *  It replaced six CSS boxes posing as the rig. They were a fair shield and a
+ *  poor body: a walker is a rot palette on a posed skeleton with its eyes lit,
+ *  and the thing that can draw that is the renderer that draws it in the
+ *  street. `big` is a page's hero; the default is a row's icon. */
+export const bodyArt = (type: ZombieType, big = false): HTMLElement =>
+  portraitPlate(portrait('horde', type), standColour(type), big ? 'ld-portrait--big' : '');
 
 /** a body is MET once one has been put down */
 const met = (c: Between, t: ZombieType): boolean => (c.profile.stats.killsBy[t] ?? 0) > 0;
@@ -159,9 +149,9 @@ export const bodyPage = (type: ZombieType): Page => (c, here) => {
   const kills = c.profile.stats.killsBy[type] ?? 0;
   const all = Math.max(1, c.profile.stats.kills);
   const isBase = type === BASE;
-  const ring = (CONFIG.render.colors as Record<string, number>)[type];
+  const ring = standColour(type);
   return itemScreen(c, {
-    id: `body-${type}`, back: 'The horde', name: def.name, line: def.line, art: bodyArt(type), colour: ring,
+    id: `body-${type}`, back: 'The horde', name: def.name, line: def.line, art: bodyArt(type, true), colour: ring,
     chip: { text: hits(def.hp), tone: 'neutral' },
     eyebrow: `Body · ${def.role.toLowerCase()} · ${num(def.score)} points`,
     body: [

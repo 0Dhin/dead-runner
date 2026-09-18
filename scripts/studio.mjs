@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+/**
+ * Photograph the collection's art, on a real GPU.
+ *
+ * The shelves and the bestiary draw a row as itself, and for a posed body that
+ * means a picture of the rig: `studio.html` stands one sitter at a time in the
+ * game's own renderer, on one frame under one light, and hands back a PNG with
+ * alpha. This writes those PNGs where the app reads them (`src/ui/art/`) — so
+ * a row's art is regenerated with one command, and a new row is a shot rather
+ * than a drawing.
+ *
+ * It is the one thing in the repo that makes a binary; `ASSETS.md` records
+ * what they are and where they came from.
+ *
+ *     npm run studio                      # every sitter, into src/ui/art/
+ *     npm run studio -- --only walker,brute
+ *     npm run studio -- --dry             # measure and report, write nothing
+ *     npm run studio -- --dry --q "yaw=34&frames=140"   # sweep the framing
+ *     npm run studio -- --out /tmp/art --url http://localhost:5173
+ *
+ * THE FRAME IS MEASURED, not eyeballed: every shot reports the ink it carries
+ * and the bounding box of it, and a sitter that draws nothing or touches an
+ * edge fails the run. A clipped head is the failure this catches, and it is
+ * invisible in a thumbnail — which is the size the art is mostly seen at.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { browserOptions, startServer } from './lib/server.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+const has = (n) => argv.includes(`--${n}`);
+const OUT = arg('out', 'src/ui/art');
+const SHEET = arg('sheet', 'shots/studio.png');
+const ONLY = arg('only', '').split(',').filter(Boolean);
+/** a sitter has to cover at least this much of its frame, and no more: the
+ *  first catches an empty shot (nothing stood up, or it stood outside the
+ *  frame), the second a camera that has ended up inside the subject */
+const INK = [0.02, 0.6];
+/** …and it must keep this much clear of every edge, or it is being cropped */
+const EDGE = 0.01;
+
+async function main() {
+  const server = await startServer(arg('url', ''));
+  let browser;
+  try {
+    browser = await chromium.launch(browserOptions(arg('chrome', undefined), has('headless')));
+  } catch (e) {
+    // the cel bands and the key's shadow are what is being judged here, so a
+    // fall back to SwiftShader is worth saying out loud
+    console.warn('headed launch failed, falling back to headless:', e.message);
+    browser = await chromium.launch(browserOptions(arg('chrome', undefined), true));
+  }
+  let failed = 0;
+  let wrote = 0;
+  try {
+    const page = await browser.newPage({ viewport: { width: 900, height: 1200 }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`${server.url}/studio.html?${arg('q', '')}`);
+    await page.waitForFunction(() => window.__studio !== undefined, null, { timeout: 20_000 });
+    const sitters = await page.evaluate(() => window.__studio.list());
+    for (const s of sitters) {
+      if (ONLY.length && !ONLY.includes(s.id)) continue;
+      const shot = await page.evaluate((id) => window.__studio.shoot(id), s.id);
+      const complaints = [];
+      if (shot.ink < INK[0] || shot.ink > INK[1]) complaints.push(`ink ${(shot.ink * 100).toFixed(1)} % is outside ${INK[0] * 100}–${INK[1] * 100} %`);
+      for (const [edge, v] of [['left', shot.left], ['top', shot.top], ['right', 1 - shot.right], ['bottom', 1 - shot.bottom]]) {
+        if (v < EDGE) complaints.push(`cropped at the ${edge} (${(v * 100).toFixed(1)} % clear)`);
+      }
+      const file = `${OUT}/${s.group}/${s.id}.png`;
+      const png = Buffer.from(shot.url.slice(shot.url.indexOf(',') + 1), 'base64');
+      if (!has('dry')) {
+        mkdirSync(`${OUT}/${s.group}`, { recursive: true });
+        writeFileSync(file, png);
+        wrote++;
+      }
+      const ok = complaints.length === 0;
+      if (!ok) failed++;
+      // the box, so the frame can be tuned by reading rather than guessing:
+      // how tall the sitter stands in its frame, and how much air is over it
+      const tall = shot.bottom - shot.top;
+      console.log(
+        `${ok ? ' ' : '!'} ${s.id.padEnd(10)} ${(png.length / 1024).toFixed(1).padStart(6)} kB` +
+        ` ink ${(shot.ink * 100).toFixed(1).padStart(4)} %` +
+        ` · stands ${(tall * 100).toFixed(0).padStart(3)} % of the frame, head ${(shot.top * 100).toFixed(0).padStart(3)} % down, feet ${(shot.bottom * 100).toFixed(0)} %` +
+        ` · x ${(shot.left * 100).toFixed(0)}–${(shot.right * 100).toFixed(0)} %` +
+        (ok ? '' : `\n    ${complaints.join('\n    ')}`),
+      );
+    }
+    // the contact sheet: every sitter at the three sizes the app uses, over
+    // the collection's own card. The art is judged here, not in the PNGs.
+    mkdirSync(SHEET.slice(0, SHEET.lastIndexOf('/')) || '.', { recursive: true });
+    await page.screenshot({ path: SHEET, fullPage: true });
+    if (errors.length) {
+      failed++;
+      for (const e of errors) console.error(`  error: ${e}`);
+    }
+  } finally {
+    await browser.close();
+    server.stop();
+  }
+  console.log(`\n${wrote} written to ${OUT}${has('dry') ? ' (dry: nothing written)' : ''} · sheet: ${SHEET}`);
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

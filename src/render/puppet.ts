@@ -213,6 +213,11 @@ export class Puppets {
     // of bodies when the part pool moved in.
     this.boxes.name = 'bodies';
     this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES + DISMEMBER.pool) * 2);
+    // named for the same reason the boxes are: a harness finds what it needs
+    // by name, never by guessing which InstancedMesh is which. The studio
+    // (`src/studio/`) shows exactly the meshes a portrait is of and hides the
+    // rest, so a mesh nobody named cannot wander into the shot.
+    this.eyes.name = 'bodyEyes';
 
     this.skel = {} as never;
     this.boxLocal = {} as never;
@@ -520,7 +525,21 @@ export class Puppets {
       // the tell that nothing behind the eyes is running.
       const dxp = paddleX - x;
       const dzp = paddleZ - zz;
-      const wantLook = Math.atan2(dxp * rx + dzp * rz, dxp * l.fx + dzp * l.fz);
+      // …and the MINUS is the whole of it (2026-09-18). A positive yaw turns a
+      // face toward the rig's own LEFT (`lookPose`, whose face is on local −z),
+      // while this angle is positive when the target is on the body's RIGHT —
+      // so without it every head in the horde watched the MIRROR of the
+      // paddle, turning away as the player crossed the lane. `paddle.ts` had
+      // the convention right all along (`-Math.atan2`, the bearer watching the
+      // ball), which is what made the two comparable at all.
+      //
+      // Found by the studio (`src/studio/`), which parks a body and aims its
+      // head at a mark, and MEASURED in the street: one body pinned mid-lane
+      // with only the RENDERER driven, the eye midpoint read against the
+      // body's own axis with the paddle hard left and hard right. The head
+      // swung 0.0100 per unit of paddle AGAINST it before and 0.0100 WITH it
+      // after — the same number, which is what a sign is.
+      const wantLook = -Math.atan2(dxp * rx + dzp * rz, dxp * l.fx + dzp * l.fz);
       // …and it locks on at the same time. A body still in the crowd only
       // half-tracks you; the idle's own scan is doing most of its head motion.
       const focus = stunned ? 0 : holding ? 0.45 : 1;

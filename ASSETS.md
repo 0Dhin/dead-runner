@@ -4,11 +4,29 @@ Release gate (plan §4): every non-original binary in this repo needs a row
 here with source, license, permitted use, modification rights, attribution
 requirement, and checksum, *before* it is copied in.
 
-## Current state — nothing to record
+## Current state
 
-Every visual in the M1 build is procedural: primitive geometry, colours from
+Every visual in the build is procedural: primitive geometry, colours from
 `src/config.ts`, one SVG favicon drawn for this repo (`public/favicon.svg`).
 There is no audio yet.
+
+The one exception, and the only binaries in the repo, are the collection's
+PORTRAITS — and they are procedural too, one step removed: renders of this
+repo's own geometry, taken by this repo's own renderer.
+
+| Group | Where it lives | Source | License | Rights |
+|---|---|---|---|---|
+| The horde's portraits | `src/ui/art/horde/*.png` | Generated here by `npm run studio` (`src/studio/`, `scripts/studio.mjs`) from `CONFIG.zombies` and the prim rig | Original work, this repo's own | Ours outright. Nothing sampled, traced or imported; the geometry is `render/body.ts`, the colours are the rows' own palettes, the light is `CONFIG.studio` |
+
+No checksum column: these are not copied in, they are REGENERATED — the
+command that made them is in the repo, and re-running it is the check. What a
+row's portrait has to satisfy is enforced twice over: the harness measures
+every shot (it fails an empty frame or a cropped one) and `test/studio.test.ts`
+fails a row with no picture and a picture with no row.
+
+**The rule this does not bend:** a binary that is not generated from something
+already in this repo still needs a row below and a provenance record before it
+is copied in.
 
 ## Deferred — do not copy
 

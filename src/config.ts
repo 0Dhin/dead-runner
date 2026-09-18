@@ -3063,4 +3063,82 @@ export const CONFIG = {
       stagger: 0xffffff,
     },
   },
+  /** THE STUDIO (`src/studio/`, `npm run studio`, 2026-09-18) — the camera the
+   *  collection's art is shot with, and the one place in the game that makes a
+   *  binary. Dev only: nothing under `src/studio/` is imported by the app, so
+   *  a build never sees it; what ships is the PNGs it writes under
+   *  `src/ui/art/`, recorded in `ASSETS.md`.
+   *
+   *  Everything here exists to make two shoots THE SAME PICTURE — a row's
+   *  portrait has to be able to be re-taken next year and drop into the same
+   *  hole. The subjects are `src/studio/subjects.ts`; the light is applied
+   *  through the same six calls the scenery makes, so a portrait is the
+   *  game's own material and never a second look. */
+  studio: {
+    /** the master, in px, one per row: a row's 30 px icon and a page's 148 px
+     *  hero are the same file, downscaled by CSS — big enough that the hero is
+     *  still sharp on a 3× phone. Portrait, because a body is. */
+    size: { w: 384, h: 512 },
+    /** THE FRAME, in arena units: the world box every row is shot in, and how
+     *  far above the frame's bottom edge the floor sits. ONE box for the whole
+     *  table, never fitted per row, because SCALE IS INFORMATION — a brute is
+     *  a head taller than a walker and its portrait has to say so. `h` clears
+     *  the tallest row with its head-bob; `floor` keeps the feet off the
+     *  bottom edge, where the plate draws its stand. */
+    frame: { h: 2.45, floor: 0.18 },
+    /** THE STUDIO CAMERA: a three-quarter front view — off the subject's own
+     *  facing by `yaw`, above the horizon by `pitch`, `dist` back (degrees,
+     *  arena units). The fov is SOLVED from the frame and the distance, the
+     *  way the game's eye is solved from its convergence; at this pitch the
+     *  frame foreshortens by under 3 %, which is inside the margin. The
+     *  game's own camera looks 48° down the lane and would photograph the
+     *  back of a body's head.
+     *
+     *  `aim` is what the camera looks AT, across the frame from the sitter's
+     *  own axis in arena units — and it is not 0 because the undead carriage
+     *  holds the arms out FRONT, and under a three-quarter camera "out front"
+     *  is off to one side of the frame. Measured, not reasoned: the silhouette
+     *  sat at 41 % of the width before this (`npm run studio` reports the box
+     *  of every shot, which is the number to read if this ever needs moving). */
+    camera: { yaw: 34, pitch: 13, dist: 7.5, aim: -0.16 },
+    /** WHICH BODY SLOT the subject stands in, and it is not 0. Every block
+     *  takes its own `tone`, `warm` and `jitter` off its slot id so that a
+     *  crowd is not clones (`render/puppet.ts`) — slot 0 draws 14 % dark and
+     *  7 % short, which on an icon reads as a dimmer, smaller body than the
+     *  row. 6 is the slot whose own tone and jitter both land within half a
+     *  percent of 1 over the whole pool: the row as authored, rather than one
+     *  body's variation on it. */
+    slot: 6,
+    /** THE WALK-IN. A body is photographed MID-STRIDE, and the gait rides
+     *  DISTANCE and not time (`render/puppet.ts`), so the shutter waits while
+     *  the subject walks at its own pace: `frames` frames of `dt`, fixed, so
+     *  the pose comes out the same twice and a slow brute lands in a slow
+     *  body's stride. It arrives ON the mark — the walk starts that far
+     *  up-lane of it. */
+    walk: { frames: 150, dt: 1 / 60 },
+    /** how far to the camera's side the thing a head is watching stands, in
+     *  arena units off the subject: the head turns toward the lens instead of
+     *  staring past it (`lookPose`, clamped at 0.85 rad). Lit eyes are the
+     *  tell that a body is running, so a portrait owes them to the lens — and
+     *  aiming them here is what turned up the horde's inverted head-watch
+     *  (`render/puppet.ts`, 2026-09-18), which had every face turning the
+     *  wrong way. */
+    gaze: 3.4,
+    /** THE LIGHT, authored the way an hour is (`sky.frames`) and applied
+     *  through the scenery's own calls. It is NOT an hour off that table: the
+     *  street's night is sodium pools a studio has none of, and a card is not
+     *  a street. What a portrait owes is the ROW — so the key is near-white
+     *  and high enough to keep a face out of its own shadow, the fill carries
+     *  the shade side on a dark card, and `bodies` leaves the rot palettes at
+     *  their authored value instead of tinting them into an hour. */
+    sky: {
+      key: { color: 0xfff3e0, intensity: 4.2, elevation: 44, azimuth: 214 },
+      fill: { sky: 0x93a6c8, ground: 0x2a2724, intensity: 1.7 },
+      shade: 0.44,
+      /** the shade's hue, as `SkyDef.shadow` is: warm key, cool shadow */
+      shadow: 0x2a3348,
+      bodies: { tint: 0xfff4e6, gain: 1 },
+      shadowStrength: 0.7, shadowSoft: 4.5,
+    },
+  },
 };

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dead Runners — the studio</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- THE STUDIO. Dev only: Vite builds index.html alone, so nothing here
+         reaches a deploy — the same standing as kit.html. `npm run dev` then
+         /studio.html to look at the art; `npm run studio` to write it.
+
+         The sheet shows every sitter at the three sizes the app uses it at —
+         a row's icon, a tile's art and a page's hero — on the card the
+         collection draws, because "does it read at 26 px" is the only
+         question a portrait has to answer and a big picture cannot answer it. -->
+    <style>
+      html, body { margin: 0; background: var(--bg-base, #08090c); color: var(--label-primary, #f5f5f7); }
+      .st-page { width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+      .st-head { color: var(--label-secondary); margin: 0 0 18px; }
+      .st-sitter {
+        display: flex;
+        align-items: flex-end;
+        gap: 28px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+        border-radius: var(--radius-card, 14px);
+        background: var(--bg-card, #14161b);
+      }
+      .st-sitter__name { width: 110px; color: var(--label-primary); }
+      .st-sitter__id { color: var(--label-tertiary); }
+      /* the size BETWEEN the two the app uses, which is where a body would
+         land if it ever went on a shelf. It lives here and not in the kit
+         because no screen asks for it yet. */
+      .st-mid { width: 45px; height: 60px; }
+      /* the last cell stands the portrait on WHITE: an alpha edge that was
+         darkened by a premultiply lands as a grey halo here and nowhere else */
+      .st-white { padding: 10px; border-radius: 8px; background: #fff; }
+      .st-err { color: var(--danger, #ff3b3b); white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/studio/page.ts"></script>
+  </body>
+</html>

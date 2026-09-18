@@ -837,7 +837,8 @@ Per frame, each live zombie: velocity from the drawn motion → a facing that
 leans into travel → gait phase advanced by DISTANCE (never wall time, so
 feet don't slide) → gait and idle poses blended by speed → overlays: the
 body's own undead posture, the arms' secondary drift and lag, the commit's
-coil and lunge, a head that turns to watch the paddle, any flinch → eased
+coil and lunge, a head that turns to watch the paddle (and until 2026-09-18
+turned to watch its MIRROR — see below), any flinch → eased
 toward with a 16/s exponential → FK → 27 matrices into one InstancedMesh
 (eyes into an unlit second one). Instance blocks are stable per zombie slot
 and per corpse slot; a dark block is written zero-scale once. A corpse copies
@@ -846,6 +847,20 @@ into `corpsePose`, then over `render.corpseFade` seconds sinks toward the
 scene's own road colour with its eyes going out, and is then left alone. The evidence
 of the fight stays; a cleared board used to be a field of bodies as bright as
 the living, competing with the ball.
+
+**The head watched the mirror of the paddle, for as long as it had watched
+anything** (fixed 2026-09-18). A positive yaw turns a face toward the rig's
+own LEFT (`lookPose`; the bone table puts the face on local −z), and the angle
+the puppet handed it was positive when the target was on the body's RIGHT, so
+every head in the horde turned away as the player crossed the lane. `paddle.ts`
+had the convention right the whole time — the bearer's `-Math.atan2` watching
+the ball — which is what made the two comparable at all. It survived because
+the paddle is mostly straight ahead of a body anyway, so the error is a few
+degrees the wrong way rather than a head on backwards, and because nothing
+measured it: found by the studio, which parks a body and aims its head at a
+mark, then measured in the street with one body pinned mid-lane and only the
+renderer driven — the eye midpoint against the body's own axis swung 0.0100
+per unit of paddle AGAINST it before and 0.0100 WITH it after.
 
 **A sprawl is a row, not a generator** (`SPRAWLS` in `gait.ts`). One
 generator with a few scalars on it is one silhouette with a few scalars on
@@ -1161,6 +1176,10 @@ src/ui/kit/           the thirteen components, one file each, named as in Figma
 src/ui/kit/kit.css    their styles, sectioned per component
 src/ui/shell.ts       the screen stack, the chrome, the sheets
 src/ui/format.ts      how a number and the clock are written on screen
+src/ui/art.ts         the collection's portraits, looked up by the row's own
+                      key — one `import.meta.glob` over `src/ui/art/`, so the
+                      build hashes them and nothing types a path
+src/ui/art/           the pictures themselves (`src/studio/`, `ASSETS.md`)
 src/ui/screens/       one file per screen — `run.ts` the title, W9 and the two
                       endings, `start.ts` S1/S2, `murk.ts` the eye field behind
                       them, `night.ts` W5/W6, `draft.ts` W7/W8, `loadout.ts` W3,
@@ -2058,3 +2077,87 @@ the HUD and the result screens need to know nothing about it.
 W13 and W16 are not built. An item's product page needs more than one item to
 own; the daily's histogram needs everybody else's score for the same seeded
 night, which means a server this game does not have.
+
+## The studio: how a row gets its picture (2026-09-18)
+
+`src/studio/`, `npm run studio`, `CONFIG.studio`.
+
+The bestiary drew a body as six CSS boxes. That is a fair shield — a panel and
+a rim — and a poor body: a walker is a rot palette on a posed skeleton with its
+eyes lit and a shamble, and rectangles cannot say which of three you are
+looking at. So a row's art is a PHOTOGRAPH of the row, taken in the game's own
+renderer, and the studio is the room it is taken in.
+
+**It is the game, not a second renderer.** `createStage` + `createView` + a
+headless `Sim`, so every rig poses itself off the sim exactly as it does in the
+street, under the shipped cel material, tone map and key shadow. A
+purpose-built portrait rig would have been fewer moving parts and would have
+drifted from the game's look by the second change to either of them. What the
+studio owns is only what a studio owns: the frame, the camera and the light.
+
+**One frame for the whole table, never fitted per row.** Scale is information —
+the brute's page says it is a head taller than a walker and its portrait has to
+agree — so every sitter is shot in the same world box (`studio.frame`), which
+is why the walker stands at 66 % of its frame and the brute at 89 %.
+
+**The background is nothing.** The stage takes a transparent clear and a
+preserved drawing buffer (`StageOpts.studio`, the game's only use of either),
+so the PNG carries alpha and the plate behind it is the UI's, drawn from tokens
+(`.ld-portrait`). Bake a background in and the collection's card colour would
+be living inside every picture.
+
+**What is in the shot is stated by MESH NAME.** Everything in the scene is
+hidden and the sitter's own meshes are shown, which is why `render/puppet.ts`
+names its eyes mesh as well as its boxes. A name the scene does not have
+throws: the silent version of that failure is a portrait with something else's
+shadow in it.
+
+**The sitters are a table** (`studio/subjects.ts`), and the horde's rows are
+derived off `CONFIG.zombies` rather than written down — a new body is a new
+portrait for the price of the command. A row owes three things: where its file
+goes, which meshes are in the shot, and how to stand the thing up. Nothing in
+it touches the lens, which is what makes a portrait taken next year match the
+ones taken today.
+
+Three things were found by taking the pictures rather than by reasoning about
+them, and all three are now numbers or calls in the code:
+
+- **A body is walked, not posed.** The gait rides DISTANCE (see The puppets),
+  so the only way to a stride from out here is to cover the ground for it:
+  `studio.walk` walks the sitter at its own pace onto its mark. At the first
+  guess it arrived with its legs together, which from a three-quarter camera
+  reads as one thick leg and not as a body mid-step.
+- **The grounding is off in here** — the one call that does not take the
+  scenery's number. It darkens everything cel-lit toward the shade hue over its
+  last half-unit above the ROAD, and there is no road: at the set's value it
+  came out as blue paint up a body's shins, which on an icon reads as wet
+  trousers rather than as contact.
+- **The camera does not aim at the sitter's own axis** (`studio.camera.aim`).
+  The undead carriage holds the arms out FRONT, and under a three-quarter
+  camera "out front" is off to one side of the frame: the silhouette sat at
+  41 % of the width until the aim was nudged across.
+
+**The frame is measured.** Every shot reports the ink it carries and the
+bounding box of it, read straight off the drawing buffer, and `npm run studio`
+fails a sitter that draws nothing or that the frame crops — which is how the
+brute's shoulder was caught on the first run. The numbers are also the tuning
+loop: `--q "yaw=34&frames=150" --dry` sweeps the framing without an edit, the
+way `?pitch=` and `?far=` re-aim the game's camera, and what it settles on goes
+into `CONFIG.studio`.
+
+**Which slot a body stands in is not 0.** Every block takes its own tone,
+warmth and height off its slot id so that a crowd is not clones; slot 0 draws
+14 % dark and 7 % short. Slot 6 is the one whose tone and jitter both land
+within half a percent of 1 over the whole pool — the row as authored, rather
+than one body's variation on it.
+
+**The first thing it found was a bug in the game.** The studio parks a body and
+aims its head at a mark, which is a thing nothing else in the repo does — and
+the head turned the wrong way. That is the horde's own head-watch, inverted
+since it was written (see The puppets); a portrait would have shipped with
+every face turned off the lens and the tool would have been blamed.
+
+The pictures are the only binaries in the repo and `ASSETS.md` carries their
+row. They are regenerated, never copied: the command that made them is in the
+repo, the app finds them through one glob, and `test/studio.test.ts` fails a
+row with no picture and a picture with no row.
