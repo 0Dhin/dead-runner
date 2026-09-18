@@ -62,7 +62,7 @@ export interface DropRowDef {
   pulse: number;
 }
 /** The places a board is set in. One today; `scenes` grows a row per place. */
-export type SceneKind = 'street';
+export type SceneKind = 'street' | 'park';
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
@@ -71,7 +71,11 @@ export type PropKind =
   | 'window' | 'windowwarm'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
-  | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight';
+  | 'rooftop' | 'vent' | 'tank' | 'hatch' | 'skylight'
+  // THE PARK (2026-09-18): the terrace's edge and what stands beyond it
+  | 'railing' | 'balustrade' | 'edging' | 'retaining' | 'steps' | 'rubble' | 'globelamp'
+  | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
+  | 'gate' | 'obelisk' | 'swings' | 'slide' | 'roundabout' | 'kiosk' | 'tuft' | 'leaves';
 
 /** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
  *  player's words. The horde's page draws these as rows that open the
@@ -472,13 +476,23 @@ export interface Tilt {
 export type DressRule =
   | (Tilt & { rule: 'place'; kind: PropKind; x: number; y: number; yaw?: number; paint?: number; light?: boolean; flicker?: boolean })
   | (Range & Tilt & { rule: 'repeat'; kind: PropKind; x: number; every: number; mirror?: boolean; yaw?: number; lights?: number[]; flicker?: number[] })
-  | (Range & { rule: 'line'; kinds: PropKind[]; gap: [number, number] })
-  | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[] })
+  /** THE BARRICADE LINE. `kinds` is drawn from for both sides unless a side
+   *  names its own (`left`, `right` — the Park's railing on one side and
+   *  balustrade on the other); `fallen` is what lies in the BOARD's gap,
+   *  where the line lays nothing: the street's toppled jersey, the park's
+   *  flight of steps. Placed at the lane's edge, centred on the span. */
+  | (Range & { rule: 'line'; kinds: PropKind[]; left?: PropKind[]; right?: PropKind[]; gap: [number, number]; fallen?: { kind: PropKind; roll?: number; x?: number }; trip?: PropKind[] })
+  /** THE TREELINE: the Park's junction — trees across the lane's end at
+   *  `at`, from `reach` beyond either kerb, one every `every` units with
+   *  some depth to the row, so the promenade ends in a wood rather than in
+   *  mid-air. Silhouettes in the haze, like the street's fronts. */
+  | { rule: 'treeline'; at: number; reach: number; kinds: PropKind[]; every: [number, number]; depth: number }
+  | (Range & { rule: 'scatter'; kinds: PropKind[]; count: number; band: [number, number]; paints?: number[]; side?: 'left' | 'right' })
   /** an ANCHOR placed like a scatter, with SATELLITES at offsets in its own
    *  frame (x across, z along, before its yaw), each with a chance of being
    *  there — bins beside a dumpster, cones round a sawhorse: things that
    *  are found together, so the pavement reads as used, not sprinkled */
-  | (Range & { rule: 'cluster'; anchor: PropKind; around: { kind: PropKind; at: [number, number]; yaw?: number; chance?: number }[]; count: number; band: [number, number] })
+  | (Range & { rule: 'cluster'; anchor: PropKind; around: { kind: PropKind; at: [number, number]; yaw?: number; chance?: number }[]; count: number; band: [number, number]; side?: 'left' | 'right' })
   /** low fronts behind the pavement. Under this camera a building is its
    *  ROOF, so a facade is mostly its roof: a surface of its own colour
    *  (`roofPaints`) with a parapet, and clutter from `roof` at `roofDensity`
@@ -512,6 +526,10 @@ export interface GrainDef {
   /** grout lines per tile edge (0 for none), and how dark they cut */
   lines?: number;
   lineDepth?: number;
+  /** MOWN STRIPES across the tile (along the lane), and how far they step
+   *  the value up and down — a park lawn's cue, 0 for none */
+  stripes?: number;
+  stripeDepth?: number;
 }
 
 /** A place. Everything about the picture that is not the game: ground,
@@ -527,10 +545,42 @@ export interface SceneDef {
    *  place's shape (docs/night.md) — the four places P8 brings each name a
    *  subset here. */
   bands?: number[];
+  /** THE ONE RULE OF THE LANE, in the player's words (W19), and the place's
+   *  story in a line or two — copy the collection reads off the row */
+  rule: string;
+  story: string;
+  /** …AND THE RULE ITSELF, AS A HAZARD (2026-09-18). A place changes the
+   *  set, never the game, so the one thing it may change about play is a
+   *  row of the board's own hazard vocabulary, merged onto EVERY board
+   *  played here by the generator (`meta/board.ts`, `laneOf`): the Park's
+   *  terrace, open from the first tick. `line` is W6's preview of it. */
+  lane?: { gap: WallGapDef; trip?: { from: number; to: number }; line: string };
+  /** …with, on the open wall's side, a stretch a BODY goes over but the
+   *  ball rebounds off (`EncounterDef.trip`): a knee-high edging the dead
+   *  trip on. The dresser lays the line rule's `trip` pieces across it. */
+  /** HOW MUCH HORDE THIS PLACE BRINGS (2026-09-18): every board played
+   *  here spends `budget` times the threat's budget and may have `cap`
+   *  bodies scheduled at once (the street's are `board.maxBodies`), up to
+   *  the live pool. Open ground comes as a crowd — the Park's whole point —
+   *  and a crowd is bodies on the BOARD, not a picture of them beside it: a
+   *  far crowd of silhouettes beyond the ceiling and at the fences was
+   *  built and cut the same day (two draws for something that read as
+   *  clutter, and nothing to hit). `pace` stretches every wave's arrival —
+   *  when each walks on and the gap between them — because a crowd fed as
+   *  fast as it is put down is a short round however big it is: a ball
+   *  puts down one a contact, and in a dense crowd every flight is a
+   *  contact. The clear rate is measured, not reasoned (`test/park.test.ts`). */
+  horde?: { budget: number; cap: number; pace: number };
   ground: {
     /** the lane's surface and its flanks */
     road: number;
     pavement: number;
+    /** THE DROP (the Park's terrace): the LEFT flank sits this far BELOW
+     *  the road instead of `pavementHeight` above it — a sunken garden the
+     *  ball rolls into and a body falls into. Everything that asks how high
+     *  the ground is at an x asks `groundHeightAt`, never `pavementHeight`
+     *  alone. The right flank is unchanged. */
+    drop?: { depth: number };
     /** the strip between the lane's edge and the pavement, at road height:
      *  where the barricade stands and the kerb behind it */
     gutter: number;
@@ -577,6 +627,31 @@ export interface SceneDef {
    *  the point is that you never see what is burning. */
   backlight: { y: number; height: number; color: number; halo: number; pool: { y: number; radius: number } } | null;
   dress: DressRule[];
+}
+
+/** THE NIGHT'S SKY (2026-09-18): a CAST over the hour's light, the whole
+ *  night's, drawn from the date (`meta/night.ts`) so everyone who opens the
+ *  app that day sees the same moon — a blood moon is a thing to talk
+ *  about, not a thing that happens to you. A row is per-channel multipliers
+ *  on the hour's colours ([1, 1, 1] leaves a colour alone; over 1 lifts a
+ *  channel), applied by how far on the LAMPS are, so a cast belongs to the
+ *  dark hours and the morning is the morning. Red is the breach's language
+ *  and the walkers' eyes, so the blood moon is WINE — the road stays dark,
+ *  the line stays the one pure red on the ground, and `npm run shots`
+ *  measures the ball under it like any other hour. */
+export type SkyVariantKind = 'clear' | 'blood' | 'frost';
+export interface SkyVariant {
+  /** the player's line for it, on the board's card; empty says nothing */
+  line: string;
+  weight: number;
+  key: [number, number, number];
+  intensity: number;
+  fill: [number, number, number];
+  fog: [number, number, number];
+  haze: [number, number, number];
+  shadow: [number, number, number];
+  mist: [number, number, number];
+  bodies: [number, number, number];
 }
 
 /** THE LIGHT OF THE HOUR. A row is one moment of the day; `CONFIG.sky.frames`
@@ -803,6 +878,11 @@ export interface WallGapDef {
   wall: 'left' | 'right';
   from: number;
   to: number;
+  /** OPEN FROM THE FIRST TICK — no planks, nothing to knock down: a drop
+   *  rather than a failing cordon. A place's own rule (`SceneDef.lane`) is
+   *  one of these; a layout's gap never is, because a gap that starts open
+   *  is an ambush unless the whole place is built to say it. */
+  open?: boolean;
 }
 
 export interface EncounterDef {
@@ -820,8 +900,18 @@ export interface EncounterDef {
   blocks?: LaneBlockDef[];
   bars?: LaneBarDef[];
   gap?: WallGapDef;
+  /** THE TRIP (the Park's edging, 2026-09-18): on the gap's side of the
+   *  lane, the stretch where a body whose centre crosses the edge FALLS
+   *  while the ball still rebounds — a wall to the ball and a knee-high
+   *  trip to the dead. The gap is where the ball goes too; this is the
+   *  longer stretch where only they do. Needs a `gap` to say which side. */
+  trip?: { from: number; to: number };
   /** the hazard said in the player's words, for W6's preview */
   hazardLine?: string;
+  /** THE NIGHT'S SKY (`CONFIG.sky.variants`): a named cast over the hour's
+   *  light, the whole night's, drawn from the date so everyone sees the
+   *  same moon. Absent is `clear`. The renderer reads it; the sim never does. */
+  sky?: SkyVariantKind;
 }
 
 /** An arrangement of hazards a board can carry, the `shapes` law applied to
@@ -898,6 +988,18 @@ export interface PushShape {
  *  a shape says in what order and from where. */
 export interface BoardShape {
   name: string;
+  /** THE TIDE (2026-09-18): a STREAMING shape may schedule more bodies than
+   *  the live pool holds — the sim queues the rest and re-arms a slot as its
+   *  body dies (`Sim.scheduleHorde`), up to `board.maxTotal`. Density is
+   *  arrival time, and a long board is a long board. */
+  stream?: boolean;
+  /** …spending this many times the threat's budget, because a siege is
+   *  more bodies over more time, not harder bodies */
+  budget?: number;
+  /** only drawn in these places — the tide belongs to open ground */
+  places?: SceneKind[];
+  /** its odds beside its band-mates, 1 unless said */
+  weight?: number;
   /** the threat BAND this arrangement is allowed in. A brute opener at threat
    *  1 is not a hard board, it is the only board; and a trickle of walkers at
    *  threat 7 is not a hard board either — it is just a long one, which is
@@ -1547,6 +1649,8 @@ export const CONFIG = {
   scenes: {
     street: {
       name: 'Halloway Street',
+      rule: 'The baseline. Every board is tuned against it.',
+      story: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your shield is what is left of it.',
       // Real asphalt and paving, not night colours. The old 0x2c2e37 was a
       // road pre-darkened for a painted pool to sit on; now the road is lit
       // — by moon, lamp or sun — its albedo has to be a road's, or no sun
@@ -1666,6 +1770,132 @@ export const CONFIG = {
         { rule: 'scatter', kinds: ['dumpster'], count: 1, band: [0.6, 2.4] },
         { rule: 'scatter', kinds: ['bin', 'newsbox'], count: 3, band: [0.3, 2.6] },
         { rule: 'scatter', kinds: ['cone', 'barricade', 'hydrant', 'bench'], count: 5, band: [0.3, 2.6] },
+      ],
+    },
+    // THE PARK (2026-09-18). Open ground, where the street is a canyon: a
+    // tarmac promenade along a raised terrace. The park's iron railings run
+    // down the RIGHT, flush to the path, and the ball rebounds off their
+    // plinth honestly; on the LEFT the terrace DROPS to a sunken garden
+    // behind a stone balustrade, and where the balustrade is down a flight
+    // of steps goes over the edge — the one rule of the lane (`lane`):
+    // whatever goes over is gone, the ball or a body. THE FICTION is the
+    // muster point: the evacuation was told to gather here, the tents and
+    // cots on the apron are what it left, and the horde came in across the
+    // great lawn at the far end, where the promenade opens onto the field —
+    // and it comes as a CROWD (`horde`), against the city burning beyond
+    // the trees. Water was designed for
+    // the open side and not taken (2026-09-18): a drop reads from this
+    // camera as a lip, a dark garden below, and a body going over it.
+    park: {
+      name: 'The Park',
+      rule: 'The terrace drops on the left. A ball down the steps costs the rally, not a life; a body shoved into the edging goes over.',
+      story: 'The muster point. Everyone was told to gather on the lawn; the tents on the apron are what they left. The horde came in across the field, and it is still coming.',
+      bands: [0, 1],
+      // THE RULE, MEASURED (2026-09-18): a three-unit hole mid-lane cost the
+      // reference player 1.4 to 2 balls a board against none on the street
+      // — a night-ender, and nearly no body ever went over it. So the ball
+      // is lost only down a SHORT flight of steps near the shield, where a
+      // loss is a wide return the player could have kept off the edge, and
+      // the long stretch above it is a knee-high edging the ball rebounds
+      // off and a shoved body trips over. The trade is honest both ways:
+      // the edge takes what you push into it, and only the stair takes you.
+      // …AND A BALL DOWN THE STEPS COSTS THE RALLY, NOT A LIFE (`Sim.loseBall`):
+      // with the hole by the shield the reference still lost a ball a board,
+      // every one of them a ricochet coming down that nobody could have
+      // played — zero serves, measured over thirty boards. A life a board is
+      // a night-ender; a rally a board is the tempo the tide is there to
+      // punish. The line says so, because a lives mark that does not drop
+      // has to have been promised.
+      lane: {
+        gap: { wall: 'left', from: 3.6, to: 5.2, open: true },
+        trip: { from: 5.2, to: 20 },
+        line: 'The terrace drops on the left. The steps by the shield take the ball, not a life; the edging above takes anything shoved into it.',
+      },
+      // the horde you can SEE: a mass on the lawn beyond the ceiling, in
+      // the murk, silhouetted against the fire — never in play
+      // THE CROWD IS ON THE BOARD: open ground brings two and a half times
+      // the street's horde, and up to ninety of them at once — long rounds,
+      // because a ball puts down one a contact. Measured against the
+      // reference player like the drop was.
+      horde: { budget: 3, cap: 90, pace: 1.4 },
+      ground: {
+        // tarmac path, a touch warmer than the road; the flanks are GRASS,
+        // and the left one is the garden nine tenths of a unit down
+        road: 0x4c4b4e,
+        pavement: 0x3d4a2e,
+        gutter: 1.1,
+        pavementWidth: 9,
+        pavementHeight: 0.08,
+        drop: { depth: 0.9 },
+        // walked, not driven: no streak, more grit (gravel in the tarmac)
+        roadGrain: { period: 1.6, coarse: 0.08, fine: 0.2, specks: 0.05, tint: 0.03, streak: 0 },
+        macro: { wash: 0.1, washTint: 0.1, pour: 0.04, tracks: 0, gutter: 0.1, cracks: 4, crackDepth: 0.14 },
+        // grass: a big soft mottle with a strong warm/cool pull, no lines,
+        // and the mower's stripes along the lane
+        pavementGrain: { period: 2.0, coarse: 0.18, fine: 0.14, specks: 0.03, tint: 0.16, stripes: 2, stripeDepth: 0.18 },
+      },
+      // globe lamps on iron posts: mercury, cold green-white — the park's
+      // one cold light against the street's sodium, and against the fire
+      lamp: { color: 0xcfe9c4, gain: 0.85 },
+      stains: { count: 6, size: [1.0, 2.0], opacity: 0.4, tracks: 0 },
+      life: { rats: 2, bats: true, steam: [] },
+      // leaves on the wind, not scraps
+      litter: { count: 22, color: 0x7a5828, speed: [0.25, 0.7] },
+      mist: { count: 10, color: 0x4a5a48, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
+      // the city burning beyond the treeline: a wider fire than the street's,
+      // because the whole far end is sky here and the crowd stands against it
+      backlight: { y: ARENA_H + CORRIDOR + 14, height: 11, color: 0x9a3a12, halo: 18, pool: { y: ARENA_H + 6, radius: 8 } },
+      dress: [
+        // the path's kerb on the right; the terrace's lip on the left, a
+        // retaining wall the lower lawn meets, its cap at path height
+        { rule: 'repeat', kind: 'kerb', x: 9.85, every: 1 },
+        { rule: 'repeat', kind: 'retaining', x: -1.35, every: 2 },
+        // THE LINE: railings on the right, the balustrade on the left, and
+        // the steps down where the board's gap is
+        { rule: 'line', kinds: ['railing'], left: ['balustrade'], right: ['railing'], gap: [0, 0.05], fallen: { kind: 'steps', x: -0.55 }, trip: ['edging'] },
+        { rule: 'repeat', kind: 'globelamp', x: -0.7, from: 2.5, every: 6.5, mirror: true, lights: [0, 1, 2, 3, 4, 5], flicker: [4], lean: 0.03 },
+        // THE MUSTER POINT, on the apron: two tents, the cots dragged out of
+        // them, a sawhorse, and the floodlight still burning up the path
+        // (the apron is three units, so the tents sit at its foot and the
+        // lane test's rule — nothing above the loss line — holds)
+        { rule: 'place', kind: 'tent', x: 1.5, y: -2.45, yaw: 0.15 },
+        { rule: 'place', kind: 'tent', x: 7.4, y: -2.5, yaw: -0.1 },
+        { rule: 'place', kind: 'floodlight', x: 4.6, y: -2.9, yaw: 0.1 },
+        { rule: 'place', kind: 'cot', x: 4.1, y: -1.7, yaw: 1.4 },
+        { rule: 'place', kind: 'cot', x: 5.9, y: -1.8, yaw: -1.2 },
+        { rule: 'place', kind: 'barricade', x: 2.7, y: -2.3, yaw: 1.5 },
+        { rule: 'place', kind: 'noticeboard', x: 10.7, y: 0.6, yaw: -0.4 },
+        // leaves drifted against the path's edges, a few, worn
+        { rule: 'repeat', kind: 'leaves', x: 0.9, from: 1, to: ARENA_H + 8, every: 3.7, mirror: true, yaw: 0.4 },
+        // THE RIGHT LAWN: an avenue of oaks along the railing (their crowns
+        // over the lawn, never the path; their shadows across it), the
+        // hedge along its back up to where the field opens, the kiosk and
+        // the memorial beyond, benches on the strip, grass in the grain
+        { rule: 'repeat', kind: 'tree', x: 11.8, from: 3, to: ARENA_H + 1, every: 6.5, lean: 0.04 },
+        { rule: 'repeat', kind: 'hedge', x: 13.6, from: -3, to: ARENA_H + 2, every: 4 },
+        { rule: 'place', kind: 'kiosk', x: 15.6, y: 6.5, yaw: -0.5 },
+        { rule: 'place', kind: 'obelisk', x: 15.2, y: 21, yaw: 0.2 },
+        { rule: 'scatter', kinds: ['poplar', 'tree', 'poplar'], count: 5, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right' },
+        { rule: 'cluster', anchor: 'bench', around: [{ kind: 'bin', at: [1.3, 0], chance: 0.8 }], count: 3, band: [0.5, 2.0], from: 0, to: ARENA_H + 2, side: 'right' },
+        { rule: 'scatter', kinds: ['tuft'], count: 30, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
+        // THE SUNKEN GARDEN: the bandstand with its festoon still lit, a dry
+        // fountain, the playground, the beds, bare trees and an oak or two —
+        // below the terrace, in the dark, where the fallen land
+        { rule: 'place', kind: 'bandstand', x: -5.6, y: 13.5, yaw: 0.3 },
+        { rule: 'place', kind: 'fountain', x: -4.8, y: 24.5 },
+        { rule: 'place', kind: 'swings', x: -4.6, y: 5.5, yaw: 0.2 },
+        { rule: 'place', kind: 'slide', x: -7.2, y: 7.8, yaw: 2.4 },
+        { rule: 'place', kind: 'roundabout', x: -6.8, y: 3.6 },
+        { rule: 'scatter', kinds: ['flowerbed'], count: 4, band: [2.0, 7.5], from: 9, to: ARENA_H + 6, side: 'left' },
+        { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left' },
+        { rule: 'scatter', kinds: ['bench', 'bin'], count: 3, band: [1.8, 6], from: 9, to: ARENA_H + 4, side: 'left' },
+        // THE FIELD: the promenade opens onto the great lawn through the
+        // park gate, trees loose across the lawn, and the wood the whole
+        // thing ends at — the park's junction, a roofline of canopies
+        // against the fire
+        { rule: 'place', kind: 'gate', x: 4.5, y: ARENA_H + CORRIDOR - 3.5 },
+        { rule: 'scatter', kinds: ['treefar', 'poplar'], count: 6, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2 },
+        { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 18, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3 },
       ],
     },
   } as Record<SceneKind, SceneDef>,
@@ -1860,6 +2090,28 @@ export const CONFIG = {
         shadowStrength: 0.86, shadowSoft: 4.5,
       },
     ] as SkyDef[],
+    /** THE NIGHT'S CAST (`SkyVariant`), drawn per date. `clear` carries the
+     *  weight so most nights are the authored sky; the others are the ones
+     *  people mention. Authored against the night frames and gated by the
+     *  lamps, so the morning is always the morning. */
+    variants: {
+      clear: { line: '', weight: 6, key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
+      // WINE, not red: the moon a dusky rose, the sky plum, the murk and
+      // the haze pulled toward maroon and kept dark, the shadows violet.
+      // The breach line and the eyes keep pure red to themselves.
+      blood: {
+        line: 'A blood moon.', weight: 1,
+        key: [1.12, 0.5, 0.52], intensity: 1.12, fill: [1.25, 0.6, 0.7], fog: [1.6, 0.65, 0.72], haze: [1.9, 0.6, 0.68],
+        shadow: [1.4, 0.55, 0.78], mist: [1.4, 0.65, 0.72], bodies: [1.06, 0.9, 0.9],
+      },
+      // a hard cold moon: everything a step bluer and brighter, the murk
+      // paler, the shadows deeper indigo — the night the frost came
+      frost: {
+        line: 'A hard frost.', weight: 2,
+        key: [0.86, 0.98, 1.22], intensity: 1.12, fill: [0.85, 1.0, 1.28], fog: [0.95, 1.1, 1.35], haze: [0.85, 1.0, 1.3],
+        shadow: [0.8, 0.92, 1.3], mist: [0.95, 1.08, 1.3], bodies: [0.9, 1.0, 1.1],
+      },
+    } as Record<SkyVariantKind, SkyVariant>,
   },
 
   /** THE SET's presentation numbers — the ones that are the same wherever a
@@ -2041,11 +2293,18 @@ export const CONFIG = {
    *  separate 8s until 2026-09-13. Nothing here is a per-board tuning knob;
    *  these are the sizes every array is allocated at, once, at construction. */
   pools: {
-    /** live zombies — no encounter may schedule more than this */
-    zombies: 32,
+    /** live zombies — no encounter may have more than this on the board at
+     *  once. 32 until the Park (2026-09-18), 96 since the same evening:
+     *  open ground brings the horde as a crowd, and a crowd is bodies on
+     *  the board. The puppet mesh is sized from this — 96 live and 96 dead
+     *  is 192 bodies of 29 boxes in the same two draw calls, and the shadow
+     *  pass carries them too. Posing them is CPU: the dev readout's render
+     *  time on a phone is the test. */
+    zombies: 96,
     drops: 8,
-    /** frozen bodies kept on the floor; the 24-zombie encounter must fit (plan §3) */
-    corpses: 32,
+    /** frozen bodies kept on the floor: as many as can be alive, so a board
+     *  that fills the live pool still has somewhere to lay every kill down */
+    corpses: 96,
     /** THE SET. Boxes under the cel material, boxes that glow, soft ground
      *  decals, additive light pools, drifting scraps, and real lamps.
      *  Allocated once; a scene swap rewrites and never grows them. The
@@ -2181,7 +2440,6 @@ export const CONFIG = {
      *  place is built it becomes a `scenes` row with an `unlocks` row, and
      *  its line here goes. Nothing here is ever routed to. */
     coming: [
-      { name: 'The Park', rule: 'No barricade on the left. The ball can be lost wide.', feat: 'Reach 01:00 to unlock' },
       { name: 'The Car Park', rule: 'Two pillars stand in the lane, so a safe return is no longer a straight one.', feat: 'Reach 03:00 to unlock' },
       { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', feat: 'Clear a Nest to unlock' },
       { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', feat: 'Survive to morning to unlock' },
@@ -2206,7 +2464,10 @@ export const CONFIG = {
    *  are in; `nests` and `dawns` are counts. A place with no row here is open
    *  from the start, which is Halloway Street and nothing else. P8 adds a row
    *  per place as the places land. */
-  unlocks: {} as Partial<Record<SceneKind, { hour?: number; nests?: number; dawns?: number }>>,
+  unlocks: {
+    // 01:00 — three hours past dusk (docs/night.md's launch set)
+    park: { hour: 3 },
+  } as Partial<Record<SceneKind, { hour?: number; nests?: number; dawns?: number }>>,
 
   /** THE CONTRACTS — Reminders-style tasks that pay in scrap, and the only
    *  thing in the game that asks a player to go and do something. Each names a
@@ -2285,6 +2546,11 @@ export const CONFIG = {
      *  and the corpse pool is 32 with it, so a board that fills one leaves
      *  the floor with nowhere to lay the next kill down. */
     maxBodies: 28,
+    /** …unless the shape STREAMS (`BoardShape.stream`): then this many in
+     *  all, queued behind the live pool and walked in as slots free. The
+     *  corpse ring reuses its oldest, so the floor never runs out. A place
+     *  may raise the non-streaming cap for its own boards (`SceneDef.horde`). */
+    maxTotal: 200,
     /** …and none fewer than this, or a node is not a board */
     minBodies: 6,
     shapes: [
@@ -2371,6 +2637,30 @@ export const CONFIG = {
           { share: 0.3, mix: { runner: 1 }, at: 5, gap: 0.65, from: 0.15, to: 0.85 },
           { share: 0.2, mix: { walker: 1 }, at: 8.5, gap: 0.5, from: 0.05, to: 0.95 },
           { share: 0.25, mix: { walker: 0.5, runner: 0.5 }, at: 13, gap: 0.6, from: 0.1, to: 0.9 },
+        ],
+      },
+      {
+        // THE TIDE (2026-09-18), the Park's own: open ground lets the horde
+        // come as a crowd that does not stop, so this STREAMS — twice the
+        // threat's budget, queued behind the live pool and walked in as
+        // slots free, walkers nearly all of it, full width, in four long
+        // swells. A siege is more bodies over more time, never harder
+        // bodies: with the park's own multiplier it is a hundred and more
+        // at threat 6, over five minutes, and the brutes come last with the
+        // runners so the end is the hard part. Deep-night only, park only,
+        // and weighted so a park night usually has one.
+        name: 'tide',
+        stream: true,
+        budget: 1.5,
+        places: ['park'],
+        weight: 2,
+        minThreat: 4.5,
+        maxThreat: 99,
+        pushes: [
+          { share: 0.2, mix: { walker: 1 }, at: 0.5, gap: 0.7, from: 0.05, to: 0.95 },
+          { share: 0.25, mix: { walker: 0.85, runner: 0.15 }, at: 16, gap: 0.75, from: 0.05, to: 0.95 },
+          { share: 0.25, mix: { walker: 1 }, at: 40, gap: 0.55, from: 0.05, to: 0.95 },
+          { share: 0.3, mix: { walker: 0.55, runner: 0.25, brute: 0.2 }, at: 66, gap: 0.85, from: 0.1, to: 0.9 },
         ],
       },
       {
@@ -2479,6 +2769,17 @@ export const CONFIG = {
        *  third the hole — the player can refuse to feed it, which is what
        *  makes a gap a skill test rather than an ambush. */
       gapHits: 3,
+      /** THE DROP (a gap that is `open`, the Park's terrace): a body whose
+       *  centre crosses the open edge FALLS — out of the fight, no corpse
+       *  on the road, and worth this much of its row's score, because a
+       *  shove is a skill and a crowd pushing its own over is not */
+      fallScore: 0.5,
+      /** …and how far from an open edge a body has to be for a HIT that
+       *  shoves it toward the edge to tip it over — the shove alone moves a
+       *  walker half a unit, so the edge would take almost nobody
+       *  (measured: a fall every ten boards). At the rail a stagger is a
+       *  fall; that is what a knee-high edging does to a body. */
+      tripReach: 1.3,
       /** hazards keep this much lane clear of each wall (a ball's width and
        *  change), and stay between these y bounds: above the commit band,
        *  below where the horde walks in */
@@ -2869,6 +3170,16 @@ export const CONFIG = {
       minElevation: 11,
     },
     exposure: 1.1,
+    /** THE FLOOR'S BUDGET (2026-09-18). A corpse that has faded SINKS into
+     *  the road over `corpseSink` seconds and is then drawn no more — its
+     *  boxes zeroed, its stain gone — so the dead are a cost for
+     *  `corpseFade + corpseSink` seconds and not for the board. And never
+     *  more than `corpseKeep` are drawn at once: past that the OLDEST start
+     *  sinking early, so a tide's floor is the last two dozen kills and not
+     *  ninety-six bodies in the depth pass. The sim's corpse ring is
+     *  untouched (it is replay state); this is the picture's budget. */
+    corpseSink: 1.6,
+    corpseKeep: 24,
     /** seconds over which a settled corpse sinks toward the floor's colour.
      *  The evidence of the fight stays; it stops competing with the living. */
     corpseFade: 10,
@@ -3055,15 +3366,18 @@ export const CONFIG = {
       corpse: 0x3a3d45,
       /** what flies off the wall when the ball hits it */
       chip: 0x8e8c88,
-      /** what flies out of a BODY — a dark, desaturated crimson, well away
-       *  from `breach`'s alarm red: gore is decoration, never information,
-       *  and a bright red chip next to the commit tint would lie. It reads
-       *  against the night road because the burst carries the type colour
-       *  beside it; on its own it would vanish, which is the restraint. */
-      gore: 0x5e1816,
+      /** what flies out of a BODY — ICHOR, a cold blue-violet, since
+       *  2026-09-18: red read as gore and the game is meant to be played by
+       *  anyone. Blue is the contrast the horde's rot greens and the lamps'
+       *  amber both lack, it is nowhere near `breach`'s alarm red (gore is
+       *  decoration, never information), and it is a step off the Frost's
+       *  cyan and the multi drop's so a chill ring still reads as its own.
+       *  It was a dark desaturated crimson before. */
+      gore: 0x4a5cc8,
       /** what a body leaves on the road — multiplied in, so it darkens
-       *  whatever it lies on rather than painting over it */
-      blood: 0x5e1010,
+       *  whatever it lies on rather than painting over it: a dark navy
+       *  stain, the same ichor gone to the ground */
+      blood: 0x1c2456,
       multi: 0x4fd1ff,
       pierce: 0xc07cff,
       blast: 0xff9a3c,

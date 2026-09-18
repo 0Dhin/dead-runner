@@ -29,8 +29,12 @@ the horde walks out of, blood where the bodies fall, and a different dressing
 of the same street per board. The run is played through a night: the first board by moonlight
 and sodium, the second in the grey before dawn with the sun coming up across
 the lane before it is over, the third by daylight. The street is the first
-row of a scene table that a park and a car park will join; the day is a
-table too. See `plan.md` for the roadmap, `docs/brief.md` for the decisions.
+row of a scene table; THE PARK is the second (reach 01:00 to unlock it) — a
+promenade along a terrace with the sunken garden on one side, where a ball
+down the steps costs the rally and not a life, a body shoved into the edging
+goes over, the horde comes as a crowd three times the street's and the
+rounds run long, and the tide streams a hundred and more bodies through. Some nights have a blood moon. The day is a table too. See `plan.md` for the roadmap,
+`docs/brief.md` for the decisions.
 
 ## Play
 

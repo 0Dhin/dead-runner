@@ -22,7 +22,7 @@ import {
   AdditiveBlending, BoxGeometry, ClampToEdgeWrapping, Color, DataTexture, LinearFilter, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, Vector2,
 } from 'three';
-import { CONFIG, type EncounterDef, type SceneKind } from '../../config.ts';
+import { CONFIG, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../cel.ts';
@@ -31,9 +31,9 @@ import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
-import { createSkyState, skyAt, wrapHour } from '../sky.ts';
+import { castSky, createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
-import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, throwShadows } from './dress.ts';
+import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, groundHeightAt, throwShadows } from './dress.ts';
 import { type SceneLight, bakeLampMap, casters, createCasters, createGlows } from './light.ts';
 import { GRAIN_MEAN, grainTexture, roadMacroTexture } from './ground.ts';
 import { createLife } from './life.ts';
@@ -59,6 +59,9 @@ export interface Scenery {
    *  `to` over `seconds` of real time, eased — the day breaking live
    *  behind the ending's screen. Setting the clock cancels it. */
   sweep(to: number, seconds: number): void;
+  /** THE NIGHT'S CAST, pinned (`?sky=`): a look at any sky over any board.
+   *  `null` hands the choice back to the board (`EncounterDef.sky`). */
+  cast(kind: SkyVariantKind | null): void;
 }
 
 const hash1 = (n: number): number => {
@@ -321,8 +324,13 @@ export function createScenery(stage: Stage): Scenery {
   let litterSpeedLo = 0;
   let litterSpeedHi = 0;
   let pavementWidth = 0;
-  let pavementHeight = 0;
   let gutter = 0;
+  /** the scene on the set, for the one question the flanks answer per x */
+  let here: SceneDef = CONFIG.scenes.street;
+  /** the night's sky over this board, and the dev switch that pins one */
+  let skyKind: SkyVariantKind | undefined;
+  let castPin: SkyVariantKind | null = null;
+  const floorAt = (x: number): number => groundHeightAt(here, x);
 
   function spawnScrap(i: number, r: Prng, fresh: boolean): void {
     // most of it blows down the road; some is up on the pavement
@@ -330,7 +338,7 @@ export function createScenery(stage: Stage): Scenery {
     L.home[i] = onRoad ? r.range(0.4, W - 0.4) : r.next() < 0.5 ? r.range(-gutter - pavementWidth + 0.5, -gutter - 0.4) : r.range(W + gutter + 0.4, W + gutter + pavementWidth - 0.5);
     L.x[i] = L.home[i];
     L.y[i] = fresh ? r.range(NEAR + 1, FAR - 3) : NEAR + r.range(0, 1.5);
-    L.h[i] = (onRoad ? 0 : pavementHeight) + 0.006;
+    L.h[i] = floorAt(L.home[i]) + 0.006;
     L.vh[i] = 0;
     L.speed[i] = r.range(litterSpeedLo, litterSpeedHi);
     L.sway[i] = r.range(0.2, 0.7);
@@ -360,7 +368,9 @@ export function createScenery(stage: Stage): Scenery {
     const G = sc.ground;
     // the board's hazards ride in with the encounter: the same rows the sim
     // collides with, stood up as props
-    dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap });
+    here = sc;
+    skyKind = enc.sky;
+    dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap, trip: enc.trip });
     life.show(sc, enc.seed);
 
     // ground
@@ -376,10 +386,11 @@ export function createScenery(stage: Stage): Scenery {
     tex.pavement.repeat.set(G.pavementWidth / G.pavementGrain.period, LENGTH / G.pavementGrain.period);
     paveMat.needsUpdate = true;
     pavementWidth = G.pavementWidth;
-    pavementHeight = G.pavementHeight;
     gutter = G.gutter;
     paveL.scale.x = paveR.scale.x = G.pavementWidth;
-    paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), G.pavementHeight, paveL.position.z);
+    // the left flank sits where the place says: a pavement, or a garden
+    // nine tenths of a unit down (`ground.drop`)
+    paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), floorAt(-G.gutter - 1), paveL.position.z);
     paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), G.pavementHeight, paveR.position.z);
 
     // boxes
@@ -446,8 +457,7 @@ export function createScenery(stage: Stage): Scenery {
     lampTint.set(sc.lamp.color).multiplyScalar(sc.lamp.gain);
     for (let g = 0; g < D.gn; g++) {
       const real = D.glight[g] >= 0;
-      const onPavement = D.gpx[g] < -G.gutter || D.gpx[g] > W + G.gutter;
-      dummy.position.set(wx(D.gpx[g]), (onPavement ? G.pavementHeight : 0) + 0.004, wz(D.gpy[g]));
+      dummy.position.set(wx(D.gpx[g]), floorAt(D.gpx[g]) + 0.004, wz(D.gpy[g]));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(real ? 0 : D.gr[g], 1, real ? 0 : D.gr[g]);
       dummy.updateMatrix();
@@ -535,6 +545,8 @@ export function createScenery(stage: Stage): Scenery {
    */
   function applySky(): void {
     skyAt(hour, sky);
+    // the night's cast over the hour, before anything reads it
+    castSky(castPin ?? skyKind, sky);
     stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);
     stage.fill.color.set(sky.fillSky);
     stage.fill.groundColor.set(sky.fillGround);
@@ -657,11 +669,11 @@ export function createScenery(stage: Stage): Scenery {
       L.y[i] += L.speed[i] * (1 + gust) * dt;
       L.x[i] = L.home[i] + Math.sin(time * L.sway[i] + L.phase[i]) * 0.6;
       L.yaw[i] += L.spin[i] * (1 + gust * 0.7) * dt;
-      if (L.vh[i] === 0 && L.h[i] < 0.02 + pavementHeight && hopRng.next() < (0.25 + gust * 0.8) * dt) L.vh[i] = 1.2 + hopRng.next() * 1.6 + gust * 0.5;
+      const floor = floorAt(L.home[i]) + 0.006;
+      if (L.vh[i] === 0 && L.h[i] < floor + 0.02 && hopRng.next() < (0.25 + gust * 0.8) * dt) L.vh[i] = 1.2 + hopRng.next() * 1.6 + gust * 0.5;
       if (L.vh[i] !== 0) {
         L.h[i] += L.vh[i] * dt;
         L.vh[i] -= 7 * dt;
-        const floor = (L.home[i] < -gutter || L.home[i] > W + gutter ? pavementHeight : 0) + 0.006;
         if (L.h[i] <= floor) { L.h[i] = floor; L.vh[i] = 0; }
       }
       if (L.y[i] > FAR - 1) spawnScrap(i, hopRng, false);
@@ -704,6 +716,10 @@ export function createScenery(stage: Stage): Scenery {
       sweepTo = to;
       sweepLen = Math.max(0.1, seconds);
       sweepT = 0;
+    },
+    cast(kind) {
+      castPin = kind;
+      applySky();
     },
   };
 }

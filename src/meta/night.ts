@@ -32,7 +32,7 @@
 // touches the DOM, and it borrows the sim's Prng rather than carrying a
 // second one.
 
-import { CONFIG, type NodeType, type SceneKind } from '../config.ts';
+import { CONFIG, type NodeType, type SceneKind, type SkyVariantKind } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import { dailySeed, dayNumber } from './daily.ts';
 
@@ -48,12 +48,18 @@ export interface NightNode {
   hour: number;
   /** the one difficulty number. `meta/board.ts` spends it */
   threat: number;
+  /** the night's sky, on every node alike (`Night.sky`); a node built by
+   *  hand (practice, a test) has none, which is `clear` */
+  sky?: SkyVariantKind;
   /** the roads out of it — every node at the next depth */
   roads: number[];
 }
 
 export interface Night {
   seed: number;
+  /** THE NIGHT'S SKY (`CONFIG.sky.variants`), drawn from the seed: the
+   *  whole night's, so everyone on the same date sees the same moon */
+  sky: SkyVariantKind;
   /** the calendar day this was generated for, or 0 when seeded by hand */
   day: number;
   nodes: NightNode[];
@@ -66,7 +72,7 @@ export interface Night {
 /** Distinct streams off one seed, so adding a decision to one of them never
  *  shifts the others — the daily's route must not change because the threat
  *  jitter learned to roll twice. */
-const STREAM = { types: 0x85ebca6b, alt: 0x7feb352d, places: 0xc2b2ae35, threat: 0x27d4eb2f } as const;
+const STREAM = { types: 0x85ebca6b, alt: 0x7feb352d, places: 0xc2b2ae35, threat: 0x27d4eb2f, sky: 0x165667b1 } as const;
 
 const stream = (seed: number, s: number): Prng => new Prng((seed ^ Math.imul(s, 0x45d9f3b)) >>> 0);
 
@@ -122,6 +128,7 @@ function spine(r: Prng, middle: number[]): Map<number, NodeType> {
  * profile starts unlocking them.
  */
 function placeBand(r: Prng, depth: number, places: readonly SceneKind[]): SceneKind[] {
+  const N = CONFIG.night;
   const out: SceneKind[] = new Array(depth);
   const bag = places.slice();
   let here = take(bag, r);
@@ -137,6 +144,23 @@ function placeBand(r: Prng, depth: number, places: readonly SceneKind[]): SceneK
   for (let d = 0; d < depth; d++) {
     if (at.has(d)) here = take(bag, r);
     out[d] = here;
+  }
+  // A PLACE KEEPS ITS HOURS (`SceneDef.bands`): a depth the place cannot
+  // open at goes to whatever was walked before it — the street, if
+  // nothing was — and a stretch that shrank to one board is grown back a
+  // board, because a place passed through in one board is not a stretch.
+  // Fixed up after the draw rather than folded into it so the draw itself
+  // is the same for the seeds it already had.
+  const hourAt = (d: number): number => (N.from + (N.span * d) / (depth - 1)) % 24;
+  const allowed = (k: SceneKind, d: number): boolean => bandsOf(k).includes(bandOf(pastDusk(hourAt(d))));
+  const anywhere = places.find((k) => CONFIG.night.bands.every((_, i) => bandsOf(k).includes(i))) ?? places[0];
+  for (let d = 0; d < depth; d++) {
+    if (allowed(out[d], d)) continue;
+    const back = d > 0 && allowed(out[d - 1], d) ? out[d - 1] : anywhere;
+    out[d] = back;
+  }
+  for (let d = 1; d < depth - 1; d++) {
+    if (out[d] !== out[d - 1] && out[d] !== out[d + 1] && allowed(out[d], d - 1)) out[d - 1] = out[d];
   }
   return out;
 }
@@ -155,6 +179,7 @@ export function nightFor(seed: number, places: readonly SceneKind[] = CONFIG.nig
   const scenes = placeBand(stream(seed, STREAM.places), depth, places);
   const alt = stream(seed, STREAM.alt);
   const threat = stream(seed, STREAM.threat);
+  const sky = skyFor(stream(seed, STREAM.sky));
 
   const nodes: NightNode[] = [];
   const layers: number[][] = [];
@@ -178,6 +203,7 @@ export function nightFor(seed: number, places: readonly SceneKind[] = CONFIG.nig
         scene: scenes[d],
         hour: (N.from + (N.span * d) / (depth - 1)) % 24,
         threat: Math.max(0.2, t),
+        sky,
         roads: [],
       });
     }
@@ -187,8 +213,26 @@ export function nightFor(seed: number, places: readonly SceneKind[] = CONFIG.nig
   // makes a fork rejoin and Dawn reachable from anywhere
   for (let d = 0; d < depth - 1; d++) for (const id of layers[d]) nodes[id].roads = layers[d + 1].slice();
 
-  return { seed: seed >>> 0, day, nodes, layers, start: layers[0][0], dawn: layers[depth - 1][0] };
+  return { seed: seed >>> 0, day, sky, nodes, layers, start: layers[0][0], dawn: layers[depth - 1][0] };
 }
+
+/** the night's sky, weighted (`CONFIG.sky.variants`): its own stream, so a
+ *  row added to the table moves no route */
+function skyFor(r: Prng): SkyVariantKind {
+  const kinds = Object.keys(CONFIG.sky.variants) as SkyVariantKind[];
+  let total = 0;
+  for (const k of kinds) total += CONFIG.sky.variants[k].weight;
+  let roll = r.next() * total;
+  for (const k of kinds) {
+    roll -= CONFIG.sky.variants[k].weight;
+    if (roll < 0) return k;
+  }
+  return 'clear';
+}
+
+/** the hour bands a place can open at — all of them unless it says otherwise */
+export const bandsOf = (place: SceneKind): number[] =>
+  CONFIG.scenes[place].bands ?? CONFIG.night.bands.map((_, i) => i);
 
 /** The night the date makes — the one everybody is playing. */
 export function tonight(now: Date = new Date(), places?: readonly SceneKind[]): Night {

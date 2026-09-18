@@ -24,6 +24,7 @@ import { hazeAt } from '../fog.ts';
 import { instanced } from '../instanced.ts';
 import type { Stage } from '../stage.ts';
 import { type Lamp, type SceneLight, lampAt } from './light.ts';
+import { groundHeightAt } from './dress.ts';
 
 const L = CONFIG.set.life;
 const W = CONFIG.arena.w;
@@ -73,7 +74,7 @@ export function createLife(stage: Stage): Life {
 
   let r = new Prng(1);
   let time = 0;
-  let paveH = 0.13;
+  let here: SceneDef = CONFIG.scenes.street;
 
   // ── the rats ──────────────────────────────────────────────────────────
   const rat = {
@@ -121,7 +122,7 @@ export function createLife(stage: Stage): Life {
   function show(def: SceneDef, seed: number): void {
     r = new Prng((Math.imul(seed, 0x9e3779b1) ^ 0x7f4a7c15) >>> 0);
     time = 0;
-    paveH = def.ground.pavementHeight;
+    here = def;
     rat.n = Math.min(MAX_RATS, def.life.rats);
     for (let i = 0; i < rat.n; i++) {
       const left = r.next() < 0.5;
@@ -212,7 +213,9 @@ export function createLife(stage: Stage): Life {
       const yaw = rat.mode[i] === RatMode.Run ? (toward > 0 ? Math.PI : 0) + wob * 2 : rat.phase[i];
       // at rest it SITS UP — haunches down, head high; running it stretches
       const sit = rat.mode[i] === RatMode.Wait ? 1 : 1 - running;
-      v.set(wx(rat.x[i]), paveH + bob, wz(rat.y[i]));
+      // the flank's own height: a rat in the park's sunken garden runs a
+      // unit lower than one on the street's kerb (`groundHeightAt`)
+      v.set(wx(rat.x[i]), groundHeightAt(here, rat.home[i]) + bob, wz(rat.y[i]));
       const at = i * 3;
       color.set(L.rats.color);
       const vy = v.y;

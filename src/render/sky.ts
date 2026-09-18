@@ -8,7 +8,7 @@
 // the hour moves — which is the whole reason the day is a table of numbers
 // and not a table of scenes.
 
-import { CONFIG, type SkyDef } from '../config.ts';
+import { CONFIG, type SkyDef, type SkyVariant, type SkyVariantKind } from '../config.ts';
 import { smoothstep } from '../math.ts';
 
 const DEG = Math.PI / 180;
@@ -110,6 +110,33 @@ export function skyAt(hour: number, out: SkyState): void {
   const hh = h < h0 ? h + 24 : h;
   const t = smoothstep((hh - h0) / Math.max(1e-6, h1 - h0));
   blend(a, b, t, out);
+}
+
+/** a hex colour with each channel scaled, clamped — the variants' one verb */
+export function scaleHex(c: number, k: [number, number, number]): number {
+  const ch = (v: number, m: number): number => Math.max(0, Math.min(255, Math.round(v * m)));
+  return (ch((c >> 16) & 255, k[0]) << 16) | (ch((c >> 8) & 255, k[1]) << 8) | ch(c & 255, k[2]);
+}
+
+/**
+ * THE NIGHT'S CAST (`CONFIG.sky.variants`) over the hour's state, in place:
+ * every colour pulled toward its scaled self by `gain` × how far on the
+ * lamps are — so the cast is the dark hours' and the morning is untouched,
+ * whatever the night was. `clear` is every channel at 1 and costs the same
+ * as any other, which keeps the path one path.
+ */
+export function castSky(kind: SkyVariantKind | undefined, out: SkyState, gain = 1): void {
+  const v: SkyVariant = CONFIG.sky.variants[kind ?? 'clear'];
+  const k = gain * out.lamps;
+  if (k <= 0) return;
+  out.keyColor = mixHex(out.keyColor, scaleHex(out.keyColor, v.key), k);
+  out.keyIntensity = mix(out.keyIntensity, out.keyIntensity * v.intensity, k);
+  out.fillSky = mixHex(out.fillSky, scaleHex(out.fillSky, v.fill), k);
+  out.fog = mixHex(out.fog, scaleHex(out.fog, v.fog), k);
+  out.haze = mixHex(out.haze, scaleHex(out.haze, v.haze), k);
+  out.shadow = mixHex(out.shadow, scaleHex(out.shadow, v.shadow), k);
+  out.mist = mixHex(out.mist, scaleHex(out.mist, v.mist), k);
+  out.bodyTint = mixHex(out.bodyTint, scaleHex(out.bodyTint, v.bodies), k);
 }
 
 function blend(a: SkyDef, b: SkyDef, t: number, out: SkyState): void {

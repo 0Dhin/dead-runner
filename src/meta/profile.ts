@@ -23,7 +23,7 @@
 
 import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
-import { bandOf, pastDusk, type NightNode } from './night.ts';
+import { bandOf, bandsOf, pastDusk, type NightNode } from './night.ts';
 import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
 import { count, ids, isObj, isRow } from './salvage.ts';
 
@@ -468,6 +468,6 @@ export function spend(p: Profile, cost: number, id: string): Profile {
   return { ...p, scrap: p.scrap - cost, owned: [...p.owned, id] };
 }
 
-/** the hour bands a place can open at — all of them unless it says otherwise */
-export const bandsOf = (place: SceneKind): number[] =>
-  CONFIG.scenes[place].bands ?? CONFIG.night.bands.map((_, i) => i);
+/** the hour bands a place can open at — the night's own answer, re-said
+ *  here because the screens ask the profile (`meta/night.ts`) */
+export { bandsOf };

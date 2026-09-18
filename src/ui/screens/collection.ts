@@ -27,6 +27,7 @@ import { CONFIG, type BallKind, type PaddleKind, type SceneKind, type ZombieType
 import { hordePage } from './horde.ts';
 import { bandsOf, cardsFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el, fill } from '../el.ts';
+import { hhmm } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
@@ -159,11 +160,16 @@ function pips(c: Between, place: SceneKind | null): HTMLElement {
     ...got.map((on) => el('i', on ? 'on' : '')));
 }
 
-/** what a built place says of itself in one line. The street is the
- *  baseline, so its line is that it has no rule */
-const RULE: Record<SceneKind, string> = {
-  street: 'The baseline. Every board is tuned against it.',
-};
+/** what opens a locked place, in the player's words (`CONFIG.unlocks`) —
+ *  the same line the coming places carry, derived rather than written twice */
+function featOf(place: SceneKind): string {
+  const by = CONFIG.unlocks[place];
+  if (!by) return 'Open from the start';
+  if (by.hour !== undefined) return `Reach ${hhmm((CONFIG.night.from + by.hour) % 24)} to unlock`;
+  if (by.nests !== undefined) return by.nests === 1 ? 'Clear a Nest to unlock' : `Clear ${by.nests} Nests to unlock`;
+  if (by.dawns !== undefined) return by.dawns === 1 ? 'Survive to morning to unlock' : `Reach ${by.dawns} dawns to unlock`;
+  return 'Locked';
+}
 
 export function places(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
@@ -179,7 +185,7 @@ export function places(c: Between): Screen {
         return row({
           kind: unlocked ? 'navigation' : 'plain',
           title: CONFIG.scenes[k].name,
-          subtitle: unlocked ? RULE[k] : 'Locked',
+          subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(k),
           detail: pips(c, k),
           dim: !unlocked,
           onTap: unlocked ? () => c.shell.push(() => aPlace(c, k)) : undefined,
@@ -205,14 +211,14 @@ export function aPlace(c: Between, place: SceneKind): Screen {
   return betweenPage(c, { id: 'place', title: def.name, back: 'Places', tab: 'collection' },
     el('div', 'bt-rule',
       el('div', { class: 'bt-rule__eyebrow t-section', text: 'What changes here' }),
-      el('p', { class: 'bt-rule__line t-body', text: 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' }),
+      el('p', { class: 'bt-rule__line t-body', text: place === 'street' ? 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' : def.rule }),
     ),
     sectionHeader({ title: 'Hour cards' }),
     bandList(got, 'Earned'),
     footnote('An hour card is earned by playing a place in that band. Practice does not earn one.'),
-    sectionHeader({ title: 'The street' }),
+    sectionHeader({ title: 'The place' }),
     group(
-      row({ kind: 'plain', title: 'Halloway Street', subtitle: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your shield is what is left of it.' }),
+      row({ kind: 'plain', title: def.name, subtitle: def.story }),
     ),
     // a night under way holds the board and the run; a practice board would
     // take both. Shown and disabled, never hidden, so the player learns why

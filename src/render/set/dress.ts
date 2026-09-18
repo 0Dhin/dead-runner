@@ -172,8 +172,10 @@ function rectBlocked(x0: number, x1: number, y0: number, y1: number): boolean {
 
 let lightsUsed = 0;
 let sceneName = '';
-/** the board's gap while `dress` runs, read by `line` */
+/** the board's gap while `dress` runs, read by `line` — and its trip, the
+ *  stretch on the same side a body goes over (`EncounterDef.trip`) */
 let hazardGap: WallGapDef | null = null;
+let hazardTrip: { from: number; to: number } | null = null;
 
 /** the cordon's warning amber — the knocked-over lamps that mark a bar's
  *  open end and a gap's lips, blinking like the dead signal does */
@@ -187,6 +189,7 @@ export interface BoardHazard {
   blocks?: readonly LaneBlockDef[];
   bars?: readonly LaneBarDef[];
   gap?: WallGapDef;
+  trip?: { from: number; to: number };
 }
 
 const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
@@ -208,7 +211,17 @@ const tiltOf = (rule: Tilt, r: Prng): [number, number] => [(rule.pitch ?? 0) + (
 /** a rule's stretch of lane: what it says, or the whole set */
 const span = (rule: { from?: number; to?: number }): [number, number] => [rule.from ?? NEAR, rule.to ?? FAR];
 
-const onPavement = (scene: SceneDef, x: number): boolean => x < -scene.ground.gutter || x > W + scene.ground.gutter;
+/** HOW HIGH THE GROUND IS at an x: the road and its gutters at 0, the
+ *  flanks at the pavement's height — except a LEFT flank that DROPS
+ *  (`ground.drop`, the Park's sunken garden), which sits below the road.
+ *  The one question everything that stands, scurries or blows across the
+ *  flanks asks, so a place with a terrace is a number and not a branch. */
+export function groundHeightAt(scene: SceneDef, x: number): number {
+  const G = scene.ground;
+  if (x < -G.gutter) return G.drop ? -G.drop.depth : G.pavementHeight;
+  if (x > W + G.gutter) return G.pavementHeight;
+  return 0;
+}
 
 // ── a posed prop's bounds ────────────────────────────────────────────────
 // The corners of every box, turned by the prop's orientation, boxed. Half-
@@ -232,7 +245,7 @@ function propBounds(def: PropDef, q: Quat, ground: boolean): typeof bounds {
   let maxY = -Infinity;
   for (const b of def.boxes) {
     if (ground && b.at[1] - b.size[1] / 2 > 0.6) continue;
-    const bq = b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q;
+    const bq = boxQuat(q, b);
     qRotate(q, b.at[0], b.at[1], b.at[2], v3);
     const cx = v3[0];
     const cy = v3[1];
@@ -250,6 +263,15 @@ function propBounds(def: PropDef, q: Quat, ground: boolean): typeof bounds {
   bounds.minY = minY;
   bounds.maxY = maxY;
   return bounds;
+}
+
+/** a box's own orientation inside its prop: the prop's, then the box's yaw
+ *  about up, then its roll about z (`PropBox.roll`, a sloped panel) */
+function boxQuat(q: Quat, b: { yaw?: number; roll?: number }): Quat {
+  let out = q;
+  if (b.yaw) out = qMul(out, qAxisAngle(Y_AXIS, b.yaw));
+  if (b.roll) out = qMul(out, qAxisAngle(Z_AXIS, b.roll));
+  return out;
 }
 
 /** a prop's orientation from its yaw and tilt */
@@ -413,7 +435,7 @@ function put(
   const all = propBounds(def, q, false);
   const lift = pitch || roll ? -Math.min(0, all.minY) : 0;
   const top = all.maxY + lift;
-  const h = (hOverride >= 0 ? hOverride : onPavement(scene, x) ? scene.ground.pavementHeight : 0) + lift;
+  const h = (hOverride >= 0 ? hOverride : groundHeightAt(scene, x)) + lift;
   const litBefore = out.nLit;
   let lensColor = 0;
   for (const b of def.boxes) {
@@ -422,7 +444,7 @@ function put(
     if (lit && out.nLit === litBefore) lensColor = color;
     qRotate(q, b.at[0], b.at[1], b.at[2], v3);
     const size = wearLen !== 1 ? [b.size[0], b.size[1], b.size[2] * wearLen] as V3 : b.size;
-    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, b.yaw ? qMul(q, qAxisAngle(Y_AXIS, b.yaw)) : q, wearDim !== 1 ? dimColor(color, wearDim) : color, lit);
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? dimColor(color, wearDim) : color, lit);
     if (b.flap) {
       out.flap[out.n - 1] = b.flap;
       out.phase[out.n - 1] = r.next() * TAU;
@@ -480,10 +502,12 @@ function put(
 function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'line' }>, r: Prng): void {
   const [from, to] = span(rule);
   for (const right of [false, true]) {
+    const kinds = (right ? rule.right : rule.left) ?? rule.kinds;
     // THE BROKEN CORDON: across the board's gap this side lays nothing but
-    // one toppled piece in the gutter — the barricade visibly DOWN where
-    // the sim's wall is open, because a hole the ball dies through has to
-    // be seen before it is learned
+    // what the rule says has FALLEN there — the street's one toppled jersey
+    // in the gutter, the park's flight of steps over the edge — so the
+    // wall is visibly down where the sim's is open, because a hole the ball
+    // dies through has to be seen before it is learned
     const g = hazardGap && (hazardGap.wall === 'right') === right ? hazardGap : null;
     let toppled = false;
     let y = from;
@@ -491,13 +515,18 @@ function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: '
       if (g && y + 3.2 > g.from && y < g.to) {
         if (!toppled) {
           toppled = true;
-          put(scene, out, r, 'jersey', right ? W + 1.05 : -1.05, (g.from + g.to) / 2, (r.next() - 0.5) * 0.5,
-            -1, false, false, -1, false, 0, (right ? -1 : 1) * Math.PI / 2);
+          const f = rule.fallen ?? { kind: 'jersey', roll: Math.PI / 2, x: -1.05 };
+          const fx = f.x ?? -1.05;
+          put(scene, out, r, f.kind, right ? W - fx : fx, (g.from + g.to) / 2, f.roll ? (r.next() - 0.5) * 0.5 : (right ? Math.PI : 0),
+            -1, false, false, -1, false, 0, (right ? -1 : 1) * (f.roll ?? 0));
         }
         y = g.to + 0.2;
         continue;
       }
-      let kind = pick(rule.kinds, r);
+      // across the trip, the rule's own low pieces — the edging a body
+      // goes over — instead of the wall
+      const trip = g && hazardTrip && rule.trip && y + 0.5 > hazardTrip.from && y < hazardTrip.to - 0.5 ? rule.trip : kinds;
+      let kind = pick(trip, r);
       let e = extent(kind);
       const blocked = (): boolean => {
         const len = PROPS[kind].span;
@@ -505,7 +534,7 @@ function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: '
         return right ? rectBlocked(W, W + 2 * e.hx, y, y + len) : rectBlocked(-2 * e.hx, 0, y, y + len);
       };
       if (blocked()) {
-        kind = rule.kinds[0];
+        kind = trip[0];
         e = extent(kind);
         if (blocked()) { y += 0.5; continue; }
       }
@@ -530,7 +559,7 @@ function loosePose(def: PropDef, r: Prng): { yaw: number; roll: number } {
 }
 
 /** try to stand `kind` on a pavement band, `attempts` times; true if it stood */
-function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band: [number, number], from: number, to: number, paint: number, attempts: number): { x: number; y: number; yaw: number } | null {
+function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band: [number, number], from: number, to: number, paint: number, attempts: number, side?: 'left' | 'right'): { x: number; y: number; yaw: number } | null {
   const G = scene.ground;
   const def = PROPS[kind];
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -542,7 +571,8 @@ function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band:
     const hi = Math.min(band[1], G.pavementWidth - ex);
     if (hi <= lo) return null;
     const d = G.gutter + r.range(lo, hi);
-    const x = r.next() < 0.5 ? -d : W + d;
+    const left = side ? side === 'left' : r.next() < 0.5;
+    const x = left ? -d : W + d;
     const y = r.range(from + ey, to - ey);
     if (rectBlocked(x - ex, x + ex, y - ey, y + ey)) continue;
     put(scene, out, r, kind, x, y, yaw, paint, false, false, -1, true, 0, roll);
@@ -559,7 +589,7 @@ function scatter(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule
   for (let k = 0; k < rule.count; k++) {
     const kind = pick(rule.kinds, r);
     const paint = rule.paints ? pick(rule.paints, r) : -1;
-    tryStand(scene, out, r, kind, rule.band, from, to, paint, 20);
+    tryStand(scene, out, r, kind, rule.band, from, to, paint, 20, rule.side);
   }
 }
 
@@ -570,7 +600,7 @@ function cluster(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule
   const G = scene.ground;
   const [from, to] = span(rule);
   for (let k = 0; k < rule.count; k++) {
-    const at = tryStand(scene, out, r, rule.anchor, rule.band, from, to, -1, 20);
+    const at = tryStand(scene, out, r, rule.anchor, rule.band, from, to, -1, 20, rule.side);
     if (!at) continue;
     const c = Math.cos(at.yaw);
     const sn = Math.sin(at.yaw);
@@ -680,6 +710,22 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
   }
 }
 
+/**
+ * THE TREELINE: the Park's junction. Trees across the lane's end from
+ * `reach` beyond either kerb, one every `every` units, wandering `depth`
+ * either way so the row has a depth to it, at whatever height the ground
+ * is there (the garden is lower). They stand in the deep haze and are seen
+ * as canopies against the fire, which is what the street's roofline is.
+ */
+function treeline(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'treeline' }>, r: Prng): void {
+  let x = -rule.reach;
+  while (x < W + rule.reach) {
+    const y = rule.at + r.range(-rule.depth, rule.depth);
+    put(scene, out, r, pick(rule.kinds, r), x, y, r.next() * TAU, -1, false, false, -1, false);
+    x += r.range(rule.every[0], rule.every[1]);
+  }
+}
+
 /** dark blotches, most of them in the lane where the traffic was — and the
  *  traffic's own tracks: four faint worn lines down the lane, a wheel's
  *  width either side of each half's centre, the way a road actually wears */
@@ -697,7 +743,7 @@ function stains(scene: SceneDef, out: Dressing, r: Prng): void {
     const out1 = G.gutter + G.pavementWidth - 0.6;
     const x = inLane ? r.range(0.4, W - 0.4) : r.next() < 0.5 ? -r.range(out0, out1) : W + r.range(out0, out1);
     const s = r.range(size[0], size[1]);
-    pushDecal(out, x, r.range(NEAR + 1, FAR - 1), (inLane ? 0 : G.pavementHeight) + 0.003, s * r.range(1, 1.9), s, r.next() * Math.PI, opacity * r.range(0.6, 1));
+    pushDecal(out, x, r.range(NEAR + 1, FAR - 1), groundHeightAt(scene, x) + 0.003, s * r.range(1, 1.9), s, r.next() * Math.PI, opacity * r.range(0.6, 1));
   }
 }
 
@@ -713,6 +759,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   // the board's broken cordon, if it has one: `line` reads this and leaves
   // the barricade visibly down across the span the sim's wall is open
   hazardGap = hazard?.gap ?? null;
+  hazardTrip = hazard?.trip ?? null;
   for (const rule of scene.dress) {
     switch (rule.rule) {
       case 'place':
@@ -733,6 +780,9 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
         break;
       case 'crossing':
         crossing(out, rule, r);
+        break;
+      case 'treeline':
+        treeline(scene, out, rule, r);
         break;
       case 'line':
         line(scene, out, rule, r);

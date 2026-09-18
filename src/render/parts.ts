@@ -35,7 +35,10 @@ const Z_MAX = H / 2 - 0.25;
 const FADE_DELAY = 1.7;
 const DOWN = new Vector3(0, -1, 0);
 
-const enum Phase { Fly, Settle, Rest }
+const enum Phase { Fly, Settle, Rest, Sink }
+/** how far a resting part goes under the road as it sinks — a limb lies
+ *  thinner than a body, so less than the corpses' */
+const SINK_DEPTH = 0.3;
 
 interface Slot {
   active: boolean;
@@ -235,14 +238,22 @@ export class Parts {
           s.phase = Phase.Rest;
           this.lampOn(i, s, light); // the light it lies in, like a corpse
         }
-      } else {
+      } else if (s.phase === Phase.Rest) {
         // rest: the litter stays but stops shouting — the corpse's own fade
         s.restT += dt;
         const k = Math.min(1, (s.restT - FADE_DELAY) / CONFIG.render.corpseFade);
         if (k > 0) {
           this.paint(i, s, k);
-          if (k >= 1) s.faded = true;
+          // …and then INTO THE GROUND, like the corpse it came off
+          // (`render.corpseSink`): faded litter is a cost for nothing
+          if (k >= 1) { s.phase = Phase.Sink; s.settleT = 0; }
         }
+      } else {
+        s.settleT += dt / CONFIG.render.corpseSink;
+        const u = Math.min(1, s.settleT);
+        s.pos.y -= (SINK_DEPTH * 2 * u * dt) / CONFIG.render.corpseSink;
+        this.write(i);
+        if (u >= 1) { s.faded = true; s.active = false; this.dark(i); }
       }
 
       // a thrown head's eyes go out on their own clock, whatever the flight

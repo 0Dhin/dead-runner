@@ -73,6 +73,15 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
       if (fleck < o.specks) m *= 1.35;
       else if (fleck < o.specks * 2) m *= 0.7;
       if (pitch && ((px % pitch) < 2 || (py % pitch) < 2)) m *= 1 - (o.lineDepth ?? 0.35);
+      // MOWN STRIPES (2026-09-18): bands along the lane a step lighter and
+      // darker by turns, soft-edged — a lawn that was cut is a park's
+      // surest cue, and the tile carries it for free
+      if (o.stripes) {
+        const t = u * o.stripes;
+        const f = t - Math.floor(t);
+        const soft = smoothstep(Math.min(1, Math.min(f, 1 - f) * 10));
+        m *= 1 + (o.stripeDepth ?? 0.08) * 0.5 * (Math.floor(t) % 2 === 0 ? 1 : -1) * soft;
+      }
       const hue = (o.tint ?? 0) * value(u, v, 4, seed + 31);
       const to255 = (k: number): number => Math.max(0, Math.min(255, Math.round(GRAIN_MEAN * m * k * 255)));
       const i = (py * size + px) * 4;

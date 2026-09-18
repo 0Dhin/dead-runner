@@ -31,8 +31,12 @@ camera (degrees from vertical; the far end's scale against the paddle row's);
 what the shots harness photographs; `?paddle=blade` opens on a paddle row
 whether or not it is earned, and `?ball=frost` on a ball row;
 `?layout=wreck` lays a named hazard layout onto the pinned board,
-unjittered. `?hour=`, `?seed=`, `?auto`, `?play` as before. Any of `seed`,
-`cal`, `node`, `paddle`, `ball`, `play`, `auto`, `hold`, `unlock` makes the
+unjittered; `?place=park` plays the whole night in a place whether or not
+it is earned and sets a pinned board there WITH the place's own rule
+(`laneOf`); `?sky=blood|frost` casts a named sky over every board;
+`?shape=tide` pins an arrangement onto every generated board. `?hour=`,
+`?seed=`, `?auto`, `?play` as before. Any of `seed`,
+`cal`, `node`, `paddle`, `ball`, `place`, `sky`, `shape`, `play`, `auto`, `hold`, `unlock` makes the
 run nobody's daily — unscored, never written to `zb.run`, and the disk's
 waiting night is never read back under it — so a dev URL cannot touch or
 play the player's own night; `?keep` writes such a run down anyway, which
@@ -201,6 +205,104 @@ but present). What stays in a deploy build is the SINK's four null checks in
   decal pushed during dressing is silently clobbered by the shadow pass's
   slot reservation; hazard skids and stains are collected and pushed beside
   `stains()`, after it.
+- **A PLACE'S ONE RULE IS A HAZARD ROW, AND THE PARK IS THE FIRST**
+  (`SceneDef.lane`, `laneOf` in `meta/board.ts`, 2026-09-18). A scene
+  changes the set, never the game — so the one thing a place may change
+  about play is a row of the board's own hazard vocabulary, merged onto
+  every board played there by the generator, and the sim never learns the
+  place's name. THE PARK'S is the terrace: a gap that is OPEN from the
+  first tick (`WallGapDef.open`, no planks, `Sim.gapFree`) at the STEPS by
+  the shield, and a TRIP (`EncounterDef.trip`) up the same side — the
+  knee-high edging where the ball rebounds and a body goes over. Two prices
+  and both MEASURED: a ball down the steps costs THE RALLY, NOT A LIFE
+  (`Sim.loseBall`, `stats.overEdge`; the ring at the hole is amber, red is
+  a life's language) — the three-unit hole mid-lane it started as cost the
+  reference 1.4 to 2 balls a board against none on the street, the short
+  stair by the shield still one, every one a ricochet coming down and not
+  one a serve, over thirty boards; a body whose centre crosses the edge, or
+  one within `hazard.tripReach` shoved toward it by a hit, FALLS
+  (`Sim.fall`, `stats.falls`): out of the fight for `fallScore` of its
+  row, no drop rolled, a corpse marked `fell` that the puppets drop the
+  terrace's depth (`Puppets.dropDepth`) — the shove alone moved a walker
+  half a unit and took a body every ten boards. A place with a gap never
+  draws a gap layout (one open wall is a rule, two is a sieve). The
+  reference player knows an open wall (`overTheEdge` in `autopilot.ts`):
+  a catch aimed through it is a ball thrown away. Water was designed for
+  the open side and declined. `test/park.test.ts` holds all of it.
+- **THE GROUND HAS A HEIGHT PER SIDE** (`groundHeightAt` in `dress.ts`,
+  `ground.drop`, 2026-09-18). The park's left flank is a sunken garden
+  nine tenths of a unit BELOW the road; the right is a lawn above it.
+  Everything that stands, scurries, blows or lands on a flank asks that one
+  function — the dresser, the litter, the painted pools, the rats, the far
+  crowd, the fallen — never `pavementHeight` alone. The retaining wall is
+  a `repeat` on the lower lawn whose cap stands a hand above the path.
+  A `line` rule names its sides (`left`, `right`), what lies in the gap
+  (`fallen`: the street's toppled jersey, the park's steps) and what runs
+  along the trip (`trip`: the edging); a `scatter` or `cluster` names a
+  `side`; `treeline` is the park's `crossing`; a `PropBox` may `roll` (a
+  tent's roof, a leaning limb, a slide's chute); a lawn's grain carries
+  MOWN STRIPES (`GrainDef.stripes`). Twenty-three props, all boxes, every
+  one built for THIS camera: an oak is a flared trunk, limbs leaning out of
+  it and a crown in three layers (deep shade below, the leaf colour, a lit
+  top) so the moon grades across it and its shadow lies over the path; a
+  lamp is its lantern; a bench is its slats; a bandstand is a sixteen-sided
+  floor, eight posts, three roof tiers and a festoon; the gate's piers and
+  arch stand over the lane past where any body can appear.
+- **A CROWD IS BODIES ON THE BOARD, NEVER A PICTURE OF THEM BESIDE IT**
+  (`SceneDef.horde`, `pools.zombies` 64, 2026-09-18). A far crowd of
+  silhouettes — a mass in the murk beyond the ceiling, then bands pressing
+  at the railing and climbing out of the garden — was built and CUT the
+  same day: two draws and a per-frame walk for something that read as
+  clutter at the top of the frame and as competition at the fences, with
+  nothing to hit. What the Park has instead is MORE HORDE: the live pool
+  went 32 → 96 and the corpse pool with it (the puppet mesh is sized from
+  them — 192 bodies of 29 boxes in the same two draw calls; posing them is
+  CPU and the dev readout's render time on a phone is the test), and a
+  place may say how much horde its boards bring (`horde.budget` × the
+  threat's budget, `horde.cap` on the board at once, under the pool, and
+  `horde.pace` stretching every wave's arrival) — the park's three times
+  the street's, ninety at once, arriving at 1.4× the time. THE PACE IS WHY
+  THE ROUNDS ARE LONG: a crowd fed as fast as it is put down is a short
+  round however big it is — a ball puts down one a contact and in a dense
+  crowd every flight is a contact (measured: three times the bodies at the
+  street's pace added nothing to the round). The street keeps
+  `board.maxBodies` at 28 and pace 1, so its nights are the nights they
+  were. Measured against the reference over forty boards: 58–134 bodies a
+  board, 46–68 alive at the peak, rounds of 70–130 s and up to 174, 39
+  cleared, never more than half a life a board.
+- **A SHAPE MAY STREAM** (`BoardShape.stream`, `board.maxTotal`,
+  `Sim.total`, `Sim.queued()`, 2026-09-18). The live pool is a cap on the
+  CROWD, never on the board: `scheduleHorde` writes every body as an entry,
+  sorts them by the tick they walk on, arms the first pool's worth into
+  slots and QUEUES the rest; a slot whose body has died, breached or fallen
+  is re-armed with the next in line (`spawnDue`), no sooner than
+  `rearmTicks` after it freed, so the corpse it left is drawn once before
+  the block is a new body. A body's own stream is seeded by its index in
+  WAVE order (`arm`), so a board that fits the pool is the board it always
+  was, byte for byte; `hashSim` folds the queue; `remaining()` counts it;
+  the HUD's hairline is over `total`. THE TIDE is the first streaming row:
+  park only, threat 4.5 up, one and a half times the budget on top of the
+  park's own, weighted 2 — a hundred and more, the brutes last, up to
+  `board.maxTotal` (200). A hundred bodies is minutes, not seconds: a ball
+  puts down about one a contact, and nothing changes that.
+- **THE NIGHT HAS A SKY** (`CONFIG.sky.variants`, `Night.sky`,
+  `EncounterDef.sky`, `castSky` in `render/sky.ts`, 2026-09-18). A CAST
+  over the hour's light — per-channel multipliers on the key, fill, murk,
+  haze, shadow, mist and body tint, applied by how far on the LAMPS are, so
+  it belongs to the dark hours and the morning is untouched — drawn per
+  date from its own stream, the whole night's, so everyone on the same
+  date sees the same moon. `clear` carries the weight; `frost` is a hard
+  cold moon; `blood` is WINE, never red, because red is the breach line's
+  and the walkers' eyes' (the first cut went red and the road went with
+  it). The ball test measures every cast like any hour. `Scenery.cast`
+  pins one for `?sky=`.
+- **A PLACE KEEPS ITS HOURS** (`SceneDef.bands`, `placeBand` in
+  `meta/night.ts`, 2026-09-18). The park opens at Night and The small hours
+  and never at Morning: the route's draw is fixed up after the fact — a
+  depth the place cannot open at goes to what was walked before it, and a
+  stretch that shrank to one board is grown back one — so the draw itself
+  is the same for every seed it already had, and a stretch is still a
+  stretch. `bandsOf` lives with the night; the profile re-says it.
 - **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
   is: one module draws the sphere, its halo and trail, its two shadows, the
   pool it lights on the road and the light it lands on bodies, and reads the
@@ -280,8 +382,20 @@ but present). What stays in a deploy build is the SINK's four null checks in
   THE DEATH ITSELF POPS: the fresh corpse burns white (`KILL_FLASH`), its
   slide rides the row's knock, a blast takes EVERYTHING the body still has,
   fx answers with the type's spray plus a `colors.gore` fan (gore is
-  decoration, never information — dark crimson, never `breach`'s red), and
-  a brute going down shakes the frame. A LONG part lies with its length
+  decoration, never information — ICHOR, a cold blue-violet since
+  2026-09-18, never `breach`'s red: red read as gore and the game is for
+  anyone; the stain on the road is the same ichor as a dark navy multiply),
+  and a brute going down shakes the frame.
+- **THE FLOOR HAS A BUDGET** (`render.corpseSink`, `render.corpseKeep`,
+  `Puppets.presence`, 2026-09-18). A corpse that has faded SINKS into the
+  road over `corpseSink` seconds — straight down, eased, the road covering
+  it, no shrink — and is drawn no more: its boxes zeroed, its stain gone
+  with it (the view's blood decal follows `presence`), a thrown limb the
+  same. Never more than `corpseKeep` are drawn at once: past that the
+  OLDEST sink early, so a tide's floor is the last two dozen kills and not
+  ninety-six bodies in the depth pass. The sim's corpse ring is untouched —
+  it is replay state and the hash's — this is the picture's budget alone,
+  and `npm run shots`' grounded check skips a body that is sinking. A LONG part lies with its length
   horizontal — the face-down rule alone stood forearms on end.
 - **The murk is stated UP THE LANE, not in view depth** (`render/fog.ts`,
   a ShaderChunk patch so it reaches every material, reinterpreting three's

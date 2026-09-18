@@ -347,8 +347,9 @@ function hazardRow(node: NightNode, seed: number): HTMLElement | null {
     title: 'The street',
     subtitle: enc.hazardLine,
     // the cordon starts BOARDED and fails under hits, so the warning is
-    // about weakness, not a hole that is already there
-    chip: enc.gap ? chip('Weak', 'danger') : undefined,
+    // about weakness, not a hole that is already there — unless the gap is
+    // OPEN from the first tick, which is a place's drop and says so
+    chip: enc.gap ? chip(enc.gap.open ? 'Drop' : 'Weak', 'danger') : undefined,
   });
 }
 

@@ -39,6 +39,11 @@ const NUDGE = 1e-4;
 /** Irrational stride for spreading a group across its entry band: consecutive
  *  bodies of one wave never walk in next to each other. */
 const GOLDEN = 0.618033988749895;
+/** the body types by index, for the queue's byte per entry */
+const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
+const TYPE_INDEX: Record<ZombieType, number> = { walker: 0, runner: 1, brute: 2 };
+/** how far past the wall a fallen body lies — beyond the lip, on what is below */
+const FALL_OUT = 1.8;
 
 export interface Modifiers {
   /** ticks of pierce still WAITING for something to spend themselves on. A
@@ -67,6 +72,12 @@ export interface Stats {
   startedAt: number;
   /** saves off the shield's edge (`SurvivorDef.dive`) — the Keeper's tally */
   dives: number;
+  /** bodies that went OVER THE EDGE (an open gap, the Park's drop): counted
+   *  in `kills` too, since they are put down, and here on their own */
+  falls: number;
+  /** balls lost DOWN THE STEPS — through a gap that was open from the
+   *  first tick — which cost the rally and not a life, so not `ballsLost` */
+  overEdge: number;
 }
 
 export class Sim {
@@ -144,13 +155,30 @@ export class Sim {
   readonly zombies: Zombie[] = [];
   /** slots 0..zombieCount−1 belong to this encounter (pending or alive) */
   zombieCount = 0;
+  /** THE WHOLE BOARD: how many bodies it schedules in all. Up to the pool
+   *  they are slots; past it they are THE QUEUE (2026-09-18, the tide): a
+   *  streaming shape may schedule up to `board.maxTotal`, and a slot whose
+   *  body has died or breached is re-armed with the next in line — so the
+   *  live pool is a cap on how many are on the board at once, never on how
+   *  many a board can bring. `order` is every scheduled body by the tick it
+   *  walks on; `qHead` is the next one waiting. */
+  total = 0;
+  private readonly qType = new Uint8Array(CONFIG.board.maxTotal);
+  private readonly qN = new Int32Array(CONFIG.board.maxTotal);
+  private readonly qEnter = new Int32Array(CONFIG.board.maxTotal);
+  private readonly qLo = new Float32Array(CONFIG.board.maxTotal);
+  private readonly qHi = new Float32Array(CONFIG.board.maxTotal);
+  private readonly qU = new Float32Array(CONFIG.board.maxTotal);
+  private readonly order = new Int32Array(CONFIG.board.maxTotal);
+  private qHead = 0;
+  private qSeed = 0;
   readonly drops: Drop[] = [];
   readonly corpses: Corpse[] = [];
   private corpseHead = 0;
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = {
     kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
-    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, falls: 0, overEdge: 0,
   };
 
   /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
@@ -173,6 +201,13 @@ export class Sim {
    *  any hp stands the wall is solid; at 0 the stretch is open and the
    *  ball leaves through it. The renderer draws the planks off this. */
   gapHp = 0;
+  /** the gap was OPEN from the first tick — a place's drop, not a cordon
+   *  that failed: a ball through it costs the rally, not a life */
+  gapFree = false;
+  /** THE TRIP (`EncounterDef.trip`): on the gap's side, the stretch a body
+   *  goes over while the ball rebounds. 0..0 is none. */
+  tripFrom = 0;
+  tripTo = 0;
 
   readonly events: SimEvent[] = [];
   eventCount = 0;
@@ -196,6 +231,11 @@ export class Sim {
   private readonly pierceGuardTicks = Math.round(0.15 * CONFIG.sim.hz);
   private readonly commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
   private readonly graceTicks = Math.round(CONFIG.spawn.grace * CONFIG.sim.hz);
+  /** a freed slot waits this long before its next body may walk on — so the
+   *  corpse the slot just left has been drawn once before the block is a
+   *  new body (`render/puppet.ts` carries the live pose across on the
+   *  corpse's first frame) */
+  private readonly rearmTicks = Math.round(0.1 * CONFIG.sim.hz);
   private readonly nearCooldownTicks = Math.round(CONFIG.horde.nearCooldown * CONFIG.sim.hz);
 
   constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
@@ -216,7 +256,7 @@ export class Sim {
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
-    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0 });
+    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false });
     for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
@@ -310,7 +350,11 @@ export class Sim {
     this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
     this.gapFrom = enc.gap?.from ?? 0;
     this.gapTo = enc.gap?.to ?? 0;
-    this.gapHp = enc.gap ? CONFIG.board.hazard.gapHits : 0;
+    // a gap that is OPEN (a place's drop) starts with no planks at all
+    this.gapHp = enc.gap && !enc.gap.open ? CONFIG.board.hazard.gapHits : 0;
+    this.gapFree = !!enc.gap?.open;
+    this.tripFrom = enc.gap && enc.trip ? enc.trip.from : 0;
+    this.tripTo = enc.gap && enc.trip ? enc.trip.to : 0;
 
     for (const b of this.balls) b.alive = b.attached = false;
     for (const d of this.drops) d.alive = false;
@@ -323,6 +367,8 @@ export class Sim {
     this.stats.killsBy.walker = this.stats.killsBy.runner = this.stats.killsBy.brute = 0;
     this.stats.drops.multi = this.stats.drops.pierce = this.stats.drops.blast = 0;
     this.stats.dives = 0;
+    this.stats.falls = 0;
+    this.stats.overEdge = 0;
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
@@ -348,61 +394,90 @@ export class Sim {
    * here: every body starts `pending`, above the ceiling, off screen.
    */
   private scheduleHorde(enc: EncounterDef): void {
-    const S = CONFIG.spawn;
+    // every body the board brings, as an entry: what it is, when it walks
+    // on, and where across its wave's band. `n` is its index in wave order,
+    // which is what its own stream is seeded by — so a board that fits the
+    // pool is exactly the board it was before the queue existed
     let n = 0;
     for (const w of enc.waves) {
-      const def = CONFIG.zombies[w.type];
       const lo = w.from * this.W;
       const hi = w.to * this.W;
       for (let i = 0; i < w.count; i++) {
-        const z = this.zombies[n];
-        if (!z) throw new Error(`encounter ${enc.name} exceeds the zombie pool`);
-        // stable per-body stream: the same body of the same wave of the same
-        // encounter of the same run always makes the same decisions
-        z.rng.reseed((this.seed ^ Math.imul(enc.seed, 0x85ebca6b) ^ Math.imul(n + 1, 0xc2b2ae35)) >>> 0);
-        const r = z.rng;
-        z.pending = true;
-        z.alive = false;
-        z.breached = false;
-        z.type = w.type;
-        z.def = def;
-        z.r = def.r;
-        z.hp = def.hp;
+        if (n >= this.qN.length) throw new Error(`encounter ${enc.name} exceeds board.maxTotal`);
+        this.qType[n] = TYPE_INDEX[w.type];
+        this.qN[n] = n;
+        this.qEnter[n] = this.tick + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
+        this.qLo[n] = lo;
+        this.qHi[n] = hi;
         // spread the group across its band in golden-ratio order, so bodies
         // that walk in one after another are never neighbours
-        const u = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
-        const lane = lo + (hi - lo) * u + r.range(-S.laneJitter, S.laneJitter);
-        z.lane = clamp(lane, def.r, this.W - def.r);
-        z.x = z.px = z.lane;
-        z.y = z.py = this.H + S.at + r.range(-S.jitter, S.jitter);
-        z.tx = z.lane;
-        z.pace = 1 + r.range(-def.paceVary, def.paceVary);
-        z.vy = def.speed * z.pace;
-        z.vx = 0;
-        z.paused = false;
-        // its own place in the crowd, drawn now so the mass has depth to it
-        z.holdY = r.range(def.holdNear, def.holdFar);
-        z.holdUntil = -1;
-        z.pressing = false;
-        z.orbitSign = r.next() < 0.5 ? -1 : 1;
-        z.nearUntil = 0;
-        z.commitAt = -1;
-        z.kx = z.ky = 0;
-        z.staggerUntil = 0;
-        z.chillUntil = 0;
-        z.lastHitBy = -1;
-        z.lastHitTick = -1;
-        z.contact = 0;
-        z.enterTick = this.tick + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
-        z.nextDecide = z.enterTick + this.graceTicks;
+        this.qU[n] = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
         n++;
       }
     }
-    this.zombieCount = n;
-    for (let i = n; i < CONFIG.pools.zombies; i++) {
+    this.total = n;
+    this.qSeed = (this.seed ^ Math.imul(enc.seed, 0x85ebca6b)) >>> 0;
+    // by the tick they walk on, stably — two waves of one push interleave,
+    // and the slots go to whoever is due first
+    for (let i = 0; i < n; i++) this.order[i] = i;
+    const sub = this.order.subarray(0, n);
+    sub.sort((a, b) => this.qEnter[a] - this.qEnter[b] || a - b);
+    // the first pool's worth take slots now; the rest wait their turn
+    this.zombieCount = Math.min(n, CONFIG.pools.zombies);
+    for (let i = 0; i < this.zombieCount; i++) this.arm(this.zombies[i], this.order[i], this.qEnter[this.order[i]]);
+    this.qHead = this.zombieCount;
+    for (let i = this.zombieCount; i < CONFIG.pools.zombies; i++) {
       this.zombies[i].alive = false;
       this.zombies[i].pending = false;
     }
+  }
+
+  /** Put entry `e` into slot `z`, pending, to walk on at `enterTick`. Its
+   *  stream is seeded by its wave index, so the same body of the same wave
+   *  of the same board always makes the same decisions — whichever slot it
+   *  ends up in. */
+  private arm(z: Zombie, e: number, enterTick: number): void {
+    const S = CONFIG.spawn;
+    const type = TYPES[this.qType[e]];
+    const def = CONFIG.zombies[type];
+    z.rng.reseed((this.qSeed ^ Math.imul(this.qN[e] + 1, 0xc2b2ae35)) >>> 0);
+    const r = z.rng;
+    z.pending = true;
+    z.alive = false;
+    z.breached = false;
+    z.type = type;
+    z.def = def;
+    z.r = def.r;
+    z.hp = def.hp;
+    const lane = this.qLo[e] + (this.qHi[e] - this.qLo[e]) * this.qU[e] + r.range(-S.laneJitter, S.laneJitter);
+    z.lane = clamp(lane, def.r, this.W - def.r);
+    z.x = z.px = z.lane;
+    z.y = z.py = this.H + S.at + r.range(-S.jitter, S.jitter);
+    z.tx = z.lane;
+    z.pace = 1 + r.range(-def.paceVary, def.paceVary);
+    z.vy = def.speed * z.pace;
+    z.vx = 0;
+    z.paused = false;
+    // its own place in the crowd, drawn now so the mass has depth to it
+    z.holdY = r.range(def.holdNear, def.holdFar);
+    z.holdUntil = -1;
+    z.pressing = false;
+    z.orbitSign = r.next() < 0.5 ? -1 : 1;
+    z.nearUntil = 0;
+    z.commitAt = -1;
+    z.kx = z.ky = 0;
+    z.staggerUntil = 0;
+    z.chillUntil = 0;
+    z.lastHitBy = -1;
+    z.lastHitTick = -1;
+    z.contact = 0;
+    z.enterTick = enterTick;
+    z.nextDecide = z.enterTick + this.graceTicks;
+  }
+
+  /** how many are still waiting in the queue behind the slots */
+  queued(): number {
+    return this.total - this.qHead;
   }
 
   /**
@@ -457,9 +532,10 @@ export class Sim {
     return n;
   }
 
-  /** …plus the ones still walking in. This is what "N left" means. */
+  /** …plus the ones still walking in, and the ones queued behind them.
+   *  This is what "N left" means. */
   remaining(): number {
-    let n = 0;
+    let n = this.queued();
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (z.alive || z.pending) n++;
@@ -673,6 +749,13 @@ export class Sim {
   private spawnDue(): void {
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
+      // a slot whose body is gone takes the next in the queue: due at its
+      // own scheduled tick, or a breath from now if that has passed — the
+      // pool is a cap on the crowd, never on the board
+      if (!z.alive && !z.pending && this.qHead < this.total) {
+        const e = this.order[this.qHead++];
+        this.arm(z, e, Math.max(this.qEnter[e], this.tick + this.rearmTicks));
+      }
       if (!z.pending || this.tick < z.enterTick) continue;
       z.pending = false;
       z.alive = true;
@@ -1007,9 +1090,54 @@ export class Sim {
     }
   }
 
+  /** is the wall OPEN at this y — a gap with no planks left, or a drop */
+  private wallOpen(y: number): boolean {
+    return this.gapWall >= 0 && this.gapHp === 0 && y > this.gapFrom && y < this.gapTo;
+  }
+
+  /** …and is it open to a BODY — the gap, or the trip beside it */
+  private bodyOpen(y: number): boolean {
+    return this.wallOpen(y) || (this.gapWall >= 0 && y > this.tripFrom && y < this.tripTo);
+  }
+
   private clampX(z: Zombie): void {
-    if (z.x < z.r) { z.x = z.r; if (z.vx < 0) z.vx = 0; }
-    else if (z.x > this.W - z.r) { z.x = this.W - z.r; if (z.vx > 0) z.vx = 0; }
+    if (z.x < z.r) {
+      // THE DROP (2026-09-18): where the edge is open to it a body is not
+      // held at the wall — it can hang over the lip, and its CENTRE
+      // crossing the edge is a fall. Its own walk never takes it there
+      // (`decide` targets stay inside the lane); a shove or the crowd
+      // behind it does.
+      if (this.gapWall === 0 && this.bodyOpen(z.y)) { if (z.x < 0) this.fall(z, -1); return; }
+      z.x = z.r; if (z.vx < 0) z.vx = 0;
+    } else if (z.x > this.W - z.r) {
+      if (this.gapWall === 1 && this.bodyOpen(z.y)) { if (z.x > this.W) this.fall(z, 1); return; }
+      z.x = this.W - z.r; if (z.vx > 0) z.vx = 0;
+    }
+  }
+
+  /** Over the edge: out of the fight, no corpse on the road — it lies past
+   *  the wall on whatever is below (`Corpse.fell`), and pays half its score
+   *  (`hazard.fallScore`), because a shove is a skill and the crowd pushing
+   *  its own over is not. Counted with the kills: it was put down. */
+  private fall(z: Zombie, side: number): void {
+    z.alive = false;
+    this.stats.kills++;
+    this.stats.killsBy[z.type]++;
+    this.stats.falls++;
+    this.score += Math.round(z.def.score * CONFIG.board.hazard.fallScore);
+    const c = this.corpses[this.corpseHead];
+    this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
+    c.used = true;
+    c.fell = true;
+    c.type = z.type;
+    c.id = z.id;
+    c.x = side < 0 ? -FALL_OUT : this.W + FALL_OUT;
+    c.y = z.y;
+    c.dx = side;
+    c.dy = 0;
+    c.tick = this.tick;
+    c.gen++;
+    this.emit('fall', side < 0 ? 0 : this.W, z.y, side, 0, z.id);
   }
 
   private breachCheck(): void {
@@ -1268,7 +1396,7 @@ export class Sim {
     // belt and braces against drift: the ball never leaves the walls —
     // except through the one stretch the board says is open, where leaving
     // is the point
-    const inGap = this.gapWall >= 0 && this.gapHp === 0 && b.y > this.gapFrom && b.y < this.gapTo;
+    const inGap = this.wallOpen(b.y);
     if (b.x < b.r) { if (!(inGap && this.gapWall === 0)) b.x = b.r; }
     else if (b.x > this.W - b.r) { if (!(inGap && this.gapWall === 1)) b.x = this.W - b.r; }
     if (b.y > this.H - b.r) b.y = this.H - b.r;
@@ -1383,10 +1511,21 @@ export class Sim {
 
   private loseBall(b: Ball): void {
     b.alive = false;
-    this.emit('ballLost', b.x, b.y, 0, 0, b.id);
+    // DOWN THE STEPS (2026-09-18): out through a gap that was open from the
+    // first tick — a place's drop — the ball is gone and the rally with it,
+    // and a fresh one is served after the respawn as ever, but NO LIFE is
+    // spent. Measured: every ball the reference lost there was a ricochet
+    // coming down that nobody could have played, one a board, and a life a
+    // board is a night-ender. The event says which (`value` 1), so the
+    // ring at the hole is not the breach's red.
+    const down = this.gapFree && this.wallOpen(b.y) && (this.gapWall === 0 ? b.x < b.r : b.x > this.W - b.r);
+    this.emit('ballLost', b.x, b.y, 0, 0, b.id, down ? 1 : 0);
     if (this.aliveBalls() > 0) return;
-    this.stats.ballsLost++;
-    this.loseLife(b.x, 0);
+    if (down) this.stats.overEdge++;
+    else {
+      this.stats.ballsLost++;
+      this.loseLife(b.x, 0);
+    }
     if (this.phase !== 'over') {
       this.phase = 'ready';
       this.respawnAt = this.tick + this.respawnTicks;
@@ -1438,6 +1577,14 @@ export class Sim {
     z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
     this.score += CONFIG.score.hit;
     this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
+    // AT THE EDGE, A STAGGER IS A FALL (`hazard.tripReach`): a body within
+    // reach of an open edge, shoved toward it, goes over — the shove alone
+    // would move it half a unit and take almost nobody
+    if (this.gapWall >= 0 && this.bodyOpen(z.y)) {
+      const reach = CONFIG.board.hazard.tripReach;
+      if (this.gapWall === 0 && z.x < reach && dx < -0.3) this.fall(z, -1);
+      else if (this.gapWall === 1 && z.x > this.W - reach && dx > 0.3) this.fall(z, 1);
+    }
   }
 
   private kill(z: Zombie, dx: number, dy: number): void {
@@ -1448,6 +1595,7 @@ export class Sim {
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
+    c.fell = false;
     c.type = z.type;
     c.id = z.id;
     c.x = z.x;

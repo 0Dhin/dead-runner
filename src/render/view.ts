@@ -41,6 +41,8 @@ export interface View {
   bare(on: boolean): void;
   /** the harness's way to pose an event: a dive to `side` */
   demo(what: 'dive', side: number): void;
+  /** how much of corpse slot `j` is still on the floor (`Puppets.presence`) */
+  presence(j: number): number;
   update(sim: Sim, alpha: number, dt: number): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
@@ -111,7 +113,10 @@ export function createView(stage: Stage): View {
   // lamp pool and a moonlit road alike; its own colour whatever the hour.
   const bloodGeo = new PlaneGeometry(2, 2);
   bloodGeo.rotateX(-Math.PI / 2);
-  const blood = pooled(bloodGeo, shadowMaterial(glowTexture(), null, 0.8, R.colors.blood), CONFIG.pools.corpses);
+  // …and it goes into the ground with the body: the instance colour's red
+  // is the decal's darkness, as the shadows' is, and it follows the
+  // puppets' `presence` down to nothing
+  const blood = pooled(bloodGeo, shadowMaterial(glowTexture(), bloodGeo, 0.8, R.colors.blood), CONFIG.pools.corpses);
   blood.renderOrder = LAYER.shadow;
   zShadows.renderOrder = LAYER.shadow;
   zShadows.name = 'bodyShadows';
@@ -199,8 +204,9 @@ export function createView(stage: Stage): View {
   const plankLean = new Float32Array(N_PLANKS);
   let gapLen = 0;
   const showPlanks = (enc: EncounterDef): void => {
-    plankGroup.visible = !!enc.gap;
-    if (!enc.gap) return;
+    // a gap that is OPEN (a place's drop) was never boarded: nothing to draw
+    plankGroup.visible = !!enc.gap && !enc.gap.open;
+    if (!enc.gap || enc.gap.open) return;
     gapLen = enc.gap.to - enc.gap.from;
     const step = gapLen / N_PLANKS;
     for (let i = 0; i < N_PLANKS; i++) {
@@ -293,8 +299,11 @@ export function createView(stage: Stage): View {
     // drops
     // the blood: under each fallen body, spreading over its first second
     let nb2 = 0;
-    for (const c of sim.corpses) {
+    for (let j = 0; j < sim.corpses.length; j++) {
+      const c = sim.corpses[j];
       if (!c.used) continue;
+      const presence = puppets.presence(j);
+      if (presence <= 0) continue;
       const age = (tick - c.tick) * sim.dt;
       const spread = 0.45 + 0.55 * smoothstep(age / 1.4);
       let dx = c.dx;
@@ -306,10 +315,12 @@ export function createView(stage: Stage): View {
       dummy.scale.set(0.95 * spread, 1, 0.6 * spread);
       dummy.updateMatrix();
       blood.setMatrixAt(nb2, dummy.matrix);
+      blood.setColorAt(nb2, color.setScalar(presence));
       nb2++;
     }
     blood.count = nb2;
     blood.instanceMatrix.needsUpdate = true;
+    if (blood.instanceColor) blood.instanceColor.needsUpdate = true;
 
     // three motion signatures, one per row: the cluster's orbs orbit fast,
     // the lance is needle-still, the canister beats like a heart — so a kind
@@ -426,6 +437,7 @@ export function createView(stage: Stage): View {
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },
+    presence(j) { return puppets.presence(j); },
     drive(unit) { paddle.drive(unit); },
     bare(on) { paddle.bare(on); },
     demo(what, side) { paddle.demo(what, side); },

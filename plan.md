@@ -525,7 +525,12 @@ And the rules that keep twenty screens from becoming twenty dialects:
       then the Rooftop — one `CONFIG.scenes` row each, one rule of the lane
       each, enforced by a test the way `test/dress.test.ts` already enforces
       the lane. *Exit:* the ball, hour and murk tests in `docs/night.md` pass
-      for each.
+      for each. **The Park landed first (2026-09-18):** the terrace drop as
+      a row of the hazard vocabulary (`SceneDef.lane`), the sunken garden as
+      a ground height per side, a bigger horde (the pools went to 64), the tide (the sim streams a
+      board past the live pool), the night's sky casts, and the route keeping
+      a place to its hours; `test/park.test.ts` and the `park-*` stills hold
+      it, the ball test passes in its lamps and under every cast.
 - [ ] **P9 · The content tables.** The perk pool's remaining rows (the
       mechanism and the first eight landed with P5), and the ball rows the
       collection sells — rows in `CONFIG`, not code paths. **The paddles

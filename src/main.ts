@@ -4,7 +4,7 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind } from './config.ts';
+import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SkyVariantKind, type SurvivorKind } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type Profile, ballFor, contractsAfter, dailyOpen, heldByHand, keepFind, paddleFor, recordDaily, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, unlockedPlaces } from './meta/profile.ts';
@@ -31,7 +31,7 @@ import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSur
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
-import { boardFor } from './meta/board.ts';
+import { boardFor, laneOf, pinShape } from './meta/board.ts';
 import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -56,15 +56,6 @@ const calParamBase = params.has('cal')
  *  hazards it always has. Dev and harness only; the calibration rows
  *  themselves stay clean. */
 const layoutRow = CONFIG.board.layouts.find((l) => l.name === params.get('layout'));
-const calParam = calParamBase && layoutRow
-  ? {
-    ...calParamBase,
-    ...(layoutRow.blocks ? { blocks: layoutRow.blocks } : {}),
-    ...(layoutRow.bars ? { bars: layoutRow.bars } : {}),
-    ...(layoutRow.gap ? { gap: layoutRow.gap } : {}),
-    ...(layoutRow.line ? { hazardLine: layoutRow.line } : {}),
-  }
-  : calParamBase;
 const seedParam = params.get('seed');
 /** `?paddle=blade` and `?ball=frost` open every night on that row whether or
  *  not it is earned — the shots harness photographs each row this way. Dev
@@ -81,6 +72,25 @@ const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
  *  how the harnesses watch it drive. Dev and harness only. */
 const survivorParam = rowParam<SurvivorKind>(CONFIG.survivors, 'survivor');
 const heldParam = params.has('held');
+/** `?place=park` plays the whole night in that place whether or not it is
+ *  earned, and sets a pinned board there WITH the place's own rule
+ *  (`laneOf`) — how the harness photographs a place. `?sky=blood` casts a
+ *  named sky over every board (`CONFIG.sky.variants`). Dev and harness only. */
+const placeParam = rowParam<SceneKind>(CONFIG.scenes, 'place');
+const skyParam = rowParam<SkyVariantKind>(CONFIG.sky.variants, 'sky');
+/** `?shape=tide` pins an arrangement onto every generated board (`pinShape`) */
+const shapeParam = params.get('shape');
+if (shapeParam) pinShape(shapeParam);
+const calParam: EncounterDef | null = calParamBase
+  ? {
+    ...calParamBase,
+    ...(placeParam ? { scene: placeParam, ...laneOf(placeParam) } : {}),
+    ...(layoutRow?.blocks ? { blocks: layoutRow.blocks } : {}),
+    ...(layoutRow?.bars ? { bars: layoutRow.bars } : {}),
+    ...(layoutRow?.gap ? { gap: layoutRow.gap } : {}),
+    ...(layoutRow?.line ? { hazardLine: layoutRow.line } : {}),
+  }
+  : null;
 /** `?hour=6.5` opens every board at that hour instead of its own, so a place
  *  can be looked at in any light without editing the table */
 const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
@@ -116,7 +126,7 @@ const unlockParam = import.meta.env.DEV && params.has('unlock');
  *  player's waiting night, and no autopilot can play it. Read live, because
  *  the dev keys move `startNode`. */
 const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam || !!survivorParam || heldParam
-  || unlockParam || params.has('play') || params.has('auto') || params.has('hold');
+  || !!placeParam || !!skyParam || !!shapeParam || unlockParam || params.has('play') || params.has('auto') || params.has('hold');
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
@@ -135,6 +145,7 @@ if (Number.isFinite(pitchParam) || Number.isFinite(farParam)) {
 const view = createView(stage);
 const fx = createFx(stage);
 const scenery = createScenery(stage);
+if (skyParam) scenery.cast(skyParam);
 
 // `?unlock`: the session's profile is an unlocked one held in memory, and
 // `app/save.ts` stops every write — so the player's own save is neither read
@@ -198,7 +209,7 @@ function freshSeed(): number {
  *  place unlocks by a feat, so a new player's nights are all street. `day`
  *  is whose daily it is, or 0 for a night that is nobody's. */
 function newNight(seed: number, day: number): Run {
-  return new Run({ seed, day, at: startNode, pin: calParam, places: unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorParam ?? survivorFor(profile) });
+  return new Run({ seed, day, at: startNode, pin: calParam, places: placeParam ? [placeParam] : unlockedPlaces(profile), paddle: paddleParam ?? paddleFor(profile), ball: ballParam ?? ballFor(profile), survivor: survivorParam ?? survivorFor(profile) });
 }
 
 /**

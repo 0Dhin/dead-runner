@@ -102,7 +102,7 @@ export function createHud(): Hud {
     }
     // the hairline: what is still to come, walking in or on the board, over
     // what the board opened with. It empties as bodies are put down
-    const left = sim.zombieCount > 0 ? sim.remaining() / sim.zombieCount : 0;
+    const left = sim.total > 0 ? sim.remaining() / sim.total : 0;
     const pct = Math.round(left * 100);
     if (pct !== last.left) { last.left = pct; bar.style.width = `${pct}%`; }
     const flight = sim.inFlight();

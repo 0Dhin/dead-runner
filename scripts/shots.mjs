@@ -73,6 +73,11 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
   for (let j = 0; j < __zb.sim.corpses.length; j++) {
     const c = __zb.sim.corpses[j];
     if (!c.used || (__zb.sim.tick - c.tick) * dt < 1.2) continue; // still falling
+    if (c.fell) continue; // over the edge: it lies below the road on purpose
+    // faded and going INTO the road (`render.corpseSink`), or gone: below
+    // the floor on purpose, and not a body on the floor to measure
+    if ((__zb.sim.tick - c.tick) * dt > 1.1 + __zb.CONFIG.render.corpseFade) continue;
+    if (__zb.view.presence && __zb.view.presence(j) < 1) continue;
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < N; i++) {
       const b = ((LIVE + j) * N + i) * 16;
@@ -599,6 +604,45 @@ const CASES = [
       if (c.then) { await p.click(c.then); await p.waitForTimeout(250); }
       await p.waitForTimeout(150);
     },
+  })),
+  // ── THE PARK (2026-09-18): the calibration opener on the terrace at the
+  //    two ends of its band, under the ball test in its own lamps; the drop
+  //    taking a body; the tide streaming past the pool; and the night's
+  //    casts over both places, measured like any hour ──
+  {
+    name: 'park-night', q: 'seed=7&cal=0&play=1&place=park',
+    run: async (p) => { await p.evaluate((h) => __zb.clock(h), 23.5); await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },
+    check: BALL_TEST,
+  },
+  { name: 'park-small-hours', q: 'seed=7&cal=1&play=1&place=park', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 4.5); await p.evaluate((n) => __zb.step(n), s(16)); }, check: GROUNDED },
+  { name: 'park-wide', q: 'seed=7&cal=0&play=1&place=park', size: { width: 1440, height: 900, dpr: 1 }, run: async (p) => { await p.evaluate((h) => __zb.clock(h), 23.5); await p.evaluate((n) => __zb.step(n), s(16)); } },
+  { name: 'park-entering', q: 'seed=7&cal=2&play=1&place=park', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 1.5); await p.evaluate((n) => __zb.step(n, false), s(9)); } },
+  {
+    name: 'park-fall', q: 'seed=7&cal=0&play=1&place=park',
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      const sim = __zb.sim;
+      // over the edging, mid-trip: the long stretch a shove sends a body over
+      const t = __zb.CONFIG.scenes.park.lane.trip;
+      const z = sim.zombies.find((b) => b.alive);
+      z.x = 0.3; z.y = (t.from + t.to) / 2; z.kx = -3;
+      __zb.step(45, false);
+    }, s(14)),
+  },
+  // (the fifth board's own hour is morning; the park is played in the dark,
+  // so the still is taken at two)
+  { name: 'park-tide', q: 'seed=7&node=5&play=1&place=park&shape=tide&hour=2', run: (p) => p.evaluate((n) => __zb.step(n), s(70)), check: GROUNDED },
+  // a board the park's own generator made, mid-night: the crowd the place
+  // brings (`SceneDef.horde`), thickest as the third push lands
+  { name: 'park-horde', q: 'seed=7&node=3&play=1&place=park&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
+  ...[
+    { name: 'park-blood', q: 'seed=7&cal=0&play=1&place=park&sky=blood', hour: 0.5 },
+    { name: 'park-frost', q: 'seed=7&cal=0&play=1&place=park&sky=frost', hour: 0.5 },
+    { name: 'street-blood', q: 'seed=7&cal=0&play=1&sky=blood', hour: 23.5 },
+  ].map((c) => ({
+    name: c.name, q: c.q,
+    run: async (p) => { await p.evaluate((h) => __zb.clock(h), c.hour); await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },
+    check: BALL_TEST,
   })),
   { name: 'desktop', q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __zb.step(n), s(18)) },
   // The same moment on the other common phones and a tablet, so the fit can

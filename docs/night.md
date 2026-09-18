@@ -44,7 +44,7 @@ it or find the row.
 |---|---|---|---|---|
 | **Halloway Street** | from the start | none. It is the baseline every board is tuned against, and the only place a new player sees | shipped | 22:00–08:00 |
 | **The Car Park** | reach 03:00 | two pillars stand IN the lane: the ball can come back off-axis, so a safe return is no longer a straight one | pillar, strip light (2 — cars and walls already exist) | any |
-| **The Park** | reach 01:00 | no barricade on the left: the ball can be lost wide, so your angles matter more than your reach | railing, tree, bench (3) | 23:00–05:00 |
+| **The Park** | reach 01:00 | **built 2026-09-18.** The terrace drops on the left: a ball down the steps by the shield costs the rally, not a life, and a body shoved into the edging above goes over. Open ground brings the horde as a crowd — three times the street's, ninety on the board at once, arriving over a longer time — and the tide streams a hundred and more through | railing, balustrade, edging, steps, retaining wall, lantern, oak, poplar, bare tree, treeline tree, hedge, bandstand, fountain, flowerbed, gate, obelisk, swings, slide, roundabout, kiosk, tuft, leaves, tent, cot, noticeboard (25) — all boxes | 23:00–05:00 |
 | **The Underpass** | clear a Nest | the murk closes two units earlier — you see less road ahead, so the telegraph arrives later | tile grain, conduit (2) | any |
 | **The Rooftop** | survive to morning | a low parapet all round: nothing is ever lost wide. In exchange the horde arrives from TWO edges | none — vent, tank, hatch and skylight are already in `PropKind` | 04:00–08:00 |
 
@@ -53,9 +53,35 @@ unlocked the route never enters it, so a new player's nights are all street. A
 place is a feat, like a finish — which keeps scrap meaning "a choice" and
 makes the map itself the record of how deep you have got.
 
-**Build the Car Park second**: it costs two props and no new systems, so it
-proves the row-not-code-path claim before any real art is commissioned. The
-Park is third because its railings are the first genuine art bill.
+**The Park was built first (2026-09-18)**, ahead of the plan's order, and it
+proved the row claim the hard way: twenty-five props, one rule, and NO new
+renderer — the drop is a row of the hazard vocabulary the street already
+had (`SceneDef.lane`, merged onto every board by the generator), the sunken
+garden is a ground height per side, the tide is a flag on a shape, and how
+much horde a place brings is two numbers on its row (`SceneDef.horde`).
+What it cost that was not a row: the live and corpse pools tripled to 96,
+the sim learned to QUEUE a board past the live pool, and the reference
+player learned that an open wall is open. A crowd fed as fast as it is put
+down is a short round however big it is, so a place also sets the PACE its
+waves arrive at (`horde.pace`) — the park's rounds run 70–130 seconds and
+past 170 on the tide. A far crowd of silhouettes beside
+the lane was built and cut the same day: a crowd is bodies on the board.
+
+**The one rule, as measured.** The design said "no barricade on the left: the
+ball can be lost wide". Built as a three-unit hole mid-lane it cost the
+reference player 1.4 to 2 balls a board against none on the street — a
+night-ender, since lives are the night's — and took a body every ten boards.
+Moved to a short flight of steps beside the shield it still cost a ball a
+board, every one a ricochet coming down that nobody could have played and
+not one a serve. So the price changed, not the hole: a ball down the steps
+costs THE RALLY and the respawn, never a life, and the horde does not wait;
+and the long edging above the steps is where the upside lives — a body
+whose centre crosses it, or one within reach shoved toward it, goes over
+(half its score, no drop). Water was designed for the open side and
+declined: a drop reads from this camera as a lip, a dark garden below, and a
+body going over.
+
+**The Car Park is next**: two props, no new systems.
 
 Two to watch. **The Rooftop** is the only place whose one rule is generous
 (nothing is lost wide), so its board must carry the cost — two entry edges —
@@ -77,6 +103,9 @@ The anatomy is the `CONFIG.scenes` row. Only one field costs real art.
 | `dress` | the rules the dresser runs in order — place, repeat, line, scatter, cluster, facade — each seeded by the encounter | numbers plus a prop list. Same seed, same dressing; two boards in one place never look identical |
 | `props` | the box lists every prop is built from | **the only real art cost.** A place that reuses the street's props costs nothing but numbers |
 | `entry` | what the horde walks out of, and from how far beyond the ceiling | numbers. Bodies must never pop into existence on screen |
+| `lane` | THE ONE RULE, as a row of the board's hazard vocabulary — a gap, a trip — merged onto every board played here (`meta/board.ts`, 2026-09-18) | numbers, plus the line W6 says it with. The sim never learns the place's name |
+| `horde` | how much horde the place brings: a multiplier on every board's budget, a cap on the board at once under the live pool, and the pace its waves arrive at (2026-09-18) | three numbers. The clear rate is measured against the reference |
+| `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18) | one number; everything on the flanks asks `groundHeightAt` |
 
 Three tests every place has to pass, and they are the same three the paddle
 finishes had to pass:

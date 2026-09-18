@@ -380,6 +380,44 @@ both sides and fails on any gap wider than a ball. The wall-hit effect
 throws grey chips for the same reason: the face the ball struck cannot be
 seen, so the contact has to be heard.
 
+**The ground has a height per side (2026-09-18).** The park's left flank
+is a sunken garden nine tenths of a unit BELOW the road (`ground.drop`);
+its right is a lawn above it. `groundHeightAt(scene, x)` in `dress.ts` is
+the one question — the dresser's `put`, the litter, the painted pools, the
+stains and the rats all ask it, and `scenery.ts` sets the
+left ground plane's height from it. The retaining wall is a `repeat` that
+stands on the lower lawn with its cap a hand above the path; the steps are
+a prop whose treads are authored BELOW zero. A fallen body (`Corpse.fell`)
+is dropped the terrace's depth by the puppets after the ground lift, which
+is measured against the road.
+
+**A line rule has sides, a trip and something fallen (2026-09-18).**
+`left` and `right` name each side's pieces (the park's railing and
+balustrade); `fallen` is what lies in the BOARD's gap where the line lays
+nothing — the street's toppled jersey, the park's flight of steps — placed
+at the lane's edge on the span's centre; `trip` is what runs along the
+board's trip (`EncounterDef.trip`), the knee-high edging the ball rebounds
+off and a body goes over. `scatter` and `cluster` take a `side`, since the
+park's garden and lawn are different places; `treeline` is the park's
+`crossing`, trees across the lane's end with some depth to the row, at
+whatever height the ground is there; and a `PropBox` may `roll` about the
+prop's z, which is what lets a tent's roof slope.
+
+**A crowd is bodies on the board (2026-09-18).** A far crowd of
+silhouettes — a mass in the murk beyond the ceiling, then bands pressing at
+the railing and climbing out of the garden, gameplay-blind on the rats'
+rule — was built and cut the same day: two draws and a per-frame walk for
+something that read as clutter at the top of the frame and as competition
+at the fences, with nothing to hit. What replaced it is `SceneDef.horde`:
+a place says how much horde its boards bring (a multiplier on the threat's
+budget, a cap on the board at once under the live pool, and a PACE that
+stretches every wave's arrival in the generator's `waves` — the sim is
+untouched), the live and corpse pools went to 96 so the puppets can hold
+it, and the street keeps `board.maxBodies` and pace 1 so its nights are
+unchanged. The pace is what makes the rounds long: a crowd fed as fast as
+it is put down is a short round however big it is, because a ball puts
+down one a contact and in a dense crowd every flight is a contact.
+
 ## Shadows and light
 
 Two systems, split by who is casting. **The KEY has a real shadow map**
@@ -1137,22 +1175,43 @@ picture, which is how it was caught — and why the bounds are a script now.
 
 ## Rendering budget rules
 
-One directional + one hemisphere + the breach line's point light + up to
-`pools.lights` (3) scene lamps. No shadow map and no post-processing; cast
-shadows are stretched sprites (above). The ground
-is Lambert, not Standard: it is the one material under every light on
-every pixel. Everything that moves is an `InstancedMesh` with
-`DynamicDrawUsage`; dead slots are zero-scale matrices. 22–27 draw calls
-and 36–38k triangles with 24 bodies, 24 corpses and the dressed street on
-screen. One extra call per ball row in play (its sphere), plus the set's
-shared halo, trail, caster, shadow and pool meshes.
-Pixel ratio capped at 2.
+The phone is the budget, and what a phone feels is FILL and REFRESH
+(`render.perf`): the loop renders at most 60 fps and a phone gets a 1024
+shadow map and a pixel ratio capped at 2. No post-processing pass, ever.
+The per-frame work is otherwise cheap where phones are strong: one
+directional key with one fixed-box shadow map (the exception plan §3
+allows, `render.keyShadow`), one hemisphere fill, the breach line's point
+light, and the lamps as a baked lightmap plus a float per instance — never
+a GPU light. The ground is Lambert, not Standard: it is the one material
+under every light on every pixel. Everything that moves is an
+`InstancedMesh` with `DynamicDrawUsage`; dead slots are zero-scale
+matrices. About 40 draw calls; 90–190 k triangles depending on the place
+and how many of the dead are on the floor, twice that through the depth
+pass.
+
+**What was audited and what it found (2026-09-18).** The two costs that
+scale with the horde are the puppets' POSING (CPU: 29 matrices a body, live
+and falling; a settled corpse is written once) and the DEAD in the depth
+pass (a corpse is 29 boxes cast and drawn for as long as it lies there).
+The pools went to 96 for the Park, so the second had to be bounded: THE
+FLOOR HAS A BUDGET (`render.corpseSink`, `render.corpseKeep`) — a faded
+corpse sinks into the road and is drawn no more, its stain and its thrown
+limbs with it, and never more than `corpseKeep` are drawn at once, the
+oldest going first. The sim's corpse ring is untouched, being replay
+state. What was looked at and left: the fog's four sines per fragment (the
+one per-pixel cost the murk adds; a texture would be a sampler on every
+material, which is the cost it exists to avoid); the whole-buffer upload of
+the puppet mesh's matrices each frame (`updateRanges` would upload only the
+live blocks — worth doing the day a device readout says the upload is
+felt, and not before); and the pixel ratio, whose next step down is 1.5 —
+the one lever that halves fill, and the one to try FIRST on a phone that
+struggles, from the `f` readout.
 
 `shots.mjs` finds the body mesh by NAME (`bodies`), not by picking the
 largest InstancedMesh: the set's props are unit cubes under the same cel
 material and their count divides by the body pool just as cleanly, so the
 old guess would one day have measured a street full of wheelie bins and
-reported it clean.
+reported it clean. Its grounded check skips a body that is sinking.
 
 ## Where the M1.5 ragdoll goes
 
@@ -1490,6 +1549,95 @@ the barricade line, drops a toppled piece in the gutter, and marks its lips
 dead signal's mode. W6's preview reads `hazardLine` so nothing is met
 unwarned. Guardrails live in `test/hazard.test.ts`; the horde-tuning
 clearability test strips hazards, because losing a gap board is its design.
+
+### A place's one rule is a hazard row (2026-09-18)
+
+A scene changes the set, never the game — so the one thing a place may
+change about play is a row of the vocabulary above, merged onto every board
+played there. `SceneDef.lane` names a gap (and, with it, a trip) and the
+line W6 says it with; `laneOf(scene)` in `meta/board.ts` hands the rows to
+the generator, which puts them on every board at that place and never
+draws a gap LAYOUT there (one open wall is a rule, two is a sieve). The
+sim reads the encounter as ever and never learns the place's name; the dev
+switch `?place=park` pins a calibration board there through the same
+function.
+
+The park's row is a gap that is OPEN from the first tick (`WallGapDef.open`,
+`Sim.gapFree` — no planks, nothing to knock down, the view draws none) at
+the steps beside the shield, and a TRIP up the same side: the stretch where
+the wall is still a wall to the ball and open to a BODY. Two things happen
+at an open edge and both are the sim's:
+
+- **A ball down the steps costs the rally, not a life.** `loseBall` reads
+  whether the ball left through an open-from-the-start gap and, if so,
+  counts it in `stats.overEdge`, serves a fresh ball after the respawn as
+  ever, and spends no life; the `ballLost` event carries `value` 1 so the
+  ring at the hole is the hazard's amber and not the breach's red. Measured
+  first: a three-unit hole mid-lane cost the reference player 1.4–2 balls a
+  board against none on the street, and the short stair by the shield still
+  one — every one a ricochet coming down, not one a serve, over thirty
+  boards. A cordon that FAILED (`gapHp` knocked to 0) still costs a life
+  through its hole: the old door, the old price.
+- **A body goes over.** `clampX` does not hold a body at an edge that is
+  open to it (`bodyOpen`: the gap, or the trip); its centre crossing the
+  edge is a fall. And at the edge a stagger is a fall: `damage` sends a body
+  within `hazard.tripReach` of the open edge over when the hit shoves it
+  that way — the shove alone moved a walker half a unit and took a body
+  every ten boards. `fall` puts it out of the fight for `fallScore` of its
+  row, counts it with the kills (it was put down) and in `stats.falls`,
+  rolls no drop, and lays a corpse marked `fell` past the wall, which the
+  puppets drop the terrace's depth. The reference player knows an open
+  wall (`overTheEdge` in `autopilot.ts`): a catch aimed at a body whose
+  line leaves through it is a ball thrown away, so that body is out of
+  reach whatever the angle says.
+
+### A board may stream (2026-09-18)
+
+The live pool is a cap on the CROWD, never on the board. `scheduleHorde`
+writes every body the waves bring as an entry (type, when it walks on,
+where across its band), sorts the entries by the tick they walk on, arms
+the first pool's worth into slots and queues the rest; `spawnDue` re-arms a
+slot whose body has died, breached or fallen with the next in line, at its
+own scheduled tick or `rearmTicks` from now if that has passed — the wait
+is what lets the corpse the slot left be drawn once before the block is a
+new body (the puppets carry the live pose across on the corpse's first
+frame). A body's own stream is seeded by its index in WAVE order (`arm`),
+so a board that fits the pool is the board it always was, byte for byte;
+`hashSim` folds the queue's head and the total, `remaining()` counts what
+is queued, and the HUD's hairline is over `Sim.total`. A shape opts in with
+`stream` (the generator's cap becomes `board.maxTotal`), may spend a
+multiple of the threat's `budget`, may be kept to `places`, and carries a
+`weight` beside its band-mates. The tide is the first: park only, threat
+4.5 up, one and a half times the budget on top of the place's own, weighted
+2 — a hundred and more with the brutes last, up to `board.maxTotal`. A
+hundred bodies is minutes, not seconds: a ball puts down about one a
+contact, and no shape changes that.
+
+### The night has a sky (2026-09-18)
+
+`CONFIG.sky.variants` is a table of CASTS over the hour's light: per-channel
+multipliers on the key, fill, murk, haze, shadow, mist and body tint, and a
+factor on the key's strength. `nightFor` draws one for the whole night from
+its own stream (`STREAM.sky`, so a row added to the table moves no route),
+every node carries it, `boardFor` writes it onto the board when it is not
+`clear`, and `scenery.ts` applies it after `skyAt` and before anything reads
+the state (`castSky`), by how far on the LAMPS are — so a cast belongs to
+the dark hours and the morning is untouched. `clear` carries the weight;
+`frost` is a hard cold moon; `blood` is wine and never red, because red is
+the breach line's and the walkers' eyes'. The ball test measures every cast
+like any hour. `?sky=` pins one (`Scenery.cast`).
+
+### A place keeps its hours (2026-09-18)
+
+`SceneDef.bands` says which of the night's three bands a place opens at; the
+park's are Night and The small hours. `placeBand` draws the route as it
+always has and then FIXES IT UP: a depth the place cannot open at goes to
+what was walked before it (the street, if nothing was), and a stretch that
+shrank to one board is grown back a board, because a place passed through
+in one board is not a stretch. The draw itself is untouched, so every seed
+that never crossed into a banded place is the night it was. `bandsOf` lives
+with the night in `meta/night.ts`; the profile re-exports it for the
+screens.
 
 ## The draft, and how a perk reaches the board (plan §8 P5)
 

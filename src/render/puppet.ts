@@ -40,6 +40,9 @@ const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
 const FALL_SECONDS = 0.5;
 const SETTLE_SECONDS = FALL_SECONDS + 0.6;
+/** how far a corpse goes under the road as it sinks — its lying depth and
+ *  a little, so the last box is covered */
+const SINK_DEPTH = 0.55;
 /** seconds a fresh corpse burns white — the stagger's flash, spent once on
  *  death, because a body that folds without a pop reads as fainting */
 const KILL_FLASH = 0.22;
@@ -98,6 +101,12 @@ interface Downed {
   settled: boolean;
   /** sunk all the way to the floor's colour; nothing more to write */
   faded: boolean;
+  /** THE FLOOR'S BUDGET: drawn seconds since this corpse began sinking
+   *  into the road (−1: not yet), how far it has sunk, and whether it is
+   *  gone — drawn no more */
+  sinking: number;
+  sunk: number;
+  gone: boolean;
   type: ZombieType;
   /** parts (bits into `PARTS`) the kill throws, on the first drawn frame —
    *  the throw needs this frame's composed bones, so it waits for them */
@@ -148,6 +157,8 @@ export class Puppets {
   private readonly killMask = new Uint32Array(LIVE);
   private readonly killFly = new Uint32Array(LIVE);
   private readonly parts: Parts;
+  /** scratch for the floor's budget: the drawn corpses' ticks, sorted */
+  private readonly ticks = new Float64Array(CORPSES);
 
   // scratch — the pose path allocates nothing
   private readonly world: Matrix4[] = [];
@@ -247,7 +258,7 @@ export class Puppets {
       });
     }
     for (let j = 0; j < CORPSES; j++) {
-      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, type: 'walker', fly: 0, wall: 0 });
+      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, sinking: -1, sunk: 0, gone: false, type: 'walker', fly: 0, wall: 0 });
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
@@ -255,10 +266,15 @@ export class Puppets {
     this.reset();
   }
 
+  /** how far below the road a body that went OVER THE EDGE lands
+   *  (`ground.drop`); 0 where there is no edge to go over */
+  private dropDepth = 0;
+
   /** Stand the horde in a new place: the road is what a corpse sinks into. */
   show(scene: SceneDef): void {
     this.groundTint.set(scene.ground.road);
     this.parts.show(scene.ground.road);
+    this.dropDepth = scene.ground.drop?.depth ?? 0;
   }
 
   /**
@@ -310,7 +326,7 @@ export class Puppets {
 
   reset(): void {
     for (const l of this.live) l.active = false;
-    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; }
+    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; d.sinking = -1; d.sunk = 0; d.gone = false; }
     this.blockDark.fill(0);
     this.lost.fill(0);
     this.flyLive.fill(0);
@@ -582,6 +598,23 @@ export class Puppets {
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
+    // THE FLOOR'S BUDGET (`render.corpseKeep`): never more than so many
+    // drawn at once — past that the oldest begin sinking early. The
+    // threshold is the keep-th newest corpse's tick, found each frame off
+    // the ring (ninety-six numbers; a sort is nothing).
+    let keepAfter = -Infinity;
+    {
+      let n = 0;
+      for (let j = 0; j < sim.corpses.length; j++) {
+        const c = sim.corpses[j];
+        if (c.used && this.downed[j].gen === c.gen && !this.downed[j].gone) this.ticks[n++] = c.tick;
+      }
+      if (n > CONFIG.render.corpseKeep) {
+        const sub = this.ticks.subarray(0, n);
+        sub.sort();
+        keepAfter = sub[n - CONFIG.render.corpseKeep];
+      }
+    }
     for (let j = 0; j < sim.corpses.length; j++) {
       const c = sim.corpses[j];
       const d = this.downed[j];
@@ -590,6 +623,7 @@ export class Puppets {
         if (d.gen !== -1) { d.gen = -1; this.darken(block); }
         continue;
       }
+      if (d.gone && d.gen === c.gen) continue;
       this.lampOn(block, light, c.x, c.y);
       if (d.gen !== c.gen) {
         // a body just dropped here: carry the live pose and facing across
@@ -597,6 +631,9 @@ export class Puppets {
         d.type = c.type;
         d.settled = false;
         d.faded = false;
+        d.sinking = -1;
+        d.sunk = 0;
+        d.gone = false;
         d.wall = 0;
         d.sig = gaitSigOf(c.id * 7 + c.gen * 13 + j);
         const src = this.live[c.id];
@@ -664,13 +701,37 @@ export class Puppets {
       }
       if (d.settled) {
         // The evidence stays but stops shouting: over `corpseFade` seconds a
-        // settled body sinks toward the floor's colour and its eyes go out,
-        // then it is left alone. A cleared board used to be a field of bodies
-        // as bright as the living, competing with the ball.
-        if (d.faded) continue;
-        const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
-        this.paint(block, c.type, 0.85, 0, 0, true, k);
-        if (k >= 1) d.faded = true;
+        // settled body sinks toward the floor's colour and its eyes go out.
+        // A cleared board used to be a field of bodies as bright as the
+        // living, competing with the ball. THEN IT GOES INTO THE GROUND
+        // (2026-09-18): faded — or older than the floor's budget allows —
+        // it sinks over `corpseSink` seconds, drawn time, and is drawn no
+        // more. The sim's slot stays used until the ring comes round; the
+        // picture stops paying for it here.
+        if (d.sinking < 0) {
+          if (d.faded) {
+            if (c.tick < keepAfter) d.sinking = 0;
+            continue;
+          }
+          const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
+          this.paint(block, c.type, 0.85, 0, 0, true, k);
+          if (k >= 1) { d.faded = true; d.sinking = 0; }
+          else if (c.tick < keepAfter) { d.faded = true; d.sinking = 0; }
+          else continue;
+        }
+        d.sinking += dt;
+        const u = Math.min(1, d.sinking / CONFIG.render.corpseSink);
+        if (u >= 1) {
+          d.gone = true;
+          this.blockDark[block] = 0;
+          this.darken(block);
+          continue;
+        }
+        // straight down, eased in: the last bones cross the road's plane
+        // and the road covers them — no shrink, no fade, a body going under
+        const want = SINK_DEPTH * u * u;
+        this.sink(block, -(want - d.sunk));
+        d.sunk = want;
         continue;
       }
       d.wall += dt;
@@ -721,7 +782,10 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
       this.compose(sk, a, this.mRoot, 0, 0);
-      const lift = this.groundLift(c.type, this.lost[block]);
+      // a body that went over the edge (`Corpse.fell`) drops the terrace's
+      // depth as it falls and lies on what is below — the ground lift is
+      // against the road, so the drop rides on after it
+      const lift = this.groundLift(c.type, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
       this.write(block, c.type, lift, this.lost[block]);
       if (d.fly) {
         this.throwParts(block, d.fly, c.type, lift, c.dx, c.dy, CONFIG.zombies[c.type].knock, sim.ball.knock, c.id, c.gen);
@@ -874,6 +938,24 @@ export class Puppets {
     if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
     this.eyes.setColorAt(block * 2, this.color);
     this.eyes.setColorAt(block * 2 + 1, this.color);
+  }
+
+  /** how much of corpse slot `j` is still on the floor: 1 lying there,
+   *  falling to 0 as it sinks, 0 gone — the view's blood follows it */
+  presence(j: number): number {
+    const d = this.downed[j];
+    if (d.gone) return 0;
+    if (d.sinking < 0) return 1;
+    return 1 - Math.min(1, d.sinking / CONFIG.render.corpseSink);
+  }
+
+  /** lower a block's boxes and eyes by `dy`, as written */
+  private sink(block: number, dy: number): void {
+    const a = this.boxes.instanceMatrix.array as Float32Array;
+    for (let i = 0; i < N; i++) a[(block * N + i) * 16 + 13] += dy;
+    const e = this.eyes.instanceMatrix.array as Float32Array;
+    e[(block * 2) * 16 + 13] += dy;
+    e[(block * 2 + 1) * 16 + 13] += dy;
   }
 
   private darken(block: number): void {

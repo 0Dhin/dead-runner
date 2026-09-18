@@ -7,6 +7,19 @@
 import type { Sim } from './sim.ts';
 import type { Ball, SimInput } from './types.ts';
 
+/** would a ball leaving (x, top) at `ang` from vertical reach an OPEN wall
+ *  (`Sim.gapWall`, no planks) before travelling `along` up the lane? */
+function overTheEdge(sim: Sim, x: number, top: number, ang: number, along: number): boolean {
+  if (sim.gapWall < 0 || sim.gapHp > 0) return false;
+  const s = Math.sin(ang);
+  const r = sim.balls[0].r;
+  if (Math.abs(s) < 1e-4) return false;
+  const toWall = sim.gapWall === 0 ? (s < 0 ? (x - r) / -s : Infinity) : (s > 0 ? (sim.W - r - x) / s : Infinity);
+  if (!Number.isFinite(toWall)) return false;
+  const yWall = top + Math.cos(ang) * toWall;
+  return yWall > sim.gapFrom && yWall < sim.gapTo && Math.cos(ang) * toWall < along;
+}
+
 export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   out.move = 0;
   out.target = NaN;
@@ -49,6 +62,12 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   // does it fall back to the nearest. Every life the autopilot lost on a
   // night was a breach and not a dropped ball (measured, 2026-09-16), so
   // this is the whole of the difference between it and a player.
+  //
+  // AND IT KNOWS THE WALL IS OPEN (2026-09-18, the Park's drop): a catch
+  // aimed at a body whose line leaves through the open stretch of wall
+  // before it gets there is a ball thrown away, so that body is out of
+  // reach whatever the angle says. Every life it lost on the terrace before
+  // this was a ball over the edge (measured: three in seventy seconds).
   let zx = sim.W / 2;
   let zy = sim.H;
   let bestD = Infinity;
@@ -56,7 +75,8 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   for (let i = 0; i < sim.zombieCount; i++) {
     const z = sim.zombies[i];
     if (!z.alive) continue;
-    const reach = Math.abs(Math.atan2(z.x - x, Math.max(0.1, z.y - top))) <= p.maxAngle;
+    const ang = Math.atan2(z.x - x, Math.max(0.1, z.y - top));
+    const reach = Math.abs(ang) <= p.maxAngle && !overTheEdge(sim, x, top, ang, z.y - top);
     if (reach) {
       if (z.y < lowY) { lowY = z.y; zx = z.x; zy = z.y; }
       continue;
@@ -65,7 +85,9 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     const d = (z.x - x) ** 2 + (z.y - top) ** 2;
     if (d < bestD) { bestD = d; zx = z.x; zy = z.y; }
   }
-  const ang = Math.atan2(zx - x, zy - top); // from vertical, +x to the right
+  let ang = Math.atan2(zx - x, zy - top); // from vertical, +x to the right
+  // …and the fallback body may be past the edge too: then aim straight
+  if (overTheEdge(sim, x, top, ang, zy - top)) ang = 0;
   let u = ang / p.maxAngle;
   if (u > 0.9) u = 0.9;
   else if (u < -0.9) u = -0.9;

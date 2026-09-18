@@ -1,0 +1,540 @@
+// THE PARK (2026-09-18) — the second place, and the first with a rule of the
+// lane. What has to hold: the place's rule is a hazard on every board played
+// there and never a code path; the wall is open from the first tick and both
+// the ball and a shoved body go over it; the set is honest about it (the
+// balustrade stops where the steps are, and is a wall everywhere else); the
+// tide streams more bodies than the live pool and the board still ends; a
+// streamed board replays; the route keeps the park to its hours; and the
+// night's sky is a cast the morning never wears.
+
+import { describe, expect, it } from 'vitest';
+import { CONFIG, type EncounterDef, type SceneKind } from '../src/config.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { boardFor, bodyCount, laneOf, streams } from '../src/meta/board.ts';
+import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { boxBounds, createDressing, dress } from '../src/render/set/dress.ts';
+import { castSky, createSkyState, skyAt } from '../src/render/sky.ts';
+import { autopilot } from '../src/sim/autopilot.ts';
+import { Player, Recorder, hashSim } from '../src/sim/replay.ts';
+import { PROPS } from '../src/render/set/props.ts';
+import type { SimInput } from '../src/sim/types.ts';
+import { alone, autoRun, cal, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
+
+const W = CONFIG.arena.w;
+const H = CONFIG.arena.h;
+const PARK = CONFIG.scenes.park;
+const GAP = PARK.lane!.gap;
+const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
+
+/** the calibration opener, played in the park with the park's rule on it —
+ *  exactly what `?place=park&cal=0` pins for the harness */
+const inPark = (i = 0): EncounterDef => ({ ...cal(i), scene: 'park', ...laneOf('park') });
+
+const ask = (threat: number, scene: SceneKind, id = 0): NightNode => ({
+  id, depth: 0, lane: 0, type: 'horde', scene, hour: 23, threat, roads: [],
+});
+
+describe('the park is a row', () => {
+  it('has a rule of the lane, and it is an open gap on the left', () => {
+    expect(PARK.lane).toBeDefined();
+    expect(GAP.wall).toBe('left');
+    expect(GAP.open).toBe(true);
+    expect(GAP.to - GAP.from).toBeGreaterThanOrEqual(8 * CONFIG.ball.r);
+    expect(PARK.lane!.line.length).toBeGreaterThan(0);
+    expect(PARK.rule.length).toBeGreaterThan(0);
+    expect(PARK.story.length).toBeGreaterThan(0);
+  });
+
+  it('unlocks by a feat, opens in the dark hours only, and is no longer coming', () => {
+    expect(CONFIG.unlocks.park?.hour).toBeGreaterThan(0);
+    expect(PARK.bands).toEqual([0, 1]);
+    expect(CONFIG.night.coming.some((p) => p.name === PARK.name)).toBe(false);
+  });
+
+  it('every board generated there carries the rule, and never a second gap', () => {
+    for (const seed of SEEDS) {
+      for (const node of nightFor(seed, ['park']).nodes) {
+        const b = boardFor(seed, node);
+        expect(b.gap).toEqual(GAP);
+        expect(b.hazardLine).toContain(PARK.lane!.line);
+      }
+    }
+  });
+});
+
+describe('the drop', () => {
+  it('the wall is open from the first tick: no planks, and a ball down the steps costs the rally, not a life', () => {
+    const sim = new Sim(1, inPark());
+    expect(sim.gapHp).toBe(0);
+    alone(sim);
+    parkZombie(sim.zombies[0], 'walker', 7, 20);
+    const b = placeBall(sim, 0.9, (GAP.from + GAP.to) / 2, -6, 0.5);
+    const lives = sim.lives;
+    stepN(sim, 30);
+    expect(b.alive).toBe(false);
+    expect(sim.stats.overEdge).toBe(1);
+    expect(sim.stats.ballsLost).toBe(0);
+    expect(sim.lives).toBe(lives);
+    expect(sim.phase).toBe('ready');
+    expect(events(sim, 'gapCrack') + events(sim, 'gapBreak')).toBe(0);
+    // …and a fresh ball is served after the respawn, as after any loss
+    stepN(sim, ticks(CONFIG.ball.respawn) + 2);
+    expect(sim.attachedBall()).not.toBeNull();
+    // a ball lost below the shield is still a life
+    const c = placeBall(sim, 4.5, 1.0, 0, -8);
+    stepN(sim, 40);
+    expect(c.alive).toBe(false);
+    expect(sim.lives).toBe(lives - 1);
+  });
+
+  it('a cordon that FAILED still costs a life through its hole', () => {
+    // the street's gap layout, planks knocked down: the same door, the old price
+    const enc: EncounterDef = { ...cal(0), gap: { wall: 'left', from: 9.5, to: 12.5 } };
+    const sim = new Sim(1, enc);
+    sim.gapHp = 0;
+    alone(sim);
+    parkZombie(sim.zombies[0], 'walker', 7, 20);
+    const lives = sim.lives;
+    const b = placeBall(sim, 0.9, 11, -6, 0.5);
+    stepN(sim, 30);
+    expect(b.alive).toBe(false);
+    expect(sim.stats.ballsLost).toBe(1);
+    expect(sim.lives).toBe(lives - 1);
+  });
+
+  it('a hit that shoves a body at the edging tips it over', () => {
+    const trip = PARK.lane!.trip!;
+    const sim = new Sim(5, inPark());
+    alone(sim);
+    sim.zombieCount = 2;
+    parkZombie(sim.zombies[1], 'walker', 7, 22);
+    // a brute at the rail: three hits to kill, one shove to drop
+    const z = parkZombie(sim.zombies[0], 'brute', 0.8, (trip.from + trip.to) / 2);
+    const b = placeBall(sim, 2.2, z.y, -10, 0);
+    stepN(sim, 30);
+    expect(b.alive).toBe(true);
+    expect(z.alive).toBe(false);
+    expect(sim.stats.falls).toBe(1);
+    // …and one well inside the lane is only hurt
+    const far = parkZombie(sim.zombies[0], 'brute', 3.5, (trip.from + trip.to) / 2);
+    far.alive = true;
+    placeBall(sim, 5, far.y, -10, 0);
+    stepN(sim, 30);
+    expect(far.alive).toBe(true);
+    expect(far.hp).toBe(2);
+  });
+
+  it('…and a wall everywhere else, and on the right', () => {
+    const sim = new Sim(1, inPark());
+    alone(sim);
+    parkZombie(sim.zombies[0], 'walker', 7, 20);
+    const b = placeBall(sim, 0.9, GAP.to + 2, -6, 0.5);
+    stepN(sim, 30);
+    expect(b.alive).toBe(true);
+    expect(b.x).toBeGreaterThan(b.r - 1e-6);
+    const c = placeBall(sim, W - 0.9, (GAP.from + GAP.to) / 2, 6, 0.5);
+    stepN(sim, 30);
+    expect(c.alive).toBe(true);
+  });
+
+  it('the trip: a body shoved over the edging falls, and the ball rebounds off it', () => {
+    const trip = PARK.lane!.trip!;
+    const y = (trip.from + trip.to) / 2;
+    const sim = new Sim(4, inPark());
+    alone(sim);
+    sim.zombieCount = 2;
+    parkZombie(sim.zombies[1], 'walker', 7, 22);
+    const z = parkZombie(sim.zombies[0], 'walker', 0.3, y);
+    z.kx = -3;
+    stepN(sim, 60);
+    expect(z.alive).toBe(false);
+    expect(sim.stats.falls).toBe(1);
+    const b = placeBall(sim, 0.9, y, -6, 0.5);
+    stepN(sim, 30);
+    expect(b.alive).toBe(true);
+    expect(b.x).toBeGreaterThan(b.r - 1e-6);
+  });
+
+  it('a body shoved past the lip inside the span falls; outside it is held', () => {
+    const sim = new Sim(2, inPark());
+    alone(sim);
+    // a second body far up the lane, so the fall does not also clear the
+    // board and bank its bonus into the score being measured
+    sim.zombieCount = 2;
+    parkZombie(sim.zombies[1], 'walker', 7, 22);
+    const z = parkZombie(sim.zombies[0], 'walker', 0.3, (GAP.from + GAP.to) / 2);
+    z.kx = -3; // a shove toward the edge, through the knock channel
+    const score = sim.score;
+    stepN(sim, 60);
+    expect(z.alive).toBe(false);
+    expect(sim.stats.falls).toBe(1);
+    expect(sim.stats.kills).toBe(1);
+    expect(sim.score - score).toBe(Math.round(CONFIG.zombies.walker.score * CONFIG.board.hazard.fallScore));
+    // it lies past the wall, marked as fallen, and no drop rolled for it
+    const c = sim.corpses.find((k) => k.used);
+    expect(c?.fell).toBe(true);
+    expect(c!.x).toBeLessThan(-1);
+    expect(sim.drops.some((d) => d.alive)).toBe(false);
+
+    // above the trip's end the balustrade is stone again, and a wall
+    const held = parkZombie(sim.zombies[0], 'walker', 0.3, PARK.lane!.trip!.to + 1.5);
+    held.alive = true;
+    held.kx = -3;
+    stepN(sim, 60);
+    expect(held.alive).toBe(true);
+    expect(held.x).toBeGreaterThanOrEqual(held.r - 1e-6);
+  });
+
+  it('a fall clears the board like a kill: the count reaches zero', () => {
+    const sim = new Sim(3, inPark());
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'walker', 0.2, (GAP.from + GAP.to) / 2);
+    z.kx = -3;
+    stepN(sim, 60);
+    expect(sim.remaining()).toBe(0);
+    expect(sim.phase).toBe('cleared');
+  });
+
+  it('a park board still ends under the reference player, most of them cleared', () => {
+    let ended = 0;
+    let cleared = 0;
+    for (const seed of SEEDS) {
+      const night = nightFor(seed, ['park']);
+      const node = night.nodes[night.layers[2][0]];
+      const b = boardFor(seed, node);
+      const sim = new Sim(seed, b);
+      const at = autoRun(sim, streams(b) ? 600 : 240, (s) => s.phase === 'cleared' || s.phase === 'over');
+      if (at > 0) ended++;
+      if (sim.phase === 'cleared') cleared++;
+    }
+    expect(ended).toBe(SEEDS.length);
+    // a drop board is allowed to be lost — that is its design — but not often
+    expect(cleared).toBeGreaterThanOrEqual(SEEDS.length - 2);
+  });
+});
+
+describe('the set', () => {
+  const d = createDressing();
+  const enc = inPark();
+  dress(PARK, enc.seed, d, { gap: enc.gap });
+
+  it('nothing stands in the lane or in the horde\'s way', () => {
+    const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
+    const bad: string[] = [];
+    for (let i = 0; i < d.n; i++) {
+      const { ex, ey, top, bottom } = boxBounds(d, i);
+      const overLane = d.x[i] + ex > 1e-4 && d.x[i] - ex < W - 1e-4;
+      if (!overLane || top <= 0.007) continue;
+      if (d.y[i] + ey < Math.min(CONFIG.ball.loseY, CONFIG.breach.y) - 0.3) continue;
+      if (d.y[i] - ey < H && d.y[i] + ey > CONFIG.ball.loseY) bad.push(`box ${i} at (${d.x[i].toFixed(2)}, ${d.y[i].toFixed(2)}) stands in the ball's box`);
+      else if (d.y[i] - ey > H + CONFIG.spawn.at + CONFIG.spawn.jitter + 0.5) continue;
+      else if (bottom < TALLEST + 0.6) bad.push(`box ${i} in the horde's corridor`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the right is railing the whole way; the left is balustrade except at the steps', () => {
+    for (const right of [false, true]) {
+      const spans: [number, number][] = [];
+      for (let i = 0; i < d.n; i++) {
+        const { ex, ey, top } = boxBounds(d, i);
+        if (top < 0.4) continue;
+        const inner = right ? d.x[i] - ex - W : -(d.x[i] + ex);
+        if (inner < 0.15 && inner > -2) spans.push([d.y[i] - ey, d.y[i] + ey]);
+      }
+      spans.sort((a, b) => a[0] - b[0]);
+      let reach = -1;
+      const gaps: string[] = [];
+      for (const [a, b] of spans) {
+        if (a > reach + 2 * CONFIG.ball.r && reach > -1 && a < H) gaps.push(`${reach.toFixed(2)}..${a.toFixed(2)}`);
+        reach = Math.max(reach, b);
+      }
+      if (right) expect(gaps).toEqual([]);
+      else {
+        // exactly one hole, and it is the board's gap
+        expect(gaps.length).toBe(1);
+        const [lo, hi] = gaps[0].split('..').map(Number);
+        expect(lo).toBeLessThanOrEqual(GAP.from + 0.3);
+        expect(hi).toBeGreaterThanOrEqual(GAP.to - 0.3);
+      }
+      expect(reach).toBeGreaterThan(H + 1);
+    }
+  });
+
+  it('the steps go DOWN, from the path to the garden, and nothing on them stands up', () => {
+    const depth = PARK.ground.drop!.depth;
+    const tops = PROPS.steps.boxes.filter((b) => b.size[0] < 1).map((b) => b.at[1] + b.size[1] / 2);
+    expect(Math.max(...tops)).toBeLessThan(0);
+    expect(Math.min(...tops)).toBeGreaterThan(-depth);
+    // stood in the gap by the dresser, on the lane's edge, below the path
+    let onSteps = 0;
+    for (let i = 0; i < d.n; i++) {
+      if (d.y[i] < GAP.from || d.y[i] > GAP.to || d.x[i] > 0 || d.x[i] < -2) continue;
+      const { top } = boxBounds(d, i);
+      if (top < 0.35) onSteps++;
+    }
+    expect(onSteps).toBeGreaterThan(3);
+  });
+
+  it('the garden lies below the path, and the lawn beside it above', () => {
+    // the left flank drops; the right does not (`groundHeightAt`)
+    let low = 0;
+    let high = 0;
+    for (let i = 0; i < d.n; i++) {
+      const { bottom } = boxBounds(d, i);
+      if (d.x[i] < -PARK.ground.gutter - 0.6 && bottom < -0.5) low++;
+      if (d.x[i] > W + PARK.ground.gutter && bottom > -0.05) high++;
+    }
+    expect(low).toBeGreaterThan(5);
+    expect(high).toBeGreaterThan(5);
+  });
+
+  it('fits its pools with room to spare, and grants its lamps', () => {
+    expect(d.n - d.nLit).toBeLessThan(CONFIG.pools.props * 0.9);
+    expect(d.nLit).toBeLessThan(CONFIG.pools.lit * 0.9);
+    expect(d.dn).toBeLessThan(CONFIG.pools.decals * 0.9);
+    expect(d.gn).toBeLessThan(CONFIG.pools.practicals * 0.9);
+    let real = 0;
+    for (let g = 0; g < d.gn; g++) if (d.glight[g] >= 0) real++;
+    expect(real).toBe(6);
+  });
+
+  it('is the same park for the same seed', () => {
+    const e = createDressing();
+    dress(PARK, enc.seed, e, { gap: enc.gap });
+    expect(Array.from(e.x)).toEqual(Array.from(d.x));
+  });
+});
+
+describe('the tide', () => {
+  const tide = CONFIG.board.shapes.find((s) => s.name === 'tide')!;
+
+  it('is a park shape that streams', () => {
+    expect(tide.stream).toBe(true);
+    expect(tide.places).toEqual(['park']);
+    expect(CONFIG.board.maxTotal).toBeGreaterThan(CONFIG.pools.zombies);
+    expect(CONFIG.board.maxTotal).toBeLessThanOrEqual(255); // a byte per entry
+  });
+
+  it('never leaves the park, and there brings more than the pool', () => {
+    let streamed = 0;
+    for (const seed of SEEDS) {
+      for (const t of [5, 6.5, 8]) {
+        const street = boardFor(seed, ask(t, 'street'));
+        expect(bodyCount(street)).toBeLessThanOrEqual(CONFIG.board.maxBodies);
+        const park = boardFor(seed, ask(t, 'park'));
+        expect(bodyCount(park)).toBeLessThanOrEqual(CONFIG.board.maxTotal);
+        if (streams(park)) streamed++;
+      }
+    }
+    expect(streamed).toBeGreaterThan(3);
+  });
+
+  it('the park brings more horde than the street, on the board at once', () => {
+    // the place's own multiplier and cap (`SceneDef.horde`): a park board
+    // at any threat is bigger than the street's, and can hold more than
+    // the street's cap alive
+    const H = PARK.horde!;
+    expect(H.budget).toBeGreaterThan(1);
+    expect(H.cap).toBeGreaterThan(CONFIG.board.maxBodies);
+    expect(H.cap).toBeLessThanOrEqual(CONFIG.pools.zombies);
+    let bigger = 0;
+    let n = 0;
+    for (const seed of SEEDS) {
+      for (const t of [3, 4.5, 6]) {
+        const street = bodyCount(boardFor(seed, ask(t, 'street')));
+        const park = boardFor(seed, ask(t, 'park'));
+        n++;
+        if (bodyCount(park) > street) bigger++;
+        expect(bodyCount(park)).toBeLessThanOrEqual(streams(park) ? CONFIG.board.maxTotal : H.cap);
+      }
+    }
+    expect(bigger).toBeGreaterThanOrEqual(n - 2);
+  });
+
+  it('…and its waves arrive at the place\'s pace, so the round lasts', () => {
+    // the same shape at the street's pace and the park's: every wave lands
+    // later and walks on further apart, by the row's number, and nothing
+    // about the bodies changes
+    const pace = PARK.horde!.pace;
+    expect(pace).toBeGreaterThan(1);
+    for (const seed of SEEDS) {
+      const park = boardFor(seed, ask(3, 'park'));
+      for (const w of park.waves) {
+        expect(w.gap).toBeGreaterThan(0);
+        expect(w.at).toBeGreaterThanOrEqual(0);
+      }
+      const late = park.waves[park.waves.length - 1];
+      const shape = CONFIG.board.shapes.find((s) => s.pushes.some((p) => Math.abs(p.at * pace - late.at) < p.gap * pace + 1e-6));
+      expect(shape, `seed ${seed}: the last wave lands where a push times pace says`).toBeDefined();
+    }
+  });
+
+  it('the sim queues what the pool cannot hold and walks every one of them in', () => {
+    let seed = 0;
+    let board: EncounterDef | null = null;
+    for (const s of SEEDS) {
+      const b = boardFor(s, ask(7, 'park'));
+      if (streams(b)) { seed = s; board = b; break; }
+    }
+    expect(board).not.toBeNull();
+    const sim = new Sim(seed, board!);
+    const n = bodyCount(board!);
+    expect(sim.total).toBe(n);
+    expect(sim.remaining()).toBe(n);
+    expect(sim.queued()).toBe(n - CONFIG.pools.zombies);
+    // nobody plays: every body walks in, breaches, and the next takes its slot
+    const walkedOn = new Set<number>();
+    let most = 0;
+    const at = autoRun(sim, 600, (s) => s.phase === 'over' || s.remaining() === 0, (s) => {
+      most = Math.max(most, s.aliveZombies());
+      for (let i = 0; i < s.eventCount; i++) if (s.events[i].kind === 'enter') walkedOn.add(s.tick * 64 + s.events[i].id);
+    });
+    expect(at).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(CONFIG.pools.zombies);
+    expect(sim.stats.kills + sim.stats.breaches + sim.remaining()).toBe(n);
+    expect(walkedOn.size).toBeGreaterThan(CONFIG.pools.zombies);
+  });
+
+  it('the reference player holds a tide: it ends, and it is mostly cleared', () => {
+    // the drop is what made this fail before the autopilot learned the open
+    // wall — three balls over the edge in seventy seconds, no breaches
+    let ended = 0;
+    let cleared = 0;
+    let tides = 0;
+    for (const seed of SEEDS) {
+      const b = boardFor(seed, ask(6, 'park'));
+      if (!streams(b)) continue;
+      tides++;
+      const sim = new Sim(seed, b);
+      const at = autoRun(sim, 900, (s) => s.phase === 'cleared' || s.phase === 'over');
+      if (at > 0) ended++;
+      if (sim.phase === 'cleared') cleared++;
+      expect(sim.stats.ballsLost, `seed ${seed}: balls thrown over the edge`).toBeLessThanOrEqual(2);
+    }
+    expect(tides).toBeGreaterThan(2);
+    expect(ended).toBe(tides);
+    expect(cleared).toBeGreaterThanOrEqual(tides - 1);
+  });
+
+  it('a streamed board replays hash for hash', () => {
+    let seed = 0;
+    let board: EncounterDef | null = null;
+    for (const s of SEEDS) {
+      const b = boardFor(s, ask(7, 'park'));
+      if (streams(b)) { seed = s; board = b; break; }
+    }
+    const live = new Sim(seed, board!);
+    const rec = new Recorder();
+    const input: SimInput = { move: 0, target: NaN, launch: false };
+    const N = ticks(90);
+    for (let t = 0; t < N; t++) {
+      autopilot(live, input);
+      rec.record(live.tick, input);
+      live.step(input);
+    }
+    expect(live.queued()).toBeLessThan(live.total - CONFIG.pools.zombies); // slots were re-armed
+    const back = new Sim(seed, board!);
+    const player = new Player(rec.frames);
+    const inp: SimInput = { move: 0, target: NaN, launch: false };
+    for (let t = 0; t < N; t++) back.step(player.inputAt(back.tick, inp));
+    expect(hashSim(back)).toBe(hashSim(live));
+  });
+});
+
+describe('the night with the park in it', () => {
+  it('keeps the park to its hours, and a stretch is still a stretch', () => {
+    const places: SceneKind[] = ['street', 'park'];
+    let parks = 0;
+    for (const seed of SEEDS) {
+      const night = nightFor(seed, places);
+      const spine = night.layers.map((l) => night.nodes[l[0]]);
+      let runLength = 1;
+      for (let d = 0; d < spine.length; d++) {
+        if (spine[d].scene === 'park') {
+          parks++;
+          // the park's bands are the first two: seven hours past dusk is morning
+          expect(((spine[d].hour - CONFIG.night.from + 24) % 24) < 7, `seed ${seed} depth ${d}`).toBe(true);
+        }
+        if (d > 0) {
+          if (spine[d].scene === spine[d - 1].scene) runLength++;
+          else { expect(runLength).toBeGreaterThanOrEqual(2); runLength = 1; }
+        }
+      }
+      expect(runLength).toBeGreaterThanOrEqual(2);
+    }
+    expect(parks).toBeGreaterThan(4);
+  });
+
+  it('a night in the street alone is the night it always was', () => {
+    // the fix-up only fires where a band is broken; the street has none
+    const a = nightFor(4242, ['street']);
+    for (const n of a.nodes) expect(n.scene).toBe('street');
+  });
+
+  it('draws one sky for the whole night, weighted, from its own stream', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 200; seed++) {
+      const night = nightFor(seed);
+      for (const n of night.nodes) expect(n.sky).toBe(night.sky);
+      seen.add(night.sky);
+    }
+    expect(seen.size).toBe(Object.keys(CONFIG.sky.variants).length);
+    // the route does not move with the sky: the same seed's scenes and types
+    const x = nightFor(77);
+    const y = nightFor(77);
+    expect(x.nodes.map((n) => n.type)).toEqual(y.nodes.map((n) => n.type));
+  });
+
+  it('a board says its sky only when it is not clear', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const night = nightFor(seed);
+      for (const node of night.nodes) {
+        const b = boardFor(seed, node);
+        if (night.sky === 'clear') expect(b.sky).toBeUndefined();
+        else expect(b.sky).toBe(night.sky);
+      }
+    }
+  });
+});
+
+describe('the sky\'s cast', () => {
+  it('clear leaves every hour exactly as authored', () => {
+    for (const f of CONFIG.sky.frames) {
+      const a = createSkyState();
+      const b = createSkyState();
+      skyAt(f.hour, a);
+      skyAt(f.hour, b);
+      castSky('clear', b);
+      expect(b).toEqual(a);
+    }
+  });
+
+  it('a blood moon is a red night and an untouched morning', () => {
+    const night = createSkyState();
+    skyAt(0, night);
+    const cast = createSkyState();
+    skyAt(0, cast);
+    castSky('blood', cast);
+    const r = (c: number): number => (c >> 16) & 255;
+    const b = (c: number): number => c & 255;
+    expect(r(cast.keyColor)).toBeGreaterThan(r(night.keyColor));
+    expect(b(cast.keyColor)).toBeLessThan(b(night.keyColor));
+    expect(cast.haze).not.toBe(night.haze);
+    // …but never PURE red: the breach line keeps that
+    expect(b(cast.fog)).toBeGreaterThan(0);
+    const noon = createSkyState();
+    skyAt(12, noon);
+    const noonCast = createSkyState();
+    skyAt(12, noonCast);
+    castSky('blood', noonCast);
+    expect(noonCast).toEqual(noon);
+  });
+
+  it('every variant has a weight, and clear carries most of it', () => {
+    const v = CONFIG.sky.variants;
+    let total = 0;
+    for (const k of Object.keys(v) as (keyof typeof v)[]) { expect(v[k].weight).toBeGreaterThan(0); total += v[k].weight; }
+    expect(v.clear.weight / total).toBeGreaterThanOrEqual(0.5);
+  });
+});

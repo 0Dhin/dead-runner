@@ -21,7 +21,7 @@
 // Headless, like all of `src/meta/`: it never imports three and never touches
 // the DOM.
 
-import { CONFIG, type BoardLayout, type EncounterDef, type PushShape, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 
@@ -74,13 +74,42 @@ function cheapest(mix: PushShape['mix']): ZombieType | null {
  *  toward what the node type is FOR. The lean is not a guarantee — a Brutes
  *  node early in the night cannot afford a brute opener, and it is still a
  *  board rather than a special case. */
-function shapeFor(node: NightNode, r: Prng): (typeof CONFIG.board.shapes)[number] {
-  const afford = CONFIG.board.shapes.filter((s) => s.minThreat <= node.threat && node.threat <= s.maxThreat);
+function shapeFor(node: NightNode, r: Prng): BoardShape {
+  // the harness's pin (`?shape=tide`): the named row, whatever the threat
+  if (pinnedShape) return pinnedShape;
+  // …and in the place's band: a shape that names places is only drawn
+  // there (the tide belongs to open ground)
+  const afford = CONFIG.board.shapes.filter((s) => s.minThreat <= node.threat && node.threat <= s.maxThreat && (!s.places || s.places.includes(node.scene)));
   const pool = afford.length ? afford : [CONFIG.board.shapes[0]];
   const want = CONFIG.night.types[node.type].favours;
   const leaning = want ? pool.filter((s) => s.pushes.some((p) => (p.mix[want] ?? 0) > 0)) : [];
   const from = leaning.length ? leaning : pool;
-  return from[Math.floor(r.next() * from.length)];
+  // weighted, 1 apiece unless a row says otherwise — one roll either way,
+  // so a table of equal weights draws exactly as the unweighted one did
+  let total = 0;
+  for (const s of from) total += s.weight ?? 1;
+  let roll = r.next() * total;
+  for (const s of from) {
+    roll -= s.weight ?? 1;
+    if (roll < 0) return s;
+  }
+  return from[from.length - 1];
+}
+
+/** `?shape=<name>` pins an arrangement onto every generated board — how
+ *  the shots harness photographs the tide without hunting for a seed. Dev
+ *  and harness only; a run so shaped is nobody's daily. */
+let pinnedShape: BoardShape | null = null;
+export function pinShape(name: string | null): void {
+  pinnedShape = CONFIG.board.shapes.find((s) => s.name === name) ?? null;
+}
+
+/** THE PLACE'S OWN RULE, as the board's hazard (`SceneDef.lane`): the one
+ *  thing a place may change about play, merged onto every board played
+ *  there. What the dev switch `?place=` and the generator both use. */
+export function laneOf(scene: SceneKind): Pick<EncounterDef, 'gap' | 'trip' | 'hazardLine'> {
+  const lane = CONFIG.scenes[scene].lane;
+  return lane ? { gap: { ...lane.gap }, ...(lane.trip ? { trip: { ...lane.trip } } : {}), hazardLine: lane.line } : {};
 }
 
 /** Which hazards stand in this board's lane: one layout row, weighted within
@@ -88,7 +117,10 @@ function shapeFor(node: NightNode, r: Prng): (typeof CONFIG.board.shapes)[number
  *  adding layouts moved no board that already existed. `clear` rows at high
  *  weight are what keep hazards occasional. */
 function layoutFor(node: NightNode, r: Prng): BoardLayout {
-  const pool = CONFIG.board.layouts.filter((l) => l.minThreat <= node.threat && node.threat <= l.maxThreat);
+  // a place whose own rule is a gap never draws a layout with another: one
+  // open wall is a rule, two is a sieve
+  const taken = !!CONFIG.scenes[node.scene].lane;
+  const pool = CONFIG.board.layouts.filter((l) => l.minThreat <= node.threat && node.threat <= l.maxThreat && !(taken && l.gap));
   if (pool.length === 0) return CONFIG.board.layouts[0];
   let total = 0;
   for (const l of pool) total += l.weight;
@@ -116,7 +148,10 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   // budget: a broken cordon is danger already paid for, so a gap board
   // walks in lighter rather than harder-plus-a-hole
   const spent = Math.max(0.5, node.threat - (layout.threat ?? 0));
-  const budget = Math.max(B.minBodies, Math.round(B.budget.base + B.budget.per * spent));
+  // a streaming shape spends more of the same: a siege is bodies over time;
+  // and a place may bring more horde than the street does (`SceneDef.horde`)
+  const horde = CONFIG.scenes[node.scene].horde;
+  const budget = Math.max(B.minBodies, Math.round((B.budget.base + B.budget.per * spent) * (shape.budget ?? 1) * (horde?.budget ?? 1)));
 
   // one seeded slide for the WHOLE layout — per-block jitter would tear a
   // car off its own circles — clamped so nothing walks into the wall
@@ -145,26 +180,38 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     }
   });
 
-  // the pools are 32 bodies and 32 corpses, so a board that fills one leaves
-  // the floor with nowhere to lay the next kill down
-  for (let n = total0(counts); n > B.maxBodies; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
+  // the live pool is the cap on the crowd, and the street keeps well under
+  // it (`board.maxBodies`); a place may raise its own boards' cap toward
+  // the pool (`SceneDef.horde.cap`); a STREAMING shape queues past it, and
+  // then `board.maxTotal` is the cap
+  const cap = shape.stream ? B.maxTotal : Math.min(CONFIG.pools.zombies, horde?.cap ?? B.maxBodies);
+  for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
   for (let n = total0(counts); n < B.minBodies; n = total0(counts)) {
     const t = cheapest(shape.pushes[0].mix) ?? 'walker';
     counts[0][t]++;
   }
 
+  // the place's own rule rides under the layout's: a park board with a
+  // wreck in it says both, the drop first
+  const lane = laneOf(node.scene);
+  const lines = [lane.hazardLine, layout.line].filter((l): l is string => !!l);
   return {
     name: CONFIG.night.types[node.type].label,
     seed,
     scene: node.scene,
     hour: node.hour,
-    waves: waves(shape.pushes, counts),
+    ...(node.sky && node.sky !== 'clear' ? { sky: node.sky } : {}),
+    waves: waves(shape.pushes, counts, horde?.pace ?? 1),
     ...(blocks ? { blocks } : {}),
     ...(bars ? { bars } : {}),
-    ...(layout.gap ? { gap: layout.gap } : {}),
-    ...(layout.line ? { hazardLine: layout.line } : {}),
+    ...(layout.gap ? { gap: layout.gap } : lane.gap ? { gap: lane.gap } : {}),
+    ...(!layout.gap && lane.trip ? { trip: lane.trip } : {}),
+    ...(lines.length ? { hazardLine: lines.join(' ') } : {}),
   };
 }
+
+/** does this board STREAM — bring more than the live pool, queued? */
+export const streams = (board: EncounterDef): boolean => bodyCount(board) > CONFIG.pools.zombies;
 
 const total0 = (counts: Counts[]): number => counts.reduce((s, c) => s + total(c), 0);
 
@@ -186,14 +233,16 @@ function trim(counts: Counts[], pushes: readonly PushShape[]): boolean {
 /** The shape's pushes and their counts as the sim's authoring surface. A push
  *  of two types is two waves: the heavier leads and the lighter follows half a
  *  gap behind, so a brute is never lost inside the rank it arrives with. */
-function waves(pushes: readonly PushShape[], counts: Counts[]): WaveDef[] {
+function waves(pushes: readonly PushShape[], counts: Counts[], pace = 1): WaveDef[] {
   const out: WaveDef[] = [];
   pushes.forEach((p, i) => {
     let k = 0;
     for (const type of ORDER) {
       const count = counts[i][type];
       if (count <= 0) continue;
-      out.push({ type, count, at: p.at + k * p.gap * 0.5, gap: p.gap, from: p.from, to: p.to });
+      // a place's pace stretches the whole timeline — when a push lands and
+      // how far apart its bodies walk on — never the bodies themselves
+      out.push({ type, count, at: (p.at + k * p.gap * 0.5) * pace, gap: p.gap * pace, from: p.from, to: p.to });
       k++;
     }
   });

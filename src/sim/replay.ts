@@ -165,6 +165,9 @@ export function hashSim(sim: Sim): number {
     mix(b.attached ? 1 : 0);
     f(b.x); f(b.y); f(b.vx); f(b.vy);
   }
+  // a streaming board's queue: how many have walked on, and how many will
+  mix(sim.total);
+  mix(sim.queued());
   for (let i = 0; i < sim.zombieCount; i++) {
     const z = sim.zombies[i];
     mix(z.alive ? 1 : 0);

@@ -40,6 +40,10 @@ export interface PropBox {
   color: PropColor;
   /** yaw about the prop's own up axis, radians */
   yaw?: number;
+  /** …and a ROLL about the prop's z, after the yaw (2026-09-18): a sloped
+   *  panel — a tent's roof, a flight of steps' stringer. Nothing else in
+   *  the table needed a box that was not level. */
+  roll?: number;
   /** ON THE WIND: swings the box about its top edge (its local z axis) by
    *  up to this many radians — a hanging sheet. Makes the box a mover the
    *  scenery poses every frame. */
@@ -114,6 +118,23 @@ const PAINT_WORN = 0x7a7460;
 const TARP = 0x2a4c7c;
 const ORANGE = 0xc2582a;
 const CHALK = 0xbdb7a8;
+// the park's palette: stone, bark, and three leaf colours for an autumn
+// that has not finished — dark olive, a greener olive, a rust
+const STONE = 0x5a5750;
+const STONE_PALE = 0x6b685f;
+const STONE_DARK = 0x4a473f;
+/** the steps' treads, paler still: they lie below the path in its shadow
+ *  and have to read as a flight going down, not a hole */
+const TREAD = 0x8a8578;
+const BARK = 0x3a3028;
+const BARK_LIGHT = 0x4a3d30;
+const LEAF = [0x2f3d22, 0x38482a, 0x4a4a24];
+const LEAF_DEEP = 0x26321c;
+const LEAF_LIT = [0x525a2e, 0x5f552c];
+const CANVAS = [0x7a745a, 0x6e6a52, 0x8f8d80];
+// the park's municipal paint: a bandstand green, a playground red
+const PAINT_GREEN = 0x2e4a3a;
+const PAINT_RED = 0x7a2f28;
 const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 0x2a3a5a];
 
 /** the wheels, bumpers and lights every vehicle shares, for a body `w` wide
@@ -152,6 +173,209 @@ function sandbags(): PropBox[] {
       }
     }
   }
+  return out;
+}
+
+/** THE RAILING — the park's boundary, on a stone plinth: uprights on a
+ *  pitch, a top rail with spear tips, a mid rail. The plinth is what the
+ *  ball meets, and it stands past 0.4 so the continuity test reads it as
+ *  the wall it is. */
+function railing(): PropBox[] {
+  const out: PropBox[] = [box([0.5, 0.42, 2.98], [0, 0.21, 0], STONE)];
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const z = -1.3 + (2.6 * i) / (n - 1);
+    out.push(box([0.05, 1.2, 0.05], [0, 1.02, z], IRON));
+    out.push(box([0.09, 0.14, 0.09], [0, 1.72, z], IRON));
+  }
+  out.push(box([0.06, 0.06, 2.98], [0, 1.62, 0], IRON));
+  out.push(box([0.05, 0.05, 2.98], [0, 0.62, 0], IRON));
+  return out;
+}
+
+/** THE BALUSTRADE — the terrace's edge: a base course, balusters on a
+ *  pitch, and a stone coping the ball rebounds off */
+function balustrade(): PropBox[] {
+  const out: PropBox[] = [box([0.5, 0.2, 2.98], [0, 0.1, 0], STONE_DARK)];
+  for (let i = 0; i < 7; i++) out.push(box([0.16, 0.5, 0.16], [0, 0.45, -1.32 + i * 0.44], STONE));
+  out.push(box([0.5, 0.14, 2.98], [0, 0.77, 0], STONE_PALE));
+  return out;
+}
+
+/** the hooped edging: a stone kerb, a rail, and hoops on a pitch */
+function edging(): PropBox[] {
+  const out: PropBox[] = [box([0.5, 0.16, 2.98], [0, 0.08, 0], STONE_DARK), box([0.05, 0.05, 2.98], [0, 0.4, 0], IRON)];
+  for (let i = 0; i < 7; i++) out.push(box([0.05, 0.3, 0.05], [0, 0.27, -1.35 + i * 0.45], IRON));
+  return out;
+}
+
+/** THE STEPS down to the sunken garden, where the balustrade is not: four
+ *  treads going over the edge toward −x, from the path's level to the
+ *  lawn's (`ground.drop`), between two stringer walls that stand a little
+ *  proud so the balustrade's ends have something to stop against; a few
+ *  broken balusters lie on the top tread. Authored at the path's height —
+ *  the treads are BELOW zero, which is the whole point of them. */
+function steps(depth: number): PropBox[] {
+  const out: PropBox[] = [];
+  const n = 4;
+  const rise = depth / (n + 1);
+  const run = 0.36;
+  for (let k = 0; k < n; k++) {
+    const top = -rise * (k + 1);
+    const h = top + depth;
+    out.push(box([run, h, 2.9], [0.2 - run * k, top - h / 2, 0], TREAD));
+  }
+  for (const side of [-1, 1]) out.push(box([1.7, depth + 0.3, 0.18], [-0.45, 0.15 - depth / 2, side * 1.5], STONE_DARK));
+  out.push({ size: [0.16, 0.16, 0.5], at: [0.15, -rise + 0.08, -0.6], color: STONE, yaw: 0.4 });
+  out.push({ size: [0.16, 0.16, 0.34], at: [0.05, -rise + 0.08, 0.9], color: STONE, yaw: -0.9 });
+  return out;
+}
+
+/** an octagon (or rounder) of stone: `n` squares turned in equal steps */
+function turned(size: number, h: number, y: number, color: PropColor, n = 4, x = 0, z = 0): PropBox[] {
+  const out: PropBox[] = [];
+  for (let k = 0; k < n; k++) out.push({ size: [size, h, size], at: [x, y, z], color, yaw: (k * Math.PI) / (2 * n) });
+  return out;
+}
+
+/** THE BANDSTAND in the garden: a sixteen-sided stone floor with a step,
+ *  eight posts with a rail between them, a three-tier roof and a finial,
+ *  and the festoon still lit under the eaves — the one warm light down
+ *  there. Forty-odd boxes; it is the garden's centrepiece. */
+function bandstand(): PropBox[] {
+  const out: PropBox[] = [
+    ...turned(3.4, 0.35, 0.175, STONE),
+    box([1.2, 0.18, 0.5], [0, 0.09, 1.95], STONE_PALE),
+    ...turned(3.9, 0.2, 2.9, 0x2e3a3a),
+    ...turned(2.6, 0.35, 3.15, 0x35423f),
+    ...turned(1.3, 0.35, 3.45, 0x3a4844),
+    box([0.16, 0.5, 0.16], [0, 3.85, 0], IRON),
+    box([0.24, 0.24, 0.24], [0, 4.1, 0], IRON),
+  ];
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    out.push({ size: [0.14, 2.5, 0.14], at: [Math.cos(a) * 1.45, 1.6, Math.sin(a) * 1.45], color: PAINT_GREEN, yaw: -a });
+    const b = a + Math.PI / 8;
+    // the rail, all round but the entrance, and the festoon between the posts
+    if (k !== 2) out.push({ size: [1.1, 0.06, 0.06], at: [Math.cos(b) * 1.45, 0.95, Math.sin(b) * 1.45], color: PAINT_GREEN, yaw: -(b + Math.PI / 2) });
+    out.push(box([0.11, 0.11, 0.11], [Math.cos(b) * 1.75, 2.68, Math.sin(b) * 1.75], { lit: 0xffd9a0 }));
+  }
+  return out;
+}
+
+/** the dry fountain: an octagonal basin with leaves in it and a pale rim,
+ *  a pedestal, a bowl, a column and an urn */
+function fountain(): PropBox[] {
+  return [
+    ...turned(2.8, 0.55, 0.275, STONE),
+    ...turned(2.9, 0.08, 0.59, STONE_PALE),
+    ...turned(2.2, 0.5, 0.25, 0x2a2c26),
+    box([0.5, 0.9, 0.5], [0, 0.95, 0], STONE_PALE),
+    ...turned(1.3, 0.18, 1.45, STONE_PALE, 2),
+    box([1.0, 0.1, 1.0], [0, 1.5, 0], 0x2a2c26),
+    box([0.28, 0.6, 0.28], [0, 1.85, 0], STONE),
+    box([0.44, 0.4, 0.44], [0, 2.3, 0], STONE_PALE),
+    box([0.3, 0.2, 0.3], [0, 2.6, 0], STONE),
+  ];
+}
+
+/** a bed: a stone rim, dark soil, and the planting gone to seed in four
+ *  colours — box, a dead rose, ochre grass, a dark shrub */
+function flowerbed(): PropBox[] {
+  const plants: [number, number, number, number, number, number, number][] = [
+    [-0.8, 0.1, 0.5, 0.36, 0.45, 0x2c3a22, 0.4], [-0.3, -0.2, 0.44, 0.3, 0.4, 0x5a3a2e, -0.5],
+    [0.2, 0.15, 0.5, 0.4, 0.42, 0x2c3a22, 1.1], [0.7, -0.15, 0.4, 0.28, 0.36, 0x6b5a2a, 0.8],
+    [-0.55, -0.35, 0.3, 0.22, 0.3, 0x3b4a2a, 2.0], [0.45, 0.3, 0.34, 0.26, 0.3, 0x4a3a1e, -1.2],
+    [0.95, 0.1, 0.3, 0.32, 0.28, 0x2c3a22, 0.3], [-0.05, 0.3, 0.26, 0.18, 0.24, 0x5a5a30, 1.6],
+  ];
+  return [
+    box([2.5, 0.2, 0.16], [0, 0.1, 0.72], STONE_DARK),
+    box([2.5, 0.2, 0.16], [0, 0.1, -0.72], STONE_DARK),
+    box([0.16, 0.2, 1.3], [1.17, 0.1, 0], STONE_DARK),
+    box([0.16, 0.2, 1.3], [-1.17, 0.1, 0], STONE_DARK),
+    box([2.2, 0.16, 1.3], [0, 0.1, 0], 0x241d16),
+    ...plants.map(([x, z, w, h, d, c, yaw]): PropBox => ({ size: [w, h, d], at: [x, 0.18 + h / 2, z], color: c, yaw })),
+  ];
+}
+
+/** THE OAK (see `tree`) */
+function oak(): PropBox[] {
+  const out: PropBox[] = [
+    box([0.46, 1.5, 0.46], [0, 0.75, 0], BARK),
+    box([0.36, 1.7, 0.36], [0.02, 2.2, 0], BARK),
+    { size: [0.7, 0.26, 0.24], at: [0.2, 0.13, 0.15], color: BARK, yaw: 0.5 },
+    { size: [0.7, 0.24, 0.24], at: [-0.2, 0.12, -0.1], color: BARK, yaw: -1.2 },
+    { size: [0.6, 0.22, 0.22], at: [0, 0.11, 0.25], color: BARK, yaw: 2.2 },
+  ];
+  const limbs: [number, number, number][] = [[0.4, 0.55, 0.2], [-0.35, -0.5, -0.25], [0.1, 0.45, -0.4], [-0.15, -0.6, 0.35]];
+  for (const [x, roll, z] of limbs) out.push({ size: [0.16, 1.5, 0.16], at: [x, 3.0, z], color: BARK_LIGHT, yaw: z * 2, roll });
+  out.push(
+    { size: [2.5, 1.0, 2.1], at: [0, 3.5, 0], color: LEAF_DEEP, yaw: 0.2 },
+    { size: [2.2, 1.1, 2.4], at: [0.3, 3.7, -0.2], color: LEAF_DEEP, yaw: 1.1 },
+    { size: [2.1, 1.3, 1.9], at: [-0.4, 4.3, 0.3], color: 'paint', yaw: 0.6 },
+    { size: [2.3, 1.2, 2.0], at: [0.4, 4.5, 0.1], color: 'paint', yaw: 1.5 },
+    { size: [1.8, 1.2, 1.7], at: [-0.2, 4.9, -0.5], color: 'paint', yaw: -0.4 },
+    { size: [1.5, 1.0, 1.4], at: [0.5, 5.4, 0.3], color: LEAF_LIT[0], yaw: 0.9 },
+    { size: [1.3, 0.9, 1.3], at: [-0.5, 5.5, -0.2], color: LEAF_LIT[1], yaw: 0.2 },
+    { size: [0.9, 0.7, 0.9], at: [0.1, 6.0, 0], color: LEAF_LIT[0], yaw: 1.2 },
+  );
+  return out;
+}
+
+/** THE POPLAR: a column of shade with a lit tip, nine units tall */
+function poplar(): PropBox[] {
+  return [
+    box([0.3, 2.2, 0.3], [0, 1.1, 0], BARK),
+    { size: [1.2, 2.2, 1.2], at: [0, 3.0, 0], color: LEAF_DEEP, yaw: 0.2 },
+    { size: [1.15, 2.2, 1.15], at: [0.05, 4.6, 0], color: 'paint', yaw: 0.7 },
+    { size: [0.95, 1.8, 0.95], at: [-0.05, 6.3, 0.05], color: 'paint', yaw: 1.2 },
+    { size: [0.6, 1.2, 0.6], at: [0, 7.6, 0], color: LEAF_LIT[1], yaw: 0.4 },
+    { size: [0.3, 0.6, 0.3], at: [0, 8.4, 0], color: LEAF_LIT[1], yaw: 0.9 },
+  ];
+}
+
+/** a bare tree: a trunk, limbs leaning out of it, twigs off the limbs */
+function bareTree(): PropBox[] {
+  const out: PropBox[] = [box([0.34, 1.8, 0.34], [0, 0.9, 0], BARK), box([0.26, 1.6, 0.26], [0.02, 2.5, 0], BARK)];
+  const limbs: [number, number, number, number][] = [
+    [0.4, 0.6, 0.2, 0.3], [-0.45, -0.7, -0.2, -0.5], [0.15, 0.4, -0.45, 1.3], [-0.2, -0.45, 0.4, -1.5], [0.35, 0.8, -0.1, 2.2], [-0.3, -0.85, 0.15, 0.9],
+  ];
+  for (const [x, roll, z, yaw] of limbs) {
+    out.push({ size: [0.13, 1.7, 0.13], at: [x, 3.6, z], color: BARK, yaw, roll });
+    out.push({ size: [0.06, 1.0, 0.06], at: [x * 2.6, 4.5, z * 2.6], color: BARK_LIGHT, yaw: yaw + 0.8, roll: roll * 1.4 });
+  }
+  return out;
+}
+
+/** the treeline's tree: a trunk and a rounded crown, five boxes — a
+ *  silhouette in the haze needs no more */
+function farTree(): PropBox[] {
+  return [
+    box([0.4, 2.6, 0.4], [0, 1.3, 0], BARK),
+    { size: [2.6, 1.6, 2.4], at: [0, 3.6, 0], color: LEAF_DEEP, yaw: 0.3 },
+    { size: [2.2, 1.6, 2.2], at: [0.2, 4.6, -0.1], color: 'paint', yaw: 0.9 },
+    { size: [1.6, 1.2, 1.6], at: [-0.1, 5.6, 0.1], color: 'paint', yaw: 0.2 },
+    { size: [1.0, 0.8, 1.0], at: [0.1, 6.3, 0], color: LEAF_LIT[0], yaw: 1.1 },
+  ];
+}
+
+/** THE PARK GATE (see `gate`): piers, urns, the leaves swung open, the arch */
+function gate(): PropBox[] {
+  const out: PropBox[] = [];
+  for (const side of [-1, 1]) {
+    const x = side * 5.6;
+    out.push(
+      box([0.9, 3.0, 0.9], [x, 1.5, 0], STONE),
+      box([1.1, 0.25, 1.1], [x, 3.12, 0], STONE_PALE),
+      box([0.5, 0.6, 0.5], [x, 3.55, 0], STONE),
+      box([0.34, 0.2, 0.34], [x, 3.95, 0], STONE_PALE),
+      // the leaf, swung open against the wall
+      { size: [0.06, 2.3, 2.4], at: [side * 5.0, 1.25, 1.3], color: 0x1e2024, yaw: side * 1.25 },
+    );
+  }
+  out.push(box([10.4, 0.16, 0.16], [0, 4.4, 0], IRON), box([10.4, 0.1, 0.1], [0, 4.02, 0], IRON));
+  for (let k = 0; k < 12; k++) out.push(box([0.05, 0.35, 0.05], [-4.7 + k * 0.855, 4.21, 0], IRON));
+  out.push(box([1.0, 0.55, 0.12], [0, 4.78, 0], IRON), box([0.3, 0.3, 0.12], [0, 5.15, 0], IRON));
   return out;
 }
 
@@ -476,13 +700,24 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.12, 0.12, 0.3], [0, 0.42, 0.1], 0x8a2a22),
     ],
   },
+  // a park bench: slats on cast-iron ends, an armrest each end — from this
+  // camera a bench is its slats, so it has five and three, not two planks
   bench: {
     along: true,
     boxes: [
-      box([1.6, 0.08, 0.5], [0, 0.45, 0], 0x4a3a2a),
-      box([1.6, 0.4, 0.06], [0, 0.75, -0.22], 0x4a3a2a),
-      box([0.08, 0.45, 0.5], [-0.7, 0.225, 0], IRON),
-      box([0.08, 0.45, 0.5], [0.7, 0.225, 0], IRON),
+      box([0.08, 0.46, 0.5], [-0.78, 0.23, 0], IRON),
+      box([0.08, 0.46, 0.5], [0.78, 0.23, 0], IRON),
+      box([0.08, 0.5, 0.08], [-0.78, 0.7, -0.22], IRON),
+      box([0.08, 0.5, 0.08], [0.78, 0.7, -0.22], IRON),
+      box([0.06, 0.04, 0.42], [-0.78, 0.72, 0.02], IRON),
+      box([0.06, 0.04, 0.42], [0.78, 0.72, 0.02], IRON),
+      box([1.64, 0.04, 0.1], [0, 0.47, -0.16], 0x5a4530),
+      box([1.64, 0.04, 0.1], [0, 0.47, -0.04], 0x5a4530),
+      box([1.64, 0.04, 0.1], [0, 0.47, 0.08], 0x5a4530),
+      box([1.64, 0.04, 0.1], [0, 0.47, 0.2], 0x5a4530),
+      box([1.64, 0.1, 0.04], [0, 0.6, -0.24], 0x5a4530),
+      box([1.64, 0.1, 0.04], [0, 0.75, -0.24], 0x5a4530),
+      box([1.64, 0.1, 0.04], [0, 0.9, -0.24], 0x5a4530),
     ],
   },
   newsbox: {
@@ -533,6 +768,226 @@ export const PROPS: Record<PropKind, PropDef> = {
     boxes: [
       box([1.7, 0.25, 1.1], [0, 0.125, 0], IRON_LIT),
       box([1.5, 0.04, 0.9], [0, 0.26, 0], 0x1c2a34),
+    ],
+  },
+
+  // ── THE PARK (2026-09-18; the art pass the same day) ──────────────────
+  // The terrace's two edges are line pieces like the street's barricade;
+  // the garden below and the lawn beside are dressed from the rest. Every
+  // model here is built for THIS camera: a tree is its crown from above and
+  // its trunk from behind, a lamp is its lantern, a bench its slats.
+  railing: { span: 3, boxes: railing() },
+  balustrade: { span: 3, boxes: balustrade() },
+  // THE EDGING where the balustrade was torn out: a hooped iron rail at
+  // the knee, on a stone kerb. A wall to a rolling ball; a trip to a body
+  // shoved into it (`EncounterDef.trip`). Tall enough that the continuity
+  // test reads it as the wall it is to the ball.
+  edging: { span: 3, boxes: edging() },
+  // the terrace's lip: a retaining wall standing on the lower lawn, its cap
+  // a hand above the path. Everywhere, like the kerb, so no footprint.
+  retaining: {
+    noFoot: true,
+    boxes: [
+      box([0.5, 0.95, 2.0], [0, 0.475, 0], STONE_DARK),
+      box([0.62, 0.08, 2.0], [0, 0.99, 0], STONE),
+    ],
+  },
+  steps: { boxes: steps(0.9) },
+  rubble: {
+    boxes: [
+      { size: [0.32, 0.2, 0.26], at: [0, 0.1, 0], color: STONE, yaw: 0.3 },
+      { size: [0.16, 0.16, 0.44], at: [0.3, 0.08, 0.2], color: STONE_PALE, yaw: -0.7 },
+      { size: [0.22, 0.14, 0.2], at: [-0.28, 0.07, -0.2], color: STONE_DARK, yaw: 1.1 },
+    ],
+  },
+  // A PARK LANTERN on a fluted iron post: a square lantern of lit glass in
+  // an iron frame with a pyramid cap and a finial, mercury green-white —
+  // the park's one cold light against the street's sodium and the fire.
+  // Its light lands a unit into the path; the lantern reaches over nothing.
+  globelamp: {
+    boxes: [
+      box([0.44, 0.3, 0.44], [0, 0.15, 0], IRON),
+      box([0.32, 0.12, 0.32], [0, 0.36, 0], IRON_LIT),
+      box([0.14, 2.3, 0.14], [0, 1.55, 0], IRON),
+      box([0.24, 0.1, 0.24], [0, 2.75, 0], IRON_LIT),
+      box([0.5, 0.06, 0.5], [0, 2.9, 0], IRON),
+      box([0.42, 0.52, 0.42], [0, 3.2, 0], { lit: 0xd8f0d0 }),
+      box([0.05, 0.56, 0.05], [0.24, 3.2, 0.24], IRON),
+      box([0.05, 0.56, 0.05], [-0.24, 3.2, 0.24], IRON),
+      box([0.05, 0.56, 0.05], [0.24, 3.2, -0.24], IRON),
+      box([0.05, 0.56, 0.05], [-0.24, 3.2, -0.24], IRON),
+      box([0.54, 0.06, 0.54], [0, 3.5, 0], IRON),
+      box([0.4, 0.14, 0.4], [0, 3.6, 0], IRON_LIT),
+      box([0.22, 0.12, 0.22], [0, 3.72, 0], IRON),
+      box([0.06, 0.16, 0.06], [0, 3.85, 0], IRON),
+    ],
+    glow: { at: [0, 3.2, 0], pool: [1.2, 0, 0], poolRadius: 2.4, haloRadius: 1.3, color: 0xc8e8c0, mode: 'steady' },
+  },
+  // THE TREES. An oak is a flared trunk, limbs leaning out of it, and a
+  // crown in three layers — deep shade below, the row's leaf colour through
+  // the middle, a lit top — so the moon and the lamps have something to
+  // grade across, and its shadow lies across the lawn. A poplar is the
+  // tall narrow one, a column of shade with a lit tip. A bare tree is
+  // limbs and twigs. The treeline is the cheap silhouette.
+  tree: { paints: LEAF, boxes: oak() },
+  poplar: { paints: LEAF, boxes: poplar() },
+  treebare: { boxes: bareTree() },
+  treefar: { paints: LEAF, boxes: farTree() },
+  // a clipped hedge with an uneven top — a row of them is the lawn's back
+  hedge: {
+    boxes: [
+      box([0.9, 1.1, 3.9], [0, 0.55, 0], 0x28331c),
+      box([0.95, 0.36, 1.6], [0, 1.24, -1.0], 0x2e3a22),
+      box([0.9, 0.3, 1.4], [0, 1.2, 0.9], 0x2a3620),
+      box([0.62, 0.26, 0.8], [0.02, 1.32, 0.1], 0x33402a),
+    ],
+  },
+  bandstand: {
+    boxes: bandstand(),
+    // the festoon: painted only, a warm pool under the eaves and a halo in
+    // the air — the garden's one light, and it lights nothing
+    glow: { at: [0, 2.7, 0], pool: [0, 0, 0], poolRadius: 2.6, haloRadius: 1.5, color: 0xffc98a, mode: 'steady' },
+  },
+  fountain: { boxes: fountain() },
+  flowerbed: { boxes: flowerbed() },
+  // THE PARK GATE at the far end: two stone piers with urns, the iron
+  // leaves swung open against them, and the arch across the path with its
+  // crest — the horde comes in under it. In the deep haze, a silhouette
+  // against the fire, and the one thing that stands over the lane, well
+  // past where any body can appear.
+  gate: { boxes: gate() },
+  // the memorial on the lawn: a plinth and a tall shaft, a silhouette from
+  // anywhere on the path
+  obelisk: {
+    boxes: [
+      box([1.8, 0.4, 1.8], [0, 0.2, 0], STONE_DARK),
+      box([1.2, 1.1, 1.2], [0, 0.95, 0], STONE),
+      box([1.32, 0.12, 1.32], [0, 1.56, 0], STONE_PALE),
+      box([0.7, 2.4, 0.7], [0, 2.8, 0], STONE),
+      box([0.58, 2.2, 0.58], [0, 5.05, 0], STONE),
+      box([0.46, 1.4, 0.46], [0, 6.8, 0], STONE_PALE),
+      { size: [0.34, 0.5, 0.34], at: [0, 7.7, 0], color: STONE_PALE, yaw: Math.PI / 4 },
+    ],
+  },
+  // THE PLAYGROUND in the garden: swings on an A-frame, one seat still
+  // moving on the wind; a slide with its ladder; a roundabout
+  swings: {
+    boxes: [
+      { size: [0.1, 2.4, 0.1], at: [-0.5, 1.15, 1.2], color: PAINT_GREEN, roll: 0.34 },
+      { size: [0.1, 2.4, 0.1], at: [0.5, 1.15, 1.2], color: PAINT_GREEN, roll: -0.34 },
+      { size: [0.1, 2.4, 0.1], at: [-0.5, 1.15, -1.2], color: PAINT_GREEN, roll: 0.34 },
+      { size: [0.1, 2.4, 0.1], at: [0.5, 1.15, -1.2], color: PAINT_GREEN, roll: -0.34 },
+      box([0.12, 0.12, 2.9], [0, 2.35, 0], PAINT_GREEN),
+      { size: [0.42, 1.75, 0.05], at: [0, 1.42, 0.55], color: 0x1e1f22, flap: 0.22 },
+      { size: [0.42, 1.75, 0.05], at: [0, 1.42, -0.55], color: 0x1e1f22 },
+    ],
+  },
+  slide: {
+    boxes: [
+      { size: [0.06, 2.0, 0.06], at: [-1.0, 1.0, 0.26], color: PAINT_GREEN, roll: -0.22 },
+      { size: [0.06, 2.0, 0.06], at: [-1.0, 1.0, -0.26], color: PAINT_GREEN, roll: -0.22 },
+      box([0.06, 0.05, 0.5], [-1.14, 0.35, 0], IRON_LIT),
+      box([0.06, 0.05, 0.5], [-1.06, 0.75, 0], IRON_LIT),
+      box([0.06, 0.05, 0.5], [-0.98, 1.15, 0], IRON_LIT),
+      box([0.06, 0.05, 0.5], [-0.9, 1.55, 0], IRON_LIT),
+      box([0.7, 0.08, 0.7], [-0.4, 1.98, 0], PAINT_GREEN),
+      box([0.7, 0.4, 0.05], [-0.4, 2.2, 0.35], PAINT_GREEN),
+      box([0.7, 0.4, 0.05], [-0.4, 2.2, -0.35], PAINT_GREEN),
+      { size: [2.5, 0.08, 0.6], at: [0.95, 1.05, 0], color: 0x9a9a8e, roll: -0.66 },
+      { size: [2.5, 0.22, 0.05], at: [0.95, 1.12, 0.3], color: PAINT_RED, roll: -0.66 },
+      { size: [2.5, 0.22, 0.05], at: [0.95, 1.12, -0.3], color: PAINT_RED, roll: -0.66 },
+    ],
+  },
+  roundabout: {
+    boxes: [
+      box([0.3, 0.5, 0.3], [0, 0.25, 0], IRON),
+      box([2.0, 0.1, 2.0], [0, 0.3, 0], PAINT_RED),
+      { size: [2.0, 0.1, 2.0], at: [0, 0.3, 0], color: PAINT_RED, yaw: Math.PI / 6 },
+      { size: [2.0, 0.1, 2.0], at: [0, 0.3, 0], color: PAINT_RED, yaw: Math.PI / 3 },
+      box([0.06, 0.6, 0.06], [0.75, 0.6, 0], IRON_LIT),
+      box([0.06, 0.6, 0.06], [-0.75, 0.6, 0], IRON_LIT),
+      box([0.06, 0.6, 0.06], [0, 0.6, 0.75], IRON_LIT),
+      box([0.06, 0.6, 0.06], [0, 0.6, -0.75], IRON_LIT),
+      { size: [1.06, 0.05, 0.05], at: [0.53, 0.9, 0.53], color: IRON_LIT, yaw: -Math.PI / 4 },
+      { size: [1.06, 0.05, 0.05], at: [-0.53, 0.9, 0.53], color: IRON_LIT, yaw: Math.PI / 4 },
+      { size: [1.06, 0.05, 0.05], at: [0.53, 0.9, -0.53], color: IRON_LIT, yaw: Math.PI / 4 },
+      { size: [1.06, 0.05, 0.05], at: [-0.53, 0.9, -0.53], color: IRON_LIT, yaw: -Math.PI / 4 },
+    ],
+  },
+  // THE KIOSK on the lawn: a hut with a pitched roof, its hatch dark, the
+  // striped awning still up over the counter, a menu board fallen askew
+  kiosk: {
+    boxes: [
+      box([2.4, 2.2, 2.0], [0, 1.1, 0], 0x8a8674),
+      { size: [1.5, 0.08, 2.3], at: [0.66, 2.5, 0], color: 0x4a3a30, roll: -0.55 },
+      { size: [1.5, 0.08, 2.3], at: [-0.66, 2.5, 0], color: 0x4a3a30, roll: 0.55 },
+      box([0.12, 0.12, 2.32], [0, 2.87, 0], 0x3a2e26),
+      box([1.4, 0.8, 0.06], [0, 1.45, 1.02], 0x141412),
+      box([1.6, 0.08, 0.3], [0, 0.98, 1.12], 0x5a4a3a),
+      box([0.56, 0.05, 1.4], [-0.56, 2.05, 1.7], PAINT_RED),
+      box([0.56, 0.05, 1.4], [0, 2.05, 1.7], CHALK),
+      box([0.56, 0.05, 1.4], [0.56, 2.05, 1.7], PAINT_RED),
+      box([0.05, 0.95, 0.05], [-0.8, 1.55, 2.36], IRON),
+      box([0.05, 0.95, 0.05], [0.8, 1.55, 2.36], IRON),
+      { size: [0.5, 0.7, 0.05], at: [1.4, 0.35, 1.1], color: 0x2a2a26, yaw: 0.35, roll: 0.2 },
+    ],
+  },
+  // grass: tufts standing out of the lawn's grain, so it is a lawn and
+  // not a green floor. Three small boxes, no footprint, scattered thick.
+  tuft: {
+    noFoot: true,
+    boxes: [
+      { size: [0.1, 0.2, 0.06], at: [0, 0.1, 0], color: 0x4a5a30, yaw: 0.3 },
+      { size: [0.08, 0.16, 0.06], at: [0.07, 0.08, 0.02], color: 0x55632f, yaw: -0.8 },
+      { size: [0.09, 0.14, 0.05], at: [-0.06, 0.07, -0.03], color: 0x3f4d28, yaw: 1.4 },
+    ],
+  },
+  // …and the leaves on the path: flat drifts, rust, worn like a marking —
+  // some gone, some short — so a board's path is its own
+  leaves: { flat: true, boxes: [box([0.9, 0.005, 0.7], [0, 0.0025, 0], 0x6a3f1e)], wear: { skip: 0.35, len: [0.5, 1], fade: [0.55, 1] } },
+  // A RIDGE TENT from the muster point: two sloped panels off a ridge, a
+  // low wall under each eave, an end wall with the doorway dark. Canvas
+  // in three washes. The roll is what lets the roof be a roof.
+  tent: {
+    along: true,
+    paints: CANVAS,
+    boxes: [
+      { size: [1.5, 0.06, 2.2], at: [0.62, 0.72, 0], color: 'paint', roll: -0.62 },
+      { size: [1.5, 0.06, 2.2], at: [-0.62, 0.72, 0], color: 'paint', roll: 0.62 },
+      box([0.08, 0.3, 2.2], [1.24, 0.15, 0], 'paint'),
+      box([0.08, 0.3, 2.2], [-1.24, 0.15, 0], 'paint'),
+      box([0.1, 0.12, 2.3], [0, 1.12, 0], 0x4a4636),
+      box([2.3, 0.9, 0.06], [0, 0.45, 1.1], 'paint'),
+      box([2.3, 0.9, 0.06], [0, 0.45, -1.1], 'paint'),
+      box([0.7, 0.85, 0.05], [0, 0.42, 1.14], 0x141412),
+      // guy ropes pegged out either side
+      { size: [0.03, 1.1, 0.03], at: [1.6, 0.5, 0.6], color: CHALK, roll: 1.1 },
+      { size: [0.03, 1.1, 0.03], at: [-1.6, 0.5, -0.6], color: CHALK, roll: -1.1 },
+    ],
+  },
+  // a camp cot dragged out of a tent, its blanket half off
+  cot: {
+    topple: 0.2,
+    boxes: [
+      box([0.7, 0.06, 1.9], [0, 0.42, 0], IRON),
+      box([0.64, 0.12, 1.84], [0, 0.5, 0], 0x5a5e58),
+      box([0.05, 0.4, 0.05], [-0.3, 0.2, 0.85], IRON),
+      box([0.05, 0.4, 0.05], [0.3, 0.2, 0.85], IRON),
+      box([0.05, 0.4, 0.05], [-0.3, 0.2, -0.85], IRON),
+      box([0.05, 0.4, 0.05], [0.3, 0.2, -0.85], IRON),
+      { size: [0.62, 0.05, 0.9], at: [0.06, 0.585, 0.3], color: 0x4a3a30, yaw: 0.08 },
+    ],
+  },
+  // the park's noticeboard by the gate, its notices still up
+  noticeboard: {
+    boxes: [
+      box([0.1, 1.9, 0.1], [-0.6, 0.95, 0], 0x3a3428),
+      box([0.1, 1.9, 0.1], [0.6, 0.95, 0], 0x3a3428),
+      box([1.4, 0.9, 0.08], [0, 1.5, 0], 0x2e3a2e),
+      box([1.1, 0.6, 0.02], [0, 1.5, 0.05], CHALK),
+      box([0.36, 0.26, 0.015], [-0.3, 1.55, 0.065], 0xd8d0b0),
+      box([0.3, 0.3, 0.015], [0.28, 1.48, 0.065], 0xc8c0a0),
+      box([1.5, 0.06, 0.3], [0, 2.0, 0], 0x3a3428),
     ],
   },
 };

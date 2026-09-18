@@ -166,12 +166,21 @@ export function createFx(stage: Stage): Fx {
           ring(e.x, e.y, 0.3, 1.6, 0xffa53c, 0.55, 1.3);
           stage.shake(0.2);
           break;
+        case 'fall':
+          // over the edge: dust off the lip, and a ring where it went, in
+          // the body's own colour — the drop is the wall's language, not the
+          // breach's, so no red
+          burst(e.x, e.y, 0.3, 9, e.nx, 0, 1.2, 3.2, R.colors.chip, 0.7);
+          ring(e.x, e.y, 0.2, 1.0, R.colors[sim.zombies[e.id].type], 0.4, 0.9);
+          break;
         case 'ballLost':
           // said WHERE it happened, which matters most when the ball left
           // through a broken cordon mid-wall — a life mark dropping with no
           // ring at the hole reads as the game cheating. Below the paddle
-          // the ring is off screen and costs nothing.
-          ring(e.x, e.y, 0.2, 1.1, R.colors.breach, 0.45, 0.9);
+          // the ring is off screen and costs nothing. DOWN THE STEPS
+          // (`value` 1) it cost no life, so the ring is the hazard's amber
+          // and not the breach's red: red is a life's language.
+          ring(e.x, e.y, 0.2, 1.1, e.value ? 0xffa53c : R.colors.breach, 0.45, 0.9);
           break;
         default:
           break;

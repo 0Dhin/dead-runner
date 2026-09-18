@@ -163,6 +163,10 @@ export interface Corpse {
   tick: number;
   /** bumps each time the slot is reused so the renderer sees a NEW body */
   gen: number;
+  /** it went OVER THE EDGE (the Park's drop, `board.hazard.fallScore`)
+   *  rather than down on the road: it lies past the wall, on whatever is
+   *  below, and the renderer drops it there */
+  fell: boolean;
 }
 
 export type EventKind =
@@ -171,7 +175,7 @@ export type EventKind =
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse' | 'dive'
-  | 'gapCrack' | 'gapBreak'
+  | 'gapCrack' | 'gapBreak' | 'fall'
   | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a
