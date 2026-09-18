@@ -1,0 +1,10 @@
+# This file exists because the site does not 404.
+#
+# `not_found_handling` is `single-page-application` (wrangler.jsonc), so a
+# missing /robots.txt is answered with the whole of index.html at 200 — which
+# a crawler reads as a robots file full of HTML rather than as an absent one.
+# The same is true of /favicon.ico, which is why there is a real one of those.
+User-agent: *
+Allow: /
+
+Sitemap: https://runner.dhin.dev/sitemap.xml

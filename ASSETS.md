@@ -7,8 +7,7 @@ requirement, and checksum, *before* it is copied in.
 ## Current state
 
 Every visual in the build is procedural: primitive geometry, colours from
-`src/config.ts`, one SVG favicon drawn for this repo (`public/favicon.svg`).
-There is no audio yet.
+`src/config.ts`. There is no audio yet.
 
 The one exception, and the only binaries in the repo, are the collection's
 PORTRAITS — and they are procedural too, one step removed: renders of this
@@ -20,6 +19,7 @@ repo's own geometry, taken by this repo's own renderer.
 | The survivors' portraits | `src/ui/art/survivors/*.webp` | The same command, from `CONFIG.survivors` and the bearer rig (`render/paddle.ts`, `render/bearer.ts`) — braced, shield off, seen from behind | Original work, this repo's own | Ours outright, on the same terms: the geometry is the prim bone table with each row's own gear and morph, the colours are the rows' palettes |
 | The balls' portraits | `src/ui/art/balls/*.webp` | The same command, from `CONFIG.balls` and the ball rig (`render/ball.ts`) — at rest, on its own light | Original work, this repo's own | Ours outright, on the same terms: the geometry is an icosahedron at the row's own facet count, the colours and the glow are the row's |
 | The drops' portraits | `src/ui/art/drops/*.webp` | The same command, from `CONFIG.drops.kinds` and the drop rig (`render/view.ts`), in the balls' own frame and the balls' own material | Original work, this repo's own | Ours outright, on the same terms: the forms are primitives at the row's size, the colours are the drop tokens |
+| The icons and the social card | `public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-{192,512}.png`, `icon-maskable-{192,512}.png`, `og.png` | Generated here by `npm run icons` (`scripts/icons.mjs`) — the start menu's eye field (`ui/screens/murk.ts`) drawn as SVG and rasterised | Original work, this repo's own | Ours outright. The geometry is two circles and a gradient, the colours are `--eye`, `--murk` and `--tint` from `ui/tokens.css`, and the proportions (a 1.15-eye gap, the pale pupil) are the field's own |
 
 **The format, and what is inside a file.** WebP, lossy at `studio.quality`,
 written by the canvas itself so no encoder is a dependency here. The three
@@ -33,7 +33,10 @@ one piece of metadata a picture of this kind owes — it is what makes it land
 the same on a P3 phone as on an sRGB monitor.
 
 No checksum column: these are not copied in, they are REGENERATED — the
-command that made them is in the repo, and re-running it is the check. What a
+command that made them is in the repo, and re-running it is the check. The
+icons are the same bargain under a different command (`npm run icons`), and
+`scripts/icons.mjs` writes `public/favicon.svg` itself rather than reading it,
+so the vector and the rasters beside it cannot drift apart. What a
 row's portrait has to satisfy is enforced twice over: the harness measures
 every shot (it fails an empty frame or a cropped one) and `test/studio.test.ts`
 fails a row with no picture and a picture with no row, once per table.

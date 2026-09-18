@@ -3,14 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Zombie Breakout</title>
-    <meta name="description" content="Zombie Breakout — a touch-first breakout game against a zombie horde, in a shallow 3D diorama." />
+
+    <!-- The title is the SEARCH RESULT's line, so it leads with what the
+         game is rather than with the brand alone; the home screen label is
+         the manifest's `short_name` and `apple-mobile-web-app-title`, which
+         is why those say just the name. -->
+    <title>Zombie Breakout — touch breakout against a zombie horde</title>
+    <meta name="description" content="Keep the ball in play and hold the line until morning. A touch-first breakout game against a zombie horde, in a shallow 3D diorama. Free, in your browser." />
+    <link rel="canonical" href="https://runner.dhin.dev/" />
+
+    <!-- The page is dark and has no light form of itself. Saying so stops
+         the white flash a browser paints before the first frame. -->
+    <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#000000" />
+
+    <!-- installed, on both: `apple-` for iOS, the manifest for everyone else -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zombie Breakout" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- THE ICONS (`npm run icons`, drawn from the start menu's eye field).
+         A modern tab takes the SVG; `favicon.ico` is for everything that
+         asks for that path by reflex, and matters here because an SPA
+         fallback answers a missing one with the whole of index.html at 200.
+         iOS ignores an SVG apple-touch-icon and needs the 180 PNG — which
+         is what the old one, pointed at the SVG, was silently failing. -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- the link preview, for anywhere this gets pasted -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Zombie Breakout" />
+    <meta property="og:title" content="Zombie Breakout" />
+    <meta property="og:description" content="Keep the ball in play and hold the line until morning. A touch-first breakout game against a zombie horde." />
+    <meta property="og:url" content="https://runner.dhin.dev/" />
+    <meta property="og:image" content="https://runner.dhin.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A crowd of red eyes receding into the dark." />
+    <meta property="og:locale" content="en" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- what a search engine files this under. Kept to what is true and
+         checkable: a free browser game, no price, no rating invented. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Zombie Breakout",
+        "url": "https://runner.dhin.dev/",
+        "image": "https://runner.dhin.dev/og.png",
+        "description": "A touch-first breakout game against a zombie horde, in a shallow 3D diorama. One seeded night a day, played in the browser.",
+        "genre": ["Arcade", "Action"],
+        "gamePlatform": ["Web browser"],
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "en",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>

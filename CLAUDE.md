@@ -11,6 +11,10 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   picture and the feel are the things tests cannot see; look at the PNGs.
 - `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
   393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
+- `npm run icons` — draw the app's icons and the link-preview card from the
+  start menu's eye field, into `public/`, with a contact sheet at
+  `shots/icons.png` at every size an icon is actually seen at. `--dry`
+  writes nothing. The only test of an icon is looking at that sheet.
 - `npm run studio` — photograph the collection's art (`studio.html`, dev only)
   into `src/ui/art/`, with a contact sheet at `shots/studio.png`. Measured as
   well as taken: an empty or cropped frame fails it. `--dry` writes nothing,

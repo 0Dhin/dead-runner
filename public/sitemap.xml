@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One page, because the game IS one page: every screen is the shell
+     swapping layers, and every dev switch is a query string on the same
+     URL. A sitemap of one is still worth serving — it is what names the
+     canonical host to a crawler that arrived some other way. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://runner.dhin.dev/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>

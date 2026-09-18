@@ -7,3 +7,31 @@
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
+
+# The icons, the social card and the manifest sit at STABLE urls — a home
+# screen, a link preview and a crawler all cache them BY NAME, so they can
+# never be fingerprinted the way the bundle is. A week is the trade: they
+# change about never, and when one does it is seen within one.
+/favicon.ico
+  Cache-Control: public, max-age=604800
+/favicon.svg
+  Cache-Control: public, max-age=604800
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
+/icon-192.png
+  Cache-Control: public, max-age=604800
+/icon-512.png
+  Cache-Control: public, max-age=604800
+/icon-maskable-192.png
+  Cache-Control: public, max-age=604800
+/icon-maskable-512.png
+  Cache-Control: public, max-age=604800
+/og.png
+  Cache-Control: public, max-age=604800
+# …and the three a crawler or an installer re-reads more often than that
+/site.webmanifest
+  Cache-Control: public, max-age=86400
+/robots.txt
+  Cache-Control: public, max-age=86400
+/sitemap.xml
+  Cache-Control: public, max-age=86400
