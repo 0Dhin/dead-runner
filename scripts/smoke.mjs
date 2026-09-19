@@ -566,6 +566,39 @@ async function main() {
     const easyOn = await page.locator('.sh-layer:last-child .k-seg__item').first().isEnabled();
     check(easyOn, 'Easy is open from the start');
 
+    // ── AND THEN THEY BEAT IT, AND THE LADDER OPENS (2026-09-18). This is
+    // the core loop of the whole game and nothing else proves it end to
+    // end: the unit tests prove what `recordNight` ANSWERS, and the stills
+    // prove what the Dawn screen DRAWS, but only a real browser can show
+    // that the answer reaches the disk and that the next boot reads it
+    // back. `?node=6` opens on the last board, so one cleared board is a
+    // dawn — and a dawn on a fresh save opens two things at once.
+    await page.goto(`${server.url}/?node=6&play=1`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.evaluate(() => __zb.hold(true));
+    await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
+    await page.evaluate(() => __zb.hold(false));
+    await page.waitForTimeout(3000);
+    s = await state();
+    check(s.screen === 'dawn' && s.outcome === 'dawn', 'the last board of a campaign is a Dawn', `screen=${s.screen} outcome=${s.outcome}`);
+    check(JSON.stringify(s.opened) === JSON.stringify([{ place: 'street', tier: 'medium' }, { place: 'park' }]),
+      'and beating it on Easy opens the next difficulty AND the next place', JSON.stringify(s.opened));
+
+    // the reload is the point: progress that only lives in memory is not
+    // progress, and the ladder has to be open to the next boot
+    await page.goto(`${server.url}/`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(500);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(400);
+    const parkOpen = await page.locator('.sh-layer:last-child .bt-place:nth-child(2)')
+      .evaluate((el) => !el.classList.contains('is-locked'));
+    check(parkOpen, '…and after a reload the Park is open on Tonight');
+    const mediumNowOn = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isEnabled();
+    check(mediumNowOn, '…and Medium can be chosen');
+    // clear it again so the stretch below starts where it expects to
+    await page.evaluate(() => localStorage.clear());
+
     // ?unlock opens the chain, and then the picker really does move the board
     await page.goto(`${server.url}/?seed=7&unlock`);
     await page.waitForFunction(() => window.__zb !== undefined);
