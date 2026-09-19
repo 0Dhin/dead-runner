@@ -1034,30 +1034,9 @@ export class Sim {
    * owed per second and SPENT a whole point at a time through the same path a
    * ball hit takes — stagger, shove, score, event — never per tick, which
    * would flinch and score a body a hundred and twenty times a second. The
-   * shove sends it back up the lane, so a brute reads as being repelled
-   * three times rather than ground down.
+   * shove sends it back up the lane, so a brute reads as being repelled once
+   * per point rather than ground down.
    */
-  /** Is there floor at this x for a body of this radius, or would `clampX`
-   *  undo the move? A SIDEWAYS PUSH-OUT MAY NOT FIT, and then it is not a
-   *  push-out at all (2026-09-19): the paddle may slide until its end meets
-   *  a wall, so a body pinned in that corner was pushed to `x0 - r`, OUTSIDE
-   *  the arena, and clamped straight back inside the bar — drawn through it,
-   *  and stuck there until it died. Latent since the paddle became solid and
-   *  surfaced by the horde's hp going up, a body that used to die on contact
-   *  now living long enough to be pinned. */
-  private fitsX(x: number, r: number): boolean {
-    return x >= r - 1e-6 && x <= this.W - r + 1e-6;
-  }
-
-  /** …so it leaves by a face that EXISTS instead, which is the rule the
-   *  inside-the-box branch already follows: up the lane for a body in front
-   *  of the bar, down for one already past it — which then breaches on its
-   *  own terms rather than being teleported back in front of the shield. */
-  private offPaddleUpLane(z: Zombie): void {
-    if (z.y > this.paddle.y) { z.y = this.box.y1 + z.r; if (z.vy > 0) z.vy = 0; }
-    else z.y = this.box.y0 - z.r;
-  }
-
   private blockAtPaddle(): void {
     // …and a bearer on the ground behind it blocks nobody: the line is OPEN
     // for the dive's `down`, which is what makes the save a decision
@@ -1081,9 +1060,9 @@ export class Sim {
         const m = Math.min(left, right, down, up);
         if (m === up) { z.y = y1 + z.r; if (z.vy > 0) z.vy = 0; }
         else if (m === down) { z.y = y0 - z.r; }
-        else if (m === left) { if (this.fitsX(x0 - z.r, z.r)) z.x = x0 - z.r; else this.offPaddleUpLane(z); }
-        else if (this.fitsX(x1 + z.r, z.r)) z.x = x1 + z.r;
-        else this.offPaddleUpLane(z);
+        else if (m === left) { if (this.fitsX(x0 - z.r, z)) z.x = x0 - z.r; else this.offPaddleAlongLane(z); }
+        else if (this.fitsX(x1 + z.r, z)) z.x = x1 + z.r;
+        else this.offPaddleAlongLane(z);
       } else {
         // centre outside: push out along the line from the nearest point on
         // the box, which rounds the corners the way the ball's sweep does
@@ -1095,13 +1074,13 @@ export class Sim {
         if (d2 >= z.r * z.r) continue;
         const d = Math.sqrt(d2);
         if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
-        if (this.fitsX(cx + dx * z.r, z.r)) {
+        if (this.fitsX(cx + dx * z.r, z)) {
           z.x = cx + dx * z.r;
           z.y = cy + dy * z.r;
           // held up by the paddle: stop advancing into it, keep the lateral shove
           if (dy > 0.3 && z.vy > 0) z.vy = 0;
         } else {
-          this.offPaddleUpLane(z);
+          this.offPaddleAlongLane(z);
         }
       }
       // …and slide along it, so a body always works its way round rather than
@@ -1177,6 +1156,43 @@ export class Sim {
     c.tick = this.tick;
     c.gen++;
     this.emit('fall', side < 0 ? 0 : this.W, z.y, side, 0, z.id);
+  }
+
+  /** Would this x SURVIVE `clampX`, or would the wall put the body back where
+   *  it was? A SIDEWAYS PUSH-OUT MAY NOT FIT, and then it is not a push-out at
+   *  all (2026-09-19): the paddle slides until its end meets a wall, so a body
+   *  pinned in that corner was pushed to `x0 - r`, OUTSIDE the arena, and
+   *  clamped straight back inside the bar — drawn through it, and stuck there
+   *  until it died. Latent since the paddle became solid and surfaced by the
+   *  horde's hp going up, a body that used to die on contact now living long
+   *  enough to be pinned.
+   *
+   *  It is the exact inverse of `clampX`'s two branches, deliberately, rather
+   *  than a plain `[r, W - r]` test: where a wall is OPEN the clamp does not
+   *  clamp — the body goes over the lip and falls (the Park's terrace) — and
+   *  there the push-out is honest and the shield shoving a body off the edge
+   *  is that place's own rule. Today the Park's open span starts at 3.6 and
+   *  the block cannot reach past 2.97, so the two never meet; stating it this
+   *  way means they cannot disagree if one of them ever moves. */
+  private fitsX(x: number, z: Zombie): boolean {
+    if (x < z.r - 1e-6) return this.gapWall === 0 && this.bodyOpen(z.y);
+    if (x > this.W - z.r + 1e-6) return this.gapWall === 1 && this.bodyOpen(z.y);
+    return true;
+  }
+
+  /** …and when it does not fit, the body leaves by a face that EXISTS: up the
+   *  lane for one in front of the bar, down for one already past it — which
+   *  then breaches on its own terms rather than being teleported back in
+   *  front of the shield, and is why the down case does not kill `vy`.
+   *
+   *  It picks by WHICH SIDE of the bar the body is on, where the
+   *  inside-the-box branch picks the NEAREST face; they mostly agree and are
+   *  deliberately not merged, because for a body the paddle has swept over
+   *  the nearest face is the honest answer and here there is no near face
+   *  left to take. */
+  private offPaddleAlongLane(z: Zombie): void {
+    if (z.y > this.paddle.y) { z.y = this.box.y1 + z.r; if (z.vy > 0) z.vy = 0; }
+    else z.y = this.box.y0 - z.r;
   }
 
   private breachCheck(): void {

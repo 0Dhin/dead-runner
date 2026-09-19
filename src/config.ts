@@ -1733,10 +1733,16 @@ export const CONFIG = {
      *  level of both places: a flat cut to 0.10 fixes the Park and starves
      *  the street (Easy to 0.5 a board — most early boards show none), and
      *  normalising the roll per board is worse still (Hard loses nine of
-     *  ten, its own first level included). Six seconds leaves the small
-     *  boards exactly as they were — Easy 1.6 → 1.5 — and takes street Hard
-     *  12.9 → 5.1 and park Hard 31 → 6. It gates the ROLL and never a
-     *  carried find, which falls at the opening by right. */
+     *  ten, its own first level included). Six seconds was measured against
+     *  the rate it replaced and kept once the budgets moved with it: at the
+     *  shipped tuning it halves what a board gives up — with the floor
+     *  taken out and nothing else changed, street Easy runs 2.7 drops a
+     *  board against 1.6, park Hard 11.8 against 4.5 — and the budgets
+     *  carry the other half. Against where this started (street 1.6 / 4.9 /
+     *  12.6 and park 9.8 / 16.8 / 31.1), the street's Easy is UNCHANGED at
+     *  1.6 and everything else is down two to seven times. It gates the
+     *  ROLL and never a carried find, which falls at the opening by
+     *  right. */
     floor: 6,
     fallSpeed: 2.4,
     r: 0.26,
@@ -1963,9 +1969,9 @@ export const CONFIG = {
       // the murk, silhouetted against the fire — never in play
       // THE CROWD IS ON THE BOARD: open ground brings more horde than the
       // street and up to eighty of them at once, and its rounds are the
-      // longest in the game — two to four and a half minutes, because a
-      // ball puts down about one a contact. Measured against the reference
-      // player like the drop was.
+      // longest in the game — 68 to 280 s against the street's 40 to 98,
+      // because a ball puts down about one a contact. Measured against the
+      // reference player like the drop was.
       //
       // 3 / 90 / 1.4 until 2026-09-19, when the walker went to two hits and
       // the brute to four and the Park failed every tier's band, its Easy

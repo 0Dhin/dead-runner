@@ -98,7 +98,7 @@ export const hordePage: Page = (c, here) => {
     footnote(`Points are what one is worth put down. A board spends its threat on bodies, and a brute costs it what ${cost.brute / cost.walker} walkers do.`),
     sectionHeader({ title: 'How the horde works' }),
     group(...RULES.map((r) => row({ kind: 'plain', title: r.title, subtitle: r.line }))),
-    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave a drop behind. Every body that is put down stays on the floor until the board ends.`),
+    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave a drop behind, though two never fall close together however thick the crowd gets. Every body that is put down stays on the floor until the board ends.`),
   );
 };
 

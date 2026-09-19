@@ -116,7 +116,7 @@ describe('the drop', () => {
     alone(sim);
     sim.zombieCount = 2;
     parkZombie(sim.zombies[1], 'walker', 7, 22);
-    // a brute at the rail: three hits to kill, one shove to drop
+    // a brute at the rail: four hits to kill, one shove to drop
     const z = parkZombie(sim.zombies[0], 'brute', 0.8, (trip.from + trip.to) / 2);
     const b = placeBall(sim, 2.2, z.y, -10, 0);
     stepN(sim, 30);

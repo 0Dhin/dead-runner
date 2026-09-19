@@ -121,16 +121,23 @@ src/main.ts              boot, accumulator loop, screens policy, window.__zb
    here too, a whole point at a time through `damage()`.
 
    **And a sideways push-out may not fit, in which case it is not a
-   push-out** (2026-09-19, `fitsX` / `offPaddleUpLane`). The paddle slides
+   push-out** (2026-09-19, `fitsX` / `offPaddleAlongLane`). The paddle slides
    until its end meets a wall, so a body pinned in that corner was pushed to
    `x0 - r`, outside the arena, and `clampX` put it straight back inside the
    paddle — drawn through the bar, and it stayed there until it died. The
-   resolution now asks whether the x it wants exists and falls back to the
-   face that does: UP the lane for a body in front of the bar, down for one
-   already past it, which then breaches on its own terms. Latent since the
-   paddle became solid and surfaced by the horde's hp going up — a body that
-   used to die on contact now lives long enough to be pinned, which is the
-   usual shape of these.
+   resolution now asks whether the x it wants would SURVIVE `clampX` and
+   falls back to the face that does: up the lane for a body in front of the
+   bar, down for one already past it, which then breaches on its own terms.
+   `fitsX` is written as the exact inverse of `clampX`'s two branches rather
+   than as a plain `[r, W − r]` test, because where a wall is OPEN the clamp
+   does not clamp — the body goes over the lip and falls — and there the
+   push-out is honest and the shield shoving a body off the Park's terrace
+   is that place's own rule. The two spans do not meet today (the Park's
+   opens at 3.6, the block reaches 2.97); saying it this way is what stops
+   them disagreeing if either moves. Latent since the paddle became solid
+   and surfaced by the horde's hp going up — a body that used to die on
+   contact now lives long enough to be pinned, which is the usual shape of
+   these.
 7. rebuild the grid with the survivors.
 8. balls: overlap fix for "the paddle slid into me", then up to
    `maxContactsPerStep` swept contacts in time order against walls, the

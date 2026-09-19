@@ -457,7 +457,7 @@ export const dropsPage: Page = (c) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });
     })),
-    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave one behind; a Lantern and some perks raise that. A find lets you carry one into the next board.`),
+    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave one behind; a Lantern and some perks raise that. Two never fall close together, though, however thick the crowd gets. A find lets you carry one into the next board.`),
     sectionHeader({ title: 'How they show' }),
     group(
       row({ kind: 'plain', title: 'On the ball', subtitle: 'A pierce or a blast tints the ball’s glow, never its core, so it still reads as itself.' }),
