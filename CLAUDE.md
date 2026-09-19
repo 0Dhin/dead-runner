@@ -36,7 +36,7 @@ or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
 (`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
 the far end in or push it out), `f` toggles the frame-cost readout (fps of
 the display's Hz, render and step ms, draws, tris, the quality tier), and
-the HUD toast says where you are. `?quality=phone|wide` pins the tier.
+the HUD rail says where you are. `?quality=phone|wide` pins the tier.
 `?node=0..6` does the same from a URL; `?pitch=42&far=0.74` re-aims the
 camera (degrees from vertical; the far end's scale against the paddle row's);
 `?cal=0..2` pins one of the three calibration boards at every node, which is
@@ -141,9 +141,20 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   no pips left SAGS (`bracePose`'s `worn`). The margin keeps only what is
   checked between rallies — score, the hour, three thin lives marks, a
   hairline of progress — and DIMS to 30 % while a ball is in flight
-  (`Sim.inFlight`). The board's name is a toast at its opening, said when the
-  board is first SEEN (`announceBoard`), because a toast fired under Tonight
-  has faded before anyone can read it. **PADDLE IS THE CODE'S WORD, SHIELD IS
+  (`Sim.inFlight`). **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
+  (`.rail`, 2026-09-20): small type, three deep, each card's kind carried by
+  a 4px dot, a repeat bumping a COUNT rather than taking a slot, and the
+  LOWEST RANK dropped when a fourth arrives — never the newest. It does not
+  dim in flight, which is the margin's rule applied and not broken: the
+  margin is reference checked between rallies, a card is an event. It
+  replaced one line at 38 % of the screen's height in 26px caps, across the
+  lane and one slot deep, which measured 8–13 cards on a hard board with
+  25–39 % of them wiped before they were read. A drop caught gets NO card —
+  the rim's colour and the bearer's canisters are the readout — and a life
+  is one card however it went. The board's name is the rail's WIDE card at
+  its opening, the name leading and the place, special and watch beneath,
+  said when the board is first SEEN (`announceBoard`), because a card fired
+  under Tonight has faded before anyone can read it. **PADDLE IS THE CODE'S WORD, SHIELD IS
   THE PLAYER'S:** every string on screen says shield (the *Shields* shelf,
   the *Shield* slot, *Choose a shield*, the find's chip, the perks' lines,
   the shelf's `.ld-shield` art drawn from the row's colours); `CONFIG.paddles`,

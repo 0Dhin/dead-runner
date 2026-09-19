@@ -354,6 +354,27 @@ const CASES = [
       __zb.step(30);
     }, s(16)),
   },
+  {
+    // THE RAIL, three deep (2026-09-20): the board's card leading, a repeat
+    // coalesced into a count, and a life under it. It replaced one line at
+    // 38 % of the screen's height in 26px caps, across the lane — so what
+    // this picture is for is that the cards are READABLE over a lit corridor
+    // and still small enough to leave the lane alone. Fired through
+    // `hud.consume` with the events the sim would raise, so the mapping from
+    // event to card is photographed too, not just the CSS.
+    name: 'rail', q: 'seed=7&cal=2&play=1',
+    run: async (p) => {
+      await p.evaluate((n) => __zb.step(n), s(15));
+      await p.evaluate(() => {
+        __zb.hud.board('Halloway Street · Nest', 'The Park · The moon is wrong tonight. They come heavier. · The Relief has the watch');
+        __zb.hud.consume({ eventCount: 3, events: [
+          { kind: 'breach', value: 2, y: 5 }, { kind: 'breach', value: 1, y: 5 }, { kind: 'lifeLost', value: 2, y: 0 },
+        ] });
+      });
+      await p.waitForTimeout(300);
+      await p.evaluate(() => __zb.step(1));
+    },
+  },
   // THE BOARD'S HAZARDS (`?layout=` pins a named layout onto the cal board):
   // the wreck the horde streams around, the bar with its open end, and the
   // broken cordon the ball dies through — which must read as DOWN, or the

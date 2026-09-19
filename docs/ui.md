@@ -237,15 +237,37 @@ a test (`npm run shots`, one case per screen).
   1 px hairline of the board's progress across the top edge, and it DIMS to
   30 % while a ball is in flight — out over 120 ms on the serve, back over
   180 ms on the catch. Off it: the best score (the dawn screen is where
-  comparing is the point), the board's title (a toast at the opening), "N
-  left", the pierce and blast chips, the emoji hearts. No boxes, no borders,
+  comparing is the point), the board's title (a card in the rail at the
+  opening), "N left", the pierce and blast chips, the emoji hearts. No boxes, no borders,
   no fills. Two of the page's proposals were left: H3a, the margin GONE
   mid-rally (a player has to be able to glance at lives), and tap-to-spend a
   BLAST charge (a charge waits by nature; tap stays the serve, and the Net's
   re-serve). What a tap does spend is a paddle's own active when its row has
   one — the Ram's shove — and those charges are the bar's end caps, lit in
   the row's edge colour. The board's name is said when the board is first SEEN, because
-  a toast fired under Tonight has faded before anyone can read it.
+  a card fired under Tonight has faded before anyone can read it.
+- **THE RAIL: every transient card, under the margin** (2026-09-20,
+  `.rail`). It replaced ONE line at 38 % of the screen's height in 26px
+  letterspaced caps — across the lane, at the height the ball and the horde
+  are, at full opacity while the margin dimmed around it, and one slot deep
+  so the newest card wiped whatever was still being read. Measured over
+  every level of both places: a hard board raises 8–13 cards and 25–39 % of
+  them landed on a card nobody had finished. A card carries its kind as a
+  4px DOT (`--danger`, `--state`) rather than as size or weight, the rail is
+  three deep, a repeat bumps a COUNT instead of taking a second slot
+  (breaches come in bursts), and when a fourth arrives the LOWEST RANK goes
+  — never the newest. **It does not dim in flight, and that is the margin's
+  rule applied rather than broken:** the margin is reference you check
+  between rallies, a card is an event, and an event you cannot read during
+  the rally it belongs to is not worth drawing. **The board's card is the
+  WIDE one** — the name leading, the place, the special and the watch
+  beneath it, wrapping and balanced. It was the other way round until then,
+  which set a special's whole sentence as a 26px nowrap headline and ran it
+  off both edges. **What no longer gets a card:** the three drop labels (the
+  shield's rim takes the drop's colour and the bearer carries the canisters
+  — the same argument that took the chips off the margin, applied to the
+  text that replaced them), and the two wordings of a lost life, which are
+  one *Life lost* card now however it went.
 - **Amber means one thing on the map, and "you can go here" is not it.** A
   reachable node was given a tint halo and immediately read as a second "you
   are here". A road you can take now lifts by being at full opacity with a

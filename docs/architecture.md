@@ -66,7 +66,7 @@ src/render/
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
-  hud.ts                 the MARGIN (score, hour, lives, progress; dims in flight) and the toasts
+  hud.ts                 the MARGIN (score, hour, lives, progress; dims in flight) and the RAIL of cards
   save.ts                localStorage, and the only part of the save that touches one
   unlock.ts              ?unlock: everything open, written nowhere. Dev only
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
