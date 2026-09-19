@@ -88,7 +88,13 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
       el('div', 'bt-hero__row',
         el('div', {
           class: 'bt-hero__fact t-footnote',
-          text: best > 0 ? `Best ${num(best)}` : 'Not yet beaten',
+          // BEATEN OUTRANKS A SCORE. The eyebrow above already says whether
+          // this campaign has been beaten, so a fact line that reads it off
+          // the BEST alone can contradict it — "Easy · Beaten" over "Not yet
+          // beaten" — which is the card calling itself a liar. A migrated v1
+          // save was the case that found it; a dawn worth no points would be
+          // another (found in review, 2026-09-18).
+          text: best > 0 ? `Best ${num(best)}` : beaten(c.profile, place, tier) ? 'Beaten' : 'Not yet beaten',
         }),
         button({ text: 'Play', style: 'filled', small: true, role: 'primary', onTap: c.onPlay }),
       ),
