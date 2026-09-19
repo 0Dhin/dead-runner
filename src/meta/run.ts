@@ -519,10 +519,16 @@ export class Run {
     if (raw.carry !== null && !drops.includes(raw.carry as DropKind)) return null;
     const totals = readTotals(raw.totals);
     if (!totals) return null;
-    // the watches stood: a field added since the save is empty, the honest
-    // value; one present is a bitmask of node ids, or the night is refused
+    // THE WATCHES STOOD: a field added since the save is empty, the honest
+    // value; one present must be a count, or the night is refused — AND IT
+    // IS MASKED TO THE NIGHT'S OWN NODES. A bitwise OR yields a signed
+    // 32-bit int, so an unbounded `held` with bit 31 set folds into the
+    // profile as a NEGATIVE, which the next read salvages to zero: a
+    // hand-edited run would silently wipe every watch that place had
+    // genuinely earned (found in review, 2026-09-18). Bits above the night's
+    // node count mean nothing anyway.
     if (raw.held !== undefined && !isCount(raw.held)) return null;
-    const held = (raw.held as number | undefined) ?? 0;
+    const held = ((raw.held as number | undefined) ?? 0) & ((1 << night.nodes.length) - 1);
 
     run.node = night.nodes[raw.node];
     run.path.push(...path);

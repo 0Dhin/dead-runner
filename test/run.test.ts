@@ -358,6 +358,24 @@ describe('a night left for now', () => {
 });
 
 describe('a saved night is never trusted', () => {
+  it('THE WATCHES ARE MASKED to the night\'s own nodes', () => {
+    // A bitwise OR yields a SIGNED 32-bit int, so an unbounded `held` with
+    // bit 31 set folds into the profile as a NEGATIVE — and the next read
+    // salvages a negative count to zero, silently wiping every watch that
+    // place had genuinely earned. A hand-edited `zb.run` could do it, and
+    // bits above the night's node count mean nothing anyway (found in
+    // review, 2026-09-18).
+    const base = new Run({ place: 'street', tier: 'easy' });
+    // a run standing on the board it has just cleared, which is the shape a
+    // night is written down in between boards
+    const saved = { ...base.save(), node: 0, path: [0], stars: [3], settled: true, held: 0xffff_ffff };
+    const back = Run.restore(JSON.parse(JSON.stringify(saved)));
+    expect(back).not.toBeNull();
+    expect(back!.run.held).toBe((1 << base.night.nodes.length) - 1);
+    expect(back!.run.held).toBeGreaterThan(0);
+  });
+
+
   const good = (): SavedRun => nightAt(4242, 2).run.save();
 
   it('nothing at all is no night', () => {
