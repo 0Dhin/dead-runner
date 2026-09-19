@@ -382,13 +382,19 @@ const CASES = [
     // part-spent because the whole point of it is the proportion. Photograph
     // it over a LIT apron — the breach glow is right above these, and a
     // glyph that only works on a dark road does not work.
-    name: 'tray', q: 'seed=7&cal=1&play=1',
+    // …AT ITS BUSIEST, and on purpose: a Stitched run at five lives with the
+    // Ram's charges and the Relief's watch is every glyph the tray can hold
+    // at once, which is the case that would collide on the narrowest phone.
+    // `se` below shoots the same board at 375 px.
+    name: 'tray', q: 'seed=7&cal=1&play=1&paddle=ram&survivor=relief&held',
     run: async (p) => {
       await p.evaluate((n) => __zb.step(n), s(12));
       await p.evaluate(() => {
         const sim = __zb.sim;
-        sim.lives = 2; sim.maxShield = 4; sim.shield = 2; sim.mods.blast = 2;
+        sim.lives = 5; sim.maxShield = 4; sim.shield = 3; sim.mods.blast = 2;
         sim.mods.pierceUntil = sim.tick + Math.round(0.55 * __zb.CONFIG.drops.pierceTime * __zb.CONFIG.sim.hz);
+        if (sim.active.max) sim.active.charges = sim.active.max - 1;
+        __zb.hud.consume({ eventCount: 1, events: [{ kind: 'catch', value: 0, y: 0 }] });
         __zb.step(2);
       });
       await p.waitForTimeout(320);   // the glyphs cross-fade; a still mid-fade is a lie

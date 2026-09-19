@@ -267,7 +267,16 @@ a test (`npm run shots`, one case per screen).
   shield's rim takes the drop's colour and the bearer carries the canisters
   — the same argument that took the chips off the margin, applied to the
   text that replaced them), and the two wordings of a lost life, which are
-  one *Life lost* card now however it went.
+  one *Life lost* card now however it went. **A DROP CAUGHT IS SAID AGAIN**
+  (2026-09-20): that cut was right about blast and pierce, which the tray
+  now counts, and was never right about MULTI — it is not a held thing at
+  all, it happens and it is over, and nothing anywhere said it had. All
+  three are carded, quietly and last in rank, and a drop's card leads with
+  the drop's own SILHOUETTE in place of the dot, which is the drops' own law.
+  **The barricade going down** is carded too — the one hazard event whose
+  consequence you cannot see coming, since past it the wall is open and a
+  ball leaves through it; `gapCrack` is not, because it fires per plank and
+  the planks are the count.
 - **THE TRAY: what you HOLD, in the apron under the breach line**
   (2026-09-20, `.tray`). Lives and shield pips left, what you are carrying
   right — a drawn glyph each (`ui/icon.ts`), 13 px, filled rather than
@@ -291,7 +300,23 @@ a test (`npm run shots`, one case per screen).
   is a window you cannot spend. **Colour:** a life is `--ink` and a pip is
   `--state`. Red was tried and put back — it is the breach line's and the
   walkers' eyes' (the gore went blue-violet in 2026-09-18 for this reason),
-  and a row of red hearts sits an inch under the red line.
+  and a row of red hearts sits an inch under the red line. **The right side
+  is everything that is ON:** the pierce window, blast charges, an ACTIVE's
+  charges when the row has one (the same argument as blast — the shield's
+  side frames stay the bearer's, the count is the tray's), and **the
+  RELIEF's watch**, which moved here from a line under the hour. Two states,
+  not the three wordings it had: lit while the unit drives, dim while you
+  do. The live question is only ever "is it driving right now"; the two
+  reasons it is not — you took the shield, or it stands down on a level you
+  have not held by hand — are the opening card's to say in words, where
+  there is time to read one. At its busiest (a Stitched run at five lives,
+  four pips, three charges, the Ram and the Relief) the two sides still
+  clear each other by 34 px on a 375 px phone, which is what the `tray`
+  still is shot at.
+- **The margin is TWO ANCHORS.** Score left, the hour right. It was
+  score-left / hour-centre / lives-right until the lives went to the tray,
+  and a centred hour over an empty right column read as a caption for the
+  lane rather than as chrome.
 - **Amber means one thing on the map, and "you can go here" is not it.** A
   reachable node was given a tint halo and immediately read as a second "you
   are here". A road you can take now lifts by being at full opacity with a

@@ -157,10 +157,21 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the ball's glow silent for the whole wait — so armed is the lance alone
   and running is the lance over a fuse emptying along a track. A life is
   `--ink` and a pip is `--state`: red is the breach line's and the eyes',
-  and a row of red hearts sits an inch under the red line. **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
+  and a row of red hearts sits an inch under the red line. The right side
+  holds everything that is ON — the pierce window, blast charges, an
+  ACTIVE's charges, and the RELIEF's watch (lit while the unit drives, dim
+  while you do; it was a line under the hour in three wordings, and the two
+  reasons it is not driving are the opening card's to say). THE MARGIN IS
+  TWO ANCHORS since: score left, the hour right.
+  **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
   (`.rail`, 2026-09-20): small type, three deep, each card's kind carried by
   a 4px dot, a repeat bumping a COUNT rather than taking a slot, and the
-  LOWEST RANK dropped when a fourth arrives — never the newest. It does not
+  LOWEST RANK dropped when a fourth arrives — never the newest. A DROP
+  CAUGHT IS CARDED (restored 2026-09-20, leading with the drop's own
+  silhouette rather than the dot): cutting it was right about blast and
+  pierce, which the tray counts, and never right about MULTI, which is not
+  a held thing at all. So is the BARRICADE going down, the one hazard event
+  whose consequence you cannot see coming. It does not
   dim in flight, which is the margin's rule applied and not broken: the
   margin is reference checked between rallies, a card is an event. It
   replaced one line at 38 % of the screen's height in 26px caps, across the

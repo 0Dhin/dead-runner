@@ -77,8 +77,11 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
      (`--app-max`) */
   max-width: var(--app-max);
   margin-inline: auto;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  /* TWO ANCHORS, not three: the lives went to the tray, and a centred hour
+     over an empty right column read as a caption for the lane rather than as
+     chrome. Score and hour to the corners, nothing floating in the middle. */
+  display: flex;
+  justify-content: space-between;
   align-items: start;
   padding: calc(12px + var(--sat)) calc(16px + var(--sar)) 0 calc(16px + var(--sal));
   font-variant-numeric: tabular-nums;
@@ -89,13 +92,10 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
 }
 .hud--flight .hud__margin { opacity: 0.3; transition-duration: 0.12s; }
 .hud__col { display: flex; flex-direction: column; }
-.hud__col--centre { align-items: center; }
 .hud__col--right { align-items: flex-end; }
 .hud__score { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
 /* ambient: the clock is the night's shape, not a decision */
 .hud__hour { padding-top: 5px; font-size: 11px; letter-spacing: 0.08em; line-height: 1; color: var(--ink); opacity: 0.34; }
-/* who holds the shield, on a Relief night — read between rallies like the rest */
-.hud__watch { padding-top: 4px; font-size: 9px; letter-spacing: 0.14em; line-height: 1; color: var(--ink); opacity: 0.55; }
 
 /* ---- the tray: what you HOLD, in the apron under the breach line --------- */
 /* THE PADDLE IS STILL THE HUD, and this is that rule followed rather than
@@ -155,6 +155,11 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
    shape alone. */
 .tray__item--lives .tray__i { color: var(--ink); }
 .tray__item--pips .tray__i { color: var(--state); }
+.tray__item--active .tray__i { color: var(--state); }
+/* THE RELIEF: lit while the unit drives, dim while you do. Two states, not
+   three — why it is not driving is the opening card's to say in words. */
+.tray__item--unit .tray__i { color: var(--ink); opacity: 0.22; }
+.tray__item--holds .tray__i { color: var(--state); opacity: 1; }
 .tray__item--pierce .tray__i { color: var(--drop-pierce); }
 .tray__item--blast .tray__i { color: var(--drop-blast); }
 /* PIERCE RUNNING: the window emptying under the lance. Armed is the glyph on
@@ -234,6 +239,11 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   background: var(--ink);
   opacity: 0.55;
 }
+/* a drop's card leads with the drop's own silhouette instead of the dot */
+.rail__glyph { flex: none; width: 11px; height: 11px; display: block; }
+.rail__card--cluster .rail__glyph { color: var(--drop-multi); }
+.rail__card--lance .rail__glyph { color: var(--drop-pierce); }
+.rail__card--canister .rail__glyph { color: var(--drop-blast); }
 .rail__card--danger .rail__dot { background: var(--danger); opacity: 1; }
 .rail__card--state .rail__dot { background: var(--state); opacity: 1; }
 /* THE BOARD'S CARD: the one that is read rather than glanced at, so it gets

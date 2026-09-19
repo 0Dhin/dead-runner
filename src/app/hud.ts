@@ -70,8 +70,8 @@
 // owns only what sits over the board while it is being played. There is no
 // pause button: the top edge is the gesture (`CONFIG.input.topEdge`).
 
-import { CONFIG } from '../config.ts';
-import { icon } from '../ui/icon.ts';
+import { CONFIG, type DropKind } from '../config.ts';
+import { icon, type IconName } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
 import { hhmm } from '../ui/format.ts';
@@ -89,10 +89,14 @@ export interface Hud {
   consume(sim: Sim): void;
   /** …and anything else worth a line for a moment (the dev keys use it) */
   toast(text: string): void;
-  /** WHO HOLDS THE SHIELD, under the hour, on a Relief night: the unit,
-   *  you, or the unit standing down for a board it has not held. `null`
-   *  on any other night. */
-  watch(text: string | null): void;
+  /** WHO HOLDS THE SHIELD on a Relief night, as the tray's own glyph: lit
+   *  while the unit drives, dim while you do, absent on any other night.
+   *  It was a LINE UNDER THE HOUR in three wordings; the live question is
+   *  only ever "is it driving right now", and WHY it is not — you took the
+   *  shield, or it stands down on a level it has not held — is said in
+   *  words by the board's opening card and the handover card, which is
+   *  where a reason belongs. */
+  watch(state: 'holds' | 'yours' | null): void;
 }
 
 /** lives marks built once; a Stitched perk can take a run one past the sheet */
@@ -117,17 +121,27 @@ interface Card {
 /** how deep the rail goes. Three is what fits under the margin on the
  *  shortest phone without reaching the lane. */
 const RAIL = 3;
+/** the widest active any paddle row carries, so the glyphs are built once */
+const ACTIVE_MAX = Math.max(0, ...Object.values(CONFIG.paddles).map((r) => r.active?.charges ?? 0));
+/** a caught drop's card: its own silhouette as the dot, its own token as the
+ *  colour, and the player's word for it. The three are `CONFIG.drops.kinds`
+ *  in the order the sim emits them. */
+const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
+const DROP_ICON: Record<DropKind, IconName> = { multi: 'cluster', pierce: 'lance', blast: 'canister' };
 
 export function createHud(): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
   const hour = el('div', { class: 'hud__hour' });
-  const watch = el('div', { class: 'hud__watch', hidden: true });
   const bar = el('i');
   const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
+  // TWO ANCHORS, not three. The margin was score-left / hour-centre /
+  // lives-right; the lives went to the tray and a centred hour over an empty
+  // right column reads as a caption for the lane rather than as chrome. Score
+  // and hour to the two corners is the same information with nothing floating
+  // in the middle of the picture.
   const margin = el('div', 'hud__margin',
     el('div', 'hud__col hud__col--left', score),
-    el('div', 'hud__col hud__col--centre', hour, watch),
-    el('div', 'hud__col hud__col--right'),
+    el('div', 'hud__col hud__col--right', hour),
   );
 
   // ── THE TRAY: what you HOLD, in the apron under the breach line ─────────
@@ -138,20 +152,29 @@ export function createHud(): Hud {
   const fuse = el('i', 'tray__fuse');
   const pierce = el('span', { class: 'tray__item tray__item--pierce', hidden: true }, lance, fuse);
   const blast = el('span', { class: 'tray__item tray__item--blast', hidden: true }, ...cans);
+  // AN ACTIVE'S CHARGES (the Ram) are a count you hold, like a blast charge,
+  // so they belong here for the same reason — the shield's side frames stay
+  // the bearer's, and the counting is the tray's
+  const shoves = Array.from({ length: ACTIVE_MAX }, () => icon('shove', 'tray__i'));
+  const active = el('span', { class: 'tray__item tray__item--active', hidden: true }, ...shoves);
+  // WHO HAS THE SHIELD, as a state rather than a line. It was under the hour
+  // in words; it is a held fact about this board, which is the tray's, and
+  // the WORDS for a change live on the handover card in the rail.
+  const unit = el('span', { class: 'tray__item tray__item--unit', hidden: true }, icon('unit', 'tray__i'));
   const tray = el('div', { class: 'tray', 'aria-hidden': true },
     el('div', 'tray__side',
       el('span', 'tray__item tray__item--lives', ...hearts),
       el('span', 'tray__item tray__item--pips', ...pips),
     ),
-    el('div', 'tray__side tray__side--right', pierce, blast),
+    el('div', 'tray__side tray__side--right', pierce, blast, active, unit),
   );
   const rail = el('div', { class: 'rail', 'aria-live': 'polite' });
   const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin, rail, tray);
   document.body.append(hud);
 
   const last = {
-    score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as string | null,
-    shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1,
+    score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
+    shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1,
   };
   /** oldest first, which is the order they are read in */
   const cards: Card[] = [];
@@ -163,7 +186,7 @@ export function createHud(): Hud {
    *  the one above it expires, which reads as a glitch, and the browser
    *  reflowing three elements a handful of times a board is nothing beside a
    *  horde being posed. */
-  function say(key: string, text: string, ms: number, tone: Tone = 'info', rank = 5, sub = '', wide = false): void {
+  function say(key: string, text: string, ms: number, tone: Tone = 'info', rank = 5, sub = '', wide = false, glyph?: IconName): void {
     // A REPEAT BUMPS A COUNT rather than taking a second slot: breaches come
     // in bursts (a lost board puts twelve through the line), and three cards
     // all saying the same thing is the noise this rail exists to stop.
@@ -181,8 +204,12 @@ export function createHud(): Hud {
       for (let i = 1; i < cards.length; i++) if (cards[i].rank > cards[worst].rank) worst = i;
       drop(cards[worst]);
     }
-    const node = el('div', `rail__card rail__card--${tone}${wide ? ' rail__card--wide' : ''}`,
-      el('i', 'rail__dot'),
+    const node = el('div', `rail__card rail__card--${tone}${wide ? ' rail__card--wide' : ''}${glyph ? ` rail__card--${glyph}` : ''}`,
+      // A DROP'S CARD LEADS WITH ITS OWN SILHOUETTE rather than the dot every
+      // other card uses — which is the drops' own law (a drop met in play and
+      // a drop named on a screen are the same thing twice), and the reason
+      // colour alone is never the information
+      glyph ? icon(glyph, 'rail__glyph') : el('i', 'rail__dot'),
       el('span', { class: 'rail__text', text }),
       sub ? el('span', { class: 'rail__sub', text: sub }) : null,
     );
@@ -227,6 +254,15 @@ export function createHud(): Hud {
       for (let i = 0; i < pips.length; i++) {
         pips[i].classList.toggle('tray__i--off', i >= sim.maxShield);
         pips[i].classList.toggle('tray__i--spent', i < sim.maxShield && i >= sim.shield);
+      }
+    }
+    if (sim.active.charges !== last.active || sim.active.max !== last.activeMax) {
+      last.active = sim.active.charges;
+      last.activeMax = sim.active.max;
+      active.hidden = sim.active.max === 0;
+      for (let i = 0; i < shoves.length; i++) {
+        shoves[i].classList.toggle('tray__i--off', i >= sim.active.max);
+        shoves[i].classList.toggle('tray__i--spent', i < sim.active.max && i >= sim.active.charges);
       }
     }
     if (sim.mods.blast !== last.blast) {
@@ -278,8 +314,23 @@ export function createHud(): Hud {
         // the Keeper's save, said the moment it lands — the one event on
         // the shield worth a word, because it is the one you did not expect
         case 'dive': say('dive', 'Save', 1100, 'state', 3); break;
-        // a drop caught says itself: the shield's rim takes its colour and
-        // the bearer's back carries the canisters (see the head of this file)
+        // A DROP CAUGHT IS SAID AGAIN (2026-09-20). It was cut when the rail
+        // went in, on the argument that the rim's colour and the bearer's
+        // canisters already carry it — which was true of BLAST and PIERCE and
+        // was never true of MULTI, which is not a held thing at all: it
+        // happens and it is over, and nothing anywhere said it had. The cost
+        // of a card is also much lower now than the 26px line that argument
+        // was made against, so all three are said, quietly and last in rank.
+        case 'catch': {
+          const kind = DROPS[e.value] ?? 'multi';
+          say(`drop:${kind}`, CONFIG.drops.kinds[kind].name, 1200, 'info', 6, '', false, DROP_ICON[kind]);
+          break;
+        }
+        // THE BARRICADE IS DOWN, which is the one hazard event with a
+        // consequence you cannot see coming: past this the wall is open and
+        // a ball leaves through it. `gapCrack` is not said — it fires per
+        // plank and the planks themselves are the count.
+        case 'gapBreak': say('gap', 'The barricade is down', 1600, 'danger', 2); break;
         default: break;
       }
     }
@@ -298,11 +349,11 @@ export function createHud(): Hud {
     // you read rather than glance at
     board: (text, sub) => say('board', text, 2600, 'info', 4, sub ?? '', true),
     toast: (text) => say(`toast:${text}`, text, 1600, 'info', 5),
-    watch(text) {
-      if (text === last.watch) return;
-      last.watch = text;
-      watch.hidden = text === null;
-      watch.textContent = text ?? '';
+    watch(state) {
+      if (state === last.watch) return;
+      last.watch = state;
+      unit.hidden = state === null;
+      unit.classList.toggle('tray__item--holds', state === 'holds');
     },
   };
 }

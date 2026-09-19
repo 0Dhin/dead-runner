@@ -328,11 +328,16 @@ function watch(): void {
 const unitDrives = (): boolean => run.watch === 'relief' && !input.driving(performance.now());
 const reliefServeTicks = Math.round(CONFIG.input.reliefServe * CONFIG.sim.hz);
 
-/** the HUD's line under the hour on a Relief night: who has the shield */
-function watchLine(unit: boolean): string | null {
+/** WHO HAS THE SHIELD on a Relief night, for the tray's glyph. Three
+ *  wordings under the hour became two STATES: the live question is only
+ *  whether the unit is driving right now, and the two reasons it is not —
+ *  you took the shield, or it stands down on a level it has not held by
+ *  hand — are said in words by the board's opening card, which is where a
+ *  reason belongs and where there is time to read one. */
+function watchState(unit: boolean): 'holds' | 'yours' | null {
   if (!CONFIG.survivors[run.survivorKind].relief) return null;
-  if (run.watch !== 'relief') return 'RELIEF STANDS DOWN';
-  return unit ? 'RELIEF HOLDS' : 'YOURS';
+  if (run.watch !== 'relief') return 'yours';
+  return unit ? 'holds' : 'yours';
 }
 /** the last handover said, so the card lands once per change and never
  *  more often than the card can be read */
@@ -908,11 +913,11 @@ function frame(now: number): void {
   breachRed += ((sim.phase === 'cleared' ? 0 : 1) - breachRed) * approach(CEREMONY.redOut, dt);
   stage.update(dt, pulse(), breachRed);
   scenery.update(dt);
-  // WHO HAS THE SHIELD, said three ways: the visor, the line under the
-  // hour, and a card on the handover itself
+  // WHO HAS THE SHIELD, said three ways: the visor, the tray's glyph, and a
+  // card on the handover itself
   const unit = unitDrives();
   view.drive(unit);
-  hud.watch(running ? watchLine(unit) : null);
+  hud.watch(running ? watchState(unit) : null);
   if (live && run.watch === 'relief' && unit !== saidUnit && now - saidAt > 1500) {
     saidUnit = unit;
     saidAt = now;

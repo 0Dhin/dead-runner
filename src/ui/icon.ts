@@ -23,7 +23,7 @@
  *  13px renders at 0.8 device pixels on a 1× screen and disappears, where a
  *  filled silhouette holds at any size — the same reason the horde is boxes
  *  and not wireframes. */
-export type IconName = 'heart' | 'shield' | 'canister' | 'lance';
+export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove';
 
 const PATHS: Record<IconName, string> = {
   // A LIFE. Squared at the shoulders rather than round, because everything
@@ -37,6 +37,18 @@ const PATHS: Record<IconName, string> = {
   canister: 'M6.4 1.6h3.2v1.3h1.1a1 1 0 0 1 1 1v8.6a1.9 1.9 0 0 1-1.9 1.9H6.2a1.9 1.9 0 0 1-1.9-1.9V3.9a1 1 0 0 1 1-1h1.1z',
   // PIERCE, the lance: held needle-still in the street, so it is drawn still
   lance: 'M8 1 10.1 6.2 9.1 14.9H6.9L5.9 6.2z',
+  // MULTI, the cluster: three orbs, which is the silhouette the drop orbits
+  // in the road. It is the one drop with NO held state — it happens and it
+  // is over — so this glyph is only ever a card's dot, never a tray item.
+  cluster: 'M8 1.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2M3.6 9a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2m8.8 0a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2',
+  // THE RELIEF, by the one thing that identifies it on the board: the VISOR,
+  // a lit bar across the head. WIDER THAN TALL with the slot cut out of it —
+  // at 13px a near-square with a line in it read as a battery or a crate,
+  // and the proportion is what makes it a head.
+  unit: 'M2.2 4h11.6a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-1.4 1.4H2.2a1.4 1.4 0 0 1-1.4-1.4V5.4A1.4 1.4 0 0 1 2.2 4m1.4 2.5v3h8.8v-3z',
+  // AN ACTIVE's charge (the Ram): the shove, up the lane, which is the one
+  // verb a paddle row may carry
+  shove: 'M8 1.4 14 8h-3.4v6.6H5.4V8H2z',
 };
 
 /** One glyph. `aria-hidden` on every one: the tray it sits in is decorative
