@@ -17,13 +17,6 @@ export function hhmm(hour: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/** An hour band as the clock reads it: "22:00 – 02:00". The bands are stated
- *  in hours past dusk (`CONFIG.night.bands`) because that is the number that
- *  only grows; a player reads a time. */
-export function bandRange(band: { from: number; to: number }): string {
-  return `${hhmm(CONFIG.night.from + band.from)} – ${hhmm((CONFIG.night.from + band.to) % 24)}`;
-}
-
 /** …and how deep into a night someone has got, written the same way. An em
  *  dash for nobody who has been anywhere yet. */
 export const deepest = (pastDusk: number): string =>

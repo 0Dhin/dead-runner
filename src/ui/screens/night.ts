@@ -23,7 +23,7 @@
 
 import { CONFIG } from '../../config.ts';
 import { boardFor } from '../../meta/board.ts';
-import type { NightNode } from '../../meta/night.ts';
+import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { hhmm } from '../format.ts';
@@ -119,7 +119,7 @@ function clock(run: Run): HTMLElement {
   // THE PLACE'S OWN CLOCK (`CampaignDef`): the Park runs 23:00 to 05:00 and
   // the Street 22:00 to 08:00, so the hairline is stated against the night
   // being walked rather than against the canonical ten hours
-  const { from, span } = CONFIG.campaigns[run.place];
+  const { from, span } = clockOf(run.place);
   const u = (run.node.hour - from + 24) % 24 / span;
   const left = run.length - 1 - run.depth;
   return el('div', 'ng-clock',

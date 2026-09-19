@@ -12,7 +12,6 @@
 .bt > .k-group,
 .bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
 .bt > .k-seg,
-.bt > .bt-hours,
 .bt > .k-btn { margin: 6px var(--inset); width: auto; }
 
 /* ── W2's hero: the night on the capture of itself ─────────────────────── */
@@ -55,7 +54,7 @@
 .bt-hero__fact { color: var(--label-secondary); }
 
 /* ── W12's collector number (2026-09-17): yours over what there is, a
- * hairline of it, the hour cards beside ──────────────────────────────── */
+ * hairline of it, the difficulties beaten beside ─────────────────────── */
 
 .bt-collected { padding: 0 var(--inset) 10px; }
 .bt-collected__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -83,7 +82,9 @@
   padding: 4px var(--inset) 8px;
 }
 
-/* ── W18/W19's hour-card pips ──────────────────────────────────────────── */
+/* ── the pips a place wears: one per DIFFICULTY beaten (2026-09-18; they
+ *    were the hour cards, and counted where you had been rather than what
+ *    you had beaten) ─────────────────────────────────────────────────────── */
 
 .bt-cards { display: flex; gap: 5px; }
 .bt-cards i {
@@ -221,10 +222,6 @@
  * sit on top of the button underneath them. `.sh-body` is the scroller;
  * everything in here keeps its own height. */
 .bt > * { flex: none; }
-
-/* the chosen row in a picker. A row's state is normally its detail, but a
- * place picker is a set of equals and the choice has to survive a glance */
-.bt-chosen { background: var(--tint-soft); }
 
 /* ── W17's horde ledger and drop ledger (2026-09-17) ──────────────────────
  * Layout only: the bar's segment colours are the game's own type colours

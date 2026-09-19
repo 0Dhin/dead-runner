@@ -18,6 +18,7 @@
 
 import { CONFIG } from '../../config.ts';
 import type { Opened } from '../../meta/profile.ts';
+import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { el } from '../el.ts';
@@ -150,7 +151,7 @@ function stars(n: number): HTMLElement {
 
 /** how far into the night you got, as the clock — because the clock IS the
  *  run's structure, and the hour is still what the Blade and the stats read */
-const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.length - 1].hour : CONFIG.campaigns[run.place].from);
+const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.length - 1].hour : clockOf(run.place).from);
 
 /** where and how hard, in one line — the eyebrow every ending leads with,
  *  because a night is a place at a difficulty and an ending has to say which */
@@ -250,7 +251,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
   const scoreEl = el('div', { class: 'run__score t-title-1' });
   c.tally(scoreEl, 0)(run.score, 500);
   // banked before this screen builds (main.ts), so a run that set the best
-  // IS the best here; a practice run banks nothing and must not claim it
+  // IS the best here
   const bestLine = run.score > 0 && run.score >= best
     ? el('div', { class: 'run__verdict t-subhead', text: 'Your best night.' })
     : null;
@@ -398,7 +399,7 @@ function paused(v: View, a: RunActions): Screen {
  * up spends the day's one scored attempt, and on a phone a destructive
  * button one row under Resume is a slip away. A sheet over whatever asked —
  * the pause sheet, or Tonight — with the cost said once and the way back
- * Gray. Practice never asks: there is nothing to lose.
+ * Gray.
  */
 export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void): Screen {
   return {

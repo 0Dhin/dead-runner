@@ -1,5 +1,5 @@
 // W12 THE COLLECTION, and the pages off it: the shelf pages, W18 Places,
-// W19 a place, W20 Practice; W13 an item and W22 Drops live in `item.ts`,
+// W19 a place; W13 an item and W22 Drops live in `item.ts`,
 // W14 The horde in `horde.ts` (docs/ui.md, plan §8 P7 · reworked 2026-09-17).
 //
 // THE HUB IS SHELVES, NOT A SWITCH. It used to be one segmented control
@@ -15,9 +15,9 @@
 // is a row and not a code path.
 //
 // THE COLLECTOR'S NUMBER is what is yours to take in — shields, balls and
-// survivors — over what there is, with the hour cards beside it; the cards
-// alone read "1 of 1" when the collection was five things, and with fifteen
-// they are one measure of two.
+// survivors — over what there is, with the DIFFICULTIES BEATEN beside it
+// (the hour cards until 2026-09-18; they alone read "1 of 1" when the
+// collection was five things, and the two are one measure of two).
 //
 // EVERY LINE HERE IS THE PLAYER'S. The footnotes used to say "rows", "the
 // config" and "the bug this replaced" — our notes, shipped. A player owns
@@ -26,7 +26,7 @@
 import { CONFIG, type BallKind, type PaddleKind, type SceneKind, type ZombieType } from '../../config.ts';
 import { hordePage } from './horde.ts';
 import { TIERS, chosenTier, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
-import { lengthOf } from '../../meta/night.ts';
+import { clockOf, lengthOf } from '../../meta/night.ts';
 import { el } from '../el.ts';
 import { hhmm } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
@@ -67,12 +67,12 @@ function perkTiles(a: PickActions<string>): HTMLElement[] {
 }
 
 /** THE COLLECTOR'S NUMBER: what is yours over what there is, a hairline of
- *  it, and the hour cards beside */
+ *  it, and the difficulties beaten beside it */
 function collected(have: number, total: number, cards: { at: number; of: number }): HTMLElement {
   return el('div', 'bt-collected',
     el('div', 'bt-collected__head',
       el('div', { class: 'bt-collected__n t-large-title', text: `${have} of ${total}` }),
-      el('div', { class: 'bt-collected__c t-footnote', text: `${cards.at} of ${cards.of} hour cards` }),
+      el('div', { class: 'bt-collected__c t-footnote', text: `${cards.at} of ${cards.of} beaten` }),
     ),
     el('div', { class: 'bt-collected__l t-subhead', text: 'shields, balls and survivors yours to take in' }),
     el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((have / Math.max(1, total)) * 100)}%` })),
@@ -198,7 +198,7 @@ export function places(c: Between): Screen {
 
 export function aPlace(c: Between, place: SceneKind): Screen {
   const def = CONFIG.scenes[place];
-  const camp = CONFIG.campaigns[place];
+  const camp = clockOf(place);
   const open = unlockedPlaces(c.profile).includes(place);
   return betweenPage(c, { id: 'place', title: def.name, back: 'Places', tab: 'collection' },
     el('div', 'bt-rule',

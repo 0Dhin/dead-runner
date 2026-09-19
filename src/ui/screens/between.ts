@@ -13,7 +13,7 @@
 
 import { CONFIG, type DropKind, type SceneKind, type Tier, type ZombieType } from '../../config.ts';
 import { TIERS, beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, tierWayIn } from '../../meta/profile.ts';
-import { lengthOf } from '../../meta/night.ts';
+import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num, routeLine } from '../format.ts';
@@ -84,7 +84,7 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
         text: beaten(c.profile, place, tier) ? `${CONFIG.difficulty[tier].name} · Beaten` : CONFIG.difficulty[tier].name,
       }),
       el('h2', { class: 'bt-hero__name t-title-1', text: name }),
-      el('p', { class: 'bt-hero__line t-subhead', text: routeLine(lengthOf(place), forks, CONFIG.campaigns[place].from) }),
+      el('p', { class: 'bt-hero__line t-subhead', text: routeLine(lengthOf(place), forks, clockOf(place).from) }),
       el('div', 'bt-hero__row',
         el('div', {
           class: 'bt-hero__fact t-footnote',

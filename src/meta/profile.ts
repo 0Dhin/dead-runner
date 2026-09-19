@@ -1,7 +1,7 @@
 // THE PROFILE — what outlives a night (plan §8 P6, docs/night.md).
 //
-// Scrap, what you own, which places are open, the hour cards, the contracts
-// and the stats. It is the only long-lived state the game has, and the one
+// Scrap, what you own, which places and difficulties you have beaten, the
+// contracts and the stats. It is the only long-lived state the game has, and the one
 // piece of it a player would be genuinely upset to lose.
 //
 // SO IT IS READ DEFENSIVELY AND NEVER TRUSTED. A save comes back off a
@@ -551,9 +551,6 @@ export function tierOpen(p: Profile, place: SceneKind, tier: Tier): boolean {
   const i = tierIndex(tier);
   return i === 0 || beaten(p, place, TIERS[i - 1]);
 }
-
-export const unlockedTiers = (p: Profile, place: SceneKind): Tier[] =>
-  TIERS.filter((t) => tierOpen(p, place, t));
 
 /** what opens a tier, in the player's words — said once, read by the picker
  *  and by the place's page */

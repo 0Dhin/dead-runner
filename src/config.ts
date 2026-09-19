@@ -974,8 +974,13 @@ export interface NodeDef {
   /** added to the depth's threat. A shelter is a breath; a nest is the spike */
   threat: number;
   pays: Pay;
-  /** which types this one may be offered against at a fork. A fork is only a
-   *  decision if the two roads are different things — pressure against pay */
+  /** WHICH TYPES THIS ONE MAY BE OFFERED AGAINST AT A FORK. A fork is only a
+   *  decision if the two roads are different things — pressure against pay.
+   *  The route generator used to DRAW the second road from this list; since
+   *  2026-09-18 a campaign names both roads by hand and this is the law they
+   *  are held to instead (`test/night.test.ts`), which is why nothing in
+   *  `src/` reads it. Keep it: it is the rule a new campaign will be checked
+   *  against, and the check is worth more than the draw was. */
   against: NodeType[];
   /** the shape picker prefers an arrangement that spends on this, when the
    *  threat is high enough to afford one. It is a lean, not a guarantee:

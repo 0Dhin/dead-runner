@@ -1,14 +1,20 @@
-// The daily seed: the one number a date turns into.
+// A date as a seed — and, since 2026-09-18, that is all this file is for.
 //
-// Everything a night is generated from hangs off this — the route, the boards,
-// what waits at each node — so that everyone who opens the app on the same
-// day walks the same night and the daily is a fair contest (docs/night.md).
-// The start menu's eye field uses it too, which is what makes the menu a
-// preview of the run rather than decoration.
+// Every night used to be generated from it: the route, the boards, what
+// waited at each node, so that everyone who opened the app on the same day
+// walked the same night and the daily was a fair contest. A place is a
+// CAMPAIGN now (docs/levels.md) — a fixed table of levels you can set out to
+// beat — and a route drawn from the calendar cannot also be that, so the
+// daily went and took the seeded route with it.
 //
-// The first file of `src/meta/`: headless, deterministic, and it never
-// imports three or touches the DOM. It borrows the sim's PRNG rather than
-// carrying a second one — there is one generator in this codebase.
+// WHAT IS LEFT IS THE START MENU'S EYE FIELD. It is seeded from here, so
+// everyone who opens the app on the same day meets the same crowd in the
+// murk. That is a smaller job than this file had, and worth keeping: a menu
+// that is the same for everybody today and different tomorrow costs one
+// function, and the alternative is a field that reshuffles on every boot.
+//
+// Headless and deterministic, like all of `src/meta/`: it never imports
+// three and never touches the DOM.
 
 /** the local calendar day as YYYYMMDD — local, because a player's day starts
  *  when their clock says so, not when UTC agrees */

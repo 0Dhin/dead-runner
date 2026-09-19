@@ -195,7 +195,7 @@ Halloway Street on it.
 |---|---|---|---|
 | **Blood moon** | The moon is wrong tonight. They come heavier. | the `blood` sky cast | budget ×1.3, leans brute |
 | **Blackout** | The lamps are out. The ball is the only light you have. | lamps at 12 % of the hour's | leans runner |
-| **The murk** | The fog is down the lane. You see less of the road ahead. | fog from 1.5 past the ceiling, 4 deep | pace ×0.85 |
+| **The murk** | The fog is down the lane. You see less of the road ahead. | the murk begins 0.9 past the ceiling rather than 1.2, and closes in 1.0 rather than 2.2 | pace ×0.85 |
 | **Hard frost** | A cold snap. They are quick tonight. | the `frost` sky cast | pace ×0.8, leans runner |
 
 - **Always on a road you chose** — a hard road, or Dawn. A test holds it.
@@ -203,7 +203,16 @@ Halloway Street on it.
   ball, the lives, the drops.
 - **Said twice before it is played:** the node preview names it with a chip,
   and the board card says its line as the board opens.
-- The two new renderer knobs are the same shape as the cast.
+- The two new renderer knobs are the same shape as the cast, and the murk's
+  is bounded at both ends: `from` must stay clear of the SILL (at 0.4 the
+  murk's leading edge and the one hard bright horizontal the game draws
+  landed on each other and read as a single cut across the picture) and
+  `from + depth` must not pass `spawn.at − jitter`, or a body appears before
+  the curtain has closed instead of walking out of it. `test/sky.test.ts`
+  holds every special to both — and to closing EARLIER than the place it is
+  cast over, since a fog row that opened the lane up would be a bug the name
+  could not catch. Measured live, the murk takes the visible road past the
+  ceiling from 3.07 units to 1.75.
   `EncounterDef.lamps` scales the hour's lamp gain, applied BEFORE the cast so
   both agree about how dark it is — and the ground's pools, the sprite
   shadows, the mist and the balls' glow all follow, because every one of them
@@ -258,11 +267,16 @@ player's own, and that is worth one parameter.
 ## Where to look
 
 - **`npm run levels`** — the whole game's difficulty on one screen. Start here.
-- **`npm run check`** — 369 tests.
-- **`DISPLAY=:0 npm run shots`** — the new cases are `tonight-locked` (a new
-  player's ladder), `tonight-park` (the Park on Hard, every pip lit),
-  `place-tiers`, `preview-hard`, and `dawn` / `dawn-again` (the Opened list,
-  and the same card with nothing left to open).
+- **`npm run check`** — typecheck, 374 tests, build.
+- **`DISPLAY=:0 npm run shots`** — the new cases are `tonight` (a new
+  player's ladder: the Park locked, Medium and Hard shut), `tonight-park`
+  (the Park on Hard, every pip lit), `place-tiers`, `preview-hard`,
+  `dawn` / `dawn-again` (the Opened list, and the same card with nothing left
+  to open), and six `special-*` at both ends of their bands. The old
+  `practice` case went with the screen. Note the harness dies around ninety
+  headed WebGL contexts in one run — "Execution context was destroyed", which
+  is the machine and not a regression — so a full sweep may need `--only` for
+  the tail.
 - **`DISPLAY=:0 node scripts/smoke.mjs`** — the picker really moves the board
   behind Tonight's window, and the ladder holds on a fresh save.
 

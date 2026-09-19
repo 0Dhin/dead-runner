@@ -79,8 +79,6 @@ export interface RunOpts {
    *  table and does not move; what moves is which arrangement each level
    *  draws, and the draft and the find. A run so shaped is never kept. */
   seed?: number;
-  /** a route made elsewhere — a fixed one in a test */
-  night?: Night;
   /** how deep into the route to open, 0..nodes−1 — a DEPTH, not a node id,
    *  because at a fork those stop lining up and "board 4 of 7" is what the
    *  dev keys and the HUD both count in. It opens on that layer's primary
@@ -166,7 +164,7 @@ export class Run {
   private boardOver = false;
 
   constructor(o: RunOpts) {
-    this.night = o.night ?? nightFor(o.place, o.tier);
+    this.night = nightFor(o.place, o.tier);
     this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
     const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);

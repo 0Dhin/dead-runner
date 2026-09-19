@@ -174,37 +174,6 @@
   cursor: pointer;
 }
 
-/* ── the gutter's place band ───────────────────────────────────────────── */
-
-/* A RAIL, not a hairline. It is the only thing on the map that says a night
- * is a journey rather than seven boards in a row, and it was a 1 px border
- * with a caption clipped against the screen's edge. */
-.ng-band {
-  position: absolute;
-  left: 2px;
-  width: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-}
-
-.ng-band::before {
-  content: '';
-  position: absolute;
-  inset: 6px auto 6px 0;
-  width: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--tint-soft);
-}
-
-/* reading UP the side, which is the way a spine label goes */
-.ng-band__name {
-  rotate: -90deg;
-  white-space: nowrap;
-  margin-left: 9px;
-  color: var(--label-tertiary);
-}
-
 .ng-hint {
   color: var(--label-tertiary);
   text-align: center;

@@ -29,7 +29,7 @@ lane. Never the paddle, never the ball, never the player.
 
 - **Legal:** a barricade missing on one side · a pillar the ball can strike
   mid-lane · a parapet that stops anything being lost wide · a murk that
-  closes two units earlier.
+  closes earlier and harder.
 - **Illegal:** a wider paddle, a faster ball, an extra life, better drops,
   more scrap.
 
@@ -54,7 +54,7 @@ play is what Tonight is for.
 | **Halloway Street** | from the start | none. It is the baseline every board is tuned against, and the only place a new player sees | shipped | 22:00–08:00 |
 | **The Car Park** | beating the Park on Easy | two pillars stand IN the lane: the ball can come back off-axis, so a safe return is no longer a straight one | pillar, strip light (2 — cars and walls already exist) | any |
 | **The Park** | beating Halloway Street on Easy | **built 2026-09-18.** The terrace drops on the left: a ball down the steps by the shield costs the rally, not a life, and a body shoved into the edging above goes over. Open ground brings the horde as a crowd — three times the street's, ninety on the board at once, arriving over a longer time — and the tide streams a hundred and more through | railing, balustrade, edging, steps, retaining wall, lantern, oak, poplar, bare tree, treeline tree, hedge, bandstand, fountain, flowerbed, gate, obelisk, swings, slide, roundabout, kiosk, tuft, leaves, tent, cot, noticeboard (25) — all boxes | 23:00–05:00 |
-| **The Underpass** | beating the Car Park on Easy | the murk closes two units earlier — you see less road ahead, so the telegraph arrives later | tile grain, conduit (2) | any |
+| **The Underpass** | beating the Car Park on Easy | the murk closes earlier — you see less road ahead, so the telegraph arrives later. **Its rule was built ahead of the place (2026-09-18)** as the `fog` special: measured live, it takes the visible road past the ceiling from 3.07 units to 1.75 | tile grain, conduit (2) | any |
 | **The Rooftop** | beating the Underpass on Easy | a low parapet all round: nothing is ever lost wide. In exchange the horde arrives from TWO edges | none — vent, tank, hatch and skylight are already in `PropKind` | 04:00–08:00 |
 
 **A place opens by BEATING THE ONE BEFORE IT, on Easy, never by scrap**

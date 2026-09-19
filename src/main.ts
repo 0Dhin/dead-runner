@@ -122,8 +122,8 @@ let hold = params.has('hold');
  *  URL can never overwrite the player's own waiting night. */
 const keepParam = params.has('keep');
 /** `?unlock` OPENS EVERYTHING, on a profile that stops at `app/save.ts`: every
- *  row owned, scrap in the bank, the feats long past, every hour card and
- *  every watch — and nothing written down. The switch every other one is not:
+ *  row owned, scrap in the bank, the feats long past, every place beaten at
+ *  every difficulty and every level held — and nothing written down. The switch every other one is not:
  *  the rest shape the RUN, and none of them touches what you OWN, so half the
  *  app could only be reached by playing for it. Dev server only, and compiled
  *  out for real (`app/unlock.ts`). */
@@ -414,10 +414,10 @@ function boardLine(): string {
 
 /**
  * A BOARD IS NOW ON SCREEN. Every way into one comes through here — a new
- * night, a road taken off the map, a practice board — because the three of
- * them were the same eleven lines written out three times, and the copy in
- * `walk` had already lost `acc = 0`: the accumulator carried the leftover
- * fraction of the last board's tick into the first frame of the next one.
+ * night, and a road taken off the map — because they were the same eleven
+ * lines written out twice over, and the copy in `walk` had already lost
+ * `acc = 0`: the accumulator carried the leftover fraction of the last
+ * board's tick into the first frame of the next one.
  */
 function openBoard(): void {
   input.reset(); view.reset(); fx.reset();
@@ -467,13 +467,8 @@ const screens = createRunScreens(shell, {
   // waiting, Tonight is where it is offered back, so nothing new is made
   onPlay() { enterDisplayNow(); if (suspended()) showTab('tonight'); else newRun(true); },
   onResume() { paused = false; screens.show(null, view0()); },
-  // AN ENDING LEADS HOME. Another go opens the loadout over Tonight, so the
-  // player passes the screen that says the day's attempt is spent; it used to
-  // drop them straight into board one of a new night, unscored and unsaid.
-  // A practice board goes back to the shelf it was started from — over
-  // TONIGHT'S run, made afresh: the finished practice run used to stay as
-  // "the run", and Play then walked into its finished board.
-  // ANOTHER GO IS THE SAME CAMPAIGN: a place at a difficulty is a thing you
+  // AN ENDING LEADS HOME. It used to drop the player straight into board one
+  // of a new night, unannounced. ANOTHER GO IS THE SAME CAMPAIGN: a place at a difficulty is a thing you
   // set out to beat, so the button that follows an ending walks the level
   // set you just walked, not a different one. The loadout opens over Tonight
   // so the player passes the screen that says where they are going.
@@ -841,13 +836,13 @@ function frame(now: number): void {
     perf.stepMs += (performance.now() - t0 - perf.stepMs) * 0.05;
   }
   if (running && screens.current() === null && (sim.phase === 'cleared' || sim.phase === 'over')) {
-    // A BOARD ALREADY TAKEN BACK NEVER SHOWS ITS ENDING AGAIN. Before
-    // 2026-09-17 a finished practice board stayed as "the run" after its
-    // ending: Play then walked into it, this branch showed the ending once
-    // more, and Done led round again — a victory screen you could never
-    // get past. The endings make a fresh run now; this is the guard that
-    // makes the loop impossible by construction rather than by policy: a
-    // settled board uncovered by mistake goes home, or on to the map.
+    // A BOARD ALREADY TAKEN BACK NEVER SHOWS ITS ENDING AGAIN. A finished
+    // board used to be able to stay as "the run" after its ending: Play
+    // walked back into it, this branch showed the ending once more, and the
+    // button led round again — a victory screen you could never get past.
+    // The endings make a fresh run now; this is the guard that makes the
+    // loop impossible by construction rather than by policy: a settled
+    // board uncovered by mistake goes home, or on to the map.
     if (run.settled) {
       screenAt = -1;
       if (run.done) newRun(true); else betweenBoards();

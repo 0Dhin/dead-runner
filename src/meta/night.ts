@@ -153,8 +153,14 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
   return { place, tier, seed, nodes, layers, start: layers[0][0], dawn: layers[depth - 1][0] };
 }
 
-/** the hours this place's night runs between — its own clock, inside the
- *  canonical one (`CONFIG.night.from`/`span`) */
+/** The hours this place's night runs between — its own clock, sitting inside
+ *  the canonical one (`CONFIG.night.from`/`span`).
+ *
+ *  Every screen that draws an hour asks through here rather than reaching
+ *  into the table: the map's sky clock, Tonight's route line, a place's page
+ *  and the endings' "you made it to" all want the same two numbers, and four
+ *  copies of `CONFIG.campaigns[place]` is four things to find when a place's
+ *  clock moves. */
 export const clockOf = (place: SceneKind): { from: number; span: number } => {
   const c = CONFIG.campaigns[place];
   return { from: c.from, span: c.span };

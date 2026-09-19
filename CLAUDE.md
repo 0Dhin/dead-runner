@@ -1170,8 +1170,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Prng` rather than carrying a second one. `night.ts` is the campaign
   table read into a route; `board.ts` the generator; `run.ts` the ledger;
   `daily.ts` is all that is left of the daily — a date as a seed, kept
-  because the start menu's eye field is drawn from it. The
-  profile is still `plan.md` §8 and `docs/night.md`.
+  because the start menu's eye field is drawn from it. The route, the
+  difficulties and what opens what are `docs/levels.md`; what a place and a
+  board ARE is still `docs/night.md`.
 - **The ledger has ONE owner at a time.** The run owns lives, score and shield
   between boards; the sim owns them while one is being played. `Run.board()`
   and `Run.ledger()` hand a board over, `Run.finish(sim)` takes it back, and
@@ -1236,5 +1237,8 @@ constraint the code is working around. Don't narrate the obvious.
 
 `README.md` for players/controls; `docs/architecture.md` when a module or
 invariant changes; `docs/brief.md` when a decision changes; `docs/ui.md` and
-`docs/night.md` when the v3 design in force does, and `plan.md` §8 is the
-build order those two are worked through in. No changelogs.
+`docs/night.md` when the v3 design in force does; `docs/levels.md` when the
+ROUTE, a difficulty, the hard road or a special does — it is the authority
+over `docs/night.md` on those, and `docs/night.md` says so at its top. `plan.md`
+§8 is the build order the design docs were worked through in and is history
+now, not an authority. No changelogs.
