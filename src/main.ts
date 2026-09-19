@@ -131,10 +131,11 @@ const unlockParam = import.meta.env.DEV && params.has('unlock');
 
 /** Is this run SHAPED by a switch — a seed, a pinned board, a depth, an
  *  unearned row, an unlocked profile, or a harness's way in (`play`, `auto`,
- *  `hold`)? Then it is nobody's daily: it is scored for nothing and, without
- *  `?keep`, never written down or read back — so no dev URL can overwrite the
- *  player's waiting night, and no autopilot can play it. Read live, because
- *  the dev keys move `startNode`. */
+ *  `hold`)? Then, without `?keep`, it is not written down, not read back, and
+ *  IT BANKS NOTHING: no scrap, no stats, and nothing unlocked (`bankNight`).
+ *  So no dev URL can overwrite the player's waiting night, no autopilot can
+ *  play it, and none of these can open a place off one cleared board. Read
+ *  live, because the dev keys move `startNode`. */
 const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam || !!survivorParam || heldParam
   || !!placeParam || !!tierParam || !!specialParam || !!skyParam || !!shapeParam || unlockParam
   || params.has('play') || params.has('auto') || params.has('hold');
@@ -237,10 +238,23 @@ function newNight(place: SceneKind, tier: Tier): Run {
  * It also keeps WHAT THE NIGHT OPENED, which is the whole shape of progress
  * now: a first dawn on a campaign opens the next difficulty here and the next
  * place along the chain, and the Dawn screen is where that is said.
+ *
+ * A SHAPED RUN BANKS NOTHING (`kept()`, 2026-09-18). The dev switches are for
+ * LOOKING at the game, and none of them should be able to write progress into
+ * the player's save — but `?node=` and the rest are read unconditionally and
+ * DO ship, so on the live site `?node=6` plus one cleared board was a dawn:
+ * it opened the next difficulty, the next place, three contracts and every
+ * `deepest` feat, off a single board. The run half of the save has refused a
+ * shaped run since it could be written down at all (`persist`); this is the
+ * same rule on the other half, and it is what makes the claim above
+ * `shaped()` true rather than merely intended. `?keep` still means "write
+ * this one down anyway", which is how `scripts/smoke.mjs` proves the ladder
+ * opens without needing to play seven boards.
  */
 function bankNight(): void {
   if (banked) return;
   banked = true;
+  if (!kept()) return;
   const folded = recordNight(profile, run);
   profile = folded.profile;
   unlocked = folded.opened;
@@ -473,11 +487,11 @@ const screens = createRunScreens(shell, {
   // set you just walked, not a different one. The loadout opens over Tonight
   // so the player passes the screen that says where they are going.
   onRestart() {
-    newRun(true);
+    newRun(true, run.place, run.tier);
     openLoadout('night');
   },
   onHome() {
-    newRun(true);
+    newRun(true, run.place, run.tier);
   },
   // a cleared board leads to what the node owed and then to the map. The map
   // is where the next board is chosen, so nothing here picks a road.

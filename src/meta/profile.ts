@@ -25,7 +25,7 @@ import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind,
 import type { Run } from './run.ts';
 import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
-import { count, ids, isObj, isRow } from './salvage.ts';
+import { count, ids, isCount, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
  *  `zb.best` number the game kept before there was a profile at all; v2 is
@@ -209,11 +209,22 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   // guessed at: the salvage pass below ignores `cards` and `daily`, and the
   // old `held` is a number where this build wants a table, so it falls away
   // on its own — the Relief re-earns its watches a level at a time.
-  1: (raw) => ({
-    ...raw,
-    cleared: count(raw.dawns) > 0 ? { street: 1 } : {},
-    held: {},
-  }),
+  1: (raw) => {
+    const beat = count(raw.dawns) > 0;
+    const stats = isObj(raw.stats) ? raw.stats : {};
+    return {
+      ...raw,
+      cleared: beat ? { street: 1 } : {},
+      // …AND THE BEST THEY SET DOING IT. In v1 there was one place and one
+      // difficulty, so a player's lifetime best IS their Halloway Street
+      // Easy best — the one number the old save holds that the new shape
+      // has a home for. Without it the hero card read "Easy · Beaten" over
+      // "Not yet beaten", which is the screen calling itself a liar (found
+      // in review, 2026-09-18).
+      bests: beat ? { street: { easy: count(stats.best) } } : {},
+      held: {},
+    };
+  },
 };
 
 /**
@@ -228,12 +239,28 @@ export function read(input: unknown): Profile {
   }
   if (!isObj(parsed)) return emptyProfile();
 
-  // walk the versions forward. A save from the FUTURE gets no migrations and
-  // falls straight through to the salvage pass, which is the right answer:
-  // keep every field this build understands and quietly forget the rest,
-  // rather than refusing to read it and wiping the player's collection.
+  // WALK THE VERSIONS FORWARD — and only from a version we actually KNOW.
+  //
+  // This read used to be `count(raw.v, 0)`, which SALVAGES anything that is
+  // not a finite non-negative number to zero. That was safe while the only
+  // migration was additive; it stopped being safe the day v1 → v2 landed,
+  // because that one REPLACES `cleared` and empties `held`. A save whose `v`
+  // was `"2"`, `null`, `true` or `-1` — a half-written field, a hand edit, a
+  // JSON round-trip through something that stringifies numbers — was then
+  // run through both migrations and came back with the Park gone, every
+  // difficulty past Easy gone, every watch the Relief had earned gone, and
+  // the lifetime best zeroed. One corrupt field costing three collections is
+  // the exact thing this file exists to prevent (found in review, 2026-09-18).
+  //
+  // So the version is read three ways, and each answer is the safe one:
+  // ABSENT is v0, because that is literally what a v0 save looks like — the
+  // bare `zb.best` the game kept before there was a profile; a real count is
+  // itself; and ANYTHING ELSE is treated as THIS build's version, so no
+  // migration runs and the salvage pass below keeps every field it
+  // understands. Refusing to guess the shape is what keeps the damage to the
+  // one field that was actually corrupt.
   let raw: Record<string, unknown> = parsed;
-  let at = count(raw.v, 0);
+  let at = raw.v === undefined ? 0 : isCount(raw.v) ? raw.v : SAVE_VERSION;
   while (at < SAVE_VERSION && MIGRATIONS[at]) {
     raw = MIGRATIONS[at](raw);
     at++;
@@ -296,10 +323,28 @@ export function read(input: unknown): Profile {
 function places(src: Record<string, number>, mask: number): Partial<Record<SceneKind, number>> {
   const out: Partial<Record<SceneKind, number>> = {};
   for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
-    const n = src[place] ?? 0;
-    if (n > 0) out[place] = n & mask;
+    const n = (src[place] ?? 0) & mask;
+    if (n > 0) out[place] = ladder(n);
   }
   return out;
+}
+
+/**
+ * A LADDER IS A PREFIX. You cannot beat Hard without having beaten Medium,
+ * so a `cleared` mask with a HOLE in it — Hard set and Medium clear — is not
+ * a state the game can reach, only one a hand edit or a half-written field
+ * can leave behind. Read back as-is it makes a picker that offers Hard with
+ * Medium greyed out underneath it (found in review, 2026-09-18), which is
+ * not wrong so much as incoherent: the screen contradicts itself.
+ *
+ * So the highest bit wins and everything under it is filled in. That is the
+ * generous reading and the right one: a save claiming Hard is claiming the
+ * two below it as well, and believing the claim keeps a player's progress
+ * where truncating to the first gap would take away a tier they may well
+ * have earned.
+ */
+function ladder(mask: number): number {
+  return (1 << (32 - Math.clz32(mask))) - 1;
 }
 
 /** …and one keyed by place THEN tier — the same rule two levels down, which
@@ -409,7 +454,12 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   // the watches stood by hand this night (`Run.held`, a bitmask of node
   // ids): OR'd in — what the Relief may hold from the next night on
   const watch = out.held[place]!;
-  watch[tier] = (watch[tier] ?? 0) | run.held;
+  // `>>> 0` because a bitwise OR yields a SIGNED 32-bit int: a `held` big
+  // enough to set bit 31 comes out negative, and the next `read()` salvages
+  // a negative count to zero — silently wiping every watch this place had.
+  // `Run.restore` bounds `held` to the night's nodes, so this is the second
+  // lock on the same door (found in review, 2026-09-18).
+  watch[tier] = ((watch[tier] ?? 0) | run.held) >>> 0;
 
   // …AND WHAT IT OPENED. Only a dawn opens anything, and only the first
   // dawn on a given (place, tier): walking it again opens nothing, which is

@@ -267,7 +267,7 @@ player's own, and that is worth one parameter.
 ## Where to look
 
 - **`npm run levels`** — the whole game's difficulty on one screen. Start here.
-- **`npm run check`** — typecheck, 374 tests, build.
+- **`npm run check`** — typecheck, the whole suite, build. (A count here would be wrong the next time anyone adds a test; the commits carry the numbers as facts of their day.)
 - **`DISPLAY=:0 npm run shots`** — the new cases are `tonight` (a new
   player's ladder: the Park locked, Medium and Hard shut), `tonight-park`
   (the Park on Hard, every pip lit), `place-tiers`, `preview-hard`,

@@ -54,10 +54,14 @@ an arrangement onto every generated board. `?hour=`, `?seed=`, `?auto`,
 moves which arrangement each level draws and never the route, because the
 route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `place`,
 `tier`, `special`, `sky`, `shape`, `play`, `auto`, `hold`, `unlock` makes the
-run a SHAPED one — never written to `zb.run`, and the disk's waiting night
-is never read back under it — so a dev URL cannot touch or play the
-player's own night; `?keep` writes such a run down anyway, which is how
-`smoke.mjs` proves a night comes back across a reload.
+run a SHAPED one — never written to `zb.run`, never read back, and **it
+BANKS NOTHING** (`bankNight`): no scrap, no stats, nothing unlocked. That
+last is not a nicety. These params are read unconditionally and DO ship, so
+until 2026-09-18 `?node=6` on the live site plus one cleared board was a
+dawn — and a dawn opens the next difficulty, the next place, three contracts
+and every `deepest` feat. `?keep` writes such a run down anyway, which is how
+`smoke.mjs` proves a night comes back across a reload and proves the ladder
+opens without playing seven boards.
 
 **`?unlock` OPENS EVERYTHING, AND WRITES NOTHING** (`app/unlock.ts`,
 2026-09-18). Every other switch shapes the RUN; none of them touches what
@@ -769,7 +773,23 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   from TODAY's keys: a stranger key is forgotten, a missing one starts at
   zero, a poisoned count costs one number. The version is for RENAMES, not validation: a field that simply
   appeared gets its default from the salvage pass, and a save from the FUTURE
-  falls through it rather than being refused. localStorage lives in
+  falls through it rather than being refused. **AND THE VERSION ITSELF IS NOT
+  SALVAGED** (2026-09-18): it was read with `count(…, 0)`, which turns
+  anything that is not a finite non-negative number into ZERO — harmless
+  while the only migration was additive, destructive the day v1 → v2 landed,
+  because that one REPLACES `cleared` and empties `held`. A `v` of `"2"`,
+  `null`, `true` or `-1` then cost the player the Park, every difficulty past
+  Easy, every watch the Relief had earned and their lifetime best. Absent is
+  v0 (that is what a v0 save looks like), a real count is itself, and
+  ANYTHING ELSE is read as this build's version so no migration runs:
+  refusing to guess the shape keeps the damage to the one field that was
+  actually corrupt. **A LADDER IS A PREFIX** — `cleared` is filled down from
+  its highest bit on read, because Hard-without-Medium is not a state the
+  game can reach and a picker offering Hard with Medium greyed out underneath
+  it is the screen contradicting itself. **AND A BITWISE OR YIELDS A SIGNED
+  INT**: `held` is masked to the night's nodes on restore and the fold is
+  `>>> 0`, or a mask with bit 31 set stores a negative that the next read
+  salvages to zero, wiping the watches it was meant to add to. localStorage lives in
   `app/save.ts` alone, so the profile stays headless and testable.
 - **SETTINGS ARE A RECORD, SALVAGED LIKE THE PROFILE, AND EVERY SWITCH IS
   REAL** (`meta/settings.ts`, `zb.settings`, 2026-09-18). `readSettings`

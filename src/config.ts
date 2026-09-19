@@ -2684,7 +2684,7 @@ export const CONFIG = {
         { type: 'horde' },
         { type: 'shelter', hard: 'brutes', special: 'blackout' },
         { type: 'dawn' },
-      ],
+      ] as LayerDef[],
     },
     // THE PARK IS THE CROWD (`scenes.park.horde`): three times the street's
     // budget, ninety at once, and waves stretched so the rounds are long.
@@ -2701,9 +2701,17 @@ export const CONFIG = {
         { type: 'brutes' },
         { type: 'cache', hard: 'horde', special: 'fog' },
         { type: 'dawn', shape: 'tide' },
-      ],
+      ] as LayerDef[],
     },
-  } as Record<SceneKind, CampaignDef>,
+    // `satisfies`, NOT `as`: every place must have a campaign, and the cast
+    // hid that. `nightFor` reads `CONFIG.campaigns[place]` for any
+    // `SceneKind`, so a `scenes` row added without one here does not fail a
+    // check — it throws out of `restoreNight()` at boot on a save naming it,
+    // which is a fatal screen the player cannot clear, because the clear
+    // happens after the restore. Adding the next place is meant to be two
+    // rows; this is what makes forgetting the second a compile error
+    // (found in review, 2026-09-18).
+  } satisfies Record<SceneKind, CampaignDef>,
 
   /** WHAT OPENS A PLACE: BEATING THE ONE BEFORE IT, on Easy (2026-09-18).
    *  A LINE, not a set of feats — which is what makes the map a ladder you

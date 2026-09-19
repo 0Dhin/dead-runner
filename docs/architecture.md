@@ -2018,7 +2018,13 @@ board's corpses arrive settled — the puppets clock a fall off the corpse's
 own tick — and its detached parts do not arrive at all, which is the one
 visible seam and the right one.
 
-**A run is KEPT unless a dev switch SHAPED it** (2026-09-18). It used to be
+**A run is KEPT — AND BANKS — only when a dev switch has not SHAPED it**
+(2026-09-18). The banking half is the important one: `bankNight` returns
+early on a shaped run, so no dev URL can write progress into the player's
+save. These params are read unconditionally and DO ship, so without that
+guard `?node=6` on the live site plus one cleared board was a dawn, and a
+dawn opens the next difficulty, the next place, three contracts and every
+`deepest` feat. It used to be
 kept only when it was the daily (`Run.day > 0`); with the daily gone, every
 real night is worth coming back to, so `kept()` is `!shaped()` plus `?keep`
 for the harness. `shaped()` is any of `?seed=`, `?cal=`, `?node=`, an

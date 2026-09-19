@@ -572,8 +572,11 @@ async function main() {
     // prove what the Dawn screen DRAWS, but only a real browser can show
     // that the answer reaches the disk and that the next boot reads it
     // back. `?node=6` opens on the last board, so one cleared board is a
-    // dawn — and a dawn on a fresh save opens two things at once.
-    await page.goto(`${server.url}/?node=6&play=1`);
+    // dawn — and a dawn on a fresh save opens two things at once. `?keep` is
+    // needed with it: a SHAPED run banks nothing (`bankNight`), which is what
+    // stops `?node=6` on the live site being a one-board unlock, and `?keep`
+    // is the switch that says write this one down anyway.
+    await page.goto(`${server.url}/?node=6&play=1&keep`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.evaluate(() => __zb.hold(true));
     await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);

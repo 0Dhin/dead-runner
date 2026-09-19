@@ -110,9 +110,14 @@ describe('a save is never trusted', () => {
     // is exactly the claim the chain needs to let them into the Park and
     // into Medium. Everything else about the old route is dropped rather
     // than guessed at.
-    const veteran = read({ v: 1, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, daily: { day: 20260915, score: 12_000 } });
+    const veteran = read({ v: 1, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, stats: { best: 12_000 }, daily: { day: 20260915, score: 12_000 } });
     expect(veteran.cleared.street).toBe(1);
     expect(beaten(veteran, 'street', 'easy')).toBe(true);
+    // …AND THE BEST THEY SET DOING IT. In v1 there was one place and one
+    // difficulty, so a lifetime best IS a Halloway Street Easy best. Without
+    // it the hero card read "Easy · Beaten" over "Not yet beaten", which is
+    // the screen calling itself a liar (found in review, 2026-09-18).
+    expect(bestOf(veteran, 'street', 'easy')).toBe(12_000);
     expect(beaten(veteran, 'street', 'medium')).toBe(false);
     expect(unlockedPlaces(veteran)).toEqual(['street', 'park']);
     // the old watches were kept by HOUR BAND and the new ones by level:
@@ -156,6 +161,59 @@ describe('a save is never trusted', () => {
     expect(p.stats.best).toBe(18_400);
     expect(p.v).toBe(SAVE_VERSION);
     wellFormed(p);
+  });
+
+  it('A CORRUPT VERSION MUST NOT RUN A DESTRUCTIVE MIGRATION over a current save', () => {
+    // The version was read with `count(…, 0)`, which salvages anything that
+    // is not a finite non-negative number to ZERO — and v1 → v2 replaces
+    // `cleared` and empties `held`. So a save whose `v` was `"2"`, `null`,
+    // `true` or `-1` came back with the Park gone, every difficulty past
+    // Easy gone, every watch the Relief had earned gone, and the lifetime
+    // best zeroed: one corrupt field costing three collections, which is the
+    // exact thing this file exists to prevent (found in review, 2026-09-18).
+    const whole = {
+      cleared: { street: 7, park: 3 },
+      held: { street: { easy: 1023 } },
+      bests: { street: { easy: 21_000 } },
+      stats: { best: 21_000 },
+      scrap: 500,
+    };
+    for (const v of ['2', -1, null, true, [2], {}, NaN, 1.5]) {
+      const p = read({ ...whole, v });
+      expect(p.cleared, `v=${JSON.stringify(v)}`).toEqual({ street: 7, park: 3 });
+      expect(p.held.street, `v=${JSON.stringify(v)}`).toEqual({ easy: 1023 });
+      expect(p.stats.best, `v=${JSON.stringify(v)}`).toBe(21_000);
+      expect(p.scrap, `v=${JSON.stringify(v)}`).toBe(500);
+      wellFormed(p);
+    }
+    // …and a version this build KNOWS still migrates
+    expect(read({ ...whole, v: 1, dawns: 2 }).cleared).toEqual({ street: 1 });
+  });
+
+  it('A LADDER IS A PREFIX: a mask with a hole in it is filled, never left gapped', () => {
+    // You cannot beat Hard without Medium, so a `cleared` with Hard set and
+    // Medium clear is not a state the game can reach — only one a hand edit
+    // can leave. Read back as-is it made a picker offering Hard with Medium
+    // greyed out underneath, which is the screen contradicting itself.
+    for (const [raw, want] of [[1, 1], [2, 3], [3, 3], [4, 7], [5, 7], [6, 7], [7, 7]] as const) {
+      const p = read({ v: SAVE_VERSION, cleared: { street: raw } });
+      expect(p.cleared.street, `mask ${raw}`).toBe(want);
+      // whatever came in, what comes out is a ladder with no hole in it
+      const open = TIERS.map((t) => tierOpen(p, 'street', t));
+      expect(open.indexOf(false) === -1 || open.lastIndexOf(true) < open.indexOf(false), `mask ${raw} opens ${open}`).toBe(true);
+    }
+  });
+
+  it('the watches a night folds in can never come back as a negative', () => {
+    // a bitwise OR yields a SIGNED 32-bit int, so a `held` with bit 31 set
+    // stores a negative — and the next read salvages that to zero, silently
+    // wiping every watch the place had (found in review, 2026-09-18)
+    const run = new Run({ place: 'street', tier: 'easy' });
+    run.outcome = 'dawn';
+    (run as unknown as { held: number }).held = 0xffff_ffff;
+    const p = recordNight(emptyProfile(), run).profile;
+    expect((p.held.street ?? {}).easy).toBeGreaterThan(0);
+    expect(read(JSON.stringify(p)).held.street, 'a round trip keeps it').toEqual(p.held.street);
   });
 
   it('…and reading twice is reading once', () => {
