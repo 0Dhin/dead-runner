@@ -1,8 +1,8 @@
-// The in-play HUD: the MARGIN. Score top-left, the hour centred, lives
-// top-right as three thin marks, a hairline of the board's progress across
-// the top edge — and the one line of transient text over the stage. Reads
-// the sim once per frame and only touches the DOM when a value changed;
-// layout is not free on a phone.
+// The in-play HUD, in three parts. The MARGIN across the top: score, the
+// hour, a hairline of the board's progress. The RAIL under it: every
+// transient card. The TRAY along the bottom: what you HOLD — lives, shield
+// pips, and what you are carrying. Reads the sim once per frame and only
+// touches the DOM when a value changed; layout is not free on a phone.
 //
 // THE PADDLE IS THE HUD (docs/ui.md). Everything that changes DURING a rally
 // — the shield, the blast charges, a drop state — is drawn on the paddle
@@ -12,6 +12,22 @@
 // information is scheduled, not deleted — out over ~120 ms on the serve, in
 // over ~180 ms on the catch, and the real-time harness (`scripts/smoke.mjs`)
 // is what proves the fade, because a still cannot.
+//
+// …AND THE TRAY IS THAT RULE FOLLOWED, NOT BROKEN (2026-09-20). What is
+// DRAWN ON the bearer stays his — the rim's colour, the sag at no pips, the
+// canisters on his back as objects. What moved down here is the COUNTING,
+// because a count has to be READ and the bearer is a poor place to read one
+// from: measured at 3× on a phone, a rim pip is 20 × 4 CSS px and a canister
+// 3 × 7, on a target that slides across the lane and leans as you drag it.
+// The lives came off the margin in the same change — they were 2 × 11 px
+// marks at 30 % opacity mid-rally, which is exactly when a life goes — so
+// every fact has ONE home and the tray echoes nothing.
+//
+// It lives in the APRON, the strip below the breach line: 50 CSS px on the
+// shortest phone, 68 on a desktop, and the only band on screen that is never
+// played in. The thumb does cross it — the whole canvas below the top edge
+// is the drag — which is why it is `pointer-events: none` and why the things
+// there are the ones you check BETWEEN rallies rather than during one.
 //
 // What came OFF, and why. The best score: a second number competing with the
 // live one, and nothing you do responds to it — the dawn screen is where
@@ -55,6 +71,7 @@
 // pause button: the top edge is the gesture (`CONFIG.input.topEdge`).
 
 import { CONFIG } from '../config.ts';
+import { icon } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
 import { hhmm } from '../ui/format.ts';
@@ -105,20 +122,37 @@ export function createHud(): Hud {
   const score = el('div', { class: 'hud__score', text: '0' });
   const hour = el('div', { class: 'hud__hour' });
   const watch = el('div', { class: 'hud__watch', hidden: true });
-  const marks = Array.from({ length: MARKS }, () => el('i'));
-  const lives = el('div', { class: 'hud__lives', 'aria-label': 'lives' }, ...marks);
   const bar = el('i');
   const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
   const margin = el('div', 'hud__margin',
     el('div', 'hud__col hud__col--left', score),
     el('div', 'hud__col hud__col--centre', hour, watch),
-    el('div', 'hud__col hud__col--right', lives),
+    el('div', 'hud__col hud__col--right'),
+  );
+
+  // ── THE TRAY: what you HOLD, in the apron under the breach line ─────────
+  const hearts = Array.from({ length: MARKS }, () => icon('heart', 'tray__i'));
+  const pips = Array.from({ length: CONFIG.breach.shieldMax }, () => icon('shield', 'tray__i'));
+  const cans = Array.from({ length: CONFIG.drops.blastMax }, () => icon('canister', 'tray__i'));
+  const lance = icon('lance', 'tray__i');
+  const fuse = el('i', 'tray__fuse');
+  const pierce = el('span', { class: 'tray__item tray__item--pierce', hidden: true }, lance, fuse);
+  const blast = el('span', { class: 'tray__item tray__item--blast', hidden: true }, ...cans);
+  const tray = el('div', { class: 'tray', 'aria-hidden': true },
+    el('div', 'tray__side',
+      el('span', 'tray__item tray__item--lives', ...hearts),
+      el('span', 'tray__item tray__item--pips', ...pips),
+    ),
+    el('div', 'tray__side tray__side--right', pierce, blast),
   );
   const rail = el('div', { class: 'rail', 'aria-live': 'polite' });
-  const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin, rail);
+  const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin, rail, tray);
   document.body.append(hud);
 
-  const last = { score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as string | null };
+  const last = {
+    score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as string | null,
+    shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1,
+  };
   /** oldest first, which is the order they are read in */
   const cards: Card[] = [];
   let now = 0;
@@ -173,14 +207,50 @@ export function createHud(): Hud {
     if (sim.score !== last.score) { last.score = sim.score; score.textContent = String(sim.score); }
     const hh = hhmm(clock);
     if (hh !== last.hour) { last.hour = hh; hour.textContent = hh; }
+    // THE TRAY, and only when a number moved — the same rule the margin has
+    // kept since it was written: layout is not free on a phone.
     const max = Math.max(CONFIG.run.lives, sim.lives);
     if (sim.lives !== last.lives || max !== last.max) {
       last.lives = sim.lives;
       last.max = max;
-      for (let i = 0; i < marks.length; i++) {
-        marks[i].hidden = i >= max;
-        marks[i].classList.toggle('on', i < sim.lives);
+      // a SPENT life stays in the row, dimmed. A glyph that vanishes reflows
+      // the row and moves the ones beside it, which reads as the readout
+      // twitching rather than as something being lost
+      for (let i = 0; i < hearts.length; i++) {
+        hearts[i].classList.toggle('tray__i--off', i >= max);
+        hearts[i].classList.toggle('tray__i--spent', i < max && i >= sim.lives);
       }
+    }
+    if (sim.shield !== last.shield || sim.maxShield !== last.maxShield) {
+      last.shield = sim.shield;
+      last.maxShield = sim.maxShield;
+      for (let i = 0; i < pips.length; i++) {
+        pips[i].classList.toggle('tray__i--off', i >= sim.maxShield);
+        pips[i].classList.toggle('tray__i--spent', i < sim.maxShield && i >= sim.shield);
+      }
+    }
+    if (sim.mods.blast !== last.blast) {
+      last.blast = sim.mods.blast;
+      blast.hidden = sim.mods.blast === 0;
+      for (let i = 0; i < cans.length; i++) cans[i].classList.toggle('tray__i--off', i >= sim.mods.blast);
+    }
+    // PIERCE IS THE ONE THAT HAD NO READOUT ANYWHERE. It is ARMED when it is
+    // caught and does not open until the first contact (`grantPierce`), so
+    // the ball's glow — the only place it showed — said nothing for the whole
+    // wait. Armed is the glyph alone; RUNNING is the glyph over a fuse that
+    // empties, because a window you cannot see the end of is a window you
+    // cannot spend.
+    const state = sim.piercing() ? 'run' : sim.mods.pierceArmed > 0 ? 'armed' : '';
+    if (state !== last.pierce) {
+      last.pierce = state;
+      pierce.hidden = state === '';
+      pierce.classList.toggle('tray__item--running', state === 'run');
+    }
+    if (state === 'run') {
+      const total = CONFIG.drops.pierceTime * CONFIG.sim.hz;
+      const pctLeft = Math.max(0, Math.min(1, (sim.mods.pierceUntil - sim.tick) / total));
+      const w = Math.round(pctLeft * 100);
+      if (w !== last.fuse) { last.fuse = w; fuse.style.width = `${w}%`; }
     }
     // the hairline: what is still to come, walking in or on the board, over
     // what the board opened with. It empties as bodies are put down

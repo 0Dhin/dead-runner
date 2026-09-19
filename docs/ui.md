@@ -233,7 +233,7 @@ a test (`npm run shots`, one case per screen).
   PLAYER'S WORD IS SHIELD: the *Shields* shelf, the *Shield* slot, *Choose a
   shield*, the find's chip, the perks' lines. `paddle` is the sim's word and
   the code's, and never reaches the screen.
-  The margin keeps score, the hour at 34 %, three thin lives marks and a
+  The margin keeps score, the hour at 34 % and a
   1 px hairline of the board's progress across the top edge, and it DIMS to
   30 % while a ball is in flight — out over 120 ms on the serve, back over
   180 ms on the catch. Off it: the best score (the dawn screen is where
@@ -268,6 +268,30 @@ a test (`npm run shots`, one case per screen).
   — the same argument that took the chips off the margin, applied to the
   text that replaced them), and the two wordings of a lost life, which are
   one *Life lost* card now however it went.
+- **THE TRAY: what you HOLD, in the apron under the breach line**
+  (2026-09-20, `.tray`). Lives and shield pips left, what you are carrying
+  right — a drawn glyph each (`ui/icon.ts`), 13 px, filled rather than
+  stroked because a 1 px stroke at that size is under a device pixel on a 1×
+  screen. **It is "the paddle is the HUD" followed, not broken:** what is
+  DRAWN ON the bearer stays his — the rim's colour, the sag at no pips, the
+  canisters on his back as objects — and what came down here is the
+  COUNTING, because a count has to be read and the bearer is a poor place to
+  read one from (measured at 3× on a phone: a rim pip is 20 × 4 CSS px and a
+  canister 3 × 7, on a target that slides across the lane and leans as you
+  drag it). The lives left the margin in the same change — 2 × 11 px marks
+  at 30 % opacity mid-rally, which is exactly when one goes — so every fact
+  has ONE home. **The apron** is the strip below the breach line: 50 CSS px
+  on the shortest phone, 68 on a desktop, and the only band on screen never
+  played in. A SPENT glyph stays in the row at 16 % rather than vanishing,
+  or the row reflows and the readout reads as twitching. **Pierce is the one
+  that had no readout anywhere** — it is ARMED when caught and does not open
+  until the first contact, and the ball's glow, its only tell, said nothing
+  for that whole wait; armed is the lance alone, running is the lance over a
+  fuse that empties along a track, because a window whose end you cannot see
+  is a window you cannot spend. **Colour:** a life is `--ink` and a pip is
+  `--state`. Red was tried and put back — it is the breach line's and the
+  walkers' eyes' (the gore went blue-violet in 2026-09-18 for this reason),
+  and a row of red hearts sits an inch under the red line.
 - **Amber means one thing on the map, and "you can go here" is not it.** A
   reachable node was given a tint halo and immediately read as a second "you
   are here". A road you can take now lifts by being at full opacity with a

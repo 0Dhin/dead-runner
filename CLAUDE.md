@@ -139,9 +139,25 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   an ACTIVE's charges are the shield's side frames; a DROP STATE
   is the hue the lit rim takes (the ball's glow's colour); and a bearer with
   no pips left SAGS (`bracePose`'s `worn`). The margin keeps only what is
-  checked between rallies — score, the hour, three thin lives marks, a
-  hairline of progress — and DIMS to 30 % while a ball is in flight
-  (`Sim.inFlight`). **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
+  checked between rallies — score, the hour, a hairline of progress — and
+  DIMS to 30 % while a ball is in flight (`Sim.inFlight`).
+  **…AND THE COUNTING IS THE TRAY'S** (`.tray`, `ui/icon.ts`, 2026-09-20),
+  in the APRON under the breach line — the only band on screen never played
+  in (50 CSS px on the shortest phone, 68 on a desktop). Lives and shield
+  pips left, what you are carrying right, a drawn glyph each at 13px. THIS
+  IS THE RULE ABOVE FOLLOWED, NOT BROKEN: what is DRAWN ON the bearer stays
+  his — the rim's colour, the sag, the canisters as objects — and what moved
+  is the COUNT, because a count has to be READ and the bearer is a poor
+  place to read one from (measured at 3× on a phone: a rim pip is 20 × 4 CSS
+  px and a canister 3 × 7, on a target that slides and leans as you drag
+  it). The lives came OFF the margin in the same change, so every fact has
+  one home. A spent glyph stays at 16 % rather than vanishing, or the row
+  reflows and reads as twitching. PIERCE IS THE ONE THAT HAD NO READOUT
+  ANYWHERE — armed on the catch, opening only at the first contact, with
+  the ball's glow silent for the whole wait — so armed is the lance alone
+  and running is the lance over a fuse emptying along a track. A life is
+  `--ink` and a pip is `--state`: red is the breach line's and the eyes',
+  and a row of red hearts sits an inch under the red line. **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
   (`.rail`, 2026-09-20): small type, three deep, each card's kind carried by
   a 4px dot, a repeat bumping a COUNT rather than taking a slot, and the
   LOWEST RANK dropped when a fourth arrives — never the newest. It does not

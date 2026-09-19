@@ -96,10 +96,93 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
 .hud__hour { padding-top: 5px; font-size: 11px; letter-spacing: 0.08em; line-height: 1; color: var(--ink); opacity: 0.34; }
 /* who holds the shield, on a Relief night — read between rallies like the rest */
 .hud__watch { padding-top: 4px; font-size: 9px; letter-spacing: 0.14em; line-height: 1; color: var(--ink); opacity: 0.55; }
-/* lives as thin marks — a glyph the diorama would not be ashamed of */
-.hud__lives { display: flex; gap: 5px; padding-top: 4px; }
-.hud__lives i { width: 2px; height: 11px; border-radius: 1px; background: rgba(245, 245, 247, 0.2); }
-.hud__lives i.on { background: var(--ink); }
+
+/* ---- the tray: what you HOLD, in the apron under the breach line --------- */
+/* THE PADDLE IS STILL THE HUD, and this is that rule followed rather than
+ * broken. What is DRAWN ON the bearer stays his: the rim's colour (the drop
+ * state), the sag at no pips, the canisters on his back as objects. What
+ * came here is the COUNTING — how many lives, how many pips, how many
+ * charges — because a count has to be read and the bearer is a poor place to
+ * read one from: measured at 3× on a phone, a rim pip is 20 × 4 CSS px and a
+ * canister 3 × 7, on a target that slides across the lane and leans as you
+ * drag it. The lives left the margin at the same time (they were 2 × 11 px
+ * marks at 30 % opacity mid-rally); nothing is in two places.
+ *
+ * It sits in the APRON — the strip below the breach line, 50 px on the
+ * shortest phone and 68 on a desktop, which is the only band on screen that
+ * is never played in. Above the home indicator, never over the road the
+ * horde walks. `pointer-events: none`, so the thumb drags straight through
+ * it: the whole canvas below the top edge is the drag (`input/input.ts`). */
+.tray {
+  position: fixed;
+  left: 0; right: 0;
+  bottom: calc(6px + var(--sab));
+  z-index: 5;
+  margin-inline: auto;
+  max-width: var(--app-max);
+  padding-inline: calc(16px + var(--sal)) calc(16px + var(--sar));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.tray__side { display: flex; align-items: center; gap: 12px; }
+.tray__item { display: flex; align-items: center; gap: 4px; }
+/* the fuse needs a track long enough to read as one: at the lance's own
+   width it was 13px, and half of 13 says nothing */
+.tray__item--pierce { position: relative; padding-bottom: 4px; min-width: 26px; justify-content: center; }
+.tray__i {
+  width: 13px; height: 13px;
+  display: block;
+  color: var(--ink);
+  /* the apron can be lit — a lamp's pool, the morning — so a glyph carries
+     its own contrast rather than trusting a dark road */
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+/* SPENT, not gone: a glyph that vanishes reflows the row and moves the ones
+   beside it, which reads as the readout twitching rather than as a loss */
+.tray__i--spent { opacity: 0.16; }
+/* …and one the run does not have at all is not drawn */
+.tray__i--off { display: none; }
+/* A LIFE IS WHITE AND A PIP IS TEAL. Red was tried and put back: it is the
+   BREACH LINE's and the walkers' eyes' (the gore went blue-violet in
+   2026-09-18 for exactly this reason), and a row of red hearts sits directly
+   under the red line in the apron, which is a third meaning for one colour
+   in one inch of screen. Teal is what `--state` already IS — the shield, a
+   thing equipped — so the pips are the one place it was waiting to be used,
+   and the two rows are told apart by shape AND by colour rather than by
+   shape alone. */
+.tray__item--lives .tray__i { color: var(--ink); }
+.tray__item--pips .tray__i { color: var(--state); }
+.tray__item--pierce .tray__i { color: var(--drop-pierce); }
+.tray__item--blast .tray__i { color: var(--drop-blast); }
+/* PIERCE RUNNING: the window emptying under the lance. Armed is the glyph on
+   its own — there is nothing to count down yet. */
+/* the TRACK it empties along — without it you see a short purple line and
+   have no idea whether that is most of the window or the last of it */
+.tray__item--pierce::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 1.5px;
+  width: 100%;
+  border-radius: 1px;
+  background: var(--drop-pierce);
+  opacity: 0;
+}
+.tray__item--running::after { opacity: 0.22; }
+.tray__fuse {
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 1.5px;
+  width: 100%;
+  border-radius: 1px;
+  background: var(--drop-pierce);
+  opacity: 0;
+  z-index: 1;
+}
+.tray__item--running .tray__fuse { opacity: 1; }
 
 /* ---- the rail: every transient card, under the margin -------------------- */
 /* It replaced a single line at 38 % of the screen's height in 26px caps — over

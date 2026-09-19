@@ -375,6 +375,26 @@ const CASES = [
       await p.evaluate(() => __zb.step(1));
     },
   },
+  {
+    // THE TRAY, in the apron under the breach line (2026-09-20): lives and
+    // shield pips left, what you are carrying right. Spent glyphs stay in
+    // the row at 16 % so it never reflows, and the pierce fuse is drawn
+    // part-spent because the whole point of it is the proportion. Photograph
+    // it over a LIT apron — the breach glow is right above these, and a
+    // glyph that only works on a dark road does not work.
+    name: 'tray', q: 'seed=7&cal=1&play=1',
+    run: async (p) => {
+      await p.evaluate((n) => __zb.step(n), s(12));
+      await p.evaluate(() => {
+        const sim = __zb.sim;
+        sim.lives = 2; sim.maxShield = 4; sim.shield = 2; sim.mods.blast = 2;
+        sim.mods.pierceUntil = sim.tick + Math.round(0.55 * __zb.CONFIG.drops.pierceTime * __zb.CONFIG.sim.hz);
+        __zb.step(2);
+      });
+      await p.waitForTimeout(320);   // the glyphs cross-fade; a still mid-fade is a lie
+      await p.evaluate(() => __zb.step(1));
+    },
+  },
   // THE BOARD'S HAZARDS (`?layout=` pins a named layout onto the cal board):
   // the wreck the horde streams around, the bar with its open end, and the
   // broken cordon the ball dies through — which must read as DOWN, or the
