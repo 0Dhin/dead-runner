@@ -8,7 +8,7 @@
 // reach.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config.ts';
+import { CONFIG, type SceneKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import {
   SAVE_VERSION, TIERS, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter,
@@ -337,6 +337,31 @@ describe('what it opens', () => {
     expect(tierOpen(easy, 'street', 'hard')).toBe(false);
     const medium: Profile = { ...p, cleared: { street: 0b011 } };
     expect(tierOpen(medium, 'street', 'hard')).toBe(true);
+  });
+
+  it('THE CHAIN REACHES EVERY PLACE, and names only places that exist', () => {
+    // A place opens by beating the one before it, so the chain is the only
+    // way into the map — and a row whose `after` is a typo, or a pair that
+    // point at each other, makes a place nothing can ever open. Neither
+    // crashes and neither shows up anywhere else: the place is simply
+    // locked for ever, which is the kind of bug that ships. Walk the chain
+    // from the places that are open at the start and require it to cover
+    // every scene.
+    const all = Object.keys(CONFIG.scenes) as SceneKind[];
+    for (const [place, by] of Object.entries(CONFIG.unlocks)) {
+      expect(all, `${place} opens after a place that does not exist`).toContain(by!.after);
+      expect(by!.after, `${place} opens after itself`).not.toBe(place);
+    }
+    const reached = new Set(all.filter((k) => !CONFIG.unlocks[k]));
+    expect(reached.size, 'something has to be open from the start').toBeGreaterThan(0);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const k of all) {
+        const by = CONFIG.unlocks[k];
+        if (by && !reached.has(k) && reached.has(by.after)) { reached.add(k); grew = true; }
+      }
+    }
+    expect([...reached].sort()).toEqual([...all].sort());
   });
 
   it('…and nothing at all is open in a place that is shut', () => {
