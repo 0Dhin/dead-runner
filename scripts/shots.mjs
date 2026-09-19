@@ -428,7 +428,10 @@ const CASES = [
   },
   // a board the NIGHT built rather than one that was authored: deep enough in
   // that the threat has bought runners and the crowd is at its thickest
-  { name: 'night', q: 'seed=7&node=4&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(20)), check: GROUNDED },
+  // 20 s until 2026-09-19, when a walker started taking two hits: the first
+  // kill comes later now, and a corpse has to have SETTLED for the grounded
+  // check to have anything to look at
+  { name: 'night', q: 'seed=7&node=4&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
   { name: 'paused', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a night LEFT FOR NOW: the pause sheet's Gray, and Tonight's hero is the
   // waiting night with Continue on it (2026-09-17)
@@ -643,7 +646,9 @@ const CASES = [
     run: async (p) => { await p.evaluate((h) => __zb.clock(h), 23.5); await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },
     check: BALL_TEST,
   },
-  { name: 'park-small-hours', q: 'seed=7&cal=1&play=1&place=park', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 4.5); await p.evaluate((n) => __zb.step(n), s(16)); }, check: GROUNDED },
+  // 16 s until 2026-09-19: a walker takes two hits now, so nothing had died
+  // and settled by then and the grounded check had nothing to look at
+  { name: 'park-small-hours', q: 'seed=7&cal=1&play=1&place=park', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 4.5); await p.evaluate((n) => __zb.step(n), s(26)); }, check: GROUNDED },
   { name: 'park-wide', q: 'seed=7&cal=0&play=1&place=park', size: { width: 1440, height: 900, dpr: 1 }, run: async (p) => { await p.evaluate((h) => __zb.clock(h), 23.5); await p.evaluate((n) => __zb.step(n), s(16)); } },
   { name: 'park-entering', q: 'seed=7&cal=2&play=1&place=park', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 1.5); await p.evaluate((n) => __zb.step(n, false), s(9)); } },
   {

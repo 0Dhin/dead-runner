@@ -1450,7 +1450,7 @@ export const CONFIG = {
    *  drawn against the Figma's ball sheet (W4) and given one trade:
    *
    *    Standard  the baseline. Everything is tuned against it.
-   *    Ember     hits for three, so a brute drops in one — for PACE: it
+   *    Ember     hits for a whole brute, so one drops in one — for PACE: it
    *              launches faster and caps higher, the harder ball to track.
    *              The sheet's trade was a shorter glow; sight is the brief's
    *              guardrail and the ball test exists so the ball is never
@@ -1482,7 +1482,12 @@ export const CONFIG = {
     ember: {
       name: 'Ember',
       line: 'Drops a brute in one. Fast off the shield, and faster with every catch.',
-      damage: 3, speed: 12, cap: 18, knock: 1, gain: 1, drops: 1,
+      // 3 until the brute took four hits (2026-09-19). One-shotting a brute
+      // IS this row's trade — the line, the shelf and the brute's own page
+      // all say so — so the number follows the promise rather than the
+      // other way round. It is still one hit per body, which is what keeps
+      // it a sidegrade: what it buys is pace, and pace is what it pays.
+      damage: 4, speed: 12, cap: 18, knock: 1, gain: 1, drops: 1,
       core: 0xffb24a, glow: 0xff6a1a, halo: 2.6, glowOpacity: 0.5,
       facets: 3, seam: 0.35, trail: 18, spin: 1.8, light: 1.1,
       cost: 400,
@@ -1602,7 +1607,25 @@ export const CONFIG = {
    *  against the `drift` cap, so cutting the cap alone lets a runner's arc
    *  saturate it and clamps its steering out entirely. 25 % was tried first
    *  and broke the crowd — the hold bands sit at fixed depths, so pace and
-   *  whether a mass forms at all are the same dial. */
+   *  whether a mass forms at all are the same dial.
+   *
+   *  HITS AND PACE, 2026-09-19 — the two dials pull opposite ways, and it
+   *  is worth knowing which is which. HP IS THE DIFFICULTY: taking the
+   *  walker to 2 and the brute to 4 took street Hard from clearing all ten
+   *  levels at 0.3 lives to losing three of them at 1.0 (measured with the
+   *  reference player over every level of both places). PACE IS THE LENGTH,
+   *  AND IT GIVES DIFFICULTY BACK: the breach line is where lives go, so a
+   *  slower body arrives later and breaches less — at −40 % the same boards
+   *  ran 62 → 73 s and every one of those three losses turned back into a
+   *  clear. So the walker and the brute are down 25 % here, which is the
+   *  most that leaves the board's opening alone (first contact 6–16 s →
+   *  7–18 s; the horde walks in from `spawn.at` above the ceiling and that
+   *  wait is dead air), and the RUNNER is untouched: a slow mass with fast
+   *  things in it is the read, and the runner is what the lives are spent
+   *  on now. `drift` and `orbit` came down with the pace for 2026-09-13's
+   *  reason — a walker whose sideways travel keeps its old cap against a
+   *  slower forward one is a walker sliding left and right, which is the
+   *  read that cut was made to kill. */
   zombies: {
     // The shambler. Slow, stops often, barely tracks — the horde's body.
     walker: {
@@ -1610,14 +1633,14 @@ export const CONFIG = {
       role: 'The mass of the horde',
       line: 'Slow, and in no hurry. Hangs back in the crowd, then comes on when it decides to.',
       tell: 'Sallow and stooped, with red eyes. It stops more than it walks, and most of any crowd is these.',
-      counter: 'Let it come. It stands more than it walks, so aim where it is rather than where it is going. One hit is enough.',
+      counter: 'Let it come. It stands more than it walks, so aim where it is rather than where it is going. Two hits, and the first one takes an arm off it.',
       counters: [
         { kind: 'drop', id: 'pierce', why: 'Threads a whole rank of them in one flight.' },
         { kind: 'ball', id: 'frost', why: 'Chills the crowd it stands in.' },
       ],
-      r: 0.42, hp: 1, speed: 0.68, drift: 0.4, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
+      r: 0.42, hp: 2, speed: 0.51, drift: 0.22, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
       spread: 1.5, track: 0.12, paceVary: 0.18, stagger: 0.45, knock: 2.2, score: 50,
-      mass: 1, orbit: 0.09, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
+      mass: 1, orbit: 0.05, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
       height: 1.6, girth: 1, palette: [0x7c8a5a, 0x555045, 0x93a56f, 0x5a6247], eyes: 0xff2a2a,
     },
     // The runner. Rarely stops, cuts across lanes, and actually comes for you.
@@ -1642,16 +1665,16 @@ export const CONFIG = {
     brute: {
       name: 'Brute',
       role: 'The heavy',
-      line: 'Heavy. Holds near the front and takes three hits; the crowd parts around it.',
+      line: 'Heavy. Holds near the front and takes four hits; the crowd parts around it.',
       tell: 'A head taller and broader, grey, with orange eyes. It never swerves, and everything queues behind it.',
-      counter: 'Three hits, or one that hits for three. Do not let it reach the shield: it leans, and the crowd behind it follows.',
+      counter: 'Four hits, or one that hits for four. Do not let it reach the shield: it leans, and the crowd behind it follows.',
       counters: [
-        { kind: 'ball', id: 'ember', why: 'Hits for three. A brute in one.' },
+        { kind: 'ball', id: 'ember', why: 'Hits for a whole brute. One in one.' },
         { kind: 'ball', id: 'bowling', why: 'Ploughs through it and on into what queues behind.' },
         { kind: 'drop', id: 'blast', why: 'Takes everything around the hit.' },
         { kind: 'paddle', id: 'barrier', why: 'Hurts a body leaning on it.' },
       ],
-      r: 0.6, hp: 3, speed: 0.44, drift: 0.2, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
+      r: 0.6, hp: 4, speed: 0.33, drift: 0.15, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
       spread: 0.9, track: 0, paceVary: 0.1, stagger: 0.6, knock: 1.1, score: 200,
       // heavy, straight, and it goes to the front — the crowd parts around it
       mass: 3.4, orbit: 0, orbitFlip: 0, holdNear: 3.4, holdFar: 5.2, pressChance: 0.8, holdSeconds: 3,
@@ -1695,9 +1718,35 @@ export const CONFIG = {
   drops: {
     /** chance a kill drops a modifier */
     chance: 0.28,
+    /** …AND THE FLOOR BETWEEN TWO OF THEM, seconds (2026-09-19). The roll is
+     *  per KILL, so the drop economy scales with the size of the horde while
+     *  a board's LENGTH does not — measured with the reference player, a
+     *  street board runs 48–55 s whatever it holds, so the same rate that
+     *  gives an opening board 1.6 drops gave the Park on Hard 31 of them,
+     *  one every four seconds, fifteen of which were multi-balls. With
+     *  `maxBalls` at 6 that board spends its whole length at the ball cap,
+     *  where every flight is a contact: more bodies were buying more balls
+     *  to kill them with, which is a difficulty dial pointing backwards.
+     *
+     *  A FLOOR is the fix rather than a smaller `chance`, because the rate
+     *  is only wrong where the horde is big. Measured three ways over every
+     *  level of both places: a flat cut to 0.10 fixes the Park and starves
+     *  the street (Easy to 0.5 a board — most early boards show none), and
+     *  normalising the roll per board is worse still (Hard loses nine of
+     *  ten, its own first level included). Six seconds leaves the small
+     *  boards exactly as they were — Easy 1.6 → 1.5 — and takes street Hard
+     *  12.9 → 5.1 and park Hard 31 → 6. It gates the ROLL and never a
+     *  carried find, which falls at the opening by right. */
+    floor: 6,
     fallSpeed: 2.4,
     r: 0.26,
-    weights: { multi: 4, pierce: 3, blast: 3 } satisfies Record<DropKind, number>,
+    /** MULTI IS THE ONE THAT COMPOUNDS — it splits every ball IN PLAY, so
+     *  what it is worth goes up with how many have already landed, and on a
+     *  big board that is the difference between a rally and a shotgun. 4
+     *  until 2026-09-19, when the floor above went in and the weight came
+     *  down with it: the two together are what stop a crowd from arming the
+     *  player faster than it arrives. */
+    weights: { multi: 2, pierce: 3, blast: 3 } satisfies Record<DropKind, number>,
     /** THE DROPS AS A TABLE (`DropRowDef`): name, line, silhouette, motion.
      *  Both halves read it — the renderer for the shape in the street, W8
      *  for the words on the picker — so a drop met in play and a drop named
@@ -1728,7 +1777,11 @@ export const CONFIG = {
      *  the bearer's pack carries (`render/bearer.ts`). */
     blastMax: 3,
     blastRadius: 1.9,
-    blastDamage: 3,
+    // 3 until the brute took four hits (2026-09-19): the brute's page lists
+    // blast among its answers, and an answer that leaves it standing on one
+    // hp is not one. It is area damage, so this is the one number here that
+    // is spent on everything within the radius at once.
+    blastDamage: 4,
   },
 
   /** THE PLACES, one row each — the same shape of table as `zombies` and
@@ -1908,11 +1961,27 @@ export const CONFIG = {
       },
       // the horde you can SEE: a mass on the lawn beyond the ceiling, in
       // the murk, silhouetted against the fire — never in play
-      // THE CROWD IS ON THE BOARD: open ground brings two and a half times
-      // the street's horde, and up to ninety of them at once — long rounds,
-      // because a ball puts down one a contact. Measured against the
-      // reference player like the drop was.
-      horde: { budget: 3, cap: 90, pace: 1.4 },
+      // THE CROWD IS ON THE BOARD: open ground brings more horde than the
+      // street and up to eighty of them at once, and its rounds are the
+      // longest in the game — two to four and a half minutes, because a
+      // ball puts down about one a contact. Measured against the reference
+      // player like the drop was.
+      //
+      // 3 / 90 / 1.4 until 2026-09-19, when the walker went to two hits and
+      // the brute to four and the Park failed every tier's band, its Easy
+      // included. A BUDGET IS A CLAIM ABOUT WORK, and the second hit
+      // doubled the work behind every point, so 1.3 × two hits is close to
+      // the 3 × one hit this was tuned at. What it is NOT is a smaller
+      // siege: the DAWN still walks in more bodies than the live pool
+      // (`shapes.tide` carries 2.2 of its own, held by `test/park.test.ts`),
+      // because a siege that fits in the pool is a big board and not a
+      // siege. The PACE went the other way — 1.4 → 2.6, every arrival gap
+      // near twice as long — which is where the length came from, and
+      // stretching it further stopped helping: past about 2.6 the horde
+      // arrives as a dribble of single bodies pressing the line alone,
+      // which the shield cannot be in two places for, and Easy started
+      // losing levels again (measured over a dozen sweeps).
+      horde: { budget: 1.3, cap: 80, pace: 2.6 },
       ground: {
         // tarmac path, a touch warmer than the road; the flanks are GRASS,
         // and the left one is the garden nine tenths of a unit down
@@ -2634,8 +2703,14 @@ export const CONFIG = {
    *  `test/board.test.ts` and printed by `npm run levels`. */
   difficulty: {
     easy: { name: 'Easy', line: 'The night as it was tuned.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
-    medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.8, cap: 44, stream: false, pace: 0.85 },
-    hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 4.5, cap: 96, stream: true, pace: 0.5 },
+    // BUDGETS ARE WORK, NOT HEAD COUNT (2026-09-19): 1.8 and 4.5 until the
+    // walker took two hits and the brute four, which put half again as much
+    // work behind every point without changing a single number here. Both
+    // came down against `npm run levels` rather than by arithmetic — Hard
+    // was losing four of the street's ten levels, three lives at a time,
+    // and the reference does not miss balls.
+    medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.4, cap: 44, stream: false, pace: 0.85 },
+    hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 2.0, cap: 96, stream: true, pace: 0.5 },
   } as Record<Tier, DifficultyDef>,
 
   /** THE SPECIAL ROUNDS. A row is a picture and one number of the horde; the
@@ -2789,12 +2864,36 @@ export const CONFIG = {
    *  here, never a code path (decided 2026-09-14, docs/night.md). */
   board: {
     /** what a body costs out of the budget. The whole of "which bodies" is
-     *  this table against the shape's mix — no shape names a head count. */
-    cost: { walker: 1, runner: 2, brute: 4 } as Record<ZombieType, number>,
+     *  this table against the shape's mix — no shape names a head count.
+     *
+     *  IT IS DANGER PER POINT, NOT HITS PER POINT (2026-09-19). The walker
+     *  went to two hits and the brute to four, and the temptation was to
+     *  re-price by WORK — a walker is twice the hitting, so it should cost
+     *  twice. The measurement says the opposite: what fails a tier is never
+     *  a walker board (they are long, and the reference grinds them down),
+     *  it is a RUNNER board, because a runner is still one hit and still
+     *  the thing that reaches the line. Hits went up everywhere except the
+     *  runner, so the runner's danger per point went up with them, and the
+     *  Park at Medium was losing its runner-heavy levels while its
+     *  hundred-walker levels cleared. So the walker holds the unit — which
+     *  is also what keeps a crowd a crowd — and the two that got harder to
+     *  put down pay for it.
+     *
+     *  AND THE CALIBRATION IS THE CEILING ON HOW FAR THAT GOES. Re-pricing
+     *  the other two makes the walker relatively cheaper, so the generator
+     *  buys more of them at the same threat — at runner 2.5 the middle
+     *  calibration board's implied threat bought 24 bodies against its own
+     *  16, outside the band `test/board.test.ts` holds the generator to.
+     *  2.2 is the most the runner can take with the reference still
+     *  tracking; the brute's 4 → 5 is simply its fourth hit. */
+    cost: { walker: 1, runner: 2.2, brute: 5 } as Record<ZombieType, number>,
     /** threat → budget, and the inverse is what "calibrated" means: the three
-     *  authored boards spend 10, 23 and 43 points, which puts them at threat
-     *  1.0, 3.2 and 6.5 — the start of a night, its middle, and just under
-     *  its dawn. `test/board.test.ts` holds the generator to them there. */
+     *  authored boards spend 10, 24.4 and 48 points, which puts them at
+     *  threat 1.0, 3.4 and 7.3 — the start of a night, its middle, and just
+     *  under its dawn. `test/board.test.ts` holds the generator to them
+     *  there. (10, 23 and 43 → 1.0, 3.2 and 6.5 until the cost table above
+     *  re-priced the runner and the brute, 2026-09-19: the boards did not
+     *  change, the money did.) */
     budget: { base: 4, per: 6 },
     /** no generated board may schedule more than this: the zombie pool is 32
      *  and the corpse pool is 32 with it, so a board that fills one leaves
@@ -2909,7 +3008,7 @@ export const CONFIG = {
         // and weighted so a park night usually has one.
         name: 'tide',
         stream: true,
-        budget: 1.5,
+        budget: 2.2,
         places: ['park'],
         weight: 2,
         minThreat: 4.5,

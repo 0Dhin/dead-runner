@@ -110,9 +110,16 @@ roads, none crossing, every route seven boards and every route reaching Dawn.
 | 5 | 06:20 | Shelter | Brutes | Blackout |
 | 6 | 08:00 | Dawn | | |
 
-**The Park** — 23:00 to 05:00. The most horde of any place and the longest
-rounds: its row (`horde: { budget: 3, cap: 90, pace: 1.4 }`) and the tide
-shape are exactly as built, and the difficulty multiplies on top.
+**The Park** — 23:00 to 05:00. The most horde of any place and by far the
+longest rounds: its row (`horde: { budget: 1.3, cap: 80, pace: 2.6 }`) and
+the tide shape, and the difficulty multiplies on top. The budget was 3 and
+the pace 1.4 until the horde's hp went up (2026-09-19) — **a budget is a
+claim about WORK, and the walker's second hit doubled the work behind every
+point**, so the crowd came down a step (×3 → ×1.3) and every arrival gap
+got near twice as long (×1.4 → ×2.6). Its boards run 68–273 s now against
+55–149 s before, and its Dawn still walks in more bodies than the live
+pool, which is what makes it a siege rather than a big board (`streams`,
+held by `test/park.test.ts`).
 
 | Depth | Hour | Safe road | Hard road | Special |
 |---|---|---|---|---|
@@ -133,9 +140,15 @@ campaign's last level may be.
 ```
          threat   budget   cap   streams   pace
 easy       +0      ×1       28     no      ×1
-medium     +1      ×1.8     44     no      ×0.85
-hard       +2.6    ×4.5     96     yes     ×0.5
+medium     +1      ×1.4     44     no      ×0.85
+hard       +2.6    ×2.0     96     yes     ×0.5
 ```
+
+The two budgets were ×1.8 and ×4.5 until 2026-09-19. Nothing about the
+tiers changed; the HORDE did — a walker takes two hits now and a brute
+four — so the same multipliers were buying half again as much work, and
+Hard was losing four of the street's ten levels three lives at a time. A
+budget is work, not head count.
 
 - **threat** is added to every level's, which buys harder KINDS as well as
   more of them: the shapes are banded by threat and the dear arrangements are
@@ -143,7 +156,11 @@ hard       +2.6    ×4.5     96     yes     ×0.5
 - **budget** multiplies what the threat buys — more bodies.
 - **cap** is how many may be scheduled at once on a street board; a place with
   a crowd of its own (`SceneDef.horde.cap`) scales by the same ratio against
-  Easy's, and neither ever passes the live pool.
+  Easy's, and neither ever passes the live pool. It is the crowd STANDING
+  there, never the board's total — a streaming board re-arms a freed slot,
+  so the cap is a picture and a CPU budget rather than a difficulty dial
+  (measured 2026-09-19: moving the Park's between 56 and 90 barely moved a
+  tier's verdict, where its budget and pace moved it every time).
 - **streams** lets a board schedule past the live pool, queued (the tide's own
   law, applied to a whole tier). `board.maxTotal` went 200 → 600 with it.
 - **pace** multiplies every arrival gap. Under 1 is denser.
@@ -159,12 +176,18 @@ reference player and holds each tier to a band. As shipped:
 
 | | bodies | seconds | lives the reference lost | bodies past the line | levels it lost |
 |---|---|---|---|---|---|
-| Street · Easy | 7–28 | 33–55 | 0 | 6 | 0 |
-| Street · Medium | 22–44 | 40–62 | 0 | 3 | 0 |
-| Street · Hard | 78–233 | 45–68 | 3 | 20 | 0 |
-| Park · Easy | 21–202 | 55–149 | 1 | 9 | 0 |
-| Park · Medium | 67–408 | 62–180 | 4 | 27 | 1 |
-| Park · Hard | 231–600 | 70–163 | 0 | 16 | 0 |
+| Street · Easy | 7–28 | 55–90 | 0 | 7 | 0 |
+| Street · Medium | 17–44 | 64–98 | 2 | 18 | 0 |
+| Street · Hard | 36–97 | 40–93 | 8 | 43 | 1 |
+| Park · Easy | 9–130 | 68–273 | 2 | 19 | 0 |
+| Park · Medium | 23–202 | 103–280 | 8 | 39 | 2 |
+| Park · Hard | 43–440 | 77–214 | 15 | 69 | 4 |
+
+Against the same table before the hp pass (2026-09-19), which is the useful
+comparison: every round is about half again as long, and the pressure on
+the line is two to five times what it was. Street · Hard used to clear all
+ten levels for three lives across the night; the Park used to clear all ten
+for none at all, which is what "the game is too easy" meant in a number.
 
 The bands each tier has to land in:
 
@@ -172,7 +195,7 @@ The bands each tier has to land in:
 |---|---|
 | Easy | clear every level, and lose no more than one life on any |
 | Medium | clear every SAFE level, and END every level inside 400 s. A hard road it may lose — that road is meant to be the one you think twice about |
-| Hard | clear the first level, end every level inside 600 s, and BE HURT: at least half the levels at depth 3 and deeper cost it a life or let one through |
+| Hard | clear the first level, end every level inside 600 s, BE HURT (at least half the levels at depth 3 and deeper cost it a life or let one through) — **and still CLEAR half of them** |
 
 **The Hard band went through a draft that did not work, and the reason is the
 useful part.** It first asked the reference to LOSE half the deep levels.
@@ -183,7 +206,14 @@ miss balls. What separates a hard board from an easy one for a PLAYER is
 pressure on the line, and the reference feels that the same way anyone does:
 it takes breaches and it loses lives. **So the instrument is damage, not
 defeat.** Hard's three numbers were tuned against it and landed at
-+2.6 / ×4.5 / ×0.5.
++2.6 / ×2.0 / ×0.5.
+
+**And a one-sided claim is how a retune walks past the top of the range.**
+The damage claim has no ceiling in it, so when the horde's hp went up in
+2026-09-19 the tier went from clearing every level to losing eight of ten
+with every band still green. A level the reference cannot clear is a level
+nobody clears, and a tier of those is not a hard tier, it is a shut door —
+so the band gained its other half: it must still clear half of them.
 
 **What no test can tell you** is the difference between "very very difficult"
 and "impossible". The gate for shipping Hard is still a person beating

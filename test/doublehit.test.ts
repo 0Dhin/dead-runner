@@ -53,16 +53,17 @@ describe('no double hits', () => {
     expect(hits).toBe(1);
   });
 
-  it('a brute takes three separate contacts to kill and leaves one corpse', () => {
+  it('a brute takes a contact per hp to kill and leaves one corpse', () => {
     const sim = lone(14, 4.5, 6);
+    const hits = CONFIG.zombies.brute.hp;
     let kills = 0;
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < hits; n++) {
       placeBall(sim, 4.5, 3, 0, 15);
       for (let i = 0; i < 60; i++) { sim.step({ move: 0, target: NaN, launch: false }); kills += events(sim, 'kill'); }
     }
     expect(kills).toBe(1);
     expect(sim.corpses.filter((c) => c.used).length).toBe(1);
-    expect(sim.stats.hits).toBe(3);
+    expect(sim.stats.hits).toBe(hits);
   });
 
   it('the corpse does not collide: a ball flies straight through where the body fell', () => {

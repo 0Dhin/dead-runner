@@ -613,13 +613,18 @@ async function main() {
     s = await state();
     check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the card', `${s.place} screen=${s.screen}`);
     check(s.encounter !== undefined && s.hour >= 22.9 && s.hour <= 23.2, "…dressed for the Park's own first hour", `hour=${s.hour}`);
+    const easyLeft = s.left;
     await page.locator('.sh-layer:last-child .k-seg__item').nth(2).click(); // Hard
     await page.waitForTimeout(500);
     s = await state();
     check(s.tier === 'hard' && s.place === 'park', 'and choosing a difficulty remakes it again', `${s.place}/${s.tier}`);
     // the board behind it is the one the tier bought: Hard streams, so the
-    // first level of the Park holds far more than its Easy one does
-    check(s.left > 120, 'the board behind the card is the difficulty that was chosen', `${s.left} still to come`);
+    // first level of the Park holds far more than its Easy one does. STATED
+    // AGAINST EASY, not against a number — it was `> 120`, which is a fact
+    // about one tuning rather than about the picker, and it went red the
+    // day the tiers were retuned (2026-09-19) while the thing it is meant
+    // to prove was still true.
+    check(s.left > easyLeft * 3, 'the board behind the card is the difficulty that was chosen', `${easyLeft} on Easy → ${s.left} on Hard`);
 
     // The disk is already clean for the corrupt-save boot below: this
     // stretch cleared it and then ran on `?seed=` and `?unlock`, both of

@@ -12,8 +12,10 @@
 //           nothing may stalemate. A HARD ROAD it may lose: that road is
 //           meant to be the one you think twice about.
 //   Hard    it clears the first level (a tier is not a wall at its door),
-//           ends every level inside 600 s, and IS HURT — at least half the
-//           levels at depth 3 and deeper cost it a life or let one through.
+//           ends every level inside 600 s, IS HURT — at least half the
+//           levels at depth 3 and deeper cost it a life or let one through
+//           — and still CLEARS half of them, which is the ceiling on the
+//           other side of that claim.
 //
 // That last claim went through a draft that did not work, and the reason is
 // worth keeping. It first asked the reference to LOSE half the deep levels,
@@ -156,6 +158,16 @@ function verdict(place: SceneKind, tier: Tier, rows: Played[]): { ok: boolean; l
     const deep = rows.filter((r) => r.node.depth >= 3);
     const hurt = deep.filter((r) => r.lives > 0 || r.through > 0).length;
     ok = claim(hurt * 2 >= deep.length, `the deep levels HURT it — ${hurt} of ${deep.length} cost a life or let one through`) && ok;
+    // …AND A CEILING, added 2026-09-19 with the hits pass. The claim above
+    // is one-sided on purpose — the instrument for Hard is damage, not
+    // defeat — but one-sided is exactly how a retune walks past the top of
+    // the range without anything saying so: raising the horde's hp took
+    // this tier from clearing every level to losing eight of ten, every
+    // band still green. The reference does not miss balls, so a level it
+    // cannot clear is a level nobody clears, and a tier of those is not a
+    // hard tier, it is a shut door. Half is the line.
+    const won = rows.filter(cleared).length;
+    ok = claim(won * 2 >= rows.length, `it still CLEARS half of them — ${won} of ${rows.length}`) && ok;
   }
   return { ok, lines };
 }
@@ -171,7 +183,7 @@ function table(place: SceneKind, tier: Tier, rows: Played[]): void {
   const D = CONFIG.difficulty[tier];
   console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}`);
   console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
-  console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 6)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
+  console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
   for (const r of rows) {
     const n = r.node;
     const outcome = r.phase === 'cleared' ? '\x1b[32mcleared\x1b[0m  ' : r.phase === 'over' ? '\x1b[31mlost\x1b[0m     ' : r.phase === 'timeout' ? '\x1b[33mtimeout\x1b[0m  ' : pad(r.phase, 9);
@@ -180,7 +192,7 @@ function table(place: SceneKind, tier: Tier, rows: Played[]): void {
       + `${pad(n.hard ? 'HARD' : n.lane === 0 && n.roads.length ? 'safe' : '—', 6)}`
       + `${pad(n.special ? CONFIG.specials[n.special].name : '', 10)}`
       + `${num(n.threat.toFixed(1), 5)}${num(r.walkers, 6)}${num(r.runners, 5)}${num(r.brutes, 6)}`
-      + `${num(r.bodies, 5)}${r.streamed ? '*' : ' '}${num(r.cost, 5)}  ${outcome}${num(r.seconds.toFixed(0), 5)}${num(r.lives, 5)}${num(r.through, 5)}  ${r.hazard}`,
+      + `${num(r.bodies, 5)}${r.streamed ? '*' : ' '}${num(r.cost.toFixed(1), 6)}  ${outcome}${num(r.seconds.toFixed(0), 5)}${num(r.lives, 5)}${num(r.through, 5)}  ${r.hazard}`,
     );
   }
   const v = verdict(place, tier, rows);

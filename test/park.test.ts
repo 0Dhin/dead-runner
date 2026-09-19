@@ -129,7 +129,7 @@ describe('the drop', () => {
     placeBall(sim, 5, far.y, -10, 0);
     stepN(sim, 30);
     expect(far.alive).toBe(true);
-    expect(far.hp).toBe(2);
+    expect(far.hp).toBe(CONFIG.zombies.brute.hp - 1);
   });
 
   it('…and a wall everywhere else, and on the right', () => {

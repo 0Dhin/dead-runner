@@ -32,8 +32,9 @@ the lane before it is over, the third by daylight. The street is the first
 row of a scene table; THE PARK is the second (beat the street to unlock it) — a
 promenade along a terrace with the sunken garden on one side, where a ball
 down the steps costs the rally and not a life, a body shoved into the edging
-goes over, the horde comes as a crowd three times the street's and the
-rounds run long, and the tide streams a hundred and more bodies through. Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
+goes over, the horde comes as a crowd and the rounds run two to four
+minutes, and the tide streams more bodies than can stand on the board at
+once. Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
 `docs/brief.md` for the decisions.
 
 ## Play
@@ -119,6 +120,10 @@ itself; **Bowling**, heavy, which ploughs through what it puts down and never
 gets fast; and one revealed by reaching dawn three times. A ball is bought
 with scrap, found on the road, or earned by a feat — never a stronger player.
 The bearer holds the waiting ball up in one hand; a tap throws it.
+
+A walker takes two hits and a brute four; a runner drops in one, which is
+why the runner is what your lives go to. A hit that does not kill takes an
+arm off, so you can see which bodies are already hurt.
 
 The red line at the bottom is the breach, and **your bearer stands in front
 of it**. The shield is solid: bodies walk into it, stop, and slide along it

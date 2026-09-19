@@ -206,7 +206,7 @@ describe('a near miss', () => {
     }
     expect(near).toBeGreaterThan(0);
     expect(sim.stats.hits, 'it was actually hit').toBe(0);
-    expect(z.hp).toBe(1);
+    expect(z.hp).toBe(CONFIG.zombies.walker.hp);
     expect(b.vx).toBe(vx0); // the ball is untouched by any of this
     expect(b.vy).toBe(vy0);
     expect(z.x, 'it did not shrink away from the ball').toBeGreaterThan(4.5);

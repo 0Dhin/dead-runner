@@ -97,6 +97,11 @@ export class Sim {
    *  from a lucky roll of the dice, which is the point (`RunMods`). */
   maxShield = CONFIG.breach.shield;
   dropChance = CONFIG.drops.chance;
+  /** THE FLOOR BETWEEN DROPS (`CONFIG.drops.floor`): the tick a kill's roll
+   *  may next put something in the air. Replay state — `hashSim` folds it —
+   *  because a drop refused is a board that plays out differently. */
+  dropReadyAt = 0;
+  private readonly dropFloorTicks = Math.round(CONFIG.drops.floor * CONFIG.sim.hz);
   /** the board being played. The RUN chooses it (`meta/run.ts`); the sim only
    *  plays the one it is handed, and `CONFIG.run.calibration[0]` is the
    *  default so a test or a harness can make a Sim without a night. */
@@ -333,6 +338,8 @@ export class Sim {
     a.rechargeTicks = row.active ? Math.round(row.active.recharge * CONFIG.sim.hz) : 0;
     a.nextAt = -1;
     this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1) * br.drops;
+    // the floor opens with the board: the first kill is never held back
+    this.dropReadyAt = this.tick;
     // per-encounter stream: the run seed picks the family, the encounter seed
     // keeps two encounters of one run from sharing a sequence
     this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
@@ -1030,6 +1037,27 @@ export class Sim {
    * shove sends it back up the lane, so a brute reads as being repelled
    * three times rather than ground down.
    */
+  /** Is there floor at this x for a body of this radius, or would `clampX`
+   *  undo the move? A SIDEWAYS PUSH-OUT MAY NOT FIT, and then it is not a
+   *  push-out at all (2026-09-19): the paddle may slide until its end meets
+   *  a wall, so a body pinned in that corner was pushed to `x0 - r`, OUTSIDE
+   *  the arena, and clamped straight back inside the bar — drawn through it,
+   *  and stuck there until it died. Latent since the paddle became solid and
+   *  surfaced by the horde's hp going up, a body that used to die on contact
+   *  now living long enough to be pinned. */
+  private fitsX(x: number, r: number): boolean {
+    return x >= r - 1e-6 && x <= this.W - r + 1e-6;
+  }
+
+  /** …so it leaves by a face that EXISTS instead, which is the rule the
+   *  inside-the-box branch already follows: up the lane for a body in front
+   *  of the bar, down for one already past it — which then breaches on its
+   *  own terms rather than being teleported back in front of the shield. */
+  private offPaddleUpLane(z: Zombie): void {
+    if (z.y > this.paddle.y) { z.y = this.box.y1 + z.r; if (z.vy > 0) z.vy = 0; }
+    else z.y = this.box.y0 - z.r;
+  }
+
   private blockAtPaddle(): void {
     // …and a bearer on the ground behind it blocks nobody: the line is OPEN
     // for the dive's `down`, which is what makes the save a decision
@@ -1053,8 +1081,9 @@ export class Sim {
         const m = Math.min(left, right, down, up);
         if (m === up) { z.y = y1 + z.r; if (z.vy > 0) z.vy = 0; }
         else if (m === down) { z.y = y0 - z.r; }
-        else if (m === left) { z.x = x0 - z.r; }
-        else { z.x = x1 + z.r; }
+        else if (m === left) { if (this.fitsX(x0 - z.r, z.r)) z.x = x0 - z.r; else this.offPaddleUpLane(z); }
+        else if (this.fitsX(x1 + z.r, z.r)) z.x = x1 + z.r;
+        else this.offPaddleUpLane(z);
       } else {
         // centre outside: push out along the line from the nearest point on
         // the box, which rounds the corners the way the ball's sweep does
@@ -1066,10 +1095,14 @@ export class Sim {
         if (d2 >= z.r * z.r) continue;
         const d = Math.sqrt(d2);
         if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
-        z.x = cx + dx * z.r;
-        z.y = cy + dy * z.r;
-        // held up by the paddle: stop advancing into it, keep the lateral shove
-        if (dy > 0.3 && z.vy > 0) z.vy = 0;
+        if (this.fitsX(cx + dx * z.r, z.r)) {
+          z.x = cx + dx * z.r;
+          z.y = cy + dy * z.r;
+          // held up by the paddle: stop advancing into it, keep the lateral shove
+          if (dy > 0.3 && z.vy > 0) z.vy = 0;
+        } else {
+          this.offPaddleUpLane(z);
+        }
       }
       // …and slide along it, so a body always works its way round rather than
       // balancing there for ever (see `PaddleDef.slide`).
@@ -1617,7 +1650,14 @@ export class Sim {
   // ── drops & modifiers ───────────────────────────────────────────────────
 
   private rollDrop(x: number, y: number): void {
+    // THE FLOOR, and it is checked BEFORE the roll: a kill inside the window
+    // must not spend a number, or the sequence a board plays would depend on
+    // how many drops were refused and the same seed would diverge from the
+    // same input log. It gates the roll alone — a find carried out of the
+    // last board still falls at the opening (`dropAt`).
+    if (this.tick < this.dropReadyAt) return;
     if (this.rng.next() >= this.dropChance) return;
+    this.dropReadyAt = this.tick + this.dropFloorTicks;
     const w = CONFIG.drops.weights;
     const total = w.multi + w.pierce + w.blast;
     let pick = this.rng.next() * total;

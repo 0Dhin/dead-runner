@@ -324,16 +324,18 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   CPU and the dev readout's render time on a phone is the test), and a
   place may say how much horde its boards bring (`horde.budget` × the
   threat's budget, `horde.cap` on the board at once, under the pool, and
-  `horde.pace` stretching every wave's arrival) — the park's three times
-  the street's, ninety at once, arriving at 1.4× the time. THE PACE IS WHY
-  THE ROUNDS ARE LONG: a crowd fed as fast as it is put down is a short
-  round however big it is — a ball puts down one a contact and in a dense
-  crowd every flight is a contact (measured: three times the bodies at the
+  `horde.pace` stretching every wave's arrival) — the park's 1.3× the
+  street's, eighty at once, arriving at 2.6× the time (3 / 90 / 1.4 until
+  the horde's hp went up, 2026-09-19: a budget is a claim about WORK and
+  the walker's second hit doubled the work behind every point, so the crowd
+  came down a step and the arrival gaps went up two). THE PACE IS WHY THE
+  ROUNDS ARE LONG: a crowd fed as fast as it is put down is a short round
+  however big it is — a ball puts down one a contact and in a dense crowd
+  every flight is a contact (measured: three times the bodies at the
   street's pace added nothing to the round). The street keeps
   `board.maxBodies` at 28 and pace 1, so its nights are the nights they
-  were. Measured against the reference over forty boards: 58–134 bodies a
-  board, 46–68 alive at the peak, rounds of 70–130 s and up to 174, 39
-  cleared, never more than half a life a board.
+  were. Measured against the reference: 9–130 bodies a board on Easy,
+  rounds of 68–273 s, every level cleared for two lives across the night.
 - **A SHAPE MAY STREAM** (`BoardShape.stream`, `board.maxTotal`,
   `Sim.total`, `Sim.queued()`, 2026-09-18). The live pool is a cap on the
   CROWD, never on the board: `scheduleHorde` writes every body as an entry,
@@ -345,10 +347,14 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   WAVE order (`arm`), so a board that fits the pool is the board it always
   was, byte for byte; `hashSim` folds the queue; `remaining()` counts it;
   the HUD's hairline is over `total`. THE TIDE is the first streaming row:
-  park only, threat 4.5 up, one and a half times the budget on top of the
-  park's own, weighted 2 — a hundred and more, the brutes last, up to
-  `board.maxTotal` (200). A hundred bodies is minutes, not seconds: a ball
-  puts down about one a contact, and nothing changes that.
+  park only, threat 4.5 up, 2.2× the budget on top of the park's own,
+  weighted 2 — more bodies than the live pool at every tier, the brutes
+  last, up to `board.maxTotal`. THAT MULTIPLIER IS HELD BY A TEST, not a
+  taste: it was cut to 1.1 during the 2026-09-19 tuning and the Park's Dawn
+  stopped exceeding the pool, which stopped it STREAMING — and a siege that
+  fits in the pool is not a siege, it is a big board (`test/park.test.ts`).
+  A hundred bodies is minutes, not seconds: a ball puts down about one a
+  contact, and nothing changes that.
 - **A SPECIAL ROUND HAS A SKY** (`CONFIG.sky.variants`, `EncounterDef.sky`,
   `castSky` in `render/sky.ts`, 2026-09-18). A CAST over the hour's light —
   per-channel multipliers on the key, fill, murk, haze, shadow, mist and body

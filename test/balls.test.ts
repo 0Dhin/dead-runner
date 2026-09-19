@@ -218,8 +218,11 @@ describe('the Frost chills what it hits', () => {
 
 describe('the Bowling ploughs', () => {
   it('through a body it puts down, and rebounds off one it does not', () => {
+    // a walker on its LAST hp, since 2026-09-19 gave it two: the claim here
+    // is the plough rule — through a body it puts down — not how many hits
+    // that takes
     const kill = on('bowling', 63);
-    const zw = strike(kill, 'walker');
+    const zw = strike(kill, 'walker', 1);
     stepN(kill, ticks(0.3));
     expect(zw.alive).toBe(false);
     const b = kill.balls.find((x) => x.alive)!;
@@ -234,7 +237,7 @@ describe('the Bowling ploughs', () => {
 
     // the Standard bounces off a kill
     const std = on('standard', 63);
-    strike(std, 'walker');
+    strike(std, 'walker', 1);
     stepN(std, ticks(0.3));
     expect(std.stats.kills).toBe(1);
     expect(std.balls.find((x) => x.alive)!.vy).toBeLessThan(0);

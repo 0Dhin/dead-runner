@@ -124,7 +124,10 @@ describe('the Barrier hurts what leans on it', () => {
   }
 
   it('a walker held on the Barrier dies, and the kill counts', () => {
-    const sim = lean('barrier', 'walker', 2.5);
+    // long enough for the walker's whole hp at 1.2 a second, PLUS the walk
+    // back after each point's shove — the bar spends a point at a time and
+    // knocks the body off with it, so this is not hp ÷ contact
+    const sim = lean('barrier', 'walker', 2.5 * CONFIG.zombies.walker.hp);
     expect(sim.zombies[0].alive).toBe(false);
     expect(sim.stats.kills).toBe(1);
     expect(sim.stats.breaches).toBe(0);

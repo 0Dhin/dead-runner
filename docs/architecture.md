@@ -119,6 +119,18 @@ src/main.ts              boot, accumulator loop, screens policy, window.__zb
    back whichever way it sent them; `test/horde.test.ts` pins that over every
    paddle row times the widest perk stack. A row with `contact` spends it
    here too, a whole point at a time through `damage()`.
+
+   **And a sideways push-out may not fit, in which case it is not a
+   push-out** (2026-09-19, `fitsX` / `offPaddleUpLane`). The paddle slides
+   until its end meets a wall, so a body pinned in that corner was pushed to
+   `x0 - r`, outside the arena, and `clampX` put it straight back inside the
+   paddle — drawn through the bar, and it stayed there until it died. The
+   resolution now asks whether the x it wants exists and falls back to the
+   face that does: UP the lane for a body in front of the bar, down for one
+   already past it, which then breaches on its own terms. Latent since the
+   paddle became solid and surfaced by the horde's hp going up — a body that
+   used to die on contact now lives long enough to be pinned, which is the
+   usual shape of these.
 7. rebuild the grid with the survivors.
 8. balls: overlap fix for "the paddle slid into me", then up to
    `maxContactsPerStep` swept contacts in time order against walls, the
@@ -127,7 +139,13 @@ src/main.ts              boot, accumulator loop, screens policy, window.__zb
    also skips a body it hurt within 0.15 s. Ball loss below `loseY`.
 9. STARTLE: one grid query per live ball for bodies it passed close to, each
    given a recoil direction and a small cower on a per-body cooldown.
-10. drops fall, are caught by the paddle box, or leave.
+10. drops fall, are caught by the paddle box, or leave. A kill ROLLS for one
+    (`rollDrop`), and the roll is gated by a floor between two drops
+    (`CONFIG.drops.floor`, 2026-09-19) — checked BEFORE the roll, so a kill
+    inside the window spends no number and the same seed and input log still
+    replay; `Sim.dropReadyAt` is therefore replay state and `hashSim` folds
+    it. It gates the roll alone: a find carried out of the last board still
+    falls at the opening, through `dropAt`.
 11. pierce expiry, `threat` (how close the nearest body is to the line),
     outcome — cleared when nothing is alive AND nothing is still to walk in.
 
