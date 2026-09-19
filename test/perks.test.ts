@@ -8,7 +8,7 @@ import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun, cal, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
-const noPerks = (): Run => new Run({ seed: 4242 });
+const noPerks = (): Run => new Run({ place: 'street', tier: 'easy', seed: 4242 });
 
 describe('perks and the draft', () => {
   it('a draft offers three, all distinct, none already held', () => {
@@ -86,7 +86,7 @@ describe('perks and the draft', () => {
     // fixed set of drafts, and the tier weights say commons must lead
     const seen: Record<string, number> = { common: 0, scarce: 0, prized: 0 };
     for (let seed = 1; seed <= 200; seed++) {
-      for (const id of new Run({ seed }).draft()) seen[CONFIG.perks[id].tier]++;
+      for (const id of new Run({ place: 'street', tier: 'easy', seed }).draft()) seen[CONFIG.perks[id].tier]++;
     }
     expect(seen.common).toBeGreaterThan(seen.scarce);
     expect(seen.scarce).toBeGreaterThan(seen.prized);
@@ -185,7 +185,7 @@ describe('perks and the draft', () => {
   });
 
   it('a perked night still reaches dawn', () => {
-    const run = new Run({ seed: 7 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 7 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     for (;;) {
       autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');

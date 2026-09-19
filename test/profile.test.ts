@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import {
-  SAVE_VERSION, bandOf, cardsFor, claim, contractDone, contractsAfter, dailyOpen,
-  emptyProfile, pastDusk, read, recordDaily, recordNight, spend, survivorFor, unlockedPlaces, unlockedSurvivors, type Profile,
+  SAVE_VERSION, TIERS, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter,
+  emptyProfile, pastDusk, read, recordNight, spend, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile,
 } from '../src/meta/profile.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -20,7 +20,7 @@ import { autoRun } from './helpers.ts';
 /** every field of a profile, checked for being the thing it says it is */
 function wellFormed(p: Profile): void {
   expect(p.v).toBe(SAVE_VERSION);
-  for (const n of [p.scrap, p.deepest, p.nests, p.dawns, p.stats.nights, p.stats.boards, p.stats.kills, p.stats.breaches, p.stats.best, p.daily.day, p.daily.score]) {
+  for (const n of [p.scrap, p.deepest, p.nests, p.dawns, p.stats.nights, p.stats.boards, p.stats.kills, p.stats.breaches, p.stats.best]) {
     expect(Number.isFinite(n)).toBe(true);
     expect(n).toBeGreaterThanOrEqual(0);
   }
@@ -70,15 +70,65 @@ describe('a save is never trusted', () => {
       v: SAVE_VERSION,
       scrap: 250,
       owned: ['ember', 7, null, 'ember', { a: 1 }, 'spike'],
-      cards: { street: 3, nowhere: 'x' },
+      cleared: { street: 3, nowhere: 'x' },
       contracts: 'not a record',
       claimed: ['cullers'],
     });
     expect(p.scrap).toBe(250);
     expect(p.owned).toEqual(['ember', 'spike']); // deduped, non-strings dropped
-    expect(p.cards.street).toBe(3);
+    expect(p.cleared.street).toBe(3);
     expect(p.claimed).toEqual(['cullers']);
     wellFormed(p);
+  });
+
+  it('the tables keyed by PLACE and then by difficulty are rebuilt at today\'s keys', () => {
+    // the salvage rule two levels down, which is where `cleared`, `bests`
+    // and `held` all live: a place this build has not got is forgotten with
+    // everything under it, a poisoned number costs one number, and a
+    // difficulty that does not exist is not a difficulty
+    const p = read({
+      v: SAVE_VERSION,
+      cleared: { street: 0xff, atlantis: 3 },
+      bests: { street: { easy: 12_000, hard: NaN, impossible: 9 }, atlantis: { easy: 5 } },
+      held: { park: { medium: 0b1011 }, street: 'garbage' },
+    });
+    // masked to the ladder this build has: a save claiming a fourth
+    // difficulty keeps the three that exist
+    expect(p.cleared.street).toBe((1 << TIERS.length) - 1);
+    expect(Object.keys(p.cleared)).toEqual(['street']);
+    expect(p.bests.street).toEqual({ easy: 12_000 });
+    expect((p.bests as Record<string, unknown>).atlantis).toBeUndefined();
+    expect(p.held.park).toEqual({ medium: 0b1011 });
+    expect(p.held.street).toBeUndefined();
+    wellFormed(p);
+  });
+
+  it('THE v1 SAVE — hour cards and a daily — keeps its dawns as a beaten Street', () => {
+    // the migration that had to strand nobody (2026-09-18). A v1 dawn could
+    // only be reached down Halloway Street, on the only difficulty there
+    // was, so a player who ever saw morning has beaten Street Easy — which
+    // is exactly the claim the chain needs to let them into the Park and
+    // into Medium. Everything else about the old route is dropped rather
+    // than guessed at.
+    const veteran = read({ v: 1, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, daily: { day: 20260915, score: 12_000 } });
+    expect(veteran.cleared.street).toBe(1);
+    expect(beaten(veteran, 'street', 'easy')).toBe(true);
+    expect(beaten(veteran, 'street', 'medium')).toBe(false);
+    expect(unlockedPlaces(veteran)).toEqual(['street', 'park']);
+    // the old watches were kept by HOUR BAND and the new ones by level:
+    // there is nothing to migrate them to, so the Relief re-earns them
+    expect(veteran.held.street).toBeUndefined();
+    // …and what was never about the route survives untouched
+    expect(veteran.scrap).toBe(700);
+    expect(veteran.dawns).toBe(4);
+    wellFormed(veteran);
+  });
+
+  it('…and a v1 save that never saw morning has beaten nothing', () => {
+    const rookie = read({ v: 1, dawns: 0, scrap: 120, stats: { nights: 9 } });
+    expect(rookie.cleared).toEqual({});
+    expect(unlockedPlaces(rookie)).toEqual(['street']);
+    expect(rookie.stats.nights).toBe(9);
   });
 
   it('a save from a NEWER build keeps what this one understands', () => {
@@ -123,7 +173,7 @@ describe('a save is never trusted', () => {
 describe('what a night does to it', () => {
   /** play a whole night and fold it in */
   function night(seed: number, p = emptyProfile()): { p: Profile; run: Run } {
-    const run = new Run({ seed });
+    const run = new Run({ place: 'street', tier: 'easy', seed });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     for (;;) {
       autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
@@ -133,7 +183,7 @@ describe('what a night does to it', () => {
       run.go();
       sim.startBoard(run.board(), run.ledger());
     }
-    return { p: recordNight(p, run), run };
+    return { p: recordNight(p, run).profile, run };
   }
 
   it('a night lands in one place, and the scrap it banked is kept', () => {
@@ -166,14 +216,48 @@ describe('what a night does to it', () => {
     expect(bandOf(CONFIG.night.span)).toBe(CONFIG.night.bands.length - 1);
   });
 
-  it('an hour card is earned by being there, and a full night fills the row', () => {
+  it('BEATING a place is what a dawn records, and only the difficulty walked', () => {
+    // what the hour cards used to be. A card said where you had BEEN; this
+    // says what you have BEATEN, which is the thing a campaign makes
+    // countable — and it is per difficulty, so clearing Easy claims nothing
+    // about Hard (docs/levels.md).
     const { p } = night(7);
-    expect(cardsFor(p, 'street')).toEqual(CONFIG.night.bands.map(() => true));
-    expect(cardsFor(emptyProfile(), 'street')).toEqual(CONFIG.night.bands.map(() => false));
+    expect(clearedFor(p, 'street')).toEqual([true, false, false]);
+    expect(clearedFor(emptyProfile(), 'street')).toEqual([false, false, false]);
+    expect(beaten(p, 'park', 'easy')).toBe(false);
+  });
+
+  it('…and the best on that campaign is kept, per place and per difficulty', () => {
+    const { p, run } = night(7);
+    expect(bestOf(p, 'street', 'easy')).toBe(run.score);
+    expect(bestOf(p, 'street', 'hard')).toBe(0);
+    expect(bestOf(p, 'park', 'easy')).toBe(0);
+  });
+
+  it('A NIGHT ALREADY BEATEN PAYS LESS SCRAP, which is what stops the easiest place being a farm', () => {
+    // without the daily's one-attempt rule there is nothing else holding
+    // this line: Street Easy could be walked all day. Score, finds and perks
+    // are untouched — it is the currency that thins out (`pay.repeat`).
+    const first = night(7);
+    expect(first.p.scrap).toBe(first.run.scrap);
+    const again = night(7, first.p);
+    const paid = again.p.scrap - first.p.scrap;
+    expect(paid).toBe(Math.round(again.run.scrap * CONFIG.night.pay.repeat));
+    expect(paid).toBeLessThan(again.run.scrap);
+    // …and the night still counts for everything else
+    expect(again.p.stats.nights).toBe(2);
+    expect(again.p.dawns).toBe(2);
+  });
+
+  it('the watches stood are folded in per place and per difficulty', () => {
+    const { p, run } = night(7);
+    expect(run.held).toBeGreaterThan(0);
+    expect((p.held.street ?? {}).easy).toBe(run.held);
+    expect((p.held.street ?? {}).hard).toBeUndefined();
   });
 
   it('an overrun is counted in the band it happened in — W17’s chart', () => {
-    const run = new Run({ seed: 555 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 555 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
     run.finish(sim);
@@ -183,7 +267,7 @@ describe('what a night does to it', () => {
     sim.phase = 'over';
     run.finish(sim);
 
-    const p = recordNight(emptyProfile(), run);
+    const p = recordNight(emptyProfile(), run).profile;
     expect(p.dawns).toBe(0);
     expect(p.stats.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.overruns[bandOf(pastDusk(run.node.hour))]).toBe(1);
@@ -228,47 +312,71 @@ describe('what it opens', () => {
     expect(unlockedPlaces(emptyProfile())).toEqual(['street']);
   });
 
-  it('a place with a feat on it stays shut until the feat is done', () => {
-    // P8 adds the rows; the mechanism is what is under test
-    const table = CONFIG.unlocks as Record<string, { hour?: number; nests?: number } | undefined>;
-    table.street = { nests: 1 };
-    try {
-      expect(unlockedPlaces(emptyProfile())).toEqual([]);
-      expect(unlockedPlaces({ ...emptyProfile(), nests: 1 })).toEqual(['street']);
-    } finally {
-      delete table.street;
-    }
+  it('A PLACE OPENS BY BEATING THE ONE BEFORE IT, on Easy and nothing less', () => {
+    // the chain (`CONFIG.unlocks`), which is the whole of the map's ladder.
+    // Beating the Street on Easy opens TWO things at once — the Park, and
+    // the Street's own Medium — and that is the user's own sentence.
+    const fresh = emptyProfile();
+    expect(unlockedPlaces(fresh)).toEqual(['street']);
+    const beatEasy: Profile = { ...fresh, cleared: { street: 1 } };
+    expect(unlockedPlaces(beatEasy)).toEqual(['street', 'park']);
+    expect(tierOpen(beatEasy, 'street', 'medium')).toBe(true);
+    // …and a hand-edited save claiming a harder difficulty without the one
+    // below it opens nothing off it: the chain is read off EASY
+    const oddSave: Profile = { ...fresh, cleared: { street: 1 << 2 } };
+    expect(unlockedPlaces(oddSave)).toEqual(['street']);
   });
 
-  it('a route only ever enters what is open', () => {
-    const run = new Run({ seed: 4242, places: unlockedPlaces(emptyProfile()) });
-    for (const n of run.night.nodes) expect(unlockedPlaces(emptyProfile())).toContain(n.scene);
+  it('a difficulty opens by beating the one below it, and Easy is always open', () => {
+    const p = emptyProfile();
+    expect(tierOpen(p, 'street', 'easy')).toBe(true);
+    expect(tierOpen(p, 'street', 'medium')).toBe(false);
+    expect(tierOpen(p, 'street', 'hard')).toBe(false);
+    const easy: Profile = { ...p, cleared: { street: 1 } };
+    expect(tierOpen(easy, 'street', 'medium')).toBe(true);
+    expect(tierOpen(easy, 'street', 'hard')).toBe(false);
+    const medium: Profile = { ...p, cleared: { street: 0b011 } };
+    expect(tierOpen(medium, 'street', 'hard')).toBe(true);
+  });
+
+  it('…and nothing at all is open in a place that is shut', () => {
+    // a locked place has no difficulties: the ladder is a chain, so there is
+    // no way into the Park's Easy that does not pass through the Street
+    const p = emptyProfile();
+    for (const tier of TIERS) expect(tierOpen(p, 'park', tier), tier).toBe(false);
+  });
+
+  it('WHAT A DAWN OPENS is answered where the night is folded in, and only the first time', () => {
+    // the Dawn screen's Opened list, which is the one moment progress is
+    // visible. Walking a campaign again opens nothing, because the bit is
+    // read before it is set.
+    const run = new Run({ place: 'street', tier: 'easy' });
+    run.outcome = 'dawn';
+    const first = recordNight(emptyProfile(), run);
+    expect(first.opened).toEqual([{ place: 'street', tier: 'medium' }, { place: 'park' }]);
+    const second = recordNight(first.profile, run);
+    expect(second.opened).toEqual([]);
+  });
+
+  it('…and an overrun opens nothing at all', () => {
+    const run = new Run({ place: 'street', tier: 'easy' });
+    run.outcome = 'overrun';
+    expect(recordNight(emptyProfile(), run).opened).toEqual([]);
+    expect(recordNight(emptyProfile(), run).profile.cleared.street).toBeUndefined();
+  });
+
+  it('beating the last difficulty opens no further one', () => {
+    const run = new Run({ place: 'street', tier: 'hard' });
+    run.outcome = 'dawn';
+    const p: Profile = { ...emptyProfile(), cleared: { street: 0b011 } };
+    expect(recordNight(p, run).opened).toEqual([]);
   });
 });
 
-describe('the daily is one scored attempt a day', () => {
-  it('the first night of a day is the one that counts', () => {
-    let p = emptyProfile();
-    expect(dailyOpen(p, 20260915)).toBe(true);
-    p = recordDaily(p, 20260915, 12_000);
-    expect(p.daily).toEqual({ day: 20260915, score: 12_000 });
-    expect(dailyOpen(p, 20260915)).toBe(false);
-
-    // the attempt is spent, the night is not: a second go does not overwrite
-    p = recordDaily(p, 20260915, 40_000);
-    expect(p.daily.score).toBe(12_000);
-
-    // …and tomorrow is a fresh one
-    expect(dailyOpen(p, 20260916)).toBe(true);
-    p = recordDaily(p, 20260916, 3_000);
-    expect(p.daily).toEqual({ day: 20260916, score: 3_000 });
-  });
-
-  it('a day of zero is not a day', () => {
-    const p = recordDaily(emptyProfile(), 0, 500);
-    expect(p.daily).toEqual({ day: 0, score: 0 });
-  });
-});
+// THE DAILY IS GONE (2026-09-18). It was one scored attempt a day against a
+// route drawn from the date, and a route drawn from the date cannot also be a
+// set of levels you can set out to beat (docs/levels.md, D1). What replaced
+// its tests is the chain above: what a dawn opens, and what a repeat pays.
 
 describe('scrap buys rows, never power', () => {
   it('a purchase costs what it costs, and only once', () => {
@@ -310,41 +418,12 @@ describe('the stats page counters (2026-09-17)', () => {
     expect(p.stats.recent[0]).toBe(11); // …and the window is the LAST twenty
   });
 
-  it('a scored day is a day showed up, and the first one is remembered', () => {
-    let p = emptyProfile();
-    p = recordDaily(p, 20260915, 100);
-    expect(p.stats.days).toBe(1);
-    expect(p.stats.firstDay).toBe(20260915);
-    p = recordDaily(p, 20260915, 900); // same day: spent already
-    expect(p.stats.days).toBe(1);
-    p = recordDaily(p, 20260917, 50);
-    expect(p.stats.days).toBe(2);
-    expect(p.stats.firstDay).toBe(20260915);
-  });
-});
-
-describe('the attempt is the night’s day, not the clock’s (2026-09-17)', () => {
-  it('a night with no day — practice, a seed — never records the daily', () => {
-    const p = emptyProfile();
-    expect(recordDaily(p, 0, 900)).toBe(p);
-    expect(recordDaily(p, 0, 900).daily.day).toBe(0);
-  });
-
-  it('a night begun on the 15th and finished on the 16th spends the 15th, and leaves the 16th open', () => {
-    let p = emptyProfile();
-    p = recordDaily(p, 20260915, 1200);
-    expect(p.daily).toEqual({ day: 20260915, score: 1200 });
-    expect(dailyOpen(p, 20260916)).toBe(true);
-    expect(dailyOpen(p, 20260915)).toBe(false);
-    // a second night of the 15th, finished later, is practice against yourself
-    expect(recordDaily(p, 20260915, 5000).daily.score).toBe(1200);
-  });
 });
 
 describe('a record per row (2026-09-17)', () => {
   /** a night played on the autopilot, its rows swapped between two boards */
   function nightSwapping(seed: number): { p: Profile; run: Run } {
-    const run = new Run({ seed, day: 20260917, survivor: 'sentry' });
+    const run = new Run({ place: 'street', tier: 'easy', seed, survivor: 'sentry' });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     let boards = 0;
     for (;;) {
@@ -357,7 +436,7 @@ describe('a record per row (2026-09-17)', () => {
       if (++boards === 1) { run.paddleKind = 'blade'; run.ballKind = 'ember'; }
       sim.startBoard(run.board(), run.ledger());
     }
-    return { p: recordNight(emptyProfile(), run), run };
+    return { p: recordNight(emptyProfile(), run).profile, run };
   }
 
   it('the boards are tallied on the row that was held for them, per board', () => {
@@ -390,19 +469,9 @@ describe('a record per row (2026-09-17)', () => {
     expect(p.stats.survivors.sentry.best).toBe(run.score);
     for (const id of run.perks) expect(p.stats.perks[id]).toBe(1);
     // two nights add
-    const again = recordNight(p, run);
+    const again = recordNight(p, run).profile;
     expect(again.stats.survivors.sentry.nights).toBe(2);
     expect(again.stats.balls.ember.boards).toBe(2 * p.stats.balls.ember.boards);
-  });
-
-  it('practice records nothing, on any row', () => {
-    const run = new Run({ seed: 5, practice: true });
-    const sim = new Sim(run.seed, run.board(), run.ledger());
-    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
-    run.finish(sim);
-    const p = recordNight(emptyProfile(), run);
-    expect(p.stats.balls.standard.boards).toBe(0);
-    expect(p.stats.survivors.sentry.nights).toBe(0);
   });
 
   it('an old save salvages the record tables to zeros, two levels down, at today\'s keys', () => {
@@ -433,7 +502,7 @@ describe('the survivor is a row (2026-09-17)', () => {
     expect(unlockedSurvivors(p)).toEqual(['sentry']);
     expect(survivorFor(p)).toBe('sentry');
     expect(survivorFor({ ...p, survivor: 'nobody' as never })).toBe('sentry');
-    expect(new Run({ seed: 1, survivor: survivorFor(p) }).survivorKind).toBe('sentry');
+    expect(new Run({ place: 'street', tier: 'easy', seed: 1, survivor: survivorFor(p) }).survivorKind).toBe('sentry');
   });
 
   it('a row name off the prototype chain falls back (found in review)', () => {

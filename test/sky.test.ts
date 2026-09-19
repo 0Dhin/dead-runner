@@ -4,10 +4,65 @@
 // sees every board. `render/sky.ts` imports no three so both hold here.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config.ts';
+import { CONFIG, type SpecialKind } from '../src/config.ts';
 import { type SkyState, createSkyState, mixAngle, mixHex, skyAt, wrapHour } from '../src/render/sky.ts';
 
 const FRAMES = CONFIG.sky.frames;
+
+describe("a special's murk", () => {
+  // The two bounds a fog override has to sit between, and neither is a
+  // matter of taste. NOTHING IN PLAY MAY EVER BE FOGGED — a fairness rule
+  // before it is a look, since you must see what you are hitting — so the
+  // close begins past the ball's ceiling; and it must be SHUT by the time a
+  // body appears (`spawn.at` less its jitter), or the horde pops into view
+  // instead of walking out of the curtain. A special may move the murk
+  // (`CONFIG.specials[].fog`, 2026-09-18) and is held to both.
+  const SPECIALS = Object.keys(CONFIG.specials) as SpecialKind[];
+
+  it('begins past the ball’s ceiling, and clear of the sill', () => {
+    for (const kind of SPECIALS) {
+      const f = CONFIG.specials[kind].fog;
+      if (!f) continue;
+      expect(f.from, kind).toBeGreaterThanOrEqual(0.9);
+    }
+  });
+
+  it('…and is SHUT before a body appears, so the horde walks out of it', () => {
+    const shut = CONFIG.spawn.at - CONFIG.spawn.jitter;
+    for (const kind of SPECIALS) {
+      const f = CONFIG.specials[kind].fog;
+      if (!f) continue;
+      expect(f.from + f.depth, kind).toBeLessThanOrEqual(shut);
+    }
+  });
+
+  it('closes EARLIER than the place it is cast over, or it is not a murk', () => {
+    // the whole content of the special: less road to read. A fog row that
+    // opened the lane up would be a bug the name could not catch.
+    const street = CONFIG.render.fog;
+    for (const kind of SPECIALS) {
+      const f = CONFIG.specials[kind].fog;
+      if (!f) continue;
+      expect(f.from + f.depth, kind).toBeLessThan(street.from + street.depth);
+    }
+  });
+
+  it('every cast a special names is a sky this build has', () => {
+    for (const kind of SPECIALS) {
+      const sky = CONFIG.specials[kind].sky;
+      if (sky) expect(CONFIG.sky.variants[sky], kind).toBeTruthy();
+    }
+  });
+
+  it('…and every lamp gain is a FRACTION of the hour’s, never a lift', () => {
+    for (const kind of SPECIALS) {
+      const lamps = CONFIG.specials[kind].lamps;
+      if (lamps === undefined) continue;
+      expect(lamps, kind).toBeGreaterThan(0);
+      expect(lamps, kind).toBeLessThan(1);
+    }
+  });
+});
 
 describe('the sky', () => {
   it('is a day: frames in order, each inside it', () => {

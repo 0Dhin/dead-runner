@@ -77,7 +77,7 @@ function playInto(sim: Sim, rec: Recorder, n: number): void {
 
 describe('a board in progress comes back from its log', () => {
   it('rebuilt from its opening ledger and inputs, it is the same board, tick for tick', () => {
-    const run = new Run({ seed: 4242 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     const opened = run.ledger();
     const live = new Sim(run.seed, run.board(), opened);
     const rec = new Recorder();
@@ -96,7 +96,7 @@ describe('a board in progress comes back from its log', () => {
   it('…on a board deep into a night, whose clock did not start at zero', () => {
     // the sim's tick runs on across boards, and a night's board time is
     // measured off it: the rebuilt board has to open at the same tick
-    const run = new Run({ seed: 99 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 99 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     const first = autoRunTo(sim, 300);
     expect(first).toBeGreaterThan(0);
@@ -118,7 +118,7 @@ describe('a board in progress comes back from its log', () => {
   });
 
   it('a log that does not replay to the state it claims is refused, not resumed', () => {
-    const run = new Run({ seed: 4242 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     const opened = run.ledger();
     const live = new Sim(run.seed, run.board(), opened);
     const rec = new Recorder();

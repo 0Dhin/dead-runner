@@ -1,167 +1,291 @@
-// The route. Two of P4's three exit conditions live here: the same seed makes
-// the same night, and every route reaches Dawn — the second one proved
-// exhaustively rather than sampled, because a layered DAG has at most 2^5
-// paths through it and there is no reason to guess.
+// THE NIGHT — a place's seven levels, at one difficulty (docs/levels.md).
+//
+// What this file has to hold changed shape on 2026-09-18. It used to prove
+// things about a GENERATOR: that a seeded route came out seven deep whatever
+// the seed, that three layers forked, that no two forked layers were
+// adjacent. Those were claims about code. They are claims about a TABLE now —
+// `CONFIG.campaigns` — and the useful thing to prove about a table is that
+// every row of it obeys the laws the drawing and the model need, because a
+// row is the thing somebody will add without reading this file.
+//
+// So: the shape laws are walked over every campaign; the hard road's claims
+// are new; and the whole space of nights is now small enough to walk
+// exhaustively — two places times three difficulties — where it used to be
+// sampled with a bag of seeds.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type NodeType, type SceneKind } from '../src/config.ts';
-import { nightFor, tonight } from '../src/meta/night.ts';
-import type { Night } from '../src/meta/night.ts';
+import { CONFIG, type NodeType, type SceneKind, type Tier } from '../src/config.ts';
+import { campaignSeed, clockOf, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
 
-const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337, 0xbeef, 0xffffffff];
+const PLACES = Object.keys(CONFIG.scenes) as SceneKind[];
+const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
 
-/** every road through the night, start to finish */
-function paths(night: Night): number[][] {
-  const out: number[][] = [];
-  const walk = (id: number, so: number[]): void => {
-    const here = [...so, id];
-    if (night.nodes[id].roads.length === 0) { out.push(here); return; }
-    for (const next of night.nodes[id].roads) walk(next, here);
-  };
-  walk(night.start, []);
-  return out;
-}
+/** every campaign there is, which is the whole space of nights */
+const every = (): { place: SceneKind; tier: Tier; night: Night }[] =>
+  PLACES.flatMap((place) => TIERS.map((tier) => ({ place, tier, night: nightFor(place, tier) })));
 
-describe('the night', () => {
-  it('the same seed is the same night, down to the last node', () => {
-    for (const seed of SEEDS) expect(nightFor(seed)).toEqual(nightFor(seed));
+describe('a campaign is a table', () => {
+  it('every place has one, and it is seven layers deep', () => {
+    for (const place of PLACES) {
+      const camp = CONFIG.campaigns[place];
+      expect(camp, place).toBeTruthy();
+      expect(camp.layers.length, place).toBe(CONFIG.night.nodes);
+    }
   });
 
-  it('…and different seeds are different nights', () => {
-    const shapes = new Set(SEEDS.map((s) => JSON.stringify(nightFor(s).nodes.map((n) => `${n.type}${n.lane}`))));
-    expect(shapes.size).toBeGreaterThan(SEEDS.length / 2);
+  it('it opens on a Start and ends on a Dawn, and neither of those forks', () => {
+    for (const place of PLACES) {
+      const layers = CONFIG.campaigns[place].layers;
+      expect(layers[0].type, place).toBe('start');
+      expect(layers[0].hard, place).toBeUndefined();
+      expect(layers[layers.length - 1].type, place).toBe('dawn');
+      expect(layers[layers.length - 1].hard, place).toBeUndefined();
+    }
+  });
+
+  it('A FORK IS A DIAMOND: the wide layers are every other one, and never adjacent', () => {
+    // the law that stopped being generated and became a claim about a table.
+    // A wide layer leading to a wide layer is all-to-all — four roads that
+    // CROSS — and no amount of curve-fitting fixes it, because the crossing
+    // is in the graph. Alternating the widths removes it at the source, and
+    // now the only thing standing between a new campaign and a crossed map
+    // is this test.
+    for (const place of PLACES) {
+      const wide = CONFIG.campaigns[place].layers.map((l) => !!l.hard);
+      for (let d = 1; d < wide.length; d++) {
+        expect(wide[d] && wide[d - 1], `${place} forks at ${d - 1} and ${d}`).toBe(false);
+      }
+      expect(wide.filter(Boolean).length, place).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('a fork asks two DIFFERENT kinds of thing, or it is not a decision', () => {
+    // pressure against pay. A fork of two hordes is a tap, not a choice, and
+    // the node types already say what each may be offered against — so a
+    // hand-written campaign is held to the rule the generator used to keep.
+    for (const place of PLACES) {
+      for (const [d, layer] of CONFIG.campaigns[place].layers.entries()) {
+        if (!layer.hard) continue;
+        expect(layer.hard, `${place} layer ${d}`).not.toBe(layer.type);
+        expect(CONFIG.night.types[layer.type].against, `${place} layer ${d}`).toContain(layer.hard);
+      }
+    }
+  });
+
+  it('a special only ever sits on a hard road or on Dawn', () => {
+    // the fairness rule behind every special: the light is about to change
+    // and the horde with it, so it has to be a thing you chose to walk into.
+    // A special on the only road out of a node is an ambush.
+    for (const place of PLACES) {
+      for (const [d, layer] of CONFIG.campaigns[place].layers.entries()) {
+        if (!layer.special) continue;
+        const ok = !!layer.hard || layer.type === 'dawn';
+        expect(ok, `${place} layer ${d} has a special on a road with no choice`).toBe(true);
+        expect(CONFIG.specials[layer.special], `${place} layer ${d}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('a pinned shape names a row that exists', () => {
+    for (const place of PLACES) {
+      for (const layer of CONFIG.campaigns[place].layers) {
+        if (!layer.shape) continue;
+        expect(CONFIG.board.shapes.some((s) => s.name === layer.shape), `${place}: ${layer.shape}`).toBe(true);
+      }
+    }
+  });
+
+  it("a place's clock sits inside the canonical night, so an hour band still means something", () => {
+    // `pastDusk` and the stats dial are stated against `CONFIG.night`, and
+    // the Park's own six hours have to land inside those ten or the dial is
+    // drawing an hour the night does not have
+    for (const place of PLACES) {
+      const { from, span } = clockOf(place);
+      expect(pastDusk(from), place).toBeGreaterThanOrEqual(0);
+      expect(pastDusk(from) + span, place).toBeLessThanOrEqual(CONFIG.night.span);
+    }
+  });
+});
+
+describe('the night a campaign makes', () => {
+  it('is the same night every time it is walked — that is the whole point', () => {
+    // D2 (docs/levels.md): a level you can learn is a level that is the same
+    // twice. There is no clock in it and no jitter, so this is a claim about
+    // the function having no hidden input rather than about a seed.
+    for (const { place, tier } of every()) {
+      const a = nightFor(place, tier);
+      const b = nightFor(place, tier);
+      expect(b, `${place}/${tier}`).toEqual(a);
+    }
+  });
+
+  it('…and no two campaigns are the same night', () => {
+    const seen = new Map<number, string>();
+    for (const { place, tier, night } of every()) {
+      expect(night.seed, `${place}/${tier}`).toBe(campaignSeed(place, tier));
+      expect(seen.has(night.seed), `${place}/${tier} shares a seed with ${seen.get(night.seed)}`).toBe(false);
+      seen.set(night.seed, `${place}/${tier}`);
+    }
   });
 
   it('every route is seven boards and every route reaches Dawn', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      const all = paths(night);
-      expect(all.length).toBe(2 ** CONFIG.night.forks);
-      for (const path of all) {
-        expect(path.length).toBe(CONFIG.night.nodes);
-        expect(night.nodes[path[path.length - 1]].type).toBe('dawn');
-        // …and each step is exactly one layer deeper: no road skips a board
-        path.forEach((id, d) => expect(night.nodes[id].depth).toBe(d));
+    // the fact the DAG's shape buys: a fork rejoins at the layer after it,
+    // so there is no dead end to generate and none to test for. Every path
+    // is walked, not sampled — there are only a handful.
+    for (const { place, tier, night } of every()) {
+      const walks: number[][] = [[night.start]];
+      for (let d = 1; d < night.layers.length; d++) {
+        const next: number[][] = [];
+        for (const walk of walks) {
+          for (const road of night.nodes[walk[walk.length - 1]].roads) next.push([...walk, road]);
+        }
+        walks.length = 0;
+        walks.push(...next);
+      }
+      expect(walks.length, `${place}/${tier}`).toBe(2 ** night.layers.filter((l) => l.length > 1).length);
+      for (const walk of walks) {
+        expect(walk.length, `${place}/${tier}`).toBe(lengthOf(place));
+        expect(night.nodes[walk[walk.length - 1]].type, `${place}/${tier}`).toBe('dawn');
+        expect(night.nodes[walk[walk.length - 1]].roads.length, `${place}/${tier}`).toBe(0);
       }
     }
   });
 
-  it('the layers are one or two wide, and exactly three of them fork', () => {
-    for (const seed of SEEDS) {
-      const { layers } = nightFor(seed);
-      expect(layers.length).toBe(CONFIG.night.nodes);
-      expect(layers[0].length).toBe(1);
-      expect(layers[layers.length - 1].length).toBe(1);
-      expect(layers.filter((l) => l.length === 2).length).toBe(CONFIG.night.forks);
-      for (const l of layers) expect(l.length).toBeGreaterThanOrEqual(1);
-    }
-  });
-
-  it('A FORK IS A DIAMOND: no two wide layers are ever adjacent', () => {
-    // This is what stops two roads crossing on the map, and it is a fact
-    // about the graph rather than about the drawing: a real choice at a
-    // forked layer whose next layer also forks REQUIRES the lines to cross.
-    for (const seed of SEEDS) {
-      const { layers } = nightFor(seed);
-      for (let d = 1; d < layers.length; d++) {
-        expect(layers[d - 1].length === 2 && layers[d].length === 2, `layers ${d - 1} and ${d} of ${seed}`).toBe(false);
+  it('every node of it is in the place it names, at the difficulty it was asked for', () => {
+    // a night is ONE place now — this is what replaced the place band, and
+    // what lets the map's nav bar name the night rather than its gutter
+    for (const { place, tier, night } of every()) {
+      expect(night.place).toBe(place);
+      expect(night.tier).toBe(tier);
+      for (const node of night.nodes) {
+        expect(node.scene, `${place}/${tier} node ${node.id}`).toBe(place);
+        expect(node.tier, `${place}/${tier} node ${node.id}`).toBe(tier);
       }
     }
   });
 
-  it('…so every road on the map is one somebody can walk, and none cross', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      let roads = 0;
-      for (const node of night.nodes) roads += node.roads.length;
-      // a diamond is two roads out and two back in, per fork; everything else
-      // is one road. Twelve for a seven-deep night with three forks.
-      expect(roads).toBe(2 * 2 * CONFIG.night.forks);
-      // and a crossing needs two nodes in a layer BOTH leading to two nodes
+  it('it holds a level per road, so the Relief has something to count', () => {
+    for (const { place, night } of every()) {
+      expect(night.nodes.length).toBe(levelsOf(place));
+    }
+  });
+
+  it('the clock runs the place’s own hours, one step a board', () => {
+    for (const { place, tier, night } of every()) {
+      const { from, span } = clockOf(place);
+      const step = span / (lengthOf(place) - 1);
+      for (const node of night.nodes) {
+        expect(node.hour, `${place}/${tier} node ${node.id}`).toBeCloseTo((from + step * node.depth) % 24, 6);
+      }
+      expect(night.nodes[night.dawn].hour).toBeCloseTo((from + span) % 24, 6);
+    }
+  });
+});
+
+describe('the hard road is a big deal', () => {
+  it('is always the second lane, and only a forked layer has one', () => {
+    for (const { place, tier, night } of every()) {
+      for (const layer of night.layers) {
+        expect(night.nodes[layer[0]].hard, `${place}/${tier}`).toBe(false);
+        if (layer.length > 1) expect(night.nodes[layer[1]].hard, `${place}/${tier}`).toBe(true);
+        expect(layer.length).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it('asks considerably more than the road beside it', () => {
+    // the user's ask, as arithmetic: at a fork one route is meant to be
+    // CONSIDERABLY harder. The hard road's own bias is on top of its node
+    // type's, so even a Nest against a Cache comes out clear of it.
+    for (const { place, tier, night } of every()) {
       for (const layer of night.layers) {
         if (layer.length < 2) continue;
-        for (const id of layer) expect(night.nodes[id].roads).toHaveLength(1);
+        const safe = night.nodes[layer[0]];
+        const hard = night.nodes[layer[1]];
+        expect(hard.threat, `${place}/${tier} depth ${safe.depth}`).toBeGreaterThan(safe.threat + CONFIG.night.hardRoad.threat - 0.01);
       }
     }
   });
 
-  it('a fork asks two different things, or it is not a decision', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      for (const layer of night.layers) {
-        if (layer.length < 2) continue;
-        const [a, b] = layer.map((id) => night.nodes[id]);
-        expect(a.type).not.toBe(b.type);
-        // the road not taken is the other KIND of thing: pressure against pay
-        expect(CONFIG.night.types[a.type].against).toContain(b.type);
-      }
+  it('pays for it, and the safe road beside it pays nothing extra', () => {
+    expect(CONFIG.night.hardRoad.score).toBeGreaterThan(1);
+    expect(CONFIG.night.hardRoad.scrap).toBeGreaterThan(0);
+  });
+});
+
+describe('a difficulty is the horde, and nothing else', () => {
+  it('the three are a ladder: more threat, more bodies, closer together', () => {
+    const rows = TIERS.map((t) => CONFIG.difficulty[t]);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].threat, rows[i].name).toBeGreaterThan(rows[i - 1].threat);
+      expect(rows[i].budget, rows[i].name).toBeGreaterThan(rows[i - 1].budget);
+      expect(rows[i].cap, rows[i].name).toBeGreaterThanOrEqual(rows[i - 1].cap);
+      expect(rows[i].pace, rows[i].name).toBeLessThanOrEqual(rows[i - 1].pace);
     }
   });
 
-  it('the spine places its specials where they belong', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
+  it('Easy is the game as it was tuned — it changes nothing at all', () => {
+    // the load-bearing one. Every number the calibration boards were balanced
+    // against still has to mean what it meant, or "a generated board is the
+    // same kind of object the game was balanced on" stops being true.
+    const easy = CONFIG.difficulty.easy;
+    expect(easy.threat).toBe(0);
+    expect(easy.budget).toBe(1);
+    expect(easy.pace).toBe(1);
+    expect(easy.cap).toBe(CONFIG.board.maxBodies);
+    expect(easy.stream).toBe(false);
+  });
+
+  it('no difficulty may reach past the live pool on the board at once', () => {
+    for (const tier of TIERS) {
+      expect(CONFIG.difficulty[tier].cap, tier).toBeLessThanOrEqual(CONFIG.pools.zombies);
+    }
+  });
+
+  it('the threat climbs across a night at every difficulty', () => {
+    for (const { place, tier, night } of every()) {
       const spine = night.layers.map((l) => night.nodes[l[0]]);
-      expect(spine[0].type).toBe('start');
-      expect(spine[spine.length - 1].type).toBe('dawn');
-      const at = (t: NodeType): number => spine.findIndex((n) => n.type === t);
-      // one of each, on the primary road
-      for (const t of ['nest', 'shelter', 'cache'] as NodeType[]) {
-        expect(spine.filter((n) => n.type === t).length).toBe(1);
-      }
-      expect(at('nest'), 'a nest never opens a night').toBeGreaterThanOrEqual(3);
-      expect(at('shelter'), 'a breath in the first two boards is wasted').toBeGreaterThanOrEqual(2);
+      const start = spine[0].threat;
+      const end = spine[spine.length - 1].threat;
+      expect(end, `${place}/${tier}`).toBeGreaterThan(start + 2);
     }
   });
 
-  it('the clock runs 22:00 to dawn, one step a board', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      const spine = night.layers.map((l) => night.nodes[l[0]]);
-      expect(spine[0].hour).toBe(CONFIG.night.from);
-      expect(spine[spine.length - 1].hour).toBeCloseTo((CONFIG.night.from + CONFIG.night.span) % 24, 6);
-      // …and both nodes of a fork open at the same hour: a road is a choice of
-      // board, never of how much of the night is left
-      for (const layer of night.layers) {
-        for (const id of layer) expect(night.nodes[id].hour).toBe(night.nodes[layer[0]].hour);
+  it('…and a harder difficulty asks more of the same level', () => {
+    for (const place of PLACES) {
+      for (let i = 1; i < TIERS.length; i++) {
+        const a = nightFor(place, TIERS[i - 1]).nodes;
+        const b = nightFor(place, TIERS[i]).nodes;
+        for (let n = 0; n < a.length; n++) {
+          expect(b[n].threat, `${place} ${TIERS[i]} node ${n}`).toBeGreaterThan(a[n].threat);
+          // …and it is the SAME level: same type, same road, same hour
+          expect(b[n].type).toBe(a[n].type);
+          expect(b[n].hard).toBe(a[n].hard);
+          expect(b[n].hour).toBe(a[n].hour);
+        }
       }
     }
   });
+});
 
-  it('the threat climbs across the night', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      const spine = night.layers.map((l) => night.nodes[l[0]]);
-      expect(spine[spine.length - 1].threat).toBeGreaterThan(spine[0].threat + 3);
-      for (const n of night.nodes) expect(n.threat).toBeGreaterThan(0);
-    }
-  });
-
-  it('a route never enters a place that is not unlocked', () => {
-    const places: SceneKind[] = ['street'];
-    for (const seed of SEEDS) {
-      for (const n of nightFor(seed, places).nodes) expect(places).toContain(n.scene);
-    }
-  });
-
-  it('the place band is a run of boards, not a flicker', () => {
-    for (const seed of SEEDS) {
-      const night = nightFor(seed);
-      const spine = night.layers.map((l) => night.nodes[l[0]].scene);
-      let runLength = 1;
-      for (let d = 1; d < spine.length; d++) {
-        if (spine[d] === spine[d - 1]) runLength++;
-        else { expect(runLength).toBeGreaterThanOrEqual(2); runLength = 1; }
+describe('the node types the campaigns draw on', () => {
+  it('every type a campaign names is a row', () => {
+    const types = Object.keys(CONFIG.night.types) as NodeType[];
+    for (const place of PLACES) {
+      for (const layer of CONFIG.campaigns[place].layers) {
+        expect(types, place).toContain(layer.type);
+        if (layer.hard) expect(types, place).toContain(layer.hard);
       }
-      expect(runLength).toBeGreaterThanOrEqual(2);
     }
   });
 
-  it('tonight is the date’s night, and it is the same one all day', () => {
-    const noon = new Date(2026, 8, 15, 12, 0, 0);
-    const dusk = new Date(2026, 8, 15, 23, 30, 0);
-    expect(tonight(noon)).toEqual(tonight(dusk));
-    expect(tonight(noon).day).toBe(20260915);
-    expect(tonight(new Date(2026, 8, 16, 12)).nodes).not.toEqual(tonight(noon).nodes);
+  it('a Nest is never the first board, because it is the one you choose to fight', () => {
+    for (const place of PLACES) {
+      const layers = CONFIG.campaigns[place].layers;
+      for (let d = 0; d < 2; d++) {
+        expect(layers[d].type, `${place} layer ${d}`).not.toBe('nest');
+        expect(layers[d].hard, `${place} layer ${d}`).not.toBe('nest');
+      }
+    }
   });
 });

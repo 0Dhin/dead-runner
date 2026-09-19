@@ -73,7 +73,7 @@ src/app/
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
 src/meta/                the night, the run, the profile — headless
-  daily.ts               the date as a 32-bit seed
+  daily.ts               the date as a 32-bit seed (the start menu's field)
   night.ts               the route: a layered DAG of seven, seeded
   board.ts               a threat number spent into an EncounterDef
   run.ts                 the ledger, the roads walked, the perks held, the draft
@@ -1433,23 +1433,34 @@ Three files above the sim, all headless and all deterministic, and one rule
 holding them apart from it.
 
 ```text
-meta/night.ts   nightFor(seed, places) → Night: nodes, layers, start, dawn
+meta/night.ts   nightFor(place, tier) → Night: nodes, layers, start, dawn
 meta/board.ts   boardFor(runSeed, node) → EncounterDef
 meta/run.ts     Run: the ledger, the roads, the totals, what a node pays;
                 save() / restore() for a night left for now; who holds the
-                open board (`watch`) and the watches stood by hand (`held`)
+                open board (`watch`) and the levels held by hand (`held`)
 meta/record.ts  a record per row — what a ball, a shield, a survivor has done
 meta/salvage.ts the checks both saves read with: a count, an own key, a list
 ```
+
+**A NIGHT IS A PLACE AT A DIFFICULTY (2026-09-18).** It was the DATE's until
+then — `dailySeed()` seeded a route that scattered node types across whatever
+places were unlocked and jittered every threat, scored once a day. A place is
+a CAMPAIGN now: `CONFIG.campaigns[place]`, seven layers in a table, walked at
+one of three difficulties, the same seven boards every time. `docs/levels.md`
+is the whole of that change — the tree, the difficulties, the hard road, the
+specials, the chain that opens a place, and what went. Everything below about
+the SHAPE still holds; what changed is that it is a claim about a table rather
+than a property of a generator, and `test/night.test.ts` walks every campaign
+against it.
 
 **THE ROUTE IS A LAYERED DAG**, seven deep, layers of one or two, every node
 of a layer leading to every node of the next. Three layers fork, and a fork
 rejoins at the layer after it. That single constraint is what makes "every
 route is seven boards" and "every route reaches Dawn" facts about the shape
-rather than properties a seed has to be lucky enough to have: there is no dead
-end to generate, and `test/night.test.ts` can walk all 2³ paths exhaustively
-rather than sampling. It also gives W6 the ONE road not taken it wants to show
-beside the road taken.
+rather than properties a table has to be careful enough to have: there is no
+dead end to author, and `test/night.test.ts` walks all 2³ paths of every
+campaign exhaustively rather than sampling. It also gives W6 the ONE road not
+taken it wants to show beside the road taken.
 
 **AND A FORK IS A DIAMOND** — it opens from one node and closes into one, so
 the wide layers are every other layer rather than wherever a seed put them.
@@ -1465,21 +1476,31 @@ can walk. The cost is that the map's silhouette is the same every night, with
 the variation in what stands ON it; a structure you read at a glance is worth
 more than one you re-parse nightly (2026-09-15).
 
-The spine's five middle types are PLACED rather than shuffled and repaired,
-because the constraints are placement rules and a repair pass can undo the
-repair before it: a nest never before depth 3 (it is the spike, and it
-unlocks the Underpass, so it is the board you choose to fight), a shelter
-never in the first two. At a fork the second road is drawn from the primary's
-`against` list, so the two roads are always different KINDS of thing —
-pressure against pay. A fork of two hordes is not a decision.
+The five middle types were PLACED by rules rather than shuffled and repaired,
+because the constraints were placement rules and a repair pass can undo the
+repair before it. They are AUTHORED now, one row a layer, and the rules became
+tests: a nest never in the first two boards, and at a fork the second road
+named in the primary's `against` list, so the two roads are always different
+KINDS of thing — pressure against pay. A fork of two hordes is not a decision.
 
-The clock is the route's spine: depth d opens at `22:00 + 10 h · d/6`. A board
-only drifts about 0.4 h while it is played (`sky.rate` is an hour to 90 s), so
-most of the night passes BETWEEN boards, on the map — which is what makes the
-sky clock the run's structure rather than decoration.
+**The second road is also the HARD one** (`CONFIG.night.hardRoad`): +2 threat
+on top of its node type's bias, 1.5× on every point the board scores
+(`EncounterDef.scoreMult`, spent through `Sim.award` so no scoring site can
+forget it), and 40 scrap on clearing it (`Run.finish`). A fork where both
+roads cost the same is a tap.
+
+The clock is the route's spine and it is the PLACE's: depth d opens at
+`camp.from + camp.span · d/6`, which is 22:00 to 08:00 down the Street and
+23:00 to 05:00 across the Park. `CONFIG.night.from`/`span` stay the canonical
+night that `pastDusk`, the hour bands, the overrun chart and the stats dial
+are stated against, and every place's clock sits inside it — so nothing
+downstream had to learn a second one. A board only drifts about 0.4 h while it
+is played (`sky.rate` is an hour to 90 s), so most of the night passes BETWEEN
+boards, on the map.
 
 **A BOARD IS A THREAT NUMBER, SPENT.** `threat = 1 + 0.9·depth + the node
-type's bias ± jitter`; `budget = 4 + 6·threat`; a body costs 1, 2 or 4
+type's bias + the hard road's + the difficulty's` (no jitter since
+2026-09-18: a level you can learn is a level that is the same twice); `budget = 4 + 6·threat`; a body costs 1, 2 or 4
 (`CONFIG.board.cost`), and a SHAPE says how the budget is arranged — when
 each push walks in, through which band of the width, and what it is made of
 by budget rather than by head count. Unspent points carry from one push to
@@ -1495,6 +1516,16 @@ A trickle of walkers at threat 7 is not a hard board, it is a long one. With
 the bands in place, cost climbs monotonically from 7 at threat 0.5 to 50 at
 9.5 and only flattens past what a night ever asks for.
 
+**A DIFFICULTY IS THREE NUMBERS ON TOP OF THAT** (`CONFIG.difficulty`,
+2026-09-18): a threat offset, a multiplier on the budget, a cap on the crowd
+at once (a place's own `horde.cap` scales by the same ratio against Easy's,
+and neither passes the live pool), whether the board STREAMS, and a
+multiplier on every arrival gap. The live pool is 96 and posing them is CPU,
+so more difficulty can only mean more in TOTAL arriving closer together:
+Hard streams, up to `board.maxTotal` (600). **Easy is the identity** — threat
+0, budget 1, pace 1, cap `board.maxBodies` — which is what keeps everything
+below true.
+
 `CONFIG.run.calibration` is the three boards that WERE the run until
 2026-09-15. They spend 10, 23 and 43 points — threat 1.0, 3.2 and 6.5 — and
 `test/board.test.ts` holds the generator to within 20 % of their cost and
@@ -1502,6 +1533,21 @@ the bands in place, cost climbs monotonically from 7 at threat 0.5 to 50 at
 generated board is the same kind of object the game was balanced on. They are
 also what `npm run shots` photographs (`?cal=`), because a picture is only
 worth comparing against yesterday's if it is the same board.
+
+**A SPECIAL ROUND IS A ROW ON A LEVEL** (`CONFIG.specials`, 2026-09-18). It
+may change the picture without limit and exactly ONE number of the horde —
+the place's one-rule budget, applied to a level. Three of the four things it
+writes are renderer-only and arrive on the encounter: `sky` (a cast, which
+`castSky` already did for the nightly sky it replaced), `lamps` (a fraction
+of the hour's lamp gain, applied in `Scenery.applySky` BEFORE the cast so the
+two agree about how dark it is, and inherited for free by the ground's pools,
+the sprite shadows, the mist and the balls' glow, since all of them read
+`sky.lamps`), and `fog` (`setMurk` in `render/fog.ts` — a module-level
+override rather than an argument, because `fogNear`, `fogFar` and `hazeAt`
+must agree and one reading the place's numbers while another read the board's
+is the bug that shape cannot have; `stage.atmosphere` sets `fog.near` as well
+as `fog.far` for it). The fourth is `horde`, which the generator spends. A
+special only ever sits on a hard road or on Dawn, so it is never an ambush.
 
 **THE LEDGER HAS ONE OWNER AT A TIME.** This is the rule that let `lives`,
 `score` and `shield` move up to the run without becoming two numbers that
@@ -1857,10 +1903,13 @@ rebuilt board dives like the one that was left.
 
 THE RELIEF never reaches the sim. `reliefHolds(profile, run)`
 (`meta/profile.ts`) says whether the unit holds the board a run stands on:
-the row is the Relief and the node's place × hour band has been cleared by
-hand — `Profile.held`, a bitmask per place beside the hour cards, OR'd with
-`Run.held`, the same for this night, so a board cleared earlier tonight
-counts tonight. `main.ts` decides it where a board opens (`watch()`, at
+the row is the Relief and the node's LEVEL has been cleared by hand at this
+difficulty — `Profile.held`, a bitmask of node ids per place per tier, OR'd
+with `Run.held`, the same bitmask for this night, so a level cleared earlier
+tonight counts tonight. The unit was an hour BAND until 2026-09-18, which was
+right while a place's boards were never the same twice; with a campaign the
+level itself repeats, so "you have held this one before" can mean exactly
+that — and the same level on Hard is honestly a board you have not held. `main.ts` decides it where a board opens (`watch()`, at
 `openSim` and `restoreNight`) onto `Run.watch`, never mid-board; `stepOnce`
 hands the autopilot the input while `unitDrives()` — the watch is the
 unit's and no hand is on the shield. `Input.driving` is per input kind: a
@@ -1879,10 +1928,10 @@ under the hour (`Hud.watch`), and a card on the handover, at most one per
 STRIKES a board the unit held: no points, no row records, no totals, not a
 board survived, no draft or find owed — lives and pips come back as the sim
 left them, a shelter's pips still land — and only a board the thumb held
-marks `Run.held` with its band; `recordNight` folds `held` into the
-profile, and practice, as everywhere, folds nothing. `?survivor=<row>`
-opens on a row unearned and `?held` counts every board as held (both
-`shaped`, so nobody's daily), which is how the harnesses watch it drive; the
+sets its bit in `Run.held`; `recordNight` folds that bitmask into the
+profile under the place and difficulty walked. `?survivor=<row>` opens on a
+row unearned and `?held` counts every board as held (both `shaped`, so never
+written down), which is how the harnesses watch it drive; the
 map's preview says who will hold a road (`NightActions.holds`), and the
 board's toast says who has the watch.
 
@@ -1969,19 +2018,19 @@ board's corpses arrive settled — the puppets clock a fall off the corpse's
 own tick — and its detached parts do not arrive at all, which is the one
 visible seam and the right one.
 
-**A run is KEPT only when it is the daily.** `Run.day` is the date the night
-is the daily of, or 0 — practice, `?seed=`, `?cal=`, `?node=`, an unearned
-row, the dev keys, and the harness's `?play`, `?auto` and `?hold` are all 0
-— and `kept()` is `day > 0`, plus `?keep` for the harness. So a dev URL can
+**A run is KEPT unless a dev switch SHAPED it** (2026-09-18). It used to be
+kept only when it was the daily (`Run.day > 0`); with the daily gone, every
+real night is worth coming back to, so `kept()` is `!shaped()` plus `?keep`
+for the harness. `shaped()` is any of `?seed=`, `?cal=`, `?node=`, an
+unearned row, `?place=`, `?tier=`, `?special=`, `?sky=`, `?shape=`,
+`?unlock`, or the harness's `?play`, `?auto` and `?hold`. So a dev URL can
 never overwrite the player's waiting night, no autopilot can play it, and
 `restoreNight` never reads one back into a shaped boot. `persist` writes
 once per state: the tab going hidden fires blur, visibilitychange and
-pagehide in a row, and each lands there. The same number
-replaced the clock in `recordDaily`: a night begun on the 15th and finished
-on the 16th spends the 15th's attempt and leaves the 16th's open, which is
-what the daily has to mean once a night can outlive its day. (It also
-closed a latent hole: a practice board, day 0, can no longer record the
-day's scored attempt.)
+pagehide in a row, and each lands there. **The saved run is version 2**: it
+carries its PLACE and TIER where it carried a day and a list of places, and
+`held` is one number. A v1 night has no campaign to come back into, so it is
+dropped rather than migrated — the loss is one unfinished night.
 
 **Read like the profile, refused unlike it.** `Run.restore` takes `unknown`
 and checks every field, but where the profile salvages field by field, a run
@@ -2121,9 +2170,10 @@ Every other dev switch shapes the RUN — `?paddle=blade` plays a row whether or
 not it is earned — and none of them touches what you OWN, so the half of the
 app that is about owning things could only be reached by playing for it or by
 editing `zb.profile` by hand. `?unlock` boots on a profile with every row
-owned, scrap in the bank, the feats long past, every hour card and every watch,
-and every contract done but UNCLAIMED, because claiming is the thing there is
-to look at. `sandbox()` then makes every WRITE stop at this file — the
+owned, scrap in the bank, the feats long past, EVERY PLACE BEATEN AT EVERY
+DIFFICULTY with a best on each and every level held by hand, and every
+contract done but UNCLAIMED, because claiming is the thing there is to look
+at. `sandbox()` then makes every WRITE stop at this file — the
 profile, the night under way and the settings alike — so a dev session cannot
 change the player's save. Reads split on purpose: the profile and the run
 answer from memory, because they are progress and an unlocked session must
@@ -2132,12 +2182,13 @@ guarded and not only `saveRun` — a normal boot really does remove a run it
 cannot read, and that is correct); the settings are read LIVE, because they
 are preferences, so a dev session runs at the quality and drag feel you use. That is the
 rule `shaped()` keeps for runs, applied to the other half of the save, and
-`?unlock` joins `shaped()` too so an unlocked session can never spend a daily.
+`?unlock` joins `shaped()` too so an unlocked session's night is never
+written down over the player's own.
 
 It is the one dev switch genuinely absent from the live game: it sits behind
 `import.meta.env.DEV`, so `unlock.ts` tree-shakes out of the bundle entirely —
 where the run-shaping params are read unconditionally and do ship, harmless
-since a shaped run is nobody's daily, but present. What does stay in a deploy
+since a shaped run is never written down, but present. What does stay in a deploy
 build is the sink itself: four `if (sandboxed)` checks in `save.ts` that are
 always false, 114 bytes of the bundle, which is the price of the guarantee
 being enforced in the one place storage is touched rather than asserted from
@@ -2168,17 +2219,20 @@ a pay-out happen once.
 choice" and makes the map the record of how deep you have got. The facts the
 feats key off are `deepest` (hours past dusk, one number that only grows where
 the clock itself wraps at midnight), `nests` and `dawns`. `CONFIG.unlocks` is
-empty today: a place with no row is open from the start, which is Halloway
-Street, and P8 adds a row as each place lands.
+a CHAIN since 2026-09-18 (`{ after }`): a place with no row is open from the
+start, which is Halloway Street, and every other opens by beating the one
+before it on Easy.
 
-**The night is the date's.** `newNight` seeds from `dailySeed()`, so everyone
-who opens the app on the same day walks the same route — which is what makes
-the daily a fair contest and what `meta/daily.ts` was built for. The run had
-been on a random seed until P6, which quietly made the loadout's own copy
-untrue. One scored attempt a day (`recordDaily`): the attempt is spent, the
-night is not — and since 2026-09-17 it is scored to `Run.day`, the day the
-night began, not the clock at its end, because a night left for now can end
-tomorrow.
+**A night is a place at a difficulty.** `newNight(place, tier)` reads the
+campaign table; the pair is remembered on the profile the way the paddle's
+row is, and checked against what is open where the night is made rather than
+where it is stored. It was the DATE's until 2026-09-18 — `dailySeed()` seeded
+a route and there was one scored attempt a day — and `docs/levels.md` is why
+that went. What stops the easiest place being a scrap farm now is a RATE
+rather than an attempt limit: `night.pay.repeat` on a campaign already
+beaten. `recordNight` answers WHAT A DAWN OPENED (`Opened[]`) as well as
+folding the night in, because opening something is the whole shape of
+progress and the Dawn screen has to name it.
 
 ### The settings (2026-09-18)
 
@@ -2262,15 +2316,17 @@ than the screen compressed into itself instead of scrolling, and the
 compressed rows sat on top of the button underneath them. `.sh-body` is the
 scroller; a screen's own children keep their height.
 
-**Practice pays zero, and the rule lives in `recordNight`** rather than in
-whoever starts one — `Run.practice` is a flag the profile refuses. That is
-what keeps the collection fillable only by real nights and the daily a fair
-contest, and it means a practice board is a `Run` like any other: the ledger,
-the HUD and the result screens need to know nothing about it.
+**Practice is gone (2026-09-18).** It paid zero, and the rule lived in
+`recordNight` rather than in whoever started one — which was the right place
+for it, and is worth remembering as a shape: a rule about what a run EARNS
+belongs where earning happens, not at every door that can start one. The
+screen itself existed because the route was drawn from the date and choosing
+a level had to be unscored or the daily was not a contest. Tonight is the
+level select now.
 
-W13 and W16 are not built. An item's product page needs more than one item to
-own; the daily's histogram needs everybody else's score for the same seeded
-night, which means a server this game does not have.
+W16 is not built and now cannot be: the daily's histogram needs everybody
+else's score for the same seeded night, which means both a server this game
+does not have and a seeded night it no longer has.
 
 ## The studio: how a row gets its picture (2026-09-18)
 

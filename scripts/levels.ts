@@ -1,0 +1,204 @@
+// `npm run levels` — EVERY LEVEL OF EVERY PLACE AT EVERY DIFFICULTY, printed.
+//
+// The tuning instrument for docs/levels.md. Three numbers decide how hard a
+// night is (`CONFIG.difficulty`) and they are placeholders until something
+// measures them, so this walks all thirty-odd levels, prints what each one
+// actually holds, plays every one with the reference player, and says PASS or
+// FAIL against the band each tier has to land in:
+//
+//   Easy    the reference clears every level, and no level costs it more
+//           than one life.
+//   Medium  it clears every SAFE level, and ENDS every level inside 400 s —
+//           nothing may stalemate. A HARD ROAD it may lose: that road is
+//           meant to be the one you think twice about.
+//   Hard    it clears the first level (a tier is not a wall at its door),
+//           ends every level inside 600 s, and IS HURT — at least half the
+//           levels at depth 3 and deeper cost it a life or let one through.
+//
+// That last claim went through a draft that did not work, and the reason is
+// worth keeping. It first asked the reference to LOSE half the deep levels,
+// and Halloway Street on Hard came back 0 of 6 — the reference never misses
+// a ball, so a board that beats it is a board no person could clear either,
+// and tuning toward that number would have produced an unplayable tier. What
+// separates a hard board from an easy one for a PLAYER is pressure on the
+// line, and the reference feels that the same way anyone does: it takes
+// breaches and it loses lives. So the instrument is damage, not defeat.
+//
+// What no test can tell you either way is the difference between "very very
+// difficult" and "impossible", so the gate for shipping Hard is a person
+// beating Halloway Street on it. This only says whether the reference player
+// is being asked something sane.
+//
+// TypeScript, run by node directly (it strips types since 23), so it imports
+// the game's own tables and sim rather than a copy of them. Headless: it
+// touches `src/meta` and `src/sim` only, never a renderer.
+//
+//   node scripts/levels.ts                 every place, every tier
+//   node scripts/levels.ts --place park    one place
+//   node scripts/levels.ts --tier hard     one tier
+//   node scripts/levels.ts --no-play       the tables only, no autopilot
+
+import { CONFIG, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
+import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { autopilot } from '../src/sim/autopilot.ts';
+import type { SimInput } from '../src/sim/types.ts';
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | null => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] ?? '' : null;
+};
+const onlyPlace = flag('place') as SceneKind | null;
+const onlyTier = flag('tier') as Tier | null;
+const play = !args.includes('--no-play');
+
+/** how long the reference is given before a level is called a stalemate */
+const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
+
+interface Played {
+  node: NightNode;
+  walkers: number;
+  runners: number;
+  brutes: number;
+  bodies: number;
+  cost: number;
+  streamed: boolean;
+  hazard: string;
+  /** 'cleared' · 'over' · 'timeout', and how many seconds it took */
+  phase: string;
+  seconds: number;
+  /** …and WHAT IT COST the reference: lives spent, and bodies past the line.
+   *  The difficulty signal, because the reference does not miss balls */
+  lives: number;
+  through: number;
+}
+
+/** The reference player on one board, from a fresh sheet of lives. */
+function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
+  const board = boardFor(nightFor(place, tier).seed, node);
+  const sim = new Sim(board.seed, board);
+  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
+  const cost = (phase: string, seconds: number): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> =>
+    ({ phase, seconds, lives: sim.stats.livesLost, through: sim.stats.breaches });
+  for (let i = 0; i < max; i++) {
+    autopilot(sim, input);
+    sim.step(input);
+    if (sim.phase === 'cleared' || sim.phase === 'over') return cost(sim.phase, sim.tick / CONFIG.sim.hz);
+  }
+  return cost('timeout', PATIENCE[tier]);
+}
+
+function measure(place: SceneKind, tier: Tier): Played[] {
+  const night = nightFor(place, tier);
+  const out: Played[] = [];
+  for (const node of night.nodes) {
+    const board = boardFor(night.seed, node);
+    const by: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0 };
+    for (const w of board.waves) by[w.type] += w.count;
+    const result = play ? run(place, tier, node) : { phase: '—', seconds: 0, lives: 0, through: 0 };
+    out.push({
+      node,
+      walkers: by.walker,
+      runners: by.runner,
+      brutes: by.brute,
+      bodies: bodyCount(board),
+      cost: boardCost(board),
+      streamed: streams(board),
+      hazard: board.hazardLine ? board.hazardLine.split('.')[0] : '',
+      ...result,
+    });
+  }
+  return out;
+}
+
+// ── the verdict ───────────────────────────────────────────────────────────
+
+/** The band a tier has to land in, as a list of claims and whether each one
+ *  holds. Said as sentences rather than booleans, because the useful output
+ *  when one fails is which claim failed. */
+function verdict(place: SceneKind, tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
+  if (!play) return { ok: true, lines: [] };
+  const cleared = (r: Played): boolean => r.phase === 'cleared';
+  const ended = (r: Played): boolean => r.phase !== 'timeout';
+  const lines: string[] = [];
+  const claim = (ok: boolean, said: string): boolean => {
+    lines.push(`${ok ? '  PASS' : '  FAIL'}  ${said}`);
+    return ok;
+  };
+  let ok = true;
+
+  const stalled = (): boolean => {
+    const stuck = rows.filter((r) => !ended(r));
+    return claim(stuck.length === 0, `every level ENDS inside ${PATIENCE[tier]} s${stuck.length ? ` — ${stuck.map((r) => label(r.node)).join(', ')} did not` : ''}`);
+  };
+
+  if (tier === 'easy') {
+    const lost = rows.filter((r) => !cleared(r));
+    ok = claim(lost.length === 0, `the reference clears every level${lost.length ? ` — lost ${lost.map((r) => label(r.node)).join(', ')}` : ''}`) && ok;
+    const bruised = rows.filter((r) => r.lives > 1);
+    ok = claim(bruised.length === 0, `no level costs it more than one life${bruised.length ? ` — ${bruised.map((r) => `${label(r.node)} cost ${r.lives}`).join(', ')}` : ''}`) && ok;
+  }
+  if (tier === 'medium') {
+    // A HARD ROAD MAY BEAT IT. That road exists to be the one you think
+    // twice about, so holding it to the same bar as the road beside it
+    // would tune the fork flat — which is the whole thing the fork is for.
+    const safe = rows.filter((r) => !r.node.hard);
+    const lost = safe.filter((r) => !cleared(r));
+    ok = claim(lost.length === 0, `it clears every SAFE level${lost.length ? ` — lost ${lost.map((r) => label(r.node)).join(', ')}` : ''}`) && ok;
+    ok = stalled() && ok;
+  }
+  if (tier === 'hard') {
+    ok = claim(cleared(rows[0]), 'it clears the first level — a tier is not a wall at its door') && ok;
+    ok = stalled() && ok;
+    const deep = rows.filter((r) => r.node.depth >= 3);
+    const hurt = deep.filter((r) => r.lives > 0 || r.through > 0).length;
+    ok = claim(hurt * 2 >= deep.length, `the deep levels HURT it — ${hurt} of ${deep.length} cost a life or let one through`) && ok;
+  }
+  return { ok, lines };
+}
+
+// ── printing ──────────────────────────────────────────────────────────────
+
+const label = (n: NightNode): string => `${n.depth}${n.hard ? 'H' : ''}`;
+const pad = (s: string, w: number): string => s.padEnd(w);
+const num = (n: number, w: number): string => String(n).padStart(w);
+const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+
+function table(place: SceneKind, tier: Tier, rows: Played[]): void {
+  const D = CONFIG.difficulty[tier];
+  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}`);
+  console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
+  console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 6)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
+  for (const r of rows) {
+    const n = r.node;
+    const outcome = r.phase === 'cleared' ? '\x1b[32mcleared\x1b[0m  ' : r.phase === 'over' ? '\x1b[31mlost\x1b[0m     ' : r.phase === 'timeout' ? '\x1b[33mtimeout\x1b[0m  ' : pad(r.phase, 9);
+    console.log(
+      `  ${pad(label(n), 5)}${pad(hhmm(n.hour), 6)}${pad(CONFIG.night.types[n.type].label, 9)}`
+      + `${pad(n.hard ? 'HARD' : n.lane === 0 && n.roads.length ? 'safe' : '—', 6)}`
+      + `${pad(n.special ? CONFIG.specials[n.special].name : '', 10)}`
+      + `${num(n.threat.toFixed(1), 5)}${num(r.walkers, 6)}${num(r.runners, 5)}${num(r.brutes, 6)}`
+      + `${num(r.bodies, 5)}${r.streamed ? '*' : ' '}${num(r.cost, 5)}  ${outcome}${num(r.seconds.toFixed(0), 5)}${num(r.lives, 5)}${num(r.through, 5)}  ${r.hazard}`,
+    );
+  }
+  const v = verdict(place, tier, rows);
+  for (const line of v.lines) console.log(v.ok ? line : `\x1b[31m${line}\x1b[0m`);
+}
+
+const places = (onlyPlace ? [onlyPlace] : Object.keys(CONFIG.scenes)) as SceneKind[];
+const tiers = (onlyTier ? [onlyTier] : Object.keys(CONFIG.difficulty)) as Tier[];
+let allOk = true;
+console.log('\x1b[2m  lvl: depth, H a hard road · all: bodies, * queued past the live pool · cost: threat points spent\n  life: lives the reference lost · thru: bodies past the line\x1b[0m');
+for (const place of places) {
+  for (const tier of tiers) {
+    const rows = measure(place, tier);
+    table(place, tier, rows);
+    allOk = verdict(place, tier, rows).ok && allOk;
+  }
+}
+if (play) {
+  console.log(allOk ? '\n\x1b[32mEvery tier is inside its band.\x1b[0m' : '\n\x1b[31mA tier is outside its band — see the FAIL lines above.\x1b[0m');
+  process.exitCode = allOk ? 0 : 1;
+}

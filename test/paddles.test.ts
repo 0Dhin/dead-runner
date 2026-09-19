@@ -68,7 +68,7 @@ describe('the paddle table', () => {
   });
 
   it('a perk multiplies the ROW, not a constant', () => {
-    const run = new Run({ seed: 4242, paddle: 'blade' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242, paddle: 'blade' });
     run.owed = 'perk';
     run.keep('brace');
     const sim = new Sim(1, cal(0), run.ledger());
@@ -210,7 +210,7 @@ describe('the Net holds the ball', () => {
   });
 
   it('the autopilot still reaches dawn on it — a held ball is served by the tap it already sends', () => {
-    const run = new Run({ seed: 7, paddle: 'net' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 7, paddle: 'net' });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     const input: SimInput = { move: 0, target: NaN, launch: false };
     for (;;) {
@@ -333,7 +333,7 @@ describe('how a paddle is earned', () => {
   });
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
-    const run = new Run({ seed: 4242 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     // the pool is every `find` row across the tables: the Net, and the Frost
     expect(['net', 'frost']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
@@ -343,7 +343,7 @@ describe('how a paddle is earned', () => {
   });
 
   it('the run takes the paddle in and the ledger hands it to every board', () => {
-    const run = new Run({ seed: 9, paddle: 'barrier' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 9, paddle: 'barrier' });
     expect(run.ledger().paddle).toBe('barrier');
     const sim = new Sim(run.seed, run.board(), run.ledger());
     expect(sim.paddleKind).toBe('barrier');

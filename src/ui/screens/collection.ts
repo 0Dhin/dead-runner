@@ -25,24 +25,27 @@
 
 import { CONFIG, type BallKind, type PaddleKind, type SceneKind, type ZombieType } from '../../config.ts';
 import { hordePage } from './horde.ts';
-import { bandsOf, cardsFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
-import { el, fill } from '../el.ts';
+import { TIERS, chosenTier, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
+import { lengthOf } from '../../meta/night.ts';
+import { el } from '../el.ts';
 import { hhmm } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, tile } from '../kit/index.ts';
+import { button, chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
 import type { Screen } from '../shell.ts';
-import { bandList, betweenPage, openPage, type Between, type Page } from './between-shell.ts';
+import { betweenPage, openPage, tierList, tierPips, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
 // ── W12 ───────────────────────────────────────────────────────────────────
 
-/** hour cards: a pip per place per band, earned by being there */
+/** THE DIFFICULTIES BEATEN, everywhere — what the hour cards used to count.
+ *  A card said where you had BEEN; this says what you have BEATEN, which is
+ *  the thing a campaign makes countable (docs/levels.md). */
 function cardCount(c: Between): { at: number; of: number } {
   const places = Object.keys(CONFIG.scenes) as SceneKind[];
   let at = 0;
-  for (const place of places) at += cardsFor(c.profile, place).filter(Boolean).length;
-  return { at, of: places.length * CONFIG.night.bands.length };
+  for (const place of places) at += clearedFor(c.profile, place).filter(Boolean).length;
+  return { at, of: places.length * TIERS.length };
 }
 
 /** the perk pool as tiles: the footprint glyph every card leads with, and
@@ -114,7 +117,7 @@ export const collection: Page = (c, here) => {
     group(
       row({
         kind: 'navigation', title: 'Places',
-        subtitle: `${unlockedPlaces(p).length} of ${Object.keys(CONFIG.scenes).length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} hour cards`,
+        subtitle: `${unlockedPlaces(p).length} of ${Object.keys(CONFIG.scenes).length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} beaten`,
         onTap: () => c.shell.push(() => places(c)),
       }),
       row({
@@ -123,9 +126,8 @@ export const collection: Page = (c, here) => {
         onTap: () => openPage(c, here, hordePage),
       }),
       row({ kind: 'navigation', title: 'Drops', subtitle: 'What falls when a body goes down, and what it does', onTap: () => openPage(c, here, dropsPage) }),
-      row({ kind: 'navigation', title: 'Practice', subtitle: 'Any place, any hour. Pays nothing.', onTap: () => c.shell.push(() => practice(c)) }),
     ),
-    footnote('Scrap buys what is on the shelves and never power. Every shield and ball is a trade; a place is earned by how deep into a night you get, never bought.'),
+    footnote('Scrap buys what is on the shelves and never power. Every shield and ball is a trade; a place is earned by beating the one before it, never bought.'),
   );
 };
 
@@ -153,22 +155,11 @@ const perksPage = shelfPage('perks', 'Perks',
 
 // ── W18 · Places ──────────────────────────────────────────────────────────
 
-/** the row of hour-card pips a place has — W19's row of three, in miniature */
-function pips(c: Between, place: SceneKind | null): HTMLElement {
-  const got = place ? cardsFor(c.profile, place) : CONFIG.night.bands.map(() => false);
-  return el('div', { class: 'bt-cards', 'aria-label': 'hour cards' },
-    ...got.map((on) => el('i', on ? 'on' : '')));
-}
-
-/** what opens a locked place, in the player's words (`CONFIG.unlocks`) —
- *  the same line the coming places carry, derived rather than written twice */
+/** what opens a locked place, in the player's words (`CONFIG.unlocks`) — the
+ *  same line the coming places carry, derived rather than written twice */
 function featOf(place: SceneKind): string {
   const by = CONFIG.unlocks[place];
-  if (!by) return 'Open from the start';
-  if (by.hour !== undefined) return `Reach ${hhmm((CONFIG.night.from + by.hour) % 24)} to unlock`;
-  if (by.nests !== undefined) return by.nests === 1 ? 'Clear a Nest to unlock' : `Clear ${by.nests} Nests to unlock`;
-  if (by.dawns !== undefined) return by.dawns === 1 ? 'Survive to morning to unlock' : `Reach ${by.dawns} dawns to unlock`;
-  return 'Locked';
+  return by ? `Beat ${CONFIG.scenes[by.after].name} on Easy to open` : 'Open from the start';
 }
 
 export function places(c: Between): Screen {
@@ -186,7 +177,7 @@ export function places(c: Between): Screen {
           kind: unlocked ? 'navigation' : 'plain',
           title: CONFIG.scenes[k].name,
           subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(k),
-          detail: pips(c, k),
+          detail: tierPips(c.profile, unlocked ? k : null),
           dim: !unlocked,
           onTap: unlocked ? () => c.shell.push(() => aPlace(c, k)) : undefined,
         });
@@ -194,12 +185,12 @@ export function places(c: Between): Screen {
       ...CONFIG.night.coming.map((p) => row({
         kind: 'plain',
         title: p.name,
-        subtitle: p.feat,
-        detail: pips(c, null),
+        subtitle: `Beat ${p.after} to open`,
+        detail: tierPips(c.profile, null),
         dim: true,
       })),
     ),
-    footnote('A place opens by how deep into a night you get, never by scrap. Each one changes one rule of the lane and nothing else.'),
+    footnote('A place opens by beating the one before it, never by scrap. Each one changes one rule of the lane and nothing else.'),
   );
 }
 
@@ -207,96 +198,31 @@ export function places(c: Between): Screen {
 
 export function aPlace(c: Between, place: SceneKind): Screen {
   const def = CONFIG.scenes[place];
-  const got = cardsFor(c.profile, place);
+  const camp = CONFIG.campaigns[place];
+  const open = unlockedPlaces(c.profile).includes(place);
   return betweenPage(c, { id: 'place', title: def.name, back: 'Places', tab: 'collection' },
     el('div', 'bt-rule',
       el('div', { class: 'bt-rule__eyebrow t-section', text: 'What changes here' }),
       el('p', { class: 'bt-rule__line t-body', text: place === 'street' ? 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' : def.rule }),
     ),
-    sectionHeader({ title: 'Hour cards' }),
-    bandList(got, 'Earned'),
-    footnote('An hour card is earned by playing a place in that band. Practice does not earn one.'),
+    // THE THREE DIFFICULTIES, which is what a place's progress now is: the
+    // same seven levels, asked harder. The list says what each one brings
+    // and what you have scored on it, and a shut one says what opens it.
+    sectionHeader({ title: 'How hard' }),
+    tierList(c.profile, place),
+    footnote('Beat a difficulty to open the next one here — and beating Easy opens the next place on the map.'),
     sectionHeader({ title: 'The place' }),
     group(
       row({ kind: 'plain', title: def.name, subtitle: def.story }),
+      row({ kind: 'value', title: 'The night here', detail: `${lengthOf(place)} boards · ${hhmm(camp.from)} to ${hhmm((camp.from + camp.span) % 24)}` }),
     ),
-    // a night under way holds the board and the run; a practice board would
+    // a night under way holds the board and the run; starting another would
     // take both. Shown and disabled, never hidden, so the player learns why
-    c.suspended ? footnote('Finish the night under way, or give it up on Tonight, before practising.') : null,
-    button({ text: 'Practice here', style: 'filled', role: 'primary', disabled: c.suspended !== null, onTap: () => c.onPractice(place, bandsOf(place)[0]) }),
-  );
-}
-
-// ── W20 · Practice ────────────────────────────────────────────────────────
-
-/** The only place a player picks a level. Unscored, and it pays nothing at
- *  all — which is what keeps the collection fillable only by real nights and
- *  the daily a fair contest. What it gives instead is the thing a skill
- *  player actually wants: the same board until it stops costing you balls.
- *  That it pays nothing is said ONCE, in the footnote; it was three rows of
- *  "Nothing". */
-export function practice(c: Between): Screen {
-  const open = unlockedPlaces(c.profile);
-  const all = Object.keys(CONFIG.scenes) as SceneKind[];
-  let place = open[0];
-  let band = bandsOf(place)[0];
-
-  // the hour picker is rebuilt when the place changes, because WHICH bands are
-  // greyed is the place's answer and not a constant
-  const hours = el('div', 'bt-hours');
-  const rows = new Map<SceneKind, HTMLElement>();
-
-  const pickPlace = (k: SceneKind): void => {
-    place = k;
-    if (!bandsOf(place).includes(band)) band = bandsOf(place)[0];
-    draw();
-  };
-
-  const draw = (): void => {
-    for (const [k, node] of rows) node.classList.toggle('bt-chosen', k === place);
-    const can = bandsOf(place);
-    fill(hours, segmented({
-      labels: CONFIG.night.bands.map((b) => b.name),
-      selected: band,
-      // a band a place cannot open at is SHOWN and disabled, never hidden, so
-      // the player learns the place's shape (docs/night.md)
-      disabled: CONFIG.night.bands.map((_, i) => i).filter((i) => !can.includes(i)),
-      onPick: (i) => { band = i; },
-    }));
-  };
-
-  for (const k of all) {
-    const unlocked = open.includes(k);
-    const node = row({
-      // a Value row, not Navigation: this picker SELECTS, and a chevron on it
-      // would promise a screen behind it. A locked place is not a choice at
-      // all, so it gets no action either.
-      kind: 'value',
-      title: CONFIG.scenes[k].name,
-      subtitle: bandsOf(k).length === CONFIG.night.bands.length
-        ? 'Opens at every hour'
-        : bandsOf(k).map((i) => CONFIG.night.bands[i].name).join(' · '),
-      detail: unlocked ? undefined : 'Locked',
-      dim: !unlocked,
-      onTap: unlocked ? () => pickPlace(k) : undefined,
-    });
-    rows.set(k, node);
-  }
-  draw();
-
-  return betweenPage(c, { id: 'practice', title: 'Practice', back: 'Collection', tab: 'collection' },
-    sectionHeader({ title: 'Place' }),
-    group(...rows.values()),
-    sectionHeader({ title: 'Hour' }),
-    hours,
-    // A NIGHT UNDER WAY BLOCKS PRACTICE (2026-09-17): there is one board
-    // and one run in the app, and the night waiting on Tonight holds both.
-    // The button stays, disabled, with the reason — the same rule the
-    // hour bands follow. Stashing a night to practise beside it was the
-    // alternative, and two runs in flight is the kind of state that leaks.
-    footnote(c.suspended
-      ? 'A night is under way. Finish it, or give it up on Tonight, before practising.'
-      : 'Practice pays nothing: no scrap, no finds, no hour cards. It never spends today’s attempt.'),
-    button({ text: 'Start practice', style: 'filled', role: 'primary', disabled: c.suspended !== null, onTap: () => c.onPractice(place, band) }),
+    c.suspended ? footnote('Finish the night under way, or give it up on Tonight, before starting another.') : null,
+    button({
+      text: 'Play here', style: 'filled', role: 'primary',
+      disabled: !open || c.suspended !== null,
+      onTap: () => { c.onPick(place, chosenTier(c.profile, place)); c.onTab('tonight'); },
+    }),
   );
 }

@@ -358,23 +358,29 @@ function nightRecord(r: NightRecord): (Node | null)[] {
   ];
 }
 
-/** the Relief's page: the boards it will hold, as the places and hours
- *  cleared by hand — a pip per band, the hour cards' own shape */
+/** The Relief's page: the boards it will hold, which are the LEVELS cleared
+ *  by hand — per place, per difficulty (2026-09-18). It used to be an hour
+ *  band, which was the right unit while a place's boards were never the same
+ *  twice; with a campaign the level itself repeats, so "you have held this
+ *  one before" can mean exactly that, and Hard's version of a level you
+ *  cleared on Easy is honestly a board you have not held. */
 function watchesStood(c: Between): (Node | null)[] {
   const places = unlockedPlaces(c.profile);
   return [
     sectionHeader({ title: 'The watches it can take' }),
     group(...places.map((place) => {
       const held = heldFor(c.profile, place);
-      const names = CONFIG.night.bands.filter((_, i) => held[i]).map((b) => b.name);
+      const stood = held.filter((h) => h.at > 0);
       return row({
         kind: 'plain',
         title: CONFIG.scenes[place].name,
-        subtitle: names.length ? names.join(' · ') : 'No hour held here yet. Clear one by hand and it can take it.',
-        dim: names.length === 0,
+        subtitle: stood.length
+          ? stood.map((h) => `${CONFIG.difficulty[h.tier].name} ${h.at} of ${h.of}`).join(' · ')
+          : 'No level held here yet. Clear one by hand and it can take it.',
+        dim: stood.length === 0,
       });
     })),
-    footnote('It holds a place in an hour you have cleared yourself — not one it held for you, and not in practice.'),
+    footnote('It holds a level you have cleared yourself, at the difficulty you cleared it — not one it held for you.'),
   ];
 }
 

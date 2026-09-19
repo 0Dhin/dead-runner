@@ -213,8 +213,26 @@ Material.prototype.onBeforeCompile = function onBeforeCompile(shader): void {
   bindHaze(shader);
 };
 
+/** A SPECIAL'S MURK (`EncounterDef.fog`, `CONFIG.specials`, 2026-09-18): the
+ *  board may close the fog earlier and harder than the place would — the
+ *  Underpass's one rule, built before the place is, and the murk special's
+ *  whole content. A module-level override rather than an argument because
+ *  `fogNear`, `fogFar` and `hazeAt` all have to agree and they are called
+ *  from three places including a shader binding; one of them reading the
+ *  place's numbers while another read the board's is the bug this shape
+ *  cannot have. `null` is the place's own.
+ *
+ *  THE MURK TEST STILL HOLDS: nothing in play may ever be fogged, so an
+ *  override may move where the close BEGINS but never below the ball's
+ *  ceiling — `test/sky.test.ts` holds every row of `CONFIG.specials` to it. */
+let murk: { from: number; depth: number } | null = null;
+
+export function setMurk(o: { from: number; depth: number } | null): void {
+  murk = o;
+}
+
 /** where the murk starts, in arena units up the lane */
-export const fogNear = (): number => CONFIG.arena.h + F.from;
+export const fogNear = (): number => CONFIG.arena.h + (murk ?? F).from;
 
 /** THE DEEP HAZE at a point `y` up the lane, 0..1 — the shader's own second
  *  close, without the billow, for the things drawn UNFOGGED that still have
@@ -230,4 +248,4 @@ export function hazeAt(y: number, span: number): number {
 }
 
 /** …and where it closes, which is the hour's to stretch (`SkyDef.fogSpan`) */
-export const fogFar = (span: number): number => fogNear() + F.depth * span;
+export const fogFar = (span: number): number => fogNear() + (murk ?? F).depth * span;

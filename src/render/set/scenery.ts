@@ -27,7 +27,7 @@ import { CONFIG, type EncounterDef, type SceneDef, type SceneKind, type SkyVaria
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
-import { bindHaze } from '../fog.ts';
+import { bindHaze, setMurk } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { instanced } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
@@ -364,6 +364,8 @@ export function createScenery(stage: Stage): Scenery {
   /** the night's sky over this board, and the dev switch that pins one */
   let skyKind: SkyVariantKind | undefined;
   let castPin: SkyVariantKind | null = null;
+  /** the board's lamp gain as a fraction of the hour's (`SpecialDef.lamps`) */
+  let lampScale = 1;
   const floorAt = (x: number): number => groundHeightAt(here, x);
 
   function spawnScrap(i: number, r: Prng, fresh: boolean): void {
@@ -404,6 +406,13 @@ export function createScenery(stage: Stage): Scenery {
     // collides with, stood up as props
     here = sc;
     skyKind = enc.sky;
+    // A SPECIAL'S PICTURE (`CONFIG.specials`, 2026-09-18): the board may dim
+    // the lamps to a fraction of the hour's and close the murk early. Both
+    // are the ENCOUNTER's, not the place's — a special is a level, and the
+    // place beneath it is unchanged — and both are read back every frame by
+    // `applySky`, so the clock still runs under them.
+    lampScale = enc.lamps ?? 1;
+    setMurk(enc.fog ?? null);
     dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap, trip: enc.trip });
     life.show(sc, enc.seed);
 
@@ -592,7 +601,15 @@ export function createScenery(stage: Stage): Scenery {
    */
   function applySky(): void {
     skyAt(hour, sky);
-    // the night's cast over the hour, before anything reads it
+    // THE BLACKOUT, before anything reads the hour: the lamps are scaled
+    // first so the CAST is gated by the dimmed value too — a cast belongs to
+    // how far on the lamps are, and a sky that stayed at full strength over
+    // a street with no lamps lit would be the one thing on screen that had
+    // not noticed. It is also what makes the ground's pools, the sprite
+    // shadows, the mist and the balls' glow fade all agree, since every one
+    // of them reads `sky.lamps`.
+    if (lampScale !== 1) sky.lamps *= lampScale;
+    // the board's cast over the hour, before anything reads it
     castSky(castPin ?? skyKind, sky);
     stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);
     stage.fill.color.set(sky.fillSky);

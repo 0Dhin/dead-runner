@@ -29,11 +29,11 @@ the horde walks out of, blood where the bodies fall, and a different dressing
 of the same street per board. The run is played through a night: the first board by moonlight
 and sodium, the second in the grey before dawn with the sun coming up across
 the lane before it is over, the third by daylight. The street is the first
-row of a scene table; THE PARK is the second (reach 01:00 to unlock it) — a
+row of a scene table; THE PARK is the second (beat the street to unlock it) — a
 promenade along a terrace with the sunken garden on one side, where a ball
 down the steps costs the rally and not a life, a body shoved into the edging
 goes over, the horde comes as a crowd three times the street's and the
-rounds run long, and the tide streams a hundred and more bodies through. Some nights have a blood moon. The day is a table too. See `plan.md` for the roadmap,
+rounds run long, and the tide streams a hundred and more bodies through. Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
 `docs/brief.md` for the decisions.
 
 ## Play
@@ -65,8 +65,8 @@ after that *How to play* brings the same three back on a sheet.
   now*, which keeps the night exactly where it is — check your contracts,
   browse the collection, close the tab, come back tomorrow, and *Continue*
   on Tonight puts you back on the pause sheet over the same board; or *Give
-  up the night*, which asks first, keeps the scrap and spends the day's one
-  scored attempt. The map's way out is *Tonight*, and it keeps the night too.
+  up the night*, which asks first and keeps the scrap. The map's way out is
+  *Tonight*, and it keeps the night too.
 - **Loadout between boards:** the map carries a *Loadout* row, and the
   collection's pages equip while a night waits. A shield or ball swapped
   there is the next board's — every row is a sidegrade, so it changes the
@@ -75,15 +75,15 @@ after that *How to play* brings the same three back on a sheet.
 - **The collection** is shelves: your survivor, then every shield, ball and
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys
-  it. Drops, Places, The horde and Practice are a row each beneath.
+  it. Drops, Places and The horde are a row each beneath.
 - **Survivors** are who stands behind the shield, and every one is a
   different way to hold the line, never a stronger one. *The Sentry* is
   nerve alone. *The Keeper* (found on the road) dives for a ball about to
   miss the shield's edge when your thumb is already moving hard toward it —
   a save, and then she is down for half a second with the line open. *The
   Relief* (revealed after your first dawn) is a unit that takes the watch
-  you have already stood: on a board whose place and hour you have cleared
-  by hand it plays itself and banks nothing — no score, no finds, no draft —
+  you have already stood: on a level you have cleared by hand at that
+  difficulty it plays itself and banks nothing — no score, no finds, no draft —
   and hands over any board you have not. Your hand outranks it at any
   moment: a finger or a key while it is down and a second after; a mouse
   by clicking in, and for as long as it is over the board and moving —
@@ -132,11 +132,20 @@ pip, and at zero pips a life. Losing every ball costs a life too. Three
 lives, and the pips do NOT come back between boards — only a Shelter on the
 route gives them back.
 
-A night is **seven boards between 22:00 and dawn**, on a branching route
-generated from the day's date: everyone who plays on the same day walks the
-same night. Three of the seven are a fork, and the two roads are always
-different kinds of thing — pressure against pay — so choosing one is a
-decision. Clear the last and you reach Dawn.
+**A PLACE IS A SET OF LEVELS.** Halloway Street is seven boards between
+22:00 and dawn, on a branching route — the same seven every time, so they
+are levels you can learn. Beat them and the Park opens, and the Street's
+*Medium* with it; beat Medium and *Hard* opens. Three difficulties, and
+every one of them is ZOMBIES: more of them, heavier, arriving closer
+together. Hard is a crowd that does not stop.
+
+Where you play and how hard is chosen on **Tonight**. Three of the seven
+layers are a fork, and the two roads are always different kinds of thing —
+pressure against pay — so choosing one is a decision. **One road at a fork
+is considerably harder**, and it says so: a red ring on the map, and a
+preview that leads with what it costs beside what it pays — far more of
+them, for one and a half times the score and scrap on top. Clear the last
+board and you reach Dawn.
 
 Between boards you read the **map**: the sky clock across the top, the road
 you have walked in amber, and the roads out of where you stand. Tapping one
@@ -149,7 +158,9 @@ Pips do not refill on their own, so a shelter is worth routing for.
 The pale sill across the top is the ball's ceiling. The ball bounces off it;
 the horde walks over it, in from the dark beyond.
 
-URL switches for development: `?seed=N` (a reproducible night), `?node=0..6`
+URL switches for development: `?place=park&tier=hard` (play that campaign
+whether or not it is earned), `?special=blood` (pin a special onto every
+board), `?seed=N` (a different arrangement of the same levels), `?node=0..6`
 (open the night at that board), `?cal=0..2` (pin one of the three calibration
 boards at every node — what the shots harness photographs), `?play=1` (skip
 the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock

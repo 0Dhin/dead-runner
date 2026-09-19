@@ -243,7 +243,11 @@ const CASES = [
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },
     // W14b: the heavy's page, off the roster
     { name: 'body', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Brute"))'] },
-    { name: 'practice', taps: ['.k-tabs__item:nth-child(2)', 'text=Practice'] },
+    // W19 A PLACE, and the three difficulties that are now its progress
+    // (2026-09-18). Practice was photographed here until the same day; it
+    // existed because the route was random and unscored play was the only
+    // way to choose a level, and Tonight is the level select now.
+    { name: 'place-tiers', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row--navigation'] },
     // THE COLLECTION'S PAGES (2026-09-17): the shelf pages off *See all*,
     // and W13's item pages off a tile — a shield, a ball, a perk, the
     // survivor, the drops. The hub itself is `collection` above
@@ -264,13 +268,25 @@ const CASES = [
     { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
-    q: 'seed=7',
+    // A FRESH PROFILE, as these have always been: the shelves' locked and
+    // hidden states are half of what they are photographed for, and the
+    // ladder — Halloway Street open, the Park behind it, Medium and Hard
+    // shut — is the thing a new player actually meets. `tonight-park` below
+    // is the unlocked one, deliberately and on its own.
+    q: c.q ?? 'seed=7',
     run: async (p) => {
       await p.click('.sh-layer:last-child [data-act="primary"]'); // Play
       await p.waitForTimeout(300);
       for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
     },
   })),
+  // TONIGHT WITH THE MAP OPEN: the Park chosen, on Hard, every pip lit —
+  // the other end of the ladder from the `tonight` case above, which is a
+  // new player's and shows the Park locked behind the Street.
+  {
+    name: 'tonight-park', q: 'seed=7&unlock&place=park&tier=hard',
+    run: async (p) => { await p.click('.sh-layer:last-child [data-act="primary"]'); await p.waitForTimeout(400); },
+  },
   // THE SHELF AS A SLIDER on a desktop (2026-09-17): the arrows appear on
   // hover for a fine pointer and page the shelf; a phone never shows them
   {
@@ -585,12 +601,25 @@ const CASES = [
     // coming back, since every other case here is a phone.
     { name: 'map-wide', q: 'seed=7&play=1', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
     { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.ng-hit' },
+    // THE HARD ROAD (2026-09-18): the second road out of the first fork —
+    // the danger ring on the map above, and here what it costs beside what
+    // it pays. A fork is only a decision if both halves are on screen.
+    { name: 'preview-hard', q: 'seed=7&play=1', on: 1, then: ':nth-match(.ng-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
     // …and of this one a Brutes, which pays a draft
     { name: 'draft', q: 'seed=1&node=1&play=1', on: 1 },
-    // the last board of the night, so its result card IS Dawn
-    { name: 'dawn', q: 'seed=7&node=6&play=1', on: 0 },
+    // The last board of the night, so its result card IS Dawn — and on a
+    // fresh profile clearing it OPENS Halloway Street's Medium and the Park,
+    // so this is also the capture of the Opened list (2026-09-18). The WAIT
+    // is what makes that visible: Dawn is a ceremony whose cues land out to
+    // 1.85 s on the wall clock, and the Opened list is one of the later
+    // ones, so the old 150 ms caught the card with three of its rows still
+    // to reveal and the one thing worth checking not yet drawn.
+    { name: 'dawn', q: 'seed=7&node=6&play=1', on: 0, wait: 2400 },
+    // …and the same card with nothing left to open, which is the other half
+    // of that screen and the one a returning player sees
+    { name: 'dawn-again', q: 'seed=7&node=6&play=1&unlock', on: 0, wait: 2400 },
   ].map((c) => ({
     name: c.name,
     q: c.q,
@@ -602,7 +631,7 @@ const CASES = [
         await p.waitForTimeout(250);
       }
       if (c.then) { await p.click(c.then); await p.waitForTimeout(250); }
-      await p.waitForTimeout(150);
+      await p.waitForTimeout(c.wait ?? 150);
     },
   })),
   // ── THE PARK (2026-09-18): the calibration opener on the terrace at the
@@ -639,6 +668,22 @@ const CASES = [
     { name: 'park-blood', q: 'seed=7&cal=0&play=1&place=park&sky=blood', hour: 0.5 },
     { name: 'park-frost', q: 'seed=7&cal=0&play=1&place=park&sky=frost', hour: 0.5 },
     { name: 'street-blood', q: 'seed=7&cal=0&play=1&sky=blood', hour: 23.5 },
+    // ── THE SPECIAL ROUNDS (2026-09-18). `?special=` pins the game's own
+    //    row rather than the renderer's cast, so these also exercise what a
+    //    special does to the HORDE and the line the board card says.
+    //    Each at both ends of the band it can open at, under the ball test:
+    //    a special may change the picture without limit and the ball has to
+    //    stay the brightest thing on the screen through all of it. The
+    //    BLACKOUT is the one that had to be looked at rather than measured —
+    //    with the lamps at a tenth, what the shot is for is whether the
+    //    breach line and the ball still read as the only two things you can
+    //    steer by.
+    { name: 'special-blackout', q: 'seed=7&cal=0&play=1&special=blackout', hour: 23.5 },
+    { name: 'special-blackout-late', q: 'seed=7&cal=0&play=1&special=blackout', hour: 5.2 },
+    { name: 'special-murk', q: 'seed=7&cal=0&play=1&special=fog', hour: 23.5 },
+    { name: 'special-murk-late', q: 'seed=7&cal=0&play=1&special=fog', hour: 5.2 },
+    { name: 'special-blood', q: 'seed=7&cal=0&play=1&special=blood', hour: 0.5 },
+    { name: 'special-frost', q: 'seed=7&cal=0&play=1&special=frost', hour: 0.5 },
   ].map((c) => ({
     name: c.name, q: c.q,
     run: async (p) => { await p.evaluate((h) => __zb.clock(h), c.hour); await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },

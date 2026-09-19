@@ -356,6 +356,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       setHaze(hazeColor.set(haze));
       background.set(haze);
       backdropMat.color.set(haze);
+      // BOTH ENDS, because a special may move where the murk begins as well
+      // as how deep it closes (`setMurk`); `fog.near` was a constant while
+      // only the hour could stretch it
+      fog.near = fogNear();
       fog.far = fogFar(span);
     },
     resize,

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type NodeType } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { campaignSeed, nightFor, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
@@ -13,7 +13,7 @@ const SEEDS = [1, 7, 42, 99, 12345, 888, 31337, 5];
 /** a node of a chosen type to stand the run on. `roads` non-empty so it is
  *  not read as Dawn — what is under test here is the pay, not the route. */
 const nodeOf = (type: NodeType): NightNode => ({
-  id: 0, depth: 2, lane: 0, type, scene: 'street', hour: 1, threat: 3, roads: [1],
+  id: 0, depth: 2, lane: 0, type, scene: 'street', tier: 'easy', hard: false, hour: 1, threat: 3, roads: [1],
 });
 
 /** a board that was cleared without costing anything, so the only thing that
@@ -32,7 +32,7 @@ function playBoard(run: Run, sim: Sim): number {
 
 /** …and walk the whole night, taking `road` at each fork */
 function playNight(seed: number, road: (run: Run) => number = (r) => r.node.roads[0]): { run: Run; seconds: number } {
-  const run = new Run({ seed });
+  const run = new Run({ place: 'street', tier: 'easy', seed });
   const sim = new Sim(run.seed, run.board(), run.ledger());
   let ticks = 0;
   for (;;) {
@@ -68,7 +68,7 @@ describe('a run through a night', () => {
   });
 
   it('the ledger crosses boards, and the board’s own tally does not', () => {
-    const run = new Run({ seed: 2024 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 2024 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     playBoard(run, sim);
     expect(run.outcome).toBe('running');
@@ -93,7 +93,7 @@ describe('a run through a night', () => {
   it('a shelter gives pips back; nothing else does', () => {
     // pips carry across boards now, so a shelter is the only way one returns
     for (const [type, expected] of [['shelter', 3], ['horde', 1], ['cache', 1]] as const) {
-      const run = new Run({ seed: 4242 });
+      const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
       run.node = nodeOf(type);
       run.shield = 1;
       run.finish(clearedFree());
@@ -102,7 +102,7 @@ describe('a run through a night', () => {
   });
 
   it('a skipped draft banks scrap, and a taken one is held instead', () => {
-    const skipped = new Run({ seed: 4242 });
+    const skipped = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     skipped.node = nodeOf('horde');
     skipped.finish(clearedFree());
     expect(skipped.owed).toBe('perk');
@@ -110,7 +110,7 @@ describe('a run through a night', () => {
     expect(skipped.scrap).toBe(CONFIG.night.pay.skip);
     expect(skipped.perks).toHaveLength(0);
 
-    const took = new Run({ seed: 4242 });
+    const took = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     took.node = nodeOf('horde');
     took.finish(clearedFree());
     took.keep('brace');
@@ -119,7 +119,7 @@ describe('a run through a night', () => {
     expect(took.owed).toBeNull();
 
     // …and an id that is not a row is not a perk. The run holds rows only
-    const bogus = new Run({ seed: 4242 });
+    const bogus = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     bogus.node = nodeOf('horde');
     bogus.finish(clearedFree());
     bogus.keep('long-paddle');
@@ -127,7 +127,7 @@ describe('a run through a night', () => {
     expect(bogus.owed).toBeNull();
 
     // …and a find you already own pays the other rate
-    const duplicate = new Run({ seed: 4242 });
+    const duplicate = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     duplicate.node = nodeOf('cache');
     duplicate.finish(clearedFree());
     expect(duplicate.owed).toBe('find');
@@ -136,7 +136,7 @@ describe('a run through a night', () => {
   });
 
   it('walking on without answering the draft is a skip', () => {
-    const run = new Run({ seed: 2024 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 2024 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     playBoard(run, sim);
     const owed = run.owed;
@@ -146,7 +146,7 @@ describe('a run through a night', () => {
   });
 
   it('an overrun ends the night and banks what was survived', () => {
-    const run = new Run({ seed: 555 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 555 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     playBoard(run, sim);
     run.go();
@@ -164,7 +164,7 @@ describe('a run through a night', () => {
   });
 
   it('a road has to be one of the roads out of here', () => {
-    const run = new Run({ seed: 4242 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     expect(() => run.go(), 'the board has not finished').toThrow();
     playBoard(run, sim);
@@ -176,9 +176,11 @@ describe('a run through a night', () => {
   });
 
   it('a pinned board plays at every node, and the route is untouched', () => {
-    const run = new Run({ seed: 4242, pin: CONFIG.run.calibration[1] });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 4242, pin: CONFIG.run.calibration[1] });
     expect(run.board()).toBe(CONFIG.run.calibration[1]);
-    expect(run.night).toEqual(nightFor(4242));
+    // the pin is the BOARD's alone: the campaign is the table's, and a dev
+    // seed moves what a level draws rather than which levels there are
+    expect(run.night).toEqual(nightFor('street', 'easy'));
     expect(run.length).toBe(CONFIG.night.nodes);
   });
 
@@ -186,11 +188,11 @@ describe('a run through a night', () => {
     // at a fork the ids stop lining up with the depths, and the dev keys and
     // the HUD both count in "board n of seven"
     for (let d = 0; d < CONFIG.night.nodes; d++) {
-      const run = new Run({ seed: 7, at: d });
+      const run = new Run({ place: 'street', tier: 'easy', seed: 7, at: d });
       expect(run.depth).toBe(d);
       expect(run.node.lane).toBe(0);
     }
-    expect(new Run({ seed: 7, at: 99 }).depth).toBe(CONFIG.night.nodes - 1);
+    expect(new Run({ place: 'street', tier: 'easy', seed: 7, at: 99 }).depth).toBe(CONFIG.night.nodes - 1);
   });
 
   it('the same seed plays the same night twice', () => {
@@ -212,7 +214,7 @@ import type { SimInput } from '../src/sim/types.ts';
 
 /** a night played `boards` boards in, standing settled on the last of them */
 function nightAt(seed: number, boards: number): { run: Run; sim: Sim } {
-  const run = new Run({ seed, day: 20260917 });
+  const run = new Run({ place: 'street', tier: 'easy', seed });
   const sim = new Sim(run.seed, run.board(), run.ledger());
   for (let i = 0; i < boards; i++) {
     if (i > 0) { run.go(); sim.startBoard(run.board(), run.ledger()); }
@@ -236,7 +238,6 @@ describe('a night left for now', () => {
     expect(back).not.toBeNull();
     const r = back!.run;
     expect(r.seed).toBe(run.seed);
-    expect(r.day).toBe(20260917);
     expect(r.node.id).toBe(run.node.id);
     expect(r.path.map((n) => n.id)).toEqual(run.path.map((n) => n.id));
     expect(r.stars).toEqual(run.stars);
@@ -303,7 +304,7 @@ describe('a night left for now', () => {
   });
 
   it('a finished night is never a night to come back to', () => {
-    const run = new Run({ seed: 555, day: 20260917 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 555 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     playBoard(run, sim);
     run.leave();
@@ -337,10 +338,22 @@ describe('a night left for now', () => {
     expect(Run.restore(poisoned)).toBeNull();
   });
 
-  it('the day is the night’s, not the clock’s', () => {
-    expect(new Run({ seed: 1, day: 20260915 }).day).toBe(20260915);
-    expect(new Run({ seed: 1 }).day).toBe(0);
-    expect(new Run({ seed: 1, practice: true }).day).toBe(0);
+  it('the night saved is a place and a difficulty, and it comes back as that campaign', () => {
+    const run = new Run({ place: 'park', tier: 'hard' });
+    const saved = viaJson(run.save()) as SavedRun;
+    expect(saved.place).toBe('park');
+    expect(saved.tier).toBe('hard');
+    const back = Run.restore(saved)!.run;
+    expect(back.place).toBe('park');
+    expect(back.tier).toBe('hard');
+    // the pair is the whole of what a night is chosen to be, so the route
+    // and the seed follow from it rather than being carried in the save
+    expect(back.night).toEqual(nightFor('park', 'hard'));
+    expect(back.seed).toBe(campaignSeed('park', 'hard'));
+    // …and a v1 night was a seeded route across whatever places were open:
+    // there is no campaign to come back into, so it is dropped rather than
+    // migrated, and the loss is one unfinished night
+    expect(Run.restore(viaJson({ ...saved, v: 1 } as SavedRun))).toBeNull();
   });
 });
 
@@ -364,8 +377,14 @@ describe('a saved night is never trusted', () => {
       { shield: Infinity }, { score: null }, { scrap: -5 },
       { node: 99 }, { node: -1 }, { node: 'start' },
       { path: [0, 5] }, { path: [3] }, { path: 'road' }, { stars: [1] }, { stars: [1, 4] },
-      { settled: 'yes' }, { owed: 'gold' }, { carry: 'rocket' }, { seed: -1 }, { seed: 2 ** 40 }, { day: -1 },
-      { totals: null }, { totals: { kills: NaN } }, { places: [] }, { places: ['moon'] },
+      { settled: 'yes' }, { owed: 'gold' }, { carry: 'rocket' }, { seed: -1 }, { seed: 2 ** 40 },
+      { totals: null }, { totals: { kills: NaN } },
+      // WHERE AND HOW HARD are the two the campaign cannot be found without:
+      // a night naming a place or a difficulty this build has not got has no
+      // route to fall back on, so it is refused rather than salvaged into
+      // somebody else's seven boards
+      { place: 'moon' }, { place: undefined }, { place: 'constructor' },
+      { tier: 'nightmare' }, { tier: undefined }, { tier: 0 },
     ];
     for (const c of cases) {
       expect(Run.restore(viaJson({ ...good(), ...c } as SavedRun)), JSON.stringify(c)).toBeNull();
@@ -375,12 +394,12 @@ describe('a saved night is never trusted', () => {
   it('a node stood on must be where the road walked leads', () => {
     const s = good();
     // settled: the node is the last of the path
-    const elsewhere = new Run({ seed: s.seed }).night.nodes.find((n) => n.depth === 4)!;
+    const elsewhere = new Run({ place: 'street', tier: 'easy', seed: s.seed }).night.nodes.find((n) => n.depth === 4)!;
     expect(Run.restore({ ...s, node: elsewhere.id })).toBeNull();
     // open: the node is a road out of the last, so the last itself is wrong
     expect(Run.restore({ ...s, settled: false, owed: null })).toBeNull();
     // …and a fresh night stands on Start with nothing walked
-    const fresh = new Run({ seed: 9, day: 20260917 }).save();
+    const fresh = new Run({ place: 'street', tier: 'easy', seed: 9 }).save();
     expect(Run.restore(fresh)).not.toBeNull();
     expect(Run.restore({ ...fresh, node: 1 })).toBeNull();
   });

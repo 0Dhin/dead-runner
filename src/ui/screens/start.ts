@@ -78,7 +78,10 @@ export function startScreen(o: StartOpts): Screen {
       first
         ? null
         : el('div', { class: 'start__best t-footnote', text: `Your best ${num(o.best)}` }),
-      button({ text: o.resume ? 'Back to the night' : first ? 'Play Night One' : 'Play Tonight', style: 'filled', role: 'primary', onTap: o.onPlay }),
+      // PLAY opens Tonight, which is where a place and a difficulty are
+      // chosen (docs/levels.md). It said "Play Tonight" while the night was
+      // the date's and there was only one to play; there are six now.
+      button({ text: o.resume ? 'Back to the night' : first ? 'Play Night One' : 'Play', style: 'filled', role: 'primary', onTap: o.onPlay }),
       first ? null : button({ text: 'How to play', style: 'plain', role: 'secondary', onTap: o.onHowToPlay }),
     ),
   };

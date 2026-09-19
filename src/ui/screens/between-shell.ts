@@ -10,13 +10,12 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { CONFIG } from '../../config.ts';
-import type { Profile } from '../../meta/profile.ts';
+import { CONFIG, type SceneKind, type Tier } from '../../config.ts';
+import { TIERS, bestOf, clearedFor, tierOpen, tierWayIn, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
-import type { SceneKind } from '../../config.ts';
 import { el } from '../el.ts';
-import { bandRange, num } from '../format.ts';
+import { num } from '../format.ts';
 import { group, row } from '../kit/index.ts';
 import type { Screen, ScreenFactory, Shell } from '../shell.ts';
 import type { TabId } from '../kit/index.ts';
@@ -36,18 +35,18 @@ export interface Between {
    *  score and lives are the sim's, since it owns them until the board
    *  ends); otherwise the run is on the map. Null when tonight has not begun. */
   suspended: { midBoard: boolean; score: number; lives: number } | null;
-  /** today, as YYYYMMDD, for the daily's one scored attempt */
-  day: number;
   shell: Shell;
   onTab(id: TabId): void;
   /** into tonight: the loadout, and then the first board */
   onPlay(): void;
+  /** WHERE, AND HOW HARD — Tonight's picker. The choice is remembered on the
+   *  profile and the run is remade at once, because the hero card is a window
+   *  onto the live board and has to be showing the place it names. */
+  onPick(place: SceneKind, tier: Tier): void;
   /** back into the night under way: the paused board, or the map */
   onContinue(): void;
   /** end the night under way — the app asks first, then banks what was kept */
   onGiveUp(): void;
-  /** a practice board: a place, and which hour band to open it at. Pays zero */
-  onPractice(scene: SceneKind, band: number): void;
   /** the profile changed — claiming a contract, buying a row, equipping
    *  one. The app writes it down and redraws whichever tab is up; a page
    *  PUSHED over a tab names the whole stack to redraw instead (`Page`,
@@ -117,20 +116,38 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
 }
 
 /**
- * The three hour bands as a list, with a mark against the ones you have.
+ * THE THREE DIFFICULTIES AS A LIST, for one place: what each asks, the best
+ * you have on it, and a mark against the ones you have beaten. A tier you
+ * have not opened yet says what opens it rather than going quietly grey —
+ * the rule the hour bands used to follow, applied to what replaced them: a
+ * locked thing shown is a thing to reach for, a locked thing hidden is
+ * nothing at all.
  *
- * W19 draws it for one place ("Earned") and W17 for everywhere at once
- * ("Played"); they are the same list and were written twice, differing by a
- * single word — which is how two screens start disagreeing about what an
- * hour band is called.
+ * It lives here rather than in either screen because the place's page and
+ * Tonight's picker both draw it, and a list written twice is two screens
+ * that will disagree about what Hard is called.
  */
-export function bandList(marks: boolean[], got: string): HTMLElement {
-  return group(...CONFIG.night.bands.map((band, i) => row({
-    kind: 'value',
-    title: band.name,
-    subtitle: bandRange(band),
-    detail: marks[i] ? got : 'Not yet',
-    detailTone: marks[i] ? 'gold' : undefined,
-    dim: !marks[i],
-  })));
+export function tierList(p: Profile, place: SceneKind, onPick?: (tier: Tier) => void): HTMLElement {
+  const beat = clearedFor(p, place);
+  return group(...TIERS.map((tier, i) => {
+    const open = tierOpen(p, place, tier);
+    const best = bestOf(p, place, tier);
+    return row({
+      kind: open && onPick ? 'navigation' : 'value',
+      title: CONFIG.difficulty[tier].name,
+      subtitle: open ? CONFIG.difficulty[tier].line : `${tierWayIn(tier)}.`,
+      detail: beat[i] ? `Best ${num(best)}` : open ? 'Not yet beaten' : 'Locked',
+      detailTone: beat[i] ? 'gold' : undefined,
+      dim: !open,
+      onTap: open && onPick ? () => onPick(tier) : undefined,
+    });
+  }));
+}
+
+/** the row of pips a place wears: one per difficulty, lit where beaten.
+ *  What the hour cards used to be, counting the thing that now repeats. */
+export function tierPips(p: Profile, place: SceneKind | null): HTMLElement {
+  const beat = place ? clearedFor(p, place) : TIERS.map(() => false);
+  return el('div', { class: 'bt-cards', 'aria-label': 'difficulties beaten' },
+    ...beat.map((on) => el('i', on ? 'on' : '')));
 }

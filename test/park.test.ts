@@ -4,14 +4,14 @@
 // the ball and a shoved body go over it; the set is honest about it (the
 // balustrade stops where the steps are, and is a wall everywhere else); the
 // tide streams more bodies than the live pool and the board still ends; a
-// streamed board replays; the route keeps the park to its hours; and the
-// night's sky is a cast the morning never wears.
+// streamed board replays; the Park's campaign keeps it to its own six hours
+// and ends on the tide; and a sky is a special's cast, never the night's.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type EncounterDef, type SceneKind } from '../src/config.ts';
+import { CONFIG, type EncounterDef, type SceneKind, type SpecialKind, type Tier } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { boardFor, bodyCount, laneOf, streams } from '../src/meta/board.ts';
-import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { clockOf, nightFor, type NightNode } from '../src/meta/night.ts';
 import { boxBounds, createDressing, dress } from '../src/render/set/dress.ts';
 import { castSky, createSkyState, skyAt } from '../src/render/sky.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -25,13 +25,14 @@ const H = CONFIG.arena.h;
 const PARK = CONFIG.scenes.park;
 const GAP = PARK.lane!.gap;
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
+const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
 
 /** the calibration opener, played in the park with the park's rule on it —
  *  exactly what `?place=park&cal=0` pins for the harness */
 const inPark = (i = 0): EncounterDef => ({ ...cal(i), scene: 'park', ...laneOf('park') });
 
 const ask = (threat: number, scene: SceneKind, id = 0): NightNode => ({
-  id, depth: 0, lane: 0, type: 'horde', scene, hour: 23, threat, roads: [],
+  id, depth: 0, lane: 0, type: 'horde', scene, tier: 'easy', hard: false, hour: 23, threat, roads: [],
 });
 
 describe('the park is a row', () => {
@@ -45,17 +46,24 @@ describe('the park is a row', () => {
     expect(PARK.story.length).toBeGreaterThan(0);
   });
 
-  it('unlocks by a feat, opens in the dark hours only, and is no longer coming', () => {
-    expect(CONFIG.unlocks.park?.hour).toBeGreaterThan(0);
-    expect(PARK.bands).toEqual([0, 1]);
+  it('opens by beating the Street, keeps a shorter clock of its own, and is no longer coming', () => {
+    // the chain, not a feat (docs/levels.md): a place opens when the place
+    // before it has been beaten on Easy, so the map is a ladder with a
+    // visible next rung
+    expect(CONFIG.unlocks.park?.after).toBe('street');
+    // …and its hours are its CAMPAIGN's now that `SceneDef.bands` has gone
+    // with the seeded route: 23:00, and six to dawn against the street's ten
+    expect(clockOf('park')).toEqual({ from: 23, span: 6 });
+    expect(clockOf('park').span).toBeLessThan(CONFIG.night.span);
     expect(CONFIG.night.coming.some((p) => p.name === PARK.name)).toBe(false);
   });
 
   it('every board generated there carries the rule, and never a second gap', () => {
-    for (const seed of SEEDS) {
-      for (const node of nightFor(seed, ['park']).nodes) {
-        const b = boardFor(seed, node);
-        expect(b.gap).toEqual(GAP);
+    for (const tier of TIERS) {
+      const night = nightFor('park', tier);
+      for (const node of night.nodes) {
+        const b = boardFor(night.seed, node);
+        expect(b.gap, `${tier}: ${node.type}`).toEqual(GAP);
         expect(b.hazardLine).toContain(PARK.lane!.line);
       }
     }
@@ -196,20 +204,22 @@ describe('the drop', () => {
   });
 
   it('a park board still ends under the reference player, most of them cleared', () => {
+    // every LEVEL of the Park's Easy campaign, both roads of every fork —
+    // the boards are fixed now, so this is the whole of what an Easy night
+    // in the park can hand a player rather than a sample of seeds
+    const night = nightFor('park', 'easy');
     let ended = 0;
     let cleared = 0;
-    for (const seed of SEEDS) {
-      const night = nightFor(seed, ['park']);
-      const node = night.nodes[night.layers[2][0]];
-      const b = boardFor(seed, node);
-      const sim = new Sim(seed, b);
+    for (const node of night.nodes) {
+      const b = boardFor(night.seed, node);
+      const sim = new Sim(night.seed, b);
       const at = autoRun(sim, streams(b) ? 600 : 240, (s) => s.phase === 'cleared' || s.phase === 'over');
       if (at > 0) ended++;
       if (sim.phase === 'cleared') cleared++;
     }
-    expect(ended).toBe(SEEDS.length);
+    expect(ended).toBe(night.nodes.length);
     // a drop board is allowed to be lost — that is its design — but not often
-    expect(cleared).toBeGreaterThanOrEqual(SEEDS.length - 2);
+    expect(cleared).toBeGreaterThanOrEqual(night.nodes.length - 2);
   });
 });
 
@@ -338,11 +348,16 @@ describe('the set', () => {
 describe('the tide', () => {
   const tide = CONFIG.board.shapes.find((s) => s.name === 'tide')!;
 
-  it('is a park shape that streams', () => {
+  it('is a park shape that streams, and the sim is sized for the whole of one', () => {
     expect(tide.stream).toBe(true);
     expect(tide.places).toEqual(['park']);
     expect(CONFIG.board.maxTotal).toBeGreaterThan(CONFIG.pools.zombies);
-    expect(CONFIG.board.maxTotal).toBeLessThanOrEqual(255); // a byte per entry
+    // `maxTotal` is the queue's own length (`scheduleHorde` throws past it),
+    // so the number the generator caps a streamed board at and the number
+    // the sim can hold have to be the same one — 200 until Hard began
+    // streaming every shape it is given (600 since, docs/levels.md)
+    const full: EncounterDef = { ...cal(0), waves: [{ type: 'walker', count: CONFIG.board.maxTotal, at: 0, gap: 0.2, from: 0.1, to: 0.9 }] };
+    expect(new Sim(1, full).total).toBe(CONFIG.board.maxTotal);
   });
 
   it('never leaves the park, and there brings more than the pool', () => {
@@ -471,59 +486,62 @@ describe('the tide', () => {
   });
 });
 
-describe('the night with the park in it', () => {
-  it('keeps the park to its hours, and a stretch is still a stretch', () => {
-    const places: SceneKind[] = ['street', 'park'];
-    let parks = 0;
-    for (const seed of SEEDS) {
-      const night = nightFor(seed, places);
-      const spine = night.layers.map((l) => night.nodes[l[0]]);
-      let runLength = 1;
-      for (let d = 0; d < spine.length; d++) {
-        if (spine[d].scene === 'park') {
-          parks++;
-          // the park's bands are the first two: seven hours past dusk is morning
-          expect(((spine[d].hour - CONFIG.night.from + 24) % 24) < 7, `seed ${seed} depth ${d}`).toBe(true);
-        }
-        if (d > 0) {
-          if (spine[d].scene === spine[d - 1].scene) runLength++;
-          else { expect(runLength).toBeGreaterThanOrEqual(2); runLength = 1; }
-        }
-      }
-      expect(runLength).toBeGreaterThanOrEqual(2);
+describe('the Park\'s campaign', () => {
+  const night = nightFor('park', 'easy');
+
+  it('is walked in the park end to end: a night no longer crosses places', () => {
+    expect(night.place).toBe('park');
+    for (const n of night.nodes) {
+      expect(n.scene, `node ${n.id}`).toBe('park');
+      expect(n.tier, `node ${n.id}`).toBe('easy');
     }
-    expect(parks).toBeGreaterThan(4);
   });
 
-  it('a night in the street alone is the night it always was', () => {
-    // the fix-up only fires where a band is broken; the street has none
-    const a = nightFor(4242, ['street']);
-    for (const n of a.nodes) expect(n.scene).toBe('street');
+  it('runs 23:00 to 05:00, an hour a level', () => {
+    // the place's own clock, six hours inside the canonical ten — the map
+    // reads a column at a time, so the hour is the LAYER's and both roads
+    // of a fork open at it
+    const spine = night.layers.map((l) => night.nodes[l[0]]);
+    expect(spine.map((n) => n.hour)).toEqual([23, 0, 1, 2, 3, 4, 5]);
+    for (const l of night.layers) for (const id of l) expect(night.nodes[id].hour).toBe(night.nodes[l[0]].hour);
   });
 
-  it('draws one sky for the whole night, weighted, from its own stream', () => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed < 200; seed++) {
-      const night = nightFor(seed);
-      for (const n of night.nodes) expect(n.sky).toBe(night.sky);
-      seen.add(night.sky);
+  it('ends on the tide: the siege is what the place is for, so its Dawn pins the shape', () => {
+    const dawn = night.nodes[night.dawn];
+    expect(dawn.type).toBe('dawn');
+    // pinned by name (`LayerDef.shape`) rather than drawn by weight, so the
+    // last board of the Park is the siege every time and not usually
+    expect(dawn.shape).toBe('tide');
+    for (const tier of TIERS) {
+      const walk = nightFor('park', tier);
+      const b = boardFor(walk.seed, walk.nodes[walk.dawn]);
+      expect(streams(b), `${tier}: the Park's Dawn brings more than the pool`).toBe(true);
     }
-    expect(seen.size).toBe(Object.keys(CONFIG.sky.variants).length);
-    // the route does not move with the sky: the same seed's scenes and types
-    const x = nightFor(77);
-    const y = nightFor(77);
-    expect(x.nodes.map((n) => n.type)).toEqual(y.nodes.map((n) => n.type));
   });
 
-  it('a board says its sky only when it is not clear', () => {
-    for (let seed = 1; seed < 60; seed++) {
-      const night = nightFor(seed);
-      for (const node of night.nodes) {
-        const b = boardFor(seed, node);
-        if (night.sky === 'clear') expect(b.sky).toBeUndefined();
-        else expect(b.sky).toBe(night.sky);
+  it('is the same seven boards every time it is walked', () => {
+    // D2 (docs/levels.md): a level a player can learn is a level that is the
+    // same twice, so there is no jitter and no roll left in the route
+    expect(nightFor('park', 'easy')).toEqual(night);
+    const again = nightFor('park', 'easy');
+    for (const node of again.nodes) expect(boardFor(again.seed, node)).toEqual(boardFor(night.seed, night.nodes[node.id]));
+  });
+
+  it('a board says its sky only where its level carries a special that names one', () => {
+    // the nightly weighted draw went with the daily: a clear night is clear,
+    // and a cast belongs to a round you chose to walk into
+    for (const tier of TIERS) {
+      const walk = nightFor('park', tier);
+      for (const node of walk.nodes) {
+        const b = boardFor(walk.seed, node);
+        expect(b.sky, `${tier}: ${node.type} ${node.special ?? 'plain'}`).toBe(node.special ? CONFIG.specials[node.special].sky : undefined);
       }
     }
+    // …and the Park has one to say it with: the blood moon, on the hard
+    // road at 02:00, which is a road and never the only road out of a node
+    const blood = night.nodes.find((n) => n.special === 'blood')!;
+    expect(blood.hard).toBe(true);
+    expect(boardFor(night.seed, blood).sky).toBe('blood');
   });
 });
 
@@ -560,10 +578,18 @@ describe('the sky\'s cast', () => {
     expect(noonCast).toEqual(noon);
   });
 
-  it('every variant has a weight, and clear carries most of it', () => {
+  it('every cast a special names is a variant that exists', () => {
+    // the weights went with the nightly draw (docs/levels.md), so the only
+    // way into a cast is a `specials` row — and a row naming a variant this
+    // build has not got would light the board by nothing at all
     const v = CONFIG.sky.variants;
-    let total = 0;
-    for (const k of Object.keys(v) as (keyof typeof v)[]) { expect(v[k].weight).toBeGreaterThan(0); total += v[k].weight; }
-    expect(v.clear.weight / total).toBeGreaterThanOrEqual(0.5);
+    let named = 0;
+    for (const kind of Object.keys(CONFIG.specials) as SpecialKind[]) {
+      const sky = CONFIG.specials[kind].sky;
+      if (!sky) continue;
+      named++;
+      expect(v[sky], kind).toBeDefined();
+    }
+    expect(named, 'no special brings a cast, so no board is ever anything but clear').toBeGreaterThan(0);
   });
 });

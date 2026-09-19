@@ -108,7 +108,7 @@ describe('the layouts table', () => {
 
 describe('the generator', () => {
   it('a board is the same board twice, hazards and all', () => {
-    const run = new Run({ seed: 99 });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 99 });
     const a = boardFor(run.seed, run.night.nodes[4]);
     const b = boardFor(run.seed, run.night.nodes[4]);
     expect(a).toEqual(b);
@@ -117,7 +117,7 @@ describe('the generator', () => {
   it('an early night is a clean street, and hazards arrive with depth', () => {
     // threat below every hazard row's floor can never draw one
     for (let seed = 1; seed <= 60; seed++) {
-      const run = new Run({ seed });
+      const run = new Run({ place: 'street', tier: 'easy', seed });
       for (const node of run.night.nodes) {
         const enc = boardFor(run.seed, node);
         const any = (enc.blocks?.length ?? 0) + (enc.bars?.length ?? 0) + (enc.gap ? 1 : 0);
@@ -135,7 +135,7 @@ describe('the generator', () => {
     let sBodies = 0, sHz = 0, sN = 0;
     let dBodies = 0, dHz = 0, dN = 0;
     for (let seed = 1; seed <= 80; seed++) {
-      const run = new Run({ seed });
+      const run = new Run({ place: 'street', tier: 'easy', seed });
       for (const node of run.night.nodes) {
         const enc = boardFor(run.seed, node);
         const bodies = enc.waves.reduce((s, w) => s + w.count, 0);
@@ -151,7 +151,7 @@ describe('the generator', () => {
 
   it('jitter never walks a block out of the guardrails', () => {
     for (let seed = 1; seed <= 200; seed++) {
-      const run = new Run({ seed });
+      const run = new Run({ place: 'street', tier: 'easy', seed });
       for (const node of run.night.nodes) {
         const enc = boardFor(run.seed, node);
         for (const b of enc.blocks ?? []) {

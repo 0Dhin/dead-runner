@@ -21,13 +21,13 @@
 //
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
 import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
-import { bandOf, nightFor, pastDusk, type Night, type NightNode } from './night.ts';
+import { nightFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
 
@@ -70,27 +70,22 @@ const emptyTotals = (): Totals => ({
 });
 
 export interface RunOpts {
-  /** the run's seed. The daily's is the date's (`meta/daily.ts`) */
-  seed: number;
-  /** THE DAY THIS NIGHT IS THE DAILY OF, as YYYYMMDD — or 0 for a night that
-   *  is not the daily: practice, a `?seed=`, a dev key. It is the run's
-   *  rather than read off the clock when the night ends, because a night
-   *  left for now can end tomorrow, and it is the 15th's attempt it spends. */
-  day?: number;
-  /** what the profile has unlocked. Until P6 that is the street */
-  places?: readonly SceneKind[];
-  /** a route made elsewhere — the daily's, or a fixed one in a test */
+  /** WHERE, and HOW HARD — the whole of what a night is chosen to be
+   *  (docs/levels.md). Tonight's picker hands these over, the campaign table
+   *  does the rest, and the seed follows from the pair. */
+  place: SceneKind;
+  tier: Tier;
+  /** `?seed=` — a dev override of the campaign's own seed. The ROUTE is a
+   *  table and does not move; what moves is which arrangement each level
+   *  draws, and the draft and the find. A run so shaped is never kept. */
+  seed?: number;
+  /** a route made elsewhere — a fixed one in a test */
   night?: Night;
   /** how deep into the route to open, 0..nodes−1 — a DEPTH, not a node id,
    *  because at a fork those stop lining up and "board 4 of 7" is what the
    *  dev keys and the HUD both count in. It opens on that layer's primary
    *  road. Dev only: `?node=` and the `[` `]` keys. */
   at?: number;
-  /** PRACTICE: unscored, and it pays nothing at all — no scrap, no finds, no
-   *  hour cards (docs/night.md). That rule is load-bearing: it keeps the
-   *  collection fillable only by real nights and keeps the daily a fair
-   *  contest, so it lives in the model rather than in whoever starts one. */
-  practice?: boolean;
   /** DEV AND THE SHOTS HARNESS: play this board at every node instead of the
    *  generated one, so `?cal=1` is the same picture it was before the night
    *  existed. The ledger, the route and the map are untouched by it. */
@@ -118,10 +113,6 @@ export class Run {
   readonly seed: number;
   readonly night: Night;
   readonly pin: EncounterDef | null;
-  readonly practice: boolean;
-  /** the places the route was drawn through — written into the save so a
-   *  restored night is the same route, whatever has opened since */
-  readonly places: readonly SceneKind[];
 
   /** where the player is standing */
   node: NightNode;
@@ -159,10 +150,12 @@ export class Run {
    *  pips come back as the sim left them: a unit that loses a life has lost
    *  yours. Never saved: it is derived again wherever a board opens. */
   watch: 'hand' | 'relief' = 'hand';
-  /** THE WATCHES STOOD THIS NIGHT: bands cleared by hand, per place — the
-   *  profile's `held` in miniature, so a board cleared earlier tonight is
-   *  one the Relief may hold tonight, and `recordNight` folds it in. */
-  readonly held: Partial<Record<SceneKind, number>> = {};
+  /** THE WATCHES STOOD THIS NIGHT: a bitmask of the LEVELS cleared by hand,
+   *  by node id — the profile's `held` in miniature, so a level cleared
+   *  earlier tonight is one the Relief may hold tonight, and `recordNight`
+   *  folds it into this (place, tier)'s record. One number, because a night
+   *  is one place at one difficulty. */
+  held = 0;
 
   readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
@@ -173,11 +166,9 @@ export class Run {
   private boardOver = false;
 
   constructor(o: RunOpts) {
-    this.seed = o.seed >>> 0;
-    this.places = o.places ?? CONFIG.night.places;
-    this.night = o.night ?? nightFor(this.seed, this.places, o.day ?? 0);
+    this.night = o.night ?? nightFor(o.place, o.tier);
+    this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
-    this.practice = o.practice ?? false;
     const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     if (o.paddle) this.paddleKind = o.paddle;
@@ -195,9 +186,15 @@ export class Run {
     return this.night.layers.length;
   }
 
-  /** the day whose attempt this night spends, or 0 for one that is nobody's daily */
-  get day(): number {
-    return this.night.day;
+  /** WHERE this night is walked, and HOW HARD it was asked to be. A night is
+   *  one place at one difficulty now, so both are the night's rather than
+   *  the node's — the node agrees, and `test/night.test.ts` holds it. */
+  get place(): SceneKind {
+    return this.night.place;
+  }
+
+  get tier(): Tier {
+    return this.night.tier;
   }
 
   get done(): boolean {
@@ -357,10 +354,15 @@ export class Run {
 
     if (!struck) {
       this.totals.boards++;
-      // THE WATCH STOOD: this place, in this hour, cleared by the thumb —
-      // what the Relief may hold from here on (`heldByHand`)
-      this.held[this.node.scene] = (this.held[this.node.scene] ?? 0) | (1 << bandOf(pastDusk(this.node.hour)));
+      // THE WATCH STOOD: this LEVEL, at this difficulty, cleared by the
+      // thumb — what the Relief may hold from here on (`heldByHand`)
+      this.held |= 1 << this.node.id;
     }
+    // …AND THE HARD ROAD PAYS ITS SCRAP (`night.hardRoad.scrap`). The score
+    // half is the board's own multiplier, which the sim has already spent;
+    // this is the half that outlives the night, and it lands on clearing —
+    // a hard road walked and lost pays nothing extra, like everything else.
+    if (this.node.hard && !struck) this.scrap += CONFIG.night.hardRoad.scrap;
     const pays = CONFIG.night.types[this.node.type].pays;
     // a shelter's pips land whoever held the board — the shield still has
     // to hold — but a draft or a find is the thumb's to earn
@@ -437,8 +439,8 @@ export class Run {
     return {
       v: RUN_SAVE_VERSION,
       seed: this.seed,
-      day: this.day,
-      places: this.places.slice(),
+      place: this.place,
+      tier: this.tier,
       node: this.node.id,
       path: this.path.map((n) => n.id),
       stars: this.stars.slice(),
@@ -459,7 +461,7 @@ export class Run {
         byPaddle: copyRecords(this.totals.byPaddle),
       },
       owed: this.owed,
-      held: { ...this.held },
+      held: this.held,
       settled: this.boardOver,
       board: this.boardOver ? null : board,
     };
@@ -479,14 +481,19 @@ export class Run {
   static restore(raw: unknown): { run: Run; board: BoardLog | null } | null {
     if (!isObj(raw) || raw.v !== RUN_SAVE_VERSION) return null;
     if (!isCount(raw.seed) || raw.seed > 0xffffffff) return null;
-    if (!isCount(raw.day)) return null;
-    const scenes = Object.keys(CONFIG.scenes) as SceneKind[];
-    const places = ids(raw.places).filter((p): p is SceneKind => scenes.includes(p as SceneKind));
-    if (places.length === 0) return null;
+    // WHERE AND HOW HARD are the two fields a night cannot do without: with
+    // a campaign there is no route to fall back on, so a save naming a place
+    // or a difficulty this build has not got is refused whole rather than
+    // salvaged into somebody else's night
+    if (!isRow(CONFIG.scenes, raw.place) || !isRow(CONFIG.difficulty, raw.tier)) return null;
+    const place: SceneKind = raw.place;
+    const tier: Tier = raw.tier;
     const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
     const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon';
     const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';
-    const run = new Run({ seed: raw.seed, day: raw.day, places, ball, paddle, survivor });
+    // the seed is the campaign's unless a dev switch overrode it, and the
+    // saved one is taken at its word only if it is a plausible seed at all
+    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor });
     const night = run.night;
 
     // the road walked has to be one that CAN be walked: from Start, road by
@@ -515,19 +522,9 @@ export class Run {
     const totals = readTotals(raw.totals);
     if (!totals) return null;
     // the watches stood: a field added since the save is empty, the honest
-    // value; one present is a bitmask per place this build knows, or the
-    // night is refused
-    const held: Partial<Record<SceneKind, number>> = {};
-    if (raw.held !== undefined) {
-      if (!isObj(raw.held)) return null;
-      const all = (1 << CONFIG.night.bands.length) - 1;
-      for (const k of Object.keys(raw.held)) {
-        if (!scenes.includes(k as SceneKind)) continue;
-        const n = raw.held[k];
-        if (!isCount(n)) return null;
-        held[k as SceneKind] = n & all;
-      }
-    }
+    // value; one present is a bitmask of node ids, or the night is refused
+    if (raw.held !== undefined && !isCount(raw.held)) return null;
+    const held = (raw.held as number | undefined) ?? 0;
 
     run.node = night.nodes[raw.node];
     run.path.push(...path);
@@ -541,7 +538,7 @@ export class Run {
     run.perks.push(...ids(raw.perks).filter((id) => isRow(CONFIG.perks, id)));
     run.carry = raw.carry as DropKind | null;
     Object.assign(run.totals, totals);
-    Object.assign(run.held, held);
+    run.held = held;
     run.owed = raw.owed as Pay | null;
     run.boardOver = raw.settled;
 
@@ -550,17 +547,20 @@ export class Run {
 }
 
 /** Bumped when a field here is renamed or changes meaning. A saved night
- *  from another version is dropped, not migrated: it lives a day or two,
- *  and the loss is one unfinished night with its attempt still open. */
-export const RUN_SAVE_VERSION = 1;
+ *  from another version is dropped, not migrated: it lives a day or two, and
+ *  the loss is one unfinished night. v2 is the day a night became a place
+ *  and a difficulty instead of a seeded route through several places
+ *  (2026-09-18) — a v1 night has no campaign to come back into, so there is
+ *  nothing to migrate it to. */
+export const RUN_SAVE_VERSION = 2;
 
 /** the night as written down — `Run.save` and `Run.restore` are the two
  *  ends of it, and `app/save.ts` is where it lives */
 export interface SavedRun {
   v: number;
   seed: number;
-  day: number;
-  places: SceneKind[];
+  place: SceneKind;
+  tier: Tier;
   node: number;
   path: number[];
   stars: number[];
@@ -575,8 +575,8 @@ export interface SavedRun {
   survivor: SurvivorKind;
   totals: Totals;
   owed: Pay | null;
-  /** bands cleared by hand this night, per place (`Run.held`) */
-  held: Partial<Record<SceneKind, number>>;
+  /** levels cleared by hand this night, a bitmask of node ids (`Run.held`) */
+  held: number;
   /** between boards (true) or with a board open (false, and `board` says where it stands) */
   settled: boolean;
   board: BoardLog | null;

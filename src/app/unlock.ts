@@ -22,14 +22,19 @@
 // ship, harmless because a shaped run is nobody's daily, but present.
 
 import { CONFIG, type SceneKind } from '../config.ts';
-import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
+import { levelsOf } from '../meta/night.ts';
+import { TIERS, contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
 
 /** scrap enough to buy every priced row several times over and still be
  *  looking at an affordable one — the prices today add up to 1,240 */
 const SCRAP = 9999;
 
-/** a full bitmask of the hour bands, for `cards` and `held` */
-const ALL_BANDS = (1 << CONFIG.night.bands.length) - 1;
+/** every difficulty beaten, and every level of it held by hand — the two
+ *  bitmasks progress is kept in (`Profile.cleared`, `Profile.held`). The
+ *  level mask is the PLACE's own: a flat sixteen bits made the Relief's page
+ *  read "16 of 10" for a campaign of ten (found in review). */
+const ALL_TIERS = (1 << TIERS.length) - 1;
+const allLevels = (place: SceneKind): number => (1 << levelsOf(place)) - 1;
 
 /**
  * Everything open, on a profile that has plainly been played.
@@ -40,17 +45,23 @@ const ALL_BANDS = (1 << CONFIG.night.bands.length) - 1;
  * shape. Every number is chosen to clear a gate rather than to look like a
  * record: the feats are the largest any row asks for, with room over.
  *
- * TWO THINGS ARE DELIBERATELY NOT DONE. `claimed` stays empty, so every
+ * ONE THING IS DELIBERATELY NOT DONE: `claimed` stays empty, so every
  * contract sits ready to claim and the claim flow is the thing you can
- * actually look at — a profile with them already banked shows nothing. And
- * `daily` stays unspent, so Tonight offers Play rather than a night already
- * walked.
+ * actually look at — a profile with them already banked shows nothing.
  */
 export function unlockedProfile(): Profile {
   const p = emptyProfile();
   const places = Object.keys(CONFIG.scenes) as SceneKind[];
-  const cards: Partial<Record<SceneKind, number>> = {};
-  for (const place of places) cards[place] = ALL_BANDS;
+  const cleared: Profile['cleared'] = {};
+  const bests: Profile['bests'] = {};
+  const held: Profile['held'] = {};
+  for (const place of places) {
+    cleared[place] = ALL_TIERS;
+    // a best on every tier, climbing with the difficulty, so the picker and
+    // the place's page have a number to draw rather than "Not yet beaten"
+    bests[place] = Object.fromEntries(TIERS.map((t, i) => [t, 9400 + i * 5200]));
+    held[place] = Object.fromEntries(TIERS.map((t) => [t, allLevels(place)]));
+  }
   return contractsAfter({
     ...p,
     scrap: SCRAP,
@@ -61,17 +72,18 @@ export function unlockedProfile(): Profile {
       ...Object.keys(CONFIG.balls),
       ...Object.keys(CONFIG.survivors),
     ],
-    // the feats every `unlock` row reads (`statOf`), clear of the largest
-    // any of them asks: three dawns reveals the Lantern, one the Relief,
-    // 03:00 — five hours past dusk — the Blade
+    // the feats every earned row reads (`statOf`), clear of the largest any
+    // of them asks: three dawns reveals the Lantern, one the Relief, 03:00
+    // — five hours past dusk — the Blade
     deepest: 12,
     nests: 10,
     dawns: 10,
-    // the hour cards, and the watches the Relief may stand: every band of
-    // every place, so W19's marks and its *watches it can take* list have
-    // something in them
-    cards,
-    held: { ...cards },
+    // EVERY PLACE BEATEN AT EVERY DIFFICULTY, which is what opens the chain
+    // end to end — and every level held by hand, so the Relief may take any
+    // watch and its page has a list to draw
+    cleared,
+    bests,
+    held,
     // THE ONE COUNTER THAT IS NOT A STAT. Stocktake asks whether you have
     // looked through the collection, and `statOf` reads that straight off
     // `contracts.collection` — a flag the app ticks the first time the tab
@@ -89,7 +101,6 @@ export function unlockedProfile(): Profile {
       drops: { multi: 38, pierce: 27, blast: 22 },
       hits: 9100, ballsLost: 63, ticks: 520_000,
       recent: [9100, 11200, 7400, 15300, 12800, 18400, 10600, 13900],
-      days: 24, firstDay: 20260801,
       overruns: CONFIG.night.bands.map((_, i) => [8, 5, 3][i] ?? 2),
     },
   });

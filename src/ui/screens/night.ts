@@ -13,7 +13,13 @@
 // seven layers of one or two — so the roads can be an SVG under the nodes
 // without waiting for a layout pass to tell it where anything went.
 //
-// The tint is the map's only colour and it means ONE thing: the road taken.
+// THE MAP HAS TWO COLOURS, and each means one thing. The tint is the road
+// TAKEN, as it always was. Red is the HARD ROAD (2026-09-18) — the game's
+// danger colour everywhere else, spent here on the one thing at a fork that
+// is genuinely dangerous — and it is the only place on this screen it
+// appears. A fork has to read as a decision before it is tapped, or it is a
+// tap; the ring, the label and the dashed road are that, and W6 says what it
+// costs and what it pays.
 
 import { CONFIG } from '../../config.ts';
 import { boardFor } from '../../meta/board.ts';
@@ -110,7 +116,10 @@ function hordeLine(node: NightNode, seed: number): string {
  *  structure, not decoration: the night's clock is what the route is laid out
  *  along, and the Underpass will need it shown here when it has no sky. */
 function clock(run: Run): HTMLElement {
-  const { from, span } = CONFIG.night;
+  // THE PLACE'S OWN CLOCK (`CampaignDef`): the Park runs 23:00 to 05:00 and
+  // the Street 22:00 to 08:00, so the hairline is stated against the night
+  // being walked rather than against the canonical ten hours
+  const { from, span } = CONFIG.campaigns[run.place];
   const u = (run.node.hour - from + 24) % 24 / span;
   const left = run.length - 1 - run.depth;
   return el('div', 'ng-clock',
@@ -129,25 +138,11 @@ function clock(run: Run): HTMLElement {
   );
 }
 
-// ── the place band ────────────────────────────────────────────────────────
-
-/** The gutter's band: one label per RUN of boards in a place, which is the
- *  only thing on the map that says a night is a journey rather than seven
- *  boards in a row. One place unlocked is one band (docs/night.md). */
-function bands(run: Run): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  const spine = run.night.layers.map((l) => run.night.nodes[l[0]]);
-  let start = 0;
-  for (let d = 1; d <= spine.length; d++) {
-    if (d < spine.length && spine[d].scene === spine[start].scene) continue;
-    out.push(el('div', {
-      class: 'ng-band',
-      style: `top: ${TOP + start * ROW - 22}px; height: ${(d - start - 1) * ROW + 44}px`,
-    }, el('span', { class: 'ng-band__name t-caption', text: CONFIG.scenes[spine[start].scene].name })));
-    start = d;
-  }
-  return out;
-}
+// THE PLACE BAND IS GONE (2026-09-18). It named the stretch of night each
+// run of boards sat in, and it was the only thing on the map saying a night
+// was a journey rather than seven boards in a row — but a night is ONE place
+// now (docs/levels.md), so it was one label, repeated down the gutter, saying
+// what the nav bar already said. The nav bar says it: the place, and how hard.
 
 // ── where everything goes ─────────────────────────────────────────────────
 
@@ -208,9 +203,13 @@ function roads(run: Run, spots: Map<number, Spot>, height: number): SVGSVGElemen
         const rb = NODE_R * b.scale + GAP;
         const on = walked.has(fromId) && walked.has(toId);
         // the roads out of where you are stand up out of the field, because
-        // they are the only ones that can be tapped
+        // they are the only ones that can be tapped — and the one that leads
+        // to the HARD road is dashed, which is the line saying what the ring
+        // at its end says
         const live = !on && fromId === run.node.id;
-        lines.push(`<line x1="${(a.x + ux * ra).toFixed(1)}" y1="${(a.y + uy * ra).toFixed(1)}" x2="${(b.x - ux * rb).toFixed(1)}" y2="${(b.y - uy * rb).toFixed(1)}" class="${on ? 'on' : live ? 'live' : ''}"/>`);
+        const hard = run.night.nodes[toId].hard;
+        const cls = [on ? 'on' : live ? 'live' : '', hard ? 'hard' : ''].filter(Boolean).join(' ');
+        lines.push(`<line x1="${(a.x + ux * ra).toFixed(1)}" y1="${(a.y + uy * ra).toFixed(1)}" x2="${(b.x - ux * rb).toFixed(1)}" y2="${(b.y - uy * rb).toFixed(1)}" class="${cls}"/>`);
       }
     }
   });
@@ -250,23 +249,32 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
 
   // the bands, the roads and the nodes all live in the FIELD, so they share
   // one coordinate system — the stage only centres it in what room is left
-  const field = el('div', { class: 'ng-field', style: `height: ${height}px` }, ...bands(run), roads(run, spots, height));
+  const field = el('div', { class: 'ng-field', style: `height: ${height}px` }, roads(run, spots, height));
   for (const [id, spot] of spots) {
     const node = run.night.nodes[id];
     // A LABEL ONLY WHERE YOU CAN ACT. Seven of them, with Horde, Cache and
     // Shelter each appearing twice, read as noise down a column — and the
     // glyph is the label anyway. Where you stand, the roads out of it, and
     // the thing the whole map points at.
-    const label = CONFIG.night.types[node.type].label;
-    const named = spot.live || spot.state === 'here' || spot.dawn;
+    // …and A HARD ROAD IS ALWAYS NAMED, wherever it sits, because it is the
+    // one node on the map a player must not walk into by accident
+    const label = node.hard ? 'Hard road' : CONFIG.night.types[node.type].label;
+    const named = spot.live || spot.state === 'here' || spot.dawn || node.hard;
     // …and where you STAND at a fork, the label goes above. Two roads leave
     // downward and a caption between them sits in the V they make; there is
     // nothing above a node you are on but the one road you arrived by.
     const fanning = spot.state === 'here' && node.roads.length > 1;
     const dot = el('div', {
-      class: `ng-at${spot.live ? ' ng-at--live' : ''}${spot.dawn ? ' ng-at--dawn' : ''}${fanning ? ' ng-at--over' : ''}`,
+      class: `ng-at${spot.live ? ' ng-at--live' : ''}${spot.dawn ? ' ng-at--dawn' : ''}${fanning ? ' ng-at--over' : ''}`
+        + `${node.hard ? ' ng-at--hard' : ''}${node.special ? ' ng-at--special' : ''}`,
       style: `left: ${pct(spot.x)}; top: ${spot.y}px; --s: ${spot.scale.toFixed(3)}`,
     }, mapNode(node.type, spot.state, named ? label : undefined));
+    // a SPECIAL wears a mark of its own on the node — the picture is about to
+    // change and the preview will say how, but a player scanning the map has
+    // to see that one of these levels is not like the others
+    if (node.special) {
+      dot.append(el('span', { class: 'ng-mark', title: CONFIG.specials[node.special].name, 'aria-hidden': true }));
+    }
     if (spot.live) {
       dot.append(el('button', {
         class: 'ng-hit', type: 'button', 'aria-label': `Preview ${label}`,
@@ -291,7 +299,15 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     // The slot names where it goes — Tonight — because the night is kept,
     // not left (2026-09-17).
     chrome: {
-      nav: { kind: 'inline', title: 'The Night', back: { text: 'Tonight', onTap: a.onHome }, detail: hhmm(run.node.hour) },
+      // THE NAV BAR NAMES THE NIGHT: which place, and how hard. It said "The
+      // Night" while there was only one; there are six, and which one you are
+      // in is the single most useful thing a glance at this screen can give.
+      nav: {
+        kind: 'inline',
+        title: `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`,
+        back: { text: 'Tonight', onTap: a.onHome },
+        detail: hhmm(run.node.hour),
+      },
       scrim: 0.34,
     },
     back: el('div', 'ng-veil'),
@@ -330,9 +346,9 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   const hz = boardFor(run.seed, other).hazardLine;
   return group(row({
     kind: 'navigation',
-    title: def.label,
+    title: other.hard ? `${def.label} · the hard road` : def.label,
     subtitle: hz ? `${hordeLine(other, run.seed)} · ${hz}` : hordeLine(other, run.seed),
-    chip: pay ? chip(pay.text, pay.tone) : undefined,
+    chip: other.hard ? chip('Hard', 'danger') : pay ? chip(pay.text, pay.tone) : undefined,
     onTap: () => { shell.pop(); shell.push(() => nodePreview(run, other, a, shell)); },
   }));
 }
@@ -357,21 +373,40 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
   const def = CONFIG.night.types[node.type];
   const pay = PAYS[def.pays];
   const other = otherRoad(run, node, a, shell);
+  const HR = CONFIG.night.hardRoad;
+  const special = node.special ? CONFIG.specials[node.special] : null;
 
   return {
     id: 'preview',
     chrome: { sheet: true, scrim: 0.4 },
     onGround: () => shell.pop(),
-    body: el('div', 'ng-pre',
+    body: el('div', `ng-pre${node.hard ? ' ng-pre--hard' : ''}`,
       el('div', 'ng-pre__head',
         mapNode(node.type, 'ahead'),
         el('div', 'ng-pre__name',
           el('h2', { class: 't-title-2', text: def.label }),
           el('div', { class: 'ng-pre__where t-footnote', text: `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}` }),
         ),
-        pay ? chip(pay.text, pay.tone) : null,
+        // THE HARD ROAD'S CHIP OUTRANKS WHAT IT PAYS, and that is the point:
+        // the first thing a player reads about this road is that it is the
+        // dangerous one. What it pays is a row below, beside what it costs.
+        node.hard ? chip('Hard road', 'danger') : pay ? chip(pay.text, pay.tone) : null,
       ),
       group(
+        // …AND WHAT THE HARD ROAD IS WORTH, said before anything else on it:
+        // a fork is only a decision if both halves are on screen, so the
+        // price and the pay are one row and they lead (docs/levels.md)
+        node.hard
+          ? row({
+            kind: 'plain',
+            title: 'The hard road',
+            subtitle: `Far more of them, for ${HR.score}× the score and ${HR.scrap} scrap on clearing it.`,
+            chip: chip('Danger', 'danger'),
+          })
+          : null,
+        // a SPECIAL, in its own words — the light is about to change, and a
+        // player must never meet that as a surprise
+        special ? row({ kind: 'plain', title: special.name, subtitle: special.line, chip: chip('Special', 'perk') }) : null,
         row({ kind: 'value', title: 'Threat', detail: pips(node.threat) }),
         row({ kind: 'plain', title: 'What walks in', subtitle: hordeLine(node, run.seed) }),
         // the board's hazard, said before it is walked into: a wreck is a

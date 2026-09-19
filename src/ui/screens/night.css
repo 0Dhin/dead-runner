@@ -254,3 +254,37 @@
 }
 
 .ng-pips i.on { background: var(--danger); }
+
+/* ── THE HARD ROAD (2026-09-18) ────────────────────────────────────────────
+   The map's second colour, and its only red. A fork has to read as a
+   decision from across the screen, so the hard node wears a ring in the
+   game's danger colour, its label is always drawn, and the road INTO it is
+   dashed — three cues for one fact, because this is the one tap on the map
+   that can end a night. The tint still means the road taken and nothing
+   else; these never use it. */
+.ng-at--hard .k-node {
+  box-shadow: 0 0 0 2px var(--danger), 0 0 12px color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.ng-at--hard .k-node__label { color: var(--danger); }
+.ng-roads line.hard { stroke-dasharray: 5 4; }
+.ng-roads line.hard:not(.on):not(.live) { stroke: color-mix(in srgb, var(--danger) 40%, transparent); }
+.ng-roads line.hard.live { stroke: var(--danger); }
+
+/* A SPECIAL ROUND wears a mark of its own — the picture is about to change,
+   and a player scanning the map has to see that one of these is not like the
+   others. The preview says which; this only says "look". */
+.ng-mark {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--perk);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--perk) 60%, transparent);
+  pointer-events: none;
+}
+
+/* …and the preview of one leads with the danger, so the sheet itself is
+   tinted a shade toward it rather than opening the same as any other road */
+.ng-pre--hard .ng-pre__head { border-bottom: 1px solid color-mix(in srgb, var(--danger) 26%, transparent); }

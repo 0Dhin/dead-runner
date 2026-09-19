@@ -21,7 +21,7 @@
 // Headless, like all of `src/meta/`: it never imports three and never touches
 // the DOM.
 
-import { CONFIG, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 
@@ -77,11 +77,22 @@ function cheapest(mix: PushShape['mix']): ZombieType | null {
 function shapeFor(node: NightNode, r: Prng): BoardShape {
   // the harness's pin (`?shape=tide`): the named row, whatever the threat
   if (pinnedShape) return pinnedShape;
+  // …and a LEVEL may pin one of its own (`LayerDef.shape`): the Park's Dawn
+  // is always the tide, because the siege is what the place is for and
+  // "usually" is not something a campaign's last level may be
+  if (node.shape) {
+    const named = CONFIG.board.shapes.find((sh) => sh.name === node.shape);
+    if (named) return named;
+  }
   // …and in the place's band: a shape that names places is only drawn
   // there (the tide belongs to open ground)
   const afford = CONFIG.board.shapes.filter((s) => s.minThreat <= node.threat && node.threat <= s.maxThreat && (!s.places || s.places.includes(node.scene)));
   const pool = afford.length ? afford : [CONFIG.board.shapes[0]];
-  const want = CONFIG.night.types[node.type].favours;
+  // a special may lean the arrangement its own way — the blood moon brings
+  // the heavy, the blackout and the frost the quick — over the node type's
+  const pinned = pinnedSpecial ?? node.special;
+  const want = (pinned ? CONFIG.specials[pinned].horde?.favours : undefined)
+    ?? CONFIG.night.types[node.type].favours;
   const leaning = want ? pool.filter((s) => s.pushes.some((p) => (p.mix[want] ?? 0) > 0)) : [];
   const from = leaning.length ? leaning : pool;
   // weighted, 1 apiece unless a row says otherwise — one roll either way,
@@ -98,10 +109,18 @@ function shapeFor(node: NightNode, r: Prng): BoardShape {
 
 /** `?shape=<name>` pins an arrangement onto every generated board — how
  *  the shots harness photographs the tide without hunting for a seed. Dev
- *  and harness only; a run so shaped is nobody's daily. */
+ *  and harness only; a run so shaped is nobody's campaign. */
 let pinnedShape: BoardShape | null = null;
 export function pinShape(name: string | null): void {
   pinnedShape = CONFIG.board.shapes.find((s) => s.name === name) ?? null;
+}
+
+/** …and `?special=<name>` pins a SPECIAL onto every generated board, which
+ *  is how the blood moon and the blackout are photographed without walking
+ *  to the level that carries one. Dev and harness only. */
+let pinnedSpecial: SpecialKind | null = null;
+export function pinSpecial(kind: SpecialKind | null): void {
+  pinnedSpecial = kind;
 }
 
 /** THE PLACE'S OWN RULE, as the board's hazard (`SceneDef.lane`): the one
@@ -110,6 +129,21 @@ export function pinShape(name: string | null): void {
 export function laneOf(scene: SceneKind): Pick<EncounterDef, 'gap' | 'trip' | 'hazardLine'> {
   const lane = CONFIG.scenes[scene].lane;
   return lane ? { gap: { ...lane.gap }, ...(lane.trip ? { trip: { ...lane.trip } } : {}), hazardLine: lane.line } : {};
+}
+
+/** A SPECIAL'S OWN FIELDS, the way `laneOf` hands over a place's rule: what
+ *  `CONFIG.specials` writes onto an encounter. Exported because a PINNED
+ *  board (`?cal=`) never goes through the generator, so the one dev switch
+ *  that pins a special has to merge them by hand — and a second copy of this
+ *  mapping in `main.ts` is how the two would drift. */
+export function specialOf(kind: SpecialKind): Pick<EncounterDef, 'special' | 'sky' | 'lamps' | 'fog'> {
+  const def = CONFIG.specials[kind];
+  return {
+    special: kind,
+    ...(def.sky ? { sky: def.sky } : {}),
+    ...(def.lamps !== undefined ? { lamps: def.lamps } : {}),
+    ...(def.fog ? { fog: { ...def.fog } } : {}),
+  };
 }
 
 /** Which hazards stand in this board's lane: one layout row, weighted within
@@ -140,6 +174,12 @@ export const boardSeed = (runSeed: number, node: NightNode): number =>
 /** The board a node is: its place, its hour, and the horde its threat buys. */
 export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const B = CONFIG.board;
+  // HOW HARD THE NIGHT WAS ASKED TO BE, and what the level's own special
+  // brings (docs/levels.md). Both are numbers on the board and nothing else:
+  // the sim reads the waves they bought and never learns either name.
+  const D = CONFIG.difficulty[node.tier];
+  const kind = pinnedSpecial ?? node.special;
+  const special = kind ? CONFIG.specials[kind] : undefined;
   const seed = boardSeed(runSeed, node);
   const r = new Prng(seed);
   const shape = shapeFor(node, r);
@@ -151,7 +191,10 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   // a streaming shape spends more of the same: a siege is bodies over time;
   // and a place may bring more horde than the street does (`SceneDef.horde`)
   const horde = CONFIG.scenes[node.scene].horde;
-  const budget = Math.max(B.minBodies, Math.round((B.budget.base + B.budget.per * spent) * (shape.budget ?? 1) * (horde?.budget ?? 1)));
+  const budget = Math.max(B.minBodies, Math.round(
+    (B.budget.base + B.budget.per * spent) * (shape.budget ?? 1) * (horde?.budget ?? 1)
+    * D.budget * (special?.horde?.budget ?? 1),
+  ));
 
   // one seeded slide for the WHOLE layout — per-block jitter would tear a
   // car off its own circles — clamped so nothing walks into the wall
@@ -180,11 +223,17 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     }
   });
 
-  // the live pool is the cap on the crowd, and the street keeps well under
-  // it (`board.maxBodies`); a place may raise its own boards' cap toward
-  // the pool (`SceneDef.horde.cap`); a STREAMING shape queues past it, and
-  // then `board.maxTotal` is the cap
-  const cap = shape.stream ? B.maxTotal : Math.min(CONFIG.pools.zombies, horde?.cap ?? B.maxBodies);
+  // THE LIVE POOL IS THE CAP ON THE CROWD, never on the board. The street
+  // keeps well under it (`board.maxBodies`); a place may raise its own
+  // boards' cap toward the pool (`SceneDef.horde.cap`); a DIFFICULTY scales
+  // both by the same ratio against Easy's, so the Park stays three times the
+  // street at every tier; and a streaming shape — or Hard, which always
+  // streams — queues past it, with `board.maxTotal` the cap instead. That is
+  // what "a crazy amount of zombies" has to mean when the pool is fixed at
+  // 96 and posing them is CPU: more in TOTAL, arriving closer together.
+  const cap = shape.stream || D.stream
+    ? B.maxTotal
+    : Math.min(CONFIG.pools.zombies, Math.round((horde?.cap ?? B.maxBodies) * (D.cap / CONFIG.difficulty.easy.cap)));
   for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
   for (let n = total0(counts); n < B.minBodies; n = total0(counts)) {
     const t = cheapest(shape.pushes[0].mix) ?? 'walker';
@@ -200,8 +249,13 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     seed,
     scene: node.scene,
     hour: node.hour,
-    ...(node.sky && node.sky !== 'clear' ? { sky: node.sky } : {}),
-    waves: waves(shape.pushes, counts, horde?.pace ?? 1),
+    // THE HARD ROAD PAYS (`night.hardRoad.score`): a multiplier the sim
+    // spends on every point, so the road that costs more is worth more and
+    // neither half of that is a special case anywhere else
+    ...(node.hard ? { scoreMult: CONFIG.night.hardRoad.score } : {}),
+    // …and a SPECIAL brings its picture: the cast, the lamps, the murk
+    ...(kind ? specialOf(kind) : {}),
+    waves: waves(shape.pushes, counts, (horde?.pace ?? 1) * D.pace * (special?.horde?.pace ?? 1)),
     ...(blocks ? { blocks } : {}),
     ...(bars ? { bars } : {}),
     ...(layout.gap ? { gap: layout.gap } : lane.gap ? { gap: lane.gap } : {}),

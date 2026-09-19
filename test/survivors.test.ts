@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type SceneKind, type SurvivorKind } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
-import { bandOf, pastDusk } from '../src/meta/night.ts';
+import { levelsOf } from '../src/meta/night.ts';
 import { emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -193,28 +193,29 @@ const clearedSim = (survivor: SurvivorKind = 'relief'): Sim => ({
   stats: { kills: 5, killsBy: { walker: 5, runner: 0, brute: 0 }, hits: 9, breaches: 0, ballsLost: 0, livesLost: 0, drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0 },
 } as unknown as Sim);
 
-const bandOfNode = (run: Run): number => bandOf(pastDusk(run.node.hour));
-
 describe('the Relief', () => {
-  it('holds a place in an hour cleared by hand, and no other', () => {
-    const run = new Run({ seed: 5, survivor: 'relief' });
+  it('holds a level at a difficulty cleared by hand, and no other', () => {
+    // the unit is the LEVEL since the campaigns landed (docs/levels.md): an
+    // hour band was the right one while a place's boards were never the same
+    // twice, and a level is the thing that repeats now
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     const p: Profile = { ...emptyProfile(), held: {} };
     expect(reliefHolds(p, run)).toBe(false);
-    const withIt: Profile = { ...p, held: { [run.node.scene]: 1 << bandOfNode(run) } };
+    const withIt: Profile = { ...p, held: { [run.place]: { [run.tier]: 1 << run.node.id } } };
     expect(reliefHolds(withIt, run)).toBe(true);
-    const other: Profile = { ...p, held: { [run.node.scene]: 1 << ((bandOfNode(run) + 1) % CONFIG.night.bands.length) } };
+    const other: Profile = { ...p, held: { [run.place]: { [run.tier]: 1 << (run.node.id + 1) } } };
     expect(reliefHolds(other, run)).toBe(false);
-    // a card PLAYED is not a watch stood
-    const played: Profile = { ...p, cards: { [run.node.scene]: 1 << bandOfNode(run) } };
-    expect(reliefHolds(played, run)).toBe(false);
+    // …and the same level on Medium is not a board you have held
+    const harder: Profile = { ...p, held: { [run.place]: { medium: 1 << run.node.id } } };
+    expect(reliefHolds(harder, run)).toBe(false);
     // and the rule is the Relief's: the Sentry with the same record holds nothing
-    const sentry = new Run({ seed: 5, survivor: 'sentry' });
+    const sentry = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'sentry' });
     expect(reliefHolds(withIt, sentry)).toBe(false);
     expect(heldByHand(withIt, sentry, sentry.node)).toBe(true);
   });
 
   it('a board it held banks nothing; a board the thumb held marks the watch stood', () => {
-    const run = new Run({ seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     run.watch = 'relief';
     run.finish(clearedSim());
     expect(run.score).toBe(0);
@@ -222,67 +223,74 @@ describe('the Relief', () => {
     expect(run.totals.kills).toBe(0);
     expect(run.totals.byBall.standard.boards).toBe(0);
     expect(run.owed).toBeNull();
-    expect(run.held).toEqual({});
+    expect(run.held).toBe(0);
     expect(run.settled).toBe(true);
     // what it can lose is real: lives and pips come back as the sim left them
     expect(run.shield).toBe(2);
     expect(run.path).toHaveLength(1);
 
-    const hand = new Run({ seed: 5, survivor: 'relief' });
+    const hand = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     hand.watch = 'hand';
     hand.finish(clearedSim());
     expect(hand.score).toBe(400);
     expect(hand.totals.boards).toBe(1);
-    expect(hand.held[hand.node.scene]).toBe(1 << bandOfNode(hand));
+    // one number, because a night is one place at one difficulty: the bit is
+    // the node's own id
+    expect(hand.held).toBe(1 << hand.node.id);
     // …and a board cleared tonight by hand is one it may hold tonight
     expect(heldByHand(emptyProfile(), hand, hand.node)).toBe(true);
   });
 
   it('a board it held that was lost is still a board lost', () => {
-    const run = new Run({ seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     run.watch = 'relief';
     run.finish({ ...clearedSim(), phase: 'over', lives: 0 } as unknown as Sim);
     expect(run.outcome).toBe('overrun');
     expect(run.lives).toBe(0);
   });
 
-  it('the night folds the watches stood into the profile, and practice never does', () => {
-    const run = new Run({ seed: 5, survivor: 'sentry' });
+  it('the night folds the watches stood into the profile, under the place and the difficulty walked', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'sentry' });
     run.watch = 'hand';
     run.finish(clearedSim('sentry'));
     run.leave();
-    const p = recordNight(emptyProfile(), run);
-    expect(p.held[run.node.scene]).toBe(1 << bandOfNode(run));
-    expect(heldFor(p, run.node.scene)[bandOfNode(run)]).toBe(true);
-    const practice = new Run({ seed: 5, practice: true, survivor: 'sentry' });
-    practice.watch = 'hand';
-    practice.finish(clearedSim('sentry'));
-    practice.leave();
-    expect(recordNight(emptyProfile(), practice).held).toEqual({});
+    const { profile } = recordNight(emptyProfile(), run);
+    expect(profile.held[run.place]?.[run.tier]).toBe(1 << run.node.id);
+    // the Relief's page counts them against how many levels the place has —
+    // more than its seven boards, since a fork is two of them and a night
+    // walks one
+    const row = heldFor(profile, run.place).find((h) => h.tier === run.tier)!;
+    expect(row.at).toBe(1);
+    expect(row.of).toBe(levelsOf(run.place));
+    // …and a watch stood on Easy says nothing about the same level on Medium
+    expect(heldFor(profile, run.place).find((h) => h.tier === 'medium')!.at).toBe(0);
   });
 
-  it('the save carries the watches stood, and salvages them like the cards', () => {
-    const p = read({ v: 1, held: { street: 5, nowhere: 1, park: 'x' } });
-    expect(p.held).toEqual({ street: 5, nowhere: 1 });
-    expect(read({ v: 1, held: 'garbage' }).held).toEqual({});
-    expect(read({ v: 1, held: { street: -1 } }).held).toEqual({});
+  it('the save carries the watches stood, and salvages them place by place, tier by tier', () => {
+    const p = read({ v: 2, held: { street: { easy: 5 }, nowhere: { easy: 1 }, park: 'x' } });
+    expect(p.held).toEqual({ street: { easy: 5 } });
+    expect(read({ v: 2, held: 'garbage' }).held).toEqual({});
+    expect(read({ v: 2, held: { street: { easy: -1 } } }).held).toEqual({});
+    // a v1 save kept its watches by HOUR BAND, which names no level here, so
+    // the migration drops them and the Relief re-earns them a level at a time
+    expect(read({ v: 1, held: { street: 5 } }).held).toEqual({});
     // and a night left for now keeps them
-    const run = new Run({ seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     run.watch = 'hand';
     run.finish(clearedSim());
     const back = Run.restore(JSON.parse(JSON.stringify(run.save())));
     expect(back).not.toBeNull();
-    expect(back!.run.held).toEqual(run.held);
-    // a save from before the field is an empty record, not a refusal
+    expect(back!.run.held).toBe(run.held);
+    // a save from before the field stood no watches, not a refusal
     const old = JSON.parse(JSON.stringify(run.save()));
     delete old.held;
-    expect(Run.restore(old)!.run.held).toEqual({});
+    expect(Run.restore(old)!.run.held).toBe(0);
     // a poisoned one is refused whole
-    expect(Run.restore({ ...JSON.parse(JSON.stringify(run.save())), held: { street: 'x' } })).toBeNull();
+    expect(Run.restore({ ...JSON.parse(JSON.stringify(run.save())), held: { street: 5 } })).toBeNull();
   });
 
   it('a board log carries the survivor row, so a rebuilt board dives like the one that was left', () => {
-    const run = new Run({ seed: 5, survivor: 'keeper' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'keeper' });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     const back = Run.restore(JSON.parse(JSON.stringify(run.save(logOf(sim, run.ledger(), [])))));
     expect(back?.board?.ledger.survivor).toBe('keeper');

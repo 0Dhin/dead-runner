@@ -21,15 +21,22 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
+import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
-import { bandOf, bandsOf, pastDusk, type NightNode } from './night.ts';
+import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
 import { count, ids, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
- *  `zb.best` number the game kept before there was a profile at all. */
-export const SAVE_VERSION = 1;
+ *  `zb.best` number the game kept before there was a profile at all; v2 is
+ *  the day places became CAMPAIGNS (2026-09-18) and the hour cards and the
+ *  daily went with the seeded route. */
+export const SAVE_VERSION = 2;
+
+/** the difficulties, in order — the ladder `cleared` is a bitmask over */
+export const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
+const ALL_TIERS = (1 << TIERS.length) - 1;
+export const tierIndex = (tier: Tier): number => Math.max(0, TIERS.indexOf(tier));
 
 export interface ProfileStats {
   nights: number;
@@ -52,10 +59,6 @@ export interface ProfileStats {
   ticks: number;
   /** the last twenty nights' scores, oldest first — the Your-nights spark */
   recent: number[];
-  /** scored DAYS showed up, and the first of them (YYYYMMDD) — how long
-   *  this player has been surviving, in calendar terms */
-  days: number;
-  firstDay: number;
   /** overruns per hour band — W17's one chart that teaches, which is why it
    *  is counted per band rather than as a total */
   overruns: number[];
@@ -77,6 +80,11 @@ export interface Profile {
   scrap: number;
   /** ids owned for good: balls, paddles, the items a find hands over */
   owned: string[];
+  /** WHERE AND HOW HARD the player last chose to play (Tonight's picker).
+   *  Remembered between sessions the way the paddle is, and checked against
+   *  what is open where a night is made rather than here */
+  place: SceneKind;
+  tier: Tier;
   /** the paddle the loadout takes in, kept between nights. Salvaged to the
    *  Cordon if the save names a row this build does not have — and checked
    *  against what is unlocked when a night is made, not here */
@@ -85,24 +93,31 @@ export interface Profile {
   ball: BallKind;
   /** …and the survivor, on the same terms; the Sentry is the fallback */
   survivor: SurvivorKind;
-  /** THE FEATS PLACES UNLOCK ON. `deepest` is hours past dusk, so it is one
-   *  number that only grows rather than a clock that wraps at midnight. */
+  /** THE COUNTERS ROWS ARE EARNED OFF. `deepest` is hours past dusk, so it
+   *  is one number that only grows rather than a clock that wraps at
+   *  midnight. They stopped opening PLACES on 2026-09-18 — a place opens by
+   *  beating the one before it — and are still what the Blade, the Lantern
+   *  and the contracts are written against. */
   deepest: number;
   nests: number;
   dawns: number;
-  /** hour cards: a bitmask of the bands played, per place */
-  cards: Partial<Record<SceneKind, number>>;
-  /** THE WATCHES STOOD: a bitmask of the bands CLEARED BY HAND, per place
-   *  — what the Relief may hold (`reliefHolds`). Cleared, not played, and
-   *  by the thumb, not the unit: a board the Relief held marks nothing,
-   *  and practice pays nothing here as everywhere. */
-  held: Partial<Record<SceneKind, number>>;
+  /** WHICH DIFFICULTIES YOU HAVE BEATEN, per place: a bitmask over `TIERS`,
+   *  set by reaching Dawn. This is the whole of progress now — it opens the
+   *  next tier here and the next place along the chain (`CONFIG.unlocks`),
+   *  and it is the row of three pips the collection draws. */
+  cleared: Partial<Record<SceneKind, number>>;
+  /** …and the best score on each, which is what Tonight's hero says */
+  bests: Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;
+  /** THE WATCHES STOOD: a bitmask of the LEVELS cleared by hand, by node id,
+   *  per place per tier — what the Relief may hold (`reliefHolds`). Cleared,
+   *  not played, and by the thumb, not the unit: a board the Relief held
+   *  marks nothing. A level is the unit now rather than an hour band,
+   *  because a level is the thing that repeats. */
+  held: Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;
   /** how far each contract has got, by id, and which have been paid */
   contracts: Record<string, number>;
   claimed: string[];
   stats: ProfileStats;
-  /** the daily is one scored attempt a day: which day, and what it scored */
-  daily: { day: number; score: number };
 }
 
 export function emptyProfile(): Profile {
@@ -110,26 +125,28 @@ export function emptyProfile(): Profile {
     v: SAVE_VERSION,
     scrap: 0,
     owned: [],
+    place: 'street',
+    tier: 'easy',
     paddle: 'cordon',
     ball: 'standard',
     survivor: 'sentry',
     deepest: 0,
     nests: 0,
     dawns: 0,
-    cards: {},
+    cleared: {},
+    bests: {},
     held: {},
     contracts: {},
     claimed: [],
     stats: {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
-      recent: [], days: 0, firstDay: 0, overruns: bandArray(),
+      recent: [], overruns: bandArray(),
       balls: recordsFor(Object.keys(CONFIG.balls) as BallKind[], emptyRowRecord),
       paddles: recordsFor(Object.keys(CONFIG.paddles) as PaddleKind[], emptyRowRecord),
       survivors: recordsFor(Object.keys(CONFIG.survivors) as SurvivorKind[], emptyNightRecord),
       perks: {},
     },
-    daily: { day: 0, score: 0 },
   };
 }
 
@@ -182,6 +199,21 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
     ...raw,
     stats: { ...(isObj(raw.stats) ? raw.stats : {}), best: count(raw.best) },
   }),
+  // v1 → v2: PLACES BECAME CAMPAIGNS (2026-09-18). A v1 profile has hour
+  // cards, a daily and watches kept by hour band, and none of those is a
+  // thing any more — but it also has DAWNS, and a dawn in v1 could only be
+  // reached down Halloway Street, on the only difficulty there was. So a
+  // player who ever saw morning has beaten the Street on Easy, which is
+  // exactly the claim the chain needs to let them into the Park and into
+  // Medium. Everything else about the old route is dropped rather than
+  // guessed at: the salvage pass below ignores `cards` and `daily`, and the
+  // old `held` is a number where this build wants a table, so it falls away
+  // on its own — the Relief re-earns its watches a level at a time.
+  1: (raw) => ({
+    ...raw,
+    cleared: count(raw.dawns) > 0 ? { street: 1 } : {},
+    held: {},
+  }),
 };
 
 /**
@@ -209,21 +241,25 @@ export function read(input: unknown): Profile {
 
   const base = emptyProfile();
   const stats = isObj(raw.stats) ? raw.stats : {};
-  const daily = isObj(raw.daily) ? raw.daily : {};
   const overruns = Array.isArray(stats.overruns) ? stats.overruns : [];
 
   return {
     v: SAVE_VERSION,
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
+    place: isRow(CONFIG.scenes, raw.place) ? raw.place : 'street',
+    tier: isRow(CONFIG.difficulty, raw.tier) ? raw.tier : 'easy',
     paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
     ball: isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard',
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
-    cards: counters(raw.cards) as Profile['cards'],
-    held: counters(raw.held) as Profile['held'],
+    // the tiers beaten, masked to the ladder this build has — a save naming
+    // a fourth difficulty keeps the three that exist
+    cleared: places(counters(raw.cleared), ALL_TIERS),
+    bests: perTier(raw.bests),
+    held: perTier(raw.held),
     contracts: counters(raw.contracts),
     claimed: ids(raw.claimed),
     stats: {
@@ -242,8 +278,6 @@ export function read(input: unknown): Profile {
       ballsLost: count(stats.ballsLost),
       ticks: count(stats.ticks),
       recent: (Array.isArray(stats.recent) ? stats.recent : []).slice(-20).map((v) => count(v)),
-      days: count(stats.days),
-      firstDay: count(stats.firstDay),
       // the band table can GROW between builds, so the array is rebuilt at
       // today's length rather than trusted at yesterday's
       overruns: base.stats.overruns.map((_, i) => count(overruns[i])),
@@ -253,8 +287,38 @@ export function read(input: unknown): Profile {
       // a perk this build no longer has is forgotten with its count
       perks: Object.fromEntries(Object.entries(counters(stats.perks)).filter(([id]) => isRow(CONFIG.perks, id))),
     },
-    daily: { day: count(daily.day), score: count(daily.score) },
   };
+}
+
+/** a counter table keyed by PLACE, rebuilt at today's places — a place this
+ *  build does not have is forgotten with its number, and a mask keeps a
+ *  bitmask to the bits that mean something */
+function places(src: Record<string, number>, mask: number): Partial<Record<SceneKind, number>> {
+  const out: Partial<Record<SceneKind, number>> = {};
+  for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
+    const n = src[place] ?? 0;
+    if (n > 0) out[place] = n & mask;
+  }
+  return out;
+}
+
+/** …and one keyed by place THEN tier — the same rule two levels down, which
+ *  is how every keyed table here is read: today's keys, a poisoned number
+ *  costing one number, a stranger forgotten. */
+function perTier(raw: unknown, mask = 0): Partial<Record<SceneKind, Partial<Record<Tier, number>>>> {
+  const src = isObj(raw) ? raw : {};
+  const out: Partial<Record<SceneKind, Partial<Record<Tier, number>>>> = {};
+  for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
+    const from = isObj(src[place]) ? src[place] : null;
+    if (!from) continue;
+    const row: Partial<Record<Tier, number>> = {};
+    for (const tier of TIERS) {
+      const n = count(from[tier]);
+      if (n > 0) row[tier] = mask ? n & mask : n;
+    }
+    if (Object.keys(row).length) out[place] = row;
+  }
+  return out;
 }
 
 // ── what a night does to it ───────────────────────────────────────────────
@@ -263,26 +327,49 @@ export function read(input: unknown): Profile {
 // is where a night's hours are folded in, and its tests ask for them here
 export { bandOf, pastDusk };
 
+/** WHAT A NIGHT OPENED, for the Dawn screen to list. A place with no tier
+ *  is a new PLACE on the map; a place with one is the next difficulty where
+ *  you already are. Structured rather than written out, because the naming
+ *  is the screen's business and the rule is this file's. */
+export interface Opened {
+  place: SceneKind;
+  tier?: Tier;
+}
+
 /**
  * Fold a finished night into the profile. Everything the night earned lands
  * here and nowhere else, so there is one place to look when a number is
- * wrong — and one place for P7's screens to read.
+ * wrong — and one place for the screens to read.
+ *
+ * It answers WHAT IT OPENED as well, because opening something is the whole
+ * shape of progress now (docs/levels.md) and the Dawn screen has to name it:
+ * beating a place on Easy opens the next place AND this place's Medium, and
+ * beating Medium opens Hard.
  */
-export function recordNight(p: Profile, run: Run): Profile {
-  // PRACTICE PAYS ZERO — no scrap, no finds, no hour cards. The rule is here
-  // rather than in whoever started the run, because it is what keeps the
-  // collection fillable only by real nights and the daily a fair contest.
-  if (run.practice) return p;
+export function recordNight(p: Profile, run: Run): { profile: Profile; opened: Opened[] } {
+  const place = run.place;
+  const tier = run.tier;
+  const bit = 1 << tierIndex(tier);
+  // HAS THIS (PLACE, TIER) ALREADY BEEN BEATEN? Decided before the fold,
+  // because it is what the scrap rate keys off and the fold is about to set
+  // the bit. A night you have beaten before pays a fraction (`pay.repeat`):
+  // without the daily's one-attempt rule the easiest place is otherwise a
+  // farm, and scrap has to keep meaning "a choice".
+  const again = ((p.cleared[place] ?? 0) & bit) !== 0;
 
   const out: Profile = {
-    ...p, cards: { ...p.cards }, held: { ...p.held }, contracts: { ...p.contracts },
+    ...p,
+    cleared: { ...p.cleared },
+    bests: { ...p.bests, [place]: { ...(p.bests[place] ?? {}) } },
+    held: { ...p.held, [place]: { ...(p.held[place] ?? {}) } },
+    contracts: { ...p.contracts },
     stats: {
       ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns],
       balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), survivors: copyRecords(p.stats.survivors), perks: { ...p.stats.perks },
     },
   };
 
-  out.scrap += run.scrap;
+  out.scrap += Math.round(run.scrap * (again ? CONFIG.night.pay.repeat : 1));
   out.stats.nights++;
   out.stats.boards += run.totals.boards;
   out.stats.kills += run.totals.kills;
@@ -311,33 +398,58 @@ export function recordNight(p: Profile, run: Run): Profile {
   for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
 
   for (const node of run.path) {
-    const deep = pastDusk(node.hour);
-    out.deepest = Math.max(out.deepest, deep);
+    out.deepest = Math.max(out.deepest, pastDusk(node.hour));
     if (node.type === 'nest') out.nests++;
-    // an hour card is earned by PLAYING a place in that band, not by
-    // surviving it: the collection records where you have been
-    out.cards[node.scene] = (out.cards[node.scene] ?? 0) | (1 << bandOf(deep));
   }
-  if (run.outcome === 'dawn') out.dawns++;
   if (run.outcome === 'overrun') out.stats.overruns[bandOf(pastDusk(run.node.hour))]++;
-  // the watches stood by hand this night (`Run.held`): a place's bands,
-  // OR'd in — what the Relief may hold from the next night on
-  for (const scene of Object.keys(run.held) as SceneKind[]) out.held[scene] = (out.held[scene] ?? 0) | (run.held[scene] ?? 0);
+  // the best on THIS level set, at THIS difficulty — what Tonight's hero
+  // card says about the night you are about to walk
+  const row = out.bests[place]!;
+  row[tier] = Math.max(row[tier] ?? 0, run.score);
+  // the watches stood by hand this night (`Run.held`, a bitmask of node
+  // ids): OR'd in — what the Relief may hold from the next night on
+  const watch = out.held[place]!;
+  watch[tier] = (watch[tier] ?? 0) | run.held;
 
-  return contractsAfter(out);
+  // …AND WHAT IT OPENED. Only a dawn opens anything, and only the first
+  // dawn on a given (place, tier): walking it again opens nothing, which is
+  // why `again` is read before the bit is set.
+  const opened: Opened[] = [];
+  if (run.outcome === 'dawn') {
+    out.dawns++;
+    out.cleared[place] = (p.cleared[place] ?? 0) | bit;
+    if (!again) {
+      const next = TIERS[tierIndex(tier) + 1];
+      if (next) opened.push({ place, tier: next });
+      // the chain: the place this one stands before, and only ever off Easy
+      if (tier === 'easy') {
+        for (const k of Object.keys(CONFIG.scenes) as SceneKind[]) {
+          if (CONFIG.unlocks[k]?.after === place) opened.push({ place: k });
+        }
+      }
+    }
+  }
+
+  return { profile: contractsAfter(out), opened };
 }
 
 // ── who holds a board ─────────────────────────────────────────────────────
 
 /**
- * HAS THIS PLACE, IN THIS HOUR, BEEN HELD BY HAND — by the profile's record
- * or by this night's own (`Run.held`, so a board cleared earlier tonight
- * counts tonight). The band is the hour's (`bandOf`), the same three the
- * hour cards keep, so "the Park in the small hours" is one bit.
+ * HAS THIS LEVEL, AT THIS DIFFICULTY, BEEN HELD BY HAND — by the profile's
+ * record or by this night's own (`Run.held`, so a board cleared earlier
+ * tonight counts tonight).
+ *
+ * The unit is the LEVEL (2026-09-18), one bit per node id, where it used to
+ * be the hour band. A band was the right unit while the route was seeded and
+ * a place's boards were never the same twice; with a campaign the level IS
+ * the thing that repeats, so "you have held this one before" can mean
+ * exactly that. And it is per tier, because the same level on Hard is not a
+ * board you have held.
  */
 export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
-  const bit = 1 << bandOf(pastDusk(node.hour));
-  return (((p.held[node.scene] ?? 0) | (run.held[node.scene] ?? 0)) & bit) !== 0;
+  const bit = 1 << node.id;
+  return ((((p.held[run.place] ?? {})[run.tier] ?? 0) | run.held) & bit) !== 0;
 }
 
 /** THE RELIEF HOLDS A BOARD the player has already held by hand, and no
@@ -345,9 +457,24 @@ export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
 export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): boolean =>
   CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node);
 
-/** the watches stood in a place, one boolean per band — the Relief's page */
-export const heldFor = (p: Profile, place: SceneKind): boolean[] =>
-  CONFIG.night.bands.map((_, i) => ((p.held[place] ?? 0) & (1 << i)) !== 0);
+/** the watches stood in a place, per difficulty — the Relief's page: how
+ *  many of its levels you have cleared by hand, of how many there are */
+export const heldFor = (p: Profile, place: SceneKind): { tier: Tier; at: number; of: number }[] => {
+  const of = levelsOf(place);
+  return TIERS.map((tier) => ({ tier, at: bitsIn((p.held[place] ?? {})[tier] ?? 0, of), of }));
+};
+
+/** How many bits are set BELOW `of` — a bitmask counted against the levels
+ *  there actually are. The bound is the point: a mask is salvaged off a disk
+ *  and may name a level this build has not got, and the Relief's page would
+ *  then read "16 of 10" (found in review, 2026-09-18 — `?unlock` set a full
+ *  sixteen bits for a campaign of ten). A count is only honest against the
+ *  thing it counts. */
+function bitsIn(mask: number, of: number): number {
+  let n = 0;
+  for (let i = 0; i < of; i++) if (mask & (1 << i)) n++;
+  return n;
+}
 
 /** the counter each contract stat reads — and each paddle's feat, which is
  *  the same shape on purpose. One place, so a row can never name something
@@ -377,25 +504,6 @@ export function contractsAfter(p: Profile): Profile {
 export const contractDone = (p: Profile, id: string): boolean =>
   (p.contracts[id] ?? 0) >= (CONFIG.contracts[id]?.n ?? Infinity);
 
-/**
- * Record the day's scored attempt. ONE a day: the first night finished on a
- * given date is the one the daily is scored on, and a later attempt at the
- * same night is practice against yourself (docs/night.md — "the scored
- * attempt is spent, the night is not").
- */
-export function recordDaily(p: Profile, day: number, score: number): Profile {
-  if (day <= 0 || p.daily.day === day) return p;
-  // a fresh scored day is a day SHOWED UP — the calendar half of the stats
-  return {
-    ...p,
-    stats: { ...p.stats, days: p.stats.days + 1, firstDay: p.stats.firstDay || day },
-    daily: { day, score },
-  };
-}
-
-/** whether today's scored attempt is still there to be spent */
-export const dailyOpen = (p: Profile, day: number): boolean => p.daily.day !== day;
-
 /** Take a finished contract's pay. Once — `claimed` is what makes it once. */
 export function claim(p: Profile, id: string): Profile {
   if (!CONFIG.contracts[id] || !contractDone(p, id) || p.claimed.includes(id)) return p;
@@ -404,22 +512,63 @@ export function claim(p: Profile, id: string): Profile {
 
 // ── what it opens ─────────────────────────────────────────────────────────
 
-/** The places the route may enter. A place unlocks by a FEAT, never by scrap
- *  — which keeps scrap meaning "a choice" and makes the map the record of
- *  how deep you have got. A place with no `unlocks` row is open from the
- *  start, which today is Halloway Street and nothing else. */
+/** HAS THIS PLACE BEEN BEATEN at this difficulty — the one fact the whole
+ *  of progress is built out of. */
+export const beaten = (p: Profile, place: SceneKind, tier: Tier): boolean =>
+  ((p.cleared[place] ?? 0) & (1 << tierIndex(tier))) !== 0;
+
+/** the tiers beaten in a place, one boolean each — the row of three pips */
+export const clearedFor = (p: Profile, place: SceneKind): boolean[] =>
+  TIERS.map((tier) => beaten(p, place, tier));
+
+/** the best score on a place at a difficulty, or 0 for one never finished */
+export const bestOf = (p: Profile, place: SceneKind, tier: Tier): number =>
+  (p.bests[place] ?? {})[tier] ?? 0;
+
+/** THE PLACES THAT ARE OPEN. A CHAIN (2026-09-18): each is opened by beating
+ *  the one before it on Easy, never by scrap — which keeps scrap meaning "a
+ *  choice" and makes the map a ladder whose next rung you can see. A place
+ *  with no `unlocks` row is open from the start, which is Halloway Street
+ *  and nothing else. */
 export function unlockedPlaces(p: Profile): SceneKind[] {
   const out: SceneKind[] = [];
   for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
     const by = CONFIG.unlocks[place];
-    if (!by) { out.push(place); continue; }
-    if (by.hour !== undefined && p.deepest < by.hour) continue;
-    if (by.nests !== undefined && p.nests < by.nests) continue;
-    if (by.dawns !== undefined && p.dawns < by.dawns) continue;
-    out.push(place);
+    if (!by || beaten(p, by.after, 'easy')) out.push(place);
   }
   return out;
 }
+
+export const placeOpen = (p: Profile, place: SceneKind): boolean => {
+  const by = CONFIG.unlocks[place];
+  return !by || beaten(p, by.after, 'easy');
+};
+
+/** …AND WHICH DIFFICULTIES ARE OPEN THERE: the first always, and each one
+ *  after by beating the one below it. A ladder inside a ladder. */
+export function tierOpen(p: Profile, place: SceneKind, tier: Tier): boolean {
+  if (!placeOpen(p, place)) return false;
+  const i = tierIndex(tier);
+  return i === 0 || beaten(p, place, TIERS[i - 1]);
+}
+
+export const unlockedTiers = (p: Profile, place: SceneKind): Tier[] =>
+  TIERS.filter((t) => tierOpen(p, place, t));
+
+/** what opens a tier, in the player's words — said once, read by the picker
+ *  and by the place's page */
+export const tierWayIn = (tier: Tier): string | null => {
+  const i = tierIndex(tier);
+  return i === 0 ? null : `Beat ${CONFIG.difficulty[TIERS[i - 1]].name} to open ${CONFIG.difficulty[tier].name}`;
+};
+
+/** WHERE AND HOW HARD the player last chose, if it is still open to them —
+ *  else the place and difficulty the game opens on. The same rule the
+ *  paddle's row follows, and for the same reason: a remembered choice is
+ *  checked where a night is made, never trusted off the disk. */
+export const chosenPlace = (p: Profile): SceneKind => (placeOpen(p, p.place) ? p.place : 'street');
+export const chosenTier = (p: Profile, place: SceneKind = chosenPlace(p)): Tier =>
+  (tierOpen(p, place, p.tier) ? p.tier : 'easy');
 
 /**
  * The rows of an earned table a player may take in — paddles and balls
@@ -458,16 +607,9 @@ export function keepFind(p: Profile, id: string): Profile {
   return { ...p, owned: [...p.owned, id] };
 }
 
-/** the hour cards a place has, as one boolean per band — W19's row of three */
-export const cardsFor = (p: Profile, place: SceneKind): boolean[] =>
-  CONFIG.night.bands.map((_, i) => ((p.cards[place] ?? 0) & (1 << i)) !== 0);
-
 /** Buying a row in the collection. Never power, and never on credit. */
 export function spend(p: Profile, cost: number, id: string): Profile {
   if (cost > p.scrap || p.owned.includes(id)) return p;
   return { ...p, scrap: p.scrap - cost, owned: [...p.owned, id] };
 }
 
-/** the hour bands a place can open at — the night's own answer, re-said
- *  here because the screens ask the profile (`meta/night.ts`) */
-export { bandsOf };

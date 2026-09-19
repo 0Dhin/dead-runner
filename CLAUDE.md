@@ -19,6 +19,14 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   into `src/ui/art/`, with a contact sheet at `shots/studio.png`. Measured as
   well as taken: an empty or cropped frame fails it. `--dry` writes nothing,
   `--q "yaw=34&frames=150"` sweeps the framing, `--only <id>` picks a sitter.
+- `npm run levels` — print every LEVEL of every place at every difficulty:
+  what each one holds by kind, what it cost in threat points, and how the
+  reference player did on it (cleared/lost, how long, lives spent, bodies
+  through) — then PASS or FAIL per tier against the band it has to land in
+  (`docs/levels.md`). The tuning instrument for `CONFIG.difficulty`: those
+  three rows are placeholders until this says otherwise. `--place park`,
+  `--tier hard`, `--no-play` narrow it. TypeScript run by node directly, so
+  it imports the game's own tables rather than a copy.
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
   `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
@@ -35,25 +43,31 @@ camera (degrees from vertical; the far end's scale against the paddle row's);
 what the shots harness photographs; `?paddle=blade` opens on a paddle row
 whether or not it is earned, and `?ball=frost` on a ball row;
 `?layout=wreck` lays a named hazard layout onto the pinned board,
-unjittered; `?place=park` plays the whole night in a place whether or not
-it is earned and sets a pinned board there WITH the place's own rule
-(`laneOf`); `?sky=blood|frost` casts a named sky over every board;
-`?shape=tide` pins an arrangement onto every generated board. `?hour=`,
-`?seed=`, `?auto`, `?play` as before. Any of `seed`,
-`cal`, `node`, `paddle`, `ball`, `place`, `sky`, `shape`, `play`, `auto`, `hold`, `unlock` makes the
-run nobody's daily — unscored, never written to `zb.run`, and the disk's
-waiting night is never read back under it — so a dev URL cannot touch or
-play the player's own night; `?keep` writes such a run down anyway, which
-is how `smoke.mjs` proves a night comes back across a reload.
+unjittered; **`?place=park&tier=hard` plays that CAMPAIGN** whether or not
+it is earned (the real thing since 2026-09-18, not a dressing switch — a
+place and a difficulty are what a night IS), and a pinned board is set there
+WITH the place's own rule (`laneOf`); `?special=blood|blackout|fog|frost`
+pins a special onto every board; `?sky=blood|frost` casts a named sky over
+every board that has none, which is the renderer alone; `?shape=tide` pins
+an arrangement onto every generated board. `?hour=`, `?seed=`, `?auto`,
+`?play` as before — `?seed=` now overrides the CAMPAIGN's own seed, which
+moves which arrangement each level draws and never the route, because the
+route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `place`,
+`tier`, `special`, `sky`, `shape`, `play`, `auto`, `hold`, `unlock` makes the
+run a SHAPED one — never written to `zb.run`, and the disk's waiting night
+is never read back under it — so a dev URL cannot touch or play the
+player's own night; `?keep` writes such a run down anyway, which is how
+`smoke.mjs` proves a night comes back across a reload.
 
 **`?unlock` OPENS EVERYTHING, AND WRITES NOTHING** (`app/unlock.ts`,
 2026-09-18). Every other switch shapes the RUN; none of them touches what
 you OWN, so the half of the app that is about owning things — the shelves,
 a page's states, buying, the two hidden rows, the contracts, the stats —
 could only be reached by playing for it. This boots on a profile with every
-row owned, 9,999 scrap, the feats long past, every hour card and every
-watch, and every contract done but UNCLAIMED (claiming is the thing there is
-to look at). THE PLAYER'S SAVE CANNOT BE CHANGED BY IT: `app/save.ts` is
+row owned, 9,999 scrap, the feats long past, EVERY PLACE BEATEN AT EVERY
+DIFFICULTY (so the whole chain is open and the pickers have something to
+pick) with a best on each and every level held by hand, and every contract
+done but UNCLAIMED (claiming is the thing there is to look at). THE PLAYER'S SAVE CANNOT BE CHANGED BY IT: `app/save.ts` is
 the only file that touches storage, so `sandbox()` makes EVERY WRITE stop
 there — profile, night and settings alike. Reads split on purpose: the
 profile and the run answer from memory (progress, and an unlocked session
@@ -62,8 +76,8 @@ that reason, since a normal boot really does remove a run it cannot read),
 while the settings are read LIVE, being preferences rather than progress. It is the one dev switch genuinely NOT in the live game: it
 sits behind `import.meta.env.DEV`, so `unlock.ts` tree-shakes out of the
 bundle entirely — where the run-shaping params above are read
-unconditionally and do ship (harmless, since a shaped run is nobody's daily,
-but present). What stays in a deploy build is the SINK's four null checks in
+unconditionally and do ship (harmless, since a shaped run is never written
+down, but present). What stays in a deploy build is the SINK's four null checks in
 `save.ts`, 114 bytes, always false.
 `test/unlock.test.ts` fails the day a new row's feat outruns it.
 
@@ -331,24 +345,35 @@ but present). What stays in a deploy build is the SINK's four null checks in
   park's own, weighted 2 — a hundred and more, the brutes last, up to
   `board.maxTotal` (200). A hundred bodies is minutes, not seconds: a ball
   puts down about one a contact, and nothing changes that.
-- **THE NIGHT HAS A SKY** (`CONFIG.sky.variants`, `Night.sky`,
-  `EncounterDef.sky`, `castSky` in `render/sky.ts`, 2026-09-18). A CAST
-  over the hour's light — per-channel multipliers on the key, fill, murk,
-  haze, shadow, mist and body tint, applied by how far on the LAMPS are, so
-  it belongs to the dark hours and the morning is untouched — drawn per
-  date from its own stream, the whole night's, so everyone on the same
-  date sees the same moon. `clear` carries the weight; `frost` is a hard
+- **A SPECIAL ROUND HAS A SKY** (`CONFIG.sky.variants`, `EncounterDef.sky`,
+  `castSky` in `render/sky.ts`, 2026-09-18). A CAST over the hour's light —
+  per-channel multipliers on the key, fill, murk, haze, shadow, mist and body
+  tint, applied by how far on the LAMPS are, so it belongs to the dark hours
+  and the morning is untouched. It was drawn per DATE for a whole night,
+  weighted, so everyone on the same date saw the same moon; a level you can
+  learn cannot also be a different colour each time you walk it, so the
+  weights went with the daily and a cast now belongs to a SPECIAL you chose
+  to walk into. A clear night is clear. The other two knobs a special has are
+  the same shape: `EncounterDef.lamps` scales the hour's lamp gain (the
+  blackout — applied BEFORE the cast, so both agree about how dark it is, and
+  the ground's pools, the sprite shadows, the mist and the balls' glow all
+  follow, since every one of them reads `sky.lamps`), and `EncounterDef.fog`
+  overrides where the murk begins and how deep it closes (`setMurk` in
+  `render/fog.ts`, a module-level override because `fogNear`, `fogFar` and
+  `hazeAt` have to agree). The murk test still holds: nothing in play may
+  ever be fogged. `clear` carries the weight; `frost` is a hard
   cold moon; `blood` is WINE, never red, because red is the breach line's
   and the walkers' eyes' (the first cut went red and the road went with
   it). The ball test measures every cast like any hour. `Scenery.cast`
   pins one for `?sky=`.
-- **A PLACE KEEPS ITS HOURS** (`SceneDef.bands`, `placeBand` in
-  `meta/night.ts`, 2026-09-18). The park opens at Night and The small hours
-  and never at Morning: the route's draw is fixed up after the fact — a
-  depth the place cannot open at goes to what was walked before it, and a
-  stretch that shrank to one board is grown back one — so the draw itself
-  is the same for every seed it already had, and a stretch is still a
-  stretch. `bandsOf` lives with the night; the profile re-says it.
+- **A PLACE KEEPS ITS OWN CLOCK** (`CampaignDef.from`/`span`, 2026-09-18).
+  The Street runs 22:00 to 08:00 and the Park 23:00 to 05:00, and a place's
+  hours sit INSIDE `CONFIG.night.from`/`span`, which stay the canonical
+  night that `pastDusk`, the hour bands and the stats dial are stated
+  against — so the Park's six hours land in the bands they always did and
+  nothing downstream had to learn a second clock. It was a per-place list of
+  allowed bands (`SceneDef.bands`) with a fix-up pass over the seeded route;
+  a campaign names its own hours and there is nothing to fix up.
 - **THE BALL IS A RIG** (`render/ball.ts`, 2026-09-16), the way the paddle
   is: one module draws the sphere, its halo and trail, its two shadows, the
   pool it lights on the road and the light it lands on bodies, and reads the
@@ -760,8 +785,17 @@ but present). What stays in a deploy build is the SINK's four null checks in
 - **A contract's progress is DERIVED off a counter the profile already keeps**
   (`ContractStat`), never incremented — so a contract added in a later build
   is already as far along as the player's history says, and a row can never
-  introduce a new thing to measure. **A place unlocks by a FEAT, never scrap**
-  (`CONFIG.unlocks`; a place with no row is open from the start).
+  introduce a new thing to measure. **A PLACE OPENS BY BEATING THE ONE
+  BEFORE IT, ON EASY** (`CONFIG.unlocks` is `{ after }`, a CHAIN; a place
+  with no row is open from the start, which is Halloway Street and nothing
+  else). Beating a place on Easy opens TWO things at once — the next place,
+  and this place's Medium — and beating Medium opens Hard. Never scrap,
+  which keeps scrap meaning "a choice" and makes the map a ladder whose next
+  rung you can see. `Profile.cleared` is a bitmask of tiers per place and is
+  the whole of progress; the hour cards it replaced counted where you had
+  BEEN, and this counts what you have BEATEN. A night on a campaign you have
+  already beaten banks scrap at `night.pay.repeat`, because without the
+  daily's one-attempt rule the easiest place is otherwise a farm.
 - **THE AUTOPILOT DEFENDS THE LINE, and a test may not lean on it being
   bad** (`sim/autopilot.ts`, 2026-09-16). It is the reference player: tests
   prove encounters clearable with it and `scripts/smoke.mjs` plays a whole
@@ -772,9 +806,47 @@ but present). What stays in a deploy build is the SINK's four null checks in
   test that wants to see a body get past the paddle parks the paddle and
   watches; it must never ask the reference to play badly, because the day
   the reference improves the rule it was proving looks broken.
-- **The night is the DATE's.** `dailySeed()` seeds the run, so everyone who
-  opens the app on the same day walks the same route. One scored attempt a
-  day — the attempt is spent, the night is not.
+- **A NIGHT IS A PLACE AT A DIFFICULTY, AND ITS LEVELS ARE A TABLE**
+  (`CONFIG.campaigns`, `meta/night.ts`, 2026-09-18; `docs/levels.md`). The
+  night used to be the DATE's — `dailySeed()` seeded the run, the seed
+  scattered seven node types across whatever places were unlocked and
+  jittered every threat, and there was one scored attempt a day. That is
+  what made the levels feel mixed up: "the Street" was never a thing you
+  could beat, only a thing you passed through. A place is a CAMPAIGN now —
+  seven layers in a table, the same seven boards every time you walk them,
+  at one of three difficulties — and the whole daily went with the seeded
+  route (`dailySeed` survives only to seed the start menu's eye field). The
+  SHAPE is unchanged and is still a law rather than a lucky seed: seven
+  layers, layers 1/3/5 forked, a fork opening from one node and closing into
+  one. It is a claim about the TABLE now, and `test/night.test.ts` holds
+  every campaign to it — including that a fork's two roads are different
+  kinds of thing and that a special only ever sits on a hard road or on
+  Dawn. **A DIFFICULTY IS ZOMBIES** (`CONFIG.difficulty`): a threat offset,
+  a budget multiplier, a cap on the board at once, whether it streams, and a
+  multiplier on every arrival gap — never a wider shield, a faster ball or
+  another life. The live pool is 96 and posing them is CPU, so "a crazy
+  amount of zombies" can only mean more in TOTAL arriving closer together,
+  never more on screen at once; Hard streams, up to `board.maxTotal` (600).
+  Easy changes NOTHING (threat 0, budget 1, pace 1, cap `board.maxBodies`),
+  so every number the calibration boards were tuned against still means what
+  it meant. **ONE ROAD AT A FORK IS CONSIDERABLY HARDER**
+  (`CONFIG.night.hardRoad`): +2 threat on top of the node type's own bias —
+  more than a Nest's spike — and it pays 1.5× on every point the board
+  scores plus 40 scrap for clearing it. The map rings it red, names it, and
+  dashes the road into it; W6 leads with what it costs beside what it pays.
+  Red is the map's second colour and means only this. **A SPECIAL ROUND IS A
+  ROW** (`CONFIG.specials`): it may change the PICTURE without limit — a sky
+  cast, a lamp gain, a murk that closes early — and exactly ONE number of the
+  horde, which is the place's own one-rule budget applied to a level. It only
+  ever sits on a hard road or on Dawn, so it is a thing you walked into with
+  your eyes open, and it is said twice before it is played (W6's preview, and
+  the board card at the opening). **TUNING IS MEASURED, NEVER REASONED**:
+  `npm run levels` plays every level with the reference player and holds each
+  tier to a band. The instrument for Hard is DAMAGE, not defeat — the
+  reference does not miss balls, so a board that beats it is a board nobody
+  could clear; what a hard board does to a PLAYER is put bodies on the line,
+  and the reference takes those breaches and loses those lives like anyone.
+  The gate for shipping Hard is still a person beating Halloway Street on it.
 - **A perk is a row that writes six floats; the sim never learns its name.**
   `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
   reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,
@@ -911,8 +983,8 @@ but present). What stays in a deploy build is the SINK's four null checks in
   2026-09-18): who stands behind the shield. Three rows — the Sentry the
   game shipped with, THE KEEPER and THE RELIEF — and a survivor changes what
   the PERSON does, never the player's strength, which stays in the perks (a
-  strength axis on a character row would make the daily unfair between
-  players who own different rows). Four readers: the rig DRESSES the row
+  strength axis on a character row would make a place's best score unfair
+  between players who own different rows). Four readers: the rig DRESSES the row
   (`build`, `gear` hung on named bones, a per-bone `morph`, the `motion`
   tics — the horde's morph rule applied to the bearer, so the Relief's
   piston legs and the Keeper's gloves are numbers in the row and
@@ -925,10 +997,11 @@ but present). What stays in a deploy build is the SINK's four null checks in
   is DOWN for `down` — the paddle frozen (`updatePaddle`) and blocking no
   body (`blockAtPaddle`): a save with a price, auto-triggered off the drag's
   own speed, no new gesture; replay state (`hashSim` folds `diveUntil`).
-  THE RELIEF IS INPUT, NEVER SIM: on a board whose place × hour band the
-  player has CLEARED BY HAND (`Profile.held` beside the hour cards, plus
-  this night's own `Run.held` — cleared, not played; by the thumb, not the
-  unit; never in practice) the reference player holds the shield
+  THE RELIEF IS INPUT, NEVER SIM: on a board whose LEVEL the
+  player has CLEARED BY HAND AT THAT DIFFICULTY (`Profile.held`, a bitmask
+  of node ids per place per tier, plus this night's own `Run.held` —
+  cleared, not played, and by the thumb, not the unit) the reference player
+  holds the shield
   (`reliefHolds`, decided in `main.ts` where a board opens, kept on
   `Run.watch`); on any other it hands over. A BOARD THE RELIEF HELD BANKS
   NOTHING (`Run.finish`): no score, no record, no find, no draft, not a
@@ -971,13 +1044,15 @@ but present). What stays in a deploy build is the SINK's four null checks in
   a reload REBUILDS the board from them, and a log that will not replay
   restarts the board as it opened. A board that ended before it was left is
   never settled at boot: Continue uncovers it and the ending lands normally.
-  A run is KEPT only when it is the daily (`Run.day > 0`; practice and every
-  dev or harness switch are day 0, `?keep` excepted), and `recordDaily`
-  takes `run.day`, so a night begun on the 15th and ended on the 16th spends
-  the 15th. The saved run is refused whole when an essential field is wrong;
-  row names are checked as OWN keys. ONE RUN AT A TIME: Play is not offered
-  while a night waits, practice is disabled. A row swapped mid-night is the
-  NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
+  A run is KEPT unless a dev switch shaped it (`shaped()`, `?keep`
+  excepted) — there is no daily for it to be nobody's any more. The saved
+  run is version 2 and carries its PLACE and TIER where it used to carry a
+  day and a list of places; a v1 night has no campaign to come back into, so
+  it is dropped rather than migrated. It is refused whole when an essential
+  field is wrong, row names checked as OWN keys, and a place or difficulty
+  this build has not got is one of those. ONE RUN AT A TIME: Tonight's
+  picker is shown and DISABLED while a night waits, with the reason under
+  it. A row swapped mid-night is the NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
 - **A BOARD UNDER A SCREEN DOES NOT TICK.** The frame loop's `live` asks
   `screens.current() === null`, because Play opens the board and THEN puts
   Tonight over it — and `ready` is not a waiting phase, so `step` spawns the
@@ -1090,10 +1165,12 @@ but present). What stays in a deploy build is the SINK's four null checks in
   photographs the kit page; it is the one part of the app whose correctness is
   its picture.
 - **The meta never imports three, and never touches the DOM.** `src/meta/`
-  (the night, the run, the profile) is deterministic from (daily seed,
+  (the night, the run, the profile) is deterministic from (place, tier,
   choices) and tested headless, exactly as `src/sim/` is; it borrows the sim's
-  `Prng` rather than carrying a second one. `daily.ts` is the date as a seed;
-  `night.ts` the route; `board.ts` the generator; `run.ts` the ledger. The
+  `Prng` rather than carrying a second one. `night.ts` is the campaign
+  table read into a route; `board.ts` the generator; `run.ts` the ledger;
+  `daily.ts` is all that is left of the daily — a date as a seed, kept
+  because the start menu's eye field is drawn from it. The
   profile is still `plan.md` §8 and `docs/night.md`.
 - **The ledger has ONE owner at a time.** The run owns lives, score and shield
   between boards; the sim owns them while one is being played. `Run.board()`

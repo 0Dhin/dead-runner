@@ -11,55 +11,53 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { CONFIG, type DropKind, type SceneKind, type ZombieType } from '../../config.ts';
-import { cardsFor, claim, contractDone } from '../../meta/profile.ts';
+import { CONFIG, type DropKind, type SceneKind, type Tier, type ZombieType } from '../../config.ts';
+import { TIERS, beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, tierWayIn } from '../../meta/profile.ts';
+import { lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num, routeLine } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
+import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
 import { dropArt } from './loadout.ts';
 import { briefingSheet } from './start.ts';
-import { betweenPage, type Between } from './between-shell.ts';
+import { betweenPage, tierPips, type Between } from './between-shell.ts';
 import './between.css';
 
-// ── W2 · Tonight ──────────────────────────────────────────────────────────
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** 20260915 → "15 September". The night is the date's, so the date is what
- *  says whose night it is. */
-function dateLine(day: number): string {
-  if (day <= 0) return 'Tonight';
-  return `${day % 100} ${MONTHS[Math.floor(day / 100) % 100 - 1] ?? ''}`.trim();
-}
+// ── W2 · Tonight — THE LEVEL SELECT ───────────────────────────────────────
+//
+// This screen changed job on 2026-09-18. It used to present the one night the
+// DATE had made, and its whole middle was the daily: one scored attempt, spent
+// or open, and a footnote explaining which. A route drawn from the calendar
+// cannot also be a set of levels you can set out to beat (docs/levels.md), so
+// the daily went and the picker took its place: WHERE, and HOW HARD.
+//
+// The hero stays what it was — a window the shell cuts out of the page, with
+// the live board showing through, dressed for the first level of whatever is
+// chosen. Choosing re-dresses it (`onPick` remakes the run), so the card is
+// always the street it names rather than a picture of one.
 
 /**
- * The hero card, App Store Today style: the night on the capture of itself.
- * It is a WINDOW — the shell cuts it out of the page and the live board
- * shows through, dressed for tonight's first node, so it is the street you
- * are about to walk rather than a picture of one. A gradient inside the card
- * puts the text on the road, which is where v3 says it sits.
+ * The hero card, App Store Today style, and the one WINDOW in the app.
  *
- * WHEN A NIGHT IS WAITING (2026-09-17) the card is that night: the street in
- * the window is the board left paused, the eyebrow says whose night it is
- * and that it is unfinished, the line says where it stands, the fact is
- * the score and lives in hand, and the one action is Continue. This is the
- * design's Continue row, grown into the card — a half-played night is the
- * most important thing on the home page, so it is the hero, not a row.
+ * WHEN A NIGHT IS WAITING the card is that night: the street in the window is
+ * the board left paused, the eyebrow says which campaign and that it is
+ * unfinished, the line says where it stands, the fact is the score and lives
+ * in hand, and the one action is Continue. A half-played night is the most
+ * important thing on the home page, so it is the hero, not a row.
  */
-function tonightCard(c: Between, spent: boolean): HTMLElement {
-  const p = c.profile;
+function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
   const s = c.suspended;
+  const name = CONFIG.scenes[place].name;
   if (s) {
     const node = c.run.node;
     const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
     return el('div', 'bt-hero',
       el('div', 'bt-hero__scrim'),
       el('div', 'bt-hero__text',
-        el('div', { class: 'bt-hero__eyebrow t-section', text: `${dateLine(c.run.day)} · Unfinished` }),
-        el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[node.scene].name }),
+        el('div', { class: 'bt-hero__eyebrow t-section', text: `${CONFIG.difficulty[c.run.tier].name} · Unfinished` }),
+        el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[c.run.place].name }),
         el('p', {
           class: 'bt-hero__line t-subhead',
           text: s.midBoard
@@ -73,56 +71,103 @@ function tonightCard(c: Between, spent: boolean): HTMLElement {
       ),
     );
   }
-  const first = c.run.night.nodes[c.run.night.start];
+  const best = bestOf(c.profile, place, tier);
   const forks = c.run.night.layers.filter((l) => l.length > 1).length;
   return el('div', 'bt-hero',
     el('div', 'bt-hero__scrim'),
     el('div', 'bt-hero__text',
-      // the DATE, in tracked caps: Apple's Today page, and the one line on
-      // this card that the screen's own title does not already say
-      el('div', { class: 'bt-hero__eyebrow t-section', text: dateLine(c.day) }),
-      el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[first.scene].name }),
-      el('p', { class: 'bt-hero__line t-subhead', text: routeLine(c.run.length, forks) }),
+      // THE DIFFICULTY in tracked caps, where the date used to sit — and
+      // whether this campaign has already been beaten, which is the one fact
+      // about it the picker below cannot show at this size
+      el('div', {
+        class: `bt-hero__eyebrow t-section${beaten(c.profile, place, tier) ? ' is-beaten' : ''}`,
+        text: beaten(c.profile, place, tier) ? `${CONFIG.difficulty[tier].name} · Beaten` : CONFIG.difficulty[tier].name,
+      }),
+      el('h2', { class: 'bt-hero__name t-title-1', text: name }),
+      el('p', { class: 'bt-hero__line t-subhead', text: routeLine(lengthOf(place), forks, CONFIG.campaigns[place].from) }),
       el('div', 'bt-hero__row',
         el('div', {
           class: 'bt-hero__fact t-footnote',
-          text: spent ? `Scored ${num(p.daily.score)} today` : p.stats.best > 0 ? `Your best ${num(p.stats.best)}` : 'Your first night',
+          text: best > 0 ? `Best ${num(best)}` : 'Not yet beaten',
         }),
-        button({ text: spent ? 'Walk it again' : 'Play', style: 'filled', small: true, role: 'primary', onTap: c.onPlay }),
+        button({ text: 'Play', style: 'filled', small: true, role: 'primary', onTap: c.onPlay }),
       ),
     ),
   );
 }
 
-/** what the daily's row and footnote say, given what is under way. A night
- *  waiting is TODAY's attempt under way, or an older day's still to finish —
- *  it spends its own day when it ends, so today's stays open behind it and
- *  the footnote has to say why Play is not on offer. */
-function dailyLines(c: Between, spent: boolean): { detail: string; tone: 'tint' | undefined; note: string } {
-  const p = c.profile;
-  const s = c.suspended;
-  if (s && c.run.day === c.day) {
-    // the attempt is under way only if today's is still open: a second
-    // night on a spent day risks nothing, and must not claim to
-    if (spent) return { detail: num(p.daily.score), tone: 'tint', note: 'Spent. The night under way is practice against yourself; finish it or give it up before another.' };
-    return { detail: 'Under way', tone: 'tint', note: 'Tonight’s attempt is under way. Finish it or give it up; it is spent when the night ends, however it ends.' };
+// ── WHERE: the places, as cards ───────────────────────────────────────────
+
+/**
+ * One place on the picker: its name, the row of pips saying which
+ * difficulties you have beaten there, and its one rule. A locked one says
+ * what opens it and cannot be tapped — shown, never hidden, because the
+ * ladder is the thing that makes a map worth climbing.
+ *
+ * A card rather than a row because Tonight is a Today page and the places
+ * are the thing being browsed; the collection keeps the list, where a place
+ * is a paragraph and the rule wants room.
+ */
+function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
+  const def = CONFIG.scenes[place];
+  const open = placeOpen(c.profile, place);
+  const waiting = c.suspended !== null;
+  const by = CONFIG.unlocks[place];
+  const note = open
+    ? def.rule
+    : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
+  const card = el('div', {
+    class: `bt-place${chosen ? ' is-chosen' : ''}${open ? '' : ' is-locked'}`,
+    role: 'listitem',
+  },
+    el('div', 'bt-place__head',
+      el('div', { class: 'bt-place__name t-headline', text: def.name }),
+      tierPips(c.profile, open ? place : null),
+    ),
+    el('p', { class: 'bt-place__line t-footnote', text: note }),
+  );
+  if (open && !waiting) {
+    card.append(el('button', {
+      class: 'bt-place__hit', type: 'button', 'aria-label': `Play ${def.name}`,
+      onclick: () => c.onPick(place, chosenTier(c.profile, place)),
+    }));
   }
-  if (s) {
-    const whose = c.run.day > 0 ? `from ${dateLine(c.run.day)} ` : '';
-    return {
-      detail: spent ? num(p.daily.score) : 'Open',
-      tone: spent ? 'tint' : undefined,
-      note: `An unfinished night ${whose}is waiting. Finish it or give it up before tonight’s can begin.`,
-    };
-  }
-  // ONE attempt, and every ending spends it — an overrun and a walk-away
-  // as much as a dawn. It said "finish a night and it counts", which is
-  // not what `bankNight` does
-  return {
-    detail: spent ? num(p.daily.score) : 'Open',
-    tone: spent ? 'tint' : undefined,
-    note: spent ? 'Spent. The route is still open: walk it again for practice.' : 'One scored attempt a day, however the night ends.',
-  };
+  return card;
+}
+
+/** …and one still to be built (`CONFIG.night.coming`), so the shelf says how
+ *  far the map goes rather than ending at what exists today */
+function comingCard(name: string, after: string): HTMLElement {
+  return el('div', { class: 'bt-place is-locked is-coming', role: 'listitem' },
+    el('div', 'bt-place__head',
+      el('div', { class: 'bt-place__name t-headline', text: name }),
+    ),
+    el('p', { class: 'bt-place__line t-footnote', text: `Beat ${after} to open. Not built yet.` }),
+  );
+}
+
+// ── HOW HARD: the three, as a segmented ───────────────────────────────────
+
+/** The difficulty picker. A tier not yet open is shown DISABLED with its way
+ *  in under it, never hidden — the same rule the locked places follow, and
+ *  the reason the footnote is a sentence rather than a shrug. */
+function tierPicker(c: Between, place: SceneKind, tier: Tier): HTMLElement {
+  const waiting = c.suspended !== null;
+  const shut = TIERS.map((_, i) => i).filter((i) => waiting || !tierOpen(c.profile, place, TIERS[i]));
+  return el('div', 'bt-seg', segmented({
+    labels: TIERS.map((t) => CONFIG.difficulty[t].name),
+    selected: Math.max(0, TIERS.indexOf(tier)),
+    disabled: shut,
+    onPick: (i) => c.onPick(place, TIERS[i]),
+  }));
+}
+
+/** what to say under it: why a tier is shut, or what the chosen one asks */
+function tierNote(c: Between, place: SceneKind, tier: Tier): string {
+  if (c.suspended) return 'Finish the night under way, or give it up, before choosing another.';
+  const next = TIERS.find((t) => !tierOpen(c.profile, place, t));
+  if (next) return `${CONFIG.difficulty[tier].line} ${tierWayIn(next)}.`;
+  return `${CONFIG.difficulty[tier].line} Every difficulty here is open.`;
 }
 
 /**
@@ -144,24 +189,27 @@ function nextContract(c: Between): string | null {
 }
 
 export function tonight(c: Between): Screen {
-  const p = c.profile;
-  const spent = p.daily.day === c.day;
+  // THE RUN IS THE CHOICE, and this screen reads it rather than the profile.
+  // The hero is a WINDOW onto the live board, and the run is what dressed
+  // that board — so reading the profile instead left the two free to
+  // disagree, which is exactly what `?place=park` did: the street in the
+  // window under a card titled The Park. The profile REMEMBERS the choice
+  // between sessions (`chosenPlace`); the run is what is chosen now.
+  const place = c.run.place;
+  const tier = c.run.tier;
   const next = nextContract(c);
-  const hero = tonightCard(c, spent);
-  const daily = dailyLines(c, spent);
+  const hero = tonightCard(c, place, tier);
+  const all = Object.keys(CONFIG.scenes) as SceneKind[];
   const screen = betweenPage(c, { id: 'tonight', title: 'Tonight' },
     hero,
-    sectionHeader({ title: 'The daily' }),
-    group(
-      row({
-        kind: 'value',
-        title: 'Scored attempt',
-        subtitle: 'Everyone walks the same route today',
-        detail: daily.detail,
-        detailTone: daily.tone,
-      }),
-    ),
-    footnote(daily.note),
+    sectionHeader({ title: 'Where' }),
+    shelf([
+      ...all.map((k) => placeCard(c, k, k === place)),
+      ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
+    ]),
+    sectionHeader({ title: 'How hard' }),
+    tierPicker(c, place, tier),
+    footnote(tierNote(c, place, tier)),
     // THE WAY TO END A WAITING NIGHT lives here, on the home page, because
     // the map's way out no longer ends anything and a night left on the map
     // has no pause sheet to end it from. Destructive, and it asks first.
@@ -277,16 +325,18 @@ export function settings(c: Between): Screen {
         onTap: () => c.shell.push(() => briefingSheet(c.shell)),
       }),
     ),
-    footnote('Your progress lives in this browser. One scored attempt a day; practice pays nothing.'),
+    footnote('Your progress lives in this browser. Beat a place to open the next one, and the next difficulty where you are.'),
   );
 }
 
 // ── W17 · Stats, off Settings ─────────────────────────────────────────────
 
-/** which bands have been played ANYWHERE — the union of every place's cards */
+/** WHICH HOURS OF THE NIGHT YOU HAVE REACHED, for the dial: every band up to
+ *  the deepest hour stood in. It used to be the union of every place's hour
+ *  cards; those went with the seeded route (2026-09-18), and `deepest` says
+ *  the same thing about the same clock without a second record to keep. */
 function playedBands(c: Between): boolean[] {
-  const places = Object.keys(CONFIG.scenes) as SceneKind[];
-  return CONFIG.night.bands.map((_, i) => places.some((k) => cardsFor(c.profile, k)[i]));
+  return CONFIG.night.bands.map((b) => c.profile.deepest > b.from);
 }
 
 /** one of the header's four: the label ABOVE the number, as Health draws its
@@ -466,8 +516,6 @@ export function stats(c: Between): Screen {
     sectionHeader({ title: 'The long haul' }),
     group(
       row({ kind: 'value', title: 'Time on the boards', detail: boardTime(p.stats.ticks) }),
-      row({ kind: 'value', title: 'Days you showed up', detail: p.stats.days > 0 ? num(p.stats.days) : '—' }),
-      p.stats.firstDay > 0 ? row({ kind: 'value', title: 'Surviving since', detail: dateLine(p.stats.firstDay) }) : null,
       row({ kind: 'value', title: 'Hits landed', detail: num(p.stats.hits) }),
       row({ kind: 'value', title: 'Balls lost', detail: num(p.stats.ballsLost) }),
       row({ kind: 'value', title: 'Nests cleared', detail: num(p.nests) }),

@@ -1,6 +1,7 @@
-// v3 / Segmented — 361 × 32, up to three segments. Used for a place's hour
-// bands, where a band the place cannot open at is SHOWN and disabled, never
-// hidden: the player has to be able to learn the place's shape.
+// v3 / Segmented — 361 × 32, up to three segments. Tonight's difficulty
+// picker is the one that matters: a difficulty you have not opened yet is
+// SHOWN and disabled, never hidden, because a ladder you cannot see is not
+// a ladder. Settings' three choices use it too.
 
 import { el } from '../el.ts';
 

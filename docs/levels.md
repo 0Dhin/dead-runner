@@ -1,0 +1,284 @@
+# Levels — a place is a set of levels, at three difficulties
+
+*Built 2026-09-18 on `dev`. This was the build plan; it is now the record of
+what shipped. `docs/night.md` stays the authority on what a PLACE and a BOARD
+are — the two layers underneath. Where it and this file disagree about the
+ROUTE, this one wins, and `docs/night.md` says so at the top.*
+
+## What was wrong, in one paragraph
+
+A night was drawn from the DATE. The seed picked seven node types, scattered
+the route across whatever places were unlocked, rolled a sky and jittered
+every threat — so the levels felt mixed up because they were: two nights in a
+row were two different sets of boards in two different arrangements of places,
+and "the Street" was not a thing you could beat, only a thing you passed
+through. The only screen where a player chose a level was Practice, which paid
+nothing. The Park's crowd, the tide, the hazards, the shapes, the ledger, the
+map's drawing and the endings were all fine and all stayed. What changed is
+WHO ARRANGES THE SEVEN BOARDS: a table per place, not the calendar.
+
+## The model, in the player's words
+
+| Word on screen | What it is | Where it lives |
+|---|---|---|
+| **A place** | the set, and its one rule of the lane. Unchanged | `CONFIG.scenes` — one row, as before |
+| **A level** | one node of a place's tree: a board at a depth, of a type, at an hour, on the safe or the hard road | `CONFIG.campaigns[place].layers` — a fixed table of seven |
+| **A night** | one walk through a place's tree at one difficulty: seven boards, dusk to dawn, three lives | `nightFor(place, tier)` — no seed from the clock |
+| **A difficulty** | Easy · Medium · Hard. More horde, harder kinds, denser arrival. Never a wider shield or a faster ball: difficulty is zombies | `CONFIG.difficulty` — three rows |
+| **Beating a place** | clearing Dawn on a difficulty. Beating Easy opens the next place and this place's Medium; beating Medium opens Hard | `Profile.cleared`, `CONFIG.unlocks` |
+
+The three-layer law holds: a place changes the picture and one rule of the
+lane, a board is where difficulty lives, a night owns nothing. A difficulty is
+a NUMBER ON THE BOARD, the way threat is — the sim never learns the tier's
+name, only the waves it bought.
+
+## The six decisions, as taken
+
+**D1 — The daily is gone.** It was the thing mixing the levels up: a route
+drawn from the date cannot also be a fixed set of levels. Removed: the scored
+attempt, "spent", *Walk it again*, `Profile.daily`, `Run.day`, the date
+eyebrow, and the two calendar counters on the stats page. `meta/daily.ts`
+survives with `dailySeed` alone, because the start menu's eye field is drawn
+from it. A daily can come back as a fourth card on Tonight when there is a
+field to rank against, which needs a server the game has not got.
+
+**D2 — A place's tree and boards are FIXED per (place, tier).** The same seven
+layers, the same boards, every time. `nightFor` has no roll in it at all; the
+board seeds hang off `campaignSeed(place, tier)`, and the jitter is gone.
+`test/night.test.ts` holds it: the same campaign walked twice is the same
+night, and no two campaigns share a seed.
+
+**D3 — Practice and the hour cards are gone; the three pips are the three
+difficulties.** Practice existed because the route was random and unscored
+play was the only way to choose a level; Tonight is the level select now. Hour
+cards measured where you had BEEN by hour; a place's progress is what you have
+BEATEN, and the row of three pips is exactly that. The stats page's night dial
+keeps its hours and reads them off `deepest` instead.
+
+**D4 — Places open in a LINE, each by beating the one before it on Easy.**
+Street from the start → Park → Car Park → Underpass → Rooftop as they are
+built. Within a place: Easy → Medium → Hard. Beating Street Easy opens two
+things at once, and Dawn's screen lists them.
+
+**D5 — A place already beaten pays scrap at a reduced rate.**
+`CONFIG.night.pay.repeat` (0.5, a placeholder). Score, finds and perks are
+unaffected — it is the currency that thins out, never the run.
+
+**D6 — The word on screen stays *place*.** Tonight's picker is titled *Where*.
+
+## The tree, and what changed in it
+
+Seven layers, one or two nodes each; layers 1, 3 and 5 fork; every node of a
+layer leads to every node of the next, so each fork is a diamond — twelve
+roads, none crossing, every route seven boards and every route reaching Dawn.
+**All of that structure stayed.** What changed:
+
+1. **The layers are a table, not a draw.** The diamond rule became a claim
+   about `CONFIG.campaigns` rather than a property of a generator, and
+   `test/night.test.ts` walks every campaign against it: the wide layers are
+   never adjacent, a fork's two roads are different kinds of thing (the hard
+   one must be in the safe one's `against` list), a special only ever sits on
+   a hard road or on Dawn, a pinned shape names a row that exists, and a Nest
+   is never one of the first two boards.
+2. **The hard road is a big deal, by rule** (`CONFIG.night.hardRoad`): +2
+   threat on top of the node type's own bias — more than a Nest's spike —
+   1.5× on every point the board scores, and 40 scrap for clearing it. The
+   score half is a number on the board (`EncounterDef.scoreMult`), spent
+   through the sim's one `award()` door so it cannot be forgotten at a fifth
+   scoring site; the scrap half lands in `Run.finish`. The type's own pay
+   stands, so no new screen was needed.
+3. **Jitter is gone.** A fixed level is the same level.
+4. **The clock is the place's** (`CampaignDef.from`/`span`) — and
+   `CONFIG.night.from`/`span` STAYED as the canonical night. That is a change
+   from the plan, and it earns its keep: `pastDusk`, the hour bands, the
+   overrun chart and the stats dial are all stated against the canonical
+   night, and a place's hours sit inside it, so nothing downstream had to
+   learn a second clock. The Park's levels land in the first two bands with
+   its dawn just into the third.
+
+### The two trees, as shipped
+
+**Halloway Street** — 22:00 to 08:00.
+
+| Depth | Hour | Safe road | Hard road | Special |
+|---|---|---|---|---|
+| 0 | 22:00 | Start | | |
+| 1 | 23:40 | Shelter | Brutes | |
+| 2 | 01:20 | Horde | | |
+| 3 | 03:00 | Cache | Nest | Blood moon |
+| 4 | 04:40 | Horde | | |
+| 5 | 06:20 | Shelter | Brutes | Blackout |
+| 6 | 08:00 | Dawn | | |
+
+**The Park** — 23:00 to 05:00. The most horde of any place and the longest
+rounds: its row (`horde: { budget: 3, cap: 90, pace: 1.4 }`) and the tide
+shape are exactly as built, and the difficulty multiplies on top.
+
+| Depth | Hour | Safe road | Hard road | Special |
+|---|---|---|---|---|
+| 0 | 23:00 | Start | | |
+| 1 | 00:00 | Cache | Horde | |
+| 2 | 01:00 | Horde | | |
+| 3 | 02:00 | Shelter | Nest | Blood moon |
+| 4 | 03:00 | Brutes | | |
+| 5 | 04:00 | Cache | Horde | The murk |
+| 6 | 05:00 | Dawn | | *(the tide, pinned)* |
+
+The Park's Dawn pins the `tide` shape by name rather than drawing it by
+weight: the siege is what the place is for, and "usually" is not something a
+campaign's last level may be.
+
+## Difficulty — three rows, and what each number does
+
+```
+         threat   budget   cap   streams   pace
+easy       +0      ×1       28     no      ×1
+medium     +1      ×1.8     44     no      ×0.85
+hard       +2.6    ×4.5     96     yes     ×0.5
+```
+
+- **threat** is added to every level's, which buys harder KINDS as well as
+  more of them: the shapes are banded by threat and the dear arrangements are
+  only allowed high up.
+- **budget** multiplies what the threat buys — more bodies.
+- **cap** is how many may be scheduled at once on a street board; a place with
+  a crowd of its own (`SceneDef.horde.cap`) scales by the same ratio against
+  Easy's, and neither ever passes the live pool.
+- **streams** lets a board schedule past the live pool, queued (the tide's own
+  law, applied to a whole tier). `board.maxTotal` went 200 → 600 with it.
+- **pace** multiplies every arrival gap. Under 1 is denser.
+
+**Easy changes nothing at all** — threat 0, budget 1, pace 1, cap
+`board.maxBodies` — so every number the calibration boards were tuned against
+still means what it meant, and `test/night.test.ts` holds that row in place.
+
+### What they measure to
+
+`npm run levels` plays every level of every place at every difficulty with the
+reference player and holds each tier to a band. As shipped:
+
+| | bodies | seconds | lives the reference lost | bodies past the line | levels it lost |
+|---|---|---|---|---|---|
+| Street · Easy | 7–28 | 33–55 | 0 | 6 | 0 |
+| Street · Medium | 22–44 | 40–62 | 0 | 3 | 0 |
+| Street · Hard | 78–233 | 45–68 | 3 | 20 | 0 |
+| Park · Easy | 21–202 | 55–149 | 1 | 9 | 0 |
+| Park · Medium | 67–408 | 62–180 | 4 | 27 | 1 |
+| Park · Hard | 231–600 | 70–163 | 0 | 16 | 0 |
+
+The bands each tier has to land in:
+
+| Tier | The reference must… |
+|---|---|
+| Easy | clear every level, and lose no more than one life on any |
+| Medium | clear every SAFE level, and END every level inside 400 s. A hard road it may lose — that road is meant to be the one you think twice about |
+| Hard | clear the first level, end every level inside 600 s, and BE HURT: at least half the levels at depth 3 and deeper cost it a life or let one through |
+
+**The Hard band went through a draft that did not work, and the reason is the
+useful part.** It first asked the reference to LOSE half the deep levels.
+Halloway Street came back 0 of 6 at every setting that was otherwise sane, and
+pushing until it lost produced boards the reference only cleared by luck —
+which is a board no person could clear either, since the reference does not
+miss balls. What separates a hard board from an easy one for a PLAYER is
+pressure on the line, and the reference feels that the same way anyone does:
+it takes breaches and it loses lives. **So the instrument is damage, not
+defeat.** Hard's three numbers were tuned against it and landed at
++2.6 / ×4.5 / ×0.5.
+
+**What no test can tell you** is the difference between "very very difficult"
+and "impossible". The gate for shipping Hard is still a person beating
+Halloway Street on it.
+
+## Specials — a row a level may name
+
+| Special | The card's line | The picture | The one number of play |
+|---|---|---|---|
+| **Blood moon** | The moon is wrong tonight. They come heavier. | the `blood` sky cast | budget ×1.3, leans brute |
+| **Blackout** | The lamps are out. The ball is the only light you have. | lamps at 12 % of the hour's | leans runner |
+| **The murk** | The fog is down the lane. You see less of the road ahead. | fog from 1.5 past the ceiling, 4 deep | pace ×0.85 |
+| **Hard frost** | A cold snap. They are quick tonight. | the `frost` sky cast | pace ×0.8, leans runner |
+
+- **Always on a road you chose** — a hard road, or Dawn. A test holds it.
+- **The picture without limit, one number of play.** Never the paddle, the
+  ball, the lives, the drops.
+- **Said twice before it is played:** the node preview names it with a chip,
+  and the board card says its line as the board opens.
+- The two new renderer knobs are the same shape as the cast.
+  `EncounterDef.lamps` scales the hour's lamp gain, applied BEFORE the cast so
+  both agree about how dark it is — and the ground's pools, the sprite
+  shadows, the mist and the balls' glow all follow, because every one of them
+  reads `sky.lamps`. `EncounterDef.fog` overrides where the murk begins and
+  how deep it closes, through `setMurk` in `render/fog.ts` — a module-level
+  override rather than an argument, because `fogNear`, `fogFar` and `hazeAt`
+  have to agree and one of them reading the place's numbers while another read
+  the board's is the bug that shape cannot have.
+- **The nightly random sky went with the daily.** `SkyVariant.weight` is gone;
+  a clear night is clear.
+
+## What the profile keeps
+
+```ts
+cleared: Partial<Record<SceneKind, number>>;                              // tiers beaten, a bitmask
+bests:   Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;       // best per campaign
+held:    Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;       // levels held by hand, by node id
+place, tier;                                                             // the remembered choice
+unlocks: { park: { after: 'street' } };                                  // the chain
+```
+
+`SAVE_VERSION` went 1 → 2. **The migration strands nobody:** a v1 dawn could
+only be reached down Halloway Street, on the only difficulty there was, so a
+player who ever saw morning has beaten Street Easy — which is exactly the
+claim the chain needs to let them into the Park and into Medium. The hour
+cards and the daily are dropped rather than guessed at, and the old watches
+(kept by hour band) fall away on their own, because the Relief's unit is a
+LEVEL now and there is nothing to migrate a band to.
+
+`recordNight` returns `{ profile, opened }`. Only a dawn opens anything, and
+only the first dawn on a given (place, tier): the bit is read before it is
+set, so walking a campaign again opens nothing.
+
+## What went
+
+`meta/night.ts`'s `placeBand`, `spine`, `forkedDepths`, `skyFor`, the seed
+streams and `tonight()`; `Night.day` and `Night.sky`. `meta/profile.ts`'s
+`cards`, `cardsFor`, `daily`, `recordDaily`, `dailyOpen`, `bandsOf`, and
+unlock-by-hour. `meta/run.ts`'s `practice`, `places`, `day`. `CONFIG`'s
+`night.places`, `night.forks`, `night.threat.jitter`, `SceneDef.bands`,
+`SkyVariant.weight`, and `ComingPlace.feat` (now `after`). `main.ts`'s
+`freshSeed` and `startPractice`. The Practice screen and its row, Tonight's
+daily section, the endings' "spent" wording, the map's gutter band, and the
+stats page's two calendar rows. `ProfileStats.days` and `.firstDay` went with
+them: a counter nothing can increment is the dead thing to delete.
+
+**`?keep` stayed**, against the plan's removal list. It existed to work around
+the daily-only keep rule, and the rule is gone — but `scripts/smoke.mjs` uses
+it to prove a night comes back across a reload without ever writing over the
+player's own, and that is worth one parameter.
+
+## Where to look
+
+- **`npm run levels`** — the whole game's difficulty on one screen. Start here.
+- **`npm run check`** — 369 tests.
+- **`DISPLAY=:0 npm run shots`** — the new cases are `tonight-locked` (a new
+  player's ladder), `tonight-park` (the Park on Hard, every pip lit),
+  `place-tiers`, `preview-hard`, and `dawn` / `dawn-again` (the Opened list,
+  and the same card with nothing left to open).
+- **`DISPLAY=:0 node scripts/smoke.mjs`** — the picker really moves the board
+  behind Tonight's window, and the ladder holds on a fresh save.
+
+## Open
+
+- The economy's numbers — the hard road's 40 scrap, the repeat rate, whether a
+  special should pay extra — are still on a Figma page this tooling cannot
+  reach. All three are marked as placeholders.
+- **The Park on Hard reaches `board.maxTotal` on four of its ten levels**, so
+  past that point the threat buys a different COMPOSITION rather than more
+  bodies. That is the shapes' band law showing up at the top of the range; it
+  is not wrong, but it means the cap is the real dial up there.
+- A phone check of Park Hard with the `f` readout. 600 bodies queued behind a
+  pool of 96 is the heaviest board the game will ever draw, and posing is CPU.
+- A person beating Halloway Street on Hard.
+- Whether a beaten campaign should re-roll its boards (D2's alternative). Ask
+  after it has been played for a week.
+- The three coming places' trees. Each is a `scenes` row plus a `campaigns`
+  row when it lands; the Car Park is still next and still two props.

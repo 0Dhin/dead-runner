@@ -103,6 +103,11 @@ export class Sim {
   encounter: EncounterDef = CONFIG.run.calibration[0];
   /** stars earned by clearing it */
   stars = 0;
+  /** THE HARD ROAD'S PAY (`EncounterDef.scoreMult`, 2026-09-18): every point
+   *  this board scores, times this. Copied at `startBoard` like every other
+   *  number a board brings, so the sim spends it without ever learning that
+   *  a road was hard — the same way it spends a hazard. */
+  scoreMult = 1;
   /** 0..1 — how close the nearest body is to breaching. Drives the line's
    *  glow and the lamp; 1 the moment anything commits. */
   threat = 0;
@@ -347,6 +352,7 @@ export class Sim {
       const slot = this.hzBars[this.hzBarN++];
       slot.x0 = bar.x0; slot.x1 = bar.x1; slot.y0 = bar.y - barHalf; slot.y1 = bar.y + barHalf;
     }
+    this.scoreMult = enc.scoreMult ?? 1;
     this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
     this.gapFrom = enc.gap?.from ?? 0;
     this.gapTo = enc.gap?.to ?? 0;
@@ -1124,7 +1130,7 @@ export class Sim {
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
     this.stats.falls++;
-    this.score += Math.round(z.def.score * CONFIG.board.hazard.fallScore);
+    this.award(z.def.score * CONFIG.board.hazard.fallScore);
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
@@ -1575,7 +1581,7 @@ export class Sim {
     const max = CONFIG.horde.knockMax;
     z.kx = clamp(z.kx + dx * z.def.knock * knock, -max, max);
     z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
-    this.score += CONFIG.score.hit;
+    this.award(CONFIG.score.hit);
     this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
     // AT THE EDGE, A STAGGER IS A FALL (`hazard.tripReach`): a body within
     // reach of an open edge, shoved toward it, goes over — the shove alone
@@ -1591,7 +1597,7 @@ export class Sim {
     z.alive = false;
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
-    this.score += z.def.score;
+    this.award(z.def.score);
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
@@ -1703,13 +1709,20 @@ export class Sim {
     }
   }
 
+  /** POINTS, THROUGH ONE DOOR. Every score in the sim comes through here so
+   *  the hard road's multiplier cannot be forgotten at a fifth site, and so
+   *  the score stays a whole number wherever it is read. */
+  private award(points: number): void {
+    this.score += Math.round(points * this.scoreMult);
+  }
+
   // ── outcome ─────────────────────────────────────────────────────────────
 
   private resolveOutcome(): void {
     if (this.phase !== 'ready' && this.phase !== 'playing') return;
     if (this.remaining() > 0) return;
     this.stars = this.stats.livesLost === 0 ? (this.stats.breaches === 0 ? 3 : 2) : 1;
-    this.score += CONFIG.score.clearBonus + this.lives * CONFIG.score.lifeBonus;
+    this.award(CONFIG.score.clearBonus + this.lives * CONFIG.score.lifeBonus);
     this.phase = 'cleared';
     this.emit('cleared', 0, 0, 0, 0, 0, this.stars);
   }

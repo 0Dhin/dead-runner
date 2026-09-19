@@ -4,47 +4,68 @@
 // means something. The calibration case below is that claim as arithmetic.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type EncounterDef, type ZombieType } from '../src/config.ts';
-import { boardCost, boardFor, bodyCount } from '../src/meta/board.ts';
-import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { CONFIG, type EncounterDef, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
+import { nightFor, type Night, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
 
+/** EVERY CAMPAIGN THERE IS — each place at each difficulty (docs/levels.md).
+ *  Since the route stopped being drawn from the date this is the whole space
+ *  of boards the game can ask for, and it is small enough to walk rather
+ *  than sample: six campaigns of ten levels apiece. */
+const CAMPAIGNS: Night[] = (Object.keys(CONFIG.campaigns) as SceneKind[])
+  .flatMap((place) => (Object.keys(CONFIG.difficulty) as Tier[]).map((tier) => nightFor(place, tier)));
+
 /** a node asking for a board at exactly this threat — the generator's whole
  *  input surface, without a route around it */
 const ask = (threat: number, id = 0): NightNode => ({
-  id, depth: 0, lane: 0, type: 'horde', scene: 'street', hour: 23, threat, roads: [],
+  id, depth: 0, lane: 0, type: 'horde', scene: 'street', tier: 'easy', hard: false, hour: 23, threat, roads: [],
 });
 
 const has = (b: EncounterDef, t: ZombieType): boolean => b.waves.some((w) => w.type === t);
 
 describe('the board generator', () => {
-  it('the same node of the same run is always the same board', () => {
-    const night = nightFor(4242);
-    for (const node of night.nodes) expect(boardFor(4242, node)).toEqual(boardFor(4242, node));
-    // …and a different run's is not, or every night would play the same
-    expect(boardFor(4242, night.nodes[3])).not.toEqual(boardFor(99, night.nodes[3]));
+  it('the same node of the same campaign is always the same board', () => {
+    for (const night of CAMPAIGNS) {
+      for (const node of night.nodes) expect(boardFor(night.seed, node)).toEqual(boardFor(night.seed, node));
+    }
+    // …and the same level at another difficulty is not, or a tier would be
+    // the seven boards you already know with a bigger number written on them
+    const easy = nightFor('street', 'easy');
+    const hard = nightFor('street', 'hard');
+    expect(boardFor(hard.seed, hard.nodes[3])).not.toEqual(boardFor(easy.seed, easy.nodes[3]));
   });
 
   it('every board a night can ask for fits the pools', () => {
-    for (const seed of SEEDS) {
-      for (const node of nightFor(seed).nodes) {
-        const b = boardFor(seed, node);
+    for (const night of CAMPAIGNS) {
+      for (const node of night.nodes) {
+        const b = boardFor(night.seed, node);
         const n = bodyCount(b);
-        expect(n, `${node.type} at threat ${node.threat}`).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
-        expect(n).toBeLessThanOrEqual(CONFIG.board.maxBodies);
-        expect(n).toBeLessThanOrEqual(CONFIG.pools.zombies);
-        expect(n).toBeLessThanOrEqual(CONFIG.pools.corpses);
+        const where = `${night.place} ${night.tier}: ${node.type} at threat ${node.threat.toFixed(1)}`;
+        expect(n, where).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
+        // the live pool is the cap on the CROWD, never on the board: a
+        // board that STREAMS queues what the pool cannot hold and walks it
+        // in as slots free, so what caps it is what the sim can schedule
+        expect(n, where).toBeLessThanOrEqual(CONFIG.board.maxTotal);
+        if (streams(b)) {
+          // …and nothing streams by accident: only the tide, and Hard,
+          // which streams every shape it is given
+          expect(CONFIG.difficulty[night.tier].stream || night.place === 'park', where).toBe(true);
+        } else {
+          expect(n, where).toBeLessThanOrEqual(CONFIG.pools.zombies);
+          expect(n, where).toBeLessThanOrEqual(CONFIG.pools.corpses);
+        }
       }
     }
   });
 
   it('every wave is schedulable: a band inside the walls, a count, a time', () => {
-    for (const seed of SEEDS) {
-      for (const node of nightFor(seed).nodes) {
-        const b = boardFor(seed, node);
+    for (const night of CAMPAIGNS) {
+      for (const node of night.nodes) {
+        const b = boardFor(night.seed, node);
         expect(b.waves.length).toBeGreaterThan(0);
         for (const w of b.waves) {
           expect(w.count).toBeGreaterThanOrEqual(1);
@@ -55,7 +76,7 @@ describe('the board generator', () => {
           expect(w.from).toBeLessThan(w.to);
         }
         // and the sim agrees, which is the only definition of schedulable
-        const sim = new Sim(seed, b);
+        const sim = new Sim(night.seed, b);
         expect(sim.remaining()).toBe(bodyCount(b));
       }
     }

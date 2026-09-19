@@ -337,3 +337,62 @@
 
 /* a segmented choice sitting in a settings group */
 .bt-seg { padding: 10px 16px; }
+
+/* ── TONIGHT'S PLACE PICKER (2026-09-18) ───────────────────────────────────
+   A card per place on the shelf where the daily's one row used to be. It is
+   a card and not a Tile because a place is a name, a row of pips and a rule
+   — there is no art to put in a Tile's frame, and a stand-in disc for a
+   whole street would be the kind of placeholder that ships. */
+.bt-place {
+  position: relative;
+  flex: 0 0 auto;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid transparent;
+}
+.bt-place.is-chosen {
+  border-color: var(--tint);
+  background: var(--tint-glow);
+}
+.bt-place.is-locked { opacity: 0.5; }
+/* one still to be built reads as further off again: it is not a thing you
+   can reach yet, only a thing that is coming */
+.bt-place.is-coming { opacity: 0.32; }
+.bt-place__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bt-place__name { color: var(--label-primary); }
+.bt-place__line {
+  color: var(--label-secondary);
+  margin: 0;
+  /* two lines and then an ellipsis: the rules run to a sentence and a card
+     that grows with its copy makes a shelf of ragged heights */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+/* the whole card is the target, laid over it rather than wrapping it, so the
+   pips and the clamped text keep their own layout */
+.bt-place__hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.bt-place__hit:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+
+/* the hero's eyebrow says the difficulty, and gold when it has been beaten —
+   the same gold the tier list and the hour cards' pips use for "earned" */
+.bt-hero__eyebrow.is-beaten { color: var(--gold); }

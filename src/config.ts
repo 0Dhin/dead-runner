@@ -546,12 +546,6 @@ export interface GrainDef {
 export interface SceneDef {
   /** shown on the card when a board opens somewhere new */
   name: string;
-  /** which of `night.bands` this place can open at, by index. Undefined is
-   *  all of them, which is Halloway Street. A band a place cannot open at is
-   *  SHOWN and disabled in Practice, never hidden, so the player learns the
-   *  place's shape (docs/night.md) — the four places P8 brings each name a
-   *  subset here. */
-  bands?: number[];
   /** THE ONE RULE OF THE LANE, in the player's words (W19), and the place's
    *  story in a line or two — copy the collection reads off the row */
   rule: string;
@@ -650,7 +644,6 @@ export type SkyVariantKind = 'clear' | 'blood' | 'frost';
 export interface SkyVariant {
   /** the player's line for it, on the board's card; empty says nothing */
   line: string;
-  weight: number;
   key: [number, number, number];
   intensity: number;
   fill: [number, number, number];
@@ -915,10 +908,22 @@ export interface EncounterDef {
   trip?: { from: number; to: number };
   /** the hazard said in the player's words, for W6's preview */
   hazardLine?: string;
-  /** THE NIGHT'S SKY (`CONFIG.sky.variants`): a named cast over the hour's
-   *  light, the whole night's, drawn from the date so everyone sees the
-   *  same moon. Absent is `clear`. The renderer reads it; the sim never does. */
+  /** THE SKY THIS BOARD IS PLAYED UNDER (`CONFIG.sky.variants`): a named
+   *  cast over the hour's light. Since 2026-09-18 it is a SPECIAL's, not the
+   *  date's — a clear night is clear. The renderer reads it; the sim never does. */
   sky?: SkyVariantKind;
+  /** …and the rest of a special's picture, both overrides on the place's own
+   *  (`CONFIG.specials`): how far on the lamps are as a fraction of the
+   *  hour's (the blackout), and where the murk begins past the ball's
+   *  ceiling and how deep it closes (the fog). Renderer only. */
+  lamps?: number;
+  fog?: { from: number; depth: number };
+  /** which special this is, for the board card's line and W6's preview */
+  special?: SpecialKind;
+  /** THE HARD ROAD'S PAY (`night.hardRoad.score`): every point this board
+   *  scores, times this. A NUMBER on the board, the way a hazard is — the
+   *  sim spends it and never learns a road was hard. */
+  scoreMult?: number;
 }
 
 /** An arrangement of hazards a board can carry, the `shapes` law applied to
@@ -958,8 +963,9 @@ export interface ComingPlace {
   name: string;
   /** its one rule of the lane, in a line */
   rule: string;
-  /** the feat that opens it, as the player reads it */
-  feat: string;
+  /** the place before it in the chain, by name — "Beat The Park to open".
+   *  Derived copy, so a place's way in is said in one shape everywhere. */
+  after: string;
 }
 
 export interface NodeDef {
@@ -1014,6 +1020,84 @@ export interface BoardShape {
   minThreat: number;
   maxThreat: number;
   pushes: PushShape[];
+}
+
+/** HOW HARD A NIGHT IS ASKED TO BE (2026-09-18). Three rows, and every one
+ *  of them is ZOMBIES: more of them, heavier kinds, arriving closer together.
+ *  Never a wider shield, a faster ball or another life — difficulty is the
+ *  board's, exactly as threat is (docs/levels.md), and the sim never learns
+ *  the tier's name; it reads the waves the tier bought. */
+export type Tier = 'easy' | 'medium' | 'hard';
+
+export interface DifficultyDef {
+  name: string;
+  /** the line under the picker, in the player's words */
+  line: string;
+  /** added to every level's threat — harder KINDS, since the shapes are
+   *  banded by threat and the dear ones are only allowed high up */
+  threat: number;
+  /** × the threat's budget: MORE bodies */
+  budget: number;
+  /** bodies scheduled at once on a street board. A place with a crowd of
+   *  its own (`SceneDef.horde.cap`) scales by the same RATIO against Easy's,
+   *  and neither ever passes the live pool */
+  cap: number;
+  /** every shape streams (the tide's law, for everyone): the total is what
+   *  the budget bought and the crowd is arrival time */
+  stream: boolean;
+  /** × every arrival gap. Under 1 is denser — the other half of a crowd */
+  pace: number;
+}
+
+/** A SPECIAL ROUND: a level that looks like nothing else on the map
+ *  (2026-09-18). It may change the PICTURE without limit and exactly ONE
+ *  number of the horde, which is the place's own one-rule budget applied to
+ *  a level. Never the paddle, the ball, the lives or the drops. It only ever
+ *  sits on a HARD ROAD or on Dawn, so it is a thing you walked into with
+ *  your eyes open — the rule the hazards already keep. */
+export type SpecialKind = 'blood' | 'blackout' | 'fog' | 'frost';
+
+export interface SpecialDef {
+  name: string;
+  /** the board card's line, and W6's */
+  line: string;
+  /** the cast over the hour's light (`CONFIG.sky.variants`) */
+  sky?: SkyVariantKind;
+  /** how far on the lamps are, as a fraction of the hour's own */
+  lamps?: number;
+  /** the murk, overriding the place's: where it begins past the ball's
+   *  ceiling, and how deep it closes. Nothing in play may ever be fogged */
+  fog?: { from: number; depth: number };
+  /** …AND THE ONE NUMBER OF PLAY */
+  horde?: { budget?: number; pace?: number; favours?: ZombieType };
+}
+
+/** ONE LAYER OF A PLACE'S TREE — one level, or two at a fork. */
+export interface LayerDef {
+  /** the safe road's type, and the only road when the layer does not fork */
+  type: NodeType;
+  /** …and the hard road's. Present is what MAKES the layer a fork, so the
+   *  diamond law (`docs/night.md`) is a fact about this table. A fork's two
+   *  roads must be different kinds of thing — the hard one is named in the
+   *  safe one's `against` list, and `test/night.test.ts` holds it. */
+  hard?: NodeType;
+  /** a SPECIAL on this layer: the hard road's where it forks, this level's
+   *  where it does not — and where it does not, it may only be Dawn */
+  special?: SpecialKind;
+  /** pin an arrangement on this level by name (`CONFIG.board.shapes`) — the
+   *  Park's Dawn is always the tide, rather than usually */
+  shape?: string;
+}
+
+/** A PLACE'S CAMPAIGN: its seven levels, and the clock they sit on. Adding
+ *  a place is adding a `scenes` row and one of these (docs/levels.md). */
+export interface CampaignDef {
+  /** the clock this place's night runs on: when it opens, and how many hours
+   *  to its dawn. Inside `night.from`/`night.span`, which stay the canonical
+   *  night the hour bands and the stats dial are stated in */
+  from: number;
+  span: number;
+  layers: LayerDef[];
 }
 
 export const CONFIG = {
@@ -1797,7 +1881,6 @@ export const CONFIG = {
       name: 'The Park',
       rule: 'The terrace drops on the left. A ball down the steps costs the rally, not a life; a body shoved into the edging goes over.',
       story: 'The muster point. Everyone was told to gather on the lawn; the tents on the apron are what they left. The horde came in across the field, and it is still coming.',
-      bands: [0, 1],
       // THE RULE, MEASURED (2026-09-18): a three-unit hole mid-lane cost the
       // reference player 1.4 to 2 balls a board against none on the street
       // — a night-ender, and nearly no body ever went over it. So the ball
@@ -2127,24 +2210,27 @@ export const CONFIG = {
         shadowStrength: 0.86, shadowSoft: 4.5,
       },
     ] as SkyDef[],
-    /** THE NIGHT'S CAST (`SkyVariant`), drawn per date. `clear` carries the
-     *  weight so most nights are the authored sky; the others are the ones
-     *  people mention. Authored against the night frames and gated by the
-     *  lamps, so the morning is always the morning. */
+    /** THE CAST A SPECIAL BRINGS (`SkyVariant`). It was drawn per DATE until
+     *  2026-09-18 — a weighted roll, the whole night's — and a level you can
+     *  learn cannot also be a different colour each time you walk it, so the
+     *  weights went with the daily: a clear night is clear, and a cast now
+     *  belongs to a special round you chose to walk into (`CONFIG.specials`).
+     *  Authored against the night frames and gated by the lamps, so the
+     *  morning is always the morning. */
     variants: {
-      clear: { line: '', weight: 6, key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
+      clear: { line: '', key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
       // WINE, not red: the moon a dusky rose, the sky plum, the murk and
       // the haze pulled toward maroon and kept dark, the shadows violet.
       // The breach line and the eyes keep pure red to themselves.
       blood: {
-        line: 'A blood moon.', weight: 1,
+        line: 'A blood moon.',
         key: [1.12, 0.5, 0.52], intensity: 1.12, fill: [1.25, 0.6, 0.7], fog: [1.6, 0.65, 0.72], haze: [1.9, 0.6, 0.68],
         shadow: [1.4, 0.55, 0.78], mist: [1.4, 0.65, 0.72], bodies: [1.06, 0.9, 0.9],
       },
       // a hard cold moon: everything a step bluer and brighter, the murk
       // paler, the shadows deeper indigo — the night the frost came
       frost: {
-        line: 'A hard frost.', weight: 2,
+        line: 'A hard frost.',
         key: [0.86, 0.98, 1.22], intensity: 1.12, fill: [0.85, 1.0, 1.28], fog: [0.95, 1.1, 1.35], haze: [0.85, 1.0, 1.3],
         shadow: [0.8, 0.92, 1.3], mist: [0.95, 1.08, 1.3], bodies: [0.9, 1.0, 1.1],
       },
@@ -2459,35 +2545,36 @@ export const CONFIG = {
   night: {
     /** the route's depth: seven boards between dusk and dawn */
     nodes: 7,
-    /** how many layers are a FORK, taken every other layer from the first
-     *  board after Start. A fork opens from one node and closes into one — a
-     *  DIAMOND — which is what makes "every route is seven boards" and "every
-     *  route reaches Dawn" facts of the SHAPE, and what keeps two roads from
-     *  ever crossing on the map (`meta/night.ts`). */
-    forks: 3,
-    /** the clock across the night: 22:00, and ten hours to dawn. A board only
-     *  drifts about 0.4 h while it is played (`sky.rate` is an hour to 90 s),
-     *  so most of the night passes BETWEEN boards, on the map — which is what
-     *  makes the sky clock the run's structure rather than decoration. */
+    /** THE CANONICAL NIGHT — 22:00, and ten hours to dawn. Every place's own
+     *  clock (`CampaignDef.from`/`span`) sits INSIDE this one, and this is
+     *  the frame the hour bands, `pastDusk` and the stats dial are stated
+     *  in, so the Park's six hours land in the bands they always did. A board
+     *  only drifts about 0.4 h while it is played (`sky.rate` is an hour to
+     *  90 s), so most of a night passes BETWEEN boards, on the map. */
     from: 22,
     span: 10,
-    /** threat = base + step·depth + the node type's bias, ± jitter. One
-     *  number per board, and it is the only difficulty dial there is. */
-    threat: { base: 1, step: 0.9, jitter: 0.25 },
+    /** threat = base + step·depth + the node type's bias + the hard road's +
+     *  the difficulty's. One number per board, and it is the only difficulty
+     *  dial there is. NO JITTER since 2026-09-18: a level is a fixed thing to
+     *  be learned, and a jittered one is a different board every attempt. */
+    threat: { base: 1, step: 0.9 },
+    /** THE HARD ROAD, and it is meant to be a big deal (docs/levels.md): at a
+     *  fork one road is considerably harder than the other, and it pays for
+     *  it. The threat is ON TOP of the node type's own bias — more than a
+     *  Nest's spike — and every point the board scores is multiplied. What it
+     *  PAYS otherwise is the node type's, so a hard road needs no new screen. */
+    hardRoad: { threat: 2, score: 1.5, scrap: 40 },
     types: {
       start: { label: 'Start', threat: -0.6, pays: 'none', against: [] },
       horde: { label: 'Horde', threat: 0, pays: 'perk', against: ['cache', 'shelter'] },
       brutes: { label: 'Brutes', threat: 1.1, pays: 'perk', against: ['cache', 'shelter'], favours: 'brute' },
-      cache: { label: 'Cache', threat: -0.2, pays: 'find', against: ['horde', 'brutes'] },
-      shelter: { label: 'Shelter', threat: -1.1, pays: 'shield', against: ['horde', 'brutes'] },
+      cache: { label: 'Cache', threat: -0.2, pays: 'find', against: ['horde', 'brutes', 'nest'] },
+      shelter: { label: 'Shelter', threat: -1.1, pays: 'shield', against: ['horde', 'brutes', 'nest'] },
       // the one that unlocks the Underpass, so it is the one you choose to
       // fight rather than one the route hands you
       nest: { label: 'Nest', threat: 2, pays: 'find', against: ['horde', 'shelter'], favours: 'runner' },
       dawn: { label: 'Dawn', threat: 1.2, pays: 'none', against: [] },
     } as Record<NodeType, NodeDef>,
-    /** what the place band may draw from. A place unlocks by hour survived
-     *  (plan §8 P6), so until then a night is all street. */
-    places: ['street'] as SceneKind[],
     /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
      *  button on the screen — there is no default choice (docs/ui.md). */
     draft: 3,
@@ -2507,14 +2594,15 @@ export const CONFIG = {
       { name: 'Morning', from: 7, to: 10 },
     ],
     /** THE PLACES STILL TO COME — the launch set in docs/night.md, as rows
-     *  the collection shows locked with the feat that opens each, so the
-     *  screen teaches what there is to reach for before P8 builds it. When a
-     *  place is built it becomes a `scenes` row with an `unlocks` row, and
-     *  its line here goes. Nothing here is ever routed to. */
+     *  the collection shows locked with what opens each, so the screen
+     *  teaches what there is to reach for before it is built. When a place is
+     *  built it becomes a `scenes` row, a `campaigns` row and an `unlocks`
+     *  row, and its line here goes. Nothing here is ever routed to; they are
+     *  listed in the order the chain opens them. */
     coming: [
-      { name: 'The Car Park', rule: 'Two pillars stand in the lane, so a safe return is no longer a straight one.', feat: 'Reach 03:00 to unlock' },
-      { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', feat: 'Clear a Nest to unlock' },
-      { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', feat: 'Survive to morning to unlock' },
+      { name: 'The Car Park', rule: 'Two pillars stand in the lane, so a safe return is no longer a straight one.', after: 'The Park' },
+      { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', after: 'The Car Park' },
+      { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', after: 'The Underpass' },
     ] as ComingPlace[],
     /** THE ECONOMY, in the four places scrap comes from. Perks vanish at
      *  dawn; scrap does not — that sentence is the whole of it. */
@@ -2527,19 +2615,100 @@ export const CONFIG = {
       overrun: 15,
       /** and a shelter gives back pips rather than currency */
       shield: 2,
+      /** …AND A NIGHT YOU HAVE ALREADY BEATEN pays this much of what it
+       *  banks. Without the daily's one-attempt rule the easiest place is a
+       *  scrap farm otherwise, and scrap has to keep meaning "a choice"
+       *  (docs/levels.md). Score is unaffected, and so are finds and perks:
+       *  it is the CURRENCY that thins out, never the run. */
+      repeat: 0.5,
     },
   },
 
-  /** WHAT A PLACE IS UNLOCKED BY. A feat, never scrap — which keeps scrap
-   *  meaning "a choice" and makes the map the record of how deep you have got
-   *  (docs/night.md). `hour` is hours past dusk, the same number the bands
-   *  are in; `nests` and `dawns` are counts. A place with no row here is open
-   *  from the start, which is Halloway Street and nothing else. P8 adds a row
-   *  per place as the places land. */
+  /** THE DIFFICULTIES — three rows, and the numbers are the horde's
+   *  (docs/levels.md). Held to a measured clear rate per tier by
+   *  `test/board.test.ts` and printed by `npm run levels`. */
+  difficulty: {
+    easy: { name: 'Easy', line: 'The night as it was tuned.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
+    medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.8, cap: 44, stream: false, pace: 0.85 },
+    hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 4.5, cap: 96, stream: true, pace: 0.5 },
+  } as Record<Tier, DifficultyDef>,
+
+  /** THE SPECIAL ROUNDS. A row is a picture and one number of the horde; the
+   *  renderer reads `sky`, `lamps` and `fog` off the board it dresses. */
+  specials: {
+    blood: { name: 'Blood moon', line: 'The moon is wrong tonight. They come heavier.', sky: 'blood', horde: { budget: 1.3, favours: 'brute' } },
+    // the lamps all but out: the ball and the breach line are the light, and
+    // the ball test measures it like any hour
+    blackout: { name: 'Blackout', line: 'The lamps are out. The ball is the only light you have.', lamps: 0.12, horde: { favours: 'runner' } },
+    // THE MURK CLOSES EARLY — the Underpass's own rule, built before the
+    // place is. It begins nearer the ceiling than the street's 1.2 and
+    // closes in 1.4 units rather than 2.2, so the curtain is a unit further
+    // down the lane and there is that much less road to read. Both ends are
+    // bounded and both bounds are load-bearing: `from` must stay clear of the
+    // SILL (at 0.4 the murk's leading edge and the one hard bright horizontal
+    // the game draws landed on each other and read as a single cut across the
+    // picture), and `from + depth` must not pass `spawn.at − jitter` (3.4) or
+    // a body appears before the curtain has closed instead of walking out of
+    // it. `test/sky.test.ts` holds every special to both.
+    fog: { name: 'The murk', line: 'The fog is down the lane. You see less of the road ahead.', fog: { from: 0.9, depth: 1.0 }, horde: { pace: 0.85 } },
+    frost: { name: 'Hard frost', line: 'A cold snap. They are quick tonight.', sky: 'frost', horde: { pace: 0.8, favours: 'runner' } },
+  } as Record<SpecialKind, SpecialDef>,
+
+  /** THE CAMPAIGNS — a place's seven levels, as a table (docs/levels.md).
+   *
+   * This is what replaced the seeded route on 2026-09-18. A night used to be
+   * drawn from the DATE: the seed picked seven types, scattered them across
+   * whatever places were open and jittered every threat, so "the Street" was
+   * never a thing you could beat, only a thing you passed through. A place is
+   * a set of levels now, the same seven every time, and beating one opens
+   * the next place and this place's next difficulty.
+   *
+   * The SHAPE is unchanged and still a law rather than a lucky seed: seven
+   * layers, layers 1, 3 and 5 forked, a fork opening from one node and
+   * closing into one. `test/night.test.ts` holds this table to it.
+   */
+  campaigns: {
+    street: {
+      from: 22,
+      span: 10,
+      layers: [
+        { type: 'start' },
+        { type: 'shelter', hard: 'brutes' },
+        { type: 'horde' },
+        { type: 'cache', hard: 'nest', special: 'blood' },
+        { type: 'horde' },
+        { type: 'shelter', hard: 'brutes', special: 'blackout' },
+        { type: 'dawn' },
+      ],
+    },
+    // THE PARK IS THE CROWD (`scenes.park.horde`): three times the street's
+    // budget, ninety at once, and waves stretched so the rounds are long.
+    // Six hours rather than ten, and its Dawn is ALWAYS the tide — the
+    // siege is what the place is for, so it is pinned rather than weighted.
+    park: {
+      from: 23,
+      span: 6,
+      layers: [
+        { type: 'start' },
+        { type: 'cache', hard: 'horde' },
+        { type: 'horde' },
+        { type: 'shelter', hard: 'nest', special: 'blood' },
+        { type: 'brutes' },
+        { type: 'cache', hard: 'horde', special: 'fog' },
+        { type: 'dawn', shape: 'tide' },
+      ],
+    },
+  } as Record<SceneKind, CampaignDef>,
+
+  /** WHAT OPENS A PLACE: BEATING THE ONE BEFORE IT, on Easy (2026-09-18).
+   *  A LINE, not a set of feats — which is what makes the map a ladder you
+   *  can see the next rung of, and keeps scrap meaning "a choice" since it
+   *  never buys a place. A place with no row here is open from the start,
+   *  which is Halloway Street and nothing else. Beating a place on Easy
+   *  opens TWO things at once: the next place, and this place's Medium. */
   unlocks: {
-    // 01:00 — three hours past dusk (docs/night.md's launch set)
-    park: { hour: 3 },
-  } as Partial<Record<SceneKind, { hour?: number; nests?: number; dawns?: number }>>,
+    park: { after: 'street' },
+  } as Partial<Record<SceneKind, { after: SceneKind }>>,
 
   /** THE CONTRACTS — Reminders-style tasks that pay in scrap, and the only
    *  thing in the game that asks a player to go and do something. Each names a
@@ -2618,11 +2787,15 @@ export const CONFIG = {
      *  and the corpse pool is 32 with it, so a board that fills one leaves
      *  the floor with nowhere to lay the next kill down. */
     maxBodies: 28,
-    /** …unless the shape STREAMS (`BoardShape.stream`): then this many in
-     *  all, queued behind the live pool and walked in as slots free. The
-     *  corpse ring reuses its oldest, so the floor never runs out. A place
-     *  may raise the non-streaming cap for its own boards (`SceneDef.horde`). */
-    maxTotal: 200,
+    /** …unless the shape STREAMS (`BoardShape.stream`) — or the DIFFICULTY
+     *  does, which Hard always does: then this many in all, queued behind the
+     *  live pool and walked in as slots free. The corpse ring reuses its
+     *  oldest, so the floor never runs out. A place may raise the
+     *  non-streaming cap for its own boards (`SceneDef.horde`). 600 since
+     *  2026-09-18: the live pool is 96 and posing them is CPU, so "a crazy
+     *  amount of zombies" can only mean more in TOTAL arriving closer
+     *  together, never more on screen at once (docs/levels.md). */
+    maxTotal: 600,
     /** …and none fewer than this, or a node is not a board */
     minBodies: 6,
     shapes: [

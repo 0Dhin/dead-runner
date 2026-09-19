@@ -87,7 +87,7 @@ async function main() {
     // by the ROW's title: a tile is a button too, and the Net's line has
     // "the horde" in it (2026-09-17)
     const rowTitled = (title) => page.locator(`.sh-layer:last-child .k-row:has(.k-row__title:text-is("${title}"))`);
-    for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Practice', 'practice']]) {
+    for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Drops', 'drops']]) {
       await rowTitled(label).click();
       await page.waitForTimeout(200);
       s = await state();
@@ -340,13 +340,16 @@ async function main() {
     await page.waitForTimeout(300);
     s = await state();
     check(s.tick === leftAt, 'a board left for now does not tick under the tabs', `${s.tick - leftAt} ticks`);
-    // practice would take the board and the run: shown, disabled, said why
-    await rowTitled('Practice').click();
-    await page.waitForTimeout(200);
-    const practiceOff = await page.locator('.sh-layer:last-child [data-act="primary"]').isDisabled();
-    check(practiceOff, 'practice is disabled while a night is under way');
-    await tap('.k-nav__back');
-    await page.waitForTimeout(160);
+    // ONE NIGHT AT A TIME (2026-09-18): another would take the board and the
+    // run, so Tonight's picker is shown and DISABLED while one waits, with
+    // the reason under it. Shown, never hidden — the same rule the locked
+    // difficulties follow.
+    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    await page.waitForTimeout(220);
+    const pickerOff = await page.locator('.sh-layer:last-child .k-seg__item').first().isDisabled();
+    check(pickerOff, 'the place and difficulty picker is disabled while a night is under way');
+    const noPlaceTap = await page.locator('.sh-layer:last-child .bt-place__hit').count();
+    check(noPlaceTap === 0, 'and no place can be tapped either', `${noPlaceTap} still tappable`);
     // the reload: the board comes back where it was left, on the pause sheet
     await page.reload();
     await page.waitForFunction(() => window.__zb !== undefined);
@@ -536,51 +539,57 @@ async function main() {
     s = await state();
     check(s.screen === 'title' && !s.suspended && !s.running, 'and nothing is left to come back to', `suspended=${s.suspended} running=${s.running}`);
 
-    // ── THE VICTORY-SCREEN LOOP THAT WAS (2026-09-17). A finished practice
-    // board used to stay as "the run" after Done: Play walked back into it,
-    // the loop showed its ending again, and Done led round for ever. Play
-    // a practice board out, take Done, and prove Play opens a FRESH board.
-    await tap('[data-act="primary"]'); // Play Tonight → Tonight
-    await page.waitForTimeout(250);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
-    await page.waitForTimeout(200);
-    await rowTitled('Practice').click();
-    await page.waitForTimeout(200);
-    await tap('[data-act="primary"]'); // Start practice
-    await page.waitForTimeout(300);
-    s = await state();
-    check(s.screen === null && s.phase === 'ready', 'a practice board opens', `screen=${s.screen} phase=${s.phase}`);
-    await page.evaluate(() => __zb.hold(true));
-    await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
-    await page.evaluate(() => __zb.hold(false));
-    await page.waitForTimeout(1300);
-    s = await state();
-    // a practice board that is cleared ends on the board's own card, with
-    // Done on it; a lost one on the overrun screen — either way the card
-    // that used to come round for ever
-    check(s.screen === 'cleared' || s.screen === 'over', 'the practice board ends on its ending screen', `screen=${s.screen}`);
-    await tap('[data-act="primary"]'); // Done → the collection
-    await page.waitForTimeout(300);
-    s = await state();
-    check(s.screen === 'collection' && !s.settled, 'Done leads back to the collection, over a fresh run', `screen=${s.screen} settled=${s.settled}`);
-    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
-    await page.waitForTimeout(200);
-    await tap('.bt-hero [data-act="primary"]'); // Play / Walk it again
-    await page.waitForTimeout(250);
-    await tap('[data-act="primary"]'); // Into the night
+    // ── THE PICKER CHOOSES A CAMPAIGN, AND THE WINDOW FOLLOWS (2026-09-18).
+    // Tonight's hero is a hole cut through to the live board, so choosing a
+    // place has to re-dress the board BEHIND the card before the screen
+    // redraws — or the card says The Park over a picture of the street. This
+    // is the one claim about that screen a still cannot make, because both
+    // states are a correct-looking picture and only the transition is wrong.
+    // A NEW PLAYER'S LADDER, and it has to be checked on a NEW PLAYER'S
+    // SAVE. This run has reached a dawn by now, which legitimately opens the
+    // Park and Medium — asserting them shut here failed for the right
+    // reason, and the fix is to ask the question of a profile that has not
+    // played rather than to weaken the claim.
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${server.url}/?seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(300);
     s = await state();
-    check(s.screen === null && s.phase === 'ready' && !s.settled, 'and Play after practice opens a fresh board, not the ending again', `screen=${s.screen} phase=${s.phase} settled=${s.settled}`);
-    await page.waitForTimeout(1200);
+    check(s.place === 'street' && s.tier === 'easy', 'a new player opens on Halloway Street, on Easy', `${s.place}/${s.tier}`);
+    const parkCard = page.locator('.sh-layer:last-child .bt-place:nth-child(2)');
+    check(await parkCard.evaluate((el) => el.classList.contains('is-locked')), 'the Park is locked until the Street is beaten');
+    const mediumOff = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isDisabled();
+    check(mediumOff, 'Medium is shut until Easy is beaten');
+    // …and the one that IS open is the one they can press
+    const easyOn = await page.locator('.sh-layer:last-child .k-seg__item').first().isEnabled();
+    check(easyOn, 'Easy is open from the start');
+
+    // ?unlock opens the chain, and then the picker really does move the board
+    await page.goto(`${server.url}/?seed=7&unlock`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(400);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(300);
+    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Park
+    await page.waitForTimeout(500);
     s = await state();
-    check(s.screen === null, 'which stays open', `screen=${s.screen}`);
-    // and end it, so the disk is clean for the corrupt-save boot below
-    await page.keyboard.press('KeyP');
-    await page.waitForTimeout(120);
-    await page.locator('.sh-layer:last-child .k-btn--destructive').click(); // Give up the night
-    await page.waitForTimeout(250);
-    await tap('[data-act="primary"]');
-    await page.waitForTimeout(250);
+    check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the card', `${s.place} screen=${s.screen}`);
+    check(s.encounter !== undefined && s.hour >= 22.9 && s.hour <= 23.2, "…dressed for the Park's own first hour", `hour=${s.hour}`);
+    await page.locator('.sh-layer:last-child .k-seg__item').nth(2).click(); // Hard
+    await page.waitForTimeout(500);
+    s = await state();
+    check(s.tier === 'hard' && s.place === 'park', 'and choosing a difficulty remakes it again', `${s.place}/${s.tier}`);
+    // the board behind it is the one the tier bought: Hard streams, so the
+    // first level of the Park holds far more than its Easy one does
+    check(s.left > 120, 'the board behind the card is the difficulty that was chosen', `${s.left} still to come`);
+
+    // The disk is already clean for the corrupt-save boot below: this
+    // stretch cleared it and then ran on `?seed=` and `?unlock`, both of
+    // which are SHAPED, so nothing since has been written down. The old
+    // practice section that used to end here left a run open and had to
+    // give it up; there is no practice and no run to end now.
 
     // ── THE RELIEF DRIVES, in real time (2026-09-18). `?survivor=relief&held`
     // is a Relief that holds every board: the shield plays itself with
@@ -711,7 +720,7 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
     s = await state();
-    check(s.banked === 9999 && s.day === 0, '?unlock boots on an unlocked profile, and it is nobody\'s daily', `scrap=${s.banked} day=${s.day}`);
+    check(s.banked === 9999 && s.cleared.every(Boolean), '?unlock boots on an unlocked profile, every difficulty beaten', `scrap=${s.banked} cleared=${s.cleared}`);
     check(!s.suspended, '…and it does not see the player\'s waiting night', `suspended=${s.suspended}`);
     check((await records()).join('') === Object.values(KEPT).join(''), '…and BOOTING under it changed nothing on the disk');
 

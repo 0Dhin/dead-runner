@@ -10,11 +10,13 @@
 // is what the screens ask, rather than reading the fields back.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config.ts';
+import { CONFIG, type SceneKind } from '../src/config.ts';
 import { unlockedProfile } from '../src/app/unlock.ts';
-import { contractDone, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
+import { nightFor } from '../src/meta/night.ts';
+import { TIERS, beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
 
 const p = unlockedProfile();
+const PLACES = Object.keys(CONFIG.scenes) as SceneKind[];
 
 describe('?unlock opens everything', () => {
   it.each([
@@ -39,15 +41,27 @@ describe('?unlock opens everything', () => {
     expect(p.claimed).toEqual([]);
   });
 
-  it('holds every hour card and every watch, in every place', () => {
-    const all = (1 << CONFIG.night.bands.length) - 1;
-    for (const place of Object.keys(CONFIG.scenes)) {
-      expect(p.cards[place as keyof typeof p.cards], place).toBe(all);
-      expect(p.held[place as keyof typeof p.held], place).toBe(all);
+  it('holds every difficulty beaten and every level held, in every place', () => {
+    for (const place of PLACES) {
+      for (const tier of TIERS) {
+        expect(beaten(p, place, tier), `${place} ${tier}`).toBe(true);
+        // a best on each, so the picker and the place's page have a number
+        // to draw rather than "Not yet beaten"
+        expect(bestOf(p, place, tier), `${place} ${tier}`).toBeGreaterThan(0);
+        // …and every LEVEL of that campaign held by hand, by node id, so the
+        // Relief may take any watch there is
+        const watch = p.held[place]?.[tier] ?? 0;
+        for (const node of nightFor(place, tier).nodes) {
+          expect((watch >>> node.id) & 1, `${place} ${tier}: level ${node.id}`).toBe(1);
+        }
+      }
     }
   });
 
-  it('leaves the daily unspent, so Tonight still offers Play', () => {
-    expect(p.daily.day).toBe(0);
+  it('opens every place and every difficulty, so Tonight can offer any of them', () => {
+    // the chain end to end (`CONFIG.unlocks`), and the ladder inside each
+    // place — the two gates Tonight's picker asks about
+    expect(unlockedPlaces(p).slice().sort()).toEqual(PLACES.slice().sort());
+    for (const place of PLACES) for (const tier of TIERS) expect(tierOpen(p, place, tier), `${place} ${tier}`).toBe(true);
   });
 });

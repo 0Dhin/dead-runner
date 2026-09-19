@@ -17,6 +17,7 @@
 // plain button under it is Home, which is the design's own pair.
 
 import { CONFIG } from '../../config.ts';
+import type { Opened } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { el } from '../el.ts';
@@ -29,11 +30,12 @@ import './run.css';
 export type RunScreenId = 'title' | 'pause' | 'cleared' | 'over' | 'dawn';
 
 /** what a screen around the board is drawn from: the board that just ended,
- *  the night it ended in, and whether today's scored attempt is already gone */
+ *  the night it ended in, and what that night OPENED — which is the whole
+ *  shape of progress now, and the one thing a Dawn screen has to say */
 export interface View {
   sim: Sim;
   run: Run;
-  spent: boolean;
+  unlocked: Opened[];
   /** a night is under way and waiting: the title's one action goes back to it */
   resume: boolean;
 }
@@ -147,8 +149,25 @@ function stars(n: number): HTMLElement {
 }
 
 /** how far into the night you got, as the clock — because the clock IS the
- *  run's structure, and "reached 04:40" is the feat a place unlocks on */
-const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.length - 1].hour : CONFIG.night.from);
+ *  run's structure, and the hour is still what the Blade and the stats read */
+const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.length - 1].hour : CONFIG.campaigns[run.place].from);
+
+/** where and how hard, in one line — the eyebrow every ending leads with,
+ *  because a night is a place at a difficulty and an ending has to say which */
+const whichNight = (run: Run): string => `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`;
+
+/** WHAT THE NIGHT OPENED, as rows. The one moment progress is visible, so it
+ *  is a list and not a footnote: a new place on the map, or the next
+ *  difficulty where you already are. */
+function openedRows(unlocked: Opened[]): HTMLElement {
+  return group(...unlocked.map((o) => row({
+    kind: 'value',
+    title: o.tier ? `${CONFIG.scenes[o.place].name} · ${CONFIG.difficulty[o.tier].name}` : CONFIG.scenes[o.place].name,
+    subtitle: o.tier ? CONFIG.difficulty[o.tier].line : CONFIG.scenes[o.place].rule,
+    detail: 'New',
+    detailTone: 'tint',
+  })));
+}
 
 /** the road walked, one row a board, with the stars it was cleared for */
 function route(run: Run): HTMLElement {
@@ -168,13 +187,13 @@ function ledger(items: [string, string][]): HTMLElement {
 /** The foot of an ending: the one Filled action and Home under it. Pinned
  *  to the bottom, where a thumb is, rather than wherever the lists ended. */
 function endingFoot(v: View, a: RunActions): HTMLElement {
-  if (v.run.practice) {
-    return el('div', 'run__foot', button({ text: 'Done', style: 'filled', role: 'primary', onTap: () => a.onRestart() }));
-  }
+  // ANOTHER GO IS THE SAME LEVEL SET at the same difficulty, because that is
+  // the thing you set out to beat — the button used to offer "another night",
+  // which was the right word for a route drawn from the date and the wrong
+  // one for a campaign. It leads through the loadout over Tonight, where the
+  // picker is, so choosing somewhere else is still one tap away.
   return el('div', 'run__foot',
-    // the scored attempt is spent by any ending, so another go at tonight's
-    // route is practice against yourself — and the button says so
-    button({ text: v.spent ? 'Walk it again' : 'Another night', style: 'filled', role: 'primary', onTap: () => a.onRestart() }),
+    button({ text: v.run.outcome === 'dawn' ? 'Play it again' : 'Try again', style: 'filled', role: 'primary', onTap: () => a.onRestart() }),
     button({ text: 'Home', style: 'plain', role: 'secondary', onTap: () => a.onHome() }),
   );
 }
@@ -195,7 +214,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
         el('div', `run__result${lost ? ' run__result--lost' : ''}`,
           // RED, ONCE
           el('h1', { class: 'run__title t-large-title', text: lost ? 'Overrun' : 'You walked away' }),
-          el('p', { class: 'run__line t-subhead', text: `${CONFIG.scenes[run.node.scene].name} · ${hhmm(run.node.hour)}` }),
+          el('p', { class: 'run__line t-subhead', text: `${whichNight(run)} · ${hhmm(run.node.hour)}` }),
 
           // what you KEEP comes before what you lost. That order is the screen
           sectionHeader({ title: 'You keep' }),
@@ -232,7 +251,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
   c.tally(scoreEl, 0)(run.score, 500);
   // banked before this screen builds (main.ts), so a run that set the best
   // IS the best here; a practice run banks nothing and must not claim it
-  const bestLine = !run.practice && run.score > 0 && run.score >= best
+  const bestLine = run.score > 0 && run.score >= best
     ? el('div', { class: 'run__verdict t-subhead', text: 'Your best night.' })
     : null;
 
@@ -240,7 +259,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
     el('div', 'run__scroll',
       el('div', 'run__result',
         // the score and the stars sit ON the morning, above everything else
-        c.reveal(el('div', { class: 'run__eyebrow t-section', text: 'You made it to' }), 0),
+        c.reveal(el('div', { class: 'run__eyebrow t-section', text: whichNight(run) }), 0),
         c.reveal(el('h1', { class: 'run__title t-large-title', text: 'Dawn' }), 300, 'run__cue run__cue--stamp'),
         c.reveal(scoreEl, 600),
         c.reveal(el('div', { class: 'run__stars run__stars--big' },
@@ -248,6 +267,12 @@ function dawn(v: View, best: number, a: RunActions): Screen {
           el('span', { class: 'run__stars-off', text: ` / ${run.length * 3}` }),
         ), 1150),
         bestLine ? c.reveal(bestLine, 1450) : null,
+
+        // WHAT IT OPENED comes first of the lists, when it opened anything:
+        // it is the only thing on this screen that changes the game, and a
+        // player who scrolls past the road and the ledger would miss it
+        v.unlocked.length ? c.reveal(sectionHeader({ title: 'Opened' }), 1550) : null,
+        v.unlocked.length ? c.reveal(openedRows(v.unlocked), 1550) : null,
 
         // the two lists that are MEMORY: where you went, and what it gave
         c.reveal(sectionHeader({ title: 'The road you walked' }), 1600),
@@ -319,7 +344,7 @@ function cleared(v: View, a: RunActions): Screen {
     c.reveal(starWrap, 1400),
     c.reveal(el('div', { class: 'run__verdict t-subhead', text: verdict }), 2180),
     c.reveal(button({
-      text: run.practice ? 'Done' : run.owed ? 'Take stock' : 'The road on',
+      text: run.owed ? 'Take stock' : 'The road on',
       style: 'filled', role: 'primary', onTap: () => a.onNext(),
     }), 2420),
   );
@@ -337,11 +362,10 @@ function cleared(v: View, a: RunActions): Screen {
  *  Gray — the neutral role — and costs nothing: the board stops where it
  *  is, the night is written down, and Tonight offers it back. GIVE UP THE
  *  NIGHT is Destructive and asks first (`giveUpSheet`), because it spends
- *  the day's one attempt and a phone thumb slips. This is the design's
- *  Leave/Abandon pair, which waited on a night that could be kept; the two
- *  used to both end the night, differing only in whether you kept your
- *  scrap, and a destructive button has to buy something. Practice keeps
- *  its two — a practice board pays nothing and has nothing to come back to.
+ *  the night's score and perks and a phone thumb slips. This is the
+ *  design's Leave/Abandon pair, which waited on a night that could be kept;
+ *  the two used to both end the night, differing only in whether you kept
+ *  your scrap, and a destructive button has to buy something.
  *  The design's three switches wait on something to switch. */
 function paused(v: View, a: RunActions): Screen {
   const { sim, run } = v;
@@ -352,7 +376,7 @@ function paused(v: View, a: RunActions): Screen {
     body: el('div', 'run__sheet',
       el('div', 'run__sheet-head',
         el('h2', { class: 'run__title t-title-2', text: 'Paused' }),
-        el('div', { class: 'run__line t-footnote', text: `${sim.encounter.name} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}` }),
+        el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}` }),
       ),
       group(
         row({ kind: 'value', title: 'Score', detail: num(sim.score) }),
@@ -362,15 +386,9 @@ function paused(v: View, a: RunActions): Screen {
         held.length ? row({ kind: 'value', title: 'Holding', detail: held.join(' · '), detailTone: 'perk' }) : null,
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
-      run.practice
-        ? button({ text: 'Stop practising', style: 'gray', role: 'secondary', onTap: () => a.onGiveUp() })
-        : button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
-      run.practice
-        ? null
-        : button({ text: 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
-      run.practice
-        ? null
-        : footnote('Leave for now and the night waits for you on Tonight, exactly here. Giving it up ends it: scrap is kept, the score and perks are not.'),
+      button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
+      button({ text: 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
+      footnote('Leave for now and the night waits for you on Tonight, exactly here. Giving it up ends it: scrap is kept, the score and perks are not.'),
     ),
   };
 }
@@ -382,7 +400,7 @@ function paused(v: View, a: RunActions): Screen {
  * the pause sheet, or Tonight — with the cost said once and the way back
  * Gray. Practice never asks: there is nothing to lose.
  */
-export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, spends: boolean): Screen {
+export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void): Screen {
   return {
     id: 'giveup',
     chrome: { sheet: true, scrim: 0.4 },
@@ -390,11 +408,11 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, spend
     body: el('div', 'run__sheet',
       el('div', 'run__sheet-head',
         el('h2', { class: 'run__title t-title-2', text: 'Give up the night?' }),
-        el('div', { class: 'run__line t-footnote', text: `${CONFIG.scenes[run.node.scene].name} · board ${run.depth + 1} of ${run.length}` }),
+        el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length}` }),
       ),
       group(
         row({ kind: 'value', title: 'Scrap banked', subtitle: 'Stays yours', detail: num(run.scrap + CONFIG.night.pay.overrun * run.totals.boards) }),
-        row({ kind: 'value', title: 'Score and perks', subtitle: spends ? 'Lost, and the night’s attempt is spent' : 'Lost', detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),
       button({ text: 'Give up the night', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),
       button({ text: 'Keep it', style: 'gray', role: 'secondary', onTap: () => shell.pop() }),

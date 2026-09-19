@@ -163,7 +163,7 @@ describe('the ball table', () => {
 
   it('the autopilot still reaches dawn on every row', () => {
     for (const id of KINDS) {
-      const run = new Run({ seed: 7, ball: id });
+      const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: id });
       const sim = new Sim(run.seed, run.board(), run.ledger());
       const input: SimInput = { move: 0, target: NaN, launch: false };
       for (;;) {
@@ -286,7 +286,7 @@ describe('how a ball is earned', () => {
   });
 
   it('the run takes the ball in and the ledger hands it to every board', () => {
-    const run = new Run({ seed: 9, ball: 'frost' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 9, ball: 'frost' });
     expect(run.ledger().ball).toBe('frost');
     const sim = new Sim(run.seed, run.board(), run.ledger());
     expect(sim.ballKind).toBe('frost');
