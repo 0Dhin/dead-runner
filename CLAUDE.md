@@ -335,7 +335,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   street's pace added nothing to the round). The street keeps
   `board.maxBodies` at 28 and pace 1, so its nights are the nights they
   were. Measured against the reference: 9–130 bodies a board on Easy,
-  rounds of 68–273 s, every level cleared for two lives across the night.
+  rounds of 66–273 s, every level cleared for two lives across the night.
 - **A SHAPE MAY STREAM** (`BoardShape.stream`, `board.maxTotal`,
   `Sim.total`, `Sim.queued()`, 2026-09-18). The live pool is a cap on the
   CROWD, never on the board: `scheduleHorde` writes every body as an entry,

@@ -116,7 +116,7 @@ the tide shape, and the difficulty multiplies on top. The budget was 3 and
 the pace 1.4 until the horde's hp went up (2026-09-19) — **a budget is a
 claim about WORK, and the walker's second hit doubled the work behind every
 point**, so the crowd came down a step (×3 → ×1.3) and every arrival gap
-got near twice as long (×1.4 → ×2.6). Its boards run 68–273 s now against
+got near twice as long (×1.4 → ×2.6). Its boards run 66–273 s now against
 55–149 s before, and its Dawn still walks in more bodies than the live
 pool, which is what makes it a siege rather than a big board (`streams`,
 held by `test/park.test.ts`).
@@ -179,9 +179,9 @@ reference player and holds each tier to a band. As shipped:
 | Street · Easy | 7–28 | 55–90 | 0 | 7 | 0 |
 | Street · Medium | 17–44 | 64–98 | 2 | 18 | 0 |
 | Street · Hard | 36–97 | 40–93 | 8 | 43 | 1 |
-| Park · Easy | 9–130 | 68–273 | 2 | 19 | 0 |
-| Park · Medium | 23–202 | 103–280 | 8 | 39 | 2 |
-| Park · Hard | 43–440 | 77–214 | 15 | 69 | 4 |
+| Park · Easy | 9–130 | 66–273 | 2 | 19 | 0 |
+| Park · Medium | 23–202 | 103–247 | 8 | 39 | 2 |
+| Park · Hard | 43–440 | 78–211 | 15 | 69 | 4 |
 
 Against the same table before the hp pass (2026-09-19), which is the useful
 comparison: every round is about half again as long, and the pressure on

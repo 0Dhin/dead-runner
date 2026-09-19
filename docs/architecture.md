@@ -146,6 +146,23 @@ src/main.ts              boot, accumulator loop, screens policy, window.__zb
    also skips a body it hurt within 0.15 s. Ball loss below `loseY`.
 9. STARTLE: one grid query per live ball for bodies it passed close to, each
    given a recoil direction and a small cower on a per-body cooldown.
+    **THE BALL POOL IS SLOTS, NOT A LIST** (2026-09-20). A multi-ball
+    snapshots the balls it is splitting before it spawns any — a ball it
+    makes must never be one it splits — and it did that as
+    `for (let i = 0; i < aliveBalls(); i++) balls[i]`, a COUNT used as an
+    INDEX BOUND. Live balls are not packed at the front: `serve` and
+    `freeBall` take the first FREE slot and a ball is lost from wherever it
+    was, so once the low slots emptied the survivors sat above the bound and
+    the split walked dead slots — half a drop, or nothing at all. It came
+    back on the next fresh serve, which is why it read as intermittent, and
+    it was REPORTED FROM PLAY rather than caught here: the reference player
+    barely loses balls, so `npm run levels` moved by two seconds on two park
+    levels with the fix in. A harness that plays well cannot find a bug that
+    needs playing badly. The sources go into a preallocated `splitSrc` now.
+    Pierce and blast were checked at the same time and are sound — both are
+    scalars on `mods`, neither indexes the pool — and no other loop in the
+    sim is bounded by a function call.
+
 10. drops fall, are caught by the paddle box, or leave. A kill ROLLS for one
     (`rollDrop`), and the roll is gated by a floor between two drops
     (`CONFIG.drops.floor`, 2026-09-19) — checked BEFORE the roll, so a kill

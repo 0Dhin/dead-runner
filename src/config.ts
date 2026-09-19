@@ -1969,7 +1969,7 @@ export const CONFIG = {
       // the murk, silhouetted against the fire — never in play
       // THE CROWD IS ON THE BOARD: open ground brings more horde than the
       // street and up to eighty of them at once, and its rounds are the
-      // longest in the game — 68 to 280 s against the street's 40 to 98,
+      // longest in the game — 66 to 273 s against the street's 40 to 98,
       // because a ball puts down about one a contact. Measured against the
       // reference player like the drop was.
       //

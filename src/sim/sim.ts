@@ -225,6 +225,10 @@ export class Sim {
   private respawnAt = -1;
   private readonly grid: Grid;
   private readonly cand = new Int32Array(CONFIG.pools.zombies);
+  /** which slots a multi-ball is splitting, taken before it spawns anything
+   *  (`multiBall`). Preallocated like every other scratch here: the sim does
+   *  not allocate after construction. */
+  private readonly splitSrc = new Int32Array(CONFIG.ball.maxBalls);
   private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
   private hitCount = 0;
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
@@ -1726,18 +1730,39 @@ export class Sim {
     }
   }
 
+  /** THE POOL IS SLOTS, NOT A LIST, and the sources have to be taken before
+   *  the first one is spawned — a ball made by this split must never be split
+   *  by it, or one drop would fill the pool on its own.
+   *
+   *  It read `for (let i = 0; i < aliveBalls(); i++) balls[i]` until
+   *  2026-09-20, which is a COUNT used as an INDEX BOUND. Live balls are not
+   *  packed at the front: `serve` and `freeBall` take the first FREE slot and
+   *  a ball is lost from wherever it happened to be, so after a split whose
+   *  low balls go down first the survivor sits above that bound — and the
+   *  split then walked dead slots and spawned NOTHING. Reported from play as
+   *  "multi works for a while and then stops": it comes back the moment a
+   *  fresh serve puts a ball in slot 0 again, which is what made it look
+   *  intermittent rather than broken. Its milder half is worse to spot — with
+   *  slot 0 dead and 1 and 2 alive the bound covered one of the two, so the
+   *  drop paid half. */
   private multiBall(): void {
     // a ball still on the paddle goes up first, so the split has a direction
     if (this.attachedBall()) this.launch();
     const split = CONFIG.drops.multiSplit;
-    const count = this.aliveBalls();
+    let n = 0;
+    for (let i = 0; i < this.balls.length; i++) {
+      const b = this.balls[i];
+      if (b.alive && !b.attached) this.splitSrc[n++] = i;
+    }
     let spawned = 0;
-    for (let i = 0; i < count; i++) {
-      const src = this.balls[i];
-      if (!src.alive || src.attached) continue;
+    let full = false;
+    for (let j = 0; j < n && !full; j++) {
+      const src = this.balls[this.splitSrc[j]];
       for (let k = 1; k <= CONFIG.drops.multiCount; k++) {
         const nb = this.freeBall();
-        if (!nb) return;
+        // the pool is the cap on a split, and stopping at it is not a reason
+        // to skip the phase below — those already spawned are in flight
+        if (!nb) { full = true; break; }
         const a = (k % 2 === 0 ? -1 : 1) * split * Math.ceil(k / 2);
         const c = Math.cos(a);
         const s = Math.sin(a);
