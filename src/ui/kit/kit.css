@@ -387,8 +387,18 @@ button.k-tile:active { opacity: 0.72; }
 .k-home { display: flex; align-items: center; justify-content: center; height: 34px; }
 .k-home__bar { width: 134px; height: 5px; border-radius: 3px; background: var(--label-primary); }
 
-/* ── Logotype ────────────────────────────────────────────────────────── */
-.k-logo { font: 800 var(--logo, 54px)/0.92 var(--font-ui); letter-spacing: -0.02em; }
+/* ── Logotype ──────────────────────────────────────────────────────────
+ * THE MARK IS THREE NUMBERS, AND THE WEIGHT IS THE SMALLEST OF THEM
+ * (2026-09-20). 800 → 900 is Heavy → Black in SF Pro and in Roboto, which is
+ * the ask; what is actually SEEN is the leading, 0.92 → 0.84, which locks the
+ * two words into one block instead of two stacked lines. The tracking goes
+ * with it and PAYS FOR the extra weight: measured in the app, BREAKOUT came
+ * out 336.5 px against the old 341.4, so the heavier mark is NARROWER than
+ * the one it replaces. There is no font binary in any of this — `--font-ui`
+ * is the platform's own stack (ASSETS.md is the gate), so the face is SF Pro
+ * on device, Roboto on Android and whatever a desktop has, and only the
+ * weight is ours to ask for. */
+.k-logo { font: 900 var(--logo, 54px)/0.84 var(--font-ui); letter-spacing: -0.03em; }
 .k-logo__a { color: var(--label-primary); }
 .k-logo__b { color: var(--tint); }
 

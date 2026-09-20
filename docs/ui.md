@@ -120,7 +120,7 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 | **Node** | Type = Start · Horde · Brutes · Cache · Shelter · Nest · Dawn | 52 × 52 |
 | **Toggle** | State = On · Off | 51 × 31 |
 | **Status bar** | — | 393 × 54 |
-| **Logotype** | — | ZOMBIE in `label/primary`, BREAKOUT in `tint` |
+| **Logotype** | — | ZOMBIE in `label/primary`, BREAKOUT in `tint`; Black (900) / 0.84 / −0.03em |
 
 Rules that come with them:
 
