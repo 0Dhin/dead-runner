@@ -23,9 +23,9 @@
 // config" and "the bug this replaced" — our notes, shipped. A player owns
 // balls and places, not rows.
 
-import { CONFIG, type BallKind, type PaddleKind, type SceneKind, type ZombieType } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type PaddleKind, type SceneKind } from '../../config.ts';
 import { hordePage } from './horde.ts';
-import { TIERS, chosenTier, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
+import { chosenTier, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { el } from '../el.ts';
 import { hhmm } from '../format.ts';
@@ -42,10 +42,9 @@ import './between.css';
  *  A card said where you had BEEN; this says what you have BEATEN, which is
  *  the thing a campaign makes countable (docs/levels.md). */
 function cardCount(c: Between): { at: number; of: number } {
-  const places = Object.keys(CONFIG.scenes) as SceneKind[];
   let at = 0;
-  for (const place of places) at += clearedFor(c.profile, place).filter(Boolean).length;
-  return { at, of: places.length * TIERS.length };
+  for (const place of PLACES) at += clearedFor(c.profile, place).filter(Boolean).length;
+  return { at, of: PLACES.length * TIERS.length };
 }
 
 /** the perk pool as tiles: the footprint glyph every card leads with, and
@@ -84,10 +83,10 @@ export const collection: Page = (c, here) => {
   const who = CONFIG.survivors[p.survivor];
   const have = { paddles: unlockedPaddles(p).length, balls: unlockedBalls(p).length, survivors: unlockedSurvivors(p).length };
   const of = {
-    paddles: Object.keys(CONFIG.paddles).length,
-    balls: Object.keys(CONFIG.balls).length,
-    survivors: Object.keys(CONFIG.survivors).length,
-    perks: Object.keys(CONFIG.perks).length,
+    paddles: PADDLE_KINDS.length,
+    balls: BALL_KINDS.length,
+    survivors: SURVIVOR_KINDS.length,
+    perks: PERK_IDS.length,
   };
   const cards = cardCount(c);
   const browse = <K extends string>(page: (k: K) => Page): PickActions<K> => ({ onOpen: (k) => openPage(c, here, page(k)) });
@@ -117,12 +116,12 @@ export const collection: Page = (c, here) => {
     group(
       row({
         kind: 'navigation', title: 'Places',
-        subtitle: `${unlockedPlaces(p).length} of ${Object.keys(CONFIG.scenes).length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} beaten`,
+        subtitle: `${unlockedPlaces(p).length} of ${PLACES.length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} beaten`,
         onTap: () => c.shell.push(() => places(c)),
       }),
       row({
         kind: 'navigation', title: 'The horde',
-        subtitle: `${(Object.keys(CONFIG.zombies) as ZombieType[]).filter((t) => (p.stats.killsBy[t] ?? 0) > 0).length} of ${Object.keys(CONFIG.zombies).length} kinds met · how the crowd works`,
+        subtitle: `${ZOMBIE_TYPES.filter((t) => (p.stats.killsBy[t] ?? 0) > 0).length} of ${ZOMBIE_TYPES.length} kinds met · how the crowd works`,
         onTap: () => openPage(c, here, hordePage),
       }),
       row({ kind: 'navigation', title: 'Drops', subtitle: 'What falls when a body goes down, and what it does', onTap: () => openPage(c, here, dropsPage) }),
@@ -164,14 +163,13 @@ function featOf(place: SceneKind): string {
 
 export function places(c: Between): Screen {
   const open = unlockedPlaces(c.profile);
-  const all = Object.keys(CONFIG.scenes) as SceneKind[];
   return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
     // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
     // would have nowhere to put the one rule. Every place is on it — the four
     // still to come are locked rows with the feat that opens them, which is
     // what the list is FOR: it says what there is to reach.
     group(
-      ...all.map((k) => {
+      ...PLACES.map((k) => {
         const unlocked = open.includes(k);
         return row({
           kind: unlocked ? 'navigation' : 'plain',
@@ -196,7 +194,7 @@ export function places(c: Between): Screen {
 
 // ── W19 · a place ─────────────────────────────────────────────────────────
 
-export function aPlace(c: Between, place: SceneKind): Screen {
+function aPlace(c: Between, place: SceneKind): Screen {
   const def = CONFIG.scenes[place];
   const camp = clockOf(place);
   const open = unlockedPlaces(c.profile).includes(place);

@@ -46,6 +46,7 @@
 import { CONFIG } from '../../config.ts';
 import type { Dressing } from './dress.ts';
 import type { SkyState } from '../sky.ts';
+import { clamp } from '../../math.ts';
 
 const SH = CONFIG.set.shadow;
 const LAMP = CONFIG.set.lamp;
@@ -279,7 +280,7 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, gain:
     // because a flat clamp is a clamp on the one thing the shadow is saying:
     // see `set.shadow.maxPerHeight`.
     const cap = Math.min(SH.maxLength, SH.maxPerHeight * height);
-    out.len = Math.min(cap, Math.max(SH.minLength, (len / total) * (m / total)));
+    out.len = clamp((len / total) * (m / total), SH.minLength, cap);
   }
   out.alpha = SH.opacity * Math.min(1, total) * gain;
 }

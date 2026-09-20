@@ -40,7 +40,7 @@
 //   node scripts/levels.ts --tier hard     one tier
 //   node scripts/levels.ts --no-play       the tables only, no autopilot
 
-import { CONFIG, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { CONFIG, PLACES, TIERS, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
 import { nightFor, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -121,7 +121,7 @@ function measure(place: SceneKind, tier: Tier): Played[] {
 /** The band a tier has to land in, as a list of claims and whether each one
  *  holds. Said as sentences rather than booleans, because the useful output
  *  when one fails is which claim failed. */
-function verdict(place: SceneKind, tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
+function verdict(tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
   if (!play) return { ok: true, lines: [] };
   const cleared = (r: Played): boolean => r.phase === 'cleared';
   const ended = (r: Played): boolean => r.phase !== 'timeout';
@@ -176,7 +176,9 @@ function verdict(place: SceneKind, tier: Tier, rows: Played[]): { ok: boolean; l
 
 const label = (n: NightNode): string => `${n.depth}${n.hard ? 'H' : ''}`;
 const pad = (s: string, w: number): string => s.padEnd(w);
-const num = (n: number, w: number): string => String(n).padStart(w);
+/** a right-aligned column: a heading, a count, or an already-rounded
+ *  `toFixed` — all three are just something to `String()` and pad */
+const num = (n: number | string, w: number): string => String(n).padStart(w);
 const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
 function table(place: SceneKind, tier: Tier, rows: Played[]): void {
@@ -195,19 +197,19 @@ function table(place: SceneKind, tier: Tier, rows: Played[]): void {
       + `${num(r.bodies, 5)}${r.streamed ? '*' : ' '}${num(r.cost.toFixed(1), 6)}  ${outcome}${num(r.seconds.toFixed(0), 5)}${num(r.lives, 5)}${num(r.through, 5)}  ${r.hazard}`,
     );
   }
-  const v = verdict(place, tier, rows);
+  const v = verdict(tier, rows);
   for (const line of v.lines) console.log(v.ok ? line : `\x1b[31m${line}\x1b[0m`);
 }
 
-const places = (onlyPlace ? [onlyPlace] : Object.keys(CONFIG.scenes)) as SceneKind[];
-const tiers = (onlyTier ? [onlyTier] : Object.keys(CONFIG.difficulty)) as Tier[];
+const places = (onlyPlace ? [onlyPlace] : PLACES);
+const tiers = (onlyTier ? [onlyTier] : TIERS);
 let allOk = true;
 console.log('\x1b[2m  lvl: depth, H a hard road · all: bodies, * queued past the live pool · cost: threat points spent\n  life: lives the reference lost · thru: bodies past the line\x1b[0m');
 for (const place of places) {
   for (const tier of tiers) {
     const rows = measure(place, tier);
     table(place, tier, rows);
-    allOk = verdict(place, tier, rows).ok && allOk;
+    allOk = verdict(tier, rows).ok && allOk;
   }
 }
 if (play) {

@@ -51,9 +51,25 @@ export function copyRecords<K extends string, R extends object>(t: Record<K, R>)
   return out;
 }
 
-/** `into += from`, field by field — the profile taking a night's tallies */
-export function addRecord<R extends object>(into: R, from: R): void {
+/**
+ * `into += from`, field by field — the profile taking a night's tallies.
+ *
+ * Not every field is a TALLY: a `best` is the highest one ever, not the sum
+ * of them, and summing it would turn a lifetime best into a lifetime total
+ * within one night. Which fields those are belongs to the record's own type
+ * rather than to whoever happens to be adding two of them (`NIGHT_BEST`),
+ * because the function cannot tell a `NightRecord` from a `RowRecord` —
+ * both are records of numbers, and for two builds the only thing keeping
+ * `best` right was that `recordNight` added its five fields by hand.
+ */
+export function addRecord<R extends object>(into: R, from: R, best: readonly (keyof R)[] = []): void {
   const a = into as Record<string, number>;
   const b = from as Record<string, number>;
-  for (const k of Object.keys(a)) a[k] += b[k] ?? 0;
+  for (const k of Object.keys(a)) {
+    const add = b[k] ?? 0;
+    a[k] = (best as readonly string[]).includes(k) ? Math.max(a[k] ?? 0, add) : (a[k] ?? 0) + add;
+  }
 }
+
+/** the fields of a `NightRecord` that take the BEST rather than the sum */
+export const NIGHT_BEST: readonly (keyof NightRecord)[] = ['best'];

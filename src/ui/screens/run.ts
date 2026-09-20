@@ -27,6 +27,7 @@ import { button, footnote, group, row, sectionHeader } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { briefingSheet, startScreen } from './start.ts';
 import './run.css';
+import { clamp } from '../../math.ts';
 
 export type RunScreenId = 'title' | 'pause' | 'cleared' | 'over' | 'dawn';
 
@@ -322,7 +323,7 @@ function cleared(v: View, a: RunActions): Screen {
   const S = CONFIG.score;
   const livesBonus = sim.lives * S.lifeBonus;
   const subtotal = sim.score - S.clearBonus - livesBonus;
-  const verdict = S.verdicts[Math.max(0, Math.min(S.verdicts.length, sim.stars) - 1)];
+  const verdict = S.verdicts[clamp(sim.stars - 1, 0, S.verdicts.length - 1)];
 
   const body = centred();
   const card = body.firstChild as HTMLElement;

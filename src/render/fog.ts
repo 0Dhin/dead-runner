@@ -78,6 +78,7 @@
 
 import { Color, Material, ShaderChunk } from 'three';
 import { CONFIG } from '../config.ts';
+import { clamp } from '../math.ts';
 
 const F = CONFIG.render.fog;
 /** sim y from world z: `wz(y) = arena.h / 2 − y`, so y is this less z */
@@ -243,7 +244,7 @@ export const fogNear = (): number => CONFIG.arena.h + (murk ?? F).from;
  *  curtain, applied by hand. */
 export function hazeAt(y: number, span: number): number {
   const raw = (y - fogNear()) / Math.max(0.001, fogFar(span) - fogNear());
-  const deep = Math.min(1, Math.max(0, raw * DEEP));
+  const deep = clamp(raw * DEEP, 0, 1);
   return HAZE_MAX * (1 - Math.exp(-F.close * deep * deep));
 }
 

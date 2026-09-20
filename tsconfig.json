@@ -8,6 +8,16 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    // An optional field is ABSENT or a value, never an explicit `undefined`.
+    // The config tables are full of optional fields and the screens build
+    // their options objects by spreading conditionals, so without this a
+    // `{ onTap: undefined }` reads as "has an onTap" everywhere downstream
+    // (2026-09-20). `noUncheckedIndexedAccess` was measured alongside and
+    // NOT taken: 2,405 errors, almost all of them in the render hot paths
+    // where the index is a slot the code just wrote.
+    "exactOptionalPropertyTypes": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "isolatedModules": true,

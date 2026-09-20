@@ -1,7 +1,12 @@
+/* The BOARD's chrome — the margin, the tray, the rail, the pause pill and the
+ * fatal screen. Layout and behaviour only: every colour it uses is a token,
+ * and the import is what guarantees they are there. This sheet is linked from
+ * index.html rather than imported by the bundle, so it paints before any JS
+ * runs — including the fatal screen, whose whole job is to be legible when
+ * the bundle did not. */
+@import './ui/tokens.css';
+
 :root {
-  --ink: #eaf1fa;
-  --ink-dim: #8791a3;
-  --danger: #ff3b3b;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
@@ -13,7 +18,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: #000;
+  background: var(--bg-base);
   color: var(--ink);
   font-family: var(--font);
   overflow: hidden;
@@ -41,7 +46,7 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 2;
-  background: radial-gradient(130% 120% at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.35) 90%, rgba(0, 0, 0, 0.6) 100%);
+  background: radial-gradient(130% 120% at 50% 50%, transparent 58%, var(--board-vignette-mid) 90%, var(--board-vignette-edge) 100%);
 }
 
 /* ---- HUD: the margin ----------------------------------------------------- */
@@ -69,9 +74,9 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   position: absolute;
   left: 0; right: 0; top: var(--sat);
   height: 1.5px;
-  background: rgba(245, 245, 247, 0.08);
+  background: var(--ink-track);
 }
-.hud__progress i { display: block; height: 100%; width: 100%; background: rgba(245, 245, 247, 0.42); transition: width 0.3s ease; }
+.hud__progress i { display: block; height: 100%; width: 100%; background: var(--ink-fill); transition: width 0.3s ease; }
 .hud__margin {
   /* the HUD keeps to the board's column rather than the window's edges
      (`--app-max`) */
@@ -87,7 +92,7 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   font-variant-numeric: tabular-nums;
   /* the corridor behind this can be lit (a scene's backlight, the morning),
      so the margin carries its own contrast rather than relying on a black set */
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 6px var(--board-shadow);
   transition: opacity 0.18s ease;
 }
 .hud--flight .hud__margin { opacity: 0.3; transition-duration: 0.12s; }
@@ -137,7 +142,7 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   color: var(--ink);
   /* the apron can be lit — a lamp's pool, the morning — so a glyph carries
      its own contrast rather than trusting a dark road */
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+  filter: drop-shadow(0 1px 3px var(--board-shadow-hard));
   transition: opacity 0.2s ease, color 0.2s ease;
 }
 /* SPENT, not gone: a glyph that vanishes reflows the row and moves the ones
@@ -226,7 +231,7 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   line-height: 1.3;
   color: var(--ink);
   /* the corridor behind this can be lit, so a card carries its own contrast */
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 6px var(--board-shadow);
   opacity: 0;
   transform: translateY(-3px);
   transition: opacity 0.16s ease, transform 0.16s ease;
@@ -267,8 +272,8 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   /* dimmer than the name and no dimmer: this line lands over the corridor,
      which a backlight or a morning can make the brightest part of the frame,
      so it keeps its own contrast rather than a token meant for a panel */
-  color: rgba(245, 245, 247, 0.72);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+  color: var(--ink-soft);
+  text-shadow: 0 1px 8px var(--board-shadow-hard);
   /* a place, a special and a watch joined by dots is a long line; balanced,
      it wraps into an even block rather than a full line and a stub */
   text-wrap: balance;
@@ -284,8 +289,8 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   align-items: center; gap: 12px;
   padding: 10px 16px;
   border-radius: 14px;
-  background: rgba(20, 22, 30, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--board-pill);
+  border: 1px solid var(--board-pill-edge);
   font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim);
   pointer-events: none;
 }
@@ -304,7 +309,7 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   position: fixed; inset: 0; z-index: 100;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   padding: 24px; text-align: center;
-  background: #000;
+  background: var(--bg-base);
 }
 .fatal[hidden] { display: none; }
 .fatal h2 { margin: 0; font-size: 18px; }

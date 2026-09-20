@@ -21,10 +21,11 @@ import { Prng } from '../../sim/prng.ts';
 import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from '../cel.ts';
 import { glowTexture } from '../glow.ts';
 import { hazeAt } from '../fog.ts';
-import { instanced } from '../instanced.ts';
+import { f32, instanced } from '../instanced.ts';
 import type { Stage } from '../stage.ts';
 import { type Lamp, type SceneLight, lampAt } from './light.ts';
 import { groundHeightAt } from './dress.ts';
+import { clamp } from '../../math.ts';
 
 const L = CONFIG.set.life;
 const W = CONFIG.arena.w;
@@ -104,7 +105,7 @@ export function createLife(stage: Stage): Life {
     let run = r.range(L.rats.run[0], L.rats.run[1]) * (r.next() < 0.5 ? -1 : 1);
     if (away !== 0) run = Math.abs(run) * away * 1.4;
     rat.from[i] = rat.y[i];
-    rat.to[i] = Math.max(13, Math.min(27, rat.y[i] + run));
+    rat.to[i] = clamp(rat.y[i] + run, 13, 27);
     rat.span[i] = Math.max(0.2, Math.abs(rat.to[i] - rat.from[i]) / (r.range(L.rats.speed[0], L.rats.speed[1]) * boost));
   }
 
@@ -169,8 +170,8 @@ export function createLife(stage: Stage): Life {
   function update(dt: number, light: SceneLight, gust: number): void {
     time += dt;
     const sky = light.sky;
-    const la = lampA.light.array as Float32Array;
-    const ld = lampA.dir.array as Float32Array;
+    const la = f32(lampA.light);
+    const ld = f32(lampA.dir);
 
     // ── rats ────────────────────────────────────────────────────────────
     for (let i = 0; i < rat.n; i++) {
@@ -201,7 +202,7 @@ export function createLife(stage: Stage): Life {
         // the dart-stop-dart: a calm dash hitches twice mid-run; a bolt
         // never does — fear runs flat out
         const hitch = rat.afraid[i] ? 0 : Math.sin(u * Math.PI * 3) * 0.045;
-        const uu = Math.min(1, Math.max(0, u - hitch));
+        const uu = clamp(u - hitch, 0, 1);
         rat.y[i] = rat.from[i] + (rat.to[i] - rat.from[i]) * uu;
         running = Math.min(1, Math.min(u, 1 - u) * 6 + 0.25);
       }

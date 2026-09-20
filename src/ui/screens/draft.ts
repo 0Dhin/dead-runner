@@ -15,7 +15,7 @@
 // On both, the action is pinned to the FOOT. It sat under the content, which
 // put it at a different height on every screen of the night.
 
-import { CONFIG, type DropKind, type PerkTier } from '../../config.ts';
+import { CONFIG, DROP_KINDS, type DropKind, type PerkTier } from '../../config.ts';
 import { type Run, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
@@ -90,7 +90,6 @@ export function takeOne(run: Run, a: DraftActions): Screen {
 
 /** the drops' words and shapes live in `CONFIG.drops.kinds`, read here and
  *  by the renderer alike, so the picker and the street can never disagree */
-const DROPS = Object.keys(CONFIG.drops.kinds) as DropKind[];
 
 export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
   // THE PERMANENT HALF. A find hands over a row the player does not own yet
@@ -108,19 +107,19 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
   // chevron on each was promising they opened something. The kit already had
   // the right component — three choices, one picked — so this is one fewer
   // variant rather than one more.
-  let pick = DROPS.indexOf(chosen);
+  let pick = DROP_KINDS.indexOf(chosen);
   // the drop drawn AS ITSELF — the silhouette the street will show, not a
   // coloured dot, so the card teaches the shape before the board does
   const art = el('span', 'dr-drop__art');
   const line = el('p', { class: 'dr-drop__line t-subhead' });
   const show = (): void => {
-    chosen = DROPS[pick];
+    chosen = DROP_KINDS[pick];
     art.replaceChildren(dropArt(chosen));
     line.textContent = CONFIG.drops.kinds[chosen].line;
   };
   show();
   const picker = segmented({
-    labels: DROPS.map((k) => CONFIG.drops.kinds[k].name),
+    labels: DROP_KINDS.map((k) => CONFIG.drops.kinds[k].name),
     selected: pick,
     onPick: (i) => { pick = i; show(); },
   });

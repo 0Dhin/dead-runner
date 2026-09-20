@@ -11,8 +11,8 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { CONFIG, type DropKind, type SceneKind, type Tier, type ZombieType } from '../../config.ts';
-import { TIERS, beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, tierWayIn } from '../../meta/profile.ts';
+import { CONFIG, CONTRACT_IDS, DROP_KINDS, PLACES, TIERS, ZOMBIE_TYPES, type SceneKind, type Tier } from '../../config.ts';
+import { beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, tierWayIn } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
@@ -182,7 +182,7 @@ function tierNote(c: Between, place: SceneKind, tier: Tier): string {
  * is a thing you can go and take; otherwise the furthest along.
  */
 function nextContract(c: Between): string | null {
-  const ids = Object.keys(CONFIG.contracts).filter((id) => !c.profile.claimed.includes(id));
+  const ids = CONTRACT_IDS.filter((id) => !c.profile.claimed.includes(id));
   const done = ids.find((id) => contractDone(c.profile, id));
   if (done) return done;
   let best: string | null = null;
@@ -205,12 +205,11 @@ export function tonight(c: Between): Screen {
   const tier = c.run.tier;
   const next = nextContract(c);
   const hero = tonightCard(c, place, tier);
-  const all = Object.keys(CONFIG.scenes) as SceneKind[];
   const screen = betweenPage(c, { id: 'tonight', title: 'Tonight' },
     hero,
     sectionHeader({ title: 'Where' }),
     shelf([
-      ...all.map((k) => placeCard(c, k, k === place)),
+      ...PLACES.map((k) => placeCard(c, k, k === place)),
       ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
     ]),
     sectionHeader({ title: 'How hard' }),
@@ -220,7 +219,7 @@ export function tonight(c: Between): Screen {
     // the map's way out no longer ends anything and a night left on the map
     // has no pause sheet to end it from. Destructive, and it asks first.
     c.suspended ? button({ text: 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
-    next ? sectionHeader({ title: 'Next', action: { text: 'See all', onTap: () => c.onTab('contracts') } }) : null,
+    next ? sectionHeader({ title: 'Next', action: { text: 'See PLACES', onTap: () => c.onTab('contracts') } }) : null,
     next ? group(contractRow(c, next)) : null,
   );
   screen.window = hero;
@@ -259,9 +258,8 @@ function contractRow(c: Between, id: string): HTMLElement {
 }
 
 export function contracts(c: Between): Screen {
-  const ids = Object.keys(CONFIG.contracts);
-  const open = ids.filter((id) => !c.profile.claimed.includes(id));
-  const paid = ids.filter((id) => c.profile.claimed.includes(id));
+  const open = CONTRACT_IDS.filter((id) => !c.profile.claimed.includes(id));
+  const paid = CONTRACT_IDS.filter((id) => c.profile.claimed.includes(id));
   return betweenPage(c, { id: 'contracts', title: 'Contracts' },
     sectionHeader({ title: `${open.length} open` }),
     group(...open.map((id) => contractRow(c, id))),
@@ -366,18 +364,17 @@ function statTile(label: string, value: string, sub: string): HTMLElement {
  */
 function hordeLedger(c: Between): HTMLElement {
   const p = c.profile.stats;
-  const types = Object.keys(CONFIG.zombies) as ZombieType[];
-  const split = types.reduce((n, t) => n + p.killsBy[t], 0);
+  const split = ZOMBIE_TYPES.reduce((n, t) => n + p.killsBy[t], 0);
   const R = CONFIG.render.colors;
   return el('div', 'bt-horde',
     el('div', 'bt-horde__head',
       el('div', { class: 'bt-horde__n t-title-1', text: num(p.kills) }),
       el('div', { class: 'bt-horde__l t-footnote', text: 'put down' }),
     ),
-    split > 0 ? el('div', 'bt-horde__bar', ...types.map((t) => p.killsBy[t] > 0
+    split > 0 ? el('div', 'bt-horde__bar', ...ZOMBIE_TYPES.map((t) => p.killsBy[t] > 0
       ? el('i', { style: `flex: ${p.killsBy[t]}; background: ${cssHex(R[t])}` })
       : null)) : null,
-    ...types.map((t) => {
+    ...ZOMBIE_TYPES.map((t) => {
       const n = p.killsBy[t];
       const share = split > 0 ? ` · ${Math.round((n / split) * 100)} %` : '';
       return el('div', 'bt-horde__row',
@@ -397,8 +394,7 @@ function hordeLedger(c: Between): HTMLElement {
 /** the drops CAUGHT, each drawn as itself (`dropArt`) — a catch is a save,
  *  and the same silhouette that fell in the street says which */
 function dropLedger(c: Between): HTMLElement {
-  const kinds = Object.keys(CONFIG.drops.kinds) as DropKind[];
-  return el('div', 'bt-drops', ...kinds.map((k) => el('div', 'bt-drops__cell',
+  return el('div', 'bt-drops', ...DROP_KINDS.map((k) => el('div', 'bt-drops__cell',
     dropArt(k),
     el('div', { class: 'bt-drops__n t-title-2', text: num(c.profile.stats.drops[k]) }),
     el('div', { class: 'bt-drops__l t-caption', text: CONFIG.drops.kinds[k].name }),

@@ -25,6 +25,7 @@ import { Prng } from '../../sim/prng.ts';
 import { PROPS, type PropBox, type PropDef, extent } from './props.ts';
 import { type Casters, type Lamp, type Shadow, casters, createCasters, lampAt, shadowAt } from './light.ts';
 import type { V3 } from '../body.ts';
+import { scaleHex } from '../paint.ts';
 
 const W = CONFIG.arena.w;
 const POOLS = CONFIG.pools;
@@ -34,7 +35,7 @@ export const NEAR = -CONFIG.render.apron;
 export const FAR = CONFIG.arena.h + CONFIG.render.corridor;
 
 export const GLOW_STEADY = 0;
-export const GLOW_BLINK = 1;
+const GLOW_BLINK = 1;
 export const GLOW_FLICKER = 2;
 export const GLOW_FIRE = 3;
 
@@ -204,10 +205,10 @@ const HAZARD_WARN = 0xffa53c;
  *  the picture and the physics cannot drift. The only things allowed to
  *  stand where the ball flies. */
 export interface BoardHazard {
-  blocks?: readonly LaneBlockDef[];
-  bars?: readonly LaneBarDef[];
-  gap?: WallGapDef;
-  trip?: { from: number; to: number };
+  blocks?: readonly LaneBlockDef[] | undefined;
+  bars?: readonly LaneBarDef[] | undefined;
+  gap?: WallGapDef | undefined;
+  trip?: { from: number; to: number } | undefined;
 }
 
 const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
@@ -348,8 +349,7 @@ function lotColor(c: number, r: Prng, up: number): number {
   const F = CONFIG.set.foliage;
   const v = (1 + F.lot * (r.next() * 2 - 1)) * (0.92 + 0.16 * up);
   const h = F.hue * (r.next() * 2 - 1);
-  const ch = (x: number, k: number): number => Math.max(0, Math.min(255, Math.round(x * v * k)));
-  return (ch((c >> 16) & 255, 1 + h) << 16) | (ch((c >> 8) & 255, 1) << 8) | ch(c & 255, 1 - h);
+  return scaleHex(c, [v * (1 + h), v, v * (1 - h)]);
 }
 
 function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean, round = false): void {

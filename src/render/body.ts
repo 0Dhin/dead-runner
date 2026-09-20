@@ -37,7 +37,7 @@ export interface BoneDef {
   color: number | { slot: number } | 'eye';
 }
 
-export const BODY_HEIGHT = 1.75;
+const BODY_HEIGHT = 1.75;
 export const ROOT_HEIGHT = 0.875;
 
 const box = (w: number, h: number, d: number): V3 => [w, h, d];
@@ -204,14 +204,24 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<
 // SUBTREE — the FK root plus everything under it, derived from PARENT rather
 // than listed, so a bone added under a hand later leaves with the hand
 // instead of hanging in the air where the wrist was. Three parts is the
-// table on purpose: the forearms are what the living give up (wear you can
+// table on purpose: the ARMS are what the living give up (wear you can
 // read), the head is a kill's alone — a living body keeps its lit eyes,
 // because the eyes are the tell that something behind them is running.
+//
+// A part comes off AT THE SHOULDER, not at the elbow (2026-09-19). The
+// forearm chain was the first table's, and at this camera's distance the
+// piece that left was a 0.25 stick and the piece that stayed was a 0.33
+// one — so the silhouette barely changed and the hit read as a stumble.
+// The shoulder cap is its own bone parented to the chest, a sibling of the
+// arm rather than its parent, so the whole limb leaves and the cap stays as
+// the stump: the body loses the thing it is SHAPED by, which is what a
+// reaching zombie is read by, and what flies is a bent two-colour limb
+// (sleeve and skin) rather than a stick.
 //
 // Render domain, presentation only: the sim never learns this table exists.
 
 export interface PartDef {
-  key: 'forearmL' | 'forearmR' | 'head';
+  key: 'armL' | 'armR' | 'head';
   /** FK root of the chain; a detached part flies in this bone's frame */
   root: number;
   /** the root and every descendant, in FK order */
@@ -240,8 +250,8 @@ const part = (key: PartDef['key'], rootName: string, live: boolean): PartDef => 
 };
 
 export const PARTS: PartDef[] = [
-  part('forearmL', 'foreArmL', true),
-  part('forearmR', 'foreArmR', true),
+  part('armL', 'armL', true),
+  part('armR', 'armR', true),
   part('head', 'head', false),
 ];
 

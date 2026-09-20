@@ -12,13 +12,13 @@
 // the feet do not slide. A body the sim has stopped therefore stops stepping,
 // on its own, without being told.
 
-import { approach, lerp, smoothstep } from '../math.ts';
+import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, type InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
 import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
-import { instanced } from './instanced.ts';
+import { f32, instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
 import { type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
@@ -308,13 +308,13 @@ export class Puppets {
   private lampOn(block: number, light: SceneLight, x: number, y: number): void {
     lampAt(light.casters, x, y, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
-    const arr = this.lampAttr.light.array as Float32Array;
-    const ld = this.lampAttr.dir.array as Float32Array;
+    const arr = f32(this.lampAttr.light);
+    const ld = f32(this.lampAttr.dir);
     // and the balls': a body a ball passes lights up in the ball's colour,
     // on the side the ball is — its middle is what the direction is taken to
     glowAt(light.glows, x, y, 0.7, this.glow);
-    const g = this.glowAttr.light.array as Float32Array;
-    const gd = this.glowAttr.dir.array as Float32Array;
+    const g = f32(this.glowAttr.light);
+    const gd = f32(this.glowAttr.dir);
     for (let i = 0; i < N; i++) {
       const j = (block * N + i) * 3;
       arr[block * N + i] = k;
@@ -383,11 +383,11 @@ export class Puppets {
       l.flinch.mag = hit ? 1 : 0.34;
       l.flinch.span = hit ? Math.max(0.2, sim.zombies[e.id].def.stagger + 0.1) : 0.34;
 
-      // WEAR: a hit that cost hp costs a forearm, and the part FLIES with the
-      // blow — persistent damage you can read at a glance (a brute down both
-      // forearms is nearly done), and it survives onto the corpse. The head
+      // WEAR: a hit that cost hp costs a WHOLE ARM, and the part FLIES with
+      // the blow — persistent damage you can read at a glance (a brute down
+      // both arms is nearly done), and it survives onto the corpse. The head
       // is a kill's alone: lit eyes are the tell a body is still running.
-      // Derived, not counted — `def.hp − hp` says how many forearms should be
+      // Derived, not counted — `def.hp − hp` says how many arms should be
       // gone, so a hit the renderer never saw self-heals on the next one.
       if (e.kind === 'hit') {
         const z = sim.zombies[e.id];
@@ -533,7 +533,7 @@ export class Puppets {
       posturePose(t, po, l.sig, l.reach * (1 - coil * 0.75));
       if (press) addLean(t, 0.1);
       armDrift(t, l.sig, l.idle, l.phase, po.forearmPlay);
-      armLag(t, l.turn, Math.max(-2, Math.min(2, l.accel)) / def.speed * 0.25);
+      armLag(t, l.turn, clamp(l.accel, -2, 2) / def.speed * 0.25);
       coilPose(t, coil);
       lungePose(t, lunge);
 
@@ -560,7 +560,7 @@ export class Puppets {
       // …and it locks on at the same time. A body still in the crowd only
       // half-tracks you; the idle's own scan is doing most of its head motion.
       const focus = stunned ? 0 : holding ? 0.45 : 1;
-      const target = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, wantLook)) * focus;
+      const target = clamp(wantLook, -LOOK_MAX, LOOK_MAX) * focus;
       l.look += (target - l.look) * kLook;
       // the posture already holds the head level against the fold; this is
       // only the gaze, tipped a little down at a paddle below it
@@ -665,7 +665,7 @@ export class Puppets {
         flattenCorpse(d.target, c.dx * d.fx - c.dy * d.fz > 0 ? -1 : 1);
         // THE KILL'S OWN PARTS. The wear the body carried crosses with its
         // pose; then the kill throws one more — the head under its roll (and
-        // always, once there is no forearm left to give), a forearm
+        // always, once there is no arm left to give), an arm
         // otherwise, sometimes a second alongside. Rolled off (id, gen) like
         // the sprawl, so a seed's board breaks the same way every run. The
         // throw itself waits for this corpse's first composed frame (below):
@@ -690,7 +690,7 @@ export class Puppets {
           }
         }
         // a hit and the kill can land in one frame (blast + ball): the hit's
-        // forearm was masked in `consume` but its throw never spent — the
+        // arm was masked in `consume` but its throw never spent — the
         // live loop skips a dead body — so it flies from the corpse instead
         fly |= this.killFly[c.id];
         this.killFly[c.id] = 0;
@@ -814,7 +814,7 @@ export class Puppets {
 
   /** Throw every part in `fly` (bits into `PARTS`) off the block's CURRENT
    *  composed bones, with the blow. The speed speaks the sim's own shove
-   *  language — the body's knock × the ball's — so a runner's forearm sails
+   *  language — the body's knock × the ball's — so a runner's arm sails
    *  and a brute's drops at its feet; `(id, key)` seeds each part's own
    *  tumble so a pair never flies in lockstep. */
   private throwParts(
@@ -952,9 +952,9 @@ export class Puppets {
 
   /** lower a block's boxes and eyes by `dy`, as written */
   private sink(block: number, dy: number): void {
-    const a = this.boxes.instanceMatrix.array as Float32Array;
+    const a = f32(this.boxes.instanceMatrix);
     for (let i = 0; i < N; i++) a[(block * N + i) * 16 + 13] += dy;
-    const e = this.eyes.instanceMatrix.array as Float32Array;
+    const e = f32(this.eyes.instanceMatrix);
     e[(block * 2) * 16 + 13] += dy;
     e[(block * 2 + 1) * 16 + 13] += dy;
   }

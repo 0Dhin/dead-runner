@@ -19,7 +19,7 @@
 // row with its words, and the roster, the page and the art come free. A
 // `hidden` row is a question mark and a hint until one is put down.
 
-import { CONFIG, type Counter, type ZombieDef, type ZombieType } from '../../config.ts';
+import { CONFIG, ZOMBIE_TYPES, type Counter, type ZombieDef, type ZombieType } from '../../config.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
@@ -64,23 +64,22 @@ const RULES: { title: string; line: string }[] = [
 // ── W14 ───────────────────────────────────────────────────────────────────
 
 export const hordePage: Page = (c, here) => {
-  const types = Object.keys(ZOMBIES) as ZombieType[];
-  const known = types.filter((t) => met(c, t)).length;
+  const known = ZOMBIE_TYPES.filter((t) => met(c, t)).length;
   const cost = CONFIG.board.cost;
   return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection', tab: 'collection' },
     el('div', 'bt-collected',
       el('div', 'bt-collected__head',
-        el('div', { class: 'bt-collected__n t-large-title', text: `${known} of ${types.length}` }),
+        el('div', { class: 'bt-collected__n t-large-title', text: `${known} of ${ZOMBIE_TYPES.length}` }),
         el('div', { class: 'bt-collected__c t-footnote', text: `${num(c.profile.stats.kills)} put down` }),
       ),
       el('div', { class: 'bt-collected__l t-subhead', text: 'kinds of body met. A kind is met the first time you put one down.' }),
-      el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((known / Math.max(1, types.length)) * 100)}%` })),
+      el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((known / Math.max(1, ZOMBIE_TYPES.length)) * 100)}%` })),
     ),
     sectionHeader({ title: 'What walks in' }),
     // one grouped list, ordered as the table is: the mass first, the heavy
     // last. A hidden body not yet met is tertiary text with a hint — never
     // a dashed box (docs/ui.md)
-    group(...types.map((t) => {
+    group(...ZOMBIE_TYPES.map((t) => {
       const def = ZOMBIES[t];
       if (def.hidden && !met(c, t)) {
         return row({ kind: 'plain', title: 'Unknown body', subtitle: 'Not yet met. Put one down and it is here.', dim: true });
@@ -137,7 +136,7 @@ function counterRow(c: Between, here: Page[], k: Counter): HTMLElement | null {
   return row({ kind: 'navigation', title, subtitle: k.why, chip: chip(kind, 'neutral'), onTap });
 }
 
-export const bodyPage = (type: ZombieType): Page => (c, here) => {
+const bodyPage = (type: ZombieType): Page => (c, here) => {
   const def = ZOMBIES[type];
   const seen = met(c, type);
   if (def.hidden && !seen) {

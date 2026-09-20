@@ -36,7 +36,7 @@
 // mid-night is choosing the skill to be tested against a road, never a
 // change of strength (docs/night.md).
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
@@ -66,7 +66,7 @@ export interface LoadoutActions {
    *  and it is where a player finds out a survivor other than the Sentry
    *  exists. Left out on the road, where a night is walked as one survivor
    *  (`main.ts`); the row then says so rather than going quietly flat. */
-  onChooseSurvivor?(): void;
+  onChooseSurvivor?: (() => void) | undefined;
 }
 
 /** What a sheet or a shelf can do with a row of an earned table. A PICKER
@@ -146,11 +146,11 @@ export interface WayIn {
   state: 'equipped' | 'owned' | 'locked' | 'hidden';
   /** the tile's bottom line */
   note: string;
-  noteTone?: 'state' | 'tint';
+  noteTone?: 'state' | 'tint' | undefined;
   /** a priced row the player can afford right now */
   canBuy: boolean;
   /** a feat still to do: the counter's progress toward it */
-  feat?: { line: string; at: number; n: number };
+  feat?: { line: string; at: number; n: number } | undefined;
 }
 
 export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: boolean, browse: boolean): WayIn {
@@ -211,7 +211,7 @@ function earnedTile<K extends string>(
 /** every paddle row as a tile */
 export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleActions): HTMLElement[] {
   const open = unlockedPaddles(profile);
-  return (Object.keys(CONFIG.paddles) as PaddleKind[]).map((id) => {
+  return PADDLE_KINDS.map((id) => {
     const def = CONFIG.paddles[id];
     return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(def), a);
   });
@@ -234,7 +234,7 @@ export const ballArt = (kind: BallKind, big = false): HTMLElement =>
 /** every ball row as a tile */
 export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
-  return (Object.keys(CONFIG.balls) as BallKind[]).map((id) => {
+  return BALL_KINDS.map((id) => {
     const def = CONFIG.balls[id];
     return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(id), a);
   });
@@ -260,7 +260,7 @@ export const survivorArt = (kind: SurvivorKind, big = false): HTMLElement =>
 /** every survivor row as a tile */
 function survivorTiles(profile: Profile, equipped: SurvivorKind, a: SurvivorActions): HTMLElement[] {
   const open = unlockedSurvivors(profile);
-  return (Object.keys(CONFIG.survivors) as SurvivorKind[]).map((id) => {
+  return SURVIVOR_KINDS.map((id) => {
     const def = CONFIG.survivors[id];
     return earnedTile(id, def, 'survivor', profile, open.includes(id), id === equipped, survivorArt(id), a);
   });

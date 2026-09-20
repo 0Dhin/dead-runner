@@ -40,7 +40,7 @@
 // touches the DOM, and it borrows the sim's Prng rather than carrying a
 // second one.
 
-import { CONFIG, type NodeType, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
+import { CONFIG, PLACES, TIERS, type NodeType, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
 
 export interface NightNode {
   id: number;
@@ -90,9 +90,7 @@ export interface Night {
  *  arrangements out of every weighted table — so the pair goes through the
  *  same avalanche `meta/daily.ts` puts a date through. */
 export function campaignSeed(place: SceneKind, tier: Tier): number {
-  const places = Object.keys(CONFIG.scenes) as SceneKind[];
-  const tiers = Object.keys(CONFIG.difficulty) as Tier[];
-  let h = (Math.max(0, places.indexOf(place)) * 16 + Math.max(0, tiers.indexOf(tier)) + 1) >>> 0;
+  let h = (Math.max(0, PLACES.indexOf(place)) * 16 + Math.max(0, TIERS.indexOf(tier)) + 1) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   return (h ^ (h >>> 16)) >>> 0;

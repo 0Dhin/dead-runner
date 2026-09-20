@@ -13,7 +13,7 @@
 // studio's and are the same for every sitter — which is the whole reason the
 // pictures match.
 
-import { CONFIG, type BallKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Studio } from './studio.ts';
 
 const S = CONFIG.studio;
@@ -238,8 +238,8 @@ function dropSubject(kind: DropKind): Subject {
  *  bodies, the people who hold the line, what you hold, what you find.
  *  Nothing else depends on the order. */
 export const SUBJECTS: Subject[] = [
-  ...(Object.keys(CONFIG.zombies) as ZombieType[]).map(bodySubject),
-  ...(Object.keys(CONFIG.survivors) as SurvivorKind[]).map(survivorSubject),
-  ...(Object.keys(CONFIG.balls) as BallKind[]).map(ballSubject),
-  ...(Object.keys(CONFIG.drops.kinds) as DropKind[]).map(dropSubject),
+  ...ZOMBIE_TYPES.map(bodySubject),
+  ...SURVIVOR_KINDS.map(survivorSubject),
+  ...BALL_KINDS.map(ballSubject),
+  ...DROP_KINDS.map(dropSubject),
 ];

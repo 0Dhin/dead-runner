@@ -6,7 +6,7 @@
 // and these pin both, so a third survivor is a row and nothing else.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type SceneKind, type SurvivorKind } from '../src/config.ts';
+import { CONFIG, PLACES, SURVIVOR_KINDS, type SurvivorKind } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
@@ -17,7 +17,6 @@ import { Recorder, hashSim, logOf } from '../src/sim/replay.ts';
 import type { SimInput } from '../src/sim/types.ts';
 import { autoRun, cal, events, parkZombie, ticks } from './helpers.ts';
 
-const KINDS = Object.keys(CONFIG.survivors) as SurvivorKind[];
 
 /** a sim opened on a survivor, on a fresh sheet — what `Run.ledger` hands over */
 const as = (kind: SurvivorKind, seed = 1, board = 0): Sim => new Sim(seed, cal(board), { lives: 3, score: 0, shield: 3, survivor: kind });
@@ -44,11 +43,11 @@ describe('the survivor table', () => {
     const s = CONFIG.survivors.sentry;
     expect(s.dive ?? s.relief ?? s.ability).toBeUndefined();
     expect(s.unlock ?? s.cost ?? s.find).toBeUndefined();
-    expect(KINDS[0]).toBe('sentry');
+    expect(SURVIVOR_KINDS[0]).toBe('sentry');
   });
 
   it('every row is well formed: one way in at most, a hidden row has a feat, and every bone it names exists', () => {
-    for (const id of KINDS) {
+    for (const id of SURVIVOR_KINDS) {
       const row = CONFIG.survivors[id];
       expect([row.unlock, row.cost, row.find].filter((x) => x !== undefined).length, `${id}: one way in`).toBeLessThanOrEqual(1);
       if (row.hidden) expect(row.unlock, `${id}: hidden needs a feat`).toBeDefined();
@@ -303,7 +302,6 @@ describe('the Relief', () => {
     const p = emptyProfile();
     expect(CONFIG.survivors.relief.unlock).toEqual({ stat: 'dawns', n: 1, line: expect.any(String) });
     expect(p.dawns).toBe(0);
-    const scenes = Object.keys(CONFIG.scenes) as SceneKind[];
-    expect(scenes.length).toBeGreaterThan(0);
+    expect(PLACES.length).toBeGreaterThan(0);
   });
 });

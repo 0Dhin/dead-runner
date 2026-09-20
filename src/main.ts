@@ -4,7 +4,7 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SkyVariantKind, type SpecialKind, type SurvivorKind, type Tier } from './config.ts';
+import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type Opened, type Profile, ballFor, chosenPlace, chosenTier, clearedFor, contractsAfter, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
@@ -37,132 +37,43 @@ import { enterDisplayNow, onHidden } from './app/display.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
+import { createPace } from './app/pace.ts';
+import { calBoardOf, readParams } from './app/params.ts';
 
 installErrorTraps();
 
-const params = new URLSearchParams(location.search);
-/** `?node=3` opens tonight's route at its fourth board — the dev keys drive
- *  the same number. The run still starts on a full sheet of lives. */
-let startNode = Math.max(0, Number(params.get('node') ?? 0) || 0);
-/** …and `?cal=1` pins one of the three calibration boards at every node, so
- *  the screenshot harness photographs the same board it always has, whatever
- *  the night generates (`CONFIG.run.calibration`). */
-const calParamBase = params.has('cal')
-  ? CONFIG.run.calibration[Math.min(CONFIG.run.calibration.length - 1, Math.max(0, Number(params.get('cal')) || 0))]
-  : null;
-/** `?layout=wreck` lays a named layout's hazards onto the pinned board,
- *  verbatim and unjittered, so the shots harness photographs the same
- *  hazards it always has. Dev and harness only; the calibration rows
- *  themselves stay clean. */
-const layoutRow = CONFIG.board.layouts.find((l) => l.name === params.get('layout'));
-const seedParam = params.get('seed');
-/** `?paddle=blade` and `?ball=frost` open every night on that row whether or
- *  not it is earned — the shots harness photographs each row this way. Dev
- *  and harness only. */
-const rowParam = <K extends string>(table: Record<K, unknown>, key: string): K | null => {
-  const v = params.get(key) ?? '';
-  return Object.hasOwn(table, v) ? v as K : null;
-};
-const paddleParam = rowParam<PaddleKind>(CONFIG.paddles, 'paddle');
-const ballParam = rowParam<BallKind>(CONFIG.balls, 'ball');
-/** `?survivor=keeper` opens on a survivor row whether or not it is earned,
- *  and `?held` counts every board as one held by hand — so
- *  `?survivor=relief&held` is a Relief that holds every board, which is
- *  how the harnesses watch it drive. Dev and harness only. */
-const survivorParam = rowParam<SurvivorKind>(CONFIG.survivors, 'survivor');
-const heldParam = params.has('held');
-/** `?place=park&tier=hard` PLAYS THAT CAMPAIGN whether or not it is earned —
- *  the real thing since 2026-09-18, not a dressing switch: a place and a
- *  difficulty are what a night IS now (docs/levels.md), so this is how the
- *  harnesses open one and how a place is photographed. A pinned board is set
- *  there WITH the place's own rule (`laneOf`).
- *
- *  `?special=blood` pins a special onto every board and `?sky=blood` casts a
- *  named sky over every board without one — the first is the game's own row,
- *  the second is the renderer alone. `?shape=tide` pins an arrangement. */
-const placeParam = rowParam<SceneKind>(CONFIG.scenes, 'place');
-const tierParam = rowParam<Tier>(CONFIG.difficulty, 'tier');
-const specialParam = rowParam<SpecialKind>(CONFIG.specials, 'special');
-if (specialParam) pinSpecial(specialParam);
-const skyParam = rowParam<SkyVariantKind>(CONFIG.sky.variants, 'sky');
-const shapeParam = params.get('shape');
-if (shapeParam) pinShape(shapeParam);
-const calParam: EncounterDef | null = calParamBase
-  ? {
-    ...calParamBase,
-    ...(placeParam ? { scene: placeParam, ...laneOf(placeParam) } : {}),
-    // a PINNED board never passes through the generator, so `?special=` has
-    // to be merged here as well as pinned there — `specialOf` is the one
-    // mapping both use (2026-09-18)
-    ...(specialParam ? specialOf(specialParam) : {}),
-    ...(layoutRow?.blocks ? { blocks: layoutRow.blocks } : {}),
-    ...(layoutRow?.bars ? { bars: layoutRow.bars } : {}),
-    ...(layoutRow?.gap ? { gap: layoutRow.gap } : {}),
-    ...(layoutRow?.line ? { hazardLine: layoutRow.line } : {}),
-  }
-  : null;
-/** `?hour=6.5` opens every board at that hour instead of its own, so a place
- *  can be looked at in any light without editing the table */
-const hourParam = params.has('hour') ? Number(params.get('hour')) : NaN;
-/** `?pitch=42&far=0.74` re-aim the camera — the pitch in degrees, the
- *  convergence as the far end's scale — how the shots grid photographs the
- *  dial, and a look at it without editing the table. The dev keys move the
- *  same two numbers. */
-const pitchParam = params.has('pitch') ? Number(params.get('pitch')) : NaN;
-const farParam = params.has('far') ? Number(params.get('far')) : NaN;
-let auto = params.has('auto');
-// `?hold=1` boots with the frame loop's clock already frozen, so a harness can
-// take control before a single tick has run. Without it `__zb.hold(true)`
-// races the RAF loop: under load the game steps a few ticks first, and two
-// runs of the same (seed, tick) case are then not the same picture.
-let hold = params.has('hold');
-/** `?keep` KEEPS a run that is not the daily — `?seed=7&keep` — across
- *  reloads, so the real-time harness can prove a night comes back. Without
- *  it only the daily is ever written down or read back (`kept`), so a dev
- *  URL can never overwrite the player's own waiting night. */
-const keepParam = params.has('keep');
-/** `?unlock` OPENS EVERYTHING, on a profile that stops at `app/save.ts`: every
- *  row owned, scrap in the bank, the feats long past, every place beaten at
- *  every difficulty and every level held — and nothing written down. The switch every other one is not:
- *  the rest shape the RUN, and none of them touches what you OWN, so half the
- *  app could only be reached by playing for it. Dev server only, and compiled
- *  out for real (`app/unlock.ts`). */
-const unlockParam = import.meta.env.DEV && params.has('unlock');
-
-/** Is this run SHAPED by a switch — a seed, a pinned board, a depth, an
- *  unearned row, an unlocked profile, or a harness's way in (`play`, `auto`,
- *  `hold`)? Then, without `?keep`, it is not written down, not read back, and
- *  IT BANKS NOTHING: no scrap, no stats, and nothing unlocked (`bankNight`).
- *  So no dev URL can overwrite the player's waiting night, no autopilot can
- *  play it, and none of these can open a place off one cleared board. Read
- *  live, because the dev keys move `startNode`. */
-const shaped = (): boolean => !!seedParam || !!calParam || startNode > 0 || !!paddleParam || !!ballParam || !!survivorParam || heldParam
-  || !!placeParam || !!tierParam || !!specialParam || !!skyParam || !!shapeParam || unlockParam
-  || params.has('play') || params.has('auto') || params.has('hold');
+const P = readParams(location.search, import.meta.env.DEV);
+if (P.special) pinSpecial(P.special);
+if (P.shape) pinShape(P.shape);
+const calParam = calBoardOf(P, laneOf, specialOf);
+/** the reference player drives, and the frame clock can boot frozen — both
+ *  start from the URL and both are then the harness's to move (`__zb`) */
+let auto = P.auto;
+let hold = P.hold;
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
 try {
   // `?quality=phone|wide` pins the tier (`render.perf`); otherwise the screen decides
-  stage = createStage(canvas, tierFor(params.get('quality') ?? (loadSettings().quality === 'auto' ? null : loadSettings().quality)));
+  stage = createStage(canvas, tierFor(P.quality ?? (loadSettings().quality === 'auto' ? null : loadSettings().quality)));
 } catch (e) {
   fatal('This browser could not start WebGL 2, which Zombie Breakout needs. ' + (e as Error).message, e);
   throw e;
 }
-if (Number.isFinite(pitchParam) || Number.isFinite(farParam)) {
+if (Number.isFinite(P.pitch) || Number.isFinite(P.far)) {
   const s = stage.spec();
-  stage.view(Number.isFinite(pitchParam) ? pitchParam * (Math.PI / 180) : s.pitch, Number.isFinite(farParam) ? farParam : s.farScale);
+  stage.view(Number.isFinite(P.pitch) ? P.pitch * (Math.PI / 180) : s.pitch, Number.isFinite(P.far) ? P.far : s.farScale);
 }
 
 const view = createView(stage);
 const fx = createFx(stage);
 const scenery = createScenery(stage);
-if (skyParam) scenery.cast(skyParam);
+if (P.sky) scenery.cast(P.sky);
 
 // `?unlock`: the session's profile is an unlocked one held in memory, and
 // `app/save.ts` stops every write — so the player's own save is neither read
 // nor overwritten. Folded out of a deploy build with the module it calls.
-if (import.meta.env.DEV && unlockParam) sandbox(unlockedProfile());
+if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 let profile = load();
 /** THE PLAYER'S SWITCHES (`meta/settings.ts`): read live by the loop, the
  *  stage and the input, and applied the moment the tab hands a new record
@@ -171,14 +82,14 @@ let profile = load();
 let settings = loadSettings();
 function applySettings(): void {
   stage.allowShake(settings.shake);
-  if (!params.has('quality')) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
+  if (!P.quality !== null) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
 }
 let banked = false;
 /** WHAT THE NIGHT JUST ENDED OPENED — a place, a difficulty — for the Dawn
  *  screen to name. Written by `bankNight` and cleared with each new run;
  *  empty for every ending but a first dawn on a campaign. */
 let unlocked: Opened[] = [];
-let run = newNight(placeParam ?? chosenPlace(profile), tierParam ?? chosenTier(profile, placeParam ?? chosenPlace(profile)));
+let run = newNight(P.place ?? chosenPlace(profile), P.tier ?? chosenTier(profile, P.place ?? chosenPlace(profile)));
 let sim = new Sim(run.seed, run.board(), run.ledger());
 /** WHAT THE OPEN BOARD OPENED WITH. A board in progress is saved as this
  *  ledger plus its input log and rebuilt from them (`sim/replay.ts`), and
@@ -221,12 +132,12 @@ function newNight(place: SceneKind, tier: Tier): Run {
   return new Run({
     place,
     tier,
-    ...(seedParam ? { seed: Number(seedParam) >>> 0 } : {}),
-    at: startNode,
+    ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
+    at: P.node,
     pin: calParam,
-    paddle: paddleParam ?? paddleFor(profile),
-    ball: ballParam ?? ballFor(profile),
-    survivor: survivorParam ?? survivorFor(profile),
+    paddle: P.paddle ?? paddleFor(profile),
+    ball: P.ball ?? ballFor(profile),
+    survivor: P.survivor ?? survivorFor(profile),
   });
 }
 
@@ -239,7 +150,7 @@ function newNight(place: SceneKind, tier: Tier): Run {
  * now: a first dawn on a campaign opens the next difficulty here and the next
  * place along the chain, and the Dawn screen is where that is said.
  *
- * A SHAPED RUN BANKS NOTHING (`kept()`, 2026-09-18). The dev switches are for
+ * A SHAPED RUN BANKS NOTHING (`P.kept()`, 2026-09-18). The dev switches are for
  * LOOKING at the game, and none of them should be able to write progress into
  * the player's save — but `?node=` and the rest are read unconditionally and
  * DO ship, so on the live site `?node=6` plus one cleared board was a dawn:
@@ -247,14 +158,14 @@ function newNight(place: SceneKind, tier: Tier): Run {
  * `deepest` feat, off a single board. The run half of the save has refused a
  * shaped run since it could be written down at all (`persist`); this is the
  * same rule on the other half, and it is what makes the claim above
- * `shaped()` true rather than merely intended. `?keep` still means "write
+ * `P.shaped()` true rather than merely intended. `?keep` still means "write
  * this one down anyway", which is how `scripts/smoke.mjs` proves the ladder
  * opens without needing to play seven boards.
  */
 function bankNight(): void {
   if (banked) return;
   banked = true;
-  if (!kept()) return;
+  if (!P.kept()) return;
   const folded = recordNight(profile, run);
   profile = folded.profile;
   unlocked = folded.opened;
@@ -270,8 +181,6 @@ function bankNight(): void {
  *  (`shaped`), and `?keep` keeps a shaped one anyway. That last is what lets
  *  `scripts/smoke.mjs` prove a night comes back across a reload without ever
  *  writing over the player's own. */
-const kept = (): boolean => !shaped() || keepParam;
-
 /** A NIGHT IS UNDER WAY and could be continued: begun and not over. What
  *  Tonight's hero turns into Continue for, and what the title's one action
  *  goes back to. */
@@ -288,7 +197,7 @@ const suspended = (): boolean => running && begun && !run.done;
  */
 let persisted = '';
 function persist(): void {
-  if (!kept()) return;
+  if (!P.kept()) return;
   if (!begun || run.done) { clearRun(); persisted = ''; return; }
   // the tab going hidden fires blur, visibilitychange and pagehide in a row,
   // each landing here; the same state is written once
@@ -318,7 +227,7 @@ function openSim(fresh: boolean): void {
  * harnesses. Nothing here reaches the sim: who drives is input.
  */
 function watch(): void {
-  run.watch = (heldParam && CONFIG.survivors[run.survivorKind].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
+  run.watch = (P.held && CONFIG.survivors[run.survivorKind].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
 }
 
 /** THE THUMB OUTRANKS THE RELIEF: the unit drives a board it holds unless
@@ -358,7 +267,7 @@ let saidAt = -Infinity;
  * always does, through the frame loop's 900 ms.
  */
 function restoreNight(): boolean {
-  if (shaped() && !keepParam) return false;
+  if (P.shaped() && !P.keep) return false;
   const saved = Run.restore(loadRun());
   if (!saved) { clearRun(); return false; }
   run = saved.run;
@@ -457,7 +366,7 @@ function setScene(): void {
   // who stands behind the shield: the run's survivor wears their row
   view.wear(CONFIG.survivors[run.survivorKind]);
   view.show(sim.encounter, scenery.show(sim.encounter));
-  if (Number.isFinite(hourParam)) scenery.clock(hourParam);
+  if (Number.isFinite(P.hour)) scenery.clock(P.hour);
   announce = true;
 }
 
@@ -517,8 +426,8 @@ applySettings();
  * has, there being no other moment for it to.
  */
 function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
-  const where = place ?? placeParam ?? chosenPlace(profile);
-  run = newNight(where, tier ?? tierParam ?? chosenTier(profile, where));
+  const where = place ?? P.place ?? chosenPlace(profile);
+  run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
   begun = !viaLoadout;
   unlocked = [];
   begin();
@@ -647,7 +556,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     // A night under way still keeps its survivor — the rig wears them at a
     // board's opening (`setScene`) and a night is walked as one — and the
     // row says so where the finger lands rather than just going flat.
-    onChooseSurvivor: Object.keys(CONFIG.survivors).length > 1 && !suspended()
+    onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended()
       ? chooser<SurvivorKind>(chooseSurvivor, (kind) => { run.survivorKind = kind; profile = { ...profile, survivor: kind }; }, redraw)
       : undefined,
   }, profile, mode);
@@ -657,7 +566,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
 const mapScreen = (): Screen => nightMap(run, {
   onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road'),
   // with the Relief along, the preview says who will hold each road
-  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => heldParam || heldByHand(profile, run, node) : undefined,
+  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => P.held || heldByHand(profile, run, node) : undefined,
 }, shell);
 
 /** back from the road's loadout: the map is REMADE, not uncovered — its
@@ -754,6 +663,23 @@ onHidden((why) => {
 // the tab being closed or the app swapped out is the reload this is for
 window.addEventListener('pagehide', persist);
 
+// A LOST CONTEXT IS A HIDDEN TAB THAT DID NOT SAY SO (2026-09-20). The GPU
+// takes the context back when the OS is short of memory or another tab wants
+// it — routine on a phone, which is the budget this game is built to. three
+// heals the picture on its own (`Stage.onContext` says how), but for the
+// seconds in between the canvas draws NOTHING while the loop goes on
+// stepping: the horde keeps walking, the balls keep falling and the breach
+// line the player cannot see keeps taking lives. So a loss pauses the board
+// the way a hidden tab does, and unlike a hidden tab it pauses whatever the
+// `pauseOnLeave` setting says — that setting is about whether to stop for a
+// player who looked away, and this player is still here, looking at a blank
+// street. The restore leaves the game PAUSED: the picture coming back is not
+// permission to resume a rally, and the sheet is already the way back in.
+stage.onContext((state) => {
+  if (state === 'lost' && running && !paused && screens.current() === null) togglePause();
+  else persist();
+});
+
 const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 let idleInput = false;
 
@@ -796,32 +722,18 @@ const perf = { stepMs: 0, renderMs: 0, drawCalls: 0, triangles: 0, fps: 0, hz: 0
 let last = performance.now();
 let chromeShown = true;
 /** the display's own rate, as the interval between animation frames, eased */
-let rafMs = 1000 / 60;
-let lastRaf = last;
-let rafCount = 0;
+const pace = createPace(last);
 
 function frame(now: number): void {
-  // THE CAP (`render.perf.fps`): the loop runs at the display's rate, and a
-  // 120 Hz phone is twice the GPU work for nothing. When the display is
-  // well over the cap, only every Nth frame runs — the rest are skipped
-  // whole, no dt, no step, no draw — and the time they covered lands in
-  // the next frame's dt. N is the display's rate over the cap, rounded, so
-  // 120 and 240 Hz render at 60, 144 at 72, and 90 keeps its 90 rather
-  // than juddering at 45 (the 1.5× threshold).
-  const raw = now - lastRaf;
-  lastRaf = now;
-  if (raw > 0 && raw < 100) rafMs += (raw - rafMs) * 0.1;
-  perf.hz = 1000 / rafMs;
-  // the cap is the player's to lift (`Settings.frameRate`): at the
-  // display's own rate every frame runs whole
-  const cap = settings.frameRate === 'display' ? Infinity : CONFIG.render.perf.fps;
-  const every = perf.hz > cap * 1.5 ? Math.max(1, Math.round(perf.hz / cap)) : 1;
-  if (++rafCount % every !== 0) return;
-
-  let dt = (now - last) / 1000;
-  last = now;
-  if (dt > 0.1) dt = 0.1; // a tab-out is not a physics event
-  perf.fps += (1 / Math.max(1e-3, dt) - perf.fps) * 0.05;
+  // WHETHER TO DRAW AT ALL (`app/pace.ts`): the display's rate is capped to
+  // `render.perf.fps` by skipping whole frames, because what a phone feels
+  // is pixels per second. The cap is the player's to lift
+  // (`Settings.frameRate`): at the display's own rate every frame runs.
+  const beat = pace.frame(now, settings.frameRate === 'display' ? Infinity : CONFIG.render.perf.fps);
+  if (!beat) return;
+  perf.hz = beat.hz;
+  perf.fps = beat.fps;
+  const dt = beat.dt;
 
   // A BOARD UNDER A SCREEN DOES NOT TICK, and `screens.current() === null` is
   // the whole of that rule. Pressing Play opens the board and THEN pushes
@@ -840,7 +752,11 @@ function frame(now: number): void {
   // Note the shots harness could never have caught this: it holds the frame
   // clock and steps by hand, so `live` is false there whatever is on screen.
   // The guard for it is in `scripts/smoke.mjs`, which runs in real time.
-  const live = running && !paused && !hold && screens.current() === null
+  // …and `!stage.lost()` for the same reason: with the context gone the
+  // canvas draws nothing, so a board that ticked would be played blind.
+  // `togglePause` above covers the ordinary case; this covers the one where
+  // the pause was refused because a screen was already up.
+  const live = running && !paused && !hold && !stage.lost() && screens.current() === null
     && (sim.phase === 'ready' || sim.phase === 'playing');
   if (live) {
     acc += dt;
@@ -944,7 +860,7 @@ if (import.meta.env.DEV) {
     board: () => run.depth,
     // a new run opened at that node, since a night's ledger cannot be rewound
     // — and nobody's daily, so it is never written down over the player's
-    open(i) { startNode = i; newRun(false); said(); },
+    open(i) { P.openAt(i); newRun(false); said(); },
     wind(hours) { scenery.clock(scenery.hour() + hours); said(); },
     view(dPitch, dFar) {
       const DEG = Math.PI / 180;
@@ -960,10 +876,23 @@ if (import.meta.env.DEV) {
 // a night left for now comes back first, board and all; otherwise the title
 // sits over the first board's street, so it is dressed before Play
 if (!restoreNight()) view.show(sim.encounter, scenery.show(sim.encounter));
-if (params.has('play')) newRun();
+if (P.play) newRun();
 else screens.show('title', view0());
 
 // ── debug handle (the screenshot harness drives the game through this) ──
+//
+// DEV SERVER ONLY (2026-09-20). Every harness — shots, smoke, kit, studio,
+// lift — drives `npx vite`, so this has never needed to exist in a deploy
+// build, and `import.meta.env.DEV` is a compile-time constant, so the guard
+// below folds to `if (false)` and the whole handle falls out of the bundle
+// the way `app/unlock.ts` does.
+//
+// It was shipping, and one method of it was a hole: `__zb.play(place, tier)`
+// opens any campaign at any difficulty, and unlike every URL switch it went
+// nowhere near the shaping registry — so on the live site a console call
+// started an unearned Park-Hard night that `bankNight` then BANKED, opening
+// the next place, the next difficulty and three contracts. That is the
+// `?node=6` hole of 2026-09-18 through a second door (found in review).
 declare global {
   interface Window { __zb?: ZbDebug }
 }
@@ -1000,86 +929,88 @@ interface ZbDebug {
    *  row that out-shouts the thing you are meant to track. */
   sample(x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): number;
 }
-window.__zb = {
-  get sim() { return sim; },
-  CONFIG,
-  bones: BONE_COUNT,
-  hold(on) { hold = on; },
-  step(n, useAuto = true) {
-    const was = auto;
-    auto = useAuto;
-    idleInput = !useAuto;
-    // the presentation advances with every tick too, so debris, rings and
-    // trails are where a real frame loop would have them
-    for (let i = 0; i < n; i++) {
-      stepOnce();
-      stage.follow(stage.wx(sim.paddle.x));
-      stage.update(sim.dt, pulse());
-      scenery.update(sim.dt);
-      fx.update(sim.dt);
-      view.update(sim, 1, sim.dt);
-    }
-    auto = was;
-    idleInput = false;
-    hud.update(sim, n * sim.dt * 1000, scenery.hour());
-    stage.renderer.render(stage.scene, stage.camera);
-  },
-  setAuto(on) { auto = on; },
-  play(place, tier) { newRun(false, place, tier); },
-  state() {
-    return {
-      phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
-      encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
-      paddle: sim.paddleKind, ball: sim.ballKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
-      survivor: run.survivorKind, watch: run.watch, driving: unitDrives(), dives: sim.stats.dives,
-      // WHERE AND HOW HARD, and what the campaign has opened — what every
-      // harness assertion about progress reads
-      place: run.place, tier: run.tier, hard: run.node.hard, special: run.node.special ?? null,
-      cleared: clearedFor(profile, run.place), opened: unlocked.slice(),
-      held: (profile.held[run.place] ?? {})[run.tier] ?? 0, heldNow: run.held,
-      owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
-      ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
-      corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
-      node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
-      survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
-      begun, settled: run.settled, suspended: suspended(),
-      banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,
-      screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
-      hour: scenery.hour(),
-    };
-  },
-  perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),
-  replay: () => ({ seed: sim.seed, board: sim.encounter, frames: recorder.frames.slice() }),
-  hud, fx, view,
-  scene: stage.scene,
-  camera: stage.camera,
-  clock(hour) { scenery.clock(hour); },
-  sample(x0, y0, x1, y1, h0, h1) {
-    const gl = stage.renderer.getContext();
-    const W = gl.drawingBufferWidth;
-    const H = gl.drawingBufferHeight;
-    let px0 = W; let px1 = 0; let py0 = H; let py1 = 0;
-    const v = new Vector3();
-    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const h of [h0, h1]) {
-      v.set(stage.wx(x), h, stage.wz(y)).project(stage.camera);
-      const sx = (v.x + 1) / 2 * W;
-      const sy = (v.y + 1) / 2 * H; // GL rows run bottom-up, and so does readPixels
-      px0 = Math.min(px0, sx); px1 = Math.max(px1, sx);
-      py0 = Math.min(py0, sy); py1 = Math.max(py1, sy);
-    }
-    const bx = Math.max(0, Math.floor(px0));
-    const by = Math.max(0, Math.floor(py0));
-    const bw = Math.min(W - bx, Math.ceil(px1) - bx + 1);
-    const bh = Math.min(H - by, Math.ceil(py1) - by + 1);
-    if (bw <= 0 || bh <= 0) return 0;
-    stage.renderer.render(stage.scene, stage.camera);
-    const buf = new Uint8Array(bw * bh * 4);
-    gl.readPixels(bx, by, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-    let max = 0;
-    for (let i = 0; i < buf.length; i += 4) {
-      const l = (0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]) / 255;
-      if (l > max) max = l;
-    }
-    return max;
-  },
-};
+if (import.meta.env.DEV) {
+  window.__zb = {
+    get sim() { return sim; },
+    CONFIG,
+    bones: BONE_COUNT,
+    hold(on) { hold = on; },
+    step(n, useAuto = true) {
+      const was = auto;
+      auto = useAuto;
+      idleInput = !useAuto;
+      // the presentation advances with every tick too, so debris, rings and
+      // trails are where a real frame loop would have them
+      for (let i = 0; i < n; i++) {
+        stepOnce();
+        stage.follow(stage.wx(sim.paddle.x));
+        stage.update(sim.dt, pulse());
+        scenery.update(sim.dt);
+        fx.update(sim.dt);
+        view.update(sim, 1, sim.dt);
+      }
+      auto = was;
+      idleInput = false;
+      hud.update(sim, n * sim.dt * 1000, scenery.hour());
+      stage.renderer.render(stage.scene, stage.camera);
+    },
+    setAuto(on) { auto = on; },
+    play(place, tier) { newRun(false, place, tier); },
+    state() {
+      return {
+        phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
+        encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
+        paddle: sim.paddleKind, ball: sim.ballKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
+        survivor: run.survivorKind, watch: run.watch, driving: unitDrives(), dives: sim.stats.dives,
+        // WHERE AND HOW HARD, and what the campaign has opened — what every
+        // harness assertion about progress reads
+        place: run.place, tier: run.tier, hard: run.node.hard, special: run.node.special ?? null,
+        cleared: clearedFor(profile, run.place), opened: unlocked.slice(),
+        held: (profile.held[run.place] ?? {})[run.tier] ?? 0, heldNow: run.held,
+        owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
+        ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
+        corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
+        node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
+        survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
+        begun, settled: run.settled, suspended: suspended(),
+        banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,
+        screen: screens.current(), paused, running, err: window.__ZB_ERR ?? null,
+        hour: scenery.hour(),
+      };
+    },
+    perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),
+    replay: () => ({ seed: sim.seed, board: sim.encounter, frames: recorder.frames.slice() }),
+    hud, fx, view,
+    scene: stage.scene,
+    camera: stage.camera,
+    clock(hour) { scenery.clock(hour); },
+    sample(x0, y0, x1, y1, h0, h1) {
+      const gl = stage.renderer.getContext();
+      const W = gl.drawingBufferWidth;
+      const H = gl.drawingBufferHeight;
+      let px0 = W; let px1 = 0; let py0 = H; let py1 = 0;
+      const v = new Vector3();
+      for (const x of [x0, x1]) for (const y of [y0, y1]) for (const h of [h0, h1]) {
+        v.set(stage.wx(x), h, stage.wz(y)).project(stage.camera);
+        const sx = (v.x + 1) / 2 * W;
+        const sy = (v.y + 1) / 2 * H; // GL rows run bottom-up, and so does readPixels
+        px0 = Math.min(px0, sx); px1 = Math.max(px1, sx);
+        py0 = Math.min(py0, sy); py1 = Math.max(py1, sy);
+      }
+      const bx = Math.max(0, Math.floor(px0));
+      const by = Math.max(0, Math.floor(py0));
+      const bw = Math.min(W - bx, Math.ceil(px1) - bx + 1);
+      const bh = Math.min(H - by, Math.ceil(py1) - by + 1);
+      if (bw <= 0 || bh <= 0) return 0;
+      stage.renderer.render(stage.scene, stage.camera);
+      const buf = new Uint8Array(bw * bh * 4);
+      gl.readPixels(bx, by, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      let max = 0;
+      for (let i = 0; i < buf.length; i += 4) {
+        const l = (0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]) / 255;
+        if (l > max) max = l;
+      }
+      return max;
+    },
+  };
+}

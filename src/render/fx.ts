@@ -98,7 +98,7 @@ export function createFx(stage: Stage): Fx {
       switch (e.kind) {
         case 'hit': {
           // the type's chips carry the read; a few gore chips say WOUNDED —
-          // this is the hit that just cost the body a forearm (puppet.ts)
+          // this is the hit that just cost the body an arm (puppet.ts)
           const t = sim.zombies[e.id].type;
           burst(e.x, e.y, 0.5, 5, e.nx, e.ny, 1.4, 4, R.colors[t]);
           burst(e.x, e.y, 0.55, 4, e.nx, e.ny, 1.1, 3.2, R.colors.gore, 0.7);

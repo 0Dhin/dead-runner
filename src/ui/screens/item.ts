@@ -19,7 +19,7 @@
 // A change made here — equipping, buying — redraws the whole stack under
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
+import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
 import { spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
@@ -392,7 +392,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   const st = standing(w, 'Survivor');
   // typed through string: with one row in the table the literal type makes
   // "every other row" `never`, and the roster is exactly what a second row adds
-  const others = (Object.keys(CONFIG.survivors) as string[]).filter((k) => k !== kind) as SurvivorKind[];
+  const others = (SURVIVOR_KINDS as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
     id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: survivorArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
@@ -451,9 +451,8 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
  *  each you have caught — the same silhouettes the street shows and the
  *  find's picker draws (`dropArt`) */
 export const dropsPage: Page = (c) => {
-  const kinds = Object.keys(CONFIG.drops.kinds) as DropKind[];
   return betweenPage(c, { id: 'drops', title: 'Drops', back: 'Collection', tab: 'collection' },
-    group(...kinds.map((k) => {
+    group(...DROP_KINDS.map((k) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });
     })),

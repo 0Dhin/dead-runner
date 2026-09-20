@@ -6,7 +6,13 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 ## Commands
 
 - `npm run dev` — dev server
-- `npm run check` — typecheck + tests + build; must pass before a change is done
+- `npm run check` — typecheck + tests + build; must pass before a change is
+  done. The typecheck is TWO projects: `tsconfig.json` (`src`, `test`, DOM
+  only) and `tsconfig.scripts.json` (`scripts/*.ts`, the one thing here
+  allowed to see node's globals). `scripts/levels.ts` was outside both until
+  2026-09-20 and had drifted: it is the tuning authority and it imports the
+  game's own tables, so a reshaped `CONFIG` has to break it here and not at
+  2 a.m. in the middle of a tuning run.
 - `npm run shots` / `node scripts/smoke.mjs` — real browser, real GPU. The
   picture and the feel are the things tests cannot see; look at the PNGs.
 - `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
@@ -52,16 +58,33 @@ every board that has none, which is the renderer alone; `?shape=tide` pins
 an arrangement onto every generated board. `?hour=`, `?seed=`, `?auto`,
 `?play` as before — `?seed=` now overrides the CAMPAIGN's own seed, which
 moves which arrangement each level draws and never the route, because the
-route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `place`,
-`tier`, `special`, `sky`, `shape`, `play`, `auto`, `hold`, `unlock` makes the
-run a SHAPED one — never written to `zb.run`, never read back, and **it
-BANKS NOTHING** (`bankNight`): no scrap, no stats, nothing unlocked. That
-last is not a nicety. These params are read unconditionally and DO ship, so
-until 2026-09-18 `?node=6` on the live site plus one cleared board was a
-dawn — and a dawn opens the next difficulty, the next place, three contracts
-and every `deepest` feat. `?keep` writes such a run down anyway, which is how
-`smoke.mjs` proves a night comes back across a reload and proves the ladder
-opens without playing seven boards.
+route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `survivor`,
+`held`, `place`, `tier`, `special`, `sky`, `shape`, `play`, `auto`, `hold`,
+`unlock` makes the run a SHAPED one — never written to `zb.run`, never read
+back, and **it BANKS NOTHING** (`bankNight`): no scrap, no stats, nothing
+unlocked. That last is not a nicety. These params are read unconditionally
+and DO ship, so until 2026-09-18 `?node=6` on the live site plus one cleared
+board was a dawn — and a dawn opens the next difficulty, the next place,
+three contracts and every `deepest` feat. `?keep` writes such a run down
+anyway, which is how `smoke.mjs` proves a night comes back across a reload
+and proves the ladder opens without playing seven boards.
+
+**THE LIST IS RECORDED, NOT RESTATED** (`app/params.ts`, 2026-09-20). Each
+switch says whether it shapes AS IT IS READ, and `shaped()` is the answer to
+"did any of them fire" — it was a hand-written fifteen-term `||` a hundred
+lines below the parsing, which is the shape the 2026-09-18 hole had. A
+switch that is never read cannot be forgotten now, because there is nowhere
+else to say it, and `readParams` takes a query string rather than reading
+`location`, so `test/params.test.ts` walks the whole published list. The
+switches that shape only the PICTURE do not shape: `?hour=` is the
+RENDERER's clock (a node's own hour, which `deepest` counts off, is
+untouched), `?pitch=`/`?far=`/`?quality=` are the camera and the tier, and
+`?layout=` has no pinned board without `?cal=`, which shapes already.
+
+**AND `window.__zb` IS THE DEV SERVER'S ALONE** (2026-09-20). Every harness
+drives `npx vite`, so it folds out of a deploy build the way `unlock.ts`
+does. It was shipping, and `__zb.play()` was the hole above through a second
+door — it banked an unearned campaign (`docs/architecture.md`).
 
 **`?unlock` OPENS EVERYTHING, AND WRITES NOTHING** (`app/unlock.ts`,
 2026-09-18). Every other switch shapes the RUN; none of them touches what
@@ -90,7 +113,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **The sim never imports three.** `src/sim/*` is headless, fixed-step,
   allocation-free after construction, deterministic from (seed, input log).
   Render code reads it; nothing writes back. Tests import only the sim.
-- **Tunable numbers live in `src/config.ts`.** Not inline.
+- **Tunable numbers live in `src/config.ts`.** Not inline. It is a BARREL
+  over `src/config/` — one module per family, a table and the interface its
+  rows are checked against together — so nothing that imports `CONFIG`
+  ever learns a table moved. `config/units.ts` is what they are all stated
+  in; `config/rows.ts` is the KEY of every table, derived once.
+- **A TABLE IS ANNOTATED, NEVER CAST** (2026-09-20). Every family is
+  `const X: Record<Kind, XDef> = { … }`, which is a CHECK. The
+  `as Record<K, V>` this replaced is comparability, not assignability: it
+  catches an extra or typo'd property and is SILENT on a missing required
+  field and on a whole missing row. Measured on `CONFIG.paddles` — `slide`
+  dropped from a row and the `net` row deleted outright both passed
+  `npm run check`, and `slide` is the field that keeps a board from
+  deadlocking. **`satisfies` is not the fix** and that is the trap: it keeps
+  each row's own literal type, so `p.active`, `s.relief`, `scene.lane`,
+  `n.favours` and `special.sky` stop existing on the rows that lack them:
+  measured, 227 errors across 39 files. It is right only for a plain map of
+  numbers (`board.cost`, `night.tierWeight`, `drops.weights`), where there is
+  no optional field to widen for. A table NESTED in a bigger const cannot
+  carry an annotation, so it is lifted to its own const and referenced
+  (`NODE_ROWS`, `SKY_FRAMES`, `BOARD_SHAPES`, `CALIBRATION`, …).
+  `docs/architecture.md` has the full account.
 - **The paddle is SOLID to the horde, and the breach line is below it.**
   Bodies are blocked by the paddle, slide along it and come round the ends;
   they leave only by crossing the line beneath it. This replaced plan §2's
@@ -98,6 +141,17 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   blocking them is the point now). The blocking lives in one place,
   `Sim.blockAtPaddle`, which is also where a paddle that HURTS spends its
   `contact` — a whole point at a time through `damage()`, never per tick.
+  **And the BOX rule under it is written once** (`Sim.outOfBox`,
+  2026-09-20): the broad reject, the nearest-face escape for a centre swept
+  inside, and the push out along the line from the nearest point. A hazard
+  BAR is the same rule — CLAUDE.md has said so since the bars were built —
+  and for two builds it was two copies that had drifted apart in three
+  places. The one difference is a parameter: `keepClear` is the paddle's,
+  because the paddle MOVES and a body it shoves must never be parked where
+  it does not fit, or the board can deadlock. Held to being a no-op by
+  fingerprinting 90 boards (every calibration row × every hazard layout ×
+  three seeds, played by the reference) on phase, tick, kills, breaches,
+  falls and `hashSim`.
 - **The paddle never yields and a board can never deadlock.** The push is
   one-way — a body in the way is shoved, the paddle is not — so a held body
   must always be able to work its way off (`PaddleDef.slide`, above zero on
@@ -472,7 +526,15 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the same z is how the first value came out half what it needed to be.
 - **A family of things is a table, not a code path.** `CONFIG.zombies`,
   `CONFIG.balls` and `CONFIG.paddles` are rows both halves read; a new
-  zombie, ball or paddle is a new row. A ball row brings its two colours,
+  zombie, ball or paddle is a new row. **And its KEYS are a table too**
+  (`config/rows.ts`, 2026-09-20): `PLACES`, `TIERS`, `BALL_KINDS`,
+  `PADDLE_KINDS`, `SURVIVOR_KINDS`, `ZOMBIE_TYPES`, `DROP_KINDS`,
+  `SPECIAL_KINDS`, `NODE_TYPES`, `PERK_IDS`, `CONTRACT_IDS` — never
+  `Object.keys(CONFIG.x) as K[]` at a call site, which had been written out
+  fifty-one times and had already grown a second, private tier list beside
+  `meta/profile.ts`'s. (`DRAG_FEELS` and `QUALITIES` stay in
+  `meta/settings.ts`, which owns their types; `config/` may not import
+  `meta/`.) A ball row brings its two colours,
   how far its light reaches, whether it is cut or smooth and how strong its
   seam is — never a different kind of effect — and a STATE (pierce, blast)
   tints the glow, never the core, so an upgraded ball still reads as itself.
@@ -482,18 +544,40 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   table; `render/puppet.ts` draws every zombie and corpse from one
   InstancedMesh (+ one for eyes). A new body feature is a pose generator in
   `render/gait.ts`, not a new mesh.
+- **THE RENDERER'S HAND-MADE PIXELS ARE ONE MODULE** (`render/paint.ts`,
+  2026-09-20): `toByte`, `scaleHex`, `alphaTexture`, `groundFinish`,
+  `writeTint`. Four shapes that had each been written out more than once —
+  a byte from a float (four copies under two names), a packed hex with its
+  channels scaled (the sky's cast and a leaf's paint were the same function
+  with different names), the white sprite whose only content is its alpha
+  (the glow and the lamps' shadow), and the five lines that finish a ground
+  tile. And `f32` in `render/instanced.ts` is the ONE place an instanced
+  attribute's array is narrowed — three declares it as the union of every
+  TypedArray, and that assertion had been spelled out twenty-two times
+  across six modules.
+- **`clamp` is in `math.ts` and nowhere else.** Nineteen two-sided clamps
+  were written inline across thirteen files — seven of which had no reason
+  not to import it, and six of which already did, elsewhere in the file.
 - **DISMEMBERMENT IS MASKS AND A POOL, AND THE SIM NEVER LEARNS LIMBS EXIST**
   (`CONFIG.render.dismember`, `PARTS` in `body.ts`, `render/parts.ts`,
-  2026-09-17). A hit that costs hp costs a forearm and the LIVING body wears
-  it (derived from `def.hp − hp`, never counted, so a missed event
+  2026-09-17). A hit that costs hp costs a WHOLE ARM and the LIVING body
+  wears it (derived from `def.hp − hp`, never counted, so a missed event
   self-heals; the mask carries onto the corpse); a kill throws a part with
   the blow — the head only ever on a kill, because lit eyes are the tell a
-  body is running. A part is a CLOSED SUBTREE of the bone table, derived
+  body is running. **A LIMB LEAVES AT THE SHOULDER, NOT THE ELBOW**
+  (2026-09-19): the forearm chain was the first table's, and it took a 0.25
+  stick off a body and left a 0.33 one on, so at this camera's distance the
+  silhouette barely moved and a maiming read as a stumble. A body is read by
+  the arms it reaches with, so the arms are what it loses. It is a table
+  change and nothing else, because the SHOULDER CAP is a sibling of the arm
+  rather than its parent — the cap stays as the stump, and what flies is a
+  bent, two-colour limb (sleeve and skin) instead of a stick. A part is a
+  CLOSED SUBTREE of the bone table, derived
   from `PARENT` (`test/parts.test.ts` holds the closure); the masks are
   applied in `Puppets.write`, in the one place, never per pose generator;
   flying parts are instances in the SAME two meshes (a ring pool, zero
   extra draw calls, the key's shadow for free), thrown at `launch + the
-  body's knock × the ball's` so a runner's forearm sails and a brute's
+  body's knock × the ball's` so a runner's arm sails and a brute's
   drops at its feet, landing flat and fading on the corpse's clock. Every
   roll is `breakSigOf(id, gen)` — pure, so a seed breaks the same way every
   run. A part never touches a rebound. The `bodies` mesh's count stopped
@@ -514,8 +598,19 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   OLDEST sink early, so a tide's floor is the last two dozen kills and not
   ninety-six bodies in the depth pass. The sim's corpse ring is untouched —
   it is replay state and the hash's — this is the picture's budget alone,
-  and `npm run shots`' grounded check skips a body that is sinking. A LONG part lies with its length
-  horizontal — the face-down rule alone stood forearms on end.
+  and `npm run shots`' grounded check skips a body that is sinking. **HOW A
+  PART LIES IS DERIVED, IN THREE RULES AND IN THIS ORDER** (`Parts.flatten`):
+  a chain with a clearly THIN axis puts that axis DOWN, which lays both its
+  long directions on the road; a chain with a clearly LONG axis and no thin
+  one lies with its length horizontal; anything else (the head) puts its
+  most-downward face flat down. The thin rule is what an ARM needs and a
+  forearm never did — the elbow is bent in every pose a living body is in,
+  so the chain is an L with no single length, and an L settled by the
+  face-down rule stands on its elbow or its hand. Measured, not reasoned,
+  over every type walking, reaching, idle and dead, and held by
+  `test/parts.test.ts`: move `Posture.elbow` or the arm's proportions far
+  enough and the rule stops firing. The length rule still lands the corpse
+  press's straightened limbs — the face-down rule alone stood those on end.
 - **The murk is stated UP THE LANE, not in view depth** (`render/fog.ts`,
   a ShaderChunk patch so it reaches every material, reinterpreting three's
   `fogNear`/`fogFar` as arena units). Depth fog is wrong under this pitched
@@ -965,7 +1060,21 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   runs every Nth frame whole, the sim being fixed-step and indifferent —
   and a QUALITY TIER is chosen at boot by the screen (`phoneUnder`): a
   phone gets a 1024 shadow map, a wide window 2048; both cap the pixel
-  ratio at 2. No post-processing pass, ever — bloom, SSAO, grading are
+  ratio at 2. **THE SKIP IS FLOORED, NOT ROUNDED**
+  (`app/pace.ts`, 2026-09-20): N is the measured rate over the cap, floored,
+  and a skipped frame is skipped whole. The `hz > cap * 1.5 ? round(…) : 1`
+  it replaced put a 90 Hz panel exactly on its own threshold, and any jitter
+  at all then flipped it frame by frame — ~69 fps of alternating stutter,
+  the judder the threshold existed to prevent. The module's header has the
+  measurements; `test/pace.test.ts` holds the table.
+- **A LOST WEBGL CONTEXT PAUSES THE BOARD** (`Stage.onContext`,
+  `Stage.lost`, 2026-09-20). three heals the PICTURE on its own; it cannot
+  know this is a GAME, and an ungated loop goes on walking the horde into a
+  breach line nobody can see. So the stage REPORTS the loss and the app
+  pauses — whatever `pauseOnLeave` says, because that setting is about a
+  player who looked away and this one is still here — and the restore leaves
+  it paused. `scripts/smoke.mjs` proves it through `WEBGL_lose_context`;
+  only a real browser can. `docs/architecture.md` has the account. No post-processing pass, ever — bloom, SSAO, grading are
   each another full screen read and written, and that is the first thing a
   phone feels. What none of this measures is a battery: `npm run dev` on
   the LAN and the `f` readout on the device is the test.
@@ -1218,8 +1327,20 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   and a perk writes six floats — there is no object. A ball is shot at a
   CRAWL (`studio.crawl`): its stretch and roll ride speed, and at a dead stop
   the stretch has no direction to be aimed along.
-- **The shell is a kit, and a colour lives once.** `src/ui/tokens.css` is
-  every colour, size and weight, 1:1 with the Figma "UI v3" collection;
+- **The shell is a kit, and a colour lives once — THE BOARD'S CHROME
+  INCLUDED.** `src/ui/tokens.css` is every colour, size and weight, 1:1 with
+  the Figma "UI v3" collection; `src/styles.css` (the margin, the tray, the
+  rail, the pause pill, the fatal screen) used to open with a `:root` of its
+  own, and one of the three colours in it was a SECOND `--danger` —
+  `#ff3b3b` against the token file's `#ff453a`, on the same selector, with
+  six stylesheets reading it and nothing but sheet order deciding which
+  painted (2026-09-20). One definition now, and `styles.css` holds no colour
+  literal at all: its translucent inks and shadows are tokens too
+  (`--ink`, `--ink-dim`, `--ink-track/fill/soft`, `--board-shadow*`,
+  `--board-vignette-*`, `--board-pill*`). It `@import`s the token file
+  rather than trusting the bundle to have loaded it, because it is linked
+  from `index.html` and paints before any JS runs — the fatal screen's whole
+  job is to be legible when the bundle did not.
   `src/ui/kit/` is the thirteen components every screen is assembled from
   (`docs/ui.md`). No component and no screen names a colour of its own, a
   screen never paints its own chrome (it declares a nav bar, a tab bar, a

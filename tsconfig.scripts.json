@@ -1,0 +1,15 @@
+{
+  // The repo's TypeScript tooling — `npm run levels`, the tuning instrument
+  // (`docs/levels.md`). It imports the game's own tables rather than a copy,
+  // so a reshaped CONFIG must break it at `npm run check` and not at 2 a.m.
+  // in the middle of a tuning run. It is a SEPARATE project because it is
+  // the one thing here allowed to see node's globals: `src/` and `test/` are
+  // DOM-only by design, and the base config's explicit `types` is what keeps
+  // them that way.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022"]
+  },
+  "include": ["scripts/**/*.ts"]
+}

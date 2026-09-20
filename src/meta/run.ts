@@ -21,7 +21,7 @@
 //
 // Headless and deterministic from (seed, choices), exactly as `src/sim/` is.
 
-import { CONFIG, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PERK_IDS, ZOMBIE_TYPES, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -30,6 +30,7 @@ import { boardFor } from './board.ts';
 import { nightFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
+import { clamp } from '../math.ts';
 
 /** How a night ends. It is still `running` right up until Dawn is cleared —
  *  and a night LEFT FOR NOW is still running: it is written down and waits.
@@ -65,8 +66,8 @@ export interface Totals {
 const emptyTotals = (): Totals => ({
   kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
   drops: { multi: 0, pierce: 0, blast: 0 }, perfect: 0, boards: 0, ticks: 0,
-  byBall: recordsFor(Object.keys(CONFIG.balls) as BallKind[], emptyRowRecord),
-  byPaddle: recordsFor(Object.keys(CONFIG.paddles) as PaddleKind[], emptyRowRecord),
+  byBall: recordsFor(BALL_KINDS, emptyRowRecord),
+  byPaddle: recordsFor(PADDLE_KINDS, emptyRowRecord),
 });
 
 export interface RunOpts {
@@ -167,7 +168,7 @@ export class Run {
     this.night = nightFor(o.place, o.tier);
     this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
-    const depth = Math.min(Math.max(0, o.at ?? 0), this.night.layers.length - 1);
+    const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
@@ -248,7 +249,7 @@ export class Run {
    * for everyone, because the walk is seeded per (run, node) like the rest.
    */
   draft(): string[] {
-    const pool = Object.keys(CONFIG.perks).filter((id) => !this.perks.includes(id));
+    const pool = PERK_IDS.filter((id) => !this.perks.includes(id));
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x6c078965)) >>> 0);
     const out: string[] = [];
     for (let i = 0; i < CONFIG.night.draft && pool.length; i++) {
@@ -282,8 +283,8 @@ export class Run {
     // balls — that the player does not yet own, paddles first so the pool's
     // order is stable when a table grows
     const pool: string[] = [
-      ...(Object.keys(CONFIG.paddles) as PaddleKind[]).filter((id) => CONFIG.paddles[id].find),
-      ...(Object.keys(CONFIG.balls) as BallKind[]).filter((id) => CONFIG.balls[id].find),
+      ...PADDLE_KINDS.filter((id) => CONFIG.paddles[id].find),
+      ...BALL_KINDS.filter((id) => CONFIG.balls[id].find),
     ].filter((id) => !owned.includes(id));
     if (pool.length === 0) return null;
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
@@ -323,8 +324,8 @@ export class Run {
       }
       this.score = sim.score;
       this.totals.kills += sim.stats.kills;
-      for (const t of Object.keys(this.totals.killsBy) as ZombieType[]) this.totals.killsBy[t] += sim.stats.killsBy[t];
-      for (const k of Object.keys(this.totals.drops) as DropKind[]) this.totals.drops[k] += sim.stats.drops[k];
+      for (const t of ZOMBIE_TYPES) this.totals.killsBy[t] += sim.stats.killsBy[t];
+      for (const k of DROP_KINDS) this.totals.drops[k] += sim.stats.drops[k];
       if (sim.stars === 3) this.totals.perfect++;
       this.totals.hits += sim.stats.hits;
       this.totals.breaches += sim.stats.breaches;
@@ -515,8 +516,7 @@ export class Run {
     // by definition; an unsettled run cannot be owed anything yet
     if (raw.owed !== null && raw.owed !== 'perk' && raw.owed !== 'find') return null;
     if (raw.owed !== null && !raw.settled) return null;
-    const drops = Object.keys(CONFIG.drops.kinds) as DropKind[];
-    if (raw.carry !== null && !drops.includes(raw.carry as DropKind)) return null;
+    if (raw.carry !== null && !DROP_KINDS.includes(raw.carry as DropKind)) return null;
     const totals = readTotals(raw.totals);
     if (!totals) return null;
     // THE WATCHES STOOD: a field added since the save is empty, the honest
@@ -625,13 +625,13 @@ function readTotals(raw: unknown): Totals | null {
     out[k] = n;
   }
   const by = isObj(raw.killsBy) ? raw.killsBy : {};
-  for (const t of Object.keys(out.killsBy) as ZombieType[]) {
+  for (const t of ZOMBIE_TYPES) {
     const n = countOrZero(by[t]);
     if (n === undefined) return null;
     out.killsBy[t] = n;
   }
   const dr = isObj(raw.drops) ? raw.drops : {};
-  for (const k of Object.keys(out.drops) as DropKind[]) {
+  for (const k of DROP_KINDS) {
     const n = countOrZero(dr[k]);
     if (n === undefined) return null;
     out.drops[k] = n;
@@ -660,8 +660,7 @@ function readLog(raw: unknown): BoardLog | null {
   // a survivor this build does not have, or a log from before there was
   // one on the ledger, is the row the game shipped with
   const survivor: SurvivorKind = isRow(CONFIG.survivors, L.survivor) ? L.survivor : 'sentry';
-  const drops = Object.keys(CONFIG.drops.kinds) as DropKind[];
-  const carry = L.carry === null || L.carry === undefined ? null : drops.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
+  const carry = L.carry === null || L.carry === undefined ? null : DROP_KINDS.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
   if (carry === undefined) return null;
   if (!isObj(L.mods)) return null;
   const mods = {} as RunMods;

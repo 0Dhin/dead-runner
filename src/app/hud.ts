@@ -75,6 +75,7 @@ import { icon, type IconName } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
 import { hhmm } from '../ui/format.ts';
+import { clamp } from '../math.ts';
 
 export interface Hud {
   /** per frame. `hour` is the sky's clock, which is the scenery's to know */
@@ -284,7 +285,7 @@ export function createHud(): Hud {
     }
     if (state === 'run') {
       const total = CONFIG.drops.pierceTime * CONFIG.sim.hz;
-      const pctLeft = Math.max(0, Math.min(1, (sim.mods.pierceUntil - sim.tick) / total));
+      const pctLeft = clamp((sim.mods.pierceUntil - sim.tick) / total, 0, 1);
       const w = Math.round(pctLeft * 100);
       if (w !== last.fuse) { last.fuse = w; fuse.style.width = `${w}%`; }
     }

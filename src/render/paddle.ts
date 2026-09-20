@@ -63,6 +63,7 @@ import { lookPose, makePose, type Pose } from './gait.ts';
 import { type Glow, type Lamp, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
+import { f32 } from './instanced.ts';
 
 const P = CONFIG.render.paddle;
 const SH = P.shield;
@@ -364,12 +365,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
     // the lamps' light on the whole rig, sampled where it stands
     lampAt(light.casters, px, p.y, lamp);
-    (lampAttr.light.array as Float32Array).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
+    f32(lampAttr.light).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
     // …and a ball's, when one is passing or waiting on the box
     glowAt(light.glows, px, p.y, 0.7, ballGlow);
-    const ld = lampAttr.dir.array as Float32Array;
-    const ga = glowAttr.light.array as Float32Array;
-    const gd = glowAttr.dir.array as Float32Array;
+    const ld = f32(lampAttr.dir);
+    const ga = f32(glowAttr.light);
+    const gd = f32(glowAttr.dir);
     for (let i = 0; i < N_CEL; i++) {
       const j = i * 3;
       ld[j] = lamp.dx; ld[j + 1] = lamp.dh; ld[j + 2] = -lamp.dy;

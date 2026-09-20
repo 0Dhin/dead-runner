@@ -39,6 +39,31 @@
   --state-soft: #35e0c829;
   --danger: #ff453a;       /* loss, abandon, the hour that killed you */
   --danger-soft: #ff453a29;
+  /* ── the BOARD's own chrome ───────────────────────────────────────────
+   * The margin, the tray, the rail and the fatal screen are drawn over the
+   * street rather than over a card, so they carry their own ink: a touch
+   * cooler than `--label-*` because it is read against a blue-grey road at
+   * night, and shadowed rather than filled because there is no surface
+   * behind it. They live HERE and not in `styles.css` for the reason every
+   * other colour does — one home, or the cascade decides (2026-09-20: two
+   * `--danger`s were defined, `#ff3b3b` here and `#ff453a` there, and which
+   * one painted was down to stylesheet order). */
+  --ink: #eaf1fa;
+  --ink-dim: #8791a3;
+  /* the hairline of progress, and the pause hint: label-primary, spent */
+  --ink-track: rgba(245, 245, 247, 0.08);
+  --ink-fill: rgba(245, 245, 247, 0.42);
+  --ink-soft: rgba(245, 245, 247, 0.72);
+  /* what chrome over the street is legible BY — a shadow, never a plate */
+  --board-shadow: rgba(0, 0, 0, 0.9);
+  --board-shadow-hard: rgba(0, 0, 0, 0.95);
+  /* the vignette that seats the diorama in the frame */
+  --board-vignette-mid: rgba(0, 0, 0, 0.35);
+  --board-vignette-edge: rgba(0, 0, 0, 0.6);
+  /* the pause pill, the one filled thing on the board */
+  --board-pill: rgba(20, 22, 30, 0.85);
+  --board-pill-edge: rgba(255, 255, 255, 0.1);
+
   --gold: #ffd166;         /* rating, stars, trophies */
   --gold-soft: #ffd16629;
   --perk: #d9b8ff;         /* a run perk */

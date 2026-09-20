@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type BallKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, type BallKind } from '../src/config.ts';
 import { ballFor, emptyProfile, keepFind, read, spend, unlockedBalls } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -13,7 +13,6 @@ import { alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from
 // sidegrade; and the bounds a board relies on hold across the whole table.
 // These pin the wiring an unlockable ball relies on, so a new ball is a row
 // and nothing else.
-const KINDS = Object.keys(CONFIG.balls) as BallKind[];
 
 /** a sim opened on a row, on a fresh sheet — what `Run.ledger` hands over */
 const on = (kind: BallKind, seed = 1): Sim => new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, ball: kind });
@@ -44,7 +43,7 @@ describe('the ball table', () => {
   });
 
   it('every row keeps the bounds a board relies on', () => {
-    for (const id of KINDS) {
+    for (const id of BALL_KINDS) {
       const row = CONFIG.balls[id];
       expect(row.speed, `${id}: it has to leave the shield`).toBeGreaterThan(0);
       expect(row.cap, `${id}: the cap is at least the launch`).toBeGreaterThanOrEqual(row.speed);
@@ -76,7 +75,7 @@ describe('the ball table', () => {
   });
 
   it('the ledger carries the row, and the sim plays it without naming it', () => {
-    for (const id of KINDS) {
+    for (const id of BALL_KINDS) {
       const sim = on(id);
       const row = CONFIG.balls[id];
       expect(sim.ballKind).toBe(id);
@@ -106,7 +105,7 @@ describe('the ball table', () => {
   });
 
   it('a serve leaves at the row’s speed, and the row’s cap holds however many catches', () => {
-    for (const id of KINDS) {
+    for (const id of BALL_KINDS) {
       const row = CONFIG.balls[id];
       const sim = on(id);
       const b = sim.attachedBall()!;
@@ -146,7 +145,7 @@ describe('the ball table', () => {
   });
 
   it('two boards on the same row and inputs are the same board — a row is replay state', () => {
-    for (const id of KINDS) {
+    for (const id of BALL_KINDS) {
       const a = on(id, 77);
       const b = on(id, 77);
       const ia: SimInput = { move: 0, target: NaN, launch: false };
@@ -162,7 +161,7 @@ describe('the ball table', () => {
   });
 
   it('the autopilot still reaches dawn on every row', () => {
-    for (const id of KINDS) {
+    for (const id of BALL_KINDS) {
       const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: id });
       const sim = new Sim(run.seed, run.board(), run.ledger());
       const input: SimInput = { move: 0, target: NaN, launch: false };

@@ -194,9 +194,10 @@ node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result fl
 ```
 
 The screenshot and smoke harnesses drive a headed Chromium (headless gets
-SwiftShader on this machine) through `window.__zb`, the debug handle that
-also exists in the dev build: `__zb.step(n)`, `__zb.state()`,
-`__zb.perf()`, `__zb.replay()`.
+SwiftShader on this machine) through `window.__zb`: `__zb.step(n)`,
+`__zb.state()`, `__zb.perf()`, `__zb.replay()`. It is the DEV SERVER's
+alone — every harness runs `npx vite`, so the handle is behind
+`import.meta.env.DEV` and falls out of a deploy build entirely.
 
 ## Deploy
 
@@ -215,8 +216,11 @@ test suite, and the production build — and ships only if that passes, then
 asserts that the live site is serving the bundle it just built. `npm run
 deploy` remains the manual path and uses the same wrangler version.
 
-Every run also posts to Discord — what landed on main, who pushed it, and
-whether it deployed — in the channel the `DISCORD_WEBHOOK` secret points at.
+Every run also posts to Discord as **Zombie Breakout** — what landed on main,
+who pushed it, and whether it deployed — in the channel the `DISCORD_WEBHOOK`
+secret points at. The bot's name is the game's, not the repository's: the repo
+is still `dead-runner` and the embed's footer carries that, so a message says
+both what it is and where it came from.
 It fires on a failed pipeline too, because a broken main is the thing most
 worth hearing about; it stays quiet when a push is superseded by a newer one.
 If the secret is absent the step warns and the deploy carries on: a red mark
@@ -251,8 +255,9 @@ curl -sI https://runner.dhin.dev/assets/<the-built-bundle>.js | grep -i content-
 ## Layout
 
 ```
-src/config.ts     the one tuning surface — every number lives here, pool
-                  sizes included: both halves allocate from the same ones
+src/config.ts     the one tuning surface, as a barrel: every number lives
+                  under src/config/, a module per family, pool sizes
+                  included — both halves allocate from the same ones
 src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,

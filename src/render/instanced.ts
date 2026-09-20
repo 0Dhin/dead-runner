@@ -1,4 +1,7 @@
-import { Color, DynamicDrawUsage, type BufferGeometry, InstancedMesh, type Material, type Scene } from 'three';
+import {
+  type BufferAttribute, Color, DynamicDrawUsage, type BufferGeometry, InstancedMesh,
+  type InterleavedBufferAttribute, type Material, type Scene,
+} from 'three';
 
 const ALLOCATE = new Color(0xffffff);
 
@@ -21,3 +24,18 @@ export function instanced(scene: Scene, geometry: BufferGeometry, material: Mate
   scene.add(m);
   return m;
 }
+
+/**
+ * An instanced attribute's backing store, typed.
+ *
+ * three declares `BufferAttribute.array` as the union of every TypedArray,
+ * so writing to one needs a narrowing — and every attribute this renderer
+ * makes is a Float32Array (matrices, per-instance light, direction, colour,
+ * crown and leaf). That assertion was written out twenty-two times across
+ * six modules; it is one fact about how this renderer builds buffers, so it
+ * is stated once. Nothing here checks it at runtime: the attributes are all
+ * built a few lines from where they are read, by `instanced` above or by an
+ * explicit `new InstancedBufferAttribute(new Float32Array(...))`.
+ */
+export const f32 = (a: BufferAttribute | InterleavedBufferAttribute): Float32Array =>
+  a.array as Float32Array;

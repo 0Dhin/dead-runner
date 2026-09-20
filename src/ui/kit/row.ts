@@ -15,23 +15,23 @@ export type RowKind = 'navigation' | 'value' | 'toggle' | 'plain';
 
 export interface RowOpts {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   /** the right-hand value. On a Navigation row it sits before the chevron.
    *  A Node rather than a string when the value is drawn — a meter, a row of
    *  pips — which is the same courtesy `icon` already extends to the leading
    *  slot, not a new variant. */
-  detail?: string | Node;
-  detailTone?: Tone;
+  detail?: string | Node | undefined;
+  detailTone?: Tone | undefined;
   /** the leading slot: a glyph, a dot, a thumbnail */
-  icon?: Node;
-  kind?: RowKind;
+  icon?: Node | undefined;
+  kind?: RowKind | undefined;
   /** Toggle rows only */
-  on?: boolean;
-  chip?: Node;
+  on?: boolean | undefined;
+  chip?: Node | undefined;
   /** a locked or unavailable row */
-  dim?: boolean;
-  onTap?: () => void;
-  onToggle?: (on: boolean) => void;
+  dim?: boolean | undefined;
+  onTap?: (() => void) | undefined;
+  onToggle?: ((on: boolean) => void) | undefined;
 }
 
 export function row(o: RowOpts): HTMLElement {

@@ -10,20 +10,19 @@
 // is what the screens ask, rather than reading the fields back.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type SceneKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../src/config.ts';
 import { unlockedProfile } from '../src/app/unlock.ts';
 import { nightFor } from '../src/meta/night.ts';
-import { TIERS, beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
+import { beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
 
 const p = unlockedProfile();
-const PLACES = Object.keys(CONFIG.scenes) as SceneKind[];
 
 describe('?unlock opens everything', () => {
   it.each([
-    ['shields', () => unlockedPaddles(p), () => Object.keys(CONFIG.paddles)],
-    ['balls', () => unlockedBalls(p), () => Object.keys(CONFIG.balls)],
-    ['survivors', () => unlockedSurvivors(p), () => Object.keys(CONFIG.survivors)],
-    ['places', () => unlockedPlaces(p), () => Object.keys(CONFIG.scenes)],
+    ['shields', () => unlockedPaddles(p), () => PADDLE_KINDS],
+    ['balls', () => unlockedBalls(p), () => BALL_KINDS],
+    ['survivors', () => unlockedSurvivors(p), () => SURVIVOR_KINDS],
+    ['places', () => unlockedPlaces(p), () => PLACES],
   ])('every %s row is open', (_what, open, all) => {
     expect(open().slice().sort()).toEqual(all().slice().sort());
   });
@@ -35,7 +34,7 @@ describe('?unlock opens everything', () => {
   });
 
   it('has every contract done and none of them claimed', () => {
-    for (const id of Object.keys(CONFIG.contracts)) expect(contractDone(p, id), id).toBe(true);
+    for (const id of CONTRACT_IDS) expect(contractDone(p, id), id).toBe(true);
     // not claimed, on purpose: claiming is the thing there is to look at, and
     // a profile with them already banked shows none of it
     expect(p.claimed).toEqual([]);

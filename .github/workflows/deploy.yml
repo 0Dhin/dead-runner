@@ -210,7 +210,7 @@ jobs:
             --arg actor "$ACTOR" \
             --argjson color "$COLOR" \
             '{
-              username: "Dead Runners",
+              username: "Zombie Breakout",
               embeds: [{
                 title: $title,
                 url: $url,
@@ -220,7 +220,7 @@ jobs:
                   { name: "Pushed by", value: $actor, inline: true },
                   { name: "Run", value: "[Actions log](\($run))", inline: true }
                 ],
-                footer: { text: $repo },
+                footer: { text: "Zombie Breakout · \($repo)" },
                 timestamp: (now | todate)
               }]
             }' > "$RUNNER_TEMP/discord.json"

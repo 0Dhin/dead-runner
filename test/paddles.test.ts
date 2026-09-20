@@ -5,7 +5,7 @@
 // paddle is a row and nothing else.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type PaddleKind } from '../src/config.ts';
+import { CONFIG, PADDLE_KINDS, type PaddleKind } from '../src/config.ts';
 import { emptyProfile, keepFind, paddleFor, read, spend, unlockedPaddles } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -14,7 +14,6 @@ import { hashSim } from '../src/sim/replay.ts';
 import type { SimInput } from '../src/sim/types.ts';
 import { alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
-const KINDS = Object.keys(CONFIG.paddles) as PaddleKind[];
 const DEG = Math.PI / 180;
 
 /** a sim opened on a row, on a fresh sheet — what `Run.ledger` hands over */
@@ -42,7 +41,7 @@ describe('the paddle table', () => {
     const widest = Math.max(...Object.values(CONFIG.zombies).map((z) => z.r));
     let stack = 1;
     for (const perk of Object.values(CONFIG.perks)) if (perk.mods?.paddle) stack *= perk.mods.paddle;
-    for (const id of KINDS) {
+    for (const id of PADDLE_KINDS) {
       const row = CONFIG.paddles[id];
       expect(row.slide, `${id}: a body must always be able to slide off`).toBeGreaterThan(0);
       expect(row.w * stack + 4 * widest, `${id} can seal the lane under the widest perks`).toBeLessThanOrEqual(CONFIG.arena.w);
@@ -55,7 +54,7 @@ describe('the paddle table', () => {
   });
 
   it('the ledger carries the row, and the sim plays it without naming it', () => {
-    for (const id of KINDS) {
+    for (const id of PADDLE_KINDS) {
       const sim = on(id);
       const row = CONFIG.paddles[id];
       expect(sim.paddleKind).toBe(id);
@@ -76,7 +75,7 @@ describe('the paddle table', () => {
   });
 
   it('the offset rule reaches each row’s own angle, at each row’s own gain', () => {
-    for (const id of KINDS) {
+    for (const id of PADDLE_KINDS) {
       const row = CONFIG.paddles[id];
       if (row.sticky) continue; // held, not returned — below
       const sim = on(id);
@@ -89,7 +88,7 @@ describe('the paddle table', () => {
   });
 
   it('two boards on the same row and inputs are the same board — a row is replay state', () => {
-    for (const id of KINDS) {
+    for (const id of PADDLE_KINDS) {
       const a = on(id, 77);
       const b = on(id, 77);
       const ia: SimInput = { move: 0, target: NaN, launch: false };

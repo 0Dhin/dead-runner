@@ -23,13 +23,13 @@ import {
   type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, Vector2,
 } from 'three';
-import { CONFIG, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
+import { CONFIG, PLACES, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze, setMurk } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
-import { instanced } from '../instanced.ts';
+import { f32, instanced } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { castSky, createSkyState, skyAt, wrapHour } from '../sky.ts';
@@ -203,7 +203,7 @@ export function createScenery(stage: Stage): Scenery {
   const aniso = stage.renderer.capabilities.getMaxAnisotropy();
   const TPU = S.lamp.texelsPerUnit;
   const textures = {} as Record<SceneKind, { road: DataTexture; pavement: DataTexture; macro: DataTexture; lamps: DataTexture; x0: number; w: number; h: number }>;
-  for (const kind of Object.keys(CONFIG.scenes) as SceneKind[]) {
+  for (const kind of PLACES) {
     const g = CONFIG.scenes[kind].ground;
     const x0 = -g.gutter - g.pavementWidth;
     const w = Math.ceil((W - 2 * x0) * TPU);
@@ -461,13 +461,13 @@ export function createScenery(stage: Stage): Scenery {
       b.s[k] = D.lampS[i];
       b.f[k] = D.lampF[i];
       // where its lamp light comes from, once: sim axes to world
-      const pd = b.lamp.dir.array as Float32Array;
+      const pd = f32(b.lamp.dir);
       pd[k * 3] = D.lampDx[i]; pd[k * 3 + 1] = D.lampDh[i]; pd[k * 3 + 2] = -D.lampDy[i];
       // the crown it is lit by (sim axes to world) and its sway; a still
       // crown for anyone who asked for less motion
-      const cr = b.leaf.crown.array as Float32Array;
+      const cr = f32(b.leaf.crown);
       cr[k * 4] = wx(D.crownX[i]); cr[k * 4 + 1] = D.crownH[i]; cr[k * 4 + 2] = wz(D.crownY[i]); cr[k * 4 + 3] = D.crownA[i];
-      const lf = b.leaf.leaf.array as Float32Array;
+      const lf = f32(b.leaf.leaf);
       lf[k * 3] = D.leafK[i]; lf[k * 3 + 1] = D.leafPhase[i]; lf[k * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
       // a mover is a BOX: nothing round hangs on the wind, and the pose
       // below writes into the box mesh by instance
@@ -695,7 +695,7 @@ export function createScenery(stage: Stage): Scenery {
       wroteOn = on;
       wroteFlick = flick;
       for (const b of batches) {
-        const arr = b.lamp.light.array as Float32Array;
+        const arr = f32(b.lamp.light);
         for (let i = 0; i < b.n; i++) arr[i] = b.s[i] * on + b.f[i] * flick * on;
         b.lamp.light.needsUpdate = true;
       }

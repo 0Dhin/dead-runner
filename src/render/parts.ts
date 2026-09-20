@@ -4,9 +4,9 @@
 // come off: it flies with the blow, tumbles, bounces once, eases flat, and
 // lies as litter that fades the way a corpse does. Presentation only, and
 // the whole point is what it does NOT cost: the chain's boxes are instances
-// in the SAME two meshes the horde draws from, so a board full of thrown
-// forearms is zero extra draw calls — the "bodies are boxes" invariant is
-// what makes dismemberment nearly free.
+// in the SAME two meshes the horde draws from, so a board strewn with thrown
+// arms is zero extra draw calls — the "bodies are boxes" invariant is what
+// makes dismemberment nearly free.
 //
 // The pool is a ring like the corpses': `pool` parts at once, the oldest
 // reused. Flight integrates render dt, which is legal here — fx are
@@ -20,6 +20,7 @@ import { PART_BONES_MAX, type PartDef, type Skeleton } from './body.ts';
 import type { BreakSig } from './gait.ts';
 import type { LightAttributes } from './cel.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
+import { f32 } from './instanced.ts';
 
 const D = CONFIG.render.dismember;
 const POOL = D.pool;
@@ -62,11 +63,13 @@ interface Slot {
   t: number;
   restT: number;
   faded: boolean;
-  /** the chain's LONG local axis (0/1/2), −1 for a stubby part — derived
-   *  from the captured rel matrices at spawn, never authored, so a future
-   *  part gets it for free. A long part settles with this axis horizontal;
-   *  the most-down-face rule alone stood a forearm on its end whenever its
-   *  length happened to be the most vertical thing about it. */
+  /** HOW THE CHAIN WANTS TO LIE, both derived from the captured rel
+   *  matrices at spawn and never authored, so a future part gets them for
+   *  free. `thin` is the chain's clearly SHORT local axis (0/1/2, −1 for
+   *  none) and `long` its clearly LONG one; see `flatten` for what each
+   *  buys. The most-down-face rule alone stood a limb on its end whenever
+   *  its length happened to be the most vertical thing about it. */
+  thin: number;
   long: number;
   /** the body's own painted colours, copied at detach; the fade eats them */
   colors: Float32Array;
@@ -109,7 +112,7 @@ export class Parts {
         pos: new Vector3(), vel: new Vector3(), quat: new Quaternion(),
         axis: new Vector3(0, 1, 0), rate: 0, bounced: false,
         settleFrom: new Quaternion(), settleTo: new Quaternion(), settleT: 0,
-        t: 0, restT: 0, faded: false, long: -1,
+        t: 0, restT: 0, faded: false, thin: -1, long: -1,
         colors: new Float32Array(K * 3), eye: new Color(), eyeOut: true,
       });
     }
@@ -146,7 +149,7 @@ export class Parts {
     world[def.root].decompose(s.pos, s.quat, this.scaleTmp);
     this.mFrame.compose(s.pos, s.quat, this.v.set(1, 1, 1));
     this.mFrame.invert();
-    const srcColors = this.boxes.instanceColor!.array as Float32Array;
+    const srcColors = f32(this.boxes.instanceColor!);
     s.bones = def.bones.length;
     for (let k = 0; k < s.bones; k++) {
       const b = def.bones[k];
@@ -159,7 +162,7 @@ export class Parts {
       s.colors[k * 3 + 2] = srcColors[src + 2];
     }
     s.pos.y += lift;
-    s.long = this.longAxis(s);
+    this.lie(s);
 
     // the throw: with the blow, tossed up, tumbling about an axis across it
     const dl = Math.hypot(dirX, dirZ);
@@ -214,10 +217,10 @@ export class Parts {
             s.rate *= 0.5;
             s.bounced = true;
           } else {
-            // come to rest: whichever face is most nearly down goes flat
-            // down — one rule for every part, no per-part lying pose. The
-            // sprawls' lesson holds here too: this camera reads the ground
-            // plane, so flat-along-the-length is all a part owes it.
+            // come to rest: the chain's own proportions say how it lies
+            // (`flatten`), no per-part lying pose. The sprawls' lesson holds
+            // here too: this camera reads the ground plane, so flat against
+            // it is all a part owes it.
             s.settleFrom.copy(s.quat);
             this.flatten(s);
             s.vel.set(0, 0, 0);
@@ -284,8 +287,9 @@ export class Parts {
 
   /** How far the chain reaches along each of its local axes: centre offset
    *  plus half-extent per bone, the widest wins. Says which axis is the
-   *  part's LENGTH — a forearm's, clearly; a head's nothing (−1). */
-  private longAxis(s: Slot): number {
+   *  part's LENGTH and which is its THICKNESS — an arm's thickness clearly,
+   *  a straightened limb's length clearly, a head's neither (−1, −1). */
+  private lie(s: Slot): void {
     let lo0 = Infinity, lo1 = Infinity, lo2 = Infinity;
     let hi0 = -Infinity, hi1 = -Infinity, hi2 = -Infinity;
     for (let k = 0; k < s.bones; k++) {
@@ -301,18 +305,42 @@ export class Parts {
     }
     const d0 = hi0 - lo0, d1 = hi1 - lo1, d2 = hi2 - lo2;
     const max = Math.max(d0, d1, d2);
-    const mid = d0 + d1 + d2 - max - Math.min(d0, d1, d2);
-    if (max < mid * 1.5) return -1; // stubby: no axis is "the length"
-    return max === d0 ? 0 : max === d1 ? 1 : 2;
+    const min = Math.min(d0, d1, d2);
+    const mid = d0 + d1 + d2 - max - min;
+    // the same 1.5 either way: an axis has to be half again clear of the
+    // middle one to be called the part's thickness or its length
+    s.thin = min * 1.5 < mid ? (min === d0 ? 0 : min === d1 ? 1 : 2) : -1;
+    s.long = max < mid * 1.5 ? -1 : max === d0 ? 0 : max === d1 ? 1 : 2;
   }
 
-  /** settleTo: a LONG part lies with its length horizontal (a forearm on
-   *  its end is a bollard, and the most-down-face rule alone stood one up
-   *  whenever its length was the most vertical thing about it); a stubby
-   *  part puts its most-downward face flat down. */
+  /** settleTo, in three rules and in this order:
+   *
+   *  A part with a THIN axis puts that axis straight down, which lays both
+   *  of its long directions on the road at once. This is the rule a whole
+   *  ARM needs and a forearm never did: the elbow is bent in every pose a
+   *  living body is in when a limb leaves it, so the chain is an L with no
+   *  single length (measured over every type, walking, reaching and idle —
+   *  the length rule below returns −1 for all of them), and an L settled by
+   *  the face-down rule stands on its elbow or its hand.
+   *
+   *  A part with a LONG axis and no thin one — a limb straightened by the
+   *  corpse press, square in section — lies with its length horizontal,
+   *  because a limb on its end is a bollard.
+   *
+   *  A part with neither (the head) puts its most-downward face flat down. */
   private flatten(s: Slot): void {
     this.mFrame.makeRotationFromQuaternion(s.quat);
     const e = this.mFrame.elements;
+    if (s.thin >= 0) {
+      const c = s.thin * 4;
+      // signed so the thin axis points DOWNWARD — the shortest arc onto
+      // straight down, so the heading the part flew in is kept
+      const sign = e[c + 1] > 0 ? -1 : 1;
+      this.vFrom.set(e[c] * sign, e[c + 1] * sign, e[c + 2] * sign).normalize();
+      this.q.setFromUnitVectors(this.vFrom, DOWN);
+      s.settleTo.copy(s.quat).premultiply(this.q);
+      return;
+    }
     if (s.long >= 0) {
       const c = s.long * 4;
       this.vFrom.set(e[c], e[c + 1], e[c + 2]);
@@ -371,10 +399,10 @@ export class Parts {
     lampAt(light.casters, sx, sy, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
     glowAt(light.glows, sx, sy, 0.4, this.glow);
-    const arr = this.lampAttr.light.array as Float32Array;
-    const ld = this.lampAttr.dir.array as Float32Array;
-    const g = this.glowAttr.light.array as Float32Array;
-    const gd = this.glowAttr.dir.array as Float32Array;
+    const arr = f32(this.lampAttr.light);
+    const ld = f32(this.lampAttr.dir);
+    const g = f32(this.glowAttr.light);
+    const gd = f32(this.glowAttr.dir);
     for (let b = 0; b < K; b++) {
       const at = this.box0 + i * K + b;
       const j = at * 3;

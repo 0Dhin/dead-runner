@@ -18,9 +18,41 @@
 // third: it is DIRECTIONAL — wear polish and tar drag down the lane — and
 // direction is exactly what the blobs could not say.
 
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping } from 'three';
+import {
+  ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat,
+  RepeatWrapping, type Texture, type Wrapping,
+} from 'three';
 import type { GrainDef } from '../../config.ts';
 import { lerp, smoothstep } from '../../math.ts';
+import { toByte } from '../paint.ts';
+
+/**
+ * THE GROUND'S OWN FINISH, which is not the sprites': mipmaps and
+ * ANISOTROPY, because the road recedes at a grazing angle and without it
+ * turns to mush a few units up the lane. The tile repeats and the macro
+ * layer does not, which is the only thing the two callers disagree about.
+ */
+function groundFinish(tex: Texture, wrap: Wrapping, anisotropy: number): void {
+  tex.wrapS = tex.wrapT = wrap;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+}
+
+/**
+ * A ground texel: a level, pulled warm or cool by `hue`. Red takes the hue,
+ * blue takes it inverted and green takes a fraction of it — the fraction is
+ * the caller's, because the road and the grain tile disagree about it by a
+ * twentieth, which is a tuning difference and not a shape one.
+ */
+function writeTint(data: Uint8Array, i: number, level: number, hue: number, green: number): void {
+  data[i] = toByte(level * (1 + hue));
+  data[i + 1] = toByte(level * (1 + hue * green));
+  data[i + 2] = toByte(level * (1 - hue));
+  data[i + 3] = 255;
+}
 
 export const GRAIN_MEAN = 0.8;
 /** tile size in texels; a power of two, for the mipmaps. 512 since the road
@@ -79,27 +111,15 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
       if (o.stripes) {
         const t = u * o.stripes;
         const f = t - Math.floor(t);
-        const soft = smoothstep(Math.min(1, Math.min(f, 1 - f) * 10));
+        const soft = smoothstep(Math.min(f, 1 - f) * 10);
         m *= 1 + (o.stripeDepth ?? 0.08) * 0.5 * (Math.floor(t) % 2 === 0 ? 1 : -1) * soft;
       }
       const hue = (o.tint ?? 0) * value(u, v, 4, seed + 31);
-      const to255 = (k: number): number => Math.max(0, Math.min(255, Math.round(GRAIN_MEAN * m * k * 255)));
-      const i = (py * size + px) * 4;
-      data[i] = to255(1 + hue);
-      data[i + 1] = to255(1 + hue * 0.2);
-      data[i + 2] = to255(1 - hue);
-      data[i + 3] = 255;
+      writeTint(data, (py * size + px) * 4, GRAIN_MEAN * m, hue, 0.2);
     }
   }
   const tex = new DataTexture(data, size, size, RGBAFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  // the road recedes at a grazing angle; without this it turns to mush a few
-  // units up the lane
-  tex.anisotropy = anisotropy;
-  tex.needsUpdate = true;
+  groundFinish(tex, RepeatWrapping, anisotropy);
   return tex;
 }
 
@@ -131,7 +151,7 @@ export interface MacroDef {
 }
 
 /** stored around this mean; the shader multiplies it back out */
-export const MACRO_MEAN = 0.6;
+const MACRO_MEAN = 0.6;
 
 export function roadMacroTexture(
   o: MacroDef, seed: number, anisotropy: number,
@@ -205,20 +225,10 @@ export function roadMacroTexture(
       if (toKerb > 0) m *= 1 - o.gutter * Math.min(1, toKerb / 1.0);
       // the cracks cut last, over everything
       m *= 1 - o.crackDepth * crack[py * w + px];
-      const to255 = (k: number): number => Math.max(0, Math.min(255, Math.round(MACRO_MEAN * m * k * 255)));
-      const i = (py * w + px) * 4;
-      data[i] = to255(1 + hue);
-      data[i + 1] = to255(1 + hue * 0.15);
-      data[i + 2] = to255(1 - hue);
-      data[i + 3] = 255;
+      writeTint(data, (py * w + px) * 4, MACRO_MEAN * m, hue, 0.15);
     }
   }
   const tex = new DataTexture(data, w, h, RGBAFormat);
-  tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = anisotropy;
-  tex.needsUpdate = true;
+  groundFinish(tex, ClampToEdgeWrapping, anisotropy);
   return tex;
 }

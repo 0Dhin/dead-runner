@@ -1,4 +1,5 @@
-import { DataTexture, LinearFilter, PlaneGeometry, RGBAFormat } from 'three';
+import { PlaneGeometry, type DataTexture } from 'three';
+import { alphaTexture } from './paint.ts';
 
 /**
  * The soft round falloff every glowing thing in the game is made of.
@@ -15,23 +16,13 @@ import { DataTexture, LinearFilter, PlaneGeometry, RGBAFormat } from 'three';
 const SIZE = 64;
 
 export function glowTexture(): DataTexture {
-  const data = new Uint8Array(SIZE * SIZE * 4);
   const c = (SIZE - 1) / 2;
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const d = Math.hypot(x - c, y - c) / c;
-      // 1 at the centre to 0 at the rim, squared so the core stays tight and
-      // the skirt stays faint — a linear ramp looks like a dinner plate
-      const a = d >= 1 ? 0 : (1 - d) * (1 - d);
-      const i = (y * SIZE + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = Math.round(a * 255);
-    }
-  }
-  const tex = new DataTexture(data, SIZE, SIZE, RGBAFormat);
-  tex.minFilter = tex.magFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+  return alphaTexture(SIZE, (x, y) => {
+    const d = Math.hypot(x - c, y - c) / c;
+    // 1 at the centre to 0 at the rim, squared so the core stays tight and
+    // the skirt stays faint — a linear ramp looks like a dinner plate
+    return d >= 1 ? 0 : (1 - d) * (1 - d);
+  });
 }
 
 /** A unit quad for that texture. Scale it to the radius you want. */

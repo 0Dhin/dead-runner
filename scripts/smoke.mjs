@@ -221,6 +221,41 @@ async function main() {
     s = await state();
     check(!s.paused, 'Escape resumes');
 
+    // ── a LOST WEBGL CONTEXT pauses the board (2026-09-20) ──────────────
+    // The GPU takes the context back when the OS is short of memory or
+    // another tab wants it — routine on a phone. three heals the picture by
+    // itself, but for the seconds in between the canvas draws nothing, and
+    // an ungated loop would go on walking the horde into a breach line the
+    // player cannot see. Only a real browser can say this: the stills
+    // harness holds the frame clock, so nothing ticks there either way.
+    // the extension has to be grabbed BEFORE the loss and kept: while the
+    // context is gone `getContext` answers null, so it cannot be re-fetched
+    const loseContext = (restore) => page.evaluate((back) => {
+      const w = window;
+      w.__lose ??= document.getElementById('scene').getContext('webgl2')?.getExtension('WEBGL_lose_context');
+      if (!w.__lose) return false;
+      if (back) w.__lose.restoreContext(); else w.__lose.loseContext();
+      return true;
+    }, restore);
+
+    check(await loseContext(false), 'the test can take the GL context away');
+    await page.waitForTimeout(120);
+    s = await state();
+    const lostAt = s.tick;
+    check(s.paused && s.screen === 'pause', 'a lost context pauses the board', `screen=${s.screen}`);
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.tick === lostAt, 'and the sim does not advance while the picture is gone', `${lostAt} → ${s.tick}`);
+    await loseContext(true);
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.paused && s.screen === 'pause',
+      'the restore leaves the game paused — the picture is not permission to resume', `screen=${s.screen}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(160);
+    s = await state();
+    check(!s.paused && s.tick > lostAt, 'and the board plays on once the player says so', `tick=${s.tick}`);
+
     // ── mouse: absolute tracking, armed by a click ──────────────────────
     await page.mouse.move(W * 0.2, bandY);
     await page.waitForTimeout(200);

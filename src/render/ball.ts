@@ -51,11 +51,11 @@ import {
   AdditiveBlending, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, type InstancedMesh, Matrix4,
   MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
-import { CONFIG, type BallDef, type BallKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, type BallDef } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
-import { instanced } from './instanced.ts';
+import { f32, instanced } from './instanced.ts';
 import { liftAt } from './lift.ts';
 import { type Glows, type SceneLight } from './set/light.ts';
 import { keyDirection } from './sky.ts';
@@ -64,8 +64,7 @@ import { LAYER, type Stage } from './stage.ts';
 const FX = CONFIG.ballFx;
 const BALL_R = CONFIG.ball.r;
 const N = CONFIG.ball.maxBalls;
-const KINDS = Object.keys(CONFIG.balls) as BallKind[];
-const TRAIL = Math.max(...KINDS.map((k) => CONFIG.balls[k].trail));
+const TRAIL = Math.max(...BALL_KINDS.map((k) => CONFIG.balls[k].trail));
 
 export interface BallRig {
   /** per frame. `stateColor` is the drop state the ball is in, or null —
@@ -207,7 +206,7 @@ export function createBallRig(stage: Stage): BallRig {
 
   // ── the spheres: one mesh per row, since rows differ in geometry ──
   const core: Record<string, { mesh: InstancedMesh; flash: InstancedBufferAttribute }> = {};
-  for (const k of KINDS) {
+  for (const k of BALL_KINDS) {
     const def = CONFIG.balls[k];
     const geo = new IcosahedronGeometry(BALL_R, def.facets);
     const flash = new InstancedBufferAttribute(new Float32Array(N), 1);
@@ -317,7 +316,7 @@ export function createBallRig(stage: Stage): BallRig {
     const sampleTrail = (trailClock += dt) >= FX.trailStep;
     if (sampleTrail) trailClock = 0;
     const counts: Record<string, number> = {};
-    for (const k of KINDS) counts[k] = 0;
+    for (const k of BALL_KINDS) counts[k] = 0;
     let nb = 0;
     let nt = 0;
     for (const b of sim.balls) {
@@ -400,7 +399,7 @@ export function createBallRig(stage: Stage): BallRig {
       const slot = counts[b.kind]++;
       const c = core[b.kind];
       c.mesh.setMatrixAt(slot, m);
-      (c.flash.array as Float32Array)[slot] = flash[b.id];
+      f32(c.flash)[slot] = flash[b.id];
 
       // the glow: the row's colour, pulled toward whatever state the ball is
       // in, and flared by a fresh contact. The core is never tinted.
@@ -478,7 +477,7 @@ export function createBallRig(stage: Stage): BallRig {
         trailFill[b.id] = 0;
       }
     }
-    for (const k of KINDS) {
+    for (const k of BALL_KINDS) {
       const c = core[k];
       c.mesh.count = counts[k];
       c.mesh.instanceMatrix.needsUpdate = true;
@@ -497,7 +496,7 @@ export function createBallRig(stage: Stage): BallRig {
     update,
     chrome(visible) {
       on = visible;
-      for (const k of KINDS) core[k].mesh.visible = visible;
+      for (const k of BALL_KINDS) core[k].mesh.visible = visible;
       halo.visible = caster.visible = pools.visible = trail.visible = visible;
     },
     reset() {

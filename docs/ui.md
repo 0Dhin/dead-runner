@@ -31,6 +31,25 @@ new look wants a new *variant of a kit component*, not a new div.
 `src/ui/tokens.css` is the only place any of these values is written. No
 component and no screen may name a colour, a size or a weight of its own.
 
+**And that now includes the BOARD's chrome** (2026-09-20). `src/styles.css`
+— the margin, the tray, the rail, the pause pill and the fatal screen — used
+to open with a `:root` block of its own, and one of the three colours in it
+was `--danger` at `#ff3b3b` against this file's `#ff453a`. Two definitions of
+one token on the same selector: which one painted the six stylesheets that
+use it was down to nothing but stylesheet order. It is one definition now,
+the documented one, and `styles.css` holds no colour literal at all — its
+translucent inks and its shadows are tokens too (`--ink-track`, `--ink-fill`,
+`--ink-soft`, `--board-shadow`, `--board-vignette-*`, `--board-pill*`).
+`styles.css` `@import`s this file rather than relying on the bundle to have
+loaded it, because it is linked from `index.html` and paints before any JS
+runs — including the fatal screen, whose whole job is to be legible when the
+bundle did not.
+
+The board's ink is its own (`--ink`, `--ink-dim`) and not `--label-primary`,
+deliberately: it is read against a blue-grey road at night rather than
+against a card, so it runs a touch cooler, and it is shadowed rather than
+filled because there is no surface behind it.
+
 ### Surfaces and ink
 
 | Token | Value | What it is |

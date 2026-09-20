@@ -941,6 +941,76 @@ export class Sim {
    * that. Bodies above a bar walking down would otherwise balance on it
    * for as long as the board runs.
    */
+  /**
+   * A BODY OUT OF A BOX — the one rule the paddle and a hazard bar share.
+   *
+   * CLAUDE.md has said they are the same rule since the bars were built ("a
+   * BAR is a box with the paddle's slide rule"), and for two builds it was
+   * said twice in two copies that had already drifted apart. This is it
+   * once: the broad reject, the nearest-face escape for a centre swept
+   * INSIDE, and the push out along the line from the nearest point on the
+   * box for a centre outside it — which rounds the corners the way the
+   * ball's own sweep does. What the caller keeps is what actually differs:
+   * where the body slides to afterwards, and what the box charges for the
+   * contact.
+   *
+   * Returns FALSE when the body was never touching, so a caller can skip
+   * the rest of its work for this body — which is what the two `continue`s
+   * in the copies were doing.
+   *
+   * `keepClear` is the PADDLE's, and it is the one behavioural difference
+   * between them: the paddle is player-controlled, so a body it shoves must
+   * never be parked where it does not fit — against a wall, or inside
+   * something else — or the board can deadlock. It goes along the lane
+   * instead (`offPaddleAlongLane`). A bar does not move, so nothing it
+   * pushes is being pushed anywhere new; it clamps and resolves again next
+   * tick, which is measured to empty a board (`test/hazard.test.ts`).
+   */
+  private outOfBox(z: Zombie, x0: number, y0: number, x1: number, y1: number, keepClear: boolean): boolean {
+    // broad reject before the arithmetic: most of the horde is nowhere near
+    if (z.y - z.r > y1 || z.y + z.r < y0 || z.x - z.r > x1 || z.x + z.r < x0) return false;
+
+    if (z.x > x0 && z.x < x1 && z.y > y0 && z.y < y1) {
+      // centre INSIDE the box — no direction to push along, so leave by the
+      // nearest face. Happens when the paddle is swept over a standing body,
+      // or when the crowd sweeps one onto a bar.
+      const left = z.x - x0 + z.r;
+      const right = x1 - z.x + z.r;
+      const down = z.y - y0 + z.r;
+      const up = y1 - z.y + z.r;
+      const m = Math.min(left, right, down, up);
+      if (m === up) { z.y = y1 + z.r; if (z.vy > 0) z.vy = 0; }
+      else if (m === down) { z.y = y0 - z.r; }
+      else if (m === left) {
+        if (!keepClear || this.fitsX(x0 - z.r, z)) z.x = x0 - z.r;
+        else this.offPaddleAlongLane(z);
+      } else if (!keepClear || this.fitsX(x1 + z.r, z)) z.x = x1 + z.r;
+      else this.offPaddleAlongLane(z);
+      return true;
+    }
+
+    // centre outside: push out along the line from the nearest point on
+    // the box, which rounds the corners the way the ball's sweep does
+    const cx = z.x < x0 ? x0 : z.x > x1 ? x1 : z.x;
+    const cy = z.y < y0 ? y0 : z.y > y1 ? y1 : z.y;
+    let dx = z.x - cx;
+    let dy = z.y - cy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= z.r * z.r) return false;
+    const d = Math.sqrt(d2);
+    if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
+    if (!keepClear || this.fitsX(cx + dx * z.r, z)) {
+      z.x = cx + dx * z.r;
+      z.y = cy + dy * z.r;
+      // held up by the box walking down: stop advancing into it, keep the
+      // lateral shove
+      if (dy > 0.3 && z.vy > 0) z.vy = 0;
+    } else {
+      this.offPaddleAlongLane(z);
+    }
+    return true;
+  }
+
   private blockAtHazards(): void {
     if (this.hzBlockN === 0 && this.hzBarN === 0) return;
     const rate = Math.min(1, CONFIG.horde.separate * this.dt);
@@ -965,32 +1035,7 @@ export class Sim {
 
       for (let k = 0; k < this.hzBarN; k++) {
         const bar = this.hzBars[k];
-        if (z.y - z.r > bar.y1 || z.y + z.r < bar.y0 || z.x - z.r > bar.x1 || z.x + z.r < bar.x0) continue;
-        if (z.x > bar.x0 && z.x < bar.x1 && z.y > bar.y0 && z.y < bar.y1) {
-          // centre inside (swept there by the crowd): leave by the nearest face
-          const left = z.x - bar.x0 + z.r;
-          const right = bar.x1 - z.x + z.r;
-          const down = z.y - bar.y0 + z.r;
-          const up = bar.y1 - z.y + z.r;
-          const m = Math.min(left, right, down, up);
-          if (m === up) { z.y = bar.y1 + z.r; if (z.vy > 0) z.vy = 0; }
-          else if (m === down) z.y = bar.y0 - z.r;
-          else if (m === left) z.x = bar.x0 - z.r;
-          else z.x = bar.x1 + z.r;
-        } else {
-          const cx = z.x < bar.x0 ? bar.x0 : z.x > bar.x1 ? bar.x1 : z.x;
-          const cy = z.y < bar.y0 ? bar.y0 : z.y > bar.y1 ? bar.y1 : z.y;
-          let dx = z.x - cx;
-          let dy = z.y - cy;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= z.r * z.r) continue;
-          const d = Math.sqrt(d2);
-          if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
-          z.x = cx + dx * z.r;
-          z.y = cy + dy * z.r;
-          // held on the bar walking down: stop advancing, keep the lateral
-          if (dy > 0.3 && z.vy > 0) z.vy = 0;
-        }
+        if (!this.outOfBox(z, bar.x0, bar.y0, bar.x1, bar.y1, false)) continue;
         // …and slide toward the end with room, never into a wall — AND
         // move the body's own walk past that end: target AND home lane.
         // The slide alone stalemated — a body whose drift lay on the far
@@ -1051,42 +1096,9 @@ export class Sim {
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
-      // broad reject before the arithmetic: most of the horde is nowhere near
-      if (z.y - z.r > y1 || z.y + z.r < y0 || z.x - z.r > x1 || z.x + z.r < x0) continue;
-
-      if (z.x > x0 && z.x < x1 && z.y > y0 && z.y < y1) {
-        // centre INSIDE the box — no direction to push along, so leave by the
-        // nearest face. Happens when the paddle is swept over a standing body.
-        const left = z.x - x0 + z.r;
-        const right = x1 - z.x + z.r;
-        const down = z.y - y0 + z.r;
-        const up = y1 - z.y + z.r;
-        const m = Math.min(left, right, down, up);
-        if (m === up) { z.y = y1 + z.r; if (z.vy > 0) z.vy = 0; }
-        else if (m === down) { z.y = y0 - z.r; }
-        else if (m === left) { if (this.fitsX(x0 - z.r, z)) z.x = x0 - z.r; else this.offPaddleAlongLane(z); }
-        else if (this.fitsX(x1 + z.r, z)) z.x = x1 + z.r;
-        else this.offPaddleAlongLane(z);
-      } else {
-        // centre outside: push out along the line from the nearest point on
-        // the box, which rounds the corners the way the ball's sweep does
-        const cx = z.x < x0 ? x0 : z.x > x1 ? x1 : z.x;
-        const cy = z.y < y0 ? y0 : z.y > y1 ? y1 : z.y;
-        let dx = z.x - cx;
-        let dy = z.y - cy;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= z.r * z.r) continue;
-        const d = Math.sqrt(d2);
-        if (d > 1e-6) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
-        if (this.fitsX(cx + dx * z.r, z)) {
-          z.x = cx + dx * z.r;
-          z.y = cy + dy * z.r;
-          // held up by the paddle: stop advancing into it, keep the lateral shove
-          if (dy > 0.3 && z.vy > 0) z.vy = 0;
-        } else {
-          this.offPaddleAlongLane(z);
-        }
-      }
+      // the paddle KEEPS CLEAR: it is the one box that moves, so a body it
+      // shoves is never parked where it does not fit (`outOfBox`)
+      if (!this.outOfBox(z, x0, y0, x1, y1, true)) continue;
       // …and slide along it, so a body always works its way round rather than
       // balancing there for ever (see `PaddleDef.slide`).
       //

@@ -99,6 +99,15 @@ export interface Stage {
   /** the breach line and its lamp: the board's chrome, off under a screen
    *  (see `View.chrome`) */
   chrome(on: boolean): void;
+  /** TRUE while the GPU has taken the context back. three re-uploads
+   *  everything on its own when it comes back and `render()` is a no-op
+   *  until then, so nothing here breaks — but the game must not keep
+   *  PLAYING a board nobody can see (`onContext`). */
+  lost(): boolean;
+  /** the context went away, or came back. The canvas owns the events, so
+   *  the stage is who hears them; what to do about a board in progress is
+   *  the app's call (`main.ts`). */
+  onContext(cb: (state: 'lost' | 'restored') => void): void;
 }
 
 export type Tier = keyof typeof CONFIG.render.perf.tiers;
@@ -123,6 +132,41 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const studio = opts.studio === true;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: studio, preserveDrawingBuffer: studio, powerPreference: 'high-performance' });
   if (studio) renderer.setClearAlpha(0);
+
+  // THE CONTEXT CAN BE TAKEN AWAY, and on a phone it is: the OS reclaims the
+  // GPU when the app is backgrounded, when memory runs short, or when
+  // another tab wants it. three already calls `preventDefault()` on the loss
+  // (which is what lets the context come BACK at all) and re-uploads every
+  // geometry, texture and program on the restore, so the picture heals
+  // itself — `render()` is a no-op in between. What three cannot know is
+  // that this is a GAME: ungated, the loop goes on stepping the sim against
+  // a canvas that draws nothing, so a loss of a few seconds is a few seconds
+  // of horde walking into a breach line the player cannot see. That is the
+  // app's to decide, so the stage only reports it.
+  let contextLost = false;
+  const listeners: ((state: 'lost' | 'restored') => void)[] = [];
+  const say = (state: 'lost' | 'restored'): void => { for (const cb of listeners) cb(state); };
+  canvas.addEventListener('webglcontextlost', (e) => {
+    // three's own listener calls this too; saying it here as well keeps the
+    // promise local to the line that depends on it
+    e.preventDefault();
+    contextLost = true;
+    say('lost');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    // …UNLESS THE CANVAS IS GONE. `preventDefault` above asks the browser to
+    // restore, and it obliges even when the loss was deliberate: the studio
+    // ends every session by forcing the loss, disposing the renderer and
+    // taking the canvas out of the document (`StudioRig.close`), and sizing
+    // a disposed renderer from that handler took the whole page down with it
+    // — "execution context was destroyed", mid-harness (2026-09-20).
+    if (!canvas.isConnected) return;
+    // the drawing buffer comes back at the default size, so the tier's pixel
+    // ratio and the canvas's own dimensions have to be re-stated
+    resize();
+    say('restored');
+  });
   // NEUTRAL, NOT ACES. The sibling kit this cel material came from says why
   // in one line — a filmic curve desaturates toward grey, which is the exact
   // opposite of a painted look — and this game shipped the material without
@@ -396,6 +440,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       breachGlow.visible = on && redNow > 0.02;
       lamp.visible = on && redNow > 0.02;
     },
+    lost: () => contextLost,
+    onContext(cb) { listeners.push(cb); },
     update(dt, pulse, red = 1) {
       // breach line: pulses on the windup, glows steady otherwise — and the
       // whole of it dies with `red` when the board is won (a black bar is

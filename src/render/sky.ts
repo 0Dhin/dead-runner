@@ -10,6 +10,7 @@
 
 import { CONFIG, type SkyDef, type SkyVariant, type SkyVariantKind } from '../config.ts';
 import { smoothstep } from '../math.ts';
+import { scaleHex } from './paint.ts';
 
 const DEG = Math.PI / 180;
 
@@ -110,12 +111,6 @@ export function skyAt(hour: number, out: SkyState): void {
   const hh = h < h0 ? h + 24 : h;
   const t = smoothstep((hh - h0) / Math.max(1e-6, h1 - h0));
   blend(a, b, t, out);
-}
-
-/** a hex colour with each channel scaled, clamped — the variants' one verb */
-export function scaleHex(c: number, k: [number, number, number]): number {
-  const ch = (v: number, m: number): number => Math.max(0, Math.min(255, Math.round(v * m)));
-  return (ch((c >> 16) & 255, k[0]) << 16) | (ch((c >> 8) & 255, k[1]) << 8) | ch(c & 255, k[2]);
 }
 
 /**

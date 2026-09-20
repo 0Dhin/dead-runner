@@ -8,12 +8,9 @@
 // reach.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type SceneKind } from '../src/config.ts';
+import { CONFIG, CONTRACT_IDS, PLACES, TIERS } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import {
-  SAVE_VERSION, TIERS, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter,
-  emptyProfile, pastDusk, read, recordNight, spend, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile,
-} from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter, emptyProfile, pastDusk, read, recordNight, spend, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
@@ -358,7 +355,7 @@ describe('contracts', () => {
 
   it('every row names a counter the profile actually keeps', () => {
     const p = contractsAfter(emptyProfile());
-    for (const id of Object.keys(CONFIG.contracts)) {
+    for (const id of CONTRACT_IDS) {
       expect(p.contracts[id], id).toBeTypeOf('number');
       expect(Number.isFinite(p.contracts[id]), id).toBe(true);
     }
@@ -405,21 +402,20 @@ describe('what it opens', () => {
     // locked for ever, which is the kind of bug that ships. Walk the chain
     // from the places that are open at the start and require it to cover
     // every scene.
-    const all = Object.keys(CONFIG.scenes) as SceneKind[];
     for (const [place, by] of Object.entries(CONFIG.unlocks)) {
-      expect(all, `${place} opens after a place that does not exist`).toContain(by!.after);
+      expect(PLACES, `${place} opens after a place that does not exist`).toContain(by!.after);
       expect(by!.after, `${place} opens after itself`).not.toBe(place);
     }
-    const reached = new Set(all.filter((k) => !CONFIG.unlocks[k]));
+    const reached = new Set(PLACES.filter((k) => !CONFIG.unlocks[k]));
     expect(reached.size, 'something has to be open from the start').toBeGreaterThan(0);
     for (let grew = true; grew;) {
       grew = false;
-      for (const k of all) {
+      for (const k of PLACES) {
         const by = CONFIG.unlocks[k];
         if (by && !reached.has(k) && reached.has(by.after)) { reached.add(k); grew = true; }
       }
     }
-    expect([...reached].sort()).toEqual([...all].sort());
+    expect([...reached].sort()).toEqual([...PLACES].sort());
   });
 
   it('…and nothing at all is open in a place that is shut', () => {

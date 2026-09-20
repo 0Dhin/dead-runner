@@ -14,11 +14,9 @@
 // sampled with a bag of seeds.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type NodeType, type SceneKind, type Tier } from '../src/config.ts';
+import { CONFIG, NODE_TYPES, PLACES, TIERS, type SceneKind, type Tier } from '../src/config.ts';
 import { campaignSeed, clockOf, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
 
-const PLACES = Object.keys(CONFIG.scenes) as SceneKind[];
-const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
 
 /** every campaign there is, which is the whole space of nights */
 const every = (): { place: SceneKind; tier: Tier; night: Night }[] =>
@@ -270,11 +268,10 @@ describe('a difficulty is the horde, and nothing else', () => {
 
 describe('the node types the campaigns draw on', () => {
   it('every type a campaign names is a row', () => {
-    const types = Object.keys(CONFIG.night.types) as NodeType[];
     for (const place of PLACES) {
       for (const layer of CONFIG.campaigns[place].layers) {
-        expect(types, place).toContain(layer.type);
-        if (layer.hard) expect(types, place).toContain(layer.hard);
+        expect(NODE_TYPES, place).toContain(layer.type);
+        if (layer.hard) expect(NODE_TYPES, place).toContain(layer.hard);
       }
     }
   });

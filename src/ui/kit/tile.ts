@@ -15,14 +15,14 @@ export interface TileOpts {
   name: string;
   /** one line of what it changes */
   line: string;
-  state?: TileState;
+  state?: TileState | undefined;
   /** the bottom line: "Tap to equip", "In your loadout", "400 scrap" */
-  note?: string;
-  noteTone?: Tone;
+  note?: string | undefined;
+  noteTone?: Tone | undefined;
   /** the item's own colour, for the stand-in disc */
-  colour?: string;
-  art?: Node;
-  onTap?: () => void;
+  colour?: string | undefined;
+  art?: Node | undefined;
+  onTap?: (() => void) | undefined;
 }
 
 const BADGE: Partial<Record<TileState, { text: string; tone: Tone }>> = {

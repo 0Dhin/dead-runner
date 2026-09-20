@@ -21,9 +21,9 @@
 // game — the run-shaping params above it are read unconditionally and do
 // ship, harmless because a shaped run is nobody's daily, but present.
 
-import { CONFIG, type SceneKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
 import { levelsOf } from '../meta/night.ts';
-import { TIERS, contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
+import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
 
 /** scrap enough to buy every priced row several times over and still be
  *  looking at an affordable one — the prices today add up to 1,240 */
@@ -51,11 +51,10 @@ const allLevels = (place: SceneKind): number => (1 << levelsOf(place)) - 1;
  */
 export function unlockedProfile(): Profile {
   const p = emptyProfile();
-  const places = Object.keys(CONFIG.scenes) as SceneKind[];
   const cleared: Profile['cleared'] = {};
   const bests: Profile['bests'] = {};
   const held: Profile['held'] = {};
-  for (const place of places) {
+  for (const place of PLACES) {
     cleared[place] = ALL_TIERS;
     // a best on every tier, climbing with the difficulty, so the picker and
     // the place's page have a number to draw rather than "Not yet beaten"
@@ -68,9 +67,9 @@ export function unlockedProfile(): Profile {
     // every row of every earned table. `owned` is one flat list of ids across
     // the three tables, which is why this is a concat and not three fields
     owned: [
-      ...Object.keys(CONFIG.paddles),
-      ...Object.keys(CONFIG.balls),
-      ...Object.keys(CONFIG.survivors),
+      ...PADDLE_KINDS,
+      ...BALL_KINDS,
+      ...SURVIVOR_KINDS,
     ],
     // the feats every earned row reads (`statOf`), clear of the largest any
     // of them asks: three dawns reveals the Lantern, one the Relief, 03:00

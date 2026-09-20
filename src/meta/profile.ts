@@ -21,10 +21,10 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { CONFIG, type BallKind, type ContractStat, type Earned, type PaddleKind, type SceneKind, type DropKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
 import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
-import { addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
+import { NIGHT_BEST, addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
 import { count, ids, isCount, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -33,10 +33,9 @@ import { count, ids, isCount, isObj, isRow } from './salvage.ts';
  *  daily went with the seeded route. */
 export const SAVE_VERSION = 2;
 
-/** the difficulties, in order — the ladder `cleared` is a bitmask over */
-export const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
+/** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
-export const tierIndex = (tier: Tier): number => Math.max(0, TIERS.indexOf(tier));
+const tierIndex = (tier: Tier): number => Math.max(0, TIERS.indexOf(tier));
 
 export interface ProfileStats {
   nights: number;
@@ -142,9 +141,9 @@ export function emptyProfile(): Profile {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
       recent: [], overruns: bandArray(),
-      balls: recordsFor(Object.keys(CONFIG.balls) as BallKind[], emptyRowRecord),
-      paddles: recordsFor(Object.keys(CONFIG.paddles) as PaddleKind[], emptyRowRecord),
-      survivors: recordsFor(Object.keys(CONFIG.survivors) as SurvivorKind[], emptyNightRecord),
+      balls: recordsFor(BALL_KINDS, emptyRowRecord),
+      paddles: recordsFor(PADDLE_KINDS, emptyRowRecord),
+      survivors: recordsFor(SURVIVOR_KINDS, emptyNightRecord),
       perks: {},
     },
   };
@@ -322,7 +321,7 @@ export function read(input: unknown): Profile {
  *  bitmask to the bits that mean something */
 function places(src: Record<string, number>, mask: number): Partial<Record<SceneKind, number>> {
   const out: Partial<Record<SceneKind, number>> = {};
-  for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
+  for (const place of PLACES) {
     const n = (src[place] ?? 0) & mask;
     if (n > 0) out[place] = ladder(n);
   }
@@ -353,7 +352,7 @@ function ladder(mask: number): number {
 function perTier(raw: unknown, mask = 0): Partial<Record<SceneKind, Partial<Record<Tier, number>>>> {
   const src = isObj(raw) ? raw : {};
   const out: Partial<Record<SceneKind, Partial<Record<Tier, number>>>> = {};
-  for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
+  for (const place of PLACES) {
     const from = isObj(src[place]) ? src[place] : null;
     if (!from) continue;
     const row: Partial<Record<Tier, number>> = {};
@@ -418,8 +417,8 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   out.stats.nights++;
   out.stats.boards += run.totals.boards;
   out.stats.kills += run.totals.kills;
-  for (const t of Object.keys(out.stats.killsBy) as ZombieType[]) out.stats.killsBy[t] += run.totals.killsBy[t];
-  for (const k of Object.keys(out.stats.drops) as DropKind[]) out.stats.drops[k] += run.totals.drops[k];
+  for (const t of ZOMBIE_TYPES) out.stats.killsBy[t] += run.totals.killsBy[t];
+  for (const k of DROP_KINDS) out.stats.drops[k] += run.totals.drops[k];
   out.stats.perfect += run.totals.perfect;
   out.stats.hits += run.totals.hits;
   out.stats.ballsLost += run.totals.ballsLost;
@@ -430,15 +429,20 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   // THE RECORD PER ROW: the boards each ball and shield was held on, tallied
   // by the run per board (`Run.finish`); the night as its survivor; the
   // perks held at the end, one night each
-  for (const k of Object.keys(out.stats.balls) as BallKind[]) addRecord(out.stats.balls[k], run.totals.byBall[k]);
-  for (const k of Object.keys(out.stats.paddles) as PaddleKind[]) addRecord(out.stats.paddles[k], run.totals.byPaddle[k]);
+  for (const k of BALL_KINDS) addRecord(out.stats.balls[k], run.totals.byBall[k]);
+  for (const k of PADDLE_KINDS) addRecord(out.stats.paddles[k], run.totals.byPaddle[k]);
   const who = out.stats.survivors[run.survivorKind];
+  // built as a whole NightRecord rather than mutated field by field, so a
+  // field added to the type is a compile error here instead of a number
+  // that silently stops being counted
   if (who) {
-    who.nights++;
-    if (run.outcome === 'dawn') who.dawns++;
-    who.boards += run.totals.boards;
-    who.kills += run.totals.kills;
-    who.best = Math.max(who.best, run.score);
+    addRecord(who, {
+      nights: 1,
+      dawns: run.outcome === 'dawn' ? 1 : 0,
+      boards: run.totals.boards,
+      kills: run.totals.kills,
+      best: run.score,
+    }, NIGHT_BEST);
   }
   for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
 
@@ -473,7 +477,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
       if (next) opened.push({ place, tier: next });
       // the chain: the place this one stands before, and only ever off Easy
       if (tier === 'easy') {
-        for (const k of Object.keys(CONFIG.scenes) as SceneKind[]) {
+        for (const k of PLACES) {
           if (CONFIG.unlocks[k]?.after === place) opened.push({ place: k });
         }
       }
@@ -582,7 +586,7 @@ export const bestOf = (p: Profile, place: SceneKind, tier: Tier): number =>
  *  and nothing else. */
 export function unlockedPlaces(p: Profile): SceneKind[] {
   const out: SceneKind[] = [];
-  for (const place of Object.keys(CONFIG.scenes) as SceneKind[]) {
+  for (const place of PLACES) {
     const by = CONFIG.unlocks[place];
     if (!by || beaten(p, by.after, 'easy')) out.push(place);
   }

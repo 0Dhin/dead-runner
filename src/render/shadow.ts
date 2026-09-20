@@ -20,10 +20,11 @@
 // shadow in the game.
 
 import {
-  BufferAttribute, type BufferGeometry, Color, DataTexture, LinearFilter, type Material, MeshBasicMaterial, MultiplyBlending, RGBAFormat,
+  BufferAttribute, type BufferGeometry, Color, type DataTexture, type Material, MeshBasicMaterial, MultiplyBlending,
   type Texture,
 } from 'three';
 import { lerp, smoothstep } from '../math.ts';
+import { alphaTexture } from './paint.ts';
 
 /** Half-width of the shadow at each point along it, feet (0) to head (1).
  *  Legs, then the spread of the torso and arms, then the neck and the head:
@@ -73,22 +74,13 @@ const SIZE = 64;
  * it — every part of the shadow is on its way somewhere.
  */
 export function shadowSprite(): DataTexture {
-  const data = new Uint8Array(SIZE * SIZE * 4);
-  for (let row = 0; row < SIZE; row++) {
+  // x runs ALONG the shadow (feet to tip) and y ACROSS it
+  return alphaTexture(SIZE, (col, row) => {
     const across = Math.abs((row / (SIZE - 1)) * 2 - 1);
-    for (let col = 0; col < SIZE; col++) {
-      const t = col / (SIZE - 1);
-      const soft = 0.07 + 0.26 * t;
-      const a = smoothstep((widthAt(t) - across) / soft) * (1 - 0.62 * smoothstep(t));
-      const i = (row * SIZE + col) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = Math.round(a * 255);
-    }
-  }
-  const tex = new DataTexture(data, SIZE, SIZE, RGBAFormat);
-  tex.minFilter = tex.magFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+    const t = col / (SIZE - 1);
+    const soft = 0.07 + 0.26 * t;
+    return smoothstep((widthAt(t) - across) / soft) * (1 - 0.62 * smoothstep(t));
+  });
 }
 
 /** the colour every shadow multiplies the ground by at full darkness */

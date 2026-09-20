@@ -30,6 +30,7 @@ import { hhmm } from '../format.ts';
 import { button, chip, group, mapNode, row, type NodeState, type Tone } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import './night.css';
+import { clamp } from '../../math.ts';
 
 /** The field the nodes are placed in — the full content width at 393. The
  *  place band OVERLAYS its left edge rather than taking a column out of it:
@@ -92,7 +93,7 @@ const PAYS: Record<string, { text: string; tone: Tone; line: string } | null> = 
 /** threat as five pips — the node preview's only number, because a threat of
  *  6.4 means nothing to a player and four pips out of five does */
 function pips(threat: number): HTMLElement {
-  const lit = Math.max(1, Math.min(5, Math.round(threat / 1.8)));
+  const lit = clamp(Math.round(threat / 1.8), 1, 5);
   return el('div', { class: 'ng-pips', 'aria-label': `threat ${lit} of 5` },
     ...Array.from({ length: 5 }, (_, i) => el('i', i < lit ? 'on' : '')));
 }
@@ -240,7 +241,7 @@ export interface NightActions {
   /** WITH THE RELIEF ALONG: whether the unit will hold this node's board
    *  (a place and hour cleared by hand) or hand it over. Absent for any
    *  other survivor, and the preview says nothing. */
-  holds?(node: NightNode): boolean;
+  holds?: ((node: NightNode) => boolean) | undefined;
 }
 
 export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
@@ -369,7 +370,7 @@ function hazardRow(node: NightNode, seed: number): HTMLElement | null {
   });
 }
 
-export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
+function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
   const def = CONFIG.night.types[node.type];
   const pay = PAYS[def.pays];
   const other = otherRoad(run, node, a, shell);

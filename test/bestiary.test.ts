@@ -4,7 +4,7 @@
 // a row another table no longer has is a row the page would silently drop.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type ZombieDef, type ZombieType } from '../src/config.ts';
+import { CONFIG, ZOMBIE_TYPES, type ZombieDef, type ZombieType } from '../src/config.ts';
 
 const ZOMBIES = CONFIG.zombies as Record<ZombieType, ZombieDef>;
 
@@ -34,9 +34,8 @@ describe('every body is a complete row', () => {
   });
 
   it('the walker is the baseline, and the table is ordered from the mass to the heavy', () => {
-    const ids = Object.keys(ZOMBIES) as ZombieType[];
-    expect(ids[0]).toBe('walker');
-    const costs = ids.map((t) => CONFIG.board.cost[t]);
+    expect(ZOMBIE_TYPES[0]).toBe('walker');
+    const costs = ZOMBIE_TYPES.map((t) => CONFIG.board.cost[t]);
     expect([...costs].sort((a, b) => a - b)).toEqual(costs);
   });
 });

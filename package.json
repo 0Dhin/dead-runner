@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Zombie Breakout \u2014 a touch-first breakout game in a shallow 3D zombie diorama (Three.js, WebGL 2)",
+  "description": "Zombie Breakout — a touch-first breakout game in a shallow 3D zombie diorama (Three.js, WebGL 2)",
   "engines": {
     "node": ">=22"
   },
@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite build && wrangler dev",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
     "shots": "node scripts/shots.mjs",
@@ -26,6 +26,7 @@
     "three": "^0.186.0"
   },
   "devDependencies": {
+    "@types/node": "^26.5.1",
     "@types/three": "^0.186.0",
     "playwright": "^1.63.0",
     "sharp": "^0.35.4",

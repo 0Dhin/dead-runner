@@ -10,8 +10,8 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { CONFIG, type SceneKind, type Tier } from '../../config.ts';
-import { TIERS, bestOf, clearedFor, tierOpen, tierWayIn, type Profile } from '../../meta/profile.ts';
+import { CONFIG, TIERS, type SceneKind, type Tier } from '../../config.ts';
+import { bestOf, clearedFor, tierOpen, tierWayIn, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';

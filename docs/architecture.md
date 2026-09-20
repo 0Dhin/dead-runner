@@ -5,10 +5,20 @@ that reads it. The seam is `Sim`'s public fields plus its per-tick event
 list; nothing crosses it in the other direction.
 
 ```
-src/config.ts            CONFIG — the single tuning surface (sim + render),
-                         including `pools`: the fixed array sizes BOTH halves
-                         allocate from, because a body's instance block is its
-                         sim slot
+src/config.ts            the BARREL: `CONFIG` assembled, and every type re-exported.
+                         75 modules import from here and none of them knows a
+                         table moved
+src/config/              one module per family — a table and the interface its
+                         rows are CHECKED against, together (2026-09-20)
+  units.ts               DEG / ARENA_H / CORRIDOR / Range — what the rest is stated in
+  earned.ts              `Earned`: how a row of any table is come by
+  rows.ts                the KEY of every table, derived once: PLACES, TIERS,
+                         BALL_KINDS, … — never `Object.keys(…) as K[]` at a call site
+  zombies.ts balls.ts paddles.ts survivors.ts drops.ts
+  scenes.ts sky.ts board.ts night.ts perks.ts render.ts input.ts studio.ts
+                         `pools` (in render.ts) is the fixed array sizes BOTH
+                         halves allocate from, because a body's instance block
+                         is its sim slot
 src/math.ts              clamp / smoothstep / approach — imports no three, so
                          the sim may use it and stay headless
 src/sim/
@@ -62,10 +72,18 @@ src/render/
   cel.ts                 the toon ramp (MeshToonMaterial) + the per-instance lamp float patched into it
   sky.ts                 the day as keyframes, blended per hour — headless
   glow.ts                the soft radial sprite every glowing thing is made of
-  instanced.ts           the one way an InstancedMesh is set up here
+  paint.ts               the colour and texture-baking shapes more than one module
+                         needs: toByte, scaleHex, alphaTexture, groundFinish, writeTint
+  instanced.ts           the one way an InstancedMesh is set up here, and `f32` —
+                         the one place an attribute's array is narrowed
   fx.ts                  pooled debris cubes + additive floor rings, from events
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
+  params.ts              EVERY URL SWITCH, and whether each one SHAPES the run —
+                         recorded as it is read, so `shaped()` is derived and can
+                         never fall behind the list (tested)
+  pace.ts                whether to draw this frame at all: the display's rate
+                         capped by skipping whole frames (tested)
   hud.ts                 the MARGIN (score, hour, progress; dims in flight), the RAIL of cards, the TRAY of what you hold
   ui/icon.ts             the tray's glyphs, as paths in a 16-unit box
   save.ts                localStorage, and the only part of the save that touches one
@@ -80,8 +98,64 @@ src/meta/                the night, the run, the profile — headless
   run.ts                 the ledger, the roads walked, the perks held, the draft
   profile.ts             the save: scrap, ownership, unlocks, cards, contracts
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
-src/main.ts              boot, accumulator loop, screens policy, window.__zb
+src/main.ts              boot, accumulator loop, screens policy, and `window.__zb`
+                         — the harness handle, DEV SERVER ONLY since 2026-09-20
+                         (every harness drives `npx vite`, and one of its methods
+                         opened an unearned campaign that then BANKED)
 ```
+
+## A table is annotated, never cast (2026-09-20)
+
+`CONFIG` is a barrel over `src/config/`, one module per family, and every
+table in it is declared as `const X: Record<Kind, XDef> = { … }`.
+
+The annotation is a CHECK, and the thing it replaced was not. Seven of the
+core tables — paddles, survivors, balls, scenes, the node types, the
+difficulties, the specials — ended in `} as Record<K, V>`, and a cast is
+comparability, not assignability: it catches an EXTRA property and is silent
+about a missing one. Measured on `CONFIG.paddles`:
+
+| the row is broken by | `as Record<…>` | `const X: Record<…>` |
+| --- | --- | --- |
+| dropping a required field (`slide`) | **silent** | caught |
+| a typo'd field (`gain` → `gian`) | caught | caught |
+| deleting a whole row (`net`) | **silent** | caught |
+
+`slide` is the field that keeps a board from deadlocking (`PaddleDef.slide`),
+and a missing row leaves `CONFIG.paddles[kind]` `undefined` while the type
+says `PaddleDef`. The file already knew the rule — the `campaigns` table
+carried a comment saying "`satisfies`, NOT `as`: the cast would hide a
+missing one" — and seven of its neighbours broke it.
+
+`satisfies` is NOT the fix, which is why this is worth writing down. It
+preserves each row's own literal type, so `p.active` stops existing on the
+four paddle rows that have no active — and `s.relief`, `scene.lane`,
+`n.favours`, `special.sky`, `b.chill`, `s.dive`, `row.unlock`, `row.find`
+and `row.cost` are all the same: optional fields read off a table whose rows
+do not all carry them. Measured by trying it: 227 errors across 39 files. An annotation widens and
+checks at once, which is what a table wants. `satisfies` is right only for a
+plain map of numbers, where there is no optional field to widen for
+(`board.cost`, `night.tierWeight`, `drops.weights`).
+
+A table NESTED inside a bigger const cannot carry an annotation, so those are
+lifted to their own const and referenced: `NODE_ROWS`, `SKY_FRAMES`,
+`SKY_VARIANTS`, `BOARD_SHAPES`, `BOARD_LAYOUTS`, `DROP_KINDS`, `CALIBRATION`,
+`COMING`. The annotation pays for itself immediately — twelve `as [number,
+number]` tuple casts inside `scenes` became redundant the moment the table
+was typed, because the rows are contextually typed now.
+
+**The key of every table is derived once** (`config/rows.ts`). `Object.keys`
+answers `string[]`, so reading a table's keys back as its own union needs an
+assertion, and that assertion had been written out at fifty-one call sites
+across meta, ui, render, the studio, the harnesses and the tests —
+`meta/night.ts` had grown a second private copy of the tier list beside
+`meta/profile.ts`'s exported one. `PLACES`, `TIERS`, `BALL_KINDS`,
+`PADDLE_KINDS`, `SURVIVOR_KINDS`, `ZOMBIE_TYPES`, `DROP_KINDS`,
+`SPECIAL_KINDS`, `NODE_TYPES`, `PERK_IDS` and `CONTRACT_IDS` are stated
+against the TABLE rather than the union, so a row present in the type and
+missing from the table cannot hide there either. `DRAG_FEELS` and
+`QUALITIES` are the two that stay put: `meta/settings.ts` owns their types,
+and `config/` may not import from `meta/`.
 
 ## The tick
 
@@ -1017,12 +1091,24 @@ bound across bodies and frames. That was the shaking hands.
 (`CONFIG.render.dismember`, `PARTS` in `body.ts`, `render/parts.ts`,
 2026-09-17). A detachable part is a CLOSED SUBTREE of the bone table —
 derived from `PARENT`, never listed, so nothing leaves without its parent or
-stays behind under what left; three parts is the table (two forearm chains,
+stays behind under what left; three parts is the table (two arm chains,
 the head) and `test/parts.test.ts` holds the closure. The rules:
 
-- **A hit that costs hp costs a forearm, and the LIVING body wears it** —
-  persistent damage you can read at a glance, so a brute down both forearms
-  is nearly done. The wear is DERIVED (`def.hp − hp` says how many forearms
+- **A limb leaves at the SHOULDER, not the elbow** (2026-09-19). The table's
+  first two rows were the forearm chains, and the result was too quiet: the
+  piece that left was a 0.25 stick and the piece that stayed was a 0.33 one,
+  so from forty units up the silhouette barely changed and a maiming read as
+  a stumble. A body is read by the arms it reaches with, so the arms are what
+  it gives up. The change is a table change and nothing else — `shoulderL/R`
+  hang off the CHEST, siblings of the arms rather than their parents, so the
+  cap stays behind as the stump and the subtree derivation picks up the upper
+  arm, forearm, hand and every finger on its own. What flies is a bent,
+  two-colour limb (the upper arm on the torso's palette slot, the forearm and
+  hand on the skin's) rather than a stick, and `PART_BONES_MAX` went 5 → 6,
+  which is 24 more box instances in a mesh that already holds 5,568.
+- **A hit that costs hp costs a whole arm, and the LIVING body wears it** —
+  persistent damage you can read at a glance, so a brute down both arms
+  is nearly done. The wear is DERIVED (`def.hp − hp` says how many arms
   should be gone), never counted, so a hit the renderer missed self-heals on
   the next one; the mask carries onto the corpse — ON THE KILL EVENT
   (`killMask`, 2026-09-17), never read from the live block at the corpse's
@@ -1031,14 +1117,14 @@ the head) and `test/parts.test.ts` holds the closure. The rules:
   beside the part it had already thrown. Anything a corpse needs from the
   body it was crosses when the body dies, not later.
 - **A kill throws a part with the blow** — the head under its roll (and
-  always, once there are no forearms left), a forearm otherwise, sometimes a
+  always, once there are no arms left), an arm otherwise, sometimes a
   second alongside. The head is a kill's alone: lit eyes are the tell a body
   is still running, so a living body never loses its head. **A blast takes
   EVERYTHING the body still has** — it is the spectacle moment, and
   `blastDamage` means a blast kill is never a partial anyway; the renderer
   knows a kill is a blast's because the blast event precedes its kills in
   the same batch. A hit and a kill landing in one frame (blast + ball) hand
-  the hit's unspent throw to the corpse, so the forearm still flies.
+  the hit's unspent throw to the corpse, so the arm still flies.
 - **The death itself POPS** (2026-09-17, the deaths pass): the fresh corpse
   burns white for `KILL_FLASH` seconds — the stagger's flash, spent once on
   death, because a body that folds without a pop reads as fainting — and its
@@ -1057,15 +1143,24 @@ the head) and `test/parts.test.ts` holds the closure. The rules:
   of `dismember.pool`, oldest reused) — zero extra draw calls, and the key's
   real shadow map takes the parts for free. Flight is render dt, which is
   legal (fx are presentation): with the blow at `launch + the body's knock ×
-  the ball's` — the sim's own shove language, so a runner's forearm sails and
+  the ball's` — the sim's own shove language, so a runner's arm sails and
   a brute's drops at its feet — one bounce, then it eases flat and the litter
   fades into the road on the corpse's own clock. It detaches at the bone's
   drawn transform on the same frame the mask hides the bone, so nothing pops.
-  **How it lies is derived, not authored**: a part whose captured chain has a
-  clear LONG axis settles with that axis horizontal — the most-down-face rule
-  alone stood a forearm on its end whenever its length happened to be the
-  most vertical thing about it — and a stubby part (the head) puts its
-  most-downward face flat down.
+  **How it lies is derived, not authored**, in three rules and in this order
+  (`Parts.flatten`, off the chain's extents in its own flight frame):
+  a chain with a clearly THIN axis puts that axis straight DOWN, which lays
+  both of its long directions on the road at once; a chain with a clearly
+  LONG axis and no thin one lies with its length horizontal, because a limb
+  on its end is a bollard; anything else puts its most-downward face flat
+  down. The thin rule arrived with the arms and is what they need: the elbow
+  is bent in every pose a LIVING body is in, so an arm chain is an L with no
+  single length (measured across all three types walking, reaching and idle),
+  and an L settled by the face-down rule stands on its elbow or its hand. The
+  length rule still lands what the corpse press straightens, and the head is
+  caught by neither — it keeps the way it fell. `test/parts.test.ts` holds
+  which rule each part falls to, because all of that is a fact about the gait
+  and the bone table rather than about `parts.ts`.
 - **Every roll is `breakSigOf(id, gen)`** (`gait.ts`, the sprawl's discipline)
   — pure in its inputs, so a seed's board breaks the same way in every run
   and the shots harness photographs the same picture twice.
@@ -1219,6 +1314,43 @@ occlusion is decided at the same SCREEN POSITION, and the corpse geometry
 covering the ball's pixel is further up the lane than the ball is. That puts
 a second cosine in it. 0.35 looked right on paper and changed nothing in the
 picture, which is how it was caught — and why the bounds are a script now.
+
+## The frame, and the two things that can take it away (2026-09-20)
+
+**How often the game draws** is `app/pace.ts`, pulled out of the loop and
+tested because it is three lines of arithmetic with four ways to be subtly
+wrong and every one of them shows up as a frame rate rather than an error.
+The rule: N is the display's measured rate over the cap, FLOORED, and a
+frame that is skipped is skipped whole — no dt, no step, no draw — with the
+time it covered landing in the next frame that draws.
+
+The floor is the whole of the rule, and the module's header is where the
+measurements live: the `hz > cap * 1.5 ? round(hz / cap) : 1` it replaced
+put a 90 Hz panel exactly on its own threshold, so any jitter flipped the
+decision frame by frame and the panel drew ~69 fps of alternating stutter.
+Flooring removes the threshold rather than moving it, and can never land
+below the cap, which rounding could. `test/pace.test.ts` holds the table
+(60 → 60, 90 → 90, 120 → 60, 144 → 72, 240 → 60), jitter included.
+
+**A lost WebGL context is a hidden tab that did not say so.** The GPU takes
+the context back when the OS is short of memory or another tab wants it,
+which is routine on a phone. three heals the PICTURE by itself — it calls
+`preventDefault()` on the loss, which is what allows a restore at all, and
+re-uploads every geometry, texture and program on the way back, with
+`render()` a no-op in between — so nothing in the renderer breaks. What
+three cannot know is that this is a game: ungated, the loop goes on stepping
+the sim against a canvas that draws nothing, and a loss of a few seconds is
+a few seconds of horde walking into a breach line the player cannot see.
+
+So the stage REPORTS it (`Stage.onContext`, `Stage.lost`) and the app
+decides: a loss pauses the board exactly as a hidden tab does, and unlike a
+hidden tab it pauses whatever `Settings.pauseOnLeave` says — that setting is
+about a player who looked away, and this player is still here, looking at a
+blank street. The loop's `live` gate takes `!stage.lost()` too, for the case
+where the pause was refused because a screen was already up. The restore
+leaves the game PAUSED: the picture coming back is not permission to resume
+a rally. Only a real browser can prove any of this, so it is
+`scripts/smoke.mjs`'s, through `WEBGL_lose_context`.
 
 ## Rendering budget rules
 
@@ -1634,6 +1766,26 @@ stalemated against the body's own drift (measured: walkers parked on a
 corner for 120 s, twice, at two strict-bound bugs). A bar touches at most
 one wall.
 
+"The paddle's slide rule" was, for two builds, a SECOND COPY of it.
+`Sim.outOfBox` is that rule written once (2026-09-20): the broad reject, the
+nearest-face escape for a centre swept INSIDE the box, and the push out
+along the line from the nearest point for a centre outside it — which is
+what rounds the corners the way the ball's own sweep does. It returns false
+when the body was never touching, which is what the two `continue`s in the
+copies were doing. What each caller keeps is what actually differs: where
+the body slides to afterwards, and what the box charges for the contact.
+
+The one behavioural difference is a parameter, `keepClear`, and it is the
+paddle's: the paddle is player-controlled, so a body it shoves must never be
+parked where it does not fit — against a wall, or inside something else — or
+the board can deadlock, and it goes along the lane instead
+(`offPaddleAlongLane`). A bar does not move, so nothing it pushes is being
+pushed anywhere new; it clamps and resolves again next tick, which is
+measured to empty a board. The extraction was held to being a no-op by
+fingerprinting 90 boards — every calibration row × every hazard layout ×
+three seeds, played by the reference player — and comparing phase, tick,
+kills, breaches, falls and `hashSim` before and after.
+
 The dresser draws the same rows (`dress`'s `hazard` argument;
 `Dressing.hazardFrom` marks whose boxes are whose): blocks become props at
 their circles, bars become jerseys laid across the lane, and a gap breaks
@@ -2003,6 +2155,40 @@ W4's shape, off the loadout's paddle slot) and W9's three switches (audio is
 the first and there is none). W8's permanent item is built: a find hands over
 a paddle row marked `find`, and pays scrap once there is none left to find.
 
+## The URL switches, and which of them shape a run (2026-09-20)
+
+`app/params.ts` reads every switch the game takes off the URL, and each one
+says whether it SHAPES the run AS IT IS READ. A shaped run is not written
+down, not read back, and BANKS NOTHING — no scrap, no stats, nothing
+unlocked — so no dev URL can overwrite the player's waiting night, no
+autopilot can play it, and none of them can open a place off one cleared
+board.
+
+`shaped()` is the answer to "did any of them fire", not a restatement of the
+list. It used to be a hand-written fifteen-term `||` sitting a hundred lines
+below the parsing, in a module no test could import because it boots a
+renderer at import time. That is the shape the 2026-09-18 hole had: `?node=6`
+on the live site plus one cleared board was a dawn, and a dawn opens the next
+difficulty, the next place, three contracts and every `deepest` feat. A
+switch that is never read cannot be forgotten now, because there is nowhere
+else to say it, and `readParams` takes a query string rather than reading
+`location`, so `test/params.test.ts` can walk the whole published list.
+
+The switches that shape the PICTURE and not the run are named as such and do
+not shape: `?hour=` is the RENDERER's clock and a node's own hour, which
+`deepest` is counted off, is untouched by it; `?pitch=`, `?far=` and
+`?quality=` are the camera and the tier; `?layout=` has no pinned board to
+lay hazards on without `?cal=`, which shapes already.
+
+**And `window.__zb` is the dev server's alone.** Every harness — shots,
+smoke, kit, studio, lift — drives `npx vite`, so the handle never needed to
+exist in a deploy build, and `import.meta.env.DEV` folds the guard to `if
+(false)` so it falls out of the bundle the way `app/unlock.ts` does. It was
+shipping, and one method of it was the same hole through a second door:
+`__zb.play(place, tier)` opens any campaign at any difficulty and went
+nowhere near the registry, so a console call on the live site started an
+unearned Park-Hard night that `bankNight` then banked.
+
 ## A night can be left, and come back to (2026-09-17)
 
 The design's Leave/Abandon pair and W2's Continue row both waited on one
@@ -2014,7 +2200,8 @@ already a replay.**
 meta/run.ts      Run.save() → SavedRun · Run.restore(unknown) → { run, board } | null
 sim/replay.ts    BoardLog · logOf(sim, opened, frames) · rebuild(seed, board, log) → Sim | null
 app/save.ts      zb.run — loadRun / saveRun / clearRun, beside the profile's key
-main.ts          the policy: kept · suspended · persist · restoreNight · suspend · resume · giveUp
+app/params.ts    kept() — is this run written down at all, or is it shaped?
+main.ts          the policy: suspended · persist · restoreNight · suspend · resume · giveUp
 ```
 
 **Two exits, never one.** *Leave for now* keeps the night: the board stops

@@ -18,7 +18,7 @@
 // `studio/subjects.ts` adds a row here and nothing else.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config.ts';
+import { BALL_KINDS, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
 import { portrait } from '../src/ui/art.ts';
 
 const HORDE = import.meta.glob('../src/ui/art/horde/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -27,10 +27,10 @@ const BALLS = import.meta.glob('../src/ui/art/balls/*.webp', { eager: true, quer
 const DROPS = import.meta.glob('../src/ui/art/drops/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const TABLES: { group: string; rows: string[]; files: Record<string, unknown> }[] = [
-  { group: 'horde', rows: Object.keys(CONFIG.zombies), files: HORDE },
-  { group: 'survivors', rows: Object.keys(CONFIG.survivors), files: SURVIVORS },
-  { group: 'balls', rows: Object.keys(CONFIG.balls), files: BALLS },
-  { group: 'drops', rows: Object.keys(CONFIG.drops.kinds), files: DROPS },
+  { group: 'horde', rows: ZOMBIE_TYPES, files: HORDE },
+  { group: 'survivors', rows: SURVIVOR_KINDS, files: SURVIVORS },
+  { group: 'balls', rows: BALL_KINDS, files: BALLS },
+  { group: 'drops', rows: DROP_KINDS, files: DROPS },
 ];
 
 describe.each(TABLES)('every $group row has been photographed', ({ group, rows, files }) => {

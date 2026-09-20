@@ -137,9 +137,9 @@ function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
 export function createShell(host: HTMLElement = document.body): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
-  const stack: { screen: Screen; layer: HTMLElement; dispose?: () => void }[] = [];
+  const stack: { screen: Screen; layer: HTMLElement; dispose?: (() => void) | undefined }[] = [];
 
-  function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: () => void } {
+  function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: (() => void) | undefined } {
     const c = screen.chrome ?? {};
     const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,

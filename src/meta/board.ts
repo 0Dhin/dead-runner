@@ -24,6 +24,7 @@
 import { CONFIG, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
+import { clamp } from '../math.ts';
 
 /** most expensive first, which is how a push is spent: a mix that names a
  *  brute buys the brute before it buys the crowd around it, or a rounding
@@ -168,7 +169,7 @@ function layoutFor(node: NightNode, r: Prng): BoardLayout {
 
 /** the board's own seed: stable for (run, node), so re-entering a board plays
  *  the same one and the daily is the same night for everybody */
-export const boardSeed = (runSeed: number, node: NightNode): number =>
+const boardSeed = (runSeed: number, node: NightNode): number =>
   (runSeed ^ Math.imul(node.id + 1, 0x9e3779b1)) >>> 0;
 
 /** The board a node is: its place, its hour, and the horde its threat buys. */
@@ -205,10 +206,10 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const jy = j ? (r.next() - 0.5) * 2 * j : 0;
   const blocks = layout.blocks?.map((hb) => ({
     ...hb,
-    x: Math.min(CONFIG.arena.w - HZ.wallClear - hb.r, Math.max(HZ.wallClear + hb.r, hb.x + jx)),
-    y: Math.min(HZ.yMax, Math.max(HZ.yMin, hb.y + jy)),
+    x: clamp(hb.x + jx, HZ.wallClear + hb.r, CONFIG.arena.w - HZ.wallClear - hb.r),
+    y: clamp(hb.y + jy, HZ.yMin, HZ.yMax),
   }));
-  const bars = layout.bars?.map((bar) => ({ ...bar, y: Math.min(HZ.yMax, Math.max(HZ.yMin, bar.y + jy)) }));
+  const bars = layout.bars?.map((bar) => ({ ...bar, y: clamp(bar.y + jy, HZ.yMin, HZ.yMax) }));
 
   const counts = shape.pushes.map(none);
   let purse = 0;

@@ -8,7 +8,7 @@
 // and ends on the tide; and a sky is a special's cast, never the night's.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type EncounterDef, type SceneKind, type SpecialKind, type Tier } from '../src/config.ts';
+import { CONFIG, SPECIAL_KINDS, TIERS, type EncounterDef, type SceneKind } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { boardFor, bodyCount, laneOf, streams } from '../src/meta/board.ts';
 import { clockOf, nightFor, type NightNode } from '../src/meta/night.ts';
@@ -25,7 +25,6 @@ const H = CONFIG.arena.h;
 const PARK = CONFIG.scenes.park;
 const GAP = PARK.lane!.gap;
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
-const TIERS = Object.keys(CONFIG.difficulty) as Tier[];
 
 /** the calibration opener, played in the park with the park's rule on it —
  *  exactly what `?place=park&cal=0` pins for the harness */
@@ -584,7 +583,7 @@ describe('the sky\'s cast', () => {
     // build has not got would light the board by nothing at all
     const v = CONFIG.sky.variants;
     let named = 0;
-    for (const kind of Object.keys(CONFIG.specials) as SpecialKind[]) {
+    for (const kind of SPECIAL_KINDS) {
       const sky = CONFIG.specials[kind].sky;
       if (!sky) continue;
       named++;

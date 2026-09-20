@@ -17,6 +17,7 @@
 // tab, and the browser scrolls a focused tile into view on its own.
 
 import { el, svg } from '../el.ts';
+import { clamp } from '../../math.ts';
 
 /** how far an arrow pages: a tile and its gutter, twice */
 const PAGE_TILES = 2;
@@ -61,7 +62,7 @@ export function shelf(tiles: Node[]): HTMLElement {
     const want = row.scrollLeft + e.deltaY;
     if (max <= 1 || (e.deltaY < 0 && row.scrollLeft <= 0) || (e.deltaY > 0 && row.scrollLeft >= max)) return;
     e.preventDefault();
-    row.scrollLeft = Math.max(0, Math.min(max, want));
+    row.scrollLeft = clamp(want, 0, max);
   }, { passive: false });
 
   // DRAG TO SCROLL, for a mouse. Snap is switched off while the hand is on
