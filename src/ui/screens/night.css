@@ -1,8 +1,7 @@
-/* W5 The Night, and W6 the node preview off it.
- *
- * The map is one of the three screens that ARE art (docs/ui.md), so it draws
- * here rather than only laying out. Everything it draws still comes from
- * tokens: the tint is the road taken and it is the only colour on the map. */
+/* W5 The Night. The route's drawing itself is `route.css` and the preview's
+ * layout is `level.css` (both shared with the place's page since
+ * 2026-09-20); what is here is the map's own: the veil, the sky clock, the
+ * stage the route is centred in, and the foot. Everything comes from tokens. */
 
 .ng {
   display: flex;
@@ -41,8 +40,9 @@
  * `min-height: 0` is what lets it be LESS than the field it holds — a flex
  * item's automatic minimum is its own content, so without it a route taller
  * than the screen stretched the stage and squeezed the clock and the foot
- * off the bottom instead (`fitRoute` in night.ts). */
+ * off the bottom instead (`fitRoute` in route.ts). */
 .ng-stage { flex: 1; min-height: 0; display: flex; align-items: center; }
+.ng-stage > .rt-field { flex: 1; max-height: none; }
 
 .ng-foot {
   display: flex;
@@ -88,192 +88,7 @@
 
 .ng-clock__at { color: var(--tint); }
 
-/* ── the field the route is drawn in ───────────────────────────────────── */
-
-/* `--ng-h` is the height the drawing states for itself and `--ng-k` what it
- * is scaled by to fit the stage (`fitRoute`) — 1 wherever there is room.
- * Scaled about its own CENTRE, because the stage centres it. */
-.ng-field {
-  position: relative;
-  width: 100%;
-  flex: 1;
-  max-height: none;
-  height: var(--ng-h);
-  scale: var(--ng-k, 1);
-}
-
-.ng-roads {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.ng-roads line {
-  stroke: var(--label-quaternary);
-  stroke-width: 1.5;
-}
-
-/* the road walked. The map's one colour, and it means one thing */
-.ng-roads line.on { stroke: var(--tint); stroke-width: 2.5; }
-
-/* …and the roads out of where you stand. They are the decision on this
- * screen, so they are the brightest neutral there is rather than one step up
- * from the rest — at fourteen lines that step was too fine to see, and at
- * twelve with no crossings it can afford to be plain */
-.ng-roads line.live { stroke: var(--label-primary); stroke-width: 2; }
-
-/* `--s` is how far off it is: full where you stand and on the roads out of
- * it, receding either way (`SCALE` in night.ts). The transform is the only
- * thing that changes, so nothing here can make a phone lay the page out
- * again — the same rule the eye field follows. */
-.ng-at {
-  position: absolute;
-  translate: -50% -50%;
-  scale: var(--s, 1);
-}
-
-/* THE LABEL IS OUT OF FLOW, and that is a correctness fix rather than a
- * layout preference. `.ng-at` is centred on the node's point with
- * `translate: -50% -50%`, which centres the WRAPPER — and the kit's wrapper
- * is the node plus its caption, so a labelled node was drawn about 15 px
- * above the point its roads run to. Only four nodes carry a label and they
- * are the four you are looking at. Taking the caption out of the flow makes
- * the wrapper exactly the node, so the centring means what it says. */
-.ng-at .k-node-wrap { position: relative; display: block; }
-
-.ng-at .k-node__label {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  translate: -50% 0;
-  /* clear of the node's halo: where you stand has a 5 px ring of tint-soft,
-     and the kit's own 6 px is stated against a node with nothing around it */
-  margin-top: 11px;
-  white-space: nowrap;
-  /* the label does NOT shrink with its node: a receding node is depth, a
-     shrinking caption is just small type */
-  scale: calc(1 / var(--s, 1));
-}
-
-/* a node you are standing on that FANS carries its label above: two roads
- * leave downward and a caption sits in the V they make (see night.ts) */
-.ng-at--over .k-node__label {
-  top: auto;
-  bottom: 100%;
-  margin: 0 0 11px;
-}
-
-/* the thing the whole map is pointed at. Gold is rating and trophies, which
- * is what reaching it is */
-.ng-at--dawn .k-node { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent); }
-
-/* A road you can take LIFTS off the field — full opacity where everything
- * ahead of it is dimmed, and a hairline of plain white.
- *
- * Not amber: the tint is the map's only colour and it means the road taken.
- * A tint halo here was tried and the reachable node read as a second "you are
- * here", which is the one thing a map may not be ambiguous about. */
-.ng-at--live .k-node {
-  opacity: 1;
-  background: var(--bg-card2);
-  box-shadow: inset 0 0 0 1.5px var(--label-tertiary);
-}
-.ng-at--live .k-node__label { color: var(--label-primary); }
-
-/* the whole 52 × 52 is the tap target, laid over the node rather than wrapped
- * around it — a label under a node must not extend what the finger hits */
-.ng-hit {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 52px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-
 .ng-hint {
   color: var(--label-tertiary);
   text-align: center;
 }
-
-/* ── W6, the node preview ──────────────────────────────────────────────── */
-
-.ng-pre {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 8px 0 0;
-}
-.ng-pre > .k-group { margin: 0 var(--inset); }
-.ng-pre__foot {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px var(--inset) 8px;
-}
-
-.ng-pre__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 var(--inset);
-}
-
-.ng-pre__name { flex: 1; min-width: 0; }
-.ng-pre__name h2 { margin: 0; color: var(--label-primary); }
-.ng-pre__where { color: var(--label-secondary); }
-
-.ng-pre__other {
-  color: var(--label-tertiary);
-  padding: 4px var(--inset) 0;
-}
-
-/* ── threat, as five pips ──────────────────────────────────────────────── */
-
-.ng-pips { display: flex; gap: 4px; align-items: center; }
-
-.ng-pips i {
-  width: 14px;
-  height: 5px;
-  border-radius: 2.5px;
-  background: var(--label-quaternary);
-}
-
-.ng-pips i.on { background: var(--danger); }
-
-/* ── THE HARD ROAD (2026-09-18) ────────────────────────────────────────────
-   The map's second colour, and its only red. A fork has to read as a
-   decision from across the screen, so the hard node wears a ring in the
-   game's danger colour, its label is always drawn, and the road INTO it is
-   dashed — three cues for one fact, because this is the one tap on the map
-   that can end a night. The tint still means the road taken and nothing
-   else; these never use it. */
-.ng-at--hard .k-node {
-  box-shadow: 0 0 0 2px var(--danger), 0 0 12px color-mix(in srgb, var(--danger) 45%, transparent);
-}
-.ng-at--hard .k-node__label { color: var(--danger); }
-.ng-roads line.hard { stroke-dasharray: 5 4; }
-.ng-roads line.hard:not(.on):not(.live) { stroke: color-mix(in srgb, var(--danger) 40%, transparent); }
-.ng-roads line.hard.live { stroke: var(--danger); }
-
-/* A SPECIAL ROUND wears a mark of its own — the picture is about to change,
-   and a player scanning the map has to see that one of these is not like the
-   others. The preview says which; this only says "look". */
-.ng-mark {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--perk);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--perk) 60%, transparent);
-  pointer-events: none;
-}
-
-/* …and the preview of one leads with the danger, so the sheet itself is
-   tinted a shade toward it rather than opening the same as any other road */
-.ng-pre--hard .ng-pre__head { border-bottom: 1px solid color-mix(in srgb, var(--danger) 26%, transparent); }

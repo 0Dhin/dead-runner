@@ -10,13 +10,12 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { CONFIG, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { bestOf, clearedFor, tierOpen, tierWayIn, type Profile } from '../../meta/profile.ts';
+import { TIERS, type SceneKind, type Tier } from '../../config.ts';
+import { clearedFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { group, row } from '../kit/index.ts';
 import type { Screen, ScreenFactory, Shell } from '../shell.ts';
 import type { TabId } from '../kit/index.ts';
 
@@ -113,35 +112,6 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
     },
     body: el('div', 'bt', ...body),
   };
-}
-
-/**
- * THE THREE DIFFICULTIES AS A LIST, for one place: what each asks, the best
- * you have on it, and a mark against the ones you have beaten. A tier you
- * have not opened yet says what opens it rather than going quietly grey —
- * the rule the hour bands used to follow, applied to what replaced them: a
- * locked thing shown is a thing to reach for, a locked thing hidden is
- * nothing at all.
- *
- * It lives here rather than in either screen because the place's page and
- * Tonight's picker both draw it, and a list written twice is two screens
- * that will disagree about what Hard is called.
- */
-export function tierList(p: Profile, place: SceneKind, onPick?: (tier: Tier) => void): HTMLElement {
-  const beat = clearedFor(p, place);
-  return group(...TIERS.map((tier, i) => {
-    const open = tierOpen(p, place, tier);
-    const best = bestOf(p, place, tier);
-    return row({
-      kind: open && onPick ? 'navigation' : 'value',
-      title: CONFIG.difficulty[tier].name,
-      subtitle: open ? CONFIG.difficulty[tier].line : `${tierWayIn(tier)}.`,
-      detail: beat[i] ? `Best ${num(best)}` : open ? 'Not yet beaten' : 'Locked',
-      detailTone: beat[i] ? 'gold' : undefined,
-      dim: !open,
-      onTap: open && onPick ? () => onPick(tier) : undefined,
-    });
-  }));
 }
 
 /** the row of pips a place wears: one per difficulty, lit where beaten.

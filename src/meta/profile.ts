@@ -24,7 +24,7 @@
 import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
 import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
-import { NIGHT_BEST, addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor, type NightRecord, type RowRecord } from './record.ts';
+import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
 import { count, ids, isCount, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
@@ -71,6 +71,11 @@ export interface ProfileStats {
   paddles: Record<PaddleKind, RowRecord>;
   survivors: Record<SurvivorKind, NightRecord>;
   perks: Record<string, number>;
+  /** A RECORD PER PLACE (2026-09-20, `PlaceRecord`): the nights walked in
+   *  each, and the level each of those ended on — what a place's page shows
+   *  as yours. Keyed by place and rebuilt from TODAY's places; its
+   *  `overruns` is by node id and sized to the place's levels. */
+  places: Record<SceneKind, PlaceRecord>;
 }
 
 export interface Profile {
@@ -145,11 +150,42 @@ export function emptyProfile(): Profile {
       paddles: recordsFor(PADDLE_KINDS, emptyRowRecord),
       survivors: recordsFor(SURVIVOR_KINDS, emptyNightRecord),
       perks: {},
+      places: placeRecords(),
     },
   };
 }
 
 const bandArray = (): number[] => CONFIG.night.bands.map(() => 0);
+
+/** a fresh record per place, each sized to that place's own levels */
+function placeRecords(): Record<SceneKind, PlaceRecord> {
+  const out = {} as Record<SceneKind, PlaceRecord>;
+  for (const place of PLACES) out[place] = emptyPlaceRecord(levelsOf(place));
+  return out;
+}
+
+/** …and the same table read off a save: today's places, today's fields, the
+ *  overruns rebuilt at the length the place has NOW — a level added later
+ *  starts at zero and a level this build has not got is forgotten */
+function rebuiltPlaces(base: Record<SceneKind, PlaceRecord>, raw: unknown): Record<SceneKind, PlaceRecord> {
+  const src = isObj(raw) ? raw : {};
+  const out = {} as Record<SceneKind, PlaceRecord>;
+  for (const place of PLACES) {
+    const from = isObj(src[place]) ? src[place] : {};
+    const ended = Array.isArray(from.overruns) ? from.overruns : [];
+    out[place] = {
+      nights: count(from.nights),
+      dawns: count(from.dawns),
+      boards: count(from.boards),
+      kills: count(from.kills),
+      breaches: count(from.breaches),
+      ticks: count(from.ticks),
+      best: count(from.best),
+      overruns: base[place].overruns.map((_, i) => count(ended[i])),
+    };
+  }
+  return out;
+}
 
 /** a keyed counter table rebuilt at TODAY's keys off whatever the save has */
 function rebuilt<K extends string>(base: Record<K, number>, raw: unknown): Record<K, number> {
@@ -323,6 +359,7 @@ export function read(input: unknown): Profile {
       survivors: rebuiltRecords(base.stats.survivors, stats.survivors),
       // a perk this build no longer has is forgotten with its count
       perks: Object.fromEntries(Object.entries(counters(stats.perks)).filter(([id]) => isRow(CONFIG.perks, id))),
+      places: rebuiltPlaces(base.stats.places, stats.places),
     },
   };
 }
@@ -421,6 +458,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     stats: {
       ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns],
       balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), survivors: copyRecords(p.stats.survivors), perks: { ...p.stats.perks },
+      places: copyRecords(p.stats.places),
     },
   };
 
@@ -456,6 +494,19 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     }, NIGHT_BEST);
   }
   for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
+  // THE PLACE'S OWN RECORD: the night as a whole, and the level it ended on
+  // — a dawn ends on none. The same guard as the survivor's: a whole
+  // `PlaceNight`, so a field added to the type is a compile error here
+  addPlaceRecord(out.stats.places[place], {
+    nights: 1,
+    dawns: run.outcome === 'dawn' ? 1 : 0,
+    boards: run.totals.boards,
+    kills: run.totals.kills,
+    breaches: run.totals.breaches,
+    ticks: run.totals.ticks,
+    best: run.score,
+    endedAt: run.outcome === 'overrun' ? run.node.id : -1,
+  });
 
   for (const node of run.path) {
     out.deepest = Math.max(out.deepest, pastDusk(node.hour));

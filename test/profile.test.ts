@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, PLACES, TIERS } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { SAVE_VERSION, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter, emptyProfile, pastDusk, read, recordNight, spend, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
@@ -26,6 +27,15 @@ function wellFormed(p: Profile): void {
   expect(p.stats.overruns).toHaveLength(CONFIG.night.bands.length);
   for (const n of p.stats.overruns) expect(Number.isFinite(n)).toBe(true);
   for (const id of p.owned) expect(typeof id).toBe('string');
+  // a record per place, each sized to the place's own levels
+  for (const place of PLACES) {
+    const r = p.stats.places[place];
+    expect(r.overruns).toHaveLength(levelsOf(place));
+    for (const n of [r.nights, r.dawns, r.boards, r.kills, r.breaches, r.ticks, r.best, ...r.overruns]) {
+      expect(Number.isFinite(n)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(0);
+    }
+  }
 }
 
 describe('a save is never trusted', () => {
@@ -326,6 +336,33 @@ describe('what a night does to it', () => {
     expect(p.dawns).toBe(0);
     expect(p.stats.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.overruns[bandOf(pastDusk(run.node.hour))]).toBe(1);
+    // …and on the LEVEL it happened on, in the place's own record (2026-09-20)
+    expect(p.stats.places.street.overruns[run.node.id]).toBe(1);
+    expect(p.stats.places.street.overruns.reduce((s, n) => s + n, 0)).toBe(1);
+    expect(p.stats.places.street.nights).toBe(1);
+    expect(p.stats.places.street.dawns).toBe(0);
+    expect(p.stats.places.park.nights).toBe(0);
+  });
+
+  it('A PLACE KEEPS ITS OWN RECORD (2026-09-20): the night lands in the place it was walked in', () => {
+    const { p, run } = night(7);
+    const r = p.stats.places.street;
+    expect(r.nights).toBe(1);
+    expect(r.dawns).toBe(1);
+    expect(r.boards).toBe(run.totals.boards);
+    expect(r.kills).toBe(run.totals.kills);
+    expect(r.breaches).toBe(run.totals.breaches);
+    expect(r.ticks).toBe(run.totals.ticks);
+    expect(r.best).toBe(run.score);
+    // a dawn ended on no level
+    expect(r.overruns.every((n) => n === 0)).toBe(true);
+    expect(p.stats.places.park.nights).toBe(0);
+    // two nights add, and a worse one does not lower the best
+    const again = recordNight(p, run).profile;
+    expect(again.stats.places.street.nights).toBe(2);
+    expect(again.stats.places.street.best).toBe(run.score);
+    // …and the fold did not write through to the profile it was folded from
+    expect(p.stats.places.street.nights).toBe(1);
   });
 });
 
@@ -551,6 +588,29 @@ describe('a record per row (2026-09-17)', () => {
     const again = recordNight(p, run).profile;
     expect(again.stats.survivors.sentry.nights).toBe(2);
     expect(again.stats.balls.ember.boards).toBe(2 * p.stats.balls.ember.boards);
+  });
+
+  it('a place\'s record salvages field by field, its overruns at the length the place has NOW', () => {
+    const p = read(JSON.stringify({
+      v: SAVE_VERSION,
+      stats: {
+        places: {
+          street: { nights: 3, dawns: NaN, best: 900, overruns: [1, 'x', 2] },
+          mars: { nights: 9 },
+          park: 'none',
+        },
+      },
+    }));
+    const street = p.stats.places.street;
+    expect(street.nights).toBe(3);
+    expect(street.dawns).toBe(0);
+    expect(street.best).toBe(900);
+    expect(street.overruns).toHaveLength(levelsOf('street'));
+    expect(street.overruns.slice(0, 3)).toEqual([1, 0, 2]);
+    expect(p.stats.places.park.nights).toBe(0);
+    expect(p.stats.places.park.overruns).toHaveLength(levelsOf('park'));
+    expect((p.stats.places as Record<string, unknown>).mars).toBeUndefined();
+    wellFormed(p);
   });
 
   it('an old save salvages the record tables to zeros, two levels down, at today\'s keys', () => {

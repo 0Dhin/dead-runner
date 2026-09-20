@@ -85,9 +85,11 @@ describe('the layouts table', () => {
     // the headless tripwire that catches a tall row before it gets there.
     // The car is the one exception, measured clean because its circles
     // stand proud of its nose.
-    // 1.1, not 0.75: the tipped dumpster's air-side wheels top out at 1.07
-    // and the MEASURED sight cases pass it — this tripwire only exists to
-    // stop another 1.42 reaching the harness at all
+    // 1.1, not 0.75: the tipped dumpster's air-side wheels topped out at
+    // 1.07 and the MEASURED sight cases passed it — this tripwire only
+    // exists to stop another 1.42 reaching the harness at all. (The
+    // dumpster stands upright and low at 0.69 since 2026-09-20; the bound
+    // stays where the measurement put it.)
     for (const l of CONFIG.board.layouts) {
       for (const b of l.blocks ?? []) {
         if (!b.prop || b.prop === 'car') continue;

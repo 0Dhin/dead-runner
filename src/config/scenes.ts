@@ -9,7 +9,7 @@ export type SceneKind = 'street' | 'park';
 export type PropKind =
   | 'kerb' | 'jersey' | 'sandbags' | 'hoarding' | 'car' | 'van' | 'police'
   | 'dash'
-  | 'cases' | 'binspill' | 'dumpsterdown'
+  | 'cases' | 'binspill' | 'dumpsterlow'
   | 'window' | 'windowwarm'
   | 'lamp' | 'signal' | 'floodlight'
   | 'bin' | 'dumpster' | 'barricade' | 'cone' | 'hydrant' | 'bench' | 'newsbox'
@@ -17,7 +17,7 @@ export type PropKind =
   // THE PARK (2026-09-18): the terrace's edge and what stands beyond it
   | 'railing' | 'balustrade' | 'edging' | 'retaining' | 'steps' | 'rubble' | 'globelamp'
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
-  | 'gate' | 'obelisk' | 'roundabout' | 'kiosk' | 'tuft' | 'leaves';
+  | 'gate' | 'obelisk' | 'tuft' | 'leaves';
 
 /**
  * How a scene is DRESSED: a short list of rules the dresser runs in order,
@@ -416,7 +416,18 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       road: 0x4c4b4e,
       pavement: 0x3d4a2e,
       gutter: 1.1,
-      pavementWidth: 9,
+      // 22 SINCE 2026-09-20, from 9. The street's flanks are pavement and
+      // then facades eight deep, so a wide window is full of building to
+      // its corners; the park's flanks were lawn to 9 and then NOTHING,
+      // and a 1440 × 900 window looks out to x −15 and 24 at the top of
+      // its frame (measured by unprojecting the frame's corners onto the
+      // ground; a 932 × 430 landscape phone reaches −22 and 31), so its
+      // corners were black. The lawn now runs to what the widest frame
+      // can see, and what stands on the outer band is dressed thinner
+      // than the promenade — it is the middle distance, seen only at the
+      // edges of a wide screen. A phone sees x −3 to 12 and nothing here
+      // changes for it.
+      pavementWidth: 22,
       pavementHeight: 0.08,
       drop: { depth: 0.9 },
       // walked, not driven: no streak, more grit (gravel in the tarmac)
@@ -461,8 +472,17 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       { rule: 'repeat', kind: 'leaves', x: 0.9, from: 1, to: ARENA_H + 8, every: 3.7, mirror: true, yaw: 0.4 },
       // THE RIGHT LAWN: an AVENUE of oaks along the railing (their crowns
       // over the lawn, never the path; their shadows across it), the
-      // hedge along its back, the kiosk and the memorial beyond, benches
-      // on the strip, grass in the grain.
+      // hedge along its back, the memorial beyond, benches on the strip,
+      // grass in the grain.
+      // THE KIOSK IS GONE (2026-09-20). A hut with a pitched roof, a dark
+      // hatch and a striped awning, it stood on the near half of this
+      // lawn — and a pitched roof seen from forty units up is the one
+      // domestic silhouette in the frame, so it read as A LITTLE HOUSE on
+      // the grass rather than as a park's shuttered kiosk. The park's
+      // story is open ground; a building on it is a different place. The
+      // same call as the swings, the slide and the motorbike: a prop that
+      // reads as something else is worse than no prop, and the trees and
+      // the scatter close over the spot on their own.
       // THE LAWN WAS A WALL (2026-09-18): nine trees on one flank — four
       // oaks at 6.5, five more scattered behind them — closed into one
       // unbroken mass of foliage the moment the crowns grew. An avenue is
@@ -474,9 +494,21 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // walks every box.)
       { rule: 'repeat', kind: 'tree', x: 13.0, from: 4, to: ARENA_H + 1, every: 9, lean: 0.04, scale: [0.85, 1.1] },
       { rule: 'repeat', kind: 'hedge', x: 13.6, from: -3, to: 11, every: 4 },
-      { rule: 'place', kind: 'kiosk', x: 15.6, y: 6.5, yaw: -0.5 },
       { rule: 'place', kind: 'obelisk', x: 15.2, y: 21, yaw: 0.2 },
       { rule: 'scatter', kinds: ['poplar', 'tree'], count: 2, band: [5.6, 8.6], from: -3, to: ARENA_H + 3, side: 'right', scale: [0.8, 1.2] },
+      // THE OUTER LAWN (2026-09-20), x 19 to 32: what a wide window sees
+      // past the avenue. A second, looser rank of oaks half a phase off
+      // the first, a few trees and bushes loose on the grass, and the
+      // park's EDGE — a hedge with the wood rising behind it — where the
+      // lawn ends, so the set is never seen running out the way the
+      // street's facades never are. Thinner than the promenade on purpose:
+      // this is the middle distance, and a lawn that is a wood to its
+      // edge is a wall again.
+      { rule: 'repeat', kind: 'tree', x: 23.5, from: 0, to: ARENA_H + 6, every: 11, lean: 0.05, scale: [0.9, 1.25] },
+      { rule: 'scatter', kinds: ['tree', 'poplar', 'treebare'], count: 3, band: [10, 19], from: -4, to: ARENA_H + 8, side: 'right', scale: [0.85, 1.25] },
+      { rule: 'scatter', kinds: ['bush'], count: 5, band: [9.5, 19.5], from: -4, to: ARENA_H + 8, side: 'right', scale: [0.8, 1.3] },
+      { rule: 'repeat', kind: 'hedge', x: 29.6, from: -8, to: ARENA_H + 10, every: 4 },
+      { rule: 'repeat', kind: 'treefar', x: 31.6, from: -9, to: ARENA_H + 12, every: 3.4, lean: 0.05, scale: [1.0, 1.4] },
       // bushes at the stand's edge, the kit's scatter rule
       { rule: 'scatter', kinds: ['bush'], count: 3, band: [4.4, 8.6], from: 4, to: ARENA_H + 4, side: 'right', scale: [0.8, 1.3] },
       // A BENCH FACES THE PATH, evenly along it, which is what a
@@ -490,15 +522,23 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // and Ghost of Tsushima's: uniform scatter reads as a golf course)
       { rule: 'cluster', anchor: 'tuft', around: [{ kind: 'tuft', at: [0.32, 0.12], chance: 0.9 }, { kind: 'tuft', at: [-0.26, 0.3], chance: 0.85 }, { kind: 'tuft', at: [0.1, -0.34], chance: 0.8 }, { kind: 'tuft', at: [-0.3, -0.18], chance: 0.6 }], count: 9, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
       { rule: 'scatter', kinds: ['tuft'], count: 8, band: [0.3, 8.6], from: -3, to: ARENA_H + 6 },
+      // …and thinner across the outer lawns, both sides
+      { rule: 'cluster', anchor: 'tuft', around: [{ kind: 'tuft', at: [0.32, 0.12], chance: 0.9 }, { kind: 'tuft', at: [-0.26, 0.3], chance: 0.8 }, { kind: 'tuft', at: [0.1, -0.34], chance: 0.7 }], count: 6, band: [9, 20], from: -6, to: ARENA_H + 10 },
+      { rule: 'scatter', kinds: ['tuft'], count: 6, band: [9, 20], from: -6, to: ARENA_H + 10 },
       // THE SUNKEN GARDEN: the bandstand with its festoon still lit, a dry
-      // fountain, the playground, the beds, bare trees and an oak or two —
-      // below the terrace, in the dark, where the fallen land
+      // fountain, the beds, bare trees and an oak or two — below the
+      // terrace, in the dark, where the fallen land
       { rule: 'place', kind: 'bandstand', x: -5.6, y: 13.5, yaw: 0.3 },
       { rule: 'place', kind: 'fountain', x: -4.8, y: 24.5 },
-      // the playground is the roundabout alone now (2026-09-18): the
-      // swings and the slide were thin uprights, and a thin upright seen
-      // from this camera down in the garden is a loose stick
-      { rule: 'place', kind: 'roundabout', x: -6.2, y: 5.5 },
+      // THE PLAYGROUND IS GONE, all three of it (the swings and the slide
+      // 2026-09-18, the roundabout 2026-09-20). The first two were thin
+      // uprights, and a thin upright seen from this camera down in a dark
+      // garden is a loose stick. The roundabout was kept because it is
+      // FLAT and ROUND, which this camera reads best — and that was the
+      // trap: a red disc with four spokes and a rail, looked straight
+      // down on, is a FERRIS WHEEL lying in the garden. Reading clearly
+      // and reading RIGHT are not the same test, and the sharper the
+      // shape the more confidently it says the wrong thing.
       // …and the garden's benches LOOK AT SOMETHING (`face`): two at the
       // bandstand across the grass, one at the fountain. Placed before
       // the scatters below, so the beds and the bare trees keep off them.
@@ -509,6 +549,15 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare'], count: 5, band: [4, 8.4], from: -3, to: ARENA_H + 4, side: 'left', scale: [0.8, 1.15] },
       { rule: 'scatter', kinds: ['bush'], count: 3, band: [2.4, 8], from: 0, to: ARENA_H + 4, side: 'left', scale: [0.7, 1.1] },
       { rule: 'scatter', kinds: ['bin'], count: 2, band: [1.8, 6], from: 9, to: ARENA_H + 4, side: 'left' },
+      // THE GARDEN'S FAR SIDE (2026-09-20), x −10 to −23: the sunken lawn
+      // runs on under more bare trees and a bed or two, to its own hedge
+      // and the wood behind it — the mirror of the right lawn's edge, at
+      // the garden's depth
+      { rule: 'scatter', kinds: ['treebare', 'tree', 'treebare', 'poplar'], count: 4, band: [10, 19], from: -4, to: ARENA_H + 8, side: 'left', scale: [0.85, 1.2] },
+      { rule: 'scatter', kinds: ['flowerbed'], count: 2, band: [10, 18], from: 2, to: ARENA_H + 6, side: 'left' },
+      { rule: 'scatter', kinds: ['bush'], count: 4, band: [9.5, 19.5], from: -4, to: ARENA_H + 8, side: 'left', scale: [0.8, 1.3] },
+      { rule: 'repeat', kind: 'hedge', x: -20.6, from: -8, to: ARENA_H + 10, every: 4 },
+      { rule: 'repeat', kind: 'treefar', x: -22.6, from: -9, to: ARENA_H + 12, every: 3.4, lean: 0.05, scale: [1.0, 1.4] },
       // THE FIELD: the promenade opens onto the great lawn through the
       // park gate, trees loose across the lawn, and the wood the whole
       // thing ends at — the park's junction, a roofline of canopies
@@ -517,7 +566,12 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // a STAND on the great lawn: bigger trees, the way the kit's scatter
       // grows a stand's trees, with the cheap far tree among them
       { rule: 'scatter', kinds: ['tree', 'treefar', 'poplar'], count: 5, band: [3, 8.5], from: ARENA_H + 4, to: ARENA_H + CORRIDOR - 2, scale: [1.0, 1.35] },
-      { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 18, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3, scale: [0.9, 1.3] },
+      // …and the stand thins out across the wide far lawns, where the top
+      // of a wide frame sees the most ground of all
+      { rule: 'scatter', kinds: ['tree', 'treefar', 'poplar'], count: 4, band: [9, 20], from: ARENA_H + 2, to: ARENA_H + CORRIDOR - 2, scale: [1.0, 1.35] },
+      // the wood spans the widened lawns: 27 beyond either kerb, where 18
+      // ended at the old lawn's edge
+      { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 27, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3, scale: [0.9, 1.3] },
     ],
   },
 };

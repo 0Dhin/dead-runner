@@ -389,12 +389,14 @@ const BOARD_LAYOUTS: BoardLayout[] = [
     ],
   },
   {
-    // the dumpster's return: TIPPED, because upright it hid the ball
-    // (the sight test read 0.11 behind 1.42 of steel). On its side it
-    // is 0.95 at the shoulder and the `hazard-dumpster` case measures it.
-    name: 'spill', line: 'A tipped dumpster spills across the lane.',
+    // the dumpster's return: UPRIGHT AND LOW (2026-09-20). Full height it
+    // hid the ball (the sight test read 0.11 behind 1.42 of steel); tipped
+    // on its side, its wheels in the air read as UPSIDE DOWN from a camera
+    // looking straight down on it. So it stands on its wheels at 0.69, lids
+    // thrown back, and the `hazard-dumpster` case measures it.
+    name: 'spill', line: 'A dumpster sits in the lane, its lids thrown back and its load spilled.',
     minThreat: 3, maxThreat: 99, weight: 3, jitter: 0.45,
-    blocks: [{ x: 4.3, y: 11.8, r: 0.95, prop: 'dumpsterdown' }],
+    blocks: [{ x: 4.3, y: 11.8, r: 0.95, prop: 'dumpsterlow' }],
   },
   {
     name: 'checkline', line: 'A barrier crosses half the street.',

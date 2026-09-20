@@ -22,8 +22,9 @@
 // ship, harmless because a shaped run is nobody's daily, but present.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
-import { levelsOf } from '../meta/night.ts';
+import { levelsOf, nightFor } from '../meta/night.ts';
 import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
+import type { PlaceRecord } from '../meta/record.ts';
 
 /** scrap enough to buy every priced row several times over and still be
  *  looking at an affordable one — the prices today add up to 1,240 */
@@ -35,6 +36,27 @@ const SCRAP = 9999;
  *  read "16 of 10" for a campaign of ten (found in review). */
 const ALL_TIERS = (1 << TIERS.length) - 1;
 const allLevels = (place: SceneKind): number => (1 << levelsOf(place)) - 1;
+
+/** A RECORD PER PLACE with something in it (2026-09-20), so the place's page
+ *  has nights, a best and an itinerary with red counts on it to look at.
+ *  The nights that ended are put on the HARD roads and on Dawn — the
+ *  levels a real record would name — with the first-place numbers larger,
+ *  because that is where a player has been longest. */
+function placeRecord(place: SceneKind, i: number): PlaceRecord {
+  const night = nightFor(place, 'easy');
+  const ended: number[] = night.nodes.map((n) => (n.hard ? 2 : n.roads.length === 0 ? 1 : 0));
+  const nights = 14 - i * 4;
+  return {
+    nights,
+    dawns: nights - ended.reduce((s, n) => s + n, 0),
+    boards: nights * 5,
+    kills: nights * 90,
+    breaches: nights * 2,
+    ticks: nights * 20_000,
+    best: 18400 - i * 3000,
+    overruns: ended,
+  };
+}
 
 /**
  * Everything open, on a profile that has plainly been played.
@@ -101,6 +123,7 @@ export function unlockedProfile(): Profile {
       hits: 9100, ballsLost: 63, ticks: 520_000,
       recent: [9100, 11200, 7400, 15300, 12800, 18400, 10600, 13900],
       overruns: CONFIG.night.bands.map((_, i) => [8, 5, 3][i] ?? 2),
+      places: Object.fromEntries(PLACES.map((place, i) => [place, placeRecord(place, i)])) as Record<SceneKind, PlaceRecord>,
     },
   });
 }

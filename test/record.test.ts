@@ -9,10 +9,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  NIGHT_BEST, addRecord, copyRecords, emptyNightRecord, emptyRowRecord, recordsFor,
-  type NightRecord,
+  NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor,
+  type NightRecord, type PlaceNight,
 } from '../src/meta/record.ts';
-import { BALL_KINDS, SURVIVOR_KINDS } from '../src/config.ts';
+import { BALL_KINDS, PLACES, SURVIVOR_KINDS } from '../src/config.ts';
 
 describe('a record is a table of tallies', () => {
   it('starts every row of a table at zero', () => {
@@ -72,5 +72,50 @@ describe('a BEST is the highest, never the sum', () => {
     // a field added to the type that is a best and not a tally has to be
     // added here too; this is the line that says so out loud
     expect(NIGHT_BEST).toEqual(['best']);
+  });
+});
+
+describe('a record per place (2026-09-20)', () => {
+  const night = (over: Partial<PlaceNight> = {}): PlaceNight =>
+    ({ nights: 1, dawns: 1, boards: 6, kills: 80, breaches: 3, ticks: 9000, best: 4000, endedAt: -1, ...over });
+
+  it('starts at zero with a slot per level', () => {
+    const r = emptyPlaceRecord(8);
+    expect(r.overruns).toHaveLength(8);
+    expect(r.overruns.every((n) => n === 0)).toBe(true);
+    expect(r.nights).toBe(0);
+  });
+
+  it('sums the counts, keeps the best, and tallies the level a night ended on', () => {
+    const r = emptyPlaceRecord(6);
+    addPlaceRecord(r, night());
+    addPlaceRecord(r, night({ dawns: 0, boards: 3, best: 2500, endedAt: 2 }));
+    addPlaceRecord(r, night({ dawns: 0, boards: 4, best: 6100, endedAt: 2 }));
+    expect(r.nights).toBe(3);
+    expect(r.dawns).toBe(1);
+    expect(r.boards).toBe(13);
+    expect(r.best).toBe(6100);
+    expect(r.overruns).toEqual([0, 0, 2, 0, 0, 0]);
+  });
+
+  it('a dawn ends on no level, and a level the record has no slot for is not counted', () => {
+    const r = emptyPlaceRecord(3);
+    addPlaceRecord(r, night({ endedAt: -1 }));
+    addPlaceRecord(r, night({ endedAt: 3 }));
+    addPlaceRecord(r, night({ endedAt: 99 }));
+    expect(r.overruns).toEqual([0, 0, 0]);
+    expect(r.nights).toBe(3);
+    // …and the tally is still a number, not the string "0" an array would
+    // have made of it through `addRecord`
+    for (const n of r.overruns) expect(typeof n).toBe('number');
+  });
+
+  it('is copied two levels down, the array included', () => {
+    const a = recordsFor(PLACES, () => emptyPlaceRecord(4));
+    const b = copyRecords(a);
+    b.street.overruns[1] = 5;
+    b.street.nights = 2;
+    expect(a.street.overruns[1]).toBe(0);
+    expect(a.street.nights).toBe(0);
   });
 });

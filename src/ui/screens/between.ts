@@ -21,6 +21,7 @@ import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, ty
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
 import { dropArt } from './loadout.ts';
+import { placeMark, placePage } from './place.ts';
 import { briefingSheet } from './start.ts';
 import { betweenPage, tierPips, type Between } from './between-shell.ts';
 import './between.css';
@@ -61,6 +62,11 @@ import './between.css';
  * where it stands, the fact is the score and lives in hand, and the one
  * action is Continue. The picker goes disabled with the reason under it,
  * because one run at a time.
+ *
+ * BESIDE THE ACTION, *ABOUT THIS PLACE* (2026-09-20): the place's own page
+ * (`place.ts`) pushed over this tab — its levels drawn, at each difficulty,
+ * and what you have done on them. Gray, on the same material the picker
+ * sits on, so it reads over a lamp; Play stays the card's one Filled button.
  */
 function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
   const s = c.suspended;
@@ -104,15 +110,22 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
           ? `Score ${num(s.score)} · ${s.lives} ${s.lives === 1 ? 'life' : 'lives'}`
           : best > 0 ? `Best ${num(best)}` : won ? 'Beaten' : 'Not yet beaten',
       }),
-      // a card this size earns a full-width primary. It is still the screen's
-      // ONE Filled button (the kit's rule); Give up the night below is
+      // a card this size earns a wide primary. It is still the screen's ONE
+      // Filled button (the kit's rule); Give up the night below is
       // Destructive and the shelf's cards are not buttons at all.
-      button({
-        text: s ? 'Continue' : 'Play',
-        style: 'filled',
-        role: 'primary',
-        onTap: s ? c.onContinue : c.onPlay,
-      }),
+      el('div', 'bt-hero__acts',
+        button({
+          text: s ? 'Continue' : 'Play',
+          style: 'filled',
+          role: 'primary',
+          onTap: s ? c.onContinue : c.onPlay,
+        }),
+        button({
+          text: 'About this place',
+          style: 'gray',
+          onTap: () => c.shell.push(() => placePage(c, place, { back: 'Tonight', tab: 'tonight', from: 'tonight' })),
+        }),
+      ),
     ),
   );
 }
@@ -128,7 +141,7 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
  * A card rather than a row because Tonight is a Today page and the places
  * are the thing being browsed; the collection keeps the list, where a place
  * is a paragraph and the rule wants room. THE RULE IS NOT ON IT any more
- * (2026-09-20): it is a sentence, this card is 232 px, and two clamped lines
+ * (2026-09-20): it is a sentence, this card is 260 px, and two clamped lines
  * cut the Park's mid-word. The hero says the rule for the place you are on,
  * at the width it was written for; what a card wants is the shape of the
  * night it offers, which is short and never truncates.
@@ -147,6 +160,9 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
     role: 'listitem',
   },
     el('div', 'bt-place__head',
+      // the place's SILHOUETTE leads (2026-09-20): a card that offers the
+      // shape of a night can show it, and no two places share one
+      el('span', 'bt-place__mark', placeMark(place)),
       el('div', { class: 'bt-place__name t-headline', text: def.name }),
       tierPips(c.profile, open ? place : null),
     ),
@@ -166,6 +182,7 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
 function comingCard(name: string, after: string): HTMLElement {
   return el('div', { class: 'bt-place is-locked is-coming', role: 'listitem' },
     el('div', 'bt-place__head',
+      el('span', 'bt-place__mark'),
       el('div', { class: 'bt-place__name t-headline', text: name }),
     ),
     el('p', { class: 'bt-place__line t-footnote', text: `Beat ${after} to open. Not built yet.` }),

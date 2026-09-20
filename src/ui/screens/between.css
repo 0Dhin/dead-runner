@@ -90,6 +90,23 @@
 .bt-hero__line { margin: 0; color: var(--label-secondary); }
 .bt-hero__fact { margin: 6px 0 4px; color: var(--label-secondary); }
 
+/* THE TWO BUTTONS (2026-09-20): Play, and About this place. Play is one
+   word and the other is three, so the split follows the copy rather than
+   halving — halved, "About this place" wrapped on a 375. The Gray one sits
+   on a picture, so like the picker above it brings its own material: the
+   kit's 8 % fill is nothing over a lamp. */
+.bt-hero__acts { display: flex; gap: 8px; }
+.bt-hero__acts > .k-btn { flex: 1; width: auto; min-width: 0; padding: 0 12px; white-space: nowrap; }
+.bt-hero__acts > .k-btn--gray {
+  flex: 1.35;
+  background: var(--bg-material);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bt-hero__acts > .k-btn--gray { background: var(--bg-material-opaque); }
+}
+
 /* ── W12's collector number (2026-09-17): yours over what there is, a
  * hairline of it, the difficulties beaten beside ─────────────────────── */
 
@@ -376,11 +393,15 @@
    A card per place on the shelf where the daily's one row used to be. It is
    a card and not a Tile because a place is a name, a row of pips and a rule
    — there is no art to put in a Tile's frame, and a stand-in disc for a
-   whole street would be the kind of placeholder that ships. */
+   whole street would be the kind of placeholder that ships. 260 wide since
+   the silhouette joined the head (2026-09-20): at 232 the mark, the pips
+   and their gaps left 116 px for the name, and "Halloway Street" is 124 —
+   it wrapped onto two lines beside a one-line Park. The next card still
+   shows ~90 px at the edge, which is what says the shelf scrolls. */
 .bt-place {
   position: relative;
   flex: 0 0 auto;
-  width: 232px;
+  width: 260px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -403,7 +424,10 @@
   justify-content: space-between;
   gap: 10px;
 }
-.bt-place__name { color: var(--label-primary); }
+/* the place's silhouette (`placeMark`), leading the name; an empty span on
+   a place not built yet keeps the name where the others put it */
+.bt-place__mark { display: block; flex: none; width: 24px; height: 30px; }
+.bt-place__name { flex: 1; min-width: 0; color: var(--label-primary); }
 .bt-place__line {
   color: var(--label-secondary);
   margin: 0;

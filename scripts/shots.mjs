@@ -246,8 +246,25 @@ const CASES = [
     // W19 A PLACE, and the three difficulties that are now its progress
     // (2026-09-18). Practice was photographed here until the same day; it
     // existed because the route was random and unscored play was the only
-    // way to choose a level, and Tonight is the level select now.
+    // way to choose a level, and Tonight is the level select now. Since
+    // 2026-09-20 the page leads with THE ITINERARY — the route drawn with
+    // every level on it — so this is a fresh player's Street: no level held,
+    // no night ended, Medium and Hard shut on the picker.
     { name: 'place-tiers', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row--navigation'] },
+    // …a LEVEL off it: the third node is the Street's first hard road, the
+    // Brutes under the blackout, so the sheet shows the danger row, the
+    // special and the record together
+    { name: 'place-level', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row--navigation', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
+    // …and THE PARK ON A PLAYED PROFILE: eight levels, every one held by
+    // hand on the difficulty shown, red counts down the right where nights
+    // ended, the record tiles full — the other end of the ladder from the
+    // fresh Street above
+    { name: 'place-park', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Park"))'] },
+    { name: 'place-park-level', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Park"))', ':nth-match(.sh-layer:last-child .rt-hit, 6)'] },
+    // ABOUT THIS PLACE, off Tonight's card (2026-09-20): the same page
+    // pushed over the Tonight tab, its back chevron reading Tonight and its
+    // button reading Play
+    { name: 'tonight-about', taps: ['.sh-layer:last-child .bt-hero__acts .k-btn--gray'] },
     // THE COLLECTION'S PAGES (2026-09-17): the shelf pages off *See all*,
     // and W13's item pages off a tile — a shield, a ball, a perk, the
     // survivor, the drops. The hub itself is `collection` above
@@ -650,11 +667,11 @@ const CASES = [
     // A second capture at a width nothing else uses is what would catch that
     // coming back, since every other case here is a phone.
     { name: 'map-wide', q: 'seed=7&play=1', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
-    { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.ng-hit' },
+    { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.rt-hit' },
     // THE HARD ROAD (2026-09-18): the second road out of the first fork —
     // the danger ring on the map above, and here what it costs beside what
     // it pays. A fork is only a decision if both halves are on screen.
-    { name: 'preview-hard', q: 'seed=7&play=1', on: 1, then: ':nth-match(.ng-hit, 2)' },
+    { name: 'preview-hard', q: 'seed=7&play=1', on: 1, then: ':nth-match(.rt-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
     // …and of this one a Brutes, which pays a draft

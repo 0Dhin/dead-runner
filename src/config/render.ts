@@ -31,12 +31,21 @@ export const POOLS = {
    *  buffers behind 2000 are a few hundred kilobytes — and the tests
    *  hold every board under 90 % of it so the next place has room. 2200
    *  since the leaves got finer (a crown is its grain, and an oak went
-   *  26 boxes → 36); a park board stands ~1400 of it now that a crown is
-   *  its own FOOTPRINT and the right lawn is an avenue, not a wall. */
-  props: 2200,
+   *  26 boxes → 36); a park board stood ~1400 of it once a crown was its
+   *  own FOOTPRINT and the right lawn an avenue, not a wall. 3000 since
+   *  the park's flanks went to 22 wide (2026-09-20): the outer lawns
+   *  carry a second rank of oaks, loose trees and bushes, and a hedge
+   *  with the wood behind it on each side, and a park board stands
+   *  2075–2275 (measured over twelve seeds, the playground roundabout and
+   *  the kiosk since removed), which the 90 % rule below holds under
+   *  2700. The street stands ~1100 and did not move. */
+  props: 3000,
   /** …and the ROUND things (`PropBox.round`), which are a cylinder
-   *  geometry and so a mesh and a draw of their own. A bandstand is 12
-   *  of them, a fountain 9, a roundabout 2. */
+   *  geometry and so a mesh and a draw of their own. A bandstand is 15 of
+   *  them (two plinth discs, three roof tiers, a two-piece finial, eight
+   *  turned columns) and a fountain 9, so the park stands 24 and the
+   *  street none. Counted 2026-09-20: it was written down as 12 + 9 + the
+   *  roundabout's 2 and had drifted as the bandstand grew. */
   round: 96,
   lit: 220,
   decals: 220,

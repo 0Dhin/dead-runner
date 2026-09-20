@@ -275,7 +275,8 @@ function propBounds(boxes: readonly PropBox[], q: Quat, ground: boolean, scale =
     // to stand in the way counts. A LEAF box is the exception and counts
     // however high it sits, because a canopy is exactly how much room a
     // tree takes on a lawn: a bush whose footprint was its three stems
-    // stood its whole canopy on top of the roundabout, and the rules that
+    // stood its whole canopy over the thing it was placed beside (the
+    // garden's playground roundabout, since removed), and the rules that
     // keep things apart never saw it.
     if (ground && !b.leaf && (b.at[1] - b.size[1] / 2) * scale > 0.6) continue;
     const bq = boxQuat(q, b);

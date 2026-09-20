@@ -337,7 +337,7 @@ async function main() {
     check(s.screen === 'map' && s.node === 0, 'and Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
 
     // tap a road, then walk it
-    await tap('.ng-hit');
+    await tap('.rt-hit');
     await page.waitForTimeout(200);
     s = await state();
     check(s.screen === 'preview', 'tapping a road opens the node preview', `screen=${s.screen}`);
@@ -435,7 +435,7 @@ async function main() {
       // taking the first card left banked at 0 the day the tier weights
       // reshuffled the pool (2026-09-16). Taking is covered above, at the
       // first owed screen, and in test/perks.test.ts.
-      if (s.screen === 'map') await tap('.ng-hit');
+      if (s.screen === 'map') await tap('.rt-hit');
       else if (s.screen === 'draft') await tap('.dr__foot .k-btn');
       else await tap('[data-act="primary"]');
       await page.waitForTimeout(260);

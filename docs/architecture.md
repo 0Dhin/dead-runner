@@ -501,6 +501,25 @@ both sides and fails on any gap wider than a ball. The wall-hit effect
 throws grey chips for the same reason: the face the ball struck cannot be
 seen, so the contact has to be heard.
 
+**The flanks are as wide as the widest frame can see (2026-09-20).** The
+street's flanks are pavement and then facades eight deep, so a wide window
+is full of building to its corners; the park's were lawn to 9 beyond the
+gutter and then nothing, and on a 1440 × 900 window the top corners were
+black. Measured rather than guessed — the frame's edges unprojected onto
+the ground through `__zb.camera`: that window sees x −15 to 24 at the top of
+its frame (the lane is 0..9), a 1024 × 768 one −13 to 22, a 932 × 430
+landscape phone −22 to 31, and a 393 × 852 phone −3 to 12. The park's
+`pavementWidth` went 9 → 22, so the lawn reaches what the widest frame
+sees, and the far treeline's `reach` 18 → 27 to span it. The outer band
+(x 19 to 32, and −10 to −23 in the garden) is dressed THINNER than the
+promenade — a second, looser rank of oaks, a few trees and bushes loose on
+the grass, and the park's EDGE: a hedge with the wood rising behind it on
+each side, so the set is never seen running out the way the street's
+facades never are. It is the middle distance, seen only at the edges of a
+wide screen, and a lawn that is a wood to its edge is a wall again. A park
+board went ~1400 prop boxes → 2150–2300, so `pools.props` went 2200 → 3000
+(capacity, not cost); nothing about the phone's picture moved.
+
 **The ground has a height per side (2026-09-18).** The park's left flank
 is a sunken garden nine tenths of a unit BELOW the road (`ground.drop`);
 its right is a lawn above it. `groundHeightAt(scene, x)` in `dress.ts` is
@@ -1094,6 +1113,19 @@ derived from `PARENT`, never listed, so nothing leaves without its parent or
 stays behind under what left; three parts is the table (two arm chains,
 the head) and `test/parts.test.ts` holds the closure. The rules:
 
+- **A part wears the body's own colours, never the frame's** (2026-09-20).
+  The pool copies the block's instance colours at detach, and a limb comes
+  off on the frame of the HIT — the frame the stagger flashes the whole body
+  toward white — so every arm knocked off a living body was copied at the
+  top of that flash and lay on the road grey while the body it came off
+  stayed green. `throwParts` now paints the block in the corpse's own tone
+  (dark 0.85, a third toward the corpse grey: a severed limb is dead flesh,
+  the tone the body will settle to) BEFORE the pool copies, and the caller
+  repaints the living body's hurt, redden and flash — or the falling
+  corpse's flash — after it in the same frame; the live loop throws before
+  it tints for exactly that reason. The corpse path was already safe by
+  accident (its setup paint was flashless and its flash paint came after
+  the throw); the paint inside `throwParts` makes both paths safe by rule.
 - **A limb leaves at the SHOULDER, not the elbow** (2026-09-19). The table's
   first two rows were the forearm chains, and the result was too quiet: the
   piece that left was a 0.25 stick and the piece that stayed was a 0.33 one,
@@ -2431,6 +2463,29 @@ poisoned count costs one number. An old save's split can therefore sit
 BEHIND its lifetime total, and the page says "counted from your next night
 on" rather than drawing a bar that does not add up.
 
+**A RECORD PER PLACE (2026-09-20, `PlaceRecord` in `meta/record.ts`,
+`ProfileStats.places`).** Three things were always per place — beaten
+(`cleared`), the best (`bests`), the levels held by hand (`held`) — and
+nothing else was: nights, dawns, boards, kills, breaches, time and where a
+night ended were lifetime counters, so a place's page could say what you had
+BEATEN there and nothing about what you had DONE there. The record is the
+row records' shape applied to a place — nights, dawns, boards, kills,
+breaches, ticks, best — plus the one field that is not a count: `overruns`,
+WHERE THE NIGHT ENDED, tallied by the level's node id, so the page's
+itinerary can mark the level that keeps ending them (the place's own W17
+chart). It is folded in `recordNight` through `addPlaceRecord` rather than
+`addRecord`, because `addRecord` adds numbers and handed an array would have
+turned the tally into the string "0" without a type error; `copyRecords`
+learned to copy an array inside a record for the same reason, or the fold
+wrote through to the profile it was folded from. Salvaged like every keyed
+table — today's places, today's fields, a poisoned count costing one number
+— with `overruns` rebuilt at the length the place has NOW (`levelsOf`).
+Keyed by node id, it is the second field after `held` that a reshaped
+campaign invalidates; the next reshape zeroes it in its migration the way
+v3 emptied `held`. Additive, so no version bump: an older save starts every
+place at zero and the page says *Nights here are counted from your next
+one* rather than claiming none were walked.
+
 What outlives a night, and the only long-lived state the game has — so it is
 the one piece a player would be genuinely upset to lose.
 
@@ -2606,6 +2661,39 @@ And one that was CSS: a flex column shrinks its children, so every page taller
 than the screen compressed into itself instead of scrolling, and the
 compressed rows sat on top of the button underneath them. `.sh-body` is the
 scroller; a screen's own children keep their height.
+
+**THE ROUTE IS DRAWN ONCE, AND A PLACE HAS A PAGE OF ITS OWN (2026-09-20,
+`ui/screens/route.ts`, `level.ts`, `place.ts`).** The map's drawing — the
+361-wide field, the lanes at 0.27 and 0.73, a road stopping at the edge of
+the circle it runs to, the caption out of flow so the centring means what it
+says — moved out of `night.ts` into `routeField(night, opts)`, and the map
+hands it STATE through three small functions (`spot`, `road`, `label`)
+rather than owning the geometry. The place's page draws the same route as
+an ITINERARY: a tighter pitch (72 against the map's 84, nodes at 0.8,
+because this drawing scrolls with a page rather than fitting a stage and
+every node carries a caption), no "here", the hours down one side and the
+nights that ended down the other, both columns placing their captions at
+the y the drawing places its layers — one arithmetic, so a caption sits on
+its layer at whatever width the field has. `routeMark` is the same lanes at
+a twelfth of the size, a place's silhouette for a row's leading slot and
+Tonight's cards; no two places may share a shape, which makes the shape a
+mark. `level.ts` is what a LEVEL is, said the same way twice: the rows W6's
+preview and the page's level sheet both build (the hard road's price, the
+special, the threat pips, what walks in, the lane, what it pays), read off
+the generated board, and the sheet's one layout (`.lv-*`) — the map adds
+who holds it tonight and the road not taken; the page adds your record on
+it. The page is pushed from two tabs (`PlacePageOpts.back/tab/from`) and
+keeps the tab it came from live; from Tonight its button is *Play* and goes
+into the loadout, remaking the run first if the difficulty shown is not the
+run's; from the collection it is *Play here* and lands on Tonight as before.
+Its difficulty picker rebuilds the itinerary IN PLACE (`fill`) rather than
+replacing the screen, so the page does not jump to its top under the thumb.
+What was considered and not built: a live WINDOW onto the place. The board
+under the tabs is dressed for the chosen run, so the Park's page over a
+Street run would show the street; making it honest means a preview dress in
+the app and a pushed layer allowed to carry a window (`.sh-layer--over`
+paints the base black behind every pushed page, which would fill the hole).
+It is a step of its own, not part of this one.
 
 **Practice is gone (2026-09-18).** It paid zero, and the rule lived in
 `recordNight` rather than in whoever started one — which was the right place

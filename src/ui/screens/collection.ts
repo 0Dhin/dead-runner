@@ -1,6 +1,7 @@
-// W12 THE COLLECTION, and the pages off it: the shelf pages, W18 Places,
-// W19 a place; W13 an item and W22 Drops live in `item.ts`,
-// W14 The horde in `horde.ts` (docs/ui.md, plan §8 P7 · reworked 2026-09-17).
+// W12 THE COLLECTION, and the pages off it: the shelf pages; W13 an item
+// and W22 Drops live in `item.ts`, W14 The horde in `horde.ts`, W18 Places
+// and W19 a place in `place.ts` (docs/ui.md, plan §8 P7 · reworked
+// 2026-09-17).
 //
 // THE HUB IS SHELVES, NOT A SWITCH. It used to be one segmented control
 // showing one of three shelves; now every table is on the page at once as
@@ -23,17 +24,15 @@
 // config" and "the bug this replaced" — our notes, shipped. A player owns
 // balls and places, not rows.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type PaddleKind, type SceneKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type PaddleKind } from '../../config.ts';
 import { hordePage } from './horde.ts';
-import { chosenTier, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
-import { clockOf, lengthOf } from '../../meta/night.ts';
+import { places } from './place.ts';
+import { clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el } from '../el.ts';
-import { hhmm } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
+import { chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
-import type { Screen } from '../shell.ts';
-import { betweenPage, openPage, tierList, tierPips, type Between, type Page } from './between-shell.ts';
+import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
 // ── W12 ───────────────────────────────────────────────────────────────────
@@ -151,76 +150,3 @@ const ballsPage = shelfPage('balls', 'Balls',
 const perksPage = shelfPage('perks', 'Perks',
   (c, here) => perkTiles({ onOpen: (id) => openPage(c, here, perkPage(id)) }),
   'Drafted on the road, three at a time, and gone at dawn. The note under each is how often the road offers it.');
-
-// ── W18 · Places ──────────────────────────────────────────────────────────
-
-/** what opens a locked place, in the player's words (`CONFIG.unlocks`) — the
- *  same line the coming places carry, derived rather than written twice */
-function featOf(place: SceneKind): string {
-  const by = CONFIG.unlocks[place];
-  return by ? `Beat ${CONFIG.scenes[by.after].name} on Easy to open` : 'Open from the start';
-}
-
-export function places(c: Between): Screen {
-  const open = unlockedPlaces(c.profile);
-  return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
-    // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
-    // would have nowhere to put the one rule. Every place is on it — the four
-    // still to come are locked rows with the feat that opens them, which is
-    // what the list is FOR: it says what there is to reach.
-    group(
-      ...PLACES.map((k) => {
-        const unlocked = open.includes(k);
-        return row({
-          kind: unlocked ? 'navigation' : 'plain',
-          title: CONFIG.scenes[k].name,
-          subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(k),
-          detail: tierPips(c.profile, unlocked ? k : null),
-          dim: !unlocked,
-          onTap: unlocked ? () => c.shell.push(() => aPlace(c, k)) : undefined,
-        });
-      }),
-      ...CONFIG.night.coming.map((p) => row({
-        kind: 'plain',
-        title: p.name,
-        subtitle: `Beat ${p.after} to open`,
-        detail: tierPips(c.profile, null),
-        dim: true,
-      })),
-    ),
-    footnote('A place opens by beating the one before it, never by scrap. Each one changes one rule of the lane and nothing else.'),
-  );
-}
-
-// ── W19 · a place ─────────────────────────────────────────────────────────
-
-function aPlace(c: Between, place: SceneKind): Screen {
-  const def = CONFIG.scenes[place];
-  const camp = clockOf(place);
-  const open = unlockedPlaces(c.profile).includes(place);
-  return betweenPage(c, { id: 'place', title: def.name, back: 'Places', tab: 'collection' },
-    el('div', 'bt-rule',
-      el('div', { class: 'bt-rule__eyebrow t-section', text: 'What changes here' }),
-      el('p', { class: 'bt-rule__line t-body', text: place === 'street' ? 'Nothing. This is the street every other place is measured against, and the only one a new player sees.' : def.rule }),
-    ),
-    // THE THREE DIFFICULTIES, which is what a place's progress now is: the
-    // same seven levels, asked harder. The list says what each one brings
-    // and what you have scored on it, and a shut one says what opens it.
-    sectionHeader({ title: 'How hard' }),
-    tierList(c.profile, place),
-    footnote('Beat a difficulty to open the next one here — and beating Easy opens the next place on the map.'),
-    sectionHeader({ title: 'The place' }),
-    group(
-      row({ kind: 'plain', title: def.name, subtitle: def.story }),
-      row({ kind: 'value', title: 'The night here', detail: `${lengthOf(place)} boards · ${hhmm(camp.from)} to ${hhmm((camp.from + camp.span) % 24)}` }),
-    ),
-    // a night under way holds the board and the run; starting another would
-    // take both. Shown and disabled, never hidden, so the player learns why
-    c.suspended ? footnote('Finish the night under way, or give it up on Tonight, before starting another.') : null,
-    button({
-      text: 'Play here', style: 'filled', role: 'primary',
-      disabled: !open || c.suspended !== null,
-      onTap: () => { c.onPick(place, chosenTier(c.profile, place)); c.onTab('tonight'); },
-    }),
-  );
-}

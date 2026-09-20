@@ -52,9 +52,8 @@ export interface PropBox {
   /** DRAWN AS A CYLINDER (2026-09-18), in a second mesh of its own: `size`
    *  is the diameter across x and z and the height in y, so an uneven size
    *  is an elliptical column. A round thing wants to BE round — a bandstand
-   *  floor, a fountain basin, a roundabout deck — and no arrangement of
-   *  boxes is a circle (see the `disc` this replaced, and the star before
-   *  it). The whole set's round things are one extra draw call, because
+   *  floor, a fountain basin — and no arrangement of boxes is a circle
+   *  (see the `disc` this replaced, and the star before it). The whole set's round things are one extra draw call, because
    *  they are one more instanced geometry and nothing else about them
    *  differs: same cel material, same lamp light, same shadow. A cylinder
    *  is bounded by its own box, so every footprint and lane test reads it
@@ -171,9 +170,8 @@ const BARK_LIGHT = 0x4a3d30;
 // used to carry were lighting baked into paint, and read as different boxes
 const LEAF = [0x34432a, 0x3c4d2c, 0x47482a];
 const CANVAS = [0x7a745a, 0x6e6a52, 0x8f8d80];
-// the park's municipal paint: a bandstand green, a playground red
+// the park's municipal paint: a bandstand green
 const PAINT_GREEN = 0x2e4a3a;
-const PAINT_RED = 0x7a2f28;
 const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 0x2a3a5a];
 
 /** the wheels, bumpers and lights every vehicle shares, for a body `w` wide
@@ -652,30 +650,44 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.8, 0.012, 0.6], [0.3, 0.006, 0.55], 0x1b1d20),
     ],
   },
-  // THE DUMPSTER, BACK ON ITS SIDE (2026-09-16): upright it hid the ball —
-  // 1.42 of steel failed the sight test at 0.11 — so the one that blocks a
-  // lane is TIPPED: shoved over in the evacuation, lids fallen open, load
-  // spilled, wheels in the air. 0.95 at the shoulder, and the sight case
+  // THE DUMPSTER IN THE LANE, UPRIGHT AND LOW (2026-09-20). It was upright
+  // and full height first (1.42 of steel hid the ball: the sight test read
+  // 0.11), then TIPPED on its side with its wheels in the air — and from
+  // this camera, which looks straight down on it, a box with its wheels up
+  // read as a dumpster UPSIDE DOWN rather than one shoved over. So it stands
+  // on its wheels again, at the height the lane allows: a low, wide skip of
+  // a bin, its lids thrown back flat on the road behind it, its load heaped
+  // level with the rim, the spill in front. 0.69 at the highest bag, under
+  // the ~0.7 the mid-lane rule asks, and the `hazard-dumpster` sight case
   // measures it like everything else.
-  dumpsterdown: {
+  dumpsterlow: {
     paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
     boxes: [
-      // the body on its side: what was the front face is now the top
-      box([1.7, 0.95, 1.1], [0, 0.475, -0.1], 'paint'),
-      box([1.72, 0.06, 0.06], [0, 0.9, 0.35], 0x1e2224),
-      box([1.72, 0.06, 0.06], [0, 0.06, 0.35], 0x1e2224),
-      // the lids, fallen open onto the road in front of the opening
-      { size: [0.84, 0.06, 0.9], at: [-0.45, 0.03, 0.75], color: 0x1e2224, yaw: 0.12 },
-      { size: [0.84, 0.06, 0.9], at: [0.42, 0.03, 0.8], color: 0x1e2224, yaw: -0.2 },
-      // wheels in the air along the top edge
-      box([0.15, 0.14, 0.15], [-0.6, 1.0, -0.55], RUBBER),
-      box([0.15, 0.14, 0.15], [0.6, 1.0, -0.55], RUBBER),
-      // the load, spilled out of the mouth: bags and loose rubbish, low
-      { size: [0.5, 0.22, 0.44], at: [-0.35, 0.11, 0.62], color: 0x23262b, yaw: 0.6 },
-      { size: [0.42, 0.18, 0.36], at: [0.25, 0.09, 0.72], color: 0x2b2e26, yaw: -0.4 },
-      box([0.9, 0.015, 0.7], [0.05, 0.007, 0.85], 0x1b1d20),
-      // the tarp that was over it, half under the spill, lifting at its edge
-      { size: [0.6, 0.03, 0.5], at: [0.5, 0.05, 0.55], color: TARP, yaw: -0.3, flap: 0.25 },
+      // four wheels under the corners, and the body standing on them
+      box([0.15, 0.14, 0.15], [-0.7, 0.07, 0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [0.7, 0.07, 0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [-0.7, 0.07, -0.35], RUBBER),
+      box([0.15, 0.14, 0.15], [0.7, 0.07, -0.35], RUBBER),
+      box([1.7, 0.5, 0.95], [0, 0.39, 0], 'paint'),
+      // the lifting rails along both sides, and the fork pockets
+      box([1.72, 0.06, 0.06], [0, 0.5, 0.5], 0x1e2224),
+      box([1.72, 0.06, 0.06], [0, 0.5, -0.5], 0x1e2224),
+      box([0.28, 0.16, 0.99], [-0.5, 0.3, 0], 0x1e2224),
+      box([0.28, 0.16, 0.99], [0.5, 0.3, 0], 0x1e2224),
+      // the rim, and the load level with it: bags, and loose rubbish
+      box([1.74, 0.04, 0.99], [0, 0.66, 0], 0x1e2224),
+      box([1.5, 0.03, 0.8], [0, 0.665, 0], 0x23262b),
+      { size: [0.6, 0.06, 0.5], at: [-0.35, 0.66, 0.05], color: 0x2b2e26, yaw: 0.5 },
+      { size: [0.52, 0.05, 0.44], at: [0.4, 0.655, -0.1], color: 0x23262b, yaw: -0.7 },
+      // the two lid halves, thrown back off the hinge and lying flat on the
+      // road behind — open is what says it was got into
+      { size: [0.84, 0.05, 0.9], at: [-0.44, 0.025, -0.98], color: 0x1e2224, yaw: 0.1 },
+      { size: [0.84, 0.05, 0.9], at: [0.44, 0.025, -0.96], color: 0x1e2224, yaw: -0.14 },
+      // what spilled over the front: bags, a sheet of litter, the tarp
+      { size: [0.5, 0.2, 0.44], at: [-0.5, 0.1, 0.72], color: 0x23262b, yaw: 0.6 },
+      { size: [0.42, 0.18, 0.36], at: [0.3, 0.09, 0.78], color: 0x2b2e26, yaw: -0.4 },
+      box([0.9, 0.015, 0.7], [0.05, 0.007, 0.9], 0x1b1d20),
+      { size: [0.6, 0.03, 0.5], at: [0.55, 0.05, 0.6], color: TARP, yaw: -0.3, flap: 0.25 },
     ],
   },
 
@@ -896,48 +908,6 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.58, 2.2, 0.58], [0, 5.05, 0], STONE),
       box([0.46, 1.4, 0.46], [0, 6.8, 0], STONE_PALE),
       { size: [0.34, 0.5, 0.34], at: [0, 7.7, 0], color: STONE_PALE, yaw: Math.PI / 4 },
-    ],
-  },
-  // THE PLAYGROUND was three props and is one (2026-09-18). The SWINGS
-  // (an A-frame of leaning posts, a beam and two hanging seats) and the
-  // SLIDE (stringers, a ladder, a platform and a chute on a roll) were
-  // built out of thin uprights, and from a camera forty units up looking
-  // down into a sunken garden a thin upright is a stick: both read as a
-  // jumble of loose sticks rather than as anything, at every hour. The
-  // roundabout survives because it is FLAT and round, which is what this
-  // camera reads best — the same reason the bandstand's floor and the
-  // fountain's basin are the garden's two strongest shapes.
-  roundabout: {
-    boxes: [
-      round(0.3, 0.5, 0.25, IRON),
-      // …a real disc: this was three squares turned into a red asterisk
-      round(2.0, 0.12, 0.3, PAINT_RED),
-      box([0.06, 0.6, 0.06], [0.75, 0.6, 0], IRON_LIT),
-      box([0.06, 0.6, 0.06], [-0.75, 0.6, 0], IRON_LIT),
-      box([0.06, 0.6, 0.06], [0, 0.6, 0.75], IRON_LIT),
-      box([0.06, 0.6, 0.06], [0, 0.6, -0.75], IRON_LIT),
-      { size: [1.06, 0.05, 0.05], at: [0.53, 0.9, 0.53], color: IRON_LIT, yaw: -Math.PI / 4 },
-      { size: [1.06, 0.05, 0.05], at: [-0.53, 0.9, 0.53], color: IRON_LIT, yaw: Math.PI / 4 },
-      { size: [1.06, 0.05, 0.05], at: [0.53, 0.9, -0.53], color: IRON_LIT, yaw: Math.PI / 4 },
-      { size: [1.06, 0.05, 0.05], at: [-0.53, 0.9, -0.53], color: IRON_LIT, yaw: -Math.PI / 4 },
-    ],
-  },
-  // THE KIOSK on the lawn: a hut with a pitched roof, its hatch dark, the
-  // striped awning still up over the counter, a menu board fallen askew
-  kiosk: {
-    boxes: [
-      box([2.4, 2.2, 2.0], [0, 1.1, 0], 0x8a8674),
-      { size: [1.5, 0.08, 2.3], at: [0.66, 2.5, 0], color: 0x4a3a30, roll: -0.55 },
-      { size: [1.5, 0.08, 2.3], at: [-0.66, 2.5, 0], color: 0x4a3a30, roll: 0.55 },
-      box([0.12, 0.12, 2.32], [0, 2.87, 0], 0x3a2e26),
-      box([1.4, 0.8, 0.06], [0, 1.45, 1.02], 0x141412),
-      box([1.6, 0.08, 0.3], [0, 0.98, 1.12], 0x5a4a3a),
-      box([0.56, 0.05, 1.4], [-0.56, 2.05, 1.7], PAINT_RED),
-      box([0.56, 0.05, 1.4], [0, 2.05, 1.7], CHALK),
-      box([0.56, 0.05, 1.4], [0.56, 2.05, 1.7], PAINT_RED),
-      box([0.05, 0.95, 0.05], [-0.8, 1.55, 2.36], IRON),
-      box([0.05, 0.95, 0.05], [0.8, 1.55, 2.36], IRON),
-      { size: [0.5, 0.7, 0.05], at: [1.4, 0.35, 1.1], color: 0x2a2a26, yaw: 0.35, roll: 0.2 },
     ],
   },
   // grass: tufts standing out of the lawn's grain, so it is a lawn and

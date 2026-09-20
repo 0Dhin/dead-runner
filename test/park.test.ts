@@ -305,7 +305,7 @@ describe('the set', () => {
     expect(d.n - d.nLit - d.nRound).toBeLessThan(CONFIG.pools.props * 0.9);
     expect(d.nLit).toBeLessThan(CONFIG.pools.lit * 0.9);
     // the round things (`PropBox.round`) are their own mesh and their own
-    // pool — the bandstand, the fountain and the roundabout
+    // pool — the bandstand and the fountain
     expect(d.nRound).toBeGreaterThan(15);
     expect(d.nRound).toBeLessThan(CONFIG.pools.round * 0.9);
     expect(d.dn).toBeLessThan(CONFIG.pools.decals * 0.9);

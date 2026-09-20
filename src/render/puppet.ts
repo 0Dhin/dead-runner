@@ -586,16 +586,19 @@ export class Puppets {
       this.write(z.id, z.type, 0, this.lost[z.id]);
       this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha));
 
-      // tint: a hurt brute darkens, a committed body reddens, a stagger flashes
-      const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
-      this.paint(z.id, z.type, hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0);
-
       // a hit knocked something off: it detaches at the bone's drawn
-      // transform, on the same frame the mask hides the bone — no pop
+      // transform, on the same frame the mask hides the bone — no pop.
+      // BEFORE the tint below, because `throwParts` paints the block in
+      // the corpse's own tone to copy the part's colours from, and the
+      // tint then restores the living body's look in the same frame
       if (this.flyLive[z.id]) {
         this.throwParts(z.id, this.flyLive[z.id], z.type, 0, this.flyDir[z.id * 2], this.flyDir[z.id * 2 + 1], def.knock, sim.ball.knock, z.id, z.hp);
         this.flyLive[z.id] = 0;
       }
+
+      // tint: a hurt brute darkens, a committed body reddens, a stagger flashes
+      const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
+      this.paint(z.id, z.type, hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0);
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -824,6 +827,15 @@ export class Puppets {
     const sk = this.skel[type];
     const locals = this.boxLocal[type];
     const speed = DISMEMBER.launch + bodyKnock * ballKnock * DISMEMBER.launchPerKnock;
+    // A PART WEARS THE BODY'S OWN COLOURS, NOT THE FRAME'S (2026-09-20). The
+    // pool copies the block's instance colours at detach, and a limb comes
+    // off on the frame of the HIT — which is the frame the stagger flashes
+    // the whole body toward white. Every arm knocked off a living body was
+    // copied at the top of that flash and lay on the road grey. So the block
+    // is painted here in the corpse's own tone first — a severed limb is dead
+    // flesh, the same tone the body it came off will settle to — and the
+    // caller repaints the living body (or the falling corpse's flash) after.
+    this.paint(block, type, 0.85, 0, 0, true);
     for (let p = 0; p < PARTS.length; p++) {
       if (!(fly & (1 << p))) continue;
       const def = PARTS[p];

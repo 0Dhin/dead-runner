@@ -311,8 +311,12 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   checks, 2026-09-16): the ball is parked at the closest reachable point on
   every side of every hazard and its brightest pixel read — a 1.42-tall
   dumpster hid it completely (0.11), which is why the mid-lane props are
-  purpose-built LOW (`cases`, `bikewreck`, tops ≤ 0.75, held by test) and
-  the car passes only because its circles stand proud of its nose. A ball
+  purpose-built LOW (`cases`, `binspill`, `dumpsterlow`, tops ≤ 0.75, held
+  by test) and the car passes only because its circles stand proud of its
+  nose. THE DUMPSTER STANDS UPRIGHT AND LOW (2026-09-20): it was tipped on
+  its side with its wheels in the air, and from a camera looking straight
+  down on it a box with its wheels up read as UPSIDE DOWN, not shoved over
+  — so it is on its wheels at 0.69, lids thrown back flat on the road. A ball
   lost through the gap draws a ring WHERE it left (`fx`, `ballLost`) — a
   life mark dropping with no ring at the hole reads as the game cheating —
   and the road-not-taken row carries the other road's hazard line too. A
@@ -355,8 +359,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   along the trip (`trip`: the edging); a `scatter` or `cluster` names a
   `side`; `treeline` is the park's `crossing`; a `PropBox` may `roll` (a
   tent's roof, a leaning limb, a slide's chute); a lawn's grain carries
-  MOWN STRIPES (`GrainDef.stripes`). Twenty-five props, all boxes, every
-  one built for THIS camera: a lamp is its lantern; a bench is its slats;
+  MOWN STRIPES (`GrainDef.stripes`). Twenty-two props of its own, all
+  boxes, every one built for THIS camera: a lamp is its lantern; a bench is its slats;
   a bandstand is a round floor, eight posts, three roof tiers and a
   festoon; the gate's piers and arch stand over the lane past where any
   body can appear; and the trees are GROWN (below).
@@ -378,23 +382,31 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   round mesh has a count of zero and draws nothing, which is why it still
   reads 37 draws and the park reads 39. A cylinder is bounded by its own
   box, so every footprint and every lane test reads it conservatively and
-  no rule had to learn it exists. The bandstand is 12 of them (plinth,
-  floor, three roof tiers, finial, eight turned columns), the fountain 9,
-  the roundabout 2. And the PLAYGROUND lost two of its three: the swings
-  (an A-frame, a beam, two hanging seats) and the slide (stringers, a
-  ladder, a chute on a roll) were made of thin uprights, and from forty
-  units up looking into a sunken garden a thin upright is a loose stick —
-  both read as a jumble at every hour. The roundabout stayed because it is
-  FLAT and ROUND, which is what this camera reads best.
+  no rule had to learn it exists. The bandstand is 15 of them (two plinth
+  discs, three roof tiers, a two-piece finial, eight turned columns) and
+  the fountain 9, which is all 24 the park stands — a count that had been
+  written down as 12 + 9 + the roundabout's 2 and drifted as the bandstand
+  grew, so it is MEASURED now (2026-09-20) rather than recited.
+  **AND THE PLAYGROUND IS GONE, ALL THREE OF IT.** The swings (an A-frame,
+  a beam, two hanging seats) and the slide (stringers, a ladder, a chute
+  on a roll) went on 2026-09-18: made of thin uprights, and from forty
+  units up looking into a sunken garden a thin upright is a loose stick,
+  so both read as a jumble at every hour. THE ROUNDABOUT WENT ON
+  2026-09-20, and it is the sharper lesson — it was kept precisely because
+  it is FLAT and ROUND, which is what this camera reads best, and what it
+  read as from straight above was a FERRIS WHEEL lying in the garden: a
+  red disc with four spokes and a rail. Reading CLEARLY and reading RIGHT
+  are not the same test, and a confident shape says the wrong thing
+  confidently. The same call as the motorbike and the tipped dumpster.
 - **A CROWN IS A FOOTPRINT, A BENCH FACES SOMETHING, AND AN AVENUE IS NOT
   A WALL** (2026-09-18, the placement pass). Three faults, one cause —
   nothing in the rules knew what a thing LOOKS like, only where its feet
   were. (1) `propBounds`' `ground` flag counts only boxes low enough to
   stand in the way, so a lamp's arm cannot fence off the pavement behind
   it; a bush's feet are its three stems, so the scatter happily stood its
-  whole canopy on top of the roundabout. A LEAF box now counts however
-  high it sits, because a canopy is exactly how much room a tree takes on
-  a lawn. (2) Benches were a `scatter` on a band at any angle, so half of
+  whole canopy over what it was placed beside (the garden's roundabout,
+  since removed). A LEAF box now counts however high it sits, because a
+  canopy is exactly how much room a tree takes on a lawn. (2) Benches were a `scatter` on a band at any angle, so half of
   them had their backs to the thing worth sitting for: on the promenade
   they are a `repeat` at a fixed yaw facing the path, and in the garden
   they say what they LOOK AT (`DressRule.face`, a sim point the dresser
@@ -1192,6 +1204,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   row the sim held at `finish` — a night can swap rows — and is what a future
   feat or upgrade on a row is written against. A change on a pushed page
   redraws the WHOLE STACK under it (`Shell.rebuild`, `stackOf(here)`).
+- **A PLACE'S PAGE IS ITS ROUTE, DRAWN ONCE, AND A PLACE KEEPS ITS OWN
+  RECORD** (`ui/screens/route.ts`, `level.ts`, `place.ts`,
+  `ProfileStats.places`, 2026-09-20). The map's drawing is `routeField`
+  now — the field, the lanes, a road stopping at a circle's edge — and the
+  map hands it STATE (`spot`, `road`, `label`) rather than owning the
+  geometry; the place's page (W19, reachable from Places AND from Tonight's
+  card as *About this place*) draws the same route as an ITINERARY with no
+  "here": hours down the left, the type under each node, the hard road red,
+  a level held by hand at the difficulty shown in the tint ring, and the
+  nights that ENDED on a layer as a red count down the right. Every level
+  opens a sheet in W6's shape, built from `level.ts` — what a level is, said
+  once for both screens, off the generated board. `routeMark` is the same
+  lanes at a twelfth of the size: a place's silhouette, which no two places
+  may share, on the Places rows and Tonight's cards. The nights themselves
+  are `PlaceRecord` (nights, dawns, boards, kills, breaches, ticks, best,
+  and `overruns` BY NODE ID) — the row records' shape on a place, folded by
+  `addPlaceRecord` because `addRecord` handed an array makes the string
+  "0", salvaged at today's levels, and the second field after `held` that a
+  reshaped campaign must zero in its migration. NOT a live window: the board
+  under the tabs is the chosen run's, so the Park's page over a Street run
+  would show the street; and not a still, because a place is the live board.
 - **A SURVIVOR IS A ROW, AND EVERY ROW IS A SIDEGRADE** (`CONFIG.survivors`,
   2026-09-18): who stands behind the shield. Three rows — the Sentry the
   game shipped with, THE KEEPER and THE RELIEF — and a survivor changes what

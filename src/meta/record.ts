@@ -34,8 +34,43 @@ export interface NightRecord {
   best: number;
 }
 
+/** A PLACE'S RECORD (2026-09-20): the nights walked there, at any
+ *  difficulty — what the place's own page reads, where the profile's
+ *  lifetime counters cannot say which street a night was spent on. The
+ *  one field that is not a count is `overruns`: WHERE THE NIGHT ENDED, by
+ *  the level's node id, so the page's itinerary can mark the level that
+ *  keeps ending them — the place's own version of W17's one chart that
+ *  teaches. Sized to the place's levels (`levelsOf`), and keyed by node id
+ *  like `Profile.held`, so a reshaped campaign invalidates it the same way. */
+export interface PlaceRecord {
+  nights: number;
+  dawns: number;
+  boards: number;
+  kills: number;
+  breaches: number;
+  /** sim ticks spent on this place's boards */
+  ticks: number;
+  best: number;
+  overruns: number[];
+}
+
+/** one night's contribution to a place's record: the tallies, and the level
+ *  it ended on — a node id, or −1 for a night that reached dawn */
+export interface PlaceNight {
+  nights: number;
+  dawns: number;
+  boards: number;
+  kills: number;
+  breaches: number;
+  ticks: number;
+  best: number;
+  endedAt: number;
+}
+
 export const emptyRowRecord = (): RowRecord => ({ boards: 0, cleared: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 0 });
 export const emptyNightRecord = (): NightRecord => ({ nights: 0, dawns: 0, boards: 0, kills: 0, best: 0 });
+export const emptyPlaceRecord = (levels: number): PlaceRecord =>
+  ({ nights: 0, dawns: 0, boards: 0, kills: 0, breaches: 0, ticks: 0, best: 0, overruns: Array.from({ length: levels }, () => 0) });
 
 /** a table of fresh records, one per key of a CONFIG table */
 export function recordsFor<K extends string, R>(keys: readonly K[], empty: () => R): Record<K, R> {
@@ -44,10 +79,16 @@ export function recordsFor<K extends string, R>(keys: readonly K[], empty: () =>
   return out;
 }
 
-/** a keyed table of records, copied two levels down */
+/** a keyed table of records, copied two levels down — and an ARRAY inside a
+ *  record copied too, or a place's `overruns` is shared between the profile
+ *  a night was folded into and the one it was folded from */
 export function copyRecords<K extends string, R extends object>(t: Record<K, R>): Record<K, R> {
   const out = {} as Record<K, R>;
-  for (const k of Object.keys(t) as K[]) out[k] = { ...t[k] };
+  for (const k of Object.keys(t) as K[]) {
+    const rec = { ...t[k] } as Record<string, unknown>;
+    for (const f of Object.keys(rec)) if (Array.isArray(rec[f])) rec[f] = (rec[f] as unknown[]).slice();
+    out[k] = rec as R;
+  }
   return out;
 }
 
@@ -73,3 +114,20 @@ export function addRecord<R extends object>(into: R, from: R, best: readonly (ke
 
 /** the fields of a `NightRecord` that take the BEST rather than the sum */
 export const NIGHT_BEST: readonly (keyof NightRecord)[] = ['best'];
+
+/**
+ * A night folded into a place's record: every count summed, the best kept,
+ * and the level it ended on tallied — by node id, and only one the record
+ * has a slot for, because a run restored from an older shape can name a
+ * level this build has not got and a count is only honest against the thing
+ * it counts. Its own function rather than `addRecord`, because `overruns` is
+ * an array and `addRecord` adds numbers; handed an array it would have
+ * turned the tally into the string "0" without a type error in sight.
+ */
+export function addPlaceRecord(into: PlaceRecord, from: PlaceNight): void {
+  const { endedAt, ...counts } = from;
+  const { overruns, ...tallies } = into;
+  addRecord(tallies, counts, ['best']);
+  Object.assign(into, tallies);
+  if (endedAt >= 0 && endedAt < overruns.length) overruns[endedAt]++;
+}
