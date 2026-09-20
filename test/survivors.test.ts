@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, PLACES, SURVIVOR_KINDS, type SurvivorKind } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
 import { levelsOf } from '../src/meta/night.ts';
-import { emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -266,13 +266,19 @@ describe('the Relief', () => {
   });
 
   it('the save carries the watches stood, and salvages them place by place, tier by tier', () => {
-    const p = read({ v: 2, held: { street: { easy: 5 }, nowhere: { easy: 1 }, park: 'x' } });
+    const p = read({ v: SAVE_VERSION, held: { street: { easy: 5 }, nowhere: { easy: 1 }, park: 'x' } });
     expect(p.held).toEqual({ street: { easy: 5 } });
-    expect(read({ v: 2, held: 'garbage' }).held).toEqual({});
-    expect(read({ v: 2, held: { street: { easy: -1 } } }).held).toEqual({});
+    expect(read({ v: SAVE_VERSION, held: 'garbage' }).held).toEqual({});
+    expect(read({ v: SAVE_VERSION, held: { street: { easy: -1 } } }).held).toEqual({});
     // a v1 save kept its watches by HOUR BAND, which names no level here, so
     // the migration drops them and the Relief re-earns them a level at a time
     expect(read({ v: 1, held: { street: 5 } }).held).toEqual({});
+    // …AND A v2 ONE KEPT THEM BY NODE ID, against campaigns that were seven
+    // layers each (2026-09-20). The Street is six now and the Park eight, so
+    // every id in an old mask names a different level — the Street's ten
+    // bits would come back as eight, all set, and the Relief would offer to
+    // hold boards nobody has held. Dropped for the same reason v1's were.
+    expect(read({ v: 2, held: { street: { easy: 0x3ff } } }).held).toEqual({});
     // and a night left for now keeps them
     const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     run.watch = 'hand';

@@ -212,7 +212,10 @@ describe('the drop', () => {
     for (const node of night.nodes) {
       const b = boardFor(night.seed, node);
       const sim = new Sim(night.seed, b);
-      const at = autoRun(sim, streams(b) ? 600 : 240, (s) => s.phase === 'cleared' || s.phase === 'over');
+      // the instrument's own patience for Easy (`scripts/levels.ts`,
+      // PATIENCE): a Park board of ninety bodies runs past 240 s and is
+      // still a board that ends, not a stalemate
+      const at = autoRun(sim, streams(b) ? 600 : 300, (s) => s.phase === 'cleared' || s.phase === 'over');
       if (at > 0) ended++;
       if (sim.phase === 'cleared') cleared++;
     }
@@ -496,12 +499,16 @@ describe('the Park\'s campaign', () => {
     }
   });
 
-  it('runs 23:00 to 05:00, an hour a level', () => {
+  it('runs 23:00 to 05:00 in equal steps, one a level', () => {
     // the place's own clock, six hours inside the canonical ten — the map
     // reads a column at a time, so the hour is the LAYER's and both roads
-    // of a fork open at it
+    // of a fork open at it. Eight boards since 2026-09-20, so a step is six
+    // sevenths of an hour rather than the hour it was at seven
     const spine = night.layers.map((l) => night.nodes[l[0]]);
-    expect(spine.map((n) => n.hour)).toEqual([23, 0, 1, 2, 3, 4, 5]);
+    const step = 6 / (spine.length - 1);
+    expect(spine[0].hour).toBe(23);
+    expect(spine[spine.length - 1].hour).toBeCloseTo(5, 6);
+    for (let d = 1; d < spine.length; d++) expect(spine[d].hour, `depth ${d}`).toBeCloseTo((23 + step * d) % 24, 6);
     for (const l of night.layers) for (const id of l) expect(night.nodes[id].hour).toBe(night.nodes[l[0]].hour);
   });
 
@@ -518,7 +525,7 @@ describe('the Park\'s campaign', () => {
     }
   });
 
-  it('is the same seven boards every time it is walked', () => {
+  it('is the same boards every time it is walked', () => {
     // D2 (docs/levels.md): a level a player can learn is a level that is the
     // same twice, so there is no jitter and no roll left in the route
     expect(nightFor('park', 'easy')).toEqual(night);

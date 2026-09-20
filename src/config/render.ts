@@ -162,7 +162,20 @@ export const RENDER = {
      *  eases in at `in` (1/s) while Tonight is up and home at `out` once
      *  play starts, quick enough that the thumb's mapping is settled
      *  before a serve matters. The punch-in stays the one camera move IN
-     *  PLAY; a menu is not a rally. */
+     *  PLAY; a menu is not a rally.
+     *
+     *  RE-MEASURED AGAINST THE 70 % CARD AND UNMOVED (2026-09-20). The card
+     *  grew from 300 px to most of the screen, so the hole is bigger and the
+     *  obvious guess is that it wants more slide. It wants none: the slide
+     *  pulls the eye BACK over the near end, and the far end of what it can
+     *  usefully show is the checkpoint on the apron — past that the set
+     *  simply stops. Swept at 0 · 3 · 5 · 7 · 10 · 14 · 20 against the new
+     *  card: 0 puts the murk's own edge across the top third as a flat band
+     *  (the fault this dolly exists to fix); 5 to 10 fill the card with lane,
+     *  lamps and facades; 14 brings the sandbag line to the foot; and 20 —
+     *  which shipped for an afternoon — draws the END OF THE SET as a hard
+     *  horizontal edge mid-card with nothing under it. Seven is the middle
+     *  of the good band and is where it already was. */
     menu: { slide: 7, in: 1.2, out: 5 },
   },
   /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the ray

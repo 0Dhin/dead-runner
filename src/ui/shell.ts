@@ -112,25 +112,34 @@ type Enter = 'fade' | 'push' | 'rise' | null;
 
 /**
  * HOW IT ARRIVES. A sheet rises; a page pushed over another slides in from
- * the right; a page that replaces the whole stack fades. Apple's feel is
+ * the right; a page arriving over the board fades. Apple's feel is
  * mostly motion, and these are all the shell has.
  *
- * A TAB REPLACED BY A TAB arrives with none of them. The fade is on the whole
- * LAYER, and the layer carries the ground the scrim is painted on — so fading
- * a tab in fades its scrim in with it, and the board behind comes up to full
- * brightness for the length of the animation and then goes back down. That is
- * a flash of the street on every tap of the tab bar, and on every redraw after
- * a contract is claimed. It is NOT a gap: `replace` unmounts and mounts in one
- * synchronous block, so nothing paints between the two. A native tab bar does
- * not animate between tabs either — a tab is a place you are already in
- * (2026-09-15).
+ * A SCREEN THAT REPLACES ANOTHER arrives with none of them. The fade is on
+ * the whole LAYER, and the layer carries the ground the scrim is painted on —
+ * so fading one in fades its scrim in with it, and the board behind comes up
+ * to full brightness for the length of the animation and then goes back down.
+ * That is a flash of the street on every tap of the tab bar, on every redraw
+ * after a contract is claimed, and (2026-09-20) on both of Tonight's pickers
+ * and every way out of an ending. It is NOT a gap: `replace` unmounts and
+ * mounts in one synchronous block, so nothing paints between the two. A
+ * native tab bar does not animate between tabs either — a tab is a place you
+ * are already in (2026-09-15).
  */
 function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
   if (screen.chrome?.sheet) return 'rise';
   if (over) return 'push';
-  // both sides declare the tab bar: this is a move ALONG it, not a screen
-  // arriving over the board
-  if (prev?.chrome?.tabs && screen.chrome?.tabs) return null;
+  // A REPLACEMENT IS NOT AN ARRIVAL (2026-09-20). These animations exist for
+  // a screen coming over the BOARD; where one screen is exchanged for
+  // another the board was never uncovered, and animating the new one in is
+  // the only thing that uncovers it. Opacity from zero lets the street
+  // through at full brightness for the length of the fade — and fading the
+  // panel alone does not save it, because Tonight's scrim is INSIDE its hero
+  // card rather than on the shell's ground, so the window is a hole in a
+  // page that has not arrived yet. It was written for the tab bar first
+  // ("a tab is a place you are already in, and a native tab bar does not
+  // animate between tabs either"); the rule was always the wider one.
+  if (prev) return null;
   return 'fade';
 }
 
@@ -138,6 +147,24 @@ export function createShell(host: HTMLElement = document.body): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
   const stack: { screen: Screen; layer: HTMLElement; dispose?: (() => void) | undefined }[] = [];
+  /**
+   * THE SCREEN THAT JUST LEFT, for as long as "just" means this turn.
+   *
+   * `replace` hands the outgoing screen to the incoming one, which is how
+   * "a tab replaced by a tab does not animate" knows it is a move along the
+   * bar. A caller that CLEARS and then mounts does exactly the same thing in
+   * two steps, and the second step had no idea it was a replacement — so it
+   * fell through to the fade, and the fade took the scrim with it and
+   * flashed the street. That is every path that re-dresses the board under a
+   * screen it is about to put back: Tonight's two pickers (the board is
+   * remade for the place and difficulty chosen), the endings' *Home* and
+   * *Another go*, and *Play* into a fresh night.
+   *
+   * Cleared on the next MICROTASK, which is the end of the turn and before
+   * anything paints: whatever a handler does synchronously is one arrival,
+   * and a mount any later is a real gap that should animate like one.
+   */
+  let leaving: Screen | null = null;
 
   function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: (() => void) | undefined } {
     const c = screen.chrome ?? {};
@@ -210,7 +237,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
 
   function mount(make: ScreenFactory, prev: Screen | null = null, still = false): void {
     const screen = make();
-    const { layer, dispose } = draw(screen, stack.length > 0, prev, still);
+    const { layer, dispose } = draw(screen, stack.length > 0, prev ?? leaving, still);
     root.append(layer);
     stack.push({ screen, layer, dispose });
     announce();
@@ -219,6 +246,12 @@ export function createShell(host: HTMLElement = document.body): Shell {
   function unmount(): void {
     const top = stack.pop();
     if (!top) return;
+    // the FIRST to go is the one that was on screen — `clear()` pops from the
+    // top down, and it is the top the player was looking at
+    if (!leaving) {
+      leaving = top.screen;
+      queueMicrotask(() => { leaving = null; });
+    }
     top.dispose?.();
     top.screen.release?.();
     top.layer.remove();

@@ -31,7 +31,7 @@ import { count, ids, isCount, isObj, isRow } from './salvage.ts';
  *  `zb.best` number the game kept before there was a profile at all; v2 is
  *  the day places became CAMPAIGNS (2026-09-18) and the hour cards and the
  *  daily went with the seeded route. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
@@ -224,6 +224,17 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
       held: {},
     };
   },
+  // v2 → v3: THE CAMPAIGNS WERE RESHAPED (2026-09-20). `held` is a bitmask
+  // of NODE IDS per (place, tier) — the levels of that place cleared by the
+  // thumb, which is the whole of what the Relief may take a watch on — and
+  // the Street went from seven layers to six and the Park to eight, so every
+  // id in it names a different level now. A stale mask is not a small wrong:
+  // the Street's ten bits become eight, every one of them set, and the
+  // Relief offers to hold boards nobody has held. So it falls away, exactly
+  // as v1's did, and the Relief re-earns its watches a level at a time. It
+  // is the ONLY field keyed by node id — `cleared` is per tier and `bests`
+  // per (place, tier), and both mean what they always did.
+  2: (raw) => ({ ...raw, held: {} }),
 };
 
 /**

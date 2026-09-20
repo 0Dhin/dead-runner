@@ -714,8 +714,13 @@ const CASES = [
   // so the still is taken at two)
   { name: 'park-tide', q: 'seed=7&node=5&play=1&place=park&shape=tide&hour=2', run: (p) => p.evaluate((n) => __zb.step(n), s(70)), check: GROUNDED },
   // a board the park's own generator made, mid-night: the crowd the place
-  // brings (`SceneDef.horde`), thickest as the third push lands
-  { name: 'park-horde', q: 'seed=7&node=3&play=1&place=park&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
+  // brings (`SceneDef.horde`), thickest as the third push lands. Depth 5 at
+  // 90 s since the Park went eight deep (2026-09-20): its pace stretches
+  // every arrival 2.6×, and measured with the reference driving, no
+  // mid-night board here has a body down before 60 s — depth 3 at 30 s had
+  // one hit and nothing on the road for GROUNDED to check; depth 5 at 90 s
+  // has thirteen up and nine down, which is the picture
+  { name: 'park-horde', q: 'seed=7&node=5&play=1&place=park&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(90)), check: GROUNDED },
   ...[
     { name: 'park-blood', q: 'seed=7&cal=0&play=1&place=park&sky=blood', hour: 0.5 },
     { name: 'park-frost', q: 'seed=7&cal=0&play=1&place=park&sky=frost', hour: 0.5 },

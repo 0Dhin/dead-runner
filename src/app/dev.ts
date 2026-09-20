@@ -10,13 +10,14 @@
 // which is why `npm run shots` is unaffected: the screen is untouched until a
 // key is pressed, and the harness presses none of these.
 
-import { CONFIG } from '../config.ts';
-
 export interface Dev {
   /** how deep into the night the board on screen is, and open the night at a
    *  given depth instead */
   board(): number;
   open(i: number): void;
+  /** how many boards tonight's night is — the place's own, since
+   *  2026-09-20, so the keys wrap at six on the Street and eight in the Park */
+  length(): number;
   /** wind the clock, in hours; the board keeps playing */
   wind(hours: number): void;
   /** re-aim the camera by a step: the pitch in degrees, and the far end's
@@ -31,7 +32,6 @@ const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six) 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
   console.info(`%c zombie breakout %c ${HELP} `, 'background:#35e0c8;color:#000;font-weight:bold', '');
-  const n = CONFIG.night.nodes;
   // THE READOUT: what a frame costs, on the device it is running on — the
   // one measurement `render.perf` cannot make for itself. Dev DOM, styled
   // inline because it ships in no build and belongs to no screen.
@@ -43,8 +43,8 @@ export function installDev(dev: Dev): void {
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     switch (e.key) {
-      case '[': dev.open((dev.board() + n - 1) % n); return;
-      case ']': dev.open((dev.board() + 1) % n); return;
+      case '[': dev.open((dev.board() + dev.length() - 1) % dev.length()); return;
+      case ']': dev.open((dev.board() + 1) % dev.length()); return;
       case ',': dev.wind(-1); return;
       case '.': dev.wind(1); return;
       case '<': dev.wind(-6); return;
@@ -58,6 +58,6 @@ export function installDev(dev: Dev): void {
     }
     // 1-9 open a board directly; anything else is the game's or the page's
     const d = Number(e.key);
-    if (Number.isInteger(d) && d >= 1 && d <= n) dev.open(d - 1);
+    if (Number.isInteger(d) && d >= 1 && d <= dev.length()) dev.open(d - 1);
   });
 }

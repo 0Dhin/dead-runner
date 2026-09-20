@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type NodeType } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { campaignSeed, nightFor, type NightNode } from '../src/meta/night.ts';
+import { campaignSeed, nightFor, type NightNode, lengthOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
@@ -51,11 +51,11 @@ describe('a run through a night', () => {
     for (const seed of SEEDS) {
       const { run, seconds } = playNight(seed);
       expect(run.outcome, `night ${seed}`).toBe('dawn');
-      expect(run.totals.boards).toBe(CONFIG.night.nodes);
-      expect(run.path.length).toBe(CONFIG.night.nodes);
+      expect(run.totals.boards).toBe(run.length);
+      expect(run.path.length).toBe(run.length);
       expect(run.path[run.path.length - 1].type).toBe('dawn');
       expect(run.score).toBeGreaterThan(0);
-      // a night is a sitting, not an evening: seven boards inside ten minutes
+      // a night is a sitting, not an evening: the whole night inside ten minutes
       expect(seconds, `night ${seed} took ${seconds.toFixed(0)}s`).toBeLessThan(600);
     }
   });
@@ -181,18 +181,18 @@ describe('a run through a night', () => {
     // the pin is the BOARD's alone: the campaign is the table's, and a dev
     // seed moves what a level draws rather than which levels there are
     expect(run.night).toEqual(nightFor('street', 'easy'));
-    expect(run.length).toBe(CONFIG.night.nodes);
+    expect(run.length).toBe(lengthOf('street'));
   });
 
   it('opening at a depth opens that board, not that node id', () => {
     // at a fork the ids stop lining up with the depths, and the dev keys and
-    // the HUD both count in "board n of seven"
-    for (let d = 0; d < CONFIG.night.nodes; d++) {
+    // the HUD both count in "board n of six"
+    for (let d = 0; d < lengthOf('street'); d++) {
       const run = new Run({ place: 'street', tier: 'easy', seed: 7, at: d });
       expect(run.depth).toBe(d);
       expect(run.node.lane).toBe(0);
     }
-    expect(new Run({ place: 'street', tier: 'easy', seed: 7, at: 99 }).depth).toBe(CONFIG.night.nodes - 1);
+    expect(new Run({ place: 'street', tier: 'easy', seed: 7, at: 99 }).depth).toBe(lengthOf('street') - 1);
   });
 
   it('the same seed plays the same night twice', () => {

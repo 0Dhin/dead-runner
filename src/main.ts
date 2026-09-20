@@ -121,8 +121,8 @@ let announce = false;
 /**
  * A NIGHT IS A PLACE AND A DIFFICULTY (docs/levels.md). Tonight's picker
  * chooses them, the profile remembers the choice, and the campaign table
- * does the rest — the same seven levels every time, which is what makes
- * "beat the Street" a thing a player can set out to do.
+ * does the rest — the same levels every time, which is what makes "beat
+ * the Street" a thing a player can set out to do.
  *
  * `?seed=` still overrides the campaign's own seed, because looking at a
  * particular arrangement is what the dev switches are for. It moves which
@@ -858,6 +858,7 @@ if (import.meta.env.DEV) {
   const said = (): void => hud.toast(`${boardLine()} · ${CONFIG.night.types[run.node.type].label} · ${hhmm(scenery.hour())}`);
   installDev({
     board: () => run.depth,
+    length: () => run.length,
     // a new run opened at that node, since a night's ledger cannot be rewound
     // — and nobody's daily, so it is never written down over the player's
     open(i) { P.openAt(i); newRun(false); said(); },

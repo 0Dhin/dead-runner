@@ -22,14 +22,5 @@ export function hhmm(hour: number): string {
 export const deepest = (pastDusk: number): string =>
   (pastDusk > 0 ? hhmm(CONFIG.night.from + pastDusk) : '\u2014');
 
-/** The shape of a night, in one line: how many boards, when it opens, and
- *  how many of them are a fork. Written once because Tonight's hero card and
- *  the map both say it, and two wordings of one fact is how a game starts
- *  contradicting itself. The hour is the PLACE's (2026-09-18) — the Park
- *  opens at 23:00 and the Street at 22:00, and a line that always said 22:00
- *  would be wrong on four places out of five. */
-export const routeLine = (boards: number, forks: number, from: number): string =>
-  `${boards} boards from ${hhmm(from)} to dawn, with ${forks} ${forks === 1 ? 'fork' : 'forks'} on the way.`;
-
 /** a config colour (0xRRGGBB) as CSS — the one place the pad lives */
 export const cssHex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;

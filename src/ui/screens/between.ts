@@ -16,7 +16,7 @@ import { beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, t
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
-import { cssHex, hhmm, num, routeLine } from '../format.ts';
+import { cssHex, hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
@@ -39,65 +39,80 @@ import './between.css';
 // always the street it names rather than a picture of one.
 
 /**
- * The hero card, App Store Today style, and the one WINDOW in the app.
+ * The hero card, App Store Today style, and the one WINDOW in the app: the
+ * shell cuts its rectangle out of the page and the live board shows through
+ * (`Screen.window` in shell.ts), dressed for the first level of whatever is
+ * chosen. Choosing re-dresses it (`onPick` remakes the run), so the card is
+ * always the street it names rather than a picture of one.
  *
- * WHEN A NIGHT IS WAITING the card is that night: the street in the window is
- * the board left paused, the eyebrow says which campaign and that it is
- * unfinished, the line says where it stands, the fact is the score and lives
- * in hand, and the one action is Continue. A half-played night is the most
- * important thing on the home page, so it is the hero, not a row.
+ * IT IS MOST OF THE SCREEN NOW (2026-09-20) — around 70 % of the scroller —
+ * and THE DIFFICULTY PICKER RIDES IT, at the top on its own material: a
+ * control and the thing it changes have to be on screen together, and the
+ * Segmented used to sit two section headers below the card it re-made. The
+ * street is the picture; the menu dolly (`render.camera.menu`) is what puts
+ * something in the window, and growing the card did NOT move it — a bigger
+ * hole wants no more slide, because the slide pulls the eye back over the
+ * near end and the set stops just past the checkpoint (measured there). The
+ * route was drawn on the card for an afternoon and taken off again the same
+ * day: the map is the map's, and the card is the place.
+ *
+ * WHEN A NIGHT IS WAITING the card is that night: the street in the window
+ * is the board left paused, the eyebrow says *Unfinished*, the line says
+ * where it stands, the fact is the score and lives in hand, and the one
+ * action is Continue. The picker goes disabled with the reason under it,
+ * because one run at a time.
  */
 function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
   const s = c.suspended;
-  const name = CONFIG.scenes[place].name;
-  if (s) {
-    const node = c.run.node;
-    const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
-    return el('div', 'bt-hero',
-      el('div', 'bt-hero__scrim'),
-      el('div', 'bt-hero__text',
-        el('div', { class: 'bt-hero__eyebrow t-section', text: `${CONFIG.difficulty[c.run.tier].name} · Unfinished` }),
-        el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[c.run.place].name }),
-        el('p', {
-          class: 'bt-hero__line t-subhead',
-          text: s.midBoard
-            ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
-            : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`,
-        }),
-        el('div', 'bt-hero__row',
-          el('div', { class: 'bt-hero__fact t-footnote', text: `Score ${num(s.score)} · ${s.lives} ${s.lives === 1 ? 'life' : 'lives'}` }),
-          button({ text: 'Continue', style: 'filled', small: true, role: 'primary', onTap: c.onContinue }),
-        ),
-      ),
-    );
-  }
+  const { from, span } = clockOf(place);
+  const hours = `${hhmm(from)} to ${hhmm((from + span) % 24)}`;
+  const won = beaten(c.profile, place, tier);
   const best = bestOf(c.profile, place, tier);
-  const forks = c.run.night.layers.filter((l) => l.length > 1).length;
+  const node = c.run.node;
+  const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
   return el('div', 'bt-hero',
     el('div', 'bt-hero__scrim'),
+    el('div', 'bt-hero__top', tierPicker(c, place, tier)),
     el('div', 'bt-hero__text',
-      // THE DIFFICULTY in tracked caps, where the date used to sit — and
-      // whether this campaign has already been beaten, which is the one fact
-      // about it the picker below cannot show at this size
+      // the hours the place keeps, and whether this campaign has already been
+      // beaten — the one fact about it the picker cannot show
       el('div', {
-        class: `bt-hero__eyebrow t-section${beaten(c.profile, place, tier) ? ' is-beaten' : ''}`,
-        text: beaten(c.profile, place, tier) ? `${CONFIG.difficulty[tier].name} · Beaten` : CONFIG.difficulty[tier].name,
+        class: `bt-hero__eyebrow t-section${won && !s ? ' is-beaten' : ''}`,
+        text: s ? 'Unfinished' : won ? `${hours} · Beaten` : hours,
       }),
-      el('h2', { class: 'bt-hero__name t-title-1', text: name }),
-      el('p', { class: 'bt-hero__line t-subhead', text: routeLine(lengthOf(place), forks, clockOf(place).from) }),
-      el('div', 'bt-hero__row',
-        el('div', {
-          class: 'bt-hero__fact t-footnote',
-          // BEATEN OUTRANKS A SCORE. The eyebrow above already says whether
-          // this campaign has been beaten, so a fact line that reads it off
-          // the BEST alone can contradict it — "Easy · Beaten" over "Not yet
-          // beaten" — which is the card calling itself a liar. A migrated v1
-          // save was the case that found it; a dawn worth no points would be
-          // another (found in review, 2026-09-18).
-          text: best > 0 ? `Best ${num(best)}` : beaten(c.profile, place, tier) ? 'Beaten' : 'Not yet beaten',
-        }),
-        button({ text: 'Play', style: 'filled', small: true, role: 'primary', onTap: c.onPlay }),
-      ),
+      el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[place].name }),
+      // the place's ONE RULE, at the width it was written for. It was two
+      // clamped lines on a 232 px shelf card, cut mid-word on the one card a
+      // player is being asked to choose from.
+      el('p', {
+        class: 'bt-hero__line t-subhead',
+        text: s
+          ? s.midBoard
+            ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
+            : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`
+          : CONFIG.scenes[place].rule,
+      }),
+      el('div', {
+        class: 'bt-hero__fact t-footnote',
+        // BEATEN OUTRANKS A SCORE. The eyebrow above already says whether
+        // this campaign has been beaten, so a fact line that reads it off
+        // the BEST alone can contradict it — "Beaten" over "Not yet
+        // beaten" — which is the card calling itself a liar. A migrated v1
+        // save was the case that found it; a dawn worth no points would be
+        // another (found in review, 2026-09-18).
+        text: s
+          ? `Score ${num(s.score)} · ${s.lives} ${s.lives === 1 ? 'life' : 'lives'}`
+          : best > 0 ? `Best ${num(best)}` : won ? 'Beaten' : 'Not yet beaten',
+      }),
+      // a card this size earns a full-width primary. It is still the screen's
+      // ONE Filled button (the kit's rule); Give up the night below is
+      // Destructive and the shelf's cards are not buttons at all.
+      button({
+        text: s ? 'Continue' : 'Play',
+        style: 'filled',
+        role: 'primary',
+        onTap: s ? c.onContinue : c.onPlay,
+      }),
     ),
   );
 }
@@ -106,21 +121,26 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
 
 /**
  * One place on the picker: its name, the row of pips saying which
- * difficulties you have beaten there, and its one rule. A locked one says
- * what opens it and cannot be tapped — shown, never hidden, because the
- * ladder is the thing that makes a map worth climbing.
+ * difficulties you have beaten there, and how long a night there runs. A
+ * locked one says what opens it and cannot be tapped — shown, never hidden,
+ * because the ladder is the thing that makes a map worth climbing.
  *
  * A card rather than a row because Tonight is a Today page and the places
  * are the thing being browsed; the collection keeps the list, where a place
- * is a paragraph and the rule wants room.
+ * is a paragraph and the rule wants room. THE RULE IS NOT ON IT any more
+ * (2026-09-20): it is a sentence, this card is 232 px, and two clamped lines
+ * cut the Park's mid-word. The hero says the rule for the place you are on,
+ * at the width it was written for; what a card wants is the shape of the
+ * night it offers, which is short and never truncates.
  */
 function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
   const def = CONFIG.scenes[place];
   const open = placeOpen(c.profile, place);
   const waiting = c.suspended !== null;
   const by = CONFIG.unlocks[place];
+  const { from, span } = clockOf(place);
   const note = open
-    ? def.rule
+    ? `${lengthOf(place)} boards · ${hhmm(from)} to ${hhmm((from + span) % 24)}`
     : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
   const card = el('div', {
     class: `bt-place${chosen ? ' is-chosen' : ''}${open ? '' : ' is-locked'}`,
@@ -152,20 +172,21 @@ function comingCard(name: string, after: string): HTMLElement {
   );
 }
 
-// ── HOW HARD: the three, as a segmented ───────────────────────────────────
+// ── HOW HARD: the three, on the card ──────────────────────────────────────
 
-/** The difficulty picker. A tier not yet open is shown DISABLED with its way
- *  in under it, never hidden — the same rule the locked places follow, and
- *  the reason the footnote is a sentence rather than a shrug. */
+/** The difficulty picker, which rides the hero since 2026-09-20. A tier not
+ *  yet open is shown DISABLED with its way in under the card, never hidden —
+ *  the same rule the locked places follow, and the reason the footnote is a
+ *  sentence rather than a shrug. */
 function tierPicker(c: Between, place: SceneKind, tier: Tier): HTMLElement {
   const waiting = c.suspended !== null;
   const shut = TIERS.map((_, i) => i).filter((i) => waiting || !tierOpen(c.profile, place, TIERS[i]));
-  return el('div', 'bt-seg', segmented({
+  return segmented({
     labels: TIERS.map((t) => CONFIG.difficulty[t].name),
     selected: Math.max(0, TIERS.indexOf(tier)),
     disabled: shut,
     onPick: (i) => c.onPick(place, TIERS[i]),
-  }));
+  });
 }
 
 /** what to say under it: why a tier is shut, or what the chosen one asks */
@@ -207,19 +228,24 @@ export function tonight(c: Between): Screen {
   const hero = tonightCard(c, place, tier);
   const screen = betweenPage(c, { id: 'tonight', title: 'Tonight' },
     hero,
-    sectionHeader({ title: 'Where' }),
-    shelf([
-      ...PLACES.map((k) => placeCard(c, k, k === place)),
-      ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
-    ]),
-    sectionHeader({ title: 'How hard' }),
-    tierPicker(c, place, tier),
+    // what the difficulty on the card asks, or why one of the three is shut.
+    // It sits under the card rather than on it because it is a sentence that
+    // changes as the Segmented is tapped, and a card that reflows under the
+    // thumb is a card that twitches.
     footnote(tierNote(c, place, tier)),
     // THE WAY TO END A WAITING NIGHT lives here, on the home page, because
     // the map's way out no longer ends anything and a night left on the map
     // has no pause sheet to end it from. Destructive, and it asks first.
     c.suspended ? button({ text: 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
-    next ? sectionHeader({ title: 'Next', action: { text: 'See PLACES', onTap: () => c.onTab('contracts') } }) : null,
+    // THE SECOND HALF OF THE PICKER. *How hard* lost its section header when
+    // the Segmented moved onto the card; *Where* keeps one, because a row of
+    // cards with nothing over it is a row of cards nobody reads as a choice.
+    sectionHeader({ title: 'Where' }),
+    shelf([
+      ...PLACES.map((k) => placeCard(c, k, k === place)),
+      ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
+    ]),
+    next ? sectionHeader({ title: 'Next', action: { text: 'See all', onTap: () => c.onTab('contracts') } }) : null,
     next ? group(contractRow(c, next)) : null,
   );
   screen.window = hero;

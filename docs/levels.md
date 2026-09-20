@@ -22,8 +22,8 @@ WHO ARRANGES THE SEVEN BOARDS: a table per place, not the calendar.
 | Word on screen | What it is | Where it lives |
 |---|---|---|
 | **A place** | the set, and its one rule of the lane. Unchanged | `CONFIG.scenes` — one row, as before |
-| **A level** | one node of a place's tree: a board at a depth, of a type, at an hour, on the safe or the hard road | `CONFIG.campaigns[place].layers` — a fixed table of seven |
-| **A night** | one walk through a place's tree at one difficulty: seven boards, dusk to dawn, three lives | `nightFor(place, tier)` — no seed from the clock |
+| **A level** | one node of a place's tree: a board at a depth, of a type, at an hour, on the safe or the hard road | `CONFIG.campaigns[place].layers` — a fixed table, as deep as the place says |
+| **A night** | one walk through a place's tree at one difficulty: the place's boards — six on the Street, eight in the Park — dusk to dawn, three lives | `nightFor(place, tier)` — no seed from the clock |
 | **A difficulty** | Easy · Medium · Hard. More horde, harder kinds, denser arrival. Never a wider shield or a faster ball: difficulty is zombies | `CONFIG.difficulty` — three rows |
 | **Beating a place** | clearing Dawn on a difficulty. Beating Easy opens the next place and this place's Medium; beating Medium opens Hard | `Profile.cleared`, `CONFIG.unlocks` |
 
@@ -42,7 +42,7 @@ survives with `dailySeed` alone, because the start menu's eye field is drawn
 from it. A daily can come back as a fourth card on Tonight when there is a
 field to rank against, which needs a server the game has not got.
 
-**D2 — A place's tree and boards are FIXED per (place, tier).** The same seven
+**D2 — A place's tree and boards are FIXED per (place, tier).** The same
 layers, the same boards, every time. `nightFor` has no roll in it at all; the
 board seeds hang off `campaignSeed(place, tier)`, and the jitter is gone.
 `test/night.test.ts` holds it: the same campaign walked twice is the same
@@ -68,10 +68,10 @@ unaffected — it is the currency that thins out, never the run.
 
 ## The tree, and what changed in it
 
-Seven layers, one or two nodes each; layers 1, 3 and 5 fork; every node of a
-layer leads to every node of the next, so each fork is a diamond — twelve
-roads, none crossing, every route seven boards and every route reaching Dawn.
-**All of that structure stayed.** What changed:
+Layers of one or two nodes; every node of a layer leads to every node of the
+next, so each fork is a diamond — no road crossing, every route the whole
+night and every route reaching Dawn. **All of that structure stayed.** What
+changed:
 
 1. **The layers are a table, not a draw.** The diamond rule became a claim
    about `CONFIG.campaigns` rather than a property of a generator, and
@@ -88,7 +88,23 @@ roads, none crossing, every route seven boards and every route reaching Dawn.
    scoring site; the scrap half lands in `Run.finish`. The type's own pay
    stands, so no new screen was needed.
 3. **Jitter is gone.** A fixed level is the same level.
-4. **The clock is the place's** (`CampaignDef.from`/`span`) — and
+4. **The DEPTH is the place's, and so is the silhouette (2026-09-20).**
+   Every night was seven layers with forks at 1, 3 and 5, and the Street and
+   the Park drew as one map with the paint changed. A campaign says how many
+   layers it has and where its forks fall: the Street is six boards, walking
+   you in before its first fork; the Park is eight, forking straight out of
+   Start. `test/night.test.ts` holds a floor of five (Start, a fork, a
+   rejoin, a fork, Dawn), a ceiling of eight (the map's pitch bottoms out at
+   the 76 px its labels need), and that NO TWO PLACES SHARE A LENGTH OR A
+   SHAPE — the next place has to find a third. **The threat CLIMB is the
+   night's, not the board's:** `night.threat` went from a step of 0.9 a layer
+   to a climb of 5.4 across the night, spread over however many layers there
+   are, so a six-board night and an eight-board one both open at 1 and reach
+   Dawn at 6.4. What a longer night adds is boards, never a harder morning.
+   The Nest still had to move a layer up in the Park: at depth 4 of 7 it
+   asked 8.1 and cost the reference three lives on Easy; at depth 3 it asks
+   7.3, under the 7.7 it was tuned at.
+5. **The clock is the place's** (`CampaignDef.from`/`span`) — and
    `CONFIG.night.from`/`span` STAYED as the canonical night. That is a change
    from the plan, and it earns its keep: `pastDusk`, the hour bands, the
    overrun chart and the stats dial are all stated against the canonical
@@ -98,17 +114,19 @@ roads, none crossing, every route seven boards and every route reaching Dawn.
 
 ### The two trees, as shipped
 
-**Halloway Street** — 22:00 to 08:00.
+**Halloway Street** — 22:00 to 08:00, six boards two hours apart. The short
+night, and the one a new player learns on: it walks you in before it asks
+anything, both specials sit in the dark, and the last road before Dawn is a
+plain horde.
 
 | Depth | Hour | Safe road | Hard road | Special |
 |---|---|---|---|---|
 | 0 | 22:00 | Start | | |
-| 1 | 23:40 | Shelter | Brutes | |
-| 2 | 01:20 | Horde | | |
-| 3 | 03:00 | Cache | Nest | Blood moon |
-| 4 | 04:40 | Horde | | |
-| 5 | 06:20 | Shelter | Brutes | Blackout |
-| 6 | 08:00 | Dawn | | |
+| 1 | 00:00 | Shelter | Brutes | Blackout |
+| 2 | 02:00 | Horde | | |
+| 3 | 04:00 | Cache | Nest | Blood moon |
+| 4 | 06:00 | Horde | | |
+| 5 | 08:00 | Dawn | | |
 
 **The Park** — 23:00 to 05:00. The most horde of any place and by far the
 longest rounds: its row (`horde: { budget: 1.3, cap: 80, pace: 2.6 }`) and
@@ -124,12 +142,16 @@ held by `test/park.test.ts`).
 | Depth | Hour | Safe road | Hard road | Special |
 |---|---|---|---|---|
 | 0 | 23:00 | Start | | |
-| 1 | 00:00 | Cache | Horde | |
-| 2 | 01:00 | Horde | | |
-| 3 | 02:00 | Shelter | Nest | Blood moon |
-| 4 | 03:00 | Brutes | | |
-| 5 | 04:00 | Cache | Horde | The murk |
-| 6 | 05:00 | Dawn | | *(the tide, pinned)* |
+| 1 | 23:51 | Cache | Horde | |
+| 2 | 00:43 | Brutes | | |
+| 3 | 01:34 | Shelter | Nest | Blood moon |
+| 4 | 02:26 | Horde | | |
+| 5 | 03:17 | Horde | | |
+| 6 | 04:09 | Cache | Horde | The murk |
+| 7 | 05:00 | Dawn | | *(the tide, pinned)* |
+
+Eight boards fifty-one minutes apart: the long night, forking straight out of
+Start, two plain boards back to back through the small hours.
 
 The Park's Dawn pins the `tide` shape by name rather than drawing it by
 weight: the siege is what the place is for, and "usually" is not something a
@@ -176,12 +198,16 @@ reference player and holds each tier to a band. As shipped:
 
 | | bodies | seconds | lives the reference lost | bodies past the line | levels it lost |
 |---|---|---|---|---|---|
-| Street · Easy | 7–28 | 55–90 | 0 | 7 | 0 |
-| Street · Medium | 17–44 | 64–98 | 2 | 18 | 0 |
-| Street · Hard | 36–97 | 40–93 | 8 | 43 | 1 |
-| Park · Easy | 9–130 | 66–273 | 2 | 19 | 0 |
-| Park · Medium | 23–202 | 103–247 | 8 | 39 | 2 |
-| Park · Hard | 43–440 | 78–211 | 15 | 69 | 4 |
+| Street · Easy | 7–28 | 51–94 | 0 | 6 | 0 |
+| Street · Medium | 17–44 | 52–100 | 0 | 8 | 0 |
+| Street · Hard | 36–103 | 58–108 | 4 | 23 | 0 |
+| Park · Easy | 9–130 | 65–267 | 1 | 9 | 0 |
+| Park · Medium | 23–202 | 105–291 | 9 | 47 | 2 |
+| Park · Hard | 42–423 | 89–171 | 21 | 87 | 5 |
+
+(2026-09-20, after the trees were reshaped — six boards on the Street, eight
+in the Park, the climb spread over each. Before it, at seven apiece: Street ·
+Hard lost one level for eight lives, Park · Hard four levels for fifteen.)
 
 Against the same table before the hp pass (2026-09-19), which is the useful
 comparison: every round is about half again as long, and the pressure on

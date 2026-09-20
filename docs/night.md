@@ -8,7 +8,7 @@ sections 8–10) written down, plus the decisions taken to make them buildable.
 > **The ROUTE half of this page was replaced on 2026-09-18.** A night was the
 > DATE's — a seeded route through whatever places were unlocked, one scored
 > attempt a day — and that is what made the levels feel mixed up. A place is a
-> CAMPAIGN now: seven levels in a table, the same seven every time, at one of
+> CAMPAIGN now: its levels in a table, the same every time, at one of
 > three difficulties, and you beat one place to open the next. **`docs/levels.md`
 > is the authority on the route, the difficulties, the hard road, the specials
 > and what opens what.** What is still true here, and still where it is
@@ -20,7 +20,7 @@ sections 8–10) written down, plus the decisions taken to make them buildable.
 |---|---|---|---|
 | **A place** | the set: the ground, the light, the murk, what stands beside the lane, and what the horde walks out of | the picture, always and as much as it likes — and at most **ONE rule of the lane** | `CONFIG.scenes` — one row. Adding a place is adding a row |
 | **A board** | the encounter: which bodies, how many, in which waves, opening at which hour | the threat, and nothing else. **A board is where difficulty lives** | `CONFIG.run.encounters` — already a table |
-| **A night** | the route: seven levels of ONE place, and where the branches are | nothing of its own. It only arranges the other two | `CONFIG.campaigns[place]` — a table (docs/levels.md). Deterministic, so a level can be learned |
+| **A night** | the route: the levels of ONE place — six on the Street, eight in the Park — and where the branches are | nothing of its own. It only arranges the other two | `CONFIG.campaigns[place]` — a table (docs/levels.md). Deterministic, so a level can be learned |
 
 ### The one-rule budget
 
@@ -109,7 +109,7 @@ The anatomy is the `CONFIG.scenes` row. Only one field costs real art.
 | Field | What it sets | Cost |
 |---|---|---|
 | `card` | the name, and the line shown when a board opens somewhere new. This is also the collection entry — write it once | copy only |
-| the campaign | its seven levels and its own clock (`CONFIG.campaigns`, docs/levels.md) — which types, where the forks are, which road is the hard one, and which levels carry a special | a table row |
+| the campaign | its levels and its own clock (`CONFIG.campaigns`, docs/levels.md) — how many, which types, where the forks are, which road is the hard one, and which levels carry a special | a table row |
 | `grain` | the ground: tile period, slow mottling, per-texel grit, hue tint, flecks, grout lines and how dark they cut | numbers. A new ground is a new grain row, not a texture |
 | `light` | lamp colour and reach, the key and fill, and how many REAL point lights the scene may spend | numbers. The pool of light is free; the light is not |
 | `fog` | where the murk begins past the ball's ceiling, how deep it closes, how hard | numbers. The Underpass's one rule is nothing but these three |
@@ -153,13 +153,16 @@ preview — the place as a capture, the horde line and threat pips, what it
 pays, and the road not taken, because showing the other road is what makes
 routing a decision.
 
-**THE SHAPE IS A LAYERED DAG**, seven deep, layers of one or two, every node
-of a layer leading to every node of the next. Three layers fork, and a fork
-rejoins at the layer after it. That single constraint is why "every route is
-seven boards" and "every route reaches Dawn" are facts about the shape rather
-than properties a table has to be careful enough to have: there is no dead end
-to author and none to test for. It also gives the preview the ONE road not
-taken it wants to show beside the road taken.
+**THE SHAPE IS A LAYERED DAG**, layers of one or two, every node of a layer
+leading to every node of the next. Some layers fork, and a fork rejoins at the
+layer after it. That single constraint is why "every route is the whole night"
+and "every route reaches Dawn" are facts about the shape rather than
+properties a table has to be careful enough to have: there is no dead end to
+author and none to test for. It also gives the preview the ONE road not taken
+it wants to show beside the road taken. **HOW DEEP, AND WHERE THE FORKS FALL,
+IS THE PLACE'S** (2026-09-20): the Street is six boards with two forks, the
+Park eight with three, and no two places may share a length or a silhouette
+(docs/levels.md).
 
 **AND A FORK IS A DIAMOND** — it opens from one node and closes into one, so
 the wide layers are every other layer. This began as a drawing complaint and
@@ -181,8 +184,8 @@ What building the route taught, and all of it survived the change:
 
 - **Every node is a board.** A Cache, a Shelter and a Nest are played, not
   walked through; the type changes what the node PAYS and how its threat
-  sits, never whether there is a board. That is what keeps the night seven
-  boards and difficulty in the board's hands.
+  sits, never whether there is a board. That is what keeps a night the
+  length its place says and difficulty in the board's hands.
 - **A shape is allowed in a threat BAND, not just above a floor.** A
   walker-heavy arrangement saturates against the body cap: at one threat it
   spends its whole budget and at a higher one it is trimmed back to the same

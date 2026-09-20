@@ -226,7 +226,7 @@ export interface SceneDef {
 export const SCENES: Record<SceneKind, SceneDef> = {
   street: {
     name: 'Halloway Street',
-    rule: 'The baseline. Every board is tuned against it.',
+    rule: 'The baseline. No tricks in the road — just the horde and the line.',
     story: 'An evacuation corridor, cordoned down the lane. What fled is nosed at you; the checkpoint on the apron is the last line, and your shield is what is left of it.',
     // Real asphalt and paving, not night colours. The old 0x2c2e37 was a
     // road pre-darkened for a painted pool to sit on; now the road is lit

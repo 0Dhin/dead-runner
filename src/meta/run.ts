@@ -555,8 +555,17 @@ export class Run {
  *  the loss is one unfinished night. v2 is the day a night became a place
  *  and a difficulty instead of a seeded route through several places
  *  (2026-09-18) — a v1 night has no campaign to come back into, so there is
- *  nothing to migrate it to. */
-export const RUN_SAVE_VERSION = 2;
+ *  nothing to migrate it to.
+ *
+ *  v3 IS THE DAY THE CAMPAIGNS WERE RESHAPED (2026-09-20). Nothing here was
+ *  renamed; what changed is what the numbers MEAN. `node` and `path` are
+ *  node IDS into `CONFIG.campaigns[place]`, and the Street went from seven
+ *  layers to six and the Park to eight — so an old path still walks a legal
+ *  route through the new graph and restores onto entirely different levels
+ *  at a different depth. `restore` cannot catch that: every check it makes
+ *  passes. A version is the only thing that can, which is exactly what
+ *  "changes meaning" is for. */
+export const RUN_SAVE_VERSION = 3;
 
 /** the night as written down — `Run.save` and `Run.restore` are the two
  *  ends of it, and `app/save.ts` is where it lives */

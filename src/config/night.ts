@@ -110,8 +110,12 @@ export interface LayerDef {
   shape?: string;
 }
 
-/** A PLACE'S CAMPAIGN: its seven levels, and the clock they sit on. Adding
- *  a place is adding a `scenes` row and one of these (docs/levels.md). */
+/** A PLACE'S CAMPAIGN: its levels, and the clock they sit on. Adding a
+ *  place is adding a `scenes` row and one of these (docs/levels.md). HOW
+ *  MANY layers, and where the forks fall, is the place's own — the Street
+ *  is six and the Park eight (2026-09-20), and `test/night.test.ts` holds
+ *  that no two places share a length or a shape, because two campaigns
+ *  with the same silhouette read as the same night with the paint changed. */
 export interface CampaignDef {
   /** the clock this place's night runs on: when it opens, and how many hours
    *  to its dawn. Inside `night.from`/`night.span`, which stay the canonical
@@ -134,7 +138,7 @@ export const SCORE = {
 };
 
 /** THE CALIBRATION BOARDS. These three were the run until 2026-09-15;
- *  now the night generates its seven from a threat number and these are
+ *  now the night generates its boards from a threat number and these are
  *  what the generator is tuned against — the fixed cases the autopilot
  *  clear-time test and the screenshot harness both stand on. `?cal=N`
  *  plays one. */
@@ -210,8 +214,6 @@ const COMING: ComingPlace[] = [
  *  it owns no difficulty of its own (docs/night.md). Generated in
  *  `meta/night.ts` from the daily seed, so everyone walks the same one. */
 export const NIGHT = {
-  /** the route's depth: seven boards between dusk and dawn */
-  nodes: 7,
   /** THE CANONICAL NIGHT — 22:00, and ten hours to dawn. Every place's own
    *  clock (`CampaignDef.from`/`span`) sits INSIDE this one, and this is
    *  the frame the hour bands, `pastDusk` and the stats dial are stated
@@ -220,11 +222,16 @@ export const NIGHT = {
    *  90 s), so most of a night passes BETWEEN boards, on the map. */
   from: 22,
   span: 10,
-  /** threat = base + step·depth + the node type's bias + the hard road's +
-   *  the difficulty's. One number per board, and it is the only difficulty
-   *  dial there is. NO JITTER since 2026-09-18: a level is a fixed thing to
-   *  be learned, and a jittered one is a different board every attempt. */
-  threat: { base: 1, step: 0.9 },
+  /** threat = base + climb·(depth ÷ the night's last depth) + the node
+   *  type's bias + the hard road's + the difficulty's. One number per board,
+   *  and it is the only difficulty dial there is. NO JITTER since
+   *  2026-09-18: a level is a fixed thing to be learned, and a jittered one
+   *  is a different board every attempt. THE CLIMB IS THE NIGHT'S, NOT THE
+   *  BOARD'S (2026-09-20): it was a step of 0.9 a layer when every night
+   *  was seven, and 5.4 is that same climb — a six-board Street and an
+   *  eight-board Park both open at `base` and reach Dawn at `base + climb`,
+   *  so what a longer night adds is boards, never a harder morning. */
+  threat: { base: 1, climb: 5.4 },
   /** THE HARD ROAD, and it is meant to be a big deal (docs/levels.md): at a
    *  fork one road is considerably harder than the other, and it pays for
    *  it. The threat is ON TOP of the node type's own bias — more than a
@@ -275,7 +282,7 @@ export const NIGHT = {
  *  (docs/levels.md). Held to a measured clear rate per tier by
  *  `test/board.test.ts` and printed by `npm run levels`. */
 export const DIFFICULTY: Record<Tier, DifficultyDef> = {
-  easy: { name: 'Easy', line: 'The night as it was tuned.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
+  easy: { name: 'Easy', line: 'The night at its own pace.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
   // BUDGETS ARE WORK, NOT HEAD COUNT (2026-09-19): 1.8 and 4.5 until the
   // walker took two hits and the brute four, which put half again as much
   // work behind every point without changing a single number here. Both
@@ -307,46 +314,61 @@ export const SPECIALS: Record<SpecialKind, SpecialDef> = {
   frost: { name: 'Hard frost', line: 'A cold snap. They are quick tonight.', sky: 'frost', horde: { pace: 0.8, favours: 'runner' } },
 };
 
-/** THE CAMPAIGNS — a place's seven levels, as a table (docs/levels.md).
+/** THE CAMPAIGNS — a place's levels, as a table (docs/levels.md).
  *
  * This is what replaced the seeded route on 2026-09-18. A night used to be
  * drawn from the DATE: the seed picked seven types, scattered them across
  * whatever places were open and jittered every threat, so "the Street" was
  * never a thing you could beat, only a thing you passed through. A place is
- * a set of levels now, the same seven every time, and beating one opens
+ * a set of levels now, the same every time, and beating one opens
  * the next place and this place's next difficulty.
  *
- * The SHAPE is unchanged and still a law rather than a lucky seed: seven
- * layers, layers 1, 3 and 5 forked, a fork opening from one node and
- * closing into one. `test/night.test.ts` holds this table to it.
+ * The SHAPE is a law rather than a lucky seed: layers of one or two, a fork
+ * opening from one node and closing into one, never two forks adjacent.
+ * HOW DEEP, and where the forks fall, is the place's own (2026-09-20) —
+ * every night was seven with forks at 1, 3 and 5, and two places with one
+ * silhouette drew as one night with the paint changed. `test/night.test.ts`
+ * holds this table to all of it, and to no two places sharing a length or
+ * a shape.
  */
 export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
+  // THE STREET IS THE SHORT NIGHT (2026-09-20): six boards, and it walks
+  // you in before it asks anything — Start, then the first fork. Both
+  // specials sit in the dark, at 00:00 and 04:00, where a blackout and a
+  // blood moon mean something; the last road before Dawn is a plain horde,
+  // a breath before the morning board.
   street: {
     from: 22,
     span: 10,
     layers: [
       { type: 'start' },
-      { type: 'shelter', hard: 'brutes' },
+      { type: 'shelter', hard: 'brutes', special: 'blackout' },
       { type: 'horde' },
       { type: 'cache', hard: 'nest', special: 'blood' },
       { type: 'horde' },
-      { type: 'shelter', hard: 'brutes', special: 'blackout' },
       { type: 'dawn' },
     ] satisfies LayerDef[],
   },
   // THE PARK IS THE CROWD (`scenes.park.horde`): three times the street's
-  // budget, ninety at once, and waves stretched so the rounds are long.
-  // Six hours rather than ten, and its Dawn is ALWAYS the tide — the
-  // siege is what the place is for, so it is pinned rather than weighted.
+  // budget, ninety at once, and waves stretched so the rounds are long. It
+  // is THE LONG NIGHT too (2026-09-20): eight boards in six hours, its first
+  // fork straight out of Start and two plain boards back to back before the
+  // last one, so its shape is nothing like the Street's. THE NEST IS THE
+  // THIRD FORK'S NEIGHBOUR, NOT THE FOURTH'S: at depth 4 of an eight-deep
+  // night it asked 8.1 and cost the reference three lives on Easy
+  // (`npm run levels`); at depth 3 it asks 7.3, under the 7.7 it was tuned
+  // at. Its Dawn is ALWAYS the tide — the siege is what the place is for,
+  // so it is pinned rather than weighted.
   park: {
     from: 23,
     span: 6,
     layers: [
       { type: 'start' },
       { type: 'cache', hard: 'horde' },
-      { type: 'horde' },
-      { type: 'shelter', hard: 'nest', special: 'blood' },
       { type: 'brutes' },
+      { type: 'shelter', hard: 'nest', special: 'blood' },
+      { type: 'horde' },
+      { type: 'horde' },
       { type: 'cache', hard: 'horde', special: 'fog' },
       { type: 'dawn', shape: 'tide' },
     ] satisfies LayerDef[],

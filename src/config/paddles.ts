@@ -95,7 +95,7 @@ export const PADDLE = {
 export const PADDLES: Record<PaddleKind, PaddleDef> = {
   cordon: {
     name: 'The Cordon',
-    line: 'What is left of the checkpoint. Every night is tuned against it.',
+    line: 'What is left of the checkpoint. The baseline — wide, even, no trick.',
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
     body: 0x5a6790, edge: 0xaebbe8,
   },

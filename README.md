@@ -101,7 +101,7 @@ after that *How to play* brings the same three back on a sheet.
   thrown and is kept in this browser.
 
 Under `npm run dev` there are keys for *looking* at the game rather than
-playing it — `[` `]` or `1`-`7` to open a board of tonight's night, `,` `.` to
+playing it — `[` `]` or `1`-`9` to open a board of tonight's night, `,` `.` to
 wind the clock an hour (`<` `>` for six), `-` `=` to lower or raise the
 camera (`_` `+` to pull the far end in or push it out), and `f` shows what
 a frame costs on the device, so any board can be seen in any light from any
@@ -137,15 +137,15 @@ pip, and at zero pips a life. Losing every ball costs a life too. Three
 lives, and the pips do NOT come back between boards — only a Shelter on the
 route gives them back.
 
-**A PLACE IS A SET OF LEVELS.** Halloway Street is seven boards between
-22:00 and dawn, on a branching route — the same seven every time, so they
-are levels you can learn. Beat them and the Park opens, and the Street's
+**A PLACE IS A SET OF LEVELS.** Halloway Street is six boards between
+22:00 and dawn, on a branching route — the same six every time, so they
+are levels you can learn. The Park is eight, and its route is its own. Beat them and the Park opens, and the Street's
 *Medium* with it; beat Medium and *Hard* opens. Three difficulties, and
 every one of them is ZOMBIES: more of them, heavier, arriving closer
 together. Hard is a crowd that does not stop.
 
-Where you play and how hard is chosen on **Tonight**. Three of the seven
-layers are a fork, and the two roads are always different kinds of thing —
+Where you play and how hard is chosen on **Tonight**. Some layers of a
+night are a fork, and the two roads are always different kinds of thing —
 pressure against pay — so choosing one is a decision. **One road at a fork
 is considerably harder**, and it says so: a red ring on the map, and a
 preview that leads with what it costs beside what it pays — far more of
@@ -165,7 +165,7 @@ the horde walks over it, in from the dark beyond.
 
 URL switches for development: `?place=park&tier=hard` (play that campaign
 whether or not it is earned), `?special=blood` (pin a special onto every
-board), `?seed=N` (a different arrangement of the same levels), `?node=0..6`
+board), `?seed=N` (a different arrangement of the same levels), `?node=N`
 (open the night at that board), `?cal=0..2` (pin one of the three calibration
 boards at every node — what the shots harness photographs), `?play=1` (skip
 the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock

@@ -40,9 +40,19 @@ const FIELD = 361;
 /** The pitch between layers, and the room above the first and below the last.
  *  84 rather than the 76 the shorter labels allow: the field is CENTRED in
  *  what the clock and the foot leave it, so a shorter field does not move up,
- *  it just leaves more nothing at both ends. */
+ *  it just leaves more nothing at both ends — and a screen that has not GOT
+ *  84 a layer scales the whole drawing to what it has (`fitRoute`), which is
+ *  why this stayed one authored number when the Park went eight deep.
+ *
+ *  THE ROOM AT THE ENDS IS WHAT A LABEL NEEDS, measured: a node's half is
+ *  26, its caption clears the halo by 11 and sets on 13 (`t-caption`), so 50
+ *  is the least that CONTAINS the drawing rather than merely the circles. It
+ *  was 28, and for as long as the field had slack around it nobody could
+ *  tell — the stage centres it, so the overflow landed in the slack. On a
+ *  375 × 667 phone there is none: Start's caption printed through the sky
+ *  clock's line and Dawn's sat on the Loadout row. */
 const ROW = 84;
-const TOP = 28;
+const TOP = 50;
 /** A forked layer puts its two roads here, as a fraction of the field. Wide
  *  rather than narrow, and that is a legibility choice: the shallower the
  *  fan, the closer a road runs to the label under the node it left, and at
@@ -227,6 +237,39 @@ function roads(run: Run, spots: Map<number, Spot>, height: number): SVGSVGElemen
   return s;
 }
 
+/**
+ * THE ROUTE FITS THE ROOM IT IS GIVEN, and shrinks rather than re-pitching.
+ *
+ * The field states its own height — the layers at the one authored pitch —
+ * and a screen with less than that scales the WHOLE drawing: nodes, roads
+ * and the air between them together, so nothing has to learn a second set of
+ * numbers and a road still stops at the edge of the circle it runs to. The
+ * alternative was a second pitch for a deep night, which is a magic number
+ * per depth and still wrong on a short phone.
+ *
+ * It is the Park that needed it (eight layers, 644 px). On a 375 × 667 phone
+ * the stage has about 450, and a flex item's automatic minimum is its own
+ * content — so the field simply refused to shrink and pushed the Loadout row
+ * and the hint clean off the bottom of the screen, with Start written
+ * through the sky clock. `.ng-stage`'s `min-height: 0` is the other half:
+ * without it the stage is stretched by the field and there is nothing to
+ * measure against.
+ *
+ * MEASURED rather than stated, because what is left is the clock's and the
+ * foot's and both of those are type. It is the second place in the app that
+ * reads a layout back — `cutWindow` in `shell.ts` is the first, for this
+ * screen's cousin, the hero window — and for the same reason: the number is
+ * not knowable before the browser has laid the page out.
+ */
+function fitRoute(stage: HTMLElement, field: HTMLElement, height: number): void {
+  const measure = (): void => {
+    const room = stage.clientHeight;
+    field.style.setProperty('--ng-k', room > 0 && room < height ? (room / height).toFixed(4) : '1');
+  };
+  new ResizeObserver(measure).observe(stage);
+  measure();
+}
+
 // ── W5 ────────────────────────────────────────────────────────────────────
 
 export interface NightActions {
@@ -250,7 +293,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
 
   // the bands, the roads and the nodes all live in the FIELD, so they share
   // one coordinate system — the stage only centres it in what room is left
-  const field = el('div', { class: 'ng-field', style: `height: ${height}px` }, roads(run, spots, height));
+  const field = el('div', { class: 'ng-field', style: `--ng-h: ${height}px` }, roads(run, spots, height));
   for (const [id, spot] of spots) {
     const node = run.night.nodes[id];
     // A LABEL ONLY WHERE YOU CAN ACT. Seven of them, with Horde, Cache and
@@ -285,6 +328,9 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     field.append(dot);
   }
 
+  const stage = el('div', 'ng-stage', field);
+  fitRoute(stage, field, height);
+
   return {
     id: 'map',
     // the board stays under it — the map is where a night is read, and the
@@ -314,7 +360,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
     back: el('div', 'ng-veil'),
     body: el('div', 'ng',
       clock(run),
-      el('div', 'ng-stage', field),
+      stage,
       el('div', 'ng-foot',
         // WHAT THE NEXT BOARD IS PLAYED WITH, changeable here: the sim copies
         // a row at a board's opening and never reads it again, so a shield

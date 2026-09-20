@@ -647,6 +647,18 @@ async function main() {
     await page.waitForTimeout(500);
     s = await state();
     check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the card', `${s.place} screen=${s.screen}`);
+    // …AND IT DOES NOT FLASH THE STREET (2026-09-20). Picking re-dresses the
+    // board, which CLEARS the shell before putting Tonight back — so the
+    // arriving layer had no idea it was a replacement and fell through to
+    // the fade, and the fade carries the ground the scrim is painted on. The
+    // board came up to full brightness for its 0.18 s and went back down.
+    // A replacement carries no enter class at all; only an arrival over the
+    // bare board does. This is a stills-blind fault by construction — the
+    // shots harness holds the frame clock and photographs the settled
+    // screen — so it is proved here or nowhere.
+    const enter = await page.evaluate(() =>
+      [...document.querySelectorAll('.sh-layer')].map((l) => [...l.classList].filter((c) => c.startsWith('sh-layer--'))).flat());
+    check(!enter.includes('sh-layer--fade'), 'and it does not fade the scrim up over the live board', `classes ${enter.join(' ') || 'none'}`);
     check(s.encounter !== undefined && s.hour >= 22.9 && s.hour <= 23.2, "…dressed for the Park's own first hour", `hour=${s.hour}`);
     const easyLeft = s.left;
     await page.locator('.sh-layer:last-child .k-seg__item').nth(2).click(); // Hard

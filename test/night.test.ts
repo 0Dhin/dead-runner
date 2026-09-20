@@ -1,4 +1,4 @@
-// THE NIGHT — a place's seven levels, at one difficulty (docs/levels.md).
+// THE NIGHT — a place's levels, at one difficulty (docs/levels.md).
 //
 // What this file has to hold changed shape on 2026-09-18. It used to prove
 // things about a GENERATOR: that a seeded route came out seven deep whatever
@@ -23,11 +23,29 @@ const every = (): { place: SceneKind; tier: Tier; night: Night }[] =>
   PLACES.flatMap((place) => TIERS.map((tier) => ({ place, tier, night: nightFor(place, tier) })));
 
 describe('a campaign is a table', () => {
-  it('every place has one, and it is seven layers deep', () => {
+  it('every place has one, deep enough to fork twice and no deeper than the map can draw', () => {
+    // five is the least a night can be and still be a night — Start, a
+    // fork, a rejoin, a fork, Dawn — and eight is where the map's pitch
+    // bottoms out at the 76 its labels need (`night.ts`, `ROW_DEEP`)
     for (const place of PLACES) {
       const camp = CONFIG.campaigns[place];
       expect(camp, place).toBeTruthy();
-      expect(camp.layers.length, place).toBe(CONFIG.night.nodes);
+      expect(camp.layers.length, place).toBeGreaterThanOrEqual(5);
+      expect(camp.layers.length, place).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('NO TWO PLACES ARE THE SAME SHAPE, or the same length', () => {
+    // the user's ask (2026-09-20): the Street and the Park were both seven
+    // deep with forks at 1, 3 and 5, and two tables with one silhouette read
+    // as one night with the paint changed. A place's length and where its
+    // forks fall are its own, and the next place added has to find a third.
+    const shape = (place: SceneKind): string => CONFIG.campaigns[place].layers.map((l) => (l.hard ? '2' : '1')).join('');
+    for (let i = 0; i < PLACES.length; i++) {
+      for (let j = i + 1; j < PLACES.length; j++) {
+        expect(lengthOf(PLACES[i]), `${PLACES[i]} and ${PLACES[j]} are both ${lengthOf(PLACES[i])} boards`).not.toBe(lengthOf(PLACES[j]));
+        expect(shape(PLACES[i]), `${PLACES[i]} and ${PLACES[j]} are the same shape`).not.toBe(shape(PLACES[j]));
+      }
     }
   });
 
@@ -126,7 +144,7 @@ describe('the night a campaign makes', () => {
     }
   });
 
-  it('every route is seven boards and every route reaches Dawn', () => {
+  it('every route is the whole night and every route reaches Dawn', () => {
     // the fact the DAG's shape buys: a fork rejoins at the layer after it,
     // so there is no dead end to generate and none to test for. Every path
     // is walked, not sampled — there are only a handful.

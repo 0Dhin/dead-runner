@@ -1,26 +1,29 @@
-// THE NIGHT — a place's seven levels, at one difficulty (docs/levels.md).
+// THE NIGHT — a place's levels, at one difficulty (docs/levels.md).
 //
 // Until 2026-09-18 this file GENERATED a route from the date: a seed picked
 // seven node types, scattered them across whatever places the profile had
 // opened, rolled a sky and jittered every threat. That is what made the
 // levels feel mixed up, and it is gone. A night is now one walk through ONE
-// place's campaign — `CONFIG.campaigns[place]`, a fixed table of seven
-// layers — at one of three difficulties, and it is the same seven boards
-// every time you walk it. "Beat the Street" names a thing now.
+// place's campaign — `CONFIG.campaigns[place]`, a fixed table of layers —
+// at one of three difficulties, and it is the same boards every time you
+// walk it. "Beat the Street" names a thing now.
 //
 // A night still owns NOTHING of its own. It arranges the other two layers —
 // which place, and what threat each level is asked to be — and the board
 // generator and `CONFIG.scenes` do the rest. Difficulty lives in the board;
 // the picture lives in the place.
 //
-// THE SHAPE IS UNCHANGED, and it is still a law rather than a lucky seed: a
-// layered DAG seven deep, layers of one or two, every node of a layer
-// leading to every node of the next. That one constraint is why "every route
-// is seven boards" and "every route reaches Dawn" are facts about the shape
-// rather than properties a seed has to be lucky enough to have: a fork
-// always rejoins at the layer after it, so there is no dead end to generate
-// and none to test for. It also gives W6 exactly what it wants, which is ONE
-// road not taken to show beside the road taken.
+// THE SHAPE IS A LAW rather than a lucky seed: a layered DAG, layers of one
+// or two, every node of a layer leading to every node of the next. That one
+// constraint is why "every route is the whole night" and "every route
+// reaches Dawn" are facts about the shape rather than properties a seed has
+// to be lucky enough to have: a fork always rejoins at the layer after it,
+// so there is no dead end to generate and none to test for. It also gives
+// W6 exactly what it wants, which is ONE road not taken to show beside the
+// road taken. HOW DEEP, and where the forks fall, is the PLACE'S
+// (2026-09-20): the Street is six boards and the Park eight, and no two
+// places may share a length or a silhouette — two tables with the same
+// shape were reading as one night with the paint changed.
 //
 // AND A FORK IS A DIAMOND: it opens from one node and closes into one. This
 // was a drawing constraint that turned out to be a modelling one — a wide
@@ -76,7 +79,7 @@ export interface Night {
   place: SceneKind;
   tier: Tier;
   /** the board seeds hang off this — `hash(place, tier)`, so the same
-   *  campaign at the same difficulty is the same seven boards, always */
+   *  campaign at the same difficulty is the same boards, always */
   seed: number;
   nodes: NightNode[];
   /** node ids by depth: the map draws a column at a time */
@@ -97,7 +100,7 @@ export function campaignSeed(place: SceneKind, tier: Tier): number {
 }
 
 /**
- * A place's campaign at one difficulty: seven levels, laid out as the map
+ * A place's campaign at one difficulty: its levels, laid out as the map
  * draws them.
  *
  * Every number here comes off the table or off the tier — there is no roll
@@ -124,7 +127,9 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
       // level itself where it does not — which by the table's own law is
       // only ever Dawn
       const special = wide ? (hard ? L.special : undefined) : L.special;
-      const threat = N.threat.base + N.threat.step * d + N.types[type].threat
+      // the climb is spread over THIS night's depth, so Dawn asks the same
+      // of a six-board night and an eight-board one
+      const threat = N.threat.base + (N.threat.climb * d) / (depth - 1) + N.types[type].threat
         + (hard ? N.hardRoad.threat : 0) + D.threat;
       ids.push(nodes.length);
       nodes.push({
@@ -164,8 +169,9 @@ export const clockOf = (place: SceneKind): { from: number; span: number } => {
   return { from: c.from, span: c.span };
 };
 
-/** how many BOARDS a night there is — seven, the "of seven" the HUD and the
- *  map count in, and said once */
+/** how many BOARDS a night there is — the "of six" the HUD and the map
+ *  count in, and said once. The place's own: six on the Street, eight in
+ *  the Park */
 export const lengthOf = (place: SceneKind): number => CONFIG.campaigns[place].layers.length;
 
 /** …and how many LEVELS the place holds, which is more: a forked layer is

@@ -38,12 +38,12 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
 
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
-or `1`-`7` open a board of tonight's night, `,` `.` wind the clock an hour
+or `1`-`9` open a board of tonight's night (as many as it has), `,` `.` wind the clock an hour
 (`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
 the far end in or push it out), `f` toggles the frame-cost readout (fps of
 the display's Hz, render and step ms, draws, tris, the quality tier), and
 the HUD rail says where you are. `?quality=phone|wide` pins the tier.
-`?node=0..6` does the same from a URL; `?pitch=42&far=0.74` re-aims the
+`?node=0..N` does the same from a URL (clamped to the night's last board); `?pitch=42&far=0.74` re-aims the
 camera (degrees from vertical; the far end's scale against the paddle row's);
 `?cal=0..2` pins one of the three calibration boards at every node, which is
 what the shots harness photographs; `?paddle=blade` opens on a paddle row
@@ -67,7 +67,7 @@ and DO ship, so until 2026-09-18 `?node=6` on the live site plus one cleared
 board was a dawn — and a dawn opens the next difficulty, the next place,
 three contracts and every `deepest` feat. `?keep` writes such a run down
 anyway, which is how `smoke.mjs` proves a night comes back across a reload
-and proves the ladder opens without playing seven boards.
+and proves the ladder opens without playing a whole night.
 
 **THE LIST IS RECORDED, NOT RESTATED** (`app/params.ts`, 2026-09-20). Each
 switch says whether it shapes AS IT IS READ, and `shaped()` is the answer to
@@ -915,14 +915,21 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   falls through it rather than being refused. **AND THE VERSION ITSELF IS NOT
   SALVAGED** (2026-09-18): it was read with `count(…, 0)`, which turns
   anything that is not a finite non-negative number into ZERO — harmless
-  while the only migration was additive, destructive the day v1 → v2 landed,
+  while the only migrations were additive, destructive the day v1 → v2 landed,
   because that one REPLACES `cleared` and empties `held`. A `v` of `"2"`,
   `null`, `true` or `-1` then cost the player the Park, every difficulty past
   Easy, every watch the Relief had earned and their lifetime best. Absent is
   v0 (that is what a v0 save looks like), a real count is itself, and
   ANYTHING ELSE is read as this build's version so no migration runs:
   refusing to guess the shape keeps the damage to the one field that was
-  actually corrupt. **A LADDER IS A PREFIX** — `cleared` is filled down from
+  actually corrupt. **AND `held` IS NODE IDS, so a reshaped
+  campaign invalidates it** (v2 → v3, 2026-09-20): it is the levels of a
+  place cleared BY HAND, keyed by node id, and the Street's ten bits would
+  come back as eight with every one set — the Relief offering to hold boards
+  nobody has held. It falls away exactly as v1's did and is re-earned a
+  level at a time. It is the only field keyed by node id; `cleared` is per
+  tier and `bests` per (place, tier), and both still mean what they meant.
+  **A LADDER IS A PREFIX** — `cleared` is filled down from
   its highest bit on read, because Hard-without-Medium is not a state the
   game can reach and a picker offering Hard with Medium greyed out underneath
   it is the screen contradicting itself. **AND A BITWISE OR YIELDS A SIGNED
@@ -972,15 +979,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   jittered every threat, and there was one scored attempt a day. That is
   what made the levels feel mixed up: "the Street" was never a thing you
   could beat, only a thing you passed through. A place is a CAMPAIGN now —
-  seven layers in a table, the same seven boards every time you walk them,
-  at one of three difficulties — and the whole daily went with the seeded
-  route (`dailySeed` survives only to seed the start menu's eye field). The
-  SHAPE is unchanged and is still a law rather than a lucky seed: seven
-  layers, layers 1/3/5 forked, a fork opening from one node and closing into
-  one. It is a claim about the TABLE now, and `test/night.test.ts` holds
-  every campaign to it — including that a fork's two roads are different
-  kinds of thing and that a special only ever sits on a hard road or on
-  Dawn. **A DIFFICULTY IS ZOMBIES** (`CONFIG.difficulty`): a threat offset,
+  its layers in a table, the same boards every time you walk them, at one
+  of three difficulties — and the whole daily went with the seeded route
+  (`dailySeed` survives only to seed the start menu's eye field). The SHAPE
+  is still a law rather than a lucky seed: layers of one or two, a fork
+  opening from one node and closing into one, never two forks adjacent. It
+  is a claim about the TABLE now, and `test/night.test.ts` holds every
+  campaign to it — including that a fork's two roads are different kinds of
+  thing and that a special only ever sits on a hard road or on Dawn. **AND
+  THE DEPTH IS THE PLACE'S** (2026-09-20): every night was seven with forks
+  at 1/3/5, and the Street and the Park drew as one map with the paint
+  changed. The Street is SIX boards (forks at 1 and 3, both specials in the
+  dark, a plain horde before Dawn) and the Park EIGHT (forking straight out
+  of Start); the test holds a floor of five, a ceiling of eight (the map's
+  pitch drops to the 76 its labels allow at eight, `night.ts`), and that no
+  two places share a length or a silhouette. THE THREAT CLIMB IS THE
+  NIGHT'S, NOT THE BOARD'S: `night.threat.climb` (5.4, the old 0.9 × 6) is
+  spread over however many layers there are, so every night opens at the
+  same threat and reaches Dawn at the same one — a longer night adds boards,
+  never a harder morning. Measured by `npm run levels` and back in band at
+  every tier; the Park's Nest moved a layer up to get there (8.1 at depth 4
+  of 7 cost the reference three lives on Easy; 7.3 at depth 3 does not). **A DIFFICULTY IS ZOMBIES** (`CONFIG.difficulty`): a threat offset,
   a budget multiplier, a cap on the board at once, whether it streams, and a
   multiplier on every arrival gap — never a wider shield, a faster ball or
   another life. The live pool is 96 and posing them is CPU, so "a crazy
@@ -1098,6 +1117,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   SHEET risen over a tabbed page pads its foot clear of the bar
   (`sh-layer--overtabs`) — its material showed the bar through itself,
   under the sheet's own button.
+- **A REPLACEMENT IS NOT AN ARRIVAL** (`enterOf` in `ui/shell.ts`,
+  2026-09-20). A sheet rises, a page pushed over another slides in, a screen
+  arriving over the BOARD fades — and a screen that replaces another does
+  none of them. The fade is on the whole LAYER and the layer carries the
+  ground the scrim is painted on, so fading one in fades its scrim in with
+  it and the board comes up to FULL BRIGHTNESS for the animation's 0.18 s
+  before going back down. That is the whole screen flashing, and fading the
+  panel alone does not save it: Tonight's scrim is inside its hero CARD, so
+  the window is a hole in a page that has not arrived yet. The rule was
+  written for the tab bar in 2026-09-15 and was always the wider one.
+  **AND THE SHELL REMEMBERS THE SCREEN THAT JUST LEFT** (`leaving`), for as
+  long as "just" means the same turn — cleared on the next microtask, which
+  is the end of the turn and before anything paints. `replace` hands the
+  outgoing screen to the incoming one; a caller that CLEARS and then mounts
+  does the same thing in two steps, and the second step had no idea it was a
+  replacement. That is every path that re-dresses the board under a screen it
+  is about to put straight back: Tonight's two pickers, the endings' *Home*
+  and *Another go*, and *Play* into a fresh night. Measured off the
+  compositor, and `scripts/smoke.mjs` holds it — the stills harness holds the
+  frame clock and photographs the settled screen, so it is blind to this by
+  construction.
 - **A covered layer goes INERT, and a scrim is stated against THE BOARD.**
   The stack keeps what is underneath in the DOM on purpose, so `shell.ts`
   makes everything but the top layer inert (a button under another screen is
@@ -1219,9 +1259,14 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   never settled at boot: Continue uncovers it and the ending lands normally.
   A run is KEPT unless a dev switch shaped it (`shaped()`, `?keep`
   excepted) — there is no daily for it to be nobody's any more. The saved
-  run is version 2 and carries its PLACE and TIER where it used to carry a
+  run is version 3 and carries its PLACE and TIER where it used to carry a
   day and a list of places; a v1 night has no campaign to come back into, so
-  it is dropped rather than migrated. It is refused whole when an essential
+  it is dropped rather than migrated, and v3 is the day the CAMPAIGNS WERE
+  RESHAPED (2026-09-20) — nothing was renamed, but `node` and `path` are
+  node IDS and the Street went from seven layers to six and the Park to
+  eight, so an old path still walks a legal route and restores onto
+  different levels at a different depth. Every check `restore` makes passes;
+  a version is the only thing that can catch a number whose MEANING moved. It is refused whole when an essential
   field is wrong, row names checked as OWN keys, and a place or difficulty
   this build has not got is one of those. ONE RUN AT A TIME: Tonight's
   picker is shown and DISABLED while a night waits, with the reason under
@@ -1364,9 +1409,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   in between neither reaches into the other — the sim has no idea a night
   exists and there is no `Sim.next()`. `Sim.stats` is THIS BOARD's tally and
   is cleared every time one opens; the night's totals are `Run.totals`.
-- **A night is a layered DAG, seven deep, layers of one or two**
-  (`meta/night.ts`), every node of a layer leading to every node of the next.
-  That one constraint is why "every route is seven boards" and "every route
+- **A night is a layered DAG, as deep as its place says, layers of one or
+  two** (`meta/night.ts`), every node of a layer leading to every node of the next.
+  That one constraint is why "every route is the whole night" and "every route
   reaches Dawn" are facts about the SHAPE rather than properties a seed has
   to be lucky enough to have — there is no dead end to generate and none to
   test for. And it gives W6 exactly the one road not taken it wants to show.
@@ -1376,9 +1421,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   all-to-all, which is four roads that CROSS, and there is no way to draw that
   well because the crossing is in the graph and not in the drawing — a real
   choice at a forked layer whose next layer also forks REQUIRES the lines to
-  cross. Alternating the widths removes it at the source. Twelve roads, no
-  crossings, and every line on the map is one somebody can walk
-  (`test/night.test.ts` holds both).
+  cross. Alternating the widths removes it at the source. No crossings, and
+  every line on the map is one somebody can walk (`test/night.test.ts`
+  holds both).
 - **A board is a threat number, spent.** `CONFIG.board.cost` is what a body
   costs and `CONFIG.board.shapes` is the arrangements a budget can be spent
   in; the threat buys the budget and the shape spends it (`meta/board.ts`).

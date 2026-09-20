@@ -1461,24 +1461,59 @@ is masked to everything but that element's rectangle — two mask layers
 composited to exclude, with a rounded-rect SVG for the corners — measured
 off the DOM on resize and on every scroll of the body, since the element is
 in the page's flow. Tonight's hero card is the one user. It is the only
-place the shell reads a layout back rather than stating one.
+place the shell reads a layout back rather than stating one. (The map does
+the same thing one layer down, for the same reason — see `fitRoute` below.)
+
+**THE MAP FITS THE ROOM IT IS GIVEN** (`fitRoute` in `screens/night.ts`,
+2026-09-20). The route's field states its own height — the night's layers at
+one authored pitch — and a screen with less than that scales the WHOLE
+drawing rather than re-pitching it, so nodes, roads and the air between them
+shrink together and a road still stops at the edge of the circle it runs to.
+A second pitch for a deep night was tried first and is a magic number per
+depth that is still wrong on a short phone. It became necessary when the Park
+went eight layers deep: a flex item's automatic minimum is its own content,
+so on a 375 × 667 phone the field simply refused to shrink and pushed the
+Loadout row and the hint off the bottom of the screen, with *Start* printed
+through the sky clock. `min-height: 0` on `.ng` and `.ng-stage` is the other
+half — without it the stage is stretched by the field and there is nothing to
+measure against. The room at the field's ENDS is what a caption needs and is
+measured (26 for a node's half, 11 to clear its halo, 13 for the line): it
+was 28 and had always overflowed, invisibly, into the slack a taller screen
+leaves.
 
 **How a screen arrives** is three animations and nothing else: a sheet
-rises, a page pushed over another slides in from the right, a page that
-replaces the stack fades. Transform and opacity only, off under Reduce
-Motion. There are no exit animations.
+rises, a page pushed over another slides in from the right, a page arriving
+over the BOARD fades. Transform and opacity only, off under Reduce Motion.
+There are no exit animations.
 
-**A TAB REPLACED BY A TAB arrives with none of them** (`enterOf`). The fade
-is the one animation that runs on the whole LAYER rather than on the panel,
-and the layer carries the ground the scrim is painted on — so fading a tab
-in fades its 0.82 scrim in with it, and the board behind comes up to full
-brightness for 180 ms and goes back down. Every tap of the tab bar flashed
-the street, as did every redraw after a contract was claimed. It was never a
-gap: `replace` unmounts and mounts in one synchronous block, so nothing
-paints between the two, and the fix is to ask for no animation rather than
-to close anything. A native tab bar does not animate between tabs either — a
-tab is a place you are already in, not a screen arriving over the game
-(2026-09-15).
+**A REPLACEMENT IS NOT AN ARRIVAL** (`enterOf`), so a screen that replaces
+another carries none of them. The fade is the one animation that runs on the
+whole LAYER rather than on the panel, and the layer carries the ground the
+scrim is painted on — so fading one in fades its 0.82 scrim in with it, and
+the board behind comes up to full brightness for 180 ms and goes back down.
+It was never a gap: `replace` unmounts and mounts in one synchronous block,
+so nothing paints between the two, and the fix is to ask for no animation
+rather than to close anything. A native tab bar does not animate between
+tabs either — a tab is a place you are already in, not a screen arriving
+over the game (2026-09-15).
+
+**It was written for the tab bar and was always the wider rule** (2026-09-20).
+Every tap of Tonight's difficulty or place picker flashed the street, and so
+did every way out of an ending, because those paths RE-DRESS THE BOARD: they
+clear the shell and put a screen straight back, and the second step had no
+idea it was a replacement. Two halves to the fix. `enterOf` stops asking
+whether both sides are tabs and asks only whether anything was there — and
+fading the PANEL alone was tried first and is not enough, because Tonight's
+scrim lives inside its hero card rather than on the shell's ground, so the
+window is a hole in a page that has not arrived yet. And the shell now
+remembers the screen that just left (`leaving`), for as long as "just" means
+the same turn: cleared on the next microtask, which is the end of the turn
+and before anything paints, so whatever a handler does synchronously counts
+as one arrival and a mount any later is a real gap that should animate like
+one. Measured off the compositor at 60 fps — the card's band went 34 → 16 and
+climbed back over 180 ms, which is this animation's own duration — and held
+by `scripts/smoke.mjs`, since the stills harness holds the frame clock and
+photographs the settled screen and is blind to it by construction.
 
 **The board's chrome hides under a screen.** The paddle, balls, hit rings,
 drops (`View.chrome`) and the breach line with its lamp (`Stage.chrome`) are
@@ -1620,22 +1655,33 @@ meta/salvage.ts the checks both saves read with: a count, an own key, a list
 **A NIGHT IS A PLACE AT A DIFFICULTY (2026-09-18).** It was the DATE's until
 then — `dailySeed()` seeded a route that scattered node types across whatever
 places were unlocked and jittered every threat, scored once a day. A place is
-a CAMPAIGN now: `CONFIG.campaigns[place]`, seven layers in a table, walked at
-one of three difficulties, the same seven boards every time. `docs/levels.md`
+a CAMPAIGN now: `CONFIG.campaigns[place]`, its layers in a table, walked at
+one of three difficulties, the same boards every time. `docs/levels.md`
 is the whole of that change — the tree, the difficulties, the hard road, the
 specials, the chain that opens a place, and what went. Everything below about
 the SHAPE still holds; what changed is that it is a claim about a table rather
 than a property of a generator, and `test/night.test.ts` walks every campaign
 against it.
 
-**THE ROUTE IS A LAYERED DAG**, seven deep, layers of one or two, every node
-of a layer leading to every node of the next. Three layers fork, and a fork
-rejoins at the layer after it. That single constraint is what makes "every
-route is seven boards" and "every route reaches Dawn" facts about the shape
-rather than properties a table has to be careful enough to have: there is no
-dead end to author, and `test/night.test.ts` walks all 2³ paths of every
-campaign exhaustively rather than sampling. It also gives W6 the ONE road not
-taken it wants to show beside the road taken.
+**THE ROUTE IS A LAYERED DAG**, layers of one or two, every node of a layer
+leading to every node of the next. Some layers fork, and a fork rejoins at
+the layer after it. That single constraint is what makes "every route is the
+whole night" and "every route reaches Dawn" facts about the shape rather than
+properties a table has to be careful enough to have: there is no dead end to
+author, and `test/night.test.ts` walks every path of every campaign
+exhaustively rather than sampling. It also gives W6 the ONE road not taken it
+wants to show beside the road taken.
+
+**HOW DEEP, AND WHERE THE FORKS FALL, IS THE PLACE'S** (2026-09-20). Every
+night was seven layers with forks at 1, 3 and 5, and the Street and the Park
+drew as one map with the paint changed. The Street is SIX boards with two
+forks and the Park EIGHT with three; the test holds a floor of five (Start, a
+fork, a rejoin, a fork, Dawn), a ceiling of eight (what the map can draw), and
+that no two places share a length or a silhouette. The THREAT CLIMB went with
+it — `night.threat` was a step of 0.9 a LAYER and is a climb of 5.4 across the
+NIGHT, spread over however many layers there are, so every night opens at the
+same threat and reaches Dawn at the same one. A longer night adds boards,
+never a harder morning.
 
 **AND A FORK IS A DIAMOND** — it opens from one node and closes into one, so
 the wide layers are every other layer rather than wherever a seed put them.
@@ -1673,9 +1719,12 @@ downstream had to learn a second one. A board only drifts about 0.4 h while it
 is played (`sky.rate` is an hour to 90 s), so most of the night passes BETWEEN
 boards, on the map.
 
-**A BOARD IS A THREAT NUMBER, SPENT.** `threat = 1 + 0.9·depth + the node
-type's bias + the hard road's + the difficulty's` (no jitter since
-2026-09-18: a level you can learn is a level that is the same twice); `budget = 4 + 6·threat`; a body costs 1, 2 or 4
+**A BOARD IS A THREAT NUMBER, SPENT.** `threat = 1 + 5.4·(depth ÷ the
+night's last depth) + the node type's bias + the hard road's + the
+difficulty's` (no jitter since 2026-09-18: a level you can learn is a level
+that is the same twice; the climb is the NIGHT's rather than 0.9 a layer
+since 2026-09-20, so a six-board night and an eight-board one open and end
+at the same threat); `budget = 4 + 6·threat`; a body costs 1, 2 or 4
 (`CONFIG.board.cost`), and a SHAPE says how the budget is arranged — when
 each push walks in, through which band of the width, and what it is made of
 by budget rather than by head count. Unspent points carry from one push to
@@ -2263,10 +2312,16 @@ unearned row, `?place=`, `?tier=`, `?special=`, `?sky=`, `?shape=`,
 never overwrite the player's waiting night, no autopilot can play it, and
 `restoreNight` never reads one back into a shaped boot. `persist` writes
 once per state: the tab going hidden fires blur, visibilitychange and
-pagehide in a row, and each lands there. **The saved run is version 2**: it
-carries its PLACE and TIER where it carried a day and a list of places, and
-`held` is one number. A v1 night has no campaign to come back into, so it is
-dropped rather than migrated — the loss is one unfinished night.
+pagehide in a row, and each lands there. **The saved run is version 3**: v2
+carried its PLACE and TIER where v1 carried a day and a list of places, and
+v3 is the day the campaigns were RESHAPED (2026-09-20). A v1 night has no
+campaign to come back into; a v2 one has something worse — `node` and `path`
+are node IDS, the Street went from seven layers to six and the Park to
+eight, so an old path still walks a legal route through the new graph and
+restores onto entirely different levels at a different depth. Every check
+below passes on it. A version is the only thing that catches a number whose
+MEANING moved rather than its name, which is what the field is for. Either
+way it is dropped rather than migrated — the loss is one unfinished night.
 
 **Read like the profile, refused unlike it.** `Run.restore` takes `unknown`
 and checks every field, but where the profile salvages field by field, a run

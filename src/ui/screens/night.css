@@ -7,6 +7,12 @@
 .ng {
   display: flex;
   flex: 1;
+  /* THE MAP IS A SCREEN THAT FITS, NEVER ONE THAT SCROLLS: a route you have
+     to scroll is a route you cannot see at once, which is the whole of what
+     this drawing is for. `min-height: 0` is what makes that true — a flex
+     item's automatic minimum is its content, so a route taller than the
+     phone grew this instead and took the scroller with it. */
+  min-height: 0;
   flex-direction: column;
   gap: 10px;
   padding: 0 var(--inset) calc(var(--inset) + env(safe-area-inset-bottom, 0px));
@@ -31,8 +37,12 @@
 }
 
 /* the route takes the room that is left and sits in the middle of it; the
- * hint and the button then sit under it rather than at the screen's foot */
-.ng-stage { flex: 1; display: flex; align-items: center; }
+ * hint and the button then sit under it rather than at the screen's foot.
+ * `min-height: 0` is what lets it be LESS than the field it holds — a flex
+ * item's automatic minimum is its own content, so without it a route taller
+ * than the screen stretched the stage and squeezed the clock and the foot
+ * off the bottom instead (`fitRoute` in night.ts). */
+.ng-stage { flex: 1; min-height: 0; display: flex; align-items: center; }
 
 .ng-foot {
   display: flex;
@@ -80,7 +90,17 @@
 
 /* ── the field the route is drawn in ───────────────────────────────────── */
 
-.ng-field { position: relative; width: 100%; flex: 1; max-height: none; }
+/* `--ng-h` is the height the drawing states for itself and `--ng-k` what it
+ * is scaled by to fit the stage (`fitRoute`) — 1 wherever there is room.
+ * Scaled about its own CENTRE, because the stage centres it. */
+.ng-field {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  max-height: none;
+  height: var(--ng-h);
+  scale: var(--ng-k, 1);
+}
 
 .ng-roads {
   position: absolute;
