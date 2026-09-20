@@ -71,7 +71,10 @@ export function startScreen(o: StartOpts): Screen {
     back: el('div', 'start__back', murk({ seed: dailySeed(), thin: first }), breachLine()),
     body: el('div', 'start',
       el('div', { class: 'start__where t-section', text: `${place} · ${when}` }),
-      logotype(62),
+      // a CAP, not a size: the mark fills the column and only reaches 68 on a
+      // phone wide enough for it (`.k-logo`). It was pinned at 62, which is
+      // what overflowed the inset below 393
+      logotype(68),
       first
         ? gestureRows()
         : el('p', { class: 'start__tag t-body', text: 'Keep the ball in play. Hold the line until morning.' }),

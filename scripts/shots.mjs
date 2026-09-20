@@ -218,6 +218,43 @@ async function clearBoard(page) {
   await page.waitForTimeout(1300); // the result screen lands after 0.9 s
 }
 
+/** THE MARK HAS TO FIT ITS COLUMN, AND THE STILLS CANNOT SEE THAT (2026-09-20).
+ *  The harness photographs at 430 — the widest phone — where BREAKOUT sits in
+ *  a 390 px column with 49 px to spare, so a title that overflows every
+ *  narrower phone takes a clean picture here. It did: the mark was pinned at
+ *  62 px and ran 341 px into a 335 px column at 375 (the SE, the 13 mini) and
+ *  into 280 at 320. So the check RESIZES, and measures the ink rather than the
+ *  box — `.k-logo__b` is stretched to the column by its flex parent and its
+ *  own width says nothing about the glyphs overflowing it.
+ *
+ *  What it CANNOT prove: the face. `--font-ui` is the platform's stack, so
+ *  this measures whatever the machine running it has, and SF Pro Display on
+ *  the actual device is narrower — a pass here is the conservative case, and
+ *  a phone is still the last word. */
+const LOGO_FITS = async (page) => {
+  const bad = [];
+  for (const width of [320, 375, 393, 430]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await page.waitForTimeout(90);
+    const m = await page.evaluate(() => {
+      const host = document.querySelector('.start');
+      const mark = document.querySelector('.k-logo__b');
+      if (!host || !mark) return null;
+      const cs = getComputedStyle(host);
+      const col = host.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const range = document.createRange();
+      range.selectNodeContents(mark);
+      return { col, ink: range.getBoundingClientRect().width, size: getComputedStyle(mark).fontSize };
+    });
+    if (!m) return ['no logotype on screen to measure'];
+    const line = `${width}: BREAKOUT ${m.ink.toFixed(1)} in a ${m.col.toFixed(0)} column at ${m.size}`;
+    console.log(`            logo fit · ${line}`);
+    if (m.ink > m.col) bad.push(`the logotype overflows its inset — ${line}`);
+  }
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  return bad;
+};
+
 /** Each case: a URL query, then a script against __zb, then a shot.
  *  `check(page)` may return a list of complaints; empty means clean.
  *
@@ -227,7 +264,7 @@ async function clearBoard(page) {
  *  it cannot catch a regression. The one case that does not is `night`, which
  *  is there to photograph what the generator actually makes. */
 const CASES = [
-  { name: 'title', q: 'seed=7&cal=0', run: async () => {} },
+  { name: 'title', q: 'seed=7&cal=0', run: async () => {}, check: LOGO_FITS },
   // ── the between-night screens (plan §8 P7) ──
   // Play opens Tonight, the tab bar's home; the rest are a tap off it. The
   // selector is scoped to the TOP layer, because the stack keeps covered

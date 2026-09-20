@@ -134,6 +134,13 @@ Rules that come with them:
   becomes a bigger card or an outline.
 - **Art slots are captures.** A grey box with a glyph is not a placeholder we
   ship; `shots/` already produces the captures the kit calls for.
+- **The logotype is sized to its column, never to a px** (2026-09-20). We ship
+  no font binary, so the face is the platform's and its width is not ours to
+  know; `--logo` is a CAP the mark takes only where there is room. Pinned at
+  62 px it overflowed the start menu's own inset on every phone under 393 —
+  341 px of BREAKOUT into a 335 px column at 375 — and the stills never caught
+  it, because the harness photographs at 430 where it fits. `LOGO_FITS` in
+  `scripts/shots.mjs` measures it at 320, 375, 393 and 430 now.
 
 ## The screens
 

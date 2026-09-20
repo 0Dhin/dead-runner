@@ -398,7 +398,25 @@ button.k-tile:active { opacity: 0.72; }
  * is the platform's own stack (ASSETS.md is the gate), so the face is SF Pro
  * on device, Roboto on Android and whatever a desktop has, and only the
  * weight is ours to ask for. */
-.k-logo { font: 900 var(--logo, 54px)/0.84 var(--font-ui); letter-spacing: -0.03em; }
+/* …AND IT IS SIZED TO ITS COLUMN, NEVER TO A PX (2026-09-20). `--logo` is a
+ * CAP now, not a size. The face is the platform's, so how wide it sets is not
+ * ours to know, and a fixed size overflowed the start menu's own inset on
+ * every phone narrower than the 393 the kit is measured at — measured, on the
+ * shipped mark: BREAKOUT ran 341 px into a 335 px column at 375 (the SE and
+ * the 13 mini) and into 280 at 320, and the stills never caught it because
+ * the harness photographs at 430, where it fits with 49 px to spare. `vw`
+ * rather than a container query because the app is uncapped below
+ * `--app-max` and the cap handles every width above it; 15.5 fits from 252 px
+ * up. `LOGO_FITS` in `scripts/shots.mjs` is what holds it. The cap is also
+ * what lets the mark get BIGGER where there is room — a 430 phone reads it at
+ * 67 px against the 62 it was pinned to. */
+.k-logo {
+  font-family: var(--font-ui);
+  font-weight: 900;
+  font-size: min(var(--logo, 54px), 15.5vw);
+  line-height: 0.84;
+  letter-spacing: -0.03em;
+}
 .k-logo__a { color: var(--label-primary); }
 .k-logo__b { color: var(--tint); }
 
