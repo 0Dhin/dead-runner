@@ -274,6 +274,11 @@ const CASES = [
     { name: 'loadout', taps: ['.sh-layer:last-child [data-act="primary"]'] },
     { name: 'collection', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
+    // …AND THE HUB ON A PLAYED PROFILE (2026-09-21): the day's three done
+    // with the streak chip and a bonus on the first Take, every standing
+    // contract lifted to Ready, the Paid row — the other end from the fresh
+    // one above, which shows the groups and Rows to earn
+    { name: 'contracts-unlocked', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(3)'] },
     { name: 'stats', taps: ['.k-tabs__item:nth-child(4)'] },
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     // by the row's title: the Net's line has "the horde" in it

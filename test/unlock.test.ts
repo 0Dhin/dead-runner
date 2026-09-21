@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../src/config.ts';
 import { unlockedProfile } from '../src/app/unlock.ts';
 import { nightFor } from '../src/meta/night.ts';
+import { dailyDone, dailyIds, streakToday } from '../src/meta/dailies.ts';
 import { beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
 
 const p = unlockedProfile();
@@ -38,6 +39,14 @@ describe('?unlock opens everything', () => {
     // not claimed, on purpose: claiming is the thing there is to look at, and
     // a profile with them already banked shows none of it
     expect(p.claimed).toEqual([]);
+  });
+
+  it("has the day's three drawn and done, and a week's streak to show", () => {
+    const ids = dailyIds(p);
+    expect(ids).toHaveLength(CONFIG.daily.pick);
+    for (const id of ids) expect(dailyDone(p, id), id).toBe(true);
+    expect(p.daily.claimed).toEqual([]);
+    expect(streakToday(p)).toBe(CONFIG.daily.bonusCap);
   });
 
   it('holds every difficulty beaten and every level held, in every place', () => {

@@ -29,6 +29,7 @@ import { button, chip, footnote, group, row, sectionHeader, type Tone } from '..
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph, survivorArt, wayIn, type WayIn } from './loadout.ts';
 import { betweenPage, openPage, stackOf, type Between, type Page } from './between-shell.ts';
+import { rowContracts, tabDots } from './contracts.ts';
 import './item.css';
 
 // ── the page shape ────────────────────────────────────────────────────────
@@ -55,7 +56,7 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
       // an inline title — the large one is the name, in the page — and the
       // tab bar kept live: visible chrome is tappable chrome
       nav: { kind: 'inline', title: o.name, back: { text: o.back, onTap: () => c.shell.pop() } },
-      tabs: { active: 'collection', onPick: c.onTab },
+      tabs: { active: 'collection', onPick: c.onTab, dots: tabDots(c) },
       scrim: 0.82,
     },
     body: el('div', { class: 'it', style: o.colour !== undefined ? `--row:${cssHex(o.colour)}` : '' },
@@ -270,6 +271,8 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       trade(CONFIG.balls, def, CONFIG.balls.standard, BALL_STATS, isBase, 'Standard'),
       ...verbs(ballVerbs(def)),
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
+      // the contracts written against this row, once it is yours
+      ...rowContracts(c, { ball: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
     foot: wayFoot(c, w, def,
@@ -311,6 +314,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase, 'the Cordon'),
       ...verbs(paddleVerbs(def)),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
+      ...rowContracts(c, { paddle: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
     foot: wayFoot(c, w, def,
@@ -442,6 +446,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
       // row per place with its three bands
       ...(def.relief ? watchesStood(c) : []),
       ...nightRecord(c.profile.stats.survivors[kind]),
+      ...rowContracts(c, { survivor: kind }, stackOf(here)),
       // THE ROSTER, when there is one: every other survivor, locked rows
       // with the way in, the same list the places keep — it says what there
       // is to reach. With one row it says the roster is coming, and no more

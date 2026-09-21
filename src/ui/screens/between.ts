@@ -11,19 +11,21 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { CONFIG, CONTRACT_IDS, DROP_KINDS, PLACES, TIERS, ZOMBIE_TYPES, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, claim, contractDone, placeOpen, tierOpen, tierWayIn } from '../../meta/profile.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
+import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, shelf, type TabId } from '../kit/index.ts';
+import { button, footnote, group, row, sectionHeader, segmented, shelf, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
+import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
+import { ballPage, paddlePage, survivorPage } from './item.ts';
 import { dropArt } from './loadout.ts';
-import { placeMark, placePage } from './place.ts';
+import { placeMark, placePage, type PlacePageOpts } from './place.ts';
 import { briefingSheet } from './start.ts';
-import { betweenPage, tierPips, type Between } from './between-shell.ts';
+import { betweenPage, openPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
 // ── W2 · Tonight — THE LEVEL SELECT ───────────────────────────────────────
@@ -123,7 +125,12 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
         button({
           text: 'About this place',
           style: 'gray',
-          onTap: () => c.shell.push(() => placePage(c, place, { back: 'Tonight', tab: 'tonight', from: 'tonight' })),
+          onTap: () => {
+            // the page knows its trail, so a contract taken on it redraws
+            // this card under it as well as the page
+            const o: PlacePageOpts = { back: 'Tonight', tab: 'tonight', from: 'tonight', stack: stackOf([tonightPage, (c2) => placePage(c2, place, o)]) };
+            c.shell.push(() => placePage(c, place, o));
+          },
         }),
       ),
     ),
@@ -214,24 +221,6 @@ function tierNote(c: Between, place: SceneKind, tier: Tier): string {
   return `${CONFIG.difficulty[tier].line} Every difficulty here is open.`;
 }
 
-/**
- * WHAT IS NEXT: the one contract nearest to paying, which is what makes the
- * home page pull rather than report. A finished one comes first, because it
- * is a thing you can go and take; otherwise the furthest along.
- */
-function nextContract(c: Between): string | null {
-  const ids = CONTRACT_IDS.filter((id) => !c.profile.claimed.includes(id));
-  const done = ids.find((id) => contractDone(c.profile, id));
-  if (done) return done;
-  let best: string | null = null;
-  let at = -1;
-  for (const id of ids) {
-    const u = (c.profile.contracts[id] ?? 0) / CONFIG.contracts[id].n;
-    if (u > at) { at = u; best = id; }
-  }
-  return best;
-}
-
 export function tonight(c: Between): Screen {
   // THE RUN IS THE CHOICE, and this screen reads it rather than the profile.
   // The hero is a WINDOW onto the live board, and the run is what dressed
@@ -241,7 +230,6 @@ export function tonight(c: Between): Screen {
   // between sessions (`chosenPlace`); the run is what is chosen now.
   const place = c.run.place;
   const tier = c.run.tier;
-  const next = nextContract(c);
   const hero = tonightCard(c, place, tier);
   const screen = betweenPage(c, { id: 'tonight', title: 'Tonight' },
     hero,
@@ -262,54 +250,90 @@ export function tonight(c: Between): Screen {
       ...PLACES.map((k) => placeCard(c, k, k === place)),
       ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
     ]),
-    next ? sectionHeader({ title: 'Next', action: { text: 'See all', onTap: () => c.onTab('contracts') } }) : null,
-    next ? group(contractRow(c, next)) : null,
+    // TODAY (2026-09-21): the day's three contracts, where *Next* — the one
+    // contract nearest to paying — used to sit. The home page still pulls,
+    // and now toward something that is new tomorrow.
+    ...todaySection(c, true),
   );
   screen.window = hero;
   return screen;
 }
 
+/** Tonight as a Page, for the trail of a page pushed over it */
+export const tonightPage: Page = (c) => tonight(c);
+
 // ── W15 · Contracts ───────────────────────────────────────────────────────
+//
+// THE OVERHAUL (2026-09-21). One list of five became a hub: TODAY (the
+// three dailies and the streak), READY TO TAKE (every standing contract
+// done and unpaid, lifted to the top because it is a thing to do), then
+// the open contracts BY GROUP — the night, the horde, a section per open
+// place, your kit, the collection — each showing the next step of its
+// chains and nothing further; then ROWS TO EARN, the feats of every locked
+// row, as tasks with no pay, opening the row's page; and the paid ones
+// behind one row, because a done list is a record and not a to-do.
 
-/** Reminders-style: a check circle, the task, the pay in the tint, and a
- *  progress line under it. The pay is the tint because the tint is the only
- *  interactive colour and the pay is the thing you can go and take. One row
- *  of one grouped list, which is what Reminders is; they were a card each. */
-function contractRow(c: Between, id: string): HTMLElement {
-  const def = CONFIG.contracts[id];
-  const at = c.profile.contracts[id] ?? 0;
-  const done = contractDone(c.profile, id);
-  const paid = c.profile.claimed.includes(id);
-  return el('div', `bt-task${done ? ' bt-task--done' : ''}`,
-    el('div', 'bt-task__head',
-      el('span', { class: 'bt-task__check', 'aria-hidden': true }),
-      el('div', 'bt-task__text',
-        el('div', { class: 'bt-task__name t-body', text: def.name }),
-        el('div', { class: 'bt-task__line t-footnote', text: def.line }),
-      ),
-      paid
-        ? chip('Paid', 'neutral')
-        : done
-          ? button({ text: `Take ${def.pay}`, style: 'tinted', small: true, onTap: () => c.onProfile(claim(c.profile, id)) })
-          : el('div', { class: 'bt-task__pay t-subhead-sb', text: `+${def.pay}` }),
-    ),
-    paid ? null : el('div', 'bt-task__progress',
-      el('div', 'bt-task__bar', el('i', { style: `width: ${Math.round((at / def.n) * 100)}%` })),
-      el('div', { class: 'bt-task__at t-caption', text: `${num(at)} of ${num(def.n)}` }),
-    ),
-  );
+/**
+ * ROWS TO EARN: every feat row of every earned table still locked, as a
+ * task with no pay — the feat IS the way in, and this is where the whole
+ * list is read at once rather than one shelf at a time. A hidden row keeps
+ * its name back, as the shelf's question mark does; the page it opens is
+ * the same page the tile opens.
+ */
+function featRows(c: Between, here: Page[]): (Node | null)[] {
+  const p = c.profile;
+  const rows: HTMLElement[] = [];
+  const add = <K extends string>(table: Record<K, Earned & { name: string }>, keys: readonly K[], open: K[], noun: string, page: (k: K) => Page): void => {
+    for (const id of keys) {
+      const def = table[id];
+      if (!def.unlock || open.includes(id)) continue;
+      const name = def.hidden ? `A ${noun} not yet revealed` : def.name;
+      rows.push(featRow(name, def.unlock.line, statOf(p, def.unlock.stat), def.unlock.n, () => openPage(c, here, page(id))));
+    }
+  };
+  add(CONFIG.balls, BALL_KINDS, unlockedBalls(p), 'ball', ballPage);
+  add(CONFIG.paddles, PADDLE_KINDS, unlockedPaddles(p), 'shield', paddlePage);
+  add(CONFIG.survivors, SURVIVOR_KINDS, unlockedSurvivors(p), 'survivor', survivorPage);
+  if (!rows.length) return [];
+  return [
+    sectionHeader({ title: 'Rows to earn' }),
+    group(...rows),
+    footnote('A feat opens a row in the collection. No scrap: the row is the pay.'),
+  ];
 }
 
-export function contracts(c: Between): Screen {
-  const open = CONTRACT_IDS.filter((id) => !c.profile.claimed.includes(id));
+/** the contracts taken, behind one row on the tab — a record, read rarely */
+const paidPage: Page = (c) => {
   const paid = CONTRACT_IDS.filter((id) => c.profile.claimed.includes(id));
-  return betweenPage(c, { id: 'contracts', title: 'Contracts' },
-    sectionHeader({ title: `${open.length} open` }),
-    group(...open.map((id) => contractRow(c, id))),
-    paid.length ? sectionHeader({ title: 'Paid' }) : null,
-    paid.length ? group(...paid.map((id) => contractRow(c, id))) : null,
+  const total = paid.reduce((s, id) => s + CONFIG.contracts[id].pay, 0);
+  return betweenPage(c, { id: 'paid', title: 'Paid', back: 'Contracts', tab: 'contracts' },
+    group(...paid.map((id) => contractRow(c, id))),
+    footnote(`${num(total)} scrap taken over ${paid.length} ${paid.length === 1 ? 'contract' : 'contracts'}.`),
   );
-}
+};
+
+export const contractsPage: Page = (c, here) => {
+  const p = c.profile;
+  const ready = contractsReady(p);
+  const open = CONTRACT_IDS.filter((id) => contractShown(p, id) && !contractDone(p, id));
+  const paid = CONTRACT_IDS.filter((id) => p.claimed.includes(id));
+  const byGroup = new Map<string, string[]>();
+  for (const id of open) {
+    const g = groupOf(CONFIG.contracts[id]);
+    byGroup.set(g, [...(byGroup.get(g) ?? []), id]);
+  }
+  const groups = GROUP_ORDER().filter((g) => byGroup.has(g));
+  const taken = paid.reduce((s, id) => s + CONFIG.contracts[id].pay, 0);
+  return betweenPage(c, { id: 'contracts', title: 'Contracts' },
+    ...todaySection(c, false),
+    ready.length ? sectionHeader({ title: 'Ready to take' }) : null,
+    ready.length ? group(...ready.map((id) => contractRow(c, id))) : null,
+    ...groups.flatMap((g) => [sectionHeader({ title: g }), group(...byGroup.get(g)!.map((id) => contractRow(c, id)))]),
+    ...featRows(c, here),
+    paid.length ? sectionHeader({ title: 'Done' }) : null,
+    paid.length ? group(row({ kind: 'navigation', title: `Paid · ${paid.length}`, subtitle: `${num(taken)} scrap taken`, onTap: () => openPage(c, here, paidPage) })) : null,
+  );
+};
 
 // ── W21 · Settings ────────────────────────────────────────────────────────
 //
@@ -578,7 +602,7 @@ function deepestHour(pastDusk: number): string {
 
 export function tabScreen(id: TabId, c: Between): Screen {
   if (id === 'collection') return collection(c, [collection]);
-  if (id === 'contracts') return contracts(c);
+  if (id === 'contracts') return contractsPage(c, [contractsPage]);
   if (id === 'settings') return settings(c);
   return tonight(c);
 }

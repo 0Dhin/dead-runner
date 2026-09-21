@@ -22,9 +22,11 @@
 // ship, harmless because a shaped run is nobody's daily, but present.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
+import { dayIndex } from '../meta/daily.ts';
+import { dailyDraw } from '../meta/dailies.ts';
 import { levelsOf, nightFor } from '../meta/night.ts';
 import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
-import type { PlaceRecord } from '../meta/record.ts';
+import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '../meta/record.ts';
 
 /** scrap enough to buy every priced row several times over and still be
  *  looking at an affordable one — the prices today add up to 1,240 */
@@ -50,7 +52,8 @@ function placeRecord(place: SceneKind, i: number): PlaceRecord {
     nights,
     dawns: nights - ended.reduce((s, n) => s + n, 0),
     boards: nights * 5,
-    kills: nights * 90,
+    // past every place contract's kills (the Park asks a thousand)
+    kills: nights * 130,
     breaches: nights * 2,
     ticks: nights * 20_000,
     best: 18400 - i * 3000,
@@ -71,8 +74,15 @@ function placeRecord(place: SceneKind, i: number): PlaceRecord {
  * contract sits ready to claim and the claim flow is the thing you can
  * actually look at — a profile with them already banked shows nothing.
  */
+/** A RECORD PER ROW with something in it, so every kit contract — clear so
+ *  many boards with the Ember, put so many down with the Blade — is done
+ *  from boot like the rest, and the item pages have numbers to draw */
+const rowRecord = (): RowRecord => ({ boards: 30, cleared: 24, kills: 400, hits: 900, breaches: 12, ballsLost: 6, points: 60_000 });
+const nightRecord = (): NightRecord => ({ nights: 8, dawns: 4, boards: 40, kills: 700, best: 12_000 });
+
 export function unlockedProfile(): Profile {
   const p = emptyProfile();
+  const today = dayIndex();
   const cleared: Profile['cleared'] = {};
   const bests: Profile['bests'] = {};
   const held: Profile['held'] = {};
@@ -95,10 +105,11 @@ export function unlockedProfile(): Profile {
     ],
     // the feats every earned row reads (`statOf`), clear of the largest any
     // of them asks: three dawns reveals the Lantern, one the Relief, 03:00
-    // — five hours past dusk — the Blade
+    // — five hours past dusk — the Blade; and the contracts' chains past
+    // their last step (twenty dawns)
     deepest: 12,
     nests: 10,
-    dawns: 10,
+    dawns: 24,
     // EVERY PLACE BEATEN AT EVERY DIFFICULTY, which is what opens the chain
     // end to end — and every level held by hand, so the Relief may take any
     // watch and its page has a list to draw
@@ -112,15 +123,24 @@ export function unlockedProfile(): Profile {
     // rather than only after you happen to visit; `contractsAfter` reads it
     // on the way past and leaves it alone.
     contracts: { collection: 1 },
+    // THE DAY'S THREE, drawn for today and counted from zero, so each is done
+    // from boot — and a week's streak behind them, so the chip and the
+    // bonus on the first Take are there to look at
+    daily: { day: today, base: Object.fromEntries(dailyDraw(today).map((id) => [id, 0])), claimed: [], streak: 6, last: today - 1 },
     stats: {
       ...p.stats,
       // enough history for the stats page to draw and for the kills feat
       // (the Barrier's 150) to be long past
-      nights: 24, boards: 140, kills: 2400,
-      killsBy: { walker: 1500, runner: 640, brute: 260 },
+      // …and past the longest contract chain's last step (two hundred
+      // boards, five thousand put down, ten thousand hits, fifty nights)
+      nights: 60, boards: 260, kills: 6000,
+      killsBy: { walker: 3600, runner: 1500, brute: 900 },
       breaches: 46, best: 18400, perfect: 31,
-      drops: { multi: 38, pierce: 27, blast: 22 },
-      hits: 9100, ballsLost: 63, ticks: 520_000,
+      drops: { multi: 48, pierce: 37, blast: 32 },
+      hits: 12000, ballsLost: 63, ticks: 520_000,
+      balls: recordsFor(BALL_KINDS, rowRecord),
+      paddles: recordsFor(PADDLE_KINDS, rowRecord),
+      survivors: recordsFor(SURVIVOR_KINDS, nightRecord),
       recent: [9100, 11200, 7400, 15300, 12800, 18400, 10600, 13900],
       overruns: CONFIG.night.bands.map((_, i) => [8, 5, 3][i] ?? 2),
       places: Object.fromEntries(PLACES.map((place, i) => [place, placeRecord(place, i)])) as Record<SceneKind, PlaceRecord>,

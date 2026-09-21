@@ -129,6 +129,9 @@
 .run__stars--perfect { text-shadow: 0 0 14px color-mix(in srgb, var(--gold) 55%, transparent); }
 
 .run__verdict { margin: 0; color: var(--label-primary); letter-spacing: 0.02em; }
+/* a contract finished on this board: the tint, because it is a thing to go
+ * and take */
+.run__contract { margin: 0; color: var(--tint); }
 
 @media (prefers-reduced-motion: reduce) {
   .run__cue, .run__cue.is-in { transition: none; transform: none; }

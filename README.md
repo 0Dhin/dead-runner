@@ -63,7 +63,7 @@ after that *How to play* brings the same three back on a sheet.
 - **Pause** is a tap on the **top edge** of the screen. There is no button:
   nothing up there competes with the ball, and your thumb is never at the top
   of the screen mid-rally. The sheet has three ways on: *Resume*; *Leave for
-  now*, which keeps the night exactly where it is — check your contracts,
+  now*, which keeps the night exactly where it is — take a contract,
   browse the collection, close the tab, come back tomorrow, and *Continue*
   on Tonight puts you back on the pause sheet over the same board; or *Give
   up the night*, which asks first and keeps the scrap. The map's way out is

@@ -454,3 +454,27 @@
 /* the hero's eyebrow says the difficulty, and gold when it has been beaten —
    the same gold the tier list and the hour cards' pips use for "earned" */
 .bt-hero__eyebrow.is-beaten { color: var(--gold); }
+
+/* ── the contracts hub (2026-09-21) ────────────────────────────────────── */
+
+/* a task that OPENS something (a row's feat opens its page) is a button:
+ * the kit's reset for tappable chrome, the row's text-align, a chevron */
+.bt-task--tap {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bt-task--tap:active { opacity: 0.6; }
+.bt-task--tap .k-row__chevron { flex: none; }
+
+/* a section header that carries a chip beside its title: Today's streak.
+ * The header's own flex puts an action at the far right; the lead keeps
+ * the title and the chip together on the left */
+.bt-sec__lead { display: flex; align-items: baseline; gap: 8px; min-width: 0; }

@@ -35,8 +35,9 @@ import { clockOf, lengthOf, nightFor, type Night, type NightNode } from '../../m
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
-import type { Screen } from '../shell.ts';
-import { betweenPage, tierPips, type Between } from './between-shell.ts';
+import type { Screen, ScreenFactory } from '../shell.ts';
+import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
+import { placeContracts } from './contracts.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
 import { routeField, routeMark } from './route.ts';
 import './between.css';
@@ -69,8 +70,12 @@ function hoursOf(place: SceneKind): string {
 
 // ── W18 · Places ──────────────────────────────────────────────────────────
 
-export function places(c: Between): Screen {
+export function places(c: Between, here: Page[] = []): Screen {
   const open = unlockedPlaces(c.profile);
+  const open_ = (k: SceneKind): void => {
+    const o: PlacePageOpts = { back: 'Places', tab: 'collection', stack: stackOf([...here, (c2) => placePage(c2, k, o)]) };
+    c.shell.push(() => placePage(c, k, o));
+  };
   return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
     // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
     // would have nowhere to put the one rule. Every place is on it — the
@@ -88,7 +93,7 @@ export function places(c: Between): Screen {
           icon: placeMark(k),
           detail: tierPips(c.profile, unlocked ? k : null),
           dim: !unlocked,
-          onTap: unlocked ? () => c.shell.push(() => placePage(c, k, { back: 'Places', tab: 'collection' })) : undefined,
+          onTap: unlocked ? () => open_(k) : undefined,
         });
       }),
       ...CONFIG.night.coming.map((p) => row({
@@ -115,6 +120,10 @@ export interface PlacePageOpts {
   /** opened from Tonight's card: the one button goes into the night rather
    *  than back to the card that opened it */
   from?: 'tonight';
+  /** THE TRAIL to this page, tab first (`stackOf`), so a contract taken on
+   *  it redraws everything under it — the caller knows the trail, the page
+   *  does not */
+  stack?: ((c: Between) => ScreenFactory[]) | undefined;
 }
 
 /** the horde a place brings, in words off its row — the crowd against the
@@ -269,6 +278,10 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     rec.nights === 0 && p.stats.nights > 0 ? footnote('Nights here are counted from your next one.') : null,
     sectionHeader({ title: 'How hard' }),
     tiers,
+    // THE CONTRACTS WRITTEN AGAINST THIS PLACE (2026-09-21): beat it at each
+    // difficulty, hold every board, the nights and the kills here — shown
+    // as the place opens, done ones first
+    ...placeContracts(c, place, o.stack),
     sectionHeader({ title: 'The place' }),
     group(
       row({ kind: 'plain', title: def.name, subtitle: def.story }),

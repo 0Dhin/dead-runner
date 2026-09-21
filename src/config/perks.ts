@@ -23,18 +23,73 @@ export interface RunMods {
   knock: number;
 }
 
+import type { BallKind } from './balls.ts';
+import type { DropKind } from './drops.ts';
+import type { SceneKind } from './scenes.ts';
+import type { Tier } from './night.ts';
+import type { PaddleKind } from './paddles.ts';
+import type { SurvivorKind } from './survivors.ts';
+import type { ZombieType } from './zombies.ts';
+
 /** The counters a contract may be written against. Every one of them is a
  *  number the profile keeps anyway — a contract never introduces something
- *  new to measure, which is what stops the table growing code. */
-export type ContractStat = 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns';
+ *  new to measure, which is what stops the table growing code. Most can be
+ *  QUALIFIED by a `ContractOf`: kills of one kind, boards on one ball,
+ *  dawns in one place (`statOf` in `meta/profile.ts` is the one resolver).
+ *  `cleared` and `held` are a place's two bitmasks read as a count; `balls`
+ *  and `shields` are how many rows of a table are open to you. */
+export type ContractStat =
+  | 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns'
+  | 'nights' | 'hits' | 'perfect' | 'drops' | 'cleared' | 'held' | 'balls' | 'shields';
+
+/** WHICH of a counter — the qualifier a contract may put on its stat. Each
+ *  names a row of a table the profile already keeps a record per row of
+ *  (`ProfileStats.killsBy/drops/balls/paddles/survivors/places`), so a
+ *  qualified contract is still a read and never a new thing counted. A
+ *  `tier` means nothing without a `place`. */
+export interface ContractOf {
+  type?: ZombieType;
+  drop?: DropKind;
+  place?: SceneKind;
+  tier?: Tier;
+  ball?: BallKind;
+  paddle?: PaddleKind;
+  survivor?: SurvivorKind;
+}
+
+/** WHERE a contract is listed on the tab. A place's contracts are grouped
+ *  under the place's own name (`of.place` says which), so `place` is one
+ *  group per place rather than one. */
+export type ContractGroup = 'night' | 'horde' | 'place' | 'kit' | 'collection';
 
 export interface ContractDef {
   name: string;
   line: string;
   stat: ContractStat;
+  of?: ContractOf;
   /** the number that completes it */
   n: number;
   /** …and what it pays, once */
+  pay: number;
+  group: ContractGroup;
+  /** A CHAIN: shown only once the contract named here has been PAID, so
+   *  Cullers is followed by Reapers and a list of thirty is never thirty
+   *  long. Claimed rather than done, because taking the pay is the moment
+   *  the next one is worth revealing. */
+  after?: string;
+}
+
+/** A DAILY is a contract drawn fresh each calendar day: the same shape, but
+ *  its progress counts from where the counter stood when the day was
+ *  drawn (`Profile.daily.base`), and it is gone at midnight. Three are drawn
+ *  from this pool by the date (`meta/dailies.ts`), so everyone who opens
+ *  the app today has the same three. */
+export interface DailyDef {
+  name: string;
+  line: string;
+  stat: ContractStat;
+  of?: ContractOf;
+  n: number;
   pay: number;
 }
 
@@ -124,14 +179,112 @@ export const PERKS: Record<string, PerkDef> = {
 /** THE CONTRACTS — Reminders-style tasks that pay in scrap, and the only
  *  thing in the game that asks a player to go and do something. Each names a
  *  counter the profile already keeps and a number to reach, so a new
- *  contract is a row and never a new thing to measure. */
+ *  contract is a row and never a new thing to measure.
+ *
+ *  THE OVERHAUL (2026-09-21): five rows became fifty, in GROUPS the tab
+ *  reads as sections — the night, the horde, one per place, your kit, the
+ *  collection — and in CHAINS (`after`), so the list a player sees is the
+ *  next step of each and never the whole ladder. A place's rows appear when
+ *  the place opens; a row's rows appear when the row is yours. Scrap stays
+ *  small on purpose: it buys rows, never power, and the rows are the prize.
+ *  The chains are the long game (five thousand put down, twenty dawns); the
+ *  dailies (`DAILIES`) are the short one. */
 export const CONTRACTS: Record<string, ContractDef> = {
-  nightwatch: { name: 'Nightwatch', line: 'Survive twelve boards.', stat: 'boards', n: 12, pay: 60 },
-  cullers: { name: 'Cullers', line: 'Put two hundred of them down.', stat: 'kills', n: 200, pay: 80 },
-  smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 70 },
-  firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 120 },
+  // ── the night ───────────────────────────────────────────────────────
+  nightwatch: { name: 'Nightwatch', line: 'Survive twelve boards.', stat: 'boards', n: 12, pay: 60, group: 'night' },
+  longWatch: { name: 'Long watch', line: 'Survive fifty boards.', stat: 'boards', n: 50, pay: 120, group: 'night', after: 'nightwatch' },
+  longHaul: { name: 'The long haul', line: 'Survive two hundred boards.', stat: 'boards', n: 200, pay: 250, group: 'night', after: 'longWatch' },
+  smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 70, group: 'night' },
+  firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 120, group: 'night' },
+  regular: { name: 'Regular', line: 'Reach dawn five times.', stat: 'dawns', n: 5, pay: 150, group: 'night', after: 'firstLight' },
+  oldHand: { name: 'Old hand', line: 'Reach dawn twenty times.', stat: 'dawns', n: 20, pay: 300, group: 'night', after: 'regular' },
+  notOneThrough: { name: 'Not one through', line: 'Clear five boards with none through.', stat: 'perfect', n: 5, pay: 80, group: 'night' },
+  cleanSheet: { name: 'Clean sheet', line: 'Clear twenty-five boards with none through.', stat: 'perfect', n: 25, pay: 160, group: 'night', after: 'notOneThrough' },
+  nestBreaker: { name: 'Nest-breaker', line: 'Clear five nests.', stat: 'nests', n: 5, pay: 90, group: 'night' },
+  tenNights: { name: 'Ten nights', line: 'Play ten nights, however they end.', stat: 'nights', n: 10, pay: 60, group: 'night' },
+  fiftyNights: { name: 'Fifty nights', line: 'Play fifty nights.', stat: 'nights', n: 50, pay: 200, group: 'night', after: 'tenNights' },
+  // ── the horde ───────────────────────────────────────────────────────
+  cullers: { name: 'Cullers', line: 'Put two hundred of them down.', stat: 'kills', n: 200, pay: 80, group: 'horde' },
+  reapers: { name: 'Reapers', line: 'Put a thousand down.', stat: 'kills', n: 1000, pay: 150, group: 'horde', after: 'cullers' },
+  legion: { name: 'Legion', line: 'Put five thousand down.', stat: 'kills', n: 5000, pay: 400, group: 'horde', after: 'reapers' },
+  runnerDown: { name: 'Runner down', line: 'Put down a hundred runners.', stat: 'kills', of: { type: 'runner' }, n: 100, pay: 70, group: 'horde' },
+  sprintsEnd: { name: 'Sprint’s end', line: 'Put down five hundred runners.', stat: 'kills', of: { type: 'runner' }, n: 500, pay: 140, group: 'horde', after: 'runnerDown' },
+  bruteBreaker: { name: 'Brute-breaker', line: 'Put down twenty-five brutes.', stat: 'kills', of: { type: 'brute' }, n: 25, pay: 80, group: 'horde' },
+  heavyLifting: { name: 'Heavy lifting', line: 'Put down a hundred and fifty brutes.', stat: 'kills', of: { type: 'brute' }, n: 150, pay: 180, group: 'horde', after: 'bruteBreaker' },
+  slowWall: { name: 'The slow wall', line: 'Put down five hundred walkers.', stat: 'kills', of: { type: 'walker' }, n: 500, pay: 70, group: 'horde' },
+  slowTide: { name: 'The slow tide', line: 'Put down two and a half thousand walkers.', stat: 'kills', of: { type: 'walker' }, n: 2500, pay: 160, group: 'horde', after: 'slowWall' },
+  rally: { name: 'Rally', line: 'Land a thousand hits.', stat: 'hits', n: 1000, pay: 50, group: 'horde' },
+  longRally: { name: 'Long rally', line: 'Land ten thousand hits.', stat: 'hits', n: 10000, pay: 200, group: 'horde', after: 'rally' },
+  catcher: { name: 'Catcher', line: 'Catch twenty-five drops.', stat: 'drops', n: 25, pay: 60, group: 'horde' },
+  collector: { name: 'Safe hands', line: 'Catch a hundred drops.', stat: 'drops', n: 100, pay: 140, group: 'horde', after: 'catcher' },
+  demolition: { name: 'Demolition', line: 'Catch twenty blasts.', stat: 'drops', of: { drop: 'blast' }, n: 20, pay: 70, group: 'horde' },
+  // ── Halloway Street ─────────────────────────────────────────────────
+  // `held` counts a place's LEVELS cleared by hand (`Profile.held`), so its
+  // n is the place's node count — test/profile.test.ts holds the two equal
+  streetEasy: { name: 'Beat Halloway Street', line: 'Reach dawn there on Easy.', stat: 'cleared', of: { place: 'street', tier: 'easy' }, n: 1, pay: 100, group: 'place' },
+  streetMedium: { name: 'Halloway Street on Medium', line: 'Reach dawn there on Medium.', stat: 'cleared', of: { place: 'street', tier: 'medium' }, n: 1, pay: 150, group: 'place', after: 'streetEasy' },
+  streetHard: { name: 'Halloway Street on Hard', line: 'Reach dawn there on Hard.', stat: 'cleared', of: { place: 'street', tier: 'hard' }, n: 1, pay: 250, group: 'place', after: 'streetMedium' },
+  streetHeld: { name: 'Every Street board', line: 'Clear all eight of its boards by hand, on any difficulty.', stat: 'held', of: { place: 'street' }, n: 8, pay: 120, group: 'place' },
+  streetNights: { name: 'Street regular', line: 'Play ten nights there.', stat: 'nights', of: { place: 'street' }, n: 10, pay: 60, group: 'place' },
+  streetSweeper: { name: 'Street sweeper', line: 'Put five hundred down there.', stat: 'kills', of: { place: 'street' }, n: 500, pay: 80, group: 'place' },
+  // ── the Park ────────────────────────────────────────────────────────
+  parkEasy: { name: 'Beat the Park', line: 'Reach dawn there on Easy.', stat: 'cleared', of: { place: 'park', tier: 'easy' }, n: 1, pay: 120, group: 'place' },
+  parkMedium: { name: 'The Park on Medium', line: 'Reach dawn there on Medium.', stat: 'cleared', of: { place: 'park', tier: 'medium' }, n: 1, pay: 180, group: 'place', after: 'parkEasy' },
+  parkHard: { name: 'The Park on Hard', line: 'Reach dawn there on Hard.', stat: 'cleared', of: { place: 'park', tier: 'hard' }, n: 1, pay: 300, group: 'place', after: 'parkMedium' },
+  parkHeld: { name: 'Every Park board', line: 'Clear all eleven of its boards by hand, on any difficulty.', stat: 'held', of: { place: 'park' }, n: 11, pay: 150, group: 'place' },
+  parkNights: { name: 'Park regular', line: 'Play ten nights there.', stat: 'nights', of: { place: 'park' }, n: 10, pay: 70, group: 'place' },
+  groundskeeper: { name: 'Groundskeeper', line: 'Put a thousand down there.', stat: 'kills', of: { place: 'park' }, n: 1000, pay: 120, group: 'place' },
+  // ── your kit: one per row, shown once the row is yours ──────────────
+  standardBearer: { name: 'Standard-bearer', line: 'Clear twenty boards with the Standard.', stat: 'boards', of: { ball: 'standard' }, n: 20, pay: 50, group: 'kit' },
+  hotHand: { name: 'Hot hand', line: 'Clear fifteen boards with the Ember.', stat: 'boards', of: { ball: 'ember' }, n: 15, pay: 60, group: 'kit' },
+  coldSnap: { name: 'Cold snap', line: 'Put down a hundred and fifty with the Frost.', stat: 'kills', of: { ball: 'frost' }, n: 150, pay: 60, group: 'kit' },
+  heavyRoller: { name: 'Heavy roller', line: 'Clear fifteen boards with the Bowling ball.', stat: 'boards', of: { ball: 'bowling' }, n: 15, pay: 60, group: 'kit' },
+  lampLit: { name: 'Lamp-lit', line: 'Clear fifteen boards with the Lantern.', stat: 'boards', of: { ball: 'lantern' }, n: 15, pay: 60, group: 'kit' },
+  burnItDown: { name: 'Burn it down', line: 'Put down three hundred with the Wildfire.', stat: 'kills', of: { ball: 'wildfire' }, n: 300, pay: 80, group: 'kit' },
+  liveWire: { name: 'Live wire', line: 'Put down two hundred with the Arc.', stat: 'kills', of: { ball: 'arc' }, n: 200, pay: 70, group: 'kit' },
+  eventHorizon: { name: 'Event horizon', line: 'Clear fifteen boards with the Void.', stat: 'boards', of: { ball: 'void' }, n: 15, pay: 70, group: 'kit' },
+  longTail: { name: 'Long tail', line: 'Clear fifteen boards with the Comet.', stat: 'boards', of: { ball: 'comet' }, n: 15, pay: 60, group: 'kit' },
+  throughTheRift: { name: 'Through the Rift', line: 'Put down two hundred with the Rift.', stat: 'kills', of: { ball: 'rift' }, n: 200, pay: 70, group: 'kit' },
+  cordonHeld: { name: 'Cordon held', line: 'Clear twenty boards behind the Cordon.', stat: 'boards', of: { paddle: 'cordon' }, n: 20, pay: 50, group: 'kit' },
+  wall: { name: 'The wall', line: 'Clear fifteen boards behind the Barrier.', stat: 'boards', of: { paddle: 'barrier' }, n: 15, pay: 60, group: 'kit' },
+  edge: { name: 'The edge', line: 'Put down two hundred with the Blade.', stat: 'kills', of: { paddle: 'blade' }, n: 200, pay: 70, group: 'kit' },
+  caught: { name: 'Caught', line: 'Clear fifteen boards behind the Net.', stat: 'boards', of: { paddle: 'net' }, n: 15, pay: 60, group: 'kit' },
+  shove: { name: 'Shove', line: 'Clear fifteen boards behind the Ram.', stat: 'boards', of: { paddle: 'ram' }, n: 15, pay: 60, group: 'kit' },
+  keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times as the Keeper.', stat: 'dawns', of: { survivor: 'keeper' }, n: 3, pay: 100, group: 'kit' },
+  theWatch: { name: 'The watch', line: 'Play five nights as the Relief.', stat: 'nights', of: { survivor: 'relief' }, n: 5, pay: 80, group: 'kit' },
+  // ── the collection ──────────────────────────────────────────────────
   // the one that steers at the collection: a contract selling the
   // collection, which is the healthiest kind of ad (docs/night.md). Its
-  // counter is real and nothing increments it until W12 exists (P7).
-  stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 40 },
+  // counter is a flag the app ticks the first time the tab opens.
+  stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 40, group: 'collection' },
+  fiveBalls: { name: 'Collector', line: 'Have five balls to choose from.', stat: 'balls', n: 5, pay: 100, group: 'collection' },
+  everyBall: { name: 'The full rack', line: 'Have every ball there is.', stat: 'balls', n: 10, pay: 250, group: 'collection', after: 'fiveBalls' },
+  threeShields: { name: 'Armoury', line: 'Have three shields to choose from.', stat: 'shields', n: 3, pay: 80, group: 'collection' },
+  everyShield: { name: 'The full wall', line: 'Have every shield there is.', stat: 'shields', n: 5, pay: 200, group: 'collection', after: 'threeShields' },
+};
+
+/** how the dailies are drawn and what a streak pays: `pick` a day, a
+ *  `bonus` per day of the streak on the first daily taken each day, capped
+ *  at `bonusCap` days — a week's streak is the most a day can pay */
+export const DAILY = { pick: 3, bonus: 5, bonusCap: 7 };
+
+/** THE DAILY POOL (2026-09-21). Small asks, all of them met inside a night
+ *  or two — a daily is a reason to open the app, not a week's work. Every
+ *  one reads a counter that moves on ordinary play, so the three drawn are
+ *  never a detour; the place-scoped and row-scoped asks are left out on
+ *  purpose, since a daily drawn for a place you have not opened is a wall.
+ *  Ids start with `daily`, and a test keeps them out of `CONTRACTS`. */
+export const DAILIES: Record<string, DailyDef> = {
+  dailyCull: { name: 'Cull', line: 'Put forty down today.', stat: 'kills', n: 40, pay: 30 },
+  dailyRunners: { name: 'Runners down', line: 'Put down eight runners.', stat: 'kills', of: { type: 'runner' }, n: 8, pay: 25 },
+  dailyBrutes: { name: 'Brute force', line: 'Put down three brutes.', stat: 'kills', of: { type: 'brute' }, n: 3, pay: 30 },
+  dailyBoards: { name: 'Hold the line', line: 'Survive five boards.', stat: 'boards', n: 5, pay: 30 },
+  dailyPerfect: { name: 'Not one through', line: 'Clear a board with none through.', stat: 'perfect', n: 1, pay: 35 },
+  dailyDrops: { name: 'Catcher', line: 'Catch three drops.', stat: 'drops', n: 3, pay: 25 },
+  dailyHits: { name: 'Rally', line: 'Land a hundred and fifty hits.', stat: 'hits', n: 150, pay: 25 },
+  dailyDawn: { name: 'See the morning', line: 'Reach dawn.', stat: 'dawns', n: 1, pay: 50 },
+  dailyNest: { name: 'Nest-breaker', line: 'Clear a nest.', stat: 'nests', n: 1, pay: 35 },
+  dailyBlast: { name: 'Demolition', line: 'Catch a blast.', stat: 'drops', of: { drop: 'blast' }, n: 1, pay: 25 },
+  dailyNight: { name: 'A night out', line: 'Play a night, however it ends.', stat: 'nights', n: 1, pay: 20 },
+  dailyBoards2: { name: 'The long line', line: 'Survive ten boards.', stat: 'boards', n: 10, pay: 45 },
 };

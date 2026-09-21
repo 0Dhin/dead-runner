@@ -1106,7 +1106,33 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **A contract's progress is DERIVED off a counter the profile already keeps**
   (`ContractStat`), never incremented — so a contract added in a later build
   is already as far along as the player's history says, and a row can never
-  introduce a new thing to measure. **A PLACE OPENS BY BEATING THE ONE
+  introduce a new thing to measure. **THE CONTRACTS ARE A HUB, FIFTY ROWS IN
+  GROUPS AND CHAINS** (`CONFIG.contracts`, `ui/screens/contracts.ts`,
+  2026-09-21): a stat may be QUALIFIED (`ContractOf` — kills of one kind,
+  boards cleared on one ball, dawns in one place, nights as one survivor;
+  `statOf(p, stat, of)` is the one resolver and every qualifier is a record
+  the profile already keeps per row), a row is shown only once the one it
+  names in `after` is PAID (Cullers → Reapers → Legion, so the tab reads the
+  next step and never the ladder), a place's rows once the place opens, a
+  row's rows once the row is yours (`contractShown`). `read()` ends in
+  `contractsAfter`, so a contract added in a build is already as far along
+  as the save says AT BOOT and not after the next night. A finished one is
+  said the board it happens — the cleared card's *Cullers · done*, off a
+  PROJECTION of the night as it stands (`recordNight` is pure, `noteDone` in
+  `main.ts`), never for a shaped run — and the tab bar wears a DOT while one
+  waits. **AND THE DAILIES ARE CONTRACTS, NOT A NIGHT** (`CONFIG.dailies`,
+  `meta/dailies.ts`, `Profile.daily`): three a day drawn by the date
+  (`daySeed`, the same three for everyone), progress the counter NOW less
+  where it stood at the draw (`daily.base`) — still a read, never an
+  increment — gone at midnight; a STREAK is days kept in a row (one of the
+  three finished) and pays on the first daily taken each day, up to a
+  week's worth; `rolloverDaily` is pure and runs at boot and before every
+  tab draw, banking yesterday's untaken pay, crediting the streak, drawing
+  today's. The pool has no place- or row-scoped asks on purpose: a daily
+  drawn for a place you have not opened is a wall. Scrap stays small
+  everywhere — it buys rows, never power, and the rows are the prize.
+  `test/dailies.test.ts` holds midnight; `test/profile.test.ts` holds the
+  resolver, the chains and the copy. **A PLACE OPENS BY BEATING THE ONE
   BEFORE IT, ON EASY** (`CONFIG.unlocks` is `{ after }`, a CHAIN; a place
   with no row is open from the start, which is Halloway Street and nothing
   else). Beating a place on Easy opens TWO things at once — the next place,

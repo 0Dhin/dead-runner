@@ -7,7 +7,8 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, chosenPlace, chosenTier, clearedFor, contractsAfter, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { spend } from './meta/profile.ts';
@@ -80,6 +81,14 @@ if (P.sky) scenery.cast(P.sky);
 // nor overwritten. Folded out of a deploy build with the module it calls.
 if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 let profile = load();
+/** THE DAY TURNS OVER (`meta/dailies.ts`): at boot and before every tab is
+ *  drawn, so a phone left open across midnight still gets its three. Pure,
+ *  and written down only when the day actually changed. */
+function rollover(): void {
+  const next = rolloverDaily(profile);
+  if (next !== profile) { profile = next; save(profile); }
+}
+rollover();
 /** THE PLAYER'S SWITCHES (`meta/settings.ts`): read live by the loop, the
  *  stage and the input, and applied the moment the tab hands a new record
  *  back. The URL's `?quality=` outranks the quality setting, for the
@@ -94,6 +103,25 @@ let banked = false;
  *  screen to name. Written by `bankNight` and cleared with each new run;
  *  empty for every ending but a first dawn on a campaign. */
 let unlocked: Opened[] = [];
+/** WHAT THE NIGHT HAS FINISHED (2026-09-21): the contracts there were to
+ *  take when the night began, and the ones that became takeable at each
+ *  board's end — read off a PROJECTION of the night as it stands
+ *  (`recordNight` is pure), so the cleared card can say "Cullers · done" the
+ *  board the two-hundredth went down rather than at dawn. `boardDone` is
+ *  this board's, `nightDone` the night's. A shaped run projects nothing,
+ *  because it banks nothing. */
+const takeable = (p: Profile): Set<string> => new Set([...contractsReady(p), ...dailiesReady(p)]);
+let seenDone = takeable(profile);
+let boardDone: string[] = [];
+let nightDone: string[] = [];
+function noteDone(): void {
+  boardDone = [];
+  if (!P.kept()) return;
+  const now = takeable(run.done ? profile : recordNight(profile, run).profile);
+  boardDone = [...now].filter((id) => !seenDone.has(id));
+  nightDone.push(...boardDone);
+  seenDone = now;
+}
 let run = newNight(P.place ?? chosenPlace(profile), P.tier ?? chosenTier(profile, P.place ?? chosenPlace(profile)));
 let sim = new Sim(run.seed, run.board(), run.ledger());
 /** WHAT THE OPEN BOARD OPENED WITH. A board in progress is saved as this
@@ -438,6 +466,9 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
   begun = !viaLoadout;
   unlocked = [];
+  seenDone = takeable(profile);
+  boardDone = [];
+  nightDone = [];
   begin();
   // the board is dressed and waiting underneath while Tonight is read
   if (viaLoadout) showTab('tonight');
@@ -471,6 +502,7 @@ function begin(): void {
  *  draw so a tab redrawn after a contract is claimed reads the new profile —
  *  there is no state in a screen, only handles it kept. */
 function between(): Between {
+  rollover();
   return {
     profile,
     settings,
@@ -615,7 +647,7 @@ function chooser<K extends string>(
  *  opened if it has ended, and whether a night is waiting — what every
  *  screen around the board is drawn from */
 function view0(): View {
-  return { sim, run, unlocked, resume: suspended() };
+  return { sim, run, unlocked, resume: suspended(), done: boardDone, nightDone };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -796,6 +828,7 @@ function frame(now: number): void {
       // and the night is written down as it now stands
       run.finish(sim);
       if (run.done) bankNight(); else persist();
+      noteDone();
       const endId = run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared';
       // THE DAY BREAKS BEHIND THE DAWN SCREEN (`render.ceremony.dawn`):
       // the clock winds forward live — lamps dying, the key climbing, the

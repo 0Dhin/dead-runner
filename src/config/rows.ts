@@ -21,7 +21,7 @@
 // that owns their types — and `config/` must not import from `meta/`.
 
 import { BALLS } from './balls.ts';
-import { CONTRACTS, PERKS } from './perks.ts';
+import { CONTRACTS, DAILIES, PERKS } from './perks.ts';
 import { DIFFICULTY, NIGHT, SPECIALS } from './night.ts';
 import { DROPS } from './drops.ts';
 import { PADDLES } from './paddles.ts';
@@ -56,3 +56,4 @@ export const NODE_TYPES = Object.keys(NIGHT.types) as NodeType[];
  *  a row is added without touching a type — so these stay `string[]`. */
 export const PERK_IDS = Object.keys(PERKS);
 export const CONTRACT_IDS = Object.keys(CONTRACTS);
+export const DAILY_IDS = Object.keys(DAILIES);

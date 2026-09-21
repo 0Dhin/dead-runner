@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
 import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
@@ -121,7 +121,22 @@ export interface Profile {
   /** how far each contract has got, by id, and which have been paid */
   contracts: Record<string, number>;
   claimed: string[];
+  /** THE DAY'S THREE (`meta/dailies.ts`, 2026-09-21): which day they were
+   *  drawn for, where each counter stood at the draw, which are taken, and
+   *  the streak — the days kept in a row, and the last day that was */
+  daily: Daily;
   stats: ProfileStats;
+}
+
+export interface Daily {
+  /** the local day (`dayIndex`) the three were drawn for; 0 is never */
+  day: number;
+  /** each drawn daily's counter at the draw, by id — progress counts from
+   *  here, so a daily asks for TODAY's forty and not a lifetime's */
+  base: Record<string, number>;
+  claimed: string[];
+  streak: number;
+  last: number;
 }
 
 export function emptyProfile(): Profile {
@@ -142,6 +157,7 @@ export function emptyProfile(): Profile {
     held: {},
     contracts: {},
     claimed: [],
+    daily: { day: 0, base: {}, claimed: [], streak: 0, last: 0 },
     stats: {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
@@ -316,7 +332,11 @@ export function read(input: unknown): Profile {
   const stats = isObj(raw.stats) ? raw.stats : {};
   const overruns = Array.isArray(stats.overruns) ? stats.overruns : [];
 
-  return {
+  // …AND EVERY CONTRACT RE-READ OFF THE COUNTERS (2026-09-21): a contract
+  // added in a build is then as far along as the save says AT BOOT, not
+  // after the next night is banked — fifty rows arriving at "0 of 200" over
+  // a history of thousands was the tell
+  return contractsAfter({
     v: SAVE_VERSION,
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
@@ -335,6 +355,7 @@ export function read(input: unknown): Profile {
     held: perTier(raw.held),
     contracts: counters(raw.contracts),
     claimed: ids(raw.claimed),
+    daily: dailyOf(raw.daily),
     stats: {
       nights: count(stats.nights),
       boards: count(stats.boards),
@@ -361,7 +382,15 @@ export function read(input: unknown): Profile {
       perks: Object.fromEntries(Object.entries(counters(stats.perks)).filter(([id]) => isRow(CONFIG.perks, id))),
       places: rebuiltPlaces(base.stats.places, stats.places),
     },
-  };
+  });
+}
+
+/** the day's three, field by field: a poisoned day is 0 — never drawn —
+ *  and the next boot draws afresh, which costs a day's progress and nothing
+ *  else; a poisoned streak is a streak of nothing */
+function dailyOf(raw: unknown): Daily {
+  const d = isObj(raw) ? raw : {};
+  return { day: count(d.day), base: counters(d.base), claimed: ids(d.claimed), streak: count(d.streak), last: count(d.last) };
 }
 
 /** a counter table keyed by PLACE, rebuilt at today's places — a place this
@@ -586,20 +615,36 @@ export const heldFor = (p: Profile, place: SceneKind): { tier: Tier; at: number;
  *  then read "16 of 10" (found in review, 2026-09-18 — `?unlock` set a full
  *  sixteen bits for a campaign of ten). A count is only honest against the
  *  thing it counts. */
-function bitsIn(mask: number, of: number): number {
+export function bitsIn(mask: number, of: number): number {
   let n = 0;
   for (let i = 0; i < of; i++) if (mask & (1 << i)) n++;
   return n;
 }
 
-/** the counter each contract stat reads — and each paddle's feat, which is
- *  the same shape on purpose. One place, so a row can never name something
- *  the profile does not keep. */
-export function statOf(p: Profile, stat: ContractStat): number {
+/**
+ * THE COUNTER EACH CONTRACT STAT READS — and each row's feat, which is the
+ * same shape on purpose. One place, so a row can never name something the
+ * profile does not keep.
+ *
+ * A stat may be QUALIFIED (`ContractOf`, 2026-09-21): kills of one kind
+ * read the kill split, boards or kills on one ball or shield read that
+ * row's record, nights or dawns as one survivor or in one place read
+ * theirs. Each is a table the profile already keeps a record per row of,
+ * so a qualified contract is still a read. A qualifier a stat has no use
+ * for is ignored rather than refused — a row's feat never carries one, and
+ * a contract's is held to a real row by the table's own types.
+ */
+export function statOf(p: Profile, stat: ContractStat, of: ContractOf = {}): number {
+  const rec = of.ball ? p.stats.balls[of.ball] : of.paddle ? p.stats.paddles[of.paddle] : null;
+  const who = of.survivor ? p.stats.survivors[of.survivor] : null;
+  const here = of.place ? p.stats.places[of.place] : null;
   switch (stat) {
-    case 'boards': return p.stats.boards;
-    case 'kills': return p.stats.kills;
-    case 'dawns': return p.dawns;
+    // a row's boards are the ones CLEARED on it — held on and lost is not
+    // the thing a contract asks for
+    case 'boards': return rec ? rec.cleared : who ? who.boards : here ? here.boards : p.stats.boards;
+    case 'kills': return of.type ? p.stats.killsBy[of.type] : rec ? rec.kills : who ? who.kills : here ? here.kills : p.stats.kills;
+    case 'dawns': return who ? who.dawns : here ? here.dawns : p.dawns;
+    case 'nights': return who ? who.nights : here ? here.nights : p.stats.nights;
     case 'nests': return p.nests;
     case 'deepest': return p.deepest;
     case 'collection': return p.contracts.collection ?? 0;
@@ -607,6 +652,27 @@ export function statOf(p: Profile, stat: ContractStat): number {
     // keeps — the one feat written against losing (the Void, 2026-09-21),
     // which is a consolation on a losing streak rather than a reward for it
     case 'overruns': return p.stats.overruns.reduce((s, n) => s + n, 0);
+    case 'hits': return rec ? rec.hits : p.stats.hits;
+    case 'perfect': return p.stats.perfect;
+    case 'drops': return of.drop ? p.stats.drops[of.drop] : DROP_KINDS.reduce((s, k) => s + p.stats.drops[k], 0);
+    // the two bitmasks progress is kept in, read as counts: difficulties
+    // beaten (at one place, at one tier, or everywhere) and a place's
+    // levels cleared by hand, on the tier named or on any
+    case 'cleared':
+      if (of.place && of.tier) return beaten(p, of.place, of.tier) ? 1 : 0;
+      if (of.place) return bitsIn(p.cleared[of.place] ?? 0, TIERS.length);
+      return PLACES.reduce((s, k) => s + bitsIn(p.cleared[k] ?? 0, TIERS.length), 0);
+    case 'held': {
+      if (!of.place) return 0;
+      const row = p.held[of.place] ?? {};
+      const of_ = levelsOf(of.place);
+      if (of.tier) return bitsIn(row[of.tier] ?? 0, of_);
+      return bitsIn(TIERS.reduce((m, t) => (m | (row[t] ?? 0)) >>> 0, 0), of_);
+    }
+    // how much of a table is yours. A row's own feat may never name these
+    // (test/profile.test.ts), or the read would ask itself
+    case 'balls': return unlockedBalls(p).length;
+    case 'shields': return unlockedPaddles(p).length;
   }
 }
 
@@ -616,10 +682,35 @@ export function statOf(p: Profile, stat: ContractStat): number {
 export function contractsAfter(p: Profile): Profile {
   const contracts = { ...p.contracts };
   for (const [id, def] of Object.entries(CONFIG.contracts)) {
-    contracts[id] = Math.min(def.n, statOf(p, def.stat));
+    contracts[id] = Math.min(def.n, statOf(p, def.stat, def.of));
   }
   return { ...p, contracts };
 }
+
+/**
+ * IS THIS CONTRACT ON THE TAB. A chained one waits for the one before it to
+ * be PAID; a place's wait for the place (and the difficulty) to open; a
+ * row's for the row to be yours. Nothing here is progress — a hidden
+ * contract is as far along as the counters say, and shows up already done
+ * if it is — it is what keeps fifty rows from reading as fifty.
+ */
+export function contractShown(p: Profile, id: string): boolean {
+  const def = CONFIG.contracts[id];
+  if (!def) return false;
+  if (def.after && !p.claimed.includes(def.after)) return false;
+  const of = def.of ?? {};
+  if (of.place && !placeOpen(p, of.place)) return false;
+  if (of.place && of.tier && !tierOpen(p, of.place, of.tier)) return false;
+  if (of.ball && !unlockedBalls(p).includes(of.ball)) return false;
+  if (of.paddle && !unlockedPaddles(p).includes(of.paddle)) return false;
+  if (of.survivor && !unlockedSurvivors(p).includes(of.survivor)) return false;
+  return true;
+}
+
+/** the standing contracts there are to TAKE: shown, done, not yet paid —
+ *  what the tab bar's dot counts (the dailies add theirs, `meta/dailies.ts`) */
+export const contractsReady = (p: Profile): string[] =>
+  CONTRACT_IDS.filter((id) => contractShown(p, id) && contractDone(p, id) && !p.claimed.includes(id));
 
 export const contractDone = (p: Profile, id: string): boolean =>
   (p.contracts[id] ?? 0) >= (CONFIG.contracts[id]?.n ?? Infinity);

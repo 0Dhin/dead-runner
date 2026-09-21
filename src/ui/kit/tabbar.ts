@@ -30,7 +30,10 @@ const TABS: { id: TabId; label: string; glyph: string }[] = [
   },
 ];
 
-export function tabBar(active: TabId, onPick: (id: TabId) => void): HTMLElement {
+/** `dots` are the tabs with something WAITING on them — a contract done
+ *  and not yet taken (2026-09-21). One dot in the tint at the glyph's
+ *  shoulder, no number: the tab is the count. */
+export function tabBar(active: TabId, onPick: (id: TabId) => void, dots: TabId[] = []): HTMLElement {
   return el('nav', { class: 'k-tabs', role: 'tablist' },
     ...TABS.map((t) => el('button', {
       class: `k-tabs__item${t.id === active ? ' is-active' : ''}`,
@@ -41,6 +44,7 @@ export function tabBar(active: TabId, onPick: (id: TabId) => void): HTMLElement 
     },
       svg(26, t.glyph, { class: 'k-tabs__glyph' }),
       el('span', { class: 't-tab', text: t.label }),
+      dots.includes(t.id) ? el('i', { class: 'k-tabs__dot', 'aria-label': 'something to take' }) : null,
     )),
   );
 }

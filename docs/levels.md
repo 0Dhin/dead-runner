@@ -40,7 +40,10 @@ attempt, "spent", *Walk it again*, `Profile.daily`, `Run.day`, the date
 eyebrow, and the two calendar counters on the stats page. `meta/daily.ts`
 survives with `dailySeed` alone, because the start menu's eye field is drawn
 from it. A daily can come back as a fourth card on Tonight when there is a
-field to rank against, which needs a server the game has not got.
+field to rank against, which needs a server the game has not got. **What did
+come back (2026-09-21) is the DAILY CONTRACT** (`docs/night.md`, *Dailies*):
+three small asks a day, drawn by the date, done on whichever night you chose
+— the calendar reads the counters and never touches the levels.
 
 **D2 — A place's tree and boards are FIXED per (place, tier).** The same
 layers, the same boards, every time. `nightFor` has no roll in it at all; the

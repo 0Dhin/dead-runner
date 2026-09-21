@@ -818,10 +818,17 @@ async function main() {
     // now do the damage: claim, buy, equip, throw a switch, begin a night
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(250);
+    // THE DOT AND THE TAKE (2026-09-21): a contract done and not taken marks
+    // the tab, and taking it pays — the one interaction the hub is for
+    const dots = await page.locator('.sh-layer:last-child .k-tabs__dot').count();
+    check(dots === 1, 'a contract waiting to be taken puts a dot on the Contracts tab', `${dots} dots`);
     await page.click('.k-tabs__item:nth-child(3)'); // Contracts
     await page.waitForTimeout(250);
+    const owedBefore = (await state()).banked;
     await page.locator('.sh-layer:last-child .k-btn').first().click(); // claim one
     await page.waitForTimeout(250);
+    const owedAfter = (await state()).banked;
+    check(owedAfter > owedBefore, 'taking a finished contract pays', `${owedBefore} → ${owedAfter}`);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(300);
     await page.locator('.sh-layer:last-child .k-tile:has-text("The Ram")').first().click();

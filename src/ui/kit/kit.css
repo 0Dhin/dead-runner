@@ -198,6 +198,18 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-tabs__item.is-active { color: var(--tint); }
 .k-tabs__glyph { display: block; }
+/* something waiting on a tab: a dot at the glyph's shoulder, in the tint
+ * because the tint is the colour of a thing you can go and take */
+.k-tabs__item { position: relative; }
+.k-tabs__dot {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 10px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tint);
+}
 
 /* ── Nav bar ─────────────────────────────────────────────────────────── */
 .k-nav--large { padding-bottom: 8px; }

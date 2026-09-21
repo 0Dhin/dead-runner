@@ -18,6 +18,7 @@ import { el } from '../el.ts';
 import { num } from '../format.ts';
 import type { Screen, ScreenFactory, Shell } from '../shell.ts';
 import type { TabId } from '../kit/index.ts';
+import { tabDots } from './contracts.ts';
 
 export interface Between {
   profile: Profile;
@@ -105,9 +106,11 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
         // Tapping it goes where scrap is spent.
         action: { text: `${num(c.profile.scrap)} scrap`, onTap: () => c.onTab('collection') },
       },
+      // the tab bar's DOT (2026-09-21): a contract done and not yet taken
+      // marks the Contracts tab from every page that carries the bar
       ...(o.back
-        ? (o.tab ? { tabs: { active: o.tab, onPick: c.onTab } } : {})
-        : { tabs: { active: o.id as TabId, onPick: c.onTab } }),
+        ? (o.tab ? { tabs: { active: o.tab, onPick: c.onTab, dots: tabDots(c) } } : {})
+        : { tabs: { active: o.id as TabId, onPick: c.onTab, dots: tabDots(c) } }),
       scrim: 0.82,
     },
     body: el('div', 'bt', ...body),

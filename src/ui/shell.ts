@@ -13,7 +13,7 @@ import { navBar, tabBar, type NavOpts, type TabId } from './kit/index.ts';
 
 export interface Chrome {
   nav?: NavOpts;
-  tabs?: { active: TabId; onPick(id: TabId): void };
+  tabs?: { active: TabId; onPick(id: TabId): void; dots?: TabId[] | undefined };
   /** a sheet: translucent material over what is behind, bottom-anchored.
    *  Without it the screen is a page and covers everything. */
   sheet?: boolean;
@@ -175,7 +175,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
       c.sheet ? el('div', { class: 'sh-grabber', 'aria-hidden': true }) : null,
       c.nav ? navBar(c.nav) : null,
       body,
-      c.tabs ? tabBar(c.tabs.active, c.tabs.onPick) : null,
+      c.tabs ? tabBar(c.tabs.active, c.tabs.onPick, c.tabs.dots) : null,
     );
     // a page with a window is black everywhere the window is not, and the
     // BLACK IS THE GROUND'S: the panel stays clear, or it would cover the hole

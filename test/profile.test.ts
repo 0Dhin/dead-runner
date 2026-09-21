@@ -8,9 +8,9 @@
 // reach.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, CONTRACT_IDS, PLACES, TIERS } from '../src/config.ts';
+import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractsAfter, emptyProfile, pastDusk, read, recordNight, spend, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -395,6 +395,124 @@ describe('contracts', () => {
     for (const id of CONTRACT_IDS) {
       expect(p.contracts[id], id).toBeTypeOf('number');
       expect(Number.isFinite(p.contracts[id]), id).toBe(true);
+    }
+  });
+
+  it('A QUALIFIED STAT READS THE RECORD IT NAMES (2026-09-21)', () => {
+    // kills of one kind, boards on one ball, nights in one place, dawns as
+    // one survivor, drops of one kind — each a table the profile already
+    // keeps a record per row of, so nothing here is a new thing counted
+    const p = emptyProfile();
+    p.stats.kills = 100;
+    p.stats.killsBy.runner = 7;
+    p.stats.balls.ember.kills = 9;
+    p.stats.balls.ember.cleared = 4;
+    p.stats.balls.ember.boards = 6;
+    p.stats.paddles.blade.hits = 11;
+    p.stats.places.park.nights = 3;
+    p.stats.survivors.keeper.dawns = 2;
+    p.stats.drops.blast = 5;
+    p.stats.drops.multi = 2;
+    expect(statOf(p, 'kills')).toBe(100);
+    expect(statOf(p, 'kills', { type: 'runner' })).toBe(7);
+    expect(statOf(p, 'kills', { ball: 'ember' })).toBe(9);
+    // a row's boards are the ones CLEARED on it, never merely held on
+    expect(statOf(p, 'boards', { ball: 'ember' })).toBe(4);
+    expect(statOf(p, 'hits', { paddle: 'blade' })).toBe(11);
+    expect(statOf(p, 'nights', { place: 'park' })).toBe(3);
+    expect(statOf(p, 'dawns', { survivor: 'keeper' })).toBe(2);
+    expect(statOf(p, 'drops', { drop: 'blast' })).toBe(5);
+    expect(statOf(p, 'drops')).toBe(7);
+    // the two bitmasks read as counts
+    const won: Profile = { ...p, cleared: { street: 0b011 }, held: { street: { easy: 0b101, medium: 0b010 } } };
+    expect(statOf(won, 'cleared', { place: 'street', tier: 'easy' })).toBe(1);
+    expect(statOf(won, 'cleared', { place: 'street', tier: 'hard' })).toBe(0);
+    expect(statOf(won, 'cleared', { place: 'street' })).toBe(2);
+    expect(statOf(won, 'cleared')).toBe(2);
+    expect(statOf(won, 'held', { place: 'street', tier: 'easy' })).toBe(2);
+    expect(statOf(won, 'held', { place: 'street' })).toBe(3);
+    expect(statOf(won, 'held', { place: 'park' })).toBe(0);
+    // how much of a table is yours: the Standard and the Cordon to start
+    expect(statOf(p, 'balls')).toBe(1);
+    expect(statOf(p, 'shields')).toBe(1);
+    expect(statOf({ ...p, owned: ['ember', 'net'] }, 'balls')).toBe(2);
+    expect(statOf({ ...p, owned: ['ember', 'net'] }, 'shields')).toBe(2);
+  });
+
+  it('no row of an earned table asks how much of a table is yours', () => {
+    // `balls` and `shields` count the rows that are OPEN, which asks every
+    // row's feat — a feat asking for it would ask itself
+    for (const table of [CONFIG.balls, CONFIG.paddles, CONFIG.survivors]) {
+      for (const [id, def] of Object.entries(table)) {
+        if (def.unlock) expect(['balls', 'shields'], id).not.toContain(def.unlock.stat);
+      }
+    }
+  });
+
+  it('A CHAIN SHOWS ITS NEXT STEP ONLY ONCE THE ONE BEFORE IS PAID', () => {
+    let p = contractsAfter({ ...emptyProfile(), stats: { ...emptyProfile().stats, kills: 1200 } });
+    expect(contractShown(p, 'cullers')).toBe(true);
+    expect(contractShown(p, 'reapers')).toBe(false);
+    // …though it is as far along as the counters say, hidden or not
+    expect(contractDone(p, 'reapers')).toBe(true);
+    p = claim(p, 'cullers');
+    expect(contractShown(p, 'reapers')).toBe(true);
+    expect(contractsReady(p)).toContain('reapers');
+    expect(contractShown(p, 'legion')).toBe(false);
+  });
+
+  it("a place's contracts wait for the place, a difficulty's for the difficulty, a row's for the row", () => {
+    const fresh = contractsAfter(emptyProfile());
+    expect(contractShown(fresh, 'streetEasy')).toBe(true);
+    expect(contractShown(fresh, 'parkEasy')).toBe(false);
+    expect(contractShown(fresh, 'hotHand')).toBe(false);
+    expect(contractShown(fresh, 'standardBearer')).toBe(true);
+    const beat: Profile = { ...fresh, cleared: { street: 1 }, owned: ['ember'] };
+    expect(contractShown(beat, 'parkEasy')).toBe(true);
+    expect(contractShown(beat, 'hotHand')).toBe(true);
+    // Medium's waits on Easy's being PAID, and Easy's being paid means
+    // Easy was beaten, which is what opens Medium
+    expect(contractShown(beat, 'streetMedium')).toBe(false);
+    expect(contractShown(claim(contractsAfter(beat), 'streetEasy'), 'streetMedium')).toBe(true);
+  });
+
+  it('every chain names a contract that exists and never comes round to itself', () => {
+    for (const id of CONTRACT_IDS) {
+      const seen = new Set<string>();
+      let at: string | undefined = id;
+      while (at) {
+        expect(seen.has(at), `${id}: chain loops at ${at}`).toBe(false);
+        seen.add(at);
+        const def: ContractDef | undefined = CONFIG.contracts[at];
+        expect(def, `${id}: chain names ${at}, which is not a contract`).toBeDefined();
+        at = def?.after;
+      }
+    }
+  });
+
+  it("a `held` contract asks for exactly the place's levels, and a `cleared` one for one difficulty", () => {
+    for (const [id, def] of Object.entries(CONFIG.contracts)) {
+      if (def.stat === 'held') {
+        expect(def.of?.place, id).toBeDefined();
+        expect(def.n, id).toBe(levelsOf(def.of!.place!));
+      }
+      if (def.stat === 'cleared') expect(def.of?.tier, id).toBeDefined();
+      if (def.of?.tier) expect(def.of.place, `${id}: a tier means nothing without a place`).toBeDefined();
+      if (def.group === 'place') expect(def.of?.place, `${id}: a place contract names its place`).toBeDefined();
+    }
+  });
+
+  it('every contract and every daily reads as a task: a short name, a line of at most two sentences', () => {
+    for (const [id, def] of [...Object.entries(CONFIG.contracts), ...Object.entries(CONFIG.dailies)]) {
+      expect(def.name.split(' ').length, `${id}.name`).toBeLessThanOrEqual(4);
+      expect(def.line.split(/[.!?] /).length, `${id}.line`).toBeLessThanOrEqual(2);
+      expect(def.n, id).toBeGreaterThan(0);
+      expect(def.pay, id).toBeGreaterThan(0);
+    }
+    // the two tables are one id space (the endings list both by id)
+    for (const id of DAILY_IDS) {
+      expect(id.startsWith('daily'), id).toBe(true);
+      expect(CONFIG.contracts[id], id).toBeUndefined();
     }
   });
 });

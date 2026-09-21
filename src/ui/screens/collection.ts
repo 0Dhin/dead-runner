@@ -116,7 +116,7 @@ export const collection: Page = (c, here) => {
       row({
         kind: 'navigation', title: 'Places',
         subtitle: `${unlockedPlaces(p).length} of ${PLACES.length + CONFIG.night.coming.length} open · ${cards.at} of ${cards.of} beaten`,
-        onTap: () => c.shell.push(() => places(c)),
+        onTap: () => openPage(c, here, (c2, trail) => places(c2, trail)),
       }),
       row({
         kind: 'navigation', title: 'The horde',

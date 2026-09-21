@@ -16,7 +16,7 @@
 import { ARENA, BAND, BOARD, BREACH, SIM, SPAWN } from './config/board.ts';
 import { BALL, BALLS, BALL_FX } from './config/balls.ts';
 import { CAMPAIGNS, DIFFICULTY, NIGHT, RUN, SCORE, SPECIALS, UNLOCKS } from './config/night.ts';
-import { CONTRACTS, PERKS } from './config/perks.ts';
+import { CONTRACTS, DAILIES, DAILY, PERKS } from './config/perks.ts';
 import { DROPS, DROP_FX } from './config/drops.ts';
 import { HORDE, ZOMBIES } from './config/zombies.ts';
 import { INPUT } from './config/input.ts';
@@ -49,7 +49,7 @@ export type {
   SpecialDef, SpecialKind, Tier,
 } from './config/night.ts';
 export type {
-  ContractDef, ContractStat, PerkDef, PerkSlot, PerkTier, RunMods,
+  ContractDef, ContractGroup, ContractOf, ContractStat, DailyDef, PerkDef, PerkSlot, PerkTier, RunMods,
 } from './config/perks.ts';
 export type { StudioFrame } from './config/studio.ts';
 export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
@@ -57,7 +57,7 @@ export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 // the key of every table, derived once — never `Object.keys(...) as K[]` at
 // a call site again (`config/rows.ts` says why)
 export {
-  BALL_KINDS, CONTRACT_IDS, DROP_KINDS, NODE_TYPES, PADDLE_KINDS, PERK_IDS,
+  BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PADDLE_KINDS, PERK_IDS,
   PLACES, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
@@ -93,6 +93,8 @@ export const CONFIG = {
   campaigns: CAMPAIGNS,
   unlocks: UNLOCKS,
   contracts: CONTRACTS,
+  dailies: DAILIES,
+  daily: DAILY,
   perks: PERKS,
   board: BOARD,
   input: INPUT,

@@ -40,6 +40,12 @@ export interface View {
   unlocked: Opened[];
   /** a night is under way and waiting: the title's one action goes back to it */
   resume: boolean;
+  /** THE CONTRACTS FINISHED (2026-09-21): on this board, and over the
+   *  night — ids of standing contracts and dailies alike, read off a
+   *  projection of the night as it stands (`main.ts`), so the cleared card
+   *  says it the board it happens */
+  done: string[];
+  nightDone: string[];
 }
 
 export interface RunActions {
@@ -171,6 +177,22 @@ function openedRows(unlocked: Opened[]): HTMLElement {
   })));
 }
 
+/** a contract or a daily by id — the two tables share nothing but a shape */
+const contractOf = (id: string): { name: string; line: string; pay: number } | undefined => CONFIG.contracts[id] ?? CONFIG.dailies[id];
+
+/** THE CONTRACTS THE NIGHT FINISHED, as rows: what each pays, in the tint,
+ *  because it is there to be taken — on the Contracts tab, which the
+ *  footnote says. Standing ones and dailies alike. */
+function doneRows(ids: string[]): (Node | null)[] {
+  const rows = ids.map((id) => contractOf(id)).filter((d): d is NonNullable<typeof d> => d !== undefined);
+  if (!rows.length) return [];
+  return [
+    sectionHeader({ title: 'Contracts done' }),
+    group(...rows.map((d) => row({ kind: 'value', title: d.name, subtitle: d.line, detail: `+${num(d.pay)}`, detailTone: 'tint' }))),
+    footnote('Take them on the Contracts tab.'),
+  ];
+}
+
 /** the road walked, one row a board, with the stars it was cleared for */
 function route(run: Run): HTMLElement {
   return group(...run.path.map((node, i) => row({
@@ -226,6 +248,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
             ['Boards survived', `${run.totals.boards} of ${run.length}`],
             ['Best night', num(best)],
           ]),
+          ...doneRows(v.nightDone),
           // RED, TWICE — and that is the budget spent
           sectionHeader({ title: lost ? 'You lost' : 'You left behind', tone: lost ? 'danger' : undefined }),
           ledger([
@@ -275,6 +298,9 @@ function dawn(v: View, best: number, a: RunActions): Screen {
         // player who scrolls past the road and the ledger would miss it
         v.unlocked.length ? c.reveal(sectionHeader({ title: 'Opened' }), 1550) : null,
         v.unlocked.length ? c.reveal(openedRows(v.unlocked), 1550) : null,
+        // …and what the night finished, beside it: the other thing on this
+        // screen a player can go and act on
+        ...doneRows(v.nightDone).map((n) => c.reveal(n as HTMLElement, 1575)),
 
         // the two lists that are MEMORY: where you went, and what it gave
         c.reveal(sectionHeader({ title: 'The road you walked' }), 1600),
@@ -345,6 +371,11 @@ function cleared(v: View, a: RunActions): Screen {
     c.reveal(bonusLine(sim.lives > 1 ? `Lives in hand × ${sim.lives}` : 'A life in hand', livesBonus), 1120),
     c.reveal(starWrap, 1400),
     c.reveal(el('div', { class: 'run__verdict t-subhead', text: verdict }), 2180),
+    // A CONTRACT FINISHED ON THIS BOARD is said here, the board it happens,
+    // in the tint: the two-hundredth put down is a moment, and dawn is a
+    // long way to wait to hear about it
+    ...v.done.map((id) => contractOf(id)).filter((d) => d !== undefined).map((d) =>
+      c.reveal(el('div', { class: 'run__contract t-subhead', text: `${d!.name} · done` }), 2300)),
     c.reveal(button({
       text: run.owed ? 'Take stock' : 'The road on',
       style: 'filled', role: 'primary', onTap: () => a.onNext(),

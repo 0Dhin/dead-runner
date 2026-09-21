@@ -97,11 +97,12 @@ src/app/
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
 src/meta/                the night, the run, the profile — headless
-  daily.ts               the date as a 32-bit seed (the start menu's field)
+  daily.ts               the date as a seed and as a day count (the menu's field, the dailies)
+  dailies.ts             three contracts a day: the draw, the count from the base, the streak, midnight
   night.ts               the route: a layered DAG of seven, seeded
   board.ts               a threat number spent into an EncounterDef
   run.ts                 the ledger, the roads walked, the perks held, the draft
-  profile.ts             the save: scrap, ownership, unlocks, cards, contracts
+  profile.ts             the save: scrap, ownership, unlocks, contracts, the day's three
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
 src/main.ts              boot, accumulator loop, screens policy, and `window.__zb`
                          — the harness handle, DEV SERVER ONLY since 2026-09-20
