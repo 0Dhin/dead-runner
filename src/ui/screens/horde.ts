@@ -23,7 +23,7 @@ import { CONFIG, ZOMBIE_TYPES, type Counter, type ZombieDef, type ZombieType } f
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { chip, footnote, group, row, sectionHeader } from '../kit/index.ts';
+import { chip, group, row, sectionHeader } from '../kit/index.ts';
 import { ballPage, dropsPage, itemScreen, paddlePage, perkPage, trade, type Stat } from './item.ts';
 import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
 
@@ -55,24 +55,23 @@ const hits = (n: number): string => `${n} ${n === 1 ? 'hit' : 'hits'}`;
  *  said once, in the player's words. A place to learn what a rally never
  *  has time to teach. */
 const RULES: { title: string; line: string }[] = [
-  { title: 'No formation', line: 'Every body walks its own walk: its own pace, its own mind, its own moment to come on. No two crowds come at you the same way.' },
-  { title: 'The mass', line: 'They gather partway down the lane and mill there, then peel off one at a time. The heavy ones go to the front, and the rest queue behind.' },
-  { title: 'The commit', line: 'A body that gives up waiting comes straight for the line, and faster. The breach line glows as one gets close, and burns when it commits.' },
-  { title: 'The shield, and the line', line: `A body that reaches the shield leans on it and slides off the end; the shield never gives. One that crosses the line costs a shield pip, and at no pips, a life. ${CONFIG.breach.shield} pips, ${CONFIG.run.lives} lives.` },
+  { title: 'No formation', line: 'Every body walks its own walk. No two crowds come at you the same way.' },
+  { title: 'The mass', line: 'They gather partway down the lane and mill there, then peel off one at a time. The heavy ones go to the front.' },
+  { title: 'The commit', line: 'A body that gives up waiting comes straight for the line, faster. The line glows as one gets close, and burns when it commits.' },
+  { title: 'The shield, and the line', line: 'A body that reaches the shield leans on it and slides off; the shield never gives. One that crosses the line costs a pip, and at no pips, a life.' },
 ];
 
 // ── W14 ───────────────────────────────────────────────────────────────────
 
 export const hordePage: Page = (c, here) => {
   const known = ZOMBIE_TYPES.filter((t) => met(c, t)).length;
-  const cost = CONFIG.board.cost;
   return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection', tab: 'collection' },
     el('div', 'bt-collected',
       el('div', 'bt-collected__head',
         el('div', { class: 'bt-collected__n t-large-title', text: `${known} of ${ZOMBIE_TYPES.length}` }),
         el('div', { class: 'bt-collected__c t-footnote', text: `${num(c.profile.stats.kills)} put down` }),
       ),
-      el('div', { class: 'bt-collected__l t-subhead', text: 'kinds of body met. A kind is met the first time you put one down.' }),
+      el('div', { class: 'bt-collected__l t-subhead', text: 'met' }),
       el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((known / Math.max(1, ZOMBIE_TYPES.length)) * 100)}%` })),
     ),
     sectionHeader({ title: 'What walks in' }),
@@ -94,22 +93,21 @@ export const hordePage: Page = (c, here) => {
         onTap: () => openPage(c, here, bodyPage(t)),
       });
     })),
-    footnote(`Points are what one is worth put down. A board spends its threat on bodies, and a brute costs it what ${cost.brute / cost.walker} walkers do.`),
     sectionHeader({ title: 'How the horde works' }),
     group(...RULES.map((r) => row({ kind: 'plain', title: r.title, subtitle: r.line }))),
-    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave a drop behind, though two never fall close together however thick the crowd gets. Every body that is put down stays on the floor until the board ends.`),
   );
 };
 
 // ── W14b · a body ─────────────────────────────────────────────────────────
 
+// what a player can SEE a body do: its pace, its toughness, its size and
+// whether it comes for you. Its weight in the crowd and how far it wanders
+// are the sim's dials and went (2026-09-21)
 const BODY_STATS: Stat<ZombieDef>[] = [
   { key: 'speed', label: 'Pace', fmt: 'mult' },
   { key: 'hp', label: 'Hits to put down', fmt: 'abs' },
-  { key: 'mass', label: 'Weight in the crowd', fmt: 'mult' },
   { key: 'r', label: 'Size', fmt: 'mult' },
   { key: 'track', label: 'Comes for you', fmt: 'mult' },
-  { key: 'drift', label: 'Wanders', fmt: 'mult' },
 ];
 
 /** a counter's row: the thing named, drawn as a chip of its kind, opening
@@ -154,8 +152,8 @@ const bodyPage = (type: ZombieType): Page => (c, here) => {
     chip: { text: hits(def.hp), tone: 'neutral' },
     eyebrow: `Body · ${def.role.toLowerCase()} · ${num(def.score)} points`,
     body: [
-      sectionHeader({ title: isBase ? 'The baseline · every body is measured against it' : `How it moves · against the ${ZOMBIES[BASE].name.toLowerCase()}` }),
-      trade(ZOMBIES, def, ZOMBIES[BASE], BODY_STATS, isBase),
+      sectionHeader({ title: isBase ? 'The baseline' : `Against the ${ZOMBIES[BASE].name.toLowerCase()}` }),
+      trade(ZOMBIES, def, ZOMBIES[BASE], BODY_STATS, isBase, `the ${ZOMBIES[BASE].name.toLowerCase()}`),
       sectionHeader({ title: 'Holding the line against it' }),
       group(
         row({ kind: 'plain', title: 'How to spot it', subtitle: def.tell }),
@@ -167,9 +165,7 @@ const bodyPage = (type: ZombieType): Page => (c, here) => {
       group(
         row({ kind: 'value', title: 'Put down', detail: seen ? `${num(kills)} · ${Math.round((kills / all) * 100)} % of everything` : 'None yet' }),
         row({ kind: 'value', title: 'Worth', detail: `${num(def.score)} points each` }),
-        row({ kind: 'value', title: 'Cost to a board', subtitle: 'A board spends its threat on bodies', detail: `${CONFIG.board.cost[type]} of its budget` }),
       ),
-      footnote(seen ? 'Counted from every night you have played.' : 'Not yet met. It walks in on the nights ahead.'),
     ],
     foot: null,
   });

@@ -282,7 +282,7 @@ export const NIGHT = {
  *  (docs/levels.md). Held to a measured clear rate per tier by
  *  `test/board.test.ts` and printed by `npm run levels`. */
 export const DIFFICULTY: Record<Tier, DifficultyDef> = {
-  easy: { name: 'Easy', line: 'The night at its own pace.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
+  easy: { name: 'Easy', line: 'The horde as it comes.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
   // BUDGETS ARE WORK, NOT HEAD COUNT (2026-09-19): 1.8 and 4.5 until the
   // walker took two hits and the brute four, which put half again as much
   // work behind every point without changing a single number here. Both

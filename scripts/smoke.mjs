@@ -488,19 +488,22 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield on the shelf opens its page', `screen=${s.screen}`);
+    // ONLY WHAT DIFFERS (2026-09-21): the Blade moves three of the Cordon's
+    // five numbers — width, the angle off the edge, the gain per catch —
+    // and the page draws those three and one line for the rest
     const bars = await page.locator('.sh-layer:last-child .it-stat').count();
-    check(bars >= 4, 'the page shows the trade against the Cordon as paired bars', `${bars} stats`);
-    await tap('[data-act="primary"]'); // Take it in
+    check(bars === 3, 'the page shows the rows that differ from the Cordon as paired bars, and only those', `${bars} stats`);
+    await tap('[data-act="primary"]'); // Equip
     await page.waitForTimeout(250);
     s = await state();
     check(s.equipped === 'blade' && s.screen === 'shield-blade', 'its one button equips it, on the page', `equipped=${s.equipped} screen=${s.screen}`);
     const footText = await page.locator('.sh-layer:last-child .it-foot .k-btn').innerText();
-    check(footText === 'In your loadout', 'and the page now says so', footText);
+    check(footText === 'Equipped', 'and the page now says so', footText);
     await tap('.k-nav__back'); // Shields shelf → hub
     await page.waitForTimeout(200);
     s = await state();
     const bladeNote = await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).locator('.k-tile__note').innerText();
-    check(s.screen === 'collection' && bladeNote === 'In your loadout', 'the hub beneath was redrawn with the change', `screen=${s.screen} note="${bladeNote}"`);
+    check(s.screen === 'collection' && bladeNote === 'Equipped', 'the hub beneath was redrawn with the change', `screen=${s.screen} note="${bladeNote}"`);
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Into the night → loadout
@@ -538,7 +541,7 @@ async function main() {
     s = await state();
     check(s.owned.includes('ram') && s.banked === 500 - cost, 'scrap buys the Ram on its page', `owned=${s.owned.join(',')} scrap=${s.banked}`);
     check(s.equipped === 'blade' && s.screen === 'shield-ram', 'buying is not equipping, and the page stays', `equipped=${s.equipped} screen=${s.screen}`);
-    await tap('[data-act="primary"]'); // Take it in
+    await tap('[data-act="primary"]'); // Equip
     await page.waitForTimeout(250);
     s = await state();
     check(s.equipped === 'ram', 'the same button now equips it', `equipped=${s.equipped}`);

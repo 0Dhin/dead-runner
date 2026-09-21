@@ -253,12 +253,12 @@ function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): 
         a.holds
           ? row({
             kind: 'plain', title: 'Who holds it',
-            subtitle: a.holds(node) ? 'The Relief. You have held this hour here; it plays itself and banks nothing.' : 'You. The Relief has not held this hour here.',
+            subtitle: a.holds(node) ? 'The Relief. You have cleared this board, so it plays itself and counts for nothing.' : 'You. The Relief has not held this board.',
             chip: a.holds(node) ? chip('Relief', 'neutral') : undefined,
           })
           : null,
       ),
-      other ? el('div', { class: 'lv-other t-section', text: 'The road not taken' }) : null,
+      other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,
       el('div', 'lv-foot',
         button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),

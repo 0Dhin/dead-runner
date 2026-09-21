@@ -1465,7 +1465,25 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   tiers *Scarce* · *Prized* (a common is unlabelled), the bands Night ·
   The small hours · Morning, and the verdicts *Still standing.* · *The
   shield held.* · *Not one through.* (`CONFIG.score.verdicts`, the sim's
-  star rule named).
+  star rule named). **AND ONE WORD PER THING** (the copy pass, 2026-09-21):
+  a night is so many BOARDS deep and the map's nodes are boards too
+  ("level" is the code's word, `NightNode`, and never the player's); a row
+  is *Equipped* — on the tile, the chip, the page's button and its
+  eyebrow — never "in your loadout" or "taken in"; a board is *cleared*,
+  never "held by hand" or "by the thumb"; a fork's other side is *The
+  other road* on the preview and the level sheet alike. **A ROW HAS A HOOK
+  AND A LINE** (`hook`, five words or fewer, on every ball, shield and
+  survivor): the hook is what a tile, a slot and a list say under the
+  name and never truncates; the line is at most two sentences on the
+  row's own page. **AND THE GAME NEVER EXPLAINS ITS OWN DESIGN**: "scrap
+  never buys power", "none is stronger", "every row is a trade", "a
+  board spends its threat", "the road deals", "shows it working" were on
+  six screens and are on none — a footnote is one sentence, at most one a
+  screen, and only if it changes what the player does next; a number is
+  on a page only where the player acts on it (a body's weight in the
+  crowd, how far it wanders and the light a ball throws all went), and a
+  trade shows only the rows that DIFFER from the baseline with one line
+  for the rest (`trade`'s `baseName`).
 - **WINNING HAS A CHOREOGRAPHY, AND ALL OF IT IS PRESENTATION**
   (`CONFIG.render.ceremony`, 2026-09-17; `docs/architecture.md` has the
   full account). Through the punch-in on a CLEARED board — never a loss,

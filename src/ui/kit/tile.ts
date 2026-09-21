@@ -16,7 +16,7 @@ export interface TileOpts {
   /** one line of what it changes */
   line: string;
   state?: TileState | undefined;
-  /** the bottom line: "Tap to equip", "In your loadout", "400 scrap" */
+  /** the bottom line: "Tap to equip", "Equipped", "400 scrap" */
   note?: string | undefined;
   noteTone?: Tone | undefined;
   /** the item's own colour, for the stand-in disc */

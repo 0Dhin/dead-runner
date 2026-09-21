@@ -390,7 +390,7 @@ function paused(v: View, a: RunActions): Screen {
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
       button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
       button({ text: 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
-      footnote('Leave for now and the night waits for you on Tonight, exactly here. Giving it up ends it: scrap is kept, the score and perks are not.'),
+      footnote('Leave for now keeps the night waiting on Tonight. Give up and it ends.'),
     ),
   };
 }

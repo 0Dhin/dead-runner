@@ -39,6 +39,14 @@ const LEFT: SimInput = { move: -1, target: NaN, launch: false };
 const STILL: SimInput = { move: 0, target: NaN, launch: false };
 
 describe('the survivor table', () => {
+  it('every row has a hook of five words or fewer and a line of at most two sentences', () => {
+    for (const [id, row] of Object.entries(CONFIG.survivors)) {
+      expect(row.hook.split(' ').length, `${id}.hook`).toBeLessThanOrEqual(5);
+      expect(row.hook.length, `${id}.hook`).toBeGreaterThan(0);
+      expect(row.line.split(/[.!?] /).length, `${id}.line`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('the Sentry is the survivor the game shipped with: no verb, no way in, open from the start', () => {
     const s = CONFIG.survivors.sentry;
     expect(s.dive ?? s.relief ?? s.ability).toBeUndefined();

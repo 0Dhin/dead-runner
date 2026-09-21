@@ -185,7 +185,7 @@ function comingCard(name: string, after: string): HTMLElement {
       el('span', 'bt-place__mark'),
       el('div', { class: 'bt-place__name t-headline', text: name }),
     ),
-    el('p', { class: 'bt-place__line t-footnote', text: `Beat ${after} to open. Not built yet.` }),
+    el('p', { class: 'bt-place__line t-footnote', text: `Beat ${after} to open. Coming soon.` }),
   );
 }
 
@@ -306,7 +306,6 @@ export function contracts(c: Between): Screen {
   return betweenPage(c, { id: 'contracts', title: 'Contracts' },
     sectionHeader({ title: `${open.length} open` }),
     group(...open.map((id) => contractRow(c, id))),
-    footnote('Contracts pay in scrap and nothing else. Scrap buys what is on the collection’s shelves, never power.'),
     paid.length ? sectionHeader({ title: 'Paid' }) : null,
     paid.length ? group(...paid.map((id) => contractRow(c, id))) : null,
   );
@@ -340,25 +339,25 @@ export function settings(c: Between): Screen {
     group(
       row({
         kind: 'toggle', title: 'Pause when you leave',
-        subtitle: 'The board pauses when the window loses focus or the tab is hidden.',
+        subtitle: 'Pauses when you switch away.',
         on: s.pauseOnLeave, onToggle: (on) => set({ pauseOnLeave: on }),
       }),
       row({
         kind: 'toggle', title: 'Screen shake',
-        subtitle: 'The frame kicks when a brute goes down, a blast lands, a body gets through.',
+        subtitle: 'The frame kicks on a big hit.',
         on: s.shake, onToggle: (on) => set({ shake: on }),
       }),
     ),
-    footnote('With the pause off, a board plays on while you are away. The Relief keeps a watch it holds either way.'),
+    footnote('With the pause off, a board plays on while you are away.'),
     sectionHeader({ title: 'Drag' }),
     group(choice(['Light', 'Normal', 'Heavy'], DRAG_FEELS, s.drag, (drag) => set({ drag }))),
     footnote('How far the shield moves for a thumb’s travel.'),
     sectionHeader({ title: 'Frame rate' }),
     group(choice(['60 a second', 'The display’s'], FRAME_RATES, s.frameRate, (frameRate) => set({ frameRate }))),
-    footnote('Sixty saves the battery. A 120 Hz display is smoother at its own rate, and spends more for it.'),
+    footnote('Sixty saves battery. The display’s own rate is smoother, and costs more.'),
     sectionHeader({ title: 'Quality' }),
     group(choice(['Auto', 'Phone', 'Full'], QUALITIES, s.quality, (quality) => set({ quality }))),
-    footnote('Auto is chosen by the screen: a phone gets a lighter shadow map. Full on a phone costs battery.'),
+    footnote('Auto picks for your screen. Full costs battery on a phone.'),
     sectionHeader({ title: 'More' }),
     group(
       row({
@@ -372,7 +371,7 @@ export function settings(c: Between): Screen {
         onTap: () => c.shell.push(() => briefingSheet(c.shell)),
       }),
     ),
-    footnote('Your progress lives in this browser. Beat a place to open the next one, and the next difficulty where you are.'),
+    footnote('Your progress lives in this browser.'),
   );
 }
 

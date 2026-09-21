@@ -27,9 +27,10 @@ import './level.css';
  *  decision — the other half is showing the road not taken. */
 export const PAYS: Record<string, { text: string; tone: Tone; line: string } | null> = {
   none: null,
-  perk: { text: 'Draft', tone: 'perk', line: 'A draft of three. One lasts until dawn' },
-  find: { text: 'Find', tone: 'tint', line: 'Scrap, and a drop to carry into the next board' },
-  shield: { text: 'Pips', tone: 'state', line: `${CONFIG.night.pay.shield} shield pips back` },
+  perk: { text: 'Draft', tone: 'perk', line: 'A perk, drafted from three. It lasts until dawn.' },
+  find: { text: 'Find', tone: 'tint', line: 'A find, and a drop to carry on.' },
+  // the chip says what it is worth, not what it is called
+  shield: { text: `+${CONFIG.night.pay.shield} shield`, tone: 'state', line: `${CONFIG.night.pay.shield} shield pips back.` },
 };
 
 /** threat as five pips — a preview's only number, because a threat of 6.4
@@ -60,7 +61,8 @@ export function hazardRow(node: NightNode, seed: number): HTMLElement | null {
   if (!enc.hazardLine) return null;
   return row({
     kind: 'plain',
-    title: 'The street',
+    // "the lane", because this row is on the Park too
+    title: 'The lane',
     subtitle: enc.hazardLine,
     // the cordon starts BOARDED and fails under hits, so the warning is
     // about weakness, not a hole that is already there — unless the gap is
@@ -103,7 +105,7 @@ export function levelRows(node: NightNode, seed: number): (HTMLElement | null)[]
     row({ kind: 'value', title: 'Threat', detail: pips(node.threat) }),
     row({ kind: 'plain', title: 'What walks in', subtitle: hordeLine(node, seed) }),
     hazardRow(node, seed),
-    row({ kind: 'plain', title: 'What it pays', subtitle: pay ? pay.line : 'Nothing but the road on' }),
+    row({ kind: 'plain', title: 'What it pays', subtitle: pay ? pay.line : 'Nothing but the road on.' }),
   ];
 }
 

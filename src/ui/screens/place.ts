@@ -31,7 +31,7 @@
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, heldFor, tierOpen, tierWayIn, unlockedPlaces } from '../../meta/profile.ts';
-import { clockOf, lengthOf, levelsOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
+import { clockOf, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
@@ -102,7 +102,6 @@ export function places(c: Between): Screen {
         dim: true,
       })),
     ),
-    footnote('A place opens by beating the one before it, never by scrap. Each one changes one rule of the lane and nothing else.'),
   );
 }
 
@@ -122,8 +121,8 @@ export interface PlacePageOpts {
  *  street's measure, never a number the sim reads */
 function hordeWords(place: SceneKind): string {
   const h = CONFIG.scenes[place].horde;
-  if (!h) return `The measure every other place is set against: up to ${CONFIG.board.maxBodies} bodies at once, arriving at the night's own pace.`;
-  return `A crowd. ${h.budget}× the street's bodies, up to ${h.cap} at once, and every arrival stretched to ${h.pace}× the time — the rounds here are long.`;
+  if (!h) return `Up to ${CONFIG.board.maxBodies} at once.`;
+  return `A crowd: ${h.budget}× the street’s, up to ${h.cap} at once, over longer rounds.`;
 }
 
 /** the difficulty with the best on it, for the tile's second line */
@@ -202,9 +201,9 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     const any = rec.overruns.some((n) => n > 0);
     const held = heldFor(p, place).find((h) => h.tier === tier)!;
     const ring = held.at > 0
-      ? `A ringed level is one you have held by hand on ${CONFIG.difficulty[tier].name}.`
-      : `A level you hold by hand on ${CONFIG.difficulty[tier].name} will wear a ring here.`;
-    return `Tap a level for what walks in and what it pays. ${ring}${any ? ' A red count is nights that ended there.' : ''}`;
+      ? `A ring is a board you have cleared on ${CONFIG.difficulty[tier].name}.`
+      : `A board you clear on ${CONFIG.difficulty[tier].name} wears a ring.`;
+    return `Tap a board to see what walks in. ${ring}${any ? ' A red count is nights that ended there.' : ''}`;
   };
 
   const routeSlot = el('div', 'pl-route-slot', itinerary());
@@ -224,7 +223,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     const best = bestOf(p, place, t);
     const won = beaten(p, place, t);
     const held = heldFor(p, place).find((h) => h.tier === t)!;
-    const hand = held.at > 0 ? ` ${held.at} of ${held.of} levels held by hand.` : '';
+    const hand = held.at > 0 ? ` ${held.at} of ${held.of} boards cleared.` : '';
     return row({
       kind: 'value',
       title: CONFIG.difficulty[t].name,
@@ -242,8 +241,11 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
 
   return betweenPage(c, { id: 'place', title: def.name, back: o.back, tab: o.tab },
     el('div', 'pl-head',
-      el('div', { class: 'pl-head__where t-section', text: `${hoursOf(place)} · ${lengthOf(place)} boards · ${levelsOf(place)} levels` }),
-      el('p', { class: 'pl-head__rule t-body', text: place === 'street' ? 'Nothing changes here. This is the street every other place is measured against, and the only one a new player sees.' : def.rule }),
+      // ONE WORD FOR A THING: a night is so many BOARDS deep, and the map's
+      // nodes are boards too. "11 levels" beside "8 boards" was two words
+      // for one thing on one line (2026-09-21)
+      el('div', { class: 'pl-head__where t-section', text: `${hoursOf(place)} · ${lengthOf(place)} boards a night` }),
+      el('p', { class: 'pl-head__rule t-body', text: def.rule }),
     ),
     // the picker rides above the drawing it changes: a control and the thing
     // it changes on screen together, Tonight's rule applied here
@@ -272,7 +274,6 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
       row({ kind: 'plain', title: def.name, subtitle: def.story }),
       row({ kind: 'plain', title: 'The horde here', subtitle: hordeWords(place) }),
       def.lane ? row({ kind: 'plain', title: 'The lane', subtitle: def.lane.line }) : null,
-      row({ kind: 'value', title: 'The night here', detail: `${lengthOf(place)} boards · ${hoursOf(place)}` }),
     ),
     sectionHeader({ title: 'The chain' }),
     group(
@@ -284,7 +285,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     ),
     // a night under way holds the board and the run; starting another would
     // take both. Shown and disabled, never hidden, so the player learns why
-    c.suspended ? footnote('Finish the night under way, or give it up on Tonight, before starting another.') : null,
+    c.suspended ? footnote('Finish or give up the night under way first.') : null,
     button({
       text: o.from === 'tonight' ? 'Play' : 'Play here',
       style: 'filled', role: 'primary',
@@ -338,15 +339,13 @@ function levelSheet(c: Between, place: SceneKind, night: Night, node: NightNode)
     chrome: { sheet: true, scrim: 0.4 },
     onGround: () => c.shell.pop(),
     body: levelSheetBody(node,
-      levelHead(node, `Level ${node.depth + 1} of ${night.layers.length} · ${hhmm(node.hour)} · ${CONFIG.difficulty[night.tier].name}`),
+      levelHead(node, `Board ${node.depth + 1} of ${night.layers.length} · ${hhmm(node.hour)} · ${CONFIG.difficulty[night.tier].name}`),
       group(...levelRows(node, night.seed)),
       sectionHeader({ title: 'Your record' }),
       group(
-        row({
-          kind: 'value', title: 'Held by hand',
-          subtitle: 'By the thumb, not the Relief',
-          detail: heldOn.length ? heldOn.join(' · ') : 'Not yet',
-        }),
+        // CLEARED, and nothing about thumbs: a board the Relief held is not
+        // cleared, and the survivor's own page says so where it matters
+        row({ kind: 'value', title: 'Cleared', detail: heldOn.length ? heldOn.join(' · ') : 'Not yet' }),
         row({ kind: 'value', title: 'Nights ended here', detail: ended > 0 ? num(ended) : 'None' }),
       ),
       otherLevel(c, place, night, node) ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,

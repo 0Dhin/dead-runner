@@ -73,10 +73,12 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
 /** where a row stands with you, said once for the chip and the eyebrow */
 function standing(w: WayIn, noun: string): { eyebrow: string; chip: ItemOpts['chip'] } {
   switch (w.state) {
-    case 'equipped': return { eyebrow: `${noun} · yours · in your loadout`, chip: { text: 'Equipped', tone: 'state' } };
-    case 'owned': return { eyebrow: `${noun} · yours`, chip: { text: 'Yours', tone: 'neutral' } };
-    case 'hidden': return { eyebrow: `${noun} · not yet revealed`, chip: null };
-    default: return { eyebrow: `${noun} · not yet yours`, chip: { text: 'Locked', tone: 'neutral' } };
+    case 'equipped': return { eyebrow: `${noun} · Equipped`, chip: { text: 'Equipped', tone: 'state' } };
+    case 'owned': return { eyebrow: `${noun} · Yours`, chip: { text: 'Yours', tone: 'neutral' } };
+    case 'hidden': return { eyebrow: `${noun} · Not yet revealed`, chip: null };
+    // the WAY IN is the eyebrow of a locked row: the price, the road, or the
+    // feat — the one fact about it worth reading before the line
+    default: return { eyebrow: `${noun} · ${w.note}`, chip: { text: 'Locked', tone: 'neutral' } };
   }
 }
 
@@ -99,7 +101,7 @@ function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? sectionHeader({ title: 'The way in' }) : null,
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? group(featRow(w.feat)) : null,
     c.suspended && w.state === 'owned'
-      ? footnote(next === 'board' ? 'A night is under way. What you take in here is the next board’s.' : 'A night is under way, walked as its own survivor. What you take in here is the next night’s.')
+      ? footnote(next === 'board' ? 'A change is the next board’s.' : 'A change is the next night’s.')
       : null,
   ];
 }
@@ -108,8 +110,8 @@ function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node
  *  nothing to press — Gray and disabled, never hidden */
 function wayFoot(c: Between, w: WayIn, def: Earned, equip: () => void, buy: (cost: number) => void): Node | null {
   switch (w.state) {
-    case 'equipped': return button({ text: 'In your loadout', style: 'gray', disabled: true });
-    case 'owned': return button({ text: 'Take it in', style: 'filled', role: 'primary', onTap: equip });
+    case 'equipped': return button({ text: 'Equipped', style: 'gray', disabled: true });
+    case 'owned': return button({ text: 'Equip', style: 'filled', role: 'primary', onTap: equip });
     case 'hidden': return null;
     default:
       if (def.cost !== undefined) {
@@ -127,11 +129,11 @@ function hiddenPage(c: Between, id: string, back: string, noun: string, feat: No
   return itemScreen(c, {
     id, back,
     name: `Unknown ${noun}`,
-    line: `${feat.line}.`,
+    line: `${feat.line} to reveal.`,
     art: el('div', { class: 'it-unknown t-large-title', text: '?' }),
     chip: null,
-    eyebrow: `${noun[0].toUpperCase()}${noun.slice(1)} · not yet revealed`,
-    body: [sectionHeader({ title: 'The way in' }), group(featRow(feat)), footnote('Revealed by what you do, and then earned the same way.')],
+    eyebrow: `${noun[0].toUpperCase()}${noun.slice(1)} · Not yet revealed`,
+    body: [sectionHeader({ title: 'The way in' }), group(featRow(feat))],
     foot: null,
   });
 }
@@ -159,8 +161,15 @@ function delta(v: number, b: number, fmt: Stat<unknown>['fmt']): string {
   return `${v > b ? '+' : '−'}${tidy(Math.abs(v - b))}`;
 }
 
-export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<D>[], isBase: boolean): HTMLElement {
-  return group(...stats.map((s) => {
+/** ONLY WHAT DIFFERS (2026-09-21). Ember's page drew seven bars and four
+ *  of them said "same"; the trade is the rows that move, and one line under
+ *  them says the rest is the baseline's. The baseline's own page shows
+ *  every number, because there it is the reference. `baseName` is the
+ *  player's word for that row. */
+export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<D>[], isBase: boolean, baseName = ''): HTMLElement {
+  const shown = isBase ? stats : stats.filter((s) => def[s.key] !== base[s.key]);
+  const rest = stats.length - shown.length;
+  const bars = group(...shown.map((s) => {
     const v = def[s.key] as unknown as number;
     const b = base[s.key] as unknown as number;
     const max = Math.max(1e-9, ...Object.values(table).map((d) => d[s.key] as unknown as number));
@@ -176,6 +185,11 @@ export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<
       ),
     );
   }));
+  if (isBase || rest === 0) return bars;
+  return el('div', 'it-trade',
+    shown.length ? bars : null,
+    footnote(shown.length ? `Everything else as ${baseName}.` : `The same numbers as ${baseName}.`),
+  );
 }
 
 /** what a row DOES beyond its numbers: its verbs, as rows */
@@ -187,6 +201,8 @@ function verbs(items: { title: string; subtitle: string }[]): (Node | null)[] {
 // ── the record ────────────────────────────────────────────────────────────
 
 function rowRecord(r: RowRecord, lost: string, noun: string): (Node | null)[] {
+  // a record with nothing in it is one line, not five zeros
+  if (r.boards === 0) return [sectionHeader({ title: `With this ${noun}` }), group(row({ kind: 'plain', title: 'No boards yet.', dim: true }))];
   return [
     sectionHeader({ title: `With this ${noun}` }),
     group(
@@ -196,46 +212,45 @@ function rowRecord(r: RowRecord, lost: string, noun: string): (Node | null)[] {
       row({ kind: 'value', title: lost, detail: num(lost === 'Balls lost' ? r.ballsLost : r.breaches) }),
       row({ kind: 'value', title: 'Points scored', detail: num(r.points) }),
     ),
-    r.boards === 0 ? footnote('Nothing yet. Take it in and this fills as you play.') : null,
   ];
 }
 
 // ── W13 · a ball ──────────────────────────────────────────────────────────
 
+// the numbers a player ACTS on, in words they use. The light a row throws
+// is a picture and went (2026-09-21)
 const BALL_STATS: Stat<BallDef>[] = [
   { key: 'damage', label: 'Hit', fmt: 'abs' },
-  { key: 'speed', label: 'Pace off the shield', fmt: 'abs' },
-  { key: 'cap', label: 'Top pace', fmt: 'abs' },
-  { key: 'gain', label: 'Quickens per catch', fmt: 'mult' },
+  { key: 'speed', label: 'Serve speed', fmt: 'abs' },
+  { key: 'cap', label: 'Top speed', fmt: 'abs' },
+  { key: 'gain', label: 'Faster per catch', fmt: 'mult' },
   { key: 'knock', label: 'Shove', fmt: 'mult' },
   { key: 'drops', label: 'Drops', fmt: 'mult' },
-  { key: 'light', label: 'Light it throws', fmt: 'mult' },
 ];
 
 function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   const out: { title: string; subtitle: string }[] = [];
-  if (def.chill) out.push({ title: 'Chills what it hits', subtitle: `${def.chill.seconds} seconds at ${Math.round(def.chill.pace * 100)} % pace, and a longer stagger.` });
-  if (def.plough) out.push({ title: 'Ploughs through', subtitle: 'It carries on through a body it puts down. One it only hurts still returns it.' });
+  if (def.chill) out.push({ title: 'Chills what it hits', subtitle: `Half pace for ${def.chill.seconds} seconds, and a longer stagger.` });
+  if (def.plough) out.push({ title: 'Ploughs through', subtitle: 'Carries on through a body it puts down. One it only hurts still returns it.' });
   if (def.burn) {
     const b = def.burn;
-    out.push({ title: 'Sets what it hits alight', subtitle: `${b.seconds} seconds of fire that burns a body down and catches on the one beside it, a little shorter each time it spreads.` });
-    out.push({ title: 'What burns runs', subtitle: `A burning body stops holding and comes on at ${Math.round(b.panic * 100)} % pace. What the fire puts down drops nothing.` });
+    out.push({ title: 'Sets what it hits alight', subtitle: `${b.seconds} seconds of fire, and it spreads to the body beside it.` });
+    out.push({ title: 'What burns runs', subtitle: `A burning body comes at you at ${Math.round(b.panic * 100)} % pace, and drops nothing when it goes down.` });
   }
   if (def.arc) {
-    const a = def.arc;
-    out.push({ title: 'A hit jumps', subtitle: `From the body it strikes to the nearest within reach, ${a.hops} times, a point each. A crowd is a chain; a straggler is a hit.` });
-    out.push({ title: 'What it shocks is thrown apart', subtitle: 'Every body the charge lands on is jolted away from the one it came from, so the next jump finds fewer. Its own shove is light.' });
+    out.push({ title: 'A kill passes the charge on', subtitle: `To the nearest body within reach, ${def.arc.hops} times, a point each.` });
+    out.push({ title: 'What it shocks is thrown apart', subtitle: 'Each body the charge lands on is knocked sideways, so the next jump finds fewer.' });
   }
   if (def.pull) {
-    out.push({ title: 'Draws the horde', subtitle: `Every body within ${def.pull.reach} of it in flight is pulled toward it, and turns to follow. It brings them home with it.` });
-    out.push({ title: 'What it puts down is unmade', subtitle: 'No blood, no body left on the road. The ground takes it.' });
+    out.push({ title: 'Draws the horde', subtitle: 'Every body near it in flight is pulled toward it, and follows it home.' });
+    out.push({ title: 'Unmakes what it puts down', subtitle: 'No body left on the road. The ground takes it.' });
   }
   if (def.charge) {
     const c = def.charge;
-    out.push({ title: 'Hits harder the further it flies', subtitle: `One more point per ${c.per} units flown since the last body, up to ${c.max} over. A wall keeps the charge; a body spends it. The tail shows it.` });
+    out.push({ title: 'Hits harder the further it flies', subtitle: `A point more for every ${c.per} units flown since the last body, up to ${c.max}. A wall keeps the charge; a body spends it.` });
   }
   if (def.rift) {
-    out.push({ title: 'Through the walls', subtitle: 'It leaves through one side and returns through the other at the same height. A boarded stretch is still a wall; an open one still loses it.' });
+    out.push({ title: 'Through the walls', subtitle: 'Out through one side, back in through the other at the same height. A boarded stretch is still a wall.' });
   }
   return out;
 }
@@ -251,12 +266,11 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
     id: `ball-${kind}`, back: 'Balls', name: def.name, line: def.line, art: ballArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
-      sectionHeader({ title: isBase ? 'The baseline · every ball is measured against it' : 'What changes · against Standard' }),
-      trade(CONFIG.balls, def, CONFIG.balls.standard, BALL_STATS, isBase),
+      sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against Standard' }),
+      trade(CONFIG.balls, def, CONFIG.balls.standard, BALL_STATS, isBase, 'Standard'),
       ...verbs(ballVerbs(def)),
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
       ...wayRows(c, w),
-      footnote('Every ball is a trade. None is stronger.'),
     ],
     foot: wayFoot(c, w, def,
       () => { c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }, stackOf(here)); },
@@ -269,16 +283,16 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
 const PADDLE_STATS: Stat<PaddleDef>[] = [
   { key: 'w', label: 'Width', fmt: 'mult' },
   { key: 'maxAngle', label: 'Angle off the edge', fmt: 'deg' },
-  { key: 'gain', label: 'Quickens per catch', fmt: 'mult' },
-  { key: 'slide', label: 'A body slides off', fmt: 'mult' },
+  { key: 'gain', label: 'Faster per catch', fmt: 'mult' },
+  { key: 'slide', label: 'Bodies slide off', fmt: 'mult' },
   { key: 'contact', label: 'Hurts what leans on it', fmt: 'abs' },
 ];
 
 function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
   const out: { title: string; subtitle: string }[] = [];
-  if (def.sticky) out.push({ title: 'Holds the ball', subtitle: 'Every catch holds it where it landed. Tap to serve it from there, at the pace it arrived.' });
-  if (def.contact > 0) out.push({ title: 'Hurts what leans on it', subtitle: 'A body held against it takes a hit at a time, and slides off slower.' });
-  if (def.active) out.push({ title: 'Shove', subtitle: `Tap while the ball is up. ${def.active.charges} charges, one back every ${def.active.recharge} seconds. The shield’s side frames are the count.` });
+  if (def.sticky) out.push({ title: 'Holds the ball', subtitle: 'Every catch holds it. Tap to serve it from where it sits.' });
+  if (def.contact > 0) out.push({ title: 'Hurts what leans on it', subtitle: 'A body held against it takes a hit at a time.' });
+  if (def.active) out.push({ title: 'Shove', subtitle: `Tap while the ball is up. ${def.active.charges} charges, one back every ${def.active.recharge} seconds.` });
   return out;
 }
 
@@ -293,12 +307,11 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
     id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(def), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
-      sectionHeader({ title: isBase ? 'The baseline · every shield is measured against it' : 'What changes · against the Cordon' }),
-      trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase),
+      sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
+      trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase, 'the Cordon'),
       ...verbs(paddleVerbs(def)),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
       ...wayRows(c, w),
-      footnote('Every shield is a trade. None is stronger.'),
     ],
     foot: wayFoot(c, w, def,
       () => { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
@@ -318,11 +331,9 @@ export const PERK_NOTE: Record<PerkTier, { text: string; tone?: Tone }> = {
   prized: { text: 'Almost never offered', tone: 'gold' },
 };
 
-const SLOT_WHERE: Record<string, { title: string; subtitle: string }> = {
-  shield: { title: 'On the shield', subtitle: 'The bar and the bearer show it working.' },
-  ball: { title: 'On the ball', subtitle: 'What the ball does to a body shows it working.' },
-  night: { title: 'In the night’s ledger', subtitle: 'Lives, scrap, and what falls.' },
-};
+/** the footprint, as a word for the eyebrow — the glyph beside it is the
+ *  same fact drawn */
+const SLOT_WORD: Record<string, string> = { shield: 'Shield', ball: 'Ball', night: 'Night' };
 
 /** what a perk writes, in the player's words — each float of `RunMods`
  *  has one line here, and a row that adds a float adds one */
@@ -344,21 +355,20 @@ function perkRows(id: string): HTMLElement[] {
 export const perkPage = (id: string): Page => (c) => {
   const def = CONFIG.perks[id];
   const note = PERK_NOTE[def.tier];
-  const weights = CONFIG.night.tierWeight;
-  const total = Object.values(weights).reduce((s, n) => s + n, 0);
   const held = c.profile.stats.perks[id] ?? 0;
   return itemScreen(c, {
     id: `perk-${id}`, back: 'Perks', name: def.name, line: def.line, art: perkGlyph(def.slot, true),
     chip: def.tier === 'common' ? null : { text: def.tier === 'scarce' ? 'Scarce' : 'Prized', tone: note.tone ?? 'neutral' },
-    eyebrow: `Perk · ${note.text.toLowerCase()} · ${Math.round((weights[def.tier] / total) * 100)} % of what the road deals`,
+    // how often the road offers it, and where it shows — the odds as a
+    // percentage and a section explaining the footprint both went
+    // (2026-09-21): the glyph is the footprint, drawn
+    eyebrow: `Perk · ${note.text} · ${SLOT_WORD[def.slot]}`,
     body: [
       sectionHeader({ title: 'What it changes' }),
       group(...perkRows(id)),
-      sectionHeader({ title: 'Where you see it' }),
-      group(row({ kind: 'plain', ...SLOT_WHERE[def.slot] })),
       sectionHeader({ title: 'With this perk' }),
-      group(row({ kind: 'value', title: 'Nights held to the end', detail: num(held) })),
-      footnote('Drafted on the road, three at a time, and never packed. Perks vanish at dawn; scrap does not.'),
+      group(row({ kind: 'value', title: 'Dawns reached with it', detail: num(held) })),
+      footnote('Drafted on the road. Gone at dawn.'),
     ],
     foot: null,
   });
@@ -375,7 +385,7 @@ function nightRecord(r: NightRecord): (Node | null)[] {
       row({ kind: 'value', title: 'Put down', detail: num(r.kills) }),
       row({ kind: 'value', title: 'Best night', detail: num(r.best) }),
     ),
-    r.nights === 0 ? footnote('Nothing yet. This fills as you play.') : null,
+    r.nights === 0 ? footnote('No nights yet.') : null,
   ];
 }
 
@@ -388,7 +398,7 @@ function nightRecord(r: NightRecord): (Node | null)[] {
 function watchesStood(c: Between): (Node | null)[] {
   const places = unlockedPlaces(c.profile);
   return [
-    sectionHeader({ title: 'The watches it can take' }),
+    sectionHeader({ title: 'Boards it can hold' }),
     group(...places.map((place) => {
       const held = heldFor(c.profile, place);
       const stood = held.filter((h) => h.at > 0);
@@ -397,11 +407,10 @@ function watchesStood(c: Between): (Node | null)[] {
         title: CONFIG.scenes[place].name,
         subtitle: stood.length
           ? stood.map((h) => `${CONFIG.difficulty[h.tier].name} ${h.at} of ${h.of}`).join(' · ')
-          : 'No level held here yet. Clear one by hand and it can take it.',
+          : 'None cleared here yet.',
         dim: stood.length === 0,
       });
     })),
-    footnote('It holds a level you have cleared yourself, at the difficulty you cleared it — not one it held for you.'),
   ];
 }
 
@@ -422,10 +431,10 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
       group(
         def.ability
           ? row({ kind: 'plain', title: def.ability.name, subtitle: def.ability.line })
-          : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield and the ball are the whole of it, and the helmet takes the shield’s colour.' }),
-        // the dive's numbers, in the player's words: how far past the edge,
-        // and the price
-        def.dive ? row({ kind: 'value', title: 'Reaches past the edge', detail: `${def.dive.reach.toFixed(1)} units` }) : null,
+          : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield, the ball, and nerve.' }),
+        // the dive's one price, in the player's words. How far past the edge
+        // it reaches is in arena units, which mean nothing to a player, and
+        // the line already says "past the edge"
         def.dive ? row({ kind: 'value', title: 'Down after a save', detail: `${def.dive.down.toFixed(1)} s` }) : null,
       ),
       // THE WATCHES STOOD: which places, in which hours, the Relief may
@@ -443,7 +452,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
           const ow = wayIn(o, c.profile, unlockedSurvivors(c.profile).includes(k), c.profile.survivor === k, true);
           return row({
             kind: 'navigation', title: ow.state === 'hidden' ? 'Unknown survivor' : o.name,
-            subtitle: ow.state === 'hidden' ? `${ow.feat!.line}.` : o.line, detail: ow.note, dim: ow.state === 'locked' || ow.state === 'hidden',
+            subtitle: ow.state === 'hidden' ? `${ow.feat!.line} to reveal.` : o.hook, detail: ow.note, dim: ow.state === 'locked' || ow.state === 'hidden',
             // the row as itself, the way the horde's roster does it — and
             // nothing for one still HIDDEN, whose whole point is that you
             // have not seen it yet
@@ -453,7 +462,6 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
         }))
         : null,
       ...wayRows(c, w, 'night'),
-      footnote(others.length ? 'Every survivor is a different way to hold the line.' : 'Others will join the cordon. Each will be a different way to hold the line.'),
     ],
     foot: wayFoot(c, w, def,
       () => {
@@ -468,6 +476,9 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
 
 // ── W22 · Drops ───────────────────────────────────────────────────────────
 
+/** small numbers in words, the way the rest of the copy says them */
+const WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+
 /** the three drops as a reference, each drawn as itself, with how many of
  *  each you have caught — the same silhouettes the street shows and the
  *  find's picker draws (`dropArt`) */
@@ -477,11 +488,10 @@ export const dropsPage: Page = (c) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });
     })),
-    footnote(`About ${Math.round(CONFIG.drops.chance * 100)} in a hundred kills leave one behind; a Lantern and some perks raise that. Two never fall close together, though, however thick the crowd gets. A find lets you carry one into the next board.`),
-    sectionHeader({ title: 'How they show' }),
-    group(
-      row({ kind: 'plain', title: 'On the ball', subtitle: 'A pierce or a blast tints the ball’s glow, never its core, so it still reads as itself.' }),
-      row({ kind: 'plain', title: 'On the bearer', subtitle: 'Blast charges are the canisters on the pack. The shield’s rim takes the drop’s colour.' }),
-    ),
+    // the odds, and what raises them — said as a fraction, because "28 in
+    // a hundred" is a tuning number and "one in four" is a fact about play.
+    // How a drop shows on the ball and the bearer was a section here, and
+    // it was the renderer explaining itself (2026-09-21)
+    footnote(`About one kill in ${WORDS[Math.round(1 / CONFIG.drops.chance)] ?? Math.round(1 / CONFIG.drops.chance)} drops one. A Lantern or a perk raises the odds.`),
   );
 };

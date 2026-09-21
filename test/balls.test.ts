@@ -69,7 +69,13 @@ describe('the ball table', () => {
       expect(row.facets, `${id}.facets`).toBeGreaterThanOrEqual(0);
       expect(row.light, `${id}.light`).toBeGreaterThan(0);
       expect(row.name.length).toBeGreaterThan(0);
+      // THE HOOK is what a tile and a slot say, and it must never truncate:
+      // five words or fewer (2026-09-21). The line is the page's, at most
+      // two sentences, and neither may explain the design
+      expect(row.hook.length).toBeGreaterThan(0);
+      expect(row.hook.split(' ').length, `${id}.hook is more than five words`).toBeLessThanOrEqual(5);
       expect(row.line.length).toBeGreaterThan(0);
+      expect(row.line.split(/[.!?] /).length, `${id}.line is more than two sentences`).toBeLessThanOrEqual(2);
       // exactly one way in, or none; a hidden row has a feat to reveal it by
       expect([row.unlock, row.cost, row.find].filter((x) => x !== undefined).length).toBeLessThanOrEqual(1);
       if (row.hidden) expect(row.unlock).toBeDefined();

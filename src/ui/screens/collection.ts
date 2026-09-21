@@ -72,7 +72,7 @@ function collected(have: number, total: number, cards: { at: number; of: number 
       el('div', { class: 'bt-collected__n t-large-title', text: `${have} of ${total}` }),
       el('div', { class: 'bt-collected__c t-footnote', text: `${cards.at} of ${cards.of} beaten` }),
     ),
-    el('div', { class: 'bt-collected__l t-subhead', text: 'shields, balls and survivors yours to take in' }),
+    el('div', { class: 'bt-collected__l t-subhead', text: 'collected' }),
     el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((have / Math.max(1, total)) * 100)}%` })),
   );
 }
@@ -96,7 +96,7 @@ export const collection: Page = (c, here) => {
     group(row({
       kind: 'navigation',
       title: who.name,
-      subtitle: who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
+      subtitle: who.hook,
       icon: survivorArt(p.survivor),
       chip: chip('Equipped', 'state'),
       onTap: () => openPage(c, here, survivorPage(p.survivor)),
@@ -109,7 +109,7 @@ export const collection: Page = (c, here) => {
     shelf(paddleTiles(p, c.run.paddleKind, browse<PaddleKind>(paddlePage))),
     sectionHeader({ title: `Balls · ${have.balls} of ${of.balls}`, action: { text: 'See all', onTap: () => openPage(c, here, ballsPage) } }),
     shelf(ballTiles(p, c.run.ballKind, browse<BallKind>(ballPage))),
-    sectionHeader({ title: `Perks · ${of.perks} in the pool`, action: { text: 'See all', onTap: () => openPage(c, here, perksPage) } }),
+    sectionHeader({ title: `Perks · ${of.perks} to draft`, action: { text: 'See all', onTap: () => openPage(c, here, perksPage) } }),
     shelf(perkTiles(browse<string>(perkPage))),
     sectionHeader({ title: 'More' }),
     group(
@@ -120,12 +120,11 @@ export const collection: Page = (c, here) => {
       }),
       row({
         kind: 'navigation', title: 'The horde',
-        subtitle: `${ZOMBIE_TYPES.filter((t) => (p.stats.killsBy[t] ?? 0) > 0).length} of ${ZOMBIE_TYPES.length} kinds met · how the crowd works`,
+        subtitle: `${ZOMBIE_TYPES.filter((t) => (p.stats.killsBy[t] ?? 0) > 0).length} of ${ZOMBIE_TYPES.length} met`,
         onTap: () => openPage(c, here, hordePage),
       }),
-      row({ kind: 'navigation', title: 'Drops', subtitle: 'What falls when a body goes down, and what it does', onTap: () => openPage(c, here, dropsPage) }),
+      row({ kind: 'navigation', title: 'Drops', subtitle: 'What a kill leaves behind', onTap: () => openPage(c, here, dropsPage) }),
     ),
-    footnote('Scrap buys what is on the shelves and never power. Every shield and ball is a trade; a place is earned by beating the one before it, never bought.'),
   );
 };
 
@@ -133,20 +132,20 @@ export const collection: Page = (c, here) => {
 
 /** every row of a table as a grid, off *See all*. The same tiles the hub's
  *  shelf shows, so the two can never disagree about a row */
-function shelfPage(id: string, title: string, tiles: (c: Between, here: Page[]) => HTMLElement[], note: string): Page {
+function shelfPage(id: string, title: string, tiles: (c: Between, here: Page[]) => HTMLElement[], note?: string): Page {
   const page: Page = (c, here) => betweenPage(c, { id, title, back: 'Collection', tab: 'collection' },
     el('div', 'bt-grid', ...tiles(c, here)),
-    footnote(note),
+    note ? footnote(note) : null,
   );
   return page;
 }
 
+// no note under the shields or the balls: every tile says its trade and
+// its way in, and "none is stronger" was the game explaining its design
 const shieldsPage = shelfPage('shields', 'Shields',
-  (c, here) => paddleTiles(c.profile, c.run.paddleKind, { onOpen: (k) => openPage(c, here, paddlePage(k)) }),
-  'Every shield tests a different skill. None is stronger, and each has a page.');
+  (c, here) => paddleTiles(c.profile, c.run.paddleKind, { onOpen: (k) => openPage(c, here, paddlePage(k)) }));
 const ballsPage = shelfPage('balls', 'Balls',
-  (c, here) => ballTiles(c.profile, c.run.ballKind, { onOpen: (k) => openPage(c, here, ballPage(k)) }),
-  'Every ball tests a different skill. None is stronger, and each has a page.');
+  (c, here) => ballTiles(c.profile, c.run.ballKind, { onOpen: (k) => openPage(c, here, ballPage(k)) }));
 const perksPage = shelfPage('perks', 'Perks',
   (c, here) => perkTiles({ onOpen: (id) => openPage(c, here, perkPage(id)) }),
-  'Drafted on the road, three at a time, and gone at dawn. The note under each is how often the road offers it.');
+  'Drafted on the road, three at a time. Gone at dawn.');

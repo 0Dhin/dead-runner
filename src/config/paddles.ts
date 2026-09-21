@@ -30,7 +30,11 @@ export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
  */
 export interface PaddleDef extends Earned {
   name: string;
-  /** the line under it on the shelf. What it does, in the player's words */
+  /** the trade in five words or fewer: what a tile and a slot say under
+   *  the name (2026-09-21, `BallDef.hook` has why) */
+  hook: string;
+  /** what it does for you, on its page — at most two sentences, in the
+   *  player's words, never why it was built */
   line: string;
   w: number;
   h: number;
@@ -95,7 +99,8 @@ export const PADDLE = {
 export const PADDLES: Record<PaddleKind, PaddleDef> = {
   cordon: {
     name: 'The Cordon',
-    line: 'What is left of the checkpoint. The baseline — wide, even, no trick.',
+    hook: 'Wide and even.',
+    line: 'What was left of the checkpoint. No trick.',
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
     body: 0x5a6790, edge: 0xaebbe8,
   },
@@ -105,20 +110,25 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
   // hue family with the sodium lamps — the night test is the one to watch
   barrier: {
     name: 'The Barrier',
-    line: 'A body leaning on it is hurt, and slides off slower. Narrower, and it throws a flatter angle.',
+    hook: 'Hurts what leans on it.',
+    line: 'A body leaning on it is hurt, and slides off slower. Narrower, with a flatter angle.',
     w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false,
     body: 0xe0a92c, edge: 0xffd97a,
-    unlock: { stat: 'kills', n: 150, line: 'Put a hundred and fifty of them down' },
+    // A FEAT'S LINE IS SHORT (2026-09-21): it is the note under a locked
+    // tile, where "Put a hundred and fifty of them down" was cut at
+    // "fifty…". Words to ten, numerals past it
+    unlock: { stat: 'kills', n: 150, line: 'Put down 150' },
   },
   // narrow, steep, fast: sharper angles and more speed on every catch. The
   // skill being tested is tracking a fast ball. Its edge is the one place
   // teal survives on a paddle, because on this row the edge IS the identity
   blade: {
     name: 'The Blade',
+    hook: 'Narrow, steep and fast.',
     line: 'Narrow and steep, and the ball comes off it faster with every catch.',
     w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false,
     body: 0x4a525c, edge: 0x35e0c8,
-    unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in one night' },
+    unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in a night' },
   },
   // every catch holds the ball and a tap serves it from where it sits. The
   // cost is time: the horde walks while you hold and an open pierce window
@@ -127,7 +137,8 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
   // strength, and this row is meant to be nerve and aim
   net: {
     name: 'The Net',
-    line: 'Every catch holds the ball. Tap to serve it from where it sits — while the horde keeps walking.',
+    hook: 'Holds every catch.',
+    line: 'Every catch holds the ball. Tap to serve it from where it sits, while the horde keeps walking.',
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true,
     body: 0xd8d2c4, edge: 0xf2eee4,
     find: true,
@@ -139,7 +150,8 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
   // against the lamps like Blue Steel, and saturated where that is not
   ram: {
     name: 'The Ram',
-    line: 'Tap while the ball is up to shove the crowd back. Two charges, slow to return. Narrower, and flatter.',
+    hook: 'Shoves the crowd back.',
+    line: 'Tap while the ball is up to shove the crowd back, two charges and slow to return. Narrower, and flatter.',
     w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
     body: 0x2b58a8, edge: 0xa9c8ff,
     active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },

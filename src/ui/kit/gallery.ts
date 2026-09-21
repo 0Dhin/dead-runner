@@ -16,7 +16,7 @@ const NODES: NodeType[] = ['start', 'horde', 'brutes', 'cache', 'shelter', 'nest
 
 const NOTE: Record<TileState, string> = {
   owned: 'Tap to equip',
-  equipped: 'In your loadout',
+  equipped: 'Equipped',
   locked: '400 scrap',
   hidden: '1 of 3 so far',
   new: 'Tap to equip',

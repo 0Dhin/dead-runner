@@ -39,7 +39,12 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 
  */
 export interface BallDef extends Earned {
   name: string;
-  /** one line of what it changes, in the player's words */
+  /** THE HOOK: five words or fewer, the trade at a glance — what a tile,
+   *  a slot and a list say under the name (2026-09-21). A `line` was doing
+   *  both jobs and truncated mid-word on every shelf. */
+  hook: string;
+  /** …and the line: at most two sentences, what it does for you, on the
+   *  row's own page. Never why it was built. */
   line: string;
   // ── the sim's numbers, copied onto `Sim.ball` at the opening ──
   /** damage one contact does to a body */
@@ -224,14 +229,16 @@ export const BALL = {
 export const BALLS: Record<BallKind, BallDef> = {
   standard: {
     name: 'Standard',
-    line: 'The baseline. Longest sight, no tricks.',
+    hook: 'The baseline.',
+    line: 'No tricks. Everything else is measured against it.',
     damage: 1, speed: 10, cap: 16, knock: 1, gain: 1, drops: 1,
     core: 0xfff4d6, glow: 0xffd9a0, halo: 2.4, glowOpacity: 0.42,
     facets: 3, seam: 0.3, trail: 14, spin: 1.4, light: 1,
   },
   ember: {
     name: 'Ember',
-    line: 'Drops a brute in one. Fast off the shield, and faster with every catch.',
+    hook: 'Drops a brute in one.',
+    line: 'Hits for four, so a brute goes down in one. Fast off the shield, and faster with every catch.',
     // 3 until the brute took four hits (2026-09-19). One-shotting a brute
     // IS this row's trade — the line, the shelf and the brute's own page
     // all say so — so the number follows the promise rather than the
@@ -247,7 +254,8 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   frost: {
     name: 'Frost',
-    line: 'What it hits walks at half pace for two seconds. Slow, and it stays slow.',
+    hook: 'Slows what it hits.',
+    line: 'Anything it touches walks at half pace for two seconds. Slow itself, and it stays slow.',
     damage: 1, speed: 9, cap: 13, knock: 0.8, gain: 1, drops: 1,
     chill: { seconds: 2, pace: 0.5 },
     core: 0xe4f7ff, glow: 0x7fd4ff, halo: 2.4, glowOpacity: 0.45,
@@ -257,7 +265,8 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   bowling: {
     name: 'Bowling',
-    line: 'Heavy. Ploughs through what it puts down and shoves what it does not. It never gets fast.',
+    hook: 'Heavy. Ploughs through.',
+    line: 'Carries on through what it puts down and shoves back what it does not. It never gets fast.',
     damage: 1, speed: 8, cap: 12, knock: 1.8, gain: 1, drops: 1,
     plough: true,
     core: 0xc9ced8, glow: 0xa9bfff, halo: 2.0, glowOpacity: 0.32,
@@ -266,16 +275,18 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   lantern: {
     name: 'Lantern',
+    hook: 'Lights the road. Drops more.',
     line: 'Lights the road and everything on it, and what it puts down drops more. Slow to gather pace.',
     damage: 1, speed: 10, cap: 15, knock: 1, gain: 0.5, drops: 1.5,
     core: 0xfffbe8, glow: 0xffe07a, halo: 3.4, glowOpacity: 0.6,
     facets: 3, seam: 0.2, trail: 16, spin: 1.2, light: 2.4,
-    unlock: { stat: 'dawns', n: 3, line: 'Reach dawn three times to reveal' },
+    unlock: { stat: 'dawns', n: 3, line: 'Reach dawn three times' },
     hidden: true,
   },
   wildfire: {
     name: 'Wildfire',
-    line: 'Sets what it hits alight, and the fire spreads. What burns runs at you, and leaves nothing behind.',
+    hook: 'Sets the horde alight.',
+    line: 'What it hits burns, and the fire spreads to the body beside it. What burns runs at you, and leaves nothing behind.',
     // the Standard's hit with a lighter shove: a body it lights is meant to
     // keep walking, alight, into the crowd. The cap is a step under the
     // Standard's — a fire ball is not also a fast one.
@@ -296,12 +307,13 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0xfff1b8, glow: 0xff4a12, halo: 2.8, glowOpacity: 0.55,
     facets: 3, seam: 0.45, trail: 20, spin: 1.6, light: 1.5,
     wake: 'fire', flicker: 1,
-    unlock: { stat: 'kills', n: 400, line: 'Put down four hundred to reveal' },
+    unlock: { stat: 'kills', n: 400, line: 'Put down 400' },
     hidden: true,
   },
   arc: {
     name: 'Arc',
-    line: 'What it puts down passes the charge on, to the next body and the next. Slow, and nothing it kills leaves anything behind.',
+    hook: 'Kills jump to the next.',
+    line: 'A body it puts down passes the charge to the next, and the next. Slow, and nothing it kills leaves anything behind.',
     // A SLOW BALL THAT DROPS NOTHING, and both are the chain's price. This
     // row went through more of the instrument than any other (`npm run
     // levels --ball arc`, totals against the Standard's 35 lives and 180
@@ -329,7 +341,8 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   void: {
     name: 'The Void',
-    line: 'Draws the horde toward it in flight, and brings them home with it. What it puts down is unmade.',
+    hook: 'Draws the horde to it.',
+    line: 'Pulls every body near it toward it in flight, and brings them home with it. What it puts down is unmade.',
     // it swallows rather than shoves: the smallest knock in the table, and
     // a step under the Standard's cap — a ball that gathers the crowd is
     // not also a fast one
@@ -352,11 +365,12 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0x14061f, glow: 0xd24bff, halo: 2.8, glowOpacity: 0.6,
     facets: 3, seam: 0, trail: 16, spin: 0.9, light: 1.4,
     wake: 'void',
-    unlock: { stat: 'overruns', n: 10, line: 'Be overrun ten times to reveal' },
+    unlock: { stat: 'overruns', n: 10, line: 'Be overrun ten times' },
     hidden: true,
   },
   comet: {
     name: 'Comet',
+    hook: 'Harder the further it flies.',
     line: 'Hits harder the further it has flown since the last body. Clean flights up the lane are the whole trick.',
     // a lighter shove and a slower gather: the charge is the pace here,
     // and a full one lands like an Ember
@@ -382,7 +396,8 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   rift: {
     name: 'Rift',
-    line: 'It does not rebound off the walls. Out through one side, back in through the other.',
+    hook: 'Through the walls.',
+    line: 'It does not rebound off the side walls. Out through one, back in through the other.',
     damage: 1, speed: 10, cap: 15, knock: 1, gain: 1, drops: 1,
     rift: true,
     // ROSE GLASS: cut like the Frost so it reads as a crystal, at two
@@ -390,7 +405,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0xfff0f7, glow: 0xff7ad2, halo: 2.5, glowOpacity: 0.48,
     facets: 2, cut: true, seam: 0, trail: 14, spin: 1.2, light: 1,
     wake: 'rift',
-    unlock: { stat: 'boards', n: 40, line: 'Survive forty boards' },
+    unlock: { stat: 'boards', n: 40, line: 'Survive 40 boards' },
   },
 };
 

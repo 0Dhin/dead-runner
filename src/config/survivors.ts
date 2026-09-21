@@ -32,7 +32,10 @@ export type SurvivorKind = 'sentry' | 'keeper' | 'relief';
  */
 export interface SurvivorDef extends Earned {
   name: string;
-  /** who they are, in the player's words */
+  /** what they bring, in five words or fewer — the slot's and the tile's
+   *  line (2026-09-21, `BallDef.hook` has why) */
+  hook: string;
+  /** who they are, in the player's words — at most two sentences */
   line: string;
   /** jacket, trousers, gloves — the bearer's three palette slots (head and
    *  torso; pelvis, thighs and shins; forearms and hands), lit by the hour.
@@ -154,6 +157,7 @@ export interface SurvivorMotion {
 export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
   sentry: {
     name: 'The Sentry',
+    hook: 'Nothing but nerve.',
     line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
     palette: [0x3a4553, 0x262a31, 0x5c5145],
     build: { height: 1.72, girth: 1.05 },
@@ -172,13 +176,14 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
   },
   keeper: {
     name: 'The Keeper',
-    line: 'Sunday-league goalkeeper, still in her gloves. What gets past the shield’s edge, she dives for — and pays for.',
+    hook: 'Dives for the ball.',
+    line: 'Sunday-league goalkeeper, still in her gloves. What gets past the shield’s edge, she dives for, and pays for.',
     // ONE LINE, and the numbers carry the rest. An ability's line is the
     // subtitle of a SLOT ROW on the loadout and in the collection, where
     // three sentences wrapped to five lines and pushed the screen's own
     // button off the foot (2026-09-18); the page it opens says how far
     // past the edge and how long down, in its own rows
-    ability: { name: 'The dive', line: 'A ball slipping past the shield’s edge is caught — and she is down for half a second after.' },
+    ability: { name: 'The dive', line: 'A ball slipping past the shield’s edge is caught, and she is down for half a second after.' },
     // a keeper's purple over black shorts, the socks in the shirt's colour
     // (the shins' own paint), the gloves a pale grey-cream held under
     // the ball's brightness — the ball test reads the whole rig
@@ -236,10 +241,11 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
   },
   relief: {
     name: 'The Relief',
-    line: 'The unit that takes the watch you have already stood. It holds a street you have held, and hands over one you have not.',
+    hook: 'Holds boards you have cleared.',
+    line: 'A unit that stands the watch you have already stood. It plays any board you have cleared yourself, and hands you the shield the moment you touch the screen.',
     // …and the same for the unit: the watches it may stand are a list on
     // its page, not a clause in a row
-    ability: { name: 'Takes the watch', line: 'It plays any place and hour you have cleared by hand, and banks nothing. Your thumb outranks it.' },
+    ability: { name: 'Takes the watch', line: 'Plays any board you have cleared yourself, at that difficulty. A board it holds counts for nothing.' },
     // gunmetal plate, a darker frame, pale hydraulics. A person's height
     // and near a person's width: the unit stands in for one
     palette: [0x4a5160, 0x2c3138, 0x8a9099],
@@ -302,7 +308,7 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       breach: 'snap', loss: 'none', idle: 'scan', look: 14, bounce: 0, sway: 0,
     },
     relief: true,
-    unlock: { stat: 'dawns', n: 1, line: 'Reach dawn once to reveal' },
+    unlock: { stat: 'dawns', n: 1, line: 'Reach dawn once' },
     hidden: true,
   },
 };

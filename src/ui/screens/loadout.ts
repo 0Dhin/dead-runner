@@ -159,7 +159,10 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
     : undefined;
   if (def.hidden && !owned && feat) return { state: 'hidden', note: `${feat.at} of ${feat.n} so far`, canBuy: false, feat };
   const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
-  if (equipped) return { state: 'equipped', note: 'In your loadout', noteTone: 'state', canBuy: false };
+  // ONE WORD PER THING (2026-09-21): a row is Equipped — on the tile, the
+  // chip, the page's button and its eyebrow — never "in your loadout",
+  // "taken in" or "yours" by turns
+  if (equipped) return { state: 'equipped', note: 'Equipped', noteTone: 'state', canBuy: false };
   if (owned) return { state: 'owned', note: browse ? 'Yours' : 'Tap to equip', canBuy: false };
   return {
     state: 'locked',
@@ -183,20 +186,21 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
  * included — the page is where the feat is read in full.
  */
 function earnedTile<K extends string>(
-  id: K, def: Earned & { name: string; line: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
+  id: K, def: Earned & { name: string; hook: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
   art: HTMLElement, a: PickActions<K>,
 ): HTMLElement {
   const browse = !!a.onOpen;
   const w = wayIn(def, profile, owned, equipped, browse);
   if (w.state === 'hidden') {
     return tile({
-      name: `Unknown ${noun}`, line: `${w.feat!.line}.`, state: 'hidden', note: w.note,
+      name: `Unknown ${noun}`, line: `${w.feat!.line} to reveal.`, state: 'hidden', note: w.note,
       onTap: browse ? () => a.onOpen!(id) : undefined,
     });
   }
   return tile({
     name: def.name,
-    line: def.line,
+    // the HOOK, not the line: five words that never truncate on a shelf
+    line: def.hook,
     state: w.state,
     note: w.note,
     noteTone: w.noteTone,
@@ -272,13 +276,12 @@ function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: (
     id,
     chrome: { sheet: true, scrim: 0.4 },
     onGround: onClose,
+    // the title and the tiles, and nothing under them: every tile already
+    // says its trade and its way in, and the two lines this carried were
+    // the game explaining its own design (2026-09-21)
     body: el('div', 'ld-sheet',
-      el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: title }),
-        el('p', { class: 'ld-sheet__line t-footnote', text: 'Each one tests a different skill. None is stronger.' }),
-      ),
+      el('div', 'ld-sheet__head', el('h2', { class: 't-title-2', text: title })),
       el('div', 'ld-tiles', ...tiles),
-      footnote('Earned by what you have done, found on the road, or bought. Scrap never buys power.'),
     ),
   };
 }
@@ -318,9 +321,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           // and a row that simply loses its chevron between two that keep
           // theirs reads as broken, not as a rule (2026-09-18). It is the
           // same sentence the survivor's own page puts under its button.
-          subtitle: !a.onChooseSurvivor && road
-            ? 'A night is walked as one survivor. A change is the next night’s.'
-            : who.ability ? who.ability.line : 'No trick and no edge. The shield, the ball, and nerve.',
+          subtitle: !a.onChooseSurvivor && road ? 'Chosen for the whole night.' : who.hook,
           detail: who.name,
           icon: survivorArt(run.survivorKind),
           onTap: a.onChooseSurvivor,
@@ -331,7 +332,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: 'navigation',
           title: 'Ball',
-          subtitle: ball.line,
+          subtitle: ball.hook,
           detail: ball.name,
           icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }),
           onTap: a.onChooseBall,
@@ -339,7 +340,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: 'navigation',
           title: 'Shield',
-          subtitle: paddle.line,
+          subtitle: paddle.hook,
           detail: paddle.name,
           icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }),
           onTap: a.onChoosePaddle,
@@ -349,14 +350,16 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: 'value',
           title: 'Perk',
-          subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road, not packed before it',
+          subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road',
           detail: held.length ? held.join(', ') : 'None',
           detailTone: held.length ? 'perk' : undefined,
           icon: el('span', 'ld-dot ld-dot--perk'),
           dim: held.length === 0,
         }),
       ),
-      footnote(road ? 'What you pick here is carried into the next board. Perks vanish at dawn. Scrap does not.' : 'Perks vanish at dawn. Scrap does not.'),
+      // on the road, the one thing worth saying: when a change takes effect.
+      // Before the first board there is nothing to explain
+      road ? footnote('A change here is the next board’s.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

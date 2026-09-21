@@ -20,6 +20,16 @@ const DEG = Math.PI / 180;
 const on = (kind: PaddleKind, seed = 1): Sim => new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, paddle: kind });
 
 describe('the paddle table', () => {
+  it('every row has a hook of five words or fewer and a line of at most two sentences', () => {
+    // the hook is what a tile and a slot say under the name, and it must
+    // never truncate; the line is the page's (2026-09-21)
+    for (const [id, row] of Object.entries(CONFIG.paddles)) {
+      expect(row.hook.split(' ').length, `${id}.hook`).toBeLessThanOrEqual(5);
+      expect(row.hook.length, `${id}.hook`).toBeGreaterThan(0);
+      expect(row.line.split(/[.!?] /).length, `${id}.line`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('the Cordon is the paddle the game shipped with, number for number', () => {
     const c = CONFIG.paddles.cordon;
     expect([c.w, c.h, c.gain, c.slide, c.contact, c.sticky]).toEqual([2.2, 0.34, 0.25, 1.1, 0, false]);
