@@ -53,6 +53,9 @@ export interface Scenery {
   show(enc: EncounterDef): SceneLight;
   /** per frame: the clock, the sky, the lights that stutter and blink, the litter */
   update(dt: number): void;
+  /** what the ear reads of the scene: how far on the lamps are (after the
+   *  board's own scale) and the gust — the same signal the litter rides */
+  air(): { lamps: number; gust: number };
   /** read the clock, and set it — for a still, or a look, at a chosen hour */
   hour(): number;
   clock(hour: number): void;
@@ -184,6 +187,7 @@ export function createScenery(stage: Stage): Scenery {
   const live: SceneLight = { casters: createCasters(), sky: createSkyState(), steady: 1, flicker: 1, glows: createGlows() };
   const sky = live.sky;
   let hour = 0;
+  let gustNow = 0;
   // the dawn sweep's envelope; −1 when the clock runs at its own rate
   let sweepFrom = 0;
   let sweepTo = 0;
@@ -640,6 +644,7 @@ export function createScenery(stage: Stage): Scenery {
     // back. Pure functions of `time`: deterministic under a stepped clock,
     // nothing to seed.
     const gust = Math.max(0, Math.sin(time * 0.23) + Math.sin(time * 0.101 + 1.7) - 1.35) * 2.4;
+    gustNow = gust;
     // the foliage sways on the same wind, in the vertex shader: one uniform
     setWind(time * S.foliage.swayHz, gust);
     if (sweepT >= 0) {
@@ -771,6 +776,7 @@ export function createScenery(stage: Stage): Scenery {
     show,
     update,
     hour: () => wrapHour(hour),
+    air: () => ({ lamps: sky.lamps, gust: gustNow }),
     clock(h) {
       hour = h;
       sweepT = -1;

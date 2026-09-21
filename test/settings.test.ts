@@ -5,10 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { DRAG_FEELS, QUALITIES, defaultSettings, readSettings } from '../src/meta/settings.ts';
+import { SOUND_LEVELS } from '../src/config.ts';
 
 describe('the settings', () => {
-  it('defaults are the game as shipped: pause on leaving, shake, a normal hand, sixty a second, auto quality', () => {
-    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto' });
+  it('defaults are the game as shipped: pause on leaving, shake, a normal hand, sixty a second, auto quality, every sound', () => {
+    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto', sound: 'full' });
     expect(CONFIG.input.drag[defaultSettings().drag]).toBe(1);
   });
 
@@ -17,13 +18,15 @@ describe('the settings', () => {
   });
 
   it('salvages field by field: a bad value costs one switch', () => {
-    const s = readSettings({ pauseOnLeave: false, shake: 'yes', drag: 'heavy', frameRate: 'fast', quality: 'phone' });
-    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone' });
+    const s = readSettings({ pauseOnLeave: false, shake: 'yes', drag: 'heavy', frameRate: 'fast', quality: 'phone', sound: 'loud' });
+    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone', sound: 'full' });
+    expect(readSettings({ sound: 'effects' }).sound).toBe('effects');
     expect(readSettings(JSON.stringify({ shake: false })).shake).toBe(false);
   });
 
   it('the choices are the tables\' own keys', () => {
     expect(DRAG_FEELS).toEqual(Object.keys(CONFIG.input.drag));
     expect(QUALITIES).toEqual(['auto', ...Object.keys(CONFIG.render.perf.tiers)]);
+    expect(SOUND_LEVELS).toEqual(Object.keys(CONFIG.audio.mix.levels));
   });
 });

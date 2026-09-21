@@ -16,7 +16,7 @@
 // attempt was now spent. The primary opens the loadout over Tonight and the
 // plain button under it is Home, which is the design's own pair.
 
-import { CONFIG } from '../../config.ts';
+import { CONFIG, type UiKey } from '../../config.ts';
 import type { Opened } from '../../meta/profile.ts';
 import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
@@ -63,6 +63,10 @@ export interface RunActions {
   /** GIVE THE NIGHT UP: it ends, banking what was earned. The pause sheet
    *  asks the app for it; the app asks the player first (`giveUpSheet`). */
   onGiveUp(): void;
+  /** THE CEREMONY'S CUES ARE SOUNDED (`audio/audio.ts`): a star lighting is a
+   *  chime at its step of the chord, the verdict answers, the dawn is a
+   *  phrase. The screen says when; the app owns the instrument. */
+  sound?(key: UiKey, pitch?: number): void;
 }
 
 function centred(...kids: (Node | null)[]): HTMLElement {
@@ -277,6 +281,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
   const c = ceremony(body);
   const scoreEl = el('div', { class: 'run__score t-title-1' });
   c.tally(scoreEl, 0)(run.score, 500);
+  c.act(300, () => a.sound?.('dawn'));
   // banked before this screen builds (main.ts), so a run that set the best
   // IS the best here
   const bestLine = run.score > 0 && run.score >= best
@@ -363,8 +368,10 @@ function cleared(v: View, a: RunActions): Screen {
   const add = c.tally(scoreEl, subtotal);
   add(S.clearBonus, 800);
   add(livesBonus, 1120);
-  for (let i = 0; i < sim.stars; i++) c.act(1500 + i * 260, () => starEls[i].classList.add('is-lit'));
-  if (sim.stars === 3) c.act(1500 + 2 * 260, () => starWrap.classList.add('run__stars--perfect'));
+  const CHORD = [0, 4, 7];
+  for (let i = 0; i < sim.stars; i++) c.act(1500 + i * 260, () => { starEls[i].classList.add('is-lit'); a.sound?.('star', CHORD[i]); });
+  if (sim.stars === 3) c.act(1500 + 2 * 260, () => { starWrap.classList.add('run__stars--perfect'); a.sound?.('perfect'); });
+  c.act(2180, () => a.sound?.('verdict'));
 
   card.append(
     c.reveal(el('h1', { class: 'run__title t-large-title', text: `${sim.encounter.name} cleared` }), 0, 'run__cue run__cue--stamp'),

@@ -26,6 +26,7 @@ import { POOLS, RENDER } from './config/render.ts';
 import { SCENES, SET } from './config/scenes.ts';
 import { SKY } from './config/sky.ts';
 import { STUDIO } from './config/studio.ts';
+import { AUDIO } from './config/audio.ts';
 import { SURVIVORS } from './config/survivors.ts';
 import { VFX } from './config/vfx.ts';
 
@@ -55,12 +56,17 @@ export type {
 export type { EconomyDef } from './config/economy.ts';
 export type { StudioFrame } from './config/studio.ts';
 export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
+export type {
+  AmbienceDef, AudioBus, BallVoice, BedKind, BedLayer, Filter, Jitter, MaterialDef, MaterialKind,
+  ModalLayer, NoiseColor, NoiseLayer, PingsLayer, RoomDef, SoundDef, SoundKey, SoundLayer, SoundLevel, ToneLayer, UiKey,
+  VoiceLayer, Vowel, WakeDef, Wave,
+} from './config/audio.ts';
 
 // the key of every table, derived once — never `Object.keys(...) as K[]` at
 // a call site again (`config/rows.ts` says why)
 export {
   BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PADDLE_KINDS, PERK_IDS,
-  PLACES, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES,
+  PLACES, SOUND_KEYS, SOUND_LEVELS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
 /** Every tunable number in the game, in the order the domains were written.
@@ -103,4 +109,5 @@ export const CONFIG = {
   input: INPUT,
   render: RENDER,
   studio: STUDIO,
+  audio: AUDIO,
 };

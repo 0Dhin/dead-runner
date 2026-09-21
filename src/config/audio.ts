@@ -1,0 +1,1037 @@
+// THE SOUND (2026-09-21). Nothing recorded, nothing shipped: every sound in
+// the game is SYNTHESIZED from these rows at the moment it is needed
+// (`src/audio/`), the way the particle atlas is drawn at boot by `paint.ts`
+// and nothing binary enters the repo (ASSETS.md). A sound is a ROW — a few
+// layers, each one shape of synthesis with an envelope — and the engine
+// reads it blind, so a new sound is a row and never a code path.
+//
+// WHY SYNTHESIZED, in one line each: a board puts down 50–180 bodies and a
+// row varies per instance where a sample repeats; the tables here are
+// re-tuned constantly and a sample is frozen; the phone is the budget and a
+// hundred samples is megabytes; and the graph has to be built for latency
+// anyway, so playing a sample and synthesizing one cost the same code.
+//
+// THE PALETTE, said once so every row agrees: DRY, CLOSE, PHYSICAL, QUIET.
+// A night street is quiet, so every impact carries; the reverb is a canyon
+// between two facades and never a hall; the ball is the loudest SMALL thing
+// the way it is the brightest pixel; sub-bass on three things only (a brute
+// landing, a blast, a breach). SOUND IS INFORMATION, the murk's law applied
+// to the ear: what a player hears is a ball about to be lost, a body at the
+// line, planks going — never a bed of music over the top of it. Breath of
+// the Wild is the model (Wakai's team): SILENCE IS THE DEFAULT, the piano
+// behaves like a sound effect, foley is per MATERIAL, the wind you hear is
+// the wind the grass moves to, and a threat is heard before it is seen.
+//
+// FOUR THINGS SEPARATE A SOUND FROM A BEEP, and each is a kind of layer:
+//   · an impact is LAYERS — a transient click, a pitched body with a pitch
+//     envelope falling (the drop is what makes it physical), a tail, and
+//     for a few things a sub;
+//   · a MATERIAL rings — `modal`: a noise burst exciting a bank of damped
+//     resonators, inharmonic and stiff for a riot shield, dull and short
+//     for concrete, hollow for plywood, bright and long for ice; the modes
+//     are a table (`MATERIALS`) so a shield never shares a thunk with a wall;
+//   · a body is a VOICE — `voice`: a sawtooth through three vowel formants
+//     with a wandering pitch, a tremor and breath, which is what a groan is;
+//   · nothing repeats — every row carries JITTER rolled per instance, and a
+//     VELOCITY: the ball's speed on a contact, the body's weight on a kill.
+//
+// Every number below is AUTHORED and then MEASURED: `npm run sounds` renders
+// every row offline, reports its peak, RMS and length, fails a row that
+// clips or vanishes, and photographs the lot (waveform and spectrogram) so
+// a change can be looked at. What no instrument can say is whether it
+// sounds right, and that is `npm run dev` and a pair of ears.
+
+import type { EventKind } from '../sim/types.ts';
+import type { BallKind } from './balls.ts';
+import type { DropKind } from './drops.ts';
+import type { SceneKind } from './scenes.ts';
+import type { SurvivorKind } from './survivors.ts';
+import type { ZombieType } from './zombies.ts';
+
+// ── the vocabulary ────────────────────────────────────────────────────────
+
+export type AudioBus = 'sfx' | 'ambience' | 'ui';
+/** the one setting: everything, the effects alone, or nothing */
+export type SoundLevel = 'full' | 'effects' | 'off';
+export type NoiseColor = 'white' | 'pink' | 'brown';
+/** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
+export type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth';
+export type Filter = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peaking';
+export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'ice' | 'chime' | 'bone';
+export type Vowel = 'uh' | 'oh' | 'ah' | 'ee';
+
+/** per-instance variation: semitones either way, a fraction of the decay,
+ *  a fraction of the gain */
+export interface Jitter { pitch: number; decay: number; gain: number }
+
+interface LayerBase {
+  /** peak gain, linear */
+  gain: number;
+  /** seconds to peak; absent is a click */
+  attack?: number;
+  /** seconds from the peak to −60 dB */
+  decay: number;
+  /** seconds after the sound's own start */
+  delay?: number;
+  /** semitones off the row's stated pitch */
+  pitch?: number;
+}
+/** a pitched body: one oscillator with a pitch envelope */
+export interface ToneLayer extends LayerBase {
+  kind: 'tone';
+  wave: Wave;
+  freq: number;
+  /** where the pitch ends up, and how long it takes to get there */
+  to?: number;
+  glide?: number;
+}
+/** coloured noise through one filter, the filter's own envelope optional */
+export interface NoiseLayer extends LayerBase {
+  kind: 'noise';
+  color: NoiseColor;
+  filter: Filter;
+  freq: number;
+  to?: number;
+  glide?: number;
+  q?: number;
+}
+/** a material struck: a burst exciting the material's modes. `notes` plays
+ *  the strike again at each offset, `every` seconds apart — the chime's
+ *  phrases, which is all the music the game has */
+export interface ModalLayer extends LayerBase {
+  kind: 'modal';
+  material: MaterialKind;
+  /** the exciting burst's length, seconds — shorter is harder */
+  excite: number;
+  notes?: number[];
+  every?: number;
+}
+/** a throat: a sawtooth through three formants, wandering, trembling */
+export interface VoiceLayer extends LayerBase {
+  kind: 'voice';
+  vowel: Vowel;
+  freq: number;
+  /** where the pitch drifts to by the end */
+  to?: number;
+  /** how far the pitch wanders on its way, semitones */
+  wobble: number;
+  /** breath noise through the same formants, as a fraction */
+  breath: number;
+  /** the formants' scale — a bigger throat is under 1 */
+  throat: number;
+  /** the tremor, Hz — a groan is 4–7, a grunt is faster */
+  tremor: number;
+}
+/** a handful of short tones — a shatter, a sparkle, debris. `each` is a
+ *  ping's own decay; the layer has none of its own. */
+export interface PingsLayer extends Omit<LayerBase, 'decay'> {
+  kind: 'pings';
+  wave: Wave;
+  n: number;
+  lo: number;
+  hi: number;
+  /** seconds the n are spread over */
+  spread: number;
+  /** each ping's own decay */
+  each: number;
+  order: 'random' | 'up' | 'down';
+}
+export type SoundLayer = ToneLayer | NoiseLayer | ModalLayer | VoiceLayer | PingsLayer;
+
+export interface SoundDef {
+  bus: AudioBus;
+  layers: SoundLayer[];
+  gain: number;
+  /** how many of this sound may play at once; the oldest is stolen */
+  voices: number;
+  /** what wins when the global cap is reached: higher is kept */
+  priority: number;
+  /** a repeat inside this window (seconds) is folded into the last one —
+   *  three balls in a tide fire `hit` ten times a second */
+  coalesce: number;
+  /** how much of it goes to the room */
+  send: number;
+  /** placed in the lane (pan by x, distance by y), or centred */
+  spatial: boolean;
+  /** how much the event's force moves the gain and the pitch (semitones) */
+  velocity: { gain: number; pitch: number };
+  jitter: Jitter;
+}
+
+/** a material's modes: frequency, seconds to −60 dB, and gain; and the
+ *  colour of the burst that excites them */
+export interface MaterialDef {
+  modes: { f: number; decay: number; gain: number }[];
+  excite: { color: NoiseColor; filter: Filter; freq: number; q?: number };
+}
+
+/** a ball's continuous sound in flight — a loop whose level follows speed */
+export interface WakeLayer { kind: 'noise'; color: NoiseColor; filter: Filter; freq: number; q?: number; gain: number }
+export interface WakeTone { kind: 'tone'; wave: Wave; freq: number; gain: number }
+export interface WakeDef {
+  layers: (WakeLayer | WakeTone)[];
+  gain: number;
+  /** the level's exponent on speed / cap: 1 is proportional */
+  bySpeed: number;
+  /** semitones the pitch rises from a crawl to the cap */
+  pitchBySpeed?: number;
+  /** a rough amplitude modulation from slow noise — fire crackles */
+  flicker?: number;
+  /** a slow sinusoidal swell, Hz — a breath */
+  lfo?: number;
+}
+/** what a BALL ROW brings: its own note on every contact, what its kills
+ *  add on top of the body's death, and its wake. A row changes the sound of
+ *  the ball, never the sound of the world — the walls and the shield are
+ *  materials and stay themselves. */
+export interface BallVoice {
+  tone: SoundLayer[];
+  kill: SoundLayer[];
+  wake: WakeDef | null;
+}
+
+/** one continuous layer of a place's air */
+export type BedKind = 'wind' | 'hiss' | 'drone' | 'murmur' | 'buzz' | 'birds' | 'insects' | 'rustle';
+export interface BedLayer {
+  kind: BedKind;
+  gain: number;
+  /** what scales it: `lamps` is how far on the lamps are (the dark hours),
+   *  `dawn` is the reverse, `queued` is the horde still to come, `threat`
+   *  how close the nearest body is to the line */
+  by: 'always' | 'lamps' | 'dawn' | 'queued' | 'threat';
+  /** how much a gust raises it */
+  gust: number;
+}
+export interface AmbienceDef { layers: BedLayer[] }
+
+/** a place's ROOM: the impulse response `audio/bake.ts` generates for it —
+ *  a cluster of early reflections, then a decaying tail whose brightness
+ *  falls with time */
+export interface RoomDef {
+  early: { taps: number; span: number; gain: number };
+  tail: { seconds: number; bright: number; gain: number };
+  /** stereo decorrelation of the tail, 0..1 */
+  width: number;
+  /** the return's level */
+  wet: number;
+}
+
+export type UiKey =
+  | 'tap' | 'push' | 'pop' | 'sheet' | 'toggle'
+  | 'buy' | 'equip' | 'star' | 'perfect' | 'verdict' | 'dawn' | 'find' | 'done' | 'card';
+
+// ── the materials ─────────────────────────────────────────────────────────
+
+/** Modes are (Hz, seconds to −60 dB, gain). The chime is authored at C5 and
+ *  played at an offset — its ratios 1 : 2.76 : 5.4 are a struck bar's, the
+ *  celeste-like thing under BotW's sparse piano. */
+export const MATERIALS: Record<MaterialKind, MaterialDef> = {
+  /** a polycarbonate riot shield: stiff, a short inharmonic ring, a "tok" */
+  shield: {
+    modes: [
+      { f: 310, decay: 0.09, gain: 1 },
+      { f: 720, decay: 0.07, gain: 0.55 },
+      { f: 1180, decay: 0.05, gain: 0.35 },
+      { f: 1900, decay: 0.035, gain: 0.2 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 900, q: 0.7 },
+  },
+  /** a kerb, a wall, a wreck: dull, dead in a twentieth */
+  concrete: {
+    modes: [
+      { f: 180, decay: 0.05, gain: 1 },
+      { f: 420, decay: 0.04, gain: 0.5 },
+      { f: 1400, decay: 0.02, gain: 0.25 },
+    ],
+    excite: { color: 'white', filter: 'lowpass', freq: 2200 },
+  },
+  /** a plank over the barricade: hollow, a knock */
+  plywood: {
+    modes: [
+      { f: 240, decay: 0.12, gain: 1 },
+      { f: 520, decay: 0.09, gain: 0.6 },
+      { f: 860, decay: 0.06, gain: 0.4 },
+      { f: 1500, decay: 0.04, gain: 0.2 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 700, q: 0.8 },
+  },
+  /** a canister, a barrier: bright and long */
+  steel: {
+    modes: [
+      { f: 620, decay: 0.5, gain: 0.7 },
+      { f: 1470, decay: 0.45, gain: 0.8 },
+      { f: 2650, decay: 0.35, gain: 0.5 },
+      { f: 4100, decay: 0.25, gain: 0.3 },
+    ],
+    excite: { color: 'white', filter: 'highpass', freq: 1500 },
+  },
+  /** the Frost: glass, high, ringing */
+  ice: {
+    modes: [
+      { f: 1900, decay: 0.35, gain: 0.8 },
+      { f: 3300, decay: 0.3, gain: 0.7 },
+      { f: 5200, decay: 0.25, gain: 0.5 },
+      { f: 7400, decay: 0.18, gain: 0.3 },
+    ],
+    excite: { color: 'white', filter: 'highpass', freq: 3000 },
+  },
+  /** the instrument: a soft struck bar, long, slightly inharmonic */
+  chime: {
+    modes: [
+      { f: 523.25, decay: 1.6, gain: 1 },
+      { f: 1444, decay: 0.9, gain: 0.3 },
+      { f: 2826, decay: 0.5, gain: 0.12 },
+    ],
+    excite: { color: 'white', filter: 'lowpass', freq: 3200 },
+  },
+  /** an arm coming off: a crack, nothing more */
+  bone: {
+    modes: [
+      { f: 800, decay: 0.03, gain: 1 },
+      { f: 2400, decay: 0.02, gain: 0.6 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 1800, q: 1 },
+  },
+};
+
+/** vowel formants F1 F2 F3, and their bandwidths — a throat scales all
+ *  three, which is how a brute's groan is a bigger animal's */
+export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, number, number] }> = {
+  uh: { f: [640, 1190, 2390], bw: [80, 90, 120] },
+  oh: { f: [570, 840, 2410], bw: [80, 80, 120] },
+  ah: { f: [730, 1090, 2440], bw: [90, 100, 120] },
+  ee: { f: [270, 2290, 3010], bw: [60, 100, 140] },
+};
+
+// ── the sounds ────────────────────────────────────────────────────────────
+
+export type SoundKey =
+  | 'shieldCatch' | 'shieldHold' | 'wallHit' | 'plankHit' | 'plankBreak'
+  | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'enter' | 'commit' | 'near'
+  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
+  | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
+  | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
+  | 'step' | 'stepLight' | 'servo';
+
+const J: Jitter = { pitch: 1.5, decay: 0.2, gain: 0.15 };
+const NO_V = { gain: 0, pitch: 0 };
+
+export const SOUNDS: Record<SoundKey, SoundDef> = {
+  // ── the ball on the world ──
+  /** the shield: the material's ring, a slap, a thump under it */
+  shieldCatch: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'shield', excite: 0.006, gain: 0.9, decay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1400, to: 600, glide: 0.04, q: 0.9, gain: 0.5, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 160, to: 95, glide: 0.06, gain: 0.55, decay: 0.1 },
+    ],
+    gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Net holds it: no slap, a softer ring, a strap's creak */
+  shieldHold: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'shield', excite: 0.01, gain: 0.5, decay: 0.12 },
+      { kind: 'tone', wave: 'sine', freq: 140, to: 90, glide: 0.08, gain: 0.4, decay: 0.12 },
+      { kind: 'noise', color: 'brown', filter: 'bandpass', freq: 900, q: 4, gain: 0.25, decay: 0.18, delay: 0.02 },
+    ],
+    gain: 0.7, voices: 2, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
+    velocity: { gain: 0.4, pitch: 1 }, jitter: J,
+  },
+  wallHit: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'concrete', excite: 0.004, gain: 0.8, decay: 0.06 },
+      { kind: 'tone', wave: 'sine', freq: 220, to: 140, glide: 0.04, gain: 0.3, decay: 0.06 },
+      { kind: 'noise', color: 'white', filter: 'lowpass', freq: 3000, gain: 0.35, decay: 0.03 },
+    ],
+    gain: 0.6, voices: 3, priority: 4, coalesce: 0.03, send: 0.35, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  plankHit: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.005, gain: 0.9, decay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 900, q: 1, gain: 0.4, decay: 0.04 },
+      { kind: 'pings', wave: 'triangle', n: 3, lo: 1800, hi: 3600, spread: 0.05, each: 0.03, order: 'random', gain: 0.15 },
+    ],
+    gain: 0.7, voices: 2, priority: 5, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.5, pitch: 1.5 }, jitter: J,
+  },
+  /** the last plank: the knock, a split, a clatter, and the piece landing */
+  plankBreak: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.006, gain: 1.1, decay: 0.14 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 500, to: 2500, glide: 0.08, q: 1.2, gain: 0.6, decay: 0.14 },
+      { kind: 'pings', wave: 'triangle', n: 6, lo: 300, hi: 900, spread: 0.35, each: 0.08, order: 'random', gain: 0.3, delay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 110, to: 70, glide: 0.08, gain: 0.4, decay: 0.12, delay: 0.25 },
+    ],
+    gain: 0.85, voices: 1, priority: 8, coalesce: 0.1, send: 0.35, spatial: true,
+    velocity: { gain: 0.2, pitch: 0 }, jitter: J,
+  },
+
+  // ── the ball on a body ──
+  /** a hit that hurts: a wet thud, a slap, and the crack of an arm going */
+  bodyHit: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 150, to: 70, glide: 0.05, attack: 0.004, gain: 0.7, decay: 0.11 },
+      { kind: 'noise', color: 'pink', filter: 'lowpass', freq: 1400, to: 300, glide: 0.08, gain: 0.55, decay: 0.09 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2200, q: 1.2, gain: 0.35, decay: 0.025 },
+      { kind: 'modal', material: 'bone', excite: 0.004, gain: 0.45, decay: 0.03 },
+    ],
+    gain: 0.75, voices: 4, priority: 5, coalesce: 0.03, send: 0.2, spatial: true,
+    velocity: { gain: 0.4, pitch: 1.5 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
+  },
+  /** over the terrace's edge: a yelp going away, then the landing a floor down */
+  fall: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'ah', freq: 140, to: 260, wobble: 5, breath: 0.3, throat: 1, tremor: 8, attack: 0.03, gain: 0.4, decay: 0.35 },
+      { kind: 'tone', wave: 'sine', freq: 90, to: 50, glide: 0.06, gain: 0.45, decay: 0.14, delay: 0.55 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 500, gain: 0.25, decay: 0.3, delay: 0.55 },
+    ],
+    gain: 0.7, voices: 2, priority: 6, coalesce: 0.1, send: 0.4, spatial: true,
+    velocity: NO_V, jitter: { pitch: 3, decay: 0.2, gain: 0.15 },
+  },
+  /** a body over the line: a sub whump at your feet and the shield cracking */
+  breach: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 70, to: 38, glide: 0.12, attack: 0.005, gain: 0.8, decay: 0.3 },
+      { kind: 'modal', material: 'shield', excite: 0.01, gain: 0.6, decay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1800, to: 400, glide: 0.1, q: 1, gain: 0.5, decay: 0.12 },
+    ],
+    gain: 0.9, voices: 2, priority: 9, coalesce: 0.05, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: { pitch: 1, decay: 0.15, gain: 0.1 },
+  },
+  /** a life: a falling tone under a sub — dark, short, centred, and the
+   *  world ducks for it */
+  lifeLost: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 220, to: 55, glide: 0.5, attack: 0.01, gain: 0.5, decay: 0.6 },
+      { kind: 'tone', wave: 'sine', freq: 55, to: 30, glide: 0.4, attack: 0.02, gain: 0.6, decay: 0.5 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 300, gain: 0.4, decay: 0.5 },
+    ],
+    gain: 0.7, voices: 1, priority: 10, coalesce: 0.2, send: 0.4, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0.5, decay: 0.1, gain: 0.05 },
+  },
+
+  // ── the horde's throat ──
+  /** walking in, a long way up the lane — heard before it is seen */
+  enter: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'uh', freq: 85, to: 78, wobble: 6, breath: 0.5, throat: 0.9, tremor: 4.5, attack: 0.15, gain: 0.28, decay: 0.9 },
+    ],
+    gain: 0.6, voices: 4, priority: 2, coalesce: 0.25, send: 0.6, spatial: true,
+    velocity: { gain: 0.5, pitch: 4 }, jitter: { pitch: 4, decay: 0.3, gain: 0.2 },
+  },
+  /** it has decided on the line: rising, urgent */
+  commit: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'ah', freq: 110, to: 132, wobble: 5, breath: 0.35, throat: 1, tremor: 7, attack: 0.06, gain: 0.4, decay: 0.7 },
+    ],
+    gain: 0.65, voices: 3, priority: 4, coalesce: 0.15, send: 0.45, spatial: true,
+    velocity: { gain: 0.5, pitch: 4 }, jitter: { pitch: 3, decay: 0.25, gain: 0.2 },
+  },
+  /** the ball went past its face: a grunt and a flinch */
+  near: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'uh', freq: 120, to: 100, wobble: 3, breath: 0.4, throat: 1, tremor: 9, attack: 0.02, gain: 0.3, decay: 0.22 },
+    ],
+    gain: 0.5, voices: 3, priority: 2, coalesce: 0.08, send: 0.3, spatial: true,
+    velocity: { gain: 0.5, pitch: 4 }, jitter: { pitch: 3, decay: 0.2, gain: 0.2 },
+  },
+
+  // ── the verbs ──
+  /** the detonation, staged as the sprites are: a crack and a sub, the body
+   *  of it, the canister's own ring, then debris coming down */
+  blast: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 50, to: 25, glide: 0.25, attack: 0.002, gain: 1, decay: 0.6 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 2000, gain: 0.9, decay: 0.04 },
+      { kind: 'noise', color: 'pink', filter: 'lowpass', freq: 4000, to: 200, glide: 0.3, gain: 0.8, decay: 0.5 },
+      { kind: 'modal', material: 'steel', excite: 0.006, gain: 0.3, decay: 0.4, delay: 0.02 },
+      { kind: 'pings', wave: 'triangle', n: 8, lo: 150, hi: 700, spread: 0.5, each: 0.07, order: 'random', gain: 0.25, delay: 0.15 },
+    ],
+    gain: 0.45, voices: 2, priority: 10, coalesce: 0.05, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: { pitch: 1, decay: 0.15, gain: 0.1 },
+  },
+  /** a body catches: a whoomph */
+  ignite: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 300, to: 1800, glide: 0.12, q: 1.5, attack: 0.03, gain: 0.6, decay: 0.35 },
+      { kind: 'tone', wave: 'sine', freq: 90, to: 60, glide: 0.1, gain: 0.3, decay: 0.15 },
+    ],
+    gain: 0.6, voices: 3, priority: 3, coalesce: 0.06, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: { pitch: 2, decay: 0.2, gain: 0.15 },
+  },
+  /** a point of fire spent: a pop. Fires a few times a second per body
+   *  alight, so it is coalesced hard and stolen first */
+  burn: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2600, q: 3, gain: 0.3, decay: 0.02 },
+    ],
+    gain: 0.5, voices: 4, priority: 1, coalesce: 0.06, send: 0.2, spatial: true,
+    velocity: NO_V, jitter: { pitch: 6, decay: 0.4, gain: 0.3 },
+  },
+  burnOut: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 3000, attack: 0.01, gain: 0.25, decay: 0.3 },
+    ],
+    gain: 0.5, voices: 2, priority: 1, coalesce: 0.1, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** the Arc's hop: a zap — noise sweeping down through a resonance, a chirp */
+  arc: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 4000, to: 800, glide: 0.05, q: 2, gain: 0.7, decay: 0.08 },
+      { kind: 'tone', wave: 'square', freq: 1400, to: 220, glide: 0.04, gain: 0.35, decay: 0.06 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, to: 600, glide: 0.04, q: 2, gain: 0.4, decay: 0.05, delay: 0.035 },
+    ],
+    gain: 0.65, voices: 3, priority: 5, coalesce: 0.02, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: { pitch: 4, decay: 0.2, gain: 0.2 },
+  },
+  /** the Comet spending its charge: a rising whoosh and a crack at the end */
+  surge: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 600, to: 3500, glide: 0.15, q: 1.2, attack: 0.1, gain: 0.6, decay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 2500, gain: 0.6, decay: 0.04, delay: 0.15 },
+    ],
+    gain: 0.65, voices: 2, priority: 5, coalesce: 0.05, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** a door in the wall: a phased whoosh, in and out */
+  rift: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1200, to: 300, glide: 0.2, q: 2.5, attack: 0.02, gain: 0.5, decay: 0.25 },
+      { kind: 'tone', wave: 'triangle', freq: 800, to: 400, glide: 0.18, gain: 0.2, decay: 0.2 },
+    ],
+    gain: 0.6, voices: 2, priority: 4, coalesce: 0.05, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** the Ram: a bass shove and the air it moves */
+  pulse: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 80, to: 40, glide: 0.1, attack: 0.003, gain: 0.9, decay: 0.25 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 600, to: 150, glide: 0.15, gain: 0.6, decay: 0.2 },
+      { kind: 'modal', material: 'shield', excite: 0.008, gain: 0.5, decay: 0.12 },
+    ],
+    gain: 0.85, voices: 1, priority: 7, coalesce: 0.1, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** the Keeper's dive: the effort, the body landing, the shield scraping */
+  dive: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'uh', freq: 130, to: 90, wobble: 2, breath: 0.5, throat: 1.05, tremor: 10, attack: 0.02, gain: 0.45, decay: 0.25 },
+      { kind: 'tone', wave: 'sine', freq: 100, to: 55, glide: 0.06, gain: 0.6, decay: 0.14, delay: 0.12 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 500, gain: 0.5, decay: 0.18, delay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1600, q: 2, gain: 0.35, decay: 0.22, delay: 0.14 },
+      { kind: 'modal', material: 'shield', excite: 0.01, gain: 0.4, decay: 0.12, delay: 0.14 },
+    ],
+    gain: 0.8, voices: 1, priority: 7, coalesce: 0.2, send: 0.25, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+
+  // ── the drops ──
+  /** a pickup appears: a sparkle, high and quiet */
+  drop: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'pings', wave: 'sine', n: 3, lo: 1500, hi: 2600, spread: 0.09, each: 0.12, order: 'up', gain: 0.2 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.1, decay: 0.1 },
+    ],
+    gain: 0.5, voices: 2, priority: 2, coalesce: 0.1, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: { pitch: 2, decay: 0.2, gain: 0.15 },
+  },
+  /** three orbs: three notes up */
+  catchMulti: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'pings', wave: 'sine', n: 3, lo: 880, hi: 1760, spread: 0.12, each: 0.25, order: 'up', gain: 0.35 },
+    ],
+    gain: 0.6, voices: 1, priority: 6, coalesce: 0.1, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.1 },
+  },
+  /** the lance: a shing */
+  catchPierce: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'ice', excite: 0.004, gain: 0.5, decay: 0.3 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 4000, to: 9000, glide: 0.12, gain: 0.3, decay: 0.2 },
+    ],
+    gain: 0.6, voices: 1, priority: 6, coalesce: 0.1, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.1 },
+  },
+  /** the canister: a clunk onto the back, and its clip */
+  catchBlast: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'steel', excite: 0.005, gain: 0.45, decay: 0.3 },
+      { kind: 'tone', wave: 'sine', freq: 200, to: 140, glide: 0.04, gain: 0.3, decay: 0.08 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, q: 1.5, gain: 0.3, decay: 0.02, delay: 0.09 },
+    ],
+    gain: 0.6, voices: 1, priority: 6, coalesce: 0.1, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.1 },
+  },
+  pierceEnd: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 900, to: 500, glide: 0.2, gain: 0.2, decay: 0.25 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 4000, gain: 0.1, decay: 0.15 },
+    ],
+    gain: 0.5, voices: 1, priority: 3, coalesce: 0.1, send: 0.4, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.1 },
+  },
+
+  // ── the rally's ends ──
+  /** the ball seated in the bearer's hand: a tick, almost nothing */
+  serve: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 700, gain: 0.12, decay: 0.03 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2500, q: 1, gain: 0.1, decay: 0.015 },
+    ],
+    gain: 0.5, voices: 1, priority: 1, coalesce: 0.05, send: 0.2, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** the throw: air, and a small effort */
+  launch: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 1200, to: 4000, glide: 0.12, attack: 0.04, gain: 0.35, decay: 0.14 },
+      { kind: 'voice', vowel: 'uh', freq: 120, to: 110, wobble: 1, breath: 0.6, throat: 1.05, tremor: 8, attack: 0.01, gain: 0.18, decay: 0.12 },
+    ],
+    gain: 0.6, voices: 1, priority: 4, coalesce: 0.05, send: 0.2, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** past the shield: a whoosh going down and away */
+  ballLost: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2000, to: 300, glide: 0.35, q: 1, gain: 0.4, decay: 0.35 },
+      { kind: 'tone', wave: 'sine', freq: 500, to: 120, glide: 0.3, gain: 0.15, decay: 0.3 },
+    ],
+    gain: 0.6, voices: 1, priority: 7, coalesce: 0.1, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** down the terrace steps: a clatter, descending */
+  ballDown: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'pings', wave: 'triangle', n: 5, lo: 500, hi: 900, spread: 0.45, each: 0.06, order: 'down', gain: 0.35 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1500, to: 400, glide: 0.4, q: 1, gain: 0.25, decay: 0.45 },
+    ],
+    gain: 0.6, voices: 1, priority: 7, coalesce: 0.1, send: 0.6, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
+  /** the board is won: the bearer's breath going out, the shield grounded */
+  cleared: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'voice', vowel: 'ah', freq: 100, to: 88, wobble: 1, breath: 0.7, throat: 1.05, tremor: 3, attack: 0.1, gain: 0.15, decay: 0.5 },
+      { kind: 'modal', material: 'shield', excite: 0.012, gain: 0.4, decay: 0.14, delay: 0.6 },
+      { kind: 'tone', wave: 'sine', freq: 120, to: 80, glide: 0.06, gain: 0.3, decay: 0.12, delay: 0.6 },
+    ],
+    gain: 0.7, voices: 1, priority: 8, coalesce: 0.5, send: 0.4, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0.5, decay: 0.1, gain: 0.05 },
+  },
+  /** overrun: a sub and nothing else — defeat is quiet, and the world ducks */
+  over: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 45, to: 25, glide: 0.5, attack: 0.02, gain: 0.7, decay: 0.8 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 200, gain: 0.4, decay: 0.8 },
+    ],
+    gain: 0.9, voices: 1, priority: 10, coalesce: 0.5, send: 0.5, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.05 },
+  },
+
+  // ── the bearer's feet ──
+  step: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'bandpass', freq: 700, q: 0.8, attack: 0.002, gain: 0.3, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 120, to: 80, glide: 0.03, gain: 0.15, decay: 0.04 },
+    ],
+    gain: 0.55, voices: 2, priority: 1, coalesce: 0.08, send: 0.15, spatial: true,
+    velocity: { gain: 0.5, pitch: 0 }, jitter: { pitch: 3, decay: 0.3, gain: 0.3 },
+  },
+  stepLight: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'bandpass', freq: 900, q: 0.8, attack: 0.002, gain: 0.22, decay: 0.04, pitch: 3 },
+      { kind: 'tone', wave: 'sine', freq: 140, to: 95, glide: 0.03, gain: 0.1, decay: 0.035 },
+    ],
+    gain: 0.5, voices: 2, priority: 1, coalesce: 0.07, send: 0.15, spatial: true,
+    velocity: { gain: 0.5, pitch: 0 }, jitter: { pitch: 3, decay: 0.3, gain: 0.3 },
+  },
+  /** the Relief: a servo's whine, a clank, and a heavier foot */
+  servo: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 1800, to: 2600, glide: 0.07, attack: 0.01, gain: 0.12, decay: 0.08 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, q: 2, gain: 0.12, decay: 0.06 },
+      { kind: 'modal', material: 'steel', excite: 0.003, gain: 0.12, decay: 0.2, delay: 0.07 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 400, attack: 0.002, gain: 0.3, decay: 0.05, delay: 0.07 },
+    ],
+    gain: 0.55, voices: 2, priority: 1, coalesce: 0.1, send: 0.2, spatial: true,
+    velocity: { gain: 0.4, pitch: 0 }, jitter: { pitch: 2, decay: 0.2, gain: 0.2 },
+  },
+};
+
+// ── what the sim's events play ─────────────────────────────────────────────
+
+/** every event kind, and the row it plays — `null` for the three the planner
+ *  resolves from a table of their own (a kill by body and by ball, a catch by
+ *  drop, a lost ball by where it went) and for the ones that are silent. The
+ *  annotation is the check: a new event kind is a compile error here until
+ *  it says what it sounds like. */
+export const EVENTS: Record<EventKind, SoundKey | null> = {
+  serve: 'serve', launch: 'launch', wall: 'wallHit', paddle: 'shieldCatch',
+  hit: 'bodyHit', kill: null, blast: 'blast',
+  enter: 'enter', commit: 'commit', near: 'near', breach: 'breach', ballLost: null, lifeLost: 'lifeLost',
+  drop: 'drop', catch: null, pierceEnd: 'pierceEnd',
+  pulse: 'pulse', dive: 'dive',
+  gapCrack: 'plankHit', gapBreak: 'plankBreak', fall: 'fall',
+  ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
+  arc: 'arc', surge: 'surge', rift: 'rift',
+  cleared: 'cleared', over: 'over',
+};
+
+export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };
+
+/** a body's death, by type: the walker's wet, the runner's high and quick,
+ *  the brute's a sub and the ground taking it */
+export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> = {
+  walker: {
+    force: 0.75,
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 120, to: 45, glide: 0.09, attack: 0.004, gain: 0.75, decay: 0.16 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 900, to: 200, glide: 0.12, gain: 0.7, decay: 0.2 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, to: 900, glide: 0.06, q: 1, gain: 0.4, decay: 0.06 },
+      { kind: 'voice', vowel: 'oh', freq: 95, to: 70, wobble: 4, breath: 0.4, throat: 1, tremor: 6, attack: 0.02, gain: 0.35, decay: 0.32 },
+    ],
+  },
+  runner: {
+    force: 0.6,
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 160, to: 60, glide: 0.06, attack: 0.003, gain: 0.6, decay: 0.12 },
+      { kind: 'noise', color: 'pink', filter: 'lowpass', freq: 1200, to: 300, glide: 0.08, gain: 0.55, decay: 0.14 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, to: 1200, glide: 0.05, q: 1, gain: 0.35, decay: 0.05 },
+      { kind: 'voice', vowel: 'ee', freq: 180, to: 120, wobble: 5, breath: 0.4, throat: 1.1, tremor: 9, attack: 0.01, gain: 0.3, decay: 0.22 },
+    ],
+  },
+  brute: {
+    force: 1,
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 60, to: 30, glide: 0.2, attack: 0.006, gain: 1, decay: 0.35 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 400, gain: 0.8, decay: 0.3 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2500, to: 700, glide: 0.08, q: 1, gain: 0.4, decay: 0.08 },
+      { kind: 'voice', vowel: 'oh', freq: 62, to: 40, wobble: 3, breath: 0.4, throat: 0.8, tremor: 4, attack: 0.03, gain: 0.5, decay: 0.5 },
+      { kind: 'pings', wave: 'triangle', n: 4, lo: 200, hi: 500, spread: 0.3, each: 0.06, order: 'random', gain: 0.2, delay: 0.08 },
+    ],
+  },
+};
+/** the death's own row-level numbers: the walker's kill is the reference */
+export const KILL: SoundDef = {
+  bus: 'sfx', layers: [], gain: 0.55, voices: 4, priority: 7, coalesce: 0.02, send: 0.3, spatial: true,
+  velocity: { gain: 0.5, pitch: 2 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
+};
+
+export const STEPS: Record<SurvivorKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo' };
+
+// ── the ball rows' voices ─────────────────────────────────────────────────
+
+/** A row brings its NOTE on every contact (laid over the material's own
+ *  sound), what its kills add, and its wake. The Standard's note is a clean
+ *  ping and its wake almost nothing — the baseline the others are heard
+ *  against; the Ember is a hot coal and the Wildfire an open fire, the two
+ *  warm rows told apart by crackle and not by pitch, the way their glows
+ *  are told apart by colour. */
+export const BALL_VOICES: Record<BallKind, BallVoice> = {
+  standard: {
+    tone: [{ kind: 'tone', wave: 'sine', freq: 1150, to: 820, glide: 0.03, gain: 0.28, decay: 0.06 }],
+    kill: [],
+    wake: { layers: [{ kind: 'noise', color: 'white', filter: 'bandpass', freq: 1800, q: 0.8, gain: 1 }], gain: 0.06, bySpeed: 1 },
+  },
+  ember: {
+    tone: [
+      { kind: 'tone', wave: 'triangle', freq: 640, to: 420, glide: 0.05, gain: 0.3, decay: 0.09 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, q: 1, gain: 0.15, decay: 0.05 },
+    ],
+    kill: [{ kind: 'noise', color: 'white', filter: 'bandpass', freq: 3200, to: 1200, glide: 0.15, q: 1, gain: 0.35, decay: 0.3 }],
+    wake: { layers: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1500, q: 1, gain: 1 }], gain: 0.12, bySpeed: 0.8, flicker: 0.6 },
+  },
+  frost: {
+    tone: [
+      { kind: 'modal', material: 'ice', excite: 0.003, gain: 0.35, decay: 0.3 },
+      { kind: 'tone', wave: 'triangle', freq: 2400, to: 2000, glide: 0.04, gain: 0.12, decay: 0.06 },
+    ],
+    kill: [
+      { kind: 'pings', wave: 'sine', n: 9, lo: 1800, hi: 5200, spread: 0.14, each: 0.28, order: 'random', gain: 0.3 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.2, decay: 0.12 },
+    ],
+    wake: { layers: [{ kind: 'noise', color: 'white', filter: 'highpass', freq: 6500, gain: 1 }], gain: 0.07, bySpeed: 1, flicker: 0.2 },
+  },
+  bowling: {
+    tone: [
+      { kind: 'tone', wave: 'sine', freq: 150, to: 85, glide: 0.06, gain: 0.5, decay: 0.16 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 300, gain: 0.3, decay: 0.1 },
+    ],
+    kill: [{ kind: 'tone', wave: 'sine', freq: 60, to: 35, glide: 0.15, gain: 0.5, decay: 0.3 }],
+    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 140, gain: 1 }], gain: 0.22, bySpeed: 1.2, flicker: 0.5 },
+  },
+  lantern: {
+    tone: [
+      { kind: 'tone', wave: 'sine', freq: 1760, gain: 0.15, decay: 0.12 },
+      { kind: 'tone', wave: 'sine', freq: 2640, gain: 0.08, decay: 0.1 },
+    ],
+    kill: [{ kind: 'pings', wave: 'sine', n: 3, lo: 2000, hi: 3500, spread: 0.1, each: 0.2, order: 'up', gain: 0.15 }],
+    wake: {
+      layers: [{ kind: 'tone', wave: 'sine', freq: 880, gain: 1 }, { kind: 'tone', wave: 'sine', freq: 884, gain: 0.7 }],
+      gain: 0.03, bySpeed: 0.5,
+    },
+  },
+  wildfire: {
+    tone: [
+      { kind: 'tone', wave: 'triangle', freq: 600, to: 400, glide: 0.05, gain: 0.28, decay: 0.09 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 400, to: 1400, glide: 0.06, q: 1, gain: 0.25, decay: 0.1 },
+    ],
+    kill: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 300, to: 2000, glide: 0.1, q: 1, gain: 0.4, decay: 0.35 }],
+    wake: {
+      layers: [
+        { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1100, q: 0.9, gain: 1 },
+        { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, q: 2, gain: 0.4 },
+      ],
+      gain: 0.18, bySpeed: 0.6, flicker: 0.8,
+    },
+  },
+  arc: {
+    tone: [
+      { kind: 'tone', wave: 'square', freq: 1200, to: 260, glide: 0.03, gain: 0.2, decay: 0.05 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, to: 900, glide: 0.04, q: 2, gain: 0.3, decay: 0.05 },
+    ],
+    kill: [{ kind: 'noise', color: 'white', filter: 'highpass', freq: 2500, gain: 0.4, decay: 0.06 }],
+    wake: {
+      layers: [{ kind: 'tone', wave: 'sawtooth', freq: 100, gain: 0.6 }, { kind: 'tone', wave: 'sawtooth', freq: 100.7, gain: 0.6 }],
+      gain: 0.05, bySpeed: 0.4, flicker: 0.5,
+    },
+  },
+  void: {
+    tone: [
+      { kind: 'tone', wave: 'sine', freq: 95, to: 55, glide: 0.08, gain: 0.4, decay: 0.14 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 500, to: 120, glide: 0.1, gain: 0.3, decay: 0.12 },
+    ],
+    kill: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1500, to: 80, glide: 0.3, q: 1.5, gain: 0.5, decay: 0.35 },
+      { kind: 'tone', wave: 'sine', freq: 300, to: 40, glide: 0.3, gain: 0.3, decay: 0.3 },
+    ],
+    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 220, gain: 1 }], gain: 0.16, bySpeed: 0.5, lfo: 0.4 },
+  },
+  comet: {
+    tone: [
+      { kind: 'tone', wave: 'sine', freq: 1400, to: 1000, glide: 0.03, gain: 0.25, decay: 0.05 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 4000, gain: 0.15, decay: 0.04 },
+    ],
+    kill: [
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 2000, gain: 0.4, decay: 0.08 },
+      { kind: 'pings', wave: 'sine', n: 4, lo: 2000, hi: 4000, spread: 0.08, each: 0.15, order: 'random', gain: 0.15 },
+    ],
+    wake: {
+      layers: [{ kind: 'tone', wave: 'sine', freq: 1700, gain: 1 }, { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2500, q: 1.5, gain: 0.5 }],
+      gain: 0.05, bySpeed: 1.6, pitchBySpeed: 12,
+    },
+  },
+  rift: {
+    tone: [
+      { kind: 'tone', wave: 'triangle', freq: 900, to: 450, glide: 0.04, gain: 0.2, decay: 0.08 },
+      { kind: 'tone', wave: 'sine', freq: 905, to: 455, glide: 0.05, gain: 0.15, decay: 0.09 },
+    ],
+    kill: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1200, to: 300, glide: 0.2, q: 2, gain: 0.35, decay: 0.25 }],
+    wake: {
+      layers: [{ kind: 'tone', wave: 'sine', freq: 660, gain: 1 }, { kind: 'tone', wave: 'sine', freq: 663.5, gain: 1 }],
+      gain: 0.035, bySpeed: 0.5,
+    },
+  },
+};
+
+// ── the air ───────────────────────────────────────────────────────────────
+
+/** the recipes behind each bed kind — one synth per kind in
+ *  `audio/beds.ts`, these are its numbers */
+export const BED = {
+  /** brown noise through a bandpass that wanders slowly and opens in a gust */
+  wind: { freq: 380, q: 0.6, lfo: 0.07, depth: 0.5, gustFreq: 1.6 },
+  /** the high whistle a gust brings */
+  hiss: { freq: 2500, q: 0.8 },
+  /** the city under everything: two low saws a hair apart, closed down */
+  drone: { freqs: [55, 55.7, 110.4], lowpass: 240, lfo: 0.03, depth: 0.15 },
+  /** the horde beyond the ceiling: three throats, low, out of step */
+  murmur: { freqs: [70, 84, 98], vowel: 'oh' as Vowel, throat: 0.9, wobble: 2, tremor: 0.4, lowpass: 700 },
+  /** the sodium lamps: mains hum through a narrow band, stuttering */
+  buzz: { freq: 100, bandpass: 1200, q: 1.5, flicker: 0.3 },
+  /** dawn: chirps in phrases, from anywhere */
+  birds: { every: [0.6, 2.4] as [number, number], n: [2, 5] as [number, number], freq: [2200, 3800] as [number, number], glide: 0.06, each: 0.09, gap: 0.11 },
+  /** the dark hours: a cricket is a 4 kHz tone pulsed at 24 Hz, in bursts */
+  insects: { freq: 4300, pulse: 24, burst: [0.4, 1.4] as [number, number], rest: [0.3, 2.0] as [number, number] },
+  /** the park's leaves on the wind */
+  rustle: { freq: 3000, q: 0.7 },
+};
+
+export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
+  street: {
+    layers: [
+      { kind: 'wind', gain: 0.5, by: 'always', gust: 0.9 },
+      { kind: 'hiss', gain: 0.18, by: 'always', gust: 1.4 },
+      { kind: 'drone', gain: 0.35, by: 'always', gust: 0 },
+      { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
+      { kind: 'buzz', gain: 0.12, by: 'lamps', gust: 0 },
+      { kind: 'insects', gain: 0.08, by: 'lamps', gust: 0 },
+      { kind: 'birds', gain: 0.4, by: 'dawn', gust: 0 },
+    ],
+  },
+  park: {
+    layers: [
+      { kind: 'wind', gain: 0.6, by: 'always', gust: 1.0 },
+      { kind: 'rustle', gain: 0.3, by: 'always', gust: 2.0 },
+      { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
+      { kind: 'murmur', gain: 0.55, by: 'queued', gust: 0 },
+      { kind: 'buzz', gain: 0.06, by: 'lamps', gust: 0 },
+      { kind: 'insects', gain: 0.3, by: 'lamps', gust: 0 },
+      { kind: 'birds', gain: 0.6, by: 'dawn', gust: 0 },
+    ],
+  },
+};
+
+/** the street is a canyon — facades 4.6 either side, 3.2–6.5 tall — so its
+ *  early reflections are dense and close and its tail short and bright; the
+ *  park is open, thin early energy and a longer, darker tail */
+export const ROOMS: Record<SceneKind, RoomDef> = {
+  street: { early: { taps: 12, span: 0.045, gain: 0.7 }, tail: { seconds: 1.4, bright: 0.35, gain: 0.5 }, width: 0.8, wet: 0.28 },
+  park: { early: { taps: 5, span: 0.08, gain: 0.35 }, tail: { seconds: 2.2, bright: 0.2, gain: 0.45 }, width: 1.0, wet: 0.22 },
+};
+
+// ── the shell ─────────────────────────────────────────────────────────────
+
+const UI_J: Jitter = { pitch: 0, decay: 0, gain: 0 };
+const ui = (layers: SoundLayer[], gain: number, send = 0.35): SoundDef => ({
+  bus: 'ui', layers, gain, voices: 2, priority: 5, coalesce: 0.02, send, spatial: false, velocity: NO_V, jitter: UI_J,
+});
+
+/** glassy, short, pitched, and reverberant — the Sheikah slate's manner: a
+ *  tap is a note, a page is a note going up or down, a sheet is air. The
+ *  chime carries every musical moment there is — the stars, the dawn, a
+ *  find — and there are no others. */
+export const UI: Record<UiKey, SoundDef> = {
+  tap: ui([{ kind: 'tone', wave: 'sine', freq: 1320, to: 1480, glide: 0.02, attack: 0.002, gain: 0.2, decay: 0.06 }], 0.6),
+  push: ui([
+    { kind: 'tone', wave: 'sine', freq: 880, to: 1320, glide: 0.05, attack: 0.004, gain: 0.18, decay: 0.12 },
+    { kind: 'noise', color: 'white', filter: 'highpass', freq: 6000, gain: 0.06, decay: 0.06 },
+  ], 0.6),
+  pop: ui([{ kind: 'tone', wave: 'sine', freq: 1320, to: 880, glide: 0.05, attack: 0.004, gain: 0.16, decay: 0.12 }], 0.6),
+  sheet: ui([
+    { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 800, to: 2400, glide: 0.12, q: 1, attack: 0.03, gain: 0.12, decay: 0.15 },
+    { kind: 'tone', wave: 'sine', freq: 660, to: 990, glide: 0.1, gain: 0.1, decay: 0.15 },
+  ], 0.6),
+  toggle: ui([
+    { kind: 'tone', wave: 'triangle', freq: 1760, gain: 0.15, decay: 0.04 },
+    { kind: 'noise', color: 'white', filter: 'bandpass', freq: 4000, q: 1, gain: 0.1, decay: 0.01 },
+  ], 0.6, 0.2),
+  buy: ui([
+    { kind: 'pings', wave: 'sine', n: 3, lo: 1047, hi: 2093, spread: 0.08, each: 0.3, order: 'up', gain: 0.25 },
+    { kind: 'modal', material: 'steel', excite: 0.004, gain: 0.15, decay: 0.3 },
+  ], 0.7, 0.5),
+  equip: ui([
+    { kind: 'modal', material: 'shield', excite: 0.006, gain: 0.5, decay: 0.12 },
+    { kind: 'tone', wave: 'sine', freq: 440, to: 660, glide: 0.06, gain: 0.15, decay: 0.2 },
+  ], 0.7, 0.3),
+  star: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6 }], 0.7, 0.6),
+  perfect: ui([
+    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, pitch: 12 },
+    { kind: 'pings', wave: 'sine', n: 5, lo: 2093, hi: 4186, spread: 0.2, each: 0.4, order: 'up', gain: 0.2 },
+  ], 0.7, 0.7),
+  verdict: ui([
+    { kind: 'modal', material: 'chime', excite: 0.005, gain: 0.4, decay: 1.6, pitch: -5 },
+    { kind: 'tone', wave: 'sine', freq: 110, attack: 0.02, gain: 0.15, decay: 0.8 },
+  ], 0.7, 0.6),
+  /** the morning: four notes, spaced — a piano that is a sound effect */
+  dawn: ui([{ kind: 'modal', material: 'chime', excite: 0.005, gain: 0.45, decay: 1.6, notes: [0, 7, 12, 16], every: 0.42 }], 0.8, 0.8),
+  find: ui([
+    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.6, notes: [0, 4, 7, 12], every: 0.09 },
+    { kind: 'pings', wave: 'sine', n: 6, lo: 3000, hi: 6000, spread: 0.5, each: 0.5, order: 'random', gain: 0.12 },
+  ], 0.8, 0.7),
+  done: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.35, decay: 1.6, notes: [7, 12], every: 0.15 }], 0.7, 0.6),
+  card: ui([{ kind: 'tone', wave: 'sine', freq: 2200, gain: 0.05, decay: 0.03 }], 0.5, 0.2),
+};
+
+// ── the mix ───────────────────────────────────────────────────────────────
+
+export const MIX = {
+  master: 0.9,
+  /** a brick wall at the end: forty kills at once must not clip */
+  limiter: { threshold: -6, knee: 0, ratio: 20, attack: 0.002, release: 0.12 },
+  /** soft-clip drive on the effects bus — weight, and the thing that keeps
+   *  a stack of impacts from reading as digital */
+  saturate: 0.6,
+  /** the world steps back for the moment: what a breach, a life and the
+   *  overrun do to the air and to everything else */
+  duck: { ambience: 0.35, sfx: 0.15, attack: 0.02, hold: 0.35, release: 0.6 },
+  /** seconds ahead a sound is scheduled — the main thread's jitter */
+  lookahead: 0.012,
+  /** the lane heard from the bearer's place: x is pan, y is distance —
+   *  quieter, darker, and more in the room the further up it is. Not a
+   *  head-related panner: expensive on a phone, and wrong for a camera that
+   *  never turns. */
+  spatial: { width: 0.8, farCut: 1400, nearCut: 16000, farSend: 0.45, nearSend: 0.1, farGain: 0.55 },
+  /** how loud each bus is at each setting */
+  levels: { full: { sfx: 1, ambience: 1, ui: 1 }, effects: { sfx: 1, ambience: 0, ui: 1 }, off: { sfx: 0, ambience: 0, ui: 0 } } as Record<SoundLevel, Record<AudioBus, number>>,
+  /** the room's length and the voice cap by quality tier (`render.perf.tiers`) */
+  tiers: { phone: { ir: 1.0, voices: 24 }, wide: { ir: 1.8, voices: 40 } },
+  /** the air under a screen — the menus over the street, the pause */
+  menus: 0.4,
+  /** units the bearer side-steps between footfalls */
+  stride: 0.9,
+  /** a modal layer's modes are narrow filters that pass little of their
+   *  burst; this lifts every one so the material rows read at their stated
+   *  gain. Measured on the sheet, not reasoned. */
+  modalBoost: 6,
+  /** the throat's roughness: a groan is not a clean tremolo */
+  voiceRough: 0.35,
+  /** three formants at their Q pass a fifth of a sawtooth; this lifts every
+   *  throat so a voice row reads at its stated gain. Measured on the sheet. */
+  voiceBoost: 3.5,
+};
+
+export const AUDIO = {
+  materials: MATERIALS,
+  vowels: VOWELS,
+  sounds: SOUNDS,
+  events: EVENTS,
+  dropCatch: DROP_CATCH,
+  kills: KILLS,
+  kill: KILL,
+  steps: STEPS,
+  balls: BALL_VOICES,
+  bed: BED,
+  ambience: AMBIENCE,
+  rooms: ROOMS,
+  ui: UI,
+  mix: MIX,
+};

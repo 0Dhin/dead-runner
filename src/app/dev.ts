@@ -25,9 +25,11 @@ export interface Dev {
   view(dPitch: number, dFar: number): void;
   /** one line of what the frame costs, for the readout `f` toggles */
   perf(): string;
+  /** play the next (or previous) sound row, centred, and say which */
+  audition(dir: number): string;
 }
 
-const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    s S · the next or previous sound';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
@@ -54,6 +56,8 @@ export function installDev(dev: Dev): void {
       case '_': dev.view(0, -0.04); return;
       case '+': dev.view(0, 0.04); return;
       case 'f': readout.hidden = !readout.hidden; return;
+      case 's': dev.audition(1); return;
+      case 'S': dev.audition(-1); return;
       default:
     }
     // 1-9 open a board directly; anything else is the game's or the page's

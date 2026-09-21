@@ -11,7 +11,7 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SOUND_LEVELS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
@@ -410,6 +410,9 @@ const gamePage: Page = (c, here) => {
         on: s.shake, onToggle: (on) => set({ shake: on }),
       }),
     ),
+    sectionHeader({ title: 'Sound' }),
+    group(choice(['On', 'Effects only', 'Off'], SOUND_LEVELS, s.sound, (sound) => set({ sound }))),
+    footnote('Effects only keeps the street quiet and the shield loud.'),
     sectionHeader({ title: 'Drag' }),
     group(choice(['Light', 'Normal', 'Heavy'], DRAG_FEELS, s.drag, (drag) => set({ drag }))),
     footnote('How far the shield moves for a thumb’s travel.'),

@@ -35,6 +35,7 @@ import type { TabId } from './ui/kit/index.ts';
 import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
 import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
+import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
@@ -72,6 +73,9 @@ if (Number.isFinite(P.pitch) || Number.isFinite(P.far)) {
 // answers, and the loop integrates it once behind them
 const sprites = createSprites(stage);
 const view = createView(stage, sprites);
+// THE SOUND (`audio/audio.ts`): built on the first gesture, keyed to the
+// same quality tier as the picture
+const audio = createAudio(tierFor(P.quality ?? null));
 const fx = createFx(stage, sprites);
 const scenery = createScenery(stage);
 if (P.sky) scenery.cast(P.sky);
@@ -99,6 +103,7 @@ let shownScrap = profile.scrap;
 let settings = loadSettings();
 function applySettings(): void {
   stage.allowShake(settings.shake);
+  audio.setLevel(settings.sound);
   if (!P.quality !== null) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
 }
 let banked = false;
@@ -390,7 +395,7 @@ function boardLine(): string {
  * board's tick into the first frame of the next one.
  */
 function openBoard(): void {
-  input.reset(); view.reset(); fx.reset(); sprites.reset();
+  input.reset(); view.reset(); fx.reset(); sprites.reset(); audio.reset(); audio.reset();
   saidUnit = run.watch === 'relief';
   saidAt = -Infinity;
   setScene();
@@ -408,6 +413,7 @@ function setScene(): void {
   // who stands behind the shield: the run's survivor wears their row
   view.wear(CONFIG.survivors[run.survivorKind]);
   view.show(sim.encounter, scenery.show(sim.encounter));
+  audio.place(sim.encounter.scene);
   if (Number.isFinite(P.hour)) scenery.clock(P.hour);
   announce = true;
 }
@@ -430,8 +436,19 @@ function announceBoard(): void {
 }
 
 const hud = createHud();
-const shell = createShell();
+// THE SHELL SOUNDS ITS OWN MOVES: a sheet rising, a page sliding in, one
+// going, and every button under the thumb (below) — glassy, short, quiet
+const shell = createShell(document.body, {
+  enter: (how) => audio.ui(how === 'push' ? 'push' : 'sheet'),
+  leave: () => audio.ui('pop'),
+});
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element | null)?.closest?.('button');
+  if (!b || b.disabled) return;
+  audio.ui(b.classList.contains('k-switch') ? 'toggle' : 'tap');
+}, true);
 const screens = createRunScreens(shell, {
+  sound: (key, pitch) => audio.ui(key, pitch),
   // Play does not open a board: it opens Tonight, which is the between-night
   // home and the only place the tab bar exists (W2) — and with a night
   // waiting, Tonight is where it is offered back, so nothing new is made
@@ -671,12 +688,14 @@ function chooser<K extends string>(
       equip(kind);
       save(profile);
       persist();
+      audio.ui('equip');
       shell.pop();
       redraw();
     },
     onBuy(kind: K, cost: number) {
       profile = spend(profile, cost, kind);
       save(profile);
+      audio.ui('buy');
       shell.replace(() => open(run, profile, a));
     },
     onClose: () => shell.pop(),
@@ -707,6 +726,7 @@ function betweenBoards(): void {
   // a find hands over a row the player does not own yet, or pays scrap for
   // one they do; the profile is what remembers it, so the app writes it down
   else if (run.owed === 'find') {
+    audio.ui('find');
     shell.push(() => theFind(run, profile.owned, {
       onDone: betweenBoards,
       onKeep(id) { profile = keepFind(profile, id); save(profile); },
@@ -743,6 +763,8 @@ onHidden((why) => {
 });
 // the tab being closed or the app swapped out is the reload this is for
 window.addEventListener('pagehide', persist);
+// and a hidden page is silent: nothing plays, and the context rests
+document.addEventListener('visibilitychange', () => audio.hidden(document.hidden));
 
 // A LOST CONTEXT IS A HIDDEN TAB THAT DID NOT SAY SO (2026-09-20). The GPU
 // takes the context back when the OS is short of memory or another tab wants
@@ -785,6 +807,7 @@ function stepOnce(): void {
   view.consume(sim);
   fx.consume(sim);
   hud.consume(sim);
+  audio.consume(sim);
 }
 
 /** How hard the breach line is glowing: how close the nearest body is to it,
@@ -815,6 +838,7 @@ function frame(now: number): void {
   perf.hz = beat.hz;
   perf.fps = beat.fps;
   const dt = beat.dt;
+  audio.frame();
 
   // A BOARD UNDER A SCREEN DOES NOT TICK, and `screens.current() === null` is
   // the whole of that rule. Pressing Play opens the board and THEN pushes
@@ -870,6 +894,7 @@ function frame(now: number): void {
       run.finish(sim);
       if (run.done) bankNight(); else persist();
       noteDone();
+      if (boardDone.length > 0) audio.ui('done');
       const endId = run.outcome === 'dawn' ? 'dawn' : run.done ? 'over' : 'cleared';
       // THE DAY BREAKS BEHIND THE DAWN SCREEN (`render.ceremony.dawn`):
       // the clock winds forward live — lamps dying, the key climbing, the
@@ -925,6 +950,13 @@ function frame(now: number): void {
   view.update(sim, alpha, dt * slowmo, !paused);
   fx.update(dt * slowmo);
   sprites.update(dt * slowmo);
+  // THE AIR follows the street: full on a board, back under a screen over
+  // it, gone under the title (which covers the street completely)
+  {
+    const on = screens.current();
+    const { lamps, gust } = scenery.air();
+    audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, survivor: run.survivorKind });
+  }
   hud.update(sim, dt * 1000, scenery.hour());
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
@@ -953,6 +985,7 @@ if (import.meta.env.DEV) {
       stage.view(s.pitch + dPitch * DEG, s.farScale + dFar);
       hud.toast(`camera · pitch ${Math.round(s.pitch / DEG)}° · far end ${s.farScale.toFixed(2)}`);
     },
+    audition(dir) { const name = audio.audition(dir); hud.toast(`sound · ${name}`); return name; },
     perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr`,
   });
 }
@@ -1013,6 +1046,8 @@ interface ZbDebug {
    *  harness asks it about the paddle and about the ball, and fails a paddle
    *  row that out-shouts the thing you are meant to track. */
   sample(x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): number;
+  /** the sound engine's state: unlocked, voices alive, the air, the level */
+  audio(): ReturnType<typeof audio.stats>;
 }
 if (import.meta.env.DEV) {
   window.__zb = {
@@ -1041,6 +1076,7 @@ if (import.meta.env.DEV) {
       stage.renderer.render(stage.scene, stage.camera);
     },
     setAuto(on) { auto = on; },
+    audio: () => audio.stats(),
     play(place, tier) { newRun(false, place, tier); },
     state() {
       return {

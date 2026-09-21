@@ -1,0 +1,288 @@
+// THE SOUND (2026-09-21): the table `audio/` reads blind, and the two pure
+// halves of the engine — what is baked and what is planned. The DOM half
+// (`audio/audio.ts`, `synth.ts`, `beds.ts`) is `npm run sounds`' to render
+// and `scripts/smoke.mjs`' to unlock; nothing here needs an AudioContext.
+
+import { describe, expect, it } from 'vitest';
+import {
+  BALL_KINDS, CONFIG, DROP_KINDS, PLACES, SOUND_KEYS, SOUND_LEVELS, SURVIVOR_KINDS, UI_KEYS, ZOMBIE_TYPES,
+  type SoundLayer, type SoundDef,
+} from '../src/config.ts';
+import {
+  AMBIENCE, BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, UI, VOWELS,
+} from '../src/config/audio.ts';
+import { impulse, noise, peakOf, softClip } from '../src/audio/bake.ts';
+import { createPlanner, type SimView } from '../src/audio/plan.ts';
+import { Prng } from '../src/sim/prng.ts';
+import type { EventKind, SimEvent } from '../src/sim/types.ts';
+
+const ROWS: [string, SoundDef][] = [
+  ...SOUND_KEYS.map((k): [string, SoundDef] => [`sound:${k}`, SOUNDS[k]]),
+  ...UI_KEYS.map((k): [string, SoundDef] => [`ui:${k}`, UI[k]]),
+  ['kill', KILL],
+];
+
+function checkLayer(l: SoundLayer): void {
+  expect(l.kind === 'pings' ? l.each : l.decay).toBeGreaterThan(0);
+  expect(l.gain).toBeGreaterThan(0);
+  expect(l.attack ?? 0).toBeGreaterThanOrEqual(0);
+  expect(l.delay ?? 0).toBeGreaterThanOrEqual(0);
+  switch (l.kind) {
+    case 'tone':
+      expect(l.freq).toBeGreaterThan(15);
+      if (l.to !== undefined) expect(l.to).toBeGreaterThan(15);
+      break;
+    case 'noise':
+      expect(l.freq).toBeGreaterThan(5);
+      if (l.to !== undefined) expect(l.to).toBeGreaterThan(5);
+      expect(l.q ?? 1).toBeGreaterThan(0);
+      break;
+    case 'modal':
+      expect(MATERIALS[l.material]).toBeDefined();
+      expect(l.excite).toBeGreaterThan(0);
+      if (l.notes) { expect(l.notes.length).toBeGreaterThan(0); expect(l.every ?? 0).toBeGreaterThan(0); }
+      break;
+    case 'voice':
+      expect(VOWELS[l.vowel]).toBeDefined();
+      expect(l.freq).toBeGreaterThan(20);
+      expect(l.tremor).toBeGreaterThan(0);
+      expect(l.throat).toBeGreaterThan(0.3);
+      expect(l.breath).toBeGreaterThanOrEqual(0);
+      break;
+    case 'pings':
+      expect(l.n).toBeGreaterThanOrEqual(1);
+      expect(l.lo).toBeLessThan(l.hi);
+      expect(l.spread).toBeGreaterThanOrEqual(0);
+      break;
+  }
+}
+
+describe('the sound table', () => {
+  it.each(ROWS)('%s keeps the bounds the engine relies on', (_name, d) => {
+    expect(d.gain).toBeGreaterThan(0);
+    expect(d.gain).toBeLessThanOrEqual(1.2);
+    expect(d.voices).toBeGreaterThanOrEqual(1);
+    expect(d.priority).toBeGreaterThanOrEqual(0);
+    expect(d.coalesce).toBeGreaterThanOrEqual(0);
+    expect(d.send).toBeGreaterThanOrEqual(0);
+    expect(d.send).toBeLessThanOrEqual(1);
+    expect(d.jitter.pitch).toBeGreaterThanOrEqual(0);
+    expect(d.jitter.decay).toBeLessThan(0.9);
+    expect(d.jitter.gain).toBeLessThan(0.9);
+    for (const l of d.layers) checkLayer(l);
+  });
+
+  it('the kill row carries no layers of its own: a death is the body\'s plus the ball\'s', () => {
+    expect(KILL.layers).toEqual([]);
+    for (const t of ZOMBIE_TYPES) {
+      expect(KILLS[t].layers.length).toBeGreaterThan(0);
+      expect(KILLS[t].force).toBeGreaterThan(0);
+      for (const l of KILLS[t].layers) checkLayer(l);
+    }
+    // the brute is the heaviest death and the runner the lightest
+    expect(KILLS.brute.force).toBeGreaterThan(KILLS.walker.force);
+    expect(KILLS.walker.force).toBeGreaterThan(KILLS.runner.force);
+  });
+
+  it('every material rings: modes above the ear\'s floor, decays positive', () => {
+    for (const m of Object.values(MATERIALS)) {
+      expect(m.modes.length).toBeGreaterThan(0);
+      for (const mode of m.modes) { expect(mode.f).toBeGreaterThan(20); expect(mode.decay).toBeGreaterThan(0); expect(mode.gain).toBeGreaterThan(0); }
+      expect(m.excite.freq).toBeGreaterThan(20);
+    }
+    // the chime's partials are a struck bar's, not a string's
+    const c = MATERIALS.chime.modes;
+    expect(c[1].f / c[0].f).toBeCloseTo(2.76, 1);
+    expect(c[2].f / c[0].f).toBeCloseTo(5.4, 1);
+  });
+
+  it('every event kind says what it plays, and only the three the planner resolves itself are null', () => {
+    const nulls = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k] === null).sort();
+    expect(nulls).toEqual(['ballLost', 'catch', 'kill']);
+    for (const k of DROP_KINDS) expect(SOUNDS[DROP_CATCH[k]]).toBeDefined();
+    expect(SOUNDS.ballLost).toBeDefined();
+    expect(SOUNDS.ballDown).toBeDefined();
+  });
+
+  it('every ball row has a voice, and a wake is never louder than a contact', () => {
+    for (const k of BALL_KINDS) {
+      const v = BALL_VOICES[k];
+      expect(v.tone.length).toBeGreaterThan(0);
+      for (const l of [...v.tone, ...v.kill]) checkLayer(l);
+      if (v.wake) {
+        expect(v.wake.layers.length).toBeGreaterThan(0);
+        expect(v.wake.gain).toBeLessThanOrEqual(0.3);
+        expect(v.wake.bySpeed).toBeGreaterThan(0);
+      }
+    }
+    // the Standard is the baseline: the quietest wake of all
+    for (const k of BALL_KINDS) if (BALL_VOICES[k].wake) expect(BALL_VOICES[k].wake!.gain).toBeGreaterThanOrEqual(BALL_VOICES.standard.wake!.gain * 0.5);
+  });
+
+  it('every survivor has feet, every place has air and a room', () => {
+    for (const s of SURVIVOR_KINDS) expect(SOUNDS[STEPS[s]]).toBeDefined();
+    for (const p of PLACES) {
+      expect(AMBIENCE[p].layers.length).toBeGreaterThan(2);
+      for (const l of AMBIENCE[p].layers) { expect(l.gain).toBeGreaterThan(0); expect(l.gust).toBeGreaterThanOrEqual(0); }
+      const r = ROOMS[p];
+      expect(r.tail.seconds).toBeGreaterThan(0.2);
+      expect(r.tail.bright).toBeGreaterThan(0);
+      expect(r.tail.bright).toBeLessThanOrEqual(1);
+      expect(r.wet).toBeGreaterThan(0);
+      expect(r.wet).toBeLessThan(0.6);
+      // the phone's room is at least a real room
+      expect(MIX.tiers.phone.ir).toBeGreaterThanOrEqual(0.5);
+    }
+    // the murmur is the horde: it rides what is queued, on both places
+    for (const p of PLACES) expect(AMBIENCE[p].layers.find((l) => l.kind === 'murmur')?.by).toBe('queued');
+    // and the dark hours have their own air
+    for (const p of PLACES) {
+      expect(AMBIENCE[p].layers.some((l) => l.by === 'lamps')).toBe(true);
+      expect(AMBIENCE[p].layers.some((l) => l.by === 'dawn')).toBe(true);
+    }
+  });
+
+  it('the three levels: off is silence, effects only drops the air, full is everything', () => {
+    expect(SOUND_LEVELS).toEqual(['full', 'effects', 'off']);
+    expect(Object.values(MIX.levels.off)).toEqual([0, 0, 0]);
+    expect(MIX.levels.effects.ambience).toBe(0);
+    expect(MIX.levels.effects.sfx).toBe(1);
+    expect(Object.values(MIX.levels.full)).toEqual([1, 1, 1]);
+    expect(CONFIG.audio.mix).toBe(MIX);
+  });
+});
+
+describe('what is baked', () => {
+  const N = 48000;
+  const hf = (a: Float32Array): number => { let e = 0; for (let i = 1; i < a.length; i++) e += (a[i] - a[i - 1]) ** 2; return e; };
+  const energy = (a: Float32Array, from: number, to: number): number => { let e = 0; for (let i = from; i < to; i++) e += a[i] * a[i]; return e; };
+
+  it('noise is the same bytes for the same seed, bounded, and coloured', () => {
+    const w = noise('white', N, 5);
+    expect(noise('white', N, 5)).toEqual(w);
+    expect(noise('white', N, 6)).not.toEqual(w);
+    for (const c of ['white', 'pink', 'brown'] as const) {
+      const a = noise(c, N, 1);
+      expect(a.length).toBe(N);
+      expect(peakOf(a)).toBeCloseTo(0.95, 2);
+    }
+    // less and less of the top end down the spectrum
+    const p = noise('pink', N, 1);
+    const b = noise('brown', N, 1);
+    expect(hf(p) / energy(p, 0, N)).toBeLessThan(hf(w) / energy(w, 0, N));
+    expect(hf(b) / energy(b, 0, N)).toBeLessThan(hf(p) / energy(p, 0, N));
+  });
+
+  it('a room\'s impulse has its early taps at the front and dies by its tail', () => {
+    for (const p of PLACES) {
+      const room = ROOMS[p];
+      const seconds = room.tail.seconds + room.early.span;
+      const [L, R] = impulse(room, seconds, 48000, 7);
+      expect(L.length).toBe(Math.round(seconds * 48000));
+      expect(R.length).toBe(L.length);
+      expect(Math.max(peakOf(L), peakOf(R))).toBeCloseTo(1, 5);
+      const early = Math.round(room.early.span * 48000);
+      expect(peakOf(L.subarray(0, early))).toBeGreaterThan(0.2);
+      const n = L.length;
+      expect(energy(L, Math.round(n * 0.9), n)).toBeLessThan(energy(L, 0, Math.round(n * 0.1)) * 0.05);
+      // two channels, not one twice
+      let diff = 0;
+      for (let i = 0; i < n; i++) diff += Math.abs(L[i] - R[i]);
+      expect(diff / n).toBeGreaterThan(0.001);
+    }
+  });
+
+  it('the soft clip is odd, monotonic, and a line at no drive', () => {
+    const c = softClip(0.6, 257);
+    expect(c[0]).toBeCloseTo(-1, 5);
+    expect(c[256]).toBeCloseTo(1, 5);
+    expect(c[128]).toBeCloseTo(0, 5);
+    for (let i = 1; i < c.length; i++) expect(c[i]).toBeGreaterThan(c[i - 1]);
+    for (let i = 0; i < 128; i++) expect(c[i]).toBeCloseTo(-c[256 - i], 5);
+    const line = softClip(0, 5);
+    expect(line[1]).toBeCloseTo(Math.tanh(-0.5) / Math.tanh(1), 5);
+  });
+});
+
+describe('the planner', () => {
+  const W = CONFIG.arena.w;
+  const H = CONFIG.arena.h;
+  const ev = (kind: EventKind, x = W / 2, y = 8, nx = 0, ny = 0, id = 0, value = 0): SimEvent => ({ kind, x, y, nx, ny, id, value });
+  const sim = (events: SimEvent[], ballKind: SimView['ballKind'] = 'standard'): SimView => ({
+    events, eventCount: events.length, ballKind,
+    zombies: [{ type: 'brute' }, { type: 'runner' }, { type: 'walker' }] as unknown as SimView['zombies'],
+    balls: [] as unknown as SimView['balls'],
+    paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+  });
+  const seeded = (seed = 1) => { const r = new Prng(seed); return createPlanner(() => r.next()); };
+
+  it('places a sound where it happened: pan across the lane, depth up it', () => {
+    const one = (e: SimEvent, seed: number) => seeded(seed).consume(sim([e]), 0)[0];
+    expect(one(ev('wall', 0, 8), 1).pan).toBeLessThan(-0.5);
+    expect(one(ev('wall', W, 8), 2).pan).toBeGreaterThan(0.5);
+    expect(one(ev('wall', W / 2, 8), 3).pan).toBe(0);
+    expect(one(ev('wall', W / 2, CONFIG.paddle.y), 4).depth).toBe(0);
+    expect(one(ev('wall', W / 2, H), 5).depth).toBe(1);
+    expect(one(ev('wall', W / 2, (CONFIG.paddle.y + H) / 2), 6).depth).toBeCloseTo(0.5, 5);
+  });
+
+  it('a kill is the body\'s death plus the ball\'s note and its verb, and a brute lands harder than a runner', () => {
+    const brute = seeded(1).consume(sim([ev('kill', 4, 8, 0, 0, 0)], 'frost'), 0)[0];
+    const runner = seeded(1).consume(sim([ev('kill', 4, 8, 0, 0, 1)], 'frost'), 0)[0];
+    expect(brute.name).toBe('kill:brute');
+    expect(runner.name).toBe('kill:runner');
+    expect(brute.layers).toEqual([...KILLS.brute.layers, ...BALL_VOICES.frost.tone, ...BALL_VOICES.frost.kill]);
+    expect(brute.gain).toBeGreaterThan(runner.gain);
+    expect(brute.def).toBe(KILL);
+  });
+
+  it('resolves the three by their own tables: a held catch, a caught drop, a ball down the steps', () => {
+    expect(seeded().consume(sim([ev('paddle', 4, 2, 0, 0)]), 0)[0].name).toBe('shieldHold');
+    expect(seeded().consume(sim([ev('paddle', 4, 2, 3, 9)]), 0)[0].name).toBe('shieldCatch');
+    expect(seeded().consume(sim([ev('catch', 4, 4, 0, 0, 0, DROP_KINDS.indexOf('blast'))]), 0)[0].name).toBe('catchBlast');
+    expect(seeded().consume(sim([ev('ballLost', 0, 3, 0, 0, 0, 1)]), 0)[0].name).toBe('ballDown');
+    expect(seeded().consume(sim([ev('ballLost', 4, 1, 0, 0, 0, 0)]), 0)[0].name).toBe('ballLost');
+  });
+
+  it('a contact rides the ball\'s speed against its cap', () => {
+    const cap = CONFIG.balls.standard.cap;
+    const slow = seeded(9).consume(sim([ev('paddle', 4, 2, 0, cap * 0.2)]), 0)[0];
+    const fast = seeded(9).consume(sim([ev('paddle', 4, 2, 0, cap)]), 0)[0];
+    expect(fast.gain).toBeGreaterThan(slow.gain);
+    expect(fast.pitch).toBeGreaterThan(slow.pitch);
+  });
+
+  it('a throat is pitched by the body: the runner high, the brute low', () => {
+    const brute = seeded(2).consume(sim([ev('commit', 4, 12, 0, 0, 0)]), 0)[0];
+    const runner = seeded(2).consume(sim([ev('commit', 4, 12, 0, 0, 1)]), 0)[0];
+    expect(runner.pitch).toBeGreaterThan(brute.pitch + 4);
+  });
+
+  it('coalesces a repeat inside the row\'s window and remembers it in the next one', () => {
+    const p = seeded();
+    const first = p.consume(sim([ev('hit', 4, 8), ev('hit', 5, 8), ev('hit', 6, 8)]), 0);
+    expect(first).toHaveLength(1);
+    expect(p.consume(sim([ev('hit', 4, 8)]), SOUNDS.bodyHit.coalesce / 2)).toHaveLength(0);
+    const later = p.consume(sim([ev('hit', 4, 8)]), 1);
+    expect(later).toHaveLength(1);
+    // three were folded: the next is louder for them, capped at half again
+    expect(later[0].gain / SOUNDS.bodyHit.gain).toBeGreaterThan(1.2);
+    p.reset();
+    expect(p.consume(sim([ev('hit', 4, 8)]), 1.001)).toHaveLength(1);
+  });
+
+  it('a life lost is centred and ducks the world; a wall tap does neither', () => {
+    const life = seeded().consume(sim([ev('lifeLost', 1, 1)]), 0)[0];
+    expect(life.duck).toBe(true);
+    expect(life.pan).toBe(0);
+    expect(life.depth).toBe(0);
+    const wall = seeded().consume(sim([ev('wall', 0, 8)]), 0)[0];
+    expect(wall.duck).toBe(false);
+  });
+
+  it('is deterministic from its stream', () => {
+    const events = [ev('kill', 3, 9, 0, 0, 2), ev('wall', 0, 20, 2, 5), ev('enter', 4, 24, 0, 0, 1)];
+    expect(seeded(42).consume(sim(events), 0)).toEqual(seeded(42).consume(sim(events), 0));
+    expect(seeded(42).consume(sim(events), 0)).not.toEqual(seeded(43).consume(sim(events), 0));
+  });
+});

@@ -22,7 +22,8 @@
     "studio": "node scripts/studio.mjs",
     "icons": "node scripts/icons.mjs",
     "levels": "node scripts/levels.ts",
-    "economy": "node scripts/economy.ts"
+    "economy": "node scripts/economy.ts",
+    "sounds": "node scripts/sounds.mjs"
   },
   "dependencies": {
     "three": "^0.186.0"

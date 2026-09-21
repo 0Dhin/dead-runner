@@ -10,7 +10,7 @@
 // never a number the player tunes; it names a choice, and `CONFIG` holds
 // the numbers behind it (`input.drag`, `render.perf`).
 
-import { CONFIG } from '../config.ts';
+import { CONFIG, SOUND_LEVELS, type SoundLevel } from '../config.ts';
 import { isObj } from './salvage.ts';
 
 /** how far the shield moves for a thumb's travel (`CONFIG.input.drag`) */
@@ -30,6 +30,9 @@ export interface Settings {
   drag: DragFeel;
   frameRate: FrameRate;
   quality: Quality;
+  /** everything, the effects without the air, or silence — a choice, and
+   *  `CONFIG.audio.mix.levels` holds the bus gains behind each */
+  sound: SoundLevel;
 }
 
 export const DRAG_FEELS = Object.keys(CONFIG.input.drag) as DragFeel[];
@@ -42,6 +45,7 @@ export const defaultSettings = (): Settings => ({
   drag: 'normal',
   frameRate: 'sixty',
   quality: 'auto',
+  sound: 'full',
 });
 
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
@@ -61,5 +65,6 @@ export function readSettings(input: unknown): Settings {
     drag: oneOf(raw.drag, DRAG_FEELS, d.drag),
     frameRate: oneOf(raw.frameRate, FRAME_RATES, d.frameRate),
     quality: oneOf(raw.quality, QUALITIES, d.quality),
+    sound: oneOf(raw.sound, SOUND_LEVELS, d.sound),
   };
 }

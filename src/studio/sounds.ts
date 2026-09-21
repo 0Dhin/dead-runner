@@ -1,0 +1,339 @@
+// THE SOUND SHEET (`sounds.html`) — dev only. Every row rendered OFFLINE on
+// the game's own synth (`audio/synth.ts`, an OfflineAudioContext, a seeded
+// stream so a render is the same twice), measured, drawn, and playable.
+// `npm run sounds` reads the same renders back off `window.__sounds`.
+//
+// What a tile shows: the waveform over the spectrogram (a 512-point STFT,
+// log magnitude), and the numbers the harness holds a row to — the peak
+// (no clipping), the RMS (not silent), how long it is to −60 dB (not a
+// runaway), and its DC (an oscillator that never crossed zero). What a
+// tile cannot show is whether it sounds right: that is the button.
+
+import { BALL_KINDS, CONFIG, PLACES, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES, type SoundLayer, type SceneKind, type SoundDef, type WakeDef } from '../config.ts';
+import { AMBIENCE, BALL_VOICES, KILL, KILLS, SOUNDS, UI } from '../config/audio.ts';
+import { noise } from '../audio/bake.ts';
+import { createBed } from '../audio/beds.ts';
+import { playLayers, sustain, type SynthEnv } from '../audio/synth.ts';
+import { Prng } from '../sim/prng.ts';
+import { el } from '../ui/el.ts';
+
+export interface SoundSitter {
+  id: string;
+  label: string;
+  group: 'sound' | 'ui' | 'kill' | 'ball' | 'ballkill' | 'wake' | 'bed';
+  /** seconds rendered */
+  seconds: number;
+}
+export interface SoundReport {
+  id: string;
+  peakDb: number;
+  rmsDb: number;
+  /** seconds from the start to the last sample above −60 dB of the peak */
+  seconds: number;
+  dc: number;
+  /** 16-bit stereo WAV, base64 */
+  wav: string;
+}
+export interface SoundSheet {
+  list(): SoundSitter[];
+  render(id: string): Promise<SoundReport>;
+  close(): void;
+}
+declare global {
+  interface Window { __sounds?: SoundSheet }
+}
+
+const RATE = 48000;
+const SEED = 1234;
+
+// ── the sitters ───────────────────────────────────────────────────────────
+
+interface Sitter extends SoundSitter {
+  play(env: SynthEnv, out: AudioNode, t: number): void;
+}
+
+const oneShot = (id: string, label: string, group: Sitter['group'], def: SoundDef, layers: readonly SoundLayer[], pitch = 0): Sitter => ({
+  id, label, group, seconds: Math.min(6, 0.3 + layers.reduce((m, l) => Math.max(m, (l.delay ?? 0) + (l.attack ?? 0) + (l.kind === 'pings' ? l.each + l.spread : l.decay) * 1.2 + ('notes' in l && l.notes ? l.notes.length * (l.every ?? 0) : 0)), 0)),
+  play(env, out, t) {
+    const g = env.ctx.createGain();
+    g.gain.value = def.gain;
+    g.connect(out);
+    playLayers(env, layers, t, g, { pitch, decay: 1, gain: 1 });
+  },
+});
+
+function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): Sitter {
+  return {
+    id, label, group: 'wake', seconds,
+    play(env, out, t) {
+      const g = env.ctx.createGain();
+      g.gain.value = def.gain;
+      g.connect(out);
+      for (const l of def.layers) {
+        const lg = env.ctx.createGain();
+        lg.gain.value = l.gain;
+        lg.connect(g);
+        const s = l.kind === 'noise'
+          ? sustain(env, 'noise', t, lg, { color: l.color, filter: l.filter, freq: l.freq, q: l.q })
+          : sustain(env, 'tone', t, lg, { wave: l.wave, freq: l.freq });
+        s.src.stop(t + seconds);
+      }
+    },
+  };
+}
+
+function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
+  return {
+    id: `bed:${place}:${kind}`, label: `${place} · ${kind}`, group: 'bed', seconds,
+    play(env, out, t) {
+      const layers = AMBIENCE[place].layers.filter((l) => l.kind === kind);
+      const send = env.ctx.createGain();
+      send.gain.value = 0;
+      const bed = createBed(env, { layers }, out, send);
+      // the world at full: lamps on and off both heard, the horde queued, a gust in the middle
+      for (let tt = 0; tt < seconds; tt += 0.05) {
+        const u = tt / seconds;
+        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.5, gust: u > 0.4 && u < 0.7 ? 1 : 0 }, t + tt, 1);
+      }
+      bed.stop(t + seconds - 0.3);
+    },
+  };
+}
+
+function sitters(): Sitter[] {
+  const out: Sitter[] = [];
+  for (const k of SOUND_KEYS) out.push(oneShot(`sound:${k}`, k, 'sound', SOUNDS[k], SOUNDS[k].layers));
+  for (const k of UI_KEYS) out.push(oneShot(`ui:${k}`, k, 'ui', UI[k], UI[k].layers));
+  for (const t of ZOMBIE_TYPES) out.push(oneShot(`kill:${t}`, `${t} put down`, 'kill', KILL, [...KILLS[t].layers, ...BALL_VOICES.standard.tone]));
+  for (const b of BALL_KINDS) {
+    const v = BALL_VOICES[b];
+    out.push(oneShot(`ball:${b}`, `${b} on the shield`, 'ball', SOUNDS.shieldCatch, [...SOUNDS.shieldCatch.layers, ...v.tone]));
+    if (v.kill.length) out.push(oneShot(`ballkill:${b}`, `${b} puts a walker down`, 'ballkill', KILL, [...KILLS.walker.layers, ...v.tone, ...v.kill]));
+    if (v.wake) out.push(wakeSitter(`wake:${b}`, `${b} in flight`, v.wake, 1.5));
+  }
+  for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, 3));
+  return out;
+}
+
+// ── the render and the measure ────────────────────────────────────────────
+
+async function render(s: Sitter): Promise<{ buffer: AudioBuffer; report: SoundReport }> {
+  const n = Math.ceil(s.seconds * RATE);
+  const ctx = new OfflineAudioContext(2, n, RATE);
+  const r = new Prng(SEED);
+  const seconds = 2.5;
+  const buf = (color: 'white' | 'pink' | 'brown', seed: number): AudioBuffer => {
+    const b = ctx.createBuffer(1, Math.round(RATE * seconds), RATE);
+    b.copyToChannel(noise(color, Math.round(RATE * seconds), seed), 0);
+    return b;
+  };
+  const env: SynthEnv = { ctx, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, rng: () => r.next() };
+  const master = ctx.createGain();
+  master.gain.value = CONFIG.audio.mix.master;
+  master.connect(ctx.destination);
+  s.play(env, master, 0.01);
+  const buffer = await ctx.startRendering();
+  const L = buffer.getChannelData(0);
+  const R = buffer.getChannelData(1);
+  let peak = 0;
+  let sum = 0;
+  let dc = 0;
+  for (let i = 0; i < n; i++) {
+    const v = (L[i] + R[i]) * 0.5;
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+    sum += v * v;
+    dc += v;
+  }
+  const floor = peak * 0.001;
+  let last = 0;
+  for (let i = n - 1; i >= 0; i--) if (Math.abs((L[i] + R[i]) * 0.5) > floor) { last = i; break; }
+  const db = (x: number): number => (x > 0 ? 20 * Math.log10(x) : -120);
+  // the RMS is the sound's own, over the span it is there, not the render's
+  return {
+    buffer,
+    report: { id: s.id, peakDb: db(peak), rmsDb: db(Math.sqrt(sum / Math.max(1, last))), seconds: last / RATE, dc: dc / n, wav: wav(L, R) },
+  };
+}
+
+/** a 16-bit stereo WAV, base64 — for the harness to write beside the sheet */
+function wav(L: Float32Array, R: Float32Array): string {
+  const n = L.length;
+  const bytes = new ArrayBuffer(44 + n * 4);
+  const v = new DataView(bytes);
+  const str = (o: number, s: string): void => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 4, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(L[i] * 32767))), true);
+    v.setInt16(o + 2, Math.max(-32768, Math.min(32767, Math.round(R[i] * 32767))), true);
+    o += 4;
+  }
+  let s = '';
+  const u8 = new Uint8Array(bytes);
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(u8.subarray(i, i + 0x8000)));
+  return btoa(s);
+}
+
+// ── the picture ───────────────────────────────────────────────────────────
+
+/** the waveform over a spectrogram: 512-point Hann STFT, hop 256, log
+ *  magnitude from −80 dB to 0, drawn in the state teal over soot */
+function draw(canvas: HTMLCanvasElement, buffer: AudioBuffer): void {
+  const W = 600;
+  const H = 192;
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#0b0c10';
+  g.fillRect(0, 0, W, H);
+  const x = buffer.getChannelData(0);
+  const n = x.length;
+  // the spectrogram, bottom two thirds
+  const N = 512;
+  const hop = 256;
+  const frames = Math.max(1, Math.floor((n - N) / hop));
+  const win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+  const re = new Float32Array(N);
+  const im = new Float32Array(N);
+  const bins = N / 2;
+  const top = H / 3;
+  const img = g.createImageData(W, H - top);
+  const colW = W / frames;
+  for (let f = 0; f < frames; f++) {
+    for (let i = 0; i < N; i++) { re[i] = x[f * hop + i] * win[i]; im[i] = 0; }
+    fft(re, im);
+    const x0 = Math.floor(f * colW);
+    const x1 = Math.max(x0 + 1, Math.floor((f + 1) * colW));
+    for (let py = 0; py < H - top; py++) {
+      // log frequency axis: 40 Hz at the bottom, Nyquist at the top
+      const u = 1 - py / (H - top);
+      const hz = 40 * Math.pow(RATE / 2 / 40, u);
+      const b = Math.min(bins - 1, Math.round((hz / (RATE / 2)) * bins));
+      const mag = Math.hypot(re[b], im[b]) / (N / 4);
+      const db = mag > 0 ? 20 * Math.log10(mag) : -120;
+      const v = Math.max(0, Math.min(1, (db + 80) / 80));
+      for (let px = x0; px < x1; px++) {
+        const o = (py * W + px) * 4;
+        img.data[o] = 11 + v * 42;
+        img.data[o + 1] = 12 + v * 212;
+        img.data[o + 2] = 16 + v * 184;
+        img.data[o + 3] = 255;
+      }
+    }
+  }
+  g.putImageData(img, 0, top);
+  // the waveform, top third
+  g.strokeStyle = '#f5f5f7';
+  g.lineWidth = 1;
+  g.beginPath();
+  const per = n / W;
+  for (let px = 0; px < W; px++) {
+    let lo = 1;
+    let hi = -1;
+    const a = Math.floor(px * per);
+    const b = Math.min(n, Math.floor((px + 1) * per) + 1);
+    for (let i = a; i < b; i++) { if (x[i] < lo) lo = x[i]; if (x[i] > hi) hi = x[i]; }
+    if (lo > hi) { lo = 0; hi = 0; }
+    g.moveTo(px + 0.5, top / 2 - hi * (top / 2 - 2));
+    g.lineTo(px + 0.5, top / 2 - lo * (top / 2 - 2));
+  }
+  g.stroke();
+}
+
+/** in place, radix-2 */
+function fft(re: Float32Array, im: Float32Array): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len;
+    const wr = Math.cos(ang);
+    const wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1;
+      let ci = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const a = i + j;
+        const b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci;
+        const ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti;
+        re[a] += tr; im[a] += ti;
+        const ncr = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr;
+        cr = ncr;
+      }
+    }
+  }
+}
+
+// ── the page ──────────────────────────────────────────────────────────────
+
+const ALL = sitters();
+const byId = new Map(ALL.map((s) => [s.id, s]));
+const reports = new Map<string, Promise<{ buffer: AudioBuffer; report: SoundReport }>>();
+const rendered = (id: string) => {
+  let p = reports.get(id);
+  if (!p) { p = render(byId.get(id)!); reports.set(id, p); }
+  return p;
+};
+
+let live: AudioContext | null = null;
+function playLive(s: Sitter): void {
+  live ??= new AudioContext();
+  void live.resume();
+  const r = new Prng(Date.now() & 0xffff);
+  const n = Math.round(live.sampleRate * 2.5);
+  const buf = (color: 'white' | 'pink' | 'brown', seed: number): AudioBuffer => {
+    const b = live!.createBuffer(1, n, live!.sampleRate);
+    b.copyToChannel(noise(color, n, seed), 0);
+    return b;
+  };
+  const env: SynthEnv = { ctx: live, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, rng: () => r.next() };
+  const master = live.createGain();
+  master.gain.value = CONFIG.audio.mix.master;
+  master.connect(live.destination);
+  s.play(env, master, live.currentTime + 0.05);
+}
+
+const grid = el('div', 'sn-grid');
+document.body.append(
+  el('div', 'sn-head', el('b', {}, 'the sounds'), el('span', {}, `${ALL.length} rows · rendered offline at ${RATE} Hz · the button plays it live`)),
+  grid,
+);
+const fmt = (x: number, d = 1): string => x.toFixed(d);
+for (const s of ALL) {
+  const canvas = el('canvas');
+  const nums = el('div', 'sn-tile__nums');
+  const tile = el('div', { class: 'sn-tile', 'data-id': s.id },
+    el('div', 'sn-tile__name', el('b', {}, s.label), el('span', 'sn-tile__group', s.group)),
+    canvas, nums,
+    el('button', { onclick: () => playLive(s) }, 'play'),
+  );
+  grid.append(tile);
+  void rendered(s.id).then(({ buffer, report }) => {
+    draw(canvas, buffer);
+    const bad = report.peakDb > -0.5 || report.rmsDb < -60;
+    tile.classList.toggle('is-fail', bad);
+    nums.append(
+      el('span', { class: report.peakDb > -0.5 ? 'bad' : '' }, `peak ${fmt(report.peakDb)} dB`),
+      el('span', { class: report.rmsDb < -60 ? 'bad' : '' }, `rms ${fmt(report.rmsDb)} dB`),
+      el('span', {}, `${fmt(report.seconds, 2)} s`),
+      el('span', {}, `dc ${fmt(report.dc * 1000, 1)}‰`),
+    );
+  });
+}
+
+window.__sounds = {
+  list: () => ALL.map(({ id, label, group, seconds }) => ({ id, label, group, seconds })),
+  render: (id) => rendered(id).then((r) => r.report),
+  close() { void live?.close(); live = null; },
+};

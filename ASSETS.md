@@ -7,7 +7,12 @@ requirement, and checksum, *before* it is copied in.
 ## Current state
 
 Every visual in the build is procedural: primitive geometry, colours from
-`src/config.ts`. There is no audio yet.
+`src/config.ts`. So is every SOUND (2026-09-21): nothing recorded, nothing
+shipped — `src/audio/` synthesizes each row of `CONFIG.audio` on the game's
+own Web Audio graph the moment it is needed, the noise and the rooms' impulse
+responses baked at boot from a seed (`audio/bake.ts`), the way the particle
+atlas is drawn. `npm run sounds` renders every row to `shots/sounds/` for
+listening; those files are measurements, not assets, and are not committed.
 
 The one exception, and the only binaries in the repo, are the collection's
 PORTRAITS — and they are procedural too, one step removed: renders of this

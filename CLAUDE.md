@@ -53,6 +53,18 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   two days. 45 s. Move a price, a pay or a contract and run this before
   believing it. THE PLAYER IS THE MODEL, NOT THE SIM: what a board yields is
   measured, what a player does with a night is assumed and printed.
+- `npm run sounds` — render EVERY SOUND offline on the game's own synth
+  (`sounds.html`, dev only, an OfflineAudioContext with a seeded stream so a
+  render is the same twice), measure each (peak, RMS over its own span,
+  length to −60 dB, DC), FAIL a row that clips, vanishes or runs on, write
+  the WAVs to `shots/sounds/` and photograph the sheet — waveform over
+  spectrogram, a tile a row — to `shots/sounds.png` (2026-09-21). `--dry`
+  writes nothing, `--only sound:blast,kill:brute` narrows it. THE ONLY TEST
+  OF A SOUND IS HEARING IT: `npm run dev` then `/sounds.html` has a play
+  button on every tile, and `s`/`S` in the game audition the rows in the
+  live mix. The sheet is where a change is looked at first, because a
+  spectrogram says whether the layers are there and a number says whether
+  it clips, and neither says whether it is right.
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
   `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
@@ -61,7 +73,8 @@ Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`9` open a board of tonight's night (as many as it has), `,` `.` wind the clock an hour
 (`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
 the far end in or push it out), `f` toggles the frame-cost readout (fps of
-the display's Hz, render and step ms, draws, tris, the quality tier), and
+the display's Hz, render and step ms, draws, tris, the quality tier), `s`
+`S` play the next or previous sound row centred (the rail names it), and
 the HUD rail says where you are. `?quality=phone|wide` pins the tier.
 `?node=0..N` does the same from a URL (clamped to the night's last board); `?pitch=42&far=0.74` re-aims the
 camera (degrees from vertical; the far end's scale against the paddle row's);
@@ -410,6 +423,51 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   registers for it is the panic and the drops; a player pays the panic
   harder. Replay state, folded by `hashSim`; `test/balls.test.ts` holds
   the shape.
+- **THE SOUND IS SYNTHESIZED, NEVER RECORDED, AND A SOUND IS A ROW**
+  (`src/audio/`, `CONFIG.audio`, `config/audio.ts`, 2026-09-21). Nothing
+  binary: every sound is layers — `tone` (a pitch envelope), `noise` (a
+  colour through a filter with its own envelope), `modal` (a MATERIAL: a
+  burst exciting a bank of damped resonators, the modes a table so a riot
+  shield never shares a thunk with a wall), `voice` (a THROAT: a sawtooth
+  through three vowel formants, wandering, trembling, roughened), `pings`
+  — realized on Web Audio the moment it is needed (`synth.ts`), the noise
+  and each place's ROOM (an impulse response: early taps, a darkening
+  tail) baked at boot from a seed (`bake.ts`, pure, tested). THE PLANNER
+  IS PURE (`plan.ts`): `fx.ts`'s switch for the ear, over the same pooled
+  events — `EVENTS: Record<EventKind, …>` is the check that every kind says
+  what it plays; a kill resolves by body AND ball (`KILLS` + the row's
+  `BallVoice.kill`), a catch by drop, a lost ball by where it went, and
+  every contact lays the BALL ROW'S NOTE over the material's sound. Force
+  (speed over cap on a contact, weight on a kill, type on a throat: the
+  brute low), jitter per row, and COALESCING (a repeat inside the row's
+  window folds into the last and makes the next louder for it) are what
+  keep a tide readable. The engine (`audio.ts`) is three buses into a
+  limiter, a soft clip on the effects, one convolver as the room, a DUCK
+  before the air for a breach, a life and a blast; voices are budgeted like
+  the floor (`voices` per row, a cap by tier, the lowest priority stolen,
+  a 10 ms fade never a cut); x is pan and y is distance (quieter, darker,
+  more room — no HRTF, the camera never turns). The WAKES are a loop per
+  ball riding speed; the FEET fire by distance walked (`mix.stride`), the
+  Relief's a servo; the AIR (`beds.ts`) is layers keyed to the hour — the
+  lamps' hum and insects with the dark, birds with the dawn — the WIND ON
+  THE SCENERY'S OWN GUST (`scenery.air()`, so what you hear moves the
+  litter), and a MURMUR beyond the ceiling riding what is queued: the
+  horde is heard before it is seen, which is the one thing about sound
+  that is information. SILENCE IS THE DEFAULT AND MUSIC IS AN EVENT (after
+  Breath of the Wild): no bed of music; a struck `chime` material for the
+  stars, the dawn's four notes, a find, a contract done, and nothing else.
+  THE UNLOCK is the first gesture anywhere (capture listeners on the
+  window, off once running, re-armed when iOS interrupts); a hidden page
+  SUSPENDS the context (`audio.hidden`) and `sound: 'off'` does the same;
+  `Settings.sound` is the one switch (`mix.levels`). Presentation, like
+  `render/`: reads the sim, never writes back, never imports three,
+  `Math.random` for the jitter as `fx.ts`. `EVERY NUMBER IS MEASURED` by
+  `npm run sounds` (first pass: five rows clipped raw, the throats read
+  −28 dB and took `voiceBoost`; modal modes pass a fifth of their burst
+  and take `modalBoost`) and heard by nobody yet but the author's
+  spectrograms — the groans are the row to listen to first, being the one
+  a synth may not carry, and if they do not hold, a generated bank of
+  eight is the one place a recording would be justified.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

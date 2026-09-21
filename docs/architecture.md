@@ -1636,6 +1636,154 @@ sprites do since the same day:
 Nothing here reads the sim or writes to it, and the randomness is
 `Math.random`, as the debris's is.
 
+## The sound (2026-09-21)
+
+Every sound in the game is synthesized from a row of `CONFIG.audio` on a
+Web Audio graph the moment it is needed. Nothing is recorded and nothing
+binary ships — the noise and each place's room are baked at boot from a
+seed (`audio/bake.ts`), the way `paint.ts` draws the particle atlas. The
+module is presentation, with `render/`'s standing: it reads the sim and
+never writes back, never imports three, and rolls its variation off
+`Math.random` as `fx.ts`'s debris does.
+
+**Why synthesized.** A board puts down 50–180 bodies and three `kill.wav`
+files on rotation are the most audible cheapness a game like this can have,
+where a row varies per instance for free; the tables here are re-tuned
+constantly (the ball rows three times in two days) and a sample is frozen;
+the phone is the budget and a hundred one-shots is megabytes on a build that
+ships nothing binary; and the graph has to be built for latency anyway, so
+a sample and a synth cost the same code. Generated SFX (ElevenLabs) and
+library SFX were the other ways and were not taken for the one-shots.
+
+**A sound is a row** (`SoundDef`): layers, a gain, how many of itself may
+play at once, a priority, a coalescing window, a room send, whether it is
+placed in the lane, how the event's force moves it, and its jitter. A layer
+is one of five shapes (`SoundLayer`):
+
+- `tone` — an oscillator with a pitch envelope (`freq` → `to` over `glide`).
+  The drop is what makes an impact physical.
+- `noise` — a colour (white, pink, brown) through one filter, the filter's
+  own envelope optional.
+- `modal` — a MATERIAL struck: a burst through the material's excitation
+  filter exciting a bank of damped resonators (`MATERIALS`: shield,
+  concrete, plywood, steel, ice, chime, bone). A mode is a bandpass whose Q
+  is derived from the decay the row states (a second-order resonator rings
+  for 0.455 · Q / f seconds to −60 dB) — up to Q 40, past which it would not
+  be a filter any more and a sine with the decay as its envelope takes over.
+  The chime's modes are a struck bar's (1 : 2.76 : 5.4), authored at C5 and
+  played at an offset; `notes` and `every` play it as a phrase.
+- `voice` — a THROAT: a sawtooth wandering from `freq` toward `to` in four
+  steps of `wobble` semitones, through the vowel's three formants
+  (`VOWELS`) scaled by `throat`, breath noise beside it, the amplitude
+  trembling at `tremor` Hz and roughened by slow brown noise
+  (`mix.voiceRough`) — a clean tremolo is a synthesizer and a groan is not.
+- `pings` — n short tones over `spread` seconds, random in a band
+  (log-uniform, so a shatter is not top-heavy) or ordered up or down.
+
+Every envelope is exponential (`setTargetAtTime`, τ = decay / 6.9 reaches
+−60 dB at `decay`); a linear ramp is used for an attack only. `synth.ts`
+turns a row into nodes at a time on the context's clock and every source
+disconnects itself when it ends.
+
+**The planner is pure** (`audio/plan.ts`, `test/audio.test.ts`). It is
+`fx.ts`'s `consume` for the ear: the same switch over the same pooled
+events, resolved through `EVENTS: Record<EventKind, SoundKey | null>` —
+the annotation is the check that every kind says what it plays. Three kinds
+resolve through a table of their own: a KILL by the body's type (`KILLS`)
+plus the ball row's own `kill` layers, a CATCH by the drop (`DROP_CATCH`),
+a LOST ball by whether it went down the steps. Every contact lays the ball
+row's `tone` over the material's sound, which is how the Frost is glass on
+the same concrete and the Bowling is a weight on the same shield. Then:
+FORCE (a contact's gain and pitch ride the ball's speed against its cap; a
+kill's ride the body's weight; a throat's pitch rides the body's type, the
+runner high and the brute low), JITTER (the row's own, per instance), and
+COALESCING — a repeat of the same row inside its window is folded into the
+last and remembered, so the next one after the window is a little louder
+for the ones it stands for. Three balls in a tide fire `hit` ten times a
+second; nobody hears ten. Pan is x across the lane; depth is y from the
+paddle's row to the ceiling.
+
+**The engine** (`audio/audio.ts`). Three buses — effects, air, shell — into
+a master, into a `DynamicsCompressor` set as a brick wall, into the
+speaker; the effects bus through a `WaveShaper` soft clip first, for
+weight. One `ConvolverNode` is the ROOM, fed by a send every voice puts a
+share into (more with depth); its impulse response is `bake.impulse` for
+the place — a cluster of early taps a canyon of facades hands back, then a
+noise tail decaying to −60 dB at `tail.seconds` and darkening as it goes,
+the two channels decorrelated by `width` — swapped when the place changes,
+sized by quality tier (`mix.tiers`). A DUCK gain before the air and before
+the wakes is how the world steps back for a breach, a life and a blast.
+Voices are budgeted the way the floor is: `voices` of a row at once and the
+oldest stolen, a cap by tier and past it the lowest priority goes, a steal
+being a 10 ms fade and never a cut. Spatial is a `StereoPanner` and a
+lowpass by depth — not an HRTF panner, which a phone cannot pay for and a
+camera that never turns does not need.
+
+Four things play through it:
+
+- the sim's EVENTS, once per step from `stepOnce` beside `fx.consume`, each
+  step of a frame scheduled `sim.dt` after the last so a batch lands in the
+  order it happened;
+- each ball's WAKE — a loop per ball slot (`BallVoice.wake`) whose level
+  follows speed against the cap, its pan and depth the ball, a slow noise
+  on the gain for a crackle (the Ember, the Wildfire) or an LFO for a breath
+  (the Void), the Comet's whistle pitched by speed;
+- the bearer's FEET, fired by distance walked (`mix.stride`), the row's own
+  (`STEPS`: a footfall, a lighter one, the Relief's servo);
+- the AIR (`audio/beds.ts`): a place's layers (`AMBIENCE`), one sustained
+  synth each, steered every frame. The WIND is brown noise through a
+  bandpass that wanders and opens on the scenery's own gust
+  (`scenery.air()` — the signal the litter, the flaps and the steam already
+  ride, so the wind heard is the wind seen: Breath of the Wild's grass and
+  its wind are one system); the DRONE two low saws a hair apart; the
+  MURMUR three throats beyond the ceiling riding what is queued and not yet
+  on the board, so the horde is heard before it is seen; the lamps' BUZZ
+  and the INSECTS with the dark hours, the BIRDS with the dawn, all keyed
+  to how far on the lamps are; the park's leaves RUSTLE on the gust. Under
+  a screen over the street the air drops to `mix.menus`; under the title it
+  is off.
+
+**The unlock, the pause, the switch.** A context may only start inside a
+gesture, so the engine arms capture listeners on the window for the first
+pointer, touch, key or click, builds the graph and resumes it there, and
+takes them off once the context runs; iOS INTERRUPTS a running context (a
+call, the mute switch) and hands it back suspended, so a state change that
+was not this module's own re-arms them. A hidden page suspends the context
+(`audio.hidden`, off `visibilitychange`); `Settings.sound` is the one
+switch — *On*, *Effects only* (the air's bus at zero), *Off* (suspended) —
+and `mix.levels` holds the gains behind each. The shell sounds its own
+moves through `ShellHooks` (a sheet rising, a page sliding, one going) and
+a capture listener on every button; the ceremony asks for its cues
+(`RunActions.sound`: a chime a step of the chord per star, the perfect
+sparkle, the verdict, the dawn's four notes); a find, a buy, an equip and a
+contract done are the app's to say.
+
+**Silence is the default, and music is an event.** No bed of music, in
+play or out of it: sound here is information — a ball about to be lost, a
+body at the line, planks going — and a bed competes for the same channel.
+The only musical things are the chime's phrases, which is Breath of the
+Wild's piano behaving as a sound effect. The shell's sounds are the Sheikah
+slate's manner: glassy, short, pitched, reverberant.
+
+**Measured, then heard.** `npm run sounds` (`sounds.html`,
+`src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
+sounds, the shell's, each body's death, each ball on the shield and putting
+a walker down, each wake, each bed layer — through an `OfflineAudioContext`
+on the same synth with a seeded stream, reports peak, RMS over the sound's
+own span, length to −60 dB and DC, fails a row that clips, vanishes or runs
+on, writes the WAVs and photographs a sheet of waveform over spectrogram.
+The first pass measured five rows clipping raw (the blast at +3.2 dB, four
+ball-kill stacks) and the throats at −28 dB — three formants at their Q pass
+a fifth of a sawtooth, so `mix.voiceBoost` lifts every throat as
+`mix.modalBoost` lifts every mode. What the sheet cannot say is whether a
+row sounds right; that is the play button on every tile, `s`/`S` in the
+live mix, and a pair of ears. The groans are the row to listen to first:
+formant synthesis is the one technique here that may not carry a close-up,
+and if it does not, a generated bank of eight would be the one recording
+the game has a reason for. The real-time claims — unlocked by the first
+tap, the air on under the board, voices in a rally, silent when hidden and
+back when shown — are `scripts/smoke.mjs`'s, and it makes them.
+
 ## The frame, and the two things that can take it away (2026-09-20)
 
 **How often the game draws** is `app/pace.ts`, pulled out of the loop and

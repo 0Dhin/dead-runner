@@ -179,6 +179,14 @@ async function main() {
     await page.waitForTimeout(200);
     s = await state();
     check(s.phase === 'playing' && s.balls === 1, 'a tap launches the ball', `phase=${s.phase} balls=${s.balls}`);
+    // ── THE SOUND (2026-09-21): unlocked by the first gesture, the air on ──
+    // A context may only start inside a gesture and iOS hands it back
+    // suspended whenever it likes, so "it is running" is a real-time claim
+    // and this harness's to make. `__zb.audio()` is the engine's own word.
+    const audio = () => page.evaluate(() => __zb.audio());
+    let au = await audio();
+    check(au.state === 'running' && au.unlocked, 'the sound engine is unlocked and running by the first tap', `state=${au.state} unlocked=${au.unlocked}`);
+    check(au.bed && au.scene === 'street', 'and the street\'s air is on under the board', `bed=${au.bed} scene=${au.scene}`);
     const afterTap = await paddleX();
     check(Math.abs(afterTap - after) < 0.3, 'a tap does not jump the paddle under the thumb', `${after.toFixed(2)} → ${afterTap.toFixed(2)}`);
     await page.waitForTimeout(250); // the 120 ms fade, and then some
@@ -274,6 +282,22 @@ async function main() {
 
     // ── let the autopilot finish the board; the result screen appears ──
     await page.evaluate(() => __zb.setAuto(true));
+    // voices come and go with the rally: sample for a moment and take the most
+    let voicesSeen = 0;
+    for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); voicesSeen = Math.max(voicesSeen, (await audio()).voices); }
+    check(voicesSeen > 0, 'the rally plays voices', `${voicesSeen} at most over three seconds`);
+    // a hidden page is silent: the context rests, and comes back with the page
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForTimeout(150);
+    au = await audio();
+    check(au.state === 'suspended', 'a hidden page suspends the sound', `state=${au.state}`);
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForTimeout(150);
+    au = await audio();
+    check(au.state === 'running', 'and a shown one resumes it', `state=${au.state}`);
+    // the hidden tab paused the board (pauseOnLeave): the autopilot needs it back
+    s = await state();
+    if (s.paused) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
     const started = Date.now();
     while (Date.now() - started < 90_000) {
       s = await state();

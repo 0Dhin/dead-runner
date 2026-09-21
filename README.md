@@ -92,6 +92,10 @@ after that *How to play* brings the same three back on a sheet.
   line under the hour says who holds it, and a board the unit holds plays
   on when the window loses focus. The map's preview says who will hold
   each road.
+- **Sound** is synthesized on the spot — nothing recorded, nothing to
+  download — and the switch on Settings → Game is *On*, *Effects only* (the
+  shield and the horde without the street's air) or *Off*. It starts on
+  your first tap; a hidden tab is silent.
 - **Settings** (the fourth tab) carries the game's switches: *Pause when
   you leave* (off, and a board plays on while you are away — the Relief
   keeps a watch it holds either way), *Screen shake*, the drag's feel

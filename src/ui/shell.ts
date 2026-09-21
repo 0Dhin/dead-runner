@@ -143,7 +143,15 @@ function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
   return 'fade';
 }
 
-export function createShell(host: HTMLElement = document.body): Shell {
+/** what the app hears of the stack: a screen ARRIVING (how — a sheet
+ *  rising, a page sliding in, a screen fading over the board) and one
+ *  popped off. A replacement and a rebuild arrive silently, as they draw. */
+export interface ShellHooks {
+  enter?(how: 'fade' | 'push' | 'rise'): void;
+  leave?(): void;
+}
+
+export function createShell(host: HTMLElement = document.body, hooks: ShellHooks = {}): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
   const stack: { screen: Screen; layer: HTMLElement; dispose?: (() => void) | undefined }[] = [];
@@ -185,6 +193,7 @@ export function createShell(host: HTMLElement = document.body): Shell {
       style: screen.window ? '' : c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
     const enter = still ? null : enterOf(screen, prev, over);
+    if (enter) hooks.enter?.(enter);
     const layer = el('div', { class: `sh-layer${enter ? ` sh-layer--${enter}` : ''}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
     // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
     // page panel covers the scrim entirely, so a handler on it never fires.
@@ -266,7 +275,11 @@ export function createShell(host: HTMLElement = document.body): Shell {
       if (prev) unmount();
       mount(make, prev);
     },
-    pop: unmount,
+    pop() {
+      const had = stack.length > 0;
+      unmount();
+      if (had) hooks.leave?.();
+    },
     clear() { while (stack.length) unmount(); announce(); },
     top: () => (stack.length ? stack[stack.length - 1].screen.id : null),
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),

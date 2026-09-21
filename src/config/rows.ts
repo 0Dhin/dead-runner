@@ -28,6 +28,7 @@ import { PADDLES } from './paddles.ts';
 import { SCENES } from './scenes.ts';
 import { SURVIVORS } from './survivors.ts';
 import { ZOMBIES } from './zombies.ts';
+import { MIX, SOUNDS, UI } from './audio.ts';
 import type { BallKind } from './balls.ts';
 import type { DropKind } from './drops.ts';
 import type { PaddleKind } from './paddles.ts';
@@ -35,6 +36,7 @@ import type { SceneKind } from './scenes.ts';
 import type { NodeType, SpecialKind, Tier } from './night.ts';
 import type { SurvivorKind } from './survivors.ts';
 import type { ZombieType } from './zombies.ts';
+import type { SoundKey, SoundLevel, UiKey } from './audio.ts';
 
 /** every place, in table order — the campaign chain's order, so `PLACES[0]`
  *  is Halloway Street and the ladder reads down the list */
@@ -57,3 +59,9 @@ export const NODE_TYPES = Object.keys(NIGHT.types) as NodeType[];
 export const PERK_IDS = Object.keys(PERKS);
 export const CONTRACT_IDS = Object.keys(CONTRACTS);
 export const DAILY_IDS = Object.keys(DAILIES);
+
+/** every synthesized sound, the shell's, and the three settings of the one
+ *  switch (`config/audio.ts`) — the sheet `npm run sounds` walks */
+export const SOUND_KEYS = Object.keys(SOUNDS) as SoundKey[];
+export const UI_KEYS = Object.keys(UI) as UiKey[];
+export const SOUND_LEVELS = Object.keys(MIX.levels) as SoundLevel[];
