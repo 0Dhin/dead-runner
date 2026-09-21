@@ -105,6 +105,29 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
     G.b[i] = color.b;
   }
 
+  /** A BOLT (`vfx.arc`): the ray cell laid end to end from sim (x0, y0) to
+   *  (x1, y1) at height `h`, the line kinked at every joint — a flat jagged
+   *  shape alive a tenth of a second, which is what that game's shock is */
+  function bolt(x0: number, y0: number, x1: number, y1: number, h: number): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    const segs = Math.max(V.arc.segments.min, Math.round(len * V.arc.segments.perUnit));
+    const px = -dy / (len || 1);
+    const py = dx / (len || 1);
+    let ax = x0;
+    let ay = y0;
+    for (let s = 1; s <= segs; s++) {
+      const t = s / segs;
+      const k = s === segs ? 0 : (Math.random() - 0.5) * 2 * V.arc.segments.kink;
+      const bx = x0 + dx * t + px * k;
+      const by = y0 + dy * t + py * k;
+      sprites.streak(V.arc.bolt, wx(ax), h + (Math.random() - 0.5) * 0.12, wz(ay), wx(bx), h + (Math.random() - 0.5) * 0.12, wz(by));
+      ax = bx;
+      ay = by;
+    }
+  }
+
   function consume(sim: Sim): void {
     const frost = CONFIG.balls[sim.ballKind].wake === 'frost';
     for (let i = 0; i < sim.eventCount; i++) {
@@ -128,11 +151,27 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           // glints, no ichor — ice does not bleed. The fire's kill (`value`
           // 1) is a flare and its smoke; the corpse carries the rest.
           const t = sim.zombies[e.id].type;
+          // UNMADE (`value` 3, the Void): no fan, no chips, no mist — a well
+          // closes on the spot: shards collapsing to the point, a flash,
+          // a sigil contracting on the road, the ring in its own magenta
+          if (e.value === 3) {
+            sprites.ring(V.void.collapse, wx(e.x), 0.45, wz(e.y), V.void.well.motes, V.void.well.radius, true);
+            puff(V.void.flash, e.x, e.y, 0.5, 1);
+            sprites.well(wx(e.x), wz(e.y), V.void.well.sigil, V.void.well.life, V.void.ring, 1);
+            ring(e.x, e.y, 0.3, 1.2, V.void.ring, 0.4, 1.1);
+            if (t === 'brute') stage.shake(0.1);
+            break;
+          }
           burst(e.x, e.y, 0.6, 14, e.nx, e.ny, 2.4, 5, R.colors[t], 1.4);
-          if (e.value) {
+          if (e.value === 1) {
             puff(V.fire.lick, e.x, e.y, 0.5, V.fire.flare.licks);
             puff(V.fire.spark, e.x, e.y, 0.5, V.fire.flare.sparks, e.nx, e.ny, 2.4);
             puff(V.fire.smoke, e.x, e.y, 0.7, 2);
+          } else if (e.value === 2) {
+            // the ARC's kill: the charge cooked it — sparks in a ring off
+            // the body, and a flash, no ichor
+            puff(V.arc.shock, e.x, e.y, 0.5, V.arc.hop.sparks * 2);
+            puff(V.arc.flash, e.x, e.y, 0.6, 1);
           } else if (frost) {
             puff(V.frost.shard, e.x, e.y, 0.5, V.frost.shatter.shards, e.nx, e.ny, 2.6);
             puff(V.frost.glint, e.x, e.y, 0.6, V.frost.shatter.glints);
@@ -180,6 +219,35 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           break;
         case 'burnOut':
           puff(V.fire.smoke, e.x, e.y, 0.9, V.fire.out.smoke);
+          break;
+        case 'arc': {
+          // THE HIT JUMPS: a bolt from the last body to this one, a flash
+          // where it lands, sparks off the body and a ring under it — the
+          // event is FROM (x, y) BY (nx, ny)
+          const tx = e.x + e.nx;
+          const ty = e.y + e.ny;
+          bolt(e.x, e.y, tx, ty, 0.62);
+          puff(V.arc.flash, tx, ty, 0.6, 1);
+          puff(V.arc.shock, tx, ty, 0.55, V.arc.hop.sparks);
+          ring(tx, ty, 0.2, 0.9, V.arc.ring, 0.25, 0.9);
+          break;
+        }
+        case 'surge':
+          // a CHARGED contact (the Comet): a flash and rays out of the hit,
+          // a ray per point spent, the ring wider for more
+          puff(V.comet.flash, e.x, e.y, 0.5, 1);
+          puff(V.comet.burst, e.x, e.y, 0.5, V.comet.hit.rays * e.value, e.nx, e.ny, 2.6);
+          ring(e.x, e.y, 0.2, 0.6 + 0.3 * e.value, V.comet.ring, 0.3, 1);
+          break;
+        case 'rift':
+          // A MOUTH ON THE WALL, at both ends of the door at once: rays
+          // fanned into the lane, shards of the wall's skin, a ring on the
+          // road — the entry's a little louder than the exit's, so the eye
+          // is sent to where the ball now is
+          puff(V.rift.flash, e.x, e.y, 0.5, 1);
+          puff(V.rift.ray, e.x, e.y, 0.5, V.rift.portal.rays, e.nx, 0, 1.5);
+          puff(V.rift.shard, e.x, e.y, 0.4, V.rift.portal.shards, e.nx, 0, 1.6);
+          ring(e.x, e.y, 0.15, V.rift.portal.ring, V.rift.ring, 0.4, e.value ? 1.3 : 1.0);
           break;
         case 'breach':
           burst(e.x, CONFIG.breach.y, 0.3, 10, 0, -1, 1.2, 3, R.colors.breach, 0.8);

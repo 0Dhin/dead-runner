@@ -58,7 +58,7 @@ import { CONFIG, type PuffDef, type SpritePool } from '../config.ts';
 import { clamp, lerp } from '../math.ts';
 import { glowTexture } from './glow.ts';
 import { f32, instanced } from './instanced.ts';
-import { rgbaTexture } from './paint.ts';
+import { alphaTexture, rgbaTexture } from './paint.ts';
 import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 
@@ -72,6 +72,21 @@ export interface Sprites {
    *  the road they are thrown in (unit; omit for every direction), `spread`
    *  the arc either side of it in radians */
   puff(def: PuffDef, x: number, y: number, z: number, n?: number, dx?: number, dz?: number, spread?: number): void;
+  /** fire `n` of a puff on a RING of `radius` round world (x, y, z), each
+   *  moving at the row's speed toward the centre (`inward`) or away from
+   *  it — the Void's motes fall in, a well collapses (2026-09-21) */
+  ring(def: PuffDef, x: number, y: number, z: number, n: number, radius: number, inward: boolean): void;
+  /** a STREAK: one of a puff laid from world (x0, y0, z0) to (x1, y1, z1),
+   *  turned to the segment as the camera sees it and as long as it — the
+   *  Arc's bolt is a chain of these */
+  streak(def: PuffDef, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void;
+  /** THE SIGIL, for this frame: a flat mark of `size` units across at
+   *  world (x, z), turned `angle`, in `colour` at `gain` — rewritten every
+   *  frame like `light`, which is how it follows the Void */
+  sigil(x: number, z: number, size: number, colour: number, gain: number, angle: number): void;
+  /** …and a WELL: a sigil that stays `life` seconds where a body was
+   *  unmade, turning, contracting to nothing */
+  well(x: number, z: number, size: number, life: number, colour: number, gain: number): void;
   /** lay a mark on the road at world (x, z): `size` in units, `life` in
    *  seconds, `strength` its gain (a rime's brightness, a scorch's dark),
    *  `colour` a rime's hue */
@@ -188,6 +203,45 @@ function ray(u: number, v: number, _seed: number, out: Float32Array): void {
   const across = Math.abs(v) / w;
   out[0] = smooth(1, 0.6, across) * smooth(0, 0.18, along);
   out[1] = clamp(1 - across / 0.5, 0, 1);
+}
+
+/**
+ * THE SIGIL (2026-09-21): rings, sixteen radial ticks between the outer
+ * two, a triangle with a circle at each vertex, a centre dot — coverage in
+ * the alpha, white, tinted per instance. Sheikah rune circles rather than
+ * pentagrams; the design is geometry, not a symbol. Its own texture and not
+ * an atlas cell, because a ring with ticks is nothing at 64 px and the mark
+ * on the road is drawn a unit wide.
+ */
+function sigilAt(u: number, v: number): number {
+  const d = Math.hypot(u, v);
+  if (d > 1) return 0;
+  const line = (x: number, w: number): number => clamp(1 - Math.abs(x) / w, 0, 1);
+  let a = line(d - 0.95, 0.03);
+  a = Math.max(a, line(d - 0.82, 0.018));
+  const seg = (Math.atan2(v, u) / (Math.PI * 2)) * 16;
+  if (d > 0.845 && d < 0.925) a = Math.max(a, line(seg - Math.round(seg), 0.09));
+  a = Math.max(a, line(d - 0.6, 0.022));
+  // the triangle: three edges a quarter out from the centre, with normals
+  // at 90°, 210° and 330° — the vertices sit half out, sixty degrees on
+  let outside = 0;
+  let edge = 0;
+  for (let k = 0; k < 3; k++) {
+    const ph = Math.PI / 2 + (k * Math.PI * 2) / 3;
+    const p = u * Math.cos(ph) + v * Math.sin(ph);
+    if (p > 0.25 + 0.03) outside++;
+    edge = Math.max(edge, line(p - 0.25, 0.022));
+    const vx = 0.5 * Math.cos(ph + Math.PI / 3);
+    const vy = 0.5 * Math.sin(ph + Math.PI / 3);
+    a = Math.max(a, line(Math.hypot(u - vx, v - vy) - 0.06, 0.02));
+  }
+  if (outside === 0) a = Math.max(a, edge);
+  return Math.max(a, clamp(1 - (d - 0.03) / 0.025, 0, 1));
+}
+
+function bakeSigil(): ReturnType<typeof alphaTexture> {
+  const px = V.sigilPx;
+  return alphaTexture(px, (x, y) => sigilAt(((x + 0.5) / px) * 2 - 1, ((y + 0.5) / px) * 2 - 1));
 }
 
 function bakeAtlas(): ReturnType<typeof rgbaTexture> {
@@ -319,6 +373,9 @@ class Pool {
   private readonly a1: Float32Array;
   private readonly fadeIn: Float32Array;
   private readonly cell: Float32Array;
+  /** a STREAK's own length in units, 0 for a puff that is sized by its
+   *  row — a streak keeps its rotation and never spins */
+  private readonly len: Float32Array;
 
   constructor(stage: Stage, map: ReturnType<typeof bakeAtlas>, blending: Blending, n: number, name: string, order: number, bands: number, shade: number, lift: number) {
     this.n = n;
@@ -348,10 +405,21 @@ class Pool {
     this.ramp = new Float32Array(n * 9);
     this.a0 = f(); this.a1 = f(); this.fadeIn = f();
     this.cell = f();
+    this.len = f();
+  }
+
+  /** the slot the last `spawn` took, so a caller can set what a row does
+   *  not carry — a streak's length and turn */
+  streakLast(len: number, rot: number): void {
+    this.len[this.head] = len;
+    this.rot[this.head] = rot;
+    this.stretch[this.head] = 0;
+    this.spin[this.head] = 0;
   }
 
   spawn(def: PuffDef, x: number, y: number, z: number, vx: number, vy: number, vz: number, c: Color): void {
     const i = this.head = (this.head + 1) % this.n;
+    this.len[i] = 0;
     this.x[i] = x; this.y[i] = y; this.z[i] = z;
     this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
     const life = def.life[0] + Math.random() * (def.life[1] - def.life[0]);
@@ -416,7 +484,15 @@ class Pool {
       const erode = clamp((u - this.e0[i]) / Math.max(1e-3, this.e1[i] - this.e0[i]), 0, 1);
       let long = size * this.aspect[i];
       let wide = size / this.aspect[i];
-      if (this.stretch[i] > 0) {
+      if (this.len[i] > 0) {
+        // a streak: as long as the segment it was laid along, as wide as
+        // its row says, turned once at birth. The RAY cell runs along the
+        // quad's own x, so the length goes on x and the turn is the
+        // segment's own angle — where a stretched puff turns its y to its
+        // motion and lengthens that
+        wide = this.len[i];
+        long = size;
+      } else if (this.stretch[i] > 0) {
         // along its own motion as the camera sees it: the velocity's parts
         // across the camera's right and up, the quad's +y turned to them
         const sx = this.vx[i] * right.x + this.vy[i] * right.y + this.vz[i] * right.z;
@@ -524,8 +600,96 @@ class Marks {
   }
 }
 
+// ── the sigils ────────────────────────────────────────────────────────────
+// One flat additive pool of the baked sigil, turned about the road's
+// normal: the Void's own mark under it (immediate, rewritten every frame the
+// way `light` is) and the WELLS it leaves where it unmakes a body (timed,
+// contracting). Both in one mesh, the immediate ones first.
+class Sigils {
+  readonly mesh: InstancedMesh;
+  private readonly n: number;
+  private head = 0;
+  private now = 0;
+  private readonly x: Float32Array;
+  private readonly z: Float32Array;
+  private readonly size: Float32Array;
+  private readonly life: Float32Array;
+  private readonly max: Float32Array;
+  private readonly gain: Float32Array;
+  private readonly rot: Float32Array;
+  private readonly r: Float32Array;
+  private readonly g: Float32Array;
+  private readonly b: Float32Array;
+
+  constructor(stage: Stage, map: ReturnType<typeof bakeSigil>, n: number, name: string) {
+    this.n = n;
+    const geo = new PlaneGeometry(2, 2);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false });
+    this.mesh = instanced(stage.scene, geo, mat, n);
+    this.mesh.name = name;
+    this.mesh.renderOrder = LAYER.pool;
+    this.mesh.count = 0;
+    const f = (): Float32Array => new Float32Array(n);
+    this.x = f(); this.z = f(); this.size = f(); this.life = f(); this.max = f(); this.gain = f(); this.rot = f();
+    this.r = f(); this.g = f(); this.b = f();
+  }
+
+  /** for this frame */
+  place(x: number, z: number, size: number, c: Color, gain: number, angle: number, m: Matrix4, pos: Vector3, scale: Vector3, q: Quaternion, up: Vector3): void {
+    if (this.now >= this.n) return;
+    pos.set(x, 0.0075, z);
+    q.setFromAxisAngle(up, angle);
+    m.compose(pos, q, scale.set(size / 2, 1, size / 2));
+    this.mesh.setMatrixAt(this.now, m);
+    this.mesh.setColorAt(this.now, c.multiplyScalar(gain));
+    this.now++;
+  }
+
+  lay(x: number, z: number, size: number, life: number, c: Color, gain: number): void {
+    const i = this.head = (this.head + 1) % this.n;
+    this.x[i] = x; this.z[i] = z; this.size[i] = size;
+    this.life[i] = this.max[i] = life;
+    this.gain[i] = gain;
+    this.rot[i] = Math.random() * Math.PI * 2;
+    this.r[i] = c.r; this.g[i] = c.g; this.b[i] = c.b;
+  }
+
+  update(dt: number, m: Matrix4, pos: Vector3, scale: Vector3, q: Quaternion, up: Vector3, c: Color): void {
+    let k = this.now;
+    for (let i = 0; i < this.n && k < this.n; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) continue;
+      const u = 1 - this.life[i] / this.max[i];
+      // it CONTRACTS as it turns, quickening — a well closing — and is
+      // full from the first frame
+      const s = this.size[i] * (1 - u * u) * 0.5;
+      this.rot[i] += V.void.sigil.spin[1] * 2 * dt;
+      pos.set(this.x[i], 0.0075, this.z[i]);
+      q.setFromAxisAngle(up, this.rot[i]);
+      m.compose(pos, q, scale.set(s, 1, s));
+      this.mesh.setMatrixAt(k, m);
+      const g = this.gain[i] * (1 - u * u * u);
+      this.mesh.setColorAt(k, c.setRGB(this.r[i] * g, this.g[i] * g, this.b[i] * g));
+      k++;
+    }
+    this.mesh.count = k;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.now = 0;
+  }
+
+  reset(): void {
+    this.life.fill(0);
+    this.now = 0;
+    this.mesh.count = 0;
+  }
+}
+
 export function createSprites(stage: Stage): Sprites {
   const map = bakeAtlas();
+  const sigils = new Sigils(stage, bakeSigil(), V.pools.sigils, 'vfxSigils');
   // matter first, energy over it: a flame ADDS onto the smoke behind it,
   // which is what fire in front of its own smoke looks like; both after
   // every other transparent thing in the set. Three tones for light (rim,
@@ -559,9 +723,48 @@ export function createSprites(stage: Stage): Sprites {
   const scale = new Vector3();
   const toEye = new Vector3();
   const Z = new Vector3(0, 0, 1);
+  const Y = new Vector3(0, 1, 0);
   const c = new Color();
 
   return {
+    ring(def, x, y, z, n, radius, inward) {
+      const pool = pools[def.pool];
+      const count = Math.min(n, V.maxPerCall);
+      pos.set(x, y, z);
+      toEye.copy(eye).sub(pos).normalize().multiplyScalar(def.lift);
+      for (let k = 0; k < count; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (def.speed[0] + Math.random() * (def.speed[1] - def.speed[0])) * (inward ? -1 : 1);
+        const j = def.jitter;
+        pool.spawn(
+          def,
+          x + Math.cos(a) * radius + (Math.random() - 0.5) * 2 * j + toEye.x,
+          y + (Math.random() - 0.5) * 2 * j + toEye.y,
+          z + Math.sin(a) * radius + (Math.random() - 0.5) * 2 * j + toEye.z,
+          Math.cos(a) * sp, def.rise * (0.75 + Math.random() * 0.5), Math.sin(a) * sp,
+          c,
+        );
+      }
+    },
+    streak(def, x0, y0, z0, x1, y1, z1) {
+      const pool = pools[def.pool];
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const dz = z1 - z0;
+      pos.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      toEye.copy(eye).sub(pos).normalize().multiplyScalar(def.lift);
+      pool.spawn(def, pos.x + toEye.x, pos.y + toEye.y, pos.z + toEye.z, 0, 0, 0, c);
+      // the segment as the camera sees it, the way a stretched puff turns
+      const sx = dx * right.x + dy * right.y + dz * right.z;
+      const sy = dx * up.x + dy * up.y + dz * up.z;
+      pool.streakLast(Math.hypot(dx, dy, dz), Math.atan2(sy, sx));
+    },
+    sigil(x, z, size, colour, gain, angle) {
+      sigils.place(x, z, size, c.set(colour), gain, angle, m, pos, scale, q, Y);
+    },
+    well(x, z, size, life, colour, gain) {
+      sigils.lay(x, z, size, life, c.set(colour), gain);
+    },
     puff(def, x, y, z, n = 1, dx = NaN, dz = NaN, spread = Math.PI * 2) {
       const pool = pools[def.pool];
       const count = Math.min(n, V.maxPerCall);
@@ -604,6 +807,7 @@ export function createSprites(stage: Stage): Sprites {
       pools.energy.update(dt, face, right, up, q, m, pos, scale, Z, c);
       marks.rime.update(dt, m, pos, scale, flat, c, true);
       marks.scorch.update(dt, m, pos, scale, flat, c, false);
+      sigils.update(dt, m, pos, scale, q, Y, c);
       // the lights were written since the last frame; draw them, then start again
       lights.count = nLights;
       lights.instanceMatrix.needsUpdate = true;
@@ -615,12 +819,14 @@ export function createSprites(stage: Stage): Sprites {
       pools.energy.reset();
       marks.rime.reset();
       marks.scorch.reset();
+      sigils.reset();
       nLights = 0;
       lights.count = 0;
     },
     chrome(on) {
       pools.matter.mesh.visible = pools.energy.mesh.visible = on;
       marks.rime.mesh.visible = marks.scorch.mesh.visible = on;
+      sigils.mesh.visible = on;
       lights.visible = on;
     },
   };

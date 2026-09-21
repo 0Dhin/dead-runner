@@ -113,13 +113,18 @@ Drops: **cyan** multi-ball, **violet** pierce (the ball passes through
 bodies for 8 s, counted from the first body it hits), **orange** blast (the
 next zombie contact detonates).
 
-Balls: five, chosen in the loadout, every one a trade and none stronger. The
+Balls: ten, chosen in the loadout, every one a trade and none stronger. The
 **Standard**; **Ember**, which drops a brute in one but is fast and gets
 faster; **Frost**, which chills what it hits for two seconds and is slow
 itself; **Bowling**, heavy, which ploughs through what it puts down and never
-gets fast; and one revealed by reaching dawn three times. A ball is bought
-with scrap, found on the road, or earned by a feat — never a stronger player.
-The bearer holds the waiting ball up in one hand; a tap throws it.
+gets fast; **Arc**, whose kills pass a charge to the next body and the next,
+slow and leaving nothing behind; **Comet**, which hits harder the further it
+has flown since the last body; **Rift**, which leaves through one side wall
+and comes back through the other; and three revealed by feats — one by
+reaching dawn three times, one by putting four hundred down, and one by
+being overrun. A ball is bought with scrap, found on the road, or earned by
+a feat — never a stronger player. The bearer holds the waiting ball up in
+one hand; a tap throws it.
 
 A walker takes two hits and a brute four; a runner drops in one, which is
 why the runner is what your lives go to. A hit that does not kill takes an

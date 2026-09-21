@@ -133,6 +133,13 @@ export class Sim {
     // BURN (`BallDef.burn`), as ticks and rates: 0 `burnTicks` is a row
     // without it, and `burn()` is skipped whole
     burnTicks: 0, burnDps: 0, burnReach: 0, burnEvery: 0, burnChance: 0, burnDecay: 0, burnMin: 0, burnCap: 0, burnPanic: 1,
+    // THE FOUR OF 2026-09-21 (`BallDef.arc/pull/charge/rift`): 0 hops, 0
+    // reach, 0 per and false are rows without them, and each verb's pass
+    // is skipped whole on that
+    arcHops: 0, arcReach: 0, arcDamage: 0, arcJolt: 1,
+    pullReach: 0, pullRate: 0,
+    chargePer: 0, chargeMax: 0,
+    rift: false,
   };
   /** …and which paddle row the board is played on. The row's numbers are
    *  copied onto `paddle` at the opening; nothing below ever reads the row
@@ -234,6 +241,9 @@ export class Sim {
   private readonly splitSrc = new Int32Array(CONFIG.ball.maxBalls);
   private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
   private hitCount = 0;
+  /** the bodies one ARC has landed on, so a chain never doubles back —
+   *  sized to the longest chain any row could ask for */
+  private readonly arcChain = new Int32Array(16);
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
   /** The paddle as a box, recomputed once per tick after it moves. Three things
    *  need it — the ball's sweep, the horde's blocking, the drop catch — and
@@ -258,7 +268,7 @@ export class Sim {
   constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
     this.seed = seed >>> 0;
     for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
-      this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r, hold: 0, holdSpeed: 0 });
+      this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r, hold: 0, holdSpeed: 0, charge: 0 });
     }
     let maxR = 0;
     for (const def of Object.values(CONFIG.zombies)) maxR = Math.max(maxR, def.r);
@@ -274,7 +284,7 @@ export class Sim {
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
-    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false, burned: false });
+    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false, burned: false, taken: false });
     for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
@@ -336,6 +346,17 @@ export class Sim {
     bl.burnMin = bn ? Math.round(bn.min * CONFIG.sim.hz) : 0;
     bl.burnCap = bn ? bn.cap : 0;
     bl.burnPanic = bn ? bn.panic : 1;
+    // the four of 2026-09-21, each as numbers the pass reads and a zero
+    // that skips it
+    bl.arcHops = br.arc ? Math.min(br.arc.hops, this.arcChain.length - 1) : 0;
+    bl.arcReach = br.arc ? br.arc.reach : 0;
+    bl.arcDamage = br.arc ? br.arc.damage : 0;
+    bl.arcJolt = br.arc ? br.arc.jolt : 1;
+    bl.pullReach = br.pull ? br.pull.reach : 0;
+    bl.pullRate = br.pull ? br.pull.rate : 0;
+    bl.chargePer = br.charge ? br.charge.per : 0;
+    bl.chargeMax = br.charge ? br.charge.max : 0;
+    bl.rift = br.rift === true;
     // the row, copied: from here on the paddle is six numbers and a flag,
     // and a perk's width multiplies the row's rather than a constant
     const row = CONFIG.paddles[this.paddleKind];
@@ -545,6 +566,7 @@ export class Sim {
     b.vx = b.vy = 0;
     b.hold = 0;
     b.holdSpeed = 0;
+    b.charge = 0;
     this.stickToPaddle(b);
     b.px = b.x;
     b.py = b.y;
@@ -659,6 +681,7 @@ export class Sim {
     this.spawnDue();
     this.moveZombies();
     this.rebuildGrid();
+    this.pull();
     this.separate();
     this.blockAtHazards();
     this.blockAtPaddle();
@@ -1190,6 +1213,7 @@ export class Sim {
     c.used = true;
     c.fell = true;
     c.burned = false;
+    c.taken = false;
     c.type = z.type;
     c.id = z.id;
     c.x = side < 0 ? -FALL_OUT : this.W + FALL_OUT;
@@ -1417,20 +1441,42 @@ export class Sim {
       if (kind === 0) {
         b.x += mx;
         b.y += my;
+        b.charge += Math.hypot(mx, my);
         break;
       }
 
       b.x += mx * bestT;
       b.y += my * bestT;
+      // the charge is distance FLOWN (`BallDef.charge`): every unit of the
+      // path counts, whatever ends the leg
+      b.charge += Math.hypot(mx, my) * bestT;
       remaining *= 1 - bestT;
 
       if (kind === 1 || kind === 4) {
-        this.reflect(b, nx, ny);
-        this.emit('wall', b.x, b.y, nx, ny, b.id);
         // a hit on the boarded stretch knocks a plank down. The wall that
         // was struck is the normal's to say: nx > 0 is the left one.
-        if (this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
-          && b.y > this.gapFrom && b.y < this.gapTo) {
+        const boarded = this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
+          && b.y > this.gapFrom && b.y < this.gapTo;
+        // THE RIFT (`BallDef.rift`, 2026-09-21): a SIDE wall is a door. The
+        // ball leaves through it and comes back in through the other at the
+        // same height and heading — `vx` untouched, so it is moving AWAY
+        // from the wall it appears at and the next leg cannot re-enter. The
+        // boarded stretch is still a wall (planks are a thing in the wall,
+        // not the wall), the ceiling still returns it, and an OPEN stretch
+        // never reached this branch: the sweep reports no wall there and the
+        // ball is lost through it as on any row. `px` is moved with it so
+        // the renderer's interpolation does not sweep the ball across the
+        // lane for a frame.
+        if (kind === 1 && this.ball.rift && Math.abs(nx) > 0.5 && !boarded) {
+          this.emit('rift', b.x, b.y, nx, 0, b.id, 0);
+          b.x = nx > 0 ? this.W - b.r - NUDGE : b.r + NUDGE;
+          b.px = b.x;
+          this.emit('rift', b.x, b.y, -nx, 0, b.id, 1);
+          continue;
+        }
+        this.reflect(b, nx, ny);
+        this.emit('wall', b.x, b.y, nx, ny, b.id);
+        if (boarded) {
           this.gapHp--;
           this.emit(this.gapHp === 0 ? 'gapBreak' : 'gapCrack', b.x, b.y, nx, ny, this.gapHp);
         }
@@ -1448,6 +1494,8 @@ export class Sim {
         const hx = b.x - nx * b.r;
         const hy = b.y - ny * b.r;
         this.zombieContact(b, z, hx, hy, nx, ny);
+        // a body SPENDS the charge, whatever the contact did
+        b.charge = 0;
         // ASK AGAIN rather than reuse `piercing` from the top of this pass:
         // an armed window opens on this very contact (`openPierce`), and it
         // has to pay for the body that opened it.
@@ -1660,7 +1708,131 @@ export class Sim {
     // SPREAD, and this contact was earned
     if (this.ball.chillTicks > 0) z.chillUntil = this.tick + this.ball.chillTicks;
     if (this.ball.burnTicks > 0) this.ignite(z, 0);
-    this.damage(z, this.ball.damage, -nx, -ny, this.ball.knock);
+    // THE CHARGE (`BallDef.charge`): whole points over the row's hit for
+    // the distance flown since the last body, capped. The caller zeroes
+    // the ball's charge after this returns — the contact that spends it
+    // has to read it first
+    let amount = this.ball.damage;
+    if (this.ball.chargePer > 0) {
+      const bonus = Math.min(this.ball.chargeMax, Math.floor(b.charge / this.ball.chargePer));
+      if (bonus > 0) {
+        amount += bonus;
+        this.emit('surge', hx, hy, -nx, -ny, b.id, bonus);
+      }
+    }
+    this.damage(z, amount, -nx, -ny, this.ball.knock);
+    // THE ARC (`BallDef.arc`): a body the ball PUT DOWN releases the charge,
+    // and it jumps on from where it stood. A body only hurt holds it —
+    // measured on every touch first, and a chain per contact in a crowd is
+    // a multi-kill per contact: four times the Standard however short the
+    // reach, strength and not skill
+    if (this.ball.arcHops > 0 && !z.alive) this.arc(z);
+  }
+
+  // ── the arc (`BallDef.arc`) ─────────────────────────────────────────────
+
+  /**
+   * A KILL THAT JUMPS. From the body the ball put down, the charge leaps to
+   * the NEAREST live body within `arcReach` of the last one's hull that the
+   * chain has not landed on yet, `arcHops` times, each landing `arcDamage`
+   * through the same `damage()` door a hit uses — so it staggers, scores,
+   * can put a body down (a kill that rolls a drop like any of the ball's)
+   * and can tip one over an edge. The shove it gives is AWAY FROM THE BODY
+   * IT CAME FROM, at `arcJolt` × the body's own knock: the clump that fed
+   * the chain is thrown apart by it, so the next arc into the same crowd
+   * finds fewer neighbours. That is the verb's cost, in the verb.
+   *
+   * Nearest and not random, deliberately: a chain that visibly picks the
+   * next body over reads as lightning, a chain that skips one does not, and
+   * nothing here spends a stream, so a Standard board and an Arc board
+   * share every other roll. Slot order breaks a tie. A body the chain put
+   * down keeps its position, so the chain carries on from where it stood.
+   * The grid is the one built for the balls' sweep; `cand` is free by the
+   * time a contact is resolved.
+   */
+  private arc(from: Zombie): void {
+    const bl = this.ball;
+    let n = 0;
+    this.arcChain[n++] = from.id;
+    let src = from;
+    for (let hop = 0; hop < bl.arcHops; hop++) {
+      const reach = src.r + bl.arcReach + this.maxZombieR;
+      const cnt = this.grid.query(src.x - reach, src.y - reach, src.x + reach, src.y + reach, this.cand);
+      let best: Zombie | null = null;
+      let bestGap = Infinity;
+      for (let k = 0; k < cnt; k++) {
+        const o = this.zombies[this.cand[k]];
+        if (!o.alive || this.inChain(o.id, n)) continue;
+        const gap = Math.hypot(o.x - src.x, o.y - src.y) - src.r - o.r;
+        if (gap > bl.arcReach) continue;
+        if (gap < bestGap || (gap === bestGap && best !== null && o.id < best.id)) { bestGap = gap; best = o; }
+      }
+      if (best === null) break;
+      this.arcChain[n++] = best.id;
+      // THE JOLT IS ACROSS THE LANE, never along it: the side of the last
+      // body this one is on, and a tie goes by slot. A shove along the line
+      // between them buys distance whenever the chain runs up the lane —
+      // measured: three bodies shoved back per kill was the Juggernaut perk
+      // for free, and the reference lost two lives against the Standard's
+      // thirty-five with the hops doing nothing else. Across, it SCATTERS:
+      // the rank is thrown apart and nobody is further from the line.
+      const side = best.x > src.x + 1e-6 ? 1 : best.x < src.x - 1e-6 ? -1 : (best.id & 1) === 0 ? 1 : -1;
+      // FROM the last body BY the whole delta: the renderer draws the bolt
+      // between the two, and the hop count is the value
+      this.emit('arc', src.x, src.y, best.x - src.x, best.y - src.y, best.id, hop);
+      this.damage(best, bl.arcDamage, side, 0, bl.arcJolt, 2);
+      src = best;
+    }
+  }
+
+  private inChain(id: number, n: number): boolean {
+    for (let i = 0; i < n; i++) if (this.arcChain[i] === id) return true;
+    return false;
+  }
+
+  // ── the pull (`BallDef.pull`) ───────────────────────────────────────────
+
+  /**
+   * THE HORDE IS DRAWN TO THE BALL. Every tick, for every ball in flight,
+   * every live body within `pullReach` of the ball (hull to centre) moves
+   * toward it — at `pullRate` units a second at the hull and nothing at the
+   * edge of reach, so it reads as a well and not a leash — and its drift
+   * target goes to the ball's line, the bar's rule: a mind changed, not
+   * just a position. It runs between the horde's own walk and its
+   * separation, so a crowd drawn together still settles rather than
+   * overlapping, and before the blocking, so nothing is drawn INTO the
+   * shield or a bar. No stream is spent and nothing is emitted; the
+   * renderer sees a body being drawn because it can see the ball.
+   *
+   * What this costs is written in the row: the ball comes home. A crowd
+   * gathered under a rally follows the rally down the lane, and a rally
+   * dropped is that crowd arriving together.
+   */
+  private pull(): void {
+    const bl = this.ball;
+    if (bl.pullReach === 0) return;
+    for (const b of this.balls) {
+      if (!b.alive || b.attached) continue;
+      const reach = bl.pullReach + this.maxZombieR;
+      const n = this.grid.query(b.x - reach, b.y - reach, b.x + reach, b.y + reach, this.cand);
+      for (let k = 0; k < n; k++) {
+        const z = this.zombies[this.cand[k]];
+        if (!z.alive) continue;
+        let dx = b.x - z.x;
+        let dy = b.y - z.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 1e-5) continue;
+        const gap = Math.max(0, d - z.r);
+        if (gap > bl.pullReach) continue;
+        const step = bl.pullRate * (1 - gap / bl.pullReach) * this.dt;
+        dx /= d;
+        dy /= d;
+        z.x += dx * step;
+        z.y += dy * step;
+        z.tx = clamp(b.x, z.r, this.W - z.r);
+        this.clampX(z);
+      }
+    }
   }
 
   // ── fire (`BallDef.burn`) ───────────────────────────────────────────────
@@ -1759,19 +1931,27 @@ export class Sim {
     const v = Math.hypot(z.vx, z.vy);
     const dx = v > 1e-4 ? z.vx / v : 0;
     const dy = v > 1e-4 ? -z.vy / v : -1;
-    this.kill(z, dx, dy, true);
+    this.kill(z, dx, dy, 1);
   }
 
   /** `knock` scales the shove and the stagger both — a chilling row's longer
-   *  stagger and a heavy row's harder shove come through the one dial */
-  private damage(z: Zombie, amount: number, dx: number, dy: number, knock = 1): void {
+   *  stagger and a heavy row's harder shove come through the one dial.
+   *  `by` is what did it, for the kill's event: 0 the ball (a blast and a
+   *  shield that hurts count as the ball's), 2 an arc. */
+  private damage(z: Zombie, amount: number, dx: number, dy: number, knock = 1, by = 0): void {
     z.hp -= amount;
     if (z.hp <= 0) {
-      this.kill(z, dx, dy);
+      this.kill(z, dx, dy, by);
       return;
     }
     const chilled = this.tick < z.chillUntil;
-    z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz * (chilled ? 1.5 : 1));
+    // A JOLT IS A SHOVE, NOT A STOP (the arc, `by` 2): a hop lands its
+    // point and throws the body, and the body keeps walking. Measured with
+    // the stagger on every hop: three bodies frozen per contact locked the
+    // front rank in place and the reference lost ONE life over both places
+    // at every difficulty against the Standard's thirty-five — strength,
+    // not skill. The stagger is the ball's own contact's.
+    if (by !== 2) z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz * (chilled ? 1.5 : 1));
     const max = CONFIG.horde.knockMax;
     z.kx = clamp(z.kx + dx * z.def.knock * knock, -max, max);
     z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
@@ -1787,11 +1967,14 @@ export class Sim {
     }
   }
 
-  private kill(z: Zombie, dx: number, dy: number, byFire = false): void {
+  /** `by`: 0 the ball, 1 the fire, 2 an arc (`SimEvent`). On a row that
+   *  PULLS every kill is the Void's and the corpse is `taken`, said as 3. */
+  private kill(z: Zombie, dx: number, dy: number, by = 0): void {
     z.alive = false;
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
     this.award(z.def.score);
+    const byFire = by === 1;
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
@@ -1799,6 +1982,9 @@ export class Sim {
     // alight when it went down — the fire's kill, or the ball's on a body
     // that was burning: the corpse chars and keeps burning as picture
     c.burned = byFire || this.tick < z.burnUntil;
+    // UNMADE (`BallDef.pull`): the road takes it at once, and there is no
+    // fan and no stain to lay — a body the Void puts down was never a body
+    c.taken = this.ball.pullReach > 0;
     c.type = z.type;
     c.id = z.id;
     c.x = z.x;
@@ -1807,7 +1993,7 @@ export class Sim {
     c.dy = dy;
     c.tick = this.tick;
     c.gen++;
-    this.emit('kill', z.x, z.y, dx, dy, z.id, byFire ? 1 : 0);
+    this.emit('kill', z.x, z.y, dx, dy, z.id, c.taken ? 3 : by);
     // THE FIRE CONSUMED IT: a body the fire puts down drops nothing, which
     // is the economy's lever on a verb that kills without the ball
     // touching — and the ball's own kill still rolls, burning or not
@@ -1920,6 +2106,8 @@ export class Sim {
         nb.y = nb.py = src.y;
         nb.vx = src.vx * c - src.vy * s;
         nb.vy = src.vx * s + src.vy * c;
+        // a child's flight is its own: it starts uncharged
+        nb.charge = 0;
         this.minVertical(nb);
         spawned++;
       }

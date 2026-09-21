@@ -276,6 +276,45 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   shorter glow, because sight is the guardrail. **The Ember's glow went
   from orange-red to GOLD** (2026-09-20) when the Wildfire took open flame:
   a hot coal against a fire, so the two warm rows read apart in the fog.
+  **TEN ROWS SINCE 2026-09-21**, and the verbs are seven: `arc` (a body it
+  puts down passes the charge to the nearest body within reach, two hops,
+  a point each, every body it lands on JOLTED across the lane — a shove,
+  never a stop), `pull` (every body within reach of a ball in flight is
+  DRAWN to it, position and drift target both, and follows it home; what
+  it puts down is `Corpse.taken` — no fan, no stain, the road takes it as
+  it falls), `charge` (`Ball.charge` is units flown since the last BODY, a
+  point per `per` over the hit up to `max`, a wall and a catch keep it, a
+  body spends it) and `rift` (a side wall is a door: out through one, in
+  through the other at the same height and heading, `px` moved with it;
+  the boarded stretch is still a wall and an open one still loses it).
+  THE ARC IS THE LESSON: chain lightning in a game about damage throughput
+  cannot be paid for by the chain — on every touch the reference lost 1
+  life over both places at every tier against the Standard's 35, with no
+  stagger on the hops 9, released by a kill 2, jolted across the lane 3,
+  with no jolt at all 1 — and is paid for with the Frost's pace and
+  `drops` 0, the Lantern's trade run the other way (32 and 175). The
+  instrument's NOISE is about eight lives either way: the same row re-run
+  lands a different edge board, so a row is read as a band against 35 and
+  180 and never as a number, and one band failing on a ball row (the
+  Arc's Park Medium Cache) is an edge board, which is what CLAUDE.md said
+  about the bands before. The Void is the one feat written against LOSING
+  (`overruns`, a new `ContractStat` summed off the per-band chart the
+  stats page keeps), a consolation on a losing streak. A row is measured
+  by a wrapper that mutates `CONFIG.balls.<row>` before importing
+  `scripts/levels.ts` — the tables are plain objects, so a sweep needs no
+  flag on the script.
+- **A STILL CANNOT SEE A TENTH OF A SECOND** (2026-09-21). `npm run shots`
+  waits 240 ms after a case for the board card's fade, and the frame loop
+  keeps animating presentation while the sim is held, so a sprite alive a
+  tenth of a second is in the pool at its own tick (a probe measured 52
+  spawned and the brightest pixel 1.0 at the target) and gone by the
+  shutter. The Arc's bolt lives a fifth now and its sparks nearly half;
+  anything shorter is the probe's to prove, never the still's. And a STREAK
+  (`Sprites.streak`, a puff laid from a point to a point) puts its length
+  on the quad's x, the RAY cell's own axis — the stretched puffs turn their
+  y to their motion, and a streak turned that way is a dash across its
+  own line. The SIGILS are a sixth draw (`vfxSigils`): a mark that TURNS is
+  not a mark the marks pool knows.
 - **BURN IS THE THIRD VERB, AND IT WAS THE DECISION** (`BallDef.burn`,
   `Sim.burn`, the Wildfire, 2026-09-20). Chill and plough are instant and
   single-body; burn is the first verb that acts OVER TIME and BETWEEN

@@ -100,7 +100,7 @@ export interface PuffDef {
 }
 
 /** what kind of weather a ball row trails (`BallDef.wake`) */
-export type WakeKind = 'fire' | 'frost';
+export type WakeKind = 'fire' | 'frost' | 'arc' | 'void' | 'comet' | 'rift';
 
 const FIRE = {
   // MEASURED ON A PHONE STILL (2026-09-20): at 0.26–0.48 s and 0.24–0.42
@@ -215,6 +215,178 @@ const FROST = {
   tint: 0.5,
 };
 
+// THE FOUR NEW ROWS' WEATHER (2026-09-21). Each keeps the law above —
+// motion is the read — with a signature none of the others has: the Arc is
+// INSTANT and JAGGED (a bolt lives a tenth of a second and is gone), the
+// Void is the one thing in the vocabulary that moves INWARD (motes fall
+// toward the ball; a well collapses to a point), the Comet GROWS (its tail
+// and its embers climb with the charge), the Rift is MIRRORED (a portal
+// opens on both walls at once). All from the same cells: nothing new was
+// baked for them except the sigil, which is not a sprite but a mark.
+
+const ARC = {
+  /** the static a charged ball sheds in flight and at rest: tiny sparks
+   *  that jump off it and die at once, no gravity, no drift */
+  spark: {
+    pool: 'energy', cells: [ATLAS.spark], life: [0.08, 0.16], size: [0.05, 0.09], grow: 0.6,
+    speed: [0.6, 1.8], rise: 0.2, gravity: 0, drag: 0, spin: 0,
+    ramp: [0xffffff, 0xd8ccff, 0x9a80ff], alpha: [1, 0.6], fadeIn: 0, erode: [0.5, 1], stretch: 0.2, pop: 0,
+    jitter: 0.06, lift: 0.2,
+  } satisfies PuffDef,
+  /** a BOLT SEGMENT: the ray cell laid end to end along a kinked line
+   *  between two bodies (`fx.ts` builds the line), alive a fifth of a
+   *  second — Breath of the Wild's shock is a flat jagged shape, not a
+   *  glow. A tenth was the first cut, and on a 60 Hz phone that is six
+   *  frames of the one thing this row does; and `npm run shots` waits
+   *  240 ms after a case for the board card's fade, so a tenth was never
+   *  in a still either (measured with a probe at the arc's own tick: it
+   *  was there, and gone before the shutter) */
+  bolt: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.18, 0.26], size: [0.14, 0.2], grow: 0.7,
+    speed: [0, 0], rise: 0, gravity: 0, drag: 0, spin: 0,
+    ramp: [0xffffff, 0xe0d4ff, 0xa48cff], alpha: [1, 0.7], fadeIn: 0, erode: [0.4, 1], stretch: 0, pop: 0,
+    jitter: 0.02, lift: 0.35,
+  } satisfies PuffDef,
+  /** the flash where a hop lands: the star cell, white to lilac, gone in
+   *  a sixth of a second */
+  flash: {
+    pool: 'energy', cells: [ATLAS.star], life: [0.16, 0.24], size: [0.5, 0.7], grow: 1.6,
+    speed: [0, 0], rise: 0, gravity: 0, drag: 0, spin: 2,
+    ramp: [0xffffff, 0xe8e0ff, 0xb49cff], alpha: [1, 0], fadeIn: 0, erode: [0.3, 1], stretch: 0, pop: 0.2,
+    jitter: 0, lift: 0.4,
+  } satisfies PuffDef,
+  /** the sparks thrown off a shocked body in a ring, streaking */
+  shock: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.3, 0.45], size: [0.06, 0.1], grow: 0.5,
+    speed: [2.5, 5], rise: 1.2, gravity: -6, drag: 1.5, spin: 0,
+    ramp: [0xffffff, 0xc8b8ff, 0x8a70ff], alpha: [1, 0.4], fadeIn: 0, erode: [0.5, 1], stretch: 0.25, pop: 0,
+    jitter: 0.05, lift: 0.25,
+  } satisfies PuffDef,
+  wake: { perUnit: 6, rest: 8 },
+  /** a bolt is this many segments per unit of its length (at least `min`),
+   *  each joint kinked up to `kink` units off the straight line */
+  segments: { perUnit: 4, min: 3, kink: 0.28 },
+  /** a hop's landing: sparks off the body, and how long it glows from
+   *  within (`Puppets.shock`) */
+  hop: { sparks: 7, glowSeconds: 0.45 },
+  /** what a shocked body lights itself with, from within — the burn's own
+   *  term in lilac-white */
+  glow: { r: 0.72, g: 0.62, b: 1.0, gain: 0.9 },
+  ring: 0xb49cff,
+  /** the halo's crackle: faster and deeper than a fire's breath */
+  flicker: { hz: 19, depth: 0.3 },
+};
+
+const VOID = {
+  /** MOTES, falling INWARD: spawned on a ring round the ball and fired at
+   *  it (`Sprites.ring`) — the one inward motion in the vocabulary */
+  mote: {
+    pool: 'energy', cells: [ATLAS.spark], life: [0.35, 0.6], size: [0.06, 0.11], grow: 0.5,
+    speed: [1.2, 2.2], rise: 0, gravity: 0, drag: 0, spin: 0,
+    ramp: [0xff9cff, 0xd24bff, 0x6a1a9a], alpha: [0.9, 1], fadeIn: 0.1, erode: [0.6, 1], stretch: 0.18, pop: 0.1,
+    jitter: 0.02, lift: 0.15,
+  } satisfies PuffDef,
+  /** a WELL closing where a body was unmade: shards from further out,
+   *  faster, collapsing to the point */
+  collapse: {
+    pool: 'energy', cells: [ATLAS.shard], life: [0.3, 0.5], size: [0.1, 0.18], grow: 0.3,
+    speed: [3, 5], rise: 0, gravity: 0, drag: 0, spin: 5,
+    ramp: [0xffb0ff, 0xd24bff, 0x3a0a5a], alpha: [1, 0.8], fadeIn: 0, erode: [0.5, 1], stretch: 0.12, pop: 0,
+    jitter: 0.03, lift: 0.2,
+  } satisfies PuffDef,
+  /** the flash as the well closes */
+  flash: {
+    pool: 'energy', cells: [ATLAS.star], life: [0.14, 0.2], size: [0.6, 0.8], grow: 0.3,
+    speed: [0, 0], rise: 0, gravity: 0, drag: 0, spin: 4,
+    ramp: [0xffffff, 0xf0a0ff, 0xd24bff], alpha: [1, 0], fadeIn: 0, erode: [0.3, 1], stretch: 0, pop: 0.2,
+    jitter: 0, lift: 0.4,
+  } satisfies PuffDef,
+  /** motes per unit travelled and per second at rest, spawned `radius`
+   *  out from the ball and falling into it */
+  wake: { perUnit: 4, rest: 3, radius: 0.55 },
+  /** the well a kill opens: motes collapsing from `radius`, a sigil of
+   *  `sigil` units contracting over `life` seconds — and how fast the
+   *  road takes the body (`Puppets`, `Corpse.taken`) */
+  well: { motes: 18, radius: 1.3, sigil: 1.4, life: 0.9, take: 0.45 },
+  /** THE SIGIL under the ball (`Sprites.sigil`): two layers of one mark,
+   *  the outer at `size` × the ball's radius and the inner at `inner` of
+   *  that, turning at their own rates the other way from each other —
+   *  incommensurate, the wind's own trick, so it never repeats */
+  sigil: { size: 6.5, spin: [0.9, -1.7] as const, inner: 0.58, gain: 0.55 },
+  ring: 0xd24bff,
+  /** how far a body being drawn has its ring pulled to the void's hue */
+  tint: 0.7,
+};
+
+const COMET = {
+  /** embers: small, green, hanging back a moment — the count climbs with
+   *  the charge, which is what makes a full comet read as one */
+  ember: {
+    pool: 'energy', cells: [ATLAS.spark], life: [0.3, 0.55], size: [0.06, 0.12], grow: 0.4,
+    speed: [0.1, 0.5], rise: 0.15, gravity: 0, drag: 1.2, spin: 0,
+    ramp: [0xffffff, 0x8affb0, 0x1fbf5a], alpha: [1, 0.5], fadeIn: 0, erode: [0.5, 1], stretch: 0.1, pop: 0,
+    jitter: 0.08, lift: 0.2,
+  } satisfies PuffDef,
+  /** a charged contact: rays out of the hit, the blast's staging at a
+   *  third of the size, a ray per point spent */
+  burst: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.16, 0.26], size: [0.16, 0.26], grow: 0.6,
+    speed: [5, 9], rise: 1, gravity: 0, drag: 4, spin: 0,
+    ramp: [0xffffff, 0xa0ffc0, 0x3fe07a], alpha: [1, 0], fadeIn: 0, erode: [0.4, 1], stretch: 0.2, pop: 0,
+    jitter: 0.05, lift: 0.35,
+  } satisfies PuffDef,
+  flash: {
+    pool: 'energy', cells: [ATLAS.star], life: [0.12, 0.18], size: [0.5, 0.7], grow: 1.4,
+    speed: [0, 0], rise: 0, gravity: 0, drag: 0, spin: 3,
+    ramp: [0xffffff, 0xd0ffe0, 0x4dff88], alpha: [1, 0], fadeIn: 0, erode: [0.3, 1], stretch: 0, pop: 0.2,
+    jitter: 0, lift: 0.4,
+  } satisfies PuffDef,
+  /** embers per unit at NO charge and at FULL, and per second at rest */
+  wake: { perUnit: [2, 12] as const, rest: 2 },
+  /** the trail's drawn length at no charge, as a fraction of the row's
+   *  `trail`; all of it at full — the tail IS the readout */
+  tail: 0.35,
+  /** rays per point of charge spent on a contact */
+  hit: { rays: 5 },
+  ring: 0x4dff88,
+};
+
+const RIFT = {
+  /** the shimmer: glints that hang a moment off the ball, rose-white */
+  glint: {
+    pool: 'energy', cells: [ATLAS.spark], life: [0.2, 0.35], size: [0.06, 0.1], grow: 1.3,
+    speed: [0, 0.1], rise: 0.1, gravity: 0, drag: 0, spin: 0,
+    ramp: [0xffffff, 0xffc0e8, 0xff7ad2], alpha: [1, 0], fadeIn: 0.3, erode: [1, 1], stretch: 0, pop: 0.3,
+    jitter: 0.14, lift: 0.15,
+  } satisfies PuffDef,
+  /** THE PORTAL: rays thrown out of the wall in a fan, into the lane */
+  ray: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.22, 0.36], size: [0.26, 0.4], grow: 0.6,
+    speed: [3.5, 7], rise: 0.8, gravity: 0, drag: 3, spin: 0,
+    ramp: [0xffffff, 0xffb0e0, 0xff7ad2], alpha: [1, 0], fadeIn: 0, erode: [0.4, 1], stretch: 0.2, pop: 0,
+    jitter: 0.04, lift: 0.3,
+  } satisfies PuffDef,
+  /** shards of the wall's skin, tumbling */
+  shard: {
+    pool: 'energy', cells: [ATLAS.shard], life: [0.3, 0.5], size: [0.08, 0.14], grow: 0.7,
+    speed: [1.5, 3], rise: 1.5, gravity: -8, drag: 0.8, spin: 6,
+    ramp: [0xffffff, 0xffc8ea, 0xff7ad2], alpha: [1, 0.5], fadeIn: 0, erode: [0.6, 1], stretch: 0, pop: 0,
+    jitter: 0.05, lift: 0.2,
+  } satisfies PuffDef,
+  /** the flash at a mouth: the star, rose, gone in a fifth of a second */
+  flash: {
+    pool: 'energy', cells: [ATLAS.star], life: [0.14, 0.2], size: [0.7, 0.9], grow: 1.5,
+    speed: [0, 0], rise: 0, gravity: 0, drag: 0, spin: 3,
+    ramp: [0xffffff, 0xffd0ec, 0xff7ad2], alpha: [1, 0], fadeIn: 0, erode: [0.3, 1], stretch: 0, pop: 0.2,
+    jitter: 0, lift: 0.4,
+  } satisfies PuffDef,
+  wake: { perUnit: 1.5, rest: 2 },
+  /** both mouths of a rift: rays and shards off each wall, and the ring's
+   *  reach on the road */
+  portal: { rays: 10, shards: 6, ring: 1.3 },
+  ring: 0xff7ad2,
+};
+
 /** dust — a brute going down, a ball on the barricade, a plank falling, a
  *  body over the edge: matter in the road's own greys, stretched as it is
  *  thrown and settling round as the drag takes the speed */
@@ -283,7 +455,14 @@ const BLAST = {
 
 export const VFX = {
   /** pool capacity per blend: a dead slot costs nothing, a live one is fill */
-  pools: { energy: 640, matter: 320, marks: 24, lights: 32 },
+  pools: { energy: 640, matter: 320, marks: 24, lights: 32, sigils: 16 },
+  /** THE SIGIL (2026-09-21): one baked alpha mark — rings, radial ticks, a
+   *  triangle with a circle at each vertex, a centre dot — drawn flat on
+   *  the road under the Void and where it unmakes a body. Its own texture
+   *  rather than an atlas cell because a 64 px cell cannot hold a ring
+   *  with ticks, and its own pool because a mark that TURNS is not a mark
+   *  the marks pool knows. Sheikah rune circles rather than pentagrams. */
+  sigilPx: 128,
   atlas: ATLAS,
   /** THE TONES a pool posterises its cells into: `bands` flat steps of the
    *  core mask, the rim at `shade` × the tint, the core lifted `lift` of
@@ -296,6 +475,10 @@ export const VFX = {
   aspect: 1.25,
   fire: FIRE,
   frost: FROST,
+  arc: ARC,
+  void: VOID,
+  comet: COMET,
+  rift: RIFT,
   dust: DUST,
   ichor: ICHOR,
   blast: BLAST,

@@ -26,7 +26,7 @@ export interface RunMods {
 /** The counters a contract may be written against. Every one of them is a
  *  number the profile keeps anyway — a contract never introduces something
  *  new to measure, which is what stops the table growing code. */
-export type ContractStat = 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection';
+export type ContractStat = 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns';
 
 export interface ContractDef {
   name: string;

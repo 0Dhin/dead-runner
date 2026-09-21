@@ -3,7 +3,7 @@ import { DEG } from './units.ts';
 import type { WakeKind } from './vfx.ts';
 
 /** Ball variants. One today; upgrades add rows, not code paths. */
-export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 'wildfire';
+export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 'wildfire' | 'arc' | 'void' | 'comet' | 'rift';
 
 /**
  * A BALL is a row, the same shape of table as `paddles` (2026-09-16): the
@@ -14,11 +14,20 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 
  * player's strength, which stays in the perks. The Standard is the ball the
  * game shipped with, number for number.
  *
- * A row's VERBS are the three below (`chill`, `plough`, `burn`) and its
- * numbers; a fourth verb is a decision, not a row. BURN WAS THAT DECISION
- * (2026-09-20): chill and plough are instant and single-body, and burn is
- * the first verb that acts OVER TIME and BETWEEN bodies — a fire on one
- * walker catches on the one beside it. None of it changes a collision —
+ * A row's VERBS are the seven below and its numbers; an eighth verb is a
+ * decision, not a row. BURN WAS THE FIRST SUCH DECISION (2026-09-20): chill
+ * and plough are instant and single-body, and burn is the first verb that
+ * acts OVER TIME and BETWEEN bodies — a fire on one walker catches on the
+ * one beside it. THE NEXT FOUR WERE TAKEN TOGETHER (2026-09-21), one for
+ * each cell the grid still had open: `arc` is instant and between bodies
+ * (a hit jumps), `pull` acts over time on POSITION rather than hp (the
+ * horde is drawn to the ball), and `charge` and `rift` are the first verbs
+ * on the BALL itself rather than on the horde — one over time (damage
+ * grows with clean flight), one instant (the side walls are a door). Every
+ * one carries its cost inside the verb, the way panic is burn's: a jolted
+ * body scatters the clump the chain fed on, a drawn crowd follows the ball
+ * home, a charge is worth nothing in a crowd, and a rift returns the ball
+ * from the side you did not send it to. None of it changes a collision —
  * `CONFIG.ball.r` is the hit shape for every row, and the stretch, squash
  * and roll are presentation only (plan §2).
  *
@@ -61,6 +70,43 @@ export interface BallDef extends Earned {
    *  you set alight is now the front rank running at you. A body the fire
    *  puts down drops nothing: the fire consumed it. */
   burn?: { seconds: number; dps: number; reach: number; every: number; chance: number; decay: number; min: number; cap: number; panic: number };
+  /** ARC: a KILL JUMPS. From a body the ball puts down the charge leaps to
+   *  the nearest body within `reach` of its hull, and on from there, `hops`
+   *  times, each landing `damage` — never twice on one body in a chain. A
+   *  body it lands on is JOLTED away from the one it caught from, at
+   *  `jolt` × its own knock, a shove and never a stop: the clump that fed
+   *  the chain is scattered by it, so the next arc finds fewer neighbours.
+   *  That is the verb's cost; the row's own shove is light, so it thins a
+   *  crowd and never buys distance. A body only HURT holds the charge —
+   *  MEASURED on every touch first (2026-09-21): a chain per contact in a
+   *  crowd is a multi-kill per contact, and the reference lost one life
+   *  over both places at every difficulty against the Standard's
+   *  thirty-five; with the stagger taken off the hops, nine — four times
+   *  the Standard however short the reach. Released by a kill, the skill
+   *  is where the killing blow lands. Nearest, not random: a chain reads,
+   *  and no stream is spent. */
+  arc?: { hops: number; reach: number; damage: number; jolt: number };
+  /** PULL: while a ball is in flight every body within `reach` of its
+   *  hull is DRAWN toward it, at up to `rate` units a second at the hull
+   *  and nothing at the edge of reach — position and MIND both, the bar's
+   *  rule: its drift target goes to the ball's line. The cost is that the
+   *  ball comes home: everything it gathers follows it down the lane, and
+   *  a rally dropped is a wave at the line. A body it puts down is UNMADE
+   *  (`Corpse.taken`): no fan, no stain, the road takes it at once. */
+  pull?: { reach: number; rate: number };
+  /** CHARGE: the hit grows with the distance flown since the last BODY —
+   *  one more point per `per` units, up to `max` over the row's damage. A
+   *  wall rebound and a catch keep the charge; a body spends it. So a
+   *  crowd, being contacts, gets the row's base hit and nothing more, and
+   *  a clean flight up the lane into a brute is the whole trick. */
+  charge?: { per: number; max: number };
+  /** RIFT: it does not rebound off a SIDE wall — it leaves through one and
+   *  comes back in through the other at the same height and heading. The
+   *  boarded stretch of a gap is still a wall (planks are a thing in the
+   *  wall, not the wall), an open one still loses the ball, and the
+   *  ceiling still returns it. The cost is the geometry: the catch comes
+   *  from the side you did not send it to. */
+  rift?: boolean;
   // ── how it looks ──
   /** the lit centre: the identity */
   core: number;
@@ -140,10 +186,41 @@ export const BALL = {
  *              leaving live fire on the road is a wall across the lane in
  *              ten seconds and nobody can read the board through it.
  *
+ *    Arc       chain lightning (2026-09-21): a body it puts down RELEASES
+ *              the charge, which JUMPS to the nearest body within reach,
+ *              and on, a whole point each — for a light shove of its own
+ *              and a JOLT on every body it lands on, away from the one it
+ *              came from, so the clump that fed the chain is thrown apart
+ *              by it. Thins a crowd round a kill, never buys distance.
+ *              White with a lilac glow that crackles.
+ *    The Void  the third hidden one, off the nights that ENDED: while it
+ *              flies every body within reach is drawn toward it — and
+ *              follows it home, which is the cost. What it puts down is
+ *              unmade: no fan, no stain, the road takes it through a
+ *              sigil. A near-black core with a hot magenta rim, the one
+ *              dark ball in the set, and it passes the ball test on its
+ *              rim and its sigil or it does not ship.
+ *    Comet     the hit grows with distance flown since the last body, a
+ *              point per seven units to three over — for nothing in a
+ *              crowd, where every flight is a contact, and a lighter
+ *              shove. Patience against a rush. Green: the one hue no row
+ *              held, and green comets are real. The tail is the readout.
+ *    Rift      it leaves through one side wall and returns through the
+ *              other at the same height — for the catch coming from the
+ *              side you did not send it to. Rose glass, cut like the
+ *              Frost. Off the boards survived, in the open.
+ *
  *  Not taken: the sheet's Scatter (splits into three after a saved breach)
  *  — a split is a state the multi drop already owns, "a saved breach" is
  *  an event the game does not have, and three balls is strength, not
- *  skill. */
+ *  skill. Nor, on 2026-09-21: a Lodestone that curves toward the nearest
+ *  body (auto-aim is strength in a costume, and the guardrail is that the
+ *  ball always answers "where is it going"); a Swarm and a Blight (burn
+ *  with legs, burn without the spread); a Quake whose wall hits shook the
+ *  road (it fires on every wall hit, and a crack that is gameplay is
+ *  signage on a road that has to stay surface); an Eclipse that darkened
+ *  the street round it (against the one guardrail); an Echo and a Tether
+ *  (a second ball and a ball that cannot be lost are strength). */
 export const BALLS: Record<BallKind, BallDef> = {
   standard: {
     name: 'Standard',
@@ -221,6 +298,99 @@ export const BALLS: Record<BallKind, BallDef> = {
     wake: 'fire', flicker: 1,
     unlock: { stat: 'kills', n: 400, line: 'Put down four hundred to reveal' },
     hidden: true,
+  },
+  arc: {
+    name: 'Arc',
+    line: 'What it puts down passes the charge on, to the next body and the next. Slow, and nothing it kills leaves anything behind.',
+    // A SLOW BALL THAT DROPS NOTHING, and both are the chain's price. This
+    // row went through more of the instrument than any other (`npm run
+    // levels --ball arc`, totals against the Standard's 35 lives and 180
+    // through, 2026-09-21): at the Standard's pace with three hops on
+    // every touch it was 1 and 35; with the stagger off the hops, 9 and
+    // 72; released by a kill instead of a touch, 2 and 43; with the jolt
+    // turned across the lane, 3 and 44; with no jolt at all, 1 and 36 —
+    // so the DAMAGE of the chain is the strength, and nothing done to the
+    // shove touches it. Two hops within 0.9 with the drops taken away is
+    // 22 and 128, and the same at the Frost's pace is 32 and 175: parity.
+    // Chain lightning in a game about damage throughput cannot be paid for
+    // by the chain alone; it is paid for with the ball's pace and the
+    // road's economy, which is the Lantern's trade run the other way
+    damage: 1, speed: 9, cap: 13, knock: 0.6, gain: 1, drops: 0,
+    // two hops within just under a unit of hull: a clump is a chain, a
+    // line of stragglers is a hit. The jolt is 1.6× a body's own knock,
+    // ACROSS the lane — measured to open a gap a ball's width in a rank
+    arc: { hops: 2, reach: 0.9, damage: 1, jolt: 1.6 },
+    // white with a LILAC glow: the Frost is sky-blue, ichor is indigo, and
+    // lilac-white reads apart from both across a fogged lane
+    core: 0xffffff, glow: 0xb49cff, halo: 2.6, glowOpacity: 0.5,
+    facets: 3, seam: 0.25, trail: 16, spin: 1.5, light: 1.2,
+    wake: 'arc', flicker: 1,
+    cost: 800,
+  },
+  void: {
+    name: 'The Void',
+    line: 'Draws the horde toward it in flight, and brings them home with it. What it puts down is unmade.',
+    // it swallows rather than shoves: the smallest knock in the table, and
+    // a step under the Standard's cap — a ball that gathers the crowd is
+    // not also a fast one
+    damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 1, drops: 1,
+    // full at the hull and nothing at the edge of reach. MEASURED against
+    // the reference over every level of both places (`npm run levels
+    // --ball void`, the totals against the Standard's 35 lives and 180
+    // through): 2.2 at 1.6 was 28 and 147, 2.0 at 1.2 was 24 and 136 and
+    // failed three bands, 1.8 at 1.0 is 34 and 185 — parity, and the
+    // instrument's noise is about eight lives either way (the same
+    // numbers re-run land a different edge board). A walker walks at
+    // half a unit a second, so a pull of one at the hull is twice its
+    // own pace and reads as being taken. The ring under a drawn body says
+    // which; the light the ball lays reaches further than the pull does
+    pull: { reach: 1.8, rate: 1.0 },
+    // A HOLE. The near-black core is Malice's black, the rim its magenta;
+    // nothing else in the set is either. The one dark ball since the
+    // Bowling went pewter, and it lives or dies by the ball test: the rim,
+    // the halo and the sigil under it are what carry the brightest pixel
+    core: 0x14061f, glow: 0xd24bff, halo: 2.8, glowOpacity: 0.6,
+    facets: 3, seam: 0, trail: 16, spin: 0.9, light: 1.4,
+    wake: 'void',
+    unlock: { stat: 'overruns', n: 10, line: 'Be overrun ten times to reveal' },
+    hidden: true,
+  },
+  comet: {
+    name: 'Comet',
+    line: 'Hits harder the further it has flown since the last body. Clean flights up the lane are the whole trick.',
+    // a lighter shove and a slower gather: the charge is the pace here,
+    // and a full one lands like an Ember
+    damage: 1, speed: 10, cap: 16, knock: 0.8, gain: 0.85, drops: 1,
+    // a flight from the shield to the ceiling is ~22 units, so a straight
+    // shot arrives at the back of the crowd at +2 and one that came off
+    // the sill first at +3, a brute in one — and a flight into the front
+    // rank, two units up, arrives at nothing. MEASURED (`npm run levels
+    // --ball comet`, totals against the Standard's 35 lives and 180
+    // through): 7 was 25 and 139, a quarter strong, because the
+    // reference's returns off the sill come down ten units into the crowd
+    // and every one of them was a point; 10 is 29 and 152 and 12 is 34
+    // and 164, both inside the instrument's noise of parity, and 10 keeps
+    // the sill-to-crowd return worth one
+    charge: { per: 10, max: 3 },
+    // GREEN, the one hue no row held: pale green-white over emerald
+    core: 0xeaffe4, glow: 0x4dff88, halo: 2.5, glowOpacity: 0.45,
+    // the longest tail in the table, and it is the readout: it is drawn
+    // at a third of this with no charge and all of it at full
+    facets: 3, seam: 0.3, trail: 28, spin: 1.6, light: 1.1,
+    wake: 'comet',
+    find: true,
+  },
+  rift: {
+    name: 'Rift',
+    line: 'It does not rebound off the walls. Out through one side, back in through the other.',
+    damage: 1, speed: 10, cap: 15, knock: 1, gain: 1, drops: 1,
+    rift: true,
+    // ROSE GLASS: cut like the Frost so it reads as a crystal, at two
+    // subdivisions so the facets are a gem's rather than a shard's
+    core: 0xfff0f7, glow: 0xff7ad2, halo: 2.5, glowOpacity: 0.48,
+    facets: 2, cut: true, seam: 0, trail: 14, spin: 1.2, light: 1,
+    wake: 'rift',
+    unlock: { stat: 'boards', n: 40, line: 'Survive forty boards' },
   },
 };
 

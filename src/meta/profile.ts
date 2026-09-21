@@ -603,6 +603,10 @@ export function statOf(p: Profile, stat: ContractStat): number {
     case 'nests': return p.nests;
     case 'deepest': return p.deepest;
     case 'collection': return p.contracts.collection ?? 0;
+    // the nights that ENDED, summed off the per-band chart the stats page
+    // keeps — the one feat written against losing (the Void, 2026-09-21),
+    // which is a consolation on a losing streak rather than a reward for it
+    case 'overruns': return p.stats.overruns.reduce((s, n) => s + n, 0);
   }
 }
 

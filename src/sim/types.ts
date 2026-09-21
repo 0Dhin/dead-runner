@@ -67,6 +67,11 @@ export interface Ball {
   /** …and the speed it leaves at when served from a hold. 0 is a fresh
    *  serve at `ball.speed`; a held ball keeps what it arrived with. */
   holdSpeed: number;
+  /** CHARGE (`BallDef.charge`, the Comet): units flown since the last body
+   *  it touched. A wall and a catch keep it, a body spends it, a serve and
+   *  a split start at 0. Replay state — `hashSim` folds it — and read by
+   *  every row, at no cost to one without the verb. */
+  charge: number;
 }
 
 /**
@@ -180,6 +185,11 @@ export interface Corpse {
    *  burning body: the renderer chars it, keeps it burning a moment, and
    *  marks the road under it. Never spreads anything: a corpse is picture. */
   burned: boolean;
+  /** it was UNMADE (`BallDef.pull`, the Void): no fan, no stain, and the
+   *  road takes it at once through a sigil rather than over the floor's
+   *  budget. The sim's ring keeps the slot as it keeps any; only the
+   *  picture differs. */
+  taken: boolean;
 }
 
 export type EventKind =
@@ -190,11 +200,18 @@ export type EventKind =
   | 'pulse' | 'dive'
   | 'gapCrack' | 'gapBreak' | 'fall'
   | 'ignite' | 'burn' | 'burnOut'
+  | 'arc' | 'surge' | 'rift'
   | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a
  *  direction if the event has one, `id` the entity, `value` a per-kind
- *  number (hp left, drop kind index, …). */
+ *  number (hp left, drop kind index, …). Three carry more than a
+ *  direction (2026-09-21): an `arc` is FROM (x, y) BY (nx, ny) — the whole
+ *  delta to the body it landed on, `id` — at hop `value`; a `surge` is a
+ *  charged contact spending `value` points; a `rift` is a mouth on a wall,
+ *  `value` 0 where the ball left and 1 where it came back in. A `kill`'s
+ *  `value` says what put it down: 0 the ball, 1 the fire, 2 an arc, 3 the
+ *  Void (the corpse is `taken`). */
 export interface SimEvent {
   kind: EventKind;
   x: number;

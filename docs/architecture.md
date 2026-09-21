@@ -1255,6 +1255,68 @@ is picture only and sets nothing alight. `scripts/levels.ts --ball` is the
 instrument, read as totals against the Standard's; `test/balls.test.ts`
 holds the shape.
 
+**Four more verbs on 2026-09-21**, one per cell the grid still had open —
+`arc` (instant, between bodies), `pull` (over time, on POSITION), `charge`
+and `rift` (the first two verbs on the BALL rather than the horde). Each is
+copied onto `Sim.ball` as numbers with a zero that skips its pass, and each
+carries its cost inside the verb, panic's shape.
+
+**arc** (the Arc): `zombieContact` calls `Sim.arc(z)` when the body the ball
+struck is DEAD — a body only hurt holds the charge. From that body the
+charge leaps to the nearest live body within `arcReach` of its hull that the
+chain has not landed on (`arcChain`, slot order breaking a tie, no stream
+spent), `arcHops` times, each landing `arcDamage` through `damage(…, by 2)`
+— which lands NO STAGGER for an arc, a shove and never a stop — with the
+jolt turned ACROSS the lane (`side`), so a rank is scattered and nobody is
+further from the line. The `arc` event is FROM (x, y) BY (nx, ny), the
+whole delta, at hop `value`; a kill by a hop says `2`. Three rules that
+read as taste were each MEASURED (the row's comment has the numbers): on
+every touch the reference lost one life over both places at every tier
+against the Standard's thirty-five; with the stagger off the hops, nine;
+released by a kill, two; with the jolt across the lane, three; with no jolt
+at all, one — the chain's DAMAGE is the strength, and nothing done to the
+shove touches it. What pays for it is the ball's pace (the Frost's) and the
+road's economy (`drops` 0, a row's first nought there): parity at 32 and
+175.
+
+**pull** (the Void): `Sim.pull` runs between the horde's walk and its
+separation, so a crowd drawn together still settles and nothing is drawn
+into the shield or a bar. For every ball in flight, every live body within
+`pullReach` of it (hull to centre) moves toward it at `pullRate` × (1 − gap
+/ reach) a second, and its `tx` goes to the ball's line — the bar's rule, a
+mind changed. Nothing emitted, nothing rolled. Every kill on the row marks
+its corpse `taken` and the kill event says `3`: `Puppets` sink it AS IT
+FALLS over `vfx.void.well.take` seconds (no flash, no settling, the floor's
+budget untouched; `presence` reads `Downed.span`), the view lays no blood,
+`fx` fires no fan and no chips — a well closes instead. 1.8 at 1.0 is
+parity (34 and 185) where 2.2 at 1.6 was 28 and 147.
+
+**charge** (the Comet): `Ball.charge` is units flown since the last BODY —
+`moveBall` adds every leg's length, a wall and a catch keep it, a serve and
+a split start at 0 (`hashSim` folds it). `zombieContact` adds
+`min(chargeMax, floor(charge / chargePer))` to the hit and says so with a
+`surge` event carrying the points; the caller zeroes the charge after the
+contact has read it. 7 per point was a quarter strong because the
+reference's returns off the sill come down ten units into the crowd; 10 is
+inside the instrument's noise of parity.
+
+**rift** (the Rift): in `moveBall`'s wall branch a SIDE wall that is not
+the boarded stretch of a gap is a door — the ball is placed at the other
+wall at the same height with `vx` untouched (so it is moving away from the
+wall it appears at and the next leg cannot re-enter), `px` moved with it so
+the renderer's interpolation does not sweep it across the lane, and a
+`rift` event fired at each mouth (`value` 0 where it left, 1 where it came
+back). The ceiling still returns it, an open stretch still loses it (the
+sweep reports no wall there), planks are still knocked down. `autopilot`
+folds the landing as a plain modulo of the span on this row rather than a
+reflection. Parity without a number moved: 34 and 182.
+
+The instrument's noise is worth writing down: the same row re-run lands a
+different edge board, and the totals move by about eight lives either way
+(the Comet at 12 per point measured stronger than at 10 on one pass and
+weaker on the next). A row is read against the Standard's 35 and 180 as a
+band of that width, never as a number.
+
 ### How it is drawn (`render/ball.ts`)
 
 The ball is a rig the way the paddle is, and the reason is what the old
@@ -1398,6 +1460,33 @@ two alphas and a fade-in per particle, packed to the front each frame so
 marks each). A GPU-integrated particle (write a spawn record, let the shader
 compute the rest) was the other way and was not taken: cheaper on the one
 thing that is not the cost, and it cannot react mid-life.
+
+**Three more ways to fire one, and a sixth draw (2026-09-21).** `ring`
+spawns a puff's particles on a circle round a point with their velocity
+toward it (or away): the Void's motes fall INTO the ball, the one inward
+motion in the vocabulary, and a well collapses to its point. `streak` lays
+one particle from a point to a point, turned to the segment as the camera
+sees it and as long as it (`Pool.len`, the RAY cell's own axis) — the Arc's
+bolt is `fx.bolt`, a chain of these along a line kinked at every joint. And
+the SIGILS are a pool of their own (`Sigils`, `vfxSigils`): one baked alpha
+mark — rings, radial ticks, a triangle with a circle at each vertex, a
+centre dot, `sigilAt` at 128 px because a ring with ticks is nothing in a
+64 px cell — drawn flat and TURNED about the road's normal, the Void's own
+mark under it rewritten every frame (`sigil`, two layers at incommensurate
+rates the other way from each other) and the WELLS it leaves where it
+unmakes a body (`well`, timed, contracting). The marks pool could not hold
+it: a mark that turns is not a mark it knows. Nothing new was baked for the
+four rows but the sigil; the Rift's mouths, the Comet's surge and the Arc's
+flash are the star and the ray cells in the rows' own colours.
+
+**A still cannot see a tenth of a second.** `npm run shots` waits 240 ms
+after a case for the board card's fade, and the frame loop keeps animating
+presentation in that time while the sim is held — so a bolt alive a tenth
+of a second was in the pool at the arc's own tick (measured with a probe:
+52 particles spawned, the brightest pixel at the target 1.0) and gone by
+the shutter. The bolt lives a fifth of a second now and its sparks nearly
+half, which on a 60 Hz phone is the difference between six frames of the
+one thing the row does and twelve.
 
 **The atlas is baked, not shipped.** Eight 64 px cells drawn at boot by
 `paint.ts`'s `rgbaTexture` — four flame licks (one teardrop, seeded so no two

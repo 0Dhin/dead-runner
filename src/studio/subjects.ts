@@ -183,7 +183,10 @@ function ballSubject(kind: BallKind): Subject {
     // fireball at rest still burns, and its portrait is the ball WITH its
     // flames. A plain row spawns nothing into them, so they cost the shot
     // nothing.
-    meshes: [`ball-${kind}`, 'ballHalo', 'vfxEnergy', 'vfxMatter'],
+    // …and the sigils, for the one row that lays one under itself (the
+    // Void, 2026-09-21): a flat mark under a floating ball is that row's
+    // whole identity, and the pool draws nothing for any other
+    meshes: [`ball-${kind}`, 'ballHalo', 'vfxEnergy', 'vfxMatter', 'vfxSigils'],
     pose(s) {
       const b = s.sim.balls[0];
       b.alive = true;

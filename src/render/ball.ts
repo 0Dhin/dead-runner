@@ -314,13 +314,32 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     hadLast[id] = 0;
   }
 
-  function wake(id: number, def: BallDef, x: number, y: number, z: number, dt: number, resting: boolean): void {
-    const fire = def.wake === 'fire';
-    const rate = fire ? V.fire.wake : V.frost.wake;
+  /** how densely a row's wake spawns: per unit flown, and per second at
+   *  rest. The Comet's climbs with its charge `q` (0..1) — the tail is
+   *  the readout — and every other row's is fixed. */
+  function wakeRate(kind: NonNullable<BallDef['wake']>, q: number): [number, number] {
+    switch (kind) {
+      case 'fire': return [V.fire.wake.perUnit, V.fire.wake.rest];
+      case 'frost': return [V.frost.wake.perUnit, V.frost.wake.rest];
+      case 'arc': return [V.arc.wake.perUnit, V.arc.wake.rest];
+      case 'void': return [V.void.wake.perUnit, V.void.wake.rest];
+      case 'comet': return [lerp(V.comet.wake.perUnit[0], V.comet.wake.perUnit[1], q), V.comet.wake.rest];
+      case 'rift': return [V.rift.wake.perUnit, V.rift.wake.rest];
+    }
+  }
+
+  function wake(id: number, def: BallDef, x: number, y: number, z: number, dt: number, resting: boolean, q: number): void {
+    const kind = def.wake!;
+    const [perUnit, rest] = wakeRate(kind, q);
     let byTime = 0;
-    restAcc[id] += dt * rate.rest;
+    restAcc[id] += dt * rest;
     while (restAcc[id] >= 1) { restAcc[id] -= 1; byTime++; }
-    if (!resting && hadLast[id]) wakeAcc[id] += Math.hypot(x - lastWx[id], z - lastWz[id]) * rate.perUnit;
+    if (!resting && hadLast[id]) {
+      const moved = Math.hypot(x - lastWx[id], z - lastWz[id]);
+      // a JUMP across the lane is the Rift's door, not flight: nothing is
+      // laid across it
+      if (moved < 4) wakeAcc[id] += moved * perUnit;
+    }
     const byDist = Math.floor(wakeAcc[id]);
     wakeAcc[id] -= byDist;
     for (let k = 0; k < byTime + byDist; k++) {
@@ -329,13 +348,22 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       const px = x + (lastWx[id] - x) * t;
       const pz = z + (lastWz[id] - z) * t;
       const i = wakeN[id]++;
-      if (fire) {
-        sprites.puff(V.fire.lick, px, y, pz);
-        if (i % V.fire.wake.sparkEvery === 0) sprites.puff(V.fire.spark, px, y, pz);
-        if (i % V.fire.wake.smokeEvery === 0) sprites.puff(V.fire.smoke, px, y, pz);
-      } else {
-        sprites.puff(V.frost.crystal, px, y, pz);
-        if (i % V.frost.wake.glintEvery === 0) sprites.puff(V.frost.glint, px, y, pz);
+      switch (kind) {
+        case 'fire':
+          sprites.puff(V.fire.lick, px, y, pz);
+          if (i % V.fire.wake.sparkEvery === 0) sprites.puff(V.fire.spark, px, y, pz);
+          if (i % V.fire.wake.smokeEvery === 0) sprites.puff(V.fire.smoke, px, y, pz);
+          break;
+        case 'frost':
+          sprites.puff(V.frost.crystal, px, y, pz);
+          if (i % V.frost.wake.glintEvery === 0) sprites.puff(V.frost.glint, px, y, pz);
+          break;
+        // static: sparks that jump off it and die at once
+        case 'arc': sprites.puff(V.arc.spark, px, y, pz); break;
+        // motes falling INTO it from a ring round it
+        case 'void': sprites.ring(V.void.mote, px, y, pz, 1, V.void.wake.radius, true); break;
+        case 'comet': sprites.puff(V.comet.ember, px, y, pz); break;
+        case 'rift': sprites.puff(V.rift.glint, px, y, pz); break;
       }
     }
     lastWx[id] = x;
@@ -343,11 +371,13 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     hadLast[id] = 1;
   }
 
-  /** the fire's breath on a halo: −1..1, the row's `flicker` scaling it */
+  /** the fire's breath on a halo — or the Arc's crackle, faster and
+   *  deeper: −1..1, the row's `flicker` scaling it */
   function flickerOf(def: BallDef, id: number): number {
     if (!def.flicker) return 0;
-    const w = clock * V.fire.flicker.hz * Math.PI * 2;
-    return def.flicker * V.fire.flicker.depth * (0.5 * Math.sin(w + id) + 0.3 * Math.sin(w * 1.71 + id * 2.3) + 0.2 * Math.sin(w * 0.37 + id * 0.7));
+    const fl = def.wake === 'arc' ? V.arc.flicker : V.fire.flicker;
+    const w = clock * fl.hz * Math.PI * 2;
+    return def.flicker * fl.depth * (0.5 * Math.sin(w + id) + 0.3 * Math.sin(w * 1.71 + id * 2.3) + 0.2 * Math.sin(w * 0.37 + id * 0.7));
   }
 
   function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number, emit = true): void {
@@ -420,6 +450,9 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
         rest[b.id] = Math.max(0, rest[b.id] - dt / FX.serveBlend);
       }
       const inHandNow = rest[b.id];
+      // THE CHARGE (`BallDef.charge`), 0..1 of full: the Comet's tail, its
+      // embers and its halo all climb with it. Nothing for any other row.
+      const q = def.charge ? Math.min(1, b.charge / (def.charge.per * def.charge.max)) : 0;
 
       // Along the direction of travel: longer the faster it goes, shorter the
       // moment it lands a hit. Volume is preserved, so it thins as it
@@ -458,7 +491,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       c.mesh.setMatrixAt(slot, m);
       f32(c.flash)[slot] = flash[b.id];
       // the wake, off the DRAWN position — in the hand, or lifted in flight
-      if (def.wake && on && emit) wake(b.id, def, pos.x, pos.y, pos.z, dt, b.attached || inHandNow > 0.5);
+      if (def.wake && on && emit) wake(b.id, def, pos.x, pos.y, pos.z, dt, b.attached || inHandNow > 0.5, q);
 
       // the glow: the row's colour, pulled toward whatever state the ball is
       // in, flared by a fresh contact, and breathing if the row burns — the
@@ -469,8 +502,9 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       glowTint.multiplyScalar((1 + FX.flash * flash[b.id]) * (1 + breath));
       c.mesh.setColorAt(slot, glowTint);
 
-      // the halo, facing the camera on the same pixel
-      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flash[b.id]) * (1 + breath)));
+      // the halo, facing the camera on the same pixel — a charged comet's
+      // swells with its charge
+      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flash[b.id]) * (1 + breath) * (1 + 0.3 * q)));
       halo.setMatrixAt(nb, m);
       halo.setColorAt(nb, color.copy(glowTint).multiplyScalar(def.glowOpacity));
 
@@ -486,6 +520,16 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       m.compose(pos.set(pos.x, 0.005, pos.z), qRoll.identity(), scale.setScalar(FX.light.pool * def.light));
       pools.setMatrixAt(nb, m);
       pools.setColorAt(nb, color.copy(glowTint).multiplyScalar(FX.light.poolGain * dark));
+      // THE VOID'S SIGIL (`vfx.void.sigil`): two layers of one mark under
+      // it, turning against each other, in the glow's own colour — a mark
+      // rather than a light, so it keeps a floor by day where the pool
+      // goes to nothing
+      if (def.pull && on) {
+        const S = V.void.sigil;
+        const g = S.gain * (0.3 + 0.7 * dark) * (1 + 0.5 * FX.flash * flash[b.id]);
+        sprites.sigil(pos.x, pos.z, BALL_R * S.size, def.glow, g, clock * S.spin[0] + b.id);
+        sprites.sigil(pos.x, pos.z, BALL_R * S.size * S.inner, def.glow, g, clock * S.spin[1] + b.id * 2);
+      }
       // …and its light on the bodies within reach, in its own colour
       if (dark > 0) {
         const g = glows.n++;
@@ -502,6 +546,10 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
 
       if (!b.attached) {
         if (sampleTrail) {
+          // a JUMP across the lane (the Rift's door) starts the ribbon over:
+          // a segment drawn across it would be the one thing the row must
+          // never say, that the ball crossed the road
+          if (trailFill[b.id] > 0 && Math.abs(trailX[b.id * TRAIL + trailHead[b.id]] - x) > 4) trailFill[b.id] = 0;
           const h = trailHead[b.id] = (trailHead[b.id] + 1) % TRAIL;
           trailX[b.id * TRAIL + h] = x;
           trailZ[b.id * TRAIL + h] = z;
@@ -512,9 +560,11 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
         // samples join up whatever the speed. It tapers in BOTH width and
         // brightness — a trail that only narrows reads as a string of
         // beads, one that only fades reads as a smear.
-        const fill = Math.min(trailFill[b.id], def.trail);
+        // the Comet's tail is drawn short with no charge and whole at full
+        const length = def.charge ? Math.max(2, Math.round(def.trail * (V.comet.tail + (1 - V.comet.tail) * q))) : def.trail;
+        const fill = Math.min(trailFill[b.id], length);
         for (let j = 1; j < fill; j++) {
-          const u = 1 - j / def.trail;
+          const u = 1 - j / length;
           const idx = b.id * TRAIL + ((trailHead[b.id] - j + TRAIL) % TRAIL);
           const prev = b.id * TRAIL + ((trailHead[b.id] - j + 1 + TRAIL) % TRAIL);
           const dx = trailX[prev] - trailX[idx];

@@ -107,6 +107,10 @@ interface Downed {
   sinking: number;
   sunk: number;
   gone: boolean;
+  /** …and how many seconds the sink takes: the floor's `corpseSink`, or
+   *  the Void's `well.take` for a body it UNMADE (`Corpse.taken`) — which
+   *  goes under as it falls rather than after it has lain there */
+  span: number;
   type: ZombieType;
   /** parts (bits into `PARTS`) the kill throws, on the first drawn frame —
    *  the throw needs this frame's composed bones, so it waits for them */
@@ -264,7 +268,7 @@ export class Puppets {
       });
     }
     for (let j = 0; j < CORPSES; j++) {
-      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, sinking: -1, sunk: 0, gone: false, type: 'walker', fly: 0, wall: 0 });
+      this.downed.push({ gen: -1, angles: makePose(), target: makePose(), fx: 0, fz: 1, sig: gaitSigOf(j), jitter: 1, roll: 0, settled: false, faded: false, sinking: -1, sunk: 0, gone: false, span: CONFIG.render.corpseSink, type: 'walker', fly: 0, wall: 0 });
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
@@ -313,7 +317,7 @@ export class Puppets {
    *  `burn` is how alight it is: a burning body LIGHTS ITSELF through the
    *  same per-instance term the balls use, from within — which is the
    *  strongest read a fire on a body has, and costs no light. */
-  private lampOn(block: number, light: SceneLight, x: number, y: number, burn = 0): void {
+  private lampOn(block: number, light: SceneLight, x: number, y: number, burn = 0, shock = 0): void {
     lampAt(light.casters, x, y, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
     const arr = f32(this.lampAttr.light);
@@ -329,14 +333,25 @@ export class Puppets {
     let gdx = this.glow.dx;
     let gdy = this.glow.dy;
     let gdh = this.glow.dh;
-    if (burn > 0) {
-      const F = CONFIG.vfx.fire.glow;
-      gr += F.r * F.gain * burn;
-      gg += F.g * F.gain * burn;
-      gb += F.b * F.gain * burn;
-      // the fire is on the body, so the light comes from above and all
-      // round it: pull the direction toward straight up
-      gdx *= 0.3; gdy *= 0.3; gdh = gdh * 0.3 + burn;
+    // …and a SHOCKED body (`vfx.arc.glow`, `Puppets.shock`) lights itself
+    // the same way for the moment the charge is in it, white-lilac
+    if (shock > 0) {
+      const S = CONFIG.vfx.arc.glow;
+      gr += S.r * S.gain * shock;
+      gg += S.g * S.gain * shock;
+      gb += S.b * S.gain * shock;
+    }
+    const within = Math.max(burn, shock);
+    if (within > 0) {
+      if (burn > 0) {
+        const F = CONFIG.vfx.fire.glow;
+        gr += F.r * F.gain * burn;
+        gg += F.g * F.gain * burn;
+        gb += F.b * F.gain * burn;
+      }
+      // the light is on the body, so it comes from above and all round
+      // it: pull the direction toward straight up
+      gdx *= 0.3; gdy *= 0.3; gdh = gdh * 0.3 + within;
       const n = Math.hypot(gdx, gdy, gdh) || 1;
       gdx /= n; gdy /= n; gdh /= n;
     }
@@ -350,6 +365,15 @@ export class Puppets {
     }
   }
 
+  /** SHOCKED (`BallDef.arc`, 2026-09-21): drawn seconds a live body has
+   *  the charge in it — lit from within and flashed, off the `arc` event
+   *  the view relays. Presentation only, as the flinch is. */
+  private readonly shocked = new Float32Array(LIVE);
+
+  shock(id: number, seconds: number): void {
+    if (id >= 0 && id < LIVE) this.shocked[id] = Math.max(this.shocked[id], seconds);
+  }
+
   /** how a fire on a body breathes: 0.3..1, its own phase per slot */
   private flick(id: number): number {
     return 0.65 + 0.25 * Math.sin(this.time * 23 + id * 1.7) + 0.1 * Math.sin(this.time * 9.1 + id * 0.9);
@@ -357,9 +381,10 @@ export class Puppets {
 
   reset(): void {
     for (const l of this.live) l.active = false;
-    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; d.sinking = -1; d.sunk = 0; d.gone = false; }
+    for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; d.sinking = -1; d.sunk = 0; d.gone = false; d.span = CONFIG.render.corpseSink; }
     this.blockDark.fill(0);
     this.lost.fill(0);
+    this.shocked.fill(0);
     this.flyLive.fill(0);
     this.blastKill.fill(0);
     this.killMask.fill(0);
@@ -614,9 +639,15 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
       this.write(z.id, z.type, 0, this.lost[z.id]);
-      // ALIGHT: lit from within, breathing (`vfx.fire`)
+      // ALIGHT: lit from within, breathing (`vfx.fire`) — and SHOCKED, lit
+      // the same way for the moment the charge is in it (`vfx.arc`)
       const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
-      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), burn);
+      let shock = 0;
+      if (this.shocked[z.id] > 0) {
+        shock = Math.min(1, this.shocked[z.id] / CONFIG.vfx.arc.hop.glowSeconds);
+        this.shocked[z.id] -= dt;
+      }
+      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), burn, shock);
 
       // a hit knocked something off: it detaches at the bone's drawn
       // transform, on the same frame the mask hides the bone — no pop.
@@ -633,7 +664,7 @@ export class Puppets {
       // goes to ice
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
       const cold = sim.tick < z.chillUntil ? CONFIG.vfx.frost.tint : 0;
-      this.paint(z.id, z.type, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0, false, 0, burn * 0.45, cold);
+      this.paint(z.id, z.type, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, Math.max(stunned ? fk * 0.85 : 0, shock * 0.55), false, 0, burn * 0.45, cold);
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -678,6 +709,7 @@ export class Puppets {
         d.sinking = -1;
         d.sunk = 0;
         d.gone = false;
+        d.span = c.taken ? CONFIG.vfx.void.well.take : CONFIG.render.corpseSink;
         d.wall = 0;
         d.sig = gaitSigOf(c.id * 7 + c.gen * 13 + j);
         const src = this.live[c.id];
@@ -764,7 +796,7 @@ export class Puppets {
           else continue;
         }
         d.sinking += dt;
-        const u = Math.min(1, d.sinking / CONFIG.render.corpseSink);
+        const u = Math.min(1, d.sinking / d.span);
         if (u >= 1) {
           d.gone = true;
           this.blockDark[block] = 0;
@@ -838,7 +870,18 @@ export class Puppets {
       // the impact pops white and burns off as the body goes down — the
       // stagger's flash spent once on death; repainted every fall frame so
       // the last one (flash 0) restores the corpse's colours exactly
-      this.paint(block, c.type, charred, 0, Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
+      this.paint(block, c.type, charred, 0, c.taken ? 0 : Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
+      // UNMADE (`Corpse.taken`, the Void): the road takes it AS IT FALLS,
+      // over `well.take` seconds, and it is drawn no more — no flash, no
+      // settling, no floor budget spent. `sinking` is kept so `presence`
+      // says how much of it is still there
+      if (c.taken) {
+        const k = Math.min(1, age / d.span);
+        if (k >= 1) { d.gone = true; this.blockDark[block] = 0; this.darken(block); continue; }
+        d.sinking = age;
+        this.sink(block, -SINK_DEPTH * k * k);
+        continue;
+      }
       if (age > SETTLE_SECONDS) d.settled = true;
     }
 
@@ -1004,7 +1047,7 @@ export class Puppets {
     const d = this.downed[j];
     if (d.gone) return 0;
     if (d.sinking < 0) return 1;
-    return 1 - Math.min(1, d.sinking / CONFIG.render.corpseSink);
+    return 1 - Math.min(1, d.sinking / d.span);
   }
 
   /** lower a block's boxes and eyes by `dy`, as written */

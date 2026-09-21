@@ -81,8 +81,16 @@ describe('the particle table', () => {
   });
 
   it('every ball row that trails weather names a family the table has', () => {
+    // a wake is a key of the table itself, so a row cannot name weather
+    // nobody wrote (six families since 2026-09-21: fire, frost, arc, void,
+    // comet, rift), and every family a row trails says how densely
     for (const row of Object.values(CONFIG.balls)) {
-      if (row.wake) expect(['fire', 'frost']).toContain(row.wake);
+      if (row.wake) {
+        const family = (CONFIG.vfx as Record<string, unknown>)[row.wake] as { wake?: { rest: number } } | undefined;
+        expect(family, `vfx.${row.wake}`).toBeDefined();
+        expect(family!.wake, `vfx.${row.wake}.wake`).toBeDefined();
+        expect(family!.wake!.rest).toBeGreaterThanOrEqual(0);
+      }
       if (row.flicker !== undefined) expect(row.flicker).toBeGreaterThanOrEqual(0);
     }
   });

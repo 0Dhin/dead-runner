@@ -76,9 +76,17 @@ export function createView(stage: Stage, sprites: Sprites): View {
     pierce: new Color(R.colors.pierce),
     blast: new Color(R.colors.blast),
   };
-  /** a chilled body's ring takes the Frost's own hue, a burning one the fire's */
+  /** a chilled body's ring takes the Frost's own hue, a burning one the
+   *  fire's, a shocked one the Arc's, a body being DRAWN the Void's */
   const chillColor = new Color(CONFIG.balls.frost.glow);
   const fireColor = new Color(V.fire.ring);
+  const arcColor = new Color(V.arc.ring);
+  const voidColor = new Color(V.void.ring);
+  /** SHOCKED (`vfx.arc.hop.glowSeconds`): drawn time a body's ring stays
+   *  lilac after an arc landed on it, relayed to the puppets so the body
+   *  lights from within for the same moment. Off the `arc` event, which
+   *  the view reads here because the ring and the body are the view's. */
+  const shockUntil = new Float32Array(POOL);
   // A BODY'S OWN WEATHER (2026-09-20): flames over one that is alight,
   // crystals and a breath off one that is chilled, fire on a burned corpse
   // for a moment — spawned per body per second, the fraction carried
@@ -269,6 +277,16 @@ export function createView(stage: Stage, sprites: Sprites): View {
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
     paddle.update(sim, alpha, dt, light, stateColor);
     balls.update(sim, alpha, dt, light, stateColor, paddle.held, weather);
+    // an arc landed this tick: the body it landed on is shocked for a moment
+    for (let i = 0; i < sim.eventCount; i++) {
+      const e = sim.events[i];
+      if (e.kind !== 'arc') continue;
+      shockUntil[e.id] = time + V.arc.hop.glowSeconds;
+      puppets.shock(e.id, V.arc.hop.glowSeconds);
+    }
+    // a body being DRAWN (`BallDef.pull`): within the pull's reach of a
+    // ball in flight — read off the sim the way the sim reads it
+    const pullReach = sim.ball.pullReach;
 
     // the horde: bodies are puppets; here only the floor marks. A body's ring
     // is its honest hit shape, and it goes red the moment that body commits to
@@ -292,6 +310,13 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const chilled = z.chillUntil > tick;
       if (alight) color.lerp(fireColor, 0.8);
       if (chilled) color.lerp(chillColor, 0.7);
+      if (pullReach > 0) {
+        for (const b of sim.balls) {
+          if (!b.alive || b.attached) continue;
+          if (Math.hypot(b.x - z.x, b.y - z.y) - z.r <= pullReach) { color.lerp(voidColor, V.void.tint); break; }
+        }
+      }
+      if (shockUntil[z.id] > time) color.lerp(arcColor, 0.85);
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
       if (alight && chromeOn) {
@@ -364,6 +389,8 @@ export function createView(stage: Stage, sprites: Sprites): View {
     for (let j = 0; j < sim.corpses.length; j++) {
       const c = sim.corpses[j];
       if (!c.used) continue;
+      // a body the Void UNMADE leaves no stain: there was nothing to spill
+      if (c.taken) continue;
       const presence = puppets.presence(j);
       if (presence <= 0) continue;
       const age = (tick - c.tick) * sim.dt;
@@ -499,6 +526,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     puppets.reset();
     burnAcc.fill(0);
     chillAcc.fill(0);
+    shockUntil.fill(0);
     corpseFire.fill(0);
     scorched.fill(-1);
     // the drops' bob and their orbit ride this clock, so a board opens on the

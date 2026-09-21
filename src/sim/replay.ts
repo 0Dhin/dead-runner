@@ -163,7 +163,7 @@ export function hashSim(sim: Sim): number {
     mix(b.alive ? 1 : 0);
     if (!b.alive) continue;
     mix(b.attached ? 1 : 0);
-    f(b.x); f(b.y); f(b.vx); f(b.vy);
+    f(b.x); f(b.y); f(b.vx); f(b.vy); f(b.charge);
   }
   // a streaming board's queue: how many have walked on, and how many will
   mix(sim.total);

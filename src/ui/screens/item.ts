@@ -221,6 +221,22 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
     out.push({ title: 'Sets what it hits alight', subtitle: `${b.seconds} seconds of fire that burns a body down and catches on the one beside it, a little shorter each time it spreads.` });
     out.push({ title: 'What burns runs', subtitle: `A burning body stops holding and comes on at ${Math.round(b.panic * 100)} % pace. What the fire puts down drops nothing.` });
   }
+  if (def.arc) {
+    const a = def.arc;
+    out.push({ title: 'A hit jumps', subtitle: `From the body it strikes to the nearest within reach, ${a.hops} times, a point each. A crowd is a chain; a straggler is a hit.` });
+    out.push({ title: 'What it shocks is thrown apart', subtitle: 'Every body the charge lands on is jolted away from the one it came from, so the next jump finds fewer. Its own shove is light.' });
+  }
+  if (def.pull) {
+    out.push({ title: 'Draws the horde', subtitle: `Every body within ${def.pull.reach} of it in flight is pulled toward it, and turns to follow. It brings them home with it.` });
+    out.push({ title: 'What it puts down is unmade', subtitle: 'No blood, no body left on the road. The ground takes it.' });
+  }
+  if (def.charge) {
+    const c = def.charge;
+    out.push({ title: 'Hits harder the further it flies', subtitle: `One more point per ${c.per} units flown since the last body, up to ${c.max} over. A wall keeps the charge; a body spends it. The tail shows it.` });
+  }
+  if (def.rift) {
+    out.push({ title: 'Through the walls', subtitle: 'It leaves through one side and returns through the other at the same height. A boarded stretch is still a wall; an open one still loses it.' });
+  }
   return out;
 }
 

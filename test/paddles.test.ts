@@ -336,12 +336,14 @@ describe('how a paddle is earned', () => {
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
-    // the pool is every `find` row across the tables: the Net, and the Frost
-    expect(['net', 'frost']).toContain(run.find([]));
+    // the pool is every `find` row across the tables: the Net, the Frost
+    // and, since 2026-09-21, the Comet
+    expect(['net', 'frost', 'comet']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
-    expect(run.find(['frost'])).toBe('net');
-    expect(run.find(['net'])).toBe('frost');
-    expect(run.find(['net', 'frost'])).toBeNull();
+    expect(run.find(['frost', 'comet'])).toBe('net');
+    expect(run.find(['net', 'comet'])).toBe('frost');
+    expect(run.find(['net', 'frost'])).toBe('comet');
+    expect(run.find(['net', 'frost', 'comet'])).toBeNull();
   });
 
   it('the run takes the paddle in and the ledger hands it to every board', () => {

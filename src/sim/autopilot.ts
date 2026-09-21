@@ -43,13 +43,23 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     return out;
   }
 
-  // where it lands, with side-wall bounces folded in
+  // where it lands, with side-wall bounces folded in — or, on a row whose
+  // walls are a DOOR (`BallDef.rift`, 2026-09-21), with the wrap folded
+  // in instead: the ball that leaves through one side comes back through
+  // the other at the same heading, so its x is a plain modulo of the span
+  // and never a reflection. The boarded stretch of a gap still rebounds it
+  // and this does not know that, the way it does not know a body will be
+  // in the way; it is a prediction, and the catch corrects it.
   const lo = best.r;
   const span = sim.W - 2 * best.r;
   const period = 2 * span;
   let rel = best.x + best.vx * bestT - lo;
-  rel = ((rel % period) + period) % period;
-  if (rel > span) rel = period - rel;
+  if (sim.ball.rift) {
+    rel = ((rel % span) + span) % span;
+  } else {
+    rel = ((rel % period) + period) % period;
+    if (rel > span) rel = period - rel;
+  }
   const x = lo + rel;
 
   if (!aim) { out.target = x; return out; }

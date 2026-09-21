@@ -491,7 +491,7 @@ const CASES = [
   })),
   // ── every ball row in flight, close up, at both hours, under the ball
   //    test. `?ball=` pins the row whether or not it is earned ──
-  ...['standard', 'ember', 'frost', 'bowling', 'lantern', 'wildfire'].flatMap((kind) => [
+  ...['standard', 'ember', 'frost', 'bowling', 'lantern', 'wildfire', 'arc', 'void', 'comet', 'rift'].flatMap((kind) => [
     { name: `ball-${kind}-night`, hour: 22 },
     { name: `ball-${kind}-noon`, hour: 12 },
   ].map((c) => ({
@@ -549,6 +549,31 @@ const CASES = [
         for (let i = 0; i < n && !wearing(); i += 6) __zb.step(6);
         __zb.step(30);
       }, s(40));
+    },
+    check: BALL_TEST,
+  })),
+  // ── THE FOUR OF 2026-09-21, each caught in its own moment: the Arc a
+  //    tick after a bolt landed (a bolt lives a tenth of a second), the
+  //    Void with a crowd being drawn under it, the Comet on a charged
+  //    contact, the Rift a few ticks after both mouths opened. Every one
+  //    under the ball test at night, where the sprites carry the picture ──
+  ...[
+    { name: 'arc-night', ball: 'arc', hour: 22, event: 'arc', after: 1 },
+    { name: 'void-night', ball: 'void', hour: 22, event: 'kill', after: 8 },
+    { name: 'comet-night', ball: 'comet', hour: 22, event: 'surge', after: 3 },
+    { name: 'rift-night', ball: 'rift', hour: 22, event: 'rift', after: 2 },
+    { name: 'void-noon', ball: 'void', hour: 12, event: 'kill', after: 8 },
+  ].map((c) => ({
+    name: c.name, q: `seed=3&cal=2&play=1&ball=${c.ball}`,
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n), s(14));
+      await p.evaluate(({ n, event, after }) => {
+        const sim = __zb.sim;
+        const fired = () => { for (let i = 0; i < sim.eventCount; i++) if (sim.events[i].kind === event) return true; return false; };
+        for (let i = 0; i < n && !fired(); i++) __zb.step(1);
+        __zb.step(after);
+      }, { n: s(60), event: c.event, after: c.after });
     },
     check: BALL_TEST,
   })),

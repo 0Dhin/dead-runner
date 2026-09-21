@@ -53,7 +53,9 @@ describe('the ball table', () => {
       expect(row.damage, `${id}.damage`).toBeGreaterThan(0);
       expect(row.knock, `${id}.knock`).toBeGreaterThan(0);
       expect(row.gain, `${id}.gain`).toBeGreaterThan(0);
-      expect(row.drops, `${id}.drops`).toBeGreaterThan(0);
+      // nought is a trade (the Arc: nothing it kills leaves anything), a
+      // negative is nonsense
+      expect(row.drops, `${id}.drops`).toBeGreaterThanOrEqual(0);
       if (row.chill) {
         expect(row.chill.pace).toBeGreaterThan(0);
         expect(row.chill.pace).toBeLessThan(1);
@@ -548,5 +550,311 @@ describe('the burn verb', () => {
     expect(z.burnUntil).toBe(0);
     expect(z.burnGen).toBe(0);
     expect(z.burnAcc).toBe(0);
+  });
+});
+
+// ── THE FOUR OF 2026-09-21: arc, pull, charge, rift. One per cell the verb
+// grid still had open, and what is pinned here is the SHAPE of each — what
+// it does, what it never does, and that it is replay state. The numbers are
+// `npm run levels --ball <row>`'s to hold, as totals against the Standard's.
+describe('the arc verb', () => {
+  /** a rank of walkers shoulder to shoulder across the lane, `gap` apart,
+   *  three hp each so a hop never kills, the leftmost on its LAST hp and
+   *  struck from below — the kill is what releases the charge */
+  function rank(kind: BallKind, n: number, gap: number, seed = 21, first = 1): Sim {
+    const sim = on(kind, seed);
+    alone(sim);
+    sim.zombieCount = n;
+    let x = 1.2;
+    for (let i = 0; i < n; i++) {
+      const z = parkZombie(sim.zombies[i], 'walker', x, 12, i === 0 ? first : 3);
+      x += z.r * 2 + gap;
+    }
+    placeBall(sim, sim.zombies[0].x, 12 - sim.zombies[0].r - 0.5, 0, 8);
+    return sim;
+  }
+  const hopsSeen = (sim: Sim): number => events(sim, 'arc');
+
+  it('a row without it never jumps', () => {
+    const sim = rank('standard', 3, 0.3);
+    let arcs = 0;
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); arcs += hopsSeen(sim); if (sim.stats.hits) break; }
+    expect(sim.ball.arcHops).toBe(0);
+    expect(sim.stats.hits).toBe(1);
+    expect(arcs).toBe(0);
+  });
+
+  it('a kill passes the charge to the nearest body within reach, the row\'s hops, never twice on one', () => {
+    const row = CONFIG.balls.arc.arc!;
+    const sim = rank('arc', row.hops + 2, 0.3);
+    let arcs = 0;
+    const landed: number[] = [];
+    for (let i = 0; i < ticks(1); i++) {
+      sim.step(IDLE_INPUT);
+      for (let k = 0; k < sim.eventCount; k++) if (sim.events[k].kind === 'arc') landed.push(sim.events[k].id);
+      arcs += hopsSeen(sim);
+      if (sim.stats.hits) break;
+    }
+    expect(sim.stats.hits).toBe(1);
+    expect(sim.zombies[0].alive, 'the struck body went down').toBe(false);
+    expect(arcs).toBe(row.hops);
+    // the chain walks the rank from the kill: each neighbour in turn
+    expect(landed).toEqual(Array.from({ length: row.hops }, (_, i) => i + 1));
+    for (let i = 1; i <= row.hops; i++) expect(sim.zombies[i].hp, `body ${i} took a point`).toBe(2);
+    expect(sim.zombies[row.hops + 1].hp, 'the one past the last hop is untouched').toBe(3);
+  });
+
+  it('a body only HURT holds the charge: no kill, no chain', () => {
+    const sim = rank('arc', 3, 0.3, 21, 3);
+    let arcs = 0;
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); arcs += hopsSeen(sim); if (sim.stats.hits) break; }
+    expect(sim.stats.hits).toBe(1);
+    expect(sim.zombies[0].alive).toBe(true);
+    expect(arcs).toBe(0);
+    expect(sim.zombies[1].hp).toBe(3);
+  });
+
+  it('a body beyond reach is not reached', () => {
+    const row = CONFIG.balls.arc.arc!;
+    const sim = rank('arc', 2, row.reach * 2);
+    let arcs = 0;
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); arcs += hopsSeen(sim); if (sim.stats.hits) break; }
+    expect(sim.stats.hits).toBe(1);
+    expect(arcs).toBe(0);
+    expect(sim.zombies[1].hp).toBe(3);
+  });
+
+  it('a jolt throws the body AWAY from the one the charge came from, and never stops it', () => {
+    const sim = rank('arc', 2, 0.3);
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); if (sim.stats.hits) break; }
+    // the second body sits to the right of the first, so it is shoved right
+    expect(sim.zombies[1].kx).toBeGreaterThan(0);
+    // a shove, not a stop: the hop lands no stagger
+    expect(sim.zombies[1].staggerUntil).toBe(0);
+    // and the event says from where, by how much
+    const e = sim.events[Array.from({ length: sim.eventCount }, (_, k) => k).find((k) => sim.events[k].kind === 'arc')!];
+    expect(e.nx).toBeGreaterThan(0);
+    expect(e.value).toBe(0);
+  });
+
+  it('an arc kill is the ball\'s: it rolls a drop, and the kill says who', () => {
+    const sim = rank('arc', 2, 0.3);
+    sim.dropChance = 1;
+    sim.zombies[1].hp = 1;
+    let drops = 0;
+    let killBy = -1;
+    for (let i = 0; i < ticks(1); i++) {
+      sim.step(IDLE_INPUT);
+      drops += events(sim, 'drop');
+      for (let k = 0; k < sim.eventCount; k++) if (sim.events[k].kind === 'kill') killBy = sim.events[k].value;
+      if (sim.stats.hits) break;
+    }
+    expect(sim.zombies[1].alive).toBe(false);
+    expect(killBy).toBe(2);
+    expect(drops).toBe(1);
+    expect(sim.corpses.find((c) => c.used && c.id === 1)!.taken).toBe(false);
+  });
+});
+
+describe('the pull verb', () => {
+  /** a walker parked `gap` from a ball hanging still in the air */
+  function drawn(kind: BallKind, gap: number): { sim: Sim; z: Zombie } {
+    const sim = on(kind, 22);
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'walker', 2, 12, 3);
+    placeBall(sim, 2 + z.r + gap, 12, 0, 0);
+    return { sim, z };
+  }
+
+  it('a body within reach is drawn toward a ball in flight, and its mind goes with it', () => {
+    const row = CONFIG.balls.void.pull!;
+    const { sim, z } = drawn('void', row.reach * 0.6);
+    const x0 = z.x;
+    stepN(sim, ticks(1));
+    expect(z.x - x0).toBeGreaterThan(0.2);
+    expect(z.tx).toBeCloseTo(sim.balls[0].x, 6);
+    expect(z.y).toBeCloseTo(12, 1);
+  });
+
+  it('one beyond reach is not, and a Standard ball draws nothing', () => {
+    const row = CONFIG.balls.void.pull!;
+    const far = drawn('void', row.reach * 1.5);
+    stepN(far.sim, ticks(1));
+    expect(far.z.x).toBeCloseTo(2, 6);
+    const std = drawn('standard', row.reach * 0.6);
+    stepN(std.sim, ticks(1));
+    expect(std.sim.ball.pullReach).toBe(0);
+    expect(std.z.x).toBeCloseTo(2, 6);
+  });
+
+  it('what it puts down is unmade: the corpse is taken and the kill says so', () => {
+    const v = on('void', 23);
+    const zv = strike(v, 'walker', 1);
+    let by = -1;
+    for (let i = 0; i < ticks(1) && zv.alive; i++) {
+      v.step(IDLE_INPUT);
+      for (let k = 0; k < v.eventCount; k++) if (v.events[k].kind === 'kill') by = v.events[k].value;
+    }
+    expect(zv.alive).toBe(false);
+    expect(by).toBe(3);
+    expect(v.corpses.find((c) => c.used && c.id === zv.id)!.taken).toBe(true);
+    const s = on('standard', 23);
+    const zs = strike(s, 'walker', 1);
+    for (let i = 0; i < ticks(1) && zs.alive; i++) s.step(IDLE_INPUT);
+    expect(s.corpses.find((c) => c.used && c.id === zs.id)!.taken).toBe(false);
+  });
+});
+
+describe('the charge verb', () => {
+  it('a ball counts the distance it flies, a wall keeps it, and a serve starts at nought', () => {
+    const sim = on('comet', 24);
+    expect(sim.attachedBall()!.charge).toBe(0);
+    alone(sim);
+    parkZombie(sim.zombies[0], 'walker', 8, 22);
+    const b = placeBall(sim, 1, 6, -6, 8);
+    stepN(sim, ticks(1));
+    // a unit is a unit whichever way it went: about the speed, a second on,
+    // and the rebound off the left wall inside that second cost none of it
+    expect(events(sim, 'wall') + 1).toBeGreaterThan(0);
+    expect(b.charge).toBeCloseTo(10, 0);
+  });
+
+  it('the hit grows a point per `per` units up to `max`, and a surge says how many', () => {
+    const row = CONFIG.balls.comet.charge!;
+    // a brute two flights up: the ball is given `per` units × 2 of clean
+    // road and lands +2 — then, on a second board, more than the cap
+    for (const [units, want] of [[row.per * 2 + 0.5, 2], [row.per * (row.max + 3), row.max]] as const) {
+      const sim = on('comet', 25);
+      alone(sim);
+      const z = parkZombie(sim.zombies[0], 'brute', sim.W / 2, 22);
+      const b = placeBall(sim, sim.W / 2, 22 - z.r - 0.5, 0, 8);
+      b.charge = units;
+      let surge = -1;
+      for (let i = 0; i < ticks(1); i++) {
+        sim.step(IDLE_INPUT);
+        for (let k = 0; k < sim.eventCount; k++) if (sim.events[k].kind === 'surge') surge = sim.events[k].value;
+        if (sim.stats.hits) break;
+      }
+      expect(sim.stats.hits).toBe(1);
+      expect(surge).toBe(want);
+      expect(z.hp).toBe(Math.max(0, CONFIG.zombies.brute.hp - 1 - want));
+      // spent on the contact; what is left is the rest of that tick's flight
+      expect(b.charge, 'a body spends it').toBeLessThan(0.1);
+    }
+  });
+
+  it('a crowd gets the base hit: half a unit is nothing, and the Standard never surges', () => {
+    for (const kind of ['comet', 'standard'] as const) {
+      const sim = on(kind, 26);
+      const z = strike(sim, 'brute');
+      let surges = 0;
+      for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); surges += events(sim, 'surge'); if (sim.stats.hits) break; }
+      expect(surges).toBe(0);
+      expect(z.hp).toBe(CONFIG.zombies.brute.hp - 1);
+    }
+  });
+
+  it('a split starts uncharged', () => {
+    const sim = on('comet', 27);
+    const b = placeBall(sim, sim.W / 2, 6, 2, 6);
+    b.charge = 30;
+    sim.drops[0].alive = true;
+    sim.drops[0].kind = 'multi';
+    sim.drops[0].x = sim.paddle.x;
+    sim.drops[0].y = sim.paddle.y + 0.3;
+    stepN(sim, 3);
+    expect(sim.aliveBalls()).toBeGreaterThan(1);
+    for (const x of sim.balls) if (x.alive && x !== b) expect(x.charge).toBeLessThan(1);
+  });
+});
+
+describe('the rift verb', () => {
+  /** an empty lane and a ball sent at the left wall from just inside it */
+  function atWall(kind: BallKind, board = cal(0)): { sim: Sim; b: ReturnType<typeof placeBall> } {
+    const sim = new Sim(28, board, { lives: 3, score: 0, shield: 3, ball: kind });
+    alone(sim);
+    parkZombie(sim.zombies[0], 'walker', 8, 22);
+    const b = placeBall(sim, 0.6, 10, -8, 3);
+    return { sim, b };
+  }
+  const count = (sim: Sim, kind: string, seconds: number): number => {
+    let n = 0;
+    for (let i = 0; i < ticks(seconds); i++) { sim.step(IDLE_INPUT); n += events(sim, kind); }
+    return n;
+  };
+
+  it('leaves through one side wall and comes back through the other, same height, same heading', () => {
+    const { sim, b } = atWall('rift');
+    const rifts = count(sim, 'rift', 0.15);
+    expect(rifts, 'both mouths, once').toBe(2);
+    expect(b.x).toBeGreaterThan(sim.W - 1.5);
+    expect(b.vx).toBeCloseTo(-8, 6);
+    expect(b.vy).toBeCloseTo(3, 6);
+    expect(b.y).toBeCloseTo(10 + 3 * 0.15, 0);
+    expect(sim.ball.rift).toBe(true);
+  });
+
+  it('the Standard still rebounds there, and the Rift still rebounds off the ceiling', () => {
+    const std = atWall('standard');
+    expect(count(std.sim, 'rift', 0.15)).toBe(0);
+    expect(std.b.vx).toBeCloseTo(8, 6);
+    const up = new Sim(28, cal(0), { lives: 3, score: 0, shield: 3, ball: 'rift' });
+    alone(up);
+    parkZombie(up.zombies[0], 'walker', 1, 4);
+    const b = placeBall(up, up.W / 2, up.H - 1, 0, 8);
+    expect(count(up, 'rift', 0.3)).toBe(0);
+    expect(b.vy).toBeLessThan(0);
+  });
+
+  it('a boarded gap is still a wall to it, and an open one still loses it', () => {
+    const boarded = atWall('rift', { ...cal(0), gap: { wall: 'left', from: 8, to: 12 } });
+    expect(boarded.sim.gapHp).toBeGreaterThan(0);
+    let cracks = 0;
+    let rifts = 0;
+    for (let i = 0; i < ticks(0.15); i++) { boarded.sim.step(IDLE_INPUT); cracks += events(boarded.sim, 'gapCrack'); rifts += events(boarded.sim, 'rift'); }
+    expect(cracks).toBe(1);
+    expect(rifts).toBe(0);
+    expect(boarded.b.vx).toBeCloseTo(8, 6);
+    const open = atWall('rift', { ...cal(0), gap: { wall: 'left', from: 8, to: 12, open: true } });
+    let lost = 0;
+    rifts = 0;
+    for (let i = 0; i < ticks(0.3); i++) { open.sim.step(IDLE_INPUT); lost += events(open.sim, 'ballLost'); rifts += events(open.sim, 'rift'); }
+    expect(lost).toBe(1);
+    expect(rifts).toBe(0);
+  });
+
+  it('the reference player folds the wrap and not the bounce', () => {
+    const land = (kind: BallKind): number => {
+      const sim = on(kind, 29);
+      alone(sim);
+      parkZombie(sim.zombies[0], 'walker', sim.W / 2, 22);
+      placeBall(sim, 1, 8, -4, -8);
+      return autopilot(sim, { move: 0, target: NaN, launch: false }).target;
+    };
+    // a ball heading down and left from x = 1 lands on the left on the
+    // Standard (reflected) and on the RIGHT on the Rift (wrapped)
+    expect(land('rift') - land('standard')).toBeGreaterThan(2);
+  });
+});
+
+describe('how the four are earned', () => {
+  it('the Void is revealed by the nights that ended, summed over the bands', () => {
+    const p = emptyProfile();
+    const n = CONFIG.balls.void.unlock!.n;
+    const ended = (total: number): typeof p => ({ ...p, stats: { ...p.stats, overruns: p.stats.overruns.map((_, i) => (i === 0 ? total - 1 : i === 1 ? 1 : 0)) } });
+    expect(unlockedBalls(ended(n - 1))).not.toContain('void');
+    expect(unlockedBalls(ended(n))).toContain('void');
+    expect(CONFIG.balls.void.hidden).toBe(true);
+  });
+
+  it('the Rift opens off boards survived, in the open; the Comet is a find; the Arc is priced', () => {
+    const p = emptyProfile();
+    const n = CONFIG.balls.rift.unlock!.n;
+    expect(unlockedBalls({ ...p, stats: { ...p.stats, boards: n - 1 } })).not.toContain('rift');
+    expect(unlockedBalls({ ...p, stats: { ...p.stats, boards: n } })).toContain('rift');
+    expect(CONFIG.balls.rift.hidden).toBeFalsy();
+    expect(CONFIG.balls.comet.find).toBe(true);
+    expect(unlockedBalls(keepFind(p, 'comet'))).toContain('comet');
+    expect(unlockedBalls(spend({ ...p, scrap: 9999 }, CONFIG.balls.arc.cost!, 'arc'))).toContain('arc');
   });
 });
