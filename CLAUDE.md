@@ -1106,16 +1106,39 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `>>> 0`, or a mask with bit 31 set stores a negative that the next read
   salvages to zero, wiping the watches it was meant to add to. localStorage lives in
   `app/save.ts` alone, so the profile stays headless and testable.
+  **AND STARTING OVER TAKES THE LEGACY KEY WITH IT** (`clearAll`,
+  Settings → Account → Start over, 2026-09-21). A reset is the one
+  irreversible thing in the game and it is a claim about the WHOLE app, so
+  it is the app that does it (`startOver` in `main.ts`): the three keys of
+  progress go — the profile, the night, AND `zb.best`, because `load()`
+  folds that one in when there is no profile and a reset that left it
+  behind would hand the "new" player their old best on the very next boot —
+  then a fresh profile with today's dailies drawn, every number this module
+  derives from the player re-seeded (`shownScrap`, `seenDone`, `unlocked`),
+  and a new night made and shown, which unwinds the stack the sheet was
+  asked from and lands on Tonight. THE SETTINGS ARE KEPT and the sheet says
+  so: they are preferences, not progress. `clearAll` is guarded by
+  `sandboxed` like every other write, so `?unlock` may reset its own
+  in-memory profile and may never empty the player's disk. Proved by
+  `scripts/smoke.mjs`, which is the only thing that can watch a whole app
+  and a whole disk at once.
 - **SETTINGS ARE A RECORD, SALVAGED LIKE THE PROFILE, AND EVERY SWITCH IS
-  REAL** (`meta/settings.ts`, `zb.settings`, 2026-09-18). `readSettings`
+  REAL — AND THE TAB IS A ROUTER** (`meta/settings.ts`, `zb.settings`,
+  2026-09-18; the router 2026-09-21). `readSettings`
   takes `unknown` and answers a valid record field by field; the live
   record sits in `main.ts` and `applySettings()` pushes it to where it is
   read — the stage (`allowShake`, `retier`), the frame loop's cap, `onHidden`
   (`pauseOnLeave`, with the Relief's blur rule inside it), the input's drag
   feel. A setting names a CHOICE and `CONFIG` holds the numbers behind it
   (`input.drag`, `render.perf`); a setting the loop does not read does not
-  go on the tab (W21: no dead toggles). `?quality=` outranks the setting,
-  for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
+  go on the tab (W21: no dead toggles). THE TAB ITSELF CARRIES NO CONTROLS:
+  four navigation rows in two groups — *The game* (Game, How to play) and
+  *You* (Account, Stats) — because the five switches on top of those rows
+  was five headers, five footnotes and two rows on one scroller. A switch
+  thrown on the pushed Game page rebuilds the STACK (`onSettings`'s second
+  argument, `onProfile`'s rule on the other record); redrawing the tab
+  unwinds the page out from under the thumb that threw it. `?quality=`
+  outranks the setting, for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
   survives a reload and a blur, and throwing the switch writes the record.
 - **SCRAP'S ONLY JOB IS PACE, AND PACE IS MEASURED** (`CONFIG.economy`,
   `night.pay`, `Run.income`, `npm run economy`, 2026-09-21). It buys rows and

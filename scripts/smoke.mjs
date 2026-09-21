@@ -106,9 +106,12 @@ async function main() {
       await tap('.k-nav__back');
       await page.waitForTimeout(160);
     }
-    // ── Settings is the fourth tab, and Stats is a page off it (W21/W17) ──
+    // ── Settings is the fourth tab, and a HUB of pages (W21, 2026-09-21) ──
     await page.click('.k-tabs__item:nth-child(4)');
     await page.waitForTimeout(200);
+    const hubRows = await page.locator('.sh-layer:last-child .k-row--navigation').count();
+    const hubSwitches = await page.locator('.sh-layer:last-child .k-switch').count();
+    check(hubRows === 4 && hubSwitches === 0, 'Settings is a router: rows to its pages, no controls of its own', `${hubRows} rows, ${hubSwitches} switches`);
     await page.getByRole('button', { name: 'Stats', exact: false }).first().click();
     await page.waitForTimeout(220);
     s = await state();
@@ -764,14 +767,80 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(4)'); // Settings
     await page.waitForTimeout(200);
+    // …on the GAME page off it, since 2026-09-21
+    await page.locator('.sh-layer:last-child .k-row', { hasText: 'Game' }).first().click();
+    await page.waitForTimeout(220);
     const switches = await page.locator('.sh-layer:last-child .k-switch').count();
-    check(switches >= 2, 'Settings carries the game\'s switches', `${switches} switches`);
+    check(switches >= 2, 'the Game page carries the game\'s switches', `${switches} switches`);
     const pauseBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.settings') ?? '{}').pauseOnLeave);
     await page.locator('.sh-layer:last-child .k-switch').first().click();
     await page.waitForTimeout(200);
     const pauseAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.settings') ?? '{}').pauseOnLeave);
-    check(pauseBefore === false && pauseAfter === true, 'throwing a switch writes the record and the tab redraws', `${pauseBefore} → ${pauseAfter}`);
+    check(pauseBefore === false && pauseAfter === true, 'throwing a switch writes the record', `${pauseBefore} → ${pauseAfter}`);
+    // …AND THE PAGE STAYS UNDER THE THUMB. Redrawing the tab would unwind
+    // this page out from under it (`onSettings`'s stack, 2026-09-21)
+    s = await state();
+    check(s.screen === 'settings-game', 'and the page it was thrown on stays', `screen=${s.screen}`);
     await page.evaluate(() => localStorage.removeItem('zb.settings'));
+
+    // ── STARTING OVER (2026-09-21): Settings → Account → Start over ──────
+    // "As if we are a new user" is a claim about the whole app and the whole
+    // disk — the profile, the night, the LEGACY best key that `load()` folds
+    // in when there is no profile, and every number the app derives from
+    // them — so it is proved here and not in a unit test. A seeded profile
+    // gives the reset something to take.
+    await page.evaluate(() => {
+      localStorage.setItem('zb.profile', JSON.stringify({ v: 3, scrap: 4200, owned: ['ember', 'net'], dawns: 3, cleared: { street: 1 }, stats: { nights: 9, best: 15_000 } }));
+      localStorage.setItem('zb.best', '12345');
+      localStorage.setItem('zb.settings', JSON.stringify({ pauseOnLeave: false, shake: false, drag: 'heavy', frameRate: 'display', quality: 'phone' }));
+    });
+    await page.goto(`${server.url}/?seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await tap('[data-act="primary"]'); // Play → Tonight
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.banked === 4200 && s.owned.includes('ember') && s.nights === 9, 'a played profile to start over from', `scrap=${s.banked} owned=${s.owned.join(',')} nights=${s.nights}`);
+    await page.click('.k-tabs__item:nth-child(4)'); // Settings
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-row', { hasText: 'Account' }).first().click();
+    await page.waitForTimeout(220);
+    s = await state();
+    check(s.screen === 'account', 'Settings opens the account page', `screen=${s.screen}`);
+    // IT ASKS FIRST, and the way out keeps everything
+    await page.locator('.sh-layer:last-child .k-btn--destructive').first().click();
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'startover', 'Start over asks first', `screen=${s.screen}`);
+    await tap('[data-act="secondary"]'); // Keep my progress
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'account' && s.banked === 4200, 'Keep my progress keeps it', `screen=${s.screen} scrap=${s.banked}`);
+    // …and the Destructive one does it
+    await page.locator('.sh-layer:last-child .k-btn--destructive').first().click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Start over
+    await page.waitForTimeout(500);
+    s = await state();
+    check(s.screen === 'tonight' && s.banked === 0 && s.owned.length === 0 && s.nights === 0 && s.cleared.every((on) => !on),
+      'starting over empties the profile and lands on Tonight', `screen=${s.screen} scrap=${s.banked} owned=${s.owned.join(',')} nights=${s.nights}`);
+    const reset = await page.evaluate(() => ({
+      profile: JSON.parse(localStorage.getItem('zb.profile') ?? '{}'),
+      best: localStorage.getItem('zb.best'),
+      run: localStorage.getItem('zb.run'),
+      settings: JSON.parse(localStorage.getItem('zb.settings') ?? '{}'),
+    }));
+    check(reset.profile.scrap === 0 && (reset.profile.owned ?? []).length === 0 && reset.profile.dawns === 0,
+      'the profile on the disk is a new player\'s', JSON.stringify(reset.profile).slice(0, 64));
+    check(reset.best === null && reset.run === null, 'the legacy best and the saved night go with it', `best=${reset.best} run=${reset.run}`);
+    check(reset.settings.drag === 'heavy' && reset.settings.quality === 'phone', 'and the settings are kept', JSON.stringify(reset.settings));
+    // a reload is the test that nothing comes back — the legacy key would
+    // hand the "new" player their old best on the very next boot
+    await page.reload();
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.banked === 0 && !s.suspended, 'and a reload brings nothing back', `scrap=${s.banked} suspended=${s.suspended}`);
+    await page.evaluate(() => localStorage.removeItem('zb.settings'));
+
     await page.goto(`${server.url}/?seed=7&keep`);
     await page.waitForFunction(() => window.__zb !== undefined);
 
@@ -851,9 +920,14 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(4)'); // Settings
     await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-row', { hasText: 'Game' }).first().click();
+    await page.waitForTimeout(250);
     await page.locator('.sh-layer:last-child .k-switch').first().click();
     await page.waitForTimeout(250);
-    await page.click('.k-tabs__item:nth-child(1)'); // Tonight
+    // SCOPED TO THE TOP LAYER: a tab tapped from a PUSHED page unwinds the
+    // stack (the app's rule), but the covered page keeps its own bar in the
+    // DOM — an unscoped selector finds that one first, and it is inert
+    await page.locator('.sh-layer:last-child .k-tabs__item:nth-child(1)').click(); // Tonight
     await page.waitForTimeout(250);
     await tap('[data-act="primary"]'); // the loadout
     await page.waitForTimeout(300);

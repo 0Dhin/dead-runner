@@ -23,9 +23,12 @@ import { tabDots } from './contracts.ts';
 export interface Between {
   profile: Profile;
   /** the player's switches (`meta/settings.ts`), and the app applying a
-   *  new record: saved, applied live, the tab redrawn */
+   *  new record: saved, applied live, the tab redrawn — or, from a page
+   *  PUSHED over the tab (the Game page), the whole stack rebuilt, the way
+   *  `onProfile` does it. Without that a toggle threw the player back to
+   *  the hub, because redrawing the tab unwinds the stack over it. */
   settings: Settings;
-  onSettings(next: Settings): void;
+  onSettings(next: Settings, stack?: (c: Between) => ScreenFactory[]): void;
   /** tonight's run: made but not begun, so the route the Tonight card reads
    *  — or the night UNDER WAY, when `suspended` says there is one, in which
    *  case a row equipped on a shelf is the next board's */
@@ -53,6 +56,11 @@ export interface Between {
    *  `stackOf`), so the shelf and the hub beneath it are current when the
    *  player backs out. */
   onProfile(next: Profile, stack?: (c: Between) => ScreenFactory[]): void;
+  /** START OVER (2026-09-21): every key of progress cleared, a fresh
+   *  profile, a fresh night, and Tonight as a new player meets it. The app's
+   *  to do, not a screen's — it is the run, the sim and the disk as well as
+   *  the profile. The Account page asks first. */
+  onReset(): void;
   /** THE BALANCE THE NAV BAR LAST SHOWED (2026-09-21), so a screen drawn
    *  after a claim, a buy or a night rolls its number from there to now —
    *  the app keeps it, since a screen has no memory */

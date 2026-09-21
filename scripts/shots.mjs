@@ -279,7 +279,17 @@ const CASES = [
     // contract lifted to Ready, the Paid row — the other end from the fresh
     // one above, which shows the groups and Rows to earn
     { name: 'contracts-unlocked', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(3)'] },
-    { name: 'stats', taps: ['.k-tabs__item:nth-child(4)'] },
+    // W21 IS A HUB SINCE 2026-09-21: four rows in two groups, every control
+    // on the page it belongs to. The three pages off it are photographed
+    // with it — the switches, the account with its reset, and the sheet
+    // that asks first
+    { name: 'settings', taps: ['.k-tabs__item:nth-child(4)'] },
+    { name: 'settings-game', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Game"))'] },
+    // a PLAYED profile for the account page, so its four tiles have numbers
+    // and Start over is asking for something
+    { name: 'account', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))'] },
+    { name: 'start-over', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))', '.sh-layer:last-child .k-btn--destructive'] },
+    { name: 'stats', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Stats"))'] },
     { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     // by the row's title: the Net's line has "the horde" in it
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },

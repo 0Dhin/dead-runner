@@ -110,6 +110,27 @@ export function clearRun(): void {
   try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
 }
 
+/**
+ * START OVER: every key of progress removed, so the next boot is a new
+ * player's (2026-09-21). THE LEGACY KEY GOES WITH THEM — `load()` folds
+ * `zb.best` in when there is no profile, so a reset that left it behind
+ * would hand the "new" player their old best score back on the next boot,
+ * which is the one thing a reset must not do.
+ *
+ * THE SETTINGS ARE NOT TOUCHED, and that is the promise the sheet makes:
+ * they are preferences, not progress — a player who starts over still
+ * wants the drag feel and the quality they chose.
+ *
+ * Guarded like every write here: a dev session (`?unlock`) may reset its
+ * own in-memory profile and may not empty the player's disk.
+ */
+export function clearAll(): void {
+  if (sandboxed) return;
+  for (const key of [KEY, RUN_KEY, LEGACY_BEST]) {
+    try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
+  }
+}
+
 /** the settings, salvaged; the defaults when there are none or they will
  *  not read. Never throws. */
 export function loadSettings(): Settings {

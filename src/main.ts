@@ -7,9 +7,9 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
-import { clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
+import { clearAll, clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
@@ -515,11 +515,15 @@ function between(): Between {
     profile,
     scrapFrom,
     settings,
-    onSettings(next) {
+    onSettings(next, stack) {
       settings = next;
       saveSettings(next);
       applySettings();
-      showTab('settings');
+      // a switch thrown on a PUSHED page redraws the stack under it; one
+      // thrown on the tab redraws the tab (`onProfile`'s rule, applied to
+      // the other record the screens hand back)
+      if (stack) shell.rebuild(stack(between()));
+      else showTab('settings');
     },
     run,
     // a board open under the screens is the SIM's to count; between boards
@@ -533,6 +537,7 @@ function between(): Between {
     onPick: chooseNight,
     onContinue: resume,
     onGiveUp: askGiveUp,
+    onReset: startOver,
     onProfile(next, stack) {
       profile = next;
       save(profile);
@@ -544,6 +549,33 @@ function between(): Between {
       else showTab((shell.top() as TabId) ?? 'tonight');
     },
   };
+}
+
+/**
+ * START OVER — the account reset, from Settings → Account, behind its own
+ * confirm (2026-09-21).
+ *
+ * "As if we are a new user" is a claim about the WHOLE app and not only the
+ * profile, so it is the app that does it: the disk's three keys of progress
+ * go (`clearAll`, which takes the legacy best with them), the profile is a
+ * fresh one with today's dailies drawn, every derived thing this module
+ * remembers about the player is re-seeded, and a new night is made and
+ * shown — which unwinds the stack the sheet was asked from and lands on
+ * Tonight, where a new player starts. The settings are preferences rather
+ * than progress and are deliberately kept.
+ */
+function startOver(): void {
+  clearAll();
+  profile = emptyProfile();
+  rollover();
+  save(profile);
+  shownScrap = profile.scrap;
+  seenDone = takeable(profile);
+  boardDone = [];
+  nightDone = [];
+  unlocked = [];
+  // a fresh night at the only place a new player has, shown on Tonight
+  newRun(true, 'street', 'easy');
 }
 
 function showTab(id: TabId): void {

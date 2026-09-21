@@ -335,35 +335,73 @@ export const contractsPage: Page = (c, here) => {
   );
 };
 
-// ── W21 · Settings ────────────────────────────────────────────────────────
+// ── W21 · Settings — A HUB OF PAGES ──────────────────────────────────────
 //
-// The fourth tab. A HUB the way the collection is: the pages that are about
-// the PLAYER rather than the game live behind it, stats first. It exists
-// because Stats stopped being one screen's worth — and because the day a
-// real switch arrives (audio is still first in that queue), this is where
-// it goes. No dead toggles in the meantime: a switch that switches nothing
-// is furniture.
+// The fourth tab. It was a hub with the game's five switches sitting on top
+// of it — five section headers, five footnotes and two navigation rows on
+// one scroller, which is a settings page nobody can scan (2026-09-21). It
+// is a ROUTER now, the way the collection's hub is: four rows, two groups,
+// and every control lives on the page it belongs to.
+//
+//   The game   Game · How to play
+//   You        Account · Stats
+//
+// That split is the honest one — two pages about the GAME and two about the
+// PLAYER — and it is what gives Account somewhere to grow: a reset lives
+// there now, and whatever an account turns out to mean later goes beside it
+// rather than on the tab.
 
 /** a segmented choice inside a group, one per line of a setting */
 function choice<T extends string>(labels: string[], of: readonly T[], value: T, pick: (v: T) => void): HTMLElement {
   return el('div', 'bt-seg', segmented({ labels, selected: Math.max(0, of.indexOf(value)), onPick: (i) => pick(of[i]) }));
 }
 
+export const settingsPage: Page = (c, here) => betweenPage(c, { id: 'settings', title: 'Settings' },
+  sectionHeader({ title: 'The game' }),
+  group(
+    row({
+      kind: 'navigation', title: 'Game',
+      subtitle: 'The feel, the frame, the picture',
+      onTap: () => openPage(c, here, gamePage),
+    }),
+    row({
+      kind: 'navigation', title: 'How to play',
+      subtitle: 'The shield, the ball, and the line',
+      onTap: () => c.shell.push(() => briefingSheet(c.shell)),
+    }),
+  ),
+  sectionHeader({ title: 'You' }),
+  group(
+    row({
+      kind: 'navigation', title: 'Account',
+      subtitle: 'Your progress, and starting over',
+      onTap: () => openPage(c, here, accountPage),
+    }),
+    row({
+      kind: 'navigation', title: 'Stats',
+      subtitle: 'The nights, the horde, where it ends',
+      onTap: () => openPage(c, here, statsPage),
+    }),
+  ),
+);
+
 /**
- * THE GAME'S SWITCHES (2026-09-18), every one a real one: the loop, the
- * stage or the input reads it live the moment it is thrown, and
- * `meta/settings.ts` is the record. Then the hub as it was — Stats and How
- * to play — and the footnote saying where the save lives.
+ * THE GAME'S SWITCHES (2026-09-18, a page of their own since 2026-09-21),
+ * every one a real one: the loop, the stage or the input reads it live the
+ * moment it is thrown, and `meta/settings.ts` is the record. A switch
+ * thrown here rebuilds the stack rather than the tab (`onSettings`'s
+ * second argument) — redrawing the tab would unwind this page out from
+ * under the thumb that threw it.
  */
-export function settings(c: Between): Screen {
+const gamePage: Page = (c, here) => {
   const s = c.settings;
-  const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch });
-  return betweenPage(c, { id: 'settings', title: 'Settings' },
-    sectionHeader({ title: 'Game' }),
+  const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch }, stackOf(here));
+  return betweenPage(c, { id: 'settings-game', title: 'Game', back: 'Settings', tab: 'settings' },
+    sectionHeader({ title: 'Play' }),
     group(
       row({
         kind: 'toggle', title: 'Pause when you leave',
-        subtitle: 'Pauses when you switch away.',
+        subtitle: 'A board waits while you are away. Off, it plays on.',
         on: s.pauseOnLeave, onToggle: (on) => set({ pauseOnLeave: on }),
       }),
       row({
@@ -372,31 +410,78 @@ export function settings(c: Between): Screen {
         on: s.shake, onToggle: (on) => set({ shake: on }),
       }),
     ),
-    footnote('With the pause off, a board plays on while you are away.'),
     sectionHeader({ title: 'Drag' }),
     group(choice(['Light', 'Normal', 'Heavy'], DRAG_FEELS, s.drag, (drag) => set({ drag }))),
     footnote('How far the shield moves for a thumb’s travel.'),
     sectionHeader({ title: 'Frame rate' }),
     group(choice(['60 a second', 'The display’s'], FRAME_RATES, s.frameRate, (frameRate) => set({ frameRate }))),
-    footnote('Sixty saves battery. The display’s own rate is smoother, and costs more.'),
+    footnote('Sixty saves battery — the display’s own rate is smoother.'),
     sectionHeader({ title: 'Quality' }),
     group(choice(['Auto', 'Phone', 'Full'], QUALITIES, s.quality, (quality) => set({ quality }))),
-    footnote('Auto picks for your screen. Full costs battery on a phone.'),
-    sectionHeader({ title: 'More' }),
-    group(
-      row({
-        kind: 'navigation', title: 'Stats',
-        subtitle: 'The nights, the horde, where it ends',
-        onTap: () => c.shell.push(() => stats(c)),
-      }),
-      row({
-        kind: 'navigation', title: 'How to play',
-        subtitle: 'The shield, the ball, and the line',
-        onTap: () => c.shell.push(() => briefingSheet(c.shell)),
-      }),
-    ),
-    footnote('Your progress lives in this browser.'),
+    footnote('Auto picks for your screen — Full costs battery on a phone.'),
   );
+};
+
+// ── Account, off Settings ─────────────────────────────────────────────────
+//
+// WHAT YOU HAVE, WHERE IT LIVES, AND HOW TO PUT IT DOWN (2026-09-21). There
+// is no account to sign in to and there may never be one; what the word
+// means here is the save — so the page leads with what the save HOLDS, which
+// is also the list a reset is asking you to give up, and ends with the one
+// irreversible button in the game.
+
+/** the four tiles: what the save holds, counted in things rather than
+ *  scores — Stats is where a score is read, and this is what a reset takes */
+function accountTiles(c: Between): HTMLElement {
+  const p = c.profile;
+  const have = unlockedBalls(p).length + unlockedPaddles(p).length + unlockedSurvivors(p).length;
+  const of = BALL_KINDS.length + PADDLE_KINDS.length + SURVIVOR_KINDS.length;
+  const beat = statOf(p, 'cleared');
+  return el('div', 'bt-stats',
+    statTile('Nights', num(p.stats.nights), p.stats.nights ? `${num(p.dawns)} reached dawn` : 'None yet'),
+    statTile('Collected', `${num(have)} of ${num(of)}`, 'balls, shields, survivors'),
+    statTile('Scrap', num(p.scrap), 'to spend'),
+    statTile('Beaten', `${num(beat)} of ${num(PLACES.length * TIERS.length)}`, 'places at a difficulty'),
+  );
+}
+
+const accountPage: Page = (c) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
+  sectionHeader({ title: 'What you have' }),
+  accountTiles(c),
+  footnote('Your progress lives in this browser, and nowhere else.'),
+  sectionHeader({ title: 'Start over' }),
+  button({ text: 'Start over', style: 'destructive', onTap: () => c.shell.push(() => startOverSheet(c)) }),
+  footnote('Everything above goes, and your settings stay.'),
+);
+
+/**
+ * …AND IT ASKS FIRST. The one irreversible thing in the game, so it is the
+ * give-up sheet's shape and its manners: what goes and what stays as two
+ * rows, red on the half that is lost, the Destructive button naming the act
+ * rather than agreeing ("Start over", never "Yes"), and a Gray way out that
+ * is also the ground and the swipe.
+ */
+function startOverSheet(c: Between): Screen {
+  const p = c.profile;
+  const had = `${num(p.stats.nights)} ${p.stats.nights === 1 ? 'night' : 'nights'} · ${num(p.scrap)} scrap`;
+  return {
+    id: 'startover',
+    chrome: { sheet: true, scrim: 0.4 },
+    onGround: () => c.shell.pop(),
+    body: el('div', 'bt-sheet',
+      el('div', 'bt-sheet__head',
+        el('h2', { class: 'bt-sheet__title t-title-2', text: 'Start over?' }),
+        el('div', { class: 'bt-sheet__line t-footnote', text: had }),
+      ),
+      group(
+        row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, the collection, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: 'Your settings', subtitle: 'The feel, the frame, the picture', detail: 'Kept' }),
+      ),
+      button({ text: 'Start over', style: 'destructive', role: 'primary', onTap: () => { c.shell.pop(); c.onReset(); } }),
+      button({ text: 'Keep my progress', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
+      footnote('There is no undoing this.'),
+    ),
+  };
 }
 
 // ── W17 · Stats, off Settings ─────────────────────────────────────────────
@@ -561,6 +646,8 @@ function boardTime(ticks: number): string {
   return `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
+export const statsPage: Page = (c) => stats(c);
+
 export function stats(c: Between): Screen {
   const p = c.profile;
   const cleared = p.stats.boards;
@@ -603,6 +690,6 @@ function deepestHour(pastDusk: number): string {
 export function tabScreen(id: TabId, c: Between): Screen {
   if (id === 'collection') return collection(c, [collection]);
   if (id === 'contracts') return contractsPage(c, [contractsPage]);
-  if (id === 'settings') return settings(c);
+  if (id === 'settings') return settingsPage(c, [settingsPage]);
   return tonight(c);
 }
