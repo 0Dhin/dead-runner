@@ -341,8 +341,11 @@ function askGiveUp(): void {
 }
 
 /** what the HUD's centre column says: which board of the night, and its name */
+/** the board's name, and where it sits in the night — the NAME leads, as
+ *  it does on the level sheet and the cleared card, and the count is said
+ *  the way every other screen says it rather than as a fraction */
 function boardLine(): string {
-  return `${run.depth + 1}/${run.length} · ${sim.encounter.name}`;
+  return `${sim.encounter.name} · ${run.depth + 1} of ${run.length}`;
 }
 
 /**
@@ -388,7 +391,7 @@ function announceBoard(): void {
   // has just changed and the player is owed the reason. W6 said it before
   // the road was walked; this is the same line, where it lands.
   if (sim.encounter.special) parts.push(CONFIG.specials[sim.encounter.special].line);
-  if (CONFIG.survivors[run.survivorKind].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours — a level it has not held here');
+  if (CONFIG.survivors[run.survivorKind].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
 
@@ -842,7 +845,7 @@ function frame(now: number): void {
   if (live && run.watch === 'relief' && unit !== saidUnit && now - saidAt > 1500) {
     saidUnit = unit;
     saidAt = now;
-    hud.toast(unit ? 'The Relief takes the shield' : 'Yours');
+    hud.toast(unit ? 'The Relief takes the shield' : 'The shield is yours');
   }
   // a paused board spawns no weather: what is in the air finishes
   view.update(sim, alpha, dt * slowmo, !paused);

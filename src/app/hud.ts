@@ -74,7 +74,7 @@ import { CONFIG, type DropKind } from '../config.ts';
 import { icon, type IconName } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
-import { hhmm } from '../ui/format.ts';
+import { hhmm, num } from '../ui/format.ts';
 import { clamp } from '../math.ts';
 
 export interface Hud {
@@ -100,8 +100,10 @@ export interface Hud {
   watch(state: 'holds' | 'yours' | null): void;
 }
 
-/** lives marks built once; a Stitched perk can take a run one past the sheet */
-const MARKS = CONFIG.run.lives + 2;
+/** lives marks built once: the sheet's lives plus every life a perk can
+ *  add over a night — derived off the table, because a Stitched and a
+ *  Lifeline in one night is six and a fixed five drew no sixth heart */
+const MARKS = CONFIG.run.lives + Object.values(CONFIG.perks).reduce((s, p) => s + (p.once?.lives ?? 0), 0);
 
 /** A CARD: one event, one line, and a colour that says which kind of thing
  *  it was. `rank` is what survives a crowded moment — the rail is three deep
@@ -232,7 +234,9 @@ export function createHud(): Hud {
 
   function update(sim: Sim, dtMs: number, clock: number): void {
     now += dtMs;
-    if (sim.score !== last.score) { last.score = sim.score; score.textContent = String(sim.score); }
+    // grouped the way every other screen writes a score, so 1,520 on the
+    // board is 1,520 on the card that follows it
+    if (sim.score !== last.score) { last.score = sim.score; score.textContent = num(sim.score); }
     const hh = hhmm(clock);
     if (hh !== last.hour) { last.hour = hh; hour.textContent = hh; }
     // THE TRAY, and only when a number moved — the same rule the margin has
@@ -314,7 +318,7 @@ export function createHud(): Hud {
         case 'pierceEnd': say('pierce', 'Pierce over', 900, 'info', 5); break;
         // the Keeper's save, said the moment it lands — the one event on
         // the shield worth a word, because it is the one you did not expect
-        case 'dive': say('dive', 'Save', 1100, 'state', 3); break;
+        case 'dive': say('dive', 'Saved', 1100, 'state', 3); break;
         // A DROP CAUGHT IS SAID AGAIN (2026-09-20). It was cut when the rail
         // went in, on the argument that the rim's colour and the bearer's
         // canisters already carry it — which was true of BLAST and PIERCE and

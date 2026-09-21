@@ -1504,6 +1504,21 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   hazard-sight harness leaves the sim owed one pending body, or emptying
   the horde resolves the board and recalls the parked ball. Real-time
   claims are `scripts/smoke.mjs`'s to prove, and it does.
+- **THE HIDDEN ATTRIBUTE WINS, AND `styles.css` SAYS SO** (2026-09-21).
+  The UA's `[hidden] { display: none }` loses to ANY author `display`
+  rule, and the tray's items are `display: flex` — so the pierce lance
+  and the Relief's glyph, hidden by attribute, were drawn dim on every
+  run in every still since the tray was built, and nobody read them as a
+  bug because they were faint. `[hidden] { display: none !important }`
+  is stated once in `styles.css`, which paints before any JS, so a
+  component may hide with `hidden` whatever display it was given. The
+  tray's lives marks are DERIVED (the sheet's lives plus every life a
+  perk can add) rather than a written five, which drew no sixth heart
+  for a Stitched and a Lifeline in one night; the score is grouped with
+  `num` like every other screen's; the board card leads with the name
+  and says `2 of 6`, never `2/6`; and on the ROAD the loadout's scrap is
+  a nav `detail`, not an action, because tapping it left the night for
+  the collection off a counter nobody reads as an exit.
 - **The HUD is the board's chrome, so the SHELL takes it away.** The shell
   writes what is on top onto the document (`html[data-screen]`) and one rule
   in `styles.css` reads it. A screen must never have to remember to hide the

@@ -302,7 +302,14 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   return {
     id: 'loadout',
     chrome: {
-      nav: { title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack }, action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } },
+      // ON THE ROAD THE SCRAP IS A FACT, NOT A BUTTON (2026-09-21): tapping it
+      // before the night went to the collection, which is where scrap is
+      // spent — and from the road that meant leaving the night for now and
+      // landing on a shelf, off a counter nobody reads as an exit
+      nav: {
+        title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack },
+        ...(road ? { detail: `${num(profile.scrap)} scrap` } : { action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } }),
+      },
       scrim: 0.72,
     },
     body: el('div', 'ld',

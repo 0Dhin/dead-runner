@@ -15,6 +15,13 @@
 }
 
 * { box-sizing: border-box; }
+/* THE HIDDEN ATTRIBUTE WINS (2026-09-21). The UA's `[hidden] { display: none }`
+ * loses to ANY author `display` rule, and the tray's items are `display:
+ * flex` — so the pierce lance and the Relief's glyph, which the HUD hides
+ * with the attribute, were drawn dim on every run in every still since the
+ * tray was built. Stated once here with the weight it needs, so a component
+ * can hide with `hidden` and never have to know what display it was given. */
+[hidden] { display: none !important; }
 html, body {
   margin: 0;
   height: 100%;
@@ -311,7 +318,6 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
   padding: 24px; text-align: center;
   background: var(--bg-base);
 }
-.fatal[hidden] { display: none; }
 .fatal h2 { margin: 0; font-size: 18px; }
 .fatal p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 520px; }
 

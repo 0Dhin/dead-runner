@@ -755,6 +755,11 @@ const CASES = [
     // coming back, since every other case here is a phone.
     { name: 'map-wide', q: 'seed=7&play=1', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
     { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.rt-hit' },
+    // THE LOADOUT ON THE ROAD (2026-09-21): off the map's Loadout row, mid
+    // night — backs to The Night, ends in Done, the survivor slot flat
+    // because a night is walked as one, and a swap here is the next
+    // board's. Nothing photographed it before
+    { name: 'loadout-road', q: 'seed=7&play=1', on: 1, then: '.ng-foot .k-row' },
     // THE HARD ROAD (2026-09-18): the second road out of the first fork —
     // the danger ring on the map above, and here what it costs beside what
     // it pays. A fork is only a decision if both halves are on screen.
