@@ -60,8 +60,10 @@ import { liftAt } from './lift.ts';
 import { type Glows, type SceneLight } from './set/light.ts';
 import { keyDirection } from './sky.ts';
 import { LAYER, type Stage } from './stage.ts';
+import type { Sprites } from './vfx.ts';
 
 const FX = CONFIG.ballFx;
+const V = CONFIG.vfx;
 const BALL_R = CONFIG.ball.r;
 const N = CONFIG.ball.maxBalls;
 const TRAIL = Math.max(...BALL_KINDS.map((k) => CONFIG.balls[k].trail));
@@ -70,7 +72,7 @@ export interface BallRig {
   /** per frame. `stateColor` is the drop state the ball is in, or null —
    *  it tints the glow and never the core; `held` is the paddle rig's: where
    *  a waiting ball is drawn, and how far it is held there */
-  update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number): void;
+  update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number, emit?: boolean): void;
   chrome(on: boolean): void;
   reset(): void;
 }
@@ -189,7 +191,7 @@ export function energyMaterial(core: number, cut: boolean, seam = 0): ShaderMate
 
 const ballMaterial = (def: BallDef): ShaderMaterial => energyMaterial(def.core, def.cut === true, def.seam);
 
-export function createBallRig(stage: Stage): BallRig {
+export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   const { scene, wx, wz } = stage;
   // the camera never ROTATES, so "facing it" is one quaternion — read each
   // frame all the same, because a dev key can re-pitch it. Its position is
@@ -256,6 +258,21 @@ export function createBallRig(stage: Stage): BallRig {
   /** its orientation, rolled a little further every frame */
   const spin: Quaternion[] = [];
   for (let i = 0; i < N; i++) spin.push(new Quaternion());
+  // THE WAKE (`BallDef.wake`, `CONFIG.vfx`, 2026-09-20): what a row trails,
+  // spawned by DISTANCE in flight — the same density at any frame rate and
+  // any speed, spread back along the frame's segment — and by TIME at
+  // rest, so a waiting fireball still burns in the bearer's hand and a
+  // portrait of it has flames. `wakeN` counts licks so every nth brings a
+  // spark or a smoke puff. All of it presentation: the sprites read nothing
+  // back and the trail sets nothing alight.
+  const wakeAcc = new Float32Array(N);
+  const restAcc = new Float32Array(N);
+  const wakeN = new Int32Array(N);
+  const lastWx = new Float32Array(N);
+  const lastWz = new Float32Array(N);
+  const hadLast = new Uint8Array(N);
+  /** the rig's own clock, for the flicker; reset with the rest */
+  let clock = 0;
   // a ring of recent positions per ball, sampled on a clock so the trail is
   // a length of history rather than a frame count
   const trailX = new Float32Array(N * TRAIL);
@@ -292,10 +309,50 @@ export function createBallRig(stage: Stage): BallRig {
     lift[id] = 0;
     rest[id] = 0;
     spin[id].identity();
+    wakeAcc[id] = restAcc[id] = 0;
+    wakeN[id] = 0;
+    hadLast[id] = 0;
   }
 
-  function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number): void {
+  function wake(id: number, def: BallDef, x: number, y: number, z: number, dt: number, resting: boolean): void {
+    const fire = def.wake === 'fire';
+    const rate = fire ? V.fire.wake : V.frost.wake;
+    let byTime = 0;
+    restAcc[id] += dt * rate.rest;
+    while (restAcc[id] >= 1) { restAcc[id] -= 1; byTime++; }
+    if (!resting && hadLast[id]) wakeAcc[id] += Math.hypot(x - lastWx[id], z - lastWz[id]) * rate.perUnit;
+    const byDist = Math.floor(wakeAcc[id]);
+    wakeAcc[id] -= byDist;
+    for (let k = 0; k < byTime + byDist; k++) {
+      // the distance-born ones are spread back along the segment
+      const t = k < byTime ? 0 : (k - byTime + 1) / (byDist + 1);
+      const px = x + (lastWx[id] - x) * t;
+      const pz = z + (lastWz[id] - z) * t;
+      const i = wakeN[id]++;
+      if (fire) {
+        sprites.puff(V.fire.lick, px, y, pz);
+        if (i % V.fire.wake.sparkEvery === 0) sprites.puff(V.fire.spark, px, y, pz);
+        if (i % V.fire.wake.smokeEvery === 0) sprites.puff(V.fire.smoke, px, y, pz);
+      } else {
+        sprites.puff(V.frost.crystal, px, y, pz);
+        if (i % V.frost.wake.glintEvery === 0) sprites.puff(V.frost.glint, px, y, pz);
+      }
+    }
+    lastWx[id] = x;
+    lastWz[id] = z;
+    hadLast[id] = 1;
+  }
+
+  /** the fire's breath on a halo: −1..1, the row's `flicker` scaling it */
+  function flickerOf(def: BallDef, id: number): number {
+    if (!def.flicker) return 0;
+    const w = clock * V.fire.flicker.hz * Math.PI * 2;
+    return def.flicker * V.fire.flicker.depth * (0.5 * Math.sin(w + id) + 0.3 * Math.sin(w * 1.71 + id * 2.3) + 0.2 * Math.sin(w * 0.37 + id * 0.7));
+  }
+
+  function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number, emit = true): void {
     const sky = light.sky;
+    clock += dt;
     faceCamera.copy(stage.camera.quaternion);
     camRight.set(1, 0, 0).applyQuaternion(faceCamera);
     camUp.set(0, 1, 0).applyQuaternion(faceCamera);
@@ -400,16 +457,20 @@ export function createBallRig(stage: Stage): BallRig {
       const c = core[b.kind];
       c.mesh.setMatrixAt(slot, m);
       f32(c.flash)[slot] = flash[b.id];
+      // the wake, off the DRAWN position — in the hand, or lifted in flight
+      if (def.wake && on && emit) wake(b.id, def, pos.x, pos.y, pos.z, dt, b.attached || inHandNow > 0.5);
 
       // the glow: the row's colour, pulled toward whatever state the ball is
-      // in, and flared by a fresh contact. The core is never tinted.
+      // in, flared by a fresh contact, and breathing if the row burns — the
+      // light it lays on bodies breathes with it. The core is never tinted.
+      const breath = flickerOf(def, b.id);
       glowTint.set(def.glow);
       if (stateColor !== null) glowTint.lerp(tint.set(stateColor), 0.75);
-      glowTint.multiplyScalar(1 + FX.flash * flash[b.id]);
+      glowTint.multiplyScalar((1 + FX.flash * flash[b.id]) * (1 + breath));
       c.mesh.setColorAt(slot, glowTint);
 
       // the halo, facing the camera on the same pixel
-      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flash[b.id])));
+      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flash[b.id]) * (1 + breath)));
       halo.setMatrixAt(nb, m);
       halo.setColorAt(nb, color.copy(glowTint).multiplyScalar(def.glowOpacity));
 
@@ -504,6 +565,7 @@ export function createBallRig(stage: Stage): BallRig {
       // on the first frame of the next run, i.e. a rebound that never
       // happened, complete with its squash and flare.
       for (let i = 0; i < N; i++) clear(i);
+      clock = 0;
     },
   };
 }

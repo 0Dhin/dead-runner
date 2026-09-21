@@ -194,7 +194,15 @@ still means what it meant, and `test/night.test.ts` holds that row in place.
 ### What they measure to
 
 `npm run levels` plays every level of every place at every difficulty with the
-reference player and holds each tier to a band. As shipped:
+reference player and holds each tier to a band. **`--ball <row>` plays it on a
+ball row** (2026-09-20), which is the SIDEGRADE instrument: every row is a
+sidegrade by law, and a row whose totals come out easier than the Standard's
+is strength, not skill. Read a row's TOTALS and not its bands — a single edge
+board (the Park's streaming Dawn, a Nest) flips between cleared and lost on
+any change that reseeds the crowd's decisions, and it flipped a different one
+on each of five passes tuning the Wildfire. The Wildfire shipped at parity:
+33 lives and 183 through to the Standard's 35 and 180, over both places at
+every tier. As shipped, on the Standard:
 
 | | bodies | seconds | lives the reference lost | bodies past the line | levels it lost |
 |---|---|---|---|---|---|

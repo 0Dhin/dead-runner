@@ -31,7 +31,13 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   through) — then PASS or FAIL per tier against the band it has to land in
   (`docs/levels.md`). The tuning instrument for `CONFIG.difficulty`: those
   three rows are placeholders until this says otherwise. `--place park`,
-  `--tier hard`, `--no-play` narrow it. TypeScript run by node directly, so
+  `--tier hard`, `--no-play` narrow it; **`--ball wildfire` plays it on a
+  BALL ROW** (2026-09-20), which is the sidegrade instrument — a row whose
+  totals come out easier than the Standard's is strength, not skill. Read
+  the TOTALS for a row and not the bands: a single edge board (the Park's
+  streaming Dawn, a Nest) flips between cleared and lost on any change
+  that reseeds the crowd's decisions, and it flipped a different one on
+  each of five tuning passes. TypeScript run by node directly, so
   it imports the game's own tables rather than a copy.
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
@@ -254,19 +260,117 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **A BALL IS A ROW, AND EVERY ROW IS A SIDEGRADE** (`CONFIG.balls`,
   2026-09-16), the paddles' law on the balls' table. The sim copies a row's
   numbers onto `Sim.ball` at a board's opening (speed, cap, damage, knock,
-  gain, drops, the chill, the plough) and never reads the row by name
-  again; every ball on a board is the same row, because `serve` hands out
-  `ballKind` and a split inherits its parent. A row changes the SKILL being
-  tested — pace (Ember), control (Frost), momentum (Bowling) — never the
-  player's strength. The Standard is the ball the game shipped with, number
-  for number. A row's verbs are `chill` (a hit body walks at a fraction of
-  its pace for a while, with a longer stagger) and `plough` (it carries on
-  through a body it PUT DOWN, and is still returned by one it only hurt); a
-  third verb is a decision, not a row. It is earned like a paddle — a feat, a
-  price, or a find — and a `hidden` row is the shelf's question mark until
-  its feat is done. The Figma's Scatter was not taken (a split is the multi
-  drop's state; three balls is strength, not skill) and neither was Ember's
-  drawn trade of a shorter glow, because sight is the guardrail.
+  gain, drops, the chill, the plough, the burn) and never reads the row by
+  name again; every ball on a board is the same row, because `serve` hands
+  out `ballKind` and a split inherits its parent. A row changes the SKILL
+  being tested — pace (Ember), control (Frost), momentum (Bowling), a rush
+  (Wildfire) — never the player's strength. The Standard is the ball the
+  game shipped with, number for number. A row's verbs are `chill` (a hit
+  body walks at a fraction of its pace for a while, with a longer stagger),
+  `plough` (it carries on through a body it PUT DOWN, and is still returned
+  by one it only hurt) and `burn` (below); a fourth verb is a decision, not
+  a row. It is earned like a paddle — a feat, a price, or a find — and a
+  `hidden` row is the shelf's question mark until its feat is done. The
+  Figma's Scatter was not taken (a split is the multi drop's state; three
+  balls is strength, not skill) and neither was Ember's drawn trade of a
+  shorter glow, because sight is the guardrail. **The Ember's glow went
+  from orange-red to GOLD** (2026-09-20) when the Wildfire took open flame:
+  a hot coal against a fire, so the two warm rows read apart in the fog.
+- **BURN IS THE THIRD VERB, AND IT WAS THE DECISION** (`BallDef.burn`,
+  `Sim.burn`, the Wildfire, 2026-09-20). Chill and plough are instant and
+  single-body; burn is the first verb that acts OVER TIME and BETWEEN
+  bodies, which is why it earned the row rather than being a bigger
+  number. A body the ball hits is ALIGHT for the row's seconds
+  (`Zombie.burnUntil`), takes `dps` a second carried as a fraction and
+  spent a whole point at a time (`scorch` — hp is an integer everywhere
+  else), and on its own clock tries to pass the fire to every neighbour
+  within `reach` of its hull with `chance`, off the BURNING body's own
+  `Prng` so a spread roll shifts nobody else's decisions. FOUR KNOBS KEEP
+  IT: every generation burns `decay` × as long and one under `min` never
+  catches (a chain is three deep and dies); never more than `cap` alight
+  at once, past which the fire spreads no further; A FIRE KILL DROPS
+  NOTHING (the fire consumed it — the economy's lever on a verb that kills
+  without the ball touching); and A BURNING BODY PANICS: it stops holding
+  and walks at `panic` × its pace, which is the row's honest cost rather
+  than a number tax — the front rank you set alight is the front rank
+  running at you. A burn tick is its own event (`burn`), not a `hit`: an
+  arm comes off with a BLOW and there was none, so the puppet chars the
+  body instead. `Corpse.burned` is the picture's — a charred body burning
+  down for a moment over a scorch — and a corpse never spreads anything.
+  THE TRAIL SETS NOTHING ALIGHT, and that line is held on purpose: a
+  ball's path leaving live fire on the road is a wall across the lane in
+  ten seconds and nobody can read the board through it. Every number was
+  MEASURED (`npm run levels --ball wildfire`, the totals against the
+  Standard's): 3 s at 0.7 hp/s with panic 1.3 came out a third stronger
+  than the Standard for the reference (22 lives to 35, 131 through to
+  180); 2.5 s at 0.5 hp/s, cap 16, panic 1.3 is parity (33 to 35, 183 to
+  180) and the shipped row. The reference never misses a ball, so what
+  registers for it is the panic and the drops; a player pays the panic
+  harder. Replay state, folded by `hashSim`; `test/balls.test.ts` holds
+  the shape.
+- **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
+  (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
+  street that is not a box — flame, sparks, smoke, frost, dust, ichor
+  mist, a cold breath — is a camera-facing quad from one of two
+  InstancedMeshes: ENERGY, additive, for anything that is light; MATTER,
+  normal-blended, for anything that is stuff. Plus two flat pools of
+  MARKS on the road (rime, additive; scorch, the blood's own multiply).
+  Four draw calls for the whole vocabulary, none in the depth pass, a pool
+  with nothing alive drawing nothing. CPU-stepped in typed arrays the way
+  `fx.ts`'s debris is — a few hundred a frame is nothing beside posing
+  192 bodies, and what a phone feels is FILL, so the levers are sprite
+  size and the pools. The atlas is eight cells drawn at boot by `paint.ts`
+  (four flame licks, a soot puff, a spark, a six-point flake, a shard):
+  nothing binary ships, and a cell is a function. The lick is the one
+  cell with COLOUR in it — a hot core and a warm edge are two colours at
+  once, which a tint can scale and never draw. A PUFF IS A ROW
+  (`PuffDef`): pool, cells, life, size and growth, speed, rise, gravity,
+  drag, spin, a three-stop colour ramp, alpha, a step toward the eye (a
+  flame on a body's chest is INSIDE its boxes; the lift puts it on the
+  near face). MOTION IS THE READ, NOT COLOUR, the drops' law on weather:
+  fire RISES and flickers, frost FALLS and lingers, so the two never read
+  as each other in the fog. Who fires what: the BALL RIG spawns a row's
+  `wake` by DISTANCE in flight (the same density at any frame rate) and
+  by TIME at rest (a waiting fireball still burns in the bearer's hand,
+  and its portrait has flames); the VIEW dresses a body that is alight or
+  chilled and a burned corpse; `fx.ts` answers events — the blast is a
+  detonation now (a flash, a ring of licks, embers, a smoke ring, a
+  scorch) and not thirty-six grey cubes, a brute's landing throws dust,
+  the barricade breathes concrete dust, a kill has an ichor mist beside
+  its gore fan, the Frost's kill SHATTERS (ice does not bleed) and its
+  rebounds leave rime. A burning body also LIGHTS ITSELF through the same
+  `glowLight` term the balls use, from within, which is the strongest read
+  a fire on a body has and costs no light; a chilled one goes to ice in
+  `paint`. Nothing here reads the sim or writes to it; the randomness is
+  `Math.random`, as the debris's is. Not taken: a GPU-integrated particle
+  (cheaper on the one thing that is not the cost, and it cannot react
+  mid-life), a flipbook PNG, heat haze and bloom (post, forbidden), fire
+  spreading to the set, burning bodies lighting their neighbours (the glow
+  budget is six), ambient ash.
+  **…AND THEY ARE DRAWN THE WAY BREATH OF THE WILD DRAWS THEM** (the second
+  pass, the same day). The first pass was soft radial gradients that faded
+  out, and on a phone still a lick was a glow blob and smoke was fog. A
+  cell is COVERAGE, a CORE mask and an EROSION noise now, and the fragment
+  posterises the core into FLAT TONES with a hard edge (`vfx.tones`: a rim
+  in shade, the tint, a core lifted toward white — three for light, two for
+  stuff), disappears by EROSION (a threshold rising over the puff's `erode`
+  window eats it from the thin edges inward; the silhouette stays crisp
+  until it is gone — the noise weighted 0.72 against the coverage, because
+  at 0.55 a smoke puff stayed a round bubble to the end), STRETCHES along
+  its own motion as the camera sees it (`stretch`: a spark is a streak from
+  the ray cell, a lick leans into its rise, dust elongates and relaxes),
+  POPS in over its first tenth (`pop`), and draws an ASPECT of its own
+  (`vfx.aspect`) so nothing is a uniform circle. The blast is STAGED the
+  way that game's bomb is: a spiky star core with rays blasting out, the
+  rings, licks thrown outward and half the cubes as shrapnel — three fast
+  beats — then embers that fall and lit smoke that lingers, the two slow
+  ones. Smoke is soot with a warm underside (measured twice: a dark blob was
+  nothing at night, lifted a fifth to white it was a chain of pale bubbles).
+  A burning body lays a warm pool on the road (`Sprites.light`, rewritten
+  every frame — the ball's own pool on a body, and most of what makes fire
+  read as light); the Frost trails hard-edged CRYSTALS from the shard cell,
+  shatters bigger and tints a chilled body to ice at 0.5. A paused board
+  spawns no weather (`View.update`'s `emit`); what is in the air finishes.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
   effects never change a rebound. Its stretch, squash and roll are
   presentation: `CONFIG.ball.r` is the hit shape for every row. The board's

@@ -216,6 +216,11 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   const out: { title: string; subtitle: string }[] = [];
   if (def.chill) out.push({ title: 'Chills what it hits', subtitle: `${def.chill.seconds} seconds at ${Math.round(def.chill.pace * 100)} % pace, and a longer stagger.` });
   if (def.plough) out.push({ title: 'Ploughs through', subtitle: 'It carries on through a body it puts down. One it only hurts still returns it.' });
+  if (def.burn) {
+    const b = def.burn;
+    out.push({ title: 'Sets what it hits alight', subtitle: `${b.seconds} seconds of fire that burns a body down and catches on the one beside it, a little shorter each time it spreads.` });
+    out.push({ title: 'What burns runs', subtitle: `A burning body stops holding and comes on at ${Math.round(b.panic * 100)} % pace. What the fire puts down drops nothing.` });
+  }
   return out;
 }
 

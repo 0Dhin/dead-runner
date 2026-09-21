@@ -26,6 +26,7 @@ import { SCENES, SET } from './config/scenes.ts';
 import { SKY } from './config/sky.ts';
 import { STUDIO } from './config/studio.ts';
 import { SURVIVORS } from './config/survivors.ts';
+import { VFX } from './config/vfx.ts';
 
 export type { Earned } from './config/earned.ts';
 export type { Counter, ZombieDef, ZombieType } from './config/zombies.ts';
@@ -51,6 +52,7 @@ export type {
   ContractDef, ContractStat, PerkDef, PerkSlot, PerkTier, RunMods,
 } from './config/perks.ts';
 export type { StudioFrame } from './config/studio.ts';
+export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 
 // the key of every table, derived once — never `Object.keys(...) as K[]` at
 // a call site again (`config/rows.ts` says why)
@@ -75,6 +77,7 @@ export const CONFIG = {
   balls: BALLS,
   ballFx: BALL_FX,
   dropFx: DROP_FX,
+  vfx: VFX,
   zombies: ZOMBIES,
   horde: HORDE,
   drops: DROPS,

@@ -130,6 +130,9 @@ export class Sim {
     speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap, damage: CONFIG.balls.standard.damage,
     knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
     chillTicks: 0, chillPace: 1, plough: false,
+    // BURN (`BallDef.burn`), as ticks and rates: 0 `burnTicks` is a row
+    // without it, and `burn()` is skipped whole
+    burnTicks: 0, burnDps: 0, burnReach: 0, burnEvery: 0, burnChance: 0, burnDecay: 0, burnMin: 0, burnCap: 0, burnPanic: 1,
   };
   /** …and which paddle row the board is played on. The row's numbers are
    *  copied onto `paddle` at the opening; nothing below ever reads the row
@@ -266,11 +269,12 @@ export class Sim {
         x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
-        staggerUntil: 0, chillUntil: 0, lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
+        staggerUntil: 0, chillUntil: 0, burnUntil: 0, burnAcc: 0, burnGen: 0, burnNext: 0,
+        lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
-    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false });
+    for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false, burned: false });
     for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
@@ -322,6 +326,16 @@ export class Sim {
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
     bl.plough = br.plough === true;
+    const bn = br.burn;
+    bl.burnTicks = bn ? Math.round(bn.seconds * CONFIG.sim.hz) : 0;
+    bl.burnDps = bn ? bn.dps : 0;
+    bl.burnReach = bn ? bn.reach : 0;
+    bl.burnEvery = bn ? Math.max(1, Math.round(bn.every * CONFIG.sim.hz)) : 0;
+    bl.burnChance = bn ? bn.chance : 0;
+    bl.burnDecay = bn ? bn.decay : 0;
+    bl.burnMin = bn ? Math.round(bn.min * CONFIG.sim.hz) : 0;
+    bl.burnCap = bn ? bn.cap : 0;
+    bl.burnPanic = bn ? bn.panic : 1;
     // the row, copied: from here on the paddle is six numbers and a flag,
     // and a perk's width multiplies the row's rather than a constant
     const row = CONFIG.paddles[this.paddleKind];
@@ -485,6 +499,10 @@ export class Sim {
     z.kx = z.ky = 0;
     z.staggerUntil = 0;
     z.chillUntil = 0;
+    z.burnUntil = 0;
+    z.burnAcc = 0;
+    z.burnGen = 0;
+    z.burnNext = 0;
     z.lastHitBy = -1;
     z.lastHitTick = -1;
     z.contact = 0;
@@ -648,6 +666,7 @@ export class Sim {
     this.rebuildGrid();
     this.updateBalls();
     this.startle();
+    this.burn();
     this.updateDrops();
     this.updateModifiers();
     this.updateThreat();
@@ -818,8 +837,15 @@ export class Sim {
       // walk, the press and the run at the line alike, so a chilled body
       // that has committed still crosses slowly rather than lunging
       const chill = this.tick < z.chillUntil ? this.ball.chillPace : 1;
+      // ALIGHT: it PANICS — the row's pace on everything forward, the way
+      // the chill is, and it never stands still or holds while it burns.
+      // A body chilled AND alight takes both, which is the two rows'
+      // numbers multiplied and nothing more.
+      const alight = this.tick < z.burnUntil;
+      const pace = alight ? this.ball.burnPanic * chill : chill;
 
       if (!stunned && this.tick >= z.nextDecide) this.decide(z);
+      if (alight) { z.paused = false; z.pressing = true; }
 
       // HOLD: it has reached its own place in the crowd. The clock starts
       // here, and it is the guarantee the board cannot stall — a body that
@@ -843,11 +869,11 @@ export class Sim {
       let goal = 0;
       if (!stunned) {
         if (z.commitAt >= 0) {
-          goal = this.tick >= z.commitAt + this.commitTicks ? B.commitSpeed * chill : 0;
+          goal = this.tick >= z.commitAt + this.commitTicks ? B.commitSpeed * pace : 0;
         } else if (holding || z.paused) {
           goal = 0;
         } else {
-          goal = def.speed * z.pace * (z.pressing ? H.pressBoost : 1) * chill;
+          goal = def.speed * z.pace * (z.pressing ? H.pressBoost : 1) * pace;
         }
       }
       z.vy += (goal - z.vy) * easeV;
@@ -1163,6 +1189,7 @@ export class Sim {
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
     c.fell = true;
+    c.burned = false;
     c.type = z.type;
     c.id = z.id;
     c.x = side < 0 ? -FALL_OUT : this.W + FALL_OUT;
@@ -1628,9 +1655,111 @@ export class Sim {
       return;
     }
     // the hit travels the way the ball was going: into the body — with the
-    // row's damage and shove, and its chill if it has one
+    // row's damage and shove, and its chill or its fire if it has one. The
+    // ball's own ignition always lands, cap or no cap: the cap is on the
+    // SPREAD, and this contact was earned
     if (this.ball.chillTicks > 0) z.chillUntil = this.tick + this.ball.chillTicks;
+    if (this.ball.burnTicks > 0) this.ignite(z, 0);
     this.damage(z, this.ball.damage, -nx, -ny, this.ball.knock);
+  }
+
+  // ── fire (`BallDef.burn`) ───────────────────────────────────────────────
+
+  /** Set a body alight at generation `gen` — 0 from the ball, one more for
+   *  every body the fire crossed. Each generation burns `burnDecay` × as
+   *  long, and one that would burn under `burnMin` never catches: that is
+   *  the whole of what ends a chain. A body already alight is topped up to
+   *  the longer of the two fires and keeps the lower generation. Returns
+   *  whether a fire was lit. */
+  private ignite(z: Zombie, gen: number): boolean {
+    const bl = this.ball;
+    const ticks = Math.round(bl.burnTicks * Math.pow(bl.burnDecay, gen));
+    if (ticks < bl.burnMin) return false;
+    const was = this.tick < z.burnUntil;
+    const until = this.tick + ticks;
+    if (until > z.burnUntil) z.burnUntil = until;
+    if (was) {
+      if (gen < z.burnGen) z.burnGen = gen;
+      return true;
+    }
+    z.burnAcc = 0;
+    z.burnGen = gen;
+    z.burnNext = this.tick + bl.burnEvery;
+    // panic: it stops holding the moment it catches
+    z.pressing = true;
+    z.paused = false;
+    this.emit('ignite', z.x, z.y, 0, 1, z.id, gen);
+    return true;
+  }
+
+  /**
+   * THE FIRE'S TICK. Every burning body takes `burnDps` a second, carried
+   * as a fraction and spent a whole point at a time (`scorch`) — hp is an
+   * integer everywhere else and a fraction would be a second kind of
+   * damage. Then, on its own clock, it tries to pass the fire to every
+   * neighbour within `burnReach` of its hull, each with `burnChance` off
+   * the BURNING body's own stream — so a spread roll shifts nobody else's
+   * decisions — and never past `burnCap` alight at once. Slot order, so it
+   * is deterministic though it reads bodies it has already lit.
+   *
+   * Runs after the balls: a body lit by a contact this tick starts burning
+   * next tick, and a body the fire puts down is gone before the next sweep.
+   */
+  private burn(): void {
+    const bl = this.ball;
+    if (bl.burnTicks === 0) return;
+    let alight = 0;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (z.alive && this.tick < z.burnUntil) alight++;
+    }
+    if (alight === 0) return;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const z = this.zombies[i];
+      if (!z.alive || z.burnUntil === 0) continue;
+      if (this.tick >= z.burnUntil) {
+        z.burnUntil = 0;
+        this.emit('burnOut', z.x, z.y, 0, 1, z.id);
+        continue;
+      }
+      z.burnAcc += bl.burnDps * this.dt;
+      if (z.burnAcc >= 1) {
+        z.burnAcc -= 1;
+        this.scorch(z);
+        if (!z.alive) { alight--; continue; }
+      }
+      if (this.tick < z.burnNext) continue;
+      z.burnNext = this.tick + bl.burnEvery;
+      if (alight >= bl.burnCap) continue;
+      const reach = z.r + bl.burnReach + this.maxZombieR;
+      const n = this.grid.query(z.x - reach, z.y - reach, z.x + reach, z.y + reach, this.cand);
+      for (let k = 0; k < n; k++) {
+        const o = this.zombies[this.cand[k]];
+        if (o === z || !o.alive || this.tick < o.burnUntil) continue;
+        const gap = Math.hypot(o.x - z.x, o.y - z.y) - z.r - o.r;
+        if (gap > bl.burnReach) continue;
+        if (z.rng.next() >= bl.burnChance) continue;
+        if (this.ignite(o, z.burnGen + 1) && ++alight >= bl.burnCap) break;
+      }
+    }
+  }
+
+  /** A point of fire damage. No shove and no stagger — the fire does not
+   *  stop a body, it drives it — and a distinct event, so the renderer chars
+   *  the body rather than taking an arm off it: an arm comes off with a
+   *  BLOW, and there was none. A body the fire puts down falls the way it
+   *  was walking, and drops nothing. */
+  private scorch(z: Zombie): void {
+    z.hp -= 1;
+    if (z.hp > 0) {
+      this.award(CONFIG.score.hit);
+      this.emit('burn', z.x, z.y, 0, 1, z.id, z.hp);
+      return;
+    }
+    const v = Math.hypot(z.vx, z.vy);
+    const dx = v > 1e-4 ? z.vx / v : 0;
+    const dy = v > 1e-4 ? -z.vy / v : -1;
+    this.kill(z, dx, dy, true);
   }
 
   /** `knock` scales the shove and the stagger both — a chilling row's longer
@@ -1658,7 +1787,7 @@ export class Sim {
     }
   }
 
-  private kill(z: Zombie, dx: number, dy: number): void {
+  private kill(z: Zombie, dx: number, dy: number, byFire = false): void {
     z.alive = false;
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
@@ -1667,6 +1796,9 @@ export class Sim {
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
     c.fell = false;
+    // alight when it went down — the fire's kill, or the ball's on a body
+    // that was burning: the corpse chars and keeps burning as picture
+    c.burned = byFire || this.tick < z.burnUntil;
     c.type = z.type;
     c.id = z.id;
     c.x = z.x;
@@ -1675,8 +1807,11 @@ export class Sim {
     c.dy = dy;
     c.tick = this.tick;
     c.gen++;
-    this.emit('kill', z.x, z.y, dx, dy, z.id);
-    this.rollDrop(z.x, z.y);
+    this.emit('kill', z.x, z.y, dx, dy, z.id, byFire ? 1 : 0);
+    // THE FIRE CONSUMED IT: a body the fire puts down drops nothing, which
+    // is the economy's lever on a verb that kills without the ball
+    // touching — and the ball's own kill still rolls, burning or not
+    if (!byFire) this.rollDrop(z.x, z.y);
   }
 
   // ── drops & modifiers ───────────────────────────────────────────────────

@@ -1,8 +1,9 @@
 import type { Earned } from './earned.ts';
 import { DEG } from './units.ts';
+import type { WakeKind } from './vfx.ts';
 
 /** Ball variants. One today; upgrades add rows, not code paths. */
-export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
+export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 'wildfire';
 
 /**
  * A BALL is a row, the same shape of table as `paddles` (2026-09-16): the
@@ -13,8 +14,11 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern';
  * player's strength, which stays in the perks. The Standard is the ball the
  * game shipped with, number for number.
  *
- * A row's VERBS are the two below (`chill`, `plough`) and its numbers; a
- * third verb is a decision, not a row. None of it changes a collision —
+ * A row's VERBS are the three below (`chill`, `plough`, `burn`) and its
+ * numbers; a fourth verb is a decision, not a row. BURN WAS THAT DECISION
+ * (2026-09-20): chill and plough are instant and single-body, and burn is
+ * the first verb that acts OVER TIME and BETWEEN bodies — a fire on one
+ * walker catches on the one beside it. None of it changes a collision —
  * `CONFIG.ball.r` is the hit shape for every row, and the stretch, squash
  * and roll are presentation only (plan §2).
  *
@@ -45,6 +49,18 @@ export interface BallDef extends Earned {
   /** PLOUGH: it does not rebound off a body it puts down — it carries on
    *  through the kill. A body it merely hurts still returns it. */
   plough?: boolean;
+  /** BURN: a body it hits is ALIGHT for `seconds`, taking `dps` hp a second
+   *  and passing the fire on. Every `every` seconds a burning body tries
+   *  each neighbour within `reach` (the gap between their hulls) with
+   *  `chance`; a body caught from another burns `decay` × as long as the
+   *  one it caught from, and a generation that would burn shorter than
+   *  `min` never catches — so a chain is two or three deep and dies. Never
+   *  more than `cap` alight at once, past which the fire spreads no
+   *  further. A burning body PANICS: it stops holding and walks at
+   *  `panic` × its pace, which is this verb's honest cost — the front rank
+   *  you set alight is now the front rank running at you. A body the fire
+   *  puts down drops nothing: the fire consumed it. */
+  burn?: { seconds: number; dps: number; reach: number; every: number; chance: number; decay: number; min: number; cap: number; panic: number };
   // ── how it looks ──
   /** the lit centre: the identity */
   core: number;
@@ -68,6 +84,13 @@ export interface BallDef extends Earned {
   /** multiplier on how far its light reaches the road and the bodies it
    *  passes (`ballFx.light`) */
   light: number;
+  /** THE WEATHER IT TRAILS (`CONFIG.vfx`, 2026-09-20): a fire ball leaves
+   *  licks, sparks and smoke, a frost ball leaves crystals — sprites from
+   *  the shared pools, never a different shader. None for a plain ball. */
+  wake?: WakeKind;
+  /** how much the halo breathes (0 is steady; `vfx.fire.flicker` is the
+   *  shape) — a fire ball's glow is never still */
+  flicker?: number;
 }
 
 export const BALL = {
@@ -105,6 +128,17 @@ export const BALL = {
  *              and the bodies it passes furthest, and what it puts down
  *              drops more — for half the gain a catch gives, so it is
  *              slow to gather pace.
+ *    Wildfire  the second hidden one (2026-09-20), off the `kills`
+ *              counter: sets what it hits alight, and the fire SPREADS —
+ *              a walker catches from the walker beside it, two or three
+ *              deep before the chain dies — for a horde that PANICS: a
+ *              burning body stops holding and runs at 1.3× pace, and what
+ *              the fire puts down drops nothing. Its own hit is the
+ *              Standard's with a lighter shove, so a body it lights keeps
+ *              walking. Area over time against a rush; the trail is
+ *              picture only and sets nothing alight, because a ball's path
+ *              leaving live fire on the road is a wall across the lane in
+ *              ten seconds and nobody can read the board through it.
  *
  *  Not taken: the sheet's Scatter (splits into three after a saved breach)
  *  — a split is a state the multi drop already owns, "a saved breach" is
@@ -127,7 +161,10 @@ export const BALLS: Record<BallKind, BallDef> = {
     // other way round. It is still one hit per body, which is what keeps
     // it a sidegrade: what it buys is pace, and pace is what it pays.
     damage: 4, speed: 12, cap: 18, knock: 1, gain: 1, drops: 1,
-    core: 0xffb24a, glow: 0xff6a1a, halo: 2.6, glowOpacity: 0.5,
+    // the glow went from orange-red toward GOLD on 2026-09-20, when the
+    // Wildfire took open flame: a hot coal against a fire, so the two warm
+    // rows read apart across a fogged lane
+    core: 0xffb24a, glow: 0xffa020, halo: 2.6, glowOpacity: 0.5,
     facets: 3, seam: 0.35, trail: 18, spin: 1.8, light: 1.1,
     cost: 400,
   },
@@ -138,6 +175,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     chill: { seconds: 2, pace: 0.5 },
     core: 0xe4f7ff, glow: 0x7fd4ff, halo: 2.4, glowOpacity: 0.45,
     facets: 1, cut: true, seam: 0, trail: 12, spin: 1.0, light: 0.9,
+    wake: 'frost',
     find: true,
   },
   bowling: {
@@ -156,6 +194,32 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0xfffbe8, glow: 0xffe07a, halo: 3.4, glowOpacity: 0.6,
     facets: 3, seam: 0.2, trail: 16, spin: 1.2, light: 2.4,
     unlock: { stat: 'dawns', n: 3, line: 'Reach dawn three times to reveal' },
+    hidden: true,
+  },
+  wildfire: {
+    name: 'Wildfire',
+    line: 'Sets what it hits alight, and the fire spreads. What burns runs at you, and leaves nothing behind.',
+    // the Standard's hit with a lighter shove: a body it lights is meant to
+    // keep walking, alight, into the crowd. The cap is a step under the
+    // Standard's — a fire ball is not also a fast one.
+    damage: 1, speed: 10, cap: 15, knock: 0.7, gain: 1, drops: 1,
+    // 2.5 s at 0.5 hp/s finishes the walker the ball already hit (2 hp)
+    // at two seconds and leaves a brute (4) standing on two; a neighbour
+    // caught burns 0.6× as long — long enough to panic, not to die of it
+    // unless it was wounded — its neighbour 0.36×, and the fourth
+    // generation is under the half-second floor, so a chain is three deep.
+    // MEASURED against the reference over every level of both places
+    // (`npm run levels --ball wildfire`, the totals against the
+    // Standard's): 3 s at 0.7 with panic 1.3 was a third stronger than the
+    // Standard (22 lives to 35, 131 through to 180); this is parity (33 to
+    // 35, 183 to 180). Panic 1.5 tipped the Park's Easy Nest to two lives
+    // and 1.25 flipped a different edge board the other way — the bands
+    // flip one board on any change, the totals are the instrument.
+    burn: { seconds: 2.5, dps: 0.5, reach: 0.35, every: 0.4, chance: 0.55, decay: 0.6, min: 0.5, cap: 16, panic: 1.3 },
+    core: 0xfff1b8, glow: 0xff4a12, halo: 2.8, glowOpacity: 0.55,
+    facets: 3, seam: 0.45, trail: 20, spin: 1.6, light: 1.5,
+    wake: 'fire', flicker: 1,
+    unlock: { stat: 'kills', n: 400, line: 'Put down four hundred to reveal' },
     hidden: true,
   },
 };

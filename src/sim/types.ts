@@ -126,6 +126,15 @@ export interface Zombie {
   /** CHILLED by a ball whose row chills (`BallDef.chill`): it walks at the
    *  row's pace until this tick. 0 is not chilled. */
   chillUntil: number;
+  /** ALIGHT (`BallDef.burn`): burning until this tick, 0 is not. The fire
+   *  takes hp through `burnAcc` (a fraction carried between ticks, spent a
+   *  whole point at a time), spreads on `burnNext`, and `burnGen` is how
+   *  many bodies the fire crossed to get here — each generation burns
+   *  shorter, which is what ends a chain. */
+  burnUntil: number;
+  burnAcc: number;
+  burnGen: number;
+  burnNext: number;
   /** pierce guard: which ball last hurt this body and when */
   lastHitBy: number;
   lastHitTick: number;
@@ -167,6 +176,10 @@ export interface Corpse {
    *  rather than down on the road: it lies past the wall, on whatever is
    *  below, and the renderer drops it there */
   fell: boolean;
+  /** it was ALIGHT when it went down — the fire's kill, or the ball's on a
+   *  burning body: the renderer chars it, keeps it burning a moment, and
+   *  marks the road under it. Never spreads anything: a corpse is picture. */
+  burned: boolean;
 }
 
 export type EventKind =
@@ -176,6 +189,7 @@ export type EventKind =
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse' | 'dive'
   | 'gapCrack' | 'gapBreak' | 'fall'
+  | 'ignite' | 'burn' | 'burnOut'
   | 'cleared' | 'over';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a

@@ -20,6 +20,7 @@ import { createStage, type Stage, tierFor } from './render/stage.ts';
 import { BONE_COUNT } from './render/body.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
+import { createSprites } from './render/vfx.ts';
 import { createScenery } from './render/set/scenery.ts';
 import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
@@ -65,8 +66,12 @@ if (Number.isFinite(P.pitch) || Number.isFinite(P.far)) {
   stage.view(Number.isFinite(P.pitch) ? P.pitch * (Math.PI / 180) : s.pitch, Number.isFinite(P.far) ? P.far : s.farScale);
 }
 
-const view = createView(stage);
-const fx = createFx(stage);
+// THE SPRITES are one pool for every emitter (`render/vfx.ts`): the view's
+// bodies and the ball rig's wake spawn into it, so does every event `fx`
+// answers, and the loop integrates it once behind them
+const sprites = createSprites(stage);
+const view = createView(stage, sprites);
+const fx = createFx(stage, sprites);
 const scenery = createScenery(stage);
 if (P.sky) scenery.cast(P.sky);
 
@@ -284,7 +289,7 @@ function restoreNight(): boolean {
   banked = false;
   announced = null;
   watch();
-  input.reset(); view.reset(); fx.reset();
+  input.reset(); view.reset(); fx.reset(); sprites.reset();
   setScene();
   running = true;
   paused = true;
@@ -348,7 +353,7 @@ function boardLine(): string {
  * board's tick into the first frame of the next one.
  */
 function openBoard(): void {
-  input.reset(); view.reset(); fx.reset();
+  input.reset(); view.reset(); fx.reset(); sprites.reset();
   saidUnit = run.watch === 'relief';
   saidAt = -Infinity;
   setScene();
@@ -839,8 +844,10 @@ function frame(now: number): void {
     saidAt = now;
     hud.toast(unit ? 'The Relief takes the shield' : 'Yours');
   }
-  view.update(sim, alpha, dt * slowmo);
+  // a paused board spawns no weather: what is in the air finishes
+  view.update(sim, alpha, dt * slowmo, !paused);
   fx.update(dt * slowmo);
+  sprites.update(dt * slowmo);
   hud.update(sim, dt * 1000, scenery.hour());
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
@@ -949,6 +956,7 @@ if (import.meta.env.DEV) {
         scenery.update(sim.dt);
         fx.update(sim.dt);
         view.update(sim, 1, sim.dt);
+        sprites.update(sim.dt);
       }
       auto = was;
       idleInput = false;

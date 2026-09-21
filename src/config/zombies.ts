@@ -126,6 +126,7 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     counters: [
       { kind: 'drop', id: 'pierce', why: 'Threads a whole rank of them in one flight.' },
       { kind: 'ball', id: 'frost', why: 'Chills the crowd it stands in.' },
+      { kind: 'ball', id: 'wildfire', why: 'One alight, and the crowd it stands in catches.' },
     ],
     r: 0.42, hp: 2, speed: 0.51, drift: 0.22, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
     spread: 1.5, track: 0.12, paceVary: 0.18, stagger: 0.45, knock: 2.2, score: 50,

@@ -44,6 +44,7 @@ import { setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../
 import { createStage } from '../render/stage.ts';
 import { createSkyState } from '../render/sky.ts';
 import { createView } from '../render/view.ts';
+import { createSprites } from '../render/vfx.ts';
 import { createCasters, createGlows, type SceneLight } from '../render/set/light.ts';
 import { SUBJECTS, type Subject } from './subjects.ts';
 
@@ -143,7 +144,10 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   // in is the studio's choice (`studio.slot`) — it must not depend on how many
   // bodies the board the sim opened with happened to schedule.
   sim.zombieCount = CONFIG.pools.zombies;
-  const view = createView(stage);
+  // the sprites too: a fireball's portrait is a ball WITH its flames, and
+  // the wake is spawned by the ball rig into this pool
+  const sprites = createSprites(stage);
+  const view = createView(stage, sprites);
 
   // ── the light ────────────────────────────────────────────────────────────
   // Applied through the six calls `set/scenery.ts` makes for an hour, off an
@@ -275,6 +279,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     view.drive(false);
     view.bare(false);
     view.reset();
+    sprites.reset();
   }
 
   /** WHAT IS IN THE SHOT, by name. Only the two lights survive — the key and
@@ -329,7 +334,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     stand,
     gazeAt: stand.x + knob('gaze', S.gaze),
     walkFrames: WALK_FRAMES,
-    frame(dt) { view.update(sim, 1, dt); },
+    frame(dt) { view.update(sim, 1, dt); sprites.update(dt); },
     wear(def, unit) { view.wear(def); view.drive(unit); },
     bare(on) { view.bare(on); },
   };

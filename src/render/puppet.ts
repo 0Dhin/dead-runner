@@ -177,6 +177,11 @@ export class Puppets {
   private readonly color = new Color();
   private readonly white = new Color(CONFIG.render.colors.stagger);
   private readonly red = new Color(CONFIG.render.colors.breach);
+  /** ALIGHT and CHILLED (2026-09-20): the ember a burning body is pulled
+   *  toward and lit from within by (`vfx.fire`), and the ice a chilled one
+   *  takes — the sprites say it in the air, this says it on the body */
+  private readonly ember = new Color(CONFIG.vfx.fire.ember);
+  private readonly ice = new Color(CONFIG.balls.frost.glow);
   /** the grey a body goes the moment it dies … */
   private readonly corpseTint = new Color(CONFIG.render.colors.corpse);
   /** …and the ground it then sinks into, which is the scene's own road */
@@ -304,8 +309,11 @@ export class Puppets {
     }
   }
 
-  /** how much lamp light a body at sim (x, y) stands in, onto all its bones */
-  private lampOn(block: number, light: SceneLight, x: number, y: number): void {
+  /** how much lamp light a body at sim (x, y) stands in, onto all its bones.
+   *  `burn` is how alight it is: a burning body LIGHTS ITSELF through the
+   *  same per-instance term the balls use, from within — which is the
+   *  strongest read a fire on a body has, and costs no light. */
+  private lampOn(block: number, light: SceneLight, x: number, y: number, burn = 0): void {
     lampAt(light.casters, x, y, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
     const arr = f32(this.lampAttr.light);
@@ -315,14 +323,36 @@ export class Puppets {
     glowAt(light.glows, x, y, 0.7, this.glow);
     const g = f32(this.glowAttr.light);
     const gd = f32(this.glowAttr.dir);
+    let gr = this.glow.r;
+    let gg = this.glow.g;
+    let gb = this.glow.b;
+    let gdx = this.glow.dx;
+    let gdy = this.glow.dy;
+    let gdh = this.glow.dh;
+    if (burn > 0) {
+      const F = CONFIG.vfx.fire.glow;
+      gr += F.r * F.gain * burn;
+      gg += F.g * F.gain * burn;
+      gb += F.b * F.gain * burn;
+      // the fire is on the body, so the light comes from above and all
+      // round it: pull the direction toward straight up
+      gdx *= 0.3; gdy *= 0.3; gdh = gdh * 0.3 + burn;
+      const n = Math.hypot(gdx, gdy, gdh) || 1;
+      gdx /= n; gdy /= n; gdh /= n;
+    }
     for (let i = 0; i < N; i++) {
       const j = (block * N + i) * 3;
       arr[block * N + i] = k;
       // sim axes to world: x is x, up is up, up the lane is −z
       ld[j] = this.lamp.dx; ld[j + 1] = this.lamp.dh; ld[j + 2] = -this.lamp.dy;
-      g[j] = this.glow.r; g[j + 1] = this.glow.g; g[j + 2] = this.glow.b;
-      gd[j] = this.glow.dx; gd[j + 1] = this.glow.dh; gd[j + 2] = -this.glow.dy;
+      g[j] = gr; g[j + 1] = gg; g[j + 2] = gb;
+      gd[j] = gdx; gd[j + 1] = gdh; gd[j + 2] = -gdy;
     }
+  }
+
+  /** how a fire on a body breathes: 0.3..1, its own phase per slot */
+  private flick(id: number): number {
+    return 0.65 + 0.25 * Math.sin(this.time * 23 + id * 1.7) + 0.1 * Math.sin(this.time * 9.1 + id * 0.9);
   }
 
   reset(): void {
@@ -584,7 +614,9 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
       this.write(z.id, z.type, 0, this.lost[z.id]);
-      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha));
+      // ALIGHT: lit from within, breathing (`vfx.fire`)
+      const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
+      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), burn);
 
       // a hit knocked something off: it detaches at the bone's drawn
       // transform, on the same frame the mask hides the bone — no pop.
@@ -596,9 +628,12 @@ export class Puppets {
         this.flyLive[z.id] = 0;
       }
 
-      // tint: a hurt brute darkens, a committed body reddens, a stagger flashes
+      // tint: a hurt brute darkens, a committed body reddens, a stagger
+      // flashes — and a burning body CHARS and glows ember, a chilled one
+      // goes to ice
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
-      this.paint(z.id, z.type, hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0);
+      const cold = sim.tick < z.chillUntil ? CONFIG.vfx.frost.tint : 0;
+      this.paint(z.id, z.type, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, stunned ? fk * 0.85 : 0, false, 0, burn * 0.45, cold);
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -628,7 +663,12 @@ export class Puppets {
         continue;
       }
       if (d.gone && d.gen === c.gen) continue;
-      this.lampOn(block, light, c.x, c.y);
+      // a burned corpse keeps burning as picture for `vfx.fire.body.corpse`
+      // seconds, dying down — then it is a charred body like any other
+      const corpseAge = (tick - c.tick) * sim.dt;
+      const ember = c.burned ? Math.max(0, 1 - corpseAge / CONFIG.vfx.fire.body.corpse) * this.flick(block) : 0;
+      const charred = c.burned ? 0.42 : 0.85;
+      this.lampOn(block, light, c.x, c.y, ember);
       if (d.gen !== c.gen) {
         // a body just dropped here: carry the live pose and facing across
         d.gen = c.gen;
@@ -701,7 +741,7 @@ export class Puppets {
         this.lost[block] = mask;
         d.fly = fly;
         this.blockDark[block] = 0;
-        this.paint(block, c.type, 0.85, 0, 0, true);
+        this.paint(block, c.type, charred, 0, 0, true, 0, ember * 0.5);
       }
       if (d.settled) {
         // The evidence stays but stops shouting: over `corpseFade` seconds a
@@ -718,7 +758,7 @@ export class Puppets {
             continue;
           }
           const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
-          this.paint(block, c.type, 0.85, 0, 0, true, k);
+          this.paint(block, c.type, charred, 0, 0, true, k, ember * 0.5);
           if (k >= 1) { d.faded = true; d.sinking = 0; }
           else if (c.tick < keepAfter) { d.faded = true; d.sinking = 0; }
           else continue;
@@ -798,7 +838,7 @@ export class Puppets {
       // the impact pops white and burns off as the body goes down — the
       // stagger's flash spent once on death; repainted every fall frame so
       // the last one (flash 0) restores the corpse's colours exactly
-      this.paint(block, c.type, 0.85, 0, Math.max(0, 1 - age / KILL_FLASH) * 0.85, true);
+      this.paint(block, c.type, charred, 0, Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
       if (age > SETTLE_SECONDS) d.settled = true;
     }
 
@@ -926,9 +966,10 @@ export class Puppets {
   }
 
   /** Colour a block: the type's rot palette, a darkening (hurt / corpse),
-   *  a reddening (a body that has committed), a flash (the stagger), and for
-   *  a corpse how far it has sunk toward the floor. */
-  private paint(block: number, type: ZombieType, dark: number, redden: number, flash: number, corpse = false, fade = 0): void {
+   *  a reddening (a body that has committed), a flash (the stagger), for a
+   *  corpse how far it has sunk toward the floor — and `heat`, how far it
+   *  is pulled to ember (alight), `cold` how far to ice (chilled). */
+  private paint(block: number, type: ZombieType, dark: number, redden: number, flash: number, corpse = false, fade = 0, heat = 0, cold = 0): void {
     const sk = this.skel[type];
     const pal = this.palettes[type];
     for (let i = 0; i < N; i++) {
@@ -944,10 +985,14 @@ export class Puppets {
       this.color.multiplyScalar(dark);
       if (fade > 0) this.color.lerp(this.groundTint, fade * 0.62);
       if (redden > 0) this.color.lerp(this.red, redden);
+      if (cold > 0) this.color.lerp(this.ice, cold);
+      if (heat > 0) this.color.lerp(this.ember, heat);
       if (flash > 0) this.color.lerp(this.white, flash);
       this.boxes.setColorAt(block * N + i, this.color);
     }
     this.color.copy(this.eyeColor[type]);
+    // a burning body's eyes go white-hot with it
+    if (heat > 0) this.color.lerp(this.white, heat);
     if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
     this.eyes.setColorAt(block * 2, this.color);
     this.eyes.setColorAt(block * 2 + 1, this.color);

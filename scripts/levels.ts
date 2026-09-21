@@ -39,8 +39,11 @@
 //   node scripts/levels.ts --place park    one place
 //   node scripts/levels.ts --tier hard     one tier
 //   node scripts/levels.ts --no-play       the tables only, no autopilot
+//   node scripts/levels.ts --ball wildfire the reference on a BALL ROW — the
+//                                          sidegrade instrument: its bands
+//                                          against the Standard's
 
-import { CONFIG, PLACES, TIERS, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PLACES, TIERS, type BallKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
 import { nightFor, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -55,6 +58,11 @@ const flag = (name: string): string | null => {
 const onlyPlace = flag('place') as SceneKind | null;
 const onlyTier = flag('tier') as Tier | null;
 const play = !args.includes('--no-play');
+/** THE BALL ROW the reference plays (2026-09-20). Every row is a sidegrade
+ *  by law, and this is the instrument that says so: a row whose bands come
+ *  out easier than the Standard's at every tier is strength, not skill. */
+const ball = (flag('ball') ?? 'standard') as BallKind;
+if (!BALL_KINDS.includes(ball)) throw new Error(`no ball row called "${ball}" — one of ${BALL_KINDS.join(', ')}`);
 
 /** how long the reference is given before a level is called a stalemate */
 const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
@@ -80,7 +88,7 @@ interface Played {
 /** The reference player on one board, from a fresh sheet of lives. */
 function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
   const board = boardFor(nightFor(place, tier).seed, node);
-  const sim = new Sim(board.seed, board);
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
   const cost = (phase: string, seconds: number): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> =>
@@ -183,7 +191,7 @@ const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:$
 
 function table(place: SceneKind, tier: Tier, rows: Played[]): void {
   const D = CONFIG.difficulty[tier];
-  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}`);
+  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}${ball !== 'standard' ? `   \x1b[2m(on the ${CONFIG.balls[ball].name})\x1b[0m` : ''}`);
   console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
   console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
   for (const r of rows) {

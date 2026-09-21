@@ -20,6 +20,7 @@ import { createBallRig, energyMaterial } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
+import type { Sprites } from './vfx.ts';
 import { type SceneLight, type Shadow, shadowAt } from './set/light.ts';
 
 const R = CONFIG.render;
@@ -43,7 +44,9 @@ export interface View {
   demo(what: 'dive', side: number): void;
   /** how much of corpse slot `j` is still on the floor (`Puppets.presence`) */
   presence(j: number): number;
-  update(sim: Sim, alpha: number, dt: number): void;
+  /** `emit` false stops the weather spawning — a paused board — while
+   *  what is already in the air finishes */
+  update(sim: Sim, alpha: number, dt: number, emit?: boolean): void;
   /** once per sim step: flashes keyed off events */
   consume(sim: Sim): void;
   reset(): void;
@@ -53,8 +56,9 @@ export interface View {
   chrome(on: boolean): void;
 }
 
-export function createView(stage: Stage): View {
+export function createView(stage: Stage, sprites: Sprites): View {
   const { scene, wx, wz } = stage;
+  const V = CONFIG.vfx;
   const dummy = new Object3D();
   const color = new Color();
   const white = new Color(R.colors.stagger);
@@ -72,8 +76,22 @@ export function createView(stage: Stage): View {
     pierce: new Color(R.colors.pierce),
     blast: new Color(R.colors.blast),
   };
-  /** a chilled body's ring takes the Frost's own hue */
+  /** a chilled body's ring takes the Frost's own hue, a burning one the fire's */
   const chillColor = new Color(CONFIG.balls.frost.glow);
+  const fireColor = new Color(V.fire.ring);
+  // A BODY'S OWN WEATHER (2026-09-20): flames over one that is alight,
+  // crystals and a breath off one that is chilled, fire on a burned corpse
+  // for a moment — spawned per body per second, the fraction carried
+  // between frames, so the density is the same at any frame rate. The
+  // ring under the body is the readout; this is the picture over it.
+  const burnAcc = new Float32Array(POOL);
+  const burnN = new Int32Array(POOL);
+  const chillAcc = new Float32Array(POOL);
+  const chillN = new Int32Array(POOL);
+  const corpseFire = new Float32Array(CONFIG.pools.corpses);
+  /** which corpse generation has had its scorch laid, per slot */
+  const scorched = new Int32Array(CONFIG.pools.corpses).fill(-1);
+  let chromeOn = true;
 
   // this file packs live instances from the front and sets `count` per frame,
   // so unlike fx/puppet it starts every mesh empty
@@ -85,7 +103,7 @@ export function createView(stage: Stage): View {
 
   // ── the paddle and the ball: their own rigs, and the HUD's in-rally half ──
   const paddle = createPaddleRig(stage);
-  const balls = createBallRig(stage);
+  const balls = createBallRig(stage, sprites);
 
   // THE BOARD'S CHROME RIDES THE RAY TO THE EYE off the road: a step along
   // the ray a thing is seen down is pure depth and moves nothing on screen,
@@ -235,9 +253,10 @@ export function createView(stage: Stage): View {
   dropRings.renderOrder = LAYER.pool;
 
 
-  function update(sim: Sim, alpha: number, dt: number): void {
+  function update(sim: Sim, alpha: number, dt: number, emit = true): void {
     time += dt;
     const tick = sim.tick;
+    const weather = chromeOn && emit;
 
     // ── the ball, and the paddle that shows its state ───────────────────
     // Identity stays in the ball's CORE; its STATE tints only the GLOW, so
@@ -249,7 +268,7 @@ export function createView(stage: Stage): View {
     const piercing = sim.piercing();
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
     paddle.update(sim, alpha, dt, light, stateColor);
-    balls.update(sim, alpha, dt, light, stateColor, paddle.held);
+    balls.update(sim, alpha, dt, light, stateColor, paddle.held, weather);
 
     // the horde: bodies are puppets; here only the floor marks. A body's ring
     // is its honest hit shape, and it goes red the moment that body commits to
@@ -268,10 +287,53 @@ export function createView(stage: Stage): View {
       color.copy(typeColor[z.type]);
       if (z.commitAt >= 0) color.lerp(red, 0.75 + 0.25 * Math.sin(time * 14));
       // chilled by the Frost: the ring goes to ice, and stays there while
-      // the chill does — the one readout the chill has
-      if (z.chillUntil > tick) color.lerp(chillColor, 0.7);
+      // the chill does; alight, it goes to fire
+      const alight = z.burnUntil > tick;
+      const chilled = z.chillUntil > tick;
+      if (alight) color.lerp(fireColor, 0.8);
+      if (chilled) color.lerp(chillColor, 0.7);
       if (z.staggerUntil > tick) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
+      if (alight && chromeOn) {
+        // the road under a burning body takes its light, breathing with
+        // the flames (`vfx.fire.pool`) — the ball's own pool, on a body
+        const breathe = 0.7 + 0.3 * Math.sin(time * 21 + z.id * 1.7) * Math.sin(time * 8.3 + z.id);
+        sprites.light(x, zz, V.fire.pool.size * (0.6 + z.r), V.fire.pool.colour, V.fire.pool.gain * breathe * light.sky.lamps);
+      }
+      if (weather && (alight || chilled)) {
+        const h = CONFIG.zombies[z.type].height;
+        // a step toward the eye by the body's own radius, so a flame sits
+        // on the near face of the body and not inside its boxes
+        dummy.position.set(x, h * 0.5, zz);
+        lift.copy(stage.camera.position).sub(dummy.position).normalize().multiplyScalar(z.r * 0.8);
+        if (alight) {
+          // dies down over its last half second
+          const left = Math.min(1, ((z.burnUntil - tick) * sim.dt) / 0.5);
+          burnAcc[z.id] += dt * V.fire.body.rate * (0.35 + 0.65 * left);
+          while (burnAcc[z.id] >= 1) {
+            burnAcc[z.id] -= 1;
+            const i = burnN[z.id]++;
+            const fy = h * (V.fire.body.height[0] + Math.random() * (V.fire.body.height[1] - V.fire.body.height[0]));
+            const fx = x + (Math.random() - 0.5) * z.r * 1.3 + lift.x;
+            const fz = zz + (Math.random() - 0.5) * z.r * 0.9 + lift.z;
+            sprites.puff(V.fire.lick, fx, fy + lift.y, fz);
+            if (i % V.fire.body.sparkEvery === 0) sprites.puff(V.fire.spark, fx, fy + lift.y, fz);
+            if (i % V.fire.body.smokeEvery === 0) sprites.puff(V.fire.smoke, fx, h * 0.95 + lift.y, fz);
+          }
+        } else burnAcc[z.id] = 0;
+        if (chilled) {
+          chillAcc[z.id] += dt * V.frost.body.rate;
+          while (chillAcc[z.id] >= 1) {
+            chillAcc[z.id] -= 1;
+            const i = chillN[z.id]++;
+            const fy = h * (V.frost.body.height[0] + Math.random() * (V.frost.body.height[1] - V.frost.body.height[0]));
+            const fx = x + (Math.random() - 0.5) * z.r * 1.6 + lift.x;
+            const fz = zz + (Math.random() - 0.5) * z.r * 1.2 + lift.z;
+            sprites.puff(V.frost.flake, fx, fy + lift.y, fz);
+            if (i % V.frost.body.breathEvery === 0) sprites.puff(V.frost.breath, x + lift.x, h * 0.85 + lift.y, zz + lift.z);
+          }
+        } else chillAcc[z.id] = 0;
+      }
       // Its LAMP shadow: anchored at the feet, stretched away from the
       // lamps — and gone when they are, because the key throws a real one
       // now (`render.keyShadow`) and a sprite beside it is a second shadow
@@ -305,6 +367,27 @@ export function createView(stage: Stage): View {
       const presence = puppets.presence(j);
       if (presence <= 0) continue;
       const age = (tick - c.tick) * sim.dt;
+      if (c.burned) {
+        // a burned corpse burns on for a moment, low and dying, over the
+        // scorch it leaves — laid once per body, and it outlasts the body
+        if (scorched[j] !== c.gen) {
+          scorched[j] = c.gen;
+          sprites.mark('scorch', wx(c.x), wz(c.y), V.fire.scorch.size, V.fire.scorch.life, V.fire.scorch.dark);
+        }
+        if (chromeOn && age < V.fire.body.corpse) {
+          sprites.light(wx(c.x), wz(c.y), V.fire.pool.size, V.fire.pool.colour, V.fire.pool.corpseGain * (1 - age / V.fire.body.corpse) * light.sky.lamps);
+        }
+        if (weather && age < V.fire.body.corpse) {
+          corpseFire[j] += dt * V.fire.body.corpseRate * (1 - age / V.fire.body.corpse);
+          while (corpseFire[j] >= 1) {
+            corpseFire[j] -= 1;
+            const fx = wx(c.x) + (Math.random() - 0.5) * 0.9;
+            const fz = wz(c.y) + (Math.random() - 0.5) * 0.7;
+            sprites.puff(V.fire.lick, fx, 0.15 + Math.random() * 0.25, fz);
+            sprites.puff(V.fire.smoke, fx, 0.4, fz);
+          }
+        }
+      }
       const spread = 0.45 + 0.55 * smoothstep(age / 1.4);
       let dx = c.dx;
       let dy = c.dy;
@@ -414,6 +497,10 @@ export function createView(stage: Stage): View {
     balls.reset();
     paddle.reset();
     puppets.reset();
+    burnAcc.fill(0);
+    chillAcc.fill(0);
+    corpseFire.fill(0);
+    scorched.fill(-1);
     // the drops' bob and their orbit ride this clock, so a board opens on the
     // same beat every time — the rule `PaddleRig.reset` keeps for the same
     // reason. Nothing in a rally can tell; the STUDIO can, and did: without
@@ -429,8 +516,10 @@ export function createView(stage: Stage): View {
       light = l;
     },
     chrome(on) {
+      chromeOn = on;
       paddle.chrome(on);
       balls.chrome(on);
+      sprites.chrome(on);
       rings.visible = on;
       dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
       dropRings.visible = on;

@@ -76,7 +76,12 @@ src/render/
                          needs: toByte, scaleHex, alphaTexture, groundFinish, writeTint
   instanced.ts           the one way an InstancedMesh is set up here, and `f32` —
                          the one place an attribute's array is narrowed
-  fx.ts                  pooled debris cubes + additive floor rings, from events
+  fx.ts                  pooled debris cubes + additive floor rings, from events — and the
+                         sprites those events fire (the blast, dust, ichor mist, a body catching)
+  vfx.ts                 THE SPRITES: two pooled billboard meshes (energy, additive; matter,
+                         normal), two flat pools of marks on the road (rime, scorch) and a pool
+                         of lights rewritten every frame; the atlas baked at boot — coverage,
+                         core, erosion noise — drawn flat, eroded and stretched
 src/input/input.ts       pointer + keyboard → SimInput
 src/app/
   params.ts              EVERY URL SWITCH, and whether each one SHAPES the run —
@@ -1226,6 +1231,30 @@ ends. `knock` scales the shove through the same `damage()` dial. The
 autopilot reaches dawn on every row and every row is replay state
 (`test/balls.test.ts`).
 
+**burn** (2026-09-20, the Wildfire) is the third verb and the first that acts
+over time and between bodies, which is why it earned a verb rather than a
+bigger number. `zombieContact` calls `ignite(z, 0)`; a burning body carries
+`burnUntil`, a damage accumulator `burnAcc`, its generation `burnGen` and the
+tick it next spreads, `burnNext` — all four folded by `hashSim`. `Sim.burn`
+runs once a tick after the balls: every alight body takes `burnDps` a second
+carried as a fraction and spent a whole point at a time through `scorch`
+(hp is an integer everywhere else, and a fraction would be a second kind of
+damage); a point that does not kill is a `burn` event and not a `hit`, so
+the puppet chars the body and takes no arm off it — an arm comes off with a
+blow, and there was none — and one that kills goes through `kill(…, byFire)`
+with the corpse marked `burned` and NO DROP ROLLED. Then, on its own clock,
+the body tries each neighbour within `burnReach` of its hull through the
+grid, each with `burnChance` off the BURNING body's own `Prng`, so a spread
+roll shifts no other body's decisions; a caught body lights at `gen + 1`,
+burns `burnDecay ^ gen` as long, and a generation under `burnMin` never
+catches, which is the whole of what ends a chain. `burnCap` is on the
+spread alone — the ball's own ignition always lands. In `moveZombies` a body
+alight has `burnPanic` on everything forward, the way the chill does, and
+is never paused or holding: it PRESSES, which is the verb's cost. The trail
+is picture only and sets nothing alight. `scripts/levels.ts --ball` is the
+instrument, read as totals against the Standard's; `test/balls.test.ts`
+holds the shape.
+
 ### How it is drawn (`render/ball.ts`)
 
 The ball is a rig the way the paddle is, and the reason is what the old
@@ -1346,6 +1375,127 @@ occlusion is decided at the same SCREEN POSITION, and the corpse geometry
 covering the ball's pixel is further up the lane than the ball is. That puts
 a second cosine in it. 0.35 looked right on paper and changed nothing in the
 picture, which is how it was caught — and why the bounds are a script now.
+
+## The sprites (2026-09-20)
+
+Every soft thing in the street that is not a box — flame, sparks, smoke,
+frost crystals, dust, ichor mist, a cold breath — is a camera-facing quad
+from one of two pooled InstancedMeshes in `render/vfx.ts`: ENERGY, additive,
+for anything that is light, and MATTER, normal-blended, for anything that is
+stuff; plus two flat pools of MARKS on the road, rime (additive, the drops'
+pool sprite in the frost's hue) and scorch (the blood decal's own multiply
+material in soot). Four draw calls for the whole vocabulary, none in the
+depth pass, and a pool with nothing alive draws nothing — matter first and
+energy over it, so a flame ADDS onto the smoke behind it, both after every
+other transparent thing in the set.
+
+**CPU-stepped, in typed arrays**, the way `fx.ts`'s debris is: position,
+velocity, life, two sizes, spin, gravity, drag, a three-stop colour ramp,
+two alphas and a fade-in per particle, packed to the front each frame so
+`count` is the live number. A few hundred a frame is nothing beside posing
+192 bodies; what a phone feels is FILL, so the numbers to watch are in
+`CONFIG.vfx` — the sprite sizes and the pools (640 energy, 320 matter, 24
+marks each). A GPU-integrated particle (write a spawn record, let the shader
+compute the rest) was the other way and was not taken: cheaper on the one
+thing that is not the cost, and it cannot react mid-life.
+
+**The atlas is baked, not shipped.** Eight 64 px cells drawn at boot by
+`paint.ts`'s `rgbaTexture` — four flame licks (one teardrop, seeded so no two
+neighbours are the same lick), a soot puff (three blobs, so its edge is
+mottled), a spark, a six-point flake, a hard shard. Nothing binary enters the
+repo. The lick is the one cell with COLOUR in it: a hot core and a warm edge
+are two colours at once, which an instance tint can scale and never draw;
+the rest are white and take the puff's ramp. The shader is one vertex and
+one fragment for both pools, a cell index and an alpha per instance, tone
+mapped like the halo so additive colours land where the ball's do; `fog` is
+off because everything here is in play.
+
+**A puff is a row** (`PuffDef`), and the module knows no effect by name:
+`puff(def, x, y, z, n, dx, dz, spread)` fires one, `mark(kind, x, z, size,
+life, gain, colour)` lays one. Every puff takes a step toward the eye at
+birth (`PuffDef.lift`, the chrome lift's idea): a flame on a body's chest is
+INSIDE the body's boxes and a quad centred there is clipped by them; the
+step puts it on the near face where the camera sees it, and the view adds
+the body's own radius on top.
+
+**Who fires what.** The BALL RIG spawns a row's `wake` (`BallDef.wake`,
+fire or frost) by DISTANCE in flight — the same density at any frame rate,
+spread back along the frame's segment — and by TIME at rest, so a waiting
+fireball still burns in the bearer's hand and its portrait has flames (the
+studio names both pools in a ball's shot); every nth lick brings a spark or
+a smoke puff. The VIEW dresses a body that is alight (licks over its height,
+sparks, smoke off the top, dying down over its last half second) or chilled
+(flakes clinging, a breath off the head), and a burned corpse burning low
+for `vfx.fire.body.corpse` seconds over a scorch laid once per corpse
+generation; a burning body also lights itself through the same `glowLight`
+term the balls use (`Puppets.lampOn`'s `burn`) and is pulled to ember in
+`paint`, a chilled one to ice. `fx.ts` answers events: the blast is a
+detonation (a flash, a ring of licks thrown out, embers that fall, a smoke
+ring that grows, a scorch) with the cubes kept as shrapnel; a brute's landing
+throws dust; the barricade breathes concrete dust when the ball hits it and
+a plank falling throws more; a kill has an ichor mist beside its gore fan;
+a body catching flares; the Frost's kill SHATTERS into shards and glints
+with no ichor — ice does not bleed — and its rebounds leave rime on the road
+and the shield. Emission is gated on the board's chrome (`View.chrome`,
+`Sprites.chrome`): under a screen nothing spawns and what is alive dies out.
+
+**Motion is the read, not colour** — the drops' law on weather. Fire RISES
+and flickers: a lick climbs, shrinks and goes yellow → orange → dark red;
+sparks fly ballistic; smoke grows and fades behind, and by day the smoke is
+what carries a fire, because additive light on a noon road is nothing.
+Frost FALLS and lingers: crystals drift down almost still, glints twinkle in
+place, a breath rolls off. Measured on a phone still: at 0.26–0.48 s and
+0.24–0.42 units a lick was a dot behind the ball and the trail read as a
+comet's smoke with no fire in it; at 0.4–0.7 s and 0.3–0.55 units it is a
+tail of flame, some seventy alive at cap pace against a pool of 640.
+
+### Drawn the way Breath of the Wild draws them (the second pass)
+
+The first pass was soft radial gradients that faded out, and on the stills a
+lick was a glow blob and smoke was fog. What that game does, and what the
+sprites do since the same day:
+
+- **Flat tones with a hard edge.** A cell carries a COVERAGE (R) and a CORE
+  mask (G), and the fragment posterises the core into bands
+  (`CONFIG.vfx.tones`): the rim at `shade` × the tint, the tint, a core
+  lifted `lift` of the way to white — three bands for light, two for stuff.
+  A flame is three flat tones like the cel-shaded body it is on.
+- **Erosion, not fading.** A cell carries a NOISE (B), weighted 0.72 against
+  0.28 of the coverage so the thin edges go first, and a threshold that
+  rises over the puff's `erode` window of its life eats the sprite away;
+  what survives is `smoothstep(e, e + 0.1, noise)`, a sliver of softness on
+  a crisp edge. At 0.55/0.45 a smoke puff stayed a round bubble to the end.
+- **Stretch along motion.** A puff with `stretch` projects its velocity onto
+  the camera's right and up, turns the quad's +y to it and lengthens by
+  `1 + stretch × speed` (narrowing by the root, so the area holds): a spark
+  is a streak from the RAY cell, a lick leans into its rise, dust elongates
+  as it is thrown and settles round as the drag takes the speed. A puff
+  without it spins as before. Every quad also draws an aspect of its own
+  (`vfx.aspect`), so nothing is a uniform circle.
+- **A size pop.** A third of its size at birth, full over the first `pop` of
+  its life, then the row's growth — the anticipation beat.
+- **The blast, staged.** A spiky STAR core (a new cell) with eight RAYS
+  blasting out, the two rings, fourteen licks thrown outward and ten cubes
+  as shrapnel — three fast beats — then twenty-six embers that fall and ten
+  puffs of lit smoke that linger two seconds and dissipate: the slow ones.
+- **Lit smoke.** Soot born warm (lit by the fire under it), cooling to
+  black, its top band the lit side. Measured twice: a dark blob was nothing
+  at night; lifted a fifth of the way to white it was a chain of pale
+  bubbles. `tones.matter.lift` is 0.08 and the warmth is in the ramp.
+- **Fire lights the road.** `Sprites.light` is a flat additive pool
+  rewritten every frame; the view lays one under each burning body,
+  breathing with the flames, and a fainter one under a burning corpse. The
+  ball already laid one, and it is most of what makes its fire read as light.
+- **The Frost hardened.** The trail is CRYSTALS from the shard cell,
+  tumbling as they fall; the shatter is fourteen chunks; a chilled body is
+  pulled to ice at `vfx.frost.tint`; the rime a catch leaves is laid a step
+  up the lane, where the bearer does not hide it.
+- **A paused board spawns no weather.** `View.update` takes `emit`, false
+  under the pause, and passes it to the ball rig; what is in the air
+  finishes on its own clock.
+
+Nothing here reads the sim or writes to it, and the randomness is
+`Math.random`, as the debris's is.
 
 ## The frame, and the two things that can take it away (2026-09-20)
 

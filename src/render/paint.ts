@@ -33,15 +33,32 @@ export function scaleHex(c: number, k: readonly [number, number, number]): numbe
  * every hue. `alphaAt` is given (x, y) in texels, x across.
  */
 export function alphaTexture(size: number, alphaAt: (x: number, y: number) => number): DataTexture {
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = toByte(alphaAt(x, y));
+  return rgbaTexture(size, size, (x, y, out) => { out[0] = out[1] = out[2] = 1; out[3] = alphaAt(x, y); });
+}
+
+/**
+ * A baked RGBA texture, `w × h` texels, each written by `at` into `out` as
+ * four 0–1 levels. The white alpha sprite above is the one-colour case; the
+ * particle atlas (`render/vfx.ts`) is the other caller, because a flame lick
+ * is the one sprite whose colour is IN the texture — a flame is two colours
+ * at once, a hot core and a cooler edge, and an instance tint can only
+ * scale that, not draw it. Row 0 is the BOTTOM, as GL reads a DataTexture.
+ */
+export function rgbaTexture(w: number, h: number, at: (x: number, y: number, out: Float32Array) => void): DataTexture {
+  const data = new Uint8Array(w * h * 4);
+  const px = new Float32Array(4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      px.fill(0);
+      at(x, y, px);
+      const i = (y * w + x) * 4;
+      data[i] = toByte(px[0]);
+      data[i + 1] = toByte(px[1]);
+      data[i + 2] = toByte(px[2]);
+      data[i + 3] = toByte(px[3]);
     }
   }
-  const tex = new DataTexture(data, size, size, RGBAFormat);
+  const tex = new DataTexture(data, w, h, RGBAFormat);
   tex.minFilter = tex.magFilter = LinearFilter;
   tex.needsUpdate = true;
   return tex;

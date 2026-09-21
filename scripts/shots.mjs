@@ -491,7 +491,7 @@ const CASES = [
   })),
   // ── every ball row in flight, close up, at both hours, under the ball
   //    test. `?ball=` pins the row whether or not it is earned ──
-  ...['standard', 'ember', 'frost', 'bowling', 'lantern'].flatMap((kind) => [
+  ...['standard', 'ember', 'frost', 'bowling', 'lantern', 'wildfire'].flatMap((kind) => [
     { name: `ball-${kind}-night`, hour: 22 },
     { name: `ball-${kind}-noon`, hour: 12 },
   ].map((c) => ({
@@ -527,6 +527,31 @@ const CASES = [
       __zb.step(70);
     }, s(14)),
   },
+  // ── THE WEATHER ON BODIES (2026-09-20): a crowd ALIGHT under the
+  //    Wildfire and a crowd CHILLED under the Frost, deep enough into the
+  //    brutes board that the crowd is thick, at night where the sprites
+  //    carry the picture and at noon where the smoke and the breath do ──
+  ...[
+    { name: 'fire-night', ball: 'wildfire', hour: 22 },
+    { name: 'fire-noon', ball: 'wildfire', hour: 12 },
+    { name: 'frost-night', ball: 'frost', hour: 22 },
+  ].map((c) => ({
+    name: c.name, q: `seed=3&cal=2&play=1&ball=${c.ball}`,
+    run: async (p) => {
+      await p.evaluate((h) => __zb.clock(h), c.hour);
+      await p.evaluate((n) => __zb.step(n), s(14));
+      // …then until a body is actually wearing the weather — alight or
+      // chilled — so the still has something to show, and a beat more so
+      // the flames or the flakes have risen off it
+      await p.evaluate((n) => {
+        const sim = __zb.sim;
+        const wearing = () => sim.zombies.some((z) => z.alive && (z.burnUntil > sim.tick || z.chillUntil > sim.tick));
+        for (let i = 0; i < n && !wearing(); i += 6) __zb.step(6);
+        __zb.step(30);
+      }, s(40));
+    },
+    check: BALL_TEST,
+  })),
   // a board the NIGHT built rather than one that was authored: deep enough in
   // that the threat has bought runners and the crowd is at its thickest
   // 20 s until 2026-09-19, when a walker started taking two hits: the first

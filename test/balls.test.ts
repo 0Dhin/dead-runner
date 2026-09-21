@@ -5,8 +5,8 @@ import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { hashSim } from '../src/sim/replay.ts';
-import type { SimInput } from '../src/sim/types.ts';
-import { alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
+import type { SimInput, Zombie } from '../src/sim/types.ts';
+import { IDLE as IDLE_INPUT, alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
 // THE BALL TABLE (docs/brief.md, docs/night.md). A ball is a row the sim
 // reads once at a board's opening, the way a paddle is; every row is a
@@ -346,5 +346,207 @@ describe('launching the served ball', () => {
     const b = sim.attachedBall()!;
     const top = sim.paddle.y + sim.paddle.h / 2;
     expect(b.y - top).toBeGreaterThan(b.r);
+  });
+});
+
+// ── BURN (`BallDef.burn`, 2026-09-20): the third verb, and the first that
+// acts over time and between bodies. A row's fire has to be a sidegrade the
+// way the others are, so what is pinned here is the SHAPE of it — it lights,
+// it ticks, it spreads by reach and dies by generation, it is capped, the
+// fire's kill drops nothing, a burning body runs — and that all of it is
+// replay state. The numbers are `npm run levels --ball wildfire`'s to hold.
+describe('the burn verb', () => {
+  const burning = (sim: Sim, z: Zombie): boolean => sim.tick < z.burnUntil;
+  /** two parked bodies a `gap` apart across the lane, the first ALIGHT by
+   *  hand — a ball's hit would shove it off its mark and the gap with it */
+  function pair(gap: number, kind: BallKind = 'wildfire', seed = 3): { sim: Sim; a: Zombie; b: Zombie } {
+    const sim = on(kind, seed);
+    alone(sim);
+    sim.zombieCount = 2;
+    const a = parkZombie(sim.zombies[0], 'walker', sim.W / 2 - 1, 10);
+    const b = parkZombie(sim.zombies[1], 'walker', a.x + a.r * 2 + gap, 10);
+    a.hp = 9; // it burns for the whole test rather than burning down
+    a.burnUntil = sim.tick + ticks(CONFIG.balls[kind].burn!.seconds);
+    a.burnNext = sim.tick;
+    placeBall(sim, sim.W / 2, 3, 0, 0);
+    return { sim, a, b };
+  }
+
+  it('a row with no fire never lights anything', () => {
+    const sim = on('standard');
+    const z = strike(sim, 'walker');
+    stepN(sim, ticks(1));
+    expect(sim.ball.burnTicks).toBe(0);
+    expect(z.burnUntil).toBe(0);
+  });
+
+  it('the Wildfire ignites what it hits, for the row\'s seconds, at generation 0', () => {
+    const sim = on('wildfire');
+    const row = CONFIG.balls.wildfire.burn!;
+    const z = strike(sim, 'walker');
+    const before = sim.tick;
+    let lit = -1;
+    for (let i = 0; i < ticks(1) && lit < 0; i++) { sim.step(IDLE_INPUT); if (events(sim, 'ignite')) lit = sim.tick; }
+    expect(lit).toBeGreaterThan(before);
+    expect(burning(sim, z)).toBe(true);
+    expect(z.burnGen).toBe(0);
+    expect(z.burnUntil - lit).toBeCloseTo(ticks(row.seconds), -1);
+    expect(sim.ball.burnTicks).toBe(ticks(row.seconds));
+  });
+
+  it('the fire ticks whole points and puts a walker down inside its burn, with no drop', () => {
+    const sim = on('wildfire');
+    sim.dropChance = 1; // every kill would drop, if the fire let it
+    const z = strike(sim, 'walker');
+    // the ball's own hit costs one and lights it; then the ball is taken
+    // out of play, so the fire alone takes the other in 1/dps s — left in,
+    // the rebound off the parked paddle brought it back for a second hit
+    for (let i = 0; i < ticks(1) && !events(sim, 'ignite'); i++) sim.step(IDLE_INPUT);
+    expect(sim.tick < z.burnUntil).toBe(true);
+    for (const b of sim.balls) b.alive = false;
+    let burns = 0;
+    let kills = 0;
+    let drops = 0;
+    for (let i = 0; i < ticks(4); i++) {
+      sim.step(IDLE_INPUT);
+      burns += events(sim, 'burn');
+      kills += events(sim, 'kill');
+      drops += events(sim, 'drop');
+      if (!z.alive) break;
+    }
+    expect(z.alive).toBe(false);
+    expect(kills).toBe(1);
+    expect(drops, 'the fire consumed it').toBe(0);
+    // a fresh burn tick on a body with hp to spare says so; this one died
+    // on its first point, so the kill carried the fire flag instead
+    expect(burns).toBe(0);
+    const corpse = sim.corpses.find((c) => c.used && c.id === z.id)!;
+    expect(corpse.burned).toBe(true);
+  });
+
+  it('the ball\'s own kill on a burning body still rolls a drop', () => {
+    const sim = on('wildfire');
+    sim.dropChance = 1;
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'brute', sim.W / 2, 10);
+    z.burnUntil = sim.tick + ticks(3);
+    z.hp = 1;
+    placeBall(sim, z.x, 10 - z.r - 0.5, 0, 8);
+    let drops = 0;
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); drops += events(sim, 'drop'); if (!z.alive) break; }
+    expect(z.alive).toBe(false);
+    expect(drops).toBe(1);
+    expect(sim.corpses.find((c) => c.used && c.id === z.id)!.burned).toBe(true);
+  });
+
+  it('spreads to a body within reach and not to one beyond it', () => {
+    const row = CONFIG.balls.wildfire.burn!;
+    const near = pair(row.reach * 0.5);
+    let caught = false;
+    for (let i = 0; i < ticks(3) && !caught; i++) { near.sim.step(IDLE_INPUT); caught = burning(near.sim, near.b); }
+    expect(caught, 'a neighbour inside reach catches').toBe(true);
+    expect(near.b.burnGen).toBe(1);
+    const far = pair(row.reach * 3);
+    for (let i = 0; i < ticks(3); i++) far.sim.step(IDLE_INPUT);
+    expect(burning(far.sim, far.b), 'one beyond reach never does').toBe(false);
+  });
+
+  it('every generation burns shorter, and one under the floor never catches', () => {
+    const sim = on('wildfire');
+    const row = CONFIG.balls.wildfire.burn!;
+    // a generation that would burn under `min` is the chain's end
+    let gen = 0;
+    while (row.seconds * Math.pow(row.decay, gen) >= row.min) gen++;
+    expect(gen).toBeGreaterThan(1);
+    expect(gen).toBeLessThan(6);
+    // the sim agrees: ignite at the last live generation and the one past it
+    alone(sim);
+    sim.zombieCount = 2;
+    const a = parkZombie(sim.zombies[0], 'walker', 2, 10);
+    const b = parkZombie(sim.zombies[1], 'walker', 6, 10);
+    const ig = (sim as unknown as { ignite(z: Zombie, g: number): boolean }).ignite.bind(sim);
+    expect(ig(a, gen - 1)).toBe(true);
+    expect(ig(b, gen)).toBe(false);
+    expect(a.burnUntil - sim.tick).toBeLessThan(ticks(row.seconds));
+    expect(b.burnUntil).toBe(0);
+  });
+
+  it('the cap holds: past it the fire spreads no further', () => {
+    const sim = on('wildfire');
+    const row = CONFIG.balls.wildfire.burn!;
+    // a tight crowd of walkers, one lit — far more than the cap
+    alone(sim);
+    const n = Math.min(CONFIG.pools.zombies, row.cap + 20);
+    sim.zombieCount = n;
+    for (let i = 0; i < n; i++) {
+      const col = i % 8;
+      const rowN = Math.floor(i / 8);
+      parkZombie(sim.zombies[i], 'walker', 0.6 + col * 0.95, 8 + rowN * 0.95);
+    }
+    sim.zombies[0].burnUntil = sim.tick + ticks(row.seconds);
+    sim.zombies[0].burnNext = sim.tick;
+    let most = 0;
+    for (let i = 0; i < ticks(3); i++) {
+      sim.step(IDLE_INPUT);
+      let alight = 0;
+      for (let k = 0; k < n; k++) if (sim.zombies[k].alive && burning(sim, sim.zombies[k])) alight++;
+      most = Math.max(most, alight);
+    }
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(row.cap);
+  });
+
+  it('a burning body panics: it stops holding and walks at the row\'s pace', () => {
+    const sim = on('wildfire');
+    const row = CONFIG.balls.wildfire.burn!;
+    alone(sim);
+    const z = sim.zombies[0];
+    z.pending = false; z.alive = true; z.type = 'walker'; z.def = CONFIG.zombies.walker; z.r = z.def.r; z.hp = 9;
+    z.x = z.px = sim.W / 2; z.y = z.py = 18; z.lane = z.tx = z.x; z.pace = 1; z.paused = true; z.holdUntil = -1; z.pressing = false;
+    z.nextDecide = Number.MAX_SAFE_INTEGER; z.commitAt = -1; z.vy = 0; z.vx = 0;
+    // parked and paused, it goes nowhere
+    stepN(sim, ticks(1));
+    const y0 = z.y;
+    expect(z.y).toBeCloseTo(18, 1);
+    // alight, it presses, and its goal pace is the row's panic
+    z.burnUntil = sim.tick + ticks(30);
+    stepN(sim, ticks(3));
+    expect(z.paused).toBe(false);
+    expect(z.pressing).toBe(true);
+    expect(z.y).toBeLessThan(y0);
+    const want = z.def.speed * CONFIG.horde.pressBoost * row.panic;
+    expect(z.vy).toBeCloseTo(want, 1);
+  });
+
+  it('a fire is replay state: the hash sees it, and a wildfire night replays', () => {
+    const a = on('wildfire', 5);
+    const b = on('wildfire', 5);
+    alone(a); alone(b);
+    parkZombie(a.zombies[0], 'walker', a.W / 2, 10);
+    parkZombie(b.zombies[0], 'walker', b.W / 2, 10);
+    expect(hashSim(a)).toBe(hashSim(b));
+    b.zombies[0].burnUntil = b.tick + 10;
+    expect(hashSim(a)).not.toBe(hashSim(b));
+    // the whole board, played twice by the reference, lands on one hash
+    const x = on('wildfire', 11);
+    const y = on('wildfire', 11);
+    const input: SimInput = { move: 0, target: NaN, launch: false };
+    for (let i = 0; i < ticks(40); i++) { x.step(autopilot(x, input)); }
+    for (let i = 0; i < ticks(40); i++) { y.step(autopilot(y, input)); }
+    expect(x.stats.kills).toBeGreaterThan(0);
+    expect(hashSim(x)).toBe(hashSim(y));
+  });
+
+  it('a slot re-armed with a new body carries no fire over', () => {
+    const sim = on('wildfire');
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'walker', sim.W / 2, 10);
+    z.burnUntil = sim.tick + ticks(3);
+    z.burnGen = 2;
+    z.burnAcc = 0.7;
+    (sim as unknown as { arm(z: Zombie, e: number, t: number): void }).arm(z, 0, sim.tick + 10);
+    expect(z.burnUntil).toBe(0);
+    expect(z.burnGen).toBe(0);
+    expect(z.burnAcc).toBe(0);
   });
 });

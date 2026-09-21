@@ -178,8 +178,12 @@ function ballSubject(kind: BallKind): Subject {
     label: def.name,
     frame: 'energy',
     // the row's own sphere, and the halo over it. One mesh per row exists
-    // because rows differ in geometry, so a shot names its own
-    meshes: [`ball-${kind}`, 'ballHalo'],
+    // because rows differ in geometry, so a shot names its own — and the
+    // sprite pools, for the weather a row trails (`BallDef.wake`): a
+    // fireball at rest still burns, and its portrait is the ball WITH its
+    // flames. A plain row spawns nothing into them, so they cost the shot
+    // nothing.
+    meshes: [`ball-${kind}`, 'ballHalo', 'vfxEnergy', 'vfxMatter'],
     pose(s) {
       const b = s.sim.balls[0];
       b.alive = true;
