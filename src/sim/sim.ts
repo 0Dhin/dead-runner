@@ -1824,7 +1824,20 @@ export class Sim {
         if (d < 1e-5) continue;
         const gap = Math.max(0, d - z.r);
         if (gap > bl.pullReach) continue;
-        const step = bl.pullRate * (1 - gap / bl.pullReach) * this.dt;
+        // IT DRAWS A BODY TO THE BALL'S SURFACE AND NO FURTHER (2026-09-21).
+        // `sweepPointCircle` refuses a hit it STARTS inside, which is right
+        // for every other caller — and the pull is the only thing in the sim
+        // that moves a body ONTO a ball rather than the ball onto a body. So
+        // a rate strong enough to close the gap between two ticks parks the
+        // body AROUND the ball, every sweep from then on begins inside it,
+        // and the ball flies out the far side having hit nothing. Measured
+        // when the rate went to 3: a gathered walker that the ball passed
+        // clean through, overlapping by 0.41 and no `kill` event. Stopping
+        // at contact leaves `c` at zero rather than under it, so the ball's
+        // own sweep takes the hit on the next tick, which is the whole point
+        // of gathering a crowd onto it.
+        const room = Math.max(0, d - (b.r + z.r) - 1e-4);
+        const step = Math.min(bl.pullRate * (1 - gap / bl.pullReach) * this.dt, room);
         dx /= d;
         dy /= d;
         z.x += dx * step;

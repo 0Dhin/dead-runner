@@ -346,18 +346,40 @@ export const BALLS: Record<BallKind, BallDef> = {
     // it swallows rather than shoves: the smallest knock in the table, and
     // a step under the Standard's cap — a ball that gathers the crowd is
     // not also a fast one
-    damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 1, drops: 1,
+    // `drops` is the pull's PRICE (2026-09-21). The rate tripled and the
+    // row had to give something back that does not refund itself — and
+    // what it gives back is written in the verb already: the Void UNMAKES
+    // what it puts down (`Corpse.taken`), so fewer pickups come off it,
+    // which is the burn verb's lever exactly (a fire kill drops nothing,
+    // the body having been consumed). 0.4 at rate 3 measured 33 and 176,
+    // which is the Standard's 35 and 180; 0.6 left it hot at 29 and 148
+    damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 1, drops: 0.4,
     // full at the hull and nothing at the edge of reach. MEASURED against
     // the reference over every level of both places (`npm run levels
     // --ball void`, the totals against the Standard's 35 lives and 180
     // through): 2.2 at 1.6 was 28 and 147, 2.0 at 1.2 was 24 and 136 and
-    // failed three bands, 1.8 at 1.0 is 34 and 185 — parity, and the
+    // failed three bands, 1.8 at 1.0 was 34 and 185 — parity, and the
     // instrument's noise is about eight lives either way (the same
-    // numbers re-run land a different edge board). A walker walks at
-    // half a unit a second, so a pull of one at the hull is twice its
-    // own pace and reads as being taken. The ring under a drawn body says
-    // which; the light the ball lays reaches further than the pull does
-    pull: { reach: 1.8, rate: 1.0 },
+    // numbers re-run land a different edge board).
+    //
+    // AND PARITY WAS THE PROBLEM: the row measured right and read as
+    // nothing, because `rate` is PER SECOND and a 10 u/s ball is within
+    // reach of any one body for about 0.4 s. A flyby at 1.0 therefore
+    // moved a walker 0.11–0.18 units — a THIRD of its own 0.42 radius,
+    // less than it walks on its own in that time (probed: one parked
+    // body, one ball, nothing else acting). Tripled, a pass moves it
+    // about half a unit, a body's width clear of the rank, and that is
+    // the whole point of the row. Swept with the price above, and every
+    // number here is AFTER the surface clamp in `Sim.pull` — the sweeps
+    // before it read a third light, the ball passing through what it had
+    // gathered: 2.0 was 23 and 130, 2.5 was 29 and 147, 3 is 33 and 176.
+    // NOTE WHAT CANNOT PAY FOR IT: cutting `speed` or `cap` REFUNDS
+    // itself, a slower ball dwelling longer in its own reach and pulling
+    // harder per pass. A WIDER REACH IS NOT THIS EITHER — the falloff is
+    // linear from the hull, so widening it tints more rings and yanks
+    // nobody. The ring under a drawn body says which; the light the ball
+    // lays reaches further than the pull does
+    pull: { reach: 1.8, rate: 3.0 },
     // A HOLE. The near-black core is Malice's black, the rim its magenta;
     // nothing else in the set is either. The one dark ball since the
     // Bowling went pewter, and it lives or dies by the ball test: the rim,

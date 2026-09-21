@@ -693,6 +693,26 @@ describe('the pull verb', () => {
     expect(std.z.x).toBeCloseTo(2, 6);
   });
 
+  it("it draws a body to the ball's SURFACE and never inside it", () => {
+    // `sweepPointCircle` refuses a hit it STARTS inside, and the pull is the
+    // only thing in the sim that moves a body onto a ball rather than the
+    // ball onto a body. Unclamped at rate 3 the ball passed clean through a
+    // walker it had gathered — overlapping by 0.41, no `kill` at all — so the
+    // floor is contact, where `c` is zero rather than under it and the ball's
+    // own sweep takes the hit on the next tick.
+    const sim = on('void', 23);
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'walker', sim.W / 2, 10, 4);
+    const b = placeBall(sim, sim.W / 2, 10 - z.r - 0.5, 0, 8);
+    let closest = Infinity;
+    for (let i = 0; i < ticks(1) && z.alive; i++) {
+      sim.step(IDLE_INPUT);
+      closest = Math.min(closest, Math.hypot(b.x - z.x, b.y - z.y));
+    }
+    expect(closest).toBeGreaterThan(b.r + z.r - 1e-3);
+    expect(z.hp).toBeLessThan(4); // and it was HIT, not swallowed and passed
+  });
+
   it('what it puts down is unmade: the corpse is taken and the kill says so', () => {
     const v = on('void', 23);
     const zv = strike(v, 'walker', 1);

@@ -317,6 +317,30 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   by a wrapper that mutates `CONFIG.balls.<row>` before importing
   `scripts/levels.ts` — the tables are plain objects, so a sweep needs no
   flag on the script.
+  **AND THE VOID IS THE OTHER LESSON: A RATE IS PER SECOND, AND THE BALL
+  DOES NOT STAY** (2026-09-21). At `rate` 1.0 the row measured parity (34
+  and 185) and read as NOTHING, and both were true at once — a 10 u/s ball
+  is within reach of any one body for about 0.4 s, so a flyby moved a
+  walker 0.11–0.18 units, a THIRD of its own 0.42 radius and less than it
+  walks unaided in that time (probed: one parked body, one ball, nothing
+  else acting; the totals can say a verb is paid for and say nothing about
+  whether it can be SEEN). At 3.0 a pass moves it about half a unit, a
+  body's width clear of the rank, priced in `drops` 1 → 0.4 — the burn
+  verb's lever on a row that already UNMAKES what it kills — for 33 and
+  176. NEITHER `speed` NOR `cap` CAN PAY FOR A PULL: a slower ball dwells
+  longer in its own reach and pulls harder per pass, so cutting pace
+  refunds the cost. A WIDER `reach` IS NOT THE LEVER EITHER — the falloff
+  is linear from the hull, so widening it tints more rings and yanks
+  nobody. **AND THE PULL STOPS AT THE BALL'S SURFACE**, which is a fix and
+  not a taste: `sweepPointCircle` refuses a hit it STARTS inside, rightly,
+  for every other caller — and the pull is the only thing in the sim that
+  moves a body ONTO a ball rather than the ball onto a body. At 1.0 it
+  could never close the gap between two ticks; at 3.0 it can, and then the
+  body sits AROUND the ball, every later sweep begins inside it, and the
+  ball leaves the far side having hit nothing (measured: a gathered walker
+  overlapped by 0.41 with no `kill`, where the Standard killed the same
+  body). The step is clamped to `d - (b.r + z.r)`, which leaves `c` at
+  zero rather than under it and hands the hit to the ball's own sweep.
 - **A STILL CANNOT SEE A TENTH OF A SECOND** (2026-09-21). `npm run shots`
   waits 240 ms after a case for the board card's fade, and the frame loop
   keeps animating presentation while the sim is held, so a sprite alive a

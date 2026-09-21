@@ -1291,8 +1291,33 @@ mind changed. Nothing emitted, nothing rolled. Every kill on the row marks
 its corpse `taken` and the kill event says `3`: `Puppets` sink it AS IT
 FALLS over `vfx.void.well.take` seconds (no flash, no settling, the floor's
 budget untouched; `presence` reads `Downed.span`), the view lays no blood,
-`fx` fires no fan and no chips — a well closes instead. 1.8 at 1.0 is
-parity (34 and 185) where 2.2 at 1.6 was 28 and 147.
+`fx` fires no fan and no chips — a well closes instead.
+
+THE RATE IS PER SECOND AND THE BALL DOES NOT STAY (2026-09-21). 1.8 at 1.0
+measured parity — 34 and 185 where 2.2 at 1.6 was 28 and 147 — and read as
+NOTHING, which is not a contradiction: a 10 u/s ball is within reach of any
+one body for about 0.4 s, so a flyby moved a walker 0.11–0.18 units, a third
+of its own 0.42 radius and less than it walks unaided in that time (probed
+with one parked body and one ball, nothing else acting). At 3.0 a pass moves
+it about half a unit — a body's width clear of the rank — and the price is
+`drops`, 1 down to 0.4, which is the burn verb's lever on a row that already
+UNMAKES what it kills. 33 and 176 against the Standard's 35 and 180. Neither
+`speed` nor `cap` can pay for it: a slower ball dwells longer in its own
+reach and pulls harder per pass, so cutting pace refunds the cost. A wider
+`reach` is not the lever either — the falloff is linear from the hull, so
+widening it tints more rings and yanks nobody.
+
+AND IT STOPS AT THE BALL'S SURFACE, which is a fix and not a taste.
+`sweepPointCircle` refuses a hit it STARTS inside, correctly, for every
+other caller; the pull is the only thing in the sim that moves a body ONTO a
+ball rather than the ball onto a body. At 1.0 it could never close the gap
+between two ticks, at 3.0 it can — and then the body sits AROUND the ball,
+every later sweep begins inside it, and the ball leaves the far side having
+hit nothing (measured: a gathered walker overlapped by 0.41 with no `kill`
+event, where the Standard killed the same body at t5). The step is clamped
+to `d - (b.r + z.r)`, which leaves `c` at zero rather than under it and
+hands the hit to the ball's own sweep on the next tick. `test/balls.test.ts`
+holds it, and fails by 0.58 units with the clamp taken out.
 
 **charge** (the Comet): `Ball.charge` is units flown since the last BODY —
 `moveBall` adds every leg's length, a wall and a catch keep it, a serve and
