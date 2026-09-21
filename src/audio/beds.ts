@@ -91,9 +91,18 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         return { def: l, tick: (_w, tt, level) => glide(g.gain, level, tt, 0.5), stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); } };
       }
       case 'rustle': {
+        // leaves FLUTTER: a fast random amplitude on the noise, deep, so
+        // it is never a held hiss; and it lives in the gusts (its row)
         const g = head(0.4);
-        const s = sustain(env, 'noise', t, g, { color: 'pink', filter: 'bandpass', freq: B.rustle.freq, q: B.rustle.q });
-        return { def: l, tick: (_w, tt, level) => glide(g.gain, level, tt, 0.25), stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); } };
+        const flutter = ctx.createGain();
+        flutter.gain.value = 1 - B.rustle.depth;
+        flutter.connect(g);
+        const s = sustain(env, 'noise', t, flutter, { color: 'pink', filter: 'bandpass', freq: B.rustle.freq, q: B.rustle.q });
+        const fm = ctx.createGain();
+        fm.gain.value = B.rustle.depth;
+        const fn = sustain(env, 'noise', t, fm, { color: 'white', filter: 'lowpass', freq: B.rustle.flutter });
+        fm.connect(flutter.gain);
+        return { def: l, tick: (_w, tt, level) => glide(g.gain, level, tt, 0.25), stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); fn.src.stop(at + 1.5); } };
       }
       case 'drone': {
         const g = head(0.15);
@@ -104,6 +113,15 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         // on the key's root: D2 until a board says otherwise
         let root = 73.42;
         const oscs = B.drone.ratios.map((r) => sustain(env, 'tone', t, lp, { wave: 'sawtooth', freq: root * r }));
+        // THE THIRD SAYS THE MODE: a minor third over the root under the
+        // lamps, sliding up to a major one as they go out — the dawn, heard
+        // in the drone before the birds (`MUSIC.third`)
+        const M = CONFIG.audio.music.third;
+        let third = M.night;
+        const tg = ctx.createGain();
+        tg.gain.value = 0.5;
+        tg.connect(lp);
+        const thirdOsc = sustain(env, 'tone', t, tg, { wave: 'triangle', freq: root * Math.pow(2, third / 12) });
         return {
           def: l,
           tick(w, tt, level) {
@@ -112,11 +130,17 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
               // couple of seconds rather than stepping
               root = w.key.root;
               oscs.forEach((o, i) => glide(o.osc!.frequency, root * B.drone.ratios[i], tt, 1.5));
+              glide(thirdOsc.osc!.frequency, root * Math.pow(2, third / 12), tt, 1.5);
+            }
+            const want = w.key && w.key.scale === CONFIG.audio.music.dawn ? M.dawn : M.night;
+            if (want !== third) {
+              third = want;
+              glide(thirdOsc.osc!.frequency, root * Math.pow(2, third / 12), tt, M.slide / 4);
             }
             glide(lp.frequency, B.drone.lowpass * (1 + B.drone.depth * Math.sin(TAU * B.drone.lfo * tt)), tt, 0.5);
             glide(g.gain, level * 0.5, tt, 0.6);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const o of oscs) o.src.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const o of oscs) o.src.stop(at + 1.5); thirdOsc.src.stop(at + 1.5); },
         };
       }
       case 'murmur': {
@@ -169,22 +193,26 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         };
       }
       case 'buzz': {
+        // a HUM: the mains fundamental and two harmonics as sines, the
+        // stutter a slow noise on the gain — never a square through a band
         const g = head(0.1);
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = B.buzz.bandpass;
-        bp.Q.value = B.buzz.q;
-        bp.connect(g);
-        const osc = sustain(env, 'tone', t, bp, { wave: 'square', freq: B.buzz.freq });
-        // the stutter: slow noise on the gain
-        const rough = sustain(env, 'noise', t, g.gain as unknown as AudioNode, { color: 'brown', filter: 'lowpass', freq: 8 });
+        const oscs = B.buzz.harmonics.map((h, i) => {
+          const hg = ctx.createGain();
+          hg.gain.value = h;
+          hg.connect(g);
+          return sustain(env, 'tone', t, hg, { wave: 'sine', freq: B.buzz.freq * (i + 1) });
+        });
+        const rg = ctx.createGain();
+        rg.gain.value = 0;
+        const rough = sustain(env, 'noise', t, rg, { color: 'brown', filter: 'lowpass', freq: 8 });
+        rg.connect(g.gain);
         return {
           def: l,
           tick(_w, tt, level) {
-            glide(g.gain, level * 0.2, tt, 0.4);
-            glide(rough.filter!.gain, 0, tt, 0.4);
+            glide(g.gain, level * 0.3, tt, 0.4);
+            glide(rg.gain, level * 0.3 * B.buzz.flicker, tt, 0.4);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); osc.src.stop(at + 1.5); rough.src.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const o of oscs) o.src.stop(at + 1.5); rough.src.stop(at + 1.5); },
         };
       }
       case 'insects': {

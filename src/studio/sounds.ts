@@ -10,11 +10,12 @@
 // tile cannot show is whether it sounds right: that is the button.
 
 import { BALL_KINDS, CONFIG, PLACES, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES, type SoundLayer, type SceneKind, type SoundDef, type WakeDef } from '../config.ts';
+import { createWake } from '../audio/wake.ts';
 import { AMBIENCE, BALL_VOICES, KILL, KILLS, SOUNDS, UI } from '../config/audio.ts';
 import { noise } from '../audio/bake.ts';
 import { createBed } from '../audio/beds.ts';
 import { keyFor } from '../audio/key.ts';
-import { playLayers, sustain, type SynthEnv } from '../audio/synth.ts';
+import { playLayers, type SynthEnv } from '../audio/synth.ts';
 import { Prng } from '../sim/prng.ts';
 import { el } from '../ui/el.ts';
 
@@ -65,26 +66,26 @@ const oneShot = (id: string, label: string, group: Sitter['group'], def: SoundDe
   },
 });
 
+/** the wake as the engine builds it, steered from a crawl to over the cap
+ *  and back across the lane, so the crackle's rate and the whistle's pitch
+ *  are heard doing what speed does to them */
 function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): Sitter {
   return {
     id, label, group: 'wake', seconds,
     play(env, out, t) {
-      const g = env.ctx.createGain();
-      g.gain.value = def.gain;
-      g.connect(out);
-      for (const l of def.layers) {
-        const lg = env.ctx.createGain();
-        lg.gain.value = l.gain;
-        lg.connect(g);
-        const s = l.kind === 'noise'
-          ? sustain(env, 'noise', t, lg, { color: l.color, filter: l.filter, freq: l.freq, q: l.q })
-          : sustain(env, 'tone', t, lg, { wave: l.wave, freq: l.freq });
-        s.src.stop(t + seconds);
+      const w = createWake(env, def, out, null, t, KEY);
+      for (let tt = 0; tt < seconds - 0.25; tt += 0.05) {
+        const u = tt / seconds;
+        w.update(0.3 + 1.0 * Math.sin(u * Math.PI), Math.sin(u * Math.PI * 2) * 0.6, 0.3, KEY, t + tt);
       }
+      w.stop(t + seconds - 0.25);
     },
   };
 }
 
+/** a bed layer AT ITS IN-GAME LEVEL (`mix.air` × the row's gain, its `by`
+ *  at full): the first sheet rendered every layer at 1 and was heard as a
+ *  wall of static that the game never plays — the sheet has to be the mix */
 function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
   return {
     id: `bed:${place}:${kind}`, label: `${place} · ${kind}`, group: 'bed', seconds,
@@ -93,10 +94,10 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
       const send = env.ctx.createGain();
       send.gain.value = 0;
       const bed = createBed(env, { layers }, out, send);
-      // the world at full: lamps on and off both heard, the horde queued, a gust in the middle
+      // lamps on and off both heard, the horde queued, the threat up, a gust in the middle
       for (let tt = 0; tt < seconds; tt += 0.05) {
         const u = tt / seconds;
-        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: u > 0.4 && u < 0.7 ? 1 : 0, key: KEY }, t + tt, 1);
+        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: u > 0.4 && u < 0.7 ? 1 : 0, key: KEY }, t + tt, CONFIG.audio.mix.air);
       }
       bed.stop(t + seconds - 0.3);
     },

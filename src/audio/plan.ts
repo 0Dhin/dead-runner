@@ -59,6 +59,8 @@ export interface Planner {
    *  in (or nothing: a tuned layer then plays as stated) */
   consume(sim: SimView, now: number, key?: Key | null): Cue[];
   reset(): void;
+  /** clean catches since the last lost ball */
+  streak(): number;
 }
 
 const DUCKS = new Set(['lifeLost', 'over', 'blast']);
@@ -70,6 +72,11 @@ const CONTACTS = new Set(['paddle', 'wall', 'gapCrack', 'gapBreak', 'hit']);
 
 export function createPlanner(rng: () => number): Planner {
   const last = new Map<string, { at: number; skipped: number }>();
+  // THE RALLY CLIMBS (`MUSIC.streak`): clean catches in a row lift every
+  // tuned note by scale degrees, a lost ball drops it back
+  const ST = CONFIG.audio.music.streak;
+  let streak = 0;
+  const liftOf = (n: number): number => { let l = 0; for (let i = 0; i < ST.at.length; i++) if (n >= ST.at[i]) l = ST.lift[i]; return l; };
   const W = CONFIG.arena.w;
   const H = CONFIG.arena.h;
   const SP = CONFIG.audio.mix.spatial;
@@ -80,6 +87,11 @@ export function createPlanner(rng: () => number): Planner {
     const cap = CONFIG.balls[sim.ballKind].cap;
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
+      // the streak, before the cue: a catch counts, a loss resets, and a
+      // tier crossed is said with two chime notes
+      let climbed = false;
+      if (e.kind === 'paddle') { const was = liftOf(streak); streak++; climbed = liftOf(streak) !== was; }
+      else if (e.kind === 'ballLost' || e.kind === 'lifeLost' || e.kind === 'over') streak = 0;
       let name: string;
       let def: SoundDef;
       let layers: readonly SoundLayer[];
@@ -137,10 +149,19 @@ export function createPlanner(rng: () => number): Planner {
       const gain = def.gain * (1 + (rng() * 2 - 1) * j.gain) * (1 - v.gain + v.gain * force) * (1 + boost);
       const pan = def.spatial ? clamp(((e.x / W) * 2 - 1) * SP.width, -1, 1) : 0;
       const depth = def.spatial ? clamp((e.y - sim.paddle.y) / (H - sim.paddle.y), 0, 1) : 0;
-      cues.push({ name, def, layers, gain, pitch, decay, pan, depth, at: 0, duck: DUCKS.has(name), key, degree: def.spatial ? degreeAt(e.x, W) : 0, tune: 0 });
+      const lift = liftOf(streak);
+      cues.push({ name, def, layers, gain, pitch, decay, pan, depth, at: 0, duck: DUCKS.has(name), key, degree: (def.spatial ? degreeAt(e.x, W) : 0) + lift, tune: 0 });
+      if (climbed) {
+        const sd = SOUNDS.streak;
+        cues.push({ name: 'streak', def: sd, layers: sd.layers, gain: sd.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0.05, duck: false, key, degree: lift, tune: 0 });
+      }
     }
     return cues;
   }
 
-  return { consume, reset() { last.clear(); } };
+  return {
+    consume,
+    reset() { last.clear(); streak = 0; },
+    streak: () => streak,
+  };
 }

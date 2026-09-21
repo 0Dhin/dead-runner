@@ -495,6 +495,30 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   two seconds. The `KILL` and the throats stay untuned: a death is not a
   note. Rows keep their timbre — a sine, a triangle, a square, glass, a
   sub — which is how ten balls stay ten and all of them in tune.
+  **NOTHING IN FLIGHT IS STATIC** (the third pass, after the second
+  listen): "ember in flight, frost in flight, standard in flight, wildfire
+  in flight, park buzz, park rustle" were every steady filtered noise in
+  the table, and a filtered noise held still is static whatever it is
+  called. A WAKE'S NOISE IS BROWN OR LOWPASSED UNDER 500 Hz (a roar, a
+  rumble, a breath — `test/audio.test.ts` holds it), FIRE IS POPS
+  (`WakePops`: short bursts at an uneven rate that rises with speed, over a
+  low roar — a crackle is impulses, never a hiss), glass and lanterns are
+  TUNED SHIMMERS (`WakeTone.tuned`, a `detune` pair that beats and stays a
+  pair), the Standard is SILENT in flight (the contacts are its sound),
+  the lamps HUM (three sines, never a square through a band) and the
+  leaves FLUTTER (a fast random amplitude, deep) and live in the gusts.
+  `audio/wake.ts` is one module the engine and the sheet share. AND THE
+  SHEET IS THE MIX: a bed layer is rendered at `mix.air` × its gain, not
+  at 1 — the first sheet played every layer at full and was heard as a
+  wall the game never plays. THE RALLY CLIMBS (`MUSIC.streak`): clean
+  catches in a row lift every tuned note three degrees (a fifth in both
+  pentatonics), then five (an octave), two chime notes say so, and a lost
+  ball drops it back — combat music entering quietly, as a system. A KILL
+  IS A CHORD: every ball row voices its kill with a tuned note of its own
+  (the Bowling and the Void the root an octave down, the Lantern a fifth
+  up, the Wildfire a dyad). THE DRONE'S THIRD SAYS THE MODE (`MUSIC.third`):
+  a minor third over the root under the lamps sliding to a major one as
+  they go out, so the dawn is heard in the drone before the birds.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

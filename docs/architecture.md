@@ -1797,6 +1797,33 @@ thirtieth of that, ×5 in a gust. The `shuffle` came in the same pass: feet
 dragging toward the line, steps at an uneven rate from either side, keyed
 to `sim.threat` — the one bed layer that is information.
 
+**Nothing in flight is static** (the third pass, after the second listen).
+The wakes were steady filtered noises — the Standard a bandpassed white, the
+Frost a highpassed white, the Ember and the Wildfire bandpassed pinks — and
+so were the park's rustle and the lamps' buzz, and every one of them was
+heard as static, because a filtered noise held still is static whatever it
+is called. The rule now, held by `test/audio.test.ts`: a wake's noise is
+brown or lowpassed under 500 Hz — a roar, a rumble, a breath. Fire is POPS
+(`WakePops`, `audio/wake.ts`): short bandpassed bursts at an uneven rate
+that rises with speed, over a low roar; that is what a crackle is. Glass and
+lanterns are tuned shimmers, a `detune` pair that beats and moves as a pair
+with the key. The Standard is silent in flight. The lamps HUM (three sines
+with a stutter) and the leaves FLUTTER (a fast random amplitude, deep, and
+only in the gusts). `wake.ts` is one module the engine and the sheet share,
+and the sheet renders a bed layer at `mix.air` × its gain — the first sheet
+played every layer at 1 and was heard as a wall the game never plays.
+
+**The rally climbs, a kill is a chord, the drone says the mode.** Clean
+catches in a row (`MUSIC.streak`) lift every tuned note by scale degrees —
+three (a fifth in both pentatonics) at six, five (an octave) at fourteen —
+and two chime notes in key say the tier was reached; a lost ball drops it
+back and the next catch is heard lower. Every ball row voices its kill with
+a tuned note of its own on top of the body's death: the Bowling and the
+Void the root an octave down, the Lantern a fifth up, the Wildfire a dyad,
+the Arc a low square. The drone carries a THIRD over its root
+(`MUSIC.third`): minor under the lamps, sliding to major as they go out, so
+the dawn is heard in the drone before the birds arrive.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting

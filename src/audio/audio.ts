@@ -27,7 +27,7 @@
 // screens are `scripts/smoke.mjs`'s.
 
 import {
-  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SoundLevel, type SurvivorKind, type UiKey, type WakeDef,
+  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SoundLevel, type SurvivorKind, type UiKey,
 } from '../config.ts';
 import { AMBIENCE, BALL_VOICES, MIX, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
@@ -37,7 +37,8 @@ import type { Sim } from '../sim/sim.ts';
 import { impulse, noise, softClip } from './bake.ts';
 import { createBed, type Bed } from './beds.ts';
 import { createPlanner, type Cue, type Planner } from './plan.ts';
-import { glide, playLayers, semitones, sustain, type Played, type SynthEnv } from './synth.ts';
+import { glide, playLayers, type Played, type SynthEnv } from './synth.ts';
+import { createWake, type Wake } from './wake.ts';
 
 export type AudioTier = keyof typeof MIX.tiers;
 
@@ -105,16 +106,7 @@ interface Active {
   played: Played;
 }
 
-interface Wake {
-  kind: BallKind;
-  def: WakeDef;
-  gain: GainNode;
-  pan: StereoPannerNode;
-  lp: BiquadFilterNode;
-  tones: { osc: OscillatorNode; base: number }[];
-  sources: AudioScheduledSourceNode[];
-  mod: GainNode | null;
-}
+interface BallWake { kind: BallKind; wake: Wake }
 
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'] as const;
 const SP = MIX.spatial;
@@ -132,7 +124,7 @@ export function createAudio(tier: AudioTier): Audio {
   let stepOffset = 0;
   const planner: Planner = createPlanner(Math.random);
   const active: Active[] = [];
-  const wakes: (Wake | null)[] = [];
+  const wakes: (BallWake | null)[] = [];
   const rooms = new Map<SceneKind, AudioBuffer>();
   let walked = 0;
   let lastX = NaN;
@@ -311,60 +303,10 @@ export function createAudio(tier: AudioTier): Audio {
     }
   }
 
-  // ── the wakes ──────────────────────────────────────────────────────────
-
-  function makeWake(g: Graph, kind: BallKind, def: WakeDef, t: number): Wake {
-    const ctx = g.ctx;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    const pan = ctx.createStereoPanner();
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = SP.nearCut;
-    gain.connect(pan).connect(lp).connect(g.wakeBus);
-    const sg = ctx.createGain();
-    sg.gain.value = 0.15;
-    gain.connect(sg).connect(g.reverbIn);
-    const tones: Wake['tones'] = [];
-    const sources: AudioScheduledSourceNode[] = [];
-    for (const l of def.layers) {
-      const lg = ctx.createGain();
-      lg.gain.value = l.gain;
-      lg.connect(gain);
-      if (l.kind === 'noise') {
-        const s = sustain(g.env, 'noise', t, lg, { color: l.color, filter: l.filter, freq: l.freq, q: l.q });
-        sources.push(s.src);
-      } else {
-        const s = sustain(g.env, 'tone', t, lg, { wave: l.wave, freq: l.freq });
-        tones.push({ osc: s.osc!, base: l.freq });
-        sources.push(s.src);
-      }
-    }
-    let mod: GainNode | null = null;
-    if (def.flicker) {
-      // slow noise on the gain: a crackle, a rumble's unevenness
-      mod = ctx.createGain();
-      mod.gain.value = 0;
-      const s = sustain(g.env, 'noise', t, mod, { color: 'brown', filter: 'lowpass', freq: 9 });
-      mod.connect(gain.gain);
-      sources.push(s.src);
-    } else if (def.lfo) {
-      mod = ctx.createGain();
-      mod.gain.value = 0;
-      const o = ctx.createOscillator();
-      o.frequency.value = def.lfo;
-      o.connect(mod).connect(gain.gain);
-      o.start(t);
-      sources.push(o);
-    }
-    return { kind, def, gain, pan, lp, tones, sources, mod };
-  }
+  // ── the wakes (`audio/wake.ts`) ────────────────────────────────────────
 
   function dropWake(i: number, now: number): void {
-    const w = wakes[i];
-    if (!w) return;
-    glide(w.gain.gain, 0, now, 0.05);
-    for (const s of w.sources) { try { s.stop(now + 0.4); } catch { /* stopped */ } }
+    wakes[i]?.wake.stop(now);
     wakes[i] = null;
   }
 
@@ -377,17 +319,12 @@ export function createAudio(tier: AudioTier): Audio {
       const on = live && b.alive && !b.attached && voice.wake !== null;
       let w = wakes[i] ?? null;
       if (w && w.kind !== sim.ballKind) { dropWake(i, now); w = null; }
-      if (!on) { if (w) glide(w.gain.gain, 0, now, 0.08); continue; }
-      if (!w) { w = makeWake(g, sim.ballKind, voice.wake!, now); wakes[i] = w; }
-      const d = w.def;
-      const speed = clamp(Math.hypot(b.vx, b.vy) / cap, 0.2, 1.5);
-      const level = d.gain * Math.pow(speed, d.bySpeed);
-      glide(w.gain.gain, level, now, 0.06);
-      glide(w.pan.pan, clamp(((b.x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1), now, 0.06);
+      if (!on) { w?.wake.rest(now); continue; }
+      if (!w) { w = { kind: sim.ballKind, wake: createWake(g.env, voice.wake!, g.wakeBus, g.reverbIn, now, key) }; wakes[i] = w; }
+      const speed = Math.hypot(b.vx, b.vy) / cap;
+      const pan = clamp(((b.x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1);
       const depth = clamp((b.y - sim.paddle.y) / (CONFIG.arena.h - sim.paddle.y), 0, 1);
-      glide(w.lp.frequency, lerp(SP.nearCut, SP.farCut, depth), now, 0.08);
-      if (d.pitchBySpeed) for (const tn of w.tones) glide(tn.osc.frequency, tn.base * semitones(d.pitchBySpeed * (speed - 0.5)), now, 0.06);
-      if (w.mod) glide(w.mod.gain, level * (d.flicker ?? 0.4), now, 0.1);
+      w.wake.update(speed, pan, depth, key, now);
     }
   }
 

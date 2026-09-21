@@ -117,8 +117,6 @@ describe('the sound table', () => {
         expect(v.wake.bySpeed).toBeGreaterThan(0);
       }
     }
-    // the Standard is the baseline: the quietest wake of all
-    for (const k of BALL_KINDS) if (BALL_VOICES[k].wake) expect(BALL_VOICES[k].wake!.gain).toBeGreaterThanOrEqual(BALL_VOICES.standard.wake!.gain * 0.5);
   });
 
   it('every survivor has feet, every place has air and a room', () => {
@@ -351,5 +349,67 @@ describe('the key', () => {
 
   it('every ball row has at least one tuned note, and its wake is never a tuned thing', () => {
     for (const b of BALL_KINDS) expect(BALL_VOICES[b].tone.some((l) => l.tuned)).toBe(true);
+  });
+});
+
+describe('the third pass: nothing in flight is static, a rally climbs, a kill is a chord', () => {
+  it('a wake is never a held noise above the chest: brown, or lowpassed under 500 Hz', () => {
+    for (const b of BALL_KINDS) {
+      const w = BALL_VOICES[b].wake;
+      if (!w) continue;
+      for (const l of w.layers) {
+        if (l.kind !== 'noise') continue;
+        expect(l.filter === 'lowpass' && l.freq <= 500, `${b}'s wake holds ${l.color} ${l.filter} at ${l.freq}`).toBe(true);
+      }
+      if (w.pops) { expect(w.pops.rate).toBeGreaterThan(0); expect(w.pops.decay).toBeLessThan(0.05); expect(w.pops.lo).toBeLessThan(w.pops.hi); }
+      for (const l of w.layers) if (l.kind === 'tone' && l.detune) expect(l.tuned, 'a detuned pair rides a tuned tone').toBe(true);
+    }
+    // the Standard is silent in flight: the contacts are its sound
+    expect(BALL_VOICES.standard.wake).toBeNull();
+    // fire crackles rather than hisses
+    expect(BALL_VOICES.ember.wake?.pops).toBeDefined();
+    expect(BALL_VOICES.wildfire.wake?.pops).toBeDefined();
+  });
+
+  it('every ball row voices its kill with a tuned note of its own', () => {
+    for (const b of BALL_KINDS) expect(BALL_VOICES[b].kill.some((l) => l.kind === 'tone' && l.tuned), b).toBe(true);
+    // the Bowling and the Void go down an octave, the Lantern up a fifth
+    const low = (b: 'bowling' | 'void') => BALL_VOICES[b].kill.find((l) => l.kind === 'tone' && l.tuned)!;
+    expect((low('bowling') as { freq: number }).freq).toBeLessThan(80);
+    expect((low('void') as { freq: number }).freq).toBeLessThan(80);
+  });
+
+  it('a run of clean catches lifts the notes, a lost ball drops them, and each tier is said once', () => {
+    const W = CONFIG.arena.w;
+    const k = keyFor('street', 1);
+    const p = createPlanner(() => 0.5);
+    const sim = (events: SimEvent[]): SimView => ({
+      events, eventCount: events.length, ballKind: 'standard',
+      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+    });
+    const catchAt = (t: number) => p.consume(sim([{ kind: 'paddle', x: W / 2, y: 2, nx: 0, ny: 9, id: 0, value: 0 }]), t, k);
+    const ST = MUSIC.streak;
+    const base = degreeAt(W / 2, W);
+    let t = 0;
+    let said = 0;
+    for (let n = 1; n <= ST.at[1] + 2; n++) {
+      const cues = catchAt(t += 1);
+      const c = cues.find((x) => x.name === 'shieldCatch')!;
+      const lift = n >= ST.at[1] ? ST.lift[1] : n >= ST.at[0] ? ST.lift[0] : 0;
+      expect(c.degree, `catch ${n}`).toBe(base + lift);
+      said += cues.filter((x) => x.name === 'streak').length;
+    }
+    expect(said).toBe(2);
+    expect(p.streak()).toBe(ST.at[1] + 2);
+    p.consume(sim([{ kind: 'ballLost', x: 4, y: 1, nx: 0, ny: 0, id: 0, value: 0 }]), t += 1, k);
+    expect(p.streak()).toBe(0);
+    expect(catchAt(t += 1).find((x) => x.name === 'shieldCatch')!.degree).toBe(base);
+  });
+
+  it('the drone\'s third is minor under the lamps and major at dawn, a semitone apart', () => {
+    expect(MUSIC.third.night).toBe(3);
+    expect(MUSIC.third.dawn).toBe(4);
+    expect(MUSIC.night).toContain(MUSIC.third.night);
+    expect(MUSIC.dawn).toContain(MUSIC.third.dawn);
   });
 });
