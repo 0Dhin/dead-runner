@@ -17,7 +17,7 @@ import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
 import type { Screen, ScreenFactory, Shell } from '../shell.ts';
-import type { TabId } from '../kit/index.ts';
+import { scrap, type TabId } from '../kit/index.ts';
 import { tabDots } from './contracts.ts';
 
 export interface Between {
@@ -53,6 +53,10 @@ export interface Between {
    *  `stackOf`), so the shelf and the hub beneath it are current when the
    *  player backs out. */
   onProfile(next: Profile, stack?: (c: Between) => ScreenFactory[]): void;
+  /** THE BALANCE THE NAV BAR LAST SHOWED (2026-09-21), so a screen drawn
+   *  after a claim, a buy or a night rolls its number from there to now —
+   *  the app keeps it, since a screen has no memory */
+  scrapFrom?: number | undefined;
 }
 
 /**
@@ -104,7 +108,7 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
         // title that would otherwise be empty. It is the one number a player
         // carries between screens, and it was a row on one of the four.
         // Tapping it goes where scrap is spent.
-        action: { text: `${num(c.profile.scrap)} scrap`, onTap: () => c.onTab('collection') },
+        action: { text: `${num(c.profile.scrap)} scrap`, label: scrap(c.profile.scrap, { from: c.scrapFrom }), onTap: () => c.onTab('collection') },
       },
       // the tab bar's DOT (2026-09-21): a contract done and not yet taken
       // marks the Contracts tab from every page that carries the bar

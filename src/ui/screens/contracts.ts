@@ -17,7 +17,7 @@ import { claim, contractDone, contractShown, contractsReady } from '../../meta/p
 import { claimDaily, dailiesReady, dailyAt, dailyDone, dailyIds, dailyKept, streakBonus, streakToday } from '../../meta/dailies.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, footnote, group, sectionHeader, type TabId } from '../kit/index.ts';
+import { button, chip, footnote, group, scrap, sectionHeader, type TabId } from '../kit/index.ts';
 import type { Between } from './between-shell.ts';
 
 /** the pieces every task row is drawn from */
@@ -60,8 +60,44 @@ function taskRow(t: Task): HTMLElement {
 /** the tail of a contract: what it pays, the button to take it, or Paid */
 function payTail(pay: number, done: boolean, paid: boolean, take: () => void, extra = 0): Node {
   if (paid) return chip('Paid', 'neutral');
-  if (done) return button({ text: extra > 0 ? `Take ${num(pay)} +${num(extra)}` : `Take ${num(pay)}`, style: 'tinted', small: true, onTap: take });
-  return el('div', { class: 'bt-task__pay t-subhead-sb', text: `+${num(pay)}` });
+  if (done) {
+    return button({
+      text: extra > 0 ? `Take ${num(pay)} +${num(extra)}` : `Take ${num(pay)}`,
+      label: el('span', null, 'Take ', scrap(pay), extra > 0 ? ' ' : null, extra > 0 ? scrap(extra, { sign: '+' }) : null),
+      style: 'tinted', small: true, onTap: take,
+    });
+  }
+  return el('div', 'bt-task__pay t-subhead-sb', scrap(pay, { sign: '+' }));
+}
+
+/**
+ * WHERE THE MISSING SCRAP WOULD COME FROM — under a price the player cannot
+ * meet (2026-09-21). Something already done and not taken comes first,
+ * because it is one tap away; else the contract or daily furthest along,
+ * with how far it has to go and what it pays. One sentence, and it names a
+ * place to go.
+ */
+export function nearestPay(c: Between, gap: number): string {
+  const p = c.profile;
+  const waiting = contractsReady(p).reduce((s, id) => s + CONFIG.contracts[id].pay, 0)
+    + dailiesReady(p).reduce((s, id) => s + CONFIG.dailies[id].pay, 0);
+  if (waiting > 0) return `${num(gap)} more. ${num(waiting)} scrap is waiting on Contracts.`;
+  let best: { name: string; left: number; pay: number; u: number } | null = null;
+  const offer = (name: string, at: number, n: number, pay: number): void => {
+    const u = at / n;
+    if (!best || u > best.u) best = { name, left: n - at, pay, u };
+  };
+  for (const id of CONTRACT_IDS) {
+    if (!contractShown(p, id) || contractDone(p, id) || p.claimed.includes(id)) continue;
+    offer(CONFIG.contracts[id].name, p.contracts[id] ?? 0, CONFIG.contracts[id].n, CONFIG.contracts[id].pay);
+  }
+  for (const id of dailyIds(p)) {
+    if (dailyDone(p, id) || p.daily.claimed.includes(id)) continue;
+    offer(CONFIG.dailies[id].name, dailyAt(p, id), CONFIG.dailies[id].n, CONFIG.dailies[id].pay);
+  }
+  if (!best) return `${num(gap)} more to go.`;
+  const b: { name: string; left: number; pay: number } = best;
+  return `${num(gap)} more. Nearest: ${b.name}, ${num(b.left)} to go for ${num(b.pay)} scrap.`;
 }
 
 /** a standing contract. `stack` is the pushed page's trail, when the row

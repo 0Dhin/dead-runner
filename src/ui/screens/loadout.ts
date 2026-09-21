@@ -42,7 +42,7 @@ import type { Run } from '../../meta/run.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { button, footnote, group, row, sectionHeader, tile } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
@@ -151,6 +151,9 @@ export interface WayIn {
   canBuy: boolean;
   /** a feat still to do: the counter's progress toward it */
   feat?: { line: string; at: number; n: number } | undefined;
+  /** a priced row's price, for the tile to draw with its glyph — the
+   *  `note` keeps the words for the page's eyebrow */
+  price?: number | undefined;
 }
 
 export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: boolean, browse: boolean): WayIn {
@@ -170,6 +173,7 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
     noteTone: canBuy ? 'tint' : undefined,
     canBuy,
     feat,
+    price: def.cost,
   };
 }
 
@@ -202,7 +206,7 @@ function earnedTile<K extends string>(
     // the HOOK, not the line: five words that never truncate on a shelf
     line: def.hook,
     state: w.state,
-    note: w.note,
+    note: w.price !== undefined ? scrap(w.price) : w.note,
     noteTone: w.noteTone,
     art,
     onTap: browse ? () => a.onOpen!(id)
@@ -308,7 +312,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       // landing on a shelf, off a counter nobody reads as an exit
       nav: {
         title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack },
-        ...(road ? { detail: `${num(profile.scrap)} scrap` } : { action: { text: `${num(profile.scrap)} scrap`, onTap: a.onCollection } }),
+        ...(road ? { detail: scrap(profile.scrap) } : { action: { text: `${num(profile.scrap)} scrap`, label: scrap(profile.scrap), onTap: a.onCollection } }),
       },
       scrim: 0.72,
     },

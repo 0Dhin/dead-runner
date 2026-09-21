@@ -18,8 +18,7 @@
 import { CONFIG, DROP_KINDS, type DropKind, type PerkTier } from '../../config.ts';
 import { type Run, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
-import { num } from '../format.ts';
-import { button, chip, segmented, type Tone } from '../kit/index.ts';
+import { type Tone, button, chip, scrap, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph } from './loadout.ts';
 import './draft.css';
@@ -77,6 +76,7 @@ export function takeOne(run: Run, a: DraftActions): Screen {
       // way out of the screen
       el('div', 'dr__foot', button({
         text: `Skip · ${CONFIG.night.pay.skip} scrap`,
+        label: el('span', null, 'Skip · ', scrap(CONFIG.night.pay.skip)),
         style: 'gray',
         role: 'secondary',
         onTap: () => { run.bank(); a.onDone(); },
@@ -136,7 +136,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
             el('h1', { class: 'dr__title t-large-title', text: found.def.name }),
             chip(found.kind === 'paddle' ? 'Shield' : 'Ball', 'state'),
           ))
-          : el('h1', { class: 'dr__title t-large-title', text: `${num(paid)} scrap` }),
+          : el('h1', { class: 'dr__title t-large-title' }, scrap(paid)),
         el('p', { class: 'dr__sub t-subhead', text: found ? `${found.def.hook} Yours for good.` : 'Banked. Scrap outlives the night.' }),
         el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
         picker,

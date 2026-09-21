@@ -63,7 +63,13 @@ export class Recorder {
 export class Player {
   private cursor = 0;
 
-  constructor(private readonly frames: Frame[]) {}
+  private readonly frames: Frame[];
+
+  // not a parameter property: node's type-stripping refuses those, and
+  // `npm run economy` runs this module under node directly
+  constructor(frames: Frame[]) {
+    this.frames = frames;
+  }
 
   inputAt(tick: number, out: SimInput): SimInput {
     while (this.cursor + 1 < this.frames.length && this.frames[this.cursor + 1].tick <= tick) this.cursor++;

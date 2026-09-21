@@ -317,6 +317,12 @@ const CASES = [
     { name: 'item-shield', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 1) .k-tile:nth-child(3)'] },
     { name: 'item-ball', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)'] },
     { name: 'item-ball-baseline', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(1)'] },
+    // THE BUY SHEET (2026-09-21): a player with the scrap for the Ember and
+    // not the Ember, on its page, tapping Buy — the price, the balance
+    // either side of it, and the one button that spends. `item-ball` above
+    // is the same page with no scrap: the price with how much more, and
+    // where the rest would come from
+    { name: 'buy-sheet', profile: { v: 3, scrap: 900 }, taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)', '.sh-layer:last-child [data-act="primary"]'] },
     { name: 'item-perk', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 3) .k-tile:nth-child(1)'] },
     { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row--navigation'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
@@ -327,6 +333,7 @@ const CASES = [
     { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
+    profile: c.profile,
     // A FRESH PROFILE, as these have always been: the shelves' locked and
     // hidden states are half of what they are photographed for, and the
     // ladder — Halloway Street open, the Park behind it, Medium and Hard
@@ -896,6 +903,11 @@ async function main() {
       // `hold=1` freezes the clock from boot, so the case starts at tick 0 no
       // matter how loaded the machine is. Calling __zb.hold(true) after the
       // page is live raced the frame loop and cost a handful of ticks.
+      // A CASE MAY SEED THE PROFILE (2026-09-21): a screen whose state is
+      // "has some scrap and not this row" — the buy sheet — is neither the
+      // fresh profile nor `?unlock`'s. Written before the app boots, read by
+      // `load()` like any save, salvaged like any save.
+      if (c.profile) await page.addInitScript((p) => localStorage.setItem('zb.profile', JSON.stringify(p)), c.profile);
       await page.goto(`${server.url}/?${c.q}&hold=1`);
       await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 20_000 });
       await page.waitForTimeout(150);

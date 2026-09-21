@@ -237,8 +237,8 @@ describe('a save is never trusted', () => {
 
 describe('what a night does to it', () => {
   /** play a whole night and fold it in */
-  function night(seed: number, p = emptyProfile()): { p: Profile; run: Run } {
-    const run = new Run({ place: 'street', tier: 'easy', seed });
+  function night(seed: number, p = emptyProfile(), again = false): { p: Profile; run: Run } {
+    const run = new Run({ place: 'street', tier: 'easy', seed, again });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     for (;;) {
       autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
@@ -305,10 +305,19 @@ describe('what a night does to it', () => {
     // are untouched — it is the currency that thins out (`pay.repeat`).
     const first = night(7);
     expect(first.p.scrap).toBe(first.run.scrap);
-    const again = night(7, first.p);
+    // the app makes the second night `again` (`newNight`, off `beaten`);
+    // the RUN applies the rate to its own base pay at the ending, so what
+    // the ending screen says is what the profile receives (2026-09-21)
+    const again = night(7, first.p, true);
     const paid = again.p.scrap - first.p.scrap;
-    expect(paid).toBe(Math.round(again.run.scrap * CONFIG.night.pay.repeat));
-    expect(paid).toBeLessThan(again.run.scrap);
+    expect(paid).toBe(again.run.scrap);
+    expect(paid).toBeLessThan(first.run.scrap);
+    // the base — boards and dawn — thins; the choices pay in full
+    const R = CONFIG.night.pay.repeat;
+    expect(again.run.income.boards).toBe(Math.round(first.run.income.boards * R));
+    expect(again.run.income.dawn).toBe(Math.round(first.run.income.dawn * R));
+    expect(again.run.income.dawn).toBeGreaterThan(0);
+    for (const s of ['hardRoad', 'skips', 'duplicates'] as const) expect(again.run.income[s]).toBe(first.run.income[s]);
     // …and the night still counts for everything else
     expect(again.p.stats.nights).toBe(2);
     expect(again.p.dawns).toBe(2);

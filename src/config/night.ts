@@ -59,6 +59,10 @@ export interface DifficultyDef {
   threat: number;
   /** × the threat's budget: MORE bodies */
   budget: number;
+  /** × the night's base pay (`night.pay.board`, `night.pay.dawn`). Scrap
+   *  buys sidegrades and never power, so a harder night paying more is a
+   *  reason to climb and not an advantage (2026-09-21) */
+  pay: number;
   /** bodies scheduled at once on a street board. A place with a crowd of
    *  its own (`SceneDef.horde.cap`) scales by the same RATIO against Easy's,
    *  and neither ever passes the live pool */
@@ -237,7 +241,7 @@ export const NIGHT = {
    *  it. The threat is ON TOP of the node type's own bias — more than a
    *  Nest's spike — and every point the board scores is multiplied. What it
    *  PAYS otherwise is the node type's, so a hard road needs no new screen. */
-  hardRoad: { threat: 2, score: 1.5, scrap: 40 },
+  hardRoad: { threat: 2, score: 1.5, scrap: 30 },
   types: NODE_ROWS,
   /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
    *  button on the screen — there is no default choice (docs/ui.md). */
@@ -264,16 +268,26 @@ export const NIGHT = {
     /** a skipped draft banks this */
     skip: 30,
     /** …a find you already own pays this instead of an item */
-    duplicate: 45,
-    /** …being overrun banks this for each board that was survived */
-    overrun: 15,
+    duplicate: 30,
+    /** EVERY BOARD SURVIVED PAYS THIS, on every ending — dawn included
+     *  (2026-09-21). It was the overrun's alone, so a night walked to
+     *  morning banked less than one lost on board five. The night's own
+     *  pay — this and `dawn` — is the base a player earns by playing; the
+     *  rest is choices (a skip, a duplicate, the hard road). Measured by
+     *  `npm run economy`: what a night banks is what a row costs in nights. */
+    board: 12,
+    /** …and reaching dawn pays this on top */
+    dawn: 50,
     /** and a shelter gives back pips rather than currency */
     shield: 2,
-    /** …AND A NIGHT YOU HAVE ALREADY BEATEN pays this much of what it
-     *  banks. Without the daily's one-attempt rule the easiest place is a
-     *  scrap farm otherwise, and scrap has to keep meaning "a choice"
-     *  (docs/levels.md). Score is unaffected, and so are finds and perks:
-     *  it is the CURRENCY that thins out, never the run. */
+    /** …AND A NIGHT YOU HAVE ALREADY BEATEN pays this much of its BASE
+     *  (`board` and `dawn`, after the difficulty's rate). Without the
+     *  daily's one-attempt rule the easiest place is a scrap farm
+     *  otherwise, and scrap has to keep meaning "a choice"
+     *  (docs/levels.md). Score is unaffected, and so are finds, perks and
+     *  the choices' pay: it is the night's own currency that thins out,
+     *  never the run. Applied by the RUN at its ending (`Run.again`), so
+     *  the ending screen says what the profile receives. */
     repeat: 0.5,
   },
 };
@@ -282,15 +296,15 @@ export const NIGHT = {
  *  (docs/levels.md). Held to a measured clear rate per tier by
  *  `test/board.test.ts` and printed by `npm run levels`. */
 export const DIFFICULTY: Record<Tier, DifficultyDef> = {
-  easy: { name: 'Easy', line: 'The horde as it comes.', threat: 0, budget: 1, cap: 28, stream: false, pace: 1 },
+  easy: { name: 'Easy', line: 'The horde as it comes.', threat: 0, budget: 1, pay: 1, cap: 28, stream: false, pace: 1 },
   // BUDGETS ARE WORK, NOT HEAD COUNT (2026-09-19): 1.8 and 4.5 until the
   // walker took two hits and the brute four, which put half again as much
   // work behind every point without changing a single number here. Both
   // came down against `npm run levels` rather than by arithmetic — Hard
   // was losing four of the street's ten levels, three lives at a time,
   // and the reference does not miss balls.
-  medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.4, cap: 44, stream: false, pace: 0.85 },
-  hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 2.0, cap: 96, stream: true, pace: 0.5 },
+  medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.4, pay: 1.5, cap: 44, stream: false, pace: 0.85 },
+  hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 2.0, pay: 2, cap: 96, stream: true, pace: 0.5 },
 };
 
 /** THE SPECIAL ROUNDS. A row is a picture and one number of the horde; the

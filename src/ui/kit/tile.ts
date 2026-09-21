@@ -17,7 +17,7 @@ export interface TileOpts {
   line: string;
   state?: TileState | undefined;
   /** the bottom line: "Tap to equip", "Equipped", "400 scrap" */
-  note?: string | undefined;
+  note?: string | Node | undefined;
   noteTone?: Tone | undefined;
   /** the item's own colour, for the stand-in disc */
   colour?: string | undefined;
@@ -51,6 +51,6 @@ export function tile(o: TileOpts): HTMLElement {
     art,
     el('div', { class: 'k-tile__name t-subhead-sb', text: o.name }),
     el('div', { class: 'k-tile__line t-footnote', text: o.line }),
-    o.note ? el('div', { class: `k-tile__note t-footnote${o.noteTone ? ` k-tone--${o.noteTone}` : ''}`, text: o.note }) : null,
+    o.note ? el('div', { class: `k-tile__note t-footnote${o.noteTone ? ` k-tone--${o.noteTone}` : ''}`, ...(typeof o.note === 'string' ? { text: o.note } : {}) }, typeof o.note === 'string' ? null : o.note) : null,
   ) as HTMLElement;
 }

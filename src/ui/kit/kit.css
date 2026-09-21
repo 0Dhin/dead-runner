@@ -211,6 +211,23 @@ button.k-row:active { background: var(--bg-card2); }
   background: var(--tint);
 }
 
+/* ── Scrap: the glyph and the number as one word ────────────────────── */
+/* inline, not inline-flex: the number has to share its neighbours' BASELINE
+ * ("· 500 more", "Buy for") and a flex box centres it a hair above them */
+.k-scrap {
+  display: inline;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.k-scrap__glyph {
+  display: inline-block;
+  width: 0.92em;
+  height: 0.92em;
+  margin-right: 0.2em;
+  vertical-align: -0.1em;
+}
+.k-scrap__sign { margin-right: 0.04em; }
+
 /* ── Nav bar ─────────────────────────────────────────────────────────── */
 .k-nav--large { padding-bottom: 8px; }
 .k-nav__bar {

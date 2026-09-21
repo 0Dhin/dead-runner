@@ -10,10 +10,10 @@ export interface NavOpts {
   title: string;
   kind?: 'large' | 'inline';
   back?: { text: string; onTap: () => void };
-  action?: { text: string; onTap: () => void };
+  action?: { text: string; label?: Node | undefined; onTap: () => void };
   /** a trailing fact rather than an action — the hour on the map. Secondary
    *  ink, because the tint is only ever something the finger can go to. */
-  detail?: string;
+  detail?: string | Node;
 }
 
 export function navBar(o: NavOpts): HTMLElement {
@@ -24,9 +24,9 @@ export function navBar(o: NavOpts): HTMLElement {
         o.back.text)
     : null;
   const action = o.action
-    ? el('button', { class: 'k-nav__action t-body', type: 'button', text: o.action.text, onclick: () => o.action!.onTap() })
+    ? el('button', { class: 'k-nav__action t-body', type: 'button', ...(o.action.label ? { 'aria-label': o.action.text } : { text: o.action.text }), onclick: () => o.action!.onTap() }, o.action.label ?? null)
     : o.detail
-      ? el('div', { class: 'k-nav__detail t-body', text: o.detail })
+      ? el('div', { class: 'k-nav__detail t-body', ...(typeof o.detail === 'string' ? { text: o.detail } : {}) }, typeof o.detail === 'string' ? null : o.detail)
       : null;
 
   if (!large) {

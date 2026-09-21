@@ -64,8 +64,12 @@ built. Within a place: Easy → Medium → Hard. Beating Street Easy opens two
 things at once, and Dawn's screen lists them.
 
 **D5 — A place already beaten pays scrap at a reduced rate.**
-`CONFIG.night.pay.repeat` (0.5, a placeholder). Score, finds and perks are
-unaffected — it is the currency that thins out, never the run.
+`CONFIG.night.pay.repeat` (0.5) on the NIGHT'S OWN PAY — `night.pay.board`
+per board survived and `night.pay.dawn` at dawn, since 2026-09-21; the
+choices (a skip, a duplicate, the hard road) pay in full — applied by the
+run at its ending (`Run.again`) so the ending screen says what lands. Score,
+finds and perks are unaffected — it is the currency that thins out, never
+the run. What the rate means in days is `npm run economy`'s to say.
 
 **D6 — The word on screen stays *place*.** Tonight's picker is titled *Where*.
 

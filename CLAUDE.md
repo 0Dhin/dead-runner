@@ -39,6 +39,20 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   that reseeds the crowd's decisions, and it flipped a different one on
   each of five tuning passes. TypeScript run by node directly, so
   it imports the game's own tables rather than a copy.
+- `npm run economy` — how many DAYS a row costs (2026-09-21). Three kinds of
+  player (nightly, three a week, twice a day) walk nine weeks with every
+  night played FOR REAL — the reference on the real sim, `Run` and
+  `recordNight` as the app uses them, the dailies rolled over, every
+  contract taken the day it is done — and buy the cheapest row the day they
+  can; it prints the day each row was bought and the split of scrap by
+  source, then PASS/FAIL per player against the bands' own claim (about
+  two, four and eight nights a row, so the shelf of four in about sixteen
+  nights) and a split where no source carries more than 60 % or less than
+  15 % of the first month. `--days 21` is the quick look, `--dawn 0.8`
+  scales how often the players reach dawn, `--seed` moves their luck about
+  two days. 45 s. Move a price, a pay or a contract and run this before
+  believing it. THE PLAYER IS THE MODEL, NOT THE SIM: what a board yields is
+  measured, what a player does with a night is assumed and printed.
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
   `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
@@ -1103,6 +1117,36 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   go on the tab (W21: no dead toggles). `?quality=` outranks the setting,
   for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
   survives a reload and a blur, and throwing the switch writes the record.
+- **SCRAP'S ONLY JOB IS PACE, AND PACE IS MEASURED** (`CONFIG.economy`,
+  `night.pay`, `Run.income`, `npm run economy`, 2026-09-21). It buys rows and
+  never power, so what a price MEANS is nights: a priced row sits on one of
+  three BANDS (500 · 1,000 · 2,000, about two, four and eight nights), a
+  future row picks a band and not a number (`test/economy.test.ts` holds
+  every priced row to one), and the instrument says what the bands mean in
+  days. THE NIGHT'S OWN PAY lands on every ending — `board` per board
+  survived, dawn included (it was the overrun's alone, so morning banked
+  less than dying on board five), `dawn` on top — times the difficulty's
+  `pay` (Easy 1, Medium 1.5, Hard 2: a harder night pays more, which is a
+  reason to climb and never an advantage) and at `repeat` on a campaign
+  beaten before; the CHOICES (a skip, a duplicate, the hard road, a perk
+  paid once) pay in full. The repeat rate is applied BY THE RUN at its
+  ending (`Run.again`, set by `newNight` off `beaten`), not by the fold, so
+  the ending screen says what the profile receives — it used to say the
+  full amount over a halved deposit. `Run.income` is the ledger by source,
+  saved with the run (a save without it reads as zeros and a first walk),
+  and the endings' *Scrap banked* says it in a line (`incomeLine`) — one
+  ledger, so a number on a screen and a number in the instrument are the
+  same number. The split it targets over a nightly player's first month is
+  about 40 / 30 / 30, nights / contracts / dailies: a night is always worth
+  playing for its own sake and never the only way. ON SCREEN the glyph is
+  a hex nut (`ui/icon.ts`, the kit's `scrap`) worn by every VALUE — a
+  price, a pay, the nav balance, the ledger — and prose keeps the word; a
+  balance that changed ROLLS in the nav bar (`Between.scrapFrom`, the app
+  remembering what the bar last said); BUYING ASKS FIRST, a sheet with the
+  balance either side of the price, and a price you cannot meet says where
+  the rest would come from (`nearestPay`). Not taken: scrap for places or
+  difficulties (a ladder, never a purchase), a second currency, selling a
+  row back, login scrap with no play behind it.
 - **A contract's progress is DERIVED off a counter the profile already keeps**
   (`ContractStat`), never incremented — so a contract added in a later build
   is already as far along as the player's history says, and a row can never

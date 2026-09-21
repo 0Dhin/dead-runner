@@ -155,6 +155,6 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
     body: 0x2b58a8, edge: 0xa9c8ff,
     active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
-    cost: 240,
+    cost: 500,
   },
 };

@@ -23,7 +23,8 @@ import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { el } from '../el.ts';
 import { hhmm, num } from '../format.ts';
-import { button, footnote, group, row, sectionHeader } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
+import { incomeLine } from './income.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { briefingSheet, startScreen } from './start.ts';
 import './run.css';
@@ -188,7 +189,7 @@ function doneRows(ids: string[]): (Node | null)[] {
   if (!rows.length) return [];
   return [
     sectionHeader({ title: 'Contracts done' }),
-    group(...rows.map((d) => row({ kind: 'value', title: d.name, subtitle: d.line, detail: `+${num(d.pay)}`, detailTone: 'tint' }))),
+    group(...rows.map((d) => row({ kind: 'value', title: d.name, subtitle: d.line, detail: scrap(d.pay, { sign: '+' }), detailTone: 'tint' }))),
     footnote('Take them on the Contracts tab.'),
   ];
 }
@@ -203,9 +204,11 @@ function route(run: Run): HTMLElement {
   })));
 }
 
-/** what the night is handing over, or taking away */
-function ledger(items: [string, string][]): HTMLElement {
-  return group(...items.map(([title, detail]) => row({ kind: 'value', title, detail })));
+/** what the night is handing over, or taking away. A value may be drawn
+ *  (the scrap with its glyph) and may carry a line under it (where the
+ *  scrap came from) */
+function ledger(items: [string, string | Node, string?][]): HTMLElement {
+  return group(...items.map(([title, detail, subtitle]) => row({ kind: 'value', title, detail, subtitle })));
 }
 
 /** The foot of an ending: the one Filled action and Home under it. Pinned
@@ -243,7 +246,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
           // what you KEEP comes before what you lost. That order is the screen
           sectionHeader({ title: 'You keep' }),
           ledger([
-            ['Scrap banked', num(run.scrap)],
+            ['Scrap banked', scrap(run.scrap), incomeLine(run)],
             ['Reached', reached(run)],
             ['Boards survived', `${run.totals.boards} of ${run.length}`],
             ['Best night', num(best)],
@@ -307,7 +310,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
         c.reveal(route(run), 1600),
         c.reveal(sectionHeader({ title: 'What outlives it' }), 1850),
         c.reveal(ledger([
-          ['Scrap banked', num(run.scrap)],
+          ['Scrap banked', scrap(run.scrap), incomeLine(run)],
           ['Put down', num(run.totals.kills)],
           ['Time on the boards', `${Math.round(run.totals.ticks / CONFIG.sim.hz / 60)} min`],
           ['Best night', num(best)],
@@ -415,7 +418,7 @@ function paused(v: View, a: RunActions): Screen {
         row({ kind: 'value', title: 'Score', detail: num(sim.score) }),
         row({ kind: 'value', title: 'Lives', detail: String(sim.lives) }),
         row({ kind: 'value', title: 'Shield', detail: `${sim.shield} of ${sim.maxShield} pips`, detailTone: sim.shield > 0 ? 'state' : undefined }),
-        row({ kind: 'value', title: 'Scrap banked', detail: num(run.scrap) }),
+        row({ kind: 'value', title: 'Scrap banked', detail: scrap(run.scrap) }),
         held.length ? row({ kind: 'value', title: 'Holding', detail: held.join(' · '), detailTone: 'perk' }) : null,
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
@@ -444,7 +447,9 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void): Scre
         el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length}` }),
       ),
       group(
-        row({ kind: 'value', title: 'Scrap banked', subtitle: 'Stays yours', detail: num(run.scrap + CONFIG.night.pay.overrun * run.totals.boards) }),
+        // what leaving would land: the boards survived pay on the way out
+        // (`Run.basePay`), the choices already have
+        row({ kind: 'value', title: 'Scrap banked', subtitle: `Stays yours · ${incomeLine(run, true)}`, detail: scrap(run.scrap + run.basePay('left').boards) }),
         row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),
       button({ text: 'Give up the night', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),

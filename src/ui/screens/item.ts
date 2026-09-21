@@ -25,11 +25,11 @@ import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, type Tone } from '../kit/index.ts';
+import { type Tone, button, chip, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph, survivorArt, wayIn, type WayIn } from './loadout.ts';
 import { betweenPage, openPage, stackOf, type Between, type Page } from './between-shell.ts';
-import { rowContracts, tabDots } from './contracts.ts';
+import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
 
 // ── the page shape ────────────────────────────────────────────────────────
@@ -47,6 +47,9 @@ export interface ItemOpts {
   eyebrow: string;
   body: (Node | null)[];
   foot: Node | null;
+  /** one line under the foot: where the scrap a price still needs would
+   *  come from (`nearestPay`) */
+  footLine?: string | undefined;
 }
 
 export function itemScreen(c: Between, o: ItemOpts): Screen {
@@ -66,6 +69,7 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
       el('p', { class: 'it-line t-body', text: o.line }),
       // the one action sits under the name, in view before any scroll
       o.foot ? el('div', 'it-foot', o.foot) : null,
+      o.footLine ? footnote(o.footLine) : null,
       ...o.body,
     ),
   };
@@ -101,28 +105,82 @@ function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node
   return [
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? sectionHeader({ title: 'The way in' }) : null,
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? group(featRow(w.feat)) : null,
+
     c.suspended && w.state === 'owned'
       ? footnote(next === 'board' ? 'A change is the next board’s.' : 'A change is the next night’s.')
       : null,
   ];
 }
 
+/** a price the player cannot meet says where the rest would come from,
+ *  right under the button that says it */
+const wayLine = (c: Between, w: WayIn): string | undefined =>
+  (w.state === 'locked' && w.price !== undefined && !w.canBuy ? nearestPay(c, w.price - c.profile.scrap) : undefined);
+
 /** …and as the one button: take it in, buy it, or the reason there is
  *  nothing to press — Gray and disabled, never hidden */
-function wayFoot(c: Between, w: WayIn, def: Earned, equip: () => void, buy: (cost: number) => void): Node | null {
+function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () => Node, equip: () => void, buy: (cost: number) => void): Node | null {
   switch (w.state) {
     case 'equipped': return button({ text: 'Equipped', style: 'gray', disabled: true });
     case 'owned': return button({ text: 'Equip', style: 'filled', role: 'primary', onTap: equip });
     case 'hidden': return null;
     default:
       if (def.cost !== undefined) {
+        const cost = def.cost;
+        // BUYING ASKS FIRST (2026-09-21): the button opens the sheet, and
+        // the sheet is where the scrap is spent — with the balance before
+        // and after in front of the thumb
         return w.canBuy
-          ? button({ text: `Buy · ${num(def.cost)} scrap`, style: 'filled', role: 'primary', onTap: () => buy(def.cost!) })
-          : button({ text: `${num(def.cost)} scrap · you have ${num(c.profile.scrap)}`, style: 'gray', disabled: true });
+          ? button({
+            text: `Buy · ${num(cost)} scrap`, label: el('span', null, 'Buy · ', scrap(cost)),
+            style: 'filled', role: 'primary',
+            onTap: () => c.shell.push(() => buySheet(c, def.name, art(), cost, () => buy(cost))),
+          })
+          : button({
+            text: `${num(cost)} scrap · ${num(cost - c.profile.scrap)} more`,
+            label: el('span', null, scrap(cost), ` · ${num(cost - c.profile.scrap)} more`),
+            style: 'gray', disabled: true,
+          });
       }
       if (def.find) return button({ text: 'Found on the road', style: 'gray', disabled: true });
       return null; // a feat: the row above says it
   }
+}
+
+/**
+ * THE BUY SHEET: the row, its price, the balance before and after, and the
+ * one Filled button that spends. A tap on the page's Buy lands here rather
+ * than spending, because a price is a decision and a phone thumb slips —
+ * the same reason the give-up sheet exists. Not now is Gray; the ground
+ * dismisses it too.
+ */
+function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () => void): Screen {
+  const after = c.profile.scrap - cost;
+  return {
+    id: 'buy',
+    chrome: { sheet: true, scrim: 0.4 },
+    onGround: () => c.shell.pop(),
+    body: el('div', 'it-buy',
+      el('div', 'it-buy__head',
+        el('div', 'it-buy__art', art),
+        el('div', 'it-buy__text',
+          el('h2', { class: 'it-buy__name t-title-2', text: name }),
+          el('div', { class: 'it-buy__line t-footnote', text: 'Yours for good once bought.' }),
+        ),
+      ),
+      group(
+        row({ kind: 'value', title: 'Price', detail: scrap(cost) }),
+        row({ kind: 'value', title: 'You have', detail: scrap(c.profile.scrap) }),
+        row({ kind: 'value', title: 'After', detail: scrap(after) }),
+      ),
+      button({
+        text: `Buy for ${num(cost)} scrap`, label: el('span', null, 'Buy for ', scrap(cost)),
+        style: 'filled', role: 'primary',
+        onTap: () => { c.shell.pop(); onBuy(); },
+      }),
+      button({ text: 'Not now', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
+    ),
+  };
 }
 
 /** a hidden row's page: the question mark and the feat, nothing revealed */
@@ -275,7 +333,8 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       ...rowContracts(c, { ball: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
-    foot: wayFoot(c, w, def,
+    footLine: wayLine(c, w),
+    foot: wayFoot(c, w, def, () => ballArt(kind),
       () => { c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }, stackOf(here)); },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
@@ -317,7 +376,8 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       ...rowContracts(c, { paddle: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
-    foot: wayFoot(c, w, def,
+    footLine: wayLine(c, w),
+    foot: wayFoot(c, w, def, () => paddleArt(def),
       () => { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
@@ -352,7 +412,7 @@ function perkRows(id: string): HTMLElement[] {
   if (m.drops !== undefined) out.push(row({ kind: 'value', title: 'Kills that drop something', detail: `×${tidy(m.drops)}` }));
   if (m.knock !== undefined) out.push(row({ kind: 'value', title: 'Shove on every hit', detail: `×${tidy(m.knock)}` }));
   if (def.once?.lives) out.push(row({ kind: 'value', title: def.once.lives === 1 ? 'A life, on taking it' : 'Lives, on taking it', detail: `+${def.once.lives}` }));
-  if (def.once?.scrap) out.push(row({ kind: 'value', title: 'Scrap, on taking it', detail: `+${def.once.scrap}` }));
+  if (def.once?.scrap) out.push(row({ kind: 'value', title: 'Scrap, on taking it', detail: scrap(def.once.scrap, { sign: '+' }) }));
   return out;
 }
 
@@ -468,7 +528,8 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
         : null,
       ...wayRows(c, w, 'night'),
     ],
-    foot: wayFoot(c, w, def,
+    footLine: wayLine(c, w),
+    foot: wayFoot(c, w, def, () => survivorArt(kind),
       () => {
         // a night under way is walked as one survivor: the change is the
         // next night's, and the profile is what carries it there

@@ -13,6 +13,9 @@ export type ButtonStyle = 'filled' | 'tinted' | 'gray' | 'plain' | 'destructive'
 
 export interface ButtonOpts {
   text: string;
+  /** a label that is DRAWN — a price with its glyph — in place of the text
+   *  (which stays the accessible name) */
+  label?: Node | undefined;
   style?: ButtonStyle;
   small?: boolean;
   disabled?: boolean;
@@ -28,8 +31,8 @@ export function button(o: ButtonOpts): HTMLButtonElement {
     class: `k-btn k-btn--${o.style ?? 'gray'}${o.small ? ' k-btn--sm' : ''}`,
     type: 'button',
     disabled: o.disabled ?? false,
-    text: o.text,
+    ...(o.label ? { 'aria-label': o.text } : { text: o.text }),
     ...(o.role ? { 'data-act': o.role } : {}),
     ...(o.onTap ? { onclick: () => o.onTap!() } : {}),
-  });
+  }, o.label ?? null);
 }

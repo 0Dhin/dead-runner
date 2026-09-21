@@ -250,7 +250,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     // rows read apart across a fogged lane
     core: 0xffb24a, glow: 0xffa020, halo: 2.6, glowOpacity: 0.5,
     facets: 3, seam: 0.35, trail: 18, spin: 1.8, light: 1.1,
-    cost: 400,
+    cost: 500,
   },
   frost: {
     name: 'Frost',
@@ -271,7 +271,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     plough: true,
     core: 0xc9ced8, glow: 0xa9bfff, halo: 2.0, glowOpacity: 0.32,
     facets: 3, seam: 0.55, trail: 10, spin: 0.8, light: 0.6,
-    cost: 600,
+    cost: 1000,
   },
   lantern: {
     name: 'Lantern',
@@ -337,7 +337,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0xffffff, glow: 0xb49cff, halo: 2.6, glowOpacity: 0.5,
     facets: 3, seam: 0.25, trail: 16, spin: 1.5, light: 1.2,
     wake: 'arc', flicker: 1,
-    cost: 800,
+    cost: 2000,
   },
   void: {
     name: 'The Void',

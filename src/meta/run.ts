@@ -95,7 +95,18 @@ export interface RunOpts {
   ball?: BallKind;
   /** …and who walks it. The renderer wears the row; the sim never learns */
   survivor?: SurvivorKind;
+  /** THIS CAMPAIGN HAS BEEN BEATEN BEFORE (`beaten`, decided by the app
+   *  where a night is made): its base pay lands at `night.pay.repeat` */
+  again?: boolean;
 }
+
+/** WHERE A NIGHT'S SCRAP CAME FROM (2026-09-21). The endings say it in
+ *  words, the give-up sheet previews it, and `npm run economy` counts it —
+ *  one ledger, so a number on a screen and a number in the instrument are
+ *  the same number. */
+export type ScrapSource = 'boards' | 'dawn' | 'hardRoad' | 'skips' | 'duplicates' | 'perks';
+export const SCRAP_SOURCES: readonly ScrapSource[] = ['boards', 'dawn', 'hardRoad', 'skips', 'duplicates', 'perks'];
+export const emptyIncome = (): Record<ScrapSource, number> => ({ boards: 0, dawn: 0, hardRoad: 0, skips: 0, duplicates: 0, perks: 0 });
 
 /** what a find's id names, across the tables a find can hand over. The ROW
  *  KEY comes back beside the row, because a picture is looked up by the same
@@ -124,6 +135,10 @@ export class Run {
   shield = CONFIG.breach.shield;
   score = 0;
   scrap = 0;
+  /** …and where each of it came from; the sources sum to `scrap` */
+  readonly income = emptyIncome();
+  /** a campaign beaten before pays its base at the repeat rate */
+  again = false;
   /** perks held for this night only. P9 fills the pool they are drawn from;
    *  the run only ever holds the ids */
   readonly perks: string[] = [];
@@ -170,6 +185,7 @@ export class Run {
     this.pin = o.pin ?? null;
     const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
+    this.again = o.again === true;
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
     if (o.survivor) this.survivorKind = o.survivor;
@@ -346,8 +362,7 @@ export class Run {
     if (sim.phase !== 'cleared') {
       // banked on a loss — what you KEEP is listed before what you lost (W10),
       // and this is the "kept" half
-      this.scrap += CONFIG.night.pay.overrun * this.totals.boards;
-      this.outcome = 'overrun';
+      this.settle('overrun');
       return;
     }
 
@@ -361,7 +376,7 @@ export class Run {
     // half is the board's own multiplier, which the sim has already spent;
     // this is the half that outlives the night, and it lands on clearing —
     // a hard road walked and lost pays nothing extra, like everything else.
-    if (this.node.hard && !struck) this.scrap += CONFIG.night.hardRoad.scrap;
+    if (this.node.hard && !struck) this.pay('hardRoad', CONFIG.night.hardRoad.scrap);
     const pays = CONFIG.night.types[this.node.type].pays;
     // a shelter's pips land whoever held the board — the shield still has
     // to hold — but a draft or a find is the thumb's to earn
@@ -370,7 +385,39 @@ export class Run {
 
     // no road out of it is Dawn. The perks are NOT cleared here: they vanish
     // by the run being over, and W11's two lists are what you were holding
-    if (this.node.roads.length === 0) this.outcome = 'dawn';
+    if (this.node.roads.length === 0) this.settle('dawn');
+  }
+
+  /** scrap in, and where from */
+  private pay(source: ScrapSource, n: number): void {
+    if (n <= 0) return;
+    this.scrap += n;
+    this.income[source] += n;
+  }
+
+  /**
+   * THE NIGHT'S OWN PAY, as it would land on an ending now: every board
+   * survived, and dawn on top — times the difficulty's rate, and at the
+   * repeat rate on a campaign beaten before (`night.pay`). Pure, so the
+   * give-up sheet can say what leaving would bank before it is banked. The
+   * choices (a skip, a duplicate, the hard road) are paid in full as they
+   * happen and are not here.
+   */
+  basePay(outcome: Exclude<Outcome, 'running'>): { boards: number; dawn: number } {
+    const P = CONFIG.night.pay;
+    const rate = CONFIG.difficulty[this.tier].pay * (this.again ? P.repeat : 1);
+    return {
+      boards: Math.round(this.totals.boards * P.board * rate),
+      dawn: outcome === 'dawn' ? Math.round(P.dawn * rate) : 0,
+    };
+  }
+
+  /** the night ends: its base pay lands, and the outcome is written */
+  private settle(outcome: Exclude<Outcome, 'running'>): void {
+    const base = this.basePay(outcome);
+    this.pay('boards', base.boards);
+    this.pay('dawn', base.dawn);
+    this.outcome = outcome;
   }
 
   /** Take what the node offered — a perk into the night, an item into the
@@ -382,7 +429,7 @@ export class Run {
       // the once-paid half: a life and a handful of scrap are not per-board
       // numbers, so they land here rather than in the bag
       if (def.once?.lives) this.lives += def.once.lives;
-      if (def.once?.scrap) this.scrap += def.once.scrap;
+      if (def.once?.scrap) this.pay('perks', def.once.scrap);
     }
     this.owed = null;
   }
@@ -390,8 +437,8 @@ export class Run {
   /** …or bank it instead. A skipped draft and a find you already own are the
    *  two places scrap comes from mid-night (docs/night.md). */
   bank(): void {
-    if (this.owed === 'perk') this.scrap += CONFIG.night.pay.skip;
-    else if (this.owed === 'find') this.scrap += CONFIG.night.pay.duplicate;
+    if (this.owed === 'perk') this.pay('skips', CONFIG.night.pay.skip);
+    else if (this.owed === 'find') this.pay('duplicates', CONFIG.night.pay.duplicate);
     this.owed = null;
   }
 
@@ -403,9 +450,8 @@ export class Run {
    */
   leave(): void {
     if (this.done) return;
-    this.scrap += CONFIG.night.pay.overrun * this.totals.boards;
     this.owed = null;
-    this.outcome = 'left';
+    this.settle('left');
   }
 
   /**
@@ -447,6 +493,8 @@ export class Run {
       shield: this.shield,
       score: this.score,
       scrap: this.scrap,
+      income: { ...this.income },
+      again: this.again,
       perks: this.perks.slice(),
       carry: this.carry,
       ball: this.ballKind,
@@ -529,6 +577,16 @@ export class Run {
     // node count mean nothing anyway.
     if (raw.held !== undefined && !isCount(raw.held)) return null;
     const held = ((raw.held as number | undefined) ?? 0) & ((1 << night.nodes.length) - 1);
+    // the income ledger: a source added since the save starts at zero, and
+    // what is present must be counts — a night refused over its ledger is
+    // a night with a number in it that was never a number
+    const income = emptyIncome();
+    const inc = isObj(raw.income) ? raw.income : {};
+    for (const s of SCRAP_SOURCES) {
+      const n = countOrZero(inc[s]);
+      if (n === undefined) return null;
+      income[s] = n;
+    }
 
     run.node = night.nodes[raw.node];
     run.path.push(...path);
@@ -537,6 +595,8 @@ export class Run {
     run.shield = raw.shield;
     run.score = raw.score;
     run.scrap = raw.scrap;
+    Object.assign(run.income, income);
+    run.again = raw.again === true;
     // a perk this build does not have is forgotten, not fatal — the run
     // holds rows only, exactly as `keep` insists
     run.perks.push(...ids(raw.perks).filter((id) => isRow(CONFIG.perks, id)));
@@ -581,6 +641,11 @@ export interface SavedRun {
   shield: number;
   score: number;
   scrap: number;
+  /** where the scrap came from, and whether the campaign was beaten before
+   *  — both additions since v3, so a save without them reads as zeros and
+   *  a first walk */
+  income: Record<ScrapSource, number>;
+  again: boolean;
   perks: string[];
   carry: DropKind | null;
   ball: BallKind;

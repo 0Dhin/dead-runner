@@ -472,10 +472,11 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   const tier = run.tier;
   const bit = 1 << tierIndex(tier);
   // HAS THIS (PLACE, TIER) ALREADY BEEN BEATEN? Decided before the fold,
-  // because it is what the scrap rate keys off and the fold is about to set
-  // the bit. A night you have beaten before pays a fraction (`pay.repeat`):
-  // without the daily's one-attempt rule the easiest place is otherwise a
-  // farm, and scrap has to keep meaning "a choice".
+  // because the fold is about to set the bit and only a FIRST dawn opens
+  // anything. The scrap rate no longer keys off it here (2026-09-21): the
+  // run applies `pay.repeat` to its own base pay at the ending (`Run.again`,
+  // set by the app where the night is made), so the ending screen says
+  // exactly what lands.
   const again = ((p.cleared[place] ?? 0) & bit) !== 0;
 
   const out: Profile = {
@@ -491,7 +492,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     },
   };
 
-  out.scrap += Math.round(run.scrap * (again ? CONFIG.night.pay.repeat : 1));
+  out.scrap += run.scrap;
   out.stats.nights++;
   out.stats.boards += run.totals.boards;
   out.stats.kills += run.totals.kills;

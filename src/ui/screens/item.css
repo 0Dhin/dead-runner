@@ -78,3 +78,18 @@
  * before a scroll, and never painted over the trade. It was pinned above
  * the tab bar for a moment and drew itself across the rows beneath. ───── */
 .it-foot { margin: 6px var(--inset) 10px; }
+
+/* ── the buy sheet (2026-09-21): the row, the price, the balance either
+ *    side of it, and the one button that spends ─────────────────────── */
+.it-buy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 var(--inset);
+}
+.it-buy__head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.it-buy__art { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: var(--radius-card); background: var(--bg-card2); }
+.it-buy__art .ld-shield { width: 52px; height: 24px; }
+.it-buy__text { min-width: 0; }
+.it-buy__name { margin: 0; color: var(--label-primary); }
+.it-buy__line { margin-top: 2px; color: var(--label-secondary); }

@@ -29,7 +29,7 @@ import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
 import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '../meta/record.ts';
 
 /** scrap enough to buy every priced row several times over and still be
- *  looking at an affordable one — the prices today add up to 1,240 */
+ *  looking at an affordable one — the prices today add up to 4,000 */
 const SCRAP = 9999;
 
 /** every difficulty beaten, and every level of it held by hand — the two

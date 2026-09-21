@@ -100,6 +100,7 @@ src/meta/                the night, the run, the profile — headless
   daily.ts               the date as a seed and as a day count (the menu's field, the dailies)
   dailies.ts             three contracts a day: the draw, the count from the base, the streak, midnight
   night.ts               the route: a layered DAG of seven, seeded
+  economy.ts (config/)   the price bands — a row costs nights, never a number of its own
   board.ts               a threat number spent into an EncounterDef
   run.ts                 the ledger, the roads walked, the perks held, the draft
   profile.ts             the save: scrap, ownership, unlocks, contracts, the day's three

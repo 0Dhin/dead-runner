@@ -20,7 +20,8 @@
     "kit": "node scripts/kit.mjs",
     "studio": "node scripts/studio.mjs",
     "icons": "node scripts/icons.mjs",
-    "levels": "node scripts/levels.ts"
+    "levels": "node scripts/levels.ts",
+    "economy": "node scripts/economy.ts"
   },
   "dependencies": {
     "three": "^0.186.0"

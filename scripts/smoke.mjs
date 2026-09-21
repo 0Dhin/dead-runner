@@ -536,10 +536,22 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-ram', 'a priced shield opens its page', `screen=${s.screen}`);
-    await tap('[data-act="primary"]'); // Buy · 240 scrap
+    // BUYING ASKS FIRST (2026-09-21): Buy opens the sheet and spends nothing;
+    // Not now keeps the scrap; the sheet's own Buy is what spends
+    await tap('[data-act="primary"]'); // Buy · ⬡ 500 → the sheet
     await page.waitForTimeout(250);
     s = await state();
-    check(s.owned.includes('ram') && s.banked === 500 - cost, 'scrap buys the Ram on its page', `owned=${s.owned.join(',')} scrap=${s.banked}`);
+    check(s.screen === 'buy' && !s.owned.includes('ram') && s.banked === 500, 'Buy opens the sheet and spends nothing yet', `screen=${s.screen} scrap=${s.banked}`);
+    await tap('[data-act="secondary"]'); // Not now
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'shield-ram' && !s.owned.includes('ram') && s.banked === 500, 'Not now keeps the scrap and the page', `screen=${s.screen} scrap=${s.banked}`);
+    await tap('[data-act="primary"]'); // Buy → the sheet again
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Buy for ⬡ 500
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.owned.includes('ram') && s.banked === 500 - cost, 'the sheet’s Buy spends the scrap on the Ram', `owned=${s.owned.join(',')} scrap=${s.banked}`);
     check(s.equipped === 'blade' && s.screen === 'shield-ram', 'buying is not equipping, and the page stays', `equipped=${s.equipped} screen=${s.screen}`);
     await tap('[data-act="primary"]'); // Equip
     await page.waitForTimeout(250);

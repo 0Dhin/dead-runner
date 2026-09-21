@@ -157,7 +157,7 @@ describe('a run through a night', () => {
     run.finish(sim);
     expect(run.outcome).toBe('overrun');
     expect(run.done).toBe(true);
-    expect(run.scrap).toBeGreaterThanOrEqual(CONFIG.night.pay.overrun);
+    expect(run.scrap).toBeGreaterThanOrEqual(CONFIG.night.pay.board);
     // where it happened is still on the road walked (W10 puts the loss on it)
     expect(run.path).toHaveLength(2);
     expect(() => run.go()).toThrow();

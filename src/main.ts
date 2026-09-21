@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
@@ -89,6 +89,9 @@ function rollover(): void {
   if (next !== profile) { profile = next; save(profile); }
 }
 rollover();
+/** what the nav bar last said the balance was (`Between.scrapFrom`): a
+ *  screen drawn after it changed rolls from here */
+let shownScrap = profile.scrap;
 /** THE PLAYER'S SWITCHES (`meta/settings.ts`): read live by the loop, the
  *  stage and the input, and applied the moment the tab hands a new record
  *  back. The URL's `?quality=` outranks the quality setting, for the
@@ -171,6 +174,9 @@ function newNight(place: SceneKind, tier: Tier): Run {
     paddle: P.paddle ?? paddleFor(profile),
     ball: P.ball ?? ballFor(profile),
     survivor: P.survivor ?? survivorFor(profile),
+    // a campaign beaten before pays its base at the repeat rate — decided
+    // here, because the run does not know the profile
+    again: beaten(profile, place, tier),
   });
 }
 
@@ -503,8 +509,11 @@ function begin(): void {
  *  there is no state in a screen, only handles it kept. */
 function between(): Between {
   rollover();
+  const scrapFrom = shownScrap;
+  shownScrap = profile.scrap;
   return {
     profile,
+    scrapFrom,
     settings,
     onSettings(next) {
       settings = next;

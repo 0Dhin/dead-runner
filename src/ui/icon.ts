@@ -23,7 +23,7 @@
  *  13px renders at 0.8 device pixels on a 1× screen and disappears, where a
  *  filled silhouette holds at any size — the same reason the horde is boxes
  *  and not wireframes. */
-export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove';
+export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap';
 
 const PATHS: Record<IconName, string> = {
   // A LIFE. Squared at the shoulders rather than round, because everything
@@ -49,6 +49,12 @@ const PATHS: Record<IconName, string> = {
   // AN ACTIVE's charge (the Ram): the shove, up the lane, which is the one
   // verb a paddle row may carry
   shove: 'M8 1.4 14 8h-3.4v6.6H5.4V8H2z',
+  // SCRAP, the currency (2026-09-21): a hex nut with the hole through it —
+  // salvage off a cordoned street, and a silhouette that holds at 13px
+  // where a bolt is a line and a gear is the settings tab. The hole is a
+  // second subpath wound the other way, so `currentColor` fills the ring
+  // and nothing else has to know it is a ring.
+  scrap: 'M8 1 14.06 4.5v7L8 15 1.94 11.5v-7zm0 4.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
 };
 
 /** One glyph. `aria-hidden` on every one: the tray it sits in is decorative
