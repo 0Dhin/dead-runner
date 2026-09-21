@@ -57,7 +57,7 @@ export type { EconomyDef } from './config/economy.ts';
 export type { StudioFrame } from './config/studio.ts';
 export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 export type {
-  AmbienceDef, AudioBus, BallVoice, BedKind, BedLayer, Filter, Jitter, MaterialDef, MaterialKind,
+  AmbienceDef, AudioBus, BallVoice, BedKind, BedLayer, Filter, Jitter, Key, MaterialDef, MaterialKind,
   ModalLayer, NoiseColor, NoiseLayer, PingsLayer, RoomDef, SoundDef, SoundKey, SoundLayer, SoundLevel, ToneLayer, UiKey,
   VoiceLayer, Vowel, WakeDef, Wave,
 } from './config/audio.ts';

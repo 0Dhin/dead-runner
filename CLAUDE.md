@@ -468,6 +468,33 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   spectrograms — the groans are the row to listen to first, being the one
   a synth may not carry, and if they do not hold, a generated bank of
   eight is the one place a recording would be justified.
+  **THE WIND IS LOW AND SLOW, NEVER A HISS** (the second pass, the same
+  day, after the first listen): the first wind was brown noise through a
+  BANDPASS at 380 Hz at half the mix plus a pink whistle at 2.5 kHz, and it
+  was heard as "constant static, real loud" — the one thing about the
+  first pass that was wrong, and it was the loudest thing. Wind is felt in
+  the chest and heard in the gusts: two brown noises through a LOWPASS at
+  200 Hz that breathes, panned apart, opening to 3× in a gust; the whistle
+  at a thirtieth of that, ×5 in a gust; the Standard's wake a dark pink
+  whisper that only rises at pace. A bed layer is measured at a level of 1
+  on the sheet and heard at `mix.air` × the layer's gain in the game.
+  **AND A CONTACT IS A NOTE** (`audio/key.ts`, `MUSIC`, `tuned`, the same
+  pass): every ball row's `tone` layers are TUNED — quantized onto the
+  nearest note of the board's KEY (a root per place, the Street in D and
+  the Park in F; a scale per hour, minor pentatonic under the lamps and
+  major once they are off, so the dawn is heard as a change of mode) and
+  moved a scale step per ZONE across the lane (`zones` 6), so the lane is
+  a keyboard and a rally is a melody the paddle writes. Pentatonic both
+  ways so a tide of contacts landing together is a chord and never a
+  wrong note; a tuned layer drops its jitter and its velocity pitch,
+  because out of tune is worse than repeated — the material under it (the
+  shield's ring, the concrete's knock) keeps both. The Frost's shatter and
+  the Comet's sparks are tuned `pings` (the scale's notes inside the band:
+  an arpeggio), the drops' catches are chords, the shell's chimes and taps
+  land in key, the DRONE sits on the root and slides to a new place's over
+  two seconds. The `KILL` and the throats stay untuned: a death is not a
+  note. Rows keep their timbre — a sine, a triangle, a square, glass, a
+  sub — which is how ten balls stay ten and all of them in tune.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

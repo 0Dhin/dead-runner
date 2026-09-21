@@ -12,7 +12,7 @@
 // hum belong to the dark and fall away with the lamps; birds arrive as they
 // go, which is the dawn ending's clock made audible.
 
-import { CONFIG, type AmbienceDef, type BedLayer } from '../config.ts';
+import { CONFIG, type AmbienceDef, type BedLayer, type Key } from '../config.ts';
 import { clamp } from '../math.ts';
 import { glide, playLayers, sustain, type SynthEnv } from './synth.ts';
 
@@ -24,6 +24,8 @@ export interface BedWorld {
   /** how close the nearest body is to the line, 0..1 */
   threat: number;
   gust: number;
+  /** what the board is in: the drone sits on its root */
+  key: Key | null;
 }
 
 export interface Bed {
@@ -61,16 +63,26 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
   function build(l: BedLayer, t: number): Layer {
     switch (l.kind) {
       case 'wind': {
+        // two winds, one each side, breathing out of step — a mono wind is a
+        // fan; the space between the two is what reads as air
         const g = head(0.2);
-        const s = sustain(env, 'noise', t, g, { color: 'brown', filter: 'bandpass', freq: B.wind.freq, q: B.wind.q });
+        const sides = [-1, 1].map((side, i) => {
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = side * B.wind.spread;
+          pan.connect(g);
+          const src = sustain(env, 'noise', t, pan, { color: 'brown', filter: 'lowpass', freq: B.wind.freq, q: B.wind.q });
+          return { src, phase: i * 2.1 };
+        });
         return {
           def: l,
           tick(w, tt, level) {
-            const f = B.wind.freq * (1 + B.wind.depth * Math.sin(TAU * B.wind.lfo * tt)) * (1 + w.gust * (B.wind.gustFreq - 1));
-            glide(s.filter!.frequency, f, tt, 0.3);
-            glide(g.gain, level * (0.85 + 0.15 * Math.sin(TAU * 0.11 * tt + 1)), tt, 0.4);
+            for (const sd of sides) {
+              const f = B.wind.freq * (1 + B.wind.depth * Math.sin(TAU * B.wind.lfo * tt + sd.phase)) * (1 + w.gust * (B.wind.gustFreq - 1));
+              glide(sd.src.filter!.frequency, f, tt, 0.4);
+            }
+            glide(g.gain, level * (0.85 + 0.15 * Math.sin(TAU * 0.11 * tt + 1)), tt, 0.5);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const sd of sides) sd.src.src.stop(at + 1.5); },
         };
       }
       case 'hiss': {
@@ -89,10 +101,18 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         lp.type = 'lowpass';
         lp.frequency.value = B.drone.lowpass;
         lp.connect(g);
-        const oscs = B.drone.freqs.map((f) => sustain(env, 'tone', t, lp, { wave: 'sawtooth', freq: f }));
+        // on the key's root: D2 until a board says otherwise
+        let root = 73.42;
+        const oscs = B.drone.ratios.map((r) => sustain(env, 'tone', t, lp, { wave: 'sawtooth', freq: root * r }));
         return {
           def: l,
-          tick(_w, tt, level) {
+          tick(w, tt, level) {
+            if (w.key && Math.abs(w.key.root - root) > 0.01) {
+              // a change of place: the drone slides to the new root over a
+              // couple of seconds rather than stepping
+              root = w.key.root;
+              oscs.forEach((o, i) => glide(o.osc!.frequency, root * B.drone.ratios[i], tt, 1.5));
+            }
             glide(lp.frequency, B.drone.lowpass * (1 + B.drone.depth * Math.sin(TAU * B.drone.lfo * tt)), tt, 0.5);
             glide(g.gain, level * 0.5, tt, 0.6);
           },
@@ -197,6 +217,31 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
             glide(g.gain, level * 0.12, tt, 0.4);
           },
           stop: (at) => { glide(g.gain, 0, at, 0.3); chirp.src.stop(at + 1.5); lfo.stop(at + 1.5); },
+        };
+      }
+      case 'shuffle': {
+        // feet dragging toward the line: steps at an uneven rate, louder and
+        // closer as the threat rises, from either side of the lane
+        let next = t + 0.3;
+        return {
+          def: l,
+          tick(_w, tt, level) {
+            if (level < 0.02) { next = Math.max(next, tt + 0.3); return; }
+            if (tt < next) return;
+            const sh = B.shuffle;
+            const pan = ctx.createStereoPanner();
+            pan.pan.value = (env.rng() * 2 - 1) * sh.spread;
+            pan.connect(out);
+            const s = ctx.createGain();
+            s.gain.value = 0.3;
+            pan.connect(s).connect(send);
+            playLayers(env, [
+              { kind: 'noise', color: 'brown', filter: 'bandpass', freq: sh.freq * (0.85 + env.rng() * 0.3), q: sh.q, attack: 0.01, gain: level * 0.6, decay: sh.decay },
+              { kind: 'tone', wave: 'sine', freq: 70, to: 45, glide: 0.06, gain: level * 0.25, decay: 0.08 },
+            ], tt, pan, { pitch: 0, decay: 1, gain: 1 });
+            next = tt + (1 / sh.rate) * (0.7 + env.rng() * 0.8);
+          },
+          stop: () => { next = Infinity; },
         };
       }
       case 'birds': {

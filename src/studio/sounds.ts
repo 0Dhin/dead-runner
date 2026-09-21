@@ -13,6 +13,7 @@ import { BALL_KINDS, CONFIG, PLACES, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES, type Sou
 import { AMBIENCE, BALL_VOICES, KILL, KILLS, SOUNDS, UI } from '../config/audio.ts';
 import { noise } from '../audio/bake.ts';
 import { createBed } from '../audio/beds.ts';
+import { keyFor } from '../audio/key.ts';
 import { playLayers, sustain, type SynthEnv } from '../audio/synth.ts';
 import { Prng } from '../sim/prng.ts';
 import { el } from '../ui/el.ts';
@@ -45,6 +46,8 @@ declare global {
 
 const RATE = 48000;
 const SEED = 1234;
+/** every tuned row is rendered in the Street's night key, centred */
+const KEY = keyFor('street', 1);
 
 // ── the sitters ───────────────────────────────────────────────────────────
 
@@ -58,7 +61,7 @@ const oneShot = (id: string, label: string, group: Sitter['group'], def: SoundDe
     const g = env.ctx.createGain();
     g.gain.value = def.gain;
     g.connect(out);
-    playLayers(env, layers, t, g, { pitch, decay: 1, gain: 1 });
+    playLayers(env, layers, t, g, { pitch, decay: 1, gain: 1, key: KEY, degree: 0, tune: 0 });
   },
 });
 
@@ -93,7 +96,7 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
       // the world at full: lamps on and off both heard, the horde queued, a gust in the middle
       for (let tt = 0; tt < seconds; tt += 0.05) {
         const u = tt / seconds;
-        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.5, gust: u > 0.4 && u < 0.7 ? 1 : 0 }, t + tt, 1);
+        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: u > 0.4 && u < 0.7 ? 1 : 0, key: KEY }, t + tt, 1);
       }
       bed.stop(t + seconds - 0.3);
     },

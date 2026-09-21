@@ -19,8 +19,9 @@
 // as its envelope. Additive above a bar, subtractive below it — the row
 // never knows which.
 
-import { CONFIG, type SoundLayer, type MaterialKind, type ModalLayer, type NoiseColor, type PingsLayer, type VoiceLayer } from '../config.ts';
+import { CONFIG, type Key, type SoundLayer, type MaterialKind, type ModalLayer, type NoiseColor, type PingsLayer, type VoiceLayer } from '../config.ts';
 import { clamp } from '../math.ts';
+import { quantize, step } from './key.ts';
 
 export interface SynthEnv {
   ctx: BaseAudioContext;
@@ -37,9 +38,20 @@ export interface Played {
   stop(at: number): void;
 }
 
-/** how much of a sound the batch shares: semitones, and multipliers on
- *  every layer's decay and gain */
-export interface Shape { pitch: number; decay: number; gain: number }
+/** how much of a sound the batch shares: semitones (a TUNED layer ignores
+ *  these and takes `tune` instead), multipliers on every layer's decay and
+ *  gain, and the KEY with the scale degree across the lane a tuned layer
+ *  lands on (`audio/key.ts`) */
+export interface Shape { pitch: number; decay: number; gain: number; tune?: number; degree?: number; key?: Key | null }
+
+/** a tuned layer's semitones: onto the key's nearest note from where the
+ *  row states it, then a scale step per zone across the lane, then what the
+ *  caller asked for explicitly */
+function tunedPitch(base: number, l: SoundLayer, shape: Shape): number {
+  const own = l.pitch ?? 0;
+  if (!l.tuned || !shape.key) return shape.pitch + own;
+  return own + quantize(base * SEMI(own), shape.key) + step(shape.key, shape.degree ?? 0) + (shape.tune ?? 0);
+}
 
 const SEMI = (n: number): number => Math.pow(2, n / 12);
 /** the Q that rings for `decay` seconds at `f`; past `MAX_Q` a sine takes over */
@@ -52,7 +64,9 @@ export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: num
   for (const l of layers) {
     const t = t0 + (l.delay ?? 0);
     const decay = (l.kind === 'pings' ? l.each : l.decay) * shape.decay;
-    const pitch = shape.pitch + (l.pitch ?? 0);
+    const pitch = l.kind === 'tone' ? tunedPitch(l.freq, l, shape)
+      : l.kind === 'modal' ? tunedPitch(CONFIG.audio.materials[l.material].modes[0].f, l, shape)
+      : shape.pitch + (l.pitch ?? 0);
     const gain = l.gain * shape.gain;
     const attack = l.attack ?? 0;
     const end = t + attack + decay;
@@ -95,7 +109,7 @@ export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: num
         throat(env, l, t, pitch, gain, attack, decay, out, sources);
         break;
       case 'pings':
-        pings(env, l, t, pitch, gain, decay, out, sources);
+        pings(env, l, t, l.tuned && shape.key ? shape.key : null, (shape.tune ?? 0) + (l.pitch ?? 0), gain, decay, out, sources);
         until = Math.max(until, t + l.spread + decay);
         continue;
     }
@@ -252,15 +266,26 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
 }
 
 /** n short tones over `spread` seconds, random within the band (log-uniform,
- *  so a shatter is not top-heavy) or ordered up or down */
-function pings(env: SynthEnv, l: PingsLayer, t: number, pitch: number, gain: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
+ *  so a shatter is not top-heavy) or ordered up or down — and IN KEY when
+ *  the layer is tuned: the tones are then the scale's notes inside the band,
+ *  so a shatter is an arpeggio and a sparkle is a chord */
+function pings(env: SynthEnv, l: PingsLayer, t: number, key: Key | null, tune: number, gain: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
   const ctx = env.ctx;
   const lo = Math.log(l.lo);
   const hi = Math.log(l.hi);
   const each = decay;
+  const notes: number[] = [];
+  if (key) {
+    for (let o = -2; o <= 8 && notes.length < 64; o++) {
+      for (const sd of key.scale) {
+        const f = key.root * SEMI(sd + 12 * o + tune);
+        if (f >= l.lo && f <= l.hi) notes.push(f);
+      }
+    }
+  }
   for (let k = 0; k < l.n; k++) {
     const u = l.order === 'random' ? env.rng() : l.order === 'up' ? k / Math.max(1, l.n - 1) : 1 - k / Math.max(1, l.n - 1);
-    const f = Math.exp(lo + (hi - lo) * u) * SEMI(pitch);
+    const f = notes.length ? notes[Math.min(notes.length - 1, Math.floor(u * notes.length * 0.9999))] : Math.exp(lo + (hi - lo) * u) * SEMI(tune);
     const tk = t + (k / l.n) * l.spread + env.rng() * (l.spread / l.n) * 0.3;
     const osc = ctx.createOscillator();
     osc.type = l.wave;

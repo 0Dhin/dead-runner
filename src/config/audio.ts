@@ -75,6 +75,11 @@ interface LayerBase {
   delay?: number;
   /** semitones off the row's stated pitch */
   pitch?: number;
+  /** a TUNED layer is quantized to the key (`audio/key.ts`) and moved by
+   *  the cue's degree across the lane; its jitter and velocity pitch are
+   *  dropped, because a note out of tune is worse than one that repeats.
+   *  A tuned `pings` picks its tones from the scale inside its band. */
+  tuned?: boolean;
 }
 /** a pitched body: one oscillator with a pitch envelope */
 export interface ToneLayer extends LayerBase {
@@ -190,8 +195,11 @@ export interface BallVoice {
   wake: WakeDef | null;
 }
 
+/** a root in Hz and a scale in semitones — what a tuned layer lands on */
+export interface Key { root: number; scale: readonly number[] }
+
 /** one continuous layer of a place's air */
-export type BedKind = 'wind' | 'hiss' | 'drone' | 'murmur' | 'buzz' | 'birds' | 'insects' | 'rustle';
+export type BedKind = 'wind' | 'hiss' | 'drone' | 'murmur' | 'buzz' | 'birds' | 'insects' | 'rustle' | 'shuffle';
 export interface BedLayer {
   kind: BedKind;
   gain: number;
@@ -554,7 +562,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   drop: {
     bus: 'sfx',
     layers: [
-      { kind: 'pings', wave: 'sine', n: 3, lo: 1500, hi: 2600, spread: 0.09, each: 0.12, order: 'up', gain: 0.2 },
+      { kind: 'pings', wave: 'sine', n: 3, lo: 1500, hi: 2600, spread: 0.09, each: 0.12, order: 'up', gain: 0.2, tuned: true },
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.1, decay: 0.1 },
     ],
     gain: 0.5, voices: 2, priority: 2, coalesce: 0.1, send: 0.5, spatial: true,
@@ -564,7 +572,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   catchMulti: {
     bus: 'sfx',
     layers: [
-      { kind: 'pings', wave: 'sine', n: 3, lo: 880, hi: 1760, spread: 0.12, each: 0.25, order: 'up', gain: 0.35 },
+      { kind: 'pings', wave: 'sine', n: 3, lo: 880, hi: 1760, spread: 0.12, each: 0.25, order: 'up', gain: 0.35, tuned: true },
     ],
     gain: 0.6, voices: 1, priority: 6, coalesce: 0.1, send: 0.5, spatial: true,
     velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.1 },
@@ -767,43 +775,47 @@ export const STEPS: Record<SurvivorKind, SoundKey> = { sentry: 'step', keeper: '
  *  are told apart by colour. */
 export const BALL_VOICES: Record<BallKind, BallVoice> = {
   standard: {
-    tone: [{ kind: 'tone', wave: 'sine', freq: 1150, to: 820, glide: 0.03, gain: 0.28, decay: 0.06 }],
+    tone: [
+      { kind: 'tone', wave: 'sine', freq: 1046, attack: 0.002, gain: 0.3, decay: 0.09, tuned: true },
+      { kind: 'tone', wave: 'triangle', freq: 523, attack: 0.002, gain: 0.1, decay: 0.06, tuned: true },
+    ],
     kill: [],
-    wake: { layers: [{ kind: 'noise', color: 'white', filter: 'bandpass', freq: 1800, q: 0.8, gain: 1 }], gain: 0.06, bySpeed: 1 },
+    wake: { layers: [{ kind: 'noise', color: 'pink', filter: 'lowpass', freq: 900, q: 0.7, gain: 1 }], gain: 0.035, bySpeed: 2.2 },
   },
   ember: {
     tone: [
-      { kind: 'tone', wave: 'triangle', freq: 640, to: 420, glide: 0.05, gain: 0.3, decay: 0.09 },
-      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, q: 1, gain: 0.15, decay: 0.05 },
+      { kind: 'tone', wave: 'triangle', freq: 523, attack: 0.002, gain: 0.3, decay: 0.12, tuned: true },
+      { kind: 'tone', wave: 'sine', freq: 261, attack: 0.002, gain: 0.15, decay: 0.1, tuned: true },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2400, q: 1, gain: 0.12, decay: 0.05 },
     ],
     kill: [{ kind: 'noise', color: 'white', filter: 'bandpass', freq: 3200, to: 1200, glide: 0.15, q: 1, gain: 0.35, decay: 0.3 }],
-    wake: { layers: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1500, q: 1, gain: 1 }], gain: 0.12, bySpeed: 0.8, flicker: 0.6 },
+    wake: { layers: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1500, q: 1, gain: 1 }], gain: 0.1, bySpeed: 0.8, flicker: 0.6 },
   },
   frost: {
     tone: [
-      { kind: 'modal', material: 'ice', excite: 0.003, gain: 0.35, decay: 0.3 },
-      { kind: 'tone', wave: 'triangle', freq: 2400, to: 2000, glide: 0.04, gain: 0.12, decay: 0.06 },
+      { kind: 'modal', material: 'ice', excite: 0.003, gain: 0.35, decay: 0.3, tuned: true },
+      { kind: 'tone', wave: 'triangle', freq: 2093, attack: 0.002, gain: 0.1, decay: 0.08, tuned: true },
     ],
     kill: [
-      { kind: 'pings', wave: 'sine', n: 9, lo: 1800, hi: 5200, spread: 0.14, each: 0.28, order: 'random', gain: 0.3 },
+      { kind: 'pings', wave: 'sine', n: 9, lo: 1800, hi: 5200, spread: 0.14, each: 0.28, order: 'random', gain: 0.3, tuned: true },
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.2, decay: 0.12 },
     ],
-    wake: { layers: [{ kind: 'noise', color: 'white', filter: 'highpass', freq: 6500, gain: 1 }], gain: 0.07, bySpeed: 1, flicker: 0.2 },
+    wake: { layers: [{ kind: 'noise', color: 'white', filter: 'highpass', freq: 6500, gain: 1 }], gain: 0.04, bySpeed: 1.5, flicker: 0.2 },
   },
   bowling: {
     tone: [
-      { kind: 'tone', wave: 'sine', freq: 150, to: 85, glide: 0.06, gain: 0.5, decay: 0.16 },
+      { kind: 'tone', wave: 'sine', freq: 130.8, attack: 0.003, gain: 0.5, decay: 0.18, tuned: true },
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 300, gain: 0.3, decay: 0.1 },
     ],
     kill: [{ kind: 'tone', wave: 'sine', freq: 60, to: 35, glide: 0.15, gain: 0.5, decay: 0.3 }],
-    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 140, gain: 1 }], gain: 0.22, bySpeed: 1.2, flicker: 0.5 },
+    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 140, gain: 1 }], gain: 0.2, bySpeed: 1.2, flicker: 0.5 },
   },
   lantern: {
     tone: [
-      { kind: 'tone', wave: 'sine', freq: 1760, gain: 0.15, decay: 0.12 },
-      { kind: 'tone', wave: 'sine', freq: 2640, gain: 0.08, decay: 0.1 },
+      { kind: 'tone', wave: 'sine', freq: 1046, attack: 0.002, gain: 0.16, decay: 0.16, tuned: true },
+      { kind: 'tone', wave: 'sine', freq: 2637, attack: 0.002, gain: 0.07, decay: 0.12, tuned: true },
     ],
-    kill: [{ kind: 'pings', wave: 'sine', n: 3, lo: 2000, hi: 3500, spread: 0.1, each: 0.2, order: 'up', gain: 0.15 }],
+    kill: [{ kind: 'pings', wave: 'sine', n: 3, lo: 2000, hi: 3500, spread: 0.1, each: 0.2, order: 'up', gain: 0.15, tuned: true }],
     wake: {
       layers: [{ kind: 'tone', wave: 'sine', freq: 880, gain: 1 }, { kind: 'tone', wave: 'sine', freq: 884, gain: 0.7 }],
       gain: 0.03, bySpeed: 0.5,
@@ -811,7 +823,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
   },
   wildfire: {
     tone: [
-      { kind: 'tone', wave: 'triangle', freq: 600, to: 400, glide: 0.05, gain: 0.28, decay: 0.09 },
+      { kind: 'tone', wave: 'triangle', freq: 659, attack: 0.002, gain: 0.28, decay: 0.1, tuned: true },
       { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 400, to: 1400, glide: 0.06, q: 1, gain: 0.25, decay: 0.1 },
     ],
     kill: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 300, to: 2000, glide: 0.1, q: 1, gain: 0.4, decay: 0.35 }],
@@ -820,12 +832,12 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
         { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1100, q: 0.9, gain: 1 },
         { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, q: 2, gain: 0.4 },
       ],
-      gain: 0.18, bySpeed: 0.6, flicker: 0.8,
+      gain: 0.16, bySpeed: 0.6, flicker: 0.8,
     },
   },
   arc: {
     tone: [
-      { kind: 'tone', wave: 'square', freq: 1200, to: 260, glide: 0.03, gain: 0.2, decay: 0.05 },
+      { kind: 'tone', wave: 'square', freq: 1318, attack: 0.002, gain: 0.14, decay: 0.05, tuned: true },
       { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, to: 900, glide: 0.04, q: 2, gain: 0.3, decay: 0.05 },
     ],
     kill: [{ kind: 'noise', color: 'white', filter: 'highpass', freq: 2500, gain: 0.4, decay: 0.06 }],
@@ -836,7 +848,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
   },
   void: {
     tone: [
-      { kind: 'tone', wave: 'sine', freq: 95, to: 55, glide: 0.08, gain: 0.4, decay: 0.14 },
+      { kind: 'tone', wave: 'sine', freq: 98, attack: 0.003, gain: 0.4, decay: 0.16, tuned: true },
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 500, to: 120, glide: 0.1, gain: 0.3, decay: 0.12 },
     ],
     kill: [
@@ -847,12 +859,12 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
   },
   comet: {
     tone: [
-      { kind: 'tone', wave: 'sine', freq: 1400, to: 1000, glide: 0.03, gain: 0.25, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 1568, attack: 0.002, gain: 0.25, decay: 0.06, tuned: true },
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 4000, gain: 0.15, decay: 0.04 },
     ],
     kill: [
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 2000, gain: 0.4, decay: 0.08 },
-      { kind: 'pings', wave: 'sine', n: 4, lo: 2000, hi: 4000, spread: 0.08, each: 0.15, order: 'random', gain: 0.15 },
+      { kind: 'pings', wave: 'sine', n: 4, lo: 2000, hi: 4000, spread: 0.08, each: 0.15, order: 'random', gain: 0.15, tuned: true },
     ],
     wake: {
       layers: [{ kind: 'tone', wave: 'sine', freq: 1700, gain: 1 }, { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2500, q: 1.5, gain: 0.5 }],
@@ -861,8 +873,8 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
   },
   rift: {
     tone: [
-      { kind: 'tone', wave: 'triangle', freq: 900, to: 450, glide: 0.04, gain: 0.2, decay: 0.08 },
-      { kind: 'tone', wave: 'sine', freq: 905, to: 455, glide: 0.05, gain: 0.15, decay: 0.09 },
+      { kind: 'tone', wave: 'triangle', freq: 880, attack: 0.002, gain: 0.2, decay: 0.1, tuned: true },
+      { kind: 'tone', wave: 'sine', freq: 882.6, attack: 0.002, gain: 0.15, decay: 0.11, tuned: true },
     ],
     kill: [{ kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1200, to: 300, glide: 0.2, q: 2, gain: 0.35, decay: 0.25 }],
     wake: {
@@ -877,12 +889,17 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
 /** the recipes behind each bed kind — one synth per kind in
  *  `audio/beds.ts`, these are its numbers */
 export const BED = {
-  /** brown noise through a bandpass that wanders slowly and opens in a gust */
-  wind: { freq: 380, q: 0.6, lfo: 0.07, depth: 0.5, gustFreq: 1.6 },
-  /** the high whistle a gust brings */
-  hiss: { freq: 2500, q: 0.8 },
-  /** the city under everything: two low saws a hair apart, closed down */
-  drone: { freqs: [55, 55.7, 110.4], lowpass: 240, lfo: 0.03, depth: 0.15 },
+  /** THE WIND IS LOW AND SLOW (the second pass, 2026-09-21): brown noise
+   *  through a LOWPASS that breathes, two of them a little apart panned
+   *  either side, opening up and rising in a gust. The first pass was a
+   *  bandpass at 380 Hz at half the mix, which read as static — wind is
+   *  felt in the chest and heard in the gusts, never as a hiss. */
+  wind: { freq: 200, q: 0.5, lfo: 0.06, depth: 0.35, gustFreq: 3.2, spread: 0.6 },
+  /** the whistle a gust brings — quiet until one does */
+  hiss: { freq: 2600, q: 0.8 },
+  /** the city under everything, IN KEY: two low saws a hair apart on the
+   *  place's root an octave down, and the root above them, closed down */
+  drone: { ratios: [0.5, 0.503, 1], lowpass: 220, lfo: 0.03, depth: 0.15 },
   /** the horde beyond the ceiling: three throats, low, out of step */
   murmur: { freqs: [70, 84, 98], vowel: 'oh' as Vowel, throat: 0.9, wobble: 2, tremor: 0.4, lowpass: 700 },
   /** the sodium lamps: mains hum through a narrow band, stuttering */
@@ -893,29 +910,34 @@ export const BED = {
   insects: { freq: 4300, pulse: 24, burst: [0.4, 1.4] as [number, number], rest: [0.3, 2.0] as [number, number] },
   /** the park's leaves on the wind */
   rustle: { freq: 3000, q: 0.7 },
+  /** feet dragging toward the line, keyed to the threat: a slow uneven
+   *  shuffle from either side, the one bed layer that is INFORMATION */
+  shuffle: { rate: 1.7, freq: 520, q: 0.9, decay: 0.13, spread: 0.5 },
 };
 
 export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
   street: {
     layers: [
-      { kind: 'wind', gain: 0.5, by: 'always', gust: 0.9 },
-      { kind: 'hiss', gain: 0.18, by: 'always', gust: 1.4 },
-      { kind: 'drone', gain: 0.35, by: 'always', gust: 0 },
+      { kind: 'wind', gain: 0.2, by: 'always', gust: 1.5 },
+      { kind: 'hiss', gain: 0.03, by: 'always', gust: 5 },
+      { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
-      { kind: 'buzz', gain: 0.12, by: 'lamps', gust: 0 },
-      { kind: 'insects', gain: 0.08, by: 'lamps', gust: 0 },
+      { kind: 'buzz', gain: 0.05, by: 'lamps', gust: 0 },
+      { kind: 'insects', gain: 0.06, by: 'lamps', gust: 0 },
       { kind: 'birds', gain: 0.4, by: 'dawn', gust: 0 },
+      { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
     ],
   },
   park: {
     layers: [
-      { kind: 'wind', gain: 0.6, by: 'always', gust: 1.0 },
-      { kind: 'rustle', gain: 0.3, by: 'always', gust: 2.0 },
-      { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
+      { kind: 'wind', gain: 0.24, by: 'always', gust: 1.6 },
+      { kind: 'rustle', gain: 0.2, by: 'always', gust: 2.5 },
+      { kind: 'drone', gain: 0.12, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.55, by: 'queued', gust: 0 },
-      { kind: 'buzz', gain: 0.06, by: 'lamps', gust: 0 },
-      { kind: 'insects', gain: 0.3, by: 'lamps', gust: 0 },
+      { kind: 'buzz', gain: 0.03, by: 'lamps', gust: 0 },
+      { kind: 'insects', gain: 0.22, by: 'lamps', gust: 0 },
       { kind: 'birds', gain: 0.6, by: 'dawn', gust: 0 },
+      { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
     ],
   },
 };
@@ -940,12 +962,12 @@ const ui = (layers: SoundLayer[], gain: number, send = 0.35): SoundDef => ({
  *  chime carries every musical moment there is — the stars, the dawn, a
  *  find — and there are no others. */
 export const UI: Record<UiKey, SoundDef> = {
-  tap: ui([{ kind: 'tone', wave: 'sine', freq: 1320, to: 1480, glide: 0.02, attack: 0.002, gain: 0.2, decay: 0.06 }], 0.6),
+  tap: ui([{ kind: 'tone', wave: 'sine', freq: 1320, attack: 0.002, gain: 0.2, decay: 0.07, tuned: true }], 0.6),
   push: ui([
-    { kind: 'tone', wave: 'sine', freq: 880, to: 1320, glide: 0.05, attack: 0.004, gain: 0.18, decay: 0.12 },
+    { kind: 'tone', wave: 'sine', freq: 880, to: 1320, glide: 0.05, attack: 0.004, gain: 0.18, decay: 0.12, tuned: true },
     { kind: 'noise', color: 'white', filter: 'highpass', freq: 6000, gain: 0.06, decay: 0.06 },
   ], 0.6),
-  pop: ui([{ kind: 'tone', wave: 'sine', freq: 1320, to: 880, glide: 0.05, attack: 0.004, gain: 0.16, decay: 0.12 }], 0.6),
+  pop: ui([{ kind: 'tone', wave: 'sine', freq: 1320, to: 880, glide: 0.05, attack: 0.004, gain: 0.16, decay: 0.12, tuned: true }], 0.6),
   sheet: ui([
     { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 800, to: 2400, glide: 0.12, q: 1, attack: 0.03, gain: 0.12, decay: 0.15 },
     { kind: 'tone', wave: 'sine', freq: 660, to: 990, glide: 0.1, gain: 0.1, decay: 0.15 },
@@ -955,29 +977,29 @@ export const UI: Record<UiKey, SoundDef> = {
     { kind: 'noise', color: 'white', filter: 'bandpass', freq: 4000, q: 1, gain: 0.1, decay: 0.01 },
   ], 0.6, 0.2),
   buy: ui([
-    { kind: 'pings', wave: 'sine', n: 3, lo: 1047, hi: 2093, spread: 0.08, each: 0.3, order: 'up', gain: 0.25 },
+    { kind: 'pings', wave: 'sine', n: 3, lo: 1047, hi: 2093, spread: 0.08, each: 0.3, order: 'up', gain: 0.25, tuned: true },
     { kind: 'modal', material: 'steel', excite: 0.004, gain: 0.15, decay: 0.3 },
   ], 0.7, 0.5),
   equip: ui([
     { kind: 'modal', material: 'shield', excite: 0.006, gain: 0.5, decay: 0.12 },
     { kind: 'tone', wave: 'sine', freq: 440, to: 660, glide: 0.06, gain: 0.15, decay: 0.2 },
   ], 0.7, 0.3),
-  star: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6 }], 0.7, 0.6),
+  star: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, tuned: true }], 0.7, 0.6),
   perfect: ui([
-    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, pitch: 12 },
-    { kind: 'pings', wave: 'sine', n: 5, lo: 2093, hi: 4186, spread: 0.2, each: 0.4, order: 'up', gain: 0.2 },
+    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, pitch: 12, tuned: true },
+    { kind: 'pings', wave: 'sine', n: 5, lo: 2093, hi: 4186, spread: 0.2, each: 0.4, order: 'up', gain: 0.2, tuned: true },
   ], 0.7, 0.7),
   verdict: ui([
-    { kind: 'modal', material: 'chime', excite: 0.005, gain: 0.4, decay: 1.6, pitch: -5 },
+    { kind: 'modal', material: 'chime', excite: 0.005, gain: 0.4, decay: 1.6, pitch: -5, tuned: true },
     { kind: 'tone', wave: 'sine', freq: 110, attack: 0.02, gain: 0.15, decay: 0.8 },
   ], 0.7, 0.6),
   /** the morning: four notes, spaced — a piano that is a sound effect */
-  dawn: ui([{ kind: 'modal', material: 'chime', excite: 0.005, gain: 0.45, decay: 1.6, notes: [0, 7, 12, 16], every: 0.42 }], 0.8, 0.8),
+  dawn: ui([{ kind: 'modal', material: 'chime', excite: 0.005, gain: 0.45, decay: 1.6, notes: [0, 7, 12, 16], every: 0.42, tuned: true }], 0.8, 0.8),
   find: ui([
-    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.6, notes: [0, 4, 7, 12], every: 0.09 },
-    { kind: 'pings', wave: 'sine', n: 6, lo: 3000, hi: 6000, spread: 0.5, each: 0.5, order: 'random', gain: 0.12 },
+    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.6, notes: [0, 7, 12, 19], every: 0.09, tuned: true },
+    { kind: 'pings', wave: 'sine', n: 6, lo: 3000, hi: 6000, spread: 0.5, each: 0.5, order: 'random', gain: 0.12, tuned: true },
   ], 0.8, 0.7),
-  done: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.35, decay: 1.6, notes: [7, 12], every: 0.15 }], 0.7, 0.6),
+  done: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.35, decay: 1.6, notes: [7, 12], every: 0.15, tuned: true }], 0.7, 0.6),
   card: ui([{ kind: 'tone', wave: 'sine', freq: 2200, gain: 0.05, decay: 0.03 }], 0.5, 0.2),
 };
 
@@ -1004,7 +1026,8 @@ export const MIX = {
   levels: { full: { sfx: 1, ambience: 1, ui: 1 }, effects: { sfx: 1, ambience: 0, ui: 1 }, off: { sfx: 0, ambience: 0, ui: 0 } } as Record<SoundLevel, Record<AudioBus, number>>,
   /** the room's length and the voice cap by quality tier (`render.perf.tiers`) */
   tiers: { phone: { ir: 1.0, voices: 24 }, wide: { ir: 1.8, voices: 40 } },
-  /** the air under a screen — the menus over the street, the pause */
+  /** the air's level over everything, and under a screen over the street */
+  air: 0.6,
   menus: 0.4,
   /** units the bearer side-steps between footfalls */
   stride: 0.9,
@@ -1017,6 +1040,19 @@ export const MIX = {
   /** three formants at their Q pass a fifth of a sawtooth; this lifts every
    *  throat so a voice row reads at its stated gain. Measured on the sheet. */
   voiceBoost: 3.5,
+};
+
+/** THE MUSIC there is (`audio/key.ts`): a root per place, a scale per
+ *  hour, and the lane as a keyboard. A tuned layer lands on the nearest
+ *  note of the key and moves a scale step per zone across x. Pentatonic
+ *  both ways, so nothing that lands together clashes; minor while the
+ *  lamps are on, major once they are off — the dawn as a change of mode. */
+export const MUSIC = {
+  /** MIDI notes: the Street in D, the Park in F */
+  roots: { street: 62, park: 65 } as Record<SceneKind, number>,
+  night: [0, 3, 5, 7, 10] as readonly number[],
+  dawn: [0, 2, 4, 7, 9] as readonly number[],
+  zones: 6,
 };
 
 export const AUDIO = {
@@ -1034,4 +1070,5 @@ export const AUDIO = {
   rooms: ROOMS,
   ui: UI,
   mix: MIX,
+  music: MUSIC,
 };

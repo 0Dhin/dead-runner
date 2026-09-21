@@ -27,9 +27,10 @@
 // screens are `scripts/smoke.mjs`'s.
 
 import {
-  CONFIG, type AudioBus, type BallKind, type SceneKind, type SoundLevel, type SurvivorKind, type UiKey, type WakeDef,
+  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SoundLevel, type SurvivorKind, type UiKey, type WakeDef,
 } from '../config.ts';
 import { AMBIENCE, BALL_VOICES, MIX, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
+import { keyFor } from './key.ts';
 import { SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
 import { clamp } from '../math.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -60,6 +61,7 @@ export interface AudioStats {
   bed: boolean;
   level: SoundLevel;
   scene: SceneKind | null;
+  key: { root: number; scale: number[] } | null;
 }
 
 export interface Audio {
@@ -79,6 +81,8 @@ export interface Audio {
   stats(): AudioStats;
   /** the dev key: step through every row and play it centred; the name */
   audition(dir: number): string;
+  /** what the board is in, for anything the app plays itself */
+  key(): Key | null;
 }
 
 interface Graph {
@@ -133,6 +137,8 @@ export function createAudio(tier: AudioTier): Audio {
   let walked = 0;
   let lastX = NaN;
   let auditionAt = -1;
+  /** what the board is in (`audio/key.ts`): the place's root, the hour's scale */
+  let key: Key | null = null;
 
   // ── the graph ──────────────────────────────────────────────────────────
 
@@ -291,7 +297,7 @@ export function createAudio(tier: AudioTier): Audio {
       sg.gain.value = send;
       out.connect(sg).connect(g.reverbIn);
     }
-    const played = playLayers(g.env, cue.layers, t, out, { pitch: cue.pitch, decay: cue.decay, gain: 1 });
+    const played = playLayers(g.env, cue.layers, t, out, { pitch: cue.pitch, decay: cue.decay, gain: 1, tune: cue.tune, degree: cue.degree, key: cue.key });
     active.push({ name: cue.name, priority: cue.def.priority, until: played.until + 0.1, out, played });
     if (cue.duck) duck(g, t);
   }
@@ -402,7 +408,7 @@ export function createAudio(tier: AudioTier): Audio {
       name: key, def, layers: def.layers,
       gain: def.gain * (1 + (r() * 2 - 1) * j.gain) * (1 - def.velocity.gain + def.velocity.gain * force),
       pitch: (r() * 2 - 1) * j.pitch, decay: 1 + (r() * 2 - 1) * j.decay,
-      pan: clamp(((x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1), depth: 0, at: 0, duck: false,
+      pan: clamp(((x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1), depth: 0, at: 0, duck: false, key: null, degree: 0, tune: 0,
     };
     play(g, cue, g.ctx.currentTime + MIX.lookahead, g.buses.sfx);
   }
@@ -415,22 +421,23 @@ export function createAudio(tier: AudioTier): Audio {
       if (!graph || graph.ctx.state !== 'running') return;
       const t = graph.ctx.currentTime + MIX.lookahead + stepOffset;
       stepOffset += sim.dt;
-      for (const cue of planner.consume(sim, t)) play(graph, cue, t + cue.at, graph.buses[cue.def.bus]);
+      for (const cue of planner.consume(sim, t, key)) play(graph, cue, t + cue.at, graph.buses[cue.def.bus]);
     },
     update(sim, _dt, w) {
+      key = scene ? keyFor(scene, w.lamps) : null;
       if (!graph || graph.ctx.state !== 'running') return;
       updateWakes(graph, sim, w.live);
       updateFeet(graph, sim, w);
       if (bed) {
         const coming = sim.remaining() - sim.aliveZombies();
         const queued = coming > 0 ? clamp(0.15 + coming / 40, 0, 1) : 0;
-        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust }, graph.ctx.currentTime, w.air);
+        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, key }, graph.ctx.currentTime, w.air * MIX.air);
       }
     },
     ui(key, pitch = 0) {
       if (!graph || graph.ctx.state !== 'running') return;
       const def = UI[key];
-      const cue: Cue = { name: `ui:${key}`, def, layers: def.layers, gain: def.gain, pitch, decay: 1, pan: 0, depth: 0, at: 0, duck: false };
+      const cue: Cue = { name: `ui:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree: 0, tune: pitch };
       play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses.ui);
     },
     place(s) {
@@ -456,13 +463,14 @@ export function createAudio(tier: AudioTier): Audio {
       isHidden = on;
       settle();
     },
+    key: () => key,
     audition(dir) {
       const all = [...SOUND_KEYS, ...UI_KEYS];
       auditionAt = (auditionAt + dir + all.length) % all.length;
       const key = all[auditionAt];
       if (graph && graph.ctx.state === 'running') {
         const def = auditionAt < SOUND_KEYS.length ? SOUNDS[key as keyof typeof SOUNDS] : UI[key as keyof typeof UI];
-        const cue: Cue = { name: `audition:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false };
+        const cue: Cue = { name: `audition:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree: 0, tune: 0 };
         play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses[def.bus]);
       }
       return key;
@@ -471,7 +479,7 @@ export function createAudio(tier: AudioTier): Audio {
       return {
         state: graph ? graph.ctx.state : supported ? 'none' : 'unsupported',
         unlocked, voices: active.length, wakes: wakes.filter((w) => w !== null).length,
-        bed: bed !== null, level, scene,
+        bed: bed !== null, level, scene, key: key ? { root: key.root, scale: key.scale.slice() } : null,
       };
     },
   };

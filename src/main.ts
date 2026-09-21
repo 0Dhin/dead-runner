@@ -423,6 +423,7 @@ function setScene(): void {
  *  the Relief along, the card says who has the watch: the unit, or you */
 function announceBoard(): void {
   announce = false;
+  audio.ui('card');
   const fresh = sim.encounter.scene !== announced;
   announced = sim.encounter.scene;
   const parts: string[] = [];
@@ -439,7 +440,10 @@ const hud = createHud();
 // THE SHELL SOUNDS ITS OWN MOVES: a sheet rising, a page sliding in, one
 // going, and every button under the thumb (below) — glassy, short, quiet
 const shell = createShell(document.body, {
-  enter: (how) => audio.ui(how === 'push' ? 'push' : 'sheet'),
+  // a page slides in with a note going up, a sheet rises on air, a screen
+  // fading over the board (the endings, the map) gets the quietest tick:
+  // defeat is quiet, and the ceremony has cues of its own
+  enter: (how) => audio.ui(how === 'push' ? 'push' : how === 'rise' ? 'sheet' : 'card'),
   leave: () => audio.ui('pop'),
 });
 document.addEventListener('click', (e) => {
@@ -556,6 +560,9 @@ function between(): Between {
     onGiveUp: askGiveUp,
     onReset: startOver,
     onProfile(next, stack) {
+      // scrap arriving — a contract claimed, a daily taken — is the buy's
+      // small arpeggio; nothing else about a profile change is heard
+      if (next.scrap > profile.scrap) audio.ui('buy');
       profile = next;
       save(profile);
       // a row equipped on a shelf is the waiting night's next board's

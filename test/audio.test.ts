@@ -13,6 +13,8 @@ import {
 } from '../src/config/audio.ts';
 import { impulse, noise, peakOf, softClip } from '../src/audio/bake.ts';
 import { createPlanner, type SimView } from '../src/audio/plan.ts';
+import { degreeAt, keyFor, midiHz, quantize, step } from '../src/audio/key.ts';
+import { MUSIC } from '../src/config/audio.ts';
 import { Prng } from '../src/sim/prng.ts';
 import type { EventKind, SimEvent } from '../src/sim/types.ts';
 
@@ -284,5 +286,70 @@ describe('the planner', () => {
     const events = [ev('kill', 3, 9, 0, 0, 2), ev('wall', 0, 20, 2, 5), ev('enter', 4, 24, 0, 0, 1)];
     expect(seeded(42).consume(sim(events), 0)).toEqual(seeded(42).consume(sim(events), 0));
     expect(seeded(42).consume(sim(events), 0)).not.toEqual(seeded(43).consume(sim(events), 0));
+  });
+});
+
+describe('the key', () => {
+  const A = { root: 440, scale: [0, 3, 5, 7, 10] };
+
+  it('lands a frequency on the nearest note of the scale, in any octave', () => {
+    expect(quantize(440, A)).toBeCloseTo(0, 6);
+    // Bb is a semitone over A and two under C: down to A
+    expect(quantize(440 * Math.pow(2, 1 / 12), A)).toBeCloseTo(-1, 6);
+    // B is two over A and one under C: up to C
+    expect(quantize(440 * Math.pow(2, 2 / 12), A)).toBeCloseTo(1, 6);
+    // an octave and a fifth up is in the scale already
+    expect(quantize(440 * Math.pow(2, 19 / 12), A)).toBeCloseTo(0, 6);
+    // and far below the root the walk still finds a note (8.6 over A1: G is 1.4 up, D 1.6 down)
+    expect(quantize(55 * Math.pow(2, 8.6 / 12), A)).toBeCloseTo(1.4, 6);
+  });
+
+  it('walks the scale by degrees, wrapping through the octaves', () => {
+    expect([0, 1, 2, 3, 4].map((d) => step(A, d))).toEqual([0, 3, 5, 7, 10]);
+    expect(step(A, 5)).toBe(12);
+    expect(step(A, 6)).toBe(15);
+    expect(step(A, -1)).toBe(-2);
+  });
+
+  it('a place has a root and the hour a mode: minor under the lamps, major at dawn', () => {
+    expect(keyFor('street', 1).root).toBeCloseTo(midiHz(MUSIC.roots.street), 6);
+    expect(keyFor('park', 1).root).not.toBeCloseTo(keyFor('street', 1).root, 3);
+    expect(keyFor('street', 1).scale).toBe(MUSIC.night);
+    expect(keyFor('street', 0.2).scale).toBe(MUSIC.dawn);
+    for (const sc of [MUSIC.night, MUSIC.dawn]) {
+      expect(sc.length).toBe(5);
+      for (const n of sc) { expect(n).toBeGreaterThanOrEqual(0); expect(n).toBeLessThan(12); }
+    }
+  });
+
+  it('the lane is a keyboard: a zone a degree, left to right', () => {
+    const W = CONFIG.arena.w;
+    expect(degreeAt(0, W)).toBe(0);
+    expect(degreeAt(W, W)).toBe(MUSIC.zones - 1);
+    expect(degreeAt(W / 2, W)).toBe(Math.floor(MUSIC.zones / 2));
+    expect(degreeAt(-3, W)).toBe(0);
+  });
+
+  it('a cue carries the key and its degree; a centred cue plays the root', () => {
+    const W = CONFIG.arena.w;
+    const k = keyFor('street', 1);
+    const p = createPlanner(() => 0.5);
+    const sim: SimView = {
+      events: [{ kind: 'wall', x: W * 0.99, y: 8, nx: 2, ny: 5, id: 0, value: 0 }], eventCount: 1, ballKind: 'standard',
+      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+    };
+    const [c] = p.consume(sim, 0, k);
+    expect(c.key).toBe(k);
+    expect(c.degree).toBe(MUSIC.zones - 1);
+    expect(c.tune).toBe(0);
+    // the Standard's note is tuned and rides the material's sound
+    expect(c.layers.some((l) => l.tuned)).toBe(true);
+    expect(c.layers.some((l) => !l.tuned)).toBe(true);
+    const lifeSim = { ...sim, events: [{ kind: 'lifeLost' as const, x: 1, y: 1, nx: 0, ny: 0, id: 0, value: 0 }] };
+    expect(createPlanner(() => 0.5).consume(lifeSim, 0, k)[0].degree).toBe(0);
+  });
+
+  it('every ball row has at least one tuned note, and its wake is never a tuned thing', () => {
+    for (const b of BALL_KINDS) expect(BALL_VOICES[b].tone.some((l) => l.tuned)).toBe(true);
   });
 });

@@ -22,8 +22,9 @@
 import {
   BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, SOUNDS,
 } from '../config/audio.ts';
-import { CONFIG, DROP_KINDS, type SoundLayer, type SoundDef, type ZombieType } from '../config.ts';
+import { CONFIG, DROP_KINDS, type Key, type SoundLayer, type SoundDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
+import { degreeAt } from './key.ts';
 import type { Sim } from '../sim/sim.ts';
 
 export interface Cue {
@@ -41,6 +42,12 @@ export interface Cue {
   at: number;
   /** the world steps back for this one */
   duck: boolean;
+  /** THE NOTE (`audio/key.ts`): the key the board is in, and which step of
+   *  the lane's keyboard this landed on — what a tuned layer plays */
+  key: Key | null;
+  degree: number;
+  /** explicit semitones for a tuned layer (the shell's chords) */
+  tune: number;
 }
 
 /** what the planner reads of the sim: the events and what they point at */
@@ -48,8 +55,9 @@ export type SimView = Pick<Sim, 'events' | 'eventCount' | 'zombies' | 'balls' | 
 
 export interface Planner {
   /** the cues for this step's events, `now` being the batch's time in
-   *  seconds on whatever clock the caller keeps */
-  consume(sim: SimView, now: number): Cue[];
+   *  seconds on whatever clock the caller keeps, `key` what the board is
+   *  in (or nothing: a tuned layer then plays as stated) */
+  consume(sim: SimView, now: number, key?: Key | null): Cue[];
   reset(): void;
 }
 
@@ -66,7 +74,7 @@ export function createPlanner(rng: () => number): Planner {
   const H = CONFIG.arena.h;
   const SP = CONFIG.audio.mix.spatial;
 
-  function consume(sim: SimView, now: number): Cue[] {
+  function consume(sim: SimView, now: number, key: Key | null = null): Cue[] {
     const cues: Cue[] = [];
     const voice = BALL_VOICES[sim.ballKind];
     const cap = CONFIG.balls[sim.ballKind].cap;
@@ -129,7 +137,7 @@ export function createPlanner(rng: () => number): Planner {
       const gain = def.gain * (1 + (rng() * 2 - 1) * j.gain) * (1 - v.gain + v.gain * force) * (1 + boost);
       const pan = def.spatial ? clamp(((e.x / W) * 2 - 1) * SP.width, -1, 1) : 0;
       const depth = def.spatial ? clamp((e.y - sim.paddle.y) / (H - sim.paddle.y), 0, 1) : 0;
-      cues.push({ name, def, layers, gain, pitch, decay, pan, depth, at: 0, duck: DUCKS.has(name) });
+      cues.push({ name, def, layers, gain, pitch, decay, pan, depth, at: 0, duck: DUCKS.has(name), key, degree: def.spatial ? degreeAt(e.x, W) : 0, tune: 0 });
     }
     return cues;
   }

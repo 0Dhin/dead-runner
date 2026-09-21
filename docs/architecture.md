@@ -1765,6 +1765,38 @@ The only musical things are the chime's phrases, which is Breath of the
 Wild's piano behaving as a sound effect. The shell's sounds are the Sheikah
 slate's manner: glassy, short, pitched, reverberant.
 
+**A contact is a note** (`audio/key.ts`, `MUSIC`, the second pass). A
+board is in a KEY: a root per place (`MUSIC.roots`, MIDI — the Street in D,
+the Park in F) and a scale per hour — minor pentatonic while the lamps are
+on, major once they are off, so the dawn is a change of mode and not only
+of light. A layer marked `tuned` is quantized onto the key's nearest note
+from where the row states it (`quantize`, any octave) and moved a scale
+step per ZONE across the lane (`degreeAt`, `step`; six zones over the
+arena's width), and drops its jitter and velocity pitch to do it — a note
+out of tune is worse than one that repeats, and the material under it (the
+shield's ring, the concrete's knock, the body's thud) keeps both. Every
+ball row's `tone` layers are tuned and nothing else about a contact is,
+which is how ten rows stay ten timbres (a sine, a triangle, a square,
+glass, a sub) and all of them in tune; the lane is a keyboard and a rally
+is a melody the paddle writes without meaning to. A tuned `pings` picks the
+scale's notes inside its band (the Frost's shatter is an arpeggio, a
+sparkle a chord), the chimes and the shell's taps land in key, and the
+drone sits on the root and slides to the next place's over two seconds.
+Pentatonic both ways on purpose: five notes that never clash, so a tide of
+contacts landing together is a chord. Pure and tested; the engine computes
+the key each frame from the scene and the lamps and hands it to the
+planner, the shell's cues and the bed.
+
+**The wind is low and slow.** The first bed was brown noise through a
+bandpass at 380 Hz at half the mix with a pink whistle at 2.5 kHz beside
+it, and the first listen heard it as constant static — the loudest thing in
+the game, and the one wrong thing. Wind is felt in the chest and heard in
+the gusts: two brown noises through a lowpass at 200 Hz that breathes,
+panned either side and out of step, opening to 3× in a gust; the whistle a
+thirtieth of that, ×5 in a gust. The `shuffle` came in the same pass: feet
+dragging toward the line, steps at an uneven rate from either side, keyed
+to `sim.threat` — the one bed layer that is information.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting
