@@ -312,26 +312,46 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   arc: {
     name: 'Arc',
-    hook: 'Kills jump to the next.',
-    line: 'A body it puts down passes the charge to the next, and the next. Slow, and nothing it kills leaves anything behind.',
-    // A SLOW BALL THAT DROPS NOTHING, and both are the chain's price. This
-    // row went through more of the instrument than any other (`npm run
-    // levels --ball arc`, totals against the Standard's 35 lives and 180
-    // through, 2026-09-21): at the Standard's pace with three hops on
-    // every touch it was 1 and 35; with the stagger off the hops, 9 and
-    // 72; released by a kill instead of a touch, 2 and 43; with the jolt
-    // turned across the lane, 3 and 44; with no jolt at all, 1 and 36 —
-    // so the DAMAGE of the chain is the strength, and nothing done to the
-    // shove touches it. Two hops within 0.9 with the drops taken away is
-    // 22 and 128, and the same at the Frost's pace is 32 and 175: parity.
-    // Chain lightning in a game about damage throughput cannot be paid for
-    // by the chain alone; it is paid for with the ball's pace and the
-    // road's economy, which is the Lantern's trade run the other way
-    damage: 1, speed: 9, cap: 13, knock: 0.6, gain: 1, drops: 0,
-    // two hops within just under a unit of hull: a clump is a chain, a
-    // line of stragglers is a hit. The jolt is 1.6× a body's own knock,
-    // ACROSS the lane — measured to open a gap a ball's width in a rank
-    arc: { hops: 2, reach: 0.9, damage: 1, jolt: 1.6 },
+    hook: 'Kills scatter the rank.',
+    line: 'A body it puts down throws the charge to the next, and the next, and the next. What it lands on is flung aside, not hurt.',
+    // THE CHAIN SCATTERS, IT DOES NOT KILL (2026-09-21, the second pass).
+    // This row went through more of the instrument than any other (`npm
+    // run levels --ball arc`, totals against the Standard's 35 lives and
+    // 180 through): at the Standard's pace with three hops on every touch
+    // it was 1 and 35; with the stagger off the hops, 9 and 72; released
+    // by a kill instead of a touch, 2 and 43; with the jolt turned across
+    // the lane, 3 and 44; with no jolt at all, 1 and 36 — so the DAMAGE of
+    // the chain is the strength, and nothing done to the shove touches it.
+    // Two hops within 0.9 with the drops taken away is 22 and 128, and the
+    // same at the Frost's pace was 32 and 175: parity, and the row shipped
+    // there.
+    //
+    // AND AT THAT PRICE IT COULD HARDLY EVER FIRE. Measured over all 57
+    // levels: a kill's charge found a neighbour 41 % of the time and
+    // landed 0.74 hops — the row's one verb, absent from three kills in
+    // five. Widening it is not affordable WHILE THE HOPS HURT, and that is
+    // the same finding as above read forwards: reach 1.6 alone is 13 and
+    // 99, and the row has nothing left to pay with, its pace and its drops
+    // being spent already. A bigger `jolt` cannot pay either — it is a
+    // cost, scattering the ranks a later chain would have used, but a weak
+    // and non-monotonic one (3.0 is 9 and 77, 5.0 is 18 and 109).
+    //
+    // So the hops stop hurting and the row buys its pace and its economy
+    // BACK: 1.8 of reach, three hops, `arc.damage` 0, at the Standard's
+    // speed and cap with `drops` restored to 1 — 32 and 171, which is
+    // where it already stood, for 81 % of kills chaining and 2.12 hops
+    // landing. Three times the lightning at the same strength. A hop still
+    // throws its body across the lane and still marks it shocked; what it
+    // no longer does is take a point of hp. The alternative, kept here
+    // because it is one line away: reach 1.3 with the hops still hurting,
+    // paid at speed 8 and cap 11, is 32 and 183 — and buys 41 % → 45 %,
+    // which is a number nobody feels
+    damage: 1, speed: 10, cap: 16, knock: 0.6, gain: 1, drops: 1,
+    // THREE hops within 1.8 of hull: a rank is a chain now, where 0.9 took
+    // a clump. The jolt is 1.6× a body's own knock, ACROSS the lane —
+    // measured to open a gap a ball's width in a rank — and with `damage`
+    // at 0 the shove IS the verb
+    arc: { hops: 3, reach: 1.8, damage: 0, jolt: 1.6 },
     // white with a LILAC glow: the Frost is sky-blue, ichor is indigo, and
     // lilac-white reads apart from both across a fogged lane
     core: 0xffffff, glow: 0xb49cff, halo: 2.6, glowOpacity: 0.5,
@@ -351,9 +371,12 @@ export const BALLS: Record<BallKind, BallDef> = {
     // what it gives back is written in the verb already: the Void UNMAKES
     // what it puts down (`Corpse.taken`), so fewer pickups come off it,
     // which is the burn verb's lever exactly (a fire kill drops nothing,
-    // the body having been consumed). 0.4 at rate 3 measured 33 and 176,
-    // which is the Standard's 35 and 180; 0.6 left it hot at 29 and 148
-    damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 1, drops: 0.4,
+    // the body having been consumed) — and `gain`, because a ball that
+    // GATHERS is not one that winds up: at 0.4 the rally barely quickens,
+    // which pays despite a slower ball dwelling longer in its own reach,
+    // the contact RATE outweighing the longer dwell (measured both ways).
+    // `drops` went 0.4 → 0 and `gain` 1 → 0.4 when the reach widened
+    damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 0.4, drops: 0,
     // full at the hull and nothing at the edge of reach. MEASURED against
     // the reference over every level of both places (`npm run levels
     // --ball void`, the totals against the Standard's 35 lives and 180
@@ -369,17 +392,26 @@ export const BALLS: Record<BallKind, BallDef> = {
     // less than it walks on its own in that time (probed: one parked
     // body, one ball, nothing else acting). Tripled, a pass moves it
     // about half a unit, a body's width clear of the rank, and that is
-    // the whole point of the row. Swept with the price above, and every
-    // number here is AFTER the surface clamp in `Sim.pull` — the sweeps
-    // before it read a third light, the ball passing through what it had
-    // gathered: 2.0 was 23 and 130, 2.5 was 29 and 147, 3 is 33 and 176.
-    // NOTE WHAT CANNOT PAY FOR IT: cutting `speed` or `cap` REFUNDS
-    // itself, a slower ball dwelling longer in its own reach and pulling
-    // harder per pass. A WIDER REACH IS NOT THIS EITHER — the falloff is
-    // linear from the hull, so widening it tints more rings and yanks
-    // nobody. The ring under a drawn body says which; the light the ball
-    // lays reaches further than the pull does
-    pull: { reach: 1.8, rate: 3.0 },
+    // the whole point of the row. Every number here is AFTER the surface
+    // clamp in `Sim.pull` — the sweeps before it read a third light, the
+    // ball passing through what it had gathered: at reach 1.8, rate 2.0
+    // was 23 and 130, 2.5 was 29 and 147, 3.0 was 33 and 176.
+    //
+    // A WIDER REACH PULLS EACH BODY HARDER, EVERYWHERE (2026-09-21, and
+    // it was written here backwards for a day). The weight is
+    // `1 - gap/reach`, so widening RAISES it at every gap inside the old
+    // radius and lengthens the dwell on top — probed at 1 u of offset,
+    // a pass moves a walker 0.469 at reach 1.8 and 0.761 at 3.2, same
+    // rate. It is the strongest lever the verb has and not the weakest:
+    // reach alone to 2.6 took the row to 17 and 106, and 3.0 at rate 4.5
+    // to 7 and 44. At 2.6 and rate 4 it needs BOTH prices above to come
+    // back to 34 and 177. What still cannot pay for a pull is `speed` or
+    // `cap`: a slower ball dwells longer in its own reach and pulls
+    // harder per pass, so cutting pace refunds the cost — `gain` pays
+    // only because it thins the CONTACTS, not because it slows the ball.
+    // The ring under a drawn body says which; the light the ball lays
+    // reaches further than the pull does
+    pull: { reach: 2.6, rate: 4.0 },
     // A HOLE. The near-black core is Malice's black, the rim its magenta;
     // nothing else in the set is either. The one dark ball since the
     // Bowling went pewter, and it lives or dies by the ball test: the rim,

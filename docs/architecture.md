@@ -1282,6 +1282,21 @@ shove touches it. What pays for it is the ball's pace (the Frost's) and the
 road's economy (`drops` 0, a row's first nought there): parity at 32 and
 175.
 
+THE CHAIN STOPPED HURTING SO THAT IT COULD FIRE (2026-09-21). Over all 57
+levels a kill's charge found a neighbour 41 % of the time and landed 0.74
+hops — the row's one verb, absent from three kills in five. It cannot be
+widened while the hops hurt (reach 1.6 alone is 13 and 99 against the
+Standard's 35 and 180), the chain's damage being the strength and the row's
+pace and drops being spent already; a bigger `jolt` is a cost but a weak,
+non-monotonic one (3.0 is 9 and 77, 5.0 is 18 and 109). So `arc.damage` is
+0 and the row has its pace and its economy back — reach 1.8, three hops,
+speed 10, cap 16, `drops` 1 — for 32 and 171, where it already stood, at
+81 % of kills chaining and 2.12 hops landing. `damage(z, 0, …)` leaves hp
+untouched and still applies the knock, so a hop throws its body across the
+lane and marks it shocked without taking a point. Rejected: reach 1.3 with
+the hops still hurting, paid at speed 8 and cap 11 — 32 and 183, and
+41 % → 45 %, a change nobody feels.
+
 **pull** (the Void): `Sim.pull` runs between the horde's walk and its
 separation, so a crowd drawn together still settles and nothing is drawn
 into the shield or a bar. For every ball in flight, every live body within
@@ -1303,9 +1318,16 @@ it about half a unit — a body's width clear of the rank — and the price is
 `drops`, 1 down to 0.4, which is the burn verb's lever on a row that already
 UNMAKES what it kills. 33 and 176 against the Standard's 35 and 180. Neither
 `speed` nor `cap` can pay for it: a slower ball dwells longer in its own
-reach and pulls harder per pass, so cutting pace refunds the cost. A wider
-`reach` is not the lever either — the falloff is linear from the hull, so
-widening it tints more rings and yanks nobody.
+reach and pulls harder per pass, so cutting pace refunds the cost; `gain`
+pays only because it thins the CONTACTS.
+
+A WIDER `reach` IS THE STRONGEST LEVER THE VERB HAS, and this file said the
+opposite for a day. The weight is `1 - gap/reach`, so widening RAISES it at
+every gap inside the old radius and lengthens the dwell besides — probed at
+1 u of offset, a pass moves a walker 0.469 at reach 1.8 and 0.761 at 3.2 on
+the same rate. Reach alone to 2.6 is 17 and 106, and 3.0 at rate 4.5 is 7
+and 44. The shipped 2.6 at rate 4.0 spends both remaining prices — `drops`
+to 0 and `gain` to 0.4 — for 34 and 177.
 
 AND IT STOPS AT THE BALL'S SURFACE, which is a fix and not a taste.
 `sweepPointCircle` refuses a hit it STARTS inside, correctly, for every

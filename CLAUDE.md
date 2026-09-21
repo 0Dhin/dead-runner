@@ -329,9 +329,15 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   verb's lever on a row that already UNMAKES what it kills — for 33 and
   176. NEITHER `speed` NOR `cap` CAN PAY FOR A PULL: a slower ball dwells
   longer in its own reach and pulls harder per pass, so cutting pace
-  refunds the cost. A WIDER `reach` IS NOT THE LEVER EITHER — the falloff
-  is linear from the hull, so widening it tints more rings and yanks
-  nobody. **AND THE PULL STOPS AT THE BALL'S SURFACE**, which is a fix and
+  refunds the cost — `gain` pays only because it thins the CONTACTS, not
+  because it slows the ball. **A WIDER `reach` IS THE STRONGEST LEVER THE
+  VERB HAS, and this file said the opposite for a day.** The weight is
+  `1 - gap/reach`, so widening RAISES it at every gap inside the old radius
+  and lengthens the dwell on top: probed at 1 u of offset, a pass moves a
+  walker 0.469 at reach 1.8 and 0.761 at 3.2 on the same rate. Reach alone
+  to 2.6 took the row to 17 and 106 and 3.0 at rate 4.5 to 7 and 44 — so
+  the shipped 2.6 at rate 4.0 costs BOTH remaining prices, `drops` to 0 and
+  `gain` to 0.4, for 34 and 177. **AND THE PULL STOPS AT THE BALL'S SURFACE**, which is a fix and
   not a taste: `sweepPointCircle` refuses a hit it STARTS inside, rightly,
   for every other caller — and the pull is the only thing in the sim that
   moves a body ONTO a ball rather than the ball onto a body. At 1.0 it
@@ -341,6 +347,25 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   overlapped by 0.41 with no `kill`, where the Standard killed the same
   body). The step is clamped to `d - (b.r + z.r)`, which leaves `c` at
   zero rather than under it and hands the hit to the ball's own sweep.
+  **AND THE ARC'S CHAIN STOPPED HURTING SO THAT IT COULD FIRE**
+  (2026-09-21, the second pass). Measured over all 57 levels, a kill's
+  charge found a neighbour 41 % of the time and landed 0.74 hops: the row's
+  one verb, absent from three kills in five. Widening it is unaffordable
+  WHILE THE HOPS HURT — reach 1.6 alone is 13 and 99 — and that is the
+  paragraph above read forwards, the chain's DAMAGE being the strength;
+  the row's pace and its drops were spent already and a bigger `jolt`
+  cannot pay either (a cost, yes, since it scatters the ranks a later chain
+  would have used, but a weak and non-monotonic one: 3.0 is 9 and 77, 5.0
+  is 18 and 109). So `arc.damage` goes to 0 and the row buys its pace and
+  its economy BACK — 1.8 of reach, three hops, the Standard's speed and cap,
+  `drops` restored to 1 — for 32 and 171, which is where the row already
+  stood, at 81 % of kills chaining and 2.12 hops landing. THREE TIMES THE
+  LIGHTNING AT THE SAME STRENGTH. A hop still throws its body across the
+  lane and still marks it shocked; it no longer takes a point of hp, and
+  `damage(z, 0, …)` is what does that — hp untouched, the knock still
+  applied. The alternative, one line away: reach 1.3 with the hops still
+  hurting, paid at speed 8 and cap 11, is 32 and 183 and buys 41 % → 45 %,
+  which is a number nobody feels.
 - **A STILL CANNOT SEE A TENTH OF A SECOND** (2026-09-21). `npm run shots`
   waits 240 ms after a case for the board card's fade, and the frame loop
   keeps animating presentation while the sim is held, so a sprite alive a

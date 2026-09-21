@@ -119,8 +119,10 @@ describe('the ball table', () => {
       const b = sim.attachedBall()!;
       stepN(sim, 1, { move: 0, target: NaN, launch: true });
       expect(speedOf(b), `${id} launches at its own speed`).toBeCloseTo(row.speed, 6);
-      // drop it onto the paddle again and again: the cap is the row's
-      for (let i = 0; i < 40; i++) {
+      // Drop it onto the paddle again and again: the cap is the row's. The
+      // count has to cover the SLOWEST-winding row — the Void gains at 0.4
+      // of the paddle's, and 40 catches left it a whole unit short of 15.
+      for (let i = 0; i < 120; i++) {
         placeBall(sim, sim.paddle.x, sim.paddle.y + sim.paddle.h / 2 + CONFIG.ball.r + 0.05, 0, -speedOf(b));
         stepN(sim, 4);
         expect(speedOf(b), `${id} under its cap`).toBeLessThanOrEqual(row.cap + 1e-9);
@@ -606,8 +608,15 @@ describe('the arc verb', () => {
     expect(arcs).toBe(row.hops);
     // the chain walks the rank from the kill: each neighbour in turn
     expect(landed).toEqual(Array.from({ length: row.hops }, (_, i) => i + 1));
-    for (let i = 1; i <= row.hops; i++) expect(sim.zombies[i].hp, `body ${i} took a point`).toBe(2);
+    // THE HOPS DO NOT HURT (2026-09-21): they throw. Chaining more often
+    // is only affordable with `arc.damage` at 0, so what a hop leaves is a
+    // body flung across the lane with its hp intact.
+    for (let i = 1; i <= row.hops; i++) {
+      expect(sim.zombies[i].hp, `body ${i} kept its hp`).toBe(3);
+      expect(Math.abs(sim.zombies[i].kx), `body ${i} was thrown`).toBeGreaterThan(0);
+    }
     expect(sim.zombies[row.hops + 1].hp, 'the one past the last hop is untouched').toBe(3);
+    expect(sim.zombies[row.hops + 1].kx, 'and unthrown').toBe(0);
   });
 
   it('a body only HURT holds the charge: no kill, no chain', () => {
@@ -643,22 +652,29 @@ describe('the arc verb', () => {
     expect(e.value).toBe(0);
   });
 
-  it('an arc kill is the ball\'s: it rolls a drop, and the kill says who', () => {
+  it('a hop can never put a body down, however little it has left', () => {
+    // It could, and that was the whole cost of the row: while the chain
+    // killed, the reference lost 13 lives to the Standard's 35 at any
+    // reach worth firing at. The chain scatters now, so a body on its last
+    // point of hp is thrown by a hop and walks on.
     const sim = rank('arc', 2, 0.3);
     sim.dropChance = 1;
     sim.zombies[1].hp = 1;
     let drops = 0;
-    let killBy = -1;
+    let hops = 0;
     for (let i = 0; i < ticks(1); i++) {
       sim.step(IDLE_INPUT);
       drops += events(sim, 'drop');
-      for (let k = 0; k < sim.eventCount; k++) if (sim.events[k].kind === 'kill') killBy = sim.events[k].value;
+      hops += hopsSeen(sim);
       if (sim.stats.hits) break;
     }
-    expect(sim.zombies[1].alive).toBe(false);
-    expect(killBy).toBe(2);
+    expect(hops, 'the charge jumped').toBeGreaterThan(0);
+    expect(sim.zombies[1].alive, 'and the body it landed on is still up').toBe(true);
+    expect(sim.zombies[1].hp).toBe(1);
+    expect(Math.abs(sim.zombies[1].kx), 'thrown, not hurt').toBeGreaterThan(0);
+    // the one drop is the BALL's own kill of body 0 — the row has its
+    // economy back, and a hop rolls nothing because it kills nothing
     expect(drops).toBe(1);
-    expect(sim.corpses.find((c) => c.used && c.id === 1)!.taken).toBe(false);
   });
 });
 
