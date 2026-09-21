@@ -1,4 +1,4 @@
-// Cloudflare deployment for Zombie Breakout — runner.dhin.dev.
+// Cloudflare deployment for Zombie Breakout — breakout.dhin.dev.
 //
 // There is no Worker here, deliberately: no `main`, no bindings, nothing to
 // run. The game is a headless simulation that executes in the player's own
@@ -13,8 +13,14 @@
 // WHY A SUBDOMAIN CUSTOM DOMAIN AND NOT A DNS RECORD: `custom_domain: true`
 // hands the hostname to wrangler, which creates the DNS record and the
 // certificate itself on deploy. That matters here beyond tidiness — this
-// account's wrangler token gets a 403 on the DNS API, so a hand-made record
-// is a dashboard trip and this is not.
+// account's wrangler token has `zone (read)` and no DNS write, so a hand-made
+// record is a dashboard trip and this is not.
+//
+// THE SITE MOVED FROM runner.dhin.dev ON 2026-09-21, and the old hostname is
+// NOT here: it belongs to `wrangler.redirect.jsonc`, a second Worker that does
+// nothing but 301 to this one. Two hostnames serving the same files is the
+// thing that was avoided — one canonical host, one redirect, and `index.html`,
+// `robots.txt` and `sitemap.xml` all name this one.
 //
 // dhin.dev's APEX and `www` belong to a different Worker (`web`). A subdomain
 // custom domain is independent of them; nothing here touches that Worker, and
@@ -25,7 +31,7 @@
   "compatibility_date": "2026-09-13",
 
   "routes": [
-    { "pattern": "runner.dhin.dev", "custom_domain": true }
+    { "pattern": "breakout.dhin.dev", "custom_domain": true }
   ],
 
   "assets": {

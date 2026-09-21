@@ -1,0 +1,23 @@
+// The old hostname, and only the old hostname.
+//
+//   npm run deploy:redirect
+//
+// This is a SECOND Worker beside `dead-runner` (wrangler.jsonc), owning
+// runner.dhin.dev and answering every request to it with a 301 to
+// breakout.dhin.dev. It has no assets and no bindings; see redirect/worker.js
+// for why it exists at all and why it is not a Redirect Rule.
+//
+// It is not in the CI pipeline on purpose. It has no reason to change when
+// the game does, and a deploy step that ships an unchanged ten-line Worker on
+// every push to main is noise in a pipeline whose whole job is to be a clear
+// signal. Ship it by hand on the day it changes, which should be never.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dead-runner-redirect",
+  "main": "redirect/worker.js",
+  "compatibility_date": "2026-09-13",
+
+  "routes": [
+    { "pattern": "runner.dhin.dev", "custom_domain": true }
+  ]
+}

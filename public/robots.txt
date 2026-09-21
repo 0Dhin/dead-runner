@@ -7,4 +7,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://runner.dhin.dev/sitemap.xml
+Sitemap: https://breakout.dhin.dev/sitemap.xml

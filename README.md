@@ -1,6 +1,6 @@
 # Zombie Breakout
 
-**Live at [runner.dhin.dev](https://runner.dhin.dev).**
+**Live at [breakout.dhin.dev](https://breakout.dhin.dev).**
 [![Deploy](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml/badge.svg)](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml)
 
 A touch-first breakout game in a shallow 3D zombie diorama, played with the
@@ -206,7 +206,7 @@ alone — every harness runs `npx vite`, so the handle is behind
 
 ## Deploy
 
-Cloudflare Workers static assets, at `runner.dhin.dev`. There is no Worker —
+Cloudflare Workers static assets, at `breakout.dhin.dev`. There is no Worker —
 no `main`, no bindings — because the whole game runs in the player's browser,
 and static asset requests on Workers are free.
 
@@ -247,14 +247,34 @@ gh secret set DISCORD_WEBHOOK -R 0Dhin/dead-runner < the-webhook-file
 
 `wrangler.jsonc` owns the hostname through `custom_domain: true`, so a deploy
 creates the DNS record and the certificate itself and there is nothing to
-click. **Verify a deploy by content-type, never by status code:** unknown
+click.
+
+The site moved from `runner.dhin.dev` on 2026-09-21. **The old hostname is a
+second Worker**, `wrangler.redirect.jsonc` and `redirect/worker.js`, which
+owns `runner.dhin.dev` and answers every request to it with a 301 to
+`breakout.dhin.dev`, path and query intact. It is shipped by hand and is not
+in the pipeline, because it has no reason to change when the game does:
+
+```
+npm run deploy:redirect
+```
+
+Two things to know if the hostnames are ever rearranged again. A custom domain
+dropped from a wrangler config is **deleted on the next deploy**, so the
+hostname stops resolving the moment the config stops naming it — ship the
+thing that claims it next, immediately. And for the minute after a custom
+domain changes hands the edge can answer a 500 from a node caught mid-handover;
+it clears on its own, so anything asserted about a freshly moved hostname needs
+a loop around it, exactly as the deploy check does.
+
+**Verify a deploy by content-type, never by status code:** unknown
 paths serve `index.html` with a 200, so a missing or misnamed bundle looks
 exactly like a working one. The honest check is that the filenames the build
 emitted are the filenames the site serves, and that they come back as
 JavaScript rather than HTML.
 
 ```
-curl -sI https://runner.dhin.dev/assets/<the-built-bundle>.js | grep -i content-type
+curl -sI https://breakout.dhin.dev/assets/<the-built-bundle>.js | grep -i content-type
 ```
 
 ## Layout

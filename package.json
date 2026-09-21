@@ -17,6 +17,7 @@
     "shots": "node scripts/shots.mjs",
     "lift": "node scripts/lift.mjs",
     "deploy": "vite build && wrangler deploy",
+    "deploy:redirect": "wrangler deploy -c wrangler.redirect.jsonc",
     "kit": "node scripts/kit.mjs",
     "studio": "node scripts/studio.mjs",
     "icons": "node scripts/icons.mjs",

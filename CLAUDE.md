@@ -1743,10 +1743,38 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 
 ## Deploying
 
-`npm run deploy` → Cloudflare Workers static assets at `runner.dhin.dev`
+`npm run deploy` → Cloudflare Workers static assets at `breakout.dhin.dev`
 (account `7mears@gmail.com`; GitHub is `0Dhin` — they do not match).
 Assets-only: no `main`, no bindings, nothing to run at the edge.
 
+- **THE OLD HOSTNAME IS A SECOND WORKER** (`wrangler.redirect.jsonc`,
+  `redirect/worker.js`, `npm run deploy:redirect`, 2026-09-21). The site was
+  `runner.dhin.dev` until then; that hostname now belongs to
+  `dead-runner-redirect`, ten lines that 301 every request to
+  `breakout.dhin.dev` with the path and the QUERY carried over — the game
+  reads its options off the query string, so a shared `?place=park&tier=hard`
+  link has to survive the move or it arrives at a different night than it
+  named. A SECOND CUSTOM DOMAIN ON THIS WORKER WAS THE WRONG SHAPE: two
+  hostnames serving the same files is the same site twice, and the canonical
+  tag, `sitemap.xml` and `robots.txt` can only name one. A CLOUDFLARE REDIRECT
+  RULE, which would cost no invocations at all, needs a proxied DNS record and
+  a rule, and this account's wrangler token is `zone (read)` — both are
+  dashboard work and neither is in the repo, where a Worker custom domain
+  makes its own record and certificate on deploy. It is shipped BY HAND and
+  not by the pipeline (it has no reason to change when the game does), which
+  is exactly why CI asserts the redirect still answers: nothing else ever
+  looks at it. **THE PLAYER'S SAVE DID NOT MOVE WITH THE SITE** and cannot:
+  `localStorage` is per-origin, so every profile, night and best written on
+  `runner.dhin.dev` is still there and is invisible to `breakout.dhin.dev`.
+  Anyone who played before the move starts over unless a migration is built.
+- **A CUSTOM DOMAIN DROPPED FROM A CONFIG IS DELETED ON THE NEXT DEPLOY**
+  (measured, 2026-09-21). Removing `runner.dhin.dev` from `wrangler.jsonc`
+  and deploying did not leave it attached to be reassigned later — it took
+  the DNS record with it and the hostname stopped resolving until the
+  redirect Worker claimed it. Ship the thing that claims a hostname next,
+  immediately; and for about a minute after one changes hands the edge can
+  answer a 500 from a node caught mid-handover, so the retry rule below
+  covers a moved hostname too.
 - **Never claim `dhin.dev` or `www.dhin.dev`.** They are custom domains on a
   different Worker (`web`). This one owns a subdomain and nothing else.
 - **Verify by content-type, not status code.** `not_found_handling` is

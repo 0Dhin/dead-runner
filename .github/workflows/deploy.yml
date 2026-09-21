@@ -106,9 +106,9 @@ jobs:
           LIVE=''
           TYPE=''
           for i in $(seq 1 10); do
-            LIVE=$(curl -fsS https://runner.dhin.dev/ | grep -o 'index-[A-Za-z0-9_-]*\.js' | head -1 || true)
+            LIVE=$(curl -fsS https://breakout.dhin.dev/ | grep -o 'index-[A-Za-z0-9_-]*\.js' | head -1 || true)
             if [ "$LIVE" = "$BUNDLE" ]; then
-              TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://runner.dhin.dev/assets/$BUNDLE" || true)
+              TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://breakout.dhin.dev/assets/$BUNDLE" || true)
               # `break` in a case ends the enclosing for, which is what we want
               case "$TYPE" in *javascript*) break ;; esac
               echo "html is current, bundle still answering '${TYPE:-nothing}', waiting..."
@@ -124,12 +124,42 @@ jobs:
             *) echo "::error::bundle came back as '$TYPE' — that is the SPA fallback, not the file"; exit 1 ;;
           esac
 
-          CONTROL=$(curl -fsS -o /dev/null -w '%{content_type}' https://runner.dhin.dev/assets/deliberately-missing.js)
+          CONTROL=$(curl -fsS -o /dev/null -w '%{content_type}' https://breakout.dhin.dev/assets/deliberately-missing.js)
           case "$CONTROL" in
             *html*) echo "negative control behaves as expected ($CONTROL)" ;;
             *) echo "::error::a missing asset returned '$CONTROL' — the check above may no longer mean anything"; exit 1 ;;
           esac
-          echo "runner.dhin.dev is serving this build"
+          echo "breakout.dhin.dev is serving this build"
+
+      # The site moved from runner.dhin.dev on 2026-09-21 and the old hostname
+      # is a Worker of its own (wrangler.redirect.jsonc), shipped by hand and
+      # not by this pipeline. That is exactly why it is checked here: nothing
+      # else ever looks at it, so the day it stops answering, the only way
+      # anyone finds out is a link that goes nowhere.
+      #
+      # It retries for the same reason the check above does — a custom domain
+      # that has just changed hands can 500 from a node caught mid-handover.
+      - name: Verify the old hostname still redirects
+        run: |
+          set -euo pipefail
+          WANT='https://breakout.dhin.dev/?place=park'
+          GOT=''
+          CODE=''
+          for i in $(seq 1 10); do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' 'https://runner.dhin.dev/?place=park' || true)
+            GOT=$(curl -sS -o /dev/null -w '%{redirect_url}' 'https://runner.dhin.dev/?place=park' || true)
+            [ "$CODE" = "301" ] && [ "$GOT" = "$WANT" ] && break
+            echo "runner answered '${CODE:-nothing}' -> '${GOT:-nothing}', waiting..."
+            sleep 6
+          done
+          if [ "$CODE" = "301" ] && [ "$GOT" = "$WANT" ]; then
+            echo "runner.dhin.dev 301s to breakout.dhin.dev, query intact"
+          else
+            echo "::error::runner.dhin.dev answered '$CODE' -> '$GOT', expected 301 -> $WANT."
+            echo "Ship it with 'npm run deploy:redirect'. If the old hostname was"
+            echo "retired on purpose, delete this step rather than leaving main red."
+            exit 1
+          fi
 
       # ── tell Discord what landed ──────────────────────────────────────────
       #
