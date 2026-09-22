@@ -25,7 +25,9 @@ function dayWith(id: string, from = 20_000): number {
   throw new Error(`${id} is never drawn`);
 }
 
-const withKills = (kills: number): Profile => ({ ...emptyProfile(), stats: { ...emptyProfile().stats, kills } });
+// a FULL player's: the dailies are the full game's (2026-09-22), and on the
+// free side nothing is ever ready to take
+const withKills = (kills: number): Profile => ({ ...emptyProfile(), full: true, stats: { ...emptyProfile().stats, kills } });
 
 describe('the draw', () => {
   it('is three distinct ids, the same for the same day, and moves with the day', () => {

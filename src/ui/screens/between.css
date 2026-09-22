@@ -494,3 +494,21 @@
 .bt-sheet__line { color: var(--label-secondary); }
 .bt-sheet .k-group { margin-bottom: 6px; }
 .bt-sheet .k-footnote { margin: -4px 0 0; text-align: center; }
+
+/* ── the gate on a locked tab (2026-09-22, `fullgame.ts`): what is behind
+ *    it, the scrap banked toward it, and the page's one button ──────────── */
+
+.bt-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 var(--inset) 10px;
+  padding: 16px 16px 14px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.bt-gate__eyebrow { color: var(--tint); }
+.bt-gate__title { margin: 0; color: var(--label-primary); }
+.bt-gate__line { margin: 0; color: var(--label-secondary); }
+.bt-gate__fact { margin: 4px 0 0; color: var(--label-secondary); }
+.bt-gate > .k-btn { margin-top: 12px; }

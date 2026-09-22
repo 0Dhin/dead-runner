@@ -68,9 +68,13 @@ export const dailyDone = (p: Profile, id: string): boolean =>
 /** is the day KEPT — at least one of its three done */
 export const dailyKept = (p: Profile): boolean => dailyIds(p).some((id) => dailyDone(p, id));
 
-/** the dailies there are to take: done and not yet paid */
+/** the dailies there are to take: done and not yet paid. THE DAILIES ARE
+ *  THE FULL GAME'S (2026-09-22): on the free side nothing is ever ready,
+ *  which keeps the tab bar's dot and the cleared card's "done" quiet about
+ *  contracts the player cannot see — the day still turns over underneath,
+ *  so the streak and the draw are there the moment the game is unlocked */
 export const dailiesReady = (p: Profile): string[] =>
-  dailyIds(p).filter((id) => dailyDone(p, id) && !p.daily.claimed.includes(id));
+  (p.full ? dailyIds(p).filter((id) => dailyDone(p, id) && !p.daily.claimed.includes(id)) : []);
 
 /**
  * THE STREAK AS IT STANDS TODAY. The profile's `streak` is credited at

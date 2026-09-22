@@ -204,7 +204,7 @@ function earnedTile<K extends string>(
 }
 
 /** every paddle row as a tile */
-export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleActions): HTMLElement[] {
+export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: PaddleActions): HTMLElement[] {
   const open = unlockedPaddles(profile);
   return PADDLE_KINDS.map((id) => {
     const def = CONFIG.paddles[id];
@@ -227,7 +227,7 @@ export const ballArt = (kind: BallKind, big = false): HTMLElement =>
   portraitPlate(portrait('balls', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** every ball row as a tile */
-export function ballTiles(profile: Profile, equipped: BallKind, a: BallActions): HTMLElement[] {
+export function ballTiles(profile: Profile, equipped: BallKind | null, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
   return BALL_KINDS.map((id) => {
     const def = CONFIG.balls[id];
@@ -253,7 +253,7 @@ export const survivorArt = (kind: SurvivorKind, big = false): HTMLElement =>
   portraitPlate(portrait('survivors', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** every survivor row as a tile */
-function survivorTiles(profile: Profile, equipped: SurvivorKind, a: SurvivorActions): HTMLElement[] {
+export function survivorTiles(profile: Profile, equipped: SurvivorKind | null, a: SurvivorActions): HTMLElement[] {
   const open = unlockedSurvivors(profile);
   return SURVIVOR_KINDS.map((id) => {
     const def = CONFIG.survivors[id];

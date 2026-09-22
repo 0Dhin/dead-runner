@@ -30,7 +30,7 @@
 // the next body.
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, heldFor, tierOpen, tierWayIn, unlockedPlaces } from '../../meta/profile.ts';
+import { beaten, bestOf, chosenTier, entitled, heldFor, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
 import { clockOf, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
@@ -48,8 +48,11 @@ import './place.css';
 export const placeMark = (place: SceneKind): SVGSVGElement => routeMark(nightFor(place, 'easy'));
 
 /** what opens a locked place, in the player's words (`CONFIG.unlocks`) — the
- *  same line the coming places carry, derived rather than written twice */
-function featOf(place: SceneKind): string {
+ *  same line the coming places carry, derived rather than written twice.
+ *  A place the purchase opens says so first (2026-09-22): the chain is a
+ *  thing to beat, the full game a thing to have. */
+function featOf(p: Profile, place: SceneKind): string {
+  if (!entitled(p, place)) return 'In the full game';
   const by = CONFIG.unlocks[place];
   return by ? `Beat ${CONFIG.scenes[by.after].name} on Easy to open` : 'Open from the start';
 }
@@ -89,7 +92,7 @@ export function places(c: Between, here: Page[] = []): Screen {
         return row({
           kind: unlocked ? 'navigation' : 'plain',
           title: CONFIG.scenes[k].name,
-          subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(k),
+          subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(c.profile, k),
           icon: placeMark(k),
           detail: tierPips(c.profile, unlocked ? k : null),
           dim: !unlocked,
@@ -290,7 +293,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     ),
     sectionHeader({ title: 'The chain' }),
     group(
-      row({ kind: 'plain', title: 'What opens it', subtitle: `${featOf(place)}.` }),
+      row({ kind: 'plain', title: 'What opens it', subtitle: `${featOf(p, place)}.` }),
       row({
         kind: 'plain', title: 'What beating it opens',
         subtitle: `Easy opens Medium here${next ? ` and ${next}` : ''}. Medium opens Hard.${next ? '' : ' Nothing stands past it yet.'}`,

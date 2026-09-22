@@ -95,6 +95,9 @@ export function unlockedProfile(): Profile {
   }
   return contractsAfter({
     ...p,
+    // the full game, whatever the store would have said: this is the switch
+    // for looking at everything, and the locked half is `?free`'s to show
+    full: true,
     scrap: SCRAP,
     // every row of every earned table. `owned` is one flat list of ids across
     // the three tables, which is why this is a concat and not three fields

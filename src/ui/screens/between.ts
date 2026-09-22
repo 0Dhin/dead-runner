@@ -12,7 +12,7 @@
 // the router at the bottom is the only thing that knows there are four.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
@@ -21,6 +21,7 @@ import { button, footnote, group, row, sectionHeader, segmented, shelf, type Tab
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
+import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, survivorPage } from './item.ts';
 import { dropArt } from './loadout.ts';
 import { placeMark, placePage, type PlacePageOpts } from './place.ts';
@@ -120,6 +121,9 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
           text: s ? 'Continue' : 'Play',
           style: 'filled',
           role: 'primary',
+          // a place that is not open cannot be played from here either: the
+          // run is made against the entitlement, and the button agrees
+          disabled: !s && !placeOpen(c.profile, place),
           onTap: s ? c.onContinue : c.onPlay,
         }),
         button({
@@ -156,12 +160,20 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
 function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
   const def = CONFIG.scenes[place];
   const open = placeOpen(c.profile, place);
+  // A PLACE IN THE FULL GAME (2026-09-22) is locked a different way from a
+  // place behind the chain: the chain is beaten, the purchase is made. The
+  // card says which, and a purchase-locked card is tappable — it opens the
+  // sheet — where a chain-locked one is not, since there is nothing to do
+  // about it here.
+  const mine = entitled(c.profile, place);
   const waiting = c.suspended !== null;
   const by = CONFIG.unlocks[place];
   const { from, span } = clockOf(place);
   const note = open
     ? `${lengthOf(place)} boards · ${hhmm(from)} to ${hhmm((from + span) % 24)}`
-    : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
+    : !mine
+      ? 'In the full game.'
+      : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
   const card = el('div', {
     class: `bt-place${chosen ? ' is-chosen' : ''}${open ? '' : ' is-locked'}`,
     role: 'listitem',
@@ -180,19 +192,24 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
       class: 'bt-place__hit', type: 'button', 'aria-label': `Play ${def.name}`,
       onclick: () => c.onPick(place, chosenTier(c.profile, place)),
     }));
+  } else if (!mine) {
+    card.append(el('button', {
+      class: 'bt-place__hit', type: 'button', 'aria-label': `${def.name} is in the full game`,
+      onclick: () => c.shell.push(() => unlockSheet(c)),
+    }));
   }
   return card;
 }
 
 /** …and one still to be built (`CONFIG.night.coming`), so the shelf says how
  *  far the map goes rather than ending at what exists today */
-function comingCard(name: string, after: string): HTMLElement {
+function comingCard(c: Between, name: string, after: string): HTMLElement {
   return el('div', { class: 'bt-place is-locked is-coming', role: 'listitem' },
     el('div', 'bt-place__head',
       el('span', 'bt-place__mark'),
       el('div', { class: 'bt-place__name t-headline', text: name }),
     ),
-    el('p', { class: 'bt-place__line t-footnote', text: `Beat ${after} to open. Coming soon.` }),
+    el('p', { class: 'bt-place__line t-footnote', text: c.profile.full ? `Beat ${after} to open. Coming soon.` : 'In the full game. Coming soon.' }),
   );
 }
 
@@ -216,6 +233,9 @@ function tierPicker(c: Between, place: SceneKind, tier: Tier): HTMLElement {
 /** what to say under it: why a tier is shut, or what the chosen one asks */
 function tierNote(c: Between, place: SceneKind, tier: Tier): string {
   if (c.suspended) return 'Finish the night under way, or give it up, before choosing another.';
+  // a place that is not open at all has no ladder to explain — the card is
+  // showing a place in the full game (2026-09-22), and says so
+  if (!placeOpen(c.profile, place)) return entitled(c.profile, place) ? 'Not open yet.' : 'In the full game.';
   const next = TIERS.find((t) => !tierOpen(c.profile, place, t));
   if (next) return `${CONFIG.difficulty[tier].line} ${tierWayIn(next)}.`;
   return `${CONFIG.difficulty[tier].line} Every difficulty here is open.`;
@@ -248,12 +268,13 @@ export function tonight(c: Between): Screen {
     sectionHeader({ title: 'Where' }),
     shelf([
       ...PLACES.map((k) => placeCard(c, k, k === place)),
-      ...CONFIG.night.coming.map((p) => comingCard(p.name, p.after)),
+      ...CONFIG.night.coming.map((p) => comingCard(c, p.name, p.after)),
     ]),
     // TODAY (2026-09-21): the day's three contracts, where *Next* — the one
     // contract nearest to paying — used to sit. The home page still pulls,
-    // and now toward something that is new tomorrow.
-    ...todaySection(c, true),
+    // and now toward something that is new tomorrow. The dailies are the
+    // full game's (2026-09-22): the free side has no section here.
+    ...(c.profile.full ? todaySection(c, true) : []),
   );
   screen.window = hero;
   return screen;
@@ -489,6 +510,17 @@ function accountTiles(c: Between): HTMLElement {
 const accountPage: Page = (c) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
   sectionHeader({ title: 'What you have' }),
   accountTiles(c),
+  // THE FULL GAME (2026-09-22): whether this player has it, said where the
+  // save is read out — and, when they have not, the way to the sheet. It
+  // is also where a reinstalled phone will find Restore, on the sheet.
+  group(row({
+    kind: c.profile.full ? 'value' : 'navigation',
+    title: 'The full game',
+    subtitle: 'Every place, the collection and the contracts',
+    detail: c.profile.full ? 'Yours' : 'Not yet',
+    detailTone: c.profile.full ? 'gold' : undefined,
+    onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
+  })),
   footnote('Your progress lives in this browser, and nowhere else.'),
   sectionHeader({ title: 'Start over' }),
   button({ text: 'Start over', style: 'destructive', onTap: () => c.shell.push(() => startOverSheet(c)) }),
@@ -517,6 +549,8 @@ function startOverSheet(c: Between): Screen {
       group(
         row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, the collection, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Your settings', subtitle: 'The feel, the frame, the picture', detail: 'Kept' }),
+        // a purchase is not progress: it stays, and the sheet says so
+        p.full ? row({ kind: 'value', title: 'The full game', subtitle: 'Bought once, kept for good', detail: 'Kept' }) : null,
       ),
       button({ text: 'Start over', style: 'destructive', role: 'primary', onTap: () => { c.shell.pop(); c.onReset(); } }),
       button({ text: 'Keep my progress', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
@@ -729,8 +763,11 @@ function deepestHour(pastDusk: number): string {
 // ── the tab bar's four ────────────────────────────────────────────────────
 
 export function tabScreen(id: TabId, c: Between): Screen {
-  if (id === 'collection') return collection(c, [collection]);
-  if (id === 'contracts') return contractsPage(c, [contractsPage]);
+  // TWO OF THE FOUR ARE THE FULL GAME'S (2026-09-22): on the free side the
+  // tab stays — visible chrome is tappable chrome — and opens a page that
+  // says what is behind it (`fullgame.ts`)
+  if (id === 'collection') return c.profile.full ? collection(c, [collection]) : lockedCollection(c, [lockedCollection]);
+  if (id === 'contracts') return c.profile.full ? contractsPage(c, [contractsPage]) : lockedContracts(c, [lockedContracts]);
   if (id === 'settings') return settingsPage(c, [settingsPage]);
   return tonight(c);
 }

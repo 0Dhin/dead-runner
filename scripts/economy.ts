@@ -182,7 +182,8 @@ function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
   const t: Tally = { nights: 0, dawns: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [], left: 0, byDay: [] };
   const DAY0 = 20_000;
-  let p = emptyProfile();
+  // the full game: the instrument measures the paid ladder, never the free side
+  let p: Profile = { ...emptyProfile(), full: true };
   // day one's look through the collection, which Stocktake asks for
   p = contractsAfter({ ...p, contracts: { ...p.contracts, collection: 1 } });
   let played = 0;

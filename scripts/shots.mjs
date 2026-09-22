@@ -291,6 +291,17 @@ const CASES = [
     // on the page it belongs to. The three pages off it are photographed
     // with it — the switches, the account with its reset, and the sheet
     // that asks first
+    // THE FREE GAME (2026-09-22, `?free`): the store answering free, so the
+    // gates shut — the paid places locked on Tonight's shelf with no Today
+    // section and no scrap in the bar, the two locked tabs as the pages
+    // that say what is behind them, the unlock sheet off the gate's button
+    // (the web has nothing to sell, so it says the stores are coming), and
+    // the Account row that names the full game
+    { name: 'free-tonight', q: 'seed=7&free', taps: [] },
+    { name: 'free-collection', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'free-contracts', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(3)'] },
+    { name: 'free-unlock', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .bt-gate [data-act="primary"]'] },
+    { name: 'free-account', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))'] },
     { name: 'settings', taps: ['.k-tabs__item:nth-child(4)'] },
     { name: 'settings-game', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Game"))'] },
     // a PLAYED profile for the account page, so its four tiles have numbers

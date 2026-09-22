@@ -10,10 +10,14 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, bestOf, claim, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
+
+/** a new player WITH the full game — what every ladder claim below is
+ *  about. The free side has its own describe at the end. */
+const fresh = (): Profile => ({ ...emptyProfile(), full: true });
 
 /** every field of a profile, checked for being the thing it says it is */
 function wellFormed(p: Profile): void {
@@ -48,7 +52,7 @@ describe('a save is never trusted', () => {
   });
 
   it('a half-written save is a parse error, and a parse error is a fresh profile', () => {
-    const whole = JSON.stringify({ ...emptyProfile(), scrap: 900 });
+    const whole = JSON.stringify({ ...fresh(), scrap: 900 });
     for (let cut = 1; cut < whole.length; cut += 7) wellFormed(read(whole.slice(0, cut)));
     // …and the whole thing still comes back
     expect(read(whole).scrap).toBe(900);
@@ -117,7 +121,7 @@ describe('a save is never trusted', () => {
     // is exactly the claim the chain needs to let them into the Park and
     // into Medium. Everything else about the old route is dropped rather
     // than guessed at.
-    const veteran = read({ v: 1, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, stats: { best: 12_000 }, daily: { day: 20260915, score: 12_000 } });
+    const veteran = read({ v: 1, full: true, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, stats: { best: 12_000 }, daily: { day: 20260915, score: 12_000 } });
     expect(veteran.cleared.street).toBe(1);
     expect(beaten(veteran, 'street', 'easy')).toBe(true);
     // …AND THE BEST THEY SET DOING IT. In v1 there was one place and one
@@ -137,7 +141,7 @@ describe('a save is never trusted', () => {
   });
 
   it('…and a v1 save that never saw morning has beaten nothing', () => {
-    const rookie = read({ v: 1, dawns: 0, scrap: 120, stats: { nights: 9 } });
+    const rookie = read({ v: 1, full: true, dawns: 0, scrap: 120, stats: { nights: 9 } });
     expect(rookie.cleared).toEqual({});
     expect(unlockedPlaces(rookie)).toEqual(['street']);
     expect(rookie.stats.nights).toBe(9);
@@ -218,7 +222,7 @@ describe('a save is never trusted', () => {
     const run = new Run({ place: 'street', tier: 'easy' });
     run.outcome = 'dawn';
     (run as unknown as { held: number }).held = 0xffff_ffff;
-    const p = recordNight(emptyProfile(), run).profile;
+    const p = recordNight(fresh(), run).profile;
     expect((p.held.street ?? {}).easy).toBeGreaterThan(0);
     expect(read(JSON.stringify(p)).held.street, 'a round trip keeps it').toEqual(p.held.street);
   });
@@ -237,7 +241,7 @@ describe('a save is never trusted', () => {
 
 describe('what a night does to it', () => {
   /** play a whole night and fold it in */
-  function night(seed: number, p = emptyProfile(), again = false): { p: Profile; run: Run } {
+  function night(seed: number, p = fresh(), again = false): { p: Profile; run: Run } {
     const run = new Run({ place: 'street', tier: 'easy', seed, again });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     for (;;) {
@@ -288,7 +292,7 @@ describe('what a night does to it', () => {
     // about Hard (docs/levels.md).
     const { p } = night(7);
     expect(clearedFor(p, 'street')).toEqual([true, false, false]);
-    expect(clearedFor(emptyProfile(), 'street')).toEqual([false, false, false]);
+    expect(clearedFor(fresh(), 'street')).toEqual([false, false, false]);
     expect(beaten(p, 'park', 'easy')).toBe(false);
   });
 
@@ -341,7 +345,7 @@ describe('what a night does to it', () => {
     sim.phase = 'over';
     run.finish(sim);
 
-    const p = recordNight(emptyProfile(), run).profile;
+    const p = recordNight(fresh(), run).profile;
     expect(p.dawns).toBe(0);
     expect(p.stats.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.overruns[bandOf(pastDusk(run.node.hour))]).toBe(1);
@@ -378,14 +382,14 @@ describe('what a night does to it', () => {
 describe('contracts', () => {
   it('progress is DERIVED, so a contract added later is already underway', () => {
     // a player with a long history and no idea this contract existed
-    const veteran = contractsAfter({ ...emptyProfile(), stats: { ...emptyProfile().stats, kills: 500 } });
+    const veteran = contractsAfter({ ...fresh(), stats: { ...fresh().stats, kills: 500 } });
     expect(veteran.contracts.cullers).toBe(CONFIG.contracts.cullers.n);
     expect(contractDone(veteran, 'cullers')).toBe(true);
-    expect(contractDone(emptyProfile(), 'cullers')).toBe(false);
+    expect(contractDone(fresh(), 'cullers')).toBe(false);
   });
 
   it('a finished one pays once', () => {
-    let p = contractsAfter({ ...emptyProfile(), dawns: 1 });
+    let p = contractsAfter({ ...fresh(), dawns: 1 });
     expect(contractDone(p, 'firstLight')).toBe(true);
     p = claim(p, 'firstLight');
     expect(p.scrap).toBe(CONFIG.contracts.firstLight.pay);
@@ -394,13 +398,13 @@ describe('contracts', () => {
   });
 
   it('an unfinished one pays nothing, and neither does one that is not a row', () => {
-    const p = emptyProfile();
+    const p = fresh();
     expect(claim(p, 'firstLight').scrap).toBe(0);
     expect(claim({ ...p, scrap: 5 }, 'not-a-contract')).toEqual({ ...p, scrap: 5 });
   });
 
   it('every row names a counter the profile actually keeps', () => {
-    const p = contractsAfter(emptyProfile());
+    const p = contractsAfter(fresh());
     for (const id of CONTRACT_IDS) {
       expect(p.contracts[id], id).toBeTypeOf('number');
       expect(Number.isFinite(p.contracts[id]), id).toBe(true);
@@ -411,7 +415,7 @@ describe('contracts', () => {
     // kills of one kind, boards on one ball, nights in one place, dawns as
     // one survivor, drops of one kind — each a table the profile already
     // keeps a record per row of, so nothing here is a new thing counted
-    const p = emptyProfile();
+    const p = fresh();
     p.stats.kills = 100;
     p.stats.killsBy.runner = 7;
     p.stats.balls.ember.kills = 9;
@@ -459,7 +463,7 @@ describe('contracts', () => {
   });
 
   it('A CHAIN SHOWS ITS NEXT STEP ONLY ONCE THE ONE BEFORE IS PAID', () => {
-    let p = contractsAfter({ ...emptyProfile(), stats: { ...emptyProfile().stats, kills: 1200 } });
+    let p = contractsAfter({ ...fresh(), stats: { ...fresh().stats, kills: 1200 } });
     expect(contractShown(p, 'cullers')).toBe(true);
     expect(contractShown(p, 'reapers')).toBe(false);
     // …though it is as far along as the counters say, hidden or not
@@ -471,12 +475,12 @@ describe('contracts', () => {
   });
 
   it("a place's contracts wait for the place, a difficulty's for the difficulty, a row's for the row", () => {
-    const fresh = contractsAfter(emptyProfile());
-    expect(contractShown(fresh, 'streetEasy')).toBe(true);
-    expect(contractShown(fresh, 'parkEasy')).toBe(false);
-    expect(contractShown(fresh, 'hotHand')).toBe(false);
-    expect(contractShown(fresh, 'standardBearer')).toBe(true);
-    const beat: Profile = { ...fresh, cleared: { street: 1 }, owned: ['ember'] };
+    const open_ = contractsAfter(fresh());
+    expect(contractShown(open_, 'streetEasy')).toBe(true);
+    expect(contractShown(open_, 'parkEasy')).toBe(false);
+    expect(contractShown(open_, 'hotHand')).toBe(false);
+    expect(contractShown(open_, 'standardBearer')).toBe(true);
+    const beat: Profile = { ...open_, cleared: { street: 1 }, owned: ['ember'] };
     expect(contractShown(beat, 'parkEasy')).toBe(true);
     expect(contractShown(beat, 'hotHand')).toBe(true);
     // Medium's waits on Easy's being PAID, and Easy's being paid means
@@ -528,26 +532,26 @@ describe('contracts', () => {
 
 describe('what it opens', () => {
   it('the street is open from the start, and nothing else is a place yet', () => {
-    expect(unlockedPlaces(emptyProfile())).toEqual(['street']);
+    expect(unlockedPlaces(fresh())).toEqual(['street']);
   });
 
   it('A PLACE OPENS BY BEATING THE ONE BEFORE IT, on Easy and nothing less', () => {
     // the chain (`CONFIG.unlocks`), which is the whole of the map's ladder.
     // Beating the Street on Easy opens TWO things at once — the Park, and
     // the Street's own Medium — and that is the user's own sentence.
-    const fresh = emptyProfile();
-    expect(unlockedPlaces(fresh)).toEqual(['street']);
-    const beatEasy: Profile = { ...fresh, cleared: { street: 1 } };
+    const fresh0 = fresh();
+    expect(unlockedPlaces(fresh0)).toEqual(['street']);
+    const beatEasy: Profile = { ...fresh0, cleared: { street: 1 } };
     expect(unlockedPlaces(beatEasy)).toEqual(['street', 'park']);
     expect(tierOpen(beatEasy, 'street', 'medium')).toBe(true);
     // …and a hand-edited save claiming a harder difficulty without the one
     // below it opens nothing off it: the chain is read off EASY
-    const oddSave: Profile = { ...fresh, cleared: { street: 1 << 2 } };
+    const oddSave: Profile = { ...fresh0, cleared: { street: 1 << 2 } };
     expect(unlockedPlaces(oddSave)).toEqual(['street']);
   });
 
   it('a difficulty opens by beating the one below it, and Easy is always open', () => {
-    const p = emptyProfile();
+    const p = fresh();
     expect(tierOpen(p, 'street', 'easy')).toBe(true);
     expect(tierOpen(p, 'street', 'medium')).toBe(false);
     expect(tierOpen(p, 'street', 'hard')).toBe(false);
@@ -585,7 +589,7 @@ describe('what it opens', () => {
   it('…and nothing at all is open in a place that is shut', () => {
     // a locked place has no difficulties: the ladder is a chain, so there is
     // no way into the Park's Easy that does not pass through the Street
-    const p = emptyProfile();
+    const p = fresh();
     for (const tier of TIERS) expect(tierOpen(p, 'park', tier), tier).toBe(false);
   });
 
@@ -595,7 +599,7 @@ describe('what it opens', () => {
     // read before it is set.
     const run = new Run({ place: 'street', tier: 'easy' });
     run.outcome = 'dawn';
-    const first = recordNight(emptyProfile(), run);
+    const first = recordNight(fresh(), run);
     expect(first.opened).toEqual([{ place: 'street', tier: 'medium' }, { place: 'park' }]);
     const second = recordNight(first.profile, run);
     expect(second.opened).toEqual([]);
@@ -604,14 +608,14 @@ describe('what it opens', () => {
   it('…and an overrun opens nothing at all', () => {
     const run = new Run({ place: 'street', tier: 'easy' });
     run.outcome = 'overrun';
-    expect(recordNight(emptyProfile(), run).opened).toEqual([]);
-    expect(recordNight(emptyProfile(), run).profile.cleared.street).toBeUndefined();
+    expect(recordNight(fresh(), run).opened).toEqual([]);
+    expect(recordNight(fresh(), run).profile.cleared.street).toBeUndefined();
   });
 
   it('beating the last difficulty opens no further one', () => {
     const run = new Run({ place: 'street', tier: 'hard' });
     run.outcome = 'dawn';
-    const p: Profile = { ...emptyProfile(), cleared: { street: 0b011 } };
+    const p: Profile = { ...fresh(), cleared: { street: 0b011 } };
     expect(recordNight(p, run).opened).toEqual([]);
   });
 });
@@ -623,7 +627,7 @@ describe('what it opens', () => {
 
 describe('scrap buys rows, never power', () => {
   it('a purchase costs what it costs, and only once', () => {
-    let p: Profile = { ...emptyProfile(), scrap: 100 };
+    let p: Profile = { ...fresh(), scrap: 100 };
     p = spend(p, 60, 'ember');
     expect(p.scrap).toBe(40);
     expect(p.owned).toEqual(['ember']);
@@ -679,7 +683,7 @@ describe('a record per row (2026-09-17)', () => {
       if (++boards === 1) { run.paddleKind = 'blade'; run.ballKind = 'ember'; }
       sim.startBoard(run.board(), run.ledger());
     }
-    return { p: recordNight(emptyProfile(), run).profile, run };
+    return { p: recordNight(fresh(), run).profile, run };
   }
 
   it('the boards are tallied on the row that was held for them, per board', () => {
@@ -764,7 +768,7 @@ describe('a record per row (2026-09-17)', () => {
 
 describe('the survivor is a row (2026-09-17)', () => {
   it('the Sentry is open from the start and is what a night opens as', () => {
-    const p = emptyProfile();
+    const p = fresh();
     expect(unlockedSurvivors(p)).toEqual(['sentry']);
     expect(survivorFor(p)).toBe('sentry');
     expect(survivorFor({ ...p, survivor: 'nobody' as never })).toBe('sentry');
@@ -786,5 +790,56 @@ describe('the survivor is a row (2026-09-17)', () => {
       expect(def.palette).toHaveLength(3);
       for (const c of def.palette) expect(Number.isInteger(c) && c >= 0 && c <= 0xffffff).toBe(true);
     }
+  });
+});
+
+// THE FREE GAME AND THE FULL ONE (2026-09-22). One purchase opens the
+// places past the free ones, the collection, the contracts and the dailies;
+// `Profile.full` is the cached answer and these are the four gates.
+
+describe('the free game', () => {
+  const free = (): Profile => ({ ...emptyProfile(), full: false });
+
+  it('a new profile has not bought anything, and a save claims it only with a literal true', () => {
+    expect(emptyProfile().full).toBe(false);
+    expect(read({ ...emptyProfile(), full: true }).full).toBe(true);
+    for (const claim_ of [1, 'true', {}, [], null]) expect(read({ ...emptyProfile(), full: claim_ }).full, String(claim_)).toBe(false);
+  });
+
+  it('opens exactly the free places, and only those at the head of the chain', () => {
+    const p = free();
+    const expected = PLACES.filter((k) => CONFIG.economy.free.includes(k) && !CONFIG.unlocks[k]);
+    expect(unlockedPlaces(p)).toEqual(expected);
+    for (const k of PLACES) {
+      if (!CONFIG.economy.free.includes(k)) {
+        // not even by beating everything: the chain is the full game's
+        const beatAll: Profile = { ...p, cleared: Object.fromEntries(PLACES.map((x) => [x, 0b111])) };
+        for (const tier of TIERS) expect(tierOpen(beatAll, k, tier), `${k} ${tier}`).toBe(false);
+      }
+    }
+  });
+
+  it('shows no contract and has nothing ready, whatever the counters say', () => {
+    const p = contractsAfter({ ...free(), stats: { ...emptyProfile().stats, kills: 5000, boards: 300, nights: 60 } });
+    for (const id of CONTRACT_IDS) expect(contractShown(p, id), id).toBe(false);
+    expect(contractsReady(p)).toEqual([]);
+    // …but progress is DERIVED underneath, so unlocking finds it done
+    expect(contractDone(p, 'cullers')).toBe(true);
+    expect(contractsReady({ ...p, full: true })).toContain('cullers');
+  });
+
+  it('lands every new player on the home place, which is the first free one', () => {
+    expect(emptyProfile().place).toBe(CONFIG.economy.free[0] ?? PLACES[0]);
+    // a remembered place that is not the player's to play falls back there
+    const p: Profile = { ...free(), place: 'park' };
+    expect(chosenPlace(p)).toBe(CONFIG.economy.free[0] ?? PLACES[0]);
+  });
+
+  it('a night banks into it like any other, and never grants the full game', () => {
+    const run = new Run({ place: 'street', tier: 'easy' });
+    run.outcome = 'dawn';
+    const { profile } = recordNight(free(), run);
+    expect(profile.full).toBe(false);
+    expect(profile.dawns).toBe(1);
   });
 });

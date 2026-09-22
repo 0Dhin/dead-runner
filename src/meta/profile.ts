@@ -80,6 +80,14 @@ export interface ProfileStats {
 
 export interface Profile {
   v: number;
+  /** THE FULL GAME (2026-09-22). The game is free to play with one
+   *  purchase; this is the CACHED answer to whether this player has it —
+   *  the store is the authority (`app/store.ts`) and sets it at boot, so a
+   *  save can only ever claim what the store confirms on the next boot. It
+   *  is not progress: Start over keeps it, and a night banks nothing into
+   *  it. Read by the four gates below — a place, a difficulty, a contract,
+   *  and what a night may be made of — and by nothing else. */
+  full: boolean;
   /** the currency. Buys rows in the collection, never power */
   scrap: number;
   /** ids owned for good: balls, paddles, the items a find hands over */
@@ -142,9 +150,12 @@ export interface Daily {
 export function emptyProfile(): Profile {
   return {
     v: SAVE_VERSION,
+    // a new player has not bought anything; the store says otherwise at
+    // boot where it can (the web, for now, says everyone has)
+    full: false,
     scrap: 0,
     owned: [],
-    place: 'street',
+    place: homePlace(),
     tier: 'easy',
     paddle: 'cordon',
     ball: 'standard',
@@ -338,9 +349,12 @@ export function read(input: unknown): Profile {
   // a history of thousands was the tell
   return contractsAfter({
     v: SAVE_VERSION,
+    // a claim to the full game is only ever the literal `true` — anything
+    // else is not a purchase, and the store re-says it at boot anyway
+    full: raw.full === true,
     scrap: count(raw.scrap),
     owned: ids(raw.owned),
-    place: isRow(CONFIG.scenes, raw.place) ? raw.place : 'street',
+    place: isRow(CONFIG.scenes, raw.place) ? raw.place : homePlace(),
     tier: isRow(CONFIG.difficulty, raw.tier) ? raw.tier : 'easy',
     paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
     ball: isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard',
@@ -698,6 +712,11 @@ export function contractsAfter(p: Profile): Profile {
 export function contractShown(p: Profile, id: string): boolean {
   const def = CONFIG.contracts[id];
   if (!def) return false;
+  // THE CONTRACTS ARE THE FULL GAME'S (2026-09-22): on the free side none
+  // is shown, none is ready, and the tab is a locked page. Progress goes on
+  // being derived underneath, so the day the game is unlocked every
+  // contract is as far along as the history says.
+  if (!p.full) return false;
   if (def.after && !p.claimed.includes(def.after)) return false;
   const of = def.of ?? {};
   if (of.place && !placeOpen(p, of.place)) return false;
@@ -737,21 +756,39 @@ export const clearedFor = (p: Profile, place: SceneKind): boolean[] =>
 export const bestOf = (p: Profile, place: SceneKind, tier: Tier): number =>
   (p.bests[place] ?? {})[tier] ?? 0;
 
+// ── the free game and the full one ────────────────────────────────────────
+
+/** IS THIS PLACE THE PLAYER'S TO PLAY AT ALL — the full game bought, or a
+ *  place the free game holds (`CONFIG.economy.free`). The entitlement, as
+ *  distinct from the chain: a place can be yours and still shut behind
+ *  the one before it. Read where a night is MADE as well as by the gates
+ *  below, so the picker is not the only thing standing between a free
+ *  profile and the Park. */
+export const entitled = (p: Profile, place: SceneKind): boolean =>
+  p.full || CONFIG.economy.free.includes(place);
+
+/** a place in the free game — what the gates let through without the
+ *  purchase, and what the locked screens say is NOT what they are selling */
+export const freePlace = (place: SceneKind): boolean => CONFIG.economy.free.includes(place);
+
+/** WHERE EVERY NEW PLAYER LANDS: the first place of the free game, and the
+ *  first place there is until one is built. The one string the profile's
+ *  fallbacks used to spell out five times as `'street'`. */
+export const homePlace = (): SceneKind => CONFIG.economy.free[0] ?? PLACES[0];
+
 /** THE PLACES THAT ARE OPEN. A CHAIN (2026-09-18): each is opened by beating
  *  the one before it on Easy, never by scrap — which keeps scrap meaning "a
  *  choice" and makes the map a ladder whose next rung you can see. A place
- *  with no `unlocks` row is open from the start, which is Halloway Street
- *  and nothing else. */
+ *  with no `unlocks` row is open from the start. AND SINCE 2026-09-22 THE
+ *  CHAIN IS THE FULL GAME'S: a place is open only to a player it belongs to
+ *  (`entitled`) — every place to the full game, the free places to
+ *  anyone. */
 export function unlockedPlaces(p: Profile): SceneKind[] {
-  const out: SceneKind[] = [];
-  for (const place of PLACES) {
-    const by = CONFIG.unlocks[place];
-    if (!by || beaten(p, by.after, 'easy')) out.push(place);
-  }
-  return out;
+  return PLACES.filter((place) => placeOpen(p, place));
 }
 
 export const placeOpen = (p: Profile, place: SceneKind): boolean => {
+  if (!entitled(p, place)) return false;
   const by = CONFIG.unlocks[place];
   return !by || beaten(p, by.after, 'easy');
 };
@@ -775,7 +812,7 @@ export const tierWayIn = (tier: Tier): string | null => {
  *  else the place and difficulty the game opens on. The same rule the
  *  paddle's row follows, and for the same reason: a remembered choice is
  *  checked where a night is made, never trusted off the disk. */
-export const chosenPlace = (p: Profile): SceneKind => (placeOpen(p, p.place) ? p.place : 'street');
+export const chosenPlace = (p: Profile): SceneKind => (placeOpen(p, p.place) ? p.place : homePlace());
 export const chosenTier = (p: Profile, place: SceneKind = chosenPlace(p)): Tier =>
   (tierOpen(p, place, p.tier) ? p.tier : 'easy');
 

@@ -67,6 +67,12 @@ export interface Between {
    *  after a claim, a buy or a night rolls its number from there to now —
    *  the app keeps it, since a screen has no memory */
   scrapFrom?: number | undefined;
+  /** THE STORE, as the screens see it (2026-09-22, `app/store.ts`): the
+   *  price of the full game where there is one to buy — `null` on the web,
+   *  which is what makes the sheet say the stores are coming — and the two
+   *  things a player can ask of it. The app answers both by writing
+   *  `Profile.full` down and redrawing. */
+  store: { price: string | null; onUnlock(): void; onRestore(): void };
 }
 
 /**
@@ -117,8 +123,12 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
         // SCRAP RIDES THE NAV BAR on every tab, in the bar above the large
         // title that would otherwise be empty. It is the one number a player
         // carries between screens, and it was a row on one of the four.
-        // Tapping it goes where scrap is spent.
-        action: { text: `${num(c.profile.scrap)} scrap`, label: scrap(c.profile.scrap, { from: c.scrapFrom }), onTap: () => c.onTab('collection') },
+        // Tapping it goes where scrap is spent — so on the free side, where
+        // scrap is spent nowhere, it is not on the bar at all (2026-09-22);
+        // the locked collection says what has been banked toward it.
+        ...(c.profile.full
+          ? { action: { text: `${num(c.profile.scrap)} scrap`, label: scrap(c.profile.scrap, { from: c.scrapFrom }), onTap: () => c.onTab('collection') } }
+          : {}),
       },
       // the tab bar's DOT (2026-09-21): a contract done and not yet taken
       // marks the Contracts tab from every page that carries the bar

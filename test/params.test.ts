@@ -40,6 +40,14 @@ describe('a plain URL is a real night', () => {
     expect(q.shaped()).toBe(false);
     expect(calBoardOf(q, laneOf, specialOf)).toBe(null);
   });
+
+  it('…nor ?free, which previews the free game and shapes no run — and is the dev server\'s alone', () => {
+    const q = p('?free');
+    expect(q.free).toBe(true);
+    expect(q.shaped()).toBe(false);
+    expect(q.kept()).toBe(true);
+    expect(p('?free', false).free).toBe(false);
+  });
 });
 
 describe('every switch that changes the RUN shapes it', () => {

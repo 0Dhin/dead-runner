@@ -90,6 +90,12 @@ export interface Params {
   /** `?keep` writes a shaped run down anyway, which is how the real-time
    *  harness proves a night comes back across a reload */
   keep: boolean;
+  /** `?free` PREVIEWS THE FREE GAME (2026-09-22): the store adapter
+   *  answers free for the session (`app/store.ts`), so the gates shut and
+   *  the locked screens draw. Dev server only. It shapes NOTHING about the
+   *  run — a free night is a real night, banked like any other — which is
+   *  why it is read as a picture switch rather than a run one. */
+  free: boolean;
 
   /** Is this run SHAPED — a seed, a pinned board, a depth, an unearned row,
    *  an unlocked profile, or a harness's way in? Then, without `?keep`, it
@@ -175,6 +181,7 @@ export function readParams(search: string, dev = false): Params {
     far: number('far', SHOWS),
     quality: text('quality', SHOWS),
     keep,
+    free: dev && flag('free', SHOWS),
     shaped: () => fired.size > 0,
     kept: () => fired.size === 0 || keep,
     openAt: atNode,

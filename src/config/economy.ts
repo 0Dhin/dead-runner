@@ -16,12 +16,31 @@
  * the first month roughly a third of a player's scrap from nights, a third
  * from the dailies, a third from the standing contracts — so a night is
  * always worth playing for its own sake and never the only way.
+ *
+ * THE FREE GAME AND THE FULL ONE (2026-09-22). The game is free to play
+ * with ONE purchase that opens the rest: the places past the free ones and
+ * their three difficulties, the collection (buying and equipping), the
+ * contracts and the dailies. `free` names the places a profile without the
+ * purchase may play — the whole of the free game is on that list, and the
+ * first of them is where every new player lands (`homePlace`). The
+ * purchase itself is NOT built: `app/store.ts` is the adapter it will land
+ * behind, and `Profile.full` is the cached answer. Scrap keeps counting on
+ * the free side and comes with the player when they unlock; the dailies
+ * stay with the contracts, because on the free side they would pay scrap
+ * toward nothing.
  */
+import type { SceneKind } from './scenes.ts';
+
 export interface EconomyDef {
   /** the price bands, cheapest first */
   bands: number[];
+  /** the places the free game holds — playable with no purchase, the first
+   *  of them the place a new player lands on. Empty until the free place is
+   *  built, which makes the first place the home for now. */
+  free: SceneKind[];
 }
 
 export const ECONOMY: EconomyDef = {
   bands: [500, 1000, 2000],
+  free: [],
 };

@@ -7,10 +7,11 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, keepFind, paddleFor, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, entitled, heldByHand, homePlace, keepFind, paddleFor, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { clearAll, clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
+import { webStore, type StoreStatus } from './app/store.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
@@ -85,6 +86,18 @@ if (P.sky) scenery.cast(P.sky);
 // nor overwritten. Folded out of a deploy build with the module it calls.
 if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 let profile = load();
+// THE STORE SAYS WHAT THE PLAYER HAS (`app/store.ts`, 2026-09-22): the
+// profile's `full` is its cached answer, re-said at every boot — the web
+// backend says full, `?free` makes it say free — and written down only when
+// it changed. Everything downstream reads the profile and never the store.
+const store = webStore(P.free);
+function grant(status: StoreStatus): void {
+  const full = status === 'full';
+  if (profile.full === full) return;
+  profile = { ...profile, full };
+  save(profile);
+}
+grant(store.status());
 /** THE DAY TURNS OVER (`meta/dailies.ts`): at boot and before every tab is
  *  drawn, so a phone left open across midnight still gets its three. Pure,
  *  and written down only when the day actually changed. */
@@ -131,7 +144,7 @@ function noteDone(): void {
   nightDone.push(...boardDone);
   seenDone = now;
 }
-let run = newNight(P.place ?? chosenPlace(profile), P.tier ?? chosenTier(profile, P.place ?? chosenPlace(profile)));
+let run = newNight(placeFor(), P.tier ?? chosenTier(profile, placeFor()));
 let sim = new Sim(run.seed, run.board(), run.ledger());
 /** WHAT THE OPEN BOARD OPENED WITH. A board in progress is saved as this
  *  ledger plus its input log and rebuilt from them (`sim/replay.ts`), and
@@ -176,6 +189,23 @@ let announce = false;
  * particular arrangement is what the dev switches are for. It moves which
  * shape each level draws, never the route: the route is a table.
  */
+/**
+ * THE PLACE A NIGHT MAY BE MADE IN. The one asked for — by a screen, by
+ * `?place=`, or the remembered choice — unless it is not this player's to
+ * play: A NIGHT IS MADE AGAINST THE ENTITLEMENT, NOT THE PICKER
+ * (2026-09-22). The picker only offers open places, but `?place=park` ships
+ * and is read unconditionally, and with a purchase between a free player
+ * and the Park that switch would play the paid game for nothing. So a
+ * place the profile is not entitled to falls back to the one it is, in a
+ * deploy build; the dev server honours anything, for the harnesses. The
+ * CHAIN is still the picker's alone — `?place=park` before the Street is
+ * beaten is a shaped run and banks nothing, as it always was.
+ */
+function placeFor(asked?: SceneKind | null): SceneKind {
+  const place = asked ?? P.place ?? chosenPlace(profile);
+  return import.meta.env.DEV || entitled(profile, place) ? place : chosenPlace(profile);
+}
+
 function newNight(place: SceneKind, tier: Tier): Run {
   return new Run({
     place,
@@ -502,7 +532,7 @@ applySettings();
  * has, there being no other moment for it to.
  */
 function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
-  const where = place ?? P.place ?? chosenPlace(profile);
+  const where = placeFor(place);
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
   begun = !viaLoadout;
   unlocked = [];
@@ -522,6 +552,9 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
  * while its own title says Park.
  */
 function chooseNight(place: SceneKind, tier: Tier): void {
+  // the picker offers only open places; a screen that got it wrong is
+  // refused here rather than trusted (the entitlement's second lock)
+  if (!placeOpen(profile, place)) return;
   profile = { ...profile, place, tier };
   save(profile);
   newRun(true, place, tier);
@@ -573,6 +606,15 @@ function between(): Between {
     onContinue: resume,
     onGiveUp: askGiveUp,
     onReset: startOver,
+    // THE STORE (2026-09-22): a purchase or a restore comes back as a
+    // status, is written down through the one door `grant`, and the tab
+    // is redrawn where the sheet was asked from — home, since the sheet
+    // has popped and Tonight is where an unlocked player wants to be
+    store: {
+      price: store.price(),
+      onUnlock: () => void store.purchase().then((s) => { const had = profile.full; grant(s); if (!had && profile.full) audio.ui('find'); showTab('tonight'); }),
+      onRestore: () => void store.restore().then((s) => { grant(s); showTab('tonight'); }),
+    },
     onProfile(next, stack) {
       // scrap arriving — a contract claimed, a daily taken — is the buy's
       // small arpeggio; nothing else about a profile change is heard
@@ -604,7 +646,8 @@ function between(): Between {
  */
 function startOver(): void {
   clearAll();
-  profile = emptyProfile();
+  // a purchase is not progress: the full game stays, and the sheet said so
+  profile = { ...emptyProfile(), full: profile.full };
   rollover();
   save(profile);
   shownScrap = profile.scrap;
@@ -612,15 +655,16 @@ function startOver(): void {
   boardDone = [];
   nightDone = [];
   unlocked = [];
-  // a fresh night at the only place a new player has, shown on Tonight
-  newRun(true, 'street', 'easy');
+  // a fresh night where a new player lands, shown on Tonight
+  newRun(true, homePlace(), 'easy');
 }
 
 function showTab(id: TabId): void {
   // the Stocktake contract steers at the collection — a contract selling the
   // collection, which is the healthiest kind of ad (docs/night.md). This is
-  // the counter behind it, and it only ever ticks once.
-  if (id === 'collection' && !profile.contracts.collection) {
+  // the counter behind it, and it only ever ticks once — and never on the
+  // free side, where the tab is a locked page and not the collection
+  if (id === 'collection' && profile.full && !profile.contracts.collection) {
     profile = contractsAfter({ ...profile, contracts: { ...profile.contracts, collection: 1 } });
     save(profile);
   }
