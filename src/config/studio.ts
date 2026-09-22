@@ -24,9 +24,11 @@ const FRAMES: Record<string, StudioFrame> = {
   energy: { h: 1.73, floor: 0.40, aim: 0 },
   /** SHIELD is the paddle rows alone (2026-09-22): a box wide enough at
    *  the lens's yaw for the widest row the perk stack allows (2.6, held by
-   *  `test/paddles.test.ts`), and the floor set so a 0.8 riot shield sits
-   *  in the middle of it and a 1.0 door still clears the top */
-  shield: { h: 3.2, floor: 1.1, aim: 0 },
+   *  `test/paddles.test.ts`) — and for a THICK one, since the yaw turns
+   *  depth into width (the Mattress, 2.4 by 0.18, reached 99 % of a 3.2
+   *  box) — and the floor set so a 0.8 riot shield sits in the middle of
+   *  it and a 1.0 door still clears the top */
+  shield: { h: 3.7, floor: 1.25, aim: 0 },
 };
 
 export const STUDIO = {

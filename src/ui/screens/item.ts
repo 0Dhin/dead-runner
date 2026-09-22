@@ -357,6 +357,9 @@ function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
   if (def.active) out.push({ title: 'Shove', subtitle: `Tap while the ball is up. ${def.active.charges} charges, one back every ${def.active.recharge} seconds.` });
   if (def.unfold) out.push({ title: 'Unfolds with the rally', subtitle: `${Math.round(def.unfold.from * 100)} % wide to start. Every clean catch opens it, full at ${def.unfold.at}. A lost ball folds it.` });
   if (def.hole) out.push({ title: 'Open in the middle', subtitle: 'The middle pane is gone. A ball into it goes straight through.' });
+  if (def.lure) out.push({ title: 'Draws the horde', subtitle: 'Its light pulls every body toward the shield. They clump for the ball, and they press your line.' });
+  if (def.english) out.push({ title: 'Bends with the swing', subtitle: `A catch on the move bends the return the way you were moving, up to ${Math.round(def.english.max * 180 / Math.PI)}°.` });
+  if (def.ceiling) out.push({ title: 'Never gets frantic', subtitle: `The ball never comes off it faster than ${Math.round(def.ceiling * 100)} % of its top speed.` });
   return out;
 }
 

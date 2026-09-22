@@ -4,7 +4,7 @@ import { DEG } from './units.ts';
 
 /** Paddle variants — `paddles`, a row each. The Cordon is the one every night
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
-export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame';
+export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame' | 'beacon' | 'door' | 'mattress';
 
 /**
  * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
@@ -115,6 +115,32 @@ export interface PaddleDef extends Earned {
    *  puts the catch. Scaled with the width by a perk, so the panels keep
    *  their proportions. */
   hole?: number;
+  /** THE BEACON (2026-09-22): the horde is DRAWN to the shield. Added to
+   *  every body's own `track` when it decides where to drift (`Sim.decide`),
+   *  so a crowd that would have milled about its lanes walks toward you
+   *  instead: it clumps for the ball, and it presses your line. The cost is
+   *  inside the verb. The row's `glow` is what the player sees of it. */
+  lure?: number;
+  /** THE DOOR (2026-09-22): a catch ON THE MOVE bends the return the way
+   *  the bar was moving — `per` radians for every unit a second of the
+   *  bar's own speed, to `max` — and never over `PADDLE.maxReturn`. The
+   *  skill is the flick; the price is a flatter still catch. */
+  english?: { per: number; max: number };
+  /** THE MATTRESS (2026-09-22): the ball never comes off it faster than
+   *  this fraction of the ball row's own top speed. A rally still climbs,
+   *  and tops out lower — never frantic. It was a NEGATIVE gain with a
+   *  floor first, and no number on the table could pay for that: a ball
+   *  that never picks up pace at all measured 60 lives and 302 through
+   *  against the Cordon's 35 and 180, because a shield's whole worth to the
+   *  crowd is contacts a second. */
+  ceiling?: number;
+  /** A SHIELD THAT IS A LIGHT (the Beacon): thrown onto the road and the
+   *  bodies near it through the term the balls use (`SceneLight.glows`,
+   *  `render/view.ts`), in the row's rim colour, fading with the lamps as
+   *  theirs does. `reach` in units, `height` where the light sits, `gain`
+   *  on the bodies; `pool` the size of its pool on the road and `poolGain`
+   *  its strength. Under the ball's brightness, which the shots measure. */
+  glow?: { reach: number; height: number; gain: number; pool: number; poolGain: number };
 }
 
 /** what a catch throws: nothing but the ring, sparks off steel, dust off
@@ -183,6 +209,10 @@ export const PADDLE = {
   maxSpeed: 40,
   /** units/s under keyboard control */
   keySpeed: 13,
+  /** THE OFFSET RULE STAYS A RULE: never over the horizontal. The most a
+   *  return may be bent to, a row's own angle and its english together
+   *  (`PaddleDef.english`, the Door) */
+  maxReturn: 78 * DEG,
 };
 
 /** a diagonal hazard stripe, painted on a plank's face */
@@ -440,5 +470,118 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     voice: { catch: 'catchFrame' },
     fx: { catch: 'splinters' },
     cost: 1000,
+  },
+  // THE BEACON: a bus shelter's advertising panel with its light still on
+  // — a tube along the top under the pips, a poster on the face, the
+  // timetable on the back — and the one shield that throws light of its
+  // own onto the road and the bodies near it (`glow`). The horde is drawn
+  // to it: every body's drift pulls toward the shield, so the crowd clumps
+  // for the ball and presses your line. The Cordon's numbers otherwise;
+  // the cost is the verb's own
+  beacon: {
+    name: 'The Beacon',
+    hook: 'Draws the horde.',
+    line: 'A shelter panel, still lit. The horde comes to the light: it clumps for the ball, and it presses your line.',
+    // MEASURED: the lure alone came out EASIER than the Cordon (28 lives
+    // and 162 through), because a crowd that walks straight at the bar is
+    // a crowd the ball meets head-on; the price is a smooth panel a body
+    // gets round in half the time (slide 1.8), for 36 and 188
+    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.8, contact: 0, sticky: false,
+    // the panel is grey-blue, not white: a near-white panel lit by its own
+    // light out-shouted the ball at night (0.98 against 0.96, measured by
+    // the shots' ball test), and the glow on things came down with it
+    body: 0xa9bccb, edge: 0xe8f4ff,
+    lure: 0.5,
+    glow: { reach: 3.5, height: 0.9, gain: 0.3, pool: 2.4, poolGain: 0.35 },
+    build: {
+      height: 0.9, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.47, 0.035], size: [0, 0.86, 0.05], span: 0.14, colour: 'body' },
+        { at: [0, 0.03, 0.035], size: [0, 0.05, 0.06], span: 0.14, colour: 'frame' },
+        // the tube, lit, under the rim
+        { at: [0, 0.82, 0.055], size: [0, 0.04, 0.04], span: 0.3, colour: 'edge', lit: true },
+        // the poster on the face, and the timetable on the back
+        { at: [0, 0.45, -0.006], size: [0, 0.62, 0.014], span: 0.34, colour: 0x2f5a8a },
+        { at: [0, 0.6, -0.008], size: [0, 0.12, 0.012], span: 0.5, colour: 0xf0f4f6 },
+        { at: [0.5, 0.3, -0.008], size: [0.4, 0.2, 0.012], colour: 0xff9a3c },
+        { at: [-0.55, 0.55, 0.07], size: [0.42, 0.3, 0.012], colour: 0xf4f6f8 },
+        { at: [-0.55, 0.62, 0.078], size: [0.34, 0.03, 0.006], colour: 0x2f5a8a },
+      ],
+    },
+    voice: { catch: 'catchPanel' },
+    fx: { catch: 'ring' },
+    find: true,
+  },
+  // THE DOOR: a front door off its hinges — four panels, a letterbox and a
+  // knocker on the face, the handle and the hinges on the back, the
+  // fanlight over it lit from the hall (the pips). A catch on the move
+  // bends the return the way you were moving: the skill is the flick, and
+  // the price is a flatter catch standing still
+  door: {
+    name: 'The Door',
+    hook: 'Bends with the swing.',
+    line: 'Somebody’s front door. A catch on the move sends the ball the way you were moving; standing still, it is flatter than the Cordon.',
+    w: 2.2, h: 0.34, maxAngle: 50 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    body: 0x8a5a2b, edge: 0xffb070,
+    english: { per: 0.9 * DEG, max: 24 * DEG },
+    build: {
+      height: 1.0, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.47, 0.035], size: [0, 0.94, 0.07], span: 0.14, colour: 'body' },
+        { at: [0, 0.965, 0.035], size: [0, 0.05, 0.06], span: 0.14, colour: 'body' },
+        { at: [-0.42, 0.7, -0.005], size: [0.6, 0.26, 0.014], colour: 0x6e4520 },
+        { at: [0.42, 0.7, -0.005], size: [0.6, 0.26, 0.014], colour: 0x6e4520 },
+        { at: [-0.42, 0.28, -0.005], size: [0.6, 0.38, 0.014], colour: 0x6e4520 },
+        { at: [0.42, 0.28, -0.005], size: [0.6, 0.38, 0.014], colour: 0x6e4520 },
+        { at: [0, 0.5, -0.008], size: [0.3, 0.06, 0.02], colour: 0xd4a84a },
+        { at: [0, 0.8, -0.008], size: [0.1, 0.12, 0.016], colour: 0xd4a84a },
+        { at: [0.62, 0.5, 0.095], size: [0.05, 0.14, 0.06], colour: 0xd4a84a },
+        { at: [-0.93, 0.25, 0.08], size: [0.04, 0.12, 0.03], colour: 'frame' },
+        { at: [-0.93, 0.72, 0.08], size: [0.04, 0.12, 0.03], colour: 'frame' },
+      ],
+    },
+    voice: { catch: 'catchOak' },
+    fx: { catch: 'splinters' },
+    unlock: { stat: 'hits', n: 500, line: 'Land 500 hits' },
+  },
+  // THE MATTRESS: a striped mattress, and the one object with no frame at
+  // all (no caps). The ball tops out slower on it — a rally still climbs,
+  // and never gets frantic — and bodies sink into it and slide off slow.
+  // Wider and thicker than the Cordon. The skill is patience: a slower
+  // ball is easier to catch and slower to kill with, and the horde walks
+  // at the same pace
+  mattress: {
+    name: 'The Mattress',
+    hook: 'Never gets frantic.',
+    line: 'A mattress: the ball never comes off it at full pace, and bodies sink into it. Wide, and slower to kill with.',
+    w: 2.4, h: 0.44, maxAngle: 62 * DEG, gain: 0.25, slide: 0.6, contact: 0, sticky: false,
+    body: 0x8fa3c2, edge: 0xff9ad2,
+    ceiling: 0.8,
+    build: {
+      height: 0.7, handles: { spread: 0.34, height: 0.4 }, rim: 'strip', caps: false,
+      parts: [
+        { at: [0, 0.35, 0.09], size: [0, 0.66, 0.18], span: 0, colour: 'body' },
+        { at: [0, 0.68, 0.09], size: [0, 0.04, 0.19], span: 0, colour: 0x5f6f8a },
+        { at: [0, 0.02, 0.09], size: [0, 0.04, 0.19], span: 0, colour: 0x5f6f8a },
+        // the ticking, back and front
+        { at: [-0.9, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [-0.6, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [-0.3, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.3, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.6, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.9, 0.35, 0.185], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [-0.9, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [-0.6, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [-0.3, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.3, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.6, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        { at: [0.9, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+      ],
+    },
+    voice: { catch: 'catchMattress' },
+    fx: { catch: 'dust' },
+    unlock: { stat: 'nights', n: 8, line: 'Walk 8 nights' },
   },
 };

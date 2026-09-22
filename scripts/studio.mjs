@@ -136,7 +136,7 @@ async function main() {
     await page.evaluate(() => window.__studio.close());
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 1240, height: Math.min(4000, tall) });
-    await page.screenshot({ path: SHEET, timeout: 60_000 });
+    await page.screenshot({ path: SHEET, timeout: 180_000 });
     if (errors.length) {
       failed++;
       for (const e of errors) console.error(`  error: ${e}`);

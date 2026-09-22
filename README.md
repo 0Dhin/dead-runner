@@ -81,6 +81,15 @@ after that *How to play* brings the same three back on a sheet.
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys
   it. Drops, Places and The horde are a row each beneath.
+- **Shields** are ten things a survivor could have picked up on the street,
+  and every one tests a different skill, never a stronger arm: the
+  checkpoint's riot shield, a road-works barrier that hurts what leans on
+  it, a length of guardrail (narrow, steep, fast), a cargo net that holds
+  every catch, the cruiser's door that shoves the crowd back, a folding
+  grille that unfolds with the rally, a sash window open in the middle, a
+  lit shelter panel the horde walks toward, a front door that bends a
+  catch the way you were moving, and a mattress the ball never comes off
+  at full pace. Each sounds of what it is made of.
 - **Survivors** are who stands behind the shield, and every one is a
   different way to hold the line, never a stronger one. *The Sentry* is
   nerve alone. *The Keeper* (found on the road) dives for a ball about to

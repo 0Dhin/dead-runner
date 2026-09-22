@@ -33,12 +33,20 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   three rows are placeholders until this says otherwise. `--place park`,
   `--tier hard`, `--no-play` narrow it; **`--ball wildfire` plays it on a
   BALL ROW** (2026-09-20), which is the sidegrade instrument — a row whose
-  totals come out easier than the Standard's is strength, not skill. Read
-  the TOTALS for a row and not the bands: a single edge board (the Park's
+  totals come out easier than the Standard's is strength, not skill.
+  **`--paddle blade` plays it on a SHIELD ROW** (2026-09-22), the same
+  instrument on the other table, and the reference knows every verb a row
+  has (it taps the Ram, aims round the Frame's gap). Read
+  the TOTALS for a row and not the bands — the script prints them on its
+  last line now: a single edge board (the Park's
   streaming Dawn, a Nest) flips between cleared and lost on any change
   that reseeds the crowd's decisions, and it flipped a different one on
-  each of five tuning passes. TypeScript run by node directly, so
-  it imports the game's own tables rather than a copy.
+  each of five tuning passes. The noise is about eight lives either way:
+  the Mattress's ceiling read 45, 32 and 40 at 0.85, 0.8 and 0.75. What
+  the instrument CANNOT feel is width and pace-as-ease, because the
+  reference never misses a ball — the Blade measures easier than the
+  Cordon and the Frame harder for that one reason. TypeScript run by node
+  directly, so it imports the game's own tables rather than a copy.
 - `npm run economy` — how many DAYS a row costs (2026-09-21). Three kinds of
   player (nightly, three a week, twice a day) walk nine weeks with every
   night played FOR REAL — the reference on the real sim, `Run` and
@@ -46,8 +54,11 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   contract taken the day it is done — and buy the cheapest row the day they
   can; it prints the day each row was bought and the split of scrap by
   source, then PASS/FAIL per player against the bands' own claim (about
-  two, four and eight nights a row, so the shelf of four in about sixteen
-  nights) and a split where no source carries more than 60 % or less than
+  two, four and eight nights a row, SUMMED OVER THE SHELF AS IT STANDS —
+  five rows and about twenty nights since the Frame, 2026-09-22; it was
+  three hand-written windows for a shelf of four, and a fifth priced row
+  failed two of them for being on the shelf at all — so the shelf in about
+  twenty nights) and a split where no source carries more than 60 % or less than
   15 % of the first month. `--days 21` is the quick look, `--dawn 0.8`
   scales how often the players reach dawn, `--seed` moves their luck about
   two days. 45 s. Move a price, a pay or a contract and run this before
@@ -213,6 +224,57 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   goes to `launch` first, so it never serves and pulses at once. Its charges
   are the shield's SIDE FRAMES (the bar's old end caps), never the blast
   canisters. A second verb is a decision, not a row.
+  **A ROW IS AN OBJECT, AND THERE ARE TEN** (`PaddleDef.build`, 2026-09-22).
+  Five rows shipped as one riot shield in five paints (the Figma's colour
+  treatments), and from a camera that sees a shield's BACK and its top,
+  five backs with the same dark cross were one shield; three rims read
+  white at night and the Cordon and the Ram shared one. So a row carries
+  a BUILD — a kit of boxes in the shield's own frame, the survivors' `gear`
+  rule on the object, every x riding the live width so a perk widens the
+  whole thing — its catch MATERIAL (`voice`, a row of the audio table:
+  plywood knocks, a rail clangs, a net thuds, a car door bongs), what a
+  catch THROWS (`fx`: sparks, dust, splinters), and a rim that is still
+  the pips but may be a strip or a row of LAMPS. It is what a survivor on
+  Halloway Street would have picked up: the checkpoint's riot shield (the
+  Cordon), a road-works barrier whose pips are its amber lamps (the
+  Barrier), a length of guardrail (the Blade), a cargo net (the Net), the
+  dead cruiser's door with the glass gone (the Ram), a shop's folding
+  grille (the Gate), a sash window with the middle pane out (the Frame), a
+  bus shelter's lit panel (the Beacon), somebody's front door (the Door),
+  a mattress (the Mattress). NO TWO ROWS SHARE A RIM COLOUR
+  (`test/paddles.test.ts`), the sim's box is untouched by any of it, and
+  the shields are PHOTOGRAPHED in the studio now, alone and turned to face
+  the lens, in a frame of their own. THE FIVE VERBS OF 2026-09-22, one a
+  row and each a number the sim copies: `unfold` (the Gate — the width
+  follows `Sim.streak`, half to full over eight clean catches, folded by a
+  lost ball, moved at a rate so a fold is ticks and never a snap, and the
+  width is in the hash), `hole` (the Frame — the middle 0.6 is open to the
+  ball, swept and ejected as two panels; bodies lean on the whole bar),
+  `lure` (the Beacon — added to every body's `track` in `decide`, and the
+  row throws real light through `SceneLight.glows`, appended after the
+  balls fill it), `english` (the Door — a catch on the move bends the
+  return by the bar's own `vx`, to `max`, never over `PADDLE.maxReturn`)
+  and `ceiling` (the Mattress — the ball never comes off it over a share
+  of the ball row's cap). MEASURED, every one, against the Cordon's 35
+  lives and 180 through: Barrier 33/185, Blade 29/155, Net 42/215, Ram
+  38/200, Gate 39/192, Frame 43/239, Beacon 36/188, Door 35/202, Mattress
+  32/183. THREE LESSONS: the Frame's cost is STRUCTURAL (no catch nearer
+  the centre than the gap plus the ball, so no return steeper than 24°)
+  and nothing pays it back for a reference that never misses — its width
+  is the Blade's narrowness in reverse; the Beacon's lure alone was
+  STRENGTH (28/162: a crowd walking straight at the bar is a crowd the
+  ball meets head-on) and is priced by a smooth panel bodies get round in
+  half the time (`slide` 1.8); and a ball that LOSES pace cannot be paid
+  for at all (a negative gain with a floor: 106/474; gain 0: 60/302),
+  because a shield's whole worth to the crowd is contacts a second — so
+  the Mattress is a ceiling, not a damper. The reference on the Frame
+  treats a body in the dead cone as out of reach, the way it treats one
+  past the open wall, and when the wall clamps the bar it lands the ball
+  further along the panel rather than back in the gap: all ten of its
+  lost balls before that were AT WALL. Not taken: a dozer that pushes
+  leaning bodies (a third stand-in-the-way row), a dish with a curved
+  rule (unreadable from above), a mirror (removes aim), a real two-panel
+  bar (the Frame for a fifth of the code).
 - **THE PADDLE IS A SHIELD-BEARER** (`render/paddle.ts`, `render/bearer.ts`,
   2026-09-15). The sim's paddle box is unchanged; what is DRAWN is a survivor
   on the horde's own bone table, braced behind a riot shield whose front face

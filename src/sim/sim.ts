@@ -180,6 +180,10 @@ export class Sim {
     // `unfoldAt` 0 is a bar that never moves); the open middle of a frame
     // (`PaddleDef.hole`, 0 is a whole bar)
     w0: CONFIG.paddles.cordon.w, unfoldFrom: 1, unfoldAt: 0, unfoldRate: 0, hole: 0,
+    // the horde's pull toward it (`lure`), a moving catch's bend
+    // (`english`), and the fraction of the ball's top speed a catch never
+    // sends it over (`ceiling`)
+    lure: 0, englishPer: 0, englishMax: 0, ceiling: 1,
   };
   /** THE PADDLE'S ACTIVE, if its row has one (`PaddleDef.active`): the
    *  charges a tap spends while a ball is in flight, and the clock they come
@@ -382,6 +386,10 @@ export class Sim {
     // a gate opens folded; every other row IS its full width
     p.w = p.w0 * p.unfoldFrom;
     p.hole = (row.hole ?? 0) * (m ? m.paddle : 1);
+    p.lure = row.lure ?? 0;
+    p.englishPer = row.english ? row.english.per : 0;
+    p.englishMax = row.english ? row.english.max : 0;
+    p.ceiling = row.ceiling ?? 1;
     p.h = row.h;
     p.maxAngle = row.maxAngle;
     p.gain = row.gain;
@@ -874,7 +882,9 @@ export class Sim {
     // somewhere near its own lane, pulled a little toward the paddle. `track`
     // is small by design: intent, not pathfinding (plan §2).
     const wander = z.lane + r.range(-def.spread, def.spread);
-    const tx = wander + (this.paddle.x - wander) * def.track * r.next();
+    // …and THE BEACON's lure (`PaddleDef.lure`) on top of the type's own
+    // track: a light the whole crowd walks toward
+    const tx = wander + (this.paddle.x - wander) * Math.min(1, def.track + this.paddle.lure) * r.next();
     z.tx = clamp(tx, z.r, this.W - z.r);
     if (def.orbitFlip > 0 && r.next() < def.orbitFlip) z.orbitSign = -z.orbitSign;
     // holding in the crowd: this is the moment it might decide to go
@@ -1697,10 +1707,18 @@ export class Sim {
     let u = (b.x - p.x) / (p.w / 2);
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
-    const a = u * p.maxAngle;
-    // the paddle's gain, at the ball row's pace, under the ball row's cap
+    let a = u * p.maxAngle;
+    // THE DOOR (`PaddleDef.english`, 2026-09-22): a catch on the move bends
+    // the return the way the bar was moving, by the bar's own speed, to the
+    // row's most — and never over the horizontal, whatever the two add to
+    if (p.englishMax > 0) {
+      a = clamp(a + clamp(p.vx * p.englishPer, -p.englishMax, p.englishMax), -CONFIG.paddle.maxReturn, CONFIG.paddle.maxReturn);
+    }
+    // the paddle's gain, at the ball row's pace, under the ball row's cap —
+    // or under THE MATTRESS's share of it (`PaddleDef.ceiling`)
     let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain * this.ball.gain;
-    if (speed > this.ball.cap) speed = this.ball.cap;
+    const cap = this.ball.cap * p.ceiling;
+    if (speed > cap) speed = cap;
     if (p.sticky) {
       // HELD, not returned: the ball sits where it was caught (kept clear of
       // the very end, where half of it would hang off) and waits for a tap.

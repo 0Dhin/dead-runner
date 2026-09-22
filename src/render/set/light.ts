@@ -143,7 +143,8 @@ export interface SceneLight {
 }
 
 export function createGlows(): Glows {
-  const f = (): Float32Array => new Float32Array(CONFIG.ball.maxBalls);
+  // every ball, and a shield that is a light (`PaddleDef.glow`, the Beacon)
+  const f = (): Float32Array => new Float32Array(CONFIG.ball.maxBalls + 1);
   return { n: 0, x: f(), y: f(), h: f(), reach: f(), r: f(), g: f(), b: f() };
 }
 

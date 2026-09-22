@@ -22,6 +22,10 @@ import { Puppets } from './puppet.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import type { Sprites } from './vfx.ts';
 import { type SceneLight, type Shadow, shadowAt } from './set/light.ts';
+import { Color as BeaconColor } from 'three';
+
+/** scratch: the Beacon's rim colour as linear light (`PaddleDef.glow`) */
+const beaconTint = new BeaconColor();
 
 const R = CONFIG.render;
 /** one ring and one shadow per zombie slot — the sim's pool, not a guess */
@@ -279,6 +283,29 @@ export function createView(stage: Stage, sprites: Sprites): View {
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
     paddle.update(sim, alpha, dt, light, stateColor);
     balls.update(sim, alpha, dt, light, stateColor, paddle.held, weather);
+    // A SHIELD THAT IS A LIGHT (`PaddleDef.glow`, the Beacon, 2026-09-22):
+    // its light goes onto the road and the bodies near it through the
+    // balls' own term, appended AFTER the balls have filled the list (they
+    // reset it), and fades with the lamps as theirs does. The pool is the
+    // fire's kind, in the row's rim colour, just up the lane of the bar so
+    // it shows past the bearer
+    const shieldGlow = CONFIG.paddles[sim.paddleKind].glow;
+    if (shieldGlow && light.sky.lamps > 0 && chromeOn) {
+      const g = light.glows;
+      const i = g.n++;
+      const p = sim.paddle;
+      const px = lerp(p.px, p.x, alpha);
+      const dark = light.sky.lamps;
+      beaconTint.set(CONFIG.paddles[sim.paddleKind].edge);
+      g.x[i] = px;
+      g.y[i] = p.y + 0.4;
+      g.h[i] = shieldGlow.height;
+      g.reach[i] = shieldGlow.reach;
+      g.r[i] = beaconTint.r * shieldGlow.gain * dark;
+      g.g[i] = beaconTint.g * shieldGlow.gain * dark;
+      g.b[i] = beaconTint.b * shieldGlow.gain * dark;
+      sprites.light(wx(px), wz(p.y + 0.9), shieldGlow.pool, CONFIG.paddles[sim.paddleKind].edge, shieldGlow.poolGain * dark);
+    }
     // an arc landed this tick: the body it landed on is shocked for a moment
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];

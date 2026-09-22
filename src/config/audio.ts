@@ -59,7 +59,7 @@ export type NoiseColor = 'white' | 'pink' | 'brown';
 /** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
 export type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth';
 export type Filter = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peaking';
-export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'ice' | 'chime' | 'bone';
+export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'oak' | 'ice' | 'chime' | 'bone';
 export type Vowel = 'uh' | 'oh' | 'ah' | 'ee';
 
 /** per-instance variation: semitones either way, a fraction of the decay,
@@ -307,6 +307,17 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'bandpass', freq: 500, q: 0.6 },
   },
+  /** SOLID TIMBER — a front door (2026-09-22): lower and deader than a
+   *  plank, a thud with a little wood in it */
+  oak: {
+    modes: [
+      { f: 170, decay: 0.12, gain: 1 },
+      { f: 390, decay: 0.09, gain: 0.6 },
+      { f: 740, decay: 0.06, gain: 0.35 },
+      { f: 1300, decay: 0.04, gain: 0.15 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 500, q: 0.7 },
+  },
   /** the Frost: glass, high, ringing */
   ice: {
     modes: [
@@ -349,6 +360,7 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 
 export type SoundKey =
   | 'shieldCatch' | 'shieldHold' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
+  | 'catchPanel' | 'catchOak' | 'catchMattress'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'enter' | 'commit' | 'near'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
@@ -472,6 +484,43 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     ],
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Beacon: a shelter's panel — a hollow polycarbonate boom with a
+   *  little glass in it */
+  catchPanel: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'shield', excite: 0.005, gain: 0.6, decay: 0.14 },
+      { kind: 'modal', material: 'ice', excite: 0.002, gain: 0.2, decay: 0.25 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1000, to: 500, glide: 0.04, q: 0.9, gain: 0.4, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 100, to: 70, glide: 0.07, gain: 0.5, decay: 0.12 },
+    ],
+    gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Door: solid timber — a thud, and the brass on it */
+  catchOak: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'oak', excite: 0.008, gain: 1.0, decay: 0.14 },
+      { kind: 'tone', wave: 'sine', freq: 90, to: 60, glide: 0.07, gain: 0.6, decay: 0.14 },
+      { kind: 'noise', color: 'white', filter: 'lowpass', freq: 900, to: 300, glide: 0.05, gain: 0.4, decay: 0.06 },
+      { kind: 'modal', material: 'steel', excite: 0.001, gain: 0.1, decay: 0.15, delay: 0.03 },
+    ],
+    gain: 0.85, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Mattress: a thud and nothing else — the fabric's slap over a
+   *  deep soft boom */
+  catchMattress: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 320, to: 140, glide: 0.08, gain: 1.0, decay: 0.14 },
+      { kind: 'tone', wave: 'sine', freq: 70, to: 42, glide: 0.1, gain: 0.6, decay: 0.2 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 600, q: 1, gain: 0.15, decay: 0.04 },
+    ],
+    gain: 0.9, voices: 3, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
+    velocity: { gain: 0.6, pitch: 1 }, jitter: J,
   },
   wallHit: {
     bus: 'sfx',

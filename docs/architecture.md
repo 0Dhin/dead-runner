@@ -3378,12 +3378,82 @@ W16 is not built and now cannot be: the daily's histogram needs everybody
 else's score for the same seeded night, which means both a server this game
 does not have and a seeded night it no longer has.
 
+## A shield is an object (2026-09-22)
+
+`PaddleDef.build`, `render/paddle.ts`, `PaddleDef.voice`, `PaddleDef.fx`.
+
+Five shield rows shipped as one riot shield in five paints — the Figma's
+"Paddle — colour & finish" treatments, each given one trade. From this camera,
+which looks down on the BACK of the shield from behind the bearer, five backs
+with the same dark rib, handles, struts and foot were one shield; three rims
+read white at night, and the Cordon and the Ram carried the same pale blue on
+the loudest strip a shield has. The balls, by then, each had a wake, a note, a
+kill signature and a portrait.
+
+**A row carries a build.** `ShieldBuild` is the survivors' `gear` rule applied
+to the object: a kit of boxes (`ShieldPart`) stated in the shield's own frame —
+x across from the middle, y up from the road, z back from the face toward the
+bearer — at the row's own width. The rig lays them out every frame: every x
+rides the live width over the row's (so a perk that widens the shield widens
+the whole object and keeps its proportions, and a gate's bars spread as it
+opens), a part that `span`s is drawn as the live width less its margin, a part
+may be turned about its own centre (a hazard stripe) and a part marked `lit`
+goes into the lights draw (a shelter's tube). The cel mesh is sized at the
+biggest build's part count and the lights mesh at the biggest lit count, so the
+draw count never changes with the row. The rim is still the pips — two spans
+clear of the helmet — but a build says whether they are a strip or a row of
+lamps; the caps stand the object's full height (a door's window pillars, a
+barrier's posts) and a build may have none (a mattress). The face — z 0 — is
+the sim's front edge, and `test/paddles.test.ts` holds that no part stands in
+front of it by more than a hair, none reaches past the ends, none sits below
+the road, the hands land on the object, and no two rows share a rim colour.
+
+**A row carries a material and a catch.** `voice` names a row of the audio
+table for the catch (and one for a held catch on a sticky row); the planner
+reads it off `paddleKind` and lays the ball row's note over it as over every
+contact. Plywood knocks, a rail clangs, a net thuds, a car door bongs, a front
+door is solid timber (`oak`, a material added for it), a mattress is a thud and
+nothing else. `fx` names what the catch throws over the ring every row draws:
+sparks off steel, dust off wood and cloth, splinters off a frame.
+
+**The sim's box is untouched.** The ball still meets a box `w` wide at the
+front edge; the build is presentation. The five verbs added the same day are
+numbers the sim copies at a board's opening like every other: `unfold` (the
+width follows `Sim.streak`, eased at a rate, in the hash), `hole` (the middle
+of the bar is open — the ball is swept against two panels and ejected from
+whichever it clipped; bodies lean on the whole bar), `lure` (added to every
+body's `track` in `decide`), `english` (a catch on the move bends the return
+by the bar's own `vx`, never over `PADDLE.maxReturn`) and `ceiling` (the ball
+never comes off the bar over a share of the ball row's cap). The Beacon's
+light is the view's: after the balls have filled `SceneLight.glows` (they
+reset it), the view appends the shield's entry and lays a pool on the road,
+both fading with the lamps.
+
+**The reference knows every verb** (`sim/autopilot.ts`): it serves a held ball
+at once, taps an active when a body is about to lean on the bar, treats a body
+inside the Frame's dead cone as out of reach the way it treats one past the
+open wall, and when the wall clamps the bar it lands the ball further along the
+panel rather than back in the gap. `scripts/levels.ts --paddle <row>` is the
+instrument, and its TOTALS line is what a row is read by. What it cannot feel
+is width and pace-as-ease, because it never misses a ball: the Blade measures
+easier than the Cordon and the Frame harder for that one reason, and the
+Mattress could not be a ball that loses pace at all (60 lives against 35 even
+at gain zero) because a shield's whole worth to the crowd is contacts a second.
+
+**The shields are photographed now.** `studio.frame.shield` is a box of their
+own, wide enough at the lens's yaw for the widest row the perk stack allows
+and for a thick one (the yaw turns depth into width); the bearer is off
+(`PaddleRig.alone`) and the rig is turned to face the lens, because the lens
+stands where the horde does and unturned it would take the side with the
+handles on it. `docs/ui.md` has why CSS stopped being the honest answer.
+
 ## The studio: how a row gets its picture (2026-09-18)
 
 `src/studio/`, `npm run studio`, `CONFIG.studio`.
 
-The bestiary drew a body as six CSS boxes. That is a fair shield — a panel and
-a rim — and a poor body: a walker is a rot palette on a posed skeleton with its
+The bestiary drew a body as six CSS boxes. That was a fair shield while a
+shield was a panel and a rim (it is an object now, and photographed — the
+section above) — and a poor body: a walker is a rot palette on a posed skeleton with its
 eyes lit and a shamble, and rectangles cannot say which of three you are
 looking at. So a row's art is a PHOTOGRAPH of the row, taken in the game's own
 renderer, and the studio is the room it is taken in.

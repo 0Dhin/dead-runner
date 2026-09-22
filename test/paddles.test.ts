@@ -350,14 +350,15 @@ describe('how a paddle is earned', () => {
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
-    // the pool is every `find` row across the tables: the Net, the Frost
-    // and, since 2026-09-21, the Comet
-    expect(['net', 'frost', 'comet']).toContain(run.find([]));
+    // the pool is every `find` row across the tables: the Net, the Frost,
+    // since 2026-09-21 the Comet, and since 2026-09-22 the Beacon
+    expect(['net', 'frost', 'comet', 'beacon']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
-    expect(run.find(['frost', 'comet'])).toBe('net');
-    expect(run.find(['net', 'comet'])).toBe('frost');
-    expect(run.find(['net', 'frost'])).toBe('comet');
-    expect(run.find(['net', 'frost', 'comet'])).toBeNull();
+    expect(run.find(['frost', 'comet', 'beacon'])).toBe('net');
+    expect(run.find(['net', 'comet', 'beacon'])).toBe('frost');
+    expect(run.find(['net', 'frost', 'beacon'])).toBe('comet');
+    expect(run.find(['net', 'frost', 'comet'])).toBe('beacon');
+    expect(run.find(['net', 'frost', 'comet', 'beacon'])).toBeNull();
   });
 
   it('the run takes the paddle in and the ledger hands it to every board', () => {
@@ -495,5 +496,83 @@ describe('the Frame is open in the middle', () => {
       sim.startBoard(run.board(), run.ledger());
     }
     expect(run.outcome).toBe('dawn');
+  });
+});
+
+describe('the Door bends with the swing', () => {
+  const top = (sim: Sim): number => sim.paddle.y + sim.paddle.h / 2;
+
+  it('a still catch is the offset rule; a moving one bends the way the bar was moving, and never over the horizontal', () => {
+    const row = CONFIG.paddles.door;
+    // still: the ball onto the middle goes straight up
+    const still = on('door');
+    const a = placeBall(still, still.paddle.x, top(still) + CONFIG.ball.r + 0.05, 0, -9);
+    stepN(still, 3, { move: 0, target: still.paddle.x, launch: false });
+    expect(a.vy).toBeGreaterThan(0);
+    expect(Math.abs(Math.atan2(a.vx, a.vy))).toBeLessThan(0.01);
+    // moving right at full drag: bent right by the row's most
+    const moving = on('door');
+    const b = placeBall(moving, moving.paddle.x + 0.6, top(moving) + CONFIG.ball.r + 0.05, 0, -9);
+    stepN(moving, 3, { move: 0, target: moving.paddle.x + 3, launch: false });
+    expect(b.vy).toBeGreaterThan(0);
+    const bent = Math.atan2(b.vx, b.vy);
+    expect(bent).toBeGreaterThan(0.1);
+    expect(bent).toBeLessThanOrEqual(CONFIG.paddle.maxReturn + 1e-6);
+    expect(bent).toBeLessThanOrEqual(row.maxAngle + row.english!.max + 1e-6);
+  });
+
+  it('every row with english still lands under the horizontal at its own edge, and every row keeps the cap', () => {
+    for (const id of PADDLE_KINDS) {
+      const row = CONFIG.paddles[id];
+      const most = row.maxAngle + (row.english ? row.english.max : 0);
+      expect(most, `${id} can bend a return over the horizontal`).toBeLessThanOrEqual(CONFIG.paddle.maxReturn);
+    }
+  });
+});
+
+describe('the Mattress never gets frantic', () => {
+  const top = (sim: Sim): number => sim.paddle.y + sim.paddle.h / 2;
+
+  it('a rally still climbs on it, and tops out at its share of the ball’s cap', () => {
+    const row = CONFIG.paddles.mattress;
+    expect(row.ceiling).toBeGreaterThan(0);
+    expect(row.ceiling).toBeLessThan(1);
+    const sim = on('mattress');
+    const b = placeBall(sim, sim.paddle.x, top(sim) + CONFIG.ball.r + 0.05, 0, -9);
+    stepN(sim, 3);
+    expect(speedOf(b)).toBeCloseTo(9 + row.gain, 6);
+    // many catches: the ceiling holds where the Cordon would reach the cap
+    for (let n = 0; n < 40; n++) {
+      b.x = sim.paddle.x; b.y = top(sim) + CONFIG.ball.r + 0.05; b.vx = 0; b.vy = -speedOf(b);
+      stepN(sim, 3);
+    }
+    expect(speedOf(b)).toBeCloseTo(row.ceiling! * CONFIG.balls.standard.cap, 6);
+  });
+
+  it('no row takes pace OFF the ball — a shield’s worth to the crowd is contacts a second', () => {
+    for (const id of PADDLE_KINDS) expect(CONFIG.paddles[id].gain, id).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the Beacon draws the horde', () => {
+  /** how far, on average, the crowd's drift targets sit from the bar after
+   *  the same seconds on the same seed */
+  function spread(kind: PaddleKind): number {
+    const sim = on(kind, 21);
+    const input = { move: 0, target: sim.paddle.x, launch: false };
+    stepN(sim, ticks(20), input);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < sim.zombieCount; i++) {
+      const z = sim.zombies[i];
+      if (!z.alive) continue;
+      sum += Math.abs(z.tx - sim.paddle.x);
+      n++;
+    }
+    return n ? sum / n : 0;
+  }
+
+  it('the crowd drifts nearer the bar than it does on the Cordon', () => {
+    expect(spread('beacon')).toBeLessThan(spread('cordon') * 0.8);
   });
 });
