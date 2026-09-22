@@ -133,6 +133,20 @@ async function main() {
     // the page means an ordinary screenshot fits it — which is also why the
     // sheet is a grid: it stays about one screen tall however many sitters
     // there are.
+    // …AND THE WRITES COME FIRST, then a breath (2026-09-22). The portraits
+    // are written under `src/ui/art/`, which the dev server WATCHES: a run
+    // that writes many files provokes a reload of the studio page a moment
+    // after the last one, and a screenshot taken over a page mid-reload —
+    // re-shooting every sitter on load, on a fresh WebGL context — hung for
+    // as long as it was given. Measured: three hangs in four runs that
+    // wrote ten shields, none in five dry runs of any size. So the sheet
+    // waits for the reload to land and the page to be ready again, and only
+    // then gives the GPU back and captures.
+    if (!has('dry')) {
+      await page.waitForTimeout(1500);
+      await ready();
+      await page.waitForLoadState('networkidle').catch(() => {});
+    }
     await page.evaluate(() => window.__studio.close());
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 1240, height: Math.min(4000, tall) });

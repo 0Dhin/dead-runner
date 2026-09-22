@@ -25,6 +25,15 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   into `src/ui/art/`, with a contact sheet at `shots/studio.png`. Measured as
   well as taken: an empty or cropped frame fails it. `--dry` writes nothing,
   `--q "yaw=34&frames=150"` sweeps the framing, `--only <id>` picks a sitter.
+  THE WRITES PROVOKE A RELOAD (2026-09-22): the portraits land under `src/`,
+  which the dev server watches, so a run that writes many files reloads the
+  studio page a moment after the last one — and the sheet's screenshot over
+  a page mid-reload hung for as long as it was given (three of four runs
+  that wrote ten shields; never a dry run). The harness waits for the reload
+  to land before it gives the GPU back and captures. The weather rows (fire,
+  frost, sparks, the sigil) are `Math.random` and re-shoot a little
+  differently every run, so a full run touches their files whether or not
+  anything changed; shoot `--only` what changed, and `git checkout` the rest.
 - `npm run levels` — print every LEVEL of every place at every difficulty:
   what each one holds by kind, what it cost in threat points, and how the
   reference player did on it (cleared/lost, how long, lives spent, bodies
