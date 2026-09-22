@@ -36,7 +36,7 @@ import type { SceneKind } from './scenes.ts';
 import type { NodeType, SpecialKind, Tier } from './night.ts';
 import type { SurvivorKind } from './survivors.ts';
 import type { ZombieType } from './zombies.ts';
-import type { SoundKey, SoundLevel, UiKey } from './audio.ts';
+import type { Level, SoundKey, UiKey } from './audio.ts';
 
 /** every place, in table order — the campaign chain's order, so `PLACES[0]`
  *  is Halloway Street and the ladder reads down the list */
@@ -64,4 +64,4 @@ export const DAILY_IDS = Object.keys(DAILIES);
  *  switch (`config/audio.ts`) — the sheet `npm run sounds` walks */
 export const SOUND_KEYS = Object.keys(SOUNDS) as SoundKey[];
 export const UI_KEYS = Object.keys(UI) as UiKey[];
-export const SOUND_LEVELS = Object.keys(MIX.levels) as SoundLevel[];
+export const LEVELS = Object.keys(MIX.levels) as Level[];

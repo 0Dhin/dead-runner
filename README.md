@@ -93,8 +93,10 @@ after that *How to play* brings the same three back on a sheet.
   on when the window loses focus. The map's preview says who will hold
   each road.
 - **Sound** is synthesized on the spot — nothing recorded, nothing to
-  download — and the switch on Settings → Game is *On*, *Effects only* (the
-  shield and the horde without the street's air) or *Off*. It starts on
+  download — and Settings → Sound has a level for each of it: the music,
+  the effects (the shield, the ball, the horde), the street's air, and the
+  interface, each *Off* · *Quiet* · *Normal* · *Loud*, plus whether the
+  music plays under a live board or waits for between boards. It starts on
   your first tap; a hidden tab is silent.
 - **Settings** (the fourth tab) carries the game's switches: *Pause when
   you leave* (off, and a board plays on while you are away — the Relief

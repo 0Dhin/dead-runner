@@ -26,6 +26,18 @@ repo's own geometry, taken by this repo's own renderer.
 | The drops' portraits | `src/ui/art/drops/*.webp` | The same command, from `CONFIG.drops.kinds` and the drop rig (`render/view.ts`), in the balls' own frame and the balls' own material | Original work, this repo's own | Ours outright, on the same terms: the forms are primitives at the row's size, the colours are the drop tokens |
 | The icons and the social card | `public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-{192,512}.png`, `icon-maskable-{192,512}.png`, `og.png` | Generated here by `npm run icons` (`scripts/icons.mjs`) — the start menu's eye field (`ui/screens/murk.ts`) drawn as SVG and rasterised | Original work, this repo's own | Ours outright. The geometry is two circles and a gradient, the colours are `--eye`, `--murk` and `--tint` from `ui/tokens.css`, and the proportions (a 1.15-eye gap, the pale pupil) are the field's own |
 
+## The music — the first thing here that is not the repo's own
+
+`src/audio/music/track-N.mp3` (2026-09-21): the build finds every file in
+that folder (`src/audio/music.ts`, one glob), sorts by N, and the game plays
+them in order on a loop with a crossfade. **Each file needs a row below
+before it ships** — this is the release gate the page opens with, and the
+portraits pass it by being regenerable; a track is copied in and cannot.
+
+| File | Source | License | Permitted use | Modification | Attribution | Checksum (sha256) |
+|---|---|---|---|---|---|---|
+| _(none yet — add a row per track: where it came from, the license it is under, whether the game may ship it, whether it may be trimmed or faded, what credit it requires, and `sha256sum` of the file)_ | | | | | | |
+
 **The format, and what is inside a file.** WebP, lossy at `studio.quality`,
 written by the canvas itself so no encoder is a dependency here. The three
 bodies are 26 kB where the same frames as PNG were 188 kB; what makes lossy

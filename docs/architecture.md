@@ -1851,6 +1851,33 @@ cleared and dawn screens hand it to `RunActions.sound` as `tick` at a
 keyboard degree that climbs with the number, and `land` (two chime notes an
 octave apart) at the end. The arcade's oldest reward, in key.
 
+**The music is the player's own tracks** (`audio/music.ts`, the fifth
+pass). `src/audio/music/track-N.mp3`, found by one `import.meta.glob` the
+way the portraits are, sorted by N, played in order on a loop with a
+crossfade of `mix.music.fade` between two decks — an `<audio>` element each
+behind a `MediaElementAudioSourceNode`, streamed, never decoded whole (a
+five-minute track is fifty megabytes of floats on a phone). A deck's gain is
+only the crossfade; the level is the bus's; `musicIn` carries `mix.music.
+gain` and the road's share (`inPlay`) on a node of its own, because the duck
+and the road's share on one param fought and the duck lost. THE BLESSING: a
+media element may only start inside a gesture, and on iOS that is per
+element, so the engine's unlock plays both decks on a generated instant of
+silence (a 48-byte WAV data URI, made in code) and pauses them; from then on
+the crossfade may start whatever it likes. A hidden page pauses the decks
+(`music.suspend`) as well as the context — an element's clock runs on
+whether or not the graph renders it. A file that will not play is skipped
+and said once under dev. Every track needs a row in `ASSETS.md`: the first
+thing in the repo that is not the repo's own.
+
+**A level per bus** (`Settings.effects/air/music/shell`, W21c). The one
+three-way switch became four `Level`s — *Off* · *Quiet* · *Normal* · *Loud*,
+`mix.levels` holding the gain behind each name, loud over unity on purpose
+with the limiter as the ceiling — on a Sound page of their own off Settings,
+with one toggle that is not a level: whether the music plays under a live
+board (quieter, ducked) or waits for between boards. `readSettings` reads
+the old `sound` field once more as the default the four salvage against, so
+a player who had chosen *Effects only* keeps the air off.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting

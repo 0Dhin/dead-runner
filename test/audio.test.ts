@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  BALL_KINDS, CONFIG, DROP_KINDS, PLACES, SOUND_KEYS, SOUND_LEVELS, SURVIVOR_KINDS, UI_KEYS, ZOMBIE_TYPES,
+  BALL_KINDS, CONFIG, DROP_KINDS, LEVELS, PLACES, SOUND_KEYS, SURVIVOR_KINDS, UI_KEYS, ZOMBIE_TYPES,
   type SoundLayer, type SoundDef,
 } from '../src/config.ts';
 import {
@@ -142,13 +142,18 @@ describe('the sound table', () => {
     }
   });
 
-  it('the three levels: off is silence, effects only drops the air, full is everything', () => {
-    expect(SOUND_LEVELS).toEqual(['full', 'effects', 'off']);
-    expect(Object.values(MIX.levels.off)).toEqual([0, 0, 0]);
-    expect(MIX.levels.effects.ambience).toBe(0);
-    expect(MIX.levels.effects.sfx).toBe(1);
-    expect(Object.values(MIX.levels.full)).toEqual([1, 1, 1]);
+  it('the levels: off is silence, normal is unity, and they climb', () => {
+    expect(LEVELS).toEqual(['off', 'quiet', 'normal', 'loud']);
+    expect(MIX.levels.off).toBe(0);
+    expect(MIX.levels.normal).toBe(1);
+    expect(MIX.levels.quiet).toBeGreaterThan(0);
+    expect(MIX.levels.quiet).toBeLessThan(1);
+    expect(MIX.levels.loud).toBeGreaterThan(1);
     expect(CONFIG.audio.mix).toBe(MIX);
+    // the music sits under the board, and ducks with the air
+    expect(MIX.music.inPlay).toBeLessThan(1);
+    expect(MIX.music.fade).toBeGreaterThan(0.5);
+    expect(MIX.duck.music).toBeGreaterThan(0);
   });
 });
 

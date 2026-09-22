@@ -111,7 +111,7 @@ async function main() {
     await page.waitForTimeout(200);
     const hubRows = await page.locator('.sh-layer:last-child .k-row--navigation').count();
     const hubSwitches = await page.locator('.sh-layer:last-child .k-switch').count();
-    check(hubRows === 4 && hubSwitches === 0, 'Settings is a router: rows to its pages, no controls of its own', `${hubRows} rows, ${hubSwitches} switches`);
+    check(hubRows === 5 && hubSwitches === 0, 'Settings is a router: rows to its pages, no controls of its own', `${hubRows} rows, ${hubSwitches} switches`);
     await page.getByRole('button', { name: 'Stats', exact: false }).first().click();
     await page.waitForTimeout(220);
     s = await state();
@@ -187,6 +187,14 @@ async function main() {
     let au = await audio();
     check(au.state === 'running' && au.unlocked, 'the sound engine is unlocked and running by the first tap', `state=${au.state} unlocked=${au.unlocked}`);
     check(au.bed && au.scene === 'street', 'and the street\'s air is on under the board', `bed=${au.bed} scene=${au.scene}`);
+    // THE MUSIC is whatever is in src/audio/music/: with tracks there, one is
+    // playing within a moment of the unlock; with none, the player is idle
+    // and says so. Either is right; a track that is there and silent is not.
+    if (au.tracks > 0) {
+      for (let i = 0; i < 12 && !(await audio()).music; i++) await page.waitForTimeout(250);
+      au = await audio();
+      check(au.music !== null, `a track plays (${au.tracks} in the folder)`, `music=${au.music}`);
+    } else check(au.music === null, 'no tracks in the folder, and the player is idle');
     const afterTap = await paddleX();
     check(Math.abs(afterTap - after) < 0.3, 'a tap does not jump the paddle under the thumb', `${after.toFixed(2)} → ${afterTap.toFixed(2)}`);
     await page.waitForTimeout(250); // the 120 ms fade, and then some

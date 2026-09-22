@@ -103,7 +103,8 @@ let shownScrap = profile.scrap;
 let settings = loadSettings();
 function applySettings(): void {
   stage.allowShake(settings.shake);
-  audio.setLevel(settings.sound);
+  const L = CONFIG.audio.mix.levels;
+  audio.setLevels({ sfx: L[settings.effects], ambience: L[settings.air], ui: L[settings.shell], music: L[settings.music] });
   if (!P.quality !== null) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
 }
 let banked = false;
@@ -536,6 +537,7 @@ function between(): Between {
     profile,
     scrapFrom,
     settings,
+    nowPlaying: () => audio.music(),
     onSettings(next, stack) {
       settings = next;
       saveSettings(next);
@@ -962,7 +964,7 @@ function frame(now: number): void {
   {
     const on = screens.current();
     const { lamps, gust } = scenery.air();
-    audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, survivor: run.survivorKind });
+    audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, survivor: run.survivorKind, musicInPlay: settings.musicInPlay });
   }
   hud.update(sim, dt * 1000, scenery.hour());
   // the start menu is its own art and covers the board completely, so the
@@ -993,6 +995,7 @@ if (import.meta.env.DEV) {
       hud.toast(`camera · pitch ${Math.round(s.pitch / DEG)}° · far end ${s.farScale.toFixed(2)}`);
     },
     audition(dir) { const name = audio.audition(dir); hud.toast(`sound · ${name}`); return name; },
+    skip() { audio.skip(); hud.toast(`music · ${audio.music() ?? 'nothing playing'}`); },
     perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr`,
   });
 }

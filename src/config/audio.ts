@@ -50,9 +50,10 @@ import type { ZombieType } from './zombies.ts';
 
 // ── the vocabulary ────────────────────────────────────────────────────────
 
-export type AudioBus = 'sfx' | 'ambience' | 'ui';
-/** the one setting: everything, the effects alone, or nothing */
-export type SoundLevel = 'full' | 'effects' | 'off';
+export type AudioBus = 'sfx' | 'ambience' | 'ui' | 'music';
+/** a bus's level as the player chooses it (`Settings`): a name, and
+ *  `MIX.levels` holds the gain behind each */
+export type Level = 'off' | 'quiet' | 'normal' | 'loud';
 export type NoiseColor = 'white' | 'pink' | 'brown';
 /** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
 export type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth';
@@ -1078,8 +1079,8 @@ export const MIX = {
    *  a stack of impacts from reading as digital */
   saturate: 0.6,
   /** the world steps back for the moment: what a breach, a life and the
-   *  overrun do to the air and to everything else */
-  duck: { ambience: 0.35, sfx: 0.15, attack: 0.02, hold: 0.35, release: 0.6 },
+   *  overrun do to the air, the wakes and the music */
+  duck: { ambience: 0.35, sfx: 0.15, music: 0.45, attack: 0.02, hold: 0.35, release: 0.6 },
   /** seconds ahead a sound is scheduled — the main thread's jitter */
   lookahead: 0.012,
   /** the lane heard from the bearer's place: x is pan, y is distance —
@@ -1087,8 +1088,14 @@ export const MIX = {
    *  head-related panner: expensive on a phone, and wrong for a camera that
    *  never turns. */
   spatial: { width: 0.8, farCut: 1400, nearCut: 16000, farSend: 0.45, nearSend: 0.1, farGain: 0.55 },
-  /** how loud each bus is at each setting */
-  levels: { full: { sfx: 1, ambience: 1, ui: 1 }, effects: { sfx: 1, ambience: 0, ui: 1 }, off: { sfx: 0, ambience: 0, ui: 0 } } as Record<SoundLevel, Record<AudioBus, number>>,
+  /** a bus's gain at each level the player can choose. Loud is over 1 on
+   *  purpose — the limiter is the ceiling — for a phone speaker outdoors. */
+  levels: { off: 0, quiet: 0.45, normal: 1, loud: 1.5 } as Record<Level, number>,
+  /** THE MUSIC (`audio/music.ts`, the player's own MP3s): the crossfade
+   *  between tracks in seconds, the bus's own gain under the level, and how
+   *  much quieter it plays on the road than between boards — the sound of
+   *  the board is information and the music sits under it */
+  music: { fade: 2.5, gain: 0.8, inPlay: 0.7 },
   /** the room's length and the voice cap by quality tier (`render.perf.tiers`) */
   tiers: { phone: { ir: 1.0, voices: 24 }, wide: { ir: 1.8, voices: 40 } },
   /** the air's level over everything, and under a screen over the street */

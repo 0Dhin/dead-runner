@@ -27,9 +27,11 @@ export interface Dev {
   perf(): string;
   /** play the next (or previous) sound row, centred, and say which */
   audition(dir: number): string;
+  /** the next music track */
+  skip(): void;
 }
 
-const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    s S · the next or previous sound';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    s S · the next or previous sound    m · the next track';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
@@ -58,6 +60,7 @@ export function installDev(dev: Dev): void {
       case 'f': readout.hidden = !readout.hidden; return;
       case 's': dev.audition(1); return;
       case 'S': dev.audition(-1); return;
+      case 'm': dev.skip(); return;
       default:
     }
     // 1-9 open a board directly; anything else is the game's or the page's

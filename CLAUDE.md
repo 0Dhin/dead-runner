@@ -540,6 +540,29 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   COUNTS (`ui.tick`, `ui.land`, `Ceremony.tally`'s cue): a tuned tick every
   45 ms while the score rolls, climbing the keyboard with it, and a chime
   where it lands.
+  **THE MUSIC IS THE PLAYER'S OWN MP3s, FOUND BY THE BUILD** (`src/audio/
+  music/track-N.mp3`, `audio/music.ts`, the fifth pass): one `import.meta.
+  glob`, the portraits' pattern — Vite hashes each file into `/assets/` and
+  hands the player URLs, so a new track is a new file and nothing else.
+  TWO DECKS, STREAMED: an `<audio>` element each behind a
+  MediaElementAudioSourceNode (never `decodeAudioData` — a five-minute
+  track is fifty megabytes of floats on a phone), alternating with a
+  crossfade of `mix.music.fade`; a deck's gain is only the crossfade, the
+  level is the bus's. THE BLESSING: a media element may only start inside
+  a gesture and on iOS that is per ELEMENT, so the engine's unlock plays
+  both decks on a generated instant of silence and pauses them, and a
+  timer may start them after. The music has its own bus into the master
+  (through the limiter, so a loud track cannot ride over a breach), a
+  duck of its own (`mix.duck.music`), and `mix.music.inPlay` on the road —
+  on a NODE OF ITS OWN (`musicIn`), because the duck and the road's share
+  on one param fought and the duck lost. `Settings.musicInPlay` keeps it
+  for between boards. EVERY TRACK NEEDS A ROW IN `ASSETS.md`: it is the
+  first thing in the repo that is not the repo's own. And THE ONE SWITCH
+  BECAME A LEVEL PER BUS (`Settings.effects/air/music/shell`, each a
+  `Level` — `mix.levels` holds the gain, loud over 1 on purpose with the
+  limiter as the ceiling) on a SOUND PAGE off Settings (W21c); the old
+  `sound` field is read once more as the default the four salvage against.
+  `m` under `npm run dev` skips to the next track.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

@@ -58,7 +58,7 @@ export type { StudioFrame } from './config/studio.ts';
 export type { PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 export type {
   AmbienceDef, AudioBus, BallVoice, BedKind, BedLayer, Filter, Jitter, Key, MaterialDef, MaterialKind,
-  ModalLayer, NoiseColor, NoiseLayer, PingsLayer, RoomDef, SoundDef, SoundKey, SoundLayer, SoundLevel, ToneLayer, UiKey,
+  Level, ModalLayer, NoiseColor, NoiseLayer, PingsLayer, RoomDef, SoundDef, SoundKey, SoundLayer, ToneLayer, UiKey,
   VoiceLayer, Vowel, WakeDef, Wave,
 } from './config/audio.ts';
 
@@ -66,7 +66,7 @@ export type {
 // a call site again (`config/rows.ts` says why)
 export {
   BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PADDLE_KINDS, PERK_IDS,
-  PLACES, SOUND_KEYS, SOUND_LEVELS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
+  LEVELS, PLACES, SOUND_KEYS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
 /** Every tunable number in the game, in the order the domains were written.

@@ -27,7 +27,7 @@
 // screens are `scripts/smoke.mjs`'s.
 
 import {
-  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SoundLevel, type SurvivorKind, type UiKey,
+  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SurvivorKind, type UiKey,
 } from '../config.ts';
 import { AMBIENCE, BALL_VOICES, MIX, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
@@ -39,6 +39,7 @@ import { createBed, type Bed } from './beds.ts';
 import { createPlanner, type Cue, type Planner } from './plan.ts';
 import { glide, playLayers, type Played, type SynthEnv } from './synth.ts';
 import { createWake, type Wake } from './wake.ts';
+import { createMusic, TRACKS, type MusicPlayer } from './music.ts';
 
 export type AudioTier = keyof typeof MIX.tiers;
 
@@ -52,6 +53,8 @@ export interface AudioWorld {
   /** the board is ticking */
   live: boolean;
   survivor: SurvivorKind;
+  /** the music plays under a live board too (`Settings.musicInPlay`) */
+  musicInPlay: boolean;
 }
 
 export interface AudioStats {
@@ -60,7 +63,10 @@ export interface AudioStats {
   voices: number;
   wakes: number;
   bed: boolean;
-  level: SoundLevel;
+  levels: Record<AudioBus, number>;
+  music: string | null;
+  musicPlaying: boolean;
+  tracks: number;
   scene: SceneKind | null;
   key: { root: number; scale: number[] } | null;
 }
@@ -77,7 +83,12 @@ export interface Audio {
   place(scene: SceneKind): void;
   /** a fresh board: the wakes go, the planner forgets */
   reset(): void;
-  setLevel(level: SoundLevel): void;
+  /** each bus's gain — the settings' levels resolved through `mix.levels` */
+  setLevels(levels: Record<AudioBus, number>): void;
+  /** the track playing, by name */
+  music(): string | null;
+  /** on to the next track */
+  skip(): void;
   /** the page is hidden — nothing plays, nothing is scheduled */
   hidden(on: boolean): void;
   stats(): AudioStats;
@@ -95,8 +106,14 @@ interface Graph {
   wakeBus: GainNode;
   duckAir: GainNode;
   duckWake: GainNode;
+  duckMusic: GainNode;
+  /** the music's own gain under the level: `mix.music.gain`, and the
+   *  road's share of it — the duck is a node of its own so the two never
+   *  fight over one param */
+  musicIn: GainNode;
   reverbIn: GainNode;
   convolver: ConvolverNode;
+  music: MusicPlayer;
 }
 
 interface Active {
@@ -116,7 +133,7 @@ const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
 export function createAudio(tier: AudioTier): Audio {
   const supported = typeof AudioContext !== 'undefined';
   let graph: Graph | null = null;
-  let level: SoundLevel = 'full';
+  let levels: Record<AudioBus, number> = { sfx: 1, ambience: 1, ui: 1, music: 1 };
   let scene: SceneKind | null = null;
   let bed: Bed | null = null;
   let isHidden = false;
@@ -158,7 +175,7 @@ export function createAudio(tier: AudioTier): Audio {
     limiter.release.value = MIX.limiter.release;
     master.connect(limiter).connect(ctx.destination);
     const bus = (): GainNode => { const g = ctx.createGain(); g.gain.value = 1; return g; };
-    const buses: Record<AudioBus, GainNode> = { sfx: bus(), ambience: bus(), ui: bus() };
+    const buses: Record<AudioBus, GainNode> = { sfx: bus(), ambience: bus(), ui: bus(), music: bus() };
     const sat = ctx.createWaveShaper();
     sat.curve = softClip(MIX.saturate);
     sat.oversample = '2x';
@@ -166,6 +183,13 @@ export function createAudio(tier: AudioTier): Audio {
     const duckAir = bus();
     buses.ambience.connect(duckAir).connect(master);
     buses.ui.connect(master);
+    // the music: its own bus, ducked, into the master — through the limiter
+    // with everything else, so a loud track cannot ride over a breach
+    const duckMusic = bus();
+    const musicIn = bus();
+    musicIn.gain.value = MIX.music.gain;
+    musicIn.connect(buses.music).connect(duckMusic).connect(master);
+    const music = createMusic(ctx, musicIn);
     const wakeBus = bus();
     const duckWake = bus();
     wakeBus.connect(duckWake).connect(buses.sfx);
@@ -175,11 +199,11 @@ export function createAudio(tier: AudioTier): Audio {
     const wet = bus();
     wet.gain.value = 0;
     reverbIn.connect(convolver).connect(wet).connect(master);
-    const g: Graph = { ctx, env, master, buses, wakeBus, duckAir, duckWake, reverbIn, convolver };
+    const g: Graph = { ctx, env, master, buses, wakeBus, duckAir, duckWake, duckMusic, musicIn, reverbIn, convolver, music };
     applyLevel(g, 0);
     ctx.addEventListener('statechange', () => {
       if (ctx.state === 'running') { unlocked = true; disarm(); if (scene && !bed) dress(g, scene, wet); }
-      else if (!isHidden && level !== 'off') arm();
+      else if (!isHidden && anyOn()) arm();
     });
     // the room's return is the only thing built after the scene is known
     roomReturn = wet;
@@ -205,11 +229,11 @@ export function createAudio(tier: AudioTier): Audio {
     glide(wet.gain, ROOMS[s].wet, now, 0.2);
   }
 
+  const anyOn = (): boolean => Object.values(levels).some((v) => v > 0);
   function applyLevel(g: Graph, tau: number): void {
-    const L = MIX.levels[level];
     for (const b of Object.keys(g.buses) as AudioBus[]) {
-      if (tau === 0) g.buses[b].gain.value = L[b];
-      else glide(g.buses[b].gain, L[b], g.ctx.currentTime, tau);
+      if (tau === 0) g.buses[b].gain.value = levels[b];
+      else glide(g.buses[b].gain, levels[b], g.ctx.currentTime, tau);
     }
   }
 
@@ -218,7 +242,9 @@ export function createAudio(tier: AudioTier): Audio {
   function unlock(): void {
     if (!supported) return;
     graph ??= build();
-    if (!isHidden && level !== 'off' && graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => { /* not yet */ });
+    // inside the gesture: the decks are blessed here or never
+    graph.music.bless();
+    if (!isHidden && anyOn() && graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => { /* not yet */ });
   }
   function arm(): void {
     if (armed || !supported) return;
@@ -233,7 +259,7 @@ export function createAudio(tier: AudioTier): Audio {
   /** the context runs iff the page is seen and sound is on */
   function settle(): void {
     if (!graph) return;
-    const want = !isHidden && level !== 'off';
+    const want = !isHidden && anyOn();
     if (!want && graph.ctx.state === 'running') void graph.ctx.suspend().catch(() => {});
     else if (want && graph.ctx.state !== 'running') { void graph.ctx.resume().catch(() => {}); arm(); }
   }
@@ -299,7 +325,7 @@ export function createAudio(tier: AudioTier): Audio {
 
   function duck(g: Graph, t: number): void {
     const D = MIX.duck;
-    for (const [node, amount] of [[g.duckAir, D.ambience], [g.duckWake, D.sfx]] as const) {
+    for (const [node, amount] of [[g.duckAir, D.ambience], [g.duckWake, D.sfx], [g.duckMusic, D.music]] as const) {
       node.gain.cancelScheduledValues(t);
       node.gain.setTargetAtTime(1 - amount, t, D.attack);
       node.gain.setTargetAtTime(1, t + D.hold, D.release);
@@ -368,6 +394,11 @@ export function createAudio(tier: AudioTier): Audio {
       if (!graph || graph.ctx.state !== 'running') return;
       updateWakes(graph, sim, w.live);
       updateFeet(graph, sim, w);
+      // the music: wanted whenever its bus is up, unless the board is live
+      // and the player keeps it for between boards; quieter on the road
+      const musicOn = levels.music > 0 && (!w.live || w.musicInPlay);
+      graph.music.update(musicOn, graph.ctx.currentTime);
+      glide(graph.musicIn.gain, MIX.music.gain * (w.live ? MIX.music.inPlay : 1), graph.ctx.currentTime, 0.8);
       if (bed) {
         const coming = sim.remaining() - sim.aliveZombies();
         const queued = coming > 0 ? clamp(0.15 + coming / 40, 0, 1) : 0;
@@ -393,14 +424,17 @@ export function createAudio(tier: AudioTier): Audio {
       const now = graph.ctx.currentTime;
       for (let i = 0; i < wakes.length; i++) dropWake(i, now);
     },
-    setLevel(l) {
-      const was = level;
-      level = l;
+    setLevels(l) {
+      const was = anyOn();
+      levels = { ...l };
       if (graph) applyLevel(graph, 0.05);
-      if (was === 'off' || l === 'off') settle();
+      if (was !== anyOn()) settle();
     },
+    music: () => graph?.music.now() ?? null,
+    skip() { graph?.music.skip(); },
     hidden(on) {
       isHidden = on;
+      graph?.music.suspend(on);
       settle();
     },
     key: () => key,
@@ -419,7 +453,8 @@ export function createAudio(tier: AudioTier): Audio {
       return {
         state: graph ? graph.ctx.state : supported ? 'none' : 'unsupported',
         unlocked, voices: active.length, wakes: wakes.filter((w) => w !== null).length,
-        bed: bed !== null, level, scene, key: key ? { root: key.root, scale: key.scale.slice() } : null,
+        bed: bed !== null, levels: { ...levels }, music: graph?.music.now() ?? null, musicPlaying: graph?.music.playing() ?? false, tracks: TRACKS.length, scene,
+        key: key ? { root: key.root, scale: key.scale.slice() } : null,
       };
     },
   };

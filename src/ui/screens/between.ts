@@ -11,7 +11,7 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SOUND_LEVELS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, lengthOf } from '../../meta/night.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
@@ -365,6 +365,11 @@ export const settingsPage: Page = (c, here) => betweenPage(c, { id: 'settings', 
       onTap: () => openPage(c, here, gamePage),
     }),
     row({
+      kind: 'navigation', title: 'Sound',
+      subtitle: 'Music, the shield, the street',
+      onTap: () => openPage(c, here, soundPage),
+    }),
+    row({
       kind: 'navigation', title: 'How to play',
       subtitle: 'The shield, the ball, and the line',
       onTap: () => c.shell.push(() => briefingSheet(c.shell)),
@@ -410,9 +415,6 @@ const gamePage: Page = (c, here) => {
         on: s.shake, onToggle: (on) => set({ shake: on }),
       }),
     ),
-    sectionHeader({ title: 'Sound' }),
-    group(choice(['On', 'Effects only', 'Off'], SOUND_LEVELS, s.sound, (sound) => set({ sound }))),
-    footnote('Effects only keeps the street quiet and the shield loud.'),
     sectionHeader({ title: 'Drag' }),
     group(choice(['Light', 'Normal', 'Heavy'], DRAG_FEELS, s.drag, (drag) => set({ drag }))),
     footnote('How far the shield moves for a thumb’s travel.'),
@@ -422,6 +424,42 @@ const gamePage: Page = (c, here) => {
     sectionHeader({ title: 'Quality' }),
     group(choice(['Auto', 'Phone', 'Full'], QUALITIES, s.quality, (quality) => set({ quality }))),
     footnote('Auto picks for your screen — Full costs battery on a phone.'),
+  );
+};
+
+/**
+ * THE SOUND (W21c, 2026-09-21): a level per bus, each a Segmented — Off ·
+ * Quiet · Normal · Loud, the gains behind the names in `CONFIG.audio.mix`
+ * — and the one choice about the music that is not a level: whether it
+ * plays under a live board (quieter, ducked under a breach) or waits for
+ * between boards, because the sound of the board is information and the
+ * music sits under it. The track playing is named, when there is one.
+ */
+const soundPage: Page = (c, here) => {
+  const s = c.settings;
+  const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch }, stackOf(here));
+  const LABELS = ['Off', 'Quiet', 'Normal', 'Loud'];
+  const playing = c.nowPlaying?.() ?? null;
+  return betweenPage(c, { id: 'settings-sound', title: 'Sound', back: 'Settings', tab: 'settings' },
+    sectionHeader({ title: 'Music' }),
+    group(
+      choice(LABELS, LEVELS, s.music, (music) => set({ music })),
+      row({
+        kind: 'toggle', title: 'On the road',
+        subtitle: 'Plays under the board, quieter. Off, it waits between boards.',
+        on: s.musicInPlay, onToggle: (on) => set({ musicInPlay: on }),
+      }),
+    ),
+    footnote(playing ? `Playing ${playing.replace(/-/g, ' ')}.` : 'Ducks under a breach, a blast, a lost life.'),
+    sectionHeader({ title: 'Effects' }),
+    group(choice(LABELS, LEVELS, s.effects, (effects) => set({ effects }))),
+    footnote('The shield, the ball, the horde.'),
+    sectionHeader({ title: 'The street' }),
+    group(choice(LABELS, LEVELS, s.air, (air) => set({ air }))),
+    footnote('The wind, the lamps, what is still coming.'),
+    sectionHeader({ title: 'Interface' }),
+    group(choice(LABELS, LEVELS, s.shell, (shell) => set({ shell }))),
+    footnote('Taps, pages, the tally.'),
   );
 };
 

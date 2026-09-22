@@ -29,6 +29,8 @@ export interface Between {
    *  the hub, because redrawing the tab unwinds the stack over it. */
   settings: Settings;
   onSettings(next: Settings, stack?: (c: Between) => ScreenFactory[]): void;
+  /** the track playing now, by name — the Sound page says so */
+  nowPlaying?: () => string | null;
   /** tonight's run: made but not begun, so the route the Tonight card reads
    *  — or the night UNDER WAY, when `suspended` says there is one, in which
    *  case a row equipped on a shelf is the next board's */
