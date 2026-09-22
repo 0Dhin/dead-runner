@@ -118,6 +118,9 @@ export interface Zombie {
   orbitSign: number;
   /** tick before which a near-miss cannot startle it again */
   nearUntil: number;
+  /** THE WAVE IT BELONGS TO (the siege's; 0 on any other board): a wave is
+   *  said when its first body walks on, and this is how the sim knows */
+  wave: number;
   /** tick it next decides whether to walk, and where to drift */
   nextDecide: number;
   /** tick it walks on */
@@ -201,7 +204,10 @@ export type EventKind =
   | 'gapCrack' | 'gapBreak' | 'fall'
   | 'ignite' | 'burn' | 'burnOut'
   | 'arc' | 'surge' | 'rift'
-  | 'cleared' | 'over';
+  | 'cleared' | 'over'
+  // THE SIEGE (2026-09-22): a wave's first body walking on (`value` is the
+  // wave's index), and the shield relit at a rest
+  | 'wave' | 'rest';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a
  *  direction if the event has one, `id` the entity, `value` a per-kind

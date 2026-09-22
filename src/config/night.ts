@@ -8,7 +8,7 @@ import type { ZombieType } from './zombies.ts';
  *  (docs/ui.md). Every one of them is a BOARD — the type changes what it
  *  pays and how its threat sits, never whether you play it, which is what
  *  keeps "a board is where difficulty lives" literally true. */
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege';
 
 /** What clearing a node hands the run. The table, not a code path. */
 export type Pay = 'none' | 'perk' | 'find' | 'shield';
@@ -119,14 +119,74 @@ export interface LayerDef {
  *  MANY layers, and where the forks fall, is the place's own — the Street
  *  is six and the Park eight (2026-09-20), and `test/night.test.ts` holds
  *  that no two places share a length or a shape, because two campaigns
- *  with the same silhouette read as the same night with the paint changed. */
-export interface CampaignDef {
+ *  with the same silhouette read as the same night with the paint changed.
+ *
+ *  A CAMPAIGN IS ONE OF TWO KINDS (2026-09-22): a ROUTE — the table of
+ *  levels above, walked dusk to dawn — or a SIEGE, one board that never
+ *  ends. The siege is what the free place is: the horde keeps coming, the
+ *  threat climbs for ever, and the only ending is losing, so the score is
+ *  the point. `kind` is what every reader narrows on, and the union is what
+ *  keeps `CONFIG.campaigns` a TOTAL record — a place without a campaign of
+ *  either kind is still a compile error. */
+export interface RouteDef {
+  kind: 'route';
   /** the clock this place's night runs on: when it opens, and how many hours
    *  to its dawn. Inside `night.from`/`night.span`, which stay the canonical
    *  night the hour bands and the stats dial are stated in */
   from: number;
   span: number;
   layers: LayerDef[];
+}
+
+export interface SiegeDef {
+  kind: 'siege';
+  /** the one hour it is played at. A siege has no dawn to run toward, so
+   *  the clock is PINNED here (`SceneDef.sky` says how the place looks at
+   *  it), and `deepest` never learns it was played */
+  hour: number;
+}
+
+export type CampaignDef = RouteDef | SiegeDef;
+
+/** THE SIEGE'S LAW (2026-09-22, `NIGHT.siege`): how an endless board climbs.
+ *  The sim is fed one WAVE at a time by a pure function of (the day's seed,
+ *  the wave's index) — `siegeWave` in `meta/board.ts` — so the board is
+ *  deterministic and replays hash for hash while the horde never stops.
+ *  Every number here is the climb's, and the climb has to beat everyone
+ *  eventually, the reference player included: that is the tuning claim
+ *  (`npm run levels -- --siege`). */
+export interface SiegeLaw {
+  /** threat at wave k: `base + step · k`, and no ceiling. Past the shapes'
+   *  own top (about 10) the threat buys composition — brutes and runners —
+   *  and past that the pace and the count below are what climb */
+  climb: { base: number; step: number };
+  /** bodies a wave may bring: `cap` at wave 0, growing `grow` a wave. The
+   *  crowd ON the board is still the live pool; this is the queue's bite */
+  wave: { cap: number; grow: number };
+  /** THE RATE: bodies a second a wave arrives at, `start` at wave 0 and
+   *  `per` more a wave, never over `max`. Density is arrival time, and an
+   *  endless board has to own its density rather than inherit a shape's —
+   *  the shapes were authored for finite boards, and a flood at wave nine
+   *  measured as a wall that a gentler pace could not soften (three of
+   *  five seeds put down inside ninety seconds, the other two standing at
+   *  wave forty). So a wave's pace is SOLVED from its bodies and its
+   *  shape's own span to land on this rate, and the rate is the dial that
+   *  ends a run once the composition has nothing left to buy */
+  rate: { start: number; per: number; max: number };
+  /** every `every`th wave is a SURGE: `rate` × its rate and `budget` × its
+   *  budget — a wave that comes faster and brings more, the flood shape's
+   *  job done by the wave index instead of a threat band */
+  surge: { every: number; rate: number; budget: number };
+  /** every `every`th wave RELIGHTS the shield to full — the Shelter's job,
+   *  since a siege has no node to pay pips. A sound and the rim, never a
+   *  screen */
+  rest: { every: number };
+  /** every point scored at wave k × (1 + perWave · k): a deep run is a high
+   *  score, not a long one — the hard road's multiplier, climbing */
+  score: { perWave: number };
+  /** the queue is fed the next wave when fewer than this are still waiting
+   *  to walk on — so the flow never stops, and the ring never overflows */
+  feedAt: number;
 }
 
 export const SCORE = {
@@ -216,6 +276,10 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   // fight rather than one the route hands you
   nest: { label: 'Nest', threat: 2, pays: 'find', against: ['horde', 'shelter'], favours: 'runner' },
   dawn: { label: 'Dawn', threat: 1.2, pays: 'none', against: [] },
+  // THE SIEGE (2026-09-22): the one node of an endless place. Its threat is
+  // the wave's (`NIGHT.siege.climb`), it pays nothing a node pays — no
+  // draft, no find, no shelter — and it is never at a fork
+  siege: { label: 'Siege', threat: 0, pays: 'none', against: [] },
 };
 
 /** THE PLACES STILL TO COME — the launch set in docs/night.md, as rows
@@ -259,6 +323,22 @@ export const NIGHT = {
    *  PAYS otherwise is the node type's, so a hard road needs no new screen. */
   hardRoad: { threat: 2, score: 1.5, scrap: 30 },
   types: NODE_ROWS,
+  /** THE SIEGE'S CLIMB (2026-09-22, `SiegeLaw`). The first five waves ask
+   *  what an Easy night's opening does; by wave ten the threat is past
+   *  what any campaign asks of its Dawn; past the shapes' top the pace
+   *  closes toward its floor a wave at a time. PLACEHOLDERS until
+   *  `npm run levels -- --siege` says otherwise: the claim is that the
+   *  reference survives the first five waves untouched and is put down
+   *  inside a band. */
+  siege: {
+    climb: { base: 1, step: 0.6 },
+    wave: { cap: 40, grow: 2 },
+    rate: { start: 0.5, per: 0.06, max: 4 },
+    surge: { every: 5, rate: 1.3, budget: 1.2 },
+    rest: { every: 5 },
+    score: { perWave: 0.08 },
+    feedAt: 20,
+  } satisfies SiegeLaw,
   /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
    *  button on the screen — there is no default choice (docs/ui.md). */
   draft: 3,
@@ -294,6 +374,11 @@ export const NIGHT = {
     board: 12,
     /** …and reaching dawn pays this on top */
     dawn: 50,
+    /** A SIEGE PAYS BY THE WAVE (2026-09-22): every wave survived, at the
+     *  difficulty's rate. Modest, because a siege is never beaten and so
+     *  never at the repeat rate — the placeholder `npm run economy` will
+     *  have to learn to play. */
+    wave: 4,
     /** and a shelter gives back pips rather than currency */
     shield: 2,
     /** …AND A NIGHT YOU HAVE ALREADY BEATEN pays this much of its BASE
@@ -368,6 +453,7 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
   // blood moon mean something; the last road before Dawn is a plain horde,
   // a breath before the morning board.
   street: {
+    kind: 'route',
     from: 22,
     span: 10,
     layers: [
@@ -390,6 +476,7 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
   // at. Its Dawn is ALWAYS the tide — the siege is what the place is for,
   // so it is pinned rather than weighted.
   park: {
+    kind: 'route',
     from: 23,
     span: 6,
     layers: [

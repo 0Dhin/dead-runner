@@ -27,7 +27,7 @@ import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
 import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
-import { nightFor, type Night, type NightNode } from './night.ts';
+import { isSiege, nightFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
 import { clamp } from '../math.ts';
@@ -98,15 +98,20 @@ export interface RunOpts {
   /** THIS CAMPAIGN HAS BEEN BEATEN BEFORE (`beaten`, decided by the app
    *  where a night is made): its base pay lands at `night.pay.repeat` */
   again?: boolean;
+  /** THE LOCAL DAY THIS RUN BEGAN ON (`dayIndex`, 2026-09-22): a siege's
+   *  kit is the day's and its best is kept per day, so a run that crosses
+   *  midnight stays the day's it started on. 0 on a route, which has no
+   *  use for it. */
+  day?: number;
 }
 
 /** WHERE A NIGHT'S SCRAP CAME FROM (2026-09-21). The endings say it in
  *  words, the give-up sheet previews it, and `npm run economy` counts it —
  *  one ledger, so a number on a screen and a number in the instrument are
  *  the same number. */
-export type ScrapSource = 'boards' | 'dawn' | 'hardRoad' | 'skips' | 'duplicates' | 'perks';
-export const SCRAP_SOURCES: readonly ScrapSource[] = ['boards', 'dawn', 'hardRoad', 'skips', 'duplicates', 'perks'];
-export const emptyIncome = (): Record<ScrapSource, number> => ({ boards: 0, dawn: 0, hardRoad: 0, skips: 0, duplicates: 0, perks: 0 });
+export type ScrapSource = 'boards' | 'dawn' | 'hardRoad' | 'skips' | 'duplicates' | 'perks' | 'waves';
+export const SCRAP_SOURCES: readonly ScrapSource[] = ['boards', 'dawn', 'hardRoad', 'skips', 'duplicates', 'perks', 'waves'];
+export const emptyIncome = (): Record<ScrapSource, number> => ({ boards: 0, dawn: 0, hardRoad: 0, skips: 0, duplicates: 0, perks: 0, waves: 0 });
 
 /** what a find's id names, across the tables a find can hand over. The ROW
  *  KEY comes back beside the row, because a picture is looked up by the same
@@ -170,6 +175,12 @@ export class Run {
    *  folds it into this (place, tier)'s record. One number, because a night
    *  is one place at one difficulty. */
   held = 0;
+  /** THE SIEGE'S TWO NUMBERS (2026-09-22): the day it began on (`RunOpts.day`)
+   *  and the wave it reached — the wave whose bodies were walking on when
+   *  the last life went (`Sim.waveOn`), read back at `finish`. Both 0 on a
+   *  route. */
+  day = 0;
+  wave = 0;
 
   readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
@@ -186,6 +197,7 @@ export class Run {
     const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     this.again = o.again === true;
+    this.day = o.day ?? 0;
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
     if (o.survivor) this.survivorKind = o.survivor;
@@ -210,6 +222,13 @@ export class Run {
 
   get tier(): Tier {
     return this.night.tier;
+  }
+
+  /** A SIEGE (2026-09-22): one board that never ends. No Dawn to settle, no
+   *  map, no draft, no find, no watch to hold — and never written down, a
+   *  run being a sitting (`meta/siege.ts` is what survives a killed app). */
+  get siege(): boolean {
+    return isSiege(this.place);
   }
 
   get done(): boolean {
@@ -351,6 +370,8 @@ export class Run {
     }
     this.lives = sim.lives;
     this.shield = sim.shield;
+    // a siege's reach: the wave that was walking on when it ended
+    this.wave = Math.max(0, sim.waveOn);
     // the drop was carried INTO this board, and this board is over
     this.carry = null;
     this.boardOver = true;
@@ -403,12 +424,15 @@ export class Run {
    * choices (a skip, a duplicate, the hard road) are paid in full as they
    * happen and are not here.
    */
-  basePay(outcome: Exclude<Outcome, 'running'>): { boards: number; dawn: number } {
+  basePay(outcome: Exclude<Outcome, 'running'>): { boards: number; dawn: number; waves: number } {
     const P = CONFIG.night.pay;
     const rate = CONFIG.difficulty[this.tier].pay * (this.again ? P.repeat : 1);
     return {
       boards: Math.round(this.totals.boards * P.board * rate),
       dawn: outcome === 'dawn' ? Math.round(P.dawn * rate) : 0,
+      // A SIEGE PAYS BY THE WAVE (`night.pay.wave`): the waves it reached,
+      // on any ending — losing is its only one, and leaving is that too
+      waves: this.siege ? Math.round(this.wave * P.wave * rate) : 0,
     };
   }
 
@@ -417,6 +441,7 @@ export class Run {
     const base = this.basePay(outcome);
     this.pay('boards', base.boards);
     this.pay('dawn', base.dawn);
+    this.pay('waves', base.waves);
     this.outcome = outcome;
   }
 
@@ -535,6 +560,11 @@ export class Run {
     if (!isRow(CONFIG.scenes, raw.place) || !isRow(CONFIG.difficulty, raw.tier)) return null;
     const place: SceneKind = raw.place;
     const tier: Tier = raw.tier;
+    // A SIEGE IS A SITTING (2026-09-22): it is never written here, and one
+    // that somehow was is not a night to come back to — its log would be
+    // an hour long and its ending is the only thing worth keeping, which
+    // `meta/siege.ts` keeps by another road
+    if (isSiege(place)) return null;
     const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
     const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon';
     const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';

@@ -15,20 +15,30 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NODE_TYPES, PLACES, TIERS, type SceneKind, type Tier } from '../src/config.ts';
-import { campaignSeed, clockOf, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
+import { campaignSeed, clockOf, isSiege, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
 
+/** THE ROUTES — every place whose campaign is a table of levels. A SIEGE
+ *  (2026-09-22) is the other kind, one board that never ends, and the shape
+ *  laws below are the routes' alone; the siege has its own describe. */
+const ROUTES: SceneKind[] = PLACES.filter((place) => !isSiege(place));
+const SIEGES: SceneKind[] = PLACES.filter((place) => isSiege(place));
+const routeOf = (place: SceneKind): Extract<(typeof CONFIG.campaigns)[SceneKind], { kind: 'route' }> => {
+  const c = CONFIG.campaigns[place];
+  if (c.kind !== 'route') throw new Error(`${place} is not a route`);
+  return c;
+};
 
-/** every campaign there is, which is the whole space of nights */
+/** every ROUTE campaign there is, which is the whole space of nights */
 const every = (): { place: SceneKind; tier: Tier; night: Night }[] =>
-  PLACES.flatMap((place) => TIERS.map((tier) => ({ place, tier, night: nightFor(place, tier) })));
+  ROUTES.flatMap((place) => TIERS.map((tier) => ({ place, tier, night: nightFor(place, tier) })));
 
 describe('a campaign is a table', () => {
   it('every place has one, deep enough to fork twice and no deeper than the map can draw', () => {
     // five is the least a night can be and still be a night — Start, a
     // fork, a rejoin, a fork, Dawn — and eight is where the map's pitch
     // bottoms out at the 76 its labels need (`night.ts`, `ROW_DEEP`)
-    for (const place of PLACES) {
-      const camp = CONFIG.campaigns[place];
+    for (const place of ROUTES) {
+      const camp = routeOf(place);
       expect(camp, place).toBeTruthy();
       expect(camp.layers.length, place).toBeGreaterThanOrEqual(5);
       expect(camp.layers.length, place).toBeLessThanOrEqual(8);
@@ -40,18 +50,18 @@ describe('a campaign is a table', () => {
     // deep with forks at 1, 3 and 5, and two tables with one silhouette read
     // as one night with the paint changed. A place's length and where its
     // forks fall are its own, and the next place added has to find a third.
-    const shape = (place: SceneKind): string => CONFIG.campaigns[place].layers.map((l) => (l.hard ? '2' : '1')).join('');
-    for (let i = 0; i < PLACES.length; i++) {
-      for (let j = i + 1; j < PLACES.length; j++) {
-        expect(lengthOf(PLACES[i]), `${PLACES[i]} and ${PLACES[j]} are both ${lengthOf(PLACES[i])} boards`).not.toBe(lengthOf(PLACES[j]));
-        expect(shape(PLACES[i]), `${PLACES[i]} and ${PLACES[j]} are the same shape`).not.toBe(shape(PLACES[j]));
+    const shape = (place: SceneKind): string => routeOf(place).layers.map((l) => (l.hard ? '2' : '1')).join('');
+    for (let i = 0; i < ROUTES.length; i++) {
+      for (let j = i + 1; j < ROUTES.length; j++) {
+        expect(lengthOf(ROUTES[i]), `${ROUTES[i]} and ${ROUTES[j]} are both ${lengthOf(ROUTES[i])} boards`).not.toBe(lengthOf(ROUTES[j]));
+        expect(shape(ROUTES[i]), `${ROUTES[i]} and ${ROUTES[j]} are the same shape`).not.toBe(shape(ROUTES[j]));
       }
     }
   });
 
   it('it opens on a Start and ends on a Dawn, and neither of those forks', () => {
-    for (const place of PLACES) {
-      const layers = CONFIG.campaigns[place].layers;
+    for (const place of ROUTES) {
+      const layers = routeOf(place).layers;
       expect(layers[0].type, place).toBe('start');
       expect(layers[0].hard, place).toBeUndefined();
       expect(layers[layers.length - 1].type, place).toBe('dawn');
@@ -66,8 +76,8 @@ describe('a campaign is a table', () => {
     // is in the graph. Alternating the widths removes it at the source, and
     // now the only thing standing between a new campaign and a crossed map
     // is this test.
-    for (const place of PLACES) {
-      const wide = CONFIG.campaigns[place].layers.map((l) => !!l.hard);
+    for (const place of ROUTES) {
+      const wide = routeOf(place).layers.map((l) => !!l.hard);
       for (let d = 1; d < wide.length; d++) {
         expect(wide[d] && wide[d - 1], `${place} forks at ${d - 1} and ${d}`).toBe(false);
       }
@@ -79,8 +89,8 @@ describe('a campaign is a table', () => {
     // pressure against pay. A fork of two hordes is a tap, not a choice, and
     // the node types already say what each may be offered against — so a
     // hand-written campaign is held to the rule the generator used to keep.
-    for (const place of PLACES) {
-      for (const [d, layer] of CONFIG.campaigns[place].layers.entries()) {
+    for (const place of ROUTES) {
+      for (const [d, layer] of routeOf(place).layers.entries()) {
         if (!layer.hard) continue;
         expect(layer.hard, `${place} layer ${d}`).not.toBe(layer.type);
         expect(CONFIG.night.types[layer.type].against, `${place} layer ${d}`).toContain(layer.hard);
@@ -92,8 +102,8 @@ describe('a campaign is a table', () => {
     // the fairness rule behind every special: the light is about to change
     // and the horde with it, so it has to be a thing you chose to walk into.
     // A special on the only road out of a node is an ambush.
-    for (const place of PLACES) {
-      for (const [d, layer] of CONFIG.campaigns[place].layers.entries()) {
+    for (const place of ROUTES) {
+      for (const [d, layer] of routeOf(place).layers.entries()) {
         if (!layer.special) continue;
         const ok = !!layer.hard || layer.type === 'dawn';
         expect(ok, `${place} layer ${d} has a special on a road with no choice`).toBe(true);
@@ -103,8 +113,8 @@ describe('a campaign is a table', () => {
   });
 
   it('a pinned shape names a row that exists', () => {
-    for (const place of PLACES) {
-      for (const layer of CONFIG.campaigns[place].layers) {
+    for (const place of ROUTES) {
+      for (const layer of routeOf(place).layers) {
         if (!layer.shape) continue;
         expect(CONFIG.board.shapes.some((s) => s.name === layer.shape), `${place}: ${layer.shape}`).toBe(true);
       }
@@ -115,7 +125,7 @@ describe('a campaign is a table', () => {
     // `pastDusk` and the stats dial are stated against `CONFIG.night`, and
     // the Park's own six hours have to land inside those ten or the dial is
     // drawing an hour the night does not have
-    for (const place of PLACES) {
+    for (const place of ROUTES) {
       const { from, span } = clockOf(place);
       expect(pastDusk(from), place).toBeGreaterThanOrEqual(0);
       expect(pastDusk(from) + span, place).toBeLessThanOrEqual(CONFIG.night.span);
@@ -268,7 +278,7 @@ describe('a difficulty is the horde, and nothing else', () => {
   });
 
   it('…and a harder difficulty asks more of the same level', () => {
-    for (const place of PLACES) {
+    for (const place of ROUTES) {
       for (let i = 1; i < TIERS.length; i++) {
         const a = nightFor(place, TIERS[i - 1]).nodes;
         const b = nightFor(place, TIERS[i]).nodes;
@@ -286,8 +296,8 @@ describe('a difficulty is the horde, and nothing else', () => {
 
 describe('the node types the campaigns draw on', () => {
   it('every type a campaign names is a row', () => {
-    for (const place of PLACES) {
-      for (const layer of CONFIG.campaigns[place].layers) {
+    for (const place of ROUTES) {
+      for (const layer of routeOf(place).layers) {
         expect(NODE_TYPES, place).toContain(layer.type);
         if (layer.hard) expect(NODE_TYPES, place).toContain(layer.hard);
       }
@@ -295,12 +305,44 @@ describe('the node types the campaigns draw on', () => {
   });
 
   it('a Nest is never the first board, because it is the one you choose to fight', () => {
-    for (const place of PLACES) {
-      const layers = CONFIG.campaigns[place].layers;
+    for (const place of ROUTES) {
+      const layers = routeOf(place).layers;
       for (let d = 0; d < 2; d++) {
         expect(layers[d].type, `${place} layer ${d}`).not.toBe('nest');
         expect(layers[d].hard, `${place} layer ${d}`).not.toBe('nest');
       }
+    }
+  });
+});
+
+// A SIEGE IS THE OTHER KIND OF CAMPAIGN (2026-09-22): one board that never
+// ends. None of the shape laws above apply to it — it is the table's
+// exception, and this is what the exception is held to.
+
+describe('a siege is one node and no roads', () => {
+  it('is a single node of its own type, at a pinned hour, with nothing after it', () => {
+    for (const place of SIEGES) {
+      for (const tier of TIERS) {
+        const night = nightFor(place, tier);
+        expect(night.nodes).toHaveLength(1);
+        expect(night.layers).toEqual([[0]]);
+        expect(night.nodes[0].type).toBe('siege');
+        expect(night.nodes[0].roads).toEqual([]);
+        expect(night.nodes[0].hard).toBe(false);
+        expect(night.nodes[0].special).toBeUndefined();
+        expect(lengthOf(place)).toBe(1);
+        expect(levelsOf(place)).toBe(1);
+        expect(clockOf(place).span).toBe(0);
+        expect(nightFor(place, tier)).toEqual(night);
+      }
+    }
+  });
+
+  it('opens at the climb\'s base, and a harder difficulty asks more of it', () => {
+    for (const place of SIEGES) {
+      const easy = nightFor(place, 'easy').nodes[0].threat;
+      expect(easy).toBeCloseTo(CONFIG.night.siege.climb.base, 6);
+      expect(nightFor(place, 'hard').nodes[0].threat).toBeGreaterThan(easy);
     }
   });
 });

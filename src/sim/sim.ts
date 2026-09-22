@@ -24,7 +24,7 @@
 // first and the crowd is shoved aside around them. Runners arc in rather than
 // marching straight. And any body the ball nearly hits flinches away from it.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type ZombieType, type SurvivorKind } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type WaveDef, type ZombieType, type SurvivorKind } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { Grid } from './grid.ts';
@@ -210,9 +210,34 @@ export class Sim {
   private readonly qLo = new Float32Array(CONFIG.board.maxTotal);
   private readonly qHi = new Float32Array(CONFIG.board.maxTotal);
   private readonly qU = new Float32Array(CONFIG.board.maxTotal);
+  /** which WAVE each entry belongs to (the siege's; 0 on any other board) */
+  private readonly qWave = new Int32Array(CONFIG.board.maxTotal);
   private readonly order = new Int32Array(CONFIG.board.maxTotal);
+  /** scratch for sorting one appended wave by the tick it walks on */
+  private readonly qSort = new Int32Array(CONFIG.board.maxTotal);
   private qHead = 0;
   private qSeed = 0;
+  /** A BOARD THAT NEVER ENDS (2026-09-22, the siege). THE QUEUE IS A RING:
+   *  `total` and `qHead` count for ever and every array above is indexed
+   *  modulo `board.maxTotal`, so the board is fed a WAVE at a time by
+   *  `feed` (`EncounterDef.feed`, pure over the wave's index) whenever
+   *  fewer than `siege.feedAt` are waiting, and is never cleared — the only
+   *  ending is the last life. `wave` is the last wave fed; `waveOn` the
+   *  wave whose bodies are walking on, which is when the wave is SAID
+   *  (`wave` event), the shield relit at a rest, and the score's multiplier
+   *  climbed. Both are in the hash. */
+  private feed: ((wave: number) => WaveDef[]) | null = null;
+  wave = 0;
+  waveOn = -1;
+  /** the tick the last body appended walks on: a fed wave's clock starts
+   *  THERE rather than now, so waves chain end to end at the rate they
+   *  were solved for and never stack (measured: a feed asked for when
+   *  twenty were still to come stacked six small waves into thirty
+   *  seconds, and the crowd filled the pool before a tenth was down) */
+  private lastEnter = 0;
+  /** the board's own multiplier (`EncounterDef.scoreMult`), which a siege's
+   *  climb multiplies again wave by wave */
+  private baseMult = 1;
   readonly drops: Drop[] = [];
   readonly corpses: Corpse[] = [];
   private corpseHead = 0;
@@ -301,7 +326,7 @@ export class Sim {
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
         staggerUntil: 0, chillUntil: 0, burnUntil: 0, burnAcc: 0, burnGen: 0, burnNext: 0,
-        lastHitBy: -1, lastHitTick: -1, contact: 0, rng: new Prng(i + 1),
+        lastHitBy: -1, lastHitTick: -1, contact: 0, wave: 0, rng: new Prng(i + 1),
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
@@ -438,7 +463,8 @@ export class Sim {
       const slot = this.hzBars[this.hzBarN++];
       slot.x0 = bar.x0; slot.x1 = bar.x1; slot.y0 = bar.y - barHalf; slot.y1 = bar.y + barHalf;
     }
-    this.scoreMult = enc.scoreMult ?? 1;
+    this.baseMult = enc.scoreMult ?? 1;
+    this.scoreMult = this.baseMult;
     this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
     this.gapFrom = enc.gap?.from ?? 0;
     this.gapTo = enc.gap?.to ?? 0;
@@ -488,42 +514,117 @@ export class Sim {
    * here: every body starts `pending`, above the ceiling, off screen.
    */
   private scheduleHorde(enc: EncounterDef): void {
-    // every body the board brings, as an entry: what it is, when it walks
-    // on, and where across its wave's band. `n` is its index in wave order,
-    // which is what its own stream is seeded by — so a board that fits the
-    // pool is exactly the board it was before the queue existed
-    let n = 0;
-    for (const w of enc.waves) {
-      const lo = w.from * this.W;
-      const hi = w.to * this.W;
-      for (let i = 0; i < w.count; i++) {
-        if (n >= this.qN.length) throw new Error(`encounter ${enc.name} exceeds board.maxTotal`);
-        this.qType[n] = TYPE_INDEX[w.type];
-        this.qN[n] = n;
-        this.qEnter[n] = this.tick + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
-        this.qLo[n] = lo;
-        this.qHi[n] = hi;
-        // spread the group across its band in golden-ratio order, so bodies
-        // that walk in one after another are never neighbours
-        this.qU[n] = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
-        n++;
-      }
-    }
-    this.total = n;
+    this.total = 0;
+    this.qHead = 0;
+    this.feed = enc.feed ?? null;
+    this.wave = 0;
+    this.waveOn = -1;
+    this.lastEnter = this.tick;
     this.qSeed = (this.seed ^ Math.imul(enc.seed, 0x85ebca6b)) >>> 0;
-    // by the tick they walk on, stably — two waves of one push interleave,
-    // and the slots go to whoever is due first
-    for (let i = 0; i < n; i++) this.order[i] = i;
-    const sub = this.order.subarray(0, n);
-    sub.sort((a, b) => this.qEnter[a] - this.qEnter[b] || a - b);
-    // the first pool's worth take slots now; the rest wait their turn
-    this.zombieCount = Math.min(n, CONFIG.pools.zombies);
-    for (let i = 0; i < this.zombieCount; i++) this.arm(this.zombies[i], this.order[i], this.qEnter[this.order[i]]);
-    this.qHead = this.zombieCount;
-    for (let i = this.zombieCount; i < CONFIG.pools.zombies; i++) {
+    if (!this.append(enc.waves, 0)) throw new Error(`encounter ${enc.name} exceeds board.maxTotal`);
+    // the first pool's worth take slots now; the rest wait their turn. A
+    // board with a FEED owns every slot from the start — its bodies arrive
+    // for as long as it is played, and a freed slot is the next one's
+    this.zombieCount = this.feed ? CONFIG.pools.zombies : Math.min(this.total, CONFIG.pools.zombies);
+    const CAP = CONFIG.board.maxTotal;
+    let armed = 0;
+    for (; armed < this.zombieCount && this.qHead < this.total; armed++) {
+      const e = this.order[this.qHead % CAP];
+      this.qHead++;
+      this.arm(this.zombies[armed], e, this.qEnter[e]);
+    }
+    for (let i = armed; i < CONFIG.pools.zombies; i++) {
       this.zombies[i].alive = false;
       this.zombies[i].pending = false;
     }
+  }
+
+  /**
+   * Every body of these waves, as entries on the queue: what it is, when it
+   * walks on (from NOW — a wave's `at` is its own clock), and where across
+   * its band. An entry's index in the order it was scheduled (`qN`) is what
+   * its own stream is seeded by, so a board that fits the pool is exactly
+   * the board it was before the queue existed, and a fed wave's bodies are
+   * new bodies with streams of their own. The wave is sorted by the tick it
+   * walks on, stably — two waves of one push interleave, and the slots go
+   * to whoever is due first — and appended behind what is waiting. False,
+   * and nothing written, when the ring has no room for the whole wave.
+   */
+  private append(waves: readonly WaveDef[], wave: number): boolean {
+    const CAP = CONFIG.board.maxTotal;
+    let m = 0;
+    for (const w of waves) m += w.count;
+    if (this.total - this.qHead + m > CAP) return false;
+    const start = this.total;
+    // a wave's clock starts where the last one's ends, or now if that has
+    // passed — the first wave's is the board's opening
+    const base = Math.max(this.tick, this.lastEnter);
+    let n = 0;
+    for (const w of waves) {
+      const lo = w.from * this.W;
+      const hi = w.to * this.W;
+      for (let i = 0; i < w.count; i++) {
+        const e = this.total % CAP;
+        this.qType[e] = TYPE_INDEX[w.type];
+        this.qN[e] = this.total;
+        this.qEnter[e] = base + Math.round((w.at + i * w.gap) * CONFIG.sim.hz);
+        if (this.qEnter[e] > this.lastEnter) this.lastEnter = this.qEnter[e];
+        this.qLo[e] = lo;
+        this.qHi[e] = hi;
+        // spread the group across its band in golden-ratio order, so bodies
+        // that walk in one after another are never neighbours
+        this.qU[e] = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
+        this.qWave[e] = wave;
+        this.qSort[n++] = e;
+        this.total++;
+      }
+    }
+    const sub = this.qSort.subarray(0, n);
+    sub.sort((a, b) => this.qEnter[a] - this.qEnter[b] || this.qN[a] - this.qN[b]);
+    for (let i = 0; i < n; i++) this.order[(start + i) % CAP] = sub[i];
+    return true;
+  }
+
+  /** IS THIS A BOARD THAT NEVER ENDS — fed wave after wave, and never
+   *  cleared. What the HUD hides its hairline on and the run reads its
+   *  ending by. */
+  get endless(): boolean {
+    return this.feed !== null;
+  }
+
+  /** the tick the last scheduled body walks on — replay state, for the hash */
+  get scheduledTo(): number {
+    return this.lastEnter;
+  }
+
+  /** THE NEXT WAVE, when what is still to WALK ON runs low — the bodies
+   *  pending in their slots as well as the ones queued behind them, since a
+   *  board with a slot for every pooled body arms a whole queue at once and
+   *  the queue alone said nothing (measured: five waves armed at the first
+   *  tick, ninety-five on the board by forty seconds). Asked of the feed by
+   *  index, appended behind what is waiting, and skipped for now if the
+   *  ring has no room — it is asked again next tick. Deterministic,
+   *  because the count is the sim's own state and the feed is pure. */
+  private feedNext(): void {
+    if (!this.feed) return;
+    let coming = this.queued();
+    for (let i = 0; i < this.zombieCount; i++) if (this.zombies[i].pending) coming++;
+    if (coming >= CONFIG.night.siege.feedAt) return;
+    if (this.append(this.feed(this.wave + 1), this.wave + 1)) this.wave++;
+  }
+
+  /** A WAVE'S FIRST BODY WALKS ON: the wave is said, the score's
+   *  multiplier climbs, and every `rest.every`th wave relights the shield
+   *  — the Shelter's job, done by the wave index. */
+  private onWave(k: number): void {
+    const L = CONFIG.night.siege;
+    this.waveOn = k;
+    this.scoreMult = this.baseMult * (1 + L.score.perWave * k);
+    if (k > 0 && L.rest.every > 0 && k % L.rest.every === 0) {
+      this.shield = this.maxShield;
+      this.emit('rest', 0, 0, 0, 0, 0, k);
+    }
+    this.emit('wave', 0, 0, 0, 0, 0, k);
   }
 
   /** Put entry `e` into slot `z`, pending, to walk on at `enterTick`. Its
@@ -532,6 +633,7 @@ export class Sim {
    *  ends up in. */
   private arm(z: Zombie, e: number, enterTick: number): void {
     const S = CONFIG.spawn;
+    z.wave = this.qWave[e];
     const type = TYPES[this.qType[e]];
     const def = CONFIG.zombies[type];
     z.rng.reseed((this.qSeed ^ Math.imul(this.qN[e] + 1, 0xc2b2ae35)) >>> 0);
@@ -882,13 +984,16 @@ export class Sim {
   // ── the horde ───────────────────────────────────────────────────────────
 
   private spawnDue(): void {
+    this.feedNext();
+    const CAP = CONFIG.board.maxTotal;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       // a slot whose body is gone takes the next in the queue: due at its
       // own scheduled tick, or a breath from now if that has passed — the
       // pool is a cap on the crowd, never on the board
       if (!z.alive && !z.pending && this.qHead < this.total) {
-        const e = this.order[this.qHead++];
+        const e = this.order[this.qHead % CAP];
+        this.qHead++;
         this.arm(z, e, Math.max(this.qEnter[e], this.tick + this.rearmTicks));
       }
       if (!z.pending || this.tick < z.enterTick) continue;
@@ -896,6 +1001,8 @@ export class Sim {
       z.alive = true;
       z.px = z.x;
       z.py = z.y;
+      // the first body of a later wave to walk on is the wave arriving
+      if (z.wave > this.waveOn) this.onWave(z.wave);
       this.emit('enter', z.x, z.y, 0, -1, z.id);
     }
   }
@@ -2266,6 +2373,9 @@ export class Sim {
 
   private resolveOutcome(): void {
     if (this.phase !== 'ready' && this.phase !== 'playing') return;
+    // a fed board is never cleared: the queue is only ever empty for a
+    // tick, and the next wave is already asked for
+    if (this.feed) return;
     if (this.remaining() > 0) return;
     this.stars = this.stats.livesLost === 0 ? (this.stats.breaches === 0 ? 3 : 2) : 1;
     this.award(CONFIG.score.clearBonus + this.lives * CONFIG.score.lifeBonus);

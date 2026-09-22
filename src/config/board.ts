@@ -99,6 +99,13 @@ export interface EncounterDef {
    *  scores, times this. A NUMBER on the board, the way a hazard is — the
    *  sim spends it and never learns a road was hard. */
   scoreMult?: number;
+  /** A BOARD THAT NEVER ENDS (2026-09-22, the siege): `waves` is the first
+   *  wave, and this answers every wave after it by index. PURE over
+   *  (seed, wave) — `siegeWave` in `meta/board.ts` — so the sim stays
+   *  deterministic from (seed, input log) while it is fed for ever. A
+   *  board with a feed is never cleared: the only way off it is the last
+   *  life. Absent on every ordinary board. */
+  feed?: ((wave: number) => WaveDef[]) | undefined;
 }
 
 /** An arrangement of hazards a board can carry, the `shapes` law applied to
@@ -341,6 +348,25 @@ const BOARD_SHAPES: BoardShape[] = [
       { share: 0.25, mix: { walker: 0.85, runner: 0.15 }, at: 16, gap: 0.75, from: 0.05, to: 0.95 },
       { share: 0.25, mix: { walker: 1 }, at: 40, gap: 0.55, from: 0.05, to: 0.95 },
       { share: 0.3, mix: { walker: 0.55, runner: 0.25, brute: 0.2 }, at: 66, gap: 0.85, from: 0.1, to: 0.9 },
+    ],
+  },
+  {
+    // THE DELUGE (2026-09-22): nothing slow left. Runners and brutes and
+    // no walkers, full width, tight — the arrangement the SIEGE's climb
+    // buys past threat 14, which no campaign ever asks for (the Street's
+    // Hard Dawn asks 10.2). Past the pool's cap an endless board cannot
+    // get denser, so what the deep waves buy is WORK per body: a brute
+    // is four hits and a runner is quick, and the reference that held a
+    // wave of walkers at two a second is put down by this (measured: two
+    // of six seeds still standing at wave forty-eight without it).
+    name: 'deluge',
+    weight: 2,
+    minThreat: 14,
+    maxThreat: 99,
+    pushes: [
+      { share: 0.3, mix: { runner: 1 }, at: 0.5, gap: 0.6, from: 0.05, to: 0.95 },
+      { share: 0.4, mix: { brute: 0.55, runner: 0.45 }, at: 6, gap: 1.2, from: 0.1, to: 0.9 },
+      { share: 0.3, mix: { brute: 0.4, runner: 0.6 }, at: 15, gap: 0.8, from: 0.05, to: 0.95 },
     ],
   },
   {

@@ -245,6 +245,7 @@ export function createHud(opts: HudOpts): Hud {
   const last = {
     score: -1, lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
     shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1, rally: 0,
+    endless: false,
   };
   /** oldest first, which is the order they are read in */
   const cards: Card[] = [];
@@ -445,8 +446,11 @@ export function createHud(opts: HudOpts): Hud {
       if (w !== last.fuse) { last.fuse = w; fuse.style.width = `${w}%`; }
     }
     // the hairline: what is still to come, walking in or on the board, over
-    // what the board opened with. It empties as bodies are put down
-    const left = sim.total > 0 ? sim.remaining() / sim.total : 0;
+    // what the board opened with. It empties as bodies are put down — and
+    // on a board that never ends (the siege) there is nothing to empty, so
+    // it is not drawn at all
+    if (sim.endless !== last.endless) { last.endless = sim.endless; progress.hidden = sim.endless; }
+    const left = sim.total > 0 && !sim.endless ? sim.remaining() / sim.total : 0;
     const pct = Math.round(left * 100);
     if (pct !== last.left) { last.left = pct; bar.style.width = `${pct}%`; }
     const flight = sim.inFlight();
@@ -492,6 +496,12 @@ export function createHud(opts: HudOpts): Hud {
         // a ball leaves through it. `gapCrack` is not said — it fires per
         // plank and the planks themselves are the count.
         case 'gapBreak': say('gap', 'The barricade is down', 1600, 'danger', 2); break;
+        // THE SIEGE (2026-09-22): a wave arriving is a card — the one
+        // number an endless board has to count in, said where the board's
+        // name was — and the shield relit at a rest is the other. The first
+        // wave is the board card's, not a card of its own.
+        case 'wave': if (e.value > 0) say('wave', `Wave ${e.value + 1}`, 1600, 'info', 3); break;
+        case 'rest': say('rest', 'Shield restored', 1400, 'state', 3); break;
         default: break;
       }
     }

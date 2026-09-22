@@ -7,9 +7,12 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, entitled, heldByHand, homePlace, keepFind, paddleFor, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, bestOf, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, entitled, heldByHand, homePlace, keepFind, paddleFor, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
-import { clearAll, clearRun, load, loadRun, loadSettings, sandbox, save, saveRun, saveSettings } from './app/save.ts';
+import { dayIndex } from './meta/daily.ts';
+import { isSiege } from './meta/night.ts';
+import { noteOf, readNote, runOfNote } from './meta/siege.ts';
+import { clearAll, clearRun, clearSiege, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { webStore, type StoreStatus } from './app/store.ts';
 import { spend } from './meta/profile.ts';
@@ -98,6 +101,14 @@ function grant(status: StoreStatus): void {
   save(profile);
 }
 grant(store.status());
+// A SIEGE THE PHONE KILLED (`meta/siege.ts`): a note still on the disk is
+// a run that ended where it stood — folded in as one, then cleared. A
+// shaped boot leaves the disk alone, like everything else it does.
+if (P.kept()) {
+  const note = readNote(loadSiege());
+  if (note) { profile = recordNight(profile, runOfNote(note)).profile; save(profile); }
+  clearSiege();
+}
 /** THE DAY TURNS OVER (`meta/dailies.ts`): at boot and before every tab is
  *  drawn, so a phone left open across midnight still gets its three. Pure,
  *  and written down only when the day actually changed. */
@@ -219,6 +230,9 @@ function newNight(place: SceneKind, tier: Tier): Run {
     // a campaign beaten before pays its base at the repeat rate — decided
     // here, because the run does not know the profile
     again: beaten(profile, place, tier),
+    // a siege's run is the day's (its kit, its best); a route has no use
+    // for the date
+    day: isSiege(place) ? dayIndex() : 0,
   });
 }
 
@@ -279,6 +293,17 @@ const suspended = (): boolean => running && begun && !run.done;
 let persisted = '';
 function persist(): void {
   if (!P.kept()) return;
+  // A SIEGE IS A SITTING (2026-09-22): never the run key, never a log.
+  // What is written is the NOTE — the score and the wave as they stand,
+  // so a run the phone kills still counts — and it goes the moment the
+  // run is over or was never begun
+  if (run.siege) {
+    if (!begun || run.done || !running) clearSiege();
+    else saveSiege(noteOf(run, sim));
+    clearRun();
+    persisted = '';
+    return;
+  }
   if (!begun || run.done) { clearRun(); persisted = ''; return; }
   // the tab going hidden fires blur, visibilitychange and pagehide in a row,
   // each landing here; the same state is written once
@@ -378,6 +403,8 @@ function restoreNight(): boolean {
  *  stays paused under the tabs — the loop never ticks a board under a
  *  screen anyway — and the run is written down; Tonight offers it back. */
 function suspend(): void {
+  // a siege cannot be left for now: leaving it ends it, at its score
+  if (run.siege) { giveUp(); return; }
   if (!run.settled) paused = true;
   persist();
   showTab('tonight');
@@ -413,7 +440,10 @@ function giveUp(): void {
 
 /** the confirm, over whatever asked — the pause sheet or Tonight */
 function askGiveUp(): void {
-  shell.push(() => giveUpSheet(run, shell, giveUp));
+  // a siege's sheet says the score as the SIM holds it: the run's copy is
+  // stale while the board is open
+  const standing = run.siege && running && !run.settled ? { score: sim.score, wave: Math.max(0, sim.waveOn) } : null;
+  shell.push(() => giveUpSheet(run, shell, giveUp, standing));
 }
 
 /** what the HUD's centre column says: which board of the night, and its name */
@@ -421,6 +451,8 @@ function askGiveUp(): void {
  *  it does on the level sheet and the cleared card, and the count is said
  *  the way every other screen says it rather than as a fraction */
 function boardLine(): string {
+  // a siege is one board with no count to give: its name alone
+  if (run.siege) return sim.encounter.name;
   return `${sim.encounter.name} · ${run.depth + 1} of ${run.length}`;
 }
 
@@ -772,7 +804,14 @@ function chooser<K extends string>(
  *  opened if it has ended, and whether a night is waiting — what every
  *  screen around the board is drawn from */
 function view0(): View {
-  return { sim, run, unlocked, resume: suspended(), done: boardDone, nightDone };
+  // a siege's ending is read against the day: the profile has this run
+  // folded in by the time the screen builds (`bankNight`), or, shaped, has
+  // not — so the run's own score is folded in by hand either way
+  const today = profile.siege.day === run.day ? profile.siege : null;
+  const siege = run.siege
+    ? { today: today?.best ?? 0, wave: today?.wave ?? 0, all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
+    : null;
+  return { sim, run, unlocked, resume: suspended(), done: boardDone, nightDone, siege };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -870,10 +909,12 @@ function stepOnce(): void {
   recorder.record(sim.tick, inp);
   sim.step(inp);
   // a brute down holds the world for a beat (`render.hitstop`); the slot's
-  // type is still the dead body's here, the re-arm being ticks away
+  // type is still the dead body's here, the re-arm being ticks away — and a
+  // siege's wave arriving is a moment to write its note down
   for (let i = 0; i < sim.eventCount; i++) {
     const e = sim.events[i];
     if (e.kind === 'kill' && sim.zombies[e.id].type === 'brute') hitstop = HITSTOP.brute;
+    if (e.kind === 'wave' && e.value > 0 && run.siege) persist();
   }
   view.consume(sim);
   fx.consume(sim);
@@ -1175,6 +1216,7 @@ if (import.meta.env.DEV) {
         ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
         corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
         node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
+        siege: run.siege, wave: sim.waveOn, fed: sim.wave, total: sim.total, queued: sim.queued(),
         survived: run.totals.boards, perks: run.perks.slice(), carry: run.carry,
         begun, settled: run.settled, suspended: suspended(),
         banked: profile.scrap, nights: profile.stats.nights, best: profile.stats.best,

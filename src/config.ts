@@ -48,7 +48,7 @@ export type {
 } from './config/board.ts';
 export type {
   CampaignDef, ComingPlace, DifficultyDef, LayerDef, NodeDef, NodeType, Pay,
-  SpecialDef, SpecialKind, Tier,
+  RouteDef, SiegeDef, SiegeLaw, SpecialDef, SpecialKind, Tier,
 } from './config/night.ts';
 export type {
   ContractDef, ContractGroup, ContractOf, ContractStat, DailyDef, PerkDef, PerkSlot, PerkTier, RunMods,

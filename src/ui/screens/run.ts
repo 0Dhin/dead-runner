@@ -47,6 +47,10 @@ export interface View {
    *  says it the board it happens */
   done: string[];
   nightDone: string[];
+  /** THE SIEGE'S BESTS (2026-09-22), on a siege run and nowhere else: the
+   *  day's best score and deepest wave, and the all-time best — the numbers
+   *  an endless board's ending is read against, since it has no Dawn */
+  siege: { today: number; wave: number; all: number } | null;
 }
 
 export interface RunActions {
@@ -181,7 +185,12 @@ const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.l
 
 /** where and how hard, in one line — the eyebrow every ending leads with,
  *  because a night is a place at a difficulty and an ending has to say which */
-const whichNight = (run: Run): string => `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`;
+const whichNight = (run: Run): string => (run.siege
+  ? `${CONFIG.scenes[run.place].name} · Endless`
+  : `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`);
+
+/** the player's count of a wave: the sim's index, from one */
+const waveOf = (k: number): string => `Wave ${k + 1}`;
 
 /** WHAT THE NIGHT OPENED, as rows. The one moment progress is visible, so it
  *  is a list and not a footnote: a new place on the map, or the next
@@ -225,7 +234,7 @@ function route(run: Run): HTMLElement {
 /** what the night is handing over, or taking away. A value may be drawn
  *  (the scrap with its glyph) and may carry a line under it (where the
  *  scrap came from) */
-function ledger(items: [string, string | Node, string?][]): HTMLElement {
+function ledger(items: [string, string | Node, (string | undefined)?][]): HTMLElement {
   return group(...items.map(([title, detail, subtitle]) => row({ kind: 'value', title, detail, subtitle })));
 }
 
@@ -250,6 +259,40 @@ function overrun(v: View, best: number, a: RunActions): Screen {
   // Walking away is not being overrun. Both end the night early and both keep
   // the scrap, but only one of them is a loss, and only a loss gets the red.
   const lost = run.outcome === 'overrun';
+  // A SIEGE ENDS ONE WAY (2026-09-22), and its ending is read against the
+  // day: the wave it reached, the score, and whether that is the day's best
+  // or the best there has ever been. No boards survived, no Dawn to name.
+  if (run.siege && v.siege) {
+    const sg = v.siege;
+    const dayBest = run.score > 0 && run.score >= sg.today;
+    const everBest = run.score > 0 && run.score >= sg.all;
+    return {
+      id: 'over',
+      chrome: { scrim: 0.6 },
+      body: el('div', 'run run--result',
+        el('div', 'run__scroll',
+          el('div', `run__result${lost ? ' run__result--lost' : ''}`,
+            el('h1', { class: 'run__title t-large-title', text: lost ? 'Overrun' : 'You stood down' }),
+            el('p', { class: 'run__line t-subhead', text: `${whichNight(run)} · ${waveOf(run.wave)}` }),
+            sectionHeader({ title: 'You keep' }),
+            ledger([
+              ['Score', num(run.score), everBest ? 'Your best ever.' : dayBest ? 'Your best today.' : undefined],
+              ['Reached', waveOf(run.wave)],
+              ['Put down', num(run.totals.kills)],
+              ['Scrap banked', scrap(run.scrap), incomeLine(run)],
+            ]),
+            ...doneRows(v.nightDone),
+            sectionHeader({ title: 'The day' }),
+            ledger([
+              ['Best today', num(Math.max(sg.today, run.score)), `${waveOf(Math.max(sg.wave, run.wave))} at the deepest`],
+              ['Best ever', num(Math.max(sg.all, run.score))],
+            ]),
+          ),
+        ),
+        endingFoot(v, a),
+      ),
+    };
+  }
   return {
     id: 'over',
     // the street that overran you is the picture, and it is a night one
@@ -427,25 +470,34 @@ function cleared(v: View, a: RunActions): Screen {
 function paused(v: View, a: RunActions): Screen {
   const { sim, run } = v;
   const held = run.perks.map((id) => CONFIG.perks[id].name);
+  // A SIEGE IS A SITTING (2026-09-22): there is no leaving it for now, only
+  // ending it — which banks the score as it stands, so the button says so
+  // and asks first like the give-up it is
+  const siege = run.siege;
   return {
     id: 'pause',
     chrome: { sheet: true, scrim: 0.35 },
     body: el('div', 'run__sheet',
       el('div', 'run__sheet-head',
         el('h2', { class: 'run__title t-title-2', text: 'Paused' }),
-        el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}` }),
+        el('div', {
+          class: 'run__line t-footnote',
+          text: siege
+            ? `${whichNight(run)} · ${waveOf(Math.max(0, sim.waveOn))}`
+            : `${whichNight(run)} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}`,
+        }),
       ),
       group(
         row({ kind: 'value', title: 'Score', detail: num(sim.score) }),
         row({ kind: 'value', title: 'Lives', detail: String(sim.lives) }),
         row({ kind: 'value', title: 'Shield', detail: `${sim.shield} of ${sim.maxShield} pips`, detailTone: sim.shield > 0 ? 'state' : undefined }),
-        row({ kind: 'value', title: 'Scrap banked', detail: scrap(run.scrap) }),
+        siege ? null : row({ kind: 'value', title: 'Scrap banked', detail: scrap(run.scrap) }),
         held.length ? row({ kind: 'value', title: 'Holding', detail: held.join(' · '), detailTone: 'perk' }) : null,
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
-      button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
-      button({ text: 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
-      footnote('Leave for now keeps the night waiting on Tonight. Give up and it ends.'),
+      siege ? null : button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
+      button({ text: siege ? 'End the run' : 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
+      footnote(siege ? 'Ending the run banks the score as it stands.' : 'Leave for now keeps the night waiting on Tonight. Give up and it ends.'),
     ),
   };
 }
@@ -457,7 +509,30 @@ function paused(v: View, a: RunActions): Screen {
  * the pause sheet, or Tonight — with the cost said once and the way back
  * Gray.
  */
-export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void): Screen {
+export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, standing: { score: number; wave: number } | null = null): Screen {
+  // A SIEGE ENDS AT ITS SCORE (2026-09-22): nothing is lost by ending it
+  // but the run itself, so the sheet says what is banked — the score as
+  // the sim holds it now (`standing`), since the run's own copy is stale
+  // while the board is open — and asks once, because a slip ends a run
+  if (run.siege) {
+    return {
+      id: 'giveup',
+      chrome: { sheet: true, scrim: 0.4 },
+      onGround: () => shell.pop(),
+      body: el('div', 'run__sheet',
+        el('div', 'run__sheet-head',
+          el('h2', { class: 'run__title t-title-2', text: 'End the run?' }),
+          el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · ${waveOf(standing?.wave ?? run.wave)}` }),
+        ),
+        group(
+          row({ kind: 'value', title: 'Score', subtitle: 'Banked as it stands', detail: num(standing?.score ?? run.score) }),
+          row({ kind: 'value', title: 'The run', subtitle: 'Ends here', detail: 'Over', detailTone: 'danger' }),
+        ),
+        button({ text: 'End the run', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),
+        button({ text: 'Keep going', style: 'gray', role: 'secondary', onTap: () => shell.pop() }),
+      ),
+    };
+  }
   return {
     id: 'giveup',
     chrome: { sheet: true, scrim: 0.4 },

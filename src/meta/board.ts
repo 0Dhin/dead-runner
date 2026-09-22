@@ -174,6 +174,7 @@ const boardSeed = (runSeed: number, node: NightNode): number =>
 
 /** The board a node is: its place, its hour, and the horde its threat buys. */
 export function boardFor(runSeed: number, node: NightNode): EncounterDef {
+  if (node.type === 'siege') return siegeBoard(runSeed, node);
   const B = CONFIG.board;
   // HOW HARD THE NIGHT WAS ASKED TO BE, and what the level's own special
   // brings (docs/levels.md). Both are numbers on the board and nothing else:
@@ -211,19 +212,6 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   }));
   const bars = layout.bars?.map((bar) => ({ ...bar, y: clamp(bar.y + jy, HZ.yMin, HZ.yMax) }));
 
-  const counts = shape.pushes.map(none);
-  let purse = 0;
-  shape.pushes.forEach((p, i) => {
-    purse = spend(p.share * budget + purse, p.mix, counts[i]);
-    // no push is ever empty: an arrangement that names five pushes is five
-    // moments in a board, and one of them arriving with nobody in it is a
-    // board that reads as shorter than it is
-    if (total(counts[i]) === 0) {
-      const t = cheapest(p.mix);
-      if (t) { counts[i][t] = 1; purse -= B.cost[t]; }
-    }
-  });
-
   // THE LIVE POOL IS THE CAP ON THE CROWD, never on the board. The street
   // keeps well under it (`board.maxBodies`); a place may raise its own
   // boards' cap toward the pool (`SceneDef.horde.cap`); a DIFFICULTY scales
@@ -235,11 +223,7 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const cap = shape.stream || D.stream
     ? B.maxTotal
     : Math.min(CONFIG.pools.zombies, Math.round((horde?.cap ?? B.maxBodies) * (D.cap / CONFIG.difficulty.easy.cap)));
-  for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
-  for (let n = total0(counts); n < B.minBodies; n = total0(counts)) {
-    const t = cheapest(shape.pushes[0].mix) ?? 'walker';
-    counts[0][t]++;
-  }
+  const counts = spendShape(shape, budget, cap);
 
   // the place's own rule rides under the layout's: a park board with a
   // wreck in it says both, the drop first
@@ -262,6 +246,90 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     ...(layout.gap ? { gap: layout.gap } : lane.gap ? { gap: lane.gap } : {}),
     ...(!layout.gap && lane.trip ? { trip: lane.trip } : {}),
     ...(lines.length ? { hazardLine: lines.join(' ') } : {}),
+  };
+}
+
+/** A SHAPE'S PUSHES SPENT: the budget shared out push by push, no push
+ *  ever empty, the whole trimmed to `cap` and padded to `minBodies`. Both
+ *  the board generator and the siege's waves spend this way. */
+function spendShape(shape: BoardShape, budget: number, cap: number): Counts[] {
+  const B = CONFIG.board;
+  const counts = shape.pushes.map(none);
+  let purse = 0;
+  shape.pushes.forEach((p, i) => {
+    purse = spend(p.share * budget + purse, p.mix, counts[i]);
+    // no push is ever empty: an arrangement that names five pushes is five
+    // moments in a board, and one of them arriving with nobody in it is a
+    // board that reads as shorter than it is
+    if (total(counts[i]) === 0) {
+      const t = cheapest(p.mix);
+      if (t) { counts[i][t] = 1; purse -= B.cost[t]; }
+    }
+  });
+  for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
+  for (let n = total0(counts); n < B.minBodies; n = total0(counts)) {
+    const t = cheapest(shape.pushes[0].mix) ?? 'walker';
+    counts[0][t]++;
+  }
+  return counts;
+}
+
+// ── the siege: a board fed for ever (2026-09-22) ──────────────────────────
+
+/**
+ * WAVE `k` OF A SIEGE, as the sim's authoring surface. PURE over (the
+ * board's seed, the wave's index): the same wave of the same day is the
+ * same bodies for everyone, which is what makes the daily board a fair
+ * contest and the replay a replay. The threat climbs with the index and
+ * never stops (`NIGHT.siege.climb`); the shape is drawn from the same
+ * table a level's is, so the climb buys composition the way a night does —
+ * walkers, then runners, then the heavy openers — and past the shapes' own
+ * top it buys pace (every gap closing toward the floor) and count (the
+ * wave's cap growing). Every `surge.every`th wave is a surge.
+ */
+export function siegeWave(seed: number, node: NightNode, k: number): WaveDef[] {
+  const B = CONFIG.board;
+  const L = CONFIG.night.siege;
+  const D = CONFIG.difficulty[node.tier];
+  const threat = L.climb.base + L.climb.step * k + D.threat;
+  const r = new Prng((seed ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0);
+  const shape = shapeFor({ ...node, threat }, r);
+  const horde = CONFIG.scenes[node.scene].horde;
+  const surging = L.surge.every > 0 && k > 0 && k % L.surge.every === 0;
+  const budget = Math.max(B.minBodies, Math.round(
+    (B.budget.base + B.budget.per * threat) * (shape.budget ?? 1) * (horde?.budget ?? 1) * D.budget * (surging ? L.surge.budget : 1),
+  ));
+  const cap = Math.min(B.maxTotal, Math.round((L.wave.cap + L.wave.grow * k) * (surging ? L.surge.budget : 1)));
+  const counts = spendShape(shape, budget, cap);
+  // THE PACE IS SOLVED FROM THE RATE: the wave's bodies over the span its
+  // shape would take at pace 1, scaled so they arrive at the wave's rate —
+  // the place's and the difficulty's pace still multiply, so the Park's
+  // crowd is still the Park's
+  const raw = waves(shape.pushes, counts, 1);
+  const bodies = raw.reduce((s, w) => s + w.count, 0);
+  const span = Math.max(1, ...raw.map((w) => w.at + (w.count - 1) * w.gap));
+  const rate = Math.min(L.rate.max, L.rate.start + L.rate.per * k) * (surging ? L.surge.rate : 1);
+  const pace = (horde?.pace ?? 1) * D.pace * (bodies / (span * rate));
+  return waves(shape.pushes, counts, pace);
+}
+
+/** THE SIEGE'S BOARD: its first wave, and the feed that answers every wave
+ *  after it. The place's own rule rides on it as on any board; no layout
+ *  hazard is ever drawn, because a hazard is a level's and a siege has
+ *  none. Never cleared — `EncounterDef.feed` is what the sim reads that by. */
+export function siegeBoard(runSeed: number, node: NightNode): EncounterDef {
+  const seed = boardSeed(runSeed, node);
+  const lane = laneOf(node.scene);
+  return {
+    name: CONFIG.night.types.siege.label,
+    seed,
+    scene: node.scene,
+    hour: node.hour,
+    waves: siegeWave(seed, node, 0),
+    feed: (k) => siegeWave(seed, node, k),
+    ...(lane.gap ? { gap: lane.gap } : {}),
+    ...(lane.trip ? { trip: lane.trip } : {}),
+    ...(lane.hazardLine ? { hazardLine: lane.hazardLine } : {}),
   };
 }
 

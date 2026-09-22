@@ -111,8 +111,19 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
   const N = CONFIG.night;
   const camp = CONFIG.campaigns[place];
   const D = CONFIG.difficulty[tier];
-  const depth = camp.layers.length;
   const seed = campaignSeed(place, tier);
+  // A SIEGE IS ONE NODE AND NO ROADS (2026-09-22): the board that never
+  // ends, at the place's one pinned hour, opening at the climb's base. It
+  // has no Dawn — the run knows never to settle one — and no fork, no
+  // special, no hard road: the wave index is its whole route.
+  if (camp.kind === 'siege') {
+    const node: NightNode = {
+      id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false,
+      hour: camp.hour, threat: Math.max(0.2, N.siege.climb.base + D.threat), roads: [],
+    };
+    return { place, tier, seed, nodes: [node], layers: [[0]], start: 0, dawn: 0 };
+  }
+  const depth = camp.layers.length;
 
   const nodes: NightNode[] = [];
   const layers: number[][] = [];
@@ -166,19 +177,30 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
  *  clock moves. */
 export const clockOf = (place: SceneKind): { from: number; span: number } => {
   const c = CONFIG.campaigns[place];
-  return { from: c.from, span: c.span };
+  // a siege keeps one hour and runs nowhere: a span of nothing
+  return c.kind === 'siege' ? { from: c.hour, span: 0 } : { from: c.from, span: c.span };
 };
+
+/** IS THIS PLACE A SIEGE — one board that never ends (2026-09-22). The one
+ *  question every screen that draws a route, a Dawn or a "board 2 of 6"
+ *  asks first. */
+export const isSiege = (place: SceneKind): boolean => CONFIG.campaigns[place].kind === 'siege';
 
 /** how many BOARDS a night there is — the "of six" the HUD and the map
  *  count in, and said once. The place's own: six on the Street, eight in
- *  the Park */
-export const lengthOf = (place: SceneKind): number => CONFIG.campaigns[place].layers.length;
+ *  the Park, and one on a siege */
+export const lengthOf = (place: SceneKind): number => {
+  const c = CONFIG.campaigns[place];
+  return c.kind === 'siege' ? 1 : c.layers.length;
+};
 
 /** …and how many LEVELS the place holds, which is more: a forked layer is
  *  two of them, and only one is walked on any given night. What the Relief's
  *  page counts its watches against */
-export const levelsOf = (place: SceneKind): number =>
-  CONFIG.campaigns[place].layers.reduce((n, l) => n + (l.hard ? 2 : 1), 0);
+export const levelsOf = (place: SceneKind): number => {
+  const c = CONFIG.campaigns[place];
+  return c.kind === 'siege' ? 1 : c.layers.reduce((n, l) => n + (l.hard ? 2 : 1), 0);
+};
 
 
 // ── the clock, as the night counts it ─────────────────────────────────────

@@ -19,6 +19,9 @@ export function incomeLine(run: Run, leaving = false): string {
   const few = (k: number, one: string, many: string): string => (k === 1 ? one : `${k} ${many}`);
   if (boardsPay > 0) parts.push(`${num(boardsPay)} for ${few(n, 'a board', 'boards')}`);
   if (!leaving && inc.dawn > 0) parts.push(`${num(inc.dawn)} at dawn`);
+  // a siege pays by the wave (2026-09-22): the waves it reached, on the way out too
+  const wavesPay = leaving ? run.basePay('left').waves : inc.waves;
+  if (wavesPay > 0) parts.push(`${num(wavesPay)} for ${few(run.wave, 'a wave', 'waves')}`);
   if (inc.hardRoad > 0) parts.push(`${num(inc.hardRoad)} on ${few(Math.round(inc.hardRoad / CONFIG.night.hardRoad.scrap), 'a hard road', 'hard roads')}`);
   if (inc.skips > 0) parts.push(`${num(inc.skips)} for ${few(Math.round(inc.skips / P.skip), 'a skipped draft', 'skipped drafts')}`);
   if (inc.duplicates > 0) parts.push(`${num(inc.duplicates)} for ${few(Math.round(inc.duplicates / P.duplicate), 'a duplicate', 'duplicates')}`);

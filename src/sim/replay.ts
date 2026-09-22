@@ -174,8 +174,12 @@ export function hashSim(sim: Sim): number {
     f(b.x); f(b.y); f(b.vx); f(b.vy); f(b.charge);
   }
   // a streaming board's queue: how many have walked on, and how many will
+  // — and a siege's waves, fed and arriving
   mix(sim.total);
   mix(sim.queued());
+  mix(sim.wave);
+  mix(sim.waveOn);
+  mix(sim.scheduledTo);
   for (let i = 0; i < sim.zombieCount; i++) {
     const z = sim.zombies[i];
     mix(z.alive ? 1 : 0);
@@ -185,7 +189,7 @@ export function hashSim(sim: Sim): number {
     mix(z.hp); mix(z.staggerUntil); mix(z.chillUntil); mix(z.nextDecide); mix(z.commitAt);
     mix(z.burnUntil); mix(z.burnGen); mix(z.burnNext); f(z.burnAcc);
     mix(z.paused ? 1 : 0); mix(z.pressing ? 1 : 0); mix(z.holdUntil); mix(z.orbitSign);
-    mix(z.nearUntil); mix(z.rng.state());
+    mix(z.nearUntil); mix(z.wave); mix(z.rng.state());
   }
   for (const d of sim.drops) {
     mix(d.alive ? 1 : 0);

@@ -366,7 +366,7 @@ export type SoundKey =
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
-  | 'step' | 'stepLight' | 'servo' | 'streak';
+  | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest';
 
 const J: Jitter = { pitch: 1.5, decay: 0.2, gain: 0.15 };
 const NO_V = { gain: 0, pitch: 0 };
@@ -845,6 +845,27 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
   },
 
+  /** THE SIEGE (2026-09-22). A WAVE ARRIVING is a toll: one low struck
+   *  note under a sub, in key, felt more than heard — the horde is already
+   *  the picture, and the toll only says the count went up. A REST is the
+   *  shield relit: three chime notes climbing, the rally's material, a
+   *  little longer than the rally's two. */
+  wave: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'steel', excite: 0.02, gain: 0.35, decay: 0.9, notes: [-12], every: 0.05, tuned: true },
+      { kind: 'tone', wave: 'sine', freq: 55, to: 48, glide: 0.4, attack: 0.02, gain: 0.5, decay: 0.7 },
+    ],
+    gain: 0.6, voices: 1, priority: 5, coalesce: 0.5, send: 0.5, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.05 },
+  },
+  rest: {
+    bus: 'sfx',
+    layers: [{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.3, decay: 1.4, notes: [0, 4, 7], every: 0.11, tuned: true }],
+    gain: 0.6, voices: 1, priority: 6, coalesce: 0.5, send: 0.6, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
+  },
+
   // ── the bearer's feet ──
   step: {
     bus: 'sfx',
@@ -895,6 +916,8 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
   arc: 'arc', surge: 'surge', rift: 'rift',
   cleared: 'cleared', over: 'over',
+  // THE SIEGE (2026-09-22): a wave arriving, and the shield relit at a rest
+  wave: 'wave', rest: 'rest',
 };
 
 export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };

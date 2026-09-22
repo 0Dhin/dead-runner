@@ -46,6 +46,14 @@
 //                                          the same instrument on the other
 //                                          table: its TOTALS against the
 //                                          Cordon's
+//   node scripts/levels.ts --siege         THE SIEGE (2026-09-22): the board
+//                                          that never ends, played on each
+//                                          place's set from `--seeds` day
+//                                          seeds, until the reference is put
+//                                          down. The claim is a BAND on the
+//                                          wave it reaches — the climb has
+//                                          to beat it, and not at once
+//   node scripts/levels.ts --siege --place street --seeds 5 --patience 1200
 //
 // READ THE TOTALS, NOT THE BANDS, for a row: the last line sums the lives
 // lost and the bodies through over every level played. The instrument's
@@ -54,8 +62,9 @@
 // around the baseline's totals and never at a number.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
-import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
-import { nightFor, type NightNode } from '../src/meta/night.ts';
+import { boardCost, boardFor, bodyCount, siegeBoard, streams } from '../src/meta/board.ts';
+import { daySeed } from '../src/meta/daily.ts';
+import { isSiege, nightFor, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import type { SimInput } from '../src/sim/types.ts';
@@ -87,6 +96,18 @@ const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddl
 
 /** how long the reference is given before a level is called a stalemate */
 const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
+
+/** THE SIEGE (2026-09-22): `--siege` plays the endless board instead of the
+ *  levels — on every place asked for, siege or not, since the engine is
+ *  the place's set and nothing else. `--seeds` day seeds, `--patience`
+ *  seconds before a run is called unending. */
+const siegeMode = args.includes('--siege');
+const SEEDS = Math.max(1, Number(flag('seeds') ?? 3) || 3);
+const SIEGE_PATIENCE = Math.max(60, Number(flag('patience') ?? 900) || 900);
+/** THE BAND the climb has to land in: the first waves cost nothing, and the
+ *  reference is put down inside this many — a climb that never beats it is
+ *  no climb, and one that beats it at once is a wall */
+const SIEGE_BAND = { untouched: 5, atLeast: 12, atMost: 45 };
 
 interface Played {
   node: NightNode;
@@ -201,6 +222,72 @@ function verdict(tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
   return { ok, lines };
 }
 
+// ── the siege ─────────────────────────────────────────────────────────────
+
+interface SiegeRun {
+  seed: number;
+  /** the wave the reference was on when it fell (from one), or reached at patience */
+  wave: number;
+  seconds: number;
+  /** the wave each life went on */
+  lost: number[];
+  through: number;
+  kills: number;
+  ended: boolean;
+}
+
+/** the reference on the endless board, from one day seed, until it falls */
+function playSiege(place: SceneKind, tier: Tier, seed: number): SiegeRun {
+  const D = CONFIG.difficulty[tier];
+  const node: NightNode = {
+    id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false, hour: 0,
+    threat: CONFIG.night.siege.climb.base + D.threat, roads: [],
+  };
+  const board = siegeBoard(seed, node);
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
+  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const max = Math.round(SIEGE_PATIENCE * CONFIG.sim.hz);
+  const lost: number[] = [];
+  let lives = sim.lives;
+  for (let i = 0; i < max; i++) {
+    autopilot(sim, input);
+    sim.step(input);
+    if (sim.lives < lives) { lost.push(sim.waveOn + 1); lives = sim.lives; }
+    if (sim.phase === 'over') return { seed, wave: sim.waveOn + 1, seconds: sim.tick / CONFIG.sim.hz, lost, through: sim.stats.breaches, kills: sim.stats.kills, ended: true };
+  }
+  return { seed, wave: sim.waveOn + 1, seconds: SIEGE_PATIENCE, lost, through: sim.stats.breaches, kills: sim.stats.kills, ended: false };
+}
+
+function siegeTable(place: SceneKind, tier: Tier): boolean {
+  const D = CONFIG.difficulty[tier];
+  const L = CONFIG.night.siege;
+  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · Endless · ${D.name}\x1b[0m${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
+  console.log(`  climb ${L.climb.base} + ${L.climb.step}/wave · wave cap ${L.wave.cap} + ${L.wave.grow}/wave · rate ${L.rate.start} + ${L.rate.per}/wave to ${L.rate.max} a second · surge ×${L.surge.rate} every ${L.surge.every} · rest every ${L.rest.every}`);
+  console.log(`  ${pad('seed', 12)}${num('wave', 6)}${num('secs', 6)}${num('kills', 7)}${num('thru', 6)}  lives lost on wave`);
+  const runs: SiegeRun[] = [];
+  for (let i = 0; i < SEEDS; i++) {
+    const seed = daySeed(20_000 + i);
+    const r = playSiege(place, tier, seed);
+    runs.push(r);
+    const end = r.ended ? '' : '\x1b[33m (still standing)\x1b[0m';
+    console.log(`  ${pad(String(seed), 12)}${num(r.wave, 6)}${num(r.seconds.toFixed(0), 6)}${num(r.kills, 7)}${num(r.through, 6)}  ${r.lost.join(', ') || '—'}${end}`);
+  }
+  const lines: string[] = [];
+  const claim = (ok: boolean, said: string): boolean => { lines.push(`${ok ? '  PASS' : '  FAIL'}  ${said}`); return ok; };
+  let ok = true;
+  const early = runs.filter((r) => r.lost.some((w) => w <= SIEGE_BAND.untouched));
+  ok = claim(early.length === 0, `the first ${SIEGE_BAND.untouched} waves cost the reference nothing${early.length ? ` — lost a life on wave ${early.map((r) => Math.min(...r.lost)).join(', ')}` : ''}`) && ok;
+  const standing = runs.filter((r) => !r.ended);
+  ok = claim(standing.length === 0, `the climb puts it down inside ${SIEGE_PATIENCE} s${standing.length ? ` — ${standing.length} still standing` : ''}`) && ok;
+  const waves = runs.map((r) => r.wave);
+  const mean = waves.reduce((a, b) => a + b, 0) / waves.length;
+  ok = claim(waves.every((w) => w >= SIEGE_BAND.atLeast), `it reaches wave ${SIEGE_BAND.atLeast} every time — ${Math.min(...waves)} at the least`) && ok;
+  ok = claim(waves.every((w) => w <= SIEGE_BAND.atMost), `and never wave ${SIEGE_BAND.atMost} — ${Math.max(...waves)} at the most`) && ok;
+  for (const line of lines) console.log(ok ? line : `\x1b[31m${line}\x1b[0m`);
+  console.log(`  \x1b[2mmean wave ${mean.toFixed(1)} over ${runs.length} ${runs.length === 1 ? 'run' : 'runs'}\x1b[0m`);
+  return ok;
+}
+
 // ── printing ──────────────────────────────────────────────────────────────
 
 const label = (n: NightNode): string => `${n.depth}${n.hard ? 'H' : ''}`;
@@ -236,8 +323,16 @@ let allOk = true;
 let levels = 0;
 let lives = 0;
 let through = 0;
+if (siegeMode) {
+  // the endless board, on each place's set — a siege place has one tier
+  // that means anything, and Easy is the identity, so it is Easy unless asked
+  for (const place of places) allOk = siegeTable(place, onlyTier ?? 'easy') && allOk;
+  console.log(allOk ? '\n\x1b[32mThe climb is inside its band.\x1b[0m' : '\n\x1b[31mThe climb is outside its band — see the FAIL lines above.\x1b[0m');
+  process.exitCode = allOk ? 0 : 1;
+} else {
 console.log('\x1b[2m  lvl: depth, H a hard road · all: bodies, * queued past the live pool · cost: threat points spent\n  life: lives the reference lost · thru: bodies past the line\x1b[0m');
-for (const place of places) {
+// a siege place has no levels to walk: it is `--siege`'s
+for (const place of places.filter((p) => !isSiege(p))) {
   for (const tier of tiers) {
     const rows = measure(place, tier);
     table(place, tier, rows);
@@ -252,4 +347,5 @@ if (play) {
     + `${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
   console.log(allOk ? '\n\x1b[32mEvery tier is inside its band.\x1b[0m' : '\n\x1b[31mA tier is outside its band — see the FAIL lines above.\x1b[0m');
   process.exitCode = allOk ? 0 : 1;
+}
 }

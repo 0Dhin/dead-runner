@@ -8,7 +8,7 @@
 
 import { el, svg } from '../el.ts';
 
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege';
 /** where the route is: behind you, under you, or still ahead */
 export type NodeState = 'taken' | 'here' | 'ahead';
 
@@ -20,6 +20,9 @@ const NODES: Record<NodeType, { tone: string; glyph: string }> = {
   shelter: { tone: 'state', glyph: '<rect x="10.4" y="5" width="3.2" height="14" rx="1.6" fill="currentColor"/><rect x="5" y="10.4" width="14" height="3.2" rx="1.6" fill="currentColor"/>' },
   nest: { tone: 'danger', glyph: '<circle cx="12" cy="12" r="6.4" stroke="currentColor" stroke-width="2.4" fill="none"/>' },
   dawn: { tone: 'gold', glyph: '<circle cx="12" cy="13.5" r="5" fill="currentColor"/><rect x="3" y="18.4" width="18" height="2" rx="1" fill="currentColor" opacity="0.65"/>' },
+  // THE SIEGE (2026-09-22): the one node of a board that never ends — the
+  // eye in the triangle, since the place it stands for is the temple's
+  siege: { tone: 'label-primary', glyph: '<path d="M12 4.2 L20.6 19.2 H3.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="14.2" r="2.3" fill="currentColor"/>' },
 };
 
 export function mapNode(type: NodeType, state: NodeState = 'ahead', label?: string): HTMLElement {

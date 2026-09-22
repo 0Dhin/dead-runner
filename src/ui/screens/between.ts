@@ -13,7 +13,8 @@
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
-import { clockOf, lengthOf } from '../../meta/night.ts';
+import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
+import { dayIndex } from '../../meta/daily.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num } from '../format.ts';
@@ -79,15 +80,23 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
   const best = bestOf(c.profile, place, tier);
   const node = c.run.node;
   const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
+  // A SIEGE'S CARD (2026-09-22): no hours and no ladder — the eyebrow says
+  // Endless, there is no picker to ride the card, and the fact is the DAY's
+  // best over the all-time one, because a siege is a daily contest
+  const siege = isSiege(place);
+  const today = c.profile.siege.day === dayIndex() ? c.profile.siege : null;
+  const siegeFact = today && today.best > 0
+    ? `Best today ${num(today.best)} · wave ${today.wave + 1}${best > today.best ? ` · Best ever ${num(best)}` : ''}`
+    : best > 0 ? `Best ever ${num(best)} · Not yet played today` : 'Not yet played';
   return el('div', 'bt-hero',
     el('div', 'bt-hero__scrim'),
-    el('div', 'bt-hero__top', tierPicker(c, place, tier)),
+    el('div', 'bt-hero__top', siege ? null : tierPicker(c, place, tier)),
     el('div', 'bt-hero__text',
       // the hours the place keeps, and whether this campaign has already been
       // beaten — the one fact about it the picker cannot show
       el('div', {
         class: `bt-hero__eyebrow t-section${won && !s ? ' is-beaten' : ''}`,
-        text: s ? 'Unfinished' : won ? `${hours} · Beaten` : hours,
+        text: s ? 'Unfinished' : siege ? 'Endless' : won ? `${hours} · Beaten` : hours,
       }),
       el('h2', { class: 'bt-hero__name t-title-1', text: CONFIG.scenes[place].name }),
       // the place's ONE RULE, at the width it was written for. It was two
@@ -111,7 +120,8 @@ function tonightCard(c: Between, place: SceneKind, tier: Tier): HTMLElement {
         // another (found in review, 2026-09-18).
         text: s
           ? `Score ${num(s.score)} · ${s.lives} ${s.lives === 1 ? 'life' : 'lives'}`
-          : best > 0 ? `Best ${num(best)}` : won ? 'Beaten' : 'Not yet beaten',
+          : siege ? siegeFact
+            : best > 0 ? `Best ${num(best)}` : won ? 'Beaten' : 'Not yet beaten',
       }),
       // a card this size earns a wide primary. It is still the screen's ONE
       // Filled button (the kit's rule); Give up the night below is
@@ -170,7 +180,7 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
   const by = CONFIG.unlocks[place];
   const { from, span } = clockOf(place);
   const note = open
-    ? `${lengthOf(place)} boards · ${hhmm(from)} to ${hhmm((from + span) % 24)}`
+    ? isSiege(place) ? 'Endless · one board, for as long as you last' : `${lengthOf(place)} boards · ${hhmm(from)} to ${hhmm((from + span) % 24)}`
     : !mine
       ? 'In the full game.'
       : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
@@ -236,6 +246,8 @@ function tierNote(c: Between, place: SceneKind, tier: Tier): string {
   // a place that is not open at all has no ladder to explain — the card is
   // showing a place in the full game (2026-09-22), and says so
   if (!placeOpen(c.profile, place)) return entitled(c.profile, place) ? 'Not open yet.' : 'In the full game.';
+  // a siege has one difficulty and no ladder: the note says what it is
+  if (isSiege(place)) return 'The horde keeps coming and the waves climb. It ends when you fall, and the score is the point.';
   const next = TIERS.find((t) => !tierOpen(c.profile, place, t));
   if (next) return `${CONFIG.difficulty[tier].line} ${tierWayIn(next)}.`;
   return `${CONFIG.difficulty[tier].line} Every difficulty here is open.`;

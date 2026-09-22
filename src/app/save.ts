@@ -28,6 +28,7 @@
 import { emptyProfile, read, type Profile } from '../meta/profile.ts';
 import { readSettings, type Settings } from '../meta/settings.ts';
 import type { SavedRun } from '../meta/run.ts';
+import type { SiegeNote } from '../meta/siege.ts';
 
 const KEY = 'zb.profile';
 /** what the game kept before there was a profile: a bare number */
@@ -36,6 +37,10 @@ const LEGACY_BEST = 'zb.best';
 const RUN_KEY = 'zb.run';
 /** the player's switches (`meta/settings.ts`) */
 const SETTINGS_KEY = 'zb.settings';
+/** A SIEGE IN PROGRESS (`meta/siege.ts`, 2026-09-22): the score and the
+ *  wave as they stand, so a run the phone killed still counts. Not the run
+ *  key — a siege is a sitting, never a night to come back to. */
+const SIEGE_KEY = 'zb.siege';
 
 function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -110,6 +115,25 @@ export function clearRun(): void {
   try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
 }
 
+/** the siege note as JSON left it, or null; `readNote` in `meta/siege.ts`
+ *  decides whether it is one */
+export function loadSiege(): unknown {
+  if (sandboxed) return null;
+  const raw = item(SIEGE_KEY);
+  if (raw === null) return null;
+  try { return JSON.parse(raw) as unknown; } catch { return null; }
+}
+
+export function saveSiege(note: SiegeNote): void {
+  if (sandboxed) return;
+  try { localStorage.setItem(SIEGE_KEY, JSON.stringify(note)); } catch { /* private mode, or full */ }
+}
+
+export function clearSiege(): void {
+  if (sandboxed) return;
+  try { localStorage.removeItem(SIEGE_KEY); } catch { /* nothing to clear */ }
+}
+
 /**
  * START OVER: every key of progress removed, so the next boot is a new
  * player's (2026-09-21). THE LEGACY KEY GOES WITH THEM — `load()` folds
@@ -126,7 +150,7 @@ export function clearRun(): void {
  */
 export function clearAll(): void {
   if (sandboxed) return;
-  for (const key of [KEY, RUN_KEY, LEGACY_BEST]) {
+  for (const key of [KEY, RUN_KEY, SIEGE_KEY, LEGACY_BEST]) {
     try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
   }
 }

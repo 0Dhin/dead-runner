@@ -133,7 +133,20 @@ export interface Profile {
    *  drawn for, where each counter stood at the draw, which are taken, and
    *  the streak — the days kept in a row, and the last day that was */
   daily: Daily;
+  /** THE SIEGE TODAY (2026-09-22): the best score and the deepest wave on
+   *  the endless board, on the day it was set — a siege is a daily contest,
+   *  its kit and its waves the day's — and how many runs the day has had.
+   *  The all-time best is `bests[place]`, like any campaign's. */
+  siege: SiegeRecord;
   stats: ProfileStats;
+}
+
+export interface SiegeRecord {
+  /** the local day (`dayIndex`) these belong to; 0 is never */
+  day: number;
+  best: number;
+  wave: number;
+  runs: number;
 }
 
 export interface Daily {
@@ -169,6 +182,7 @@ export function emptyProfile(): Profile {
     contracts: {},
     claimed: [],
     daily: { day: 0, base: {}, claimed: [], streak: 0, last: 0 },
+    siege: { day: 0, best: 0, wave: 0, runs: 0 },
     stats: {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
@@ -370,6 +384,7 @@ export function read(input: unknown): Profile {
     contracts: counters(raw.contracts),
     claimed: ids(raw.claimed),
     daily: dailyOf(raw.daily),
+    siege: siegeOf(raw.siege),
     stats: {
       nights: count(stats.nights),
       boards: count(stats.boards),
@@ -405,6 +420,13 @@ export function read(input: unknown): Profile {
 function dailyOf(raw: unknown): Daily {
   const d = isObj(raw) ? raw : {};
   return { day: count(d.day), base: counters(d.base), claimed: ids(d.claimed), streak: count(d.streak), last: count(d.last) };
+}
+
+/** the siege's day, field by field: a poisoned day is 0, and the next run
+ *  starts a fresh day's record */
+function siegeOf(raw: unknown): SiegeRecord {
+  const d = isObj(raw) ? raw : {};
+  return { day: count(d.day), best: count(d.best), wave: count(d.wave), runs: count(d.runs) };
 }
 
 /** a counter table keyed by PLACE, rebuilt at today's places — a place this
@@ -549,16 +571,30 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     breaches: run.totals.breaches,
     ticks: run.totals.ticks,
     best: run.score,
-    endedAt: run.outcome === 'overrun' ? run.node.id : -1,
+    // a siege's one level is where every one of its nights ends
+    endedAt: run.outcome === 'overrun' || (run.siege && run.outcome !== 'running') ? run.node.id : -1,
   });
 
-  for (const node of run.path) {
-    out.deepest = Math.max(out.deepest, pastDusk(node.hour));
-    if (node.type === 'nest') out.nests++;
+  // A SIEGE KEEPS NO HOUR (2026-09-22): its clock is pinned, so it never
+  // deepens the night or lands in an hour band; what it keeps is the day's
+  // record — reset the first run of a new day, then the best of the day
+  if (run.siege) {
+    const fresh = run.day > p.siege.day;
+    const s = fresh ? { day: run.day, best: 0, wave: 0, runs: 0 } : { ...p.siege };
+    s.best = Math.max(s.best, run.score);
+    s.wave = Math.max(s.wave, run.wave);
+    s.runs++;
+    out.siege = s;
+  } else {
+    for (const node of run.path) {
+      out.deepest = Math.max(out.deepest, pastDusk(node.hour));
+      if (node.type === 'nest') out.nests++;
+    }
+    if (run.outcome === 'overrun') out.stats.overruns[bandOf(pastDusk(run.node.hour))]++;
   }
-  if (run.outcome === 'overrun') out.stats.overruns[bandOf(pastDusk(run.node.hour))]++;
   // the best on THIS level set, at THIS difficulty — what Tonight's hero
-  // card says about the night you are about to walk
+  // card says about the night you are about to walk; a siege's all-time
+  // best lives here too, on its one difficulty
   const row = out.bests[place]!;
   row[tier] = Math.max(row[tier] ?? 0, run.score);
   // the watches stood by hand this night (`Run.held`, a bitmask of node
