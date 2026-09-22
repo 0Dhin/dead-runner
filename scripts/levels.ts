@@ -64,7 +64,7 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, siegeBoard, streams } from '../src/meta/board.ts';
 import { daySeed } from '../src/meta/daily.ts';
-import { isSiege, nightFor, type NightNode } from '../src/meta/night.ts';
+import { type NightNode, isSiege, nightFor, siegeNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import type { SimInput } from '../src/sim/types.ts';
@@ -238,12 +238,7 @@ interface SiegeRun {
 
 /** the reference on the endless board, from one day seed, until it falls */
 function playSiege(place: SceneKind, tier: Tier, seed: number): SiegeRun {
-  const D = CONFIG.difficulty[tier];
-  const node: NightNode = {
-    id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false, hour: 0,
-    threat: CONFIG.night.siege.climb.base + D.threat, roads: [],
-  };
-  const board = siegeBoard(seed, node);
+  const board = siegeBoard(seed, siegeNode(place, tier));
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(SIEGE_PATIENCE * CONFIG.sim.hz);

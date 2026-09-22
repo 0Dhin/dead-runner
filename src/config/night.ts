@@ -138,12 +138,12 @@ export interface RouteDef {
   layers: LayerDef[];
 }
 
+/** a SIEGE: one board that never ends (`docs/levels.md`). It names no
+ *  hours — its clock stands at the night's start and runs nowhere, and a
+ *  siege place brings a sky of its own (`SceneDef.sky`) — and no layers:
+ *  the wave index is its whole route (`NIGHT.siege` is the law). */
 export interface SiegeDef {
   kind: 'siege';
-  /** the one hour it is played at. A siege has no dawn to run toward, so
-   *  the clock is PINNED here (`SceneDef.sky` says how the place looks at
-   *  it), and `deepest` never learns it was played */
-  hour: number;
 }
 
 export type CampaignDef = RouteDef | SiegeDef;
@@ -276,9 +276,10 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   // fight rather than one the route hands you
   nest: { label: 'Nest', threat: 2, pays: 'find', against: ['horde', 'shelter'], favours: 'runner' },
   dawn: { label: 'Dawn', threat: 1.2, pays: 'none', against: [] },
-  // THE SIEGE (2026-09-22): the one node of an endless place. Its threat is
-  // the wave's (`NIGHT.siege.climb`), it pays nothing a node pays — no
-  // draft, no find, no shelter — and it is never at a fork
+  // THE SIEGE (2026-09-22): the one node of an endless place. It pays
+  // nothing a node pays — no draft, no find, no shelter — and is never at a
+  // fork; its `threat` and `against` are the row's shape and nothing reads
+  // them, since the threat is the wave's (`siegeWave`, `NIGHT.siege.climb`)
   siege: { label: 'Siege', threat: 0, pays: 'none', against: [] },
 };
 
@@ -490,9 +491,10 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
       { type: 'dawn', shape: 'tide' },
     ] satisfies LayerDef[],
   },
-  // THE TEMPLE IS A SIEGE (2026-09-22): one board that never ends, at one
-  // pinned hour. Its whole route is the wave index (`NIGHT.siege`).
-  illuminati: { kind: 'siege', hour: 0 },
+  // THE TEMPLE IS A SIEGE (2026-09-22): one board that never ends, the
+  // day's for everyone, its clock standing still under the place's own
+  // sky. Its whole route is the wave index (`NIGHT.siege`).
+  illuminati: { kind: 'siege' },
   // The annotation above is why every place MUST have a campaign, and it is
   // load-bearing: `nightFor` reads `CONFIG.campaigns[place]` for any
   // `SceneKind`, so a `scenes` row added without one here would not fail a

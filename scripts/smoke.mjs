@@ -56,8 +56,10 @@ async function main() {
 
     // ── title → play by tapping the screen ─────────────────────────────
     // `keep` writes this seeded night down the way the daily is, so the
-    // reloads below can prove a night comes back (main.ts, `kept`)
-    await page.goto(`${server.url}/?seed=7&keep`);
+    // reloads below can prove a night comes back (main.ts, `kept`) — and
+    // `place=street` because a fresh profile boots on the ILLUMINATI since
+    // 2026-09-22, whose one board never clears; this stretch is a ROUTE's
+    await page.goto(`${server.url}/?seed=7&keep&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
@@ -591,11 +593,12 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield on the shelf opens its page', `screen=${s.screen}`);
-    // ONLY WHAT DIFFERS (2026-09-21): the Blade moves three of the Cordon's
-    // five numbers — width, the angle off the edge, the gain per catch —
-    // and the page draws those three and one line for the rest
+    // ONLY WHAT DIFFERS (2026-09-21): the Blade moves four of the Cordon's
+    // numbers — width, the angle off the edge, the gain per catch, and its
+    // WEIGHT since 2026-09-22 — and the page draws those and one line for
+    // the rest
     const bars = await page.locator('.sh-layer:last-child .it-stat').count();
-    check(bars === 3, 'the page shows the rows that differ from the Cordon as paired bars, and only those', `${bars} stats`);
+    check(bars === 4, 'the page shows the rows that differ from the Cordon as paired bars, and only those', `${bars} stats`);
     await tap('[data-act="primary"]'); // Equip
     await page.waitForTimeout(250);
     s = await state();
@@ -710,9 +713,16 @@ async function main() {
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(300);
     s = await state();
-    check(s.place === 'street' && s.tier === 'easy', 'a new player opens on Halloway Street, on Easy', `${s.place}/${s.tier}`);
-    const parkCard = page.locator('.sh-layer:last-child .bt-place:nth-child(2)');
+    check(s.place === 'illuminati' && s.tier === 'easy', 'a new player opens on the Illuminati, the free game, on Easy', `${s.place}/${s.tier}`);
+    // the shelf is the free place first, then the table's (`placeOrder`):
+    // the Street is second and the Park third
+    const parkCard = page.locator('.sh-layer:last-child .bt-place:nth-child(3)');
     check(await parkCard.evaluate((el) => el.classList.contains('is-locked')), 'the Park is locked until the Street is beaten');
+    // the ladder is a ROUTE's: a siege has one difficulty and no picker
+    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Street
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.place === 'street' && s.tier === 'easy', 'the Street is open from the start, on Easy', `${s.place}/${s.tier}`);
     const mediumOff = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isDisabled();
     check(mediumOff, 'Medium is shut until Easy is beaten');
     // …and the one that IS open is the one they can press
@@ -729,7 +739,7 @@ async function main() {
     // needed with it: a SHAPED run banks nothing (`bankNight`), which is what
     // stops `?node=6` on the live site being a one-board unlock, and `?keep`
     // is the switch that says write this one down anyway.
-    await page.goto(`${server.url}/?node=6&play=1&keep`);
+    await page.goto(`${server.url}/?node=6&play=1&keep&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.evaluate(() => __zb.hold(true));
     await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
@@ -747,7 +757,9 @@ async function main() {
     await page.waitForTimeout(500);
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(400);
-    const parkOpen = await page.locator('.sh-layer:last-child .bt-place:nth-child(2)')
+    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Street, whose ladder this is
+    await page.waitForTimeout(400);
+    const parkOpen = await page.locator('.sh-layer:last-child .bt-place:nth-child(3)')
       .evaluate((el) => !el.classList.contains('is-locked'));
     check(parkOpen, '…and after a reload the Park is open on Tonight');
     const mediumNowOn = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isEnabled();
@@ -761,7 +773,7 @@ async function main() {
     await page.waitForTimeout(400);
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(300);
-    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Park
+    await page.click('.sh-layer:last-child .bt-place:nth-child(3) .bt-place__hit'); // the Park
     await page.waitForTimeout(500);
     s = await state();
     check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the card', `${s.place} screen=${s.screen}`);
@@ -802,7 +814,7 @@ async function main() {
     // nobody touching the screen — a serve with no tap is the proof — and
     // THE THUMB OUTRANKS IT: a drag takes the shield, lifting it hands it
     // back after the grace. Only a real-time harness can see any of this.
-    await page.goto(`${server.url}/?seed=7&survivor=relief&held&play`);
+    await page.goto(`${server.url}/?seed=7&survivor=relief&held&play&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
     s = await state();
@@ -988,11 +1000,12 @@ async function main() {
       localStorage.setItem('zb.seeded', '1');
     }, KEPT);
 
-    await page.goto(`${server.url}/?unlock`);
+    // …on the Street: a siege is never beaten, so its three bits stay clear
+    await page.goto(`${server.url}/?unlock&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
     s = await state();
-    check(s.banked === 9999 && s.cleared.every(Boolean), '?unlock boots on an unlocked profile, every difficulty beaten', `scrap=${s.banked} cleared=${s.cleared}`);
+    check(s.banked === 19999 && s.cleared.every(Boolean), '?unlock boots on an unlocked profile, every difficulty beaten', `scrap=${s.banked} cleared=${s.cleared}`);
     check(!s.suspended, '…and it does not see the player\'s waiting night', `suspended=${s.suspended}`);
     check((await records()).join('') === Object.values(KEPT).join(''), '…and BOOTING under it changed nothing on the disk');
 
@@ -1051,6 +1064,46 @@ async function main() {
     s = await state();
     check(s.banked === 77 && s.owned.join() === 'frost', 'and a normal boot still finds the player\'s own profile', `scrap=${s.banked} owned=${s.owned.join()}`);
     await page.evaluate(() => { localStorage.removeItem('zb.run'); localStorage.removeItem('zb.settings'); });
+
+    // ── THE FREE GAME (2026-09-22): `?free` boots the free side and WRITES
+    // NOTHING — the player's own profile, read once and sealed, the way
+    // `?unlock` seals its unlocked one. The disk says full (the web
+    // store's answer, written by the boot above) and must still say so
+    const fullBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}').full);
+    check(fullBefore === true, 'the web store says full, and the disk says so', `full=${fullBefore}`);
+    await page.goto(`${server.url}/?free`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await tap('[data-act="primary"]');
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'tonight', '`?free` boots to Tonight like any other boot', `screen=${s.screen}`);
+    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.waitForTimeout(250);
+    const gated = await page.evaluate(() => document.querySelector('.sh-layer:last-child .bt-gate') !== null);
+    check(gated, 'the Collection is behind the gate on the free side');
+    const fullAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}').full);
+    check(fullAfter === true, '…and the disk still says full: a dev switch writes nothing', `full=${fullAfter}`);
+
+    // ── THE SIEGE NOTE (2026-09-22, `meta/siege.ts`): a siege the tab
+    // closed on is a run that ended where it stood, banked at the next
+    // boot and its note cleared. Only a whole app across a reload can say so
+    await page.goto(`${server.url}/?place=illuminati&play=1&keep`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.evaluate(() => __zb.hold(true));
+    await page.evaluate(() => __zb.setAuto(true));
+    // the reference plays until the second wave walks on, which writes the note
+    await page.evaluate((n) => { for (let i = 0; i < n && __zb.state().wave < 1 && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 60) __zb.step(60); }, 120 * 300);
+    s = await state();
+    check(s.siege === true && s.wave >= 1, 'the reference reaches a siege\'s second wave', `siege=${s.siege} wave=${s.wave} phase=${s.phase}`);
+    const note = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.siege') ?? 'null'));
+    check(note !== null && note.wave >= 1 && note.score > 0, 'the wave wrote the note down', JSON.stringify(note));
+    await page.evaluate(() => __zb.hold(false));
+    await page.goto(`${server.url}/`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(300);
+    const folded = await page.evaluate(() => ({ note: localStorage.getItem('zb.siege'), siege: JSON.parse(localStorage.getItem('zb.profile') ?? '{}').siege }));
+    check(folded.note === null && !!folded.siege && folded.siege.best >= (note?.score ?? 1) && folded.siege.runs >= 1,
+      'the next boot banks it as a run that ended where it stood, and clears the note', JSON.stringify(folded));
 
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));

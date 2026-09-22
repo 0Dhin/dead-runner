@@ -40,6 +40,7 @@ import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type Ba
 import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
+import type { Kit } from '../../meta/kit.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, tile } from '../kit/index.ts';
@@ -262,6 +263,22 @@ export function survivorTiles(profile: Profile, equipped: SurvivorKind | null, a
   });
 }
 
+/** THE DAY'S THREE AS VALUE ROWS (2026-09-22, `meta/kit.ts`): what the
+ *  loadout shows on a siege and what Tonight's card shows under it — one
+ *  drawing, each dot the row's own colour */
+export function kitRows(kit: Kit): HTMLElement[] {
+  const who = CONFIG.survivors[kit.survivor];
+  const ball = CONFIG.balls[kit.ball];
+  const paddle = CONFIG.paddles[kit.paddle];
+  return [
+    row({ kind: 'value', title: 'Survivor', subtitle: who.hook, detail: who.name, icon: survivorArt(kit.survivor) }),
+    row({ kind: 'value', title: 'Ball', subtitle: ball.hook, detail: ball.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }) }),
+    row({ kind: 'value', title: 'Shield', subtitle: paddle.hook, detail: paddle.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }) }),
+  ];
+}
+/** the one line said under the kit, wherever it is shown */
+export const KIT_NOTE = 'The same three for everyone today. A new kit at midnight.';
+
 /** W4: a sheet over the loadout, the tiles two across, for either live slot */
 function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: () => void): Screen {
   return {
@@ -311,7 +328,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
     },
     body: el('div', 'ld',
       sectionHeader({ title: kit ? 'Today’s kit' : 'What you take in' }),
-      group(
+      group(...(kit ? kitRows({ survivor: run.survivorKind, ball: run.ballKind, paddle: run.paddleKind }) : [
         // WHO, first (2026-09-17): the survivor is a row like the rest
         // (`CONFIG.survivors`), and the slot is a Navigation row the day
         // there is a second to choose; until then a Value row that names
@@ -351,7 +368,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         }),
         // on the road the slot says what IS held — a perk is drafted, never
         // packed, so it is read here and chosen elsewhere
-        kit ? null : row({
+        row({
           kind: 'value',
           title: 'Perk',
           subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road',
@@ -360,11 +377,11 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           icon: el('span', 'ld-dot ld-dot--perk'),
           dim: held.length === 0,
         }),
-      ),
+      ])),
       // on the road, the one thing worth saying: when a change takes effect.
       // Before the first board there is nothing to explain — unless the
       // three above are the day's, and then that is the thing to say
-      kit ? footnote('The same three for everyone today. A new kit at midnight.') : road ? footnote('A change here is the next board’s.') : null,
+      kit ? footnote(KIT_NOTE) : road ? footnote('A change here is the next board’s.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

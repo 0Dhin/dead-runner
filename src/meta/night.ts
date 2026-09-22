@@ -113,16 +113,10 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
   const D = CONFIG.difficulty[tier];
   const seed = campaignSeed(place, tier);
   // A SIEGE IS ONE NODE AND NO ROADS (2026-09-22): the board that never
-  // ends, at the place's one pinned hour, opening at the climb's base. It
-  // has no Dawn — the run knows never to settle one — and no fork, no
-  // special, no hard road: the wave index is its whole route.
-  if (camp.kind === 'siege') {
-    const node: NightNode = {
-      id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false,
-      hour: camp.hour, threat: Math.max(0.2, N.siege.climb.base + D.threat), roads: [],
-    };
-    return { place, tier, seed, nodes: [node], layers: [[0]], start: 0, dawn: 0 };
-  }
+  // ends, its clock standing still, opening at the climb's base. It has no
+  // Dawn — the run knows never to settle one — and no fork, no special, no
+  // hard road: the wave index is its whole route.
+  if (camp.kind === 'siege') return { place, tier, seed, nodes: [siegeNode(place, tier)], layers: [[0]], start: 0, dawn: 0 };
   const depth = camp.layers.length;
 
   const nodes: NightNode[] = [];
@@ -177,9 +171,22 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
  *  clock moves. */
 export const clockOf = (place: SceneKind): { from: number; span: number } => {
   const c = CONFIG.campaigns[place];
-  // a siege keeps one hour and runs nowhere: a span of nothing
-  return c.kind === 'siege' ? { from: c.hour, span: 0 } : { from: c.from, span: c.span };
+  // a siege's clock stands at the night's start and runs nowhere: a span of nothing
+  return c.kind === 'siege' ? { from: CONFIG.night.from, span: 0 } : { from: c.from, span: c.span };
 };
+
+/** THE ONE NODE OF A SIEGE (2026-09-22): what `nightFor` makes of a siege
+ *  campaign, and what the instrument and the tests build a board on. Its
+ *  hour is the night's start — a siege place with a sky of its own never
+ *  reads it, and one without gets the canonical dusk; `deepest` and the
+ *  bands never learn it was played. Its threat is the climb's base and the
+ *  difficulty's offset, which `siegeWave` recomputes per wave. */
+export function siegeNode(place: SceneKind, tier: Tier): NightNode {
+  return {
+    id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false,
+    hour: CONFIG.night.from, threat: Math.max(0.2, CONFIG.night.siege.climb.base + CONFIG.difficulty[tier].threat), roads: [],
+  };
+}
 
 /** IS THIS PLACE A SIEGE — one board that never ends (2026-09-22). The one
  *  question every screen that draws a route, a Dawn or a "board 2 of 6"

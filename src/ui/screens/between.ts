@@ -11,12 +11,12 @@
 // The four tabs are one screen each and they all read the same context, so
 // the router at the bottom is the only thing that knows there are four.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, placeOrder, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
-import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
+import { beatable, beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, placeOrder, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { clockOf, isSiege } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
-import { dropArt, survivorArt } from './loadout.ts';
+import { KIT_NOTE, dropArt, kitRows } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num } from '../format.ts';
@@ -24,9 +24,10 @@ import { button, footnote, group, row, sectionHeader, segmented, shelf, type Tab
 import type { Screen } from '../shell.ts';
 import { collection } from './collection.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
-import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
+import { IN_FULL_GAME, lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, survivorPage } from './item.ts';
-import { placeMark, placePage, type PlacePageOpts } from './place.ts';
+import { nightLine, placeMark, placePage, type PlacePageOpts } from './place.ts';
+import { END_RUN } from './run.ts';
 import { briefingSheet } from './start.ts';
 import { betweenPage, openPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
 import './between.css';
@@ -179,11 +180,10 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
   const mine = entitled(c.profile, place);
   const waiting = c.suspended !== null;
   const by = CONFIG.unlocks[place];
-  const { from, span } = clockOf(place);
   const note = open
-    ? isSiege(place) ? 'Endless · one board, for as long as you last' : `${lengthOf(place)} boards · ${hhmm(from)} to ${hhmm((from + span) % 24)}`
+    ? nightLine(place)
     : !mine
-      ? 'In the full game.'
+      ? `${IN_FULL_GAME}.`
       : `Beat ${by ? CONFIG.scenes[by.after].name : 'the place before it'} to open.`;
   const card = el('div', {
     class: `bt-place${chosen ? ' is-chosen' : ''}${open ? '' : ' is-locked'}`,
@@ -221,18 +221,10 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
  * contest.
  */
 function kitSection(): (Node | null)[] {
-  const kit = dailyKit(dayIndex());
-  const who = CONFIG.survivors[kit.survivor];
-  const ball = CONFIG.balls[kit.ball];
-  const paddle = CONFIG.paddles[kit.paddle];
   return [
     sectionHeader({ title: 'Today’s kit' }),
-    group(
-      row({ kind: 'value', title: 'Survivor', subtitle: who.hook, detail: who.name, icon: survivorArt(kit.survivor) }),
-      row({ kind: 'value', title: 'Ball', subtitle: ball.hook, detail: ball.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }) }),
-      row({ kind: 'value', title: 'Shield', subtitle: paddle.hook, detail: paddle.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }) }),
-    ),
-    footnote('The same three for everyone today, whether or not you own them. A new kit at midnight.'),
+    group(...kitRows(dailyKit(dayIndex()))),
+    footnote(KIT_NOTE),
   ];
 }
 
@@ -244,7 +236,7 @@ function comingCard(c: Between, name: string, after: string): HTMLElement {
       el('span', 'bt-place__mark'),
       el('div', { class: 'bt-place__name t-headline', text: name }),
     ),
-    el('p', { class: 'bt-place__line t-footnote', text: c.profile.full ? `Beat ${after} to open. Coming soon.` : 'In the full game. Coming soon.' }),
+    el('p', { class: 'bt-place__line t-footnote', text: c.profile.full ? `Beat ${after} to open. Coming soon.` : `${IN_FULL_GAME}. Coming soon.` }),
   );
 }
 
@@ -270,7 +262,7 @@ function tierNote(c: Between, place: SceneKind, tier: Tier): string {
   if (c.suspended) return 'Finish the night under way, or give it up, before choosing another.';
   // a place that is not open at all has no ladder to explain — the card is
   // showing a place in the full game (2026-09-22), and says so
-  if (!placeOpen(c.profile, place)) return entitled(c.profile, place) ? 'Not open yet.' : 'In the full game.';
+  if (!placeOpen(c.profile, place)) return entitled(c.profile, place) ? 'Not open yet.' : `${IN_FULL_GAME}.`;
   // a siege has one difficulty and no ladder: the note says what it is
   if (isSiege(place)) return 'The horde keeps coming and the waves climb. It ends when you fall, and the score is the point.';
   const next = TIERS.find((t) => !tierOpen(c.profile, place, t));
@@ -298,7 +290,7 @@ export function tonight(c: Between): Screen {
     // THE WAY TO END A WAITING NIGHT lives here, on the home page, because
     // the map's way out no longer ends anything and a night left on the map
     // has no pause sheet to end it from. Destructive, and it asks first.
-    c.suspended ? button({ text: c.run.siege ? 'End the run' : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
+    c.suspended ? button({ text: c.run.siege ? END_RUN : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
     // a siege's three rows are the day's, said here before Play
     ...(isSiege(place) ? kitSection() : []),
     // THE SECOND HALF OF THE PICKER. *How hard* lost its section header when
@@ -542,7 +534,7 @@ function accountTiles(c: Between): HTMLElement {
     statTile('Nights', num(p.stats.nights), p.stats.nights ? `${num(p.dawns)} reached dawn` : 'None yet'),
     statTile('Collected', `${num(have)} of ${num(of)}`, 'balls, shields, survivors'),
     statTile('Scrap', num(p.scrap), 'to spend'),
-    statTile('Beaten', `${num(beat)} of ${num(PLACES.length * TIERS.length)}`, 'places at a difficulty'),
+    statTile('Beaten', `${num(beat)} of ${num(beatable())}`, 'places at a difficulty'),
   );
 }
 

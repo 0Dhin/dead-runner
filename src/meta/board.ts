@@ -301,7 +301,11 @@ export function siegeWave(seed: number, node: NightNode, k: number): WaveDef[] {
   const budget = Math.max(B.minBodies, Math.round(
     (B.budget.base + B.budget.per * threat) * (shape.budget ?? 1) * (horde?.budget ?? 1) * D.budget * (surging ? L.surge.budget : 1),
   ));
-  const cap = Math.min(B.maxTotal, Math.round((L.wave.cap + L.wave.grow * k) * (surging ? L.surge.budget : 1)));
+  // never more than the ring can take BESIDE what is waiting (`Sim.append`
+  // refuses a wave that does not fit next to `feedAt` pending), or the feed
+  // fails from that wave on and the board runs dry — unreachable at any
+  // wave a player sees, and held by a test at the wave the cap saturates
+  const cap = Math.min(B.maxTotal - L.feedAt, Math.round((L.wave.cap + L.wave.grow * k) * (surging ? L.surge.budget : 1)));
   const counts = spendShape(shape, budget, cap);
   // THE PACE IS SOLVED FROM THE RATE: the wave's bodies over the span its
   // shape would take at pace 1, scaled so they arrive at the wave's rate —

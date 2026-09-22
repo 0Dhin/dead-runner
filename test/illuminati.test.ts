@@ -7,8 +7,7 @@ import { CONFIG, PLACES } from '../src/config.ts';
 import { CORRIDOR } from '../src/config/units.ts';
 import { laneOf, siegeBoard } from '../src/meta/board.ts';
 import { isSiege, nightFor } from '../src/meta/night.ts';
-import { entitled, freePlace, homePlace, placeOrder } from '../src/meta/profile.ts';
-import { emptyProfile } from '../src/meta/profile.ts';
+import { emptyProfile, entitled, freePlace, homePlace, placeOrder } from '../src/meta/profile.ts';
 import { boxBounds, createDressing, dress, groundHeightAt } from '../src/render/set/dress.ts';
 import { PROPS } from '../src/render/set/props.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -37,10 +36,13 @@ describe('the place', () => {
     expect(TEMPLE.sky!.rate).toBe(0);
     expect(TEMPLE.sky!.frames.length).toBeGreaterThan(0);
     expect(TEMPLE.stars).toBe(true);
-    // the night's clock stands still: the Relief's deepest-hour feat and
-    // the hour bands never learn it was played
+    // the night's clock stands at dusk and never moves: the Relief's
+    // deepest-hour feat and the hour bands never learn it was played
     const night = nightFor('illuminati', 'easy');
-    expect(night.nodes[0].hour).toBe(CONFIG.campaigns.illuminati.kind === 'siege' ? CONFIG.campaigns.illuminati.hour : -1);
+    expect(night.nodes[0].hour).toBe(CONFIG.night.from);
+    // stars mean the backdrop goes, so the haze the far end resolves to has
+    // to be the black the background is painted
+    for (const f of TEMPLE.sky!.frames) expect(f.haze).toBe(0);
   });
 
   it('THE ONE RULE: both edges are the void — a trip on both sides, and no gap', () => {

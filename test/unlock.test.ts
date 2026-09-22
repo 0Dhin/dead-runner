@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../src/config.ts';
 import { unlockedProfile } from '../src/app/unlock.ts';
+import { isSiege } from '../src/meta/night.ts';
 import { nightFor } from '../src/meta/night.ts';
 import { dailyDone, dailyIds, streakToday } from '../src/meta/dailies.ts';
 import { beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
@@ -49,8 +50,13 @@ describe('?unlock opens everything', () => {
     expect(streakToday(p)).toBe(CONFIG.daily.bonusCap);
   });
 
-  it('holds every difficulty beaten and every level held, in every place', () => {
+  it('holds every difficulty beaten and every level held, in every place — a siege is never beaten', () => {
     for (const place of PLACES) {
+      if (isSiege(place)) {
+        for (const tier of TIERS) expect(beaten(p, place, tier), `${place} ${tier}`).toBe(false);
+        expect(bestOf(p, place, 'easy')).toBeGreaterThan(0);
+        continue;
+      }
       for (const tier of TIERS) {
         expect(beaten(p, place, tier), `${place} ${tier}`).toBe(true);
         // a best on each, so the picker and the place's page have a number
@@ -70,6 +76,7 @@ describe('?unlock opens everything', () => {
     // the chain end to end (`CONFIG.unlocks`), and the ladder inside each
     // place — the two gates Tonight's picker asks about
     expect(unlockedPlaces(p).slice().sort()).toEqual(PLACES.slice().sort());
-    for (const place of PLACES) for (const tier of TIERS) expect(tierOpen(p, place, tier), `${place} ${tier}`).toBe(true);
+    // …a siege at its one difficulty, and never at another
+    for (const place of PLACES) for (const tier of TIERS) expect(tierOpen(p, place, tier), `${place} ${tier}`).toBe(!isSiege(place) || tier === 'easy');
   });
 });

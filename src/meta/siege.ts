@@ -9,8 +9,8 @@
 // hidden, a wave arriving — and at the next boot a note that is still
 // there is folded into the profile as a run that ended where it stood,
 // then cleared. Nothing about the board is kept, because nothing about it
-// is worth coming back to: the horde is the same tomorrow, and the kit is
-// the day's.
+// is worth coming back to: the board and the kit are the day's, and
+// tomorrow's are tomorrow's.
 //
 // Headless, like all of `src/meta/`: `app/save.ts` is where the note lives.
 

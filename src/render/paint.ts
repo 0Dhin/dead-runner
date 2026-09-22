@@ -66,44 +66,43 @@ export function rgbaTexture(w: number, h: number, at: (x: number, y: number, out
 
 /**
  * THE STAR FIELD (2026-09-22): a sky for a place in space, as POINTS on a
- * SHELL — two clouds, the many faint and the few bright, spread evenly
- * over a sphere of `radius` round the set, at a constant pixel size so
- * distance never smears them (a textured quad did, measured). White with a
- * hint of blue or warmth per star. Additive and unfogged: the stars are
- * what the void is made of, not something in the air. A shell rather than
- * a floor because the eye is inside it: the same density in every
- * direction the set does not cover, where a floor thinned to nothing
- * under the camera and bunched into a band at the horizon.
+ * SHELL — a cloud per row of `render.stars.clouds`, spread evenly over a
+ * sphere of `radius` round the set, at a constant pixel size so distance
+ * never smears them (a textured quad did, measured). White with a hint of
+ * blue or warmth per star, up to `warmth`. Additive and unfogged: the stars
+ * are what the void is made of, not something in the air. A shell rather
+ * than a floor because the eye is inside it: the same density in every
+ * direction the set does not cover, where a floor thinned to nothing under
+ * the camera and bunched into a band at the horizon.
  */
-export function starField(radius: number, faint: number, bright: number): Group {
+export function starField(o: { clouds: { count: number; size: number; gain: number }[]; radius: number; warmth: number }): Group {
   const group = new Group();
   let seed = 0x9e3779b1;
   const rnd = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const cloud = (n: number, size: number, gain: number): Points => {
-    const pos = new Float32Array(n * 3);
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
+  for (const c of o.clouds) {
+    const pos = new Float32Array(c.count * 3);
+    const col = new Float32Array(c.count * 3);
+    for (let i = 0; i < c.count; i++) {
       // uniform on the sphere: a height drawn flat and a bearing drawn flat
       const y = rnd() * 2 - 1;
       const a = rnd() * Math.PI * 2;
       const r = Math.sqrt(1 - y * y);
-      pos[i * 3] = Math.cos(a) * r * radius;
-      pos[i * 3 + 1] = y * radius;
-      pos[i * 3 + 2] = Math.sin(a) * r * radius;
-      const warm = rnd() * 2 - 1;
-      const k = gain * (0.45 + rnd() * 0.55);
-      col[i * 3] = k * (1 + warm * 0.2);
+      pos[i * 3] = Math.cos(a) * r * o.radius;
+      pos[i * 3 + 1] = y * o.radius;
+      pos[i * 3 + 2] = Math.sin(a) * r * o.radius;
+      const warm = (rnd() * 2 - 1) * o.warmth;
+      const k = c.gain * (0.45 + rnd() * 0.55);
+      col[i * 3] = k * (1 + warm * 0.8);
       col[i * 3 + 1] = k;
-      col[i * 3 + 2] = k * (1 - warm * 0.3);
+      col[i * 3 + 2] = k * (1 - warm * 1.2);
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(pos, 3));
     geo.setAttribute('color', new BufferAttribute(col, 3));
-    return new Points(geo, new PointsMaterial({
-      size, sizeAttenuation: false, vertexColors: true, transparent: true, blending: AdditiveBlending,
+    group.add(new Points(geo, new PointsMaterial({
+      size: c.size, sizeAttenuation: false, vertexColors: true, transparent: true, blending: AdditiveBlending,
       depthWrite: false, fog: false, toneMapped: false,
-    }));
-  };
-  group.add(cloud(faint, 1.8, 0.8), cloud(bright, 3.2, 1));
+    })));
+  }
   return group;
 }

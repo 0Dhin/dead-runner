@@ -53,6 +53,15 @@ export interface WallGapDef {
   open?: boolean;
 }
 
+/** A TRIP (`EncounterDef.trip`, `SceneDef.lane.trip`): a stretch of a side
+ *  where a body goes over and the ball rebounds — `wall` names the side, or
+ *  BOTH (the temple's edges), and takes the gap's when absent */
+export interface TripDef {
+  from: number;
+  to: number;
+  wall?: 'left' | 'right' | 'both';
+}
+
 export interface EncounterDef {
   name: string;
   seed: number;
@@ -81,7 +90,7 @@ export interface EncounterDef {
    *  trip to the dead. The gap is where the ball goes too; this is the
    *  longer stretch where only they do. `wall` names the side — or BOTH
    *  (2026-09-22, the temple's edges) — and takes the gap's when absent. */
-  trip?: { from: number; to: number; wall?: 'left' | 'right' | 'both' } | undefined;
+  trip?: TripDef | undefined;
   /** the hazard said in the player's words, for W6's preview */
   hazardLine?: string;
   /** THE SKY THIS BOARD IS PLAYED UNDER (`CONFIG.sky.variants`): a named

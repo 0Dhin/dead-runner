@@ -189,8 +189,8 @@ down, and what it leaves is a record: your best today, your best ever, the
 wave you reached. You do not choose what you take in: the survivor, the
 ball and the shield are the DAY'S KIT, drawn by the calendar — the same
 three for everyone, a new three at midnight — so a free player tries every
-row of the collection over the weeks, and the day's board is a fair
-contest. Its one rule is the void: the balustrade keeps the ball on both
+row of the collection over the weeks; and the waves are the day's too, the
+same board for everyone today, so the day's best is a fair contest. Its one rule is the void: the balustrade keeps the ball on both
 sides, and a body shoved against it goes over. No perks, no draft, no
 dawn. The Street, the Park, the collection and the contracts are the full
 game — one purchase, coming with the app stores; on the web all of it is
@@ -222,7 +222,8 @@ board), `?seed=N` (a different arrangement of the same levels), `?node=N`
 boards at every node — what the shots harness photographs), `?play=1` (skip
 the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock
 frozen, so a harness owns every tick), `?free` (dev only: boot as a free
-player, with the full game locked and the unlock sheet where it would be).
+player, with the full game locked and the unlock sheet where it would be —
+the profile sealed like `?unlock`'s, so it writes nothing).
 
 ## Verify
 

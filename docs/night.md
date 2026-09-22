@@ -49,7 +49,8 @@ play is what Tonight is for.
 
 **A place may be a SIEGE (2026-09-22).** A campaign is a ROUTE (`kind:
 'route'`, the tree above) or a SIEGE (`kind: 'siege'`): one node, one board
-that never ends, fed a wave at a time, at one pinned hour. The Illuminati
+that never ends, fed a wave at a time, the day's for everyone, its clock
+standing still under a sky of its own. The Illuminati
 is the first, and it is the free game. It obeys the three-layer law
 exactly: the picture is the place's, the threat is the WAVE's (it climbs
 without end, which is the whole of its difficulty — a siege has no tiers
@@ -62,7 +63,7 @@ what the profile keeps of it.
 
 | Place | Opens by | The one rule | New props | Hours |
 |---|---|---|---|---|
-| **The Illuminati** | from the start — the FREE game, and the home every new player lands on | the void on both sides: a trip at both edges and no gap, so the ball never leaves and a body shoved against the balustrade goes over. **Built 2026-09-22**, a SIEGE — one board that never ends, at one pinned hour under its own sky, the day's kit, a daily record. Ten props of its own: the ledge and the flat margin, the balustrade's rail, the two pillars (the sun's globe and the moon's, both lit), the colonnade's column, the torchère, the pedimented door, the fragment in four kinds, the island | 10 | one hour, 00:00, and the clock does not run |
+| **The Illuminati** | from the start — the FREE game, and the home every new player lands on | the void on both sides: a trip at both edges and no gap, so the ball never leaves and a body shoved against the balustrade goes over. **Built 2026-09-22**, a SIEGE — one board that never ends, the day's board and the day's kit under a sky of its own, a daily record. Ten props of its own: the ledge and the flat margin, the balustrade's rail, the two pillars (the sun's globe and the moon's, both lit), the colonnade's column, the torchère, the pedimented door, the fragment in four kinds, the island | 10 | one hour, 00:00, and the clock does not run |
 | **Halloway Street** | from the start | none. It is the baseline every board is tuned against, and the only place a new player sees | shipped | 22:00–08:00 |
 | **The Car Park** | beating the Park on Easy | two pillars stand IN the lane: the ball can come back off-axis, so a safe return is no longer a straight one | pillar, strip light (2 — cars and walls already exist) | any |
 | **The Park** | beating Halloway Street on Easy | **built 2026-09-18.** The terrace drops on the left: a ball down the steps by the shield costs the rally, not a life, and a body shoved into the edging above goes over. Open ground brings the horde as a crowd — three times the street's, ninety on the board at once, arriving over a longer time — and the tide streams a hundred and more through | railing, balustrade, edging, steps, retaining wall, lantern, oak, poplar, bare tree, treeline tree, bush, hedge, bandstand, fountain, flowerbed, gate, obelisk, tuft, leaves, tent, cot, noticeboard (22 of its own, plus the street's bench, bin, kerb, barricade and floodlight) — all boxes | 23:00–05:00 |
@@ -131,8 +132,7 @@ The anatomy is the `CONFIG.scenes` row. Only one field costs real art.
 | `lane` | THE ONE RULE, as a row of the board's hazard vocabulary — a gap, a trip — merged onto every board played here (`meta/board.ts`, 2026-09-18) | numbers, plus the line W6 says it with. The sim never learns the place's name |
 | `bands` | GONE (2026-09-18). A place said which hour bands it could open at, and the seeded route was fixed up afterwards to honour it; a campaign names its own `from` and `span` and there is nothing to fix up | — |
 | `horde` | how much horde the place brings: a multiplier on every board's budget, a cap on the board at once under the live pool, and the pace its waves arrive at (2026-09-18) | three numbers. The clear rate is measured against the reference |
-| `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18); `sides: 'both'` drops the right flank too (2026-09-22) | one number; everything on the flanks asks `groundHeightAt` |
-| `ground.void` | THE FLANKS ARE NOTHING (2026-09-22): the pavements are not drawn at all, so the platform stands in whatever the sky is — the temple's stars | one flag |
+| `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18); `sides: 'both'` drops the right flank too, and `void` says THE FLANKS ARE NOTHING: the pavements are not drawn at all, so the platform stands in whatever the sky is — the temple's stars (2026-09-22) | numbers and a flag; everything on the flanks asks `groundHeightAt` |
 | `sky` | A PLACE'S OWN DAY (2026-09-22): its own frames and its own rate, in place of `CONFIG.sky`'s — for a place whose clock does not run. The Illuminati's is one frame at rate 0, a cold moon over nothing | numbers. The dawn's air, the birds and the sweep to morning never come, because the hour never moves |
 | `stars` | a shell of points all round the set (`render.stars`), and the backdrop gone while they are on | one flag |
 | `lane.trip.wall` | `'both'` (2026-09-22): the trip on both edges at once — the Illuminati's one rule, which is the Park's edging on both sides and no steps | in the `lane` row |

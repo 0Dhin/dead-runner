@@ -1402,7 +1402,7 @@ export const MIX = {
  *  lamps are on, major once they are off — the dawn as a change of mode. */
 export const MUSIC = {
   /** MIDI notes: the Street in D, the Park in F */
-  roots: { street: 62, park: 65, illuminati: 57 } as Record<SceneKind, number>,
+  roots: { street: 62, park: 65, illuminati: 57 } satisfies Record<SceneKind, number>,
   night: [0, 3, 5, 7, 10] as readonly number[],
   dawn: [0, 2, 4, 7, 9] as readonly number[],
   zones: 6,

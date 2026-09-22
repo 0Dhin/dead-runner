@@ -35,6 +35,9 @@ export type RunScreenId = 'title' | 'pause' | 'cleared' | 'over' | 'dawn';
 /** what a screen around the board is drawn from: the board that just ended,
  *  the night it ended in, and what that night OPENED — which is the whole
  *  shape of progress now, and the one thing a Dawn screen has to say */
+/** the siege's destructive verb, said the same on the pause sheet, its confirm and Tonight */
+export const END_RUN = 'End the run';
+
 export interface View {
   sim: Sim;
   run: Run;
@@ -50,7 +53,7 @@ export interface View {
   /** THE SIEGE'S BESTS (2026-09-22), on a siege run and nowhere else: the
    *  day's best score and deepest wave, and the all-time best — the numbers
    *  an endless board's ending is read against, since it has no Dawn */
-  siege: { today: number; wave: number; all: number } | null;
+  siege: { today: number; wave: number; runs: number; all: number } | null;
 }
 
 export interface RunActions {
@@ -190,7 +193,7 @@ const whichNight = (run: Run): string => (run.siege
   : `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`);
 
 /** the player's count of a wave: the sim's index, from one */
-const waveOf = (k: number): string => `Wave ${k + 1}`;
+export const waveOf = (k: number): string => `Wave ${k + 1}`;
 
 /** WHAT THE NIGHT OPENED, as rows. The one moment progress is visible, so it
  *  is a list and not a footnote: a new place on the map, or the next
@@ -285,6 +288,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
             sectionHeader({ title: 'The day' }),
             ledger([
               ['Best today', num(Math.max(sg.today, run.score)), `${waveOf(Math.max(sg.wave, run.wave))} at the deepest`],
+              ['Runs today', num(sg.runs)],
               ['Best ever', num(Math.max(sg.all, run.score))],
             ]),
           ),
@@ -496,7 +500,7 @@ function paused(v: View, a: RunActions): Screen {
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
       siege ? null : button({ text: 'Leave for now', style: 'gray', role: 'secondary', onTap: () => a.onSuspend() }),
-      button({ text: siege ? 'End the run' : 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
+      button({ text: siege ? END_RUN : 'Give up the night', style: 'destructive', onTap: () => a.onGiveUp() }),
       footnote(siege ? 'Ending the run banks the score as it stands.' : 'Leave for now keeps the night waiting on Tonight. Give up and it ends.'),
     ),
   };
@@ -521,14 +525,14 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
       onGround: () => shell.pop(),
       body: el('div', 'run__sheet',
         el('div', 'run__sheet-head',
-          el('h2', { class: 'run__title t-title-2', text: 'End the run?' }),
+          el('h2', { class: 'run__title t-title-2', text: `${END_RUN}?` }),
           el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · ${waveOf(standing?.wave ?? run.wave)}` }),
         ),
         group(
           row({ kind: 'value', title: 'Score', subtitle: 'Banked as it stands', detail: num(standing?.score ?? run.score) }),
           row({ kind: 'value', title: 'The run', subtitle: 'Ends here', detail: 'Over', detailTone: 'danger' }),
         ),
-        button({ text: 'End the run', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),
+        button({ text: END_RUN, style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),
         button({ text: 'Keep going', style: 'gray', role: 'secondary', onTap: () => shell.pop() }),
       ),
     };

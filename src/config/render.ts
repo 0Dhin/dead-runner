@@ -485,14 +485,21 @@ export const RENDER = {
    *  learn it happened. Nothing on a loss: defeat is quiet. */
   hitstop: { brute: 0.07 },
   /** THE STARS (2026-09-22, `SceneDef.stars`): a shell of points round the
-   *  set for a place in space — `faint` and `bright` are the two clouds'
-   *  counts, `radius` the shell's (inside the camera's far plane, 400),
-   *  `drift` how fast the whole sky wheels about the vertical in radians a
-   *  second: a turn in twenty-odd minutes, felt and never seen. A first
-   *  pass laid 1,760 stars on a floor below the set and a wide window read
-   *  about a dozen: a floor bunches at the horizon and thins under the
-   *  eye, and a point of value 0.4 is not a star. */
-  stars: { faint: 9000, bright: 700, radius: 260, drift: 0.004 },
+   *  set for a place in space — two CLOUDS, the many faint and the few
+   *  bright, each a count, a size in pixels and a gain; `radius` the shell's
+   *  (inside the camera's far plane, 400); `warmth` how far a star's colour
+   *  may lean from white toward blue or amber; `drift` how fast the whole
+   *  sky wheels about the vertical in radians a second: a turn in twenty-odd
+   *  minutes, felt and never seen. A first pass laid 1,760 stars on a floor
+   *  below the set and a wide window read about a dozen: a floor bunches at
+   *  the horizon and thins under the eye, and a point of value 0.4 is not a
+   *  star. */
+  stars: {
+    clouds: [{ count: 9000, size: 1.8, gain: 0.8 }, { count: 700, size: 3.2, gain: 1 }],
+    radius: 260,
+    warmth: 0.25,
+    drift: 0.004,
+  },
   /** THE CLEAR CEREMONY (2026-09-17). What the 900 ms between a board
    *  ending and its screen does, and what the endings do behind theirs —
    *  presentation only, none of it can touch the sim. The count-up and

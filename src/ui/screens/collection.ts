@@ -24,10 +24,10 @@
 // config" and "the bug this replaced" — our notes, shipped. A player owns
 // balls and places, not rows.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type PaddleKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type PaddleKind } from '../../config.ts';
 import { hordePage } from './horde.ts';
 import { places } from './place.ts';
-import { clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
+import { beatable, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
@@ -43,7 +43,7 @@ import './between.css';
 function cardCount(c: Between): { at: number; of: number } {
   let at = 0;
   for (const place of PLACES) at += clearedFor(c.profile, place).filter(Boolean).length;
-  return { at, of: PLACES.length * TIERS.length };
+  return { at, of: beatable() };
 }
 
 /** the perk pool as tiles: the footprint glyph every card leads with, and

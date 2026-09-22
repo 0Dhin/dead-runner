@@ -23,7 +23,7 @@
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Run } from './run.ts';
-import { bandOf, levelsOf, pastDusk, type NightNode } from './night.ts';
+import { bandOf, isSiege, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
 import { count, ids, isCount, isObj, isRow } from './salvage.ts';
 
@@ -800,8 +800,7 @@ export const bestOf = (p: Profile, place: SceneKind, tier: Tier): number =>
  *  the one before it. Read where a night is MADE as well as by the gates
  *  below, so the picker is not the only thing standing between a free
  *  profile and the Park. */
-export const entitled = (p: Profile, place: SceneKind): boolean =>
-  p.full || CONFIG.economy.free.includes(place);
+export const entitled = (p: Profile, place: SceneKind): boolean => p.full || freePlace(place);
 
 /** a place in the free game — what the gates let through without the
  *  purchase, and what the locked screens say is NOT what they are selling */
@@ -816,6 +815,20 @@ export const homePlace = (): SceneKind => CONFIG.economy.free[0] ?? PLACES[0];
  *  in the table's order. `PLACES` itself keeps the table's order, because
  *  a campaign's seed hashes its index there and the tuned levels would
  *  move with it (`config/scenes.ts`). */
+/** THE PLACE A NIGHT MAY BE MADE ON (2026-09-22): what was asked for, if
+ *  the profile is entitled to it — or on the dev server, whatever was asked,
+ *  for the harnesses — else the remembered choice, which `chosenPlace`
+ *  already keeps to what is open. The CHAIN is still the picker's alone:
+ *  `?place=park` before the Street is beaten is a shaped run and banks
+ *  nothing, as it always was. */
+export const placeAllowed = (p: Profile, asked: SceneKind | null | undefined, dev: boolean): SceneKind => {
+  const place = asked ?? chosenPlace(p);
+  return dev || entitled(p, place) ? place : chosenPlace(p);
+};
+/** how many (place, difficulty) pairs there are to BEAT: a siege is never
+ *  beaten, so it is not among them — the collection's count and the
+ *  Account page's read this, never `PLACES × TIERS` */
+export const beatable = (): number => PLACES.filter((k) => !isSiege(k)).length * TIERS.length;
 export const placeOrder = (): SceneKind[] => [...PLACES.filter(freePlace), ...PLACES.filter((k) => !freePlace(k))];
 
 /** THE PLACES THAT ARE OPEN. A CHAIN (2026-09-18): each is opened by beating
@@ -839,6 +852,9 @@ export const placeOpen = (p: Profile, place: SceneKind): boolean => {
  *  after by beating the one below it. A ladder inside a ladder. */
 export function tierOpen(p: Profile, place: SceneKind, tier: Tier): boolean {
   if (!placeOpen(p, place)) return false;
+  // A SIEGE HAS ONE DIFFICULTY (2026-09-22): the climb is its difficulty,
+  // it is never beaten, and so never opens a rung
+  if (isSiege(place)) return tier === 'easy';
   const i = tierIndex(tier);
   return i === 0 || beaten(p, place, TIERS[i - 1]);
 }

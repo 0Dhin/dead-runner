@@ -351,7 +351,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   // raw-cleared black meets a tone-mapped black at the same value, which
   // is the one case the quad was never needed for). Shown only for a place
   // that asks (`SceneDef.stars`); two draws, and nothing else.
-  const stars = starField(R.stars.radius, R.stars.faint, R.stars.bright);
+  const stars = starField(R.stars);
   stars.visible = false;
   scene.add(stars);
 

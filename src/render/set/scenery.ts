@@ -437,11 +437,11 @@ export function createScenery(stage: Stage): Scenery {
     gutter = G.gutter;
     paveL.scale.x = paveR.scale.x = G.pavementWidth;
     // each flank sits where the place says: a pavement, a garden nine
-    // tenths of a unit down (`ground.drop`) — or NOTHING (`ground.void`,
+    // tenths of a unit down (`ground.drop`) — or NOTHING (`drop.void`,
     // the temple), where no plane is drawn and the sky shows past the edge
     paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), floorAt(-G.gutter - 1), paveL.position.z);
     paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), floorAt(W + G.gutter + 1), paveR.position.z);
-    paveL.visible = paveR.visible = !G.void;
+    paveL.visible = paveR.visible = !G.drop?.void;
     stage.stars(!!sc.stars);
 
     // boxes, and the round things beside them: one write, two meshes

@@ -121,8 +121,12 @@ WITH the place's own rule (`laneOf`); `?special=blood|blackout|fog|frost`
 pins a special onto every board; `?sky=blood|frost` casts a named sky over
 every board that has none, which is the renderer alone; `?shape=tide` pins
 an arrangement onto every generated board. **`?free` boots as a FREE
-player** (dev only, shapes nothing): the full game locked, the gates and
-the unlock sheet where they would be. `?hour=`, `?seed=`, `?auto`,
+player** (dev only, shapes nothing, WRITES NOTHING — the profile is sealed
+like `?unlock`'s): the full game locked, the gates and the unlock sheet
+where they would be. AND THE SMOKE HARNESS SAYS `place=street` on every
+route stretch (2026-09-22): a fresh profile boots on the Illuminati, whose
+one board never clears, so a harness that assumes the Street has to ask
+for it. `?hour=`, `?seed=`, `?auto`,
 `?play` as before — `?seed=` now overrides the CAMPAIGN's own seed, which
 moves which arrangement each level draws and never the route, because the
 route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `survivor`,
@@ -2182,10 +2186,13 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the cached receipt and `main.ts`'s `grant` its only writer; `Store` is
   status / price / purchase / restore and `webStore` the one
   implementation — FULL ON THE WEB (`WEB_FULL`), where nothing is locked,
-  free under the dev-only `?free`. Four gates and nothing else decide it:
-  `placeOpen` (entitled, then the chain), `tierOpen`, `contractShown`,
-  `dailiesReady`; `placeFor`/`chooseNight` refuse a place the profile is
-  not entitled to. The locked tabs show the REAL shelves and the chain
+  free under the dev-only `?free`, which SEALS the profile the way
+  `?unlock` does (it wrote `full: false` to the disk for a day). Four gates
+  and nothing else decide it: `placeOpen` (entitled, then the chain),
+  `tierOpen` (Easy alone on a siege — it is never beaten, and `beatable()`
+  is the count of pairs there are to beat), `contractShown`,
+  `dailiesReady`; `placeAllowed` (`meta/profile.ts`) is the place a night
+  may be made on, and `chooseNight` refuses one that is not open. The locked tabs show the REAL shelves and the chain
   heads under a gate card, since a shelf you can look at is the ad; the
   unlock sheet says the stores are coming where there is no price. Scrap
   counts on the free side and comes with the player. NOT BUILT, on
@@ -2203,10 +2210,17 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   measured before that, and the `deluge` shape plus `rate.max` are what
   stop the reference surviving past 45. `npm run levels -- --siege` is the
   instrument and `SIEGE_BAND` the band (nothing lost for 5 waves, put down
-  between 12 and 45): 24–29 on the temple. A SIEGE IS A SITTING: never
-  `zb.run`, `restore` refuses it, leaving is giving up, and a tab closed
-  mid-wave is a NOTE (`meta/siege.ts`, `zb.siege`) folded at boot as a run
-  that ended where it stood. The record is `Profile.siege` for the day and
+  between 12 and 45): 24–29 on the temple. THE BOARD IS THE DAY'S:
+  `newNight` seeds a siege from `daySeed`, the same waves for everyone
+  today (it was the campaign's seed for a day, while the comments said
+  otherwise — found in review). A SIEGE IS A SITTING: never `zb.run`,
+  `restore` refuses it, leaving is giving up — and `Run.leave(sim)` FOLDS
+  the open board first (`Run.fold`, the tally `finish` takes), because one
+  board is the whole run: ended by hand it banked ZERO for a day while the
+  phone-killed note was right, found in review and held by a test — and a
+  tab closed mid-wave is a NOTE (`meta/siege.ts`, `zb.siege`) folded at
+  boot as a run that ended where it stood, which `scripts/smoke.mjs`
+  proves across a reload. The record is `Profile.siege` for the day and
   `bests` for ever; `recordNight` skips the hour bands and the overrun
   chart for it. No perks, no draft, no dawn.
 - **THE KIT IS THE DAY'S, AND IT IS THE RUN'S** (`meta/kit.ts`, 2026-09-22).
@@ -2220,8 +2234,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **THE TEMPLE IS A PLACE IN SPACE, AND IT COST THE ROW THREE FIELDS**
   (`CONFIG.scenes.illuminati`, 2026-09-22): `sky` (a place's own frames and
   rate, `skyAt(hour, out, frames)`, 0 here so the dawn never comes),
-  `ground.void` with `drop.sides: 'both'` (no pavements drawn, both flanks
-  six units down — `groundHeightAt` drops the right side too), and `stars`
+  `ground.drop` with `sides: 'both'` and `void` (no pavements drawn, both
+  flanks six units down — `groundHeightAt` drops the right side too), and `stars`
   (`render.stars`, `starField`: two `Points` clouds on a SHELL, constant
   pixel size, the BACKDROP hidden while they are on — a textured quad was a
   grey smear and a floor of points read as a dozen stars). Its one rule is

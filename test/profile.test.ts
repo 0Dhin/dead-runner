@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -821,6 +821,15 @@ describe('the free game', () => {
         for (const tier of TIERS) expect(tierOpen(beatAll, k, tier), `${k} ${tier}`).toBe(false);
       }
     }
+  });
+
+  it('a night is made on the place asked for only when the profile is entitled to it — or on the dev server', () => {
+    const p = free();
+    expect(placeAllowed(p, 'street', false)).toBe(chosenPlace(p));
+    expect(placeAllowed(p, 'street', true)).toBe('street');
+    expect(placeAllowed({ ...p, full: true }, 'street', false)).toBe('street');
+    expect(placeAllowed(p, null, false)).toBe(chosenPlace(p));
+    for (const k of CONFIG.economy.free) expect(placeAllowed(p, k, false)).toBe(k);
   });
 
   it('shows no contract and has nothing ready, whatever the counters say', () => {

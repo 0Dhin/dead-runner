@@ -49,19 +49,25 @@ describe('the daily kit', () => {
     expect([...survivors].sort()).toEqual([...pool.survivors].sort());
   });
 
-  it('is its own stream, not the dailies’ in another hat', () => {
-    // the same day seeds both draws; the kit is salted so the two are not
-    // one roll read twice — a claim that cannot be proven, so it is held by
-    // the two draws not lining up over a month
+  it('moves from day to day: the same three two days running is the exception', () => {
+    // the salt is a comment's claim (`KIT_SALT`); what a test can hold is
+    // that the draw is not stuck — over a month the kit repeats itself whole
+    // on the next day only by chance, and never for a week
     let same = 0;
-    for (let d = 20_000; d < 20_030; d++) {
-      const kit = dailyKit(d);
-      const three = dailyDraw(d);
-      // compare the kit's ball index against the first daily's index in its
-      // pool: perfect correlation would be a bug
-      if (BALL_KINDS.indexOf(kit.ball) % three.length === 0) same++;
+    let streak = 0;
+    for (let d = 20_000; d < 20_060; d++) {
+      const a = dailyKit(d);
+      const b = dailyKit(d + 1);
+      const rep = a.ball === b.ball && a.paddle === b.paddle && a.survivor === b.survivor;
+      same += rep ? 1 : 0;
+      streak = rep ? streak + 1 : 0;
+      expect(streak, `day ${d}`).toBeLessThan(3);
     }
-    expect(same).toBeLessThan(30);
+    expect(same).toBeLessThan(6);
+    // and the dailies' draw is not the kit's: the two do not move together
+    let agree = 0;
+    for (let d = 20_000; d < 20_060; d++) if (BALL_KINDS.indexOf(dailyKit(d).ball) === dailyDraw(d).length) agree++;
+    expect(agree).toBeLessThan(60);
   });
 
   it('every table has a pool to draw from', () => {

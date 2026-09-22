@@ -1,4 +1,4 @@
-import type { WallGapDef } from './board.ts';
+import type { TripDef, WallGapDef } from './board.ts';
 import type { SkyDef } from './sky.ts';
 import { ARENA_H, CORRIDOR } from './units.ts';
 import type { Range } from './units.ts';
@@ -152,7 +152,7 @@ export interface SceneDef {
    *  row of the board's own hazard vocabulary, merged onto EVERY board
    *  played here by the generator (`meta/board.ts`, `laneOf`): the Park's
    *  terrace, open from the first tick. `line` is W6's preview of it. */
-  lane?: { gap?: WallGapDef; trip?: { from: number; to: number; wall?: 'left' | 'right' | 'both' }; line: string };
+  lane?: { gap?: WallGapDef; trip?: TripDef; line: string };
   /** …with, on the open wall's side, a stretch a BODY goes over but the
    *  ball rebounds off (`EncounterDef.trip`): a knee-high edging the dead
    *  trip on. The dresser lays the line rule's `trip` pieces across it. */
@@ -178,13 +178,13 @@ export interface SceneDef {
      *  ball rolls into and a body falls into. Everything that asks how high
      *  the ground is at an x asks `groundHeightAt`, never `pavementHeight`
      *  alone. The right flank is unchanged — unless `sides` says BOTH
-     *  (2026-09-22, the temple: a platform with the void either side). */
-    drop?: { depth: number; sides?: 'left' | 'both' };
-    /** THE FLANKS ARE NOTHING (2026-09-22): no pavement plane is drawn, and
+     *  (2026-09-22, the temple: a platform with the void either side), and
+     *  `void` says THE FLANKS ARE NOTHING: no pavement plane is drawn, and
      *  past the platform's edge the frame shows the sky's own colour — the
-     *  temple floats. What a scatter stands on the flanks stands on the
-     *  drop's floor, far below, adrift. */
-    void?: boolean;
+     *  temple floats, and what a scatter stands on the flanks stands on the
+     *  drop's floor, far below, adrift. A void without the drop is not a
+     *  state, which is why it lives here and not beside `pavement`. */
+    drop?: { depth: number; sides?: 'left' | 'both'; void?: boolean };
     /** the strip between the lane's edge and the pavement, at road height:
      *  where the barricade stands and the kerb behind it */
     gutter: number;
@@ -236,11 +236,12 @@ export interface SceneDef {
    *  clock — 0 pins the hour, which a siege wants: it has no dawn to run
    *  to. Everything else about the light is read exactly as it always was. */
   sky?: { frames: SkyDef[]; rate: number };
-  /** STARS IN THE VOID: a field baked at boot (`paint.ts`), drawn unfogged
-   *  on a floor far BELOW the set — not on the sky, which no frame ever
-   *  reaches (the camera is solved so the top edge lands on the road, on a
-   *  phone and a wide window alike). A platform in space is seen from
-   *  above, and what says space is the stars past its edges. */
+  /** STARS IN THE VOID: a shell of points all round the set
+   *  (`render.stars`, `starField` in `paint.ts`), unfogged and depth-tested,
+   *  and the backdrop hidden while they show — which is why a place that
+   *  asks for them must paint its `haze` black (a test holds it). A
+   *  platform in space is seen from above, and what says space is the
+   *  stars past its edges. */
   stars?: boolean;
   dress: DressRule[];
 }
@@ -644,8 +645,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       gutter: 1.1,
       pavementWidth: 18,
       pavementHeight: 0,
-      drop: { depth: 6, sides: 'both' },
-      void: true,
+      drop: { depth: 6, sides: 'both', void: true },
       roadGrain: { period: 2, coarse: 0.05, fine: 0.05, specks: 0.006, tint: 0.02, checker: 2, checkerDepth: 0.74 },
       // no history on a temple floor: the macro is nearly nothing
       macro: { wash: 0.04, washTint: 0.03, pour: 0, tracks: 0, gutter: 0, cracks: 0, crackDepth: 0 },

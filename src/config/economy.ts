@@ -35,8 +35,8 @@ export interface EconomyDef {
   /** the price bands, cheapest first */
   bands: number[];
   /** the places the free game holds — playable with no purchase, the first
-   *  of them the place a new player lands on. Empty until the free place is
-   *  built, which makes the first place the home for now. */
+   *  of them the place a new player lands on (`homePlace`). Empty would make
+   *  the table's first place the home. */
   free: SceneKind[];
 }
 

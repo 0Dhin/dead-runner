@@ -337,8 +337,15 @@ export class Run {
    * there is no choice in them; a draft or a find is `owed` until a screen
    * answers for it.
    */
-  finish(sim: Sim): void {
-    if (this.done || this.boardOver) return;
+  /**
+   * THE OPEN BOARD'S TALLY, taken off the sim once (2026-09-22): the rows it
+   * was held on, the totals, the ledger back, the wave reached, the road
+   * walked. `finish` takes it before deciding the outcome — and so does
+   * LEAVING a siege, whose one board is the whole run: ending one by hand
+   * without it banked a score of zero (found in review; the note the phone
+   * writes went through `noteOf` and was right all along).
+   */
+  private fold(sim: Sim): void {
     const cleared = sim.phase === 'cleared';
     // A BOARD THE RELIEF HELD BANKS NOTHING — not its points, not its
     // kills, not a board survived: it is the road on, and only that. What
@@ -380,6 +387,12 @@ export class Run {
     // a capture of WHERE it happened, so the last node is not lost with it
     this.path.push(this.node);
     this.stars.push(sim.stars);
+  }
+
+  finish(sim: Sim): void {
+    if (this.done || this.boardOver) return;
+    this.fold(sim);
+    const struck = this.watch === 'relief';
     if (sim.phase !== 'cleared') {
       // banked on a loss — what you KEEP is listed before what you lost (W10),
       // and this is the "kept" half
@@ -473,8 +486,14 @@ export class Run {
    * score and the perks are not, and the attempt is spent. Leaving FOR NOW is
    * not this — that is `save()`, and the night is still running.
    */
-  leave(): void {
+  /** the night ends by the player's hand. A SIEGE hands its open board
+   *  over too (2026-09-22): one board is the whole run, so what stands on
+   *  it is folded before the pay. A route's open board is left as it was —
+   *  a route's score is its finished boards', and the give-up sheet says
+   *  so. */
+  leave(sim?: Sim): void {
     if (this.done) return;
+    if (sim && !this.boardOver) this.fold(sim);
     this.owed = null;
     this.settle('left');
   }

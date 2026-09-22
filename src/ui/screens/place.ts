@@ -31,6 +31,7 @@
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, entitled, heldFor, placeOrder, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
+import { dayIndex } from '../../meta/daily.ts';
 import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
@@ -39,6 +40,8 @@ import type { Screen, ScreenFactory } from '../shell.ts';
 import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
 import { placeContracts } from './contracts.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
+import { IN_FULL_GAME } from './fullgame.ts';
+import { waveOf } from './run.ts';
 import { routeField, routeMark } from './route.ts';
 import './between.css';
 import './place.css';
@@ -52,7 +55,7 @@ export const placeMark = (place: SceneKind): SVGSVGElement => routeMark(nightFor
  *  A place the purchase opens says so first (2026-09-22): the chain is a
  *  thing to beat, the full game a thing to have. */
 function featOf(p: Profile, place: SceneKind): string {
-  if (!entitled(p, place)) return 'In the full game';
+  if (!entitled(p, place)) return IN_FULL_GAME;
   const by = CONFIG.unlocks[place];
   return by ? `Beat ${CONFIG.scenes[by.after].name} on Easy to open` : 'Open from the start';
 }
@@ -65,17 +68,15 @@ function nextAfter(place: SceneKind): string | null {
   return CONFIG.night.coming.find((c) => c.after === CONFIG.scenes[place].name)?.name ?? null;
 }
 
-/** the hours a place keeps, written once — a siege keeps one */
-function hoursOf(place: SceneKind): string {
+/** THE SHAPE OF A NIGHT THERE, in one line — Tonight's place cards and
+ *  this page's head say the same: so many boards between these hours, or
+ *  the one board that never ends */
+export function nightLine(place: SceneKind): string {
+  if (isSiege(place)) return 'Endless · one board, for as long as you last';
   const { from, span } = clockOf(place);
-  return isSiege(place) ? `Endless · ${hhmm(from)}` : `${hhmm(from)} to ${hhmm((from + span) % 24)}`;
-}
-
-/** so many boards a night, said with a plural that agrees */
-const boardsOf = (place: SceneKind): string => {
   const n = lengthOf(place);
-  return isSiege(place) ? 'one board, for as long as you last' : `${n} ${n === 1 ? 'board' : 'boards'} a night`;
-};
+  return `${n} ${n === 1 ? 'board' : 'boards'} · ${hhmm(from)} to ${hhmm((from + span) % 24)}`;
+}
 
 // ── W18 · Places ──────────────────────────────────────────────────────────
 
@@ -224,10 +225,27 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     return `Tap a board to see what walks in. ${ring}${any ? ' A red count is nights that ended there.' : ''}`;
   };
 
-  const routeSlot = el('div', 'pl-route-slot', itinerary());
-  const legendSlot = footnote(legend());
+  // A SIEGE HAS NO ITINERARY (2026-09-22): one node at one hour is not a
+  // route to draw, and a level sheet off its wave 0 would say nothing true
+  // about the climb — so the page says the climb instead, off the law
+  const siege = isSiege(place);
+  // the day's record is TODAY's only while the day is: yesterday's best is
+  // not "best today" the morning after (`Profile.siege.day`)
+  const today = siege && p.siege.day === dayIndex() ? p.siege : null;
+  const climb = (): HTMLElement => {
+    const L = CONFIG.night.siege;
+    return group(
+      row({ kind: 'plain', title: 'The waves', subtitle: 'Heavier each time, and they never stop.' }),
+      row({ kind: 'plain', title: 'A surge', subtitle: `Every ${L.surge.every} waves, one comes harder.` }),
+      row({ kind: 'plain', title: 'A rest', subtitle: `Every ${L.rest.every} waves the shield is restored.` }),
+      row({ kind: 'plain', title: 'The score', subtitle: 'Every point is worth more the deeper you are.' }),
+    );
+  };
+  const routeSlot = siege ? climb() : el('div', 'pl-route-slot', itinerary());
+  const legendSlot = siege ? null : footnote(legend());
   const setTier = (t: Tier): void => {
     tier = t;
+    if (siege || !legendSlot) return;
     fill(routeSlot, itinerary());
     legendSlot.textContent = legend();
   };
@@ -262,7 +280,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
       // ONE WORD FOR A THING: a night is so many BOARDS deep, and the map's
       // nodes are boards too. "11 levels" beside "8 boards" was two words
       // for one thing on one line (2026-09-21)
-      el('div', { class: 'pl-head__where t-section', text: `${hoursOf(place)} · ${boardsOf(place)}` }),
+      el('div', { class: 'pl-head__where t-section', text: nightLine(place) }),
       el('p', { class: 'pl-head__rule t-body', text: def.rule }),
     ),
     // the picker rides above the drawing it changes: a control and the thing
@@ -278,12 +296,12 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     legendSlot,
     sectionHeader({ title: 'Your record here' }),
     el('div', 'bt-stats',
-      isSiege(place)
-        ? statTile('Runs', num(rec.nights), rec.nights ? `${num(p.siege.wave + 1)} waves at the deepest today` : 'None yet')
+      siege
+        ? statTile('Runs', num(rec.nights), today ? `${num(today.runs)} today · ${waveOf(today.wave)} at the deepest` : 'None today')
         : statTile('Nights', num(rec.nights), rec.nights ? `${num(rec.dawns)} reached dawn` : 'None yet'),
-      statTile(isSiege(place) ? 'Best run' : 'Best night', bestHere > 0 ? num(bestHere) : '—', isSiege(place) ? (bestHere > 0 ? 'Best ever' : 'Not yet played') : on ? `on ${CONFIG.difficulty[on].name}` : 'Not yet played'),
-      isSiege(place)
-        ? statTile('Best today', p.siege.best > 0 ? num(p.siege.best) : '—', p.siege.best > 0 ? 'Resets at midnight' : 'Not yet played today')
+      statTile(siege ? 'Best run' : 'Best night', bestHere > 0 ? num(bestHere) : '—', siege ? (bestHere > 0 ? 'Best ever' : 'Not yet played') : on ? `on ${CONFIG.difficulty[on].name}` : 'Not yet played'),
+      siege
+        ? statTile('Best today', today && today.best > 0 ? num(today.best) : '—', today && today.best > 0 ? 'Resets at midnight' : 'Not yet played today')
         : statTile('Boards', num(rec.boards), rec.nights ? `${(rec.boards / rec.nights).toFixed(1)} a night` : 'None yet'),
       statTile('Put down', num(rec.kills), `${num(rec.breaches)} got through`),
     ),

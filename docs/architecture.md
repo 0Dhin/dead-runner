@@ -579,11 +579,12 @@ a renderer. **A PLACE MAY OWN ITS SKY** (`SceneDef.sky`: frames and a rate
 of its own in place of `CONFIG.sky`'s; `skyAt` takes the frames it blends
 and `scenery.ts` runs the clock at the place's rate — 0 here, one cold
 frame, so the dawn never comes and nothing that keys off the hour moving
-ever fires). **THE FLANKS MAY BE NOTHING** (`ground.void`: the pavement
-meshes are hidden, and `ground.drop.sides: 'both'` drops the right flank
-as the park's left already dropped, so `groundHeightAt` puts everything
-dressed there six units down — the fragments of masonry adrift below the
-platform). **AND THERE ARE STARS** (`SceneDef.stars`, `render.stars`,
+ever fires). **THE FLANKS MAY BE NOTHING** (`ground.drop.void`: the pavement
+meshes are hidden, and `drop.sides: 'both'` drops the right flank as the
+park's left already dropped, so `groundHeightAt` puts everything dressed
+there six units down — the fragments of masonry adrift below the platform;
+a void without the drop is not a state, which is why the flag lives on the
+drop). **AND THERE ARE STARS** (`SceneDef.stars`, `render.stars`,
 `starField` in `paint.ts`): two `Points` clouds on a SHELL round the set,
 constant pixel size, additive and unfogged, depth-tested so the platform
 occludes them — and the BACKDROP goes while they are on, since it stands
@@ -2683,8 +2684,9 @@ screens.
 
 ### A siege: a board that never ends (2026-09-22)
 
-The Illuminati's campaign is `{ kind: 'siege', hour }`, and the sim learned
-one thing for it: an `EncounterDef` may carry `feed(k)`, a pure function of
+The Illuminati's campaign is `{ kind: 'siege' }`, `siegeNode(place, tier)`
+is the one node `nightFor` makes of it (and the instrument and the tests
+build on), and the sim learned one thing for it: an `EncounterDef` may carry `feed(k)`, a pure function of
 (seed, wave) answering the k-th wave. **THE QUEUE IS A RING** over
 `board.maxTotal` slots (`qHead`, `order`, `qWave`, `qSort`): `scheduleHorde`
 became `append(waves, wave)`, which lays a wave's bodies in from
@@ -2707,8 +2709,13 @@ and the three walls the rate replaced). The instrument is `npm run levels
 -- --siege`.
 
 **A SIEGE IS A SITTING.** `Run` carries `day` and `wave` and answers
-`siege` off the place; `restore` refuses a siege place, so nothing ever
-writes one to `zb.run`; `suspend` on a siege is `giveUp`. What survives the
+`siege` off the place; its seed is the DAY's (`newNight`, `daySeed`), so
+the board is today's for everyone; `restore` refuses a siege place, so
+nothing ever writes one to `zb.run`; `suspend` on a siege is `giveUp`, and
+`giveUp` hands the sim to `Run.leave(sim)`, which FOLDS the open board —
+`Run.fold`, the tally `finish` takes before deciding an outcome — because
+one board is the whole run (ended by hand it banked zero for a day; the
+note path below was right all along). What survives the
 app closing mid-wave is a NOTE (`meta/siege.ts`, `zb.siege`,
 `SIEGE_NOTE_VERSION`): the totals, the score, the wave and the day, written
 by `persist` on every wave and cleared on the ending, and read at boot into
@@ -3349,11 +3356,15 @@ salvaged as a strict `true`. `app/store.ts` is the adapter — `status`,
 `price`, `purchase`, `restore` — and `webStore` is the one implementation:
 *full* on the web (`WEB_FULL`), where the whole game stays open, *free*
 under the dev `?free`, which is how the other side is looked at without a
-phone. `main.ts`'s `grant(status)` is the only writer of `full`. FOUR
-GATES, all in `meta/`: `placeOpen` (entitled, then the chain), `tierOpen`,
-`contractShown` (nothing without `full`) and `dailiesReady` (none without
-`full`), and `placeFor` / `chooseNight` in `main.ts` refuse a place the
-profile is not entitled to unless the dev server asks. The screens read
+phone. `main.ts`'s `grant(status)` is the only writer of `full`, and under
+`?free` the profile is SEALED first (`sandbox(load())`, the `?unlock`
+shape the other way round), so the dev switch writes nothing to the disk.
+FOUR GATES, all in `meta/`: `placeOpen` (entitled, then the chain),
+`tierOpen` (Easy alone on a siege), `contractShown` (nothing without
+`full`) and `dailiesReady` (none without `full`); `placeAllowed(p, asked,
+dev)` is the place a night may be made on (asked for and entitled, or
+anything on the dev server, else the remembered choice), and
+`chooseNight` in `main.ts` refuses a place that is not open. The screens read
 the same four: `ui/screens/fullgame.ts` is the unlock sheet, the gate card
 and the two LOCKED tabs — the Collection's real shelves with nothing
 equipped and the Contracts' chain heads dimmed, each under the gate — and

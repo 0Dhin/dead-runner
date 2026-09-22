@@ -24,7 +24,7 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
 import { dayIndex } from '../meta/daily.ts';
 import { dailyDraw } from '../meta/dailies.ts';
-import { levelsOf, nightFor } from '../meta/night.ts';
+import { isSiege, levelsOf, nightFor } from '../meta/night.ts';
 import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
 import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '../meta/record.ts';
 
@@ -87,7 +87,8 @@ export function unlockedProfile(): Profile {
   const bests: Profile['bests'] = {};
   const held: Profile['held'] = {};
   for (const place of PLACES) {
-    cleared[place] = ALL_TIERS;
+    // a siege is never beaten: it has one difficulty and no ladder
+    cleared[place] = isSiege(place) ? 0 : ALL_TIERS;
     // a best on every tier, climbing with the difficulty, so the picker and
     // the place's page have a number to draw rather than "Not yet beaten"
     bests[place] = Object.fromEntries(TIERS.map((t, i) => [t, 9400 + i * 5200]));

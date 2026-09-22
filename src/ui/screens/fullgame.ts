@@ -32,6 +32,9 @@ const paidPlaces = (): string => {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'the places';
 };
 
+/** what a locked place, tier or page says, everywhere it says it */
+export const IN_FULL_GAME = 'In the full game';
+
 /**
  * THE UNLOCK SHEET. One purchase, said in three rows and a line; the
  * button is the store's to name and to price, and where the store has

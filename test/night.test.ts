@@ -14,7 +14,7 @@
 // sampled with a bag of seeds.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, NODE_TYPES, PLACES, TIERS, type SceneKind, type Tier } from '../src/config.ts';
+import { CONFIG, NODE_TYPES, PLACES, TIERS, type RouteDef, type SceneKind, type Tier } from '../src/config.ts';
 import { campaignSeed, clockOf, isSiege, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
 
 /** THE ROUTES — every place whose campaign is a table of levels. A SIEGE
@@ -22,7 +22,7 @@ import { campaignSeed, clockOf, isSiege, lengthOf, levelsOf, nightFor, pastDusk,
  *  laws below are the routes' alone; the siege has its own describe. */
 const ROUTES: SceneKind[] = PLACES.filter((place) => !isSiege(place));
 const SIEGES: SceneKind[] = PLACES.filter((place) => isSiege(place));
-const routeOf = (place: SceneKind): Extract<(typeof CONFIG.campaigns)[SceneKind], { kind: 'route' }> => {
+const routeOf = (place: SceneKind): RouteDef => {
   const c = CONFIG.campaigns[place];
   if (c.kind !== 'route') throw new Error(`${place} is not a route`);
   return c;

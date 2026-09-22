@@ -11,8 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type SceneKind, type Tier } from '../src/config.ts';
 import { siegeBoard, siegeWave } from '../src/meta/board.ts';
-import { isSiege, nightFor, type NightNode } from '../src/meta/night.ts';
-import { emptyProfile, recordNight, type Profile } from '../src/meta/profile.ts';
+import { isSiege, nightFor, siegeNode, type NightNode } from '../src/meta/night.ts';
+import { emptyProfile, read, recordNight, type Profile } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { noteOf, readNote, runOfNote } from '../src/meta/siege.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -25,10 +25,7 @@ const L = CONFIG.night.siege;
 const CAP = CONFIG.board.maxTotal;
 
 /** a siege node on any set — the engine does not care where */
-const node = (scene: SceneKind = 'street', tier: Tier = 'easy'): NightNode => ({
-  id: 0, depth: 0, lane: 0, type: 'siege', scene, tier, hard: false, hour: 0,
-  threat: L.climb.base + CONFIG.difficulty[tier].threat, roads: [],
-});
+const node = (scene: SceneKind = 'street', tier: Tier = 'easy'): NightNode => siegeNode(scene, tier);
 
 const fresh = (seed = 7): Sim => {
   const board = siegeBoard(seed, node());
@@ -50,7 +47,7 @@ function play(sim: Sim, seconds: number): void {
  *  and put it back — the way a ball row is swept (`CLAUDE.md`) */
 function asSiege<T>(fn: () => T): T {
   const was = CONFIG.campaigns.street;
-  CONFIG.campaigns.street = { kind: 'siege', hour: 0 };
+  CONFIG.campaigns.street = { kind: 'siege' };
   try { return fn(); } finally { CONFIG.campaigns.street = was; }
 }
 
@@ -79,6 +76,15 @@ describe('the waves', () => {
         bodies += w.count;
       }
       expect(bodies, `wave ${k}`).toBeLessThanOrEqual(CAP - L.feedAt);
+    }
+    // …and at the wave the cap saturates, and past it: a wave that could not
+    // sit beside `feedAt` pending would never be fed, and the board would
+    // run dry (found in review)
+    const saturates = Math.ceil((CAP - L.wave.cap) / L.wave.grow);
+    for (const k of [saturates, saturates + 1, saturates * 2]) {
+      const bodies = siegeWave(7, n, k).reduce((s, w) => s + w.count, 0);
+      expect(bodies, `wave ${k}`).toBeLessThanOrEqual(CAP - L.feedAt);
+      expect(bodies, `wave ${k}`).toBeGreaterThan(CAP / 2);
     }
   });
 
@@ -243,6 +249,30 @@ describe('the run', () => {
     expect(run.held).toBe(0);
   }));
 
+  it('ENDING IT BY HAND banks the board as it stands: a siege left is a siege folded', () => asSiege(() => {
+    const run = new Run({ place: 'street', tier: 'easy', day: 20_002, ball: 'standard', paddle: 'cordon' });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    play(sim, 120);
+    expect(sim.score).toBeGreaterThan(0);
+    run.leave(sim);
+    expect(run.done).toBe(true);
+    expect(run.outcome).toBe('left');
+    expect(run.score).toBe(sim.score);
+    expect(run.wave).toBe(Math.max(0, sim.waveOn));
+    expect(run.totals.kills).toBe(sim.stats.kills);
+    expect(run.income.waves).toBe(Math.round(run.wave * CONFIG.night.pay.wave * CONFIG.difficulty.easy.pay));
+    // and the ending is the note's ending: the same numbers either way
+    const back = runOfNote(readNote(JSON.parse(JSON.stringify(noteOf(new Run({ place: 'street', tier: 'easy', day: 20_002, ball: 'standard', paddle: 'cordon' }), sim))))!);
+    expect(back.score).toBe(run.score);
+    expect(back.wave).toBe(run.wave);
+    // a ROUTE left mid-board is left as it was: nothing folded
+    const route = new Run({ place: 'park', tier: 'easy' });
+    const rsim = new Sim(route.seed, route.board(), route.ledger());
+    play(rsim, 20);
+    route.leave();
+    expect(route.score).toBe(0);
+  }));
+
   it('is never a night to come back to', () => asSiege(() => {
     const run = new Run({ place: 'street', tier: 'easy' });
     expect(Run.restore(run.save())).toBeNull();
@@ -307,9 +337,11 @@ describe('the profile', () => {
     expect(again.siege.runs).toBe(2);
   }));
 
-  it('the siege record is salvaged like the rest', () => {
-    const p = emptyProfile();
-    expect(p.siege).toEqual({ day: 0, best: 0, wave: 0, runs: 0 });
+  it('the siege record is salvaged like the rest: a poisoned field costs that field', () => {
+    expect(emptyProfile().siege).toEqual({ day: 0, best: 0, wave: 0, runs: 0 });
+    const p = read({ ...emptyProfile(), siege: { day: NaN, best: -1, wave: 'x', runs: 3 } });
+    expect(p.siege).toEqual({ day: 0, best: 0, wave: 0, runs: 3 });
+    expect(read({ ...emptyProfile(), siege: null }).siege).toEqual({ day: 0, best: 0, wave: 0, runs: 0 });
   });
 });
 

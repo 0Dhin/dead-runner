@@ -302,15 +302,20 @@ Halloway Street on it.
 The Illuminati is the free game, and a free game whose whole purpose is a
 high score wants ONE board that goes on for ever and gets harder for ever.
 That is a third kind of campaign beside the route: `CampaignDef` is
-`RouteDef | SiegeDef`, a siege is `{ kind: 'siege', hour }`, and `nightFor`
-answers a night of one node — type `siege`, no roads, the place's own
-threat at the pinned hour. Everything that walks a route (`lengthOf`,
+`RouteDef | SiegeDef`, a siege is `{ kind: 'siege' }` and nothing more, and
+`nightFor` answers a night of one node (`siegeNode` — the instrument and
+the tests build on the same one): type `siege`, no roads, its hour the
+night's dusk, which a siege place with a sky of its own never reads. Everything that walks a route (`lengthOf`,
 `clockOf`, the map, the itinerary) already answers sensibly for a tree of
 one; what had to be built is the board.
 
 **THE BOARD IS FED.** `siegeBoard(runSeed, node)` is an ordinary
 `EncounterDef` carrying wave 0 and a `feed(k)` — a pure function of (seed,
-k) that spends the k-th wave: threat `climb.base + climb.step × k` over the
+k) that spends the k-th wave — AND THE SEED IS THE DAY'S: `newNight` seeds
+a siege from `daySeed`, so the waves are the same for everyone today and
+new tomorrow, like the kit (it was the campaign's seed for a day, one
+board for ever, while three comments said otherwise — found in review).
+`feed(k)`: threat `climb.base + climb.step × k` over the
 place's, a shape drawn for that threat by the same `shapeFor` every level
 uses (so the vocabulary is the game's, and the DELUGE — runners and brutes
 only, weight 2, threat 14 up — is the one shape written for the top of the
@@ -387,9 +392,15 @@ and the row records count as they always did.
 
 **THE ENDINGS.** One, the overrun, in a siege shape: *Score* with *Your
 best today.* or *Your best ever.*, *Reached* (the wave), *Put down*, *Scrap
-banked* (the waves' pay), and *The day* (today's best and runs). The pause
-sheet's *Leave for now* is *End the run* on a siege, behind the same
-confirm, because there is no leaving for now.
+banked* (the waves' pay), and *The day* (today's best, runs today, best
+ever). The pause sheet's *Leave for now* is *End the run* on a siege,
+behind the same confirm, because there is no leaving for now — and
+`Run.leave(sim)` FOLDS the open board before the pay, since one board is
+the whole run: ended by hand it banked a score of zero for a day, while
+the note the phone writes was right all along (found in review, and a
+test holds both). A siege has ONE difficulty: `tierOpen` answers Easy
+alone for it, it is never beaten, and `beatable()` is the count of pairs
+there are to beat, which the Account and Collection pages read.
 
 ## What the profile keeps
 

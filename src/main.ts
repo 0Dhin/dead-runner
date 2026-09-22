@@ -7,9 +7,9 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, bestOf, chosenPlace, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, entitled, heldByHand, homePlace, keepFind, paddleFor, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
-import { dayIndex } from './meta/daily.ts';
+import { dayIndex, daySeed } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
 import { dailyKit } from './meta/kit.ts';
@@ -89,6 +89,12 @@ if (P.sky) scenery.cast(P.sky);
 // `app/save.ts` stops every write — so the player's own save is neither read
 // nor overwritten. Folded out of a deploy build with the module it calls.
 if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
+// `?free` (dev only) is the same shape the other way round: the player's
+// own profile, read once and SEALED, so the free side can be looked at
+// without a boot writing `full: false` onto the disk — it did, for a day,
+// harmless since the next plain boot wrote it back, and still a dev switch
+// touching a save
+else if (P.free) sandbox(load());
 let profile = load();
 // THE STORE SAYS WHAT THE PLAYER HAS (`app/store.ts`, 2026-09-22): the
 // profile's `full` is its cached answer, re-said at every boot — the web
@@ -213,10 +219,7 @@ let announce = false;
  * CHAIN is still the picker's alone — `?place=park` before the Street is
  * beaten is a shaped run and banks nothing, as it always was.
  */
-function placeFor(asked?: SceneKind | null): SceneKind {
-  const place = asked ?? P.place ?? chosenPlace(profile);
-  return import.meta.env.DEV || entitled(profile, place) ? place : chosenPlace(profile);
-}
+function placeFor(asked?: SceneKind | null): SceneKind { return placeAllowed(profile, asked ?? P.place, import.meta.env.DEV); }
 
 function newNight(place: SceneKind, tier: Tier): Run {
   // A SIEGE IS PLAYED WITH THE DAY'S KIT (`meta/kit.ts`, 2026-09-22): the
@@ -226,7 +229,10 @@ function newNight(place: SceneKind, tier: Tier): Run {
   return new Run({
     place,
     tier,
-    ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
+    // …AND THE DAY'S BOARD: a siege's waves are drawn from the day's seed,
+    // the same for everyone today and new tomorrow, like its kit — so the
+    // daily record is a contest on one board. A dev `?seed=` outranks it
+    ...(P.seed ? { seed: Number(P.seed) >>> 0 } : isSiege(place) ? { seed: daySeed(dayIndex()) } : {}),
     at: P.node,
     pin: calParam,
     paddle: P.paddle ?? kit?.paddle ?? paddleFor(profile),
@@ -436,7 +442,8 @@ function resume(): void {
  *  banked is kept, the attempt is spent, and the ending says you walked. */
 function giveUp(): void {
   if (run.done) return;
-  run.leave();
+  // a siege's open board is the run: it is folded on the way out
+  run.leave(run.siege && running ? sim : undefined);
   bankNight();
   paused = false;
   screenAt = -1;
@@ -815,7 +822,7 @@ function view0(): View {
   // not — so the run's own score is folded in by hand either way
   const today = profile.siege.day === run.day ? profile.siege : null;
   const siege = run.siege
-    ? { today: today?.best ?? 0, wave: today?.wave ?? 0, all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
+    ? { today: today?.best ?? 0, wave: today?.wave ?? 0, runs: (today?.runs ?? 0) + (banked ? 0 : 1), all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
     : null;
   return { sim, run, unlocked, resume: suspended(), done: boardDone, nightDone, siege };
 }
