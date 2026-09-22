@@ -373,16 +373,26 @@ async function main() {
     await tap('[data-act="primary"]'); // Take stock / The road on
     await page.waitForTimeout(200);
     s = await state();
-    if (s.screen === 'draft' || s.screen === 'find') {
-      const owed = s.screen;
+    if (s.screen === 'draft') {
+      // THE CARD IS THE ACTION (2026-09-21): a tap anywhere on a card takes
+      // it — no Take button to find — and the run walks on after the beat
+      const perksBefore = s.perks.length;
+      const picked = await page.evaluate(() => document.querySelector('.dr-card')?.getAttribute('data-perk'));
+      check(await page.locator('.dr-card .k-btn').count() === 0, 'a draft card carries no button of its own');
+      await tap('.dr-card');
+      await page.waitForTimeout(500);
+      s = await state();
+      check(s.perks.length === perksBefore + 1 && s.perks[s.perks.length - 1] === picked, 'tapping a card takes that perk', `perks ${perksBefore} → ${s.perks.length} (${s.perks[s.perks.length - 1]}), picked ${picked}`);
+    } else if (s.screen === 'find') {
       const before = s.scrap;
       const ownedBefore = s.owned.length;
-      await tap('[data-act="secondary"], [data-act="primary"]');
+      await tap('[data-act="primary"]');
       await page.waitForTimeout(200);
       s = await state();
       // a find hands over a paddle the player does not own, or pays scrap
-      // for one they do; a draft skipped banks scrap. Either way it PAYS
-      check(s.scrap > before || s.owned.length > ownedBefore, `a ${owed} pays before the map`, `scrap ${before} → ${s.scrap}, owned ${ownedBefore} → ${s.owned.length}`);
+      // for one they do. Either way it PAYS (a skipped draft's pay is the
+      // walk's to prove, below, where every draft is skipped)
+      check(s.scrap > before || s.owned.length > ownedBefore, 'a find pays before the map', `scrap ${before} → ${s.scrap}, owned ${ownedBefore} → ${s.owned.length}`);
     }
     check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
 

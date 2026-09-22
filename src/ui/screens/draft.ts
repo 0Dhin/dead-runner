@@ -3,10 +3,13 @@
 //
 // W7 has NO FILLED BUTTON, and that is the design settling a fight for us:
 // there is no default choice in a draft, so nothing on the screen may look
-// like one. Each card carries its own Small Tinted *Take* in its header —
-// top right, where the design draws it, not under the line with dead space
-// beside it; Skip is Gray, which is the neutral role banking scrap shares
-// with leaving a run.
+// like one. THE CARD IS THE ACTION (2026-09-21): a tap anywhere on a card
+// takes it — it lifts, the other two fall back, and the run walks on. It
+// carried a Small Tinted *Take* in its header until then, which made the
+// choice a two-step on a target a few millimetres wide beside the thing
+// being chosen; the whole card is what the eye has already picked. Skip is
+// Gray at the foot, which is the neutral role banking scrap shares with
+// leaving a run — and the one button left on the screen.
 //
 // W8 is the one permanent moment in a run, so it is the one with a flourish —
 // a halo of two soft rings and nothing else. No effects: a screen that earns
@@ -26,6 +29,8 @@ import './draft.css';
 export interface DraftActions {
   /** answered — the run walks on to the map */
   onDone(): void;
+  /** the take's own cue, when the app has an instrument for it */
+  sound?(key: 'equip'): void;
 }
 
 export interface FindActions extends DraftActions {
@@ -46,21 +51,35 @@ const TIER_CHIP: Record<PerkTier, { text: string; tone: Tone } | null> = {
 };
 
 export function takeOne(run: Run, a: DraftActions): Screen {
-  const cards = run.draft().map((id) => {
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let taken = false;
+  const cards: HTMLButtonElement[] = run.draft().map((id) => {
     const def = CONFIG.perks[id];
     const tier = TIER_CHIP[def.tier];
     // the card leads with the perk's FOOTPRINT — the glyph every surface
     // that names a perk leads with, so a card met here is recognisable on
-    // the collection's shelf and in the pause sheet
-    return el('div', 'dr-card',
+    // the collection's shelf and in the pause sheet. It is a BUTTON: the
+    // whole card takes, and `data-quiet` keeps the shell's tap off it so
+    // the take's own cue is the only thing heard.
+    const card = el('button', { class: 'dr-card', type: 'button', 'data-perk': id, 'data-quiet': '' },
       el('div', 'dr-card__head',
         perkGlyph(def.slot),
         el('h3', { class: 'dr-card__name t-headline', text: def.name }),
         tier ? chip(tier.text, tier.tone) : null,
-        button({ text: 'Take', style: 'tinted', small: true, onTap: () => { run.keep(id); a.onDone(); } }),
       ),
       el('p', { class: 'dr-card__line t-subhead', text: def.line }),
     );
+    card.addEventListener('click', () => {
+      if (taken) return;
+      taken = true;
+      a.sound?.('equip');
+      // the chosen one lifts and the others fall back, then the run walks
+      // on — the beat is the card being seen to go, not a wait
+      for (const c of cards) { c.classList.toggle('is-taken', c === card); c.classList.toggle('is-passed', c !== card); c.disabled = true; }
+      const go = (): void => { run.keep(id); a.onDone(); };
+      if (reduce) go(); else window.setTimeout(go, 260);
+    });
+    return card;
   });
 
   return {
@@ -69,7 +88,7 @@ export function takeOne(run: Run, a: DraftActions): Screen {
     body: el('div', 'dr',
       el('div', 'dr__scroll',
         el('h1', { class: 'dr__title t-title-1', text: 'Take one' }),
-        el('p', { class: 'dr__sub t-subhead', text: 'It lasts until dawn.' }),
+        el('p', { class: 'dr__sub t-subhead', text: 'Tap a card. It lasts until dawn.' }),
         el('div', 'dr__cards', ...cards),
       ),
       // Gray, and it pays: skipping is a choice with a price on it, not a

@@ -37,18 +37,37 @@
 .dr__cards { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 4px; }
 
 /* a card is a group by another name: `bg/card`, radius 12, and no border —
- * v3 has no outlined cards anywhere */
+ * v3 has no outlined cards anywhere. THE CARD IS THE BUTTON (2026-09-21):
+ * a button element with the group's look, the whole of it the target, left
+ * aligned like the group it replaces; it presses in under the thumb and,
+ * once taken, lifts while the others fall back. */
 .dr-card {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
+  width: 100%;
+  margin: 0;
   padding: 12px var(--inset) 14px;
+  border: 0;
   border-radius: var(--radius-card);
   background: var(--bg-card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease-out, opacity 0.22s ease-out, box-shadow 0.16s ease-out;
 }
+.dr-card:active:not(:disabled) { transform: scale(0.98); }
+@media (hover: hover) { .dr-card:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--label-quaternary); } }
+.dr-card:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.dr-card.is-taken { transform: translateY(-4px) scale(1.02); box-shadow: inset 0 0 0 2px var(--tint); }
+.dr-card.is-passed { opacity: 0.3; transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .dr-card { transition: none; } }
 
-/* the card's own action lives in its header, top right: Small Tinted, never
- * Filled, and never under the line where it left half the card empty */
+/* the head: the footprint glyph, the name, and a tier's chip — no action in
+ * it any more; the card is the action */
 .dr-card__head { display: flex; align-items: center; gap: 12px; }
 .dr-card__name { margin: 0; flex: 1; min-width: 0; color: var(--label-primary); }
 .dr-card__line { margin: 0; color: var(--label-secondary); }

@@ -788,8 +788,10 @@ const CASES = [
     { name: 'preview-hard', q: 'seed=7&play=1', on: 1, then: ':nth-match(.rt-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
-    // …and of this one a Brutes, which pays a draft
-    { name: 'draft', q: 'seed=1&node=1&play=1', on: 1 },
+    // …and of this one a Brutes, which pays a draft — node 2 since the Street
+    // was reshaped (2026-09-20; node 1 is the Shelter and paid nothing, so
+    // this still was a map until 2026-09-21)
+    { name: 'draft', q: 'seed=1&node=2&play=1', on: 1 },
     // The last board of the night, so its result card IS Dawn — and on a
     // fresh profile clearing it OPENS Halloway Street's Medium and the Park,
     // so this is also the capture of the Opened list (2026-09-18). The WAIT

@@ -449,7 +449,8 @@ const shell = createShell(document.body, {
 });
 document.addEventListener('click', (e) => {
   const b = (e.target as Element | null)?.closest?.('button');
-  if (!b || b.disabled) return;
+  // `data-quiet`: a control with a cue of its own (the draft's cards)
+  if (!b || b.disabled || b.hasAttribute('data-quiet')) return;
   audio.ui(b.classList.contains('k-switch') ? 'toggle' : 'tap');
 }, true);
 const screens = createRunScreens(shell, {
@@ -731,7 +732,7 @@ function betweenBoards(): void {
   // what the node owed has been answered by the time this is called again,
   // and a run between boards is a ledger: written down as one
   persist();
-  if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards }));
+  if (run.owed === 'perk') shell.push(() => takeOne(run, { onDone: betweenBoards, sound: (k) => audio.ui(k) }));
   // a find hands over a row the player does not own yet, or pays scrap for
   // one they do; the profile is what remembers it, so the app writes it down
   else if (run.owed === 'find') {
