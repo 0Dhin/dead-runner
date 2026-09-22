@@ -59,10 +59,25 @@ const N = BONE_COUNT;
 export type Pose = Float32Array;
 export const makePose = (): Pose => new Float32Array(N * 3);
 
-const set = (p: Pose, i: number, x: number, y = 0, z = 0): void => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; };
-const addX = (p: Pose, i: number, v: number): void => { p[i * 3] += v; };
-const addY = (p: Pose, i: number, v: number): void => { p[i * 3 + 1] += v; };
-const addZ = (p: Pose, i: number, v: number): void => { p[i * 3 + 2] += v; };
+// THE POSE WRITERS, shared by the horde (here) and the bearer
+// (`bearer.ts`). No default parameters and no array literals, on purpose
+// (2026-09-22, the allocation audit): a writer with defaults is too big for
+// V8 to inline into a pose this long, and every call past its budget boxes
+// its numbers; and a `for (const b of [l, r])` in a pose that runs every
+// frame builds its array every frame. So x alone is `setX`, a pair is
+// `addXPair`, the four finger bones are `fingersX`/`setFingersX`.
+export const set = (p: Pose, i: number, x: number, y: number, z: number): void => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; };
+export const setX = (p: Pose, i: number, x: number): void => { p[i * 3] = x; p[i * 3 + 1] = 0; p[i * 3 + 2] = 0; };
+export const addX = (p: Pose, i: number, v: number): void => { p[i * 3] += v; };
+export const addY = (p: Pose, i: number, v: number): void => { p[i * 3 + 1] += v; };
+export const addZ = (p: Pose, i: number, v: number): void => { p[i * 3 + 2] += v; };
+export const addXPair = (p: Pose, l: number, r: number, v: number): void => { p[l * 3] += v; p[r * 3] += v; };
+export const setFingersX = (p: Pose, x: number): void => {
+  setX(p, B.indexL, x); setX(p, B.indexR, x); setX(p, B.fingersL, x); setX(p, B.fingersR, x);
+};
+export const addFingersX = (p: Pose, v: number): void => {
+  addX(p, B.indexL, v); addX(p, B.indexR, v); addX(p, B.fingersL, v); addX(p, B.fingersR, v);
+};
 const fr = (n: number): number => n - Math.floor(n);
 
 /** Seconds between idle breaks — the look-around a standing body does so a
@@ -167,22 +182,20 @@ export function gaitPose(t: Pose, g: GaitIn): number {
   const thighR = -sL * pitchAmp * weakR + g.thighBias;
   set(t, B.thighL, thighL, 0, sL * rollAmp);
   set(t, B.thighR, thighR, 0, -sL * rollAmp);
-  set(t, B.shinL, -kneeL);
-  set(t, B.shinR, -kneeR);
-  set(t, B.footL,
-    -(thighL - kneeL) * FOOT_LEVEL
+  setX(t, B.shinL, -kneeL);
+  setX(t, B.shinR, -kneeR);
+  setX(t, B.footL, -(thighL - kneeL) * FOOT_LEVEL
       - TOE_OFF * g.swingN * Math.max(0, -Math.sin(p + 0.5))
       + HEEL_UP * g.swingN * Math.max(0, Math.sin(p - 2.6)));
-  set(t, B.footR,
-    -(thighR - kneeR) * FOOT_LEVEL
+  setX(t, B.footR, -(thighR - kneeR) * FOOT_LEVEL
       - TOE_OFF * g.swingN * Math.max(0, -Math.sin(p + Math.PI + 0.5))
       + HEEL_UP * g.swingN * Math.max(0, Math.sin(p + Math.PI - 2.6)));
   // arms counter same-side legs; elbows carry; they cross a hair as they swing forward
   const armAmp = g.swing * ARM_SWING * Math.abs(g.fwdFrac);
   set(t, B.armL, -sL * armAmp, 0, -ARM_SPLAY + Math.max(0, -sL) * armAmp * 0.12);
   set(t, B.armR, sL * armAmp, 0, ARM_SPLAY - Math.max(0, sL) * armAmp * 0.12);
-  set(t, B.foreArmL, ELBOW_BASE + Math.max(0, -sL * armAmp) * 0.5);
-  set(t, B.foreArmR, ELBOW_BASE + Math.max(0, sL * armAmp) * 0.5);
+  setX(t, B.foreArmL, ELBOW_BASE + Math.max(0, -sL * armAmp) * 0.5);
+  setX(t, B.foreArmR, ELBOW_BASE + Math.max(0, sL * armAmp) * 0.5);
   // pelvis leads, spine shares the lean, shoulders counter, head calm
   const pelvisYaw = -sL * PELVIS_YAW * g.swingN * g.fwdFrac;
   set(t, B.pelvis, 0, pelvisYaw, sL * PELVIS_ROLL * g.swingN);
@@ -191,7 +204,7 @@ export function gaitPose(t: Pose, g: GaitIn): number {
   set(t, B.belly, -lean * 0.45, -pelvisYaw * 0.4, -strafeLean * 0.4);
   set(t, B.chest, -lean * 0.55, -pelvisYaw * TORSO_COUNTER, -sL * 0.02 - strafeLean);
   set(t, B.head, lean * HEAD_STABLE, pelvisYaw * TORSO_COUNTER * HEAD_STABLE, 0);
-  set(t, B.neck, 0);
+  setX(t, B.neck, 0);
   // the pelvis bob: two dips per cycle, one per footfall
   return -BOB * g.swingN * (0.5 - 0.5 * Math.cos(2 * p));
 }
@@ -210,20 +223,20 @@ export function idlePose(t: Pose, idle: number, breakOff = 0, kneeBase = 0.05): 
   const sway = stance * (2 * settling - 1);
   const fidget = Math.sin(idle * 0.171 + 2.1);
   set(t, B.pelvis, 0, 0, -STANCE_ROLL * sway);
-  set(t, B.thighL, kneeBase * 0.55);
-  set(t, B.thighR, kneeBase * 0.55);
-  set(t, B.shinL, -kneeBase);
-  set(t, B.shinR, -kneeBase);
-  set(t, B.footL, 0);
-  set(t, B.footR, 0);
+  setX(t, B.thighL, kneeBase * 0.55);
+  setX(t, B.thighR, kneeBase * 0.55);
+  setX(t, B.shinL, -kneeBase);
+  setX(t, B.shinR, -kneeBase);
+  setX(t, B.footL, 0);
+  setX(t, B.footR, 0);
   set(t, B.belly, 0.01 * breathe - 0.018, 0, 0.014 * sway);
   set(t, B.chest, 0.014 * breathe - 0.02, 0, 0.02 * sway);
   set(t, B.head, 0.015 * Math.sin(idle * 0.47 + 1), 0.06 * Math.sin(idle * 0.33) + 0.05 * fidget, 0.012 * sway);
-  set(t, B.neck, 0);
+  setX(t, B.neck, 0);
   set(t, B.armL, 0.02 * breathe, 0, -ARM_SPLAY - 0.02 * sway);
   set(t, B.armR, 0.02 * breathe, 0, ARM_SPLAY - 0.02 * sway);
-  set(t, B.foreArmL, ELBOW_BASE * 0.6 + 0.02 * fidget);
-  set(t, B.foreArmR, ELBOW_BASE * 0.6 - 0.02 * fidget);
+  setX(t, B.foreArmL, ELBOW_BASE * 0.6 + 0.02 * fidget);
+  setX(t, B.foreArmR, ELBOW_BASE * 0.6 - 0.02 * fidget);
   // THE BREAK: a slow scan of the horizon, then a shoulder settle. A 0→1→0
   // envelope on its own clock, offset per body — the kit's idea, and the
   // cheapest thing that stops a standing crowd reading as paused footage.
@@ -484,7 +497,7 @@ export function lungePose(t: Pose, l: number): void {
   addX(t, B.chest, -0.26 * l);
   addX(t, B.neck, 0.16 * l);
   addX(t, B.head, 0.18 * l);
-  for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) addX(t, k, 0.4 * l);
+  addFingersX(t, 0.4 * l);
 }
 
 /** Directional hit reaction: the body jerks AWAY from where the hit came
@@ -712,6 +725,6 @@ export function corpsePose(t: Pose, sig: GaitSig): number {
   // about elbows and knees applies here and harder: from this camera a
   // curled hand cannot be read at all, so the angle buys nothing and costs
   // the one measurement that decides whether a body reads as lying down.
-  for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) set(t, k, 0.12);
+  setFingersX(t, 0.12);
   return d.roll * (sig.tilt < 0 ? -1 : 1);
 }

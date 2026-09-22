@@ -336,6 +336,13 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   (`stand`) was tried the same afternoon and taken out. Not taken: spring
   overshoot (imprecise), weight on the ball's pace (the ball's table),
   weight as a perk (strength).
+- **THE BEARER HAS A LIGHT OF HIS OWN** (`render.paddle.hero`, 2026-09-22):
+  a pale light from behind and above him, the camera's side, on the whole
+  rig through the balls' per-instance term, `gain` × `SkyState.night` —
+  after the night pass he was a dark-blue figure on a moonlit blue road,
+  the thing the player tracks every frame and the hardest to find. It finds
+  the faces the camera sees (his back, the helmet's top, the shield's
+  back), costs no light, and is gone by day, when the sun reads him.
 - **THE PADDLE IS A SHIELD-BEARER** (`render/paddle.ts`, `render/bearer.ts`,
   2026-09-15). The sim's paddle box is unchanged; what is DRAWN is a survivor
   on the horde's own bone table, braced behind a riot shield whose front face
@@ -1511,6 +1518,14 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   you have" — false), back to 8–12; and the BLOOD MOON keeps more of the
   moon's blue and less of its strength, because the old cast over the
   brighter moon turned the road crimson under the line.
+  **AND THE DAY IS WARM LIGHT AND BLUE SHADOW, NOT GREY** (the same day):
+  every daytime frame measured 11–18 % saturation on the lane, each colour
+  a grey with a lean. The morning, noon, 15:00 and 17:00 frames took a
+  golden key, a SKY-blue fill, a warm ground bounce, haze that is sky and
+  saturated blue shadows — and because the Street's asphalt is a blue-grey
+  that pulls warm light back to grey, the SUN carries the frame: a
+  stronger, warmer key over a smaller fill and a step more shadow (noon's
+  lane 18 → 27 %). The 17:00 frame is golden hour.
 - **A LIGHT ON A THING HAS A DIRECTION** (`lampDir`, `glowDir`, 2026-09-16).
   `lampAt` returns where the lamp light comes from — the lamps' heads,
   weighted by how much each lands there — and `glowAt` the same for the
@@ -1551,6 +1566,21 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   source. A cone of light in the air was on the list and was left out: it
   exists to connect a head to a pool drawn below it, and the pool sits
   beside the head here with the halo already spilling into it.
+- **A BALL LIGHTS THE SET IT PASSES** (`Scenery.glow`, `set.glow`,
+  2026-09-22): every box of the set within a ball's reach takes its light
+  through the same per-instance term a body does, shaded by the face, the
+  reach measured from the box's footprint so a long barricade piece lights
+  when the ball reaches its end — the barricade a ball rattled along had
+  been the one thing in the street its light ignored. `set.glow` 0.8
+  against a body's 1 (a flat face square to the ball out-lit the body in
+  front of it). Run by `main.ts` AFTER the view, because the ball rig
+  writes the frame's lights there; only boxes near a ball are written,
+  last frame's are put out, and nothing uploads while no ball is near.
+  **AND THE HIT RINGS SHOW WHERE THEY ARE READ** (`render.rings`): a ring
+  is full within `near` of a ball (the waiting one included) and gone by
+  `far`, but full anywhere while it says something (committed, alight,
+  chilled, drawn, shocked, staggered) — an alpha of its own per instance,
+  since three's instance colour has none.
 - **EVERY LIGHT ON THE GROUND IS THE ROAD'S, AND IS STEPPED BY ONE RULE**
   (`render/groundlight.ts`, `render.groundLight`, 2026-09-22). The lamps
   were always IN the road (the lightmap, multiplied by its colour and
@@ -1854,6 +1884,33 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   at all then flipped it frame by frame — ~69 fps of alternating stutter,
   the judder the threshold existed to prevent. The module's header has the
   measurements; `test/pace.test.ts` holds the table.
+  **AND NOTHING IS BUILT OR THROWN AWAY MID-PLAY** (2026-09-22, after a
+  phone showed freezes, "mostly at the end of the match"). Measured by a
+  real-time board on a 4×-throttled CPU with the program list watched and
+  the heap sampled. Four findings, four rules. (1) THE LIGHT SETUP NEVER
+  CHANGES: three recompiles every lit material when the count of visible
+  lights changes, and the breach line's point light was HIDDEN whenever its
+  red faded — at the end of every cleared board — which is the end-of-match
+  hitch exactly; it is no light now (`render.breachLight`), and nothing may
+  toggle a light's visibility. (2) EVERY SHADER IS BUILT AT BOOT
+  (`compileAsync` right after the first board is dressed, then one frame
+  drawn under the title for the depth programs and the first uploads): the
+  first Tonight built thirteen programs and the FIRST FRAME OF PLAY five.
+  (3) NO TRANSPARENT DoubleSide: three draws one TWICE a frame and flags it
+  `needsUpdate` before each, re-deriving its shader parameters — the hit
+  rings' pool did that for the whole game, the largest single source of
+  garbage. (4) THE FRAME ALLOCATES AS LITTLE AS IT CAN: steady-state play
+  allocated 2.95 MB/s (24 minor GCs in 25 s), 2.01 after (17) — no
+  `Math.hypot` in a per-frame path (V8 boxes it), no default parameters on
+  a pose writer, no array literal or `for…of` over one per frame, scratch
+  objects for what a non-inlined function takes, `…To(out, …)` forms of
+  the quaternion helpers. And TWO TAPS THAT FROZE: the AUDIO GRAPH was
+  baked inside the first gesture (hundreds of ms of noise and rooms, on
+  Play) and is built in idle time at boot now, the context made suspended
+  and only resumed by the gesture; and opening a board BAKED THE LAMP MAP
+  asking every lamp of every texel — each lamp walks its own reach's texels
+  now, byte-identical — and rebuilt the audio bed for the same place.
+  `docs/architecture.md` ("Frame hygiene") has the measurements and how.
 - **A LOST WEBGL CONTEXT PAUSES THE BOARD** (`Stage.onContext`,
   `Stage.lost`, 2026-09-20). three heals the PICTURE on its own; it cannot
   know this is a GAME, and an ungated loop goes on walking the horde into a
@@ -2330,6 +2387,18 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   profile's rows, and NOTHING writes it to what is owned — `equippedRows`
   is what a shelf asks while a siege waits, and the item pages equip to
   `c.run` only off a siege. The loadout shows it as value rows.
+- **THE TEMPLE'S FLOOR IS MARBLE, AND IT IS POLISHED** (`GrainDef.marble`,
+  `ground.polish`, 2026-09-22): the checker's squares are cut stones —
+  sixty-four to a 1024-texel tile (`GrainDef.size`), each its own vein
+  direction, frequency and tone, the veins a sine's zero crossings through
+  a SLOW warp (fine octaves drew hairs and scribbles), faded in and out by a
+  mask with a soft halo, grey through the pale stone and pale through the
+  black, a line of grout round each — all baked, free to draw. And a POLISH
+  term in the ground's Lambert light (`POLISHED_LAMBERT` in `scenery.ts`):
+  the key's half-vector highlight through the `directLight` three has
+  already shadowed, riding the diffuse sum (Lambert outputs no specular).
+  0.07 at a power of 220; 0.5 at 40 blew the whole floor to white. Zero on
+  asphalt and grass.
 - **THE TEMPLE IS A PLACE IN SPACE, AND IT COST THE ROW THREE FIELDS**
   (`CONFIG.scenes.illuminati`, 2026-09-22): `sky` (a place's own frames and
   rate, `skyAt(hour, out, frames)`, 0 here so the dawn never comes),

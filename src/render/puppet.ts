@@ -27,7 +27,7 @@ import type { SkyState } from './sky.ts';
 import {
   POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, coilPose, corpsePose, flattenCorpse,
   flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
-  type GaitSig, type Pose,
+  type GaitIn, type GaitSig, type Pose,
 } from './gait.ts';
 import { Parts } from './parts.ts';
 
@@ -195,6 +195,7 @@ export class Puppets {
   /** …and the ground it then sinks into, which is the scene's own road */
   private readonly groundTint = new Color(CONFIG.render.colors.corpse);
   /** the type palettes as the CURRENT scene lights them (see `show`) */
+  private readonly gaitIn: GaitIn = { phase: 0.5, swing: 0.5, swingN: 0.5, fwdFrac: 0.5, latFrac: 0.5, kneeBase: 0.5, thighBias: 0.5, lean: 0.5, limp: 0.5 };
   private readonly pA = makePose();
   private readonly pB = makePose();
   private readonly zero = new Object3D();
@@ -357,7 +358,7 @@ export class Puppets {
         // the direction, weighted by how much of each light there is
         const add = (BREACH_RED.r + BREACH_RED.g + BREACH_RED.b) * w;
         gdx *= was; gdy = gdy * was - add * Math.sign(y - CONFIG.breach.y || 1); gdh = gdh * was - add * 0.4;
-        const n = Math.hypot(gdx, gdy, gdh) || 1;
+        const n = Math.sqrt(gdx * gdx + gdy * gdy + gdh * gdh) || 1;
         gdx /= n; gdy /= n; gdh /= n;
       }
     }
@@ -380,7 +381,7 @@ export class Puppets {
       // the light is on the body, so it comes from above and all round
       // it: pull the direction toward straight up
       gdx *= 0.3; gdy *= 0.3; gdh = gdh * 0.3 + within;
-      const n = Math.hypot(gdx, gdy, gdh) || 1;
+      const n = Math.sqrt(gdx * gdx + gdy * gdy + gdh * gdh) || 1;
       gdx /= n; gdy /= n; gdh /= n;
     }
     for (let i = 0; i < N; i++) {
@@ -502,6 +503,8 @@ export class Puppets {
     const kFace = approach(6, dt);
     const kLook = approach(4, dt);
     const kSlow = approach(5, dt);
+    const kReach = approach(1.6, dt);
+    const kFall = approach(9, dt);
     const tick = sim.tick;
     const commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
     // where the player is, for the heads to watch
@@ -557,7 +560,7 @@ export class Puppets {
       }
       l.lastX = x;
       l.lastZ = zz;
-      const speed = Math.hypot(l.vx, l.vz);
+      const speed = Math.sqrt(l.vx * l.vx + l.vz * l.vz);
       l.accel += ((speed - l.speed) / Math.max(dt, 1e-4) - l.accel) * kSlow;
       l.speed += (speed - l.speed) * kSlow;
 
@@ -567,11 +570,11 @@ export class Puppets {
       let tx = 0;
       let tz = 1;
       if (speed > 1e-4) { tx += (l.vx / speed) * lean; tz += (l.vz / speed) * lean; }
-      const tl = Math.hypot(tx, tz) || 1;
+      const tl = Math.sqrt(tx * tx + tz * tz) || 1;
       const pfx = l.fx;
       l.fx += (tx / tl - l.fx) * kFace;
       l.fz += (tz / tl - l.fz) * kFace;
-      const fl = Math.hypot(l.fx, l.fz) || 1;
+      const fl = Math.sqrt(l.fx * l.fx + l.fz * l.fz) || 1;
       l.fx /= fl;
       l.fz /= fl;
       if (dt > 0) l.turn += (((l.fx - pfx) / dt) * 1.4 - l.turn) * kSlow;
@@ -592,10 +595,10 @@ export class Puppets {
       l.phase += (speed * dt * Math.PI * 2) / (STRIDE_WALK * l.sig.stride * sk.scale);
       l.idle += dt;
 
-      const bob = gaitPose(this.pA, {
-        phase: l.phase, swing: SWING_MAX * 0.82 * swingN, swingN, fwdFrac, latFrac,
-        kneeBase: po.kneeBase, thighBias: po.thighBias, lean: po.lean, limp: l.sig.limp,
-      });
+      const g = this.gaitIn;
+      g.phase = l.phase; g.swing = SWING_MAX * 0.82 * swingN; g.swingN = swingN; g.fwdFrac = fwdFrac; g.latFrac = latFrac;
+      g.kneeBase = po.kneeBase; g.thighBias = po.thighBias; g.lean = po.lean; g.limp = l.sig.limp;
+      const bob = gaitPose(this.pA, g);
       const ride = idlePose(this.pB, l.idle, l.sig.breakOff, po.kneeBase);
       const t = this.pA;
       for (let k = 0; k < t.length; k++) t[k] = this.pB[k] + (t[k] - this.pB[k]) * moving;
@@ -612,7 +615,7 @@ export class Puppets {
       // and the transition is the tell — you can see one decide.
       const holding = !z.pressing && z.holdUntil >= 0;
       const want = committed ? REACH_COMMIT : z.pressing ? REACH_PRESS : holding ? REACH_HOLD : REACH_WALK;
-      l.reach += (want - l.reach) * approach(1.6, dt);
+      l.reach += (want - l.reach) * kReach;
       const press = z.pressing && !committed ? 1 : 0;
       posturePose(t, po, l.sig, l.reach * (1 - coil * 0.75));
       if (press) addLean(t, 0.1);
@@ -709,9 +712,9 @@ export class Puppets {
         if (c.used && this.downed[j].gen === c.gen && !this.downed[j].gone) this.ticks[n++] = c.tick;
       }
       if (n > CONFIG.render.corpseKeep) {
-        const sub = this.ticks.subarray(0, n);
-        sub.sort();
-        keepAfter = sub[n - CONFIG.render.corpseKeep];
+        this.ticks.fill(Infinity, n);
+        this.ticks.sort();
+        keepAfter = this.ticks[n - CONFIG.render.corpseKeep];
       }
     }
     for (let j = 0; j < sim.corpses.length; j++) {
@@ -843,7 +846,6 @@ export class Puppets {
       const age = Math.max((tick - c.tick) * sim.dt + alpha * sim.dt, d.wall);
       const u = Math.min(1, age / FALL_SECONDS);
       const e = smoothstep(u);
-      const kFall = approach(9, dt);
       const a = d.angles;
       for (let k = 0; k < a.length; k++) a[k] += (d.target[k] - a[k]) * kFall;
 
@@ -853,7 +855,7 @@ export class Puppets {
       // perpendicular to it, pivoting at the feet, and slides a little
       let dx = c.dx;
       let dz = -c.dy;
-      const dl = Math.hypot(dx, dz);
+      const dl = Math.sqrt(dx * dx + dz * dz);
       if (dl < 1e-4) { dx = 0; dz = 1; } else { dx /= dl; dz /= dl; }
       // IT FALLS BACKWARDS, AWAY FROM THE BLOW — so it turns as it goes and
       // always lands on its BACK. Before, the body kept its walking facing and

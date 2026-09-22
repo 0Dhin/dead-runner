@@ -639,6 +639,60 @@ hashes the table's index and the Street's boards must stay the Street's;
 `placeOrder()` (the free places, then the rest) is what every shelf reads.
 `test/illuminati.test.ts` holds the place, the edge, the set and the floor.
 
+## Frame hygiene
+
+A phone reported freezes, "mostly at the end of the match" (2026-09-22).
+Measured on the desktop with the CPU throttled 4× through CDP, playing real
+boards in real time with the autopilot (scratch scripts, not a harness):
+long frames with the main thread's own profile across them, three's program
+list watched for growth, the heap sampled with collected objects included.
+What it found, and the rule each finding left:
+
+- **The light setup never changes mid-game.** three keys every lit
+  material's program on the count of visible lights, and recompiles all of
+  them when it changes. The breach line's point light was HIDDEN whenever
+  its red faded — at the end of every cleared board — which recompiled the
+  whole scene at exactly the moment the player called a hitch. It is no
+  light now (`render.breachLight`); nothing may toggle a light.
+- **Every shader is built at boot.** Nothing is drawn under the title, so
+  the first Tonight built thirteen programs and the first frame of PLAY
+  five more (the shield, the ball, the pickups, the rings, the sprites).
+  `main.ts` calls `compileAsync` as soon as the first board is dressed (it
+  walks every object, the hidden chrome included, against the lights as
+  they stand) and then draws one frame under the title for the depth
+  programs and the first uploads. Measured: all twenty programs exist before
+  the title is dismissed; none is built in play.
+- **No transparent DoubleSide material.** three draws one twice a frame
+  and sets `needsUpdate` before each draw, re-deriving its program key — the
+  hit rings' pool did that for the whole game (`fx.ts`), the largest single
+  source of garbage the sampler found.
+- **The audio graph is built in idle time.** It was built inside the first
+  gesture — three noises, the slow wobble, the context — and a place's room
+  the moment the context ran: one long task on the tap that pressed Play.
+  An AudioContext may be made without a gesture (it starts suspended), so
+  `createAudio` builds the graph and every place's room in idle slots at
+  boot, and `unlock` only resumes it and blesses the music decks.
+- **Opening a board is cheap.** `bakeLampMap` asked every lamp of every
+  texel of the ground; each lamp now sums into its own reach's box, in lamp
+  order, so the bytes are identical (checked against the old bake on forty
+  random layouts). `audio.place` no longer rebuilds the bed for the same
+  place. The tap that opens a board went 80 → 54 ms at 4×.
+- **The frame allocates as little as it can.** Steady state (after thirty
+  seconds, so V8 has optimised what it will): 2.95 MB/s and 24 minor GCs in
+  25 s before, 2.01 and 17 after. The rules the audit left, each measured
+  A/B on a headless copy of the sim and the rigs: no `Math.hypot` in a
+  per-frame path (V8 boxes its result, ~54 B a call — `shadowAt` alone was
+  ~310 KB/s); no default parameters on the pose writers (`gait.ts` shares
+  `set`/`setX`/`addXPair`/`setFingersX` with `bearer.ts`, which had its own
+  copies), because a writer with defaults is too big to inline into a long
+  pose and every call past the budget boxes its numbers; no array literal
+  and no `for…of` over one in a per-frame path; a scratch object for what a
+  non-inlined function takes (`Puppets.gaitIn`, `shieldPart`'s vectors,
+  the rats' parts, the ball's wake rate); `qMulTo`/`qAxisAngleTo` for what
+  turns every frame; the sim's `outOfBox` takes the box whole. What is left
+  is mostly three's own uniform uploads — V8 boxes a number crossing into a
+  WebGL call — which is the floor for any three.js game.
+
 ## Shadows and light
 
 Two systems, split by who is casting. **The KEY has a real shadow map**

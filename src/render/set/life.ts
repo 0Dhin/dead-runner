@@ -157,11 +157,13 @@ export function createLife(stage: Stage): Life {
   }
 
   /** one part: a scaled box hung at an offset inside the frame at (v, yaw) */
-  function part(slot: number, yaw: number, sx: number, sy: number, sz: number, ox: number, oy: number, oz: number): void {
+  const pSize = new Vector3();
+  const pOff = new Vector3();
+  function part(slot: number, yaw: number, size: Vector3, off: Vector3): void {
     q.setFromAxisAngle(Y_AXIS, yaw);
     m.compose(v, q, vs.set(1, 1, 1));
-    mPart.makeScale(sx, sy, sz);
-    mPart.setPosition(ox, oy, oz);
+    mPart.makeScale(size.x, size.y, size.z);
+    mPart.setPosition(off.x, off.y, off.z);
     m.multiply(mPart);
     boxes.setMatrixAt(slot, m);
     boxes.setColorAt(slot, color);
@@ -183,7 +185,9 @@ export function createLife(stage: Stage): Life {
       if (rat.calm[i] <= 0) {
         const g = light.glows;
         for (let k = 0; k < g.n; k++) {
-          const d = Math.hypot(g.x[k] - rat.x[i], g.y[k] - rat.y[i]);
+          const ddx = g.x[k] - rat.x[i];
+          const ddy = g.y[k] - rat.y[i];
+          const d = Math.sqrt(ddx * ddx + ddy * ddy);
           if (d < L.rats.fear) {
             ratGo(i, rat.y[i] > g.y[k] ? 1 : -1, 1.6);
             rat.afraid[i] = 1;
@@ -222,12 +226,12 @@ export function createLife(stage: Stage): Life {
       color.set(L.rats.color);
       const vy = v.y;
       v.y = vy + s[1] * 0.5 + sit * 0.015;
-      part(at, yaw, s[0], s[1] * (1 + sit * 0.25), s[2] * (1 + 0.4 * running), 0, 0, 0);
+      part(at, yaw, pSize.set(s[0], s[1] * (1 + sit * 0.25), s[2] * (1 + 0.4 * running)), pOff.set(0, 0, 0));
       v.y = vy + s[1] * (0.55 + sit * 0.45);
-      part(at + 1, yaw, s[0] * 0.7, s[1] * 0.75, s[2] * 0.45, 0, 0, -s[2] * (0.62 + 0.25 * running));
+      part(at + 1, yaw, pSize.set(s[0] * 0.7, s[1] * 0.75, s[2] * 0.45), pOff.set(0, 0, -s[2] * (0.62 + 0.25 * running)));
       const swish = Math.sin(stride * 0.5) * 0.35 * (0.3 + running);
       v.y = vy + s[1] * 0.3;
-      part(at + 2, yaw + swish, s[0] * 0.22, s[1] * 0.22, s[2] * 0.85, 0, 0, s[2] * 0.85);
+      part(at + 2, yaw + swish, pSize.set(s[0] * 0.22, s[1] * 0.22, s[2] * 0.85), pOff.set(0, 0, s[2] * 0.85));
       lampAt(light.casters, rat.x[i], rat.y[i], lamp);
       const lit = lamp.steady * light.steady + lamp.flicker * light.flicker;
       for (let b = 0; b < 3; b++) {

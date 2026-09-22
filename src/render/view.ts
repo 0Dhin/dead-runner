@@ -6,7 +6,7 @@
 // puppets, each reading the sim on its own.
 
 import {
-  AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
+  AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
 import { CONFIG, type DropKind, type EncounterDef, type SurvivorDef, type ZombieType } from '../config.ts';
@@ -133,7 +133,28 @@ export function createView(stage: Stage, sprites: Sprites): View {
   // ── zombies: the honest hit ring, and the shadow each one throws ──
   const ringGeo = new RingGeometry(0.94, 1, 32);
   ringGeo.rotateX(-Math.PI / 2);
-  const rings = pooled(ringGeo, new MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), POOL);
+  // A RING SHOWS WHERE IT IS READ (`render.rings`, 2026-09-22): its own
+  // alpha per instance, full within reach of a ball and gone past it, and
+  // full whatever the distance while the ring is SAYING something — a body
+  // committed to the line, alight, chilled, drawn, shocked, staggered. A
+  // ring under every body in a crowd of forty was a field of circles, and
+  // the one question a hit shape answers is "will the ball touch it", which
+  // is only ever asked near a ball. three's instance colour has no alpha,
+  // so it is an attribute of its own.
+  const ringAlpha = new InstancedBufferAttribute(new Float32Array(POOL), 1);
+  ringAlpha.setUsage(DynamicDrawUsage);
+  ringGeo.setAttribute('ringAlpha', ringAlpha);
+  const ringMat = new MeshBasicMaterial({ transparent: true, opacity: R.rings.opacity, depthWrite: false });
+  ringMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float ringAlpha;\nvarying float vRingAlpha;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRingAlpha = ringAlpha;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRingAlpha;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vRingAlpha;');
+  };
+  const rings = pooled(ringGeo, ringMat, POOL);
+  const ringA = ringAlpha.array as Float32Array;
   // A silhouette stretched away from whatever is lighting the body, by the
   // same maths the dresser bakes the props' shadows with. It replaced a plain
   // disc under each body and costs the same one draw call — a shadow that
@@ -333,15 +354,34 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const chilled = z.chillUntil > tick;
       if (alight) color.lerp(fireColor, 0.8);
       if (chilled) color.lerp(chillColor, 0.7);
+      let pulled = false;
       if (pullReach > 0) {
-        for (const b of sim.balls) {
-          if (!b.alive || b.attached) continue;
-          if (Math.hypot(b.x - z.x, b.y - z.y) - z.r <= pullReach) { color.lerp(voidColor, V.void.tint); break; }
+        for (let b = 0; b < sim.balls.length; b++) {
+          const ball = sim.balls[b];
+          if (!ball.alive || ball.attached) continue;
+          const dx = ball.x - z.x;
+          const dy = ball.y - z.y;
+          if (Math.sqrt(dx * dx + dy * dy) - z.r <= pullReach) { color.lerp(voidColor, V.void.tint); pulled = true; break; }
         }
       }
-      if (shockUntil[z.id] > time) color.lerp(arcColor, 0.85);
-      if (z.staggerUntil > tick) color.lerp(white, 0.6);
+      const shocked = shockUntil[z.id] > time;
+      const staggered = z.staggerUntil > tick;
+      if (shocked) color.lerp(arcColor, 0.85);
+      if (staggered) color.lerp(white, 0.6);
       rings.setColorAt(nh, color);
+      // how near the nearest ball is, past the body's own edge — the waiting
+      // ball in the hand counts, so the crowd at the bar reads before a serve
+      let near = Infinity;
+      for (let b = 0; b < sim.balls.length; b++) {
+        const ball = sim.balls[b];
+        if (!ball.alive) continue;
+        const dx = ball.x - z.x;
+        const dy = ball.y - z.y;
+        const d = Math.sqrt(dx * dx + dy * dy) - z.r;
+        if (d < near) near = d;
+      }
+      const saying = z.commitAt >= 0 || alight || chilled || shocked || staggered || pulled;
+      ringA[nh] = saying ? 1 : 1 - smoothstep((near - R.rings.near) / (R.rings.far - R.rings.near));
       if (alight && chromeOn) {
         // the road under a burning body takes its light, breathing with
         // the flames (`vfx.fire.pool`) — the ball's own pool, on a body
@@ -402,6 +442,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     rings.instanceMatrix.needsUpdate = true;
     zShadows.instanceMatrix.needsUpdate = true;
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    ringAlpha.needsUpdate = true;
     if (zShadows.instanceColor) zShadows.instanceColor.needsUpdate = true;
 
     puppets.update(sim, alpha, dt, light);

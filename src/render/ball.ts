@@ -231,6 +231,10 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   const trail = instanced(scene, glowQuad(), additiveSprite(0.8), N * TRAIL);
   trail.name = 'ballTrail';
   halo.name = 'ballHalo';
+  /** the rig's flat meshes, listed once for the per-frame upload */
+  const flat = [halo, caster, trail];
+  /** how many of each row are drawn this frame, zeroed each frame */
+  const counts: Record<string, number> = {};
   // NO LAMP SPRITE ANY MORE (2026-09-16). The ball used to throw the horde's
   // second shadow too, and it was a contradiction drawn on the road: the
   // sprite only exists when the lamps are on, the glow is at its brightest
@@ -312,25 +316,31 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   /** how densely a row's wake spawns: per unit flown, and per second at
    *  rest. The Comet's climbs with its charge `q` (0..1) — the tail is
    *  the readout — and every other row's is fixed. */
-  function wakeRate(kind: NonNullable<BallDef['wake']>, q: number): [number, number] {
+  /** a wake's rate, into `rate` (per unit flown, per second at rest) —
+   *  scratch rather than a fresh pair, since it is asked per ball per frame */
+  const rate = { perUnit: 0, rest: 0 };
+  function wakeRate(kind: NonNullable<BallDef['wake']>, q: number): typeof rate {
     switch (kind) {
-      case 'fire': return [V.fire.wake.perUnit, V.fire.wake.rest];
-      case 'frost': return [V.frost.wake.perUnit, V.frost.wake.rest];
-      case 'arc': return [V.arc.wake.perUnit, V.arc.wake.rest];
-      case 'void': return [V.void.wake.perUnit, V.void.wake.rest];
-      case 'comet': return [lerp(V.comet.wake.perUnit[0], V.comet.wake.perUnit[1], q), V.comet.wake.rest];
-      case 'rift': return [V.rift.wake.perUnit, V.rift.wake.rest];
+      case 'fire': rate.perUnit = V.fire.wake.perUnit; rate.rest = V.fire.wake.rest; break;
+      case 'frost': rate.perUnit = V.frost.wake.perUnit; rate.rest = V.frost.wake.rest; break;
+      case 'arc': rate.perUnit = V.arc.wake.perUnit; rate.rest = V.arc.wake.rest; break;
+      case 'void': rate.perUnit = V.void.wake.perUnit; rate.rest = V.void.wake.rest; break;
+      case 'comet': rate.perUnit = lerp(V.comet.wake.perUnit[0], V.comet.wake.perUnit[1], q); rate.rest = V.comet.wake.rest; break;
+      case 'rift': rate.perUnit = V.rift.wake.perUnit; rate.rest = V.rift.wake.rest; break;
     }
+    return rate;
   }
 
   function wake(id: number, def: BallDef, x: number, y: number, z: number, dt: number, resting: boolean, q: number): void {
     const kind = def.wake!;
-    const [perUnit, rest] = wakeRate(kind, q);
+    const { perUnit, rest } = wakeRate(kind, q);
     let byTime = 0;
     restAcc[id] += dt * rest;
     while (restAcc[id] >= 1) { restAcc[id] -= 1; byTime++; }
     if (!resting && hadLast[id]) {
-      const moved = Math.hypot(x - lastWx[id], z - lastWz[id]);
+      const mx = x - lastWx[id];
+      const mz = z - lastWz[id];
+      const moved = Math.sqrt(mx * mx + mz * mz);
       // a JUMP across the lane is the Rift's door, not flight: nothing is
       // laid across it
       if (moved < 4) wakeAcc[id] += moved * perUnit;
@@ -398,7 +408,6 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
 
     const sampleTrail = (trailClock += dt) >= FX.trailStep;
     if (sampleTrail) trailClock = 0;
-    const counts: Record<string, number> = {};
     for (const k of BALL_KINDS) counts[k] = 0;
     let nb = 0;
     let nt = 0;
@@ -409,14 +418,16 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       const by = lerp(b.py, b.y, alpha);
       const x = wx(bx);
       const z = wz(by);
-      const speed = Math.hypot(b.vx, b.vy);
+      const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
 
       // A REBOUND IS A CHANGE OF DIRECTION, whoever caused it. Reading it off
       // the velocity catches walls, the paddle and bodies alike, and needs no
       // ball id on the events — which 'hit' and 'kill' do not carry, since
       // their id is the zombie's.
       if (!b.attached && speed > 0) {
-        const dot = (b.vx * lastVx[b.id] + b.vy * lastVy[b.id]) / Math.max(1e-6, speed * Math.hypot(lastVx[b.id], lastVy[b.id]));
+        const lvx = lastVx[b.id];
+        const lvy = lastVy[b.id];
+        const dot = (b.vx * lvx + b.vy * lvy) / Math.max(1e-6, speed * Math.sqrt(lvx * lvx + lvy * lvy));
         // both components, because a dead-centre paddle catch leaves vx
         // exactly 0 (sin(0)) and testing vx alone reads that as "no previous
         // sample" — losing the squash on the very next rebound
@@ -570,7 +581,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
           // pitch (dy is 0, so those terms are dropped)
           const sx = dx * camRight.x + dz * camRight.z;
           const sy = dx * camUp.x + dz * camUp.z;
-          const len = Math.hypot(sx, sy);
+          const len = Math.sqrt(sx * sx + sy * sy);
           const wide = BALL_R * (0.3 + 0.9 * u);
           pos.set((trailX[prev] + trailX[idx]) / 2, BALL_R, (trailZ[prev] + trailZ[idx]) / 2);
           pos.addScaledVector(toCamera.copy(eye).sub(pos).normalize(), lifted);
@@ -593,7 +604,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     }
     halo.count = caster.count = nb;
     trail.count = nt;
-    for (const mesh of [halo, caster, trail]) {
+    for (const mesh of flat) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

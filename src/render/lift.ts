@@ -21,7 +21,11 @@ export function liftAt(sim: Sim, x: number, y: number): number {
   for (let i = 0; i < sim.zombieCount; i++) {
     const z = sim.zombies[i];
     if (!z.alive) continue;
-    const d = Math.hypot(z.x - x, z.y - y) - z.r - BALL_R;
+    // sqrt, not Math.hypot: V8 boxes a hypot's result, and this runs per
+    // body per ball per frame
+    const dx = z.x - x;
+    const dy = z.y - y;
+    const d = Math.sqrt(dx * dx + dy * dy) - z.r - BALL_R;
     if (d < gap) gap = d;
   }
   if (gap >= L.reach) return L.far;

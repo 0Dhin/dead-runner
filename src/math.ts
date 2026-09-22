@@ -25,17 +25,27 @@ export const approach = (rate: number, dt: number): number => 1 - Math.exp(-rate
 //    an Object3D ──
 export type Quat = [number, number, number, number];
 
-export const qAxisAngle = (axis: readonly [number, number, number], a: number): Quat => {
+/** the rotation of `a` radians about a unit `axis`, into `out` — the
+ *  allocation-free form, for anything that turns every frame */
+export function qAxisAngleTo(out: Quat, axis: readonly [number, number, number], a: number): Quat {
   const s = Math.sin(a / 2);
-  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(a / 2)];
-};
+  out[0] = axis[0] * s; out[1] = axis[1] * s; out[2] = axis[2] * s; out[3] = Math.cos(a / 2);
+  return out;
+}
 
-export const qMul = (a: Quat, b: Quat): Quat => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-];
+/** a × b into `out` (which may be either of them) — allocation-free */
+export function qMulTo(out: Quat, a: Quat, b: Quat): Quat {
+  const x = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+  const y = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+  const z = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+  const w = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  out[0] = x; out[1] = y; out[2] = z; out[3] = w;
+  return out;
+}
+
+/** …and the fresh-array forms, for building tables once */
+export const qAxisAngle = (axis: readonly [number, number, number], a: number): Quat => qAxisAngleTo([0, 0, 0, 1], axis, a);
+export const qMul = (a: Quat, b: Quat): Quat => qMulTo([0, 0, 0, 1], a, b);
 
 /** rotate (x, y, z) by q into `out`, allocation-free */
 export function qRotate(q: Quat, x: number, y: number, z: number, out: [number, number, number] | Float32Array): void {

@@ -1082,6 +1082,8 @@ function frame(now: number): void {
   }
   // a paused board spawns no weather: what is in the air finishes
   view.update(sim, alpha, pdt * slowmo, !paused);
+  // the balls' light on the set, now the ball rig has written this frame's
+  scenery.glow();
   fx.update(pdt * slowmo);
   sprites.update(pdt * slowmo);
   // THE AIR follows the street: full on a board, back under a screen over
@@ -1130,6 +1132,25 @@ if (import.meta.env.DEV) {
 // a night left for now comes back first, board and all; otherwise the title
 // sits over the first board's street, so it is dressed before Play
 if (!restoreNight()) view.show(sim.encounter, scenery.show(sim.encounter));
+// EVERY SHADER BEFORE PLAY (2026-09-22). three builds a material's program
+// the first time its object is DRAWN, and nothing is drawn under the title —
+// so the first Tonight built the set's programs and the FIRST FRAME OF PLAY
+// built the board's own (the shield, the ball, the pickups, the rings, the
+// sprites), measured at thirteen and five. On a phone a compile is tens of
+// milliseconds, and that frame was a stall right as the board began.
+// `compileAsync` walks every object in the scene, the hidden chrome
+// included, against the lights as they stand, and waits on the driver
+// without blocking (KHR_parallel_shader_compile where there is one) while
+// the title is up. The board has just been dressed, so the road's map is on
+// and its program is the one play will ask for. Then ONE FRAME is drawn
+// under the title — nobody sees it — for what `compileAsync` cannot reach:
+// the key's depth programs (built at the first shadow pass) and the first
+// uploads of the set's textures and buffers.
+stage.renderer.compileAsync(stage.scene, stage.camera)
+  .then(() => { if (!stage.lost()) stage.renderer.render(stage.scene, stage.camera); })
+  .catch(() => {
+    // a context lost mid-compile: the first frame builds them, as it always did
+  });
 if (P.play) newRun();
 else screens.show('title', view0());
 
@@ -1172,6 +1193,9 @@ interface ZbDebug {
   /** the live scene and camera, for harness probes (fog ranges, framing) */
   scene: THREE.Scene;
   camera: THREE.Camera;
+  /** the renderer, for the harnesses' own questions of it — how many
+   *  programs are built and when (`renderer.info.programs`) */
+  renderer: THREE.WebGLRenderer;
   fx: typeof fx;
   view: typeof view;
   /** set the sky's clock, 0..24 — a still at a chosen hour */
@@ -1204,6 +1228,7 @@ if (import.meta.env.DEV) {
         scenery.update(sim.dt);
         fx.update(sim.dt);
         view.update(sim, 1, sim.dt);
+        scenery.glow();
         sprites.update(sim.dt);
       }
       auto = was;
@@ -1242,6 +1267,7 @@ if (import.meta.env.DEV) {
     hud, fx, view,
     scene: stage.scene,
     camera: stage.camera,
+    renderer: stage.renderer,
     clock(hour) { scenery.clock(hour); },
     sample(x0, y0, x1, y1, h0, h1) {
       const gl = stage.renderer.getContext();

@@ -260,7 +260,7 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, gain:
   for (let i = 0; i < c.n; i++) {
     const ox = x - c.x[i];
     const oy = y - c.y[i];
-    const d = Math.hypot(ox, oy);
+    const d = Math.sqrt(ox * ox + oy * oy);
     if (d < 1e-4) continue; // directly under it: no direction to throw in
     const w = (SH.lampFalloff * SH.lampFalloff) / (SH.lampFalloff * SH.lampFalloff + d * d);
     wx += (ox / d) * w;
@@ -270,7 +270,7 @@ export function shadowAt(c: Casters, x: number, y: number, height: number, gain:
     len += (d * height) / Math.max(0.5, c.h[i] - height) * w;
     total += w;
   }
-  const m = Math.hypot(wx, wy);
+  const m = Math.sqrt(wx * wx + wy * wy);
   if (m < 1e-4) {
     // every pull cancelled, or there are no lamps at all
     unlit(out);
@@ -358,31 +358,40 @@ export function lampAt(c: Casters, x: number, y: number, out: Lamp): void {
  * and the image runs +x across and +y up the lane; the shader turns a
  * world position back into this rectangle with two uniforms.
  *
- * Per board, not per frame: a lamp never moves. At eight texels a unit a
- * street is ~40k texels × four lamps, a few milliseconds where the dresser
- * is already spending a few.
+ * Per board, not per frame: a lamp never moves. EACH LAMP WALKS ONLY ITS
+ * OWN TEXELS (2026-09-22): it asked every lamp of every texel — the whole
+ * ground, eight texels a unit, times every lamp — when a pool reaches a
+ * couple of units, and it was the largest piece of the frame that opens a
+ * board, measured on a throttled CPU. Now each lamp sums into the texels of
+ * its own reach's box, in lamp order, so every texel adds the same numbers
+ * in the same order as before and the bytes are the same bytes.
  */
 const byte = (v: number): number => (v >= 1 ? 255 : Math.round(v * 255));
+/** the four channels' sums before they are bytes, kept between boards */
+let bakeSum = new Float64Array(0);
 
 export function bakeLampMap(c: Casters, x0: number, y0: number, w: number, h: number, texelsPerUnit: number, out: Uint8Array): void {
   const step = 1 / texelsPerUnit;
-  let p = 0;
-  for (let row = 0; row < h; row++) {
-    const y = y0 + (row + 0.5) * step;
-    for (let col = 0; col < w; col++) {
-      const x = x0 + (col + 0.5) * step;
-      let s = 0;
-      let f = 0;
-      let sc = 0;
-      let fc = 0;
-      for (let i = 0; i < c.n; i++) {
-        poolAt(c, i, x, y);
-        if (c.flicker[i]) { f += pool.skirt; fc += pool.core; } else { s += pool.skirt; sc += pool.core; }
+  const n = w * h * 4;
+  if (bakeSum.length < n) bakeSum = new Float64Array(n);
+  else bakeSum.fill(0, 0, n);
+  for (let i = 0; i < c.n; i++) {
+    const r = c.reach[i] * Math.max(1, c.stretch[i]);
+    const col0 = Math.max(0, Math.floor((c.px[i] - r - x0) * texelsPerUnit));
+    const col1 = Math.min(w - 1, Math.ceil((c.px[i] + r - x0) * texelsPerUnit));
+    const row0 = Math.max(0, Math.floor((c.py[i] - r - y0) * texelsPerUnit));
+    const row1 = Math.min(h - 1, Math.ceil((c.py[i] + r - y0) * texelsPerUnit));
+    // the skirt in R (steady) or G (flickering), the core in B or A
+    const skirt = c.flicker[i] ? 1 : 0;
+    for (let row = row0; row <= row1; row++) {
+      const y = y0 + (row + 0.5) * step;
+      for (let col = col0; col <= col1; col++) {
+        poolAt(c, i, x0 + (col + 0.5) * step, y);
+        const p = (row * w + col) * 4;
+        bakeSum[p + skirt] += pool.skirt;
+        bakeSum[p + 2 + skirt] += pool.core;
       }
-      out[p++] = byte(s);
-      out[p++] = byte(f);
-      out[p++] = byte(sc);
-      out[p++] = byte(fc);
     }
   }
+  for (let p = 0; p < n; p++) out[p] = byte(bakeSum[p]);
 }

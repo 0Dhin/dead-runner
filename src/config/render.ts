@@ -602,6 +602,16 @@ export const RENDER = {
    *  that mean a STATE live here once; a row carries only its shield's
    *  body and rim. */
   paddle: {
+    /** THE BEARER'S OWN LIGHT (2026-09-22): a pale light from behind and
+     *  above him — the camera's side — on the whole rig, through the balls'
+     *  per-instance term, so it costs no light. The faces it finds are the
+     *  ones the camera sees (his back, the top of the helmet, the shield's
+     *  back), and it is `gain` × how night it is (`SkyState.night`): after
+     *  the night pass he was a dark-blue figure on a moonlit blue road, the
+     *  one thing on screen the player tracks every frame and the hardest to
+     *  find. By day the sun reads him and it is gone. `from` is the
+     *  direction it comes from in sim axes (across, up the lane, up). */
+    hero: { color: 0xdfe6ff, gain: 0.5, from: [0, -0.55, 0.84] },
     /** THE SHIELD. Its base sits on the front edge of the sim's box and
      *  its top leans back toward the bearer by `tilt`, so the box's edge
      *  is where the ball meets it and the back face — the side the camera
@@ -700,6 +710,15 @@ export const RENDER = {
     /** how far a drop state pulls the rim toward its own colour */
     stateMix: 0.85,
   },
+  /** THE HIT RINGS (`render/view.ts`, 2026-09-22): a body's honest hit
+   *  shape, drawn at `opacity` — and only where it is read. Full within
+   *  `near` units of a ball (past the body's own edge, the waiting ball in
+   *  the hand included), gone by `far`, eased between; and full at any
+   *  distance while the ring is saying something (committed, alight,
+   *  chilled, drawn, shocked, staggered). A ring under every body of a
+   *  forty-strong crowd was a field of circles over the one part of the
+   *  picture that most needs to be clear. */
+  rings: { opacity: 0.28, near: 1.2, far: 4 },
   /** LIGHT ON THE GROUND (`render/groundlight.ts`, 2026-09-22): every light
    *  that lands on the road is summed INTO its irradiance and stepped by one
    *  rule. `max` moving lights at once (a loop on the ground's pixels,

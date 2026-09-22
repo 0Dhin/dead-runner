@@ -135,6 +135,18 @@ export interface GrainDef {
    *  is what sets it: a white floor out-shouts the ball. */
   checker?: number;
   checkerDepth?: number;
+  /** MARBLE (2026-09-22, the temple): each checker square a cut stone of
+   *  its own — VEINS from warped noise running a way of the stone's own
+   *  (`veins` across a square, `sharp` how thin, `warp` how far they
+   *  wander), soft grey through the pale stone and pale through the dark,
+   *  a CLOUD under both, a TONE a few per cent off its neighbours, and a
+   *  line of GROUT `grout` of a square wide between them. Baked into the
+   *  tile, so it costs nothing to draw; the ball test still holds, because
+   *  a vein only ever darkens the pale stone. */
+  marble?: { veins: number; sharp: number; warp: number; cloud: number; tone: number; grout: number };
+  /** the tile's texels a side, where 512 cannot hold what the tile carries
+   *  (the temple's marble: sixty-four stones in a tile) — a power of two */
+  size?: number;
 }
 
 /** A place. Everything about the picture that is not the game: ground,
@@ -186,6 +198,10 @@ export interface SceneDef {
      *  drop's floor, far below, adrift. A void without the drop is not a
      *  state, which is why it lives here and not beside `pavement`. */
     drop?: { depth: number; sides?: 'left' | 'both'; void?: boolean };
+    /** A POLISHED FLOOR (2026-09-22): how much of the key the ground gives
+     *  back as a highlight, and how tight it is — the moon caught in the
+     *  temple's marble. Unset is matte, which asphalt and grass are. */
+    polish?: { strength: number; power: number };
     /** the strip between the lane's edge and the pavement, at road height:
      *  where the barricade stands and the kerb behind it */
     gutter: number;
@@ -650,7 +666,14 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       pavementWidth: 18,
       pavementHeight: 0,
       drop: { depth: 6, sides: 'both', void: true },
-      roadGrain: { period: 2, coarse: 0.05, fine: 0.05, specks: 0.006, tint: 0.02, checker: 2, checkerDepth: 0.74 },
+      polish: { strength: 0.07, power: 220 },
+      // MARBLE (2026-09-22): a tile of eight stones a side, each its own
+      // cut — the pattern repeats every eight units instead of every two,
+      // and at 1024 texels a stone is 128 of them, sharp at the near end
+      roadGrain: {
+        period: 8, coarse: 0.02, fine: 0.025, specks: 0.002, tint: 0.02, checker: 8, checkerDepth: 0.74, size: 1024,
+        marble: { veins: 0.9, sharp: 12, warp: 0.6, cloud: 0.09, tone: 0.06, grout: 0.018 },
+      },
       // no history on a temple floor: the macro is nearly nothing
       macro: { wash: 0.04, washTint: 0.03, pour: 0, tracks: 0, gutter: 0, cracks: 0, crackDepth: 0 },
       pavementGrain: { period: 1, coarse: 0, fine: 0, specks: 0 },
@@ -818,6 +841,11 @@ export const SET = {
    *  a fresnel; here it is the sky's fill colour at this gain, falling
    *  off by this power. */
   rim: { gain: 0.45, power: 3 },
+  /** HOW MUCH OF A BALL'S LIGHT THE SET TAKES (`Scenery.glow`,
+   *  2026-09-22), against a body's 1 — a little under, because a barricade
+   *  is a big flat face square to the ball and at 1 it out-lit the body
+   *  standing in front of it. */
+  glow: 0.8,
   /** THE GROUNDING (2026-09-17): everything cel-lit darkens toward the
    *  hour's shadow hue over its last `h` units above the road — painted
    *  contact occlusion, `k` of the way at the ground plane. The other

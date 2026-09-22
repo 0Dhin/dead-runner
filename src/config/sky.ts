@@ -210,35 +210,48 @@ const SKY_FRAMES: SkyDef[] = [
     shadowStrength: 0.74, shadowSoft: 0.08,
   },
   // MORNING — the sun has colour still but is up; lamps are off and the
-  // street is a street
+  // street is a street.
+  //
+  // THE DAY IS WARM LIGHT AND BLUE SHADOW, NOT GREY (2026-09-22). Every
+  // daytime frame measured 11–18 % saturation on the lane — an overcast
+  // street in a game with no weather — because each of its colours was a
+  // grey with a lean: a cream key, a blue-GREY sky fill, a slate haze. BotW's
+  // day is the other way round: a golden key, a sky fill that is SKY blue,
+  // a warm bounce off the ground, and shadows that are a saturated blue
+  // because the sky is what lights them. The road stays asphalt — the
+  // Street's is a blue-grey, which is right for its moonlit nights and
+  // pulls any warm light back to grey — so the SUN has to carry the frame:
+  // a stronger, warmer key over a smaller, bluer fill, and the shadow a step
+  // deeper, the contrast midday sun has. The 17:00 frame goes golden-hour
+  // on the same rule, so the afternoon is an arc and not a fade.
   {
     hour: 8.5,
-    key: { color: 0xffeecf, intensity: 5.4, elevation: 36, azimuth: 40 },
-    fill: { sky: 0x9ab0d8, ground: 0x5a5048, intensity: 1.65 },
-    fog: 0x434e62,
-    haze: 0xb4c0cc,
+    key: { color: 0xffd49a, intensity: 6.4, elevation: 36, azimuth: 40 },
+    fill: { sky: 0x80acf6, ground: 0x6e5a3c, intensity: 1.5 },
+    fog: 0x3f5478,
+    haze: 0xaecbee,
     fogSpan: 1.2,
     shade: 0.45,
     lamps: 0,
-    mist: 0x50586a,
-    shadow: 0x3a4a72,
-    bodies: { tint: 0xffffff, gain: 1.0 },
+    mist: 0x51628a,
+    shadow: 0x3550a8,
+    bodies: { tint: 0xfff4e4, gain: 1.0 },
     shadowStrength: 0.62, shadowSoft: 0.1,
   },
   // DAY — high and white; short flat shadows
   {
     hour: 12,
-    key: { color: 0xfff3dd, intensity: 5.5, elevation: 56, azimuth: 165 },
-    fill: { sky: 0xb0c4e0, ground: 0x76685a, intensity: 2.6 },
-    fog: 0x5c687e,
-    haze: 0xd0dae4,
+    key: { color: 0xffe8c0, intensity: 6.2, elevation: 56, azimuth: 165 },
+    fill: { sky: 0x8cbaf8, ground: 0x857150, intensity: 2.0 },
+    fog: 0x5872a0,
+    haze: 0xc6dcf6,
     fogSpan: 1.25,
     shade: 0.48,
     lamps: 0,
-    mist: 0x5a6272,
-    shadow: 0x4a5c8a,
+    mist: 0x5a6a90,
+    shadow: 0x4462b8,
     bodies: { tint: 0xffffff, gain: 1.0 },
-    shadowStrength: 0.55, shadowSoft: 0.13,
+    shadowStrength: 0.62, shadowSoft: 0.13,
   },
   // MID-AFTERNOON — authored (2026-09-16), because the blend from noon to
   // five swung the key square across the canyon on its way round and a
@@ -246,30 +259,30 @@ const SKY_FRAMES: SkyDef[] = [
   // lane's axis, so the shadow is a strip along one kerb.
   {
     hour: 15,
-    key: { color: 0xfff0d4, intensity: 5.0, elevation: 44, azimuth: 300 },
-    fill: { sky: 0xa8bcd8, ground: 0x72665a, intensity: 2.4 },
-    fog: 0x56617a,
-    haze: 0xcad4e0,
+    key: { color: 0xffdeae, intensity: 5.8, elevation: 44, azimuth: 300 },
+    fill: { sky: 0x8ab6f4, ground: 0x80684a, intensity: 2.0 },
+    fog: 0x546c98,
+    haze: 0xc2d6f0,
     fogSpan: 1.22,
     shade: 0.47,
     lamps: 0,
-    mist: 0x586070,
-    shadow: 0x445890,
+    mist: 0x58688c,
+    shadow: 0x405cb0,
     bodies: { tint: 0xffffff, gain: 1.0 },
-    shadowStrength: 0.58, shadowSoft: 0.12,
+    shadowStrength: 0.64, shadowSoft: 0.12,
   },
   // the afternoon runs the morning backward; the sun crosses to the left
   {
     hour: 17,
-    key: { color: 0xffe0b8, intensity: 4.4, elevation: 26, azimuth: 325 },
-    fill: { sky: 0x98a8cc, ground: 0x584a40, intensity: 2.0 },
-    fog: 0x4e5468,
-    haze: 0xbcc0ca,
+    key: { color: 0xffcc8c, intensity: 4.6, elevation: 26, azimuth: 325 },
+    fill: { sky: 0x8ea4d8, ground: 0x6a5238, intensity: 2.0 },
+    fog: 0x4c5274,
+    haze: 0xd0bcb4,
     fogSpan: 1.2,
     shade: 0.44,
     lamps: 0,
-    mist: 0x525a68,
-    shadow: 0x3c4470,
+    mist: 0x585a78,
+    shadow: 0x3a3e88,
     bodies: { tint: 0xfff4e6, gain: 1.0 },
     shadowStrength: 0.64, shadowSoft: 0.1,
   },

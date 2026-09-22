@@ -35,12 +35,7 @@ import { Euler, Matrix4, Vector3 } from 'three';
 import type { SurvivorMotion } from '../config.ts';
 import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
-import type { Pose } from './gait.ts';
-
-const set = (p: Pose, i: number, x: number, y = 0, z = 0): void => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; };
-const addX = (p: Pose, i: number, v: number): void => { p[i * 3] += v; };
-const addY = (p: Pose, i: number, v: number): void => { p[i * 3 + 1] += v; };
-const addZ = (p: Pose, i: number, v: number): void => { p[i * 3 + 2] += v; };
+import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
 
 /** the table's leg, for working out how far a bent stance drops the hips */
 const THIGH = 0.43;
@@ -57,19 +52,19 @@ const dropOf = (t: number, k: number, w: number): number =>
 function legs(t: Pose, thigh: number, knee: number, wide: number): void {
   set(t, B.thighL, thigh, 0, -wide);
   set(t, B.thighR, thigh, 0, wide);
-  set(t, B.shinL, -knee);
-  set(t, B.shinR, -knee);
-  set(t, B.footL, (knee - thigh) * FOOT_LEVEL);
-  set(t, B.footR, (knee - thigh) * FOOT_LEVEL);
+  setX(t, B.shinL, -knee);
+  setX(t, B.shinR, -knee);
+  setX(t, B.footL, (knee - thigh) * FOOT_LEVEL);
+  setX(t, B.footR, (knee - thigh) * FOOT_LEVEL);
 }
 
 /** a closed fist on a handle */
 function grip(t: Pose, curl: number): void {
-  set(t, B.handL, 0.3 * curl);
-  set(t, B.handR, 0.3 * curl);
-  for (const k of [B.indexL, B.indexR, B.fingersL, B.fingersR]) set(t, k, 0.2 + 0.75 * curl);
-  set(t, B.thumbL, 0.15 + 0.3 * curl);
-  set(t, B.thumbR, 0.15 + 0.3 * curl);
+  setX(t, B.handL, 0.3 * curl);
+  setX(t, B.handR, 0.3 * curl);
+  setFingersX(t, 0.2 + 0.75 * curl);
+  setX(t, B.thumbL, 0.15 + 0.3 * curl);
+  setX(t, B.thumbR, 0.15 + 0.3 * curl);
 }
 
 /**
@@ -88,17 +83,17 @@ export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotio
   const { thigh, knee, wide } = m.stance;
   legs(t, thigh, knee, wide);
   const breathe = Math.sin(clock * 1.35) * m.breathe;
-  set(t, B.pelvis, -0.06);
-  set(t, B.belly, -0.16 - 0.1 * worn + 0.008 * breathe);
-  set(t, B.chest, -0.2 - 0.12 * worn + 0.014 * breathe);
-  set(t, B.neck, 0.16);
-  set(t, B.head, 0.24 - 0.1 * worn);
+  setX(t, B.pelvis, -0.06);
+  setX(t, B.belly, -0.16 - 0.1 * worn + 0.008 * breathe);
+  setX(t, B.chest, -0.2 - 0.12 * worn + 0.014 * breathe);
+  setX(t, B.neck, 0.16);
+  setX(t, B.head, 0.24 - 0.1 * worn);
   // the arms' FK fallback: forward and down, roughly where the solve puts
   // them, so the blend into the hold has nowhere silly to pass through
   set(t, B.armL, 0.95, 0, -0.3);
   set(t, B.armR, 0.95, 0, 0.3);
-  set(t, B.foreArmL, 0.25);
-  set(t, B.foreArmR, 0.25);
+  setX(t, B.foreArmL, 0.25);
+  setX(t, B.foreArmR, 0.25);
   grip(t, 1);
   return dropOf(thigh, knee, wide);
 }
@@ -121,12 +116,12 @@ export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
   set(t, B.pelvis, 0, 0, 0.045 * sway);
   set(t, B.belly, -0.06 + 0.008 * breathe, 0, 0.01 * sway);
   set(t, B.chest, -0.1 + 0.014 * breathe, 0, -0.02 * sway);
-  set(t, B.neck, 0.04);
+  setX(t, B.neck, 0.04);
   set(t, B.head, 0.06, 0, 0.012 * sway);
   set(t, B.armL, 0.06, 0, -0.16);
   set(t, B.armR, 0.3, 0, 0.12);
-  set(t, B.foreArmL, 0.3);
-  set(t, B.foreArmR, 0.35);
+  setX(t, B.foreArmL, 0.3);
+  setX(t, B.foreArmR, 0.35);
   grip(t, 0.25);
   return dropOf(thigh, knee, wide);
 }
@@ -144,15 +139,15 @@ export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
   const wide = 0.3;
   legs(t, thigh, knee, wide);
   const breathe = Math.sin(clock * 1.6) * m.breathe;
-  set(t, B.pelvis, -0.1);
-  set(t, B.belly, -0.35 + 0.01 * breathe);
-  set(t, B.chest, -0.4 + 0.02 * breathe);
-  set(t, B.neck, -0.12);
-  set(t, B.head, -0.35);
+  setX(t, B.pelvis, -0.1);
+  setX(t, B.belly, -0.35 + 0.01 * breathe);
+  setX(t, B.chest, -0.4 + 0.02 * breathe);
+  setX(t, B.neck, -0.12);
+  setX(t, B.head, -0.35);
   set(t, B.armL, 0.55, 0, -0.28);
   set(t, B.armR, 0.5, 0, 0.26);
-  set(t, B.foreArmL, 0.45);
-  set(t, B.foreArmR, 0.5);
+  setX(t, B.foreArmL, 0.45);
+  setX(t, B.foreArmR, 0.5);
   grip(t, 0.1);
   return dropOf(thigh, knee, wide);
 }
@@ -215,14 +210,16 @@ export function skidPose(t: Pose, leanN: number): number {
   const w = ks * ks * (3 - 2 * ks);
   const trail = leanN > 0 ? 'L' : 'R';
   const lead = leanN > 0 ? 'R' : 'L';
+  const tT = trail === 'L' ? B.thighL : B.thighR, tS = trail === 'L' ? B.shinL : B.shinR, tF = trail === 'L' ? B.footL : B.footR;
+  const lT = lead === 'L' ? B.thighL : B.thighR, lS = lead === 'L' ? B.shinL : B.shinR, lF = lead === 'L' ? B.footL : B.footR;
   const out = leanN > 0 ? -1 : 1; // the trailing leg splays away from the travel
-  addZ(t, B[`thigh${trail}`], 0.28 * out * w);
-  addX(t, B[`thigh${trail}`], -0.25 * w);
-  addX(t, B[`shin${trail}`], 0.55 * w);
-  addX(t, B[`foot${trail}`], -0.2 * w);
-  addZ(t, B[`thigh${lead}`], 0.08 * out * w);
-  addX(t, B[`shin${lead}`], -0.2 * w);
-  addX(t, B[`foot${lead}`], 0.15 * w);
+  addZ(t, tT, 0.28 * out * w);
+  addX(t, tT, -0.25 * w);
+  addX(t, tS, 0.55 * w);
+  addX(t, tF, -0.2 * w);
+  addZ(t, lT, 0.08 * out * w);
+  addX(t, lS, -0.2 * w);
+  addX(t, lF, 0.15 * w);
   return 0.05 * w;
 }
 
@@ -235,9 +232,9 @@ export function catchPose(t: Pose, k: number, side: number): void {
   addX(t, B.chest, -0.16 * k);
   addX(t, B.neck, -0.04 * k);
   addX(t, B.head, -0.06 * k);
-  for (const b of [B.thighL, B.thighR]) addX(t, b, 0.12 * k);
-  for (const b of [B.shinL, B.shinR]) addX(t, b, -0.22 * k);
-  for (const b of [B.footL, B.footR]) addX(t, b, 0.075 * k);
+  addXPair(t, B.thighL, B.thighR, 0.12 * k);
+  addXPair(t, B.shinL, B.shinR, -0.22 * k);
+  addXPair(t, B.footL, B.footR, 0.075 * k);
   addZ(t, B.pelvis, -0.06 * side * k);
   addY(t, B.chest, 0.1 * side * k);
 }
@@ -249,9 +246,9 @@ export function bashPose(t: Pose, k: number): void {
   addX(t, B.belly, -0.15 * k);
   addX(t, B.chest, -0.22 * k);
   addX(t, B.head, 0.12 * k);
-  for (const b of [B.thighL, B.thighR]) addX(t, b, 0.25 * k);
-  for (const b of [B.shinL, B.shinR]) addX(t, b, -0.35 * k);
-  for (const b of [B.footL, B.footR]) addX(t, b, 0.075 * k);
+  addXPair(t, B.thighL, B.thighR, 0.25 * k);
+  addXPair(t, B.shinL, B.shinR, -0.35 * k);
+  addXPair(t, B.footL, B.footR, 0.075 * k);
 }
 
 /** A breach: something got past, BEHIND the bearer. It jerks, and looks
@@ -276,8 +273,8 @@ export function slumpPose(t: Pose, k: number): void {
   addX(t, B.chest, -0.12 * k);
   addX(t, B.neck, -0.15 * k);
   addX(t, B.head, -0.3 * k);
-  for (const b of [B.thighL, B.thighR]) addX(t, b, 0.05 * k);
-  for (const b of [B.shinL, B.shinR]) addX(t, b, -0.1 * k);
+  addXPair(t, B.thighL, B.thighR, 0.05 * k);
+  addXPair(t, B.shinL, B.shinR, -0.1 * k);
 }
 
 /** The idle break: a re-grip — the shoulders hitch, the shield is
@@ -302,9 +299,9 @@ export function bouncePose(t: Pose, phase: number, amp: number, w: number): numb
   const k = (0.5 - 0.5 * Math.cos(phase)) * w;
   // the heels lift: the toe stays down, so the foot pitches toe-down at
   // the ankle (−x on a foot), the knee straightens a little with it
-  for (const b of [B.footL, B.footR]) addX(t, b, -0.35 * k);
-  for (const b of [B.shinL, B.shinR]) addX(t, b, 0.12 * k);
-  for (const b of [B.thighL, B.thighR]) addX(t, b, -0.06 * k);
+  addXPair(t, B.footL, B.footR, -0.35 * k);
+  addXPair(t, B.shinL, B.shinR, 0.12 * k);
+  addXPair(t, B.thighL, B.thighR, -0.06 * k);
   addX(t, B.chest, 0.02 * k);
   return -amp * k;
 }

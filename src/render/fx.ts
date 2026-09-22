@@ -10,7 +10,7 @@
 // slot is a zero-scale matrix, so there is no allocation and no compaction.
 
 import {
-  AdditiveBlending, BoxGeometry, Color, DoubleSide, MeshBasicMaterial,
+  AdditiveBlending, BoxGeometry, Color, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, RingGeometry,
 } from 'three';
 import { CONFIG, type DropKind } from '../config.ts';
@@ -78,10 +78,17 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
   // ── rings ─────────────────────────────────────────────────────────────
   const ringGeo = new RingGeometry(0.86, 1, 40);
   ringGeo.rotateX(-Math.PI / 2);
+  // ONE SIDE, and it has to be (2026-09-22): the ring lies flat facing up
+  // and the camera is always above it. A TRANSPARENT DoubleSide material is
+  // one three draws TWICE a frame, back faces then front, flagging it
+  // `needsUpdate` before each — so this pool re-derived its shader
+  // parameters twice a frame for the whole game, with or without a ring
+  // showing, and was the largest single source of garbage the heap sampler
+  // found (its program-key strings, ~0.6 MB/s).
   const rings = instanced(
     scene,
     ringGeo,
-    new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide }),
+    new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false }),
     N_RINGS,
   );
   const G = {

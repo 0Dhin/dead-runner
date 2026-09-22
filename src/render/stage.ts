@@ -331,7 +331,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const fitEye = new Vector3();
   const fitRay = new Vector3();
   const fitAt = new Vector3();
-  const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  /** the view's corners in NDC, x then y, flat — an index loop over a
+   *  typed array allocates nothing, where `for (const [x, y] of …)` builds
+   *  an iterator and a pair every frame */
+  const CORNERS = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
   /** the hour's penumbra, world units (`SkyDef.shadowSoft`) */
   let penumbra = 0.06;
   /** the lowest ground in the place (`shadowFloor`) — a void's floor is
@@ -353,8 +356,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
-    for (const [nx, ny] of CORNERS) {
-      fitRay.set(nx, ny, 0.5).unproject(view).sub(fitEye).normalize();
+    for (let c = 0; c < 8; c += 2) {
+      fitRay.set(CORNERS[c], CORNERS[c + 1], 0.5).unproject(view).sub(fitEye).normalize();
       for (let k = 0; k < 2; k++) {
         const h = k === 0 ? fitLow : FIT.high;
         // a ray that never comes down to this plane (a studio lens looking

@@ -22,10 +22,10 @@
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture,
   type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, Vector2,
+  MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, ShaderChunk, Vector2,
 } from 'three';
 import { CONFIG, PLACES, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
-import { type Quat, qAxisAngle, qMul, qRotate, smoothstep } from '../../math.ts';
+import { type Quat, qAxisAngleTo, qMulTo, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze, setMurk } from '../fog.ts';
@@ -49,6 +49,11 @@ const P = CONFIG.pools;
 const S = CONFIG.set;
 const SH = CONFIG.set.shadow;
 const LENGTH = FAR - NEAR;
+/** the flapping pieces' turn, composed every frame into scratch — the
+ *  fresh-array forms made three arrays a flap a frame */
+const Z_AXIS: readonly [number, number, number] = [0, 0, 1];
+const flapQ: Quat = [0, 0, 0, 1];
+const flapTurn: Quat = [0, 0, 0, 1];
 
 export interface Scenery {
   /** Dress the set for this board and set its clock — called when a board
@@ -57,6 +62,10 @@ export interface Scenery {
   show(enc: EncounterDef): SceneLight;
   /** per frame: the clock, the sky, the lights that stutter and blink, the litter */
   update(dt: number): void;
+  /** THE BALLS LIGHT THE SET (`set.glow`): per frame, AFTER the ball rig
+   *  has written this frame's lights (`SceneLight.glows`) — the boxes in a
+   *  ball's reach take its light, and last frame's are put out */
+  glow(): void;
   /** what the ear reads of the scene: how far on the lamps are (after the
    *  board's own scale) and the gust — the same signal the litter rides */
   air(): { lamps: number; gust: number };
@@ -117,7 +126,27 @@ const LAMP = {
   uLampOrigin: { value: new Vector2() },
   uLampInvSize: { value: new Vector2() },
   uMacroMap: { value: null as DataTexture | null },
+  /** THE POLISH (`ground.polish`): how much of the key a polished floor
+   *  gives back, and how tight the highlight — zero on asphalt and grass */
+  uPolish: { value: new Vector2(0, 60) },
 };
+
+/**
+ * A POLISHED FLOOR (2026-09-22, the temple's marble): three's Lambert light
+ * with the key's highlight added — the half-vector's term, through the same
+ * `directLight` three has already shadowed, so the sheen is the moon caught
+ * in the stone and is never in a shadow. Lambert has no specular channel in
+ * its output, so it rides the diffuse sum. A place without polish pays a
+ * multiply by zero.
+ */
+const POLISHED_LAMBERT = (() => {
+  const src = ShaderChunk.lights_lambert_pars_fragment;
+  const at = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+  if (!src.includes(at)) throw new Error('scenery.ts: three\'s Lambert light has moved — re-read it before polishing it');
+  return 'uniform vec2 uPolish;\n' + src.replace(at, at + `
+	vec3 polishH = normalize( directLight.direction + geometryViewDir );
+	reflectedLight.directDiffuse += directLight.color * ( dotNL * uPolish.x * pow( saturate( dot( geometryNormal, polishH ) ), uPolish.y ) );`);
+})();
 
 /**
  * Teach a Lambert material the lightmap. Three's own `lightMap` is close —
@@ -139,6 +168,7 @@ function lampLit(m: MeshLambertMaterial, macro = false): void {
       .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;\nvGroundXZ = lampWorld.xz;');
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', POLISHED_LAMBERT)
       .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;' + (macro ? '\nuniform sampler2D uMacroMap;' : '') + GROUND_GLSL)
       // THE GRAIN FLATTENS UNDER THE LIGHT (`set.lamp.flatten`): the map is
       // a modulation about the material's own colour, so mixing back toward
@@ -186,10 +216,22 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);`)
 interface Batch {
   mesh: InstancedMesh;
   lamp: LightAttributes;
+  /** the balls' light on each instance (`Scenery.glow`), zero until one comes near */
+  glow: LightAttributes;
   leaf: FoliageAttributes;
   /** the lamp light on each instance, by group */
   s: Float32Array;
   f: Float32Array;
+  /** where each instance stands (sim x, y and its middle's height) and
+   *  how far its footprint reaches from there — what a ball's light is
+   *  measured against */
+  px: Float32Array;
+  py: Float32Array;
+  ph: Float32Array;
+  pr: Float32Array;
+  /** the instances a ball lit last frame, to put out this frame */
+  lit: Int32Array;
+  nLit: number;
   n: number;
 }
 
@@ -286,7 +328,8 @@ export function createScenery(stage: Stage): Scenery {
   const farDepth = depthCutAt(wz(H + CONFIG.render.corridor + CONFIG.render.keyShadow.farCast));
   const makeBatch = (geometry: BufferGeometry, cap: number): Batch => {
     const lamp = lampAttribute(geometry, cap);
-    glowAttribute(geometry, cap); // zero: a ball lights bodies, not the street's furniture
+    // the balls' light: zero until a ball comes near (`glow` below)
+    const glow = glowAttribute(geometry, cap);
     // the crowns the leaf boxes are lit by, and their sway — written once a
     // board with the matrices, read by the vertex shader every frame
     const leaf = foliageAttribute(geometry, cap);
@@ -295,7 +338,8 @@ export function createScenery(stage: Stage): Scenery {
     // …except what stands past the corridor's end (`keyShadow.farCast`)
     mesh.customDepthMaterial = farDepth;
     mesh.count = 0;
-    return { mesh, lamp, leaf, s: new Float32Array(cap), f: new Float32Array(cap), n: 0 };
+    const f = (): Float32Array => new Float32Array(cap);
+    return { mesh, lamp, glow, leaf, s: f(), f: f(), px: f(), py: f(), ph: f(), pr: f(), lit: new Int32Array(cap), nLit: 0, n: 0 };
   };
   const boxes = makeBatch(new BoxGeometry(1, 1, 1), P.props);
   // A UNIT CYLINDER: diameter 1 across x and z and height 1, so a `size`
@@ -469,6 +513,7 @@ export function createScenery(stage: Stage): Scenery {
     paveMat.color.set(G.pavement).multiplyScalar(1 / GRAIN_MEAN);
     tex.pavement.repeat.set(G.pavementWidth / G.pavementGrain.period, LENGTH / G.pavementGrain.period);
     paveMat.needsUpdate = true;
+    LAMP.uPolish.value.set(G.polish?.strength ?? 0, G.polish?.power ?? 60);
     pavementWidth = G.pavementWidth;
     gutter = G.gutter;
     paveL.scale.x = paveR.scale.x = G.pavementWidth;
@@ -484,6 +529,12 @@ export function createScenery(stage: Stage): Scenery {
     M.n = 0;
     let nl = 0;
     boxes.n = round.n = 0;
+    // a new dressing: whatever a ball lit on the last one is out
+    for (const b of batches) {
+      f32(b.glow.light).fill(0);
+      b.glow.light.needsUpdate = true;
+      b.nLit = 0;
+    }
     for (let i = 0; i < D.n; i++) {
       dummy.position.set(wx(D.x[i]), D.h[i], wz(D.y[i]));
       dummy.quaternion.set(D.qx[i], D.qy[i], D.qz[i], D.qw[i]);
@@ -504,6 +555,10 @@ export function createScenery(stage: Stage): Scenery {
       b.mesh.setColorAt(k, color);
       b.s[k] = D.lampS[i];
       b.f[k] = D.lampF[i];
+      b.px[k] = D.x[i];
+      b.py[k] = D.y[i];
+      b.ph[k] = D.h[i];
+      b.pr[k] = 0.4 * Math.max(D.sx[i], D.sz[i]);
       // where its lamp light comes from, once: sim axes to world
       const pd = f32(b.lamp.dir);
       pd[k * 3] = D.lampDx[i]; pd[k * 3 + 1] = D.lampDh[i]; pd[k * 3 + 2] = -D.lampDy[i];
@@ -723,7 +778,7 @@ export function createScenery(stage: Stage): Scenery {
         const w = Math.sin(time * 2.1 + ph) * swell + 0.3 * Math.sin(time * 5.7 + ph * 1.3) * swell;
         // swing about the top edge: the centre hangs sy/2 below the hinge
         // along the swung box's own −y
-        const sq = qMul(M.q[m], qAxisAngle([0, 0, 1], D.flap[i] * w));
+        const sq = qMulTo(flapQ, M.q[m], qAxisAngleTo(flapTurn, Z_AXIS, D.flap[i] * w));
         qRotate(sq, 0, -D.sy[i] / 2, 0, mv);
         dummy.position.set(M.hx[m] + mv[0], M.hy[m] + mv[1], M.hz[m] + mv[2]);
         dummy.quaternion.set(sq[0], sq[1], sq[2], sq[3]);
@@ -852,9 +907,70 @@ export function createScenery(stage: Stage): Scenery {
     life.update(dt, live, gust);
   }
 
+  /**
+   * THE BALLS LIGHT THE SET (2026-09-22). A ball lit the bodies it passed
+   * and the road under it, and the barricade it was rattling along stayed
+   * dark: the one light in the street the furniture ignored. Now every box
+   * of the set within a ball's reach takes the ball's light the way a body
+   * does — the same per-instance term, shaded by the face through the cel
+   * ramp, so the side of a barrier toward the ball lights and the far side
+   * keeps its shade — measured from the box's footprint rather than its
+   * centre, so a long barricade piece lights when the ball reaches its end.
+   * Only the boxes a ball is near are written, the ones it lit last frame
+   * are put out, and nothing is uploaded while no ball is near anything.
+   * A few thousand distance checks a frame, on typed arrays.
+   */
+  function glow(): void {
+    const g = live.glows;
+    for (let bi = 0; bi < batches.length; bi++) {
+      const b = batches[bi];
+      const on = f32(b.glow.light);
+      const dir = f32(b.glow.dir);
+      let changed = b.nLit > 0;
+      for (let n = 0; n < b.nLit; n++) {
+        const j = b.lit[n] * 3;
+        on[j] = on[j + 1] = on[j + 2] = 0;
+      }
+      b.nLit = 0;
+      for (let k = 0; g.n > 0 && k < b.n; k++) {
+        let r = 0;
+        let gg = 0;
+        let bl = 0;
+        let vx = 0;
+        let vy = 0;
+        let vh = 0;
+        for (let i = 0; i < g.n; i++) {
+          const ox = g.x[i] - b.px[k];
+          const oy = g.y[i] - b.py[k];
+          const reach = g.reach[i] + b.pr[k];
+          const d2 = ox * ox + oy * oy;
+          if (d2 >= reach * reach) continue;
+          const q = 1 - Math.max(0, Math.sqrt(d2) - b.pr[k]) / g.reach[i];
+          const w = q * q * S.glow;
+          r += g.r[i] * w;
+          gg += g.g[i] * w;
+          bl += g.b[i] * w;
+          const oh = g.h[i] - b.ph[k];
+          const m = Math.sqrt(d2 + oh * oh);
+          if (m > 1e-6) { vx += (ox / m) * w; vy += (oy / m) * w; vh += (oh / m) * w; }
+        }
+        if (r + gg + bl < 1e-3) continue;
+        const j = k * 3;
+        on[j] = r; on[j + 1] = gg; on[j + 2] = bl;
+        const m = Math.sqrt(vx * vx + vy * vy + vh * vh) || 1;
+        // sim axes to world: x is x, up is up, up the lane is −z
+        dir[j] = vx / m; dir[j + 1] = vh / m; dir[j + 2] = -vy / m;
+        b.lit[b.nLit++] = k;
+        changed = true;
+      }
+      if (changed) b.glow.light.needsUpdate = b.glow.dir.needsUpdate = true;
+    }
+  }
+
   return {
     show,
     update,
+    glow,
     hour: () => wrapHour(hour),
     // the gust as a FRACTION of its own peak (the sum of two unit sines
     // floored at 1.35 and scaled 2.4 tops out at 1.56), so a listener can

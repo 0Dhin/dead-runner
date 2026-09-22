@@ -31,7 +31,7 @@ import {
 } from '../config.ts';
 import { AMBIENCE, BALL_VOICES, MIX, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
-import { SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
+import { PLACES, SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
 import { clamp } from '../math.ts';
 import type { Sim } from '../sim/sim.ts';
 import { impulse, noise, softClip, wobble } from './bake.ts';
@@ -216,21 +216,26 @@ export function createAudio(tier: AudioTier): Audio {
   }
   let roomReturn: GainNode | null = null;
 
-  function dress(g: Graph, s: SceneKind, wet: GainNode): void {
-    const now = g.ctx.currentTime;
-    bed?.stop(now);
-    bed = createBed(g.env, AMBIENCE[s], g.buses.ambience, g.reverbIn);
+  /** a place's ROOM, baked once and kept: the impulse its reverb is */
+  function room(g: Graph, s: SceneKind): AudioBuffer {
     let ir = rooms.get(s);
     if (!ir) {
-      const room = ROOMS[s];
-      const seconds = Math.min(room.tail.seconds + room.early.span, MIX.tiers[tier].ir);
-      const [L, R] = impulse(room, seconds, g.ctx.sampleRate, 7);
+      const r = ROOMS[s];
+      const seconds = Math.min(r.tail.seconds + r.early.span, MIX.tiers[tier].ir);
+      const [L, R] = impulse(r, seconds, g.ctx.sampleRate, 7);
       ir = g.ctx.createBuffer(2, L.length, g.ctx.sampleRate);
       ir.copyToChannel(L, 0);
       ir.copyToChannel(R, 1);
       rooms.set(s, ir);
     }
-    g.convolver.buffer = ir;
+    return ir;
+  }
+
+  function dress(g: Graph, s: SceneKind, wet: GainNode): void {
+    const now = g.ctx.currentTime;
+    bed?.stop(now);
+    bed = createBed(g.env, AMBIENCE[s], g.buses.ambience, g.reverbIn);
+    g.convolver.buffer = room(g, s);
     glide(wet.gain, ROOMS[s].wet, now, 0.2);
   }
 
@@ -269,6 +274,25 @@ export function createAudio(tier: AudioTier): Audio {
     else if (want && graph.ctx.state !== 'running') { void graph.ctx.resume().catch(() => {}); arm(); }
   }
   arm();
+  // THE GRAPH IS BUILT WHILE NOTHING IS HAPPENING (2026-09-22). It was built
+  // inside the first gesture — the three noises, the slow wobble, the
+  // context, the buses — and a place's room the moment the context ran:
+  // hundreds of milliseconds of baking on the frame the player pressed Play,
+  // measured on a throttled CPU as a single long task. An AudioContext may
+  // be MADE without a gesture; it only starts suspended, and resuming it is
+  // all the gesture has to do (`unlock`, which still blesses the music decks
+  // inside it, where iOS insists). So the build and every place's room are
+  // baked in idle time at boot, one piece per idle slot.
+  const idle = (fn: () => void): void => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2000 });
+    else setTimeout(fn, 250);
+  };
+  if (supported) {
+    idle(() => {
+      graph ??= build();
+      for (const s of PLACES) idle(() => { if (graph) room(graph, s); });
+    });
+  }
 
   // ── the voices ─────────────────────────────────────────────────────────
 
@@ -418,6 +442,10 @@ export function createAudio(tier: AudioTier): Audio {
       play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses.ui);
     },
     place(s) {
+      // the same place again keeps its bed: rebuilding the air for the board
+      // after a board on the same street was a few dozen milliseconds of
+      // nodes on the tap that opens it, for the same sound
+      if (s === scene && bed) return;
       scene = s;
       if (graph && roomReturn && graph.ctx.state === 'running') dress(graph, s, roomReturn);
       else bed = null;

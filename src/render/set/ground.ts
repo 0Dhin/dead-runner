@@ -89,8 +89,50 @@ function value2(u: number, v: number, cu: number, cv: number, seed: number): num
 
 const value = (u: number, v: number, cells: number, seed: number): number => value2(u, v, cells, cells, seed);
 
+/**
+ * MARBLE (2026-09-22): the level of a checker square as cut stone, at tile
+ * (u, v) inside stone (cx, cy) — `pale` says which colour of stone. Every
+ * stone draws its own direction, frequency and tone off its cell, so the
+ * floor is sixty-four stones and not one pattern; the veins are the zero
+ * crossings of a sine run through warped noise, which is what makes them
+ * sinuous and thin, a main set and a fainter set across it. The warp is
+ * the TILE's noise, so a vein does not kink at a stone's edge within one
+ * stone and every stone is still its own.
+ */
+function marbleLevel(o: NonNullable<GrainDef['marble']>, u: number, v: number, n: number, cx: number, cy: number, pale: boolean, depth: number, seed: number): number {
+  const su = u * n - cx;
+  const sv = v * n - cy;
+  const a = hash(cx, cy, seed + 101) * Math.PI;
+  const f = o.veins * (0.7 + 0.6 * hash(cx, cy, seed + 103));
+  // the warp is SLOW: a vein bends across a stone and never curls — fine
+  // octaves in it drew hairs and scribbles, not stone
+  const warp = o.warp * (value(u, v, n * 2, seed + 107) + 0.35 * value(u, v, n * 4, seed + 109));
+  const along = (su * Math.cos(a) + sv * Math.sin(a)) * f + warp;
+  const across = (su * Math.cos(a + 1.1) + sv * Math.sin(a + 1.1)) * f * 2.1 + warp * 1.6;
+  // a vein COMES AND GOES: a slow mask over each set, so a stone carries a
+  // bold vein or two and a fine one branching, never a field of contours
+  const mask = smoothstep(0.5 + 2.2 * value(u, v, n * 1.5, seed + 131));
+  const maskFaint = smoothstep(0.35 + 2.2 * value(u, v, n * 2.5, seed + 137));
+  const line = 1 - Math.abs(Math.sin(Math.PI * along));
+  const vein = Math.pow(line, o.sharp) * mask;
+  // …with a soft halo round it, the cloud a vein bleeds into the stone
+  const halo = Math.pow(line, o.sharp / 6) * mask * 0.35;
+  const faint = Math.pow(1 - Math.abs(Math.sin(Math.PI * across)), o.sharp * 2.2) * maskFaint * 0.5;
+  const cloud = o.cloud * (value(u, v, n * 3, seed + 113) + 0.5 * value(u, v, n * 7, seed + 117));
+  const tone = o.tone * (hash(cx, cy, seed + 127) - 0.5) * 2;
+  const v2 = Math.min(1, vein + faint);
+  // the pale stone takes its veins as soft grey; the dark takes them pale
+  const level = pale
+    ? 1.25 * (1 - 0.45 * v2 - 0.18 * halo) * (1 + cloud + tone)
+    : (1 - depth) * (1 + 2.8 * v2 + 0.9 * halo) * (1 + 2 * cloud + tone);
+  // the grout: a thin dark line round every stone, eased so it is a line
+  const edge = Math.min(su, 1 - su, sv, 1 - sv);
+  const grout = smoothstep(edge / Math.max(1e-4, o.grout));
+  return level * (0.45 + 0.55 * grout);
+}
+
 export function grainTexture(o: GrainDef, seed: number, anisotropy: number): DataTexture {
-  const size = SIZE;
+  const size = o.size ?? SIZE;
   const data = new Uint8Array(size * size * 4);
   const pitch = o.lines ? size / o.lines : 0;
   for (let py = 0; py < size; py++) {
@@ -121,7 +163,10 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
       if (o.checker) {
         const cx = Math.floor(u * o.checker);
         const cy = Math.floor(v * o.checker);
-        m *= (cx + cy) % 2 === 0 ? 1.25 : 1 - (o.checkerDepth ?? 0.7);
+        const pale = (cx + cy) % 2 === 0;
+        m *= o.marble
+          ? marbleLevel(o.marble, u, v, o.checker, cx, cy, pale, o.checkerDepth ?? 0.7, seed)
+          : pale ? 1.25 : 1 - (o.checkerDepth ?? 0.7);
       }
       const hue = (o.tint ?? 0) * value(u, v, 4, seed + 31);
       writeTint(data, (py * size + px) * 4, GRAIN_MEAN * m, hue, 0.2);

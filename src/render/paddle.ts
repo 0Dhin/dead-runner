@@ -72,6 +72,13 @@ import { f32 } from './instanced.ts';
 
 const P = CONFIG.render.paddle;
 const SH = P.shield;
+/** the bearer's own light, its colour linear and its direction unit, once */
+const HERO = new Color(P.hero.color);
+const HERO_DIR = (() => {
+  const [x, y, h] = P.hero.from;
+  const n = Math.hypot(x, y, h) || 1;
+  return [x / n, y / n, h / n] as const;
+})();
 const BR = P.bearer;
 const N = BONE_COUNT;
 const ROWS = Object.values(CONFIG.survivors);
@@ -369,12 +376,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   }
 
   /** a box in the shield's frame, turned about its own centre if `rot` says */
-  function shieldPart(index: number, mesh: InstancedMesh, x: number, y: number, z: number, w: number, h: number, d: number, rot?: readonly [number, number, number]): void {
+  function shieldPart(index: number, mesh: InstancedMesh, at: Vector3, size: Vector3, rot?: readonly [number, number, number]): void {
     if (rot) {
-      mDraw.compose(vPart.set(x, y, z), qPart.setFromEuler(ePart.set(rot[0], rot[1], rot[2])), sPart.set(w, h, d));
+      mDraw.compose(at, qPart.setFromEuler(ePart.set(rot[0], rot[1], rot[2])), size);
     } else {
-      mDraw.makeScale(w, h, d);
-      mDraw.setPosition(x, y, z);
+      mDraw.makeScale(size.x, size.y, size.z);
+      mDraw.setPosition(at.x, at.y, at.z);
     }
     mDraw.premultiply(mShield);
     mesh.setMatrixAt(index, mDraw);
@@ -399,14 +406,28 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     f32(lampAttr.light).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
     // …and a ball's, when one is passing or waiting on the box
     glowAt(light.glows, px, p.y, 0.7, ballGlow);
+    // …and HIS OWN (`render.paddle.hero`), from behind and above, as far as
+    // it is night — joined to the balls' term, the direction weighted by
+    // how much of each there is
+    const heroK = P.hero.gain * light.sky.night;
+    const ballK = ballGlow.r + ballGlow.g + ballGlow.b;
+    const heroW = (HERO.r + HERO.g + HERO.b) * heroK;
+    let hx = ballGlow.dx * ballK + HERO_DIR[0] * heroW;
+    let hy = ballGlow.dy * ballK + HERO_DIR[1] * heroW;
+    let hh = ballGlow.dh * ballK + HERO_DIR[2] * heroW;
+    const hn = Math.sqrt(hx * hx + hy * hy + hh * hh) || 1;
+    hx /= hn; hy /= hn; hh /= hn;
+    const gr = ballGlow.r + HERO.r * heroK;
+    const gg = ballGlow.g + HERO.g * heroK;
+    const gb = ballGlow.b + HERO.b * heroK;
     const ld = f32(lampAttr.dir);
     const ga = f32(glowAttr.light);
     const gd = f32(glowAttr.dir);
     for (let i = 0; i < N_CEL; i++) {
       const j = i * 3;
       ld[j] = lamp.dx; ld[j + 1] = lamp.dh; ld[j + 2] = -lamp.dy;
-      ga[j] = ballGlow.r; ga[j + 1] = ballGlow.g; ga[j + 2] = ballGlow.b;
-      gd[j] = ballGlow.dx; gd[j + 1] = ballGlow.dh; gd[j + 2] = -ballGlow.dy;
+      ga[j] = gr; ga[j + 1] = gg; ga[j + 2] = gb;
+      gd[j] = hx; gd[j + 1] = hh; gd[j + 2] = -hy;
     }
     lampAttr.light.needsUpdate = lampAttr.dir.needsUpdate = true;
     glowAttr.light.needsUpdate = glowAttr.dir.needsUpdate = true;
@@ -645,8 +666,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     let li = 0;
     for (const part of build.parts) {
       const pw = part.span !== undefined ? Math.max(0.05, w - part.span) : part.size[0];
-      if (part.lit) shieldPart(I_LITPART + li++, lights, part.at[0] * kw, part.at[1], part.at[2], pw, part.size[1], part.size[2], part.rot);
-      else shieldPart(I_SHIELD + ci++, boxes, part.at[0] * kw, part.at[1], part.at[2], pw, part.size[1], part.size[2], part.rot);
+      if (part.lit) shieldPart(I_LITPART + li++, lights, vPart.set(part.at[0] * kw, part.at[1], part.at[2]), sPart.set(pw, part.size[1], part.size[2]), part.rot);
+      else shieldPart(I_SHIELD + ci++, boxes, vPart.set(part.at[0] * kw, part.at[1], part.at[2]), sPart.set(pw, part.size[1], part.size[2]), part.rot);
     }
     for (; ci < N_PART; ci++) boxes.setMatrixAt(I_SHIELD + ci, zeroM);
     for (; li < N_LITPART; li++) lights.setMatrixAt(I_LITPART + li, zeroM);
@@ -678,11 +699,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const count = left ? Math.ceil(n / 2) : Math.floor(n / 2);
       const segW = (span - (count - 1) * SH.rim.gap) / count;
       const x = usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
-      if (lamps) shieldPart(i, lights, left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
-      else shieldPart(i, lights, left ? -x : x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
+      if (lamps) shieldPart(i, lights, vPart.set(left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2), sPart.set(SH.lamp.w, SH.lamp.h, SH.lamp.d));
+      else shieldPart(i, lights, vPart.set(left ? -x : x, rimY, SH.thick / 2), sPart.set(segW, SH.rim.height, SH.rim.depth));
     }
     if (lamps) lights.setMatrixAt(I_BRIDGE, zeroM);
-    else shieldPart(I_BRIDGE, lights, 0, rimY, SH.thick / 2, SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth);
+    else shieldPart(I_BRIDGE, lights, vPart.set(0, rimY, SH.thick / 2), sPart.set(SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth));
     for (let i = 0; i < N_NOTCH; i++) {
       if (alone) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);
@@ -693,8 +714,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // the caps stand the object's full height: a door's window pillars, a
     // barrier's posts — and light for an active's charges
     if (build.caps) {
-      shieldPart(I_CAP, lights, -(w / 2 - capW / 2), H / 2, SH.thick / 2, capW, H + 0.01, SH.thick + 0.01);
-      shieldPart(I_CAP + 1, lights, w / 2 - capW / 2, H / 2, SH.thick / 2, capW, H + 0.01, SH.thick + 0.01);
+      shieldPart(I_CAP, lights, vPart.set(-(w / 2 - capW / 2), H / 2, SH.thick / 2), sPart.set(capW, H + 0.01, SH.thick + 0.01));
+      shieldPart(I_CAP + 1, lights, vPart.set(w / 2 - capW / 2, H / 2, SH.thick / 2), sPart.set(capW, H + 0.01, SH.thick + 0.01));
     } else {
       lights.setMatrixAt(I_CAP, zeroM);
       lights.setMatrixAt(I_CAP + 1, zeroM);

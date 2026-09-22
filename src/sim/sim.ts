@@ -1209,7 +1209,11 @@ export class Sim {
    * pushes is being pushed anywhere new; it clamps and resolves again next
    * tick, which is measured to empty a board (`test/hazard.test.ts`).
    */
-  private outOfBox(z: Zombie, x0: number, y0: number, x1: number, y1: number, keepClear: boolean): boolean {
+  private outOfBox(z: Zombie, box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }, keepClear: boolean): boolean {
+    // the box whole, not its four sides: this runs per body per tick and is
+    // too big to inline, so four loose doubles were four boxed numbers a
+    // call (2026-09-22, the allocation audit — every hash unchanged)
+    const { x0, y0, x1, y1 } = box;
     // broad reject before the arithmetic: most of the horde is nowhere near
     if (z.y - z.r > y1 || z.y + z.r < y0 || z.x - z.r > x1 || z.x + z.r < x0) return false;
 
@@ -1278,7 +1282,7 @@ export class Sim {
 
       for (let k = 0; k < this.hzBarN; k++) {
         const bar = this.hzBars[k];
-        if (!this.outOfBox(z, bar.x0, bar.y0, bar.x1, bar.y1, false)) continue;
+        if (!this.outOfBox(z, bar, false)) continue;
         // …and slide toward the end with room, never into a wall — AND
         // move the body's own walk past that end: target AND home lane.
         // The slide alone stalemated — a body whose drift lay on the far
@@ -1334,14 +1338,14 @@ export class Sim {
     // for the dive's `down`, which is what makes the save a decision
     if (this.tick < this.diveUntil) return;
     const p = this.paddle;
-    const { x0, x1, y0, y1 } = this.box;
+    const { x0, x1 } = this.box;
     const owed = p.contact * this.dt;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
       // the paddle KEEPS CLEAR: it is the one box that moves, so a body it
       // shoves is never parked where it does not fit (`outOfBox`)
-      if (!this.outOfBox(z, x0, y0, x1, y1, true)) continue;
+      if (!this.outOfBox(z, this.box, true)) continue;
       // …and slide along it, so a body always works its way round rather than
       // balancing there for ever (see `PaddleDef.slide`).
       //
