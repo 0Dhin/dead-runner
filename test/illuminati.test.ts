@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PLACES } from '../src/config.ts';
+import { CORRIDOR } from '../src/config/units.ts';
 import { laneOf, siegeBoard } from '../src/meta/board.ts';
 import { isSiege, nightFor } from '../src/meta/night.ts';
 import { entitled, freePlace, homePlace, placeOrder } from '../src/meta/profile.ts';
@@ -143,17 +144,32 @@ describe('the set', () => {
     expect(adrift).toBeGreaterThan(3);
   });
 
-  it('the inlays lie flat, under the ball\'s shadow, and the pillars stand at the porch', () => {
-    for (const kind of ['eye', 'hexagram'] as const) {
-      expect(PROPS[kind].flat).toBe(true);
-      for (const b of PROPS[kind].boxes) expect(b.at[1] + b.size[1] / 2, `${kind}`).toBeLessThanOrEqual(0.007);
+  it('the floor is CLEAN: nothing lies in the lane but the margin along each edge, flat and under the ball\'s shadow', () => {
+    expect(PROPS.templeborder.flat).toBe(true);
+    for (const b of PROPS.templeborder.boxes) expect(b.at[1] + b.size[1] / 2).toBeLessThanOrEqual(0.007);
+    let margin = 0;
+    for (let i = 0; i < d.n; i++) {
+      const { ex, top } = boxBounds(d, i);
+      if (top > 0.007 || d.x[i] + ex <= 1e-4 || d.x[i] - ex >= W - 1e-4) continue;
+      // an inlay would sit in the middle; the margin hugs an edge
+      const inner = Math.min(d.x[i] - ex, W - (d.x[i] + ex));
+      expect(inner, `flat box ${i} at x ${d.x[i].toFixed(2)}`).toBeLessThan(0.55);
+      margin++;
     }
+    expect(margin).toBeGreaterThan(40);
+  });
+
+  it('the pillars stand at the porch, and the colonnade runs the corridor', () => {
     let pillars = 0;
+    let columns = 0;
     for (let i = 0; i < d.n; i++) {
       const { top } = boxBounds(d, i);
-      if (top > 5 && d.y[i] > H && d.y[i] < H + 3 && d.round[i]) pillars++;
+      if (!d.round[i]) continue;
+      if (top > 5 && d.y[i] > H && d.y[i] < H + 3) pillars++;
+      if (top > 3.5 && top < 5 && d.y[i] > H + 3 && d.y[i] < H + CORRIDOR) columns++;
     }
     expect(pillars).toBeGreaterThanOrEqual(2);
+    expect(columns).toBeGreaterThanOrEqual(6);
   });
 
   it('fits its pools with room to spare, and grants its lights', () => {
@@ -163,8 +179,8 @@ describe('the set', () => {
     expect(d.gn).toBeLessThan(CONFIG.pools.practicals * 0.9);
     let real = 0;
     for (let g = 0; g < d.gn; g++) if (d.glight[g] >= 0) real++;
-    // six braziers and the lit pillar, under the eight there are
-    expect(real).toBe(7);
+    // six torchères and both globes, under the eight there are
+    expect(real).toBe(8);
   });
 
   it('is the same temple for the same seed', () => {

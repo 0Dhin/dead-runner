@@ -22,7 +22,9 @@ const NODES: Record<NodeType, { tone: string; glyph: string }> = {
   dawn: { tone: 'gold', glyph: '<circle cx="12" cy="13.5" r="5" fill="currentColor"/><rect x="3" y="18.4" width="18" height="2" rx="1" fill="currentColor" opacity="0.65"/>' },
   // THE SIEGE (2026-09-22): the one node of a board that never ends — the
   // eye in the triangle, since the place it stands for is the temple's
-  siege: { tone: 'label-primary', glyph: '<path d="M12 4.2 L20.6 19.2 H3.4 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="14.2" r="2.3" fill="currentColor"/>' },
+  // a ring: the board that comes round on itself. It was an eye in a
+  // triangle until the inlays came off the temple's floor (2026-09-22)
+  siege: { tone: 'label-primary', glyph: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/>' },
 };
 
 export function mapNode(type: NodeType, state: NodeState = 'ahead', label?: string): HTMLElement {

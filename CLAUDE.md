@@ -2230,7 +2230,12 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   ORDER IS NOT THE SHELF ORDER: `illuminati` is LAST in `SceneKind` because
   a campaign's seed hashes the index; `placeOrder()` is what a shelf reads.
   The pillars stand ON the platform (x −0.75 / 9.75); at −1.75 they were in
-  the void. `test/illuminati.test.ts` holds it.
+  the void, and they are DORIC (four and a half diameters) because height
+  on this camera is screen height and six-unit globes sat under the score.
+  NO INLAY ON THE FLOOR: an eye on the apron and a hexagram mid-lane were
+  laid and taken up the same evening (the user's call) — the only thing
+  that lies in the lane is the flat margin, and a test holds it.
+  `test/illuminati.test.ts` holds it.
 
 ## Deploying
 

@@ -594,12 +594,18 @@ a grey smear) and a floor of points below the set (bunched at the horizon,
 nothing under the eye; a dozen stars on a wide window). The floor itself
 is one grain term: `GrainDef.checker` and `checkerDepth` make the road's
 tile a checkerboard by darkening alternate squares, the light square held
-under a cream ball's value by test. Nine props — square balusters (a
-round pool is 378 of them), a pillar and a lit one, a brazier with a real
-light, the temple door, the eye and the hexagram as flat inlays under the
-ball's shadow, a ledge, a fragment — and the pillars stand on the platform
-at the porch, because at x −1.75 they stood past the gutter and were dropped
-into the void with everything else there. THE TABLE'S ORDER IS NOT THE
+under a cream ball's value by test. Ten props — the ledge and the flat
+MARGIN, the one thing that lies in the lane (an eye on the apron and a
+hexagram mid-lane were laid and taken up the same day: a mark in the lane
+is where the eye goes), turned balusters in boxes (a round one apiece is
+378 of them), the two Doric pillars with fluted shafts and lit globes
+(four and a half diameters tall — at six the globes sat under the margin's
+score on every phone, measured on the still), the colonnade's column, the
+torchère on its pedestal, the pedimented door with its standards on the
+air, the fragment in four kinds and the island with a light on it — and
+the pillars stand on the platform at the porch, because at x −1.75 they
+stood past the gutter and were dropped into the void with everything else
+there. THE TABLE'S ORDER IS NOT THE
 SHELF'S: `illuminati` is the last `SceneKind`, since a campaign's seed
 hashes the table's index and the Street's boards must stay the Street's;
 `placeOrder()` (the free places, then the rest) is what every shelf reads.

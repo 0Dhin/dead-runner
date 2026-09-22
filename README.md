@@ -36,9 +36,9 @@ goes over, the horde comes as a crowd and a round can run past four
 minutes, and the tide streams more bodies than can stand on the board at
 once. **THE ILLUMINATI** is the third row and the first on the shelf, and
 it is the free game (2026-09-22): a temple floating in space — a checkered
-floor between two balustrades over nothing, two pillars at the porch,
-braziers down both rails, the eye on the apron, a hexagram inlaid mid-lane,
-stars all round — and ONE board that never ends, the waves climbing until
+floor between two balustrades over nothing, two fluted pillars at the porch
+carrying the sun and the moon, torchères down both rails, a colonnade
+running into the dark, stars all round — and ONE board that never ends, the waves climbing until
 you are put down, the day's score the score, the survivor, ball and shield
 the day's kit, the same for everyone. The Street, the Park, the collection
 and the contracts are the full game, one purchase, not built yet

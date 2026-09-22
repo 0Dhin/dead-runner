@@ -24,7 +24,7 @@ export type PropKind =
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
   | 'gate' | 'obelisk' | 'tuft' | 'leaves'
   // THE TEMPLE (2026-09-22): a floor in the void, and what stands on it
-  | 'ledge' | 'templerail' | 'pillar' | 'pillarlit' | 'brazier' | 'templedoor' | 'eye' | 'hexagram' | 'fragment';
+  | 'ledge' | 'templeborder' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor' | 'fragment' | 'island';
 
 /**
  * How a scene is DRESSED: a short list of rules the dresser runs in order,
@@ -686,31 +686,39 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // the platform's lip, both sides, past the balustrade: half over the void
       { rule: 'repeat', kind: 'ledge', x: -1.35, every: 1 },
       { rule: 'repeat', kind: 'ledge', x: 10.35, every: 1 },
-      // THE EYE on the apron, behind the bearer, and the hexagram mid-lane:
-      // flat inlays, dim gold, under the ball's value
-      { rule: 'place', kind: 'eye', x: 4.5, y: -0.55 },
-      { rule: 'place', kind: 'hexagram', x: 4.5, y: 12.5 },
+      // THE MARGIN inside the balustrade, both sides, the apron to the door
+      { rule: 'repeat', kind: 'templeborder', x: 0.2, every: 1, from: -3, to: ARENA_H + CORRIDOR - 3 },
+      { rule: 'repeat', kind: 'templeborder', x: 8.8, every: 1, yaw: Math.PI, from: -3, to: ARENA_H + CORRIDOR - 3 },
       // BOAZ AND JACHIN at the porch, just past the ball's ceiling and in a
-      // phone's frame: the dark globe left, the lit one right — the one
-      // real cold light, against the braziers
+      // phone's frame: the sun's globe left, the moon's right, both real
+      // lights — warm against cold, and both against the torchères
       // …ON the platform, their plinths just clear of the lane: the flanks
       // are the void, and a pillar stood past the gutter was dropped six
       // units into it (measured — the porch test found no pillar at all)
-      { rule: 'place', kind: 'pillar', x: -0.75, y: ARENA_H + 1.6 },
-      { rule: 'place', kind: 'pillarlit', x: 9.75, y: ARENA_H + 1.6, yaw: Math.PI, light: true },
-      // braziers along the balustrade, alternating sides, all real
-      // …a unit out, on the lip, clear of the rail pieces' footprint: at
-      // −0.85 a bowl stood through the balustrade and the line skipped it
-      { rule: 'repeat', kind: 'brazier', x: -1.0, from: 2.5, every: 6.5, mirror: true, lights: [0, 1, 2, 3, 4, 5] },
+      { rule: 'place', kind: 'pillarsun', x: -0.75, y: ARENA_H + 1.6, light: true },
+      { rule: 'place', kind: 'pillarmoon', x: 9.75, y: ARENA_H + 1.6, yaw: Math.PI, light: true },
+      // torchères along the balustrade, alternating sides, all real
+      // …on the lip, clear of the rail pieces' footprint: at −0.85 a bowl
+      // stood through the balustrade and the line skipped a piece
+      { rule: 'repeat', kind: 'brazier', x: -0.95, from: 2.5, every: 6.5, mirror: true, lights: [0, 1, 2, 3, 4, 5] },
       // THE LINE: the balustrade both sides, unbroken — what the ball
       // rebounds off and a body goes over
       { rule: 'line', kinds: ['templerail'], gap: [0, 0.02] },
+      // THE COLONNADE the corridor runs through, three a side from just
+      // past the pillars to the door: the first pair in a phone's frame
+      // and the rest receding into the murk, which is what gives the
+      // porch its depth
+      { rule: 'repeat', kind: 'column', x: -0.75, from: ARENA_H + 4.0, to: ARENA_H + CORRIDOR - 3.0, every: 2.9 },
+      { rule: 'repeat', kind: 'column', x: 9.75, from: ARENA_H + 4.0, to: ARENA_H + CORRIDOR - 3.0, every: 2.9 },
       // THE DOOR at the corridor's end the horde comes through, a cold
       // light behind it; the wide screens' — a phone never sees this far
       { rule: 'place', kind: 'templedoor', x: 4.5, y: ARENA_H + CORRIDOR - 2 },
-      // fragments of the temple adrift in the void, far below, both sides:
-      // the middle distance a wide window sees
-      { rule: 'scatter', kinds: ['fragment'], count: 7, band: [2.5, 15], from: -3, to: ARENA_H + 10, scale: [0.6, 1.6] },
+      // two islands far out in the void, a light on each, and fragments of
+      // the temple adrift nearer in, both sides: the middle distance a
+      // wide window sees
+      { rule: 'place', kind: 'island', x: -8.5, y: 11, yaw: 0.5 },
+      { rule: 'place', kind: 'island', x: 18, y: 29, yaw: -0.8 },
+      { rule: 'scatter', kinds: ['fragment'], count: 9, band: [2.5, 15], from: -3, to: ARENA_H + 10, scale: [0.6, 1.6] },
     ],
   },
 };
