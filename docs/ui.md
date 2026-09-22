@@ -430,15 +430,21 @@ one the studio was built on: **does the drawing lie about the row?**
   glows, the ball SHINES), and photographed balls beside drawn drops would have
   broken it on the find screen. What neither can carry is the row's MOTION
   signature — the orbit, the stillness, the heartbeat; that lives in the street.
-- **The shields are NOT**, and the studio's own header says why: a panel and a
-  rim is what CSS is good at, and `.ld-shield` draws every part the rig draws —
-  panel, lit rim, end frames, grip rib — in the row's own two colours. A
-  three-quarter portrait would be a foreshortened slab, and a shield WITH its
-  bearer would be the same person five times in a frame already too narrow to
-  hold one. What it WAS lying about was width alone: every row drew at 96 px
-  while `w` runs 2.2 down to the Blade's 1.6, on a table whose premise is that
-  a narrower bar is the trade. That is a box scaled off the row, not a render
-  pass — scale is information here exactly as it is in the studio.
+- **The shields are, since 2026-09-22 — and were NOT before it**, for a
+  reason that stopped being true. While a shield was a panel and a rim,
+  `.ld-shield` drew every part the rig drew in the row's two colours, scaled
+  off the row so a narrower bar was narrower, and CSS was the honest answer.
+  A shield is an OBJECT now (`PaddleDef.build`: a barrier in hazard stripes
+  with its pips as amber lamps, a length of guardrail, a cargo net, the
+  cruiser's door with the glass gone), and CSS drawing seventeen boxes in
+  perspective is a second renderer in the shell. So they are shot like
+  everything else, in a box of their own (`studio.frame.shield`, one for the
+  table so width stays information), ALONE — the bearer is a row of his own
+  with art of his own (`PaddleRig.alone`) — and TURNED to face the lens: the
+  lens stands where the horde does, so unturned it would take the back, the
+  side with the handles on it. The portrait is the face the horde sees; the
+  back, which is the side the player knows, is what the build is authored
+  for in play.
 - **The perks are NOT, categorically.** `perkGlyph` is a FOOTPRINT — three
   glyphs (shield · ball · night) for fifteen rows — and that is the design: the
   surface you will watch it work on. A perk writes six floats. There is no

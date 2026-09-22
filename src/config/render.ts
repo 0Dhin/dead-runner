@@ -548,6 +548,9 @@ export const RENDER = {
        *  the bearer's helmet and shoulders cover from this camera: wide
        *  enough to clear the chest (0.4) with the head turned. */
       rim: { height: 0.045, depth: 0.075, glow: 0.8, gap: 0.06, headGap: 0.62, off: 0x1a2326 },
+      /** …or a LAMP a segment, on a build whose rim is `lamps`: a road
+       *  barrier's amber lights, one for every pip, sitting on its top plank */
+      lamp: { w: 0.11, h: 0.08, d: 0.09 },
       /** the side frames: an active's charges, lit in the row's rim
        *  colour while held, else this */
       cap: { w: 0.07, dark: 0x0c0e12 },

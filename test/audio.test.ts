@@ -287,7 +287,7 @@ describe('the planner', () => {
     events, eventCount: events.length, ballKind, streak: 0,
     zombies: [{ type: 'brute' }, { type: 'runner' }, { type: 'walker' }] as unknown as SimView['zombies'],
     balls: [] as unknown as SimView['balls'],
-    paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+    paddleKind: 'cordon', paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
   });
   const seeded = (seed = 1) => { const r = new Prng(seed); return createPlanner(() => r.next()); };
 
@@ -312,8 +312,13 @@ describe('the planner', () => {
   });
 
   it('resolves the three by their own tables: a held catch, a caught drop, a ball down the steps', () => {
-    expect(seeded().consume(sim([ev('paddle', 4, 2, 0, 0)]), 0)[0].name).toBe('shieldHold');
+    // a catch is the SHIELD ROW's material (`PaddleDef.voice`, 2026-09-22):
+    // a held one names the row's hold, and a row with none falls back to
+    // its catch — the Cordon never holds, so it never asks
+    expect(seeded().consume({ ...sim([ev('paddle', 4, 2, 0, 0)]), paddleKind: 'net' }, 0)[0].name).toBe('holdNet');
+    expect(seeded().consume(sim([ev('paddle', 4, 2, 0, 0)]), 0)[0].name).toBe('shieldCatch');
     expect(seeded().consume(sim([ev('paddle', 4, 2, 3, 9)]), 0)[0].name).toBe('shieldCatch');
+    expect(seeded().consume({ ...sim([ev('paddle', 4, 2, 3, 9)]), paddleKind: 'blade' }, 0)[0].name).toBe('catchRail');
     expect(seeded().consume(sim([ev('catch', 4, 4, 0, 0, 0, DROP_KINDS.indexOf('blast'))]), 0)[0].name).toBe('catchBlast');
     expect(seeded().consume(sim([ev('ballLost', 0, 3, 0, 0, 0, 1)]), 0)[0].name).toBe('ballDown');
     expect(seeded().consume(sim([ev('ballLost', 4, 1, 0, 0, 0, 0)]), 0)[0].name).toBe('ballLost');
@@ -430,7 +435,7 @@ describe('the key', () => {
     const p = createPlanner(() => 0.5);
     const sim: SimView = {
       events: [{ kind: 'wall', x: W * 0.99, y: 8, nx: 2, ny: 5, id: 0, value: 0 }], eventCount: 1, ballKind: 'standard', streak: 0,
-      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddleKind: 'cordon', paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
     };
     const [c] = p.consume(sim, 0, k);
     expect(c.key).toBe(k);
@@ -483,7 +488,7 @@ describe('the third pass: nothing in flight is static, a rally climbs, a kill is
     // and says the tier crossed, so the view carries the number
     const sim = (events: SimEvent[], streak = 0): SimView => ({
       events, eventCount: events.length, ballKind: 'standard', streak,
-      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+      zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddleKind: 'cordon', paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
     });
     const catchAt = (t: number, n: number) => p.consume(sim([{ kind: 'paddle', x: W / 2, y: 2, nx: 0, ny: 9, id: 0, value: 0 }], n), t, k);
     const ST = MUSIC.streak;

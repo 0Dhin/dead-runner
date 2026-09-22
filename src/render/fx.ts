@@ -258,13 +258,24 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           ring(sim.paddle.x, CONFIG.paddle.y, 0.5, 3, R.colors.breach, 0.6, 1.2);
           stage.shake(0.35);
           break;
-        case 'paddle':
-          ring(e.x, e.y, 0.15, 0.55, CONFIG.paddles[sim.paddleKind].edge, 0.22, 0.7);
+        case 'paddle': {
+          const row = CONFIG.paddles[sim.paddleKind];
+          ring(e.x, e.y, 0.15, 0.55, row.edge, 0.22, 0.7);
+          // …AND WHAT THE OBJECT THROWS (`PaddleDef.fx`, 2026-09-22): sparks
+          // off steel, dust off wood and cloth, splinters off a frame — up
+          // the lane off the face, whichever way the ball went
+          switch (row.fx.catch) {
+            case 'sparks': puff(V.fire.spark, e.x, e.y, 0.45, 5, 0, 1, 1.4); break;
+            case 'dust': puff(V.dust.puff, e.x, e.y, 0.35, 3, 0, 1, 1.8); break;
+            case 'splinters': burst(e.x, e.y, 0.45, 4, 0, 1, 1.2, 3.5, 0x74603f, 0.6); break;
+            default: break;
+          }
           // the Frost leaves rime where it lands — a step up the lane from
           // the shield's face, since the road right under it is behind the
           // bearer from this camera
           if (frost) sprites.mark('rime', wx(e.x), wz(e.y + 0.6), V.frost.rime.size, V.frost.rime.life, V.frost.rime.gain, V.frost.rime.colour);
           break;
+        }
         case 'pulse':
           // the shove, as a ring the size of its reach in the row's own colour
           ring(e.x, e.y, 0.3, sim.active.radius, CONFIG.paddles[sim.paddleKind].edge, 0.5, 1.1);

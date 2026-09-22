@@ -42,8 +42,18 @@
 //   node scripts/levels.ts --ball wildfire the reference on a BALL ROW — the
 //                                          sidegrade instrument: its bands
 //                                          against the Standard's
+//   node scripts/levels.ts --paddle blade  …and on a SHIELD ROW (2026-09-22),
+//                                          the same instrument on the other
+//                                          table: its TOTALS against the
+//                                          Cordon's
+//
+// READ THE TOTALS, NOT THE BANDS, for a row: the last line sums the lives
+// lost and the bodies through over every level played. The instrument's
+// noise is about eight lives either way (a small change reseeds the crowd
+// and lands a different edge board), so a row is parity inside a BAND
+// around the baseline's totals and never at a number.
 
-import { BALL_KINDS, CONFIG, PLACES, TIERS, type BallKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
 import { nightFor, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -63,6 +73,17 @@ const play = !args.includes('--no-play');
  *  out easier than the Standard's at every tier is strength, not skill. */
 const ball = (flag('ball') ?? 'standard') as BallKind;
 if (!BALL_KINDS.includes(ball)) throw new Error(`no ball row called "${ball}" — one of ${BALL_KINDS.join(', ')}`);
+/** THE SHIELD ROW it holds (2026-09-22), the balls' law on the paddles'
+ *  table. The reference knows every verb a row has — it serves a held ball
+ *  at once, taps an active when a body is about to lean on the bar
+ *  (`autopilot.ts`) — so what a row measures is its numbers, and a row
+ *  whose totals come out easier than the Cordon's is strength. */
+const paddle = (flag('paddle') ?? 'cordon') as PaddleKind;
+if (!PADDLE_KINDS.includes(paddle)) throw new Error(`no shield row called "${paddle}" — one of ${PADDLE_KINDS.join(', ')}`);
+
+/** what the header and the totals say the reference held, if not the baseline */
+const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddle !== 'cordon' ? CONFIG.paddles[paddle].name : '']
+  .filter(Boolean).join(' and ');
 
 /** how long the reference is given before a level is called a stalemate */
 const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
@@ -88,7 +109,7 @@ interface Played {
 /** The reference player on one board, from a fresh sheet of lives. */
 function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
   const board = boardFor(nightFor(place, tier).seed, node);
-  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball });
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
   const cost = (phase: string, seconds: number): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> =>
@@ -191,7 +212,7 @@ const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:$
 
 function table(place: SceneKind, tier: Tier, rows: Played[]): void {
   const D = CONFIG.difficulty[tier];
-  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}${ball !== 'standard' ? `   \x1b[2m(on the ${CONFIG.balls[ball].name})\x1b[0m` : ''}`);
+  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
   console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
   console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
   for (const r of rows) {
@@ -212,15 +233,23 @@ function table(place: SceneKind, tier: Tier, rows: Played[]): void {
 const places = (onlyPlace ? [onlyPlace] : PLACES);
 const tiers = (onlyTier ? [onlyTier] : TIERS);
 let allOk = true;
+let levels = 0;
+let lives = 0;
+let through = 0;
 console.log('\x1b[2m  lvl: depth, H a hard road · all: bodies, * queued past the live pool · cost: threat points spent\n  life: lives the reference lost · thru: bodies past the line\x1b[0m');
 for (const place of places) {
   for (const tier of tiers) {
     const rows = measure(place, tier);
     table(place, tier, rows);
     allOk = verdict(tier, rows).ok && allOk;
+    for (const r of rows) { levels++; lives += r.lives; through += r.through; }
   }
 }
 if (play) {
+  // THE TOTALS are what a sidegrade row is read by (the header has why);
+  // the bands above are the difficulty tuning's
+  console.log(`\n\x1b[1mTOTALS\x1b[0m over ${levels} levels: ${lives} lives lost · ${through} bodies through`
+    + `${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
   console.log(allOk ? '\n\x1b[32mEvery tier is inside its band.\x1b[0m' : '\n\x1b[31mA tier is outside its band — see the FAIL lines above.\x1b[0m');
   process.exitCode = allOk ? 0 : 1;
 }

@@ -90,6 +90,9 @@ export interface Studio {
    *  is a row of its own with its own art. `render/paddle.ts` says why a
    *  portrait cannot carry one. */
   bare(on: boolean): void;
+  /** …and WITHOUT THE BEARER, facing the lens: a shield row is the object
+   *  (2026-09-22, `PaddleRig.alone`) */
+  alone(on: boolean): void;
   /** where the sitter's head should look, in sim units off the stand: the
    *  studio puts the thing a head watches to the camera's side */
   readonly gazeAt: number;
@@ -278,6 +281,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     view.wear(CONFIG.survivors.sentry);
     view.drive(false);
     view.bare(false);
+    view.alone(false);
     view.reset();
     sprites.reset();
   }
@@ -337,6 +341,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     frame(dt) { view.update(sim, 1, dt); sprites.update(dt); },
     wear(def, unit) { view.wear(def); view.drive(unit); },
     bare(on) { view.bare(on); },
+    alone(on) { view.alone(on); },
   };
 
   // A SITTER IS FOUND BY ITS ID, so two of them cannot share one: the second

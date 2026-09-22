@@ -38,8 +38,10 @@ export interface View {
   wear(survivor: SurvivorDef): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
   drive(unit: boolean): void;
-  /** the studio's: the bearer without the shield (`PaddleRig.bare`) */
+  /** the studio's: the bearer without the shield (`PaddleRig.bare`) … */
   bare(on: boolean): void;
+  /** …and the shield without the bearer, facing the lens (`PaddleRig.alone`) */
+  alone(on: boolean): void;
   /** the harness's way to pose an event: a dive to `side` */
   demo(what: 'dive', side: number): void;
   /** how much of corpse slot `j` is still on the floor (`Puppets.presence`) */
@@ -557,6 +559,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     presence(j) { return puppets.presence(j); },
     drive(unit) { paddle.drive(unit); },
     bare(on) { paddle.bare(on); },
+    alone(on) { paddle.alone(on); },
     demo(what, side) { paddle.demo(what, side); },
   };
 }

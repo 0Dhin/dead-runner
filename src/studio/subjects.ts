@@ -13,7 +13,7 @@
 // studio's and are the same for every sitter — which is the whole reason the
 // pictures match.
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type SurvivorKind, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PaddleKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Studio } from './studio.ts';
 
 const S = CONFIG.studio;
@@ -30,7 +30,7 @@ export interface Subject {
    *  because a ball in the bodies' box is a dot. The lens's angle, distance
    *  and light are the studio's and are the same whichever box this names —
    *  that is what keeps the pictures a set. */
-  frame: 'body' | 'energy';
+  frame: 'body' | 'energy' | 'shield';
   /** THE MESHES THIS SHOT IS OF, by name. Everything else in the scene is
    *  hidden, so nothing can wander into a portrait; a name the scene does not
    *  have throws. A family added here names its own meshes where they are
@@ -241,12 +241,53 @@ function dropSubject(kind: DropKind): Subject {
   };
 }
 
+/**
+ * A SHIELD, alone, facing the lens (2026-09-22).
+ *
+ * The one family that was NOT photographed, while a shield was a panel and a
+ * rim — which CSS could draw honestly. A shield is an OBJECT now
+ * (`PaddleDef.build`: a barrier in hazard stripes, a length of guardrail, a
+ * net, a car door), and CSS drawing seventeen boxes in perspective is a
+ * second renderer in the shell. So it is shot like everything else, in a box
+ * of its own (`studio.frame.shield`, wide enough for the widest row the
+ * perk stack allows, because SCALE IS INFORMATION and a narrower bar is the
+ * trade).
+ *
+ * The bearer is OFF (`PaddleRig.alone`) — a survivor is a row of its own with
+ * art of its own — and the rig is TURNED to face the lens, because the lens
+ * stands at the near end like the game's camera, and unturned it would take
+ * the shield's back: the side the player knows, but the side with the
+ * handles on it. The portrait is the face the horde sees. It settles for the
+ * same frames as a survivor so the sprung lean and the solved arms (still
+ * solved, onto handles nobody is drawn holding) come to rest.
+ */
+function shieldSubject(kind: PaddleKind): Subject {
+  const def = CONFIG.paddles[kind];
+  return {
+    group: 'shields',
+    id: kind,
+    label: def.name,
+    frame: 'shield',
+    meshes: ['paddle', 'paddleLights'],
+    pose(s) {
+      s.sim.paddleKind = kind;
+      s.sim.paddle.w = def.w;
+      s.alone(true);
+      const p = s.sim.paddle;
+      p.x = p.px = s.stand.x;
+      p.y = s.stand.y;
+      for (let i = 0; i < S.settle; i++) s.frame(S.walk.dt);
+    },
+  };
+}
+
 /** Every row of every table, in the order the contact sheet shows them —
  *  bodies, the people who hold the line, what you hold, what you find.
  *  Nothing else depends on the order. */
 export const SUBJECTS: Subject[] = [
   ...ZOMBIE_TYPES.map(bodySubject),
   ...SURVIVOR_KINDS.map(survivorSubject),
+  ...PADDLE_KINDS.map(shieldSubject),
   ...BALL_KINDS.map(ballSubject),
   ...DROP_KINDS.map(dropSubject),
 ];

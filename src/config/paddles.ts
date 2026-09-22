@@ -1,3 +1,4 @@
+import type { SoundKey } from './audio.ts';
 import type { Earned } from './earned.ts';
 import { DEG } from './units.ts';
 
@@ -27,6 +28,18 @@ export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
  * above zero (a body held on it must always work its way off, or a board can
  * deadlock), and `w` times the widest perk stack still leaves a brute an end
  * to get round (`test/horde.test.ts` on the paddle sealing the lane).
+ *
+ * A ROW IS AN OBJECT (2026-09-22). Five rows shipped as one riot shield in
+ * five paints — the Figma's colour treatments — and from this camera, which
+ * sees a shield's BACK and its top, five backs with the same dark cross on
+ * them were one shield. So a row carries a BUILD (`build`, the survivors'
+ * `gear` rule on the shield: a kit of boxes in the shield's own frame), the
+ * MATERIAL its catch sounds of (`voice`, a row of the audio table) and what
+ * a catch THROWS (`fx`), and it is what a survivor on Halloway Street would
+ * actually have picked up: the checkpoint's riot shield, a road-works
+ * barrier, a length of guardrail, a cargo net, the dead cruiser's door. The
+ * sim's box is untouched by any of it — the front face is still the box's
+ * front edge, and the ball still meets a box `w` wide.
  */
 export interface PaddleDef extends Earned {
   name: string;
@@ -64,8 +77,18 @@ export interface PaddleDef extends Earned {
    *  and the shaded back are the hour's to draw, not two paints */
   body: number;
   /** the one emissive strip, the shield's top rim. A drop state recolours
-   *  it, a breach puts a segment of it out; the body is never emissive */
+   *  it, a breach puts a segment of it out; the body is never emissive.
+   *  NO TWO ROWS SHARE ONE: from above the rim is the loudest thing on a
+   *  shield, and the Cordon and the Ram shipped with the same pale blue */
   edge: number;
+  /** WHAT IT IS MADE OF (`render/paddle.ts` draws it) */
+  build: ShieldBuild;
+  /** WHAT A CATCH SOUNDS OF: a row of the audio table for the catch, and
+   *  one for a held catch on a sticky row (`audio/plan.ts`). The ball row's
+   *  note is laid over it as over every contact */
+  voice: { catch: SoundKey; hold?: SoundKey };
+  /** WHAT A CATCH THROWS (`render/fx.ts`), over the ring every row draws */
+  fx: { catch: CatchFx };
   /** AN ACTIVE: charges a tap spends while a ball is in flight. ONE VERB —
    *  a pulse that shoves and staggers every body within `radius` of the bar
    *  and sends it back up the lane at `force` — because a verb is the one
@@ -75,6 +98,59 @@ export interface PaddleDef extends Earned {
    *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
    *  so they never collide with the blast canisters on the bearer's back. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
+}
+
+/** what a catch throws: nothing but the ring, sparks off steel, dust off
+ *  wood and cloth, splinters off a frame */
+export type CatchFx = 'ring' | 'sparks' | 'dust' | 'splinters';
+
+/** a part's paint: the row's body, its rim colour, the dark structure, or
+ *  a colour of its own */
+export type PartColour = 'body' | 'edge' | 'frame' | number;
+
+/**
+ * A PART of a shield's build: one box in the SHIELD'S FRAME — x across from
+ * the middle, y up from the road, z back from the face toward the bearer,
+ * in arena units, stated at the row's own `w`. The face (z 0) is the sim's
+ * front edge and the ball meets it there, so nothing stands in front of it
+ * by more than a hair (`test/paddles.test.ts`). The rig scales every x by
+ * the LIVE width over the row's — a perk that widens the shield keeps its
+ * proportions — and a part that `span`s is drawn as the live width less
+ * that margin, so a plank stays a plank at any width and a handle stays a
+ * handle.
+ */
+export interface ShieldPart {
+  at: [number, number, number];
+  size: [number, number, number];
+  /** the part runs the shield's width: drawn `span` narrower than the live
+   *  width, whatever `size[0]` says */
+  span?: number;
+  colour: PartColour;
+  /** turned about its own centre, radians about x, y, z — a hazard stripe */
+  rot?: [number, number, number];
+  /** drawn UNLIT in the lights draw, glowing: a lamp, a reflector. Under
+   *  the ball's brightness like the rim (`npm run shots` reads it) */
+  lit?: boolean;
+}
+
+/**
+ * WHAT A ROW IS MADE OF. Height is where the rim sits and where the free
+ * hand rests between boards; the handles are where both hands are solved
+ * to (`solveArm`); the RIM is still the pips on every object — two spans
+ * clear of the helmet, odd left and even right — but a row may say whether
+ * they are a lit strip (a riot shield's edge) or a row of LAMPS (a road
+ * barrier's, which the set already lies about knocked over); the CAPS are
+ * the end frames, dark, lit for an active's charges, and they stand the
+ * object's full height — a door's window pillars, a barrier's posts.
+ */
+export interface ShieldBuild {
+  height: number;
+  handles: { spread: number; height: number };
+  rim: 'strip' | 'lamps';
+  /** the dark structure's colour, if not the rig's (`render.paddle.shield.frame`) */
+  frame?: number;
+  caps: boolean;
+  parts: ShieldPart[];
 }
 
 /** WHAT EVERY PADDLE SHARES — where it sits and how fast it moves. Its
@@ -92,68 +168,176 @@ export const PADDLE = {
   keySpeed: 13,
 };
 
+/** a diagonal hazard stripe, painted on a plank's face */
+const stripe = (x: number, y: number, z: number, h: number): ShieldPart =>
+  ({ at: [x, y, z], size: [0.07, h, 0.012], colour: 'frame', rot: [0, 0, 0.6] });
+
 /** THE PADDLES, one row each (`PaddleDef`). The Cordon is the paddle the
  *  game shipped with, number for number, so a night on it replays as it
- *  always did; the other three are the Figma's colour treatments that
- *  passed its night, morning and ball tests, each carrying one trade. */
+ *  always did; the other four are its sidegrades, each carrying one trade —
+ *  and each an OBJECT of its own since 2026-09-22 (`ShieldBuild`). Every
+ *  build is authored for THIS camera, which looks down on the back of the
+ *  thing from behind the bearer: what says which row it is has to be on the
+ *  back, the top and the silhouette. The front is the portrait's. */
 export const PADDLES: Record<PaddleKind, PaddleDef> = {
+  // THE RIOT SHIELD, the checkpoint's own. Seven boxes: the panel, a grip
+  // rib and two handles, two struts and a foot on its back — exactly what
+  // the rig drew before a row had a build, so the baseline picture is the
+  // picture it was
   cordon: {
     name: 'The Cordon',
     hook: 'Wide and even.',
     line: 'What was left of the checkpoint. No trick.',
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
     body: 0x5a6790, edge: 0xaebbe8,
+    build: {
+      height: 0.8, handles: { spread: 0.34, height: 0.6 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.4, 0.035], size: [0, 0.8, 0.07], span: 0.14, colour: 'body' },
+        { at: [0, 0.6, 0.085], size: [0, 0.06, 0.03], span: 0.26, colour: 'frame' },
+        { at: [-0.34, 0.6, 0.105], size: [0.05, 0.13, 0.05], colour: 'frame' },
+        { at: [0.34, 0.6, 0.105], size: [0.05, 0.13, 0.05], colour: 'frame' },
+        { at: [-0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
+        { at: [0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
+        { at: [0, 0.03, 0.082], size: [0, 0.05, 0.025], span: 0.16, colour: 'frame' },
+      ],
+    },
+    voice: { catch: 'shieldCatch' },
+    fx: { catch: 'ring' },
   },
-  // the blocker. Kill-on-contact is the upgrade `Sim.blockAtPaddle` was
-  // written to take; the trade is a narrower bar and a flatter angle, so
-  // you clear the line by standing in the way and not by aiming. Shares a
-  // hue family with the sodium lamps — the night test is the one to watch
+  // THE ROAD-WORKS BARRIER: two planks in hazard stripes on the cordon's
+  // own posts, and its pips are the amber lamps along its top — the same
+  // lamps that lie knocked over at the barricade's gaps. The blocker:
+  // kill-on-contact is the upgrade `Sim.blockAtPaddle` was written to
+  // take; the trade is a narrower bar and a flatter angle, so you clear
+  // the line by standing in the way and not by aiming. Shares a hue
+  // family with the sodium lamps — the night test is the one to watch
   barrier: {
     name: 'The Barrier',
     hook: 'Hurts what leans on it.',
     line: 'A body leaning on it is hurt, and slides off slower. Narrower, with a flatter angle.',
     w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false,
     body: 0xe0a92c, edge: 0xffd97a,
+    build: {
+      height: 0.66, handles: { spread: 0.34, height: 0.5 }, rim: 'lamps', caps: true,
+      parts: [
+        { at: [0, 0.55, 0.035], size: [0, 0.22, 0.07], span: 0.14, colour: 'body' },
+        { at: [0, 0.2, 0.035], size: [0, 0.16, 0.07], span: 0.14, colour: 'body' },
+        // the stripes, on the back for the camera and the front for the
+        // portrait; the lower plank's on the back alone
+        stripe(-0.6, 0.55, 0.077, 0.2), stripe(-0.3, 0.55, 0.077, 0.2), stripe(0, 0.55, 0.077, 0.2),
+        stripe(0.3, 0.55, 0.077, 0.2), stripe(0.6, 0.55, 0.077, 0.2),
+        stripe(-0.6, 0.55, -0.006, 0.2), stripe(-0.3, 0.55, -0.006, 0.2), stripe(0, 0.55, -0.006, 0.2),
+        stripe(0.3, 0.55, -0.006, 0.2), stripe(0.6, 0.55, -0.006, 0.2),
+        stripe(-0.45, 0.2, 0.077, 0.14), stripe(0, 0.2, 0.077, 0.14), stripe(0.45, 0.2, 0.077, 0.14),
+        // the feet, back along the road
+        { at: [-0.85, 0.03, 0.14], size: [0.08, 0.06, 0.28], colour: 'frame' },
+        { at: [0.85, 0.03, 0.14], size: [0.08, 0.06, 0.28], colour: 'frame' },
+      ],
+    },
+    voice: { catch: 'catchPlank' },
+    fx: { catch: 'dust' },
     // A FEAT'S LINE IS SHORT (2026-09-21): it is the note under a locked
     // tile, where "Put a hundred and fifty of them down" was cut at
     // "fifty…". Words to ten, numerals past it
     unlock: { stat: 'kills', n: 150, line: 'Put down 150' },
   },
-  // narrow, steep, fast: sharper angles and more speed on every catch. The
-  // skill being tested is tracking a fast ball. Its edge is the one place
-  // teal survives on a paddle, because on this row the edge IS the identity
+  // THE GUARDRAIL: a length of W-beam off the carriageway's edge — two
+  // lips proud of a valley, on two posts, and nothing under it — the
+  // lowest object on the table, which is what narrow and steep look like.
+  // Sharper angles and more speed on every catch: the skill being tested
+  // is tracking a fast ball. Its edge is the one place teal survives on a
+  // paddle, because on this row the edge IS the identity
   blade: {
     name: 'The Blade',
     hook: 'Narrow, steep and fast.',
     line: 'Narrow and steep, and the ball comes off it faster with every catch.',
     w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false,
     body: 0x4a525c, edge: 0x35e0c8,
+    build: {
+      height: 0.6, handles: { spread: 0.34, height: 0.36 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.53, 0.03], size: [0, 0.14, 0.06], span: 0.14, colour: 'body' },
+        { at: [0, 0.36, 0.055], size: [0, 0.16, 0.035], span: 0.14, colour: 0x363c44 },
+        { at: [0, 0.19, 0.03], size: [0, 0.14, 0.06], span: 0.14, colour: 'body' },
+        { at: [-0.6, 0.3, 0.11], size: [0.08, 0.6, 0.08], colour: 'frame' },
+        { at: [0.6, 0.3, 0.11], size: [0.08, 0.6, 0.08], colour: 'frame' },
+        { at: [-0.6, 0.36, 0.085], size: [0.04, 0.04, 0.02], colour: 0x9aa0a8 },
+        { at: [0.6, 0.36, 0.085], size: [0.04, 0.04, 0.02], colour: 0x9aa0a8 },
+      ],
+    },
+    voice: { catch: 'catchRail' },
+    fx: { catch: 'sparks' },
     unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in a night' },
   },
-  // every catch holds the ball and a tap serves it from where it sits. The
-  // cost is time: the horde walks while you hold and an open pierce window
-  // keeps burning. Re-serves at ARRIVAL speed plus the gain, not the launch
-  // speed — a reset every catch would be a slower ball for ever, which is
-  // strength, and this row is meant to be nerve and aim
+  // THE NET: a cargo net strung on a bar, top and bottom, and you can see
+  // the road through it — the ball lands in it and STAYS, which is the
+  // one object on the table whose look says its verb. Every catch holds
+  // the ball and a tap serves it from where it sits. The cost is time: the
+  // horde walks while you hold and an open pierce window keeps burning.
+  // Re-serves at ARRIVAL speed plus the gain, not the launch speed — a
+  // reset every catch would be a slower ball for ever, which is strength,
+  // and this row is meant to be nerve and aim
   net: {
     name: 'The Net',
     hook: 'Holds every catch.',
     line: 'Every catch holds the ball. Tap to serve it from where it sits, while the horde keeps walking.',
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true,
-    body: 0xd8d2c4, edge: 0xf2eee4,
+    body: 0xd8d2c4, edge: 0xe8dcc0,
+    build: {
+      height: 0.8, handles: { spread: 0.34, height: 0.6 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.76, 0.04], size: [0, 0.05, 0.05], span: 0.14, colour: 'frame' },
+        { at: [0, 0.03, 0.04], size: [0, 0.05, 0.05], span: 0.14, colour: 'frame' },
+        { at: [-0.8, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [-0.6, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [-0.4, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [-0.2, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0.2, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0.4, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0.6, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0.8, 0.4, 0.04], size: [0.025, 0.7, 0.025], colour: 'body' },
+        { at: [0, 0.22, 0.04], size: [0, 0.025, 0.025], span: 0.14, colour: 'body' },
+        { at: [0, 0.4, 0.04], size: [0, 0.025, 0.025], span: 0.14, colour: 'body' },
+        { at: [0, 0.58, 0.04], size: [0, 0.025, 0.025], span: 0.14, colour: 'body' },
+      ],
+    },
+    voice: { catch: 'catchNet', hold: 'holdNet' },
+    fx: { catch: 'ring' },
     find: true,
   },
-  // the one row with an ACTIVE, and the one row scrap buys. A tap while
-  // the ball is up shoves the crowd back; the charges come back on a
-  // clock, and while they are gone the bar is a narrower, flatter Cordon.
-  // Patrol blue — the dead cruiser on the pavement is the set's — cool
-  // against the lamps like Blue Steel, and saturated where that is not
+  // THE CRUISER'S DOOR — the dead patrol car on the pavement is the set's,
+  // and this is its door, window frame and all, the glass long gone so the
+  // road shows through the top of it; the pillars are the caps, and they
+  // light while a charge is held. The one row with an ACTIVE, and the one
+  // row scrap buys. A tap while the ball is up shoves the crowd back; the
+  // charges come back on a clock, and while they are gone the bar is a
+  // narrower, flatter Cordon. Patrol blue, cool against the lamps like
+  // Blue Steel, and saturated where that is not; the rim went from the
+  // Cordon's own pale blue to a deep strobe blue (2026-09-22)
   ram: {
     name: 'The Ram',
     hook: 'Shoves the crowd back.',
     line: 'Tap while the ball is up to shove the crowd back, two charges and slow to return. Narrower, and flatter.',
     w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
-    body: 0x2b58a8, edge: 0xa9c8ff,
+    body: 0x2b58a8, edge: 0x3d7dff,
+    build: {
+      height: 1.0, handles: { spread: 0.34, height: 0.45 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.3, 0.035], size: [0, 0.6, 0.07], span: 0.14, colour: 'body' },
+        { at: [0, 0.975, 0.035], size: [0, 0.05, 0.05], span: 0.14, colour: 'body' },
+        // the door card and the inner handle, the camera's side
+        { at: [0, 0.22, 0.085], size: [0, 0.2, 0.03], span: 0.4, colour: 0x1a2438 },
+        { at: [0.4, 0.42, 0.095], size: [0.16, 0.045, 0.05], colour: 0xc8ccd4 },
+        // the outside: the livery band, the handle, the rubbing strip
+        { at: [0, 0.45, -0.005], size: [0, 0.09, 0.016], span: 0.2, colour: 0xe4e8ee },
+        { at: [0.55, 0.42, -0.006], size: [0.16, 0.035, 0.02], colour: 0xc8ccd4 },
+        { at: [0, 0.16, -0.005], size: [0, 0.035, 0.016], span: 0.3, colour: 'frame' },
+      ],
+    },
+    voice: { catch: 'catchDoor' },
+    fx: { catch: 'sparks' },
     active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
     cost: 500,
   },

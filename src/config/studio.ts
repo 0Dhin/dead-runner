@@ -22,6 +22,11 @@ export interface StudioFrame {
 const FRAMES: Record<string, StudioFrame> = {
   body: { h: 2.54, floor: 0.27, aim: -0.16 },
   energy: { h: 1.73, floor: 0.40, aim: 0 },
+  /** SHIELD is the paddle rows alone (2026-09-22): a box wide enough at
+   *  the lens's yaw for the widest row the perk stack allows (2.6, held by
+   *  `test/paddles.test.ts`), and the floor set so a 0.8 riot shield sits
+   *  in the middle of it and a 1.0 door still clears the top */
+  shield: { h: 3.2, floor: 1.1, aim: 0 },
 };
 
 export const STUDIO = {

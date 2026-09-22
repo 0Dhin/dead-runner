@@ -73,25 +73,27 @@ const ROWS = Object.values(CONFIG.survivors);
 /** the kit's capacity: the widest row's gear — a row with less leaves the
  *  rest zeroed, so the draw count never changes with who is wearing it */
 const N_GEAR = Math.max(...ROWS.map((r) => r.gear.length));
-// the cel draw: the body's bones, its gear, then the shield — its panel and
-// the dark frame on its back (a grip rib, two handles, two struts, a foot)
-const I_PANEL = N + N_GEAR;
-const I_RIB = I_PANEL + 1;
-const I_HANDLE_L = I_PANEL + 2;
-const I_HANDLE_R = I_PANEL + 3;
-const I_STRUT_L = I_PANEL + 4;
-const I_STRUT_R = I_PANEL + 5;
-const I_FOOT = I_PANEL + 6;
-const N_CEL = I_PANEL + 7;
+// THE SHIELD IS A BUILD (`PaddleDef.build`, 2026-09-22): a kit of boxes in
+// the shield's own frame, the gear rule on the object — so the cel draw is
+// the body's bones, its gear, then the biggest build's worth of parts, and
+// a row with fewer leaves the rest zeroed. A part marked `lit` goes in the
+// lights draw instead, after everything the rig already lights.
+const SHIELDS = Object.values(CONFIG.paddles);
+const N_PART = Math.max(...SHIELDS.map((r) => r.build.parts.filter((p) => !p.lit).length));
+const N_LITPART = Math.max(0, ...SHIELDS.map((r) => r.build.parts.filter((p) => p.lit).length));
+const I_SHIELD = N + N_GEAR;
+const N_CEL = I_SHIELD + N_PART;
 // the lit draw: the rim's segments, the canisters, the caps, the rim's
-// bridge behind the head, and a machine's visor over its two eye boxes
+// bridge behind the head, a machine's visor over its two eye boxes, and
+// the build's own lit parts
 const N_SEG = CONFIG.breach.shieldMax;
 const N_NOTCH = CONFIG.drops.blastMax;
 const I_CAN = N_SEG;
 const I_CAP = N_SEG + N_NOTCH;
 const I_BRIDGE = I_CAP + 2;
 const I_VISOR = I_BRIDGE + 1;
-const N_LIGHT = I_VISOR + 2;
+const I_LITPART = I_VISOR + 2;
+const N_LIGHT = I_LITPART + N_LITPART;
 
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
@@ -120,6 +122,11 @@ export interface PaddleRig {
    *  WITHOUT the shield — the person a survivor row is, rather than the
    *  same Cordon three times. See `update` for why a portrait needs it. */
   bare(on: boolean): void;
+  /** THE STUDIO'S OTHER HALF (2026-09-22): the shield WITHOUT the bearer,
+   *  and turned to face the lens — a shield row is the object, and the
+   *  lens stands where the horde does, so the portrait is the face the
+   *  horde sees. Never on in the game. */
+  alone(on: boolean): void;
   /** the harness's way to see an event without the sim producing one: a
    *  dive to `side` (±1), from a standing brace */
   demo(what: 'dive', side: number): void;
@@ -300,8 +307,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let diveX = 0;
   /** the visor: whether the unit is driving, and a blink on a lost ball */
   let driving = false;
-  /** THE STUDIO'S: draw the bearer without the shield (`bare`, below) */
+  /** THE STUDIO'S: draw the bearer without the shield (`bare`, below), or
+   *  the shield without the bearer (`alone`) */
   let bare = false;
+  let alone = false;
+  const zeroM = new Matrix4().makeScale(0, 0, 0);
+  const qPart = new Quaternion();
+  const vPart = new Vector3();
+  const sPart = new Vector3();
+  const ePart = new Euler();
   let blinkT = 99;
   const heldLocal = new Vector3();
   const heldHand = new Vector3();
@@ -346,10 +360,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
   }
 
-  /** a box in the shield's frame */
-  function shieldPart(index: number, mesh: InstancedMesh, x: number, y: number, z: number, w: number, h: number, d: number): void {
-    mDraw.makeScale(w, h, d);
-    mDraw.setPosition(x, y, z);
+  /** a box in the shield's frame, turned about its own centre if `rot` says */
+  function shieldPart(index: number, mesh: InstancedMesh, x: number, y: number, z: number, w: number, h: number, d: number, rot?: readonly [number, number, number]): void {
+    if (rot) {
+      mDraw.compose(vPart.set(x, y, z), qPart.setFromEuler(ePart.set(rot[0], rot[1], rot[2])), sPart.set(w, h, d));
+    } else {
+      mDraw.makeScale(w, h, d);
+      mDraw.setPosition(x, y, z);
+    }
     mDraw.premultiply(mShield);
     mesh.setMatrixAt(index, mDraw);
   }
@@ -555,12 +573,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     q.setFromAxisAngle(UP, yawS).multiply(q2.setFromAxisAngle(RIGHT, tilt)).multiply(q2.setFromAxisAngle(FWD, roll));
     mShield.compose(v.set(0, lift, posZ), q, vScale.set(1, 1, 1));
 
-    // where the hands go: the handles on the shield's back — and at rest,
-    // the right hand on its rim
+    // where the hands go: the handles on the shield's back — the BUILD's
+    // (a door is held lower than a riot shield) — and at rest, the right
+    // hand on its top
+    const build = shieldRow.build;
+    const H = build.height;
     const hb = SH.thick + 0.06;
-    handL.set(-SH.handles.spread, SH.handles.height, hb).applyMatrix4(mShield);
-    handR.set(SH.handles.spread, SH.handles.height, hb).applyMatrix4(mShield);
-    rest.set(SH.handles.spread * 0.8, SH.height + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
+    handL.set(-build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    handR.set(build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    rest.set(build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
     handR.lerp(rest, restBlend);
     // …and while a ball waits, the near hand comes off its handle and cups
     // the ball from below, beside the helmet — the ball rig draws the ball
@@ -590,15 +611,26 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mDraw.multiplyMatrices(world[gearBone[j]], gearLocal[j]);
       boxes.setMatrixAt(N + j, mDraw);
     }
+    // THE BUILD'S PARTS, each stated at the row's own width: every x rides
+    // the live width over the row's (a perk widens the whole object, and
+    // keeps its proportions), and a part that spans is drawn as the live
+    // width less its margin. The rest of the capacity is zeroed.
     const capW = SH.cap.w;
-    shieldPart(I_PANEL, boxes, 0, SH.height / 2, SH.thick / 2, w - 2 * capW, SH.height, SH.thick);
-    shieldPart(I_RIB, boxes, 0, SH.handles.height, SH.thick + 0.015, Math.max(0.1, w - 2 * capW - 0.12), 0.06, 0.03);
-    shieldPart(I_HANDLE_L, boxes, -SH.handles.spread, SH.handles.height, SH.thick + 0.035, 0.05, 0.13, 0.05);
-    shieldPart(I_HANDLE_R, boxes, SH.handles.spread, SH.handles.height, SH.thick + 0.035, 0.05, 0.13, 0.05);
-    const strutX = w / 2 - capW - 0.16;
-    shieldPart(I_STRUT_L, boxes, -strutX, SH.height / 2, SH.thick + 0.012, 0.045, SH.height - 0.02, 0.025);
-    shieldPart(I_STRUT_R, boxes, strutX, SH.height / 2, SH.thick + 0.012, 0.045, SH.height - 0.02, 0.025);
-    shieldPart(I_FOOT, boxes, 0, 0.03, SH.thick + 0.012, Math.max(0.1, w - 2 * capW - 0.02), 0.05, 0.025);
+    const kw = w / shieldRow.w;
+    let ci = 0;
+    let li = 0;
+    for (const part of build.parts) {
+      const pw = part.span !== undefined ? Math.max(0.05, w - part.span) : part.size[0];
+      if (part.lit) shieldPart(I_LITPART + li++, lights, part.at[0] * kw, part.at[1], part.at[2], pw, part.size[1], part.size[2], part.rot);
+      else shieldPart(I_SHIELD + ci++, boxes, part.at[0] * kw, part.at[1], part.at[2], pw, part.size[1], part.size[2], part.rot);
+    }
+    for (; ci < N_PART; ci++) boxes.setMatrixAt(I_SHIELD + ci, zeroM);
+    for (; li < N_LITPART; li++) lights.setMatrixAt(I_LITPART + li, zeroM);
+    // THE SHIELD ALONE (the studio's): the body, its gear, its canisters
+    // and its visor off; the shield's own parts and lights stay
+    if (alone) {
+      for (let i = 0; i < I_SHIELD; i++) boxes.setMatrixAt(i, zeroM);
+    }
     boxes.instanceMatrix.needsUpdate = true;
 
     // ── and the lit draw ──
@@ -608,34 +640,47 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // pip nobody can count. Odd pips go left, even go right, filled from the
     // outside in, so every loss is on show. Laid out every frame because the
     // width is the board's and the count the run's.
+    // …AND THE PIPS ARE THE BUILD'S: a strip along the top, or a row of
+    // LAMPS, one a segment, sitting on it (`ShieldBuild.rim`)
     const n = Math.max(1, sim.maxShield);
     const usable = w - 2 * capW - 2 * SH.rim.gap;
     const span = Math.max(0.1, (usable - SH.rim.headGap) / 2);
-    const rimY = SH.height + SH.rim.height / 2 - 0.005;
+    const rimY = H + SH.rim.height / 2 - 0.005;
+    const lamps = build.rim === 'lamps';
     for (let i = 0; i < N_SEG; i++) {
-      if (i >= n) { shieldPart(i, lights, 0, -1, 0, 0, 0, 0); continue; }
+      if (i >= n) { lights.setMatrixAt(i, zeroM); continue; }
       const left = i % 2 === 0;
       const k = left ? i / 2 : (i - 1) / 2;
       const count = left ? Math.ceil(n / 2) : Math.floor(n / 2);
       const segW = (span - (count - 1) * SH.rim.gap) / count;
       const x = usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
-      shieldPart(i, lights, left ? -x : x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
+      if (lamps) shieldPart(i, lights, left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
+      else shieldPart(i, lights, left ? -x : x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
     }
-    shieldPart(I_BRIDGE, lights, 0, rimY, SH.thick / 2, SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth);
+    if (lamps) lights.setMatrixAt(I_BRIDGE, zeroM);
+    else shieldPart(I_BRIDGE, lights, 0, rimY, SH.thick / 2, SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth);
     for (let i = 0; i < N_NOTCH; i++) {
+      if (alone) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);
       mDraw.setPosition((CANISTER.offset[0] + (i - (N_NOTCH - 1) / 2) * CANISTER_PITCH) * g, CANISTER.offset[1] * s, CANISTER.offset[2] * g);
       mDraw.premultiply(world[B.chest]);
       lights.setMatrixAt(I_CAN + i, mDraw);
     }
-    shieldPart(I_CAP, lights, -(w / 2 - capW / 2), SH.height / 2, SH.thick / 2, capW, SH.height + 0.01, SH.thick + 0.01);
-    shieldPart(I_CAP + 1, lights, w / 2 - capW / 2, SH.height / 2, SH.thick / 2, capW, SH.height + 0.01, SH.thick + 0.01);
+    // the caps stand the object's full height: a door's window pillars, a
+    // barrier's posts — and light for an active's charges
+    if (build.caps) {
+      shieldPart(I_CAP, lights, -(w / 2 - capW / 2), H / 2, SH.thick / 2, capW, H + 0.01, SH.thick + 0.01);
+      shieldPart(I_CAP + 1, lights, w / 2 - capW / 2, H / 2, SH.thick / 2, capW, H + 0.01, SH.thick + 0.01);
+    } else {
+      lights.setMatrixAt(I_CAP, zeroM);
+      lights.setMatrixAt(I_CAP + 1, zeroM);
+    }
     // THE VISOR: a lit box over each eye box, a shade bigger so it stands
     // proud of whichever face the eye is on, on a row that has one; zeroed
     // on one that does not
     for (let i = 0; i < 2; i++) {
       const eye = i === 0 ? B.eyeL : B.eyeR;
-      if (row.visor) {
+      if (row.visor && !alone) {
         mDraw.copy(boxLocal[eye]);
         mDraw.elements[0] *= 1.06; mDraw.elements[5] *= 1.12; mDraw.elements[10] *= 1.6;
         mDraw.multiplyMatrices(world[eye], mDraw);
@@ -654,12 +699,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // parts are not contiguous (the canisters ride the bearer's back and the
     // visor its head, and both stay), so the rim, its bridge and the caps
     // are zeroed the way an unheld pip already is. Never on in the game.
-    boxes.count = bare ? I_PANEL : N_CEL;
+    boxes.count = bare ? I_SHIELD : N_CEL;
     if (bare) {
-      for (let i = 0; i < N_SEG; i++) shieldPart(i, lights, 0, -1, 0, 0, 0, 0);
-      shieldPart(I_BRIDGE, lights, 0, -1, 0, 0, 0, 0);
-      shieldPart(I_CAP, lights, 0, -1, 0, 0, 0, 0);
-      shieldPart(I_CAP + 1, lights, 0, -1, 0, 0, 0, 0);
+      for (let i = 0; i < N_SEG; i++) lights.setMatrixAt(i, zeroM);
+      lights.setMatrixAt(I_BRIDGE, zeroM);
+      lights.setMatrixAt(I_CAP, zeroM);
+      lights.setMatrixAt(I_CAP + 1, zeroM);
+      for (let i = 0; i < N_LITPART; i++) lights.setMatrixAt(I_LITPART + i, zeroM);
     }
     lights.instanceMatrix.needsUpdate = true;
 
@@ -676,13 +722,16 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const c = row.gear[j]?.color ?? 0;
       boxes.setColorAt(N + j, color.set(c === 'row' ? shieldRow.body : c));
     }
-    boxes.setColorAt(I_PANEL, color.set(shieldRow.body));
-    boxes.setColorAt(I_RIB, color.set(SH.frame));
-    boxes.setColorAt(I_HANDLE_L, color.set(SH.frame));
-    boxes.setColorAt(I_HANDLE_R, color.set(SH.frame));
-    boxes.setColorAt(I_STRUT_L, color.set(SH.frame));
-    boxes.setColorAt(I_STRUT_R, color.set(SH.frame));
-    boxes.setColorAt(I_FOOT, color.set(SH.frame));
+    // the build's parts: the row's body, its rim colour, the dark structure
+    // (the row's own if it has one), or a paint of the part's own
+    const frameC = build.frame ?? SH.frame;
+    ci = 0;
+    li = 0;
+    for (const part of build.parts) {
+      const c = part.colour === 'body' ? shieldRow.body : part.colour === 'edge' ? shieldRow.edge : part.colour === 'frame' ? frameC : part.colour;
+      if (part.lit) lights.setColorAt(I_LITPART + li++, color.set(c).multiplyScalar(part.colour === 'edge' ? SH.rim.glow : 1));
+      else boxes.setColorAt(I_SHIELD + ci++, color.set(c));
+    }
     if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
 
     // the rim: the row's colour pulled toward the drop state, flared by a
@@ -704,7 +753,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let i = 0; i < N_NOTCH; i++) lights.setColorAt(I_CAN + i, color.set(i < sim.mods.blast ? BR.canister.lit : BR.canister.dark));
     for (let i = 0; i < 2; i++) {
       if (shieldRow.active) color.set(i < sim.active.charges ? shieldRow.edge : SH.cap.dark).multiplyScalar(i < sim.active.charges ? SH.rim.glow : 1);
-      else color.set(SH.frame);
+      else color.set(frameC);
       lights.setColorAt(I_CAP + i, color);
     }
     // the visor says who is in control: lit for the unit, dim for the
@@ -727,7 +776,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     shadow.rotation.set(0, Math.atan2(cast.dy, cast.dx), 0);
     shadow.scale.set(half + r * 0.5, 1, r * 0.85);
     shadowMat.opacity = cast.alpha;
-    shadow.visible = cast.alpha > 0.005;
+    shadow.visible = cast.alpha > 0.005 && !alone;
   }
 
   function consume(sim: Sim): void {
@@ -812,6 +861,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     wear(def) { if (def !== row) dress(def); },
     drive(unit) { driving = unit; },
     bare(on) { bare = on; },
+    // turned about the paddle's own centre: the face that met the horde now
+    // meets the lens, which stands at the near end like the game's camera
+    alone(on) { alone = on; group.rotation.y = on ? Math.PI : 0; },
     demo(what, side) {
       if (what !== 'dive') return;
       diveT = 0;

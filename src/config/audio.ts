@@ -59,7 +59,7 @@ export type NoiseColor = 'white' | 'pink' | 'brown';
 /** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
 export type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth';
 export type Filter = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peaking';
-export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'ice' | 'chime' | 'bone';
+export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'ice' | 'chime' | 'bone';
 export type Vowel = 'uh' | 'oh' | 'ah' | 'ee';
 
 /** per-instance variation: semitones either way, a fraction of the decay,
@@ -295,6 +295,18 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'highpass', freq: 1500 },
   },
+  /** SHEET steel — a car door, a guardrail (2026-09-22): low inharmonic
+   *  modes that ring for a beat, a "bong" under the steel's bright clang */
+  sheet: {
+    modes: [
+      { f: 150, decay: 0.3, gain: 1 },
+      { f: 335, decay: 0.26, gain: 0.7 },
+      { f: 560, decay: 0.2, gain: 0.5 },
+      { f: 910, decay: 0.15, gain: 0.35 },
+      { f: 1380, decay: 0.1, gain: 0.2 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 500, q: 0.6 },
+  },
   /** the Frost: glass, high, ringing */
   ice: {
     modes: [
@@ -336,7 +348,8 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 // ── the sounds ────────────────────────────────────────────────────────────
 
 export type SoundKey =
-  | 'shieldCatch' | 'shieldHold' | 'wallHit' | 'plankHit' | 'plankBreak'
+  | 'shieldCatch' | 'shieldHold' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor'
+  | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'enter' | 'commit' | 'near'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
@@ -369,6 +382,68 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     ],
     gain: 0.7, voices: 2, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.4, pitch: 1 }, jitter: J,
+  },
+  // ── THE OTHER SHIELDS' MATERIALS (`PaddleDef.voice`, 2026-09-22): every
+  //    row is an object, and an object has a sound of its own ──
+  /** the Barrier: plywood planks on steel posts — a hollow knock, the
+   *  posts' short ring under it */
+  catchPlank: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.006, gain: 1.0, decay: 0.14 },
+      { kind: 'modal', material: 'steel', excite: 0.003, gain: 0.18, decay: 0.2, delay: 0.01 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 900, to: 400, glide: 0.04, q: 0.9, gain: 0.45, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 130, to: 80, glide: 0.06, gain: 0.5, decay: 0.1 },
+    ],
+    gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Blade: a length of guardrail — sheet steel, bright, a clang that hangs */
+  catchRail: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'steel', excite: 0.005, gain: 0.7, decay: 0.35 },
+      { kind: 'modal', material: 'sheet', excite: 0.006, gain: 0.5, decay: 0.2 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 2000, gain: 0.35, decay: 0.03 },
+      { kind: 'tone', wave: 'sine', freq: 170, to: 110, glide: 0.05, gain: 0.4, decay: 0.08 },
+    ],
+    gain: 0.75, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Net: rope and canvas — a dull thud, no ring at all */
+  catchNet: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 700, to: 250, glide: 0.06, gain: 0.9, decay: 0.09 },
+      { kind: 'tone', wave: 'sine', freq: 110, to: 70, glide: 0.07, gain: 0.55, decay: 0.12 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1800, q: 1.2, gain: 0.2, decay: 0.03 },
+    ],
+    gain: 0.85, voices: 3, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
+    velocity: { gain: 0.6, pitch: 1 }, jitter: J,
+  },
+  /** …and held: the thud, and the rope taking the weight — a creak */
+  holdNet: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 600, to: 220, glide: 0.06, gain: 0.7, decay: 0.1 },
+      { kind: 'tone', wave: 'sine', freq: 100, to: 65, glide: 0.08, gain: 0.45, decay: 0.14 },
+      { kind: 'noise', color: 'brown', filter: 'bandpass', freq: 900, q: 4, gain: 0.3, decay: 0.2, delay: 0.03 },
+    ],
+    gain: 0.75, voices: 2, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
+    velocity: { gain: 0.4, pitch: 1 }, jitter: J,
+  },
+  /** the Ram: the cruiser's door — a sheet-steel bong with the window
+   *  frame rattling in it */
+  catchDoor: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'sheet', excite: 0.008, gain: 0.9, decay: 0.28 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1200, to: 500, glide: 0.05, q: 0.8, gain: 0.4, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 120, to: 75, glide: 0.07, gain: 0.6, decay: 0.14 },
+      { kind: 'modal', material: 'steel', excite: 0.002, gain: 0.12, decay: 0.15, delay: 0.04 },
+    ],
+    gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
   wallHit: {
     bus: 'sfx',

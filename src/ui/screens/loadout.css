@@ -53,31 +53,6 @@
 }
 .ld-sheet > .k-footnote { margin: 0; }
 
-/* the bar: its body, and its lit edge along the far side. The two colours
-   come from the row (`--body`, `--edge`); nothing here names one */
-/* the shield as the rig draws it, seen from behind: the lit rim along the
- * top, the panel lit from above and shading down, the dark side frames, the
- * grip rib across the back. Every colour is the row's or the rig's, set
- * inline by `paddleArt` — none is named here */
-.ld-shield {
-  display: block;
-  /* 96 × 40 is the CORDON's size, and every other row is drawn against it:
-     `--w` and `--h` are its own `w`/`h` over the baseline's, set inline by
-     `paddleArt`. Drawn at one size, the shelf said every shield was the same
-     width, on a table where a narrower bar IS the trade (the Blade is 73 %
-     of the Cordon). A box, not a `scale`, so the rim's 4 px edge and the
-     frames' 5 px stay the weight they were drawn at whatever the row. */
-  width: calc(96px * var(--w, 1));
-  height: calc(40px * var(--h, 1));
-  border-radius: 3px 3px 2px 2px;
-  border-top: 4px solid var(--edge);
-  background:
-    linear-gradient(to right, var(--frame) 0 5px, transparent 5px calc(100% - 5px), var(--frame) calc(100% - 5px)),
-    linear-gradient(to bottom, transparent 0 56%, var(--frame) 56% 64%, transparent 64%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--body) 86%, white), var(--body) 45%, color-mix(in srgb, var(--body) 78%, black));
-  box-shadow: 0 -2px 12px color-mix(in srgb, var(--edge) 60%, transparent), 0 8px 16px rgba(0, 0, 0, 0.45);
-}
-.k-tile--locked .ld-shield { opacity: 0.35; box-shadow: none; }
 
 /* A PORTRAIT (2026-09-18): the row photographed in the studio
  * (`src/studio/`, `npm run studio`) and dropped in as an image. The file is

@@ -18,17 +18,19 @@
 // `studio/subjects.ts` adds a row here and nothing else.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
+import { BALL_KINDS, DROP_KINDS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
 import { portrait } from '../src/ui/art.ts';
 
 const HORDE = import.meta.glob('../src/ui/art/horde/*.webp', { eager: true, query: '?url', import: 'default' });
 const SURVIVORS = import.meta.glob('../src/ui/art/survivors/*.webp', { eager: true, query: '?url', import: 'default' });
+const SHIELDS = import.meta.glob('../src/ui/art/shields/*.webp', { eager: true, query: '?url', import: 'default' });
 const BALLS = import.meta.glob('../src/ui/art/balls/*.webp', { eager: true, query: '?url', import: 'default' });
 const DROPS = import.meta.glob('../src/ui/art/drops/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const TABLES: { group: string; rows: string[]; files: Record<string, unknown> }[] = [
   { group: 'horde', rows: ZOMBIE_TYPES, files: HORDE },
   { group: 'survivors', rows: SURVIVOR_KINDS, files: SURVIVORS },
+  { group: 'shields', rows: PADDLE_KINDS, files: SHIELDS },
   { group: 'balls', rows: BALL_KINDS, files: BALLS },
   { group: 'drops', rows: DROP_KINDS, files: DROPS },
 ];

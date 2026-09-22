@@ -36,7 +36,7 @@
 // mid-night is choosing the skill to be tested against a road, never a
 // change of strength (docs/night.md).
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleDef, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
@@ -86,31 +86,18 @@ export type PaddleActions = PickActions<PaddleKind>;
 export type BallActions = PickActions<BallKind>;
 export type SurvivorActions = PickActions<SurvivorKind>;
 
-/** A SHIELD DRAWN AS ITSELF, and the one row family that is NOT photographed
- *  (2026-09-18). The rig draws seven boxes — a panel, a grip rib, two
- *  handles, two struts and a foot — and this draws the same parts in the same
- *  two colours, read off the row: a faithful front-on elevation of a flat
- *  thing, where a studio portrait would be a foreshortened slab seen
- *  three-quarter from behind, and a shield WITH its bearer would be the same
- *  person five times over in a frame already measured too narrow to hold one.
- *
- *  WHAT IT WAS LYING ABOUT WAS WIDTH, and only width. Every row drew at 96 px
- *  while `w` runs 2.2 down to the Blade's 1.6 — 73 % of the Cordon — on a
- *  table whose whole premise is that a narrower bar is the trade. So the
- *  element is scaled off the row against the baseline: scale is information
- *  here exactly as it is in the studio's one frame per family, and the two
- *  answers to it differ only in how the picture is made.
+/** A SHIELD AS ITSELF: the row PHOTOGRAPHED (2026-09-22), alone and facing
+ *  the lens, in the box the whole table shares — so a narrower bar is
+ *  narrower in its picture, which is the trade said in pixels. Until then it
+ *  was six CSS boxes standing in for a panel and a rim, which was honest
+ *  while a shield WAS a panel and a rim; a barrier in hazard stripes, a
+ *  guardrail, a net and a car door are objects (`PaddleDef.build`), and CSS
+ *  drawing those in perspective is a second renderer in the shell.
  *
  *  THE PLAYER'S WORD IS SHIELD: the code's `paddle` is the sim's box, and
  *  never reaches the screen. */
-export function paddleArt(def: PaddleDef): HTMLElement {
-  return el('span', {
-    class: 'ld-shield',
-    style: `--body:${cssHex(def.body)};--edge:${cssHex(def.edge)};--frame:${cssHex(CONFIG.render.paddle.shield.frame)}`
-      + `;--w:${(def.w / CONFIG.paddles.cordon.w).toFixed(3)};--h:${(def.h / CONFIG.paddles.cordon.h).toFixed(3)}`,
-    'aria-hidden': true,
-  });
-}
+export const paddleArt = (kind: PaddleKind, big = false): HTMLElement =>
+  portraitPlate(portrait('shields', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** A DROP AS ITSELF: the row PHOTOGRAPHED, in the frame it shares with the
  *  balls — because the two tables make one claim together (`dropFx.halo` is
@@ -221,7 +208,7 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind, a: PaddleAct
   const open = unlockedPaddles(profile);
   return PADDLE_KINDS.map((id) => {
     const def = CONFIG.paddles[id];
-    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(def), a);
+    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a);
   });
 }
 

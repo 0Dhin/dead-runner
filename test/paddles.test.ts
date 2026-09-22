@@ -363,3 +363,40 @@ describe('how a paddle is earned', () => {
     expect(sim.paddleKind).toBe('barrier');
   });
 });
+
+describe('a shield is an object (2026-09-22)', () => {
+  it('every row has a build, and no part stands in front of the face the ball meets', () => {
+    for (const id of PADDLE_KINDS) {
+      const b = CONFIG.paddles[id].build;
+      expect(b.parts.length, `${id} has no parts`).toBeGreaterThan(0);
+      expect(b.height).toBeGreaterThan(0.3);
+      for (const p of b.parts) {
+        // the face is the sim's front edge: a part proud of it by more than
+        // a hair would be drawn through the ball at contact
+        expect(p.at[2] - p.size[2] / 2, `${id}: a part ${p.size[2]} deep at z ${p.at[2]} stands in front of the face`).toBeGreaterThanOrEqual(-0.02);
+        // …and inside the shield's own width, or it collides with nothing
+        // the ball can see
+        const half = p.span !== undefined ? CONFIG.paddles[id].w / 2 : Math.abs(p.at[0]) + p.size[0] / 2;
+        expect(half, `${id}: a part reaches past the shield's end`).toBeLessThanOrEqual(CONFIG.paddles[id].w / 2 + 0.05);
+        expect(p.at[1] - p.size[1] / 2, `${id}: a part below the road`).toBeGreaterThanOrEqual(-0.02);
+      }
+      // the hands land on the object
+      expect(b.handles.height).toBeLessThanOrEqual(b.height);
+      expect(b.handles.spread * 2).toBeLessThan(CONFIG.paddles[id].w);
+    }
+  });
+
+  it('no two rows share a rim colour — from above the rim is the loudest thing on a shield', () => {
+    const edges = PADDLE_KINDS.map((k) => CONFIG.paddles[k].edge);
+    expect(new Set(edges).size).toBe(edges.length);
+  });
+
+  it('every row names a catch sound that exists, and a sticky row names a hold', () => {
+    for (const id of PADDLE_KINDS) {
+      const row = CONFIG.paddles[id];
+      expect(CONFIG.audio.sounds[row.voice.catch], `${id}.voice.catch`).toBeDefined();
+      if (row.voice.hold) expect(CONFIG.audio.sounds[row.voice.hold], `${id}.voice.hold`).toBeDefined();
+      if (row.sticky) expect(row.voice.hold, `${id} holds the ball and has no sound for it`).toBeDefined();
+    }
+  });
+});

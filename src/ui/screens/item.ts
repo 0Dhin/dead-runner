@@ -366,7 +366,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
   const isBase = kind === 'cordon';
   const st = standing(w, 'Shield');
   return itemScreen(c, {
-    id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(def), colour: standColour(kind),
+    id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
@@ -377,7 +377,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       ...wayRows(c, w),
     ],
     footLine: wayLine(c, w),
-    foot: wayFoot(c, w, def, () => paddleArt(def),
+    foot: wayFoot(c, w, def, () => paddleArt(kind),
       () => { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });

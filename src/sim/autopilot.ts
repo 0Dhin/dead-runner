@@ -38,6 +38,23 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     const t = (b.y - top - b.r) / -b.vy;
     if (t < bestT) { bestT = t; best = b; }
   }
+  // IT TAPS THE ACTIVE (2026-09-22). A row with charges (`PaddleDef.active`,
+  // the Ram) spends one when a body is about to lean on the bar: inside
+  // the pulse's reach of the bar's top edge, close, and not already
+  // staggered — the stagger is the pulse's own mark, so one body never
+  // costs two charges. The tap goes to `launch` first, so with a ball
+  // waiting it serves instead, which is what a thumb would do too. Before
+  // this the Ram measured as a narrower, flatter Cordon, because nobody
+  // ever pressed its one button.
+  if (sim.active.max > 0 && sim.active.charges > 0 && !out.launch) {
+    const reach = sim.active.radius * 0.6;
+    for (let i = 0; i < sim.zombieCount; i++) {
+      const z = sim.zombies[i];
+      if (!z.alive || sim.tick < z.staggerUntil) continue;
+      const cx = Math.max(p.x - p.w / 2, Math.min(p.x + p.w / 2, z.x));
+      if (Math.hypot(z.x - cx, z.y - top) < reach) { out.launch = true; break; }
+    }
+  }
   if (!best) {
     out.target = lowest ? lowest.x : p.x;
     return out;

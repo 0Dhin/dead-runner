@@ -51,7 +51,7 @@ export interface Cue {
 }
 
 /** what the planner reads of the sim: the events and what they point at */
-export type SimView = Pick<Sim, 'events' | 'eventCount' | 'zombies' | 'balls' | 'ballKind' | 'paddle' | 'streak'>;
+export type SimView = Pick<Sim, 'events' | 'eventCount' | 'zombies' | 'balls' | 'ballKind' | 'paddleKind' | 'paddle' | 'streak'>;
 
 export interface Planner {
   /** the cues for this step's events, `now` being the batch's time in
@@ -119,8 +119,11 @@ export function createPlanner(rng: () => number): Planner {
           layers = def.layers;
           break;
         case 'paddle': {
-          // a held catch has no velocity: the Net's
-          name = e.nx === 0 && e.ny === 0 ? 'shieldHold' : 'shieldCatch';
+          // THE SHIELD ROW'S MATERIAL (`PaddleDef.voice`, 2026-09-22): a
+          // plank knocks, a rail clangs, a net thuds. A held catch has no
+          // velocity — a sticky row's — and names its own row for it
+          const v = CONFIG.paddles[sim.paddleKind].voice;
+          name = e.nx === 0 && e.ny === 0 ? (v.hold ?? v.catch) : v.catch;
           def = SOUNDS[name as keyof typeof SOUNDS];
           layers = [...def.layers, ...voice.tone];
           force = clamp(Math.hypot(e.nx, e.ny) / cap, 0, 1);
