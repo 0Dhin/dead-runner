@@ -80,6 +80,23 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
+/* THE SECOND HOLE SCROLLS (`cutWindow`): a window page's scroller wraps its
+ * content in `.sh-scroll`, as tall as the content and never shorter than
+ * the viewport, with a ground of its own behind the content carrying the
+ * card's hole at the card's own offset. `z-index: -1` inside the wrapper's
+ * stacking context is what puts an absolutely positioned ground BEHIND
+ * in-flow content rather than over it; `isolation` keeps that −1 from
+ * falling behind the scroller itself. The layer's ground keeps the hole the
+ * size of the scroller, so the street shows only where the two overlap. */
+.sh-scroll {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
+}
+.sh-scroll > .sh-ground--inner { z-index: -1; }
 
 .sh-panel {
   position: relative;

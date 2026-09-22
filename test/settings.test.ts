@@ -8,8 +8,8 @@ import { DRAG_FEELS, QUALITIES, defaultSettings, readSettings } from '../src/met
 import { LEVELS } from '../src/config.ts';
 
 describe('the settings', () => {
-  it('defaults are the game as shipped: pause on leaving, shake, a normal hand, sixty a second, auto quality, every bus at normal', () => {
-    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto', effects: 'normal', air: 'normal', music: 'normal', shell: 'normal', musicInPlay: true });
+  it('defaults are the game as shipped: pause on leaving, shake, a normal hand, sixty a second, auto quality, the music quiet and between boards', () => {
+    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto', effects: 'normal', air: 'normal', music: 'quiet', shell: 'normal', musicInPlay: false });
     expect(CONFIG.input.drag[defaultSettings().drag]).toBe(1);
   });
 
@@ -19,8 +19,8 @@ describe('the settings', () => {
 
   it('salvages field by field: a bad value costs one switch', () => {
     const s = readSettings({ pauseOnLeave: false, shake: 'yes', drag: 'heavy', frameRate: 'fast', quality: 'phone', music: 'deafening', air: 'quiet' });
-    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone', effects: 'normal', air: 'quiet', music: 'normal', shell: 'normal', musicInPlay: true });
-    expect(readSettings({ effects: 'off', musicInPlay: false })).toMatchObject({ effects: 'off', musicInPlay: false });
+    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone', effects: 'normal', air: 'quiet', music: 'quiet', shell: 'normal', musicInPlay: false });
+    expect(readSettings({ effects: 'off', musicInPlay: true })).toMatchObject({ effects: 'off', musicInPlay: true });
     expect(readSettings(JSON.stringify({ shake: false })).shake).toBe(false);
   });
 
@@ -31,8 +31,8 @@ describe('the settings', () => {
   });
 
   it('the one sound switch it replaced is read as the default the levels salvage against', () => {
-    expect(readSettings({ sound: 'full' })).toMatchObject({ effects: 'normal', air: 'normal', music: 'normal', shell: 'normal' });
-    expect(readSettings({ sound: 'effects' })).toMatchObject({ effects: 'normal', air: 'off', music: 'normal', shell: 'normal' });
+    expect(readSettings({ sound: 'full' })).toMatchObject({ effects: 'normal', air: 'normal', music: 'quiet', shell: 'normal' });
+    expect(readSettings({ sound: 'effects' })).toMatchObject({ effects: 'normal', air: 'off', music: 'quiet', shell: 'normal' });
     expect(readSettings({ sound: 'off' })).toMatchObject({ effects: 'off', air: 'off', music: 'off', shell: 'off' });
     // a level written since outranks it
     expect(readSettings({ sound: 'off', air: 'loud' }).air).toBe('loud');

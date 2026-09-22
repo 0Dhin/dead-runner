@@ -75,6 +75,52 @@ async function main() {
     // minute and the shield was gone. Only a REAL-TIME harness can see it —
     // `npm run shots` holds the frame clock, which is why this lives here.
     const idleFrom = s.tick;
+    // ── THE MUSIC is whatever is in src/audio/music/ (2026-09-21): with
+    // tracks there, one plays on Tonight within a moment of the unlock (the
+    // Play tap was it); with none, the player is idle and says so. Either
+    // is right; a track that is there and silent is not.
+    {
+      const audio = () => page.evaluate(() => __zb.audio());
+      let au = await audio();
+      if (au.tracks > 0) {
+        for (let i = 0; i < 16 && !(await audio()).music; i++) await page.waitForTimeout(250);
+        au = await audio();
+        check(au.music !== null, `a track plays between boards (${au.tracks} in the folder)`, `music=${au.music} state=${au.state}`);
+      } else check(au.music === null, 'no tracks in the folder, and the player is idle');
+    }
+    // ── THE WINDOW DOES NOT LAG THE CARD (2026-09-21) ──────────────────
+    // Tonight's hero is a hole in the ground with the street behind it. The
+    // first cut re-measured the hole on every scroll event and the street
+    // showed beside the card on a phone's momentum scroll; now the hole that
+    // follows the card is content (`.sh-scroll`), so its offset is the same
+    // number before and after a scroll, and the pixels either side of the
+    // card's top edge say which side is street and which is ground.
+    {
+      const sharp = require('sharp');
+      const inner = '.sh-layer:last-child .sh-scroll > .sh-ground--inner';
+      const body = '.sh-layer:last-child .sh-body';
+      const winY = () => page.evaluate((sel) => document.querySelector(sel).style.getPropertyValue('--win-y'), inner);
+      const before = await winY();
+      const scrolled = await page.evaluate((sel) => { const b = document.querySelector(sel); b.scrollTop = 60; return b.scrollTop; }, body);
+      await page.waitForTimeout(120);
+      check(before !== '' && (await winY()) === before, 'the window\'s hole is content: its offset does not change when Tonight scrolls', `${before} → ${await winY()} (scrolled ${scrolled})`);
+      // across the card's LEFT edge at mid-height (the top edge scrolls under
+      // the nav bar): the margin outside it is ground, inside it the street
+      const r = await page.evaluate(() => { const e = document.querySelector('.bt-hero').getBoundingClientRect(); return { left: e.left, y: (Math.max(e.top, 100) + e.bottom) / 2 }; });
+      if (scrolled > 0) {
+        const clip = { x: Math.round(r.left) - 6, y: Math.round(r.y) - 1, width: 46, height: 2 };
+        const png = await page.screenshot({ clip });
+        const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+        // deviceScaleFactor 2: 92 device px across; col 4 is 4 css px outside the edge, cols 20.. are inside
+        const px = (col) => { const i = (0 * info.width + col) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
+        const outside = px(4);
+        let inside = 0;
+        for (let col = 20; col < info.width; col++) inside = Math.max(inside, ...px(col));
+        check(Math.max(...outside) < 20, 'outside the card\'s edge is ground', `rgb(${outside})`);
+        check(inside > 20, 'and inside it the street shows through', `brightest ${inside}`);
+      } else check(true, 'Tonight is too short to scroll here; the pixel check is skipped', `scrolled=${scrolled}`);
+      await page.evaluate((sel) => { document.querySelector(sel).scrollTop = 0; }, body);
+    }
     // ── the four tabs, and the screens off the collection (plan §8 P7) ──
     for (const id of ['collection', 'contracts', 'settings', 'tonight']) {
       await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'settings'].indexOf(id) + 1})`);
@@ -187,14 +233,10 @@ async function main() {
     let au = await audio();
     check(au.state === 'running' && au.unlocked, 'the sound engine is unlocked and running by the first tap', `state=${au.state} unlocked=${au.unlocked}`);
     check(au.bed && au.scene === 'street', 'and the street\'s air is on under the board', `bed=${au.bed} scene=${au.scene}`);
-    // THE MUSIC is whatever is in src/audio/music/: with tracks there, one is
-    // playing within a moment of the unlock; with none, the player is idle
-    // and says so. Either is right; a track that is there and silent is not.
-    if (au.tracks > 0) {
-      for (let i = 0; i < 12 && !(await audio()).music; i++) await page.waitForTimeout(250);
-      au = await audio();
-      check(au.music !== null, `a track plays (${au.tracks} in the folder)`, `music=${au.music}`);
-    } else check(au.music === null, 'no tracks in the folder, and the player is idle');
+    // THE MUSIC WAITS FOR BETWEEN BOARDS by default (`Settings.musicInPlay`
+    // false): on a live board nothing plays whatever is in the folder. That
+    // it plays at all is checked on Tonight, above, where it is wanted.
+    check(au.music === null, `the music keeps off the road by default (${au.tracks} in the folder)`, `music=${au.music}`);
     const afterTap = await paddleX();
     check(Math.abs(afterTap - after) < 0.3, 'a tap does not jump the paddle under the thumb', `${after.toFixed(2)} → ${afterTap.toFixed(2)}`);
     await page.waitForTimeout(250); // the 120 ms fade, and then some

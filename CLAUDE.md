@@ -562,7 +562,18 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Level` — `mix.levels` holds the gain, loud over 1 on purpose with the
   limiter as the ceiling) on a SOUND PAGE off Settings (W21c); the old
   `sound` field is read once more as the default the four salvage against.
-  `m` under `npm run dev` skips to the next track.
+  `m` under `npm run dev` skips to the next track. THE MUSIC IS QUIET AND
+  BETWEEN BOARDS BY DEFAULT (`Settings.music` 'quiet', `musicInPlay`
+  false, 2026-09-21): under the game, not over it, and the road is the
+  sounds' — a player who wants it there turns it on.
+  **THE HORDE DOES NOT ALL SPEAK** (`THROAT_CHANCE`, `SoundDef.chance`,
+  the same day): a board opens with thirty bodies walking in and every one
+  of them groaned, a chorus and not a sound. The odds a body is heard, by
+  what it did and what it is: a brute always (its arrival is an event), a
+  walker walking in one time in eight, half the commits — rolled BEFORE
+  the coalescing so a silent one counts for nothing — and `enter` repeats
+  no faster than every 0.9 s. The MURMUR already carries the crowd; a
+  groan should mean one body.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor
@@ -1627,7 +1638,22 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
   pause sheet is the one exception. And Tonight's hero is a WINDOW
   (`Screen.window`): the shell masks the card out of its ground and the live
-  street shows through — never a capture, never a grey card.
+  street shows through — never a capture, never a grey card. **THE WINDOW
+  IS TWO HOLES AND NEITHER MOVES ON SCROLL** (`cutWindow`, `.sh-scroll`,
+  2026-09-21): the first cut punched one hole in the layer's ground and
+  re-measured it on every `scroll` event, which is one frame behind the
+  compositor — on a phone's momentum scroll the hole lagged the card and
+  the street showed beside it ("the card seems to overflow"). A scroll
+  event can never be early enough. So the hole that follows the card IS
+  CONTENT: a second ground inside the scroller, as tall as what scrolls,
+  with the card's hole at the card's own offset within it (scroll-
+  invariant), and the layer's ground keeps a hole the size of the
+  scroller's viewport; the street shows where the two overlap. Both are
+  measured by ResizeObservers alone — there is no scroll listener. The
+  inner ground is `z-index: −1` inside the wrapper's own stacking context,
+  which is the one way an absolutely positioned element paints BEHIND
+  in-flow content. `scripts/smoke.mjs` scrolls Tonight and reads the
+  pixels either side of the card's edge.
 - **THE COLLECTION IS SHELVES AND PAGES** (2026-09-17; `ui/screens/
   collection.ts`, `item.ts`, `horde.ts`, `kit/shelf.ts`). Every table is a
   horizontal Shelf (a slider on every pointer: flick, drag, hover arrows,

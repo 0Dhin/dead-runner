@@ -73,38 +73,47 @@ export interface Shell {
 const WINDOW_RADIUS = 12;
 
 /**
- * Cut the window out of the ground. Two mask layers composited to EXCLUDE:
- * the whole ground, minus a rounded rectangle where the window element sits.
- * Measured off the DOM, because the window is in the page's flow and scrolls
- * with it — the one place the shell reads a layout back rather than stating
- * one, and it is re-read on resize and on every scroll of the body.
+ * THE WINDOW IS TWO HOLES, AND NEITHER MOVES ON SCROLL (2026-09-21). Tonight's
+ * hero is a window: the ground is black everywhere but the card's rectangle,
+ * and the live street shows through there. The first cut punched one hole in
+ * the layer's ground and re-measured it on every `scroll` event — which is
+ * one frame behind the compositor, and on a phone's momentum scroll the hole
+ * lagged the card and the street showed beside it. A scroll event can never
+ * be early enough: the content has already moved when it fires.
+ *
+ * So the hole that follows the card IS CONTENT. A second ground sits inside
+ * the scroller, as tall as what scrolls, with the card's hole cut at the
+ * card's offset within it — a number that does not change on scroll — and
+ * the compositor moves the two together. The layer's own ground keeps a
+ * hole the size of the scroller's viewport, which is static too, so the
+ * street shows only where both holes overlap: the card, where it is now.
+ * Both are measured by ResizeObservers alone; there is no scroll listener.
  */
-function cutWindow(layer: HTMLElement, ground: HTMLElement, body: HTMLElement, win: HTMLElement): () => void {
-  let w = -1;
-  let h = -1;
+function cutWindow(layer: HTMLElement, outer: HTMLElement, body: HTMLElement, scroll: HTMLElement, inner: HTMLElement, win: HTMLElement): () => void {
+  const set = (ground: HTMLElement, x: number, y: number, w: number, h: number, radius: number): void => {
+    ground.style.setProperty('--win-x', `${x.toFixed(1)}px`);
+    ground.style.setProperty('--win-y', `${y.toFixed(1)}px`);
+    ground.style.setProperty('--win-w', `${w.toFixed(1)}px`);
+    ground.style.setProperty('--win-h', `${h.toFixed(1)}px`);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${radius}" fill="#000"/></svg>`;
+    ground.style.setProperty('--win-img', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  };
   const measure = (): void => {
-    const r = win.getBoundingClientRect();
     const l = layer.getBoundingClientRect();
-    ground.style.setProperty('--win-x', `${(r.left - l.left).toFixed(1)}px`);
-    ground.style.setProperty('--win-y', `${(r.top - l.top).toFixed(1)}px`);
-    if (r.width !== w || r.height !== h) {
-      w = r.width;
-      h = r.height;
-      ground.style.setProperty('--win-w', `${w.toFixed(1)}px`);
-      ground.style.setProperty('--win-h', `${h.toFixed(1)}px`);
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${WINDOW_RADIUS}" fill="#000"/></svg>`;
-      ground.style.setProperty('--win-img', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
-    }
+    const b = body.getBoundingClientRect();
+    set(outer, b.left - l.left, b.top - l.top, b.width, b.height, 0);
+    // the card's place within what scrolls: both rects move together
+    const sc = scroll.getBoundingClientRect();
+    const r = win.getBoundingClientRect();
+    set(inner, r.left - sc.left, r.top - sc.top, r.width, r.height, WINDOW_RADIUS);
   };
   const ro = new ResizeObserver(measure);
   ro.observe(win);
   ro.observe(layer);
-  body.addEventListener('scroll', measure, { passive: true });
+  ro.observe(body);
+  ro.observe(scroll);
   measure();
-  return () => {
-    ro.disconnect();
-    body.removeEventListener('scroll', measure);
-  };
+  return () => ro.disconnect();
 }
 
 /** how a screen arrives, or null for a swap with no animation at all */
@@ -176,7 +185,11 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
 
   function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: (() => void) | undefined } {
     const c = screen.chrome ?? {};
-    const body = el('div', 'sh-body', screen.body);
+    // a window page scrolls its own ground (`cutWindow`): the hole that
+    // follows the card is content, so it moves with the card and not after
+    const inner = screen.window ? el('div', 'sh-ground sh-ground--window sh-ground--inner') : null;
+    const scroll = screen.window ? el('div', 'sh-scroll', inner, screen.body) : null;
+    const body = el('div', 'sh-body', scroll ?? screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
       // a sheet carries a grabber: it is the one piece of chrome that says
       // "this sits over something, and it goes away"
@@ -204,7 +217,7 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
         screen.onGround!();
       });
     }
-    const dispose = screen.window ? cutWindow(layer, ground, body, screen.window) : undefined;
+    const dispose = screen.window ? cutWindow(layer, ground, body, scroll!, inner!, screen.window) : undefined;
     return { layer, dispose };
   }
 

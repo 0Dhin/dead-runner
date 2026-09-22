@@ -54,9 +54,10 @@ export const defaultSettings = (): Settings => ({
   quality: 'auto',
   effects: 'normal',
   air: 'normal',
-  music: 'normal',
+  // the music under the game, not over it: quiet, and between boards
+  music: 'quiet',
   shell: 'normal',
-  musicInPlay: true,
+  musicInPlay: false,
 });
 
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);

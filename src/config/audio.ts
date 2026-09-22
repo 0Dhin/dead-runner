@@ -162,6 +162,9 @@ export interface SoundDef {
   /** how much the event's force moves the gain and the pitch (semitones) */
   velocity: { gain: number; pitch: number };
   jitter: Jitter;
+  /** the odds an event of this row is heard at all, 0..1 (absent is 1): a
+   *  chorus is a crowd, not a sound, and the murmur already carries the crowd */
+  chance?: number;
 }
 
 /** a material's modes: frequency, seconds to −60 dB, and gain; and the
@@ -448,7 +451,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     layers: [
       { kind: 'voice', vowel: 'uh', freq: 85, to: 78, wobble: 6, breath: 0.5, throat: 0.9, tremor: 4.5, attack: 0.15, gain: 0.28, decay: 0.9 },
     ],
-    gain: 0.6, voices: 4, priority: 2, coalesce: 0.25, send: 0.6, spatial: true,
+    gain: 0.6, voices: 2, priority: 2, coalesce: 0.9, send: 0.6, spatial: true,
     velocity: { gain: 0.5, pitch: 4 }, jitter: { pitch: 4, decay: 0.3, gain: 0.2 },
   },
   /** it has decided on the line: rising, urgent */
@@ -457,7 +460,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     layers: [
       { kind: 'voice', vowel: 'ah', freq: 110, to: 132, wobble: 5, breath: 0.35, throat: 1, tremor: 7, attack: 0.06, gain: 0.4, decay: 0.7 },
     ],
-    gain: 0.65, voices: 3, priority: 4, coalesce: 0.15, send: 0.45, spatial: true,
+    gain: 0.65, voices: 2, priority: 4, coalesce: 0.35, send: 0.45, spatial: true,
     velocity: { gain: 0.5, pitch: 4 }, jitter: { pitch: 3, decay: 0.25, gain: 0.2 },
   },
   /** the ball went past its face: a grunt and a flinch */
@@ -747,6 +750,18 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
 };
 
 export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };
+
+/** THE HORDE DOES NOT ALL SPEAK (2026-09-21, after the listen): a board
+ *  opens with thirty bodies walking in and every one of them groaned, which
+ *  was a chorus and not a sound. The odds a body is heard, by what it did
+ *  and what it is — a brute always, because a brute arriving is an event;
+ *  a walker one time in eight, because the MURMUR already carries the
+ *  crowd and a groan should mean one body. */
+export const THROAT_CHANCE: Record<'enter' | 'commit' | 'near', Record<ZombieType, number>> = {
+  enter: { walker: 0.12, runner: 0.1, brute: 1 },
+  commit: { walker: 0.45, runner: 0.45, brute: 1 },
+  near: { walker: 0.7, runner: 0.7, brute: 1 },
+};
 
 /** a body's death, by type: the walker's wet, the runner's high and quick,
  *  the brute's a sub and the ground taking it */

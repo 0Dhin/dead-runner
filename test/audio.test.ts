@@ -9,7 +9,7 @@ import {
   type SoundLayer, type SoundDef,
 } from '../src/config.ts';
 import {
-  AMBIENCE, BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, UI, VOWELS,
+  AMBIENCE, BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, THROAT_CHANCE, UI, VOWELS,
 } from '../src/config/audio.ts';
 import { impulse, noise, peakOf, softClip, wobble } from '../src/audio/bake.ts';
 import { createPlanner, type SimView } from '../src/audio/plan.ts';
@@ -272,8 +272,9 @@ describe('the planner', () => {
   });
 
   it('a throat is pitched by the body: the runner high, the brute low', () => {
-    const brute = seeded(2).consume(sim([ev('commit', 4, 12, 0, 0, 0)]), 0)[0];
-    const runner = seeded(2).consume(sim([ev('commit', 4, 12, 0, 0, 1)]), 0)[0];
+    // a fixed roll under the odds, so both are heard and jittered alike
+    const brute = createPlanner(() => 0.1).consume(sim([ev('commit', 4, 12, 0, 0, 0)]), 0)[0];
+    const runner = createPlanner(() => 0.1).consume(sim([ev('commit', 4, 12, 0, 0, 1)]), 0)[0];
     expect(runner.pitch).toBeGreaterThan(brute.pitch + 4);
   });
 
@@ -297,6 +298,26 @@ describe('the planner', () => {
     expect(life.depth).toBe(0);
     const wall = seeded().consume(sim([ev('wall', 0, 8)]), 0)[0];
     expect(wall.duck).toBe(false);
+  });
+
+  it('the horde does not all speak: a walker walking in is heard one time in eight, a brute always', () => {
+    const walkIn = (id: number, roll: number) => createPlanner(() => roll).consume(sim([ev('enter', 4, 24, 0, 0, id)]), 0);
+    expect(THROAT_CHANCE.enter.walker).toBeLessThan(0.2);
+    expect(THROAT_CHANCE.enter.brute).toBe(1);
+    // ids: 0 brute, 1 runner, 2 walker
+    expect(walkIn(2, 0.99)).toHaveLength(0);
+    expect(walkIn(2, 0.01)).toHaveLength(1);
+    expect(walkIn(0, 0.99)).toHaveLength(1);
+    // a silent one does not count toward the coalescing
+    const p = createPlanner(() => 0.99);
+    p.consume(sim([ev('enter', 4, 24, 0, 0, 2)]), 0);
+    expect(createPlanner(() => 0.5).consume(sim([ev('enter', 4, 24, 0, 0, 0)]), 0.1)).toHaveLength(1);
+    // and a board's opening is not a chorus: thirty walkers in, at most a few heard
+    let heard = 0;
+    const r = new Prng(9);
+    const q = createPlanner(() => r.next());
+    for (let i = 0; i < 30; i++) heard += q.consume(sim([ev('enter', 4, 24, 0, 0, 2)]), i * 0.1).length;
+    expect(heard).toBeLessThanOrEqual(3);
   });
 
   it('is deterministic from its stream', () => {

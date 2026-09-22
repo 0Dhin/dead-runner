@@ -20,7 +20,7 @@
 // a tide fire `hit` ten times a second; nobody hears ten.
 
 import {
-  BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, SOUNDS,
+  BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, SOUNDS, THROAT_CHANCE,
 } from '../config/audio.ts';
 import { CONFIG, DROP_KINDS, type Key, type SoundLayer, type SoundDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
@@ -67,7 +67,6 @@ const DUCKS = new Set(['lifeLost', 'over', 'blast']);
 /** a throat's pitch by body: the runner high, the brute low. The velocity
  *  row's `pitch` is semitones over the whole span. */
 const THROAT_FORCE: Record<ZombieType, number> = { walker: 0.55, runner: 1, brute: 0 };
-const THROATS = new Set(['enter', 'commit', 'near']);
 const CONTACTS = new Set(['paddle', 'wall', 'gapCrack', 'gapBreak', 'hit']);
 
 export function createPlanner(rng: () => number): Planner {
@@ -133,9 +132,16 @@ export function createPlanner(rng: () => number): Planner {
           layers = CONTACTS.has(e.kind) ? [...def.layers, ...voice.tone] : def.layers;
           if (e.kind === 'wall' || e.kind === 'gapCrack') force = clamp(Math.hypot(e.nx, e.ny) / cap, 0, 1);
           else if (e.kind === 'hit') force = 0.85;
-          else if (THROATS.has(e.kind)) force = THROAT_FORCE[sim.zombies[e.id].type];
+          else if (e.kind === 'enter' || e.kind === 'commit' || e.kind === 'near') {
+            // THE ODDS: not every body is heard (`THROAT_CHANCE`) — rolled
+            // before the coalescing, so a silent one counts for nothing
+            const type = sim.zombies[e.id].type;
+            if (rng() >= THROAT_CHANCE[e.kind][type]) continue;
+            force = THROAT_FORCE[type];
+          }
         }
       }
+      if (def.chance !== undefined && rng() >= def.chance) continue;
       // COALESCE: inside the window the repeat is folded into the last one
       const prev = last.get(name);
       let boost = 0;

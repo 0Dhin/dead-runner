@@ -1878,6 +1878,15 @@ board (quieter, ducked) or waits for between boards. `readSettings` reads
 the old `sound` field once more as the default the four salvage against, so
 a player who had chosen *Effects only* keeps the air off.
 
+**The horde does not all speak** (`THROAT_CHANCE`, `SoundDef.chance`). A
+board opens with thirty bodies walking in, and the first cut groaned for
+every one: a chorus, not a sound. A body is heard by the odds of what it
+did and what it is — a brute always, a walker walking in one time in
+eight, half the commits, most of the flinches — rolled before the
+coalescing so a silent one counts for nothing, and `enter` repeats no
+faster than every 0.9 s. The murmur already carries the crowd; a groan
+means one body. The music opens quiet and between boards by default.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting
@@ -2174,6 +2183,28 @@ that drifts drifts on twenty screens at once.
 
 Vite builds `index.html` alone, so `kit.html` and the gallery never reach a
 deploy — and until a screen imports the kit, neither does a byte of it.
+
+### The window is two holes, and neither moves on scroll (2026-09-21)
+
+Tonight's hero is a window: the ground is black everywhere but the card's
+rectangle and the live street shows through there. The first cut punched
+one hole in the layer's ground and re-measured it on every `scroll` event
+of the body — one frame behind the compositor, so on a phone's momentum
+scroll the hole lagged the card and the street showed beside it. A scroll
+event can never be early enough; the content has moved when it fires.
+
+So the hole that follows the card IS CONTENT (`cutWindow`, `.sh-scroll`).
+A window page's scroller wraps its content in `.sh-scroll` — as tall as
+the content, never shorter than the viewport, its own stacking context —
+with a second ground behind the content (`z-index: −1`, which is the one
+way an absolutely positioned element paints behind in-flow siblings)
+carrying the card's hole at the card's offset within the wrapper, a number
+scroll cannot change. The layer's own ground keeps a hole the size of the
+scroller's viewport, static too, so the street shows only where the two
+overlap: the card, wherever it has scrolled to. Both are measured by
+ResizeObservers alone. `scripts/smoke.mjs` scrolls Tonight and reads the
+pixels either side of the card's edge, because the stills harness holds
+the clock and a still cannot see a frame of lag.
 
 ## The start menu, and the eye field
 
