@@ -94,6 +94,8 @@ src/app/
   save.ts                localStorage, and the only part of the save that touches one
                          — load/save, the night's key, the settings', and clearAll (Start over)
   unlock.ts              ?unlock: everything open, written nowhere. Dev only
+  store.ts               THE STORE ADAPTER (2026-09-22): status / price / purchase / restore,
+                         and `webStore`, which answers full on the web and free under `?free`
   display.ts             fullscreen/landscape attempts (never depended on), hidden → pause
   errors.ts              fatal overlay + window.__ZB_ERR
   dom.ts                 $()
@@ -104,7 +106,10 @@ src/meta/                the night, the run, the profile — headless
   economy.ts (config/)   the price bands — a row costs nights, never a number of its own
   board.ts               a threat number spent into an EncounterDef
   run.ts                 the ledger, the roads walked, the perks held, the draft
-  profile.ts             the save: scrap, ownership, unlocks, contracts, the day's three
+  profile.ts             the save: scrap, ownership, unlocks, contracts, the day's three,
+                         the ONE purchase (`full`) and the day's siege record
+  siege.ts               the siege NOTE: a sitting left mid-wave, folded at the next boot
+  kit.ts                 the DAY'S KIT: the survivor, ball and shield a siege is played with
 src/ui/                  the shell: tokens, el, the kit, the screen stack (below)
 src/main.ts              boot, accumulator loop, screens policy, and `window.__zb`
                          — the harness handle, DEV SERVER ONLY since 2026-09-20
@@ -565,6 +570,40 @@ it, and the street keeps `board.maxBodies` and pace 1 so its nights are
 unchanged. The pace is what makes the rounds long: a crowd fed as fast as
 it is put down is a short round however big it is, because a ball puts
 down one a contact and in a dense crowd every flight is a contact.
+
+### The temple: a place in space (2026-09-22)
+
+The Illuminati is the third row and the first place a new player sees, and
+the set claim held once more with three additions to the row, none of them
+a renderer. **A PLACE MAY OWN ITS SKY** (`SceneDef.sky`: frames and a rate
+of its own in place of `CONFIG.sky`'s; `skyAt` takes the frames it blends
+and `scenery.ts` runs the clock at the place's rate — 0 here, one cold
+frame, so the dawn never comes and nothing that keys off the hour moving
+ever fires). **THE FLANKS MAY BE NOTHING** (`ground.void`: the pavement
+meshes are hidden, and `ground.drop.sides: 'both'` drops the right flank
+as the park's left already dropped, so `groundHeightAt` puts everything
+dressed there six units down — the fragments of masonry adrift below the
+platform). **AND THERE ARE STARS** (`SceneDef.stars`, `render.stars`,
+`starField` in `paint.ts`): two `Points` clouds on a SHELL round the set,
+constant pixel size, additive and unfogged, depth-tested so the platform
+occludes them — and the BACKDROP goes while they are on, since it stands
+across the whole sky past the corridor painted a haze this place has none
+of. Two shapes were tried and measured before the shell: a textured quad
+on the sky (a texel stretched over six hundred units at a grazing angle is
+a grey smear) and a floor of points below the set (bunched at the horizon,
+nothing under the eye; a dozen stars on a wide window). The floor itself
+is one grain term: `GrainDef.checker` and `checkerDepth` make the road's
+tile a checkerboard by darkening alternate squares, the light square held
+under a cream ball's value by test. Nine props — square balusters (a
+round pool is 378 of them), a pillar and a lit one, a brazier with a real
+light, the temple door, the eye and the hexagram as flat inlays under the
+ball's shadow, a ledge, a fragment — and the pillars stand on the platform
+at the porch, because at x −1.75 they stood past the gutter and were dropped
+into the void with everything else there. THE TABLE'S ORDER IS NOT THE
+SHELF'S: `illuminati` is the last `SceneKind`, since a campaign's seed
+hashes the table's index and the Street's boards must stay the Street's;
+`placeOrder()` (the free places, then the rest) is what every shelf reads.
+`test/illuminati.test.ts` holds the place, the edge, the set and the floor.
 
 ## Shadows and light
 
@@ -2636,6 +2675,49 @@ that never crossed into a banded place is the night it was. `bandsOf` lives
 with the night in `meta/night.ts`; the profile re-exports it for the
 screens.
 
+### A siege: a board that never ends (2026-09-22)
+
+The Illuminati's campaign is `{ kind: 'siege', hour }`, and the sim learned
+one thing for it: an `EncounterDef` may carry `feed(k)`, a pure function of
+(seed, wave) answering the k-th wave. **THE QUEUE IS A RING** over
+`board.maxTotal` slots (`qHead`, `order`, `qWave`, `qSort`): `scheduleHorde`
+became `append(waves, wave)`, which lays a wave's bodies in from
+`max(tick, lastEnter)` — waves CHAIN end to end in time, never stack — sorted
+by entry tick and written at `order[(start + i) % CAP]`; `spawnDue` reads
+the head of the ring and, when pending plus queued falls under
+`siege.feedAt`, calls `feedNext`, which appends `feed(wave + 1)`. A fed
+board never resolves (`resolveOutcome` returns early on `feed`); it ends
+when the ledger's lives do. A body carries its `wave`, and the first body of
+a later wave to walk on fires `onWave(k)`: the score multiplier becomes
+`baseMult × (1 + perWave × k)`, every `rest.every` waves the pips are relit,
+and `wave` / `rest` are events like any other (`EVENTS` says what they
+play; the HUD's rail cards them). `endless` and `scheduledTo` are getters
+the HUD and the harness read; `hashSim` folds `wave`, `waveOn`,
+`scheduledTo` and every body's `wave`, so a replay of a fed board is still
+a replay. The generator side is `siegeWave` in `meta/board.ts` — the
+threat climb, the shape by threat, the budget with the surge, the cap, and
+a PACE SOLVED FROM A RATE in bodies a second (`docs/levels.md` has the law
+and the three walls the rate replaced). The instrument is `npm run levels
+-- --siege`.
+
+**A SIEGE IS A SITTING.** `Run` carries `day` and `wave` and answers
+`siege` off the place; `restore` refuses a siege place, so nothing ever
+writes one to `zb.run`; `suspend` on a siege is `giveUp`. What survives the
+app closing mid-wave is a NOTE (`meta/siege.ts`, `zb.siege`,
+`SIEGE_NOTE_VERSION`): the totals, the score, the wave and the day, written
+by `persist` on every wave and cleared on the ending, and read at boot into
+`runOfNote` — a run that ended where it stood, folded through
+`recordNight` like any other, so a closed tab banks its score. The record
+is `Profile.siege` for the day and `bests` for ever.
+
+**THE KIT IS THE RUN'S** (`meta/kit.ts`): `dailyKit(dayIndex())` is drawn
+from a stream salted off the day's seed, hidden rows and the Relief kept
+out of the pool, and `newNight` hands its three rows to the run in place of
+the profile's — the run's rows have always been the sim's source, so
+nothing downstream learned a thing. `equippedRows` in `between-shell.ts`
+is the one place a shelf asks, and it answers the profile's rows while a
+siege waits.
+
 ## The draft, and how a perk reaches the board (plan §8 P5)
 
 A perk changes how a board plays, and the sim may not know one exists. The
@@ -3250,6 +3332,29 @@ rather than an attempt limit: `night.pay.repeat` on a campaign already
 beaten. `recordNight` answers WHAT A DAWN OPENED (`Opened[]`) as well as
 folding the night in, because opening something is the whole shape of
 progress and the Dawn screen has to name it.
+
+**THE FREE GAME AND THE FULL ONE (2026-09-22).** The game is free to play
+with ONE purchase for the rest, and the purchase is not built — what is
+built is the SEAM it will land behind, so that nothing has to move when it
+does. `CONFIG.economy.free` names the free places (the Illuminati, and the
+first of them is `homePlace()`, where every new player lands and where
+Start over lands them again). `Profile.full` is the cached receipt,
+salvaged as a strict `true`. `app/store.ts` is the adapter — `status`,
+`price`, `purchase`, `restore` — and `webStore` is the one implementation:
+*full* on the web (`WEB_FULL`), where the whole game stays open, *free*
+under the dev `?free`, which is how the other side is looked at without a
+phone. `main.ts`'s `grant(status)` is the only writer of `full`. FOUR
+GATES, all in `meta/`: `placeOpen` (entitled, then the chain), `tierOpen`,
+`contractShown` (nothing without `full`) and `dailiesReady` (none without
+`full`), and `placeFor` / `chooseNight` in `main.ts` refuse a place the
+profile is not entitled to unless the dev server asks. The screens read
+the same four: `ui/screens/fullgame.ts` is the unlock sheet, the gate card
+and the two LOCKED tabs — the Collection's real shelves with nothing
+equipped and the Contracts' chain heads dimmed, each under the gate — and
+`tabScreen` routes a free profile to them; the nav bar's scrap action, the
+Stocktake and the picker's shut rungs all ask `full`. Scrap keeps counting
+on the free side and comes with the player. What a store SDK adds is one
+more `Store`, and a phone build picks it where `webStore` is made.
 
 ### The settings (2026-09-18)
 

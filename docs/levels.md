@@ -25,6 +25,8 @@ WHO ARRANGES THE SEVEN BOARDS: a table per place, not the calendar.
 | **A level** | one node of a place's tree: a board at a depth, of a type, at an hour, on the safe or the hard road | `CONFIG.campaigns[place].layers` — a fixed table, as deep as the place says |
 | **A night** | one walk through a place's tree at one difficulty: the place's boards — six on the Street, eight in the Park — dusk to dawn, three lives | `nightFor(place, tier)` — no seed from the clock |
 | **A difficulty** | Easy · Medium · Hard. More horde, harder kinds, denser arrival. Never a wider shield or a faster ball: difficulty is zombies | `CONFIG.difficulty` — three rows |
+| **A siege** | a place whose campaign is ONE board that never ends (2026-09-22): the waves fed one at a time, each heavier than the last, until you are put down. The Illuminati, and the free game | `CONFIG.campaigns[place].kind === 'siege'`, `siegeBoard`, `EncounterDef.feed` — below |
+| **The free game** | the places a profile without the ONE purchase may play, and the home every new player lands on | `CONFIG.economy.free`, `Profile.full`, `app/store.ts` |
 | **Beating a place** | clearing Dawn on a difficulty. Beating Easy opens the next place and this place's Medium; beating Medium opens Hard | `Profile.cleared`, `CONFIG.unlocks` |
 
 The three-layer law holds: a place changes the picture and one rule of the
@@ -295,9 +297,105 @@ Halloway Street on it.
 - **The nightly random sky went with the daily.** `SkyVariant.weight` is gone;
   a clear night is clear.
 
+## A siege — one board that never ends (2026-09-22)
+
+The Illuminati is the free game, and a free game whose whole purpose is a
+high score wants ONE board that goes on for ever and gets harder for ever.
+That is a third kind of campaign beside the route: `CampaignDef` is
+`RouteDef | SiegeDef`, a siege is `{ kind: 'siege', hour }`, and `nightFor`
+answers a night of one node — type `siege`, no roads, the place's own
+threat at the pinned hour. Everything that walks a route (`lengthOf`,
+`clockOf`, the map, the itinerary) already answers sensibly for a tree of
+one; what had to be built is the board.
+
+**THE BOARD IS FED.** `siegeBoard(runSeed, node)` is an ordinary
+`EncounterDef` carrying wave 0 and a `feed(k)` — a pure function of (seed,
+k) that spends the k-th wave: threat `climb.base + climb.step × k` over the
+place's, a shape drawn for that threat by the same `shapeFor` every level
+uses (so the vocabulary is the game's, and the DELUGE — runners and brutes
+only, weight 2, threat 14 up — is the one shape written for the top of the
+climb), a body cap of `(wave.cap + wave.grow × k)`, every fifth wave a
+SURGE (`surge.every`: budget × 1.2, rate × 1.3). The sim keeps its queue
+as a RING over `board.maxTotal` slots now; `spawnDue` asks for the next
+wave whenever pending plus queued falls under `feedAt`, and a fed board
+never resolves as cleared — it ends when the run's lives do. Waves are
+CHAINED IN TIME: each starts where the last one's final body entered
+(`lastEnter`), so a small early wave never lands on top of the next.
+
+**THE PACE IS SOLVED FROM A RATE.** A route's wave is a list of entry
+times; a siege's is a budget and a RATE in bodies a second
+(`rate.start + rate.per × k`, capped at `rate.max`, × the surge's), and the
+pace is whatever spreads that wave's bodies over its span at that rate.
+Three things this replaced, each measured on the instrument below: a feed
+that counted only what was queued (five waves armed at t = 0, a wall at
+wave 10); waves stacked from the board's own clock (the same wall, later);
+and a shape's own density deciding the arrival (a dense shape at threat 12
+is a wall whatever the budget). A rate is the one number that says how
+hard a wave PRESSES, and the shape says what it is made of.
+
+**WHAT CLIMBS.** The score multiplier: `baseMult × (1 + score.perWave × k)`
+on the wave you are on, so a point at wave 25 is worth three at wave 0.
+Every `rest.every` waves the shield's pips are relit (`rest`, a card and a
+chime) — the one thing a siege gives back, because pips that never return
+on a board that never ends is a clock, not a test. The HUD's hairline is
+off (`Sim.endless`: there is no total to be a fraction of); `wave` cards say
+the number from the second wave on.
+
+**THE LAW** is `NIGHT.siege`: `climb { base 1, step 0.6 }`, `wave { cap 40,
+grow 2 }`, `rate { start 0.5, per 0.06, max 4 }`, `surge { every 5, rate
+1.3, budget 1.2 }`, `rest { every 5 }`, `score { perWave 0.08 }`, `feedAt
+20`; and `pay.wave` (4 scrap a wave reached, the night's pay for a board
+with no boards). Tunable, all of it, and none of it a tier: a siege is
+played at Easy, and the difficulty is the wave.
+
+**THE BAND, AND THE INSTRUMENT.** `npm run levels -- --siege` plays the
+climb with the reference over several seeds (`--seeds`, `--patience` for
+how long it may run) and prints the wave it was put down on, the seconds,
+the kills, the bodies through and the wave each life went on; then PASS or
+FAIL against `SIEGE_BAND`: the first 5 waves cost it nothing, it reaches
+wave 12 every time, it never reaches wave 45. Measured: 22–32 over six
+seeds on the street's set while it was tuned, and 24–29 (mean 26.3) on the
+temple's own set. The reference cannot feel the kit — it plays every row
+well — so the kit's rows are not in the band; a person is.
+
+**THE DAY'S KIT** (`meta/kit.ts`). A siege does not ask what to take in:
+`dailyKit(dayIndex())` draws a survivor, a ball and a shield from the whole
+of the tables on a stream salted off the day's seed (`KIT_SALT`, so it is
+not the dailies wearing a hat), the same three for everyone that day and
+new at midnight. Two rows stay out: a HIDDEN row (the collection's secrets
+are revealed by their feats, never a rota) and the Relief (a siege is never
+cleared, so it would hand over every wave). The kit is handed to the RUN
+and never written to what is owned — `newNight` passes it as the run's
+rows, the sim copies them at the opening, and the profile's remembered
+rows are the campaigns' (`equippedRows` is what a shelf calls equipped
+while a siege waits). What the kit's rows DO is recorded against them like
+any board's, so a feat a free player earns is theirs the day they unlock.
+NO PERKS on a siege: the loadout shows the kit as value rows under
+*Today's kit* and no draft is ever dealt.
+
+**THE RECORD.** A siege is a SITTING, never a night: it is not written to
+`zb.run` (there is nothing to come back to mid-wave), and leaving it is
+giving it up. Its ending records `Profile.siege` — `{ day, best, wave,
+runs }`, reset when the day moves on — and the all-time best in
+`bests[place][tier]` like any campaign's. A board left with the app shut
+mid-wave is a NOTE (`zb.siege`, `meta/siege.ts`: totals, score, wave, the
+day) folded at the next boot as a run that ended where it stood, so a
+closed tab is a score and never a lost one. `recordNight` skips the bands,
+the deepest hour and the overrun-by-node chart for a siege, since none of
+them mean anything on a board of one at one hour; boards, kills, breaches
+and the row records count as they always did.
+
+**THE ENDINGS.** One, the overrun, in a siege shape: *Score* with *Your
+best today.* or *Your best ever.*, *Reached* (the wave), *Put down*, *Scrap
+banked* (the waves' pay), and *The day* (today's best and runs). The pause
+sheet's *Leave for now* is *End the run* on a siege, behind the same
+confirm, because there is no leaving for now.
+
 ## What the profile keeps
 
 ```ts
+full:    boolean;                                                        // the ONE purchase (2026-09-22): on the web, true
+siege:   { day, best, wave, runs };                                      // today's record on the endless board (2026-09-22)
 cleared: Partial<Record<SceneKind, number>>;                              // tiers beaten, a bitmask
 bests:   Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;       // best per campaign
 held:    Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;       // levels held by hand, by node id
@@ -338,12 +436,18 @@ player's own, and that is worth one parameter.
 ## Where to look
 
 - **`npm run levels`** — the whole game's difficulty on one screen. Start here.
+  **`npm run levels -- --siege`** is the endless board's climb against its band
+  (2026-09-22); the ordinary walk skips a siege, and so does `npm run economy`.
 - **`npm run check`** — typecheck, the whole suite, build. (A count here would be wrong the next time anyone adds a test; the commits carry the numbers as facts of their day.)
 - **`DISPLAY=:0 npm run shots`** — the new cases are `tonight` (a new
   player's ladder: the Park locked, Medium and Hard shut), `tonight-park`
   (the Park on Hard, every pip lit), `place-tiers`, `preview-hard`,
   `dawn` / `dawn-again` (the Opened list, and the same card with nothing left
-  to open), and six `special-*` at both ends of their bands. The old
+  to open), and six `special-*` at both ends of their bands. The free game's
+  are `free-tonight` / `free-collection` / `free-contracts` / `free-unlock` /
+  `free-account` (booted `?free`), and the temple's `temple-night` (the ball
+  test), `temple-siege` (grounded), `temple-wide`, `temple-entering` and
+  `temple-fall` (2026-09-22). The old
   `practice` case went with the screen. Note the harness dies around ninety
   headed WebGL contexts in one run — "Execution context was destroyed", which
   is the machine and not a regression — so a full sweep may need `--only` for
@@ -365,5 +469,21 @@ player's own, and that is worth one parameter.
 - A person beating Halloway Street on Hard.
 - Whether a beaten campaign should re-roll its boards (D2's alternative). Ask
   after it has been played for a week.
+- **The siege has no field to rank against.** The daily record is local
+  (`Profile.siege`); a leaderboard is what makes a daily score a contest,
+  and it needs the server W16 has always needed. The kit and the board are
+  already the same for everyone that day, so the day it arrives nothing
+  about the run changes.
+- **The purchase is a seam, not a store** (`app/store.ts`): a phone build
+  needs the SDK behind it, and `Profile.full` stays a cached answer that a
+  restore can re-ask.
+- The Illuminati has no contracts of its own yet, and `npm run economy`
+  models no siege player — the free side pays scrap it cannot spend, which
+  is the design, but nobody has measured what a free week banks.
+- A person on the siege's climb. The band (put down between 12 and 45) is
+  the reference's; what a thumb reaches, and whether the wave-25 deluge is
+  a wall or a peak, is a playtest.
+- A phone check of the temple with the `f` readout: two draws of points,
+  and nothing else the street does not already draw.
 - The three coming places' trees. Each is a `scenes` row plus a `campaigns`
   row when it lands; the Car Park is still next and still two props.

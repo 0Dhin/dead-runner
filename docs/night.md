@@ -47,10 +47,22 @@ place needs new code rather than a new row, it is the wrong place, so cut it
 or find the row. It *is* a level select, since 2026-09-18: choosing where to
 play is what Tonight is for.
 
+**A place may be a SIEGE (2026-09-22).** A campaign is a ROUTE (`kind:
+'route'`, the tree above) or a SIEGE (`kind: 'siege'`): one node, one board
+that never ends, fed a wave at a time, at one pinned hour. The Illuminati
+is the first, and it is the free game. It obeys the three-layer law
+exactly: the picture is the place's, the threat is the WAVE's (it climbs
+without end, which is the whole of its difficulty — a siege has no tiers
+that mean anything, and Easy is the one it is played at), and the one rule
+of the lane is a hazard row like any other, the void on both edges.
+`docs/levels.md` has the engine, the band it is held to, the day's kit and
+what the profile keeps of it.
+
 ## The launch set — five places, one shipped
 
 | Place | Opens by | The one rule | New props | Hours |
 |---|---|---|---|---|
+| **The Illuminati** | from the start — the FREE game, and the home every new player lands on | the void on both sides: a trip at both edges and no gap, so the ball never leaves and a body shoved against the balustrade goes over. **Built 2026-09-22**, a SIEGE — one board that never ends, at one pinned hour under its own sky, the day's kit, a daily record. Nine props of its own: the balustrade's rail, two pillars (one lit), the brazier, the temple door, the eye, the hexagram, the ledge, a fragment | 9 | one hour, 00:00, and the clock does not run |
 | **Halloway Street** | from the start | none. It is the baseline every board is tuned against, and the only place a new player sees | shipped | 22:00–08:00 |
 | **The Car Park** | beating the Park on Easy | two pillars stand IN the lane: the ball can come back off-axis, so a safe return is no longer a straight one | pillar, strip light (2 — cars and walls already exist) | any |
 | **The Park** | beating Halloway Street on Easy | **built 2026-09-18.** The terrace drops on the left: a ball down the steps by the shield costs the rally, not a life, and a body shoved into the edging above goes over. Open ground brings the horde as a crowd — three times the street's, ninety on the board at once, arriving over a longer time — and the tide streams a hundred and more through | railing, balustrade, edging, steps, retaining wall, lantern, oak, poplar, bare tree, treeline tree, bush, hedge, bandstand, fountain, flowerbed, gate, obelisk, tuft, leaves, tent, cot, noticeboard (22 of its own, plus the street's bench, bin, kerb, barricade and floodlight) — all boxes | 23:00–05:00 |
@@ -119,7 +131,11 @@ The anatomy is the `CONFIG.scenes` row. Only one field costs real art.
 | `lane` | THE ONE RULE, as a row of the board's hazard vocabulary — a gap, a trip — merged onto every board played here (`meta/board.ts`, 2026-09-18) | numbers, plus the line W6 says it with. The sim never learns the place's name |
 | `bands` | GONE (2026-09-18). A place said which hour bands it could open at, and the seeded route was fixed up afterwards to honour it; a campaign names its own `from` and `span` and there is nothing to fix up | — |
 | `horde` | how much horde the place brings: a multiplier on every board's budget, a cap on the board at once under the live pool, and the pace its waves arrive at (2026-09-18) | three numbers. The clear rate is measured against the reference |
-| `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18) | one number; everything on the flanks asks `groundHeightAt` |
+| `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18); `sides: 'both'` drops the right flank too (2026-09-22) | one number; everything on the flanks asks `groundHeightAt` |
+| `ground.void` | THE FLANKS ARE NOTHING (2026-09-22): the pavements are not drawn at all, so the platform stands in whatever the sky is — the temple's stars | one flag |
+| `sky` | A PLACE'S OWN DAY (2026-09-22): its own frames and its own rate, in place of `CONFIG.sky`'s — for a place whose clock does not run. The Illuminati's is one frame at rate 0, a cold moon over nothing | numbers. The dawn's air, the birds and the sweep to morning never come, because the hour never moves |
+| `stars` | a shell of points all round the set (`render.stars`), and the backdrop gone while they are on | one flag |
+| `lane.trip.wall` | `'both'` (2026-09-22): the trip on both edges at once — the Illuminati's one rule, which is the Park's edging on both sides and no steps | in the `lane` row |
 
 Three tests every place has to pass, and they are the same three the paddle
 finishes had to pass:
@@ -297,6 +313,8 @@ small hours read as a crowd, not a queue.
 | **A best per campaign** | `Profile.bests` — the best score on each place at each difficulty, which is what Tonight's hero card says | play |
 | **Places** | the five above | beating the one before it on Easy, never scrap. *(Built: `CONFIG.unlocks` is `{ after }`, a chain; a place with no row is open from the start.)* |
 | **Contracts** | Reminders-style tasks that pay in scrap; one always steers at the collection, which is a contract selling the collection — the healthiest kind of ad. **THE OVERHAUL (2026-09-21):** fifty rows in `CONFIG.contracts`, in GROUPS the tab reads as sections — the night, the horde, one per place, your kit, the collection — and in CHAINS (`ContractDef.after`: Cullers → Reapers → Legion), each shown only once the one before it is PAID, so a player reads the next step and never the ladder. A stat may be QUALIFIED (`ContractOf`): kills of one kind, boards cleared on one ball, dawns in one place, nights as one survivor — every one a record the profile already keeps per row, so a qualified contract is still a read and never a new thing counted. A place's contracts appear when the place opens; a row's when the row is yours. Scrap stays small on purpose — it buys rows, never power, and the rows are the prize | play. Progress is DERIVED off the counters (`statOf`), never incremented; a finished one is taken on the tab, and the tab bar wears a dot while one waits |
+| **The full game** | `Profile.full` (2026-09-22) — the cached answer to whether the ONE purchase has been made. Off it, the places past the free ones and their difficulties, the collection's buying and equipping, the contracts and the dailies are shut, and the Collection and Contracts tabs show what is banked toward them behind a gate. On the web it is true for everyone (`webStore`); a store SDK will answer it on a phone | the purchase, when there is one to make. `app/store.ts` is where it lands |
+| **The day's siege** | `Profile.siege` (2026-09-22) — on the endless board, today's best score, the wave it reached and the runs it took, reset at midnight; the all-time best sits in `bests` beside every campaign's. A siege is a SITTING, never a night: it is not written to `zb.run`, and a board left mid-wave is a note (`zb.siege`) folded into the record at the next boot as a run that ended where it stood | play, today |
 | **Dailies** | THREE SMALL CONTRACTS A DAY (`CONFIG.dailies`, `meta/dailies.ts`, 2026-09-21), drawn by the date so everyone has the same three, counted from where the counters stood at the draw (`Profile.daily.base`), gone at midnight. Small asks all met inside a night or two — a reason to open the app, never a detour, which is why the pool has no place- or row-scoped rows. A STREAK is days KEPT in a row (one of the three finished), and it pays on the first daily taken each day, a little more per day up to a week. Midnight is pure (`rolloverDaily`): yesterday's untaken pay is banked, the streak credited, today's three drawn | play, today |
 **THE DAILY NIGHT AND PRACTICE ARE BOTH GONE (2026-09-18) — and what came back on 2026-09-21 is a daily CONTRACT, not a daily night (the row above).** They were one idea
 between them: the route came from the date, so it had to be scored once a day

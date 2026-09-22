@@ -34,7 +34,15 @@ promenade along a terrace with the sunken garden on one side, where a ball
 down the steps costs the rally and not a life, a body shoved into the edging
 goes over, the horde comes as a crowd and a round can run past four
 minutes, and the tide streams more bodies than can stand on the board at
-once. Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
+once. **THE ILLUMINATI** is the third row and the first on the shelf, and
+it is the free game (2026-09-22): a temple floating in space — a checkered
+floor between two balustrades over nothing, two pillars at the porch,
+braziers down both rails, the eye on the apron, a hexagram inlaid mid-lane,
+stars all round — and ONE board that never ends, the waves climbing until
+you are put down, the day's score the score, the survivor, ball and shield
+the day's kit, the same for everyone. The Street, the Park, the collection
+and the contracts are the full game, one purchase, not built yet
+(`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
 `docs/brief.md` for the decisions.
 
 ## Play
@@ -172,6 +180,22 @@ are levels you can learn. The Park is eight, and its route is its own. Beat them
 every one of them is ZOMBIES: more of them, heavier, arriving closer
 together. Hard is a crowd that does not stop.
 
+**THE ILLUMINATI IS ENDLESS, AND IT IS FREE (2026-09-22).** The first
+place, and where every new player lands: one board that never ends. The
+horde comes in waves that never stop — every wave heavier than the last,
+every fifth a surge, and a rest after each surge that relights your shield —
+and the score climbs with the wave you are on. It ends when you are put
+down, and what it leaves is a record: your best today, your best ever, the
+wave you reached. You do not choose what you take in: the survivor, the
+ball and the shield are the DAY'S KIT, drawn by the calendar — the same
+three for everyone, a new three at midnight — so a free player tries every
+row of the collection over the weeks, and the day's board is a fair
+contest. Its one rule is the void: the balustrade keeps the ball on both
+sides, and a body shoved against it goes over. No perks, no draft, no
+dawn. The Street, the Park, the collection and the contracts are the full
+game — one purchase, coming with the app stores; on the web all of it is
+open.
+
 Where you play and how hard is chosen on **Tonight**. Some layers of a
 night are a fork, and the two roads are always different kinds of thing —
 pressure against pay — so choosing one is a decision. **One road at a fork
@@ -197,7 +221,8 @@ board), `?seed=N` (a different arrangement of the same levels), `?node=N`
 (open the night at that board), `?cal=0..2` (pin one of the three calibration
 boards at every node — what the shots harness photographs), `?play=1` (skip
 the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock
-frozen, so a harness owns every tick).
+frozen, so a harness owns every tick), `?free` (dev only: boot as a free
+player, with the full game locked and the unlock sheet where it would be).
 
 ## Verify
 
@@ -219,6 +244,9 @@ npm run studio     # the collection's art: every row photographed in the game's
                    #   contact sheet at shots/studio.png. Also measured — a shot
                    #   that is empty or that the frame crops fails the run
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
+npm run levels -- --siege   # the endless board's climb, played by the reference
+                   #   over several seeds and held to its band: nothing lost
+                   #   for five waves, put down between wave 12 and 45
 ```
 
 The screenshot and smoke harnesses drive a headed Chromium (headless gets

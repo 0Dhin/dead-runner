@@ -191,6 +191,25 @@ Built in P7 (2026-09-15) except the two noted.
 | W19 | A place | **built**, rebuilt 2026-09-18, and REBUILT AGAIN 2026-09-20 as the place's own reference (`place.ts`), reachable from Places and from Tonight's card (*About this place*). Its hero is THE ROUTE DRAWN AS AN ITINERARY — the map's own drawing (`route.ts`) with no "here" on it: every level full, the hours down the left, the type under each node, the hard road ringed red with its dashed road in, a special's mark, Dawn in gold — with the player's record laid over it: a level held by hand at the difficulty shown wears the tint ring, a level that has ended nights carries a red count down the right. A Segmented above it picks the difficulty shown (a shut one disabled); every level is tappable and opens a LEVEL SHEET in W6's shape (`level.ts`): the hard road's price, the special, the threat pips, what walks in, the lane, what it pays, then *Held by hand* at which difficulties and *Nights ended here*, and the other road at its fork. Under it **Your record here** — four tiles off the place's own record (`stats.places`): nights and dawns, best night and on which difficulty, boards a night, put down and got through — then **How hard** (each difficulty's line or *Beaten*, its best, how many levels held by hand, a shut one's way in), **The place** (the story, the horde it brings in words off its row, the lane's line, the night's clock), **The chain** (what opens it, what beating it opens), and one button: *Play here* from the collection (sets the picker, lands on Tonight) or *Play* from the card (straight into the loadout at the difficulty shown). A live window onto the place was not taken — the board under the tabs is dressed for the CHOSEN run, so the Park's page over a Street run would show the street — and a still is against the rule that a place is the live board |
 | W20 | Practice | **GONE (2026-09-18).** It was the only place a player could pick a level, and it existed because the route was drawn from the date: choosing where to play had to be unscored or the daily was not a contest. Tonight is the level select now, every night is worth playing, and what stops the easiest place being a scrap farm is a RATE rather than an attempt limit (`night.pay.repeat`). Its row on the collection went with it |
 
+### The free game, and the siege (2026-09-22)
+
+Nothing new in the kit; every one of these is a state of a screen above.
+
+| | Screen | Its state |
+|---|---|---|
+| W2 | Tonight, on a siege | the hero card in an *Endless* shape: eyebrow *Endless*, no difficulty picker (a siege is played at one), the fact today's best — or *Best ever 4,120 · Not yet played today*, or *Not yet played* — and under the card **Today's kit** — the survivor, the ball and the shield as three tiles nobody chose, with *The same three for everyone today. A new kit at midnight.* The Where shelf leads with the Illuminati (`placeOrder`: the free places first, then the table's), and a place in the full game says *In the full game.* on its card and opens the unlock sheet on tap; Play is disabled on it |
+| W3 | Loadout, on a siege | the three slots as VALUE rows under *Today's kit* — no chevron, no sheet, no perk row — and the same footnote. The collection's pages read `equippedRows`: while a siege waits, a shelf calls the PROFILE's rows equipped, since the run's are the day's |
+| W9 | Paused, on a siege | *Leave for now* is *End the run* (Destructive, behind the confirm): a siege is never left for later. The give-up sheet says where it stands — *Illuminati · Endless · Wave 14*, and the score as the sim holds it, *Banked as it stands* |
+| W10 | Overrun, on a siege | *Score* with *Your best today.* / *Your best ever.*, *Reached · Wave 27*, *Put down*, *Scrap banked* (the waves' pay in the ledger's line), then **The day** — today's best and runs. *Try again* is the same siege, the next kit at midnight |
+| HUD | the rail | a *Wave 6* card as each wave's first body walks on, from the second wave; *Shield restored* on a rest. The hairline is off, since there is no total; the board card at the opening says *Endless* under the name |
+| W12 | Collection, locked | the real shelves — every tile in its state, the equipped ones marked as nothing (`equipped: null`) — under a GATE card: *The full game · The collection*, the line, and *About the full game* (the unlock sheet). What is banked toward it is on the card, since scrap keeps counting on the free side; the nav bar's scrap action is off (it went to the collection, where nothing can be bought) |
+| W15 | Contracts, locked | the same gate over the chain heads as dim rows, so a free player reads what a contract is without one to take; the dailies are not drawn (`dailiesReady` answers none), because on the free side they would pay toward nothing |
+| W24 | The full game | a SHEET (`fullgame.ts`): *One purchase. Everything below, for good.* — three rows (the places, at how many difficulties; the collection, by count; the contracts and the dailies) — a footnote that scrap and records come with you — and either a Filled *Unlock the full game · price* over *Restore a purchase* (a store with a price) or *Coming to the App Store and Google Play.* (the web), and a Gray *Not now*. Reached from every gate, every locked place card, and Account |
+| W21b | Account | a row, *The full game*, saying *Yours* or *Not yet*, opening the sheet; Start over's sheet lists the purchase under *Kept* |
+
+`?free` boots the whole of it on the dev server, and `npm run shots` keeps
+a still of each (`free-*`).
+
 ## The eye field — the one piece of real art in the shell
 
 S1/S2's background, and cheap: about 24 pairs — 48 circles, 9 blurred bodies,
@@ -656,7 +675,10 @@ differently.
   histogram" is the one screen in v3 that cannot be built from local state —
   it wants everybody else's score for the same seeded night, which means a
   server. The daily's own half (the seed, whether the scored attempt is spent,
-  what it scored) is on W2 and works.
+  what it scored) is on W2 and works. **The siege is that daily again
+  (2026-09-22):** the same board and the same kit for everyone that day, a
+  record kept per day (`Profile.siege`), and no field — the day a server
+  arrives, this is the screen it fills first.
 - **W12's seven shelves** are two, because there are two kinds of thing to
   put on them. The number goes up as P9's rows land; the screen does not
   change shape when they do.
