@@ -4,7 +4,7 @@ import { DEG } from './units.ts';
 
 /** Paddle variants — `paddles`, a row each. The Cordon is the one every night
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
-export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram';
+export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame';
 
 /**
  * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
@@ -98,6 +98,23 @@ export interface PaddleDef extends Earned {
    *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
    *  so they never collide with the blast canisters on the bearer's back. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
+  /** THE GATE (2026-09-22): the bar's width FOLLOWS THE RALLY. `w` is the
+   *  full width; with no clean catches it stands at `from` of that, and
+   *  every catch of a rally opens it toward full at `at` catches
+   *  (`Sim.streak`, which any lost ball resets — and the gate folds). The
+   *  wings move at `rate` units a second, so a fold is a few ticks and
+   *  never a snap. The skill being tested is consistency: the rally counter
+   *  became a thing the shield answers. Strength stays even: the mean
+   *  width over a rally is about the Cordon's. */
+  unfold?: { from: number; at: number; rate: number };
+  /** THE FRAME (2026-09-22): the middle `hole` units of the bar are OPEN to
+   *  the ball — it passes straight through — and the two panels either
+   *  side of it are the shield. Bodies still lean on the whole bar, since
+   *  none fits the gap. Wider than the Cordon, and the skill is aiming
+   *  from the ends and never the middle, which is where every instinct
+   *  puts the catch. Scaled with the width by a perk, so the panels keep
+   *  their proportions. */
+  hole?: number;
 }
 
 /** what a catch throws: nothing but the ring, sparks off steel, dust off
@@ -340,5 +357,88 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'sparks' },
     active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
     cost: 500,
+  },
+  // THE GATE: a shop's folding security grille — thirteen galvanised bars
+  // on three rails, and as the rally opens it the bars spread, which is
+  // exactly what a concertina gate does (every x in a build rides the live
+  // width, so the picture unfolds for free). Half the Cordon's width with
+  // no catches, wider than it at eight in a row, shut again by a lost
+  // ball. The skill being tested is consistency, and the cost is the
+  // opening: every rally starts narrow
+  gate: {
+    name: 'The Gate',
+    hook: 'Unfolds with the rally.',
+    line: 'A folding gate. Narrow to start, it opens wider with every clean catch, and a lost ball folds it shut.',
+    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    body: 0x8a949c, edge: 0xb4ffc0,
+    unfold: { from: 0.5, at: 8, rate: 2.5 },
+    build: {
+      height: 0.86, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.815, 0.04], size: [0, 0.05, 0.05], span: 0.14, colour: 'frame' },
+        { at: [0, 0.035, 0.04], size: [0, 0.05, 0.05], span: 0.14, colour: 'frame' },
+        { at: [0, 0.42, 0.05], size: [0, 0.035, 0.03], span: 0.14, colour: 'frame' },
+        { at: [-1.2, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [-1.0, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [-0.8, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [-0.6, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [-0.4, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [-0.2, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [0, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [0.2, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [0.4, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [0.6, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [0.8, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [1.0, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+        { at: [1.2, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
+      ],
+    },
+    voice: { catch: 'catchGate' },
+    fx: { catch: 'sparks' },
+    unlock: { stat: 'perfect', n: 5, line: '5 boards with none through' },
+  },
+  // THE FRAME: a front-room sash in green paint, the glass gone from the
+  // middle pane so the road shows through it — and the ball goes through
+  // it too. Wider than the Cordon by the width of the gap; the two panes
+  // either side are the shield, and a catch in the middle is a ball
+  // straight through. The skill is aiming from the ends.
+  //
+  // MEASURED (2026-09-22): 43 lives and 239 through against the Cordon's 35
+  // and 180, and no number moves it — a wider angle is worse (72°: 52 and
+  // 266, because the DEAD CONE scales with the angle), a narrower one too
+  // (50°: 47 and 244), a smaller gap no better (0.5: 45 and 253), and a
+  // contact price paid back barely registers (0.9/s: 42 and 231). The cost
+  // is structural: no catch can be nearer the centre than the gap plus the
+  // ball, so no return is steeper than 24° and a body walking straight at
+  // you cannot be shot until it is at the bar. What pays for it is the
+  // WIDTH, 2.6 for the ball and for the crowd — and the reference never
+  // misses a ball, so the instrument cannot feel it, exactly as it cannot
+  // feel the Blade's narrowness (which measures EASIER, 29 and 155, for the
+  // same reason in reverse). Read the two as mirror images of the Cordon;
+  // the gate for the row is a person playing it
+  frame: {
+    name: 'The Frame',
+    hook: 'Open in the middle.',
+    line: 'A window frame with the glass gone from the middle. Wide, and a ball into the centre pane goes straight through.',
+    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    body: 0x4a6b52, edge: 0xc9a0ff,
+    hole: 0.6,
+    build: {
+      height: 0.86, handles: { spread: 0.34, height: 0.45 }, rim: 'strip', caps: true,
+      parts: [
+        { at: [0, 0.82, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
+        { at: [0, 0.04, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
+        { at: [-0.33, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
+        { at: [0.33, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
+        { at: [-0.795, 0.43, 0.035], size: [0.86, 0.035, 0.05], colour: 'body' },
+        { at: [0.795, 0.43, 0.035], size: [0.86, 0.035, 0.05], colour: 'body' },
+        { at: [-0.795, 0.43, 0.03], size: [0.86, 0.71, 0.012], colour: 0x9fc4d8 },
+        { at: [0.795, 0.43, 0.03], size: [0.86, 0.71, 0.012], colour: 0x9fc4d8 },
+        { at: [0, 0.09, -0.008], size: [0, 0.05, 0.024], span: 0.06, colour: 'body' },
+      ],
+    },
+    voice: { catch: 'catchFrame' },
+    fx: { catch: 'splinters' },
+    cost: 1000,
   },
 };

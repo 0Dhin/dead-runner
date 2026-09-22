@@ -30,7 +30,7 @@ import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '
 
 /** scrap enough to buy every priced row several times over and still be
  *  looking at an affordable one — the prices today add up to 4,000 */
-const SCRAP = 9999;
+const SCRAP = 19_999;
 
 /** every difficulty beaten, and every level of it held by hand — the two
  *  bitmasks progress is kept in (`Profile.cleared`, `Profile.held`). The

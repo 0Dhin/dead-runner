@@ -29,11 +29,11 @@
 //
 // It ends with a verdict, `levels`-style: the pace each player should land
 // in, said as days, and whether they did. THE PACE IS THE BANDS' CLAIM —
-// about two, four and eight nights a row (`CONFIG.economy`), so the shelf
-// of four is about sixteen nights: two and a half weeks nightly, five or
-// six at three a week, a week playing twice a day — with a few days either
-// side for a player's luck (`--seed` moves it about two). Move a price, a
-// pay or a contract and run this before believing it.
+// about two, four and eight nights a row (`CONFIG.economy`), summed over
+// the shelf as it stands (five rows and twenty nights on 2026-09-22: three
+// weeks nightly, seven at three a week, ten days playing twice a day) —
+// with a few days either side for a player's luck (`--seed` moves it about
+// two). Move a price, a pay or a contract and run this before believing it.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
@@ -57,28 +57,36 @@ interface Player {
   hardRoad: number;
   /** how often a draft is skipped for its scrap */
   skip: number;
-  /** the pace they should land in: the shelf owned no sooner than `from`
-   *  and no later than `to` days in */
-  pace: { from: number; to: number };
+  /** nights a day, on average — what turns the shelf's nights into days */
+  perDay: number;
 }
 
 const PLAYERS: Player[] = [
   {
     name: 'Nightly', line: 'one night a day',
-    nights: () => 1, dawn: { easy: 0.55, medium: 0.4, hard: 0.25 }, hardRoad: 0.5, skip: 0.2,
-    pace: { from: 12, to: 21 },
+    nights: () => 1, dawn: { easy: 0.55, medium: 0.4, hard: 0.25 }, hardRoad: 0.5, skip: 0.2, perDay: 1,
   },
   {
     name: 'Weekend', line: 'three nights a week',
-    nights: (d) => (d % 7 >= 4 ? 1 : 0), dawn: { easy: 0.5, medium: 0.35, hard: 0.2 }, hardRoad: 0.4, skip: 0.2,
-    pace: { from: 24, to: 49 },
+    nights: (d) => (d % 7 >= 4 ? 1 : 0), dawn: { easy: 0.5, medium: 0.35, hard: 0.2 }, hardRoad: 0.4, skip: 0.2, perDay: 3 / 7,
   },
   {
     name: 'Grinder', line: 'two nights a day',
-    nights: () => 2, dawn: { easy: 0.7, medium: 0.55, hard: 0.4 }, hardRoad: 0.7, skip: 0.3,
-    pace: { from: 5, to: 12 },
+    nights: () => 2, dawn: { easy: 0.7, medium: 0.55, hard: 0.4 }, hardRoad: 0.7, skip: 0.3, perDay: 2,
   },
 ];
+
+/** THE PACE IS THE SHELF'S, NOT WRITTEN DOWN (2026-09-22): a band is a
+ *  claim in nights — two, four, eight — so the shelf's nights are the sum
+ *  of its rows' bands, and a player's window is those nights at their own
+ *  rate, with a few days either side for luck. It was three hand-written
+ *  windows for a shelf of four, and a fifth priced row (the Frame) failed
+ *  two of them for being on the shelf at all. */
+const nightsFor = (cost: number): number => 2 ** (CONFIG.economy.bands.indexOf(cost) + 1);
+const pace = (who: Player, shelfNights: number): { from: number; to: number } => {
+  const days = shelfNights / who.perDay;
+  return { from: Math.round(days * 0.7), to: Math.round(days * 1.35) };
+};
 
 // ── flags ─────────────────────────────────────────────────────────────────
 
@@ -99,6 +107,7 @@ const SHELF: { id: BallKind | PaddleKind; cost: number; table: 'ball' | 'paddle'
   ...PADDLE_KINDS.filter((k) => CONFIG.paddles[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.paddles[k].cost!, table: 'paddle' as const })),
 ].sort((a, b) => a.cost - b.cost);
 const SHELF_TOTAL = SHELF.reduce((s, r) => s + r.cost, 0);
+const SHELF_NIGHTS = SHELF.reduce((s, r) => s + nightsFor(r.cost), 0);
 
 // ── one night, for real ───────────────────────────────────────────────────
 
@@ -235,7 +244,8 @@ for (const who of PLAYERS) {
   // the verdict: the pace, and the split over the first four weeks — no
   // one source carrying the economy, none of them pointless
   const claims: [boolean, string][] = [];
-  claims.push([done !== null && done >= who.pace.from && done <= who.pace.to, `owns the shelf between day ${who.pace.from} and day ${who.pace.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
+  const window = pace(who, SHELF_NIGHTS);
+  claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf (${SHELF.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
   const at = t.byDay[Math.min(27, t.byDay.length - 1)];
   const sum = at.nights + at.contracts + at.dailies;
   const shares = [at.nights, at.contracts, at.dailies].map((n) => n / Math.max(1, sum));

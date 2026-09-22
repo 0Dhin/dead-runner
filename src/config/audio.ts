@@ -348,7 +348,7 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 // ── the sounds ────────────────────────────────────────────────────────────
 
 export type SoundKey =
-  | 'shieldCatch' | 'shieldHold' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor'
+  | 'shieldCatch' | 'shieldHold' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'enter' | 'commit' | 'near'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
@@ -443,6 +443,34 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
       { kind: 'modal', material: 'steel', excite: 0.002, gain: 0.12, decay: 0.15, delay: 0.04 },
     ],
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Gate: a folding steel grille — a rattle, every bar of it, three
+   *  strikes a few hundredths apart */
+  catchGate: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'steel', excite: 0.004, gain: 0.5, decay: 0.25 },
+      { kind: 'modal', material: 'sheet', excite: 0.005, gain: 0.4, decay: 0.15 },
+      { kind: 'modal', material: 'steel', excite: 0.003, gain: 0.3, decay: 0.2, delay: 0.035 },
+      { kind: 'modal', material: 'steel', excite: 0.002, gain: 0.2, decay: 0.18, delay: 0.07 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2400, to: 1200, glide: 0.05, q: 1.2, gain: 0.35, decay: 0.06 },
+      { kind: 'tone', wave: 'sine', freq: 140, to: 90, glide: 0.05, gain: 0.4, decay: 0.08 },
+    ],
+    gain: 0.75, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.6, pitch: 2 }, jitter: J,
+  },
+  /** the Frame: a timber sash — a wooden knock, and the glass left in it
+   *  tinkling after */
+  catchFrame: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.007, gain: 1.0, decay: 0.16 },
+      { kind: 'modal', material: 'ice', excite: 0.002, gain: 0.25, decay: 0.2, delay: 0.02 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 800, to: 350, glide: 0.04, q: 0.9, gain: 0.4, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 120, to: 75, glide: 0.06, gain: 0.55, decay: 0.11 },
+    ],
+    gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
   wallHit: {

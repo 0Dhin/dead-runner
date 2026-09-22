@@ -68,7 +68,10 @@ describe('the paddle table', () => {
       const sim = on(id);
       const row = CONFIG.paddles[id];
       expect(sim.paddleKind).toBe(id);
-      expect(sim.paddle.w).toBe(row.w);
+      // a gate opens folded (`PaddleDef.unfold`); its full width is `w0`
+      expect(sim.paddle.w0).toBe(row.w);
+      expect(sim.paddle.w).toBeCloseTo(row.w * (row.unfold?.from ?? 1), 9);
+      expect(sim.paddle.hole).toBe(row.hole ?? 0);
       expect(sim.paddle.h).toBe(row.h);
       expect(sim.paddle.maxAngle).toBe(row.maxAngle);
       expect(sim.paddle.contact).toBe(row.contact);
@@ -89,7 +92,8 @@ describe('the paddle table', () => {
       const row = CONFIG.paddles[id];
       if (row.sticky) continue; // held, not returned — below
       const sim = on(id);
-      const b = placeBall(sim, sim.paddle.x + row.w / 2, sim.paddle.y + row.h / 2 + CONFIG.ball.r + 0.05, 0, -9);
+      // at the LIVE edge: a gate's is folded at a board's opening
+      const b = placeBall(sim, sim.paddle.x + sim.paddle.w / 2, sim.paddle.y + row.h / 2 + CONFIG.ball.r + 0.05, 0, -9);
       stepN(sim, 4);
       expect(b.vy, id).toBeGreaterThan(0);
       expect(Math.atan2(b.vx, b.vy), id).toBeCloseTo(row.maxAngle, 6);
@@ -398,5 +402,98 @@ describe('a shield is an object (2026-09-22)', () => {
       if (row.voice.hold) expect(CONFIG.audio.sounds[row.voice.hold], `${id}.voice.hold`).toBeDefined();
       if (row.sticky) expect(row.voice.hold, `${id} holds the ball and has no sound for it`).toBeDefined();
     }
+  });
+});
+
+describe('the Gate unfolds with the rally', () => {
+  const top = (sim: Sim): number => sim.paddle.y + sim.paddle.h / 2;
+
+  it('opens folded, and every clean catch opens it toward the full width', () => {
+    const sim = on('gate');
+    const row = CONFIG.paddles.gate;
+    expect(sim.paddle.w).toBeCloseTo(row.w * row.unfold!.from, 9);
+    // a catch a second, straight down onto the middle
+    for (let n = 1; n <= row.unfold!.at; n++) {
+      const b = placeBall(sim, sim.paddle.x, top(sim) + CONFIG.ball.r + 0.05, 0, -9);
+      stepN(sim, 2);
+      expect(b.vy).toBeGreaterThan(0);
+      b.alive = false;
+      stepN(sim, ticks(1), { move: 0, target: sim.paddle.x, launch: false });
+      expect(sim.streak).toBe(n);
+      const want = row.w * (row.unfold!.from + (1 - row.unfold!.from) * Math.min(1, n / row.unfold!.at));
+      expect(sim.paddle.w).toBeCloseTo(want, 3);
+    }
+    expect(sim.paddle.w).toBeCloseTo(row.w, 3);
+  });
+
+  it('…and a lost ball folds it shut, over ticks and never in one', () => {
+    const sim = on('gate');
+    const row = CONFIG.paddles.gate;
+    sim.streak = row.unfold!.at;
+    stepN(sim, ticks(2));
+    expect(sim.paddle.w).toBeCloseTo(row.w, 3);
+    // a ball dropped past the bar, and the tick after it is gone
+    const b = placeBall(sim, sim.paddle.x, 0.3, 0, -9);
+    for (let t = 0; t < 60 && b.alive; t++) stepN(sim, 1);
+    expect(b.alive).toBe(false);
+    stepN(sim, 1);
+    expect(sim.streak).toBe(0);
+    const w1 = sim.paddle.w;
+    expect(w1).toBeLessThan(row.w);
+    expect(w1).toBeGreaterThan(row.w * row.unfold!.from);
+    stepN(sim, ticks(2));
+    expect(sim.paddle.w).toBeCloseTo(row.w * row.unfold!.from, 3);
+  });
+
+  it('is replay state: the width is in the hash', () => {
+    const a = on('gate', 3);
+    const b = on('gate', 3);
+    b.streak = 4;
+    stepN(a, ticks(1));
+    stepN(b, ticks(1));
+    expect(hashSim(a)).not.toBe(hashSim(b));
+  });
+});
+
+describe('the Frame is open in the middle', () => {
+  const top = (sim: Sim): number => sim.paddle.y + sim.paddle.h / 2;
+
+  it('a ball into the middle pane goes straight through, and one onto a panel is caught', () => {
+    const sim = on('frame');
+    const through = placeBall(sim, sim.paddle.x, top(sim) + CONFIG.ball.r + 0.05, 0, -9);
+    stepN(sim, 12);
+    expect(through.vy).toBeLessThan(0);
+    expect(through.y).toBeLessThan(sim.paddle.y - sim.paddle.h / 2);
+    through.alive = false;
+    const caught = placeBall(sim, sim.paddle.x + 0.8, top(sim) + CONFIG.ball.r + 0.05, 0, -9);
+    stepN(sim, 6);
+    expect(caught.vy).toBeGreaterThan(0);
+  });
+
+  it('a body still leans on the whole bar', () => {
+    const sim = on('frame', 61);
+    alone(sim);
+    const z = parkZombie(sim.zombies[0], 'walker', sim.paddle.x, CONFIG.paddle.y + 1.2);
+    z.def = { ...CONFIG.zombies.walker, speed: 1.2, drift: 0, idleFrac: 0, track: 0 };
+    z.paused = false;
+    const input = { move: 0, target: sim.paddle.x, launch: false };
+    for (let t = 0; t < ticks(2); t++) { if (z.alive) z.vy = 1.2; sim.step(input); }
+    expect(z.alive).toBe(true);
+    expect(z.y).toBeGreaterThan(sim.paddle.y);
+    expect(sim.stats.breaches).toBe(0);
+  });
+
+  it('the reference aims round the gap and still reaches dawn on it', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 11, paddle: 'frame' });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    const input: SimInput = { move: 0, target: NaN, launch: false };
+    for (;;) {
+      for (let t = 0; t < ticks(300) && sim.phase !== 'cleared' && sim.phase !== 'over'; t++) sim.step(autopilot(sim, input));
+      run.finish(sim);
+      if (run.done) break;
+      run.go();
+      sim.startBoard(run.board(), run.ledger());
+    }
+    expect(run.outcome).toBe('dawn');
   });
 });

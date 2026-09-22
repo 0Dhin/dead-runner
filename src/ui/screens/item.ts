@@ -355,6 +355,8 @@ function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
   if (def.sticky) out.push({ title: 'Holds the ball', subtitle: 'Every catch holds it. Tap to serve it from where it sits.' });
   if (def.contact > 0) out.push({ title: 'Hurts what leans on it', subtitle: 'A body held against it takes a hit at a time.' });
   if (def.active) out.push({ title: 'Shove', subtitle: `Tap while the ball is up. ${def.active.charges} charges, one back every ${def.active.recharge} seconds.` });
+  if (def.unfold) out.push({ title: 'Unfolds with the rally', subtitle: `${Math.round(def.unfold.from * 100)} % wide to start. Every clean catch opens it, full at ${def.unfold.at}. A lost ball folds it.` });
+  if (def.hole) out.push({ title: 'Open in the middle', subtitle: 'The middle pane is gone. A ball into it goes straight through.' });
   return out;
 }
 

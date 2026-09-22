@@ -176,6 +176,10 @@ export class Sim {
     w: CONFIG.paddles.cordon.w, h: CONFIG.paddles.cordon.h,
     maxAngle: CONFIG.paddles.cordon.maxAngle, gain: CONFIG.paddles.cordon.gain,
     slide: CONFIG.paddles.cordon.slide, contact: CONFIG.paddles.cordon.contact, sticky: CONFIG.paddles.cordon.sticky,
+    // the full width a gate opens to, and how it opens (`PaddleDef.unfold`:
+    // `unfoldAt` 0 is a bar that never moves); the open middle of a frame
+    // (`PaddleDef.hole`, 0 is a whole bar)
+    w0: CONFIG.paddles.cordon.w, unfoldFrom: 1, unfoldAt: 0, unfoldRate: 0, hole: 0,
   };
   /** THE PADDLE'S ACTIVE, if its row has one (`PaddleDef.active`): the
    *  charges a tap spends while a ball is in flight, and the clock they come
@@ -371,7 +375,13 @@ export class Sim {
     // and a perk's width multiplies the row's rather than a constant
     const row = CONFIG.paddles[this.paddleKind];
     const p = this.paddle;
-    p.w = row.w * (m ? m.paddle : 1);
+    p.w0 = row.w * (m ? m.paddle : 1);
+    p.unfoldFrom = row.unfold ? row.unfold.from : 1;
+    p.unfoldAt = row.unfold ? row.unfold.at : 0;
+    p.unfoldRate = row.unfold ? row.unfold.rate : 0;
+    // a gate opens folded; every other row IS its full width
+    p.w = p.w0 * p.unfoldFrom;
+    p.hole = (row.hole ?? 0) * (m ? m.paddle : 1);
     p.h = row.h;
     p.maxAngle = row.maxAngle;
     p.gain = row.gain;
@@ -682,6 +692,20 @@ export class Sim {
     if (this.phase === 'over' || this.phase === 'cleared') {
       this.tick++;
       return;
+    }
+    // THE GATE (`PaddleDef.unfold`, 2026-09-22): the bar's width follows
+    // the rally — `unfoldFrom` of its full width with no clean catches,
+    // full at `unfoldAt` of them — and moves at `unfoldRate`, so a lost
+    // ball folds it over a few ticks and never in one. `syncBox` reads the
+    // width every tick; a body inside the box as it grows is shoved clear
+    // by the paddle's own keep-clear rule (`blockAtPaddle`); replay state,
+    // folded by `hashSim`
+    const pd = this.paddle;
+    if (pd.unfoldAt > 0) {
+      const k = Math.min(1, this.streak / pd.unfoldAt);
+      const target = pd.w0 * (pd.unfoldFrom + (1 - pd.unfoldFrom) * k);
+      const step = pd.unfoldRate * this.dt;
+      pd.w += clamp(target - pd.w, -step, step);
     }
     this.updatePaddle(input);
     // a tap serves a waiting ball; with none waiting it spends the paddle's
@@ -1343,38 +1367,50 @@ export class Sim {
     }
   }
 
+  /** a ball overlapping the paddle's box (or one panel of it): out along
+   *  the shallowest axis. True if the catch HELD it — a sticky row's — and
+   *  the ball is on the paddle now, so the pass is over for it. */
+  private ejectFromPaddle(b: Ball, px0: number, py0: number, px1: number, py1: number): boolean {
+    if (!circleOverlapsAABB(b.x, b.y, b.r, px0, py0, px1, py1)) return false;
+    const dl = b.x - (px0 - b.r);
+    const dr = px1 + b.r - b.x;
+    const dt = py1 + b.r - b.y;
+    // WHICH AXIS and WHETHER TO BOUNCE are two questions, and conflating
+    // them is what turned a zero-depth overlap at the paddle's top into a
+    // sideways ejection: `b.vy < 0` used to sit in this condition, so a
+    // ball resting on the surface and travelling UP failed it and fell
+    // through to the horizontal branch — which is the correct exit only
+    // when a side really is the nearest one out. The top being nearest is
+    // a fact about geometry; being hit by the paddle is a fact about
+    // direction.
+    if (dt <= dl && dt <= dr) {
+      b.y = py1 + b.r + NUDGE;
+      // only a ball coming DOWN onto the paddle has been struck by it; one
+      // already going up is resting on it and wants clearing, not serving
+      if (b.vy < 0) this.paddleBounce(b);
+      return b.attached; // a sticky catch: it is on the paddle now
+    } else if (dl < dr) {
+      b.x = px0 - b.r - NUDGE;
+      if (b.vx > 0) b.vx = -b.vx;
+    } else {
+      b.x = px1 + b.r + NUDGE;
+      if (b.vx < 0) b.vx = -b.vx;
+    }
+    return false;
+  }
+
   private moveBall(b: Ball): void {
     const p = this.paddle;
     const { x0: px0, x1: px1, y0: py0, y1: py1 } = this.box;
 
     // the paddle slid INTO a ball at its height — the one thing a sweep from
-    // the ball's side can't see. Push out along the shallowest axis.
-    if (circleOverlapsAABB(b.x, b.y, b.r, px0, py0, px1, py1)) {
-      const dl = b.x - (px0 - b.r);
-      const dr = px1 + b.r - b.x;
-      const dt = py1 + b.r - b.y;
-      // WHICH AXIS and WHETHER TO BOUNCE are two questions, and conflating
-      // them is what turned a zero-depth overlap at the paddle's top into a
-      // sideways ejection: `b.vy < 0` used to sit in this condition, so a
-      // ball resting on the surface and travelling UP failed it and fell
-      // through to the horizontal branch — which is the correct exit only
-      // when a side really is the nearest one out. The top being nearest is
-      // a fact about geometry; being hit by the paddle is a fact about
-      // direction.
-      if (dt <= dl && dt <= dr) {
-        b.y = py1 + b.r + NUDGE;
-        // only a ball coming DOWN onto the paddle has been struck by it; one
-        // already going up is resting on it and wants clearing, not serving
-        if (b.vy < 0) this.paddleBounce(b);
-        if (b.attached) return; // a sticky catch: it is on the paddle now
-      } else if (dl < dr) {
-        b.x = px0 - b.r - NUDGE;
-        if (b.vx > 0) b.vx = -b.vx;
-      } else {
-        b.x = px1 + b.r + NUDGE;
-        if (b.vx < 0) b.vx = -b.vx;
-      }
-    }
+    // the ball's side can't see. Push out along the shallowest axis — and
+    // with a HOLE in the bar (`PaddleDef.hole`), each panel is a box of its
+    // own, so a ball in the gap is ejected from the panel it clipped and
+    // never lifted over a top it was never under
+    if (p.hole > 0) {
+      if (this.ejectFromPaddle(b, px0, py0, p.x - p.hole / 2, py1) || this.ejectFromPaddle(b, p.x + p.hole / 2, py0, px1, py1)) return;
+    } else if (this.ejectFromPaddle(b, px0, py0, px1, py1)) return;
 
     // a split can bear a child beside a hazard, and a sweep cannot see a
     // ball that STARTS inside one: push it out first, the paddle's own rule
@@ -1420,8 +1456,19 @@ export class Sim {
       if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, openWall, this.gapFrom, this.gapTo)) {
         bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
       }
-      if (b.vy < 0 && b.y > p.y && sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
-        bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
+      // THE FRAME (`PaddleDef.hole`, 2026-09-22): the middle of the bar is
+      // OPEN to the ball — swept as the two panels either side of it, so a
+      // ball into the gap meets nothing and one clipping a panel's inner
+      // edge is turned by it. Bodies still lean on the whole bar: none fits
+      if (b.vy < 0 && b.y > p.y) {
+        if (p.hole > 0) {
+          const hl = p.x - p.hole / 2;
+          const hr = p.x + p.hole / 2;
+          if (sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, hl, py1, hit) && hit.t < bestT) { bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny; }
+          if (sweepCircleAABB(b.x, b.y, mx, my, b.r, hr, py0, px1, py1, hit) && hit.t < bestT) { bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny; }
+        } else if (sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
+          bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
+        }
       }
       // the board's hazards: solid, arcade-owned, and they rebound like the
       // wall they are — a handful per board at most, so no grid

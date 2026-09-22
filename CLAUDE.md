@@ -131,7 +131,7 @@ door — it banked an unearned campaign (`docs/architecture.md`).
 you OWN, so the half of the app that is about owning things — the shelves,
 a page's states, buying, the two hidden rows, the contracts, the stats —
 could only be reached by playing for it. This boots on a profile with every
-row owned, 9,999 scrap, the feats long past, EVERY PLACE BEATEN AT EVERY
+row owned, 19,999 scrap, the feats long past, EVERY PLACE BEATEN AT EVERY
 DIFFICULTY (so the whole chain is open and the pickers have something to
 pick) with a best on each and every level held by hand, and every contract
 done but UNCLAIMED (claiming is the thing there is to look at). THE PLAYER'S SAVE CANNOT BE CHANGED BY IT: `app/save.ts` is

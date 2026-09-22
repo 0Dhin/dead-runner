@@ -618,7 +618,7 @@ const CASES = [
   // ── the paddle: every row, at the two hours the design tests it at ──
   // 22:00 inside the lamps, and noon under a white key. `?paddle=` pins the
   // row whether or not it is earned; the ball test is measured, not judged
-  ...['cordon', 'barrier', 'blade', 'net', 'ram'].flatMap((kind) => [
+  ...['cordon', 'barrier', 'blade', 'net', 'ram', 'gate', 'frame'].flatMap((kind) => [
     { name: `paddle-${kind}-night`, hour: 22 },
     { name: `paddle-${kind}-noon`, hour: 12 },
   ].map((c) => ({

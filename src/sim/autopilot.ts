@@ -99,11 +99,19 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   let zy = sim.H;
   let bestD = Infinity;
   let lowY = Infinity;
+  // …AND IT KNOWS THE MIDDLE IS OPEN (`PaddleDef.hole`, 2026-09-22): on a
+  // row with a gap the catch can never be nearer the centre than the gap
+  // plus the ball, so no return is steeper than that offset's angle — a
+  // body inside that cone cannot be aimed at, and aiming at it anyway
+  // bent every catch off the body it wanted. It is out of reach the way
+  // a body past the open wall is
+  const half = p.w / 2;
+  const cone = p.hole > 0 ? ((p.hole / 2 + best.r + 0.04) / half) * p.maxAngle : 0;
   for (let i = 0; i < sim.zombieCount; i++) {
     const z = sim.zombies[i];
     if (!z.alive) continue;
     const ang = Math.atan2(z.x - x, Math.max(0.1, z.y - top));
-    const reach = Math.abs(ang) <= p.maxAngle && !overTheEdge(sim, x, top, ang, z.y - top);
+    const reach = Math.abs(ang) <= p.maxAngle && Math.abs(ang) >= cone && !overTheEdge(sim, x, top, ang, z.y - top);
     if (reach) {
       if (z.y < lowY) { lowY = z.y; zx = z.x; zy = z.y; }
       continue;
@@ -118,6 +126,23 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   let u = ang / p.maxAngle;
   if (u > 0.9) u = 0.9;
   else if (u < -0.9) u = -0.9;
+  // IT KNOWS THE MIDDLE IS OPEN (`PaddleDef.hole`, 2026-09-22): a catch
+  // aimed into the gap is a ball thrown away, so the offset is pushed out
+  // onto the nearer panel — which bends the aim, and that is the row's
+  // cost paid by the reference as by anyone
+  if (p.hole > 0) {
+    const gap = cone / p.maxAngle;
+    if (Math.abs(u) < gap) u = u < 0 ? -gap : gap;
+    // …AND THE WALL: a bar asked to stand past the lane's edge is clamped
+    // inside it, and a clamped bar put the ball straight back in the gap —
+    // every ball the reference lost on the row was this (probed: ten of
+    // ten, all AT WALL). So the bar goes to the wall and the ball lands as
+    // far along the panel as the wall leaves it, on the side the wall
+    // allows, whatever side the aim wanted
+    const t = x - u * half;
+    if (t > sim.W - half) u = Math.min(0.9, Math.max(gap, (x - (sim.W - half)) / half));
+    else if (t < half) u = Math.max(-0.9, Math.min(-gap, (x - half) / half));
+  }
   // catching at offset u sends the ball at u·maxAngle, so put the paddle so
   // the ball lands at that offset from its centre
   out.target = x - u * (p.w / 2);
