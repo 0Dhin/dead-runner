@@ -576,3 +576,71 @@ describe('the Beacon draws the horde', () => {
     expect(spread('beacon')).toBeLessThan(spread('cordon') * 0.8);
   });
 });
+
+describe('weight: how the bar answers the thumb (2026-09-22)', () => {
+  /** ticks for a row to carry the bar onto a target `dist` away, and the
+   *  furthest it ever stood past it */
+  function reach(kind: PaddleKind, dist: number): { ticks: number; over: number } {
+    const sim = on(kind);
+    const from = sim.paddle.x;
+    const target = from + dist;
+    let over = 0;
+    for (let t = 1; t <= 200; t++) {
+      stepN(sim, 1, { move: 0, target, launch: false });
+      over = Math.max(over, sim.paddle.x - target);
+      if (Math.abs(sim.paddle.x - target) < 1e-6) return { ticks: t, over };
+    }
+    return { ticks: 200, over };
+  }
+
+  it('the Cordon moves exactly as it always did: the top speed every tick, no lag', () => {
+    const r = reach('cordon', 3);
+    expect(r.ticks).toBe(Math.ceil(3 / (CONFIG.paddle.maxSpeed / CONFIG.sim.hz)));
+    expect(r.over).toBe(0);
+  });
+
+  it('every row is inside the weight the table allows, and a row at 1 carries no lag', () => {
+    for (const id of PADDLE_KINDS) {
+      const row = CONFIG.paddles[id];
+      expect(row.weight, id).toBeGreaterThan(0.5);
+      expect(row.weight, id).toBeLessThanOrEqual(CONFIG.paddle.heaviest);
+      const sim = on(id);
+      expect(sim.paddle.top).toBeCloseTo(CONFIG.paddle.maxSpeed / Math.sqrt(row.weight), 9);
+      expect(sim.paddle.lag).toBeCloseTo(CONFIG.paddle.lag * Math.max(0, row.weight - 1), 9);
+    }
+    // the heaviest row allowed takes 80 ms to full pace, and no more
+    expect(CONFIG.paddle.lag * (CONFIG.paddle.heaviest - 1)).toBeLessThanOrEqual(0.08 + 1e-9);
+  });
+
+  it('a heavy row is a beat behind and never past the thumb; a light row is ahead of the Cordon', () => {
+    const cordon = reach('cordon', 3);
+    const door = reach('door', 3);
+    const blade = reach('blade', 3);
+    expect(door.ticks).toBeGreaterThan(cordon.ticks);
+    expect(door.over).toBeLessThan(0.01);
+    expect(blade.ticks).toBeLessThan(cordon.ticks);
+    expect(blade.over).toBe(0);
+  });
+
+  it('a heavy row is replay state: the pace it carries is in the hash', () => {
+    const a = on('door', 9);
+    const b = on('door', 9);
+    stepN(a, 3, { move: 0, target: a.paddle.x + 3, launch: false });
+    stepN(b, 3, { move: 0, target: b.paddle.x + 3, launch: false });
+    expect(hashSim(a)).toBe(hashSim(b));
+    stepN(b, 1, { move: 0, target: b.paddle.x + 3, launch: false });
+    expect(hashSim(a)).not.toBe(hashSim(b));
+  });
+
+  it('the bearer stands on the bar, and a door swings a little', () => {
+    for (const id of PADDLE_KINDS) {
+      const b = CONFIG.paddles[id].build;
+      if (b.stand !== undefined) expect(Math.abs(b.stand), `${id} stands off the bar`).toBeLessThan(CONFIG.paddles[id].w / 2 - 0.3);
+      if (b.swing) {
+        expect(Math.abs(b.swing.hinge)).toBeLessThanOrEqual(CONFIG.paddles[id].w / 2);
+        // the free end never drifts more than a ball's radius off the face
+        expect(Math.sin(b.swing.max) * CONFIG.paddles[id].w, `${id} swings its free end off the face`).toBeLessThan(CONFIG.ball.r + 0.05);
+      }
+    }
+  });
+});

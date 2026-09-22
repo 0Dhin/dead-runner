@@ -3429,6 +3429,33 @@ light is the view's: after the balls have filled `SceneLight.glows` (they
 reset it), the view appends the shield's entry and lays a pool on the road,
 both fading with the lamps.
 
+**A row has a weight** (`PaddleDef.weight`, `PADDLE.lag`, `PADDLE.heaviest`,
+the second pass the same day). One number with three effects, all in how the
+bar answers the thumb. At 1 the bar moves exactly as the Cordon always did:
+onto the target at up to `maxSpeed` a tick, no lag. Above 1 it is HEAVY: its
+top speed is `maxSpeed` over the weight, and it takes `lag` × (weight − 1)
+seconds to get up to pace on every reversal — and BRAKES at the same rate,
+early, wanting no more pace than it can shed before the target (the
+discrete-time rule, v²/2a plus half a tick of v; the continuous one overshot
+the thumb by a tenth), so it eases onto the thumb and never past it. A bar
+that overshoots is imprecise; a bar a beat behind is a character, and the
+bearer leans harder on a heavy row so the beat reads as the object. Below 1
+it is LIGHT: no lag, a higher cap, and the touch drag carries it further than
+the thumb moved (`main.ts` folds the gain over the weight into the drag's
+feel; a mouse tracks absolutely and feels weight through the sim alone). The
+carried pace is replay state (`hashSim`). `heaviest` is 1.4 — 80 ms of lag,
+held by a test — because a phone reads more as the app.
+
+**A door swings and the Frame's bearer stands aside** (`ShieldBuild.swing`,
+`ShieldBuild.stand`). The Door yaws about its hinge on the bearer's own sprung
+lean, the free edge trailing the move and rocking back through neutral as he
+stops — the english drawn; the sim's box does not turn, and `max` keeps the
+free end within a ball's radius of the face. The Frame's opening went to a
+pane's width (0.85) and its bearer stands behind the left pane, because from
+this camera the bearer covers the middle of every shield and the opening was
+the one thing the row is: the rim's two spans clear the helmet wherever it
+stands, and the hands take the frame beside it.
+
 **The reference knows every verb** (`sim/autopilot.ts`): it serves a held ball
 at once, taps an active when a body is about to lean on the bar, treats a body
 inside the Frame's dead cone as out of reach the way it treats one past the

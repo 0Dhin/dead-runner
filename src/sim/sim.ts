@@ -184,6 +184,9 @@ export class Sim {
     // (`english`), and the fraction of the ball's top speed a catch never
     // sends it over (`ceiling`)
     lure: 0, englishPer: 0, englishMax: 0, ceiling: 1,
+    // HOW IT ANSWERS THE THUMB (`PaddleDef.weight`): its top speed, and the
+    // seconds it takes to reach it — 0 is the Cordon's rule, no lag at all
+    top: CONFIG.paddle.maxSpeed, lag: 0,
   };
   /** THE PADDLE'S ACTIVE, if its row has one (`PaddleDef.active`): the
    *  charges a tap spends while a ball is in flight, and the clock they come
@@ -390,6 +393,15 @@ export class Sim {
     p.englishPer = row.english ? row.english.per : 0;
     p.englishMax = row.english ? row.english.max : 0;
     p.ceiling = row.ceiling ?? 1;
+    // THE CAP IS MILD AND THE LAG IS THE CHARACTER (measured, 2026-09-22):
+    // on the Door at 1.4 a cap of `maxSpeed` over the weight cost the
+    // reference seven lives on its own and the lag five, because a bar that
+    // cannot cross the lane in time loses balls whatever its manners — and
+    // the lag is the thing a thumb feels on every reversal. So the cap is
+    // over the ROOT of the weight (34 a second at 1.4, 48 at 0.7)
+    p.top = CONFIG.paddle.maxSpeed / Math.sqrt(row.weight);
+    p.lag = CONFIG.paddle.lag * Math.max(0, row.weight - 1);
+    p.vx = 0;
     p.h = row.h;
     p.maxAngle = row.maxAngle;
     p.gain = row.gain;
@@ -760,12 +772,31 @@ export class Sim {
     const half = p.w / 2;
     if (target < half) target = half;
     else if (target > this.W - half) target = this.W - half;
-    const maxMove = CONFIG.paddle.maxSpeed * this.dt;
-    let d = target - p.x;
-    if (d > maxMove) d = maxMove;
-    else if (d < -maxMove) d = -maxMove;
-    p.x += d;
-    p.vx = d / this.dt;
+    const d = target - p.x;
+    // the pace it wants: onto the target this tick, under the row's top
+    let want = clamp(d / this.dt, -p.top, p.top);
+    if (p.lag > 0) {
+      // A HEAVY ROW (`PaddleDef.weight`): it gets up to pace at a rate,
+      // not at once — and it BRAKES at the same rate, early, wanting no
+      // more pace than it can shed before the target (v² = 2 a s), so it
+      // eases onto the thumb and never past it. A bar that overshoots is
+      // imprecise, and a bar a beat behind is a character
+      const a = p.top / p.lag;
+      const dv = a * this.dt;
+      // …in TICKS: a bar shedding `dv` a tick from v covers v²/2a plus half
+      // a tick of v before it stops, so the pace it may still carry at a
+      // distance is the root of that, not of 2ad alone — the continuous
+      // rule overshot the thumb by a tenth of a unit
+      const stop = Math.sqrt(dv * dv / 4 + 2 * a * Math.abs(d)) - dv / 2;
+      if (Math.abs(want) > stop) want = Math.sign(want) * stop;
+      p.vx = clamp(want, p.vx - dv, p.vx + dv);
+    } else {
+      p.vx = want;
+    }
+    p.x += p.vx * this.dt;
+    // the lane's edge stops it dead, whatever pace it carried
+    if (p.x < half) { p.x = half; p.vx = 0; }
+    else if (p.x > this.W - half) { p.x = this.W - half; p.vx = 0; }
     this.syncBox();
   }
 

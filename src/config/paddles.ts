@@ -72,6 +72,22 @@ export interface PaddleDef extends Earned {
    *  offset rule, at the speed it arrived with. Tap already launches an
    *  attached ball, so it costs no new input */
   sticky: boolean;
+  /** WEIGHT (2026-09-22): how the bar ANSWERS THE THUMB, one number with
+   *  three effects. 1 is the Cordon, which moves exactly as it always did.
+   *  Above 1 a row is HEAVY: it caps a little lower (`PADDLE.maxSpeed`
+   *  over the root of the weight — the cap is what costs a bar balls, the
+   *  lag is what a thumb feels, so the cap is the milder of the two) and
+   *  takes `PADDLE.lag` × (weight − 1) seconds to get up to
+   *  pace on every reversal, braking early so it never overshoots the
+   *  thumb — a beat behind, then there; the bearer leans harder for it.
+   *  Below 1 a row is LIGHT: no lag, a higher cap, and the thumb's drag
+   *  carries it further than the thumb moved (`main.ts`, the drag's gain
+   *  over the weight) — quick and twitchy. The skill a heavy row tests is
+   *  anticipation and a light one precision. Never over `PADDLE.heaviest`,
+   *  so heavy stays a character and never a handicap. The Door's english
+   *  rides the bar's own speed, so a heavy door swung hard bends the ball
+   *  more for free. */
+  weight: number;
   /** the shield's colour — and the bearer's helmet, which is the one accent
    *  the body takes from the row. The cel ramp lights it, so the lit top
    *  and the shaded back are the hour's to draw, not two paints */
@@ -188,12 +204,27 @@ export interface ShieldPart {
  */
 export interface ShieldBuild {
   height: number;
+  /** where the hands take it, on the back: half the spread between them
+   *  about where the bearer STANDS, and how high up */
   handles: { spread: number; height: number };
   rim: 'strip' | 'lamps';
   /** the dark structure's colour, if not the rig's (`render.paddle.shield.frame`) */
   frame?: number;
   caps: boolean;
   parts: ShieldPart[];
+  /** WHERE THE BEARER STANDS behind it, across from the middle (units, at
+   *  the row's width; 0 is the middle). The Frame's bearer stands behind
+   *  one pane so the open middle is SEEN — from this camera the bearer
+   *  covers the middle of every shield, which is where a hole is. The
+   *  pips' two spans clear the helmet wherever it stands. */
+  stand?: number;
+  /** A DOOR SWINGS (the Door): the object yaws about a hinge at `hinge`
+   *  (x, the row's frame) with the bearer's sprung lean, the free edge
+   *  trailing the move by up to `max` radians and rocking back through
+   *  neutral as it stops — the english, drawn. Presentation: the sim's
+   *  box does not turn, so `max` stays small enough that the free end
+   *  never drifts more than a ball off the face. */
+  swing?: { hinge: number; max: number };
 }
 
 /** WHAT EVERY PADDLE SHARES — where it sits and how fast it moves. Its
@@ -205,8 +236,19 @@ export const PADDLE = {
    *  under the paddle, two or three bodies deep. */
   y: 2.2,
   /** units/s the paddle may move toward a pointer target — fast enough to
-   *  feel direct, bounded so it never teleports through a ball */
+   *  feel direct, bounded so it never teleports through a ball. A row's is
+   *  this over the root of its `weight` */
   maxSpeed: 40,
+  /** THE LAG A HEAVY ROW CARRIES (`PaddleDef.weight`): seconds to full
+   *  pace per unit of weight over 1 — so the heaviest row allowed
+   *  (`heaviest`) takes `lag` × (`heaviest` − 1) on a reversal, and a
+   *  row at 1 none at all, which is the rule as it always was. It brakes
+   *  at the same rate, early, so it arrives on the thumb and never past
+   *  it. Held by `test/paddles.test.ts` */
+  lag: 0.2,
+  /** …and the most weight a row may carry: 80 ms of lag at 1.4, which is
+   *  a character and not a handicap. A phone reads more as the app */
+  heaviest: 1.4,
   /** units/s under keyboard control */
   keySpeed: 13,
   /** THE OFFSET RULE STAYS A RULE: never over the horizontal. The most a
@@ -235,7 +277,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Cordon',
     hook: 'Wide and even.',
     line: 'What was left of the checkpoint. No trick.',
-    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1,
     body: 0x5a6790, edge: 0xaebbe8,
     build: {
       height: 0.8, handles: { spread: 0.34, height: 0.6 }, rim: 'strip', caps: true,
@@ -263,7 +305,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Barrier',
     hook: 'Hurts what leans on it.',
     line: 'A body leaning on it is hurt, and slides off slower. Narrower, with a flatter angle.',
-    w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false,
+    w: 1.9, h: 0.34, maxAngle: 54 * DEG, gain: 0.25, slide: 0.7, contact: 1.2, sticky: false, weight: 1.15,
     body: 0xe0a92c, edge: 0xffd97a,
     build: {
       height: 0.66, handles: { spread: 0.34, height: 0.5 }, rim: 'lamps', caps: true,
@@ -299,7 +341,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Blade',
     hook: 'Narrow, steep and fast.',
     line: 'Narrow and steep, and the ball comes off it faster with every catch.',
-    w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false,
+    w: 1.6, h: 0.3, maxAngle: 72 * DEG, gain: 0.45, slide: 1.1, contact: 0, sticky: false, weight: 0.7,
     body: 0x4a525c, edge: 0x35e0c8,
     build: {
       height: 0.6, handles: { spread: 0.34, height: 0.36 }, rim: 'strip', caps: true,
@@ -329,7 +371,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Net',
     hook: 'Holds every catch.',
     line: 'Every catch holds the ball. Tap to serve it from where it sits, while the horde keeps walking.',
-    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true,
+    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: true, weight: 0.8,
     body: 0xd8d2c4, edge: 0xe8dcc0,
     build: {
       height: 0.8, handles: { spread: 0.34, height: 0.6 }, rim: 'strip', caps: true,
@@ -367,7 +409,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Ram',
     hook: 'Shoves the crowd back.',
     line: 'Tap while the ball is up to shove the crowd back, two charges and slow to return. Narrower, and flatter.',
-    w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    w: 1.9, h: 0.36, maxAngle: 56 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1.3,
     body: 0x2b58a8, edge: 0x3d7dff,
     build: {
       height: 1.0, handles: { spread: 0.34, height: 0.45 }, rim: 'strip', caps: true,
@@ -399,7 +441,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Gate',
     hook: 'Unfolds with the rally.',
     line: 'A folding gate. Narrow to start, it opens wider with every clean catch, and a lost ball folds it shut.',
-    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1.1,
     body: 0x8a949c, edge: 0xb4ffc0,
     unfold: { from: 0.5, at: 8, rate: 2.5 },
     build: {
@@ -445,25 +487,35 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
   // misses a ball, so the instrument cannot feel it, exactly as it cannot
   // feel the Blade's narrowness (which measures EASIER, 29 and 155, for the
   // same reason in reverse). Read the two as mirror images of the Cordon;
-  // the gate for the row is a person playing it
+  // the gate for the row is a person playing it. At a pane's width (0.85,
+  // the second pass, asked for so the opening could be SEEN) the same
+  // reference reads 57 and 299: the cone is 30° now, and the row is the
+  // hardest on the table for a player who cannot lead a ball round it
   frame: {
     name: 'The Frame',
     hook: 'Open in the middle.',
     line: 'A window frame with the glass gone from the middle. Wide, and a ball into the centre pane goes straight through.',
-    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1,
     body: 0x4a6b52, edge: 0xc9a0ff,
-    hole: 0.6,
+    // THE GAP IS A PANE WIDE AND THE BEARER STANDS BESIDE IT (2026-09-22,
+    // the second pass): at 0.6 the whole opening sat behind the bearer,
+    // who covers the middle of every shield from this camera, so the one
+    // thing the row is could not be seen. 0.85 is a window pane; the
+    // mullions stand at its edges; and the bearer carries the frame by the
+    // left pane (`stand`), so the opening and the right pane are in clear
+    // view beside him
+    hole: 0.85,
     build: {
-      height: 0.86, handles: { spread: 0.34, height: 0.45 }, rim: 'strip', caps: true,
+      height: 0.86, handles: { spread: 0.3, height: 0.45 }, rim: 'strip', caps: true, stand: -0.7,
       parts: [
         { at: [0, 0.82, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
         { at: [0, 0.04, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
-        { at: [-0.33, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
-        { at: [0.33, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
-        { at: [-0.795, 0.43, 0.035], size: [0.86, 0.035, 0.05], colour: 'body' },
-        { at: [0.795, 0.43, 0.035], size: [0.86, 0.035, 0.05], colour: 'body' },
-        { at: [-0.795, 0.43, 0.03], size: [0.86, 0.71, 0.012], colour: 0x9fc4d8 },
-        { at: [0.795, 0.43, 0.03], size: [0.86, 0.71, 0.012], colour: 0x9fc4d8 },
+        { at: [-0.455, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
+        { at: [0.455, 0.43, 0.035], size: [0.06, 0.78, 0.07], colour: 'body' },
+        { at: [-0.86, 0.43, 0.035], size: [0.74, 0.035, 0.05], colour: 'body' },
+        { at: [0.86, 0.43, 0.035], size: [0.74, 0.035, 0.05], colour: 'body' },
+        { at: [-0.86, 0.43, 0.03], size: [0.74, 0.71, 0.012], colour: 0x9fc4d8 },
+        { at: [0.86, 0.43, 0.03], size: [0.74, 0.71, 0.012], colour: 0x9fc4d8 },
         { at: [0, 0.09, -0.008], size: [0, 0.05, 0.024], span: 0.06, colour: 'body' },
       ],
     },
@@ -486,7 +538,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     // and 162 through), because a crowd that walks straight at the bar is
     // a crowd the ball meets head-on; the price is a smooth panel a body
     // gets round in half the time (slide 1.8), for 36 and 188
-    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.8, contact: 0, sticky: false,
+    w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.8, contact: 0, sticky: false, weight: 0.9,
     // the panel is grey-blue, not white: a near-white panel lit by its own
     // light out-shouted the ball at night (0.98 against 0.96, measured by
     // the shots' ball test), and the glow on things came down with it
@@ -521,11 +573,18 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Door',
     hook: 'Bends with the swing.',
     line: 'Somebody’s front door. A catch on the move sends the ball the way you were moving; standing still, it is flatter than the Cordon.',
-    w: 2.2, h: 0.34, maxAngle: 50 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false,
+    // THE HEAVIEST ROW, and measured down from 1.4 (47 lives and 238
+    // through — a bar still moving at the catch bends the ball, so a heavy
+    // door's lag and its english compound on a reference that never
+    // arrives early) to 1.3, for 42 and 210
+    w: 2.2, h: 0.34, maxAngle: 50 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1.3,
     body: 0x8a5a2b, edge: 0xffb070,
     english: { per: 0.9 * DEG, max: 24 * DEG },
     build: {
+      // …AND IT SWINGS: on its hinges, the free edge trailing the move, so
+      // the english is drawn as well as felt
       height: 1.0, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
+      swing: { hinge: -0.93, max: 5 * DEG },
       parts: [
         { at: [0, 0.47, 0.035], size: [0, 0.94, 0.07], span: 0.14, colour: 'body' },
         { at: [0, 0.965, 0.035], size: [0, 0.05, 0.06], span: 0.14, colour: 'body' },
@@ -554,7 +613,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     name: 'The Mattress',
     hook: 'Never gets frantic.',
     line: 'A mattress: the ball never comes off it at full pace, and bodies sink into it. Wide, and slower to kill with.',
-    w: 2.4, h: 0.44, maxAngle: 62 * DEG, gain: 0.25, slide: 0.6, contact: 0, sticky: false,
+    w: 2.4, h: 0.44, maxAngle: 62 * DEG, gain: 0.25, slide: 0.6, contact: 0, sticky: false, weight: 1.3,
     body: 0x8fa3c2, edge: 0xff9ad2,
     ceiling: 0.8,
     build: {

@@ -344,6 +344,7 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
 
 const PADDLE_STATS: Stat<PaddleDef>[] = [
   { key: 'w', label: 'Width', fmt: 'mult' },
+  { key: 'weight', label: 'Weight', fmt: 'mult' },
   { key: 'maxAngle', label: 'Angle off the edge', fmt: 'deg' },
   { key: 'gain', label: 'Faster per catch', fmt: 'mult' },
   { key: 'slide', label: 'Bodies slide off', fmt: 'mult' },

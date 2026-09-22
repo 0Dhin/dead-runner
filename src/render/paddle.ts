@@ -317,6 +317,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let bare = false;
   let alone = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
+  const mSwing = new Matrix4();
+  const mTmp = new Matrix4();
+  const mTmp2 = new Matrix4();
   const qPart = new Quaternion();
   const vPart = new Vector3();
   const sPart = new Vector3();
@@ -383,6 +386,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const shieldRow = CONFIG.paddles[sim.paddleKind];
     const p = sim.paddle;
     const { w, h } = p;
+    // the row's build, its height, and the live width over the row's own
+    // (a perk, a gate opening): every x in the build rides it
+    const build = shieldRow.build;
+    const H = build.height;
+    const kw = w / shieldRow.w;
     const px = lerp(p.px, p.x, alpha);
     group.position.set(wx(px), 0, wz(p.y));
 
@@ -408,7 +416,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (dt > 0) vx += ((px - lastX) / dt - vx) * approach(14, dt);
     lastX = px;
     const speed = Math.abs(vx);
-    const leanTarget = clamp(vx * BR.leanPerSpeed, -BR.leanMax, BR.leanMax);
+    // …harder on a heavy row (`PaddleDef.weight`): it moves slower and
+    // leans more for it, which is what makes a beat of lag read as the
+    // object and not the app
+    const leanTarget = clamp(vx * BR.leanPerSpeed * shieldRow.weight, -BR.leanMax, BR.leanMax);
     // under-damped on purpose: a stop rocks back through neutral, which is
     // what a body does when its feet catch up with it — and what a heavy
     // base does on its tracks
@@ -557,7 +568,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const rootYUp = (ROOT_HEIGHT - drop + bob) * s - Math.max(0, kick) * 0.05 - bash * 0.04;
     const rootY = lerp(rootYUp, 0.24 * s, kDown);
     const rootZ = standOff + Math.max(0, kick) * 0.03 - bash * 0.14 - shove * 0.05 + 0.08 * kDown;
-    const rootX = diveSide * D.shift * s * kOut;
+    // …and where the build STANDS him across the bar (`ShieldBuild.stand`):
+    // behind one pane of the Frame, so the open middle is seen
+    const standX = (build.stand ?? 0) * kw;
+    const rootX = standX + diveSide * D.shift * s * kOut;
     q.setFromAxisAngle(UP, -0.5 * lean * set * (1 - dive));
     if (dive > 0) {
       q.multiply(q2.setFromAxisAngle(FWD, -diveSide * 1.15 * kDown));
@@ -577,16 +591,25 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const posZ = -h / 2 + (Math.max(-0.35, kick) * SH.kick - (bash + shove * 0.4 + serve * 0.3) * SH.bash) * set;
     q.setFromAxisAngle(UP, yawS).multiply(q2.setFromAxisAngle(RIGHT, tilt)).multiply(q2.setFromAxisAngle(FWD, roll));
     mShield.compose(v.set(0, lift, posZ), q, vScale.set(1, 1, 1));
+    // A DOOR SWINGS (`ShieldBuild.swing`): about its hinge, the free edge
+    // trailing the move on the bearer's own sprung lean, so it rocks back
+    // through neutral as he stops. The sim's box does not turn; `max` is
+    // small enough that the free end never drifts a ball off the face
+    if (build.swing) {
+      const hx = build.swing.hinge * kw;
+      mSwing.makeTranslation(hx, 0, 0)
+        .multiply(mTmp.makeRotationY(-leanN * build.swing.max * set))
+        .multiply(mTmp2.makeTranslation(-hx, 0, 0));
+      mShield.multiply(mSwing);
+    }
 
     // where the hands go: the handles on the shield's back — the BUILD's
     // (a door is held lower than a riot shield) — and at rest, the right
     // hand on its top
-    const build = shieldRow.build;
-    const H = build.height;
     const hb = SH.thick + 0.06;
-    handL.set(-build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
-    handR.set(build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
-    rest.set(build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
+    handL.set(standX - build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    handR.set(standX + build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    rest.set(standX + build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
     handR.lerp(rest, restBlend);
     // …and while a ball waits, the near hand comes off its handle and cups
     // the ball from below, beside the helmet — the ball rig draws the ball
@@ -621,7 +644,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // keeps its proportions), and a part that spans is drawn as the live
     // width less its margin. The rest of the capacity is zeroed.
     const capW = SH.cap.w;
-    const kw = w / shieldRow.w;
     let ci = 0;
     let li = 0;
     for (const part of build.parts) {
@@ -647,9 +669,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // width is the board's and the count the run's.
     // …AND THE PIPS ARE THE BUILD'S: a strip along the top, or a row of
     // LAMPS, one a segment, sitting on it (`ShieldBuild.rim`)
+    // The gap the helmet covers is centred WHERE THE BEARER STANDS, so the
+    // two spans are whatever the bar has either side of him — unequal on
+    // a row that stands him off the middle
     const n = Math.max(1, sim.maxShield);
     const usable = w - 2 * capW - 2 * SH.rim.gap;
-    const span = Math.max(0.1, (usable - SH.rim.headGap) / 2);
+    const gapL = clamp(standX - SH.rim.headGap / 2, -usable / 2, usable / 2);
+    const gapR = clamp(standX + SH.rim.headGap / 2, -usable / 2, usable / 2);
+    const spanL = Math.max(0.1, gapL + usable / 2);
+    const spanR = Math.max(0.1, usable / 2 - gapR);
     const rimY = H + SH.rim.height / 2 - 0.005;
     const lamps = build.rim === 'lamps';
     for (let i = 0; i < N_SEG; i++) {
@@ -657,13 +685,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const left = i % 2 === 0;
       const k = left ? i / 2 : (i - 1) / 2;
       const count = left ? Math.ceil(n / 2) : Math.floor(n / 2);
+      const span = left ? spanL : spanR;
       const segW = (span - (count - 1) * SH.rim.gap) / count;
-      const x = usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
-      if (lamps) shieldPart(i, lights, left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
-      else shieldPart(i, lights, left ? -x : x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
+      // filled from the outside in, so every loss is on show
+      const x = left ? -usable / 2 + segW / 2 + k * (segW + SH.rim.gap) : usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
+      if (lamps) shieldPart(i, lights, x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
+      else shieldPart(i, lights, x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
     }
     if (lamps) lights.setMatrixAt(I_BRIDGE, zeroM);
-    else shieldPart(I_BRIDGE, lights, 0, rimY, SH.thick / 2, SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth);
+    else shieldPart(I_BRIDGE, lights, (gapL + gapR) / 2, rimY, SH.thick / 2, Math.max(0, gapR - gapL - SH.rim.gap), SH.rim.height, SH.rim.depth);
     for (let i = 0; i < N_NOTCH; i++) {
       if (alone) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);

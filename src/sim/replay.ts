@@ -166,6 +166,7 @@ export function hashSim(sim: Sim): number {
   mix(sim.rng.state());
   f(sim.paddle.x);
   f(sim.paddle.w); // a gate's, which the rally moves (`PaddleDef.unfold`)
+  f(sim.paddle.vx); // a heavy row's, which carries over a tick (`PaddleDef.weight`)
   for (const b of sim.balls) {
     mix(b.alive ? 1 : 0);
     if (!b.alive) continue;

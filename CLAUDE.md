@@ -284,6 +284,38 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   leaning bodies (a third stand-in-the-way row), a dish with a curved
   rule (unreadable from above), a mirror (removes aim), a real two-panel
   bar (the Frame for a fifth of the code).
+  **AND A ROW HAS A WEIGHT** (`PaddleDef.weight`, `PADDLE.lag`,
+  `PADDLE.heaviest`, the second pass, 2026-09-22): ONE number for how the
+  bar answers the thumb. At 1 it is the Cordon's rule exactly (measured:
+  35/180, unchanged). Over 1 it is HEAVY — `lag` × (weight − 1) seconds to
+  full pace on every reversal, BRAKING at the same rate early so it never
+  overshoots the thumb (the discrete rule, v²/2a plus half a tick of v;
+  the continuous one overshot by a tenth), a cap over the ROOT of the
+  weight, the bearer leaning harder; under 1 it is LIGHT — no lag, a
+  higher cap, and the touch drag carrying it further than the thumb
+  (`main.ts` folds the gain over the weight into the drag feel; a mouse
+  feels weight through the sim alone). THE CAP IS WHAT COSTS BALLS AND
+  THE LAG IS WHAT A THUMB FEELS: on the Door at 1.4 a cap of 40 over the
+  weight cost the reference seven lives alone and 80 ms of lag five, so
+  the cap went to the root and the lag stayed. The carried pace is in the
+  hash. Never over `heaviest` (1.4, 80 ms), a test holds it, and no row is
+  there: the Door came down from 1.4 (47/238 — a bar still moving at the
+  catch bends the ball, so a heavy door's lag and its english compound) to
+  1.3. Weights: Door, Ram and Mattress 1.3; Barrier 1.15; Gate 1.1; Cordon
+  and Frame 1; Beacon 0.9; Net 0.8; Blade 0.7. MEASURED WITH WEIGHT:
+  Barrier 29/170, Blade 28/136, Net 39/200, Ram 41/190, Gate 42/210,
+  Beacon 37/185, Door 42/210, Mattress 35/194 — and the Frame 57/299 at a
+  pane's width of opening (0.85, asked for so it could be seen), the
+  hardest row on the table for a reference that cannot lead a ball round
+  a cone. THE DOOR SWINGS (`ShieldBuild.swing`: a yaw about its hinge on
+  the bearer's sprung lean, the free edge trailing and rocking back, the
+  sim's box unturned, `max` under a ball's radius at the free end) and
+  THE FRAME'S BEARER STANDS ASIDE (`ShieldBuild.stand`: behind the left
+  pane, the rim's two spans clearing the helmet wherever it stands, the
+  hands beside it), because this camera puts the bearer over the middle
+  of every shield and the opening was the one thing the row is. Not
+  taken: spring overshoot (imprecise), weight on the ball's pace (the
+  ball's table), weight as a perk (strength).
 - **THE PADDLE IS A SHIELD-BEARER** (`render/paddle.ts`, `render/bearer.ts`,
   2026-09-15). The sim's paddle box is unchanged; what is DRAWN is a survivor
   on the horde's own bone table, braced behind a riot shield whose front face

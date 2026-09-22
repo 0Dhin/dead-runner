@@ -89,7 +89,11 @@ after that *How to play* brings the same three back on a sheet.
   grille that unfolds with the rally, a sash window open in the middle, a
   lit shelter panel the horde walks toward, a front door that bends a
   catch the way you were moving, and a mattress the ball never comes off
-  at full pace. Each sounds of what it is made of.
+  at full pace. Each sounds of what it is made of, and each has a WEIGHT:
+  a heavy one (the door, the car door, the mattress) is a beat behind your
+  thumb on every reversal and leans into the move; a light one (the
+  guardrail, the net) answers at once and runs a little further than your
+  thumb did.
 - **Survivors** are who stands behind the shield, and every one is a
   different way to hold the line, never a stronger one. *The Sentry* is
   nerve alone. *The Keeper* (found on the road) dives for a ball about to

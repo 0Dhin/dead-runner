@@ -486,7 +486,12 @@ const screens = createRunScreens(shell, {
   // the best comes off the HUD and onto the endings, where comparing is the
   // point: the profile's, or tonight's if it has already beaten it
 }, () => Math.max(profile.stats.best, run.score, sim.score));
-const input = createInput(canvas, stage, () => sim.paddle.x, togglePause, () => CONFIG.input.drag[settings.drag]);
+// THE DRAG CARRIES A LIGHT ROW FURTHER (`PaddleDef.weight`, 2026-09-22): the
+// setting's feel, times the thumb's gain over the weight on a row under 1 —
+// quick and twitchy — and 1 on any row at or over it, whose weight is felt
+// as the sim's lag and cap instead
+const input = createInput(canvas, stage, () => sim.paddle.x, togglePause,
+  () => CONFIG.input.drag[settings.drag] * Math.max(1, 1 / CONFIG.paddles[sim.paddleKind].weight));
 applySettings();
 
 /**
