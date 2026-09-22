@@ -174,6 +174,22 @@ describe('the set', () => {
     expect(columns).toBeGreaterThanOrEqual(6);
   });
 
+  it('the torchères are FIRES with a light behind them, and the walk outside the rail covers the gutter', () => {
+    expect(PROPS.brazier.glow?.mode).toBe('fire');
+    expect(TEMPLE.lamp.fire).toBe(true);
+    for (const b of PROPS.templepaving.boxes) expect(b.at[1] + b.size[1] / 2).toBeLessThanOrEqual(0.1);
+    // the paving lies over the gutter, both sides, the whole way: low
+    // boxes just outside the lane, at least one a unit
+    let stones = 0;
+    for (let i = 0; i < d.n; i++) {
+      const { ex, top } = boxBounds(d, i);
+      if (top > 0.1 || top < 0.03) continue;
+      const outer = Math.max(-(d.x[i] + ex), d.x[i] - ex - W);
+      if (outer > -0.02 && outer < 1.2) stones++;
+    }
+    expect(stones).toBeGreaterThan(2 * (H + CORRIDOR) * 0.8);
+  });
+
   it('fits its pools with room to spare, and grants its lights', () => {
     expect(d.n - d.nLit - d.nRound).toBeLessThan(CONFIG.pools.props * 0.9);
     expect(d.nLit).toBeLessThan(CONFIG.pools.lit * 0.9);

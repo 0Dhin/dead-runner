@@ -24,7 +24,7 @@ export type PropKind =
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
   | 'gate' | 'obelisk' | 'tuft' | 'leaves'
   // THE TEMPLE (2026-09-22): a floor in the void, and what stands on it
-  | 'ledge' | 'templeborder' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor' | 'fragment' | 'island';
+  | 'ledge' | 'templeborder' | 'templepaving' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor' | 'fragment' | 'island';
 
 /**
  * How a scene is DRESSED: a short list of rules the dresser runs in order,
@@ -204,8 +204,11 @@ export interface SceneDef {
    *  sky says how far on they are (`SkyDef.lamps`). Every lamp the dresser
    *  grants a real light (`repeat.lights`, `place.light`) is baked into the
    *  ground, added onto whatever stands in its reach, and throws a shadow; a
-   *  glow without one is painted light, and painted light casts nothing. */
-  lamp: { color: number; gain: number };
+   *  glow without one is painted light, and painted light casts nothing.
+   *  `fire` (2026-09-22, the temple's torchères): the place's lamps are
+   *  FIRES — the flickering group of the lightmap breathes as a fire does
+   *  (`fire` in `scenery.ts`) instead of stuttering as a dying lamp. */
+  lamp: { color: number; gain: number; fire?: boolean };
   /** soft dark blotches on the ground: how many, and their size range; and
    *  the four faint tyre tracks down the lane where the traffic ran, at
    *  this darkness (0 for none) */
@@ -652,7 +655,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       pavementGrain: { period: 1, coarse: 0, fine: 0, specks: 0 },
     },
     // brazier gold: the warm light against a cold sky
-    lamp: { color: 0xffb860, gain: 0.85 },
+    lamp: { color: 0xffb860, gain: 0.85, fire: true },
     stains: { count: 0, size: [1, 1], opacity: 0, tracks: 0 },
     life: { rats: 0, bats: false, steam: [] },
     litter: null,
@@ -689,6 +692,10 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // THE MARGIN inside the balustrade, both sides, the apron to the door
       { rule: 'repeat', kind: 'templeborder', x: 0.2, every: 1, from: -3, to: ARENA_H + CORRIDOR - 3 },
       { rule: 'repeat', kind: 'templeborder', x: 8.8, every: 1, yaw: Math.PI, from: -3, to: ARENA_H + CORRIDOR - 3 },
+      // THE WALK outside it: a paved course over the gutter, where the
+      // torchères stand — the checker ran out past the rail before it
+      { rule: 'repeat', kind: 'templepaving', x: -0.81, every: 1 },
+      { rule: 'repeat', kind: 'templepaving', x: 9.81, every: 1 },
       // BOAZ AND JACHIN at the porch, just past the ball's ceiling and in a
       // phone's frame: the sun's globe left, the moon's right, both real
       // lights — warm against cold, and both against the torchères
@@ -856,6 +863,13 @@ export const SET = {
   /** how much of a painted fire survives daylight — it is a fire, not a
    *  lamp, and does not go out at dawn; it just stops mattering */
   fireByDay: 0.3,
+  /** A TORCHÈRE'S FLAME (2026-09-22): a REAL fire (`PropGlow.mode: 'fire'`
+   *  with a light) spawns the fire rows of `vfx` from the set's own sprite
+   *  pool — licks a second, a spark every nth and a smoke puff every mth,
+   *  scattered `scatter` units about the source and `lift` above it. The
+   *  same rows a burning body wears, so a torch and a body alight are one
+   *  fire. */
+  torch: { rate: 13, sparkEvery: 5, smokeEvery: 9, scatter: 0.14, lift: -0.06 },
   /** THE CAST SHADOW every standing thing throws — the props' baked once
    *  by the dresser, the horde's re-aimed every frame, both from the one
    *  piece of maths in `shadowAt`. Without one a thing is pasted on the

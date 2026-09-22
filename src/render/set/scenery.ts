@@ -34,10 +34,11 @@ import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { castSky, createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
-import { FAR, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, groundHeightAt, throwShadows } from './dress.ts';
+import { FAR, FLICKERS, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, groundHeightAt, throwShadows } from './dress.ts';
 import { type SceneLight, bakeLampMap, casters, createCasters, createGlows } from './light.ts';
 import { GRAIN_MEAN, grainTexture, roadMacroTexture } from './ground.ts';
 import { createLife } from './life.ts';
+import { createSprites } from '../vfx.ts';
 
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
@@ -180,6 +181,13 @@ export function createScenery(stage: Stage): Scenery {
   const color = new Color();
   const D = createDressing();
   const life = createLife(stage);
+  // THE SET'S OWN WEATHER (2026-09-22): a sprite pool of its own — the
+  // board's pools are chrome and hide under a screen, and a torchère
+  // burns on under Tonight's window. Empty on a place with no fire, and
+  // an empty pool draws nothing.
+  const weather = createSprites(stage);
+  const fireAcc = new Float32Array(CONFIG.pools.practicals);
+  const fireN = new Int32Array(CONFIG.pools.practicals);
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time = 0;
 
@@ -419,6 +427,8 @@ export function createScenery(stage: Stage): Scenery {
     lampScale = enc.lamps ?? 1;
     setMurk(enc.fog ?? null);
     dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap, trip: enc.trip });
+    weather.reset();
+    fireAcc.fill(0);
     life.show(sc, enc.seed);
 
     // ground
@@ -509,7 +519,7 @@ export function createScenery(stage: Stage): Scenery {
 
     // light: the real lamps into the lightmap; a painted glow gets a pool
     // sprite; every source gets a halo
-    casters(D, GLOW_FLICKER, live.casters);
+    casters(D, FLICKERS, live.casters);
     bakeLampMap(live.casters, tex.x0, NEAR, tex.w, tex.h, TPU, tex.lamps.image.data as Uint8Array);
     tex.lamps.needsUpdate = true;
     LAMP.uLampMap.value = tex.lamps;
@@ -689,7 +699,8 @@ export function createScenery(stage: Stage): Scenery {
     //    ones on their way out — into the lightmap's two colours, the
     //    things standing in them, the halos, and the lenses ──
     const on = sky.lamps;
-    const flick = reduceMotion ? 1 : stutter(time, 0);
+    // a place whose lamps are FIRES breathes; the street's dying sodium stutters
+    const flick = reduceMotion ? 1 : here.lamp.fire ? fire(time, 0) : stutter(time, 0);
     const ground = S.lamp.ground * on;
     LAMP.uLampSteady.value.copy(lampTint).multiplyScalar(ground);
     LAMP.uLampFlicker.value.copy(lampTint).multiplyScalar(ground * flick);
@@ -721,7 +732,7 @@ export function createScenery(stage: Stage): Scenery {
       const mode = D.gmode[g];
       const real = D.glight[g] >= 0;
       let k: number;
-      if (real) k = on * (mode === GLOW_FLICKER ? flick : 1);
+      if (real) k = on * (mode === GLOW_FLICKER ? flick : mode === GLOW_FIRE && !reduceMotion ? fire(time, glowPhase[g]) : 1);
       else if (mode === GLOW_FIRE) k = (S.fireByDay + (1 - S.fireByDay) * on) * (reduceMotion ? 1 : fire(time, glowPhase[g]));
       else if (mode === GLOW_STEADY || reduceMotion) k = on;
       else k = on * (mode === GLOW_FLICKER ? stutter(time, glowPhase[g]) : blink(time + glowPhase[g] * 0.01));
@@ -739,6 +750,30 @@ export function createScenery(stage: Stage): Scenery {
     }
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
     if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
+
+    // THE TORCHÈRES BURN (`SET.torch`): a real fire spawns the fire rows
+    // from the set's own pool, per second with the fraction carried between
+    // frames, so the flame is the same at any frame rate — the painted fire
+    // beyond the street's junction is not real and spawns nothing
+    if (!reduceMotion) {
+      const T = S.torch;
+      const V = CONFIG.vfx.fire;
+      for (let g = 0; g < D.gn; g++) {
+        if (D.gmode[g] !== GLOW_FIRE || D.glight[g] < 0) continue;
+        fireAcc[g] += dt * T.rate * (0.75 + 0.25 * fire(time, glowPhase[g]));
+        while (fireAcc[g] >= 1) {
+          fireAcc[g] -= 1;
+          const i = fireN[g]++;
+          const fx = wx(D.gx[g]) + (Math.random() - 0.5) * T.scatter;
+          const fz = wz(D.gy[g]) + (Math.random() - 0.5) * T.scatter;
+          const fy = D.gh[g] + T.lift;
+          weather.puff(V.lick, fx, fy, fz);
+          if (i % T.sparkEvery === 0) weather.puff(V.spark, fx, fy, fz);
+          if (i % T.smokeEvery === 0) weather.puff(V.smoke, fx, fy + 0.45, fz);
+        }
+      }
+    }
+    weather.update(dt);
     for (let n = 0; n < lit.count; n++) lit.setColorAt(n, color.setHex(D.color[litBox[n]]).multiplyScalar(Math.max(S.lensOff, lensK[n])));
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 

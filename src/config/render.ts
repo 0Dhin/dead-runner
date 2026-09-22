@@ -484,21 +484,47 @@ export const RENDER = {
    *  run are ticks not run, and the log, the hash and the replay never
    *  learn it happened. Nothing on a loss: defeat is quiet. */
   hitstop: { brute: 0.07 },
-  /** THE STARS (2026-09-22, `SceneDef.stars`): a shell of points round the
-   *  set for a place in space — two CLOUDS, the many faint and the few
-   *  bright, each a count, a size in pixels and a gain; `radius` the shell's
-   *  (inside the camera's far plane, 400); `warmth` how far a star's colour
-   *  may lean from white toward blue or amber; `drift` how fast the whole
-   *  sky wheels about the vertical in radians a second: a turn in twenty-odd
-   *  minutes, felt and never seen. A first pass laid 1,760 stars on a floor
-   *  below the set and a wide window read about a dozen: a floor bunches at
-   *  the horizon and thins under the eye, and a point of value 0.4 is not a
-   *  star. */
+  /** THE VOID (2026-09-22, `SceneDef.stars`, `render/stars.ts`): the sky
+   *  of a place in space, all of it points on a SHELL of `radius` (inside
+   *  the camera's far plane, 400) that wheels about the vertical at
+   *  `drift` radians a second — a turn in twenty-odd minutes, felt and
+   *  never seen. THE SKY IS LAID OUT FROM THE CAMERA (`place`): the frame
+   *  is thirteen degrees across on a phone and thirty on a wide window, so
+   *  a thing put at a direction is off screen at once, and a thing put at
+   *  a point of the FRAME (`ndc`, −1..1 across and up) and unprojected is
+   *  where it says. `clouds` are the stars: how many, pixels across, gain,
+   *  whether each is drawn through the soft sprite (a halo), and the share
+   *  gathered into the BAND (a galaxy edge-on: the great circle through
+   *  the two frame points `band.ndc`, `width` its half-width as a sine).
+   *  `warmth` is how far a star's colour may lean from white toward blue or
+   *  amber. The NEBULA is `count` large,
+   *  very faint, soft points in `layers` sizes between `size`, clumped at
+   *  `knots` places along the band (`along` and `across` the spread, in
+   *  radians and as a sine, each knot ONE colour of the palette so a cloud
+   *  is a hue and not a mottle), whose overlap is cloud without a quad
+   *  ever being stretched. The PLANET is a baked ringed disc at frame point
+   *  `ndc`, `size` units across, its brightest pixel `gain` — under the
+   *  ball; on a phone that is the flank's edge and a limb of it shows, on
+   *  a wide window the whole of it. METEORS fall one at a time every
+   *  `every` seconds, `life` long, a `length` tail behind a `head` pixels
+   *  wide, each born at a frame point drawn from `ndc` (the flanks: past
+   *  the platform, in the upper half) so that the ones that fall are the
+   *  ones seen. A first pass laid 1,760 stars on a
+   *  floor below the set and a wide window read about a dozen: a floor
+   *  bunches at the horizon and thins under the eye. */
   stars: {
-    clouds: [{ count: 9000, size: 1.8, gain: 0.8 }, { count: 700, size: 3.2, gain: 1 }],
     radius: 260,
+    drift: 0.0003,
     warmth: 0.25,
-    drift: 0.004,
+    clouds: [
+      { count: 9000, size: 1.8, gain: 0.8, halo: false, band: 0.7 },
+      { count: 700, size: 4.6, gain: 1, halo: true, band: 0.5 },
+      { count: 16, size: 12, gain: 1, halo: true, band: 0.3 },
+    ],
+    band: { ndc: [[-0.9, 0.9], [0.9, -0.3]] as [[number, number], [number, number]], width: 0.16 },
+    nebula: { count: 1600, layers: 4, size: [70, 190] as [number, number], gain: 0.032, knots: 7, along: 0.3, across: 0.075, palette: [0x5a3fa0, 0x2e6a7e, 0x7a3b7a, 0x3a4aa0, 0x2a3a7a] },
+    planet: { ndc: [-0.8, 0.55] as [number, number], size: 16, gain: 0.58 },
+    meteor: { every: [4, 10] as [number, number], life: 0.8, length: 26, head: 7, ndc: { x: [0.6, 0.98] as [number, number], y: [0.3, 0.9] as [number, number] } },
   },
   /** THE CLEAR CEREMONY (2026-09-17). What the 900 ms between a board
    *  ending and its screen does, and what the endings do behind theirs —

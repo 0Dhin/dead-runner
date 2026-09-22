@@ -102,7 +102,10 @@ export interface PropGlow {
   haloRadius: number;
   color: number;
   /** blink: a slow on/off, a dead signal on flash */
-  mode: 'steady' | 'blink';
+  /** …or a FIRE (2026-09-22): it wanders rather than stutters, never goes
+   *  out at dawn, and with a real light behind it BURNS — the set spawns
+   *  flames at it (`SET.torch`) */
+  mode: 'steady' | 'blink' | 'fire';
 }
 
 export interface PropDef {
@@ -499,10 +502,11 @@ function column(): PropBox[] {
   ];
 }
 
-/** A TORCHÈRE: a marble pedestal on the lip, a bronze bowl on its stem,
- *  the coals lit and a flame standing off them — the temple's lamp, every
- *  one a real light. It stood on an iron tripod first, and a tripod on a
- *  marble terrace is a barbecue. */
+/** A TORCHÈRE: a marble pedestal on the lip, a bronze bowl on its stem
+ *  and the coals lit in it — the flame is the set's weather (`SET.torch`),
+ *  spawned over the coals, never a box. The temple's lamp, every one a
+ *  real light. It stood on an iron tripod first, and a tripod on a marble
+ *  terrace is a barbecue. */
 function brazier(): PropBox[] {
   return [
     box([0.54, 0.1, 0.54], [0, 0.05, 0], MARBLE_DARK),
@@ -511,8 +515,6 @@ function brazier(): PropBox[] {
     round(0.22, 0.3, 1.19, BRONZE),
     round(0.66, 0.28, 1.48, BRONZE),
     round(0.52, 0.06, 1.65, { lit: 0xff8a32 }),
-    box([0.2, 0.36, 0.2], [0, 1.84, 0], { lit: 0xffc562 }),
-    box([0.12, 0.22, 0.12], [0.04, 2.1, -0.03], { lit: 0xffe0a0 }),
   ];
 }
 
@@ -1137,6 +1139,10 @@ export const PROPS: Record<PropKind, PropDef> = {
   // line that frames the checker — flat, under the ball's shadow, and the
   // only thing that lies in the lane
   templeborder: { flat: true, noFoot: true, boxes: [box([0.4, 0.004, 0.98], [0, 0.002, 0], MARBLE_DARK), box([0.06, 0.004, 0.98], [0.23, 0.002, 0], MARBLE_LINE)] },
+  // THE WALK outside the balustrade: a paved course over the gutter, a
+  // joint at each stone's end, the torchères standing on it — the
+  // checker is the floor INSIDE the rail and this is what stops it there
+  templepaving: { noFoot: true, boxes: [box([0.62, 0.06, 0.98], [0, 0.03, 0], MARBLE_DARK), box([0.62, 0.012, 0.05], [0, 0.066, 0.465], MARBLE_LINE)] },
   templerail: { span: 3, boxes: templeRail() },
   // the globes: the sun's a warm light and the moon's a cold one, each
   // landing a unit and a half into the lane — the two real lights that are
@@ -1152,7 +1158,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   column: { boxes: column() },
   brazier: {
     boxes: brazier(),
-    glow: { at: [0, 1.8, 0], pool: [1.3, 0, 0], poolRadius: 2.3, haloRadius: 1.1, color: 0xffa040, mode: 'steady' },
+    glow: { at: [0, 1.72, 0], pool: [1.3, 0, 0], poolRadius: 2.3, haloRadius: 0.8, color: 0xffa040, mode: 'fire' },
   },
   templedoor: {
     boxes: templeDoor(),

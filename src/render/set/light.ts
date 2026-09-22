@@ -197,8 +197,10 @@ export function createCasters(): Casters {
   };
 }
 
-/** Read a dressed scene's real lamps out of it. */
-export function casters(d: Dressing, flickerMode: number, out: Casters): void {
+/** Read a dressed scene's real lamps out of it; `flickers` says which
+ *  glow modes join the lightmap's FLICKERING group (a dying lamp's
+ *  stutter, or a fire's breath — the scene says which the group does) */
+export function casters(d: Dressing, flickers: (mode: number) => boolean, out: Casters): void {
   out.n = 0;
   for (let g = 0; g < d.gn; g++) {
     if (d.glight[g] < 0) continue; // painted light casts nothing
@@ -213,7 +215,7 @@ export function casters(d: Dressing, flickerMode: number, out: Casters): void {
     out.stretch[i] = d.gstretch[g];
     out.cos[i] = Math.cos(d.gyaw[g]);
     out.sin[i] = Math.sin(d.gyaw[g]);
-    out.flicker[i] = d.gmode[g] === flickerMode ? 1 : 0;
+    out.flicker[i] = flickers(d.gmode[g]) ? 1 : 0;
   }
 }
 

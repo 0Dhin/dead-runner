@@ -134,7 +134,8 @@ The anatomy is the `CONFIG.scenes` row. Only one field costs real art.
 | `horde` | how much horde the place brings: a multiplier on every board's budget, a cap on the board at once under the live pool, and the pace its waves arrive at (2026-09-18) | three numbers. The clear rate is measured against the reference |
 | `ground.drop` | a flank that sits BELOW the road — the park's sunken garden (2026-09-18); `sides: 'both'` drops the right flank too, and `void` says THE FLANKS ARE NOTHING: the pavements are not drawn at all, so the platform stands in whatever the sky is — the temple's stars (2026-09-22) | numbers and a flag; everything on the flanks asks `groundHeightAt` |
 | `sky` | A PLACE'S OWN DAY (2026-09-22): its own frames and its own rate, in place of `CONFIG.sky`'s — for a place whose clock does not run. The Illuminati's is one frame at rate 0, a cold moon over nothing | numbers. The dawn's air, the birds and the sweep to morning never come, because the hour never moves |
-| `stars` | a shell of points all round the set (`render.stars`), and the backdrop gone while they are on | one flag |
+| `stars` | THE SKY of a place in space (`render.stars`, `render/stars.ts`): a shell of points laid out from the camera — the stars and their band, a nebula, a ringed planet, meteors — and the backdrop gone while they are on | one flag |
+| `lamp.fire` | the place's lamps are FIRES (2026-09-22): the lightmap's flickering group breathes as a fire rather than stuttering as a dying lamp, and a real fire (`PropGlow.mode: 'fire'`) burns with the fire rows of `vfx` from the set's own sprite pool | one flag, and `SET.torch` |
 | `lane.trip.wall` | `'both'` (2026-09-22): the trip on both edges at once — the Illuminati's one rule, which is the Park's edging on both sides and no steps | in the `lane` row |
 
 Three tests every place has to pass, and they are the same three the paddle

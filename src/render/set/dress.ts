@@ -38,6 +38,10 @@ export const GLOW_STEADY = 0;
 const GLOW_BLINK = 1;
 export const GLOW_FLICKER = 2;
 export const GLOW_FIRE = 3;
+/** the modes that join the lightmap's FLICKERING group: a dying lamp's
+ *  stutter and a fire's breath — which of the two the group does is the
+ *  scene's (`lamp.fire`) */
+export const FLICKERS = (mode: number): boolean => mode === GLOW_FLICKER || mode === GLOW_FIRE;
 
 // ── light ────────────────────────────────────────────────────────────────
 // The maths is `light.ts`; this file only asks it. Shadows are a SECOND PASS
@@ -450,7 +454,7 @@ function layShadow(out: Dressing, k: number, x: number, y: number, h: number, ex
  * dressed in turn cannot lend each other their lights.
  */
 export function throwShadows(d: Dressing, gain: number): void {
-  casters(d, GLOW_FLICKER, cast);
+  casters(d, FLICKERS, cast);
   const st = d.stand;
   for (let i = 0; i < st.n; i++) {
     shadowAt(cast, st.x[i], st.y[i], st.top[i], gain, scratch);
@@ -557,7 +561,7 @@ function put(
     pushGlow(
       out, gx, gy, gh, x + v3[0], y - v3[2], yaw,
       g.poolRadius, g.poolStretch ?? 1, g.haloRadius, g.color,
-      flicker ? GLOW_FLICKER : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
+      flicker ? GLOW_FLICKER : g.mode === 'fire' ? GLOW_FIRE : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
       light, out.nLit > litBefore ? litBefore : -1, lensColor,
     );
   }
@@ -966,7 +970,7 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   // light is the whole cost of them: sampled once a board, a float per box
   // thereafter.
   out.dn = out.stand.n;
-  casters(out, GLOW_FLICKER, cast);
+  casters(out, FLICKERS, cast);
   for (let i = 0; i < out.n; i++) {
     lampAt(cast, out.x[i], out.y[i], lamp);
     out.lampS[i] = lamp.steady;

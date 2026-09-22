@@ -6,14 +6,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
-import { FAR, GLOW_FLICKER, NEAR, createDressing, dress } from '../src/render/set/dress.ts';
+import { FAR, FLICKERS, NEAR, createDressing, dress } from '../src/render/set/dress.ts';
 import { type Glow, type Lamp, bakeLampMap, casters, createCasters, createGlows, glowAt, lampAt } from '../src/render/set/light.ts';
 
 const scene = CONFIG.scenes.street;
 const d = createDressing();
 dress(scene, 101, d);
 const c = createCasters();
-casters(d, GLOW_FLICKER, c);
+casters(d, FLICKERS, c);
 const out: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
 const W = CONFIG.arena.w;
 

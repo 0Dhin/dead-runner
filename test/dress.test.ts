@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type DressRule } from '../src/config.ts';
-import { GLOW_FIRE, GLOW_FLICKER, boxBounds, createDressing, dress, throwShadows } from '../src/render/set/dress.ts';
+import { GLOW_FIRE, FLICKERS, boxBounds, createDressing, dress, throwShadows } from '../src/render/set/dress.ts';
 import { type Shadow, casters, createCasters, shadowAt } from '../src/render/set/light.ts';
 import { PROPS } from '../src/render/set/props.ts';
 
@@ -77,7 +77,7 @@ describe('the set', () => {
     const d = createDressing();
     dress(scene, 101, d);
     const c = createCasters();
-    casters(d, GLOW_FLICKER, c);
+    casters(d, FLICKERS, c);
     const out: Shadow = { dx: 0, dy: 0, len: 0, alpha: 0 };
     /** the lamps full on — a sprite shadow is a lamp's, so this is the hour */
     const ON = 1;

@@ -74,6 +74,9 @@ src/render/
   glow.ts                the soft radial sprite every glowing thing is made of
   paint.ts               the colour and texture-baking shapes more than one module
                          needs: toByte, scaleHex, alphaTexture, groundFinish, writeTint
+  stars.ts               THE VOID (2026-09-22): a shell of points laid out from the
+                         camera — the stars and their band, a nebula of soft points,
+                         a ringed planet, meteors — for a place in space
   instanced.ts           the one way an InstancedMesh is set up here, and `f32` —
                          the one place an attribute's array is narrowed
   fx.ts                  pooled debris cubes + additive floor rings, from events — and the
@@ -584,15 +587,39 @@ meshes are hidden, and `drop.sides: 'both'` drops the right flank as the
 park's left already dropped, so `groundHeightAt` puts everything dressed
 there six units down — the fragments of masonry adrift below the platform;
 a void without the drop is not a state, which is why the flag lives on the
-drop). **AND THERE ARE STARS** (`SceneDef.stars`, `render.stars`,
-`starField` in `paint.ts`): two `Points` clouds on a SHELL round the set,
-constant pixel size, additive and unfogged, depth-tested so the platform
-occludes them — and the BACKDROP goes while they are on, since it stands
-across the whole sky past the corridor painted a haze this place has none
-of. Two shapes were tried and measured before the shell: a textured quad
-on the sky (a texel stretched over six hundred units at a grazing angle is
-a grey smear) and a floor of points below the set (bunched at the horizon,
-nothing under the eye; a dozen stars on a wide window). The floor itself
+drop). **AND THERE IS A SKY** (`SceneDef.stars`, `render.stars`,
+`render/stars.ts`): points on a SHELL round the set, constant pixel size,
+additive and unfogged, depth-tested so the platform occludes them — the
+faint many, most gathered into a BAND (a galaxy edge-on), the bright few
+drawn through the soft sprite so each has a halo, a NEBULA of large very
+faint soft points in a few deep hues clumped along the band (one hue per
+knot, whose overlap is cloud without a quad ever being stretched), a
+RINGED PLANET as a sprite of a baked disc, and METEORS one at a time — and
+the BACKDROP goes while they are on, since it stands across the whole sky
+past the corridor painted a haze this place has none of. THE SKY IS LAID
+OUT FROM THE CAMERA (`Stars.place`, on the first show): the frame is
+thirteen degrees across on a phone and thirty on a wide window, so the
+planet, the band's great circle and a meteor's birth are stated as points
+of the FRAME and unprojected — a planet put at a direction projected to
+three frames off the left edge (measured with `__zb.camera`). The wheel is
+0.0003 rad/s: in a frame that narrow anything faster is a pan. Two shapes
+were tried and measured before the shell: a textured quad on the sky (a
+texel stretched over six hundred units at a grazing angle is a grey
+smear) and a floor of points below the set (bunched at the horizon,
+nothing under the eye; a dozen stars on a wide window). **AND THE
+TORCHÈRES BURN** (`PropGlow.mode: 'fire'`, `SceneDef.lamp.fire`,
+`SET.torch`): a fire with a real light behind it joins the lightmap's
+flickering group, which a place whose lamps are fires makes BREATHE
+(`fire()` in `scenery.ts`, the backlight's slow wander) instead of
+stuttering as the street's dying sodium does (`FLICKERS` names the group's
+modes), its halo wanders on its own phase, and the scenery spawns the
+fire rows of `vfx` over its coals from A SPRITE POOL OF ITS OWN
+(`createSprites` a second time): the board's pools are chrome and hide
+under a screen, and a torch burns on under Tonight's window. The flame
+was two lit boxes before, and a box is not a flame. The paved walk over
+the gutter (`templepaving`) is what stops the checker at the rail: the
+road plane is the lane plus its gutters, and a repeating tile does not
+know where the lane ends. The floor itself
 is one grain term: `GrainDef.checker` and `checkerDepth` make the road's
 tile a checkerboard by darkening alternate squares, the light square held
 under a cream ball's value by test. Ten props — the ledge and the flat

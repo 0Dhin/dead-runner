@@ -2236,9 +2236,22 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   rate, `skyAt(hour, out, frames)`, 0 here so the dawn never comes),
   `ground.drop` with `sides: 'both'` and `void` (no pavements drawn, both
   flanks six units down — `groundHeightAt` drops the right side too), and `stars`
-  (`render.stars`, `starField`: two `Points` clouds on a SHELL, constant
-  pixel size, the BACKDROP hidden while they are on — a textured quad was a
-  grey smear and a floor of points read as a dozen stars). Its one rule is
+  (`render.stars`, `render/stars.ts`: points on a SHELL — the stars and
+  their band, a nebula of soft points, a ringed planet, meteors — the
+  BACKDROP hidden while they are on; a textured quad was a grey smear and
+  a floor of points read as a dozen stars). THE SKY IS LAID OUT FROM THE
+  CAMERA (`Stars.place`): the frame is 13° across on a phone and 30° on a
+  wide window, so the planet, the band and a meteor's birth are points of
+  the FRAME unprojected, never directions (a planet at a direction landed
+  three frames off the left edge, measured), and the wheel is 0.0003 rad/s
+  because anything faster in a frame that narrow is a pan. THE TORCHÈRES
+  BURN (`PropGlow.mode: 'fire'`, `lamp.fire`, `SET.torch`, `FLICKERS`): a
+  real fire joins the lightmap's flickering group, which a fire-lamped
+  place makes breathe instead of stutter, and the scenery spawns the
+  `vfx.fire` rows over its coals from A SPRITE POOL OF ITS OWN — the
+  board's pools are chrome and hide under a screen; a torch burns on under
+  Tonight's window. A paved walk (`templepaving`) covers the gutter: the
+  road plane is lane plus gutters, and the checker ran out past the rail. Its one rule is
   `lane.trip.wall: 'both'` and no gap: `Sim.tripL/tripR`, `bodyOpen(side,
   y)`, and the ball never leaves. The floor is `GrainDef.checker`. THE TABLE
   ORDER IS NOT THE SHELF ORDER: `illuminati` is LAST in `SceneKind` because
