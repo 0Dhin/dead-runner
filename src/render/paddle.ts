@@ -36,12 +36,17 @@
 //   · and the BODY carries the shield's state too: a bearer with no pips
 //     left sags behind a shield held low (`bracePose`'s `worn`).
 //
-// A row (`CONFIG.paddles`) brings the shield's colour, the rim's, and the
-// box's proportions — never a different kind of effect, the rule the balls
-// keep. The shield's body is the cel material under the hour's light, never
-// emissive; the bearer's palette is lit by the hour the way the horde's is.
-// The BALL TEST (`npm run shots`) reads the brightest pixel of the whole rig
-// against the ball's, at 22:00 and at noon, for every survivor row.
+// A row (`CONFIG.paddles`) brings the shield's colour, the rim's, the box's
+// proportions — and, since 2026-09-22, its BUILD: the object it is, as a kit
+// of boxes in the shield's own frame (`PaddleDef.build`, laid out every
+// frame below at the live width), with the pips as a strip or a row of
+// lamps, the caps the object's full height or none at all, and a part that
+// is lit going into the lights draw. Never a different kind of effect, the
+// rule the balls keep. The shield's body is the cel material under the
+// hour's light, never emissive; the bearer's palette is lit by the hour the
+// way the horde's is. The BALL TEST (`npm run shots`) reads the brightest
+// pixel of the whole rig, to the tallest build's height, against the
+// ball's, at 22:00 and at noon, for every shield row and every survivor.
 //
 // Nothing here writes to the sim. The bearer's feet are wherever the
 // paddle is: at a walking pace it side-steps on a distance-driven phase, and

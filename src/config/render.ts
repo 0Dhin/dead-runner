@@ -527,11 +527,13 @@ export const RENDER = {
     /** THE SHIELD. Its base sits on the front edge of the sim's box and
      *  its top leans back toward the bearer by `tilt`, so the box's edge
      *  is where the ball meets it and the back face — the side the camera
-     *  sees — is a surface to read state off. 0.8 tall: enough to stand
-     *  behind, and under the ball's `chromeLift` at contact so the ball
-     *  still draws over it the frame it strikes. */
+     *  sees — is a surface to read state off. Its height, its parts and
+     *  where the hands take it are the ROW's (`PaddleDef.build`,
+     *  2026-09-22); what is here is what every object shares. A build
+     *  stands 0.6 to 1.0 tall: enough to stand behind, and under the
+     *  ball's `chromeLift` at contact so the ball still draws over it the
+     *  frame it strikes. */
     shield: {
-      height: 0.8,
       tilt: 12 * DEG,
       thick: 0.07,
       /** how far a catch kicks it back into the bearer, and a bash
@@ -554,9 +556,6 @@ export const RENDER = {
       /** the side frames: an active's charges, lit in the row's rim
        *  colour while held, else this */
       cap: { w: 0.07, dark: 0x0c0e12 },
-      /** where the hands take it, on the back: half the spread between
-       *  them, and how high up the panel */
-      handles: { spread: 0.34, height: 0.6 },
       /** A WAITING BALL IS HELD UP IN THE FREE HAND, beside the helmet,
        *  and drawn there. Geometry, not mood: the sim seats a waiting ball
        *  just beyond the box's front edge, and from this camera that spot

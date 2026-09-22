@@ -250,6 +250,12 @@ export const CONTRACTS: Record<string, ContractDef> = {
   edge: { name: 'The edge', line: 'Put down two hundred with the Blade.', stat: 'kills', of: { paddle: 'blade' }, n: 200, pay: 40, group: 'kit' },
   caught: { name: 'Caught', line: 'Clear fifteen boards behind the Net.', stat: 'boards', of: { paddle: 'net' }, n: 15, pay: 40, group: 'kit' },
   shove: { name: 'Shove', line: 'Clear fifteen boards behind the Ram.', stat: 'boards', of: { paddle: 'ram' }, n: 15, pay: 40, group: 'kit' },
+  // the five of 2026-09-22, in the same shape: shown once the row is yours
+  unfolded: { name: 'Unfolded', line: 'Clear fifteen boards behind the Gate.', stat: 'boards', of: { paddle: 'gate' }, n: 15, pay: 40, group: 'kit' },
+  throughThePane: { name: 'Through the pane', line: 'Put down two hundred with the Frame.', stat: 'kills', of: { paddle: 'frame' }, n: 200, pay: 40, group: 'kit' },
+  mothsToALight: { name: 'Moths to a light', line: 'Put down two hundred with the Beacon.', stat: 'kills', of: { paddle: 'beacon' }, n: 200, pay: 40, group: 'kit' },
+  onTheLatch: { name: 'On the latch', line: 'Clear fifteen boards behind the Door.', stat: 'boards', of: { paddle: 'door' }, n: 15, pay: 40, group: 'kit' },
+  sleptOnIt: { name: 'Slept on it', line: 'Clear fifteen boards behind the Mattress.', stat: 'boards', of: { paddle: 'mattress' }, n: 15, pay: 40, group: 'kit' },
   keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times as the Keeper.', stat: 'dawns', of: { survivor: 'keeper' }, n: 3, pay: 60, group: 'kit' },
   theWatch: { name: 'The watch', line: 'Play five nights as the Relief.', stat: 'nights', of: { survivor: 'relief' }, n: 5, pay: 50, group: 'kit' },
   // ── the collection ──────────────────────────────────────────────────

@@ -17,6 +17,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { browserOptions, startServer } from './lib/server.mjs';
+// THE LISTS ARE THE TABLES' (2026-09-22): every ball row and every shield
+// row is photographed, read off the config node can import directly, so a
+// row added to a table is a case here without anyone remembering to add it
+import { BALL_KINDS, PADDLE_KINDS } from '../src/config.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -196,7 +200,11 @@ const BALL_TEST = async (page) => {
     const r = __zb.CONFIG.ball.r;
     return {
       ball: __zb.sample(b.x - r, b.y - r, b.x + r, b.y + r, 0, 2 * r),
-      paddle: __zb.sample(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 0, __zb.CONFIG.render.paddle.shield.height + 0.05),
+      // the box is as tall as the TALLEST build (a door, 1.0) — a row's
+      // height is its own (`PaddleDef.build`), and a box cut at the riot
+      // shield's 0.8 read nothing of a door's lit fanlight
+      paddle: __zb.sample(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 0,
+        Math.max(...Object.values(__zb.CONFIG.paddles).map((r) => r.build.height)) + 0.05),
     };
   });
   if (!r) return ['no ball in flight to measure against'];
@@ -513,7 +521,7 @@ const CASES = [
   })),
   // ── every ball row in flight, close up, at both hours, under the ball
   //    test. `?ball=` pins the row whether or not it is earned ──
-  ...['standard', 'ember', 'frost', 'bowling', 'lantern', 'wildfire', 'arc', 'void', 'comet', 'rift'].flatMap((kind) => [
+  ...BALL_KINDS.flatMap((kind) => [
     { name: `ball-${kind}-night`, hour: 22 },
     { name: `ball-${kind}-noon`, hour: 12 },
   ].map((c) => ({
@@ -618,7 +626,7 @@ const CASES = [
   // ── the paddle: every row, at the two hours the design tests it at ──
   // 22:00 inside the lamps, and noon under a white key. `?paddle=` pins the
   // row whether or not it is earned; the ball test is measured, not judged
-  ...['cordon', 'barrier', 'blade', 'net', 'ram', 'gate', 'frame', 'beacon', 'door', 'mattress'].flatMap((kind) => [
+  ...PADDLE_KINDS.flatMap((kind) => [
     { name: `paddle-${kind}-night`, hour: 22 },
     { name: `paddle-${kind}-noon`, hour: 12 },
   ].map((c) => ({

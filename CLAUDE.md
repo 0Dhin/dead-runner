@@ -350,7 +350,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   under Tonight has faded before anyone can read it. **PADDLE IS THE CODE'S WORD, SHIELD IS
   THE PLAYER'S:** every string on screen says shield (the *Shields* shelf,
   the *Shield* slot, *Choose a shield*, the find's chip, the perks' lines,
-  the shelf's `.ld-shield` art drawn from the row's colours); `CONFIG.paddles`,
+  the shelf's portrait of the object); `CONFIG.paddles`,
   `Sim.paddle`, `Profile.paddle` and `?paddle=` stay, because renaming a
   save field is a migration for nothing.
 - **THE HOUR IS OFF, THE CORNER GLYPH SAYS WHERE THE PAUSE IS, AND THE RALLY
@@ -2055,10 +2055,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   (`PaddleRig.bare`, which nothing in the game turns on): 2.2 wide against a
   1.84 frame, and the same Cordon on all three rows.
   **WHAT IS PHOTOGRAPHED IS WHAT THE CSS WOULD LIE ABOUT** (docs/ui.md has
-  the table). The horde, the survivors, the balls and the drops are; SHIELDS
-  are NOT — `.ld-shield` draws every part the rig draws in the row's own
-  colours, and what it lied about was WIDTH alone, which is a box scaled off
-  the row (`w` runs 2.2 down to the Blade's 1.6) and not a render pass. PERKS
+  the table). The horde, the survivors, the balls, the drops — and, since
+  2026-09-22, the SHIELDS, which were NOT while a shield was a panel and a
+  rim CSS could draw honestly (what it lied about was width alone), and are
+  OBJECTS now (`PaddleDef.build`), shot alone in a frame of their own. PERKS
   are not either: `perkGlyph` is a FOOTPRINT, three glyphs for fifteen rows,
   and a perk writes six floats — there is no object. A ball is shot at a
   CRAWL (`studio.crawl`): its stretch and roll ride speed, and at a dead stop

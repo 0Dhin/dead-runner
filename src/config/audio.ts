@@ -359,7 +359,7 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 // ── the sounds ────────────────────────────────────────────────────────────
 
 export type SoundKey =
-  | 'shieldCatch' | 'shieldHold' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
+  | 'shieldCatch' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
   | 'catchPanel' | 'catchOak' | 'catchMattress'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'enter' | 'commit' | 'near'
@@ -383,17 +383,6 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     ],
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
-  },
-  /** the Net holds it: no slap, a softer ring, a strap's creak */
-  shieldHold: {
-    bus: 'sfx',
-    layers: [
-      { kind: 'modal', material: 'shield', excite: 0.01, gain: 0.5, decay: 0.12 },
-      { kind: 'tone', wave: 'sine', freq: 140, to: 90, glide: 0.08, gain: 0.4, decay: 0.12 },
-      { kind: 'noise', color: 'brown', filter: 'bandpass', freq: 900, q: 4, gain: 0.25, decay: 0.18, delay: 0.02 },
-    ],
-    gain: 0.7, voices: 2, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
-    velocity: { gain: 0.4, pitch: 1 }, jitter: J,
   },
   // ── THE OTHER SHIELDS' MATERIALS (`PaddleDef.voice`, 2026-09-22): every
   //    row is an object, and an object has a sound of its own ──
