@@ -309,13 +309,17 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   hardest row on the table for a reference that cannot lead a ball round
   a cone. THE DOOR SWINGS (`ShieldBuild.swing`: a yaw about its hinge on
   the bearer's sprung lean, the free edge trailing and rocking back, the
-  sim's box unturned, `max` under a ball's radius at the free end) and
-  THE FRAME'S BEARER STANDS ASIDE (`ShieldBuild.stand`: behind the left
-  pane, the rim's two spans clearing the helmet wherever it stands, the
-  hands beside it), because this camera puts the bearer over the middle
-  of every shield and the opening was the one thing the row is. Not
-  taken: spring overshoot (imprecise), weight on the ball's pace (the
-  ball's table), weight as a perk (strength).
+  sim's box unturned, `max` under a ball's radius at the free end); AN
+  OBJECT GIVES (`ShieldBuild.give`, a multiplier on the catch's absorb: a
+  mattress sinks, a net gives, a rail barely moves); and THE FRAME'S
+  OPENING IS A PANE WIDE (0.85 from 0.6, because this camera puts the
+  bearer over the middle of every shield and the whole opening sat behind
+  him) with the bearer kept in the MIDDLE — the top and bottom rails run
+  across the opening, so he carries it by the rails as he would, and the
+  opening shows past his shoulders. A build that stood him behind one pane
+  (`stand`) was tried the same afternoon and taken out. Not taken: spring
+  overshoot (imprecise), weight on the ball's pace (the ball's table),
+  weight as a perk (strength).
 - **THE PADDLE IS A SHIELD-BEARER** (`render/paddle.ts`, `render/bearer.ts`,
   2026-09-15). The sim's paddle box is unchanged; what is DRAWN is a survivor
   on the horde's own bone table, braced behind a riot shield whose front face

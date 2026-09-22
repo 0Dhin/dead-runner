@@ -632,10 +632,10 @@ describe('weight: how the bar answers the thumb (2026-09-22)', () => {
     expect(hashSim(a)).not.toBe(hashSim(b));
   });
 
-  it('the bearer stands on the bar, and a door swings a little', () => {
+  it('a door swings a little, and an object gives within reason', () => {
     for (const id of PADDLE_KINDS) {
       const b = CONFIG.paddles[id].build;
-      if (b.stand !== undefined) expect(Math.abs(b.stand), `${id} stands off the bar`).toBeLessThan(CONFIG.paddles[id].w / 2 - 0.3);
+      if (b.give !== undefined) { expect(b.give, id).toBeGreaterThan(0.3); expect(b.give, id).toBeLessThanOrEqual(2); }
       if (b.swing) {
         expect(Math.abs(b.swing.hinge)).toBeLessThanOrEqual(CONFIG.paddles[id].w / 2);
         // the free end never drifts more than a ball's radius off the face

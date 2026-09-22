@@ -3446,15 +3446,20 @@ feel; a mouse tracks absolutely and feels weight through the sim alone). The
 carried pace is replay state (`hashSim`). `heaviest` is 1.4 — 80 ms of lag,
 held by a test — because a phone reads more as the app.
 
-**A door swings and the Frame's bearer stands aside** (`ShieldBuild.swing`,
-`ShieldBuild.stand`). The Door yaws about its hinge on the bearer's own sprung
-lean, the free edge trailing the move and rocking back through neutral as he
-stops — the english drawn; the sim's box does not turn, and `max` keeps the
-free end within a ball's radius of the face. The Frame's opening went to a
-pane's width (0.85) and its bearer stands behind the left pane, because from
-this camera the bearer covers the middle of every shield and the opening was
-the one thing the row is: the rim's two spans clear the helmet wherever it
-stands, and the hands take the frame beside it.
+**A door swings, an object gives, and the Frame's opening is a pane wide**
+(`ShieldBuild.swing`, `ShieldBuild.give`). The Door yaws about its hinge on
+the bearer's own sprung lean, the free edge trailing the move and rocking back
+through neutral as he stops — the english drawn; the sim's box does not turn,
+and `max` keeps the free end within a ball's radius of the face. `give` scales
+the absorb on a catch (the shield's kick into the bearer and his flinch), so a
+mattress sinks under the ball, a net gives, a rail barely moves. The Frame's
+opening went from 0.6 to a pane's width (0.85), because from this camera the
+bearer covers the middle of every shield and at 0.6 the whole opening sat
+behind him; the top and bottom rails run across it, so he carries it by the
+rails from the middle as he would and the opening shows past his shoulders.
+(A build that stood him behind one pane was tried the same afternoon and
+taken out: the rails are there, and a bearer off the middle of his own bar
+reads as wrong before it reads as clever.)
 
 **The reference knows every verb** (`sim/autopilot.ts`): it serves a held ball
 at once, taps an active when a body is about to lean on the bar, treats a body

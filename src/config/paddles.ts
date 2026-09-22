@@ -212,12 +212,10 @@ export interface ShieldBuild {
   frame?: number;
   caps: boolean;
   parts: ShieldPart[];
-  /** WHERE THE BEARER STANDS behind it, across from the middle (units, at
-   *  the row's width; 0 is the middle). The Frame's bearer stands behind
-   *  one pane so the open middle is SEEN — from this camera the bearer
-   *  covers the middle of every shield, which is where a hole is. The
-   *  pips' two spans clear the helmet wherever it stands. */
-  stand?: number;
+  /** HOW MUCH IT GIVES on a catch: a multiplier on the absorb — the kick
+   *  back into the bearer and his own flinch. A mattress sinks, a net
+   *  gives, a rail barely moves. 1 is the riot shield's. */
+  give?: number;
   /** A DOOR SWINGS (the Door): the object yaws about a hinge at `hinge`
    *  (x, the row's frame) with the bearer's sprung lean, the free edge
    *  trailing the move by up to `max` radians and rocking back through
@@ -289,6 +287,10 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [-0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
         { at: [0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
         { at: [0, 0.03, 0.082], size: [0, 0.05, 0.025], span: 0.16, colour: 'frame' },
+        // the face: the clear window at the top, and the white band across
+        // the middle a riot shield wears — the portrait's, never seen in play
+        { at: [0, 0.6, -0.005], size: [0, 0.28, 0.014], span: 0.34, colour: 0x7787b0 },
+        { at: [0, 0.3, -0.006], size: [0, 0.07, 0.016], span: 0.3, colour: 0xe4e8ee },
       ],
     },
     voice: { catch: 'shieldCatch' },
@@ -323,6 +325,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [-0.85, 0.03, 0.14], size: [0.08, 0.06, 0.28], colour: 'frame' },
         { at: [0.85, 0.03, 0.14], size: [0.08, 0.06, 0.28], colour: 'frame' },
       ],
+      give: 0.8,
     },
     voice: { catch: 'catchPlank' },
     fx: { catch: 'dust' },
@@ -353,7 +356,12 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [0.6, 0.3, 0.11], size: [0.08, 0.6, 0.08], colour: 'frame' },
         { at: [-0.6, 0.36, 0.085], size: [0.04, 0.04, 0.02], colour: 0x9aa0a8 },
         { at: [0.6, 0.36, 0.085], size: [0.04, 0.04, 0.02], colour: 0x9aa0a8 },
+        // the reflectors along the top lip, the road's side
+        { at: [-0.5, 0.53, -0.005], size: [0.08, 0.08, 0.014], colour: 0xffb040 },
+        { at: [0, 0.53, -0.005], size: [0.08, 0.08, 0.014], colour: 0xe8ecf0 },
+        { at: [0.5, 0.53, -0.005], size: [0.08, 0.08, 0.014], colour: 0xffb040 },
       ],
+      give: 0.6,
     },
     voice: { catch: 'catchRail' },
     fx: { catch: 'sparks' },
@@ -391,6 +399,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [0, 0.4, 0.04], size: [0, 0.025, 0.025], span: 0.14, colour: 'body' },
         { at: [0, 0.58, 0.04], size: [0, 0.025, 0.025], span: 0.14, colour: 'body' },
       ],
+      give: 1.5,
     },
     voice: { catch: 'catchNet', hold: 'holdNet' },
     fx: { catch: 'ring' },
@@ -424,6 +433,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [0.55, 0.42, -0.006], size: [0.16, 0.035, 0.02], colour: 0xc8ccd4 },
         { at: [0, 0.16, -0.005], size: [0, 0.035, 0.016], span: 0.3, colour: 'frame' },
       ],
+      give: 0.8,
     },
     voice: { catch: 'catchDoor' },
     fx: { catch: 'sparks' },
@@ -464,6 +474,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [1.0, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
         { at: [1.2, 0.42, 0.04], size: [0.045, 0.74, 0.045], colour: 'body' },
       ],
+      give: 1.2,
     },
     voice: { catch: 'catchGate' },
     fx: { catch: 'sparks' },
@@ -497,16 +508,16 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     line: 'A window frame with the glass gone from the middle. Wide, and a ball into the centre pane goes straight through.',
     w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1,
     body: 0x4a6b52, edge: 0xc9a0ff,
-    // THE GAP IS A PANE WIDE AND THE BEARER STANDS BESIDE IT (2026-09-22,
-    // the second pass): at 0.6 the whole opening sat behind the bearer,
-    // who covers the middle of every shield from this camera, so the one
-    // thing the row is could not be seen. 0.85 is a window pane; the
-    // mullions stand at its edges; and the bearer carries the frame by the
-    // left pane (`stand`), so the opening and the right pane are in clear
-    // view beside him
+    // THE GAP IS A PANE WIDE (2026-09-22, the second pass): at 0.6 the whole
+    // opening sat behind the bearer, who covers the middle of every shield
+    // from this camera. 0.85 is a window pane, its mullions stand at its
+    // edges either side of him, and the top and bottom rails run across it
+    // — so he carries it by the rails from the middle, as he would, and the
+    // opening shows past his shoulders. The glass that was in it lies on
+    // the sill
     hole: 0.85,
     build: {
-      height: 0.86, handles: { spread: 0.3, height: 0.45 }, rim: 'strip', caps: true, stand: -0.7,
+      height: 0.86, handles: { spread: 0.5, height: 0.45 }, rim: 'strip', caps: true,
       parts: [
         { at: [0, 0.82, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
         { at: [0, 0.04, 0.035], size: [0, 0.07, 0.07], span: 0.14, colour: 'body' },
@@ -517,6 +528,10 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [-0.86, 0.43, 0.03], size: [0.74, 0.71, 0.012], colour: 0x9fc4d8 },
         { at: [0.86, 0.43, 0.03], size: [0.74, 0.71, 0.012], colour: 0x9fc4d8 },
         { at: [0, 0.09, -0.008], size: [0, 0.05, 0.024], span: 0.06, colour: 'body' },
+        // the broken pane, on the sill
+        { at: [-0.2, 0.11, 0.03], size: [0.09, 0.06, 0.012], colour: 0x9fc4d8, rot: [0, 0, 0.4] },
+        { at: [0.05, 0.1, 0.03], size: [0.07, 0.05, 0.012], colour: 0x9fc4d8, rot: [0, 0, -0.6] },
+        { at: [0.28, 0.11, 0.03], size: [0.1, 0.07, 0.012], colour: 0x9fc4d8, rot: [0, 0, 0.9] },
       ],
     },
     voice: { catch: 'catchFrame' },
@@ -637,7 +652,17 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [0.3, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
         { at: [0.6, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
         { at: [0.9, 0.35, -0.005], size: [0.06, 0.6, 0.012], colour: 0xe8ecf0 },
+        // the tufting, between the stripes on the back
+        { at: [-0.75, 0.2, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [-0.25, 0.2, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [0.25, 0.2, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [0.75, 0.2, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [-0.75, 0.5, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [-0.25, 0.5, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [0.25, 0.5, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
+        { at: [0.75, 0.5, 0.185], size: [0.035, 0.035, 0.014], colour: 0x5f6f8a },
       ],
+      give: 1.8,
     },
     voice: { catch: 'catchMattress' },
     fx: { catch: 'dust' },

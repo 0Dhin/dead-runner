@@ -568,10 +568,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const rootYUp = (ROOT_HEIGHT - drop + bob) * s - Math.max(0, kick) * 0.05 - bash * 0.04;
     const rootY = lerp(rootYUp, 0.24 * s, kDown);
     const rootZ = standOff + Math.max(0, kick) * 0.03 - bash * 0.14 - shove * 0.05 + 0.08 * kDown;
-    // …and where the build STANDS him across the bar (`ShieldBuild.stand`):
-    // behind one pane of the Frame, so the open middle is seen
-    const standX = (build.stand ?? 0) * kw;
-    const rootX = standX + diveSide * D.shift * s * kOut;
+    const rootX = diveSide * D.shift * s * kOut;
     q.setFromAxisAngle(UP, -0.5 * lean * set * (1 - dive));
     if (dive > 0) {
       q.multiply(q2.setFromAxisAngle(FWD, -diveSide * 1.15 * kDown));
@@ -607,9 +604,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // (a door is held lower than a riot shield) — and at rest, the right
     // hand on its top
     const hb = SH.thick + 0.06;
-    handL.set(standX - build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
-    handR.set(standX + build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
-    rest.set(standX + build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
+    handL.set(-build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    handR.set(build.handles.spread, build.handles.height, hb).applyMatrix4(mShield);
+    rest.set(build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
     handR.lerp(rest, restBlend);
     // …and while a ball waits, the near hand comes off its handle and cups
     // the ball from below, beside the helmet — the ball rig draws the ball
@@ -669,15 +666,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // width is the board's and the count the run's.
     // …AND THE PIPS ARE THE BUILD'S: a strip along the top, or a row of
     // LAMPS, one a segment, sitting on it (`ShieldBuild.rim`)
-    // The gap the helmet covers is centred WHERE THE BEARER STANDS, so the
-    // two spans are whatever the bar has either side of him — unequal on
-    // a row that stands him off the middle
     const n = Math.max(1, sim.maxShield);
     const usable = w - 2 * capW - 2 * SH.rim.gap;
-    const gapL = clamp(standX - SH.rim.headGap / 2, -usable / 2, usable / 2);
-    const gapR = clamp(standX + SH.rim.headGap / 2, -usable / 2, usable / 2);
-    const spanL = Math.max(0.1, gapL + usable / 2);
-    const spanR = Math.max(0.1, usable / 2 - gapR);
+    const span = Math.max(0.1, (usable - SH.rim.headGap) / 2);
     const rimY = H + SH.rim.height / 2 - 0.005;
     const lamps = build.rim === 'lamps';
     for (let i = 0; i < N_SEG; i++) {
@@ -685,15 +676,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const left = i % 2 === 0;
       const k = left ? i / 2 : (i - 1) / 2;
       const count = left ? Math.ceil(n / 2) : Math.floor(n / 2);
-      const span = left ? spanL : spanR;
       const segW = (span - (count - 1) * SH.rim.gap) / count;
-      // filled from the outside in, so every loss is on show
-      const x = left ? -usable / 2 + segW / 2 + k * (segW + SH.rim.gap) : usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
-      if (lamps) shieldPart(i, lights, x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
-      else shieldPart(i, lights, x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
+      const x = usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
+      if (lamps) shieldPart(i, lights, left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2, SH.lamp.w, SH.lamp.h, SH.lamp.d);
+      else shieldPart(i, lights, left ? -x : x, rimY, SH.thick / 2, segW, SH.rim.height, SH.rim.depth);
     }
     if (lamps) lights.setMatrixAt(I_BRIDGE, zeroM);
-    else shieldPart(I_BRIDGE, lights, (gapL + gapR) / 2, rimY, SH.thick / 2, Math.max(0, gapR - gapL - SH.rim.gap), SH.rim.height, SH.rim.depth);
+    else shieldPart(I_BRIDGE, lights, 0, rimY, SH.thick / 2, SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth);
     for (let i = 0; i < N_NOTCH; i++) {
       if (alone) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);
@@ -824,7 +813,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           // dive's own catch is the dive's: it has a body of its own
           if (diveT < 0.05) break;
           const v = Math.hypot(e.nx, e.ny);
-          catchMag = v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8;
+          // …scaled by how much the OBJECT gives (`ShieldBuild.give`): a
+          // mattress sinks under the ball, a rail barely moves
+          catchMag = (v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8) * (CONFIG.paddles[sim.paddleKind].build.give ?? 1);
           catchU = e.value;
           catchT = 0;
           flash = 1;
