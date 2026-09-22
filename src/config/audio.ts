@@ -212,8 +212,13 @@ export interface BallVoice {
 /** a root in Hz and a scale in semitones — what a tuned layer lands on */
 export interface Key { root: number; scale: readonly number[] }
 
-/** one continuous layer of a place's air */
-export type BedKind = 'wind' | 'hiss' | 'drone' | 'murmur' | 'buzz' | 'birds' | 'insects' | 'rustle' | 'shuffle';
+/** one continuous layer of a place's air. THE AIR IS IN KEY (the sixth
+ *  pass, 2026-09-21): every sustained layer is TONAL and tuned to the
+ *  board's key — a pad on the root, the lamps' hum on it, crickets and a
+ *  shimmer on the scale, a gust that plays a note, a phrase from the
+ *  chime — and the one held noise left is the breath under the chest,
+ *  which a gust may lift a little and never turn into a hiss. */
+export type BedKind = 'wind' | 'whistle' | 'drone' | 'murmur' | 'hum' | 'birds' | 'insects' | 'shimmer' | 'shuffle' | 'phrase';
 export interface BedLayer {
   kind: BedKind;
   gain: number;
@@ -221,7 +226,8 @@ export interface BedLayer {
    *  `dawn` is the reverse, `queued` is the horde still to come, `threat`
    *  how close the nearest body is to the line */
   by: 'always' | 'lamps' | 'dawn' | 'queued' | 'threat';
-  /** how much a gust raises it */
+  /** how much a gust raises it — a NOISE layer no more than 1 (`test/
+   *  audio.test.ts`): a gust is a note, never a hiss coming up */
   gust: number;
 }
 export interface AmbienceDef { layers: BedLayer[] }
@@ -956,61 +962,115 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
 // ── the air ───────────────────────────────────────────────────────────────
 
 /** the recipes behind each bed kind — one synth per kind in
- *  `audio/beds.ts`, these are its numbers */
+ *  `audio/beds.ts`, these are its numbers. THE AIR IS A CHORD, NEVER A
+ *  NOISE (the sixth pass, after the fifth listen): the first five airs
+ *  were filtered noises with a tone or two among them, and every listen
+ *  named a noise — the wind's hiss, the leaves, the lamps' square — as
+ *  static, and the gust, which lifted the hiss six times, as "pure noise,
+ *  hard on the hearing". Breath of the Wild's air is not noise either: a
+ *  shrine hums a chord, the field is a piano note now and then, the wind
+ *  on the Hebra heights SINGS. So every held layer here is tonal and in
+ *  the board's key, and the gust plays a note instead of raising a hiss. */
 export const BED = {
-  /** THE WIND IS LOW AND SLOW (the second pass, 2026-09-21): brown noise
-   *  through a LOWPASS that breathes, two of them a little apart panned
-   *  either side, opening up and rising in a gust. The first pass was a
-   *  bandpass at 380 Hz at half the mix, which read as static — wind is
-   *  felt in the chest and heard in the gusts, never as a hiss. */
-  wind: { freq: 200, q: 0.5, lfo: 0.06, depth: 0.35, gustFreq: 3.2, spread: 0.6 },
-  /** the whistle a gust brings — quiet until one does */
-  hiss: { freq: 2600, q: 0.8 },
-  /** the city under everything, IN KEY: two low saws a hair apart on the
-   *  place's root an octave down, and the root above them, closed down */
-  drone: { ratios: [0.5, 0.503, 1], lowpass: 220, lfo: 0.03, depth: 0.15 },
-  /** the horde beyond the ceiling: three throats, low, out of step */
-  murmur: { freqs: [70, 84, 98], vowel: 'oh' as Vowel, throat: 0.9, wobble: 2, tremor: 0.4, lowpass: 700 },
-  /** the sodium lamps: a HUM, not a buzz — the mains fundamental, its
-   *  octave and a soft third harmonic as sines, stuttering. A square wave
-   *  through a bandpass was the first pass, and it read as static. */
-  buzz: { freq: 100, harmonics: [1, 0.4, 0.12], flicker: 0.3 },
-  /** dawn: chirps in phrases, from anywhere */
+  /** THE BREATH: the one held noise left. Brown, lowpassed under the
+   *  chest, two of them panned apart breathing out of step; a gust opens
+   *  it a little (`gustFreq`) and never past a rumble. Felt, not heard. */
+  wind: { freq: 110, q: 0.4, lfo: 0.06, depth: 0.25, gustFreq: 1.5, spread: 0.6 },
+  /** THE WIND SINGS: a gust's voice is an Aeolian tone — the note wind
+   *  makes over a wire or an edge — a sine on a note of the key, an octave
+   *  under it on the other side, rising a little as the gust peaks (an
+   *  Aeolian tone climbs with the wind), swelling in late (`curve`) so it
+   *  emerges from the breath and dies with the gust. Each gust picks the
+   *  next note a step or two along the scale from the last, while it is
+   *  silent, so a night of gusts is a slow pentatonic wander. */
+  whistle: { degrees: [5, 10] as [number, number], walk: 2, bend: 0.6, curve: 1.6, vibrato: 4.5, cents: 10, rough: 0.25, under: 0.55, spread: 0.5 },
+  /** THE PAD: the city under everything, as a chord. Voices on the root an
+   *  octave down, the fifth, the root, the fifth above, each a pair of
+   *  triangles beating slowly (about `beat` Hz apart, a rate of each
+   *  voice's own, the partner at `partner` of the voice so the beat swells
+   *  and never nulls) and each drifting on its own slow noise (`drift` Hz,
+   *  `depth`) so the chord breathes like a distant choir; the THIRD says
+   *  the mode (`MUSIC.third`); a lowpass that breathes keeps it soft. Two
+   *  saws a hair apart were the first drone, and a detuned saw is a
+   *  synthesizer whatever it is under. */
+  drone: {
+    voices: [
+      { ratio: 0.5, gain: 1, pan: 0 },
+      { ratio: 0.75, gain: 0.5, pan: -0.45 },
+      { ratio: 1, gain: 0.42, pan: 0.45 },
+      { ratio: 1.5, gain: 0.16, pan: -0.2 },
+    ],
+    third: { ratio: 1, gain: 0.4, pan: 0.25 },
+    wave: 'triangle' as Wave, beat: 0.3, partner: 0.6, drift: 0.07, depth: 0.35, lowpass: 520, lfo: 0.03, sweep: 0.3,
+  },
+  /** the horde beyond the ceiling: three throats, low, out of step — on
+   *  the key's root, its fifth and its octave two octaves under (an open
+   *  fifth, the hollowest chord there is, and the pad's own), wandering off
+   *  it by `wobble`; darker than a throat up close, because it is far. It
+   *  was three saws at 70, 84 and 98 Hz, a cluster in no key, under the
+   *  first half of every board. Not static, and measured so (0.02): a
+   *  saw's comb is lines, and only a frame too short to resolve them reads
+   *  it as noise. It stays a saw because a murmur is voices. */
+  murmur: { ratios: [0.25, 0.375, 0.5], vowel: 'oh' as Vowel, throat: 0.9, wobble: 1.5, tremor: 0.4, lowpass: 500 },
+  /** the sodium lamps: a HUM on the key — the root an octave down as its
+   *  fundamental, the octave, the fifth above and the double octave as
+   *  sines (a hum is its harmonics), stuttering on baked slow noise. It
+   *  was the mains at 100 Hz, which against a root in D is a tritone: the
+   *  "humming" of the fifth listen was a lamp out of tune with the street. */
+  hum: { ratio: 0.5, harmonics: [1, 0.45, 0.2, 0.08], flicker: 0.3 },
+  /** dawn: chirps in phrases, from anywhere, each phrase opening on a note
+   *  of the key (the major pentatonic, by then) and sliding up off it */
   birds: { every: [0.6, 2.4] as [number, number], n: [2, 5] as [number, number], freq: [2200, 3800] as [number, number], glide: 0.06, each: 0.09, gap: 0.11 },
-  /** the dark hours: a cricket is a 4 kHz tone pulsed at 24 Hz, in bursts */
-  insects: { freq: 4300, pulse: 24, burst: [0.4, 1.4] as [number, number], rest: [0.3, 2.0] as [number, number] },
-  /** the park's leaves on the wind: noise that FLUTTERS — a fast random
-   *  amplitude on it, deep — and lives in the gusts, because leaves that
-   *  hiss at a constant level are a hiss */
-  rustle: { freq: 2200, q: 1, flutter: 6, depth: 0.9 },
+  /** the dark hours: a cricket is a tone near 4 kHz trilled at 24 Hz, in
+   *  bursts — on the key's nearest note, trilled by a sine so the trill is
+   *  smooth, and two of them a scale step apart answering each other */
+  insects: { freq: 4300, pulse: 24, second: -2, burst: [0.4, 1.4] as [number, number], rest: [0.3, 2.0] as [number, number] },
+  /** the park's leaves on the wind, as LIGHT: four soft tones two octaves
+   *  over the root on the scale's notes, spread across, each fluttering on
+   *  its own fast noise — a glitter that lives in the gusts. A fluttered
+   *  pink noise was the first rustle, and a fluttered noise is a noise. */
+  shimmer: { degrees: [10, 14] as [number, number], n: 4, flutter: 7, depth: 0.9, spread: 0.8 },
   /** feet dragging toward the line, keyed to the threat: a slow uneven
    *  shuffle from either side, the one bed layer that is INFORMATION */
   shuffle: { rate: 1.7, freq: 520, q: 0.9, decay: 0.13, spread: 0.5 },
+  /** THE PIANO: Breath of the Wild's field, where a few notes drift in now
+   *  and then and are gone. A phrase of `n` chime notes `gap` apart, the
+   *  degrees a random walk of `walk` steps inside `range` around the
+   *  chime's own note, somewhere across the lane and mostly in the room;
+   *  the first soon after a board opens, then every `every`. Only while a
+   *  board is PLAYING AND NO TRACK IS (`BedWorld.playing`): the game's own
+   *  piano yields to the player's music rather than playing a pentatonic
+   *  over it, which is the silence-is-the-default rule applied to the one
+   *  thing here that is music. */
+  phrase: { first: [1.2, 3] as [number, number], every: [28, 70] as [number, number], n: [2, 4] as [number, number], gap: [0.32, 0.55] as [number, number], range: [-4, 4] as [number, number], walk: 2, decay: 1.6, spread: 0.5, send: 0.7 },
 };
 
 export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
   street: {
     layers: [
-      { kind: 'wind', gain: 0.18, by: 'always', gust: 1.4 },
-      { kind: 'hiss', gain: 0.03, by: 'always', gust: 5 },
-      { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
+      { kind: 'wind', gain: 0.12, by: 'always', gust: 0.8 },
+      { kind: 'whistle', gain: 0.06, by: 'always', gust: 0 },
+      { kind: 'drone', gain: 0.17, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
-      { kind: 'buzz', gain: 0.05, by: 'lamps', gust: 0 },
+      { kind: 'hum', gain: 0.05, by: 'lamps', gust: 0 },
       { kind: 'insects', gain: 0.06, by: 'lamps', gust: 0 },
       { kind: 'birds', gain: 0.4, by: 'dawn', gust: 0 },
       { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
+      { kind: 'phrase', gain: 0.11, by: 'always', gust: 0 },
     ],
   },
   park: {
     layers: [
-      { kind: 'wind', gain: 0.2, by: 'always', gust: 1.4 },
-      { kind: 'rustle', gain: 0.05, by: 'always', gust: 5 },
-      { kind: 'drone', gain: 0.12, by: 'always', gust: 0 },
+      { kind: 'wind', gain: 0.12, by: 'always', gust: 0.8 },
+      { kind: 'whistle', gain: 0.08, by: 'always', gust: 0 },
+      { kind: 'shimmer', gain: 0.03, by: 'always', gust: 4 },
+      { kind: 'drone', gain: 0.13, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.55, by: 'queued', gust: 0 },
-      { kind: 'buzz', gain: 0.03, by: 'lamps', gust: 0 },
+      { kind: 'hum', gain: 0.02, by: 'lamps', gust: 0 },
       { kind: 'insects', gain: 0.22, by: 'lamps', gust: 0 },
       { kind: 'birds', gain: 0.6, by: 'dawn', gust: 0 },
       { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
+      { kind: 'phrase', gain: 0.12, by: 'always', gust: 0 },
     ],
   },
 };
@@ -1113,9 +1173,18 @@ export const MIX = {
   music: { fade: 2.5, gain: 0.8, inPlay: 0.7 },
   /** the room's length and the voice cap by quality tier (`render.perf.tiers`) */
   tiers: { phone: { ir: 1.0, voices: 24 }, wide: { ir: 1.8, voices: 40 } },
-  /** the air's level over everything, and under a screen over the street */
-  air: 0.6,
-  menus: 0.4,
+  /** THE AIR IS THE BOARD'S, AND BETWEEN BOARDS IT STANDS DOWN
+   *  (2026-09-21, after the sixth listen). `air` is its level on the road;
+   *  `menus` is what is left of it under a screen over the street. It was
+   *  0.4, which was right while the air was weather and wrong the moment
+   *  it became MUSIC: between boards the player's own track is playing, in
+   *  its own key, and two tonal beds in two keys is the one thing that
+   *  cannot be mixed. So the air steps aside for the music exactly as the
+   *  music steps aside for the board (`music.inPlay`) — felt behind the
+   *  glass, not heard. The street is still SEEN through Tonight's window;
+   *  that is the window's job, not the air's. */
+  air: 0.5,
+  menus: 0.1,
   /** units the bearer side-steps between footfalls */
   stride: 0.9,
   /** a modal layer's modes are narrow filters that pass little of their

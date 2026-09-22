@@ -16,8 +16,16 @@
  * THE BANDS: a row must not clip (peak under −0.5 dBFS), must be audible
  * (peak over −40, RMS over −60), must end (under six seconds), and must
  * carry no DC. A wake or a bed is quieter by design and is held to being
- * there at all. Nothing here says a row sounds right: that is a pair of ears
- * on `npm run dev` and /sounds.html.
+ * there at all — AND TO NOT BEING STATIC (2026-09-21): `static` is the
+ * sheet's per-octave spectral flatness over 300 Hz – 9.6 kHz weighted by
+ * each octave's share of the row's energy (0 a tone, 1 white noise), and a
+ * held sound — a bed layer, a wake — must read under `STATIC_MAX`. The
+ * rows every listen had named measured 0.5 (the wind's whistle, the
+ * leaves), 0.34 (the murmur), 0.1 (the old wind in a gust); a chord, a
+ * hum, a chime, a crackle of pops all read under 0.1. A one-shot is not
+ * held to it: a groan has breath and a shatter is a burst. Nothing here
+ * says a row sounds right: that is a pair of ears on `npm run dev` and
+ * /sounds.html.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,11 +41,14 @@ const OUT = arg('out', 'shots/sounds');
 const SHEET = arg('sheet', 'shots/sounds.png');
 const ONLY = arg('only', '').split(',').filter(Boolean);
 
+const STATIC_MAX = 0.2;
+
 /** the band a row has to land in, by what kind of row it is */
 function judge(s, r) {
   const faults = [];
   if (r.peakDb > -0.5) faults.push(`clips (peak ${r.peakDb.toFixed(1)} dB)`);
   const quiet = s.group === 'wake' || s.group === 'bed';
+  if (quiet && r.flat > STATIC_MAX) faults.push(`static (${r.flat.toFixed(2)} over ${STATIC_MAX})`);
   if (r.peakDb < (quiet ? -60 : -40)) faults.push(`inaudible (peak ${r.peakDb.toFixed(1)} dB)`);
   if (r.rmsDb < (quiet ? -75 : -60)) faults.push(`silent (rms ${r.rmsDb.toFixed(1)} dB)`);
   if (r.seconds > 6) faults.push(`runs on (${r.seconds.toFixed(2)} s)`);
@@ -64,11 +75,11 @@ async function main() {
     const list = await page.evaluate(() => window.__sounds.list());
     const chosen = ONLY.length ? list.filter((s) => ONLY.includes(s.id)) : list;
     if (!has('dry')) mkdirSync(OUT, { recursive: true });
-    console.log(`${'row'.padEnd(30)} ${'peak'.padStart(7)} ${'rms'.padStart(7)} ${'length'.padStart(8)}`);
+    console.log(`${'row'.padEnd(30)} ${'peak'.padStart(7)} ${'rms'.padStart(7)} ${'length'.padStart(8)} ${'static'.padStart(7)}`);
     for (const s of chosen) {
       const r = await page.evaluate((id) => window.__sounds.render(id), s.id);
       const faults = judge(s, r);
-      const line = `${s.id.padEnd(30)} ${r.peakDb.toFixed(1).padStart(7)} ${r.rmsDb.toFixed(1).padStart(7)} ${(r.seconds.toFixed(2) + ' s').padStart(8)}`;
+      const line = `${s.id.padEnd(30)} ${r.peakDb.toFixed(1).padStart(7)} ${r.rmsDb.toFixed(1).padStart(7)} ${(r.seconds.toFixed(2) + ' s').padStart(8)} ${r.flat.toFixed(2).padStart(7)}`;
       console.log(`${faults.length ? 'FAIL' : ' ok '} ${line}${faults.length ? '  ' + faults.join('; ') : ''}`);
       if (faults.length) failed++;
       if (!has('dry')) {

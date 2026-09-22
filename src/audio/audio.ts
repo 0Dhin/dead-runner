@@ -63,6 +63,10 @@ export interface AudioStats {
   voices: number;
   wakes: number;
   bed: boolean;
+  /** the master the air is being steered at — `mix.air` on the road, a
+   *  trace under a screen, 0 under the title. The air standing down
+   *  between boards is a real-time claim, so `scripts/smoke.mjs` reads it. */
+  air: number;
   levels: Record<AudioBus, number>;
   music: string | null;
   musicPlaying: boolean;
@@ -147,6 +151,7 @@ export function createAudio(tier: AudioTier): Audio {
   let walked = 0;
   let lastX = NaN;
   let auditionAt = -1;
+  let airAt = 0;
   /** what the board is in (`audio/key.ts`): the place's root, the hour's scale */
   let key: Key | null = null;
 
@@ -402,7 +407,8 @@ export function createAudio(tier: AudioTier): Audio {
       if (bed) {
         const coming = sim.remaining() - sim.aliveZombies();
         const queued = coming > 0 ? clamp(0.15 + coming / 40, 0, 1) : 0;
-        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, key }, graph.ctx.currentTime, w.air * MIX.air);
+        airAt = w.air * MIX.air;
+        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, key, playing: w.live && !graph.music.playing() }, graph.ctx.currentTime, airAt);
       }
     },
     ui(key, pitch = 0, degree = 0) {
@@ -453,7 +459,7 @@ export function createAudio(tier: AudioTier): Audio {
       return {
         state: graph ? graph.ctx.state : supported ? 'none' : 'unsupported',
         unlocked, voices: active.length, wakes: wakes.filter((w) => w !== null).length,
-        bed: bed !== null, levels: { ...levels }, music: graph?.music.now() ?? null, musicPlaying: graph?.music.playing() ?? false, tracks: TRACKS.length, scene,
+        bed: bed !== null, air: airAt, levels: { ...levels }, music: graph?.music.now() ?? null, musicPlaying: graph?.music.playing() ?? false, tracks: TRACKS.length, scene,
         key: key ? { root: key.root, scale: key.scale.slice() } : null,
       };
     },

@@ -33,6 +33,12 @@ export interface SoundReport {
   /** seconds from the start to the last sample above −60 dB of the peak */
   seconds: number;
   dc: number;
+  /** HOW MUCH OF IT IS STATIC: the spectral flatness over 300 Hz – 8 kHz
+   *  (the band the ear is sharpest in), 0 for a tone and 1 for white
+   *  noise, weighted by each frame's energy in the band. What every listen
+   *  had named — the wind's whistle, the leaves, the lamps' square, the
+   *  first wakes — measures high here; a chord, a hum, a chime low. */
+  flat: number;
   /** 16-bit stereo WAV, base64 */
   wav: string;
 }
@@ -94,10 +100,13 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
       const send = env.ctx.createGain();
       send.gain.value = 0;
       const bed = createBed(env, { layers }, out, send);
-      // lamps on and off both heard, the horde queued, the threat up, a gust in the middle
+      // lamps on and off both heard, the horde queued, the threat up, and a
+      // GUST in the middle shaped as the scenery's are — a swell over a
+      // second and a half, not a step — so the whistle is heard emerging
+      const gustAt = (u: number): number => (u > 0.35 && u < 0.75 ? Math.sin(((u - 0.35) / 0.4) * Math.PI) : 0);
       for (let tt = 0; tt < seconds; tt += 0.05) {
         const u = tt / seconds;
-        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: u > 0.4 && u < 0.7 ? 1 : 0, key: KEY }, t + tt, CONFIG.audio.mix.air);
+        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: gustAt(u), key: KEY, playing: true }, t + tt, CONFIG.audio.mix.air);
       }
       bed.stop(t + seconds - 0.3);
     },
@@ -158,8 +167,56 @@ async function render(s: Sitter): Promise<{ buffer: AudioBuffer; report: SoundRe
   // the RMS is the sound's own, over the span it is there, not the render's
   return {
     buffer,
-    report: { id: s.id, peakDb: db(peak), rmsDb: db(Math.sqrt(sum / Math.max(1, last))), seconds: last / RATE, dc: dc / n, wav: wav(L, R) },
+    report: { id: s.id, peakDb: db(peak), rmsDb: db(Math.sqrt(sum / Math.max(1, last))), seconds: last / RATE, dc: dc / n, flat: flatness(L, R), wav: wav(L, R) },
   };
+}
+
+/** HOW MUCH OF A ROW IS STATIC. Per 8192-point Hann frame, the spectral
+ *  flatness (the geometric mean of the power over its arithmetic mean: ~0
+ *  for a tone, 1 for white noise) is taken INSIDE EACH OCTAVE from 300 Hz
+ *  to 9.6 kHz — the band the ear is sharpest in, an octave at a time so a
+ *  slope is not read as a peak — and each octave's flatness is weighted by
+ *  that octave's share of the row's WHOLE energy from 40 Hz up. So a rumble
+ *  under the chest says ~0 however noisy it is, a chord or a chime says
+ *  ~0, and a held hiss says what fraction of the sound it is. The first
+ *  cut took one flatness over the whole band, and a brown noise's tilt
+ *  read as 0.00 while the ear called it static. */
+const STATIC_FROM = 300;
+const STATIC_TO = 9600;
+const STATIC_FLOOR = 40;
+function flatness(L: Float32Array, R: Float32Array): number {
+  // 8192 points: a mainlobe of ±12 Hz, so a low throat's harmonics resolve
+  // into lines — at 2048 the murmur's comb read 0.40, denser than the lobe
+  const N = 8192;
+  const hop = 4096;
+  const n = L.length;
+  const frames = Math.floor((n - N) / hop);
+  if (frames < 1) return 0;
+  const win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+  const re = new Float32Array(N);
+  const im = new Float32Array(N);
+  const bin = (hz: number): number => Math.max(1, Math.min(N / 2 - 1, Math.round((hz / RATE) * N)));
+  const edges: number[] = [];
+  for (let hz = STATIC_FROM; hz <= STATIC_TO; hz *= 2) edges.push(bin(hz));
+  const lo = bin(STATIC_FLOOR);
+  const hi = edges[edges.length - 1];
+  let noisy = 0;
+  let total = 0;
+  const pw = new Float64Array(N / 2);
+  for (let f = 0; f < frames; f++) {
+    for (let i = 0; i < N; i++) { re[i] = (L[f * hop + i] + R[f * hop + i]) * 0.5 * win[i]; im[i] = 0; }
+    fft(re, im);
+    for (let b = lo; b <= hi; b++) { pw[b] = re[b] * re[b] + im[b] * im[b] + 1e-18; total += pw[b]; }
+    for (let e = 0; e + 1 < edges.length; e++) {
+      let logs = 0;
+      let mean = 0;
+      const k = edges[e + 1] - edges[e];
+      for (let b = edges[e]; b < edges[e + 1]; b++) { logs += Math.log(pw[b]); mean += pw[b]; }
+      noisy += (Math.exp(logs / k) / (mean / k)) * mean;
+    }
+  }
+  return total > 0 ? noisy / total : 0;
 }
 
 /** a 16-bit stereo WAV, base64 — for the harness to write beside the sheet */
@@ -336,6 +393,7 @@ for (const s of ALL) {
       el('span', { class: report.rmsDb < -60 ? 'bad' : '' }, `rms ${fmt(report.rmsDb)} dB`),
       el('span', {}, `${fmt(report.seconds, 2)} s`),
       el('span', {}, `dc ${fmt(report.dc * 1000, 1)}‰`),
+      el('span', {}, `static ${fmt(report.flat, 2)}`),
     );
   });
 }

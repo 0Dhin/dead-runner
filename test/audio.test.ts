@@ -142,6 +142,62 @@ describe('the sound table', () => {
     }
   });
 
+  it('the air is in key: the one held noise is the breath, and a gust is a note, never a hiss coming up', () => {
+    const B = CONFIG.audio.bed;
+    // the breath sits under the chest and a gust opens it a little, never
+    // past a rumble
+    expect(B.wind.freq).toBeLessThanOrEqual(150);
+    expect(B.wind.freq * B.wind.gustFreq).toBeLessThanOrEqual(250);
+    for (const p of PLACES) {
+      for (const l of AMBIENCE[p].layers) {
+        // `wind` is the only bed kind built on a held noise (`beds.ts`):
+        // a gust may not lift it past twice
+        if (l.kind === 'wind') expect(l.gust, `${p}'s breath`).toBeLessThanOrEqual(1);
+        // nothing that was a hiss is in the table
+        expect(['hiss', 'rustle', 'buzz']).not.toContain(l.kind);
+      }
+      // every place has the pad, the gust's note and the phrase
+      for (const k of ['drone', 'whistle', 'phrase']) expect(AMBIENCE[p].layers.some((l) => l.kind === k), `${p} has ${k}`).toBe(true);
+    }
+    // the pad is a chord of the key: root, fifth, octave — never a detuned pair of the same note
+    const ratios = B.drone.voices.map((v) => v.ratio);
+    expect(ratios).toContain(0.5);
+    expect(ratios).toContain(0.75);
+    expect(ratios).toContain(1);
+    expect(B.drone.beat).toBeGreaterThan(0);
+    expect(B.drone.beat).toBeLessThan(1);
+    // the lamps hum on the root, not the mains
+    expect(B.hum.ratio).toBe(0.5);
+    expect(B.hum.harmonics[0]).toBe(1);
+    // the whistle lives in the key's upper octave and rises less than a semitone in a gust
+    expect(B.whistle.degrees[0]).toBeGreaterThanOrEqual(MUSIC.night.length);
+    expect(B.whistle.bend).toBeLessThan(1);
+    expect(B.whistle.curve).toBeGreaterThanOrEqual(1);
+    // the phrase is rare and short: BotW's field piano, never a bed of music
+    expect(B.phrase.every[0]).toBeGreaterThanOrEqual(20);
+    expect(B.phrase.n[1]).toBeLessThanOrEqual(5);
+  });
+
+  it('the air is the board\'s: between boards it stands down for the player\'s own music', () => {
+    // the air became MUSIC in the sixth pass, and between boards the
+    // player's track is playing in a key of its own — two tonal beds in
+    // two keys is the one thing that cannot be mixed, so the air steps
+    // aside there as the music steps aside on the road
+    expect(MIX.menus).toBeLessThanOrEqual(0.15);
+    expect(MIX.menus).toBeLessThan(MIX.music.inPlay);
+    expect(MIX.air).toBeGreaterThan(MIX.menus * 3);
+    // and no tonal layer of the air may be louder than the murmur, which
+    // is the one layer that is information
+    for (const p of PLACES) {
+      const murmur = AMBIENCE[p].layers.find((l) => l.kind === 'murmur')!.gain;
+      for (const l of AMBIENCE[p].layers) {
+        if (l.kind === 'drone' || l.kind === 'whistle' || l.kind === 'phrase' || l.kind === 'shimmer') {
+          expect(l.gain, `${p}'s ${l.kind}`).toBeLessThan(murmur);
+        }
+      }
+    }
+  });
+
   it('the levels: off is silence, normal is unity, and they climb', () => {
     expect(LEVELS).toEqual(['off', 'quiet', 'normal', 'loud']);
     expect(MIX.levels.off).toBe(0);

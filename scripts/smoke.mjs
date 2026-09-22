@@ -233,6 +233,8 @@ async function main() {
     let au = await audio();
     check(au.state === 'running' && au.unlocked, 'the sound engine is unlocked and running by the first tap', `state=${au.state} unlocked=${au.unlocked}`);
     check(au.bed && au.scene === 'street', 'and the street\'s air is on under the board', `bed=${au.bed} scene=${au.scene}`);
+    const onRoad = au.air;
+    check(Math.abs(onRoad - 0.5) < 0.001, 'the air plays at `mix.air` on the road', `air=${onRoad}`);
     // THE MUSIC WAITS FOR BETWEEN BOARDS by default (`Settings.musicInPlay`
     // false): on a live board nothing plays whatever is in the folder. That
     // it plays at all is checked on Tonight, above, where it is wanted.
@@ -265,6 +267,11 @@ async function main() {
     await page.waitForTimeout(400);
     s = await state();
     check(s.tick === pausedTick, 'the sim does not advance while paused');
+    // THE AIR IS THE BOARD'S (2026-09-21): under a screen it stands down to
+    // a trace, because between boards the player's own track owns that
+    // channel and the air is tonal now. A level, so only real time says it.
+    const underScreen = (await audio()).air;
+    check(underScreen < onRoad / 3, 'and the air stands down under a screen', `${onRoad} → ${underScreen}`);
     await tap('[data-act="primary"]'); // Resume
     await page.waitForTimeout(300);
     s = await state();

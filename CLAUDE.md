@@ -64,7 +64,13 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   button on every tile, and `s`/`S` in the game audition the rows in the
   live mix. The sheet is where a change is looked at first, because a
   spectrogram says whether the layers are there and a number says whether
-  it clips, and neither says whether it is right.
+  it clips, and neither says whether it is right. **AND `static` IS A
+  NUMBER** (2026-09-21): per-octave spectral flatness over 300 Hz – 9.6 kHz
+  weighted by each octave's share of the row's energy — 0 a tone, 1 white
+  noise — and every HELD row (a bed layer, a wake) must read under 0.2.
+  The rows every listen had called static measured 0.5; a chord, a hum, a
+  chime, a crackle of pops read under 0.1. Frame it at 8192 points or a
+  low throat's comb reads as noise (it did, at 2048: 0.40).
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
   `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
@@ -566,6 +572,49 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   BETWEEN BOARDS BY DEFAULT (`Settings.music` 'quiet', `musicInPlay`
   false, 2026-09-21): under the game, not over it, and the road is the
   sounds' — a player who wants it there turns it on.
+  **THE AIR IS IN KEY, AND A GUST IS A NOTE** (the sixth pass, after the
+  fifth listen, 2026-09-21): "background noises like humming", "this wind
+  sound that comes on sometimes is almost pure noise, hard on the hearing".
+  Five airs were filtered noises with a tone or two among them, and the
+  gust lifted the whistle SIX TIMES (`gust: 5`) — that was the wind that
+  comes on. So every held layer of the air is TONAL now, on the board's
+  key (`BED`, `audio/beds.ts`): the city is a PAD (`drone`: root an octave
+  down, fifth, root, fifth above, each a pair of triangles beating at 0.3
+  Hz and drifting on its own slow noise, under a lowpass that breathes;
+  the third still says the mode — two detuned saws are a synthesizer
+  whatever they are under), the lamps HUM on the root (`hum`: its
+  harmonics as sines — the mains at 100 Hz against a root in D was a
+  tritone, which is what "humming" was), the crickets trill on the scale
+  a step apart (`insects`, a sine trill), the park's leaves are LIGHT
+  (`shimmer`: four triangles two octaves up on the scale, each fluttering
+  on its own fast noise, in the gusts), the murmur's throats sit on an
+  open fifth, and the dawn's birds open on a note of the major. THE WIND
+  SINGS (`whistle`, replacing the hiss): a gust's voice is an Aeolian
+  tone — a sine on a note of the key's upper octave with its octave under
+  it on the other side, swelling in late in the gust (`curve` 1.6) and
+  rising less than a semitone as it peaks, the next note picked a step or
+  two along the scale WHILE IT IS SILENT, so a night of gusts is a slow
+  pentatonic wander. THE PIANO (`phrase`, Breath of the Wild's field): a
+  few chime notes a random walk on the scale, from somewhere across the
+  lane and mostly in the room, soon after a board opens and then every
+  half-minute or so, ONLY WHILE THE BOARD IS PLAYED AND NO TRACK OF THE
+  PLAYER'S IS (`BedWorld.playing`) — a phrase, not a bed of music, and one
+  row to cut if it is too much. **AND THE AIR IS THE BOARD'S: BETWEEN
+  BOARDS IT STANDS DOWN** (`mix.menus` 0.4 → 0.1, `mix.air` 0.6 → 0.5,
+  the same listen): 0.4 was right while the air was WEATHER and wrong the
+  moment it became MUSIC, because between boards the player's own track is
+  playing in a key of its own and two tonal beds in two keys is the one
+  thing that cannot be mixed. The air steps aside for the music exactly as
+  the music steps aside for the board (`mix.music.inPlay`). The street is
+  still SEEN through Tonight's window; that is the window's job, not the
+  air's. Tuned content carries far further than noise at the same RMS —
+  the pad measures 6 dB under the drone it replaced and was heard as
+  louder — so every row this pass added sits UNDER the murmur, which is
+  the one layer of the air that is information (`test/audio.test.ts`). The one held noise
+  left is the BREATH (`wind`): brown under 110 Hz, a gust opening it to
+  165 and lifting it at most 1.8× (`test/audio.test.ts` holds a noise
+  layer's `gust` to 1). The murmur was not static and is not what changed
+  for that reason: it went to the open fifth for harmony's sake.
   **THE HORDE DOES NOT ALL SPEAK** (`THROAT_CHANCE`, `SoundDef.chance`,
   the same day): a board opens with thirty bodies walking in and every one
   of them groaned, a chorus and not a sound. The odds a body is heard, by

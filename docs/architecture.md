@@ -1731,17 +1731,17 @@ Four things play through it:
 - the bearer's FEET, fired by distance walked (`mix.stride`), the row's own
   (`STEPS`: a footfall, a lighter one, the Relief's servo);
 - the AIR (`audio/beds.ts`): a place's layers (`AMBIENCE`), one sustained
-  synth each, steered every frame. The WIND is brown noise through a
-  bandpass that wanders and opens on the scenery's own gust
-  (`scenery.air()` — the signal the litter, the flaps and the steam already
-  ride, so the wind heard is the wind seen: Breath of the Wild's grass and
-  its wind are one system); the DRONE two low saws a hair apart; the
-  MURMUR three throats beyond the ceiling riding what is queued and not yet
-  on the board, so the horde is heard before it is seen; the lamps' BUZZ
-  and the INSECTS with the dark hours, the BIRDS with the dawn, all keyed
-  to how far on the lamps are; the park's leaves RUSTLE on the gust. Under
-  a screen over the street the air drops to `mix.menus`; under the title it
-  is off.
+  synth each, steered every frame by the world — how far on the lamps are,
+  what is queued, the threat, and the scenery's own gust (`scenery.air()`,
+  the signal the litter, the flaps and the steam already ride, so the wind
+  heard is the wind seen: Breath of the Wild's grass and its wind are one
+  system). The MURMUR is three throats beyond the ceiling riding what is
+  queued and not yet on the board, so the horde is heard before it is
+  seen; the lamps' HUM and the INSECTS come with the dark hours and the
+  BIRDS with the dawn, all keyed to how far on the lamps are. What the
+  rest of the air is made of is the sixth pass, below. THE AIR IS THE
+  BOARD'S: under a screen over the street it drops to `mix.menus`, a trace
+  — felt behind the glass, not heard — and under the title it is off.
 
 **The unlock, the pause, the switch.** A context may only start inside a
 gesture, so the engine arms capture listeners on the window for the first
@@ -1887,6 +1887,80 @@ coalescing so a silent one counts for nothing, and `enter` repeats no
 faster than every 0.9 s. The murmur already carries the crowd; a groan
 means one body. The music opens quiet and between boards by default.
 
+**The air is in key, and a gust is a note** (the sixth pass, after the
+fifth listen). The listen named "humming" and "a wind sound that comes on
+sometimes, almost pure noise, hard on the hearing". Five airs were
+filtered noises with a tone or two among them, and the gust lifted the
+whistle six times (`gust: 5` on a hiss at 2.6 kHz) — that was the wind
+that comes on. Every held layer is TONAL now and sits on the board's key
+(`BED`, `beds.ts`, each layer keeping its own copy of the key and sliding
+its tones when it changes):
+
+- the PAD (`drone`): the city under everything as a chord — the root an
+  octave down, the fifth, the root, the fifth above, each a pair of
+  triangles `beat` Hz apart so it beats slowly, each drifting on its own
+  slow noise (`modulate` at 0.07 Hz) so the chord breathes like a distant
+  choir, panned apart, under a lowpass that breathes; the THIRD still says
+  the mode (`MUSIC.third`). Two saws a hair apart were the first drone, and
+  a detuned saw is a synthesizer whatever it is under.
+- the HUM (`hum`): the lamps on the key's root an octave down, its
+  harmonics as sines, stuttering on baked slow noise. It was the mains at
+  100 Hz, which against a root in D is a tritone — the "humming" was a
+  lamp out of tune with the street.
+- the WHISTLE (`whistle`, replacing the hiss): THE WIND SINGS. A gust's
+  voice is an Aeolian tone — the note wind makes over a wire or an edge — a
+  sine on a note of the key's upper octave with its octave under it on the
+  other side, a slow vibrato, slow noise on its gain; it swells in late in
+  the gust (`curve` 1.6 on the gust) and rises less than a semitone as the
+  gust peaks (an Aeolian tone climbs with the wind), and the next note is
+  picked a step or two along the scale WHILE IT IS SILENT, so a night of
+  gusts is a slow pentatonic wander and no note ever steps mid-air.
+- the SHIMMER (`shimmer`, replacing the park's rustle): the leaves as
+  light — four triangles two octaves over the root on the scale's notes,
+  spread across, each fluttering on its own fast noise, living in the
+  gusts. A fluttered pink noise was the rustle, and a fluttered noise is a
+  noise.
+- the INSECTS: two crickets on the key's nearest notes a step apart,
+  trilled by a sine (a square trill was sidebands) in their own bursts from
+  their own sides; the BIRDS open each phrase on a note of the key (the
+  major, by then) and slide up off it; the MURMUR's throats on an open
+  fifth (root, fifth, octave two octaves under — the pad's own chord,
+  hollow) wandering off it, and darker, because it is far.
+- the PHRASE (`phrase`): Breath of the Wild's field piano, the one thing
+  that game plays over its silence — a few chime notes, a random walk on
+  the scale around the chime's own note, from somewhere across the lane
+  and mostly in the room, soon after a board opens and then every
+  half-minute or so. ONLY WHILE THE BOARD IS PLAYED AND NO TRACK OF THE
+  PLAYER'S IS (`BedWorld.playing`, which the engine answers from
+  `music.playing()`): the game's own piano yields rather than laying a
+  pentatonic over a track in another key. A phrase and not a bed of music,
+  and one row to cut if it is too much.
+- the BREATH (`wind`): the one held noise left — brown under 110 Hz, two of
+  them panned apart breathing out of step, a gust opening the filter to
+  165 Hz and lifting it at most 1.8×. Felt, not heard. `test/audio.test.ts`
+  holds a noise layer's `gust` to 1 and the breath under the chest.
+
+The murmur was not static and did not change for that reason: it went to
+the fifth for harmony's sake and stays a saw because a murmur is voices.
+
+**And the air is the board's: between boards it stands down.** The listen
+after the sixth pass heard the new air "playing when it shouldn't, in the
+menus, when the regular music is playing", and slightly loud on the road.
+Both are the same fact: `mix.menus` was 0.4, which is right for WEATHER
+behind a screen and wrong for MUSIC, because between boards the player's
+own track is playing in a key of its own and two tonal beds in two keys is
+the one thing that cannot be mixed. So the air steps aside for the music
+(`mix.menus` 0.1) exactly as the music steps aside for the board
+(`mix.music.inPlay`), the piano yields to a playing track outright, and
+the road's air came down a step (`mix.air` 0.5). The street is still SEEN
+through Tonight's window; that is the window's job, not the air's. What
+the loudness taught: TUNED CONTENT CARRIES FURTHER THAN NOISE AT THE SAME
+LEVEL — the pad measured 6 dB under the drone it replaced (RMS −35.9
+against −29.9) and was heard as louder — so the levels of a tonal air
+cannot be inherited from the noisy one it replaces, and every row this
+pass added now sits under the murmur, the one layer of the air that is
+information.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting
@@ -1894,6 +1968,22 @@ a walker down, each wake, each bed layer — through an `OfflineAudioContext`
 on the same synth with a seeded stream, reports peak, RMS over the sound's
 own span, length to −60 dB and DC, fails a row that clips, vanishes or runs
 on, writes the WAVs and photographs a sheet of waveform over spectrogram.
+AND HOW MUCH OF IT IS STATIC (the sixth pass): `static` is the spectral
+flatness — the geometric mean of the power over its arithmetic mean, 0 for
+a tone and 1 for white noise — taken inside each octave from 300 Hz to
+9.6 kHz (the band the ear is sharpest in, an octave at a time so a slope
+is not read as a peak), each octave weighted by its share of the row's
+whole energy from 40 Hz up, so a rumble under the chest says nothing and a
+held hiss says what fraction of the sound it is. Every held row — a bed
+layer, a wake — must read under 0.2; a one-shot is not held to it, since
+a groan has breath and a shatter is a burst. Calibrated against the rows
+the listens had named: the wind's hiss 0.54, the leaves 0.51, the old wind
+in its gust 0.10, a groan 0.22; a chord, a hum, a chime and a crackle of
+pops all under 0.1. Two things the calibration taught: one flatness over
+the whole band read a brown noise's tilt as 0.00 while the ear called it
+static, hence the octaves; and at 2048 points the murmur read 0.40 — a
+73 Hz sawtooth's harmonics are closer than the window's mainlobe, so a
+comb read as noise — hence 8192.
 The first pass measured five rows clipping raw (the blast at +3.2 dB, four
 ball-kill stacks) and the throats at −28 dB — three formants at their Q pass
 a fifth of a sawtooth, so `mix.voiceBoost` lifts every throat as
