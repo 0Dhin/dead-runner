@@ -10,7 +10,7 @@
 import { CONFIG, type Key, type WakeDef } from '../config.ts';
 import { clamp } from '../math.ts';
 import { quantize } from './key.ts';
-import { glide, playLayers, semitones, sustain, type SynthEnv } from './synth.ts';
+import { glide, modulate, playLayers, semitones, sustain, type SynthEnv } from './synth.ts';
 
 export interface Wake {
   /** steer it: speed as a fraction of the cap, place, the key, the time */
@@ -65,12 +65,13 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
   }
   let mod: GainNode | null = null;
   if (def.flicker) {
-    // slow noise on the gain: a roar's unevenness
+    // slow noise on the gain: a roar's unevenness (baked, never a filter)
     mod = ctx.createGain();
     mod.gain.value = 0;
-    const s = sustain(env, 'noise', t, mod, { color: 'brown', filter: 'lowpass', freq: 9 });
+    sources.push(modulate(env, t, Infinity, 9, 1, mod.gain as unknown as AudioParam));
+    // `modulate` scales by depth into the param; here the depth is the
+    // level, set each frame, so the wobble feeds a gain that feeds the gain
     mod.connect(gain.gain);
-    sources.push(s.src);
   } else if (def.lfo) {
     mod = ctx.createGain();
     mod.gain.value = 0;

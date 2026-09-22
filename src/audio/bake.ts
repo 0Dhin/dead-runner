@@ -80,6 +80,29 @@ export function impulse(room: RoomDef, seconds: number, rate: number, seed: numb
   return [L, R];
 }
 
+/** SLOW NOISE, for modulating things: random values `hz` times a second,
+ *  cosine-interpolated between them, in −1..1. A roughness on a throat, the
+ *  unevenness of a roar, a lamp's stutter, leaves fluttering — every one of
+ *  these used to be brown noise through a biquad at 8–14 Hz, which at that
+ *  cutoff leaks hiss into whatever it modulates. This has no filter and no
+ *  hiss: it is the shape wanted, baked. Played through `playbackRate` for
+ *  any other speed. */
+export function wobble(n: number, hz: number, rate: number, seed: number): Float32Array<ArrayBuffer> {
+  const r = new Prng(seed);
+  const out = new Float32Array(n);
+  const per = rate / hz;
+  let a = r.next() * 2 - 1;
+  let b = r.next() * 2 - 1;
+  let edge = 0;
+  for (let i = 0; i < n; i++) {
+    if (i >= edge + per) { edge += per; a = b; b = r.next() * 2 - 1; }
+    const u = (i - edge) / per;
+    const k = 0.5 - 0.5 * Math.cos(Math.PI * u);
+    out[i] = a + (b - a) * k;
+  }
+  return out;
+}
+
 /** the effects bus's soft clip: a tanh-shaped curve, `drive` deciding how
  *  early it bends. At 0 it is a straight line. */
 export function softClip(drive: number, n = 1024): Float32Array<ArrayBuffer> {

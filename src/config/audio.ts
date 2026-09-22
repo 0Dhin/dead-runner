@@ -236,7 +236,8 @@ export interface RoomDef {
 
 export type UiKey =
   | 'tap' | 'push' | 'pop' | 'sheet' | 'toggle'
-  | 'buy' | 'equip' | 'star' | 'perfect' | 'verdict' | 'dawn' | 'find' | 'done' | 'card';
+  | 'buy' | 'equip' | 'star' | 'perfect' | 'verdict' | 'dawn' | 'find' | 'done' | 'card'
+  | 'tick' | 'land';
 
 // ── the materials ─────────────────────────────────────────────────────────
 
@@ -398,7 +399,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     layers: [
       { kind: 'tone', wave: 'sine', freq: 150, to: 70, glide: 0.05, attack: 0.004, gain: 0.7, decay: 0.11 },
       { kind: 'noise', color: 'pink', filter: 'lowpass', freq: 1400, to: 300, glide: 0.08, gain: 0.55, decay: 0.09 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2200, q: 1.2, gain: 0.35, decay: 0.025 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2200, q: 1.5, gain: 0.4, decay: 0.025 },
       { kind: 'modal', material: 'bone', excite: 0.004, gain: 0.45, decay: 0.03 },
     ],
     gain: 0.75, voices: 4, priority: 5, coalesce: 0.03, send: 0.2, spatial: true,
@@ -560,7 +561,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
       { kind: 'voice', vowel: 'uh', freq: 130, to: 90, wobble: 2, breath: 0.5, throat: 1.05, tremor: 10, attack: 0.02, gain: 0.45, decay: 0.25 },
       { kind: 'tone', wave: 'sine', freq: 100, to: 55, glide: 0.06, gain: 0.6, decay: 0.14, delay: 0.12 },
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 500, gain: 0.5, decay: 0.18, delay: 0.12 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 1600, q: 2, gain: 0.35, decay: 0.22, delay: 0.14 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, q: 3, gain: 0.3, decay: 0.15, delay: 0.14 },
       { kind: 'modal', material: 'shield', excite: 0.01, gain: 0.4, decay: 0.12, delay: 0.14 },
     ],
     gain: 0.8, voices: 1, priority: 7, coalesce: 0.2, send: 0.25, spatial: true,
@@ -633,10 +634,10 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   launch: {
     bus: 'sfx',
     layers: [
-      { kind: 'noise', color: 'white', filter: 'highpass', freq: 1200, to: 4000, glide: 0.12, attack: 0.04, gain: 0.35, decay: 0.14 },
-      { kind: 'voice', vowel: 'uh', freq: 120, to: 110, wobble: 1, breath: 0.6, throat: 1.05, tremor: 8, attack: 0.01, gain: 0.18, decay: 0.12 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 600, to: 2400, glide: 0.12, q: 1.4, attack: 0.04, gain: 0.55, decay: 0.14 },
+      { kind: 'voice', vowel: 'uh', freq: 120, to: 110, wobble: 1, breath: 0.6, throat: 1.05, tremor: 8, attack: 0.01, gain: 0.22, decay: 0.12 },
     ],
-    gain: 0.6, voices: 1, priority: 4, coalesce: 0.05, send: 0.2, spatial: true,
+    gain: 0.75, voices: 1, priority: 4, coalesce: 0.05, send: 0.2, spatial: true,
     velocity: NO_V, jitter: J,
   },
   /** past the shield: a whoosh going down and away */
@@ -754,7 +755,7 @@ export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> 
     layers: [
       { kind: 'tone', wave: 'sine', freq: 120, to: 45, glide: 0.09, attack: 0.004, gain: 0.75, decay: 0.16 },
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 900, to: 200, glide: 0.12, gain: 0.7, decay: 0.2 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, to: 900, glide: 0.06, q: 1, gain: 0.4, decay: 0.06 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 3000, to: 900, glide: 0.06, q: 1.2, gain: 0.45, decay: 0.06 },
       { kind: 'voice', vowel: 'oh', freq: 95, to: 70, wobble: 4, breath: 0.4, throat: 1, tremor: 6, attack: 0.02, gain: 0.35, decay: 0.32 },
     ],
   },
@@ -763,7 +764,7 @@ export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> 
     layers: [
       { kind: 'tone', wave: 'sine', freq: 160, to: 60, glide: 0.06, attack: 0.003, gain: 0.6, decay: 0.12 },
       { kind: 'noise', color: 'pink', filter: 'lowpass', freq: 1200, to: 300, glide: 0.08, gain: 0.55, decay: 0.14 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3500, to: 1200, glide: 0.05, q: 1, gain: 0.35, decay: 0.05 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 3500, to: 1200, glide: 0.05, q: 1.2, gain: 0.4, decay: 0.05 },
       { kind: 'voice', vowel: 'ee', freq: 180, to: 120, wobble: 5, breath: 0.4, throat: 1.1, tremor: 9, attack: 0.01, gain: 0.3, decay: 0.22 },
     ],
   },
@@ -772,7 +773,7 @@ export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> 
     layers: [
       { kind: 'tone', wave: 'sine', freq: 60, to: 30, glide: 0.2, attack: 0.006, gain: 1, decay: 0.35 },
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 400, gain: 0.8, decay: 0.3 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2500, to: 700, glide: 0.08, q: 1, gain: 0.4, decay: 0.08 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2500, to: 700, glide: 0.08, q: 1.2, gain: 0.45, decay: 0.08 },
       { kind: 'voice', vowel: 'oh', freq: 62, to: 40, wobble: 3, breath: 0.4, throat: 0.8, tremor: 4, attack: 0.03, gain: 0.5, decay: 0.5 },
       { kind: 'pings', wave: 'triangle', n: 4, lo: 200, hi: 500, spread: 0.3, each: 0.06, order: 'random', gain: 0.2, delay: 0.08 },
     ],
@@ -974,7 +975,7 @@ export const BED = {
 export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
   street: {
     layers: [
-      { kind: 'wind', gain: 0.2, by: 'always', gust: 1.5 },
+      { kind: 'wind', gain: 0.18, by: 'always', gust: 1.4 },
       { kind: 'hiss', gain: 0.03, by: 'always', gust: 5 },
       { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
@@ -986,7 +987,7 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
   },
   park: {
     layers: [
-      { kind: 'wind', gain: 0.24, by: 'always', gust: 1.6 },
+      { kind: 'wind', gain: 0.2, by: 'always', gust: 1.4 },
       { kind: 'rustle', gain: 0.05, by: 'always', gust: 5 },
       { kind: 'drone', gain: 0.12, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.55, by: 'queued', gust: 0 },
@@ -1057,6 +1058,14 @@ export const UI: Record<UiKey, SoundDef> = {
   ], 0.8, 0.7),
   done: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.35, decay: 1.6, notes: [7, 12], every: 0.15, tuned: true }], 0.7, 0.6),
   card: ui([{ kind: 'tone', wave: 'sine', freq: 2200, gain: 0.05, decay: 0.03 }], 0.5, 0.2),
+  /** THE TALLY COUNTS: a tick per step of the roll, climbing the scale as
+   *  the number climbs (the screen hands the degree), and a chime where it
+   *  lands. The arcade's oldest reward, in key. */
+  tick: { ...ui([{ kind: 'tone', wave: 'triangle', freq: 1760, attack: 0.001, gain: 0.14, decay: 0.045, tuned: true }], 0.6, 0.25), voices: 4, coalesce: 0.03 },
+  land: ui([
+    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.2, notes: [0, 12], every: 0.06, tuned: true },
+    { kind: 'noise', color: 'pink', filter: 'highpass', freq: 5000, gain: 0.06, decay: 0.08 },
+  ], 0.7, 0.5),
 };
 
 // ── the mix ───────────────────────────────────────────────────────────────
@@ -1091,8 +1100,21 @@ export const MIX = {
    *  burst; this lifts every one so the material rows read at their stated
    *  gain. Measured on the sheet, not reasoned. */
   modalBoost: 6,
-  /** the throat's roughness: a groan is not a clean tremolo */
-  voiceRough: 0.35,
+  /** THE THROAT'S TEXTURE (the fourth pass, after the third listen): the
+   *  breath is a whisper of the SAME VOWEL — noise through the voice's own
+   *  formants at this fraction — and never a hiss beside it; the tremor is
+   *  mostly PITCH (cents of vibrato) with a little amplitude; the roughness
+   *  is baked slow noise (`bake.wobble`) and not a filter leaking. The
+   *  first throat had raw white noise through a wide band for breath, and
+   *  every groan, grunt, yelp and gasp carried static for it. */
+  voiceRough: 0.3,
+  breath: 0.28,
+  vibrato: 45,
+  tremolo: 0.18,
+  /** the sawtooth's spectral tilt: a lowpass before the formants, Hz */
+  tilt: 3000,
+  /** the slow-noise buffer's own rate, Hz; a modulator plays it faster or slower */
+  wobbleHz: 8,
   /** three formants at their Q pass a fifth of a sawtooth; this lifts every
    *  throat so a voice row reads at its stated gain. Measured on the sheet. */
   voiceBoost: 3.5,

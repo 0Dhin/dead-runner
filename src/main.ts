@@ -452,7 +452,7 @@ document.addEventListener('click', (e) => {
   audio.ui(b.classList.contains('k-switch') ? 'toggle' : 'tap');
 }, true);
 const screens = createRunScreens(shell, {
-  sound: (key, pitch) => audio.ui(key, pitch),
+  sound: (key, pitch, degree) => audio.ui(key, pitch, degree),
   // Play does not open a board: it opens Tonight, which is the between-night
   // home and the only place the tab bar exists (W2) — and with a night
   // waiting, Tonight is where it is offered back, so nothing new is made

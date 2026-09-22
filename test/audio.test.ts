@@ -11,7 +11,7 @@ import {
 import {
   AMBIENCE, BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, UI, VOWELS,
 } from '../src/config/audio.ts';
-import { impulse, noise, peakOf, softClip } from '../src/audio/bake.ts';
+import { impulse, noise, peakOf, softClip, wobble } from '../src/audio/bake.ts';
 import { createPlanner, type SimView } from '../src/audio/plan.ts';
 import { degreeAt, keyFor, midiHz, quantize, step } from '../src/audio/key.ts';
 import { MUSIC } from '../src/config/audio.ts';
@@ -190,6 +190,20 @@ describe('what is baked', () => {
       for (let i = 0; i < n; i++) diff += Math.abs(L[i] - R[i]);
       expect(diff / n).toBeGreaterThan(0.001);
     }
+  });
+
+  it('slow noise is bounded, smooth, at its rate, and the same for a seed', () => {
+    const w = wobble(48000, 8, 48000, 3);
+    expect(wobble(48000, 8, 48000, 3)).toEqual(w);
+    expect(peakOf(w)).toBeLessThanOrEqual(1);
+    // smooth: no sample moves more than the step a cosine between −1 and 1
+    // takes in one sample at 8 Hz (π / 6000 per sample)
+    let worst = 0;
+    for (let i = 1; i < w.length; i++) worst = Math.max(worst, Math.abs(w[i] - w[i - 1]));
+    expect(worst).toBeLessThan(Math.PI / 6000 * 1.01);
+    // and it is not a constant: it visits both halves in a second
+    expect(Math.min(...w)).toBeLessThan(-0.2);
+    expect(Math.max(...w)).toBeGreaterThan(0.2);
   });
 
   it('the soft clip is odd, monotonic, and a line at no drive', () => {

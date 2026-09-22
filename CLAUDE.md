@@ -519,6 +519,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   up, the Wildfire a dyad). THE DRONE'S THIRD SAYS THE MODE (`MUSIC.third`):
   a minor third over the root under the lamps sliding to a major one as
   they go out, so the dawn is heard in the drone before the birds.
+  **THE THROAT'S BREATH IS THE VOWEL WHISPERED** (the fourth pass, after
+  the third listen): "near, commit, enter, fall, dive, launch, cleared,
+  walker/runner/brute put down" all carried static, and the one thing they
+  share is the `voice` layer — whose breath was raw white noise through a
+  wide bandpass MIXED BESIDE the voice, which is static by construction. The
+  breath now goes INTO THE SAME FORMANTS as the sawtooth (`mix.breath` of
+  it), so it is a whisper of the same vowel; the saw is TILTED by a lowpass
+  (`mix.tilt`) before the formants; the tremor is mostly PITCH
+  (`mix.vibrato` cents) with a little amplitude (`mix.tremolo`); and the
+  roughness is BAKED SLOW NOISE (`bake.wobble`, `synth.modulate`,
+  `mix.wobbleHz`) on the gain and a little on the pitch — every slow
+  modulator in the engine (the throat's roughness, a wake's flicker, the
+  lamps' stutter, the leaves' flutter) was brown noise through a biquad at
+  8–14 Hz, and a biquad that low leaks hiss into the thing it modulates.
+  The kills' wet slaps and the dive's scrape went pink; the throw's air is
+  a resonant whoosh, not a highpassed hiss. THE GUST IS 0..1 at
+  `scenery.air()` (its raw peak is 1.56, and the park's wind was sized to
+  1 and gusted to 1.56 — "the park wind gets too loud"). AND THE TALLY
+  COUNTS (`ui.tick`, `ui.land`, `Ceremony.tally`'s cue): a tuned tick every
+  45 ms while the score rolls, climbing the keyboard with it, and a chime
+  where it lands.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

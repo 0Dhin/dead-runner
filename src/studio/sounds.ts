@@ -12,7 +12,7 @@
 import { BALL_KINDS, CONFIG, PLACES, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES, type SoundLayer, type SceneKind, type SoundDef, type WakeDef } from '../config.ts';
 import { createWake } from '../audio/wake.ts';
 import { AMBIENCE, BALL_VOICES, KILL, KILLS, SOUNDS, UI } from '../config/audio.ts';
-import { noise } from '../audio/bake.ts';
+import { noise, wobble } from '../audio/bake.ts';
 import { createBed } from '../audio/beds.ts';
 import { keyFor } from '../audio/key.ts';
 import { playLayers, type SynthEnv } from '../audio/synth.ts';
@@ -131,7 +131,9 @@ async function render(s: Sitter): Promise<{ buffer: AudioBuffer; report: SoundRe
     b.copyToChannel(noise(color, Math.round(RATE * seconds), seed), 0);
     return b;
   };
-  const env: SynthEnv = { ctx, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, rng: () => r.next() };
+  const slow = ctx.createBuffer(1, Math.round(RATE * seconds), RATE);
+  slow.copyToChannel(wobble(Math.round(RATE * seconds), CONFIG.audio.mix.wobbleHz, RATE, 14), 0);
+  const env: SynthEnv = { ctx, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, slow, rng: () => r.next() };
   const master = ctx.createGain();
   master.gain.value = CONFIG.audio.mix.master;
   master.connect(ctx.destination);
@@ -301,7 +303,9 @@ function playLive(s: Sitter): void {
     b.copyToChannel(noise(color, n, seed), 0);
     return b;
   };
-  const env: SynthEnv = { ctx: live, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, rng: () => r.next() };
+  const slow = live.createBuffer(1, n, live.sampleRate);
+  slow.copyToChannel(wobble(n, CONFIG.audio.mix.wobbleHz, live.sampleRate, 14), 0);
+  const env: SynthEnv = { ctx: live, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, slow, rng: () => r.next() };
   const master = live.createGain();
   master.gain.value = CONFIG.audio.mix.master;
   master.connect(live.destination);

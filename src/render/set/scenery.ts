@@ -188,6 +188,7 @@ export function createScenery(stage: Stage): Scenery {
   const sky = live.sky;
   let hour = 0;
   let gustNow = 0;
+  const GUST_MAX = (2 - 1.35) * 2.4;
   // the dawn sweep's envelope; −1 when the clock runs at its own rate
   let sweepFrom = 0;
   let sweepTo = 0;
@@ -776,7 +777,10 @@ export function createScenery(stage: Stage): Scenery {
     show,
     update,
     hour: () => wrapHour(hour),
-    air: () => ({ lamps: sky.lamps, gust: gustNow }),
+    // the gust as a FRACTION of its own peak (the sum of two unit sines
+    // floored at 1.35 and scaled 2.4 tops out at 1.56), so a listener can
+    // treat it as 0..1 — the park's wind was sized to 1 and gusted to 1.56
+    air: () => ({ lamps: sky.lamps, gust: gustNow / GUST_MAX }),
     clock(h) {
       hour = h;
       sweepT = -1;

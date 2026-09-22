@@ -26,6 +26,8 @@ import { quantize, step } from './key.ts';
 export interface SynthEnv {
   ctx: BaseAudioContext;
   noise: Record<NoiseColor, AudioBuffer>;
+  /** slow noise for modulating things (`bake.wobble`, at `mix.wobbleHz`) */
+  slow: AudioBuffer;
   /** uniform in [0, 1): the live game's is `Math.random`, the sheet's a
    *  seeded stream so a render is the same twice */
   rng: () => number;
@@ -121,6 +123,25 @@ export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: num
   };
 }
 
+/** SLOW NOISE ONTO A PARAM: the baked wobble played at `hz`, scaled by
+ *  `depth`, added to whatever the param is doing. A roughness, a flutter,
+ *  a stutter, a roar's unevenness — none of them a filter any more (a
+ *  biquad at 8–14 Hz leaks hiss into the thing it modulates; this cannot).
+ *  `until` Infinity leaves it running for the caller to stop. */
+export function modulate(env: SynthEnv, t: number, until: number, hz: number, depth: number, param: AudioParam): AudioBufferSourceNode {
+  const ctx = env.ctx;
+  const src = ctx.createBufferSource();
+  src.buffer = env.slow;
+  src.loop = true;
+  src.playbackRate.value = hz / CONFIG.audio.mix.wobbleHz;
+  const g = ctx.createGain();
+  g.gain.value = depth;
+  src.connect(g).connect(param);
+  src.start(t, env.rng() * (env.slow.duration - 0.1));
+  if (Number.isFinite(until)) { src.stop(until + 0.05); src.onended = () => src.disconnect(); }
+  return src;
+}
+
 /** a gain that rises over `attack` and falls exponentially to −60 dB at `decay` */
 function envelope(ctx: BaseAudioContext, t: number, attack: number, peak: number, decay: number): GainNode {
   const g = ctx.createGain();
@@ -201,13 +222,18 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
 }
 
 /** A THROAT. A sawtooth wanders from `freq` toward `to` in four steps of
- *  `wobble` semitones (a groan has no pitch, only a direction), through the
- *  vowel's three formants scaled by the throat, with breath noise through a
- *  band of its own; the amplitude trembles at `tremor` Hz and is roughened by
- *  slow noise (`mix.voiceRough`) — a clean tremolo is a synthesizer, and a
- *  groan is not clean. */
+ *  `wobble` semitones (a groan has no pitch, only a direction), TILTED by a
+ *  lowpass before it reaches the vowel's three formants scaled by the
+ *  throat; the BREATH is noise into the SAME formants — a whisper of the
+ *  same vowel, never a hiss beside it; the TREMOR is mostly pitch (cents of
+ *  vibrato at `tremor` Hz) with a little amplitude; and the ROUGHNESS is
+ *  baked slow noise on the gain and, a little, on the pitch — a groan is
+ *  not a clean vibrato. The first throat had raw white noise through a wide
+ *  band for breath and a 14 Hz biquad for roughness, and every voice row
+ *  carried static for it (the fourth pass, 2026-09-21). */
 function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: number, attack: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
   const ctx = env.ctx;
+  const M = CONFIG.audio.mix;
   const v = CONFIG.audio.vowels[l.vowel];
   const len = attack + decay;
   const osc = ctx.createOscillator();
@@ -220,6 +246,22 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     const wander = k === 4 ? 0 : (env.rng() * 2 - 1) * l.wobble;
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, (f0 + (f1 - f0) * u) * SEMI(wander)), t + len * u);
   }
+  // the source: the saw tilted, and the breath beside it, into one bus the
+  // formants all read — so the breath is the vowel whispered
+  const tilt = ctx.createBiquadFilter();
+  tilt.type = 'lowpass';
+  tilt.frequency.value = M.tilt;
+  tilt.Q.value = 0.5;
+  const source = ctx.createGain();
+  source.gain.value = M.voiceBoost;
+  osc.connect(tilt).connect(source);
+  if (l.breath > 0) {
+    const n = noiseSource(env, 'pink', t);
+    const bg = ctx.createGain();
+    bg.gain.value = l.breath * M.breath;
+    n.connect(bg).connect(source);
+    run(n, t, t + len, sources, true);
+  }
   const sum = ctx.createGain();
   const weights = [1, 0.5, 0.25];
   for (let i = 0; i < 3; i++) {
@@ -230,38 +272,27 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     bq.Q.value = f / v.bw[i];
     const g = ctx.createGain();
     g.gain.value = weights[i];
-    osc.connect(bq).connect(g).connect(sum);
+    source.connect(bq).connect(g).connect(sum);
   }
-  if (l.breath > 0) {
-    const n = noiseSource(env, 'white', t);
-    const bq = ctx.createBiquadFilter();
-    bq.type = 'bandpass';
-    bq.frequency.value = 1500 * l.throat;
-    bq.Q.value = 0.7;
-    const g = ctx.createGain();
-    g.gain.value = l.breath * 0.5;
-    n.connect(bq).connect(g).connect(sum);
-    run(n, t, t + len, sources, true);
-  }
-  sum.gain.value = CONFIG.audio.mix.voiceBoost;
   const env0 = envelope(ctx, t, attack, gain, decay);
   sum.connect(env0).connect(out);
-  // the tremor and the roughness ride the envelope's own param
+  // the tremor: vibrato in cents on the oscillator, a little tremolo on the gain
   const lfo = ctx.createOscillator();
   lfo.type = 'sine';
   lfo.frequency.value = l.tremor;
-  const lg = ctx.createGain();
-  lg.gain.value = gain * 0.3;
-  lfo.connect(lg).connect(env0.gain);
+  const vg = ctx.createGain();
+  vg.gain.value = M.vibrato;
+  lfo.connect(vg).connect(osc.detune);
+  const tg = ctx.createGain();
+  tg.gain.value = gain * M.tremolo;
+  lfo.connect(tg).connect(env0.gain);
   run(lfo, t, t + len, sources);
-  const rough = noiseSource(env, 'brown', t);
-  const rl = ctx.createBiquadFilter();
-  rl.type = 'lowpass';
-  rl.frequency.value = 14;
-  const rg = ctx.createGain();
-  rg.gain.value = gain * CONFIG.audio.mix.voiceRough;
-  rough.connect(rl).connect(rg).connect(env0.gain);
-  run(rough, t, t + len, sources, true);
+  // the roughness: slow noise on the gain, and a little on the pitch
+  const rough = modulate(env, t, t + len, 11, gain * M.voiceRough, env0.gain);
+  const rp = ctx.createGain();
+  rp.gain.value = 18;
+  rough.connect(rp).connect(osc.detune);
+  sources.push(rough);
   run(osc, t, t + len, sources);
 }
 

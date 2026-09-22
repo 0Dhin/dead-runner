@@ -1824,6 +1824,33 @@ the Arc a low square. The drone carries a THIRD over its root
 (`MUSIC.third`): minor under the lamps, sliding to major as they go out, so
 the dawn is heard in the drone before the birds arrive.
 
+**The throat's breath is the vowel whispered** (the fourth pass, after the
+third listen). Every row the listen named — the groans, the grunt, the
+yelp, the gasp, the three deaths — shares the `voice` layer, and its breath
+was raw white noise through a wide bandpass mixed beside the voice: static
+by construction. The breath is now noise INTO THE SAME FORMANTS as the
+sawtooth (`mix.breath` of it), a whisper of the same vowel; the saw is
+tilted by a lowpass before the formants (`mix.tilt`), so its top harmonics
+do not buzz; the tremor is mostly pitch — cents of vibrato on the
+oscillator's `detune` (`mix.vibrato`) with a little tremolo on the gain
+(`mix.tremolo`); and the roughness is baked SLOW NOISE (`bake.wobble`:
+random values at `mix.wobbleHz`, cosine-interpolated; `synth.modulate`
+plays it onto any param at any rate through `playbackRate`) on the gain and
+a little on the pitch. That last replaced every slow modulator in the
+engine — the throat's roughness, a wake's flicker, the lamps' stutter, the
+leaves' flutter were all brown noise through a biquad at 8–14 Hz, and a
+biquad that low leaks hiss into whatever it modulates. The kills' wet slaps
+and the dive's scrape went from white to pink; the throw's air is a
+resonant whoosh rather than a highpassed hiss. The gust the beds read is
+now 0..1 (`scenery.air()` divides by the signal's own peak of 1.56): the
+park's wind was sized for 1 and gusted to 1.56, which was the "too loud".
+
+**The tally counts.** `Ceremony.tally` takes a cue and calls it while the
+score rolls — how far along, every 45 ms — and once when it lands; the
+cleared and dawn screens hand it to `RunActions.sound` as `tick` at a
+keyboard degree that climbs with the number, and `land` (two chime notes an
+octave apart) at the end. The arcade's oldest reward, in key.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting

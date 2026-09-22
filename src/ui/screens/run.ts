@@ -66,7 +66,7 @@ export interface RunActions {
   /** THE CEREMONY'S CUES ARE SOUNDED (`audio/audio.ts`): a star lighting is a
    *  chime at its step of the chord, the verdict answers, the dawn is a
    *  phrase. The screen says when; the app owns the instrument. */
-  sound?(key: UiKey, pitch?: number): void;
+  sound?(key: UiKey, pitch?: number, degree?: number): void;
 }
 
 function centred(...kids: (Node | null)[]): HTMLElement {
@@ -86,8 +86,10 @@ interface Ceremony {
   reveal<T extends HTMLElement | null>(elm: T, at: number, cls?: string): T;
   /** run anything else at a cue (a star lighting, a class landing) */
   act(at: number, fn: () => void): void;
-  /** roll `elm`'s text from `from`; each step ADDS to the target at its cue */
-  tally(elm: HTMLElement, from: number): (add: number, at: number) => void;
+  /** roll `elm`'s text from `from`; each step ADDS to the target at its cue.
+   *  `cue` hears the roll: how far along it is (0..1) every few hundredths
+   *  while the number moves, and once, `landed`, when it stops */
+  tally(elm: HTMLElement, from: number, cue?: (progress: number, landed: boolean) => void): (add: number, at: number) => void;
   /** hand this to the Screen: stops the clock and the listeners */
   release(): void;
 }
@@ -100,6 +102,9 @@ function ceremony(root: HTMLElement): Ceremony {
   let shown = 0;
   let target = 0;
   let scoreEl: HTMLElement | null = null;
+  let onRoll: ((progress: number, landed: boolean) => void) | null = null;
+  let rollFrom = 0;
+  let lastTick = -Infinity;
   let last = performance.now();
   const t0 = last;
 
@@ -117,10 +122,17 @@ function ceremony(root: HTMLElement): Ceremony {
     if (scoreEl) {
       // toward the target on two gears — an exponential that snaps the last
       // few points, floored so a big bonus still ARRIVES rather than crawls
+      const was = shown;
       if (skipped) shown = target;
       else if (shown < target) shown = Math.min(target, shown + Math.max((target - shown) * 8 * dt, 900 * dt));
       scoreEl.textContent = num(Math.round(shown));
       if (shown < target) waiting = true;
+      // THE COUNT IS HEARD: a tick every few hundredths while it moves,
+      // climbing with it, and a landing when it stops having moved
+      if (onRoll && shown > was) {
+        if (shown >= target) onRoll(1, true);
+        else if (now - lastTick > 45) { lastTick = now; onRoll(target > rollFrom ? (shown - rollFrom) / (target - rollFrom) : 1, false); }
+      }
     }
     if (waiting) raf = requestAnimationFrame(frame);
   };
@@ -141,8 +153,10 @@ function ceremony(root: HTMLElement): Ceremony {
       return elm;
     },
     act(at, fn) { acts.push({ at, fn, done: false }); },
-    tally(elm, from) {
+    tally(elm, from, cue) {
       scoreEl = elm;
+      onRoll = cue ?? null;
+      rollFrom = from;
       shown = target = from;
       elm.textContent = num(from);
       return (add, at) => { acts.push({ at, fn: () => { target += add; }, done: false }); };
@@ -280,7 +294,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
   const body = el('div', 'run run--result');
   const c = ceremony(body);
   const scoreEl = el('div', { class: 'run__score t-title-1' });
-  c.tally(scoreEl, 0)(run.score, 500);
+  c.tally(scoreEl, 0, (p, landed) => a.sound?.(landed ? 'land' : 'tick', 0, Math.floor(p * 9)))(run.score, 500);
   c.act(300, () => a.sound?.('dawn'));
   // banked before this screen builds (main.ts), so a run that set the best
   // IS the best here
@@ -365,7 +379,7 @@ function cleared(v: View, a: RunActions): Screen {
   const starEls = [0, 1, 2].map((i) => el('span', { class: `run__star${i < sim.stars ? '' : ' run__star--off'}`, text: '★' }));
   const starWrap = el('div', 'run__stars run__stars--tally', ...starEls);
   const scoreEl = el('div', { class: 'run__score run__score--tally t-title-1' });
-  const add = c.tally(scoreEl, subtotal);
+  const add = c.tally(scoreEl, subtotal, (p, landed) => a.sound?.(landed ? 'land' : 'tick', 0, Math.floor(p * 9)));
   add(S.clearBonus, 800);
   add(livesBonus, 1120);
   const CHORD = [0, 4, 7];

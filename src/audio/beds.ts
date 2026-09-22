@@ -14,7 +14,7 @@
 
 import { CONFIG, type AmbienceDef, type BedLayer, type Key } from '../config.ts';
 import { clamp } from '../math.ts';
-import { glide, playLayers, sustain, type SynthEnv } from './synth.ts';
+import { glide, modulate, playLayers, sustain, type SynthEnv } from './synth.ts';
 
 export interface BedWorld {
   /** how far on the lamps are, 0..1 — the dark hours */
@@ -98,11 +98,8 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         flutter.gain.value = 1 - B.rustle.depth;
         flutter.connect(g);
         const s = sustain(env, 'noise', t, flutter, { color: 'pink', filter: 'bandpass', freq: B.rustle.freq, q: B.rustle.q });
-        const fm = ctx.createGain();
-        fm.gain.value = B.rustle.depth;
-        const fn = sustain(env, 'noise', t, fm, { color: 'white', filter: 'lowpass', freq: B.rustle.flutter });
-        fm.connect(flutter.gain);
-        return { def: l, tick: (_w, tt, level) => glide(g.gain, level, tt, 0.25), stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); fn.src.stop(at + 1.5); } };
+        const fn = modulate(env, t, Infinity, B.rustle.flutter, B.rustle.depth, flutter.gain);
+        return { def: l, tick: (_w, tt, level) => glide(g.gain, level, tt, 0.25), stop: (at) => { glide(g.gain, 0, at, 0.3); s.src.stop(at + 1.5); fn.stop(at + 1.5); } };
       }
       case 'drone': {
         const g = head(0.15);
@@ -204,7 +201,7 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         });
         const rg = ctx.createGain();
         rg.gain.value = 0;
-        const rough = sustain(env, 'noise', t, rg, { color: 'brown', filter: 'lowpass', freq: 8 });
+        const rough = modulate(env, t, Infinity, 8, 1, rg.gain as unknown as AudioParam);
         rg.connect(g.gain);
         return {
           def: l,
@@ -212,7 +209,7 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
             glide(g.gain, level * 0.3, tt, 0.4);
             glide(rg.gain, level * 0.3 * B.buzz.flicker, tt, 0.4);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const o of oscs) o.src.stop(at + 1.5); rough.src.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const o of oscs) o.src.stop(at + 1.5); rough.stop(at + 1.5); },
         };
       }
       case 'insects': {

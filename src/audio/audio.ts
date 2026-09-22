@@ -34,7 +34,7 @@ import { keyFor } from './key.ts';
 import { SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
 import { clamp } from '../math.ts';
 import type { Sim } from '../sim/sim.ts';
-import { impulse, noise, softClip } from './bake.ts';
+import { impulse, noise, softClip, wobble } from './bake.ts';
 import { createBed, type Bed } from './beds.ts';
 import { createPlanner, type Cue, type Planner } from './plan.ts';
 import { glide, playLayers, type Played, type SynthEnv } from './synth.ts';
@@ -72,7 +72,8 @@ export interface Audio {
   consume(sim: Sim): void;
   /** once per frame: the wakes, the feet, the air */
   update(sim: Sim, dt: number, w: AudioWorld): void;
-  ui(key: UiKey, pitch?: number): void;
+  /** `pitch` in semitones, `degree` a step of the lane's keyboard — the tally's climb */
+  ui(key: UiKey, pitch?: number, degree?: number): void;
   place(scene: SceneKind): void;
   /** a fresh board: the wakes go, the planner forgets */
   reset(): void;
@@ -144,7 +145,9 @@ export function createAudio(tier: AudioTier): Audio {
       b.copyToChannel(noise(color, n, seed), 0);
       return b;
     };
-    const env: SynthEnv = { ctx, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, rng: Math.random };
+    const slow = ctx.createBuffer(1, n, rate);
+    slow.copyToChannel(wobble(n, MIX.wobbleHz, rate, 14), 0);
+    const env: SynthEnv = { ctx, noise: { white: buf('white', 11), pink: buf('pink', 12), brown: buf('brown', 13) }, slow, rng: Math.random };
     const master = ctx.createGain();
     master.gain.value = MIX.master;
     const limiter = ctx.createDynamicsCompressor();
@@ -371,10 +374,10 @@ export function createAudio(tier: AudioTier): Audio {
         bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, key }, graph.ctx.currentTime, w.air * MIX.air);
       }
     },
-    ui(key, pitch = 0) {
+    ui(key, pitch = 0, degree = 0) {
       if (!graph || graph.ctx.state !== 'running') return;
       const def = UI[key];
-      const cue: Cue = { name: `ui:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree: 0, tune: pitch };
+      const cue: Cue = { name: `ui:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree, tune: pitch };
       play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses.ui);
     },
     place(s) {
