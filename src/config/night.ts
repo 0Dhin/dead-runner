@@ -490,6 +490,9 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
       { type: 'dawn', shape: 'tide' },
     ] satisfies LayerDef[],
   },
+  // THE TEMPLE IS A SIEGE (2026-09-22): one board that never ends, at one
+  // pinned hour. Its whole route is the wave index (`NIGHT.siege`).
+  illuminati: { kind: 'siege', hour: 0 },
   // The annotation above is why every place MUST have a campaign, and it is
   // load-bearing: `nightFor` reads `CONFIG.campaigns[place]` for any
   // `SceneKind`, so a `scenes` row added without one here would not fail a

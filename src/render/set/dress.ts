@@ -245,7 +245,8 @@ const span = (rule: { from?: number; to?: number }): [number, number] => [rule.f
 export function groundHeightAt(scene: SceneDef, x: number): number {
   const G = scene.ground;
   if (x < -G.gutter) return G.drop ? -G.drop.depth : G.pavementHeight;
-  if (x > W + G.gutter) return G.pavementHeight;
+  // …and the RIGHT flank drops too where the place says (the temple's void)
+  if (x > W + G.gutter) return G.drop?.sides === 'both' ? -G.drop.depth : G.pavementHeight;
   return 0;
 }
 

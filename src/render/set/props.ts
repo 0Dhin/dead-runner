@@ -418,6 +418,111 @@ const CAR_BODY: PropBox[] = [
   ...running(1.8, 4.2, 1.35, 0.62),
 ];
 
+// ── THE TEMPLE (2026-09-22) ───────────────────────────────────────────────
+// Marble, dark marble, a dim gold. Every model is built for THIS camera as
+// the park's are: a pillar is its globe from above and its shaft from
+// behind, a balustrade is its coping, an inlay is a line on the floor.
+const MARBLE = 0xb4ad9e;
+const MARBLE_DARK = 0x807a6e;
+const MARBLE_LINE = 0x5e5a52;
+const GOLD = 0x9c7c34;
+/** the inlays GLOW, dimly: the lit mesh at this colour reads as gold laid
+ *  in the floor and lit from within, and stays well under the ball */
+const GOLD_LIT = { lit: 0x6e5622 };
+
+/** the balustrade: a base course, balusters on a pitch, a coping the ball
+ *  rebounds off — the park's shape in marble, and tall enough that the
+ *  continuity test reads it as the wall it is */
+function templeRail(): PropBox[] {
+  const out: PropBox[] = [box([0.5, 0.18, 2.98], [0, 0.09, 0], MARBLE_DARK)];
+  // square balusters, like the park's: from this camera a baluster is a
+  // dot either way, and a round one on every three units of both edges
+  // would spend the round pool four times over
+  for (let i = 0; i < 7; i++) out.push(box([0.14, 0.5, 0.14], [0, 0.43, -1.32 + i * 0.44], MARBLE));
+  out.push(box([0.52, 0.12, 2.98], [0, 0.74, 0], MARBLE));
+  return out;
+}
+
+/** ONE OF THE TWO PILLARS: a square plinth, a turned shaft, a capital and
+ *  the globe on top — dark on Boaz, lit on Jachin (`pillarlit`). From
+ *  this camera a pillar is its globe; the shaft is what leans up to it. */
+function pillar(lit: boolean): PropBox[] {
+  return [
+    box([1.3, 0.3, 1.3], [0, 0.15, 0], MARBLE_DARK),
+    round(1.0, 0.2, 0.4, MARBLE),
+    round(0.72, 4.5, 2.75, MARBLE),
+    box([1.05, 0.28, 1.05], [0, 5.14, 0], MARBLE_DARK),
+    round(0.9, 0.9, 5.73, lit ? { lit: 0xdce6ff } : 0x262a3a),
+  ];
+}
+
+/** a brazier: a tripod of iron legs, the bowl, the coals lit and a flame
+ *  standing off them — the temple's lamp */
+function brazier(): PropBox[] {
+  const out: PropBox[] = [];
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI * 2) / 3;
+    out.push({ size: [0.06, 0.95, 0.06], at: [Math.cos(a) * 0.22, 0.47, Math.sin(a) * 0.22], color: IRON, roll: Math.cos(a) * 0.16 });
+  }
+  out.push(round(0.62, 0.26, 1.02, IRON));
+  out.push(round(0.5, 0.06, 1.17, { lit: 0xff8a32 }));
+  out.push(box([0.2, 0.36, 0.2], [0, 1.36, 0], { lit: 0xffc562 }));
+  out.push(box([0.12, 0.22, 0.12], [0.04, 1.62, -0.03], { lit: 0xffe0a0 }));
+  return out;
+}
+
+/** THE DOOR the horde comes through: two jambs and a lintel across the
+ *  lane, the black beyond them a slab, and a cold light behind */
+function templeDoor(): PropBox[] {
+  return [
+    box([1.1, 6.2, 1.1], [-2.7, 3.1, 0], MARBLE_DARK),
+    box([1.1, 6.2, 1.1], [2.7, 3.1, 0], MARBLE_DARK),
+    box([6.8, 0.9, 1.2], [0, 6.55, 0], MARBLE_DARK),
+    box([7.2, 0.3, 1.3], [0, 7.15, 0], MARBLE),
+    box([4.3, 6.1, 0.2], [0, 3.05, -0.4], 0x030308),
+  ];
+}
+
+/** a flat bar on the floor from (x0, z0) to (x1, z1), for the inlays —
+ *  `yaw` about y turns +x toward −z, so the angle is solved backwards */
+function bar(x0: number, z0: number, x1: number, z1: number, w: number, y: number, color: PropColor): PropBox {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  return { size: [Math.hypot(dx, dz), 0.005, w], at: [(x0 + x1) / 2, y, (z0 + z1) / 2], color, yaw: -Math.atan2(dz, dx) };
+}
+
+/** a triangle of bars, apex toward −z (up the lane) or +z, side `side` */
+function triangle(side: number, up: boolean, w: number, y: number, color: PropColor): PropBox[] {
+  const r = side / Math.sqrt(3);
+  const k = up ? -1 : 1;
+  const ax = 0; const az = k * r;
+  const bx = -side / 2; const bz = -k * r / 2;
+  const cx = side / 2; const cz = -k * r / 2;
+  return [bar(ax, az, bx, bz, w, y, color), bar(bx, bz, cx, cz, w, y, color), bar(cx, cz, ax, az, w, y, color)];
+}
+
+/** THE EYE on the apron: the triangle, the lids, the iris and the pupil —
+ *  flat, and dim gold, where a phone looks hardest */
+function eye(): PropBox[] {
+  // sized to the strip of apron a phone actually shows between the breach
+  // line and the tray — a unit and a bit — with the iris at its middle
+  return [
+    ...triangle(1.5, true, 0.07, 0.0025, GOLD_LIT),
+    bar(-0.44, 0.08, 0, -0.12, 0.05, 0.003, GOLD_LIT),
+    bar(0, -0.12, 0.44, 0.08, 0.05, 0.003, GOLD_LIT),
+    bar(-0.44, 0.08, 0, 0.28, 0.05, 0.003, GOLD_LIT),
+    bar(0, 0.28, 0.44, 0.08, 0.05, 0.003, GOLD_LIT),
+    round(0.3, 0.004, 0.002, GOLD, 0, 0.08),
+    round(0.13, 0.005, 0.0025, 0x0e0e16, 0, 0.08),
+  ];
+}
+
+/** the hexagram mid-lane: two triangles of bars, one up the lane and one
+ *  down, and nothing else on the floor — the lane is the picture */
+function hexagram(): PropBox[] {
+  return [...triangle(5.0, true, 0.08, 0.0025, GOLD_LIT), ...triangle(5.0, false, 0.08, 0.003, GOLD_LIT)];
+}
+
 export const PROPS: Record<PropKind, PropDef> = {
   // A kerbstone: one segment of the pavement's edge, laid end to end by a
   // repeat rule so the kerb has joints. 0.16 high on a 0.13 pavement.
@@ -958,6 +1063,36 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.05, 0.4, 0.05], [-0.3, 0.2, -0.85], IRON),
       box([0.05, 0.4, 0.05], [0.3, 0.2, -0.85], IRON),
       { size: [0.62, 0.05, 0.9], at: [0.06, 0.585, 0.3], color: 0x4a3a30, yaw: 0.08 },
+    ],
+  },
+  // ── THE TEMPLE (2026-09-22) ───────────────────────────────────────────
+  // the platform's lip, laid stone by stone like the kerb
+  ledge: { noFoot: true, boxes: [box([0.5, 0.22, 0.98], [0, 0.11, 0], MARBLE_DARK), box([0.52, 0.03, 0.98], [0, 0.235, 0], MARBLE_LINE)] },
+  templerail: { span: 3, boxes: templeRail() },
+  pillar: { boxes: pillar(false) },
+  pillarlit: {
+    boxes: pillar(true),
+    // the celestial globe: a cold light landing a unit and a half into the
+    // lane, the one real light that is not a brazier
+    glow: { at: [0, 5.73, 0], pool: [1.7, 0, 0], poolRadius: 2.8, haloRadius: 1.7, color: 0xc4d2ff, mode: 'steady' },
+  },
+  brazier: {
+    boxes: brazier(),
+    glow: { at: [0, 1.3, 0], pool: [1.3, 0, 0], poolRadius: 2.3, haloRadius: 1.1, color: 0xffa040, mode: 'steady' },
+  },
+  templedoor: {
+    boxes: templeDoor(),
+    glow: { at: [0, 3.4, -0.2], pool: [0, 0, 1.6], poolRadius: 3.2, haloRadius: 2.6, color: 0x7f8fc8, mode: 'steady' },
+  },
+  eye: { flat: true, boxes: eye() },
+  hexagram: { flat: true, boxes: hexagram() },
+  // a fragment of the temple adrift below the platform: a slab and a
+  // broken course on it, in the void
+  fragment: {
+    boxes: [
+      box([1.6, 0.5, 1.1], [0, 0.25, 0], MARBLE_DARK),
+      { size: [0.7, 0.4, 0.5], at: [0.3, 0.7, -0.1], color: MARBLE, yaw: 0.4 },
+      { size: [0.3, 0.3, 0.3], at: [-0.5, 0.65, 0.2], color: MARBLE_LINE, yaw: -0.6 },
     ],
   },
   // the park's noticeboard by the gate, its notices still up

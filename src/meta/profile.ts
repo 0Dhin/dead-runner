@@ -812,6 +812,12 @@ export const freePlace = (place: SceneKind): boolean => CONFIG.economy.free.incl
  *  fallbacks used to spell out five times as `'street'`. */
 export const homePlace = (): SceneKind => CONFIG.economy.free[0] ?? PLACES[0];
 
+/** THE PLACES AS A SCREEN LISTS THEM: the free game first, then the rest
+ *  in the table's order. `PLACES` itself keeps the table's order, because
+ *  a campaign's seed hashes its index there and the tuned levels would
+ *  move with it (`config/scenes.ts`). */
+export const placeOrder = (): SceneKind[] => [...PLACES.filter(freePlace), ...PLACES.filter((k) => !freePlace(k))];
+
 /** THE PLACES THAT ARE OPEN. A CHAIN (2026-09-18): each is opened by beating
  *  the one before it on Easy, never by scrap — which keeps scrap meaning "a
  *  choice" and makes the map a ladder whose next rung you can see. A place

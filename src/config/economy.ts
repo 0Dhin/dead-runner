@@ -42,5 +42,5 @@ export interface EconomyDef {
 
 export const ECONOMY: EconomyDef = {
   bands: [500, 1000, 2000],
-  free: [],
+  free: ['illuminati'],
 };

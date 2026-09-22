@@ -114,6 +114,15 @@ export function grainTexture(o: GrainDef, seed: number, anisotropy: number): Dat
         const soft = smoothstep(Math.min(f, 1 - f) * 10);
         m *= 1 + (o.stripeDepth ?? 0.08) * 0.5 * (Math.floor(t) % 2 === 0 ? 1 : -1) * soft;
       }
+      // A CHECKERBOARD (2026-09-22): the light squares lifted as far as a
+      // texel goes (1.25 × the mean saturates the byte), the dark ones cut
+      // by `checkerDepth` — a mosaic pavement, with the grit and the hue
+      // riding under both so neither square is one flat value
+      if (o.checker) {
+        const cx = Math.floor(u * o.checker);
+        const cy = Math.floor(v * o.checker);
+        m *= (cx + cy) % 2 === 0 ? 1.25 : 1 - (o.checkerDepth ?? 0.7);
+      }
       const hue = (o.tint ?? 0) * value(u, v, 4, seed + 31);
       writeTint(data, (py * size + px) * 4, GRAIN_MEAN * m, hue, 0.2);
     }

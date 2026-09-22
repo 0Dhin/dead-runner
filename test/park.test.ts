@@ -23,7 +23,7 @@ import { alone, autoRun, cal, events, parkZombie, placeBall, stepN, ticks } from
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
 const PARK = CONFIG.scenes.park;
-const GAP = PARK.lane!.gap;
+const GAP = PARK.lane!.gap!;
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
 
 /** the calibration opener, played in the park with the park's rule on it —

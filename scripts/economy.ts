@@ -38,6 +38,7 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import { beaten, claim, contractsAfter, contractsReady, emptyProfile, keepFind, placeOpen, recordNight, spend, tierOpen, type Profile } from '../src/meta/profile.ts';
+import { isSiege } from '../src/meta/night.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource } from '../src/meta/run.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Prng } from '../src/sim/prng.ts';
@@ -193,7 +194,9 @@ function walk(who: Player): Tally {
       // what is open, walked in turn — the newest thing as it opens, and the
       // old ones again, which is where the repeat rate shows
       const open = PLACES.flatMap((place) => TIERS.map((tier) => ({ place, tier })))
-        .filter((c) => placeOpen(p, c.place) && tierOpen(p, c.place, c.tier));
+        // a siege is not a night: it never ends, pays by the wave, and is
+        // the free game's — the instrument measures the paid ladder
+        .filter((c) => placeOpen(p, c.place) && tierOpen(p, c.place, c.tier) && !isSiege(c.place));
       const pick = open[played % open.length];
       const night = playNight(p, pick.place, pick.tier, who, rng);
       p = night.profile;

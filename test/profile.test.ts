@@ -130,7 +130,7 @@ describe('a save is never trusted', () => {
     // the screen calling itself a liar (found in review, 2026-09-18).
     expect(bestOf(veteran, 'street', 'easy')).toBe(12_000);
     expect(beaten(veteran, 'street', 'medium')).toBe(false);
-    expect(unlockedPlaces(veteran)).toEqual(['street', 'park']);
+    expect(unlockedPlaces(veteran).filter((k) => !CONFIG.economy.free.includes(k))).toEqual(['street', 'park']);
     // the old watches were kept by HOUR BAND and the new ones by level:
     // there is nothing to migrate them to, so the Relief re-earns them
     expect(veteran.held.street).toBeUndefined();
@@ -143,7 +143,7 @@ describe('a save is never trusted', () => {
   it('…and a v1 save that never saw morning has beaten nothing', () => {
     const rookie = read({ v: 1, full: true, dawns: 0, scrap: 120, stats: { nights: 9 } });
     expect(rookie.cleared).toEqual({});
-    expect(unlockedPlaces(rookie)).toEqual(['street']);
+    expect(unlockedPlaces(rookie).filter((k) => !CONFIG.economy.free.includes(k))).toEqual(['street']);
     expect(rookie.stats.nights).toBe(9);
   });
 
@@ -531,8 +531,10 @@ describe('contracts', () => {
 });
 
 describe('what it opens', () => {
-  it('the street is open from the start, and nothing else is a place yet', () => {
-    expect(unlockedPlaces(fresh())).toEqual(['street']);
+  it('what is open from the start is every place with nothing before it — the street, and the free place', () => {
+    const atStart = PLACES.filter((k) => !CONFIG.unlocks[k]);
+    expect(unlockedPlaces(fresh())).toEqual(atStart);
+    expect(atStart).toContain('street');
   });
 
   it('A PLACE OPENS BY BEATING THE ONE BEFORE IT, on Easy and nothing less', () => {
@@ -540,14 +542,16 @@ describe('what it opens', () => {
     // Beating the Street on Easy opens TWO things at once — the Park, and
     // the Street's own Medium — and that is the user's own sentence.
     const fresh0 = fresh();
-    expect(unlockedPlaces(fresh0)).toEqual(['street']);
+    const atStart = PLACES.filter((k) => !CONFIG.unlocks[k]);
+    expect(unlockedPlaces(fresh0)).toEqual(atStart);
+    expect(unlockedPlaces(fresh0)).not.toContain('park');
     const beatEasy: Profile = { ...fresh0, cleared: { street: 1 } };
-    expect(unlockedPlaces(beatEasy)).toEqual(['street', 'park']);
+    expect(unlockedPlaces(beatEasy).sort()).toEqual([...atStart, 'park'].sort());
     expect(tierOpen(beatEasy, 'street', 'medium')).toBe(true);
     // …and a hand-edited save claiming a harder difficulty without the one
     // below it opens nothing off it: the chain is read off EASY
     const oddSave: Profile = { ...fresh0, cleared: { street: 1 << 2 } };
-    expect(unlockedPlaces(oddSave)).toEqual(['street']);
+    expect(unlockedPlaces(oddSave)).toEqual(atStart);
   });
 
   it('a difficulty opens by beating the one below it, and Easy is always open', () => {

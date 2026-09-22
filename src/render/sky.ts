@@ -94,17 +94,18 @@ const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
  * table (it is nine rows; a search would be slower), and the blend between
  * them is EASED, so the day rests on each authored look for a moment rather
  * than passing straight through it — the frames are the pictures, and the
- * bits between are only how one becomes the next.
+ * bits between are only how one becomes the next. A PLACE may bring frames
+ * of its own (`SceneDef.sky`, 2026-09-22): a table of one is a pinned sky.
  */
-export function skyAt(hour: number, out: SkyState): void {
+export function skyAt(hour: number, out: SkyState, frames: readonly SkyDef[] = FRAMES): void {
   const h = wrapHour(hour);
-  let i = FRAMES.length - 1;
-  for (let k = 0; k < FRAMES.length; k++) {
-    if (FRAMES[k].hour > h) break;
+  let i = frames.length - 1;
+  for (let k = 0; k < frames.length; k++) {
+    if (frames[k].hour > h) break;
     i = k;
   }
-  const a = FRAMES[i];
-  const b = FRAMES[(i + 1) % FRAMES.length];
+  const a = frames[i];
+  const b = frames[(i + 1) % frames.length];
   // the last frame wraps to the first across midnight
   const h0 = a.hour;
   const h1 = b.hour <= h0 ? b.hour + 24 : b.hour;

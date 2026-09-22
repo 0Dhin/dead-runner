@@ -270,10 +270,14 @@ export class Sim {
   /** the gap was OPEN from the first tick — a place's drop, not a cordon
    *  that failed: a ball through it costs the rally, not a life */
   gapFree = false;
-  /** THE TRIP (`EncounterDef.trip`): on the gap's side, the stretch a body
-   *  goes over while the ball rebounds. 0..0 is none. */
+  /** THE TRIP (`EncounterDef.trip`): the stretch a body goes over while
+   *  the ball rebounds — on the gap's side, or on the side(s) the trip
+   *  names (`wall`, 2026-09-22: the temple's edges are the void on BOTH
+   *  sides, and it has no gap). 0..0 is none. */
   tripFrom = 0;
   tripTo = 0;
+  private tripL = false;
+  private tripR = false;
 
   readonly events: SimEvent[] = [];
   eventCount = 0;
@@ -471,8 +475,13 @@ export class Sim {
     // a gap that is OPEN (a place's drop) starts with no planks at all
     this.gapHp = enc.gap && !enc.gap.open ? CONFIG.board.hazard.gapHits : 0;
     this.gapFree = !!enc.gap?.open;
-    this.tripFrom = enc.gap && enc.trip ? enc.trip.from : 0;
-    this.tripTo = enc.gap && enc.trip ? enc.trip.to : 0;
+    // a trip names its side, or takes the gap's; a trip with neither is no
+    // trip at all
+    const wall = enc.trip?.wall ?? (enc.gap ? enc.gap.wall : undefined);
+    this.tripL = !!enc.trip && (wall === 'left' || wall === 'both');
+    this.tripR = !!enc.trip && (wall === 'right' || wall === 'both');
+    this.tripFrom = enc.trip && (this.tripL || this.tripR) ? enc.trip.from : 0;
+    this.tripTo = enc.trip && (this.tripL || this.tripR) ? enc.trip.to : 0;
 
     for (const b of this.balls) b.alive = b.attached = false;
     for (const d of this.drops) d.alive = false;
@@ -1363,9 +1372,11 @@ export class Sim {
     return this.gapWall >= 0 && this.gapHp === 0 && y > this.gapFrom && y < this.gapTo;
   }
 
-  /** …and is it open to a BODY — the gap, or the trip beside it */
-  private bodyOpen(y: number): boolean {
-    return this.wallOpen(y) || (this.gapWall >= 0 && y > this.tripFrom && y < this.tripTo);
+  /** …and is a SIDE open to a BODY at this y — the gap on that side, or
+   *  the trip along it. 0 the left wall, 1 the right. */
+  private bodyOpen(side: number, y: number): boolean {
+    if (this.gapWall === side && this.wallOpen(y)) return true;
+    return (side === 0 ? this.tripL : this.tripR) && y > this.tripFrom && y < this.tripTo;
   }
 
   private clampX(z: Zombie): void {
@@ -1375,10 +1386,10 @@ export class Sim {
       // crossing the edge is a fall. Its own walk never takes it there
       // (`decide` targets stay inside the lane); a shove or the crowd
       // behind it does.
-      if (this.gapWall === 0 && this.bodyOpen(z.y)) { if (z.x < 0) this.fall(z, -1); return; }
+      if (this.bodyOpen(0, z.y)) { if (z.x < 0) this.fall(z, -1); return; }
       z.x = z.r; if (z.vx < 0) z.vx = 0;
     } else if (z.x > this.W - z.r) {
-      if (this.gapWall === 1 && this.bodyOpen(z.y)) { if (z.x > this.W) this.fall(z, 1); return; }
+      if (this.bodyOpen(1, z.y)) { if (z.x > this.W) this.fall(z, 1); return; }
       z.x = this.W - z.r; if (z.vx > 0) z.vx = 0;
     }
   }
@@ -1427,8 +1438,8 @@ export class Sim {
    *  the block cannot reach past 2.97, so the two never meet; stating it this
    *  way means they cannot disagree if one of them ever moves. */
   private fitsX(x: number, z: Zombie): boolean {
-    if (x < z.r - 1e-6) return this.gapWall === 0 && this.bodyOpen(z.y);
-    if (x > this.W - z.r + 1e-6) return this.gapWall === 1 && this.bodyOpen(z.y);
+    if (x < z.r - 1e-6) return this.bodyOpen(0, z.y);
+    if (x > this.W - z.r + 1e-6) return this.bodyOpen(1, z.y);
     return true;
   }
 
@@ -2196,10 +2207,10 @@ export class Sim {
     // AT THE EDGE, A STAGGER IS A FALL (`hazard.tripReach`): a body within
     // reach of an open edge, shoved toward it, goes over — the shove alone
     // would move it half a unit and take almost nobody
-    if (this.gapWall >= 0 && this.bodyOpen(z.y)) {
+    {
       const reach = CONFIG.board.hazard.tripReach;
-      if (this.gapWall === 0 && z.x < reach && dx < -0.3) this.fall(z, -1);
-      else if (this.gapWall === 1 && z.x > this.W - reach && dx > 0.3) this.fall(z, 1);
+      if (z.x < reach && dx < -0.3 && this.bodyOpen(0, z.y)) this.fall(z, -1);
+      else if (z.x > this.W - reach && dx > 0.3 && this.bodyOpen(1, z.y)) this.fall(z, 1);
     }
   }
 

@@ -135,10 +135,12 @@ describe('the sound table', () => {
     }
     // the murmur is the horde: it rides what is queued, on both places
     for (const p of PLACES) expect(AMBIENCE[p].layers.find((l) => l.kind === 'murmur')?.by).toBe('queued');
-    // and the dark hours have their own air
+    // and the dark hours have their own air — and the dawn its own, where
+    // a place has one: a sky of its own with the clock pinned (the temple,
+    // 2026-09-22) never reaches dawn and owes it no birds
     for (const p of PLACES) {
       expect(AMBIENCE[p].layers.some((l) => l.by === 'lamps')).toBe(true);
-      expect(AMBIENCE[p].layers.some((l) => l.by === 'dawn')).toBe(true);
+      if (!CONFIG.scenes[p].sky) expect(AMBIENCE[p].layers.some((l) => l.by === 'dawn')).toBe(true);
     }
   });
 

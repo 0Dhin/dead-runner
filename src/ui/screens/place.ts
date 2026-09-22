@@ -30,8 +30,8 @@
 // the next body.
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, entitled, heldFor, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
-import { clockOf, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
+import { beaten, bestOf, chosenTier, entitled, heldFor, placeOrder, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
+import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
@@ -65,11 +65,17 @@ function nextAfter(place: SceneKind): string | null {
   return CONFIG.night.coming.find((c) => c.after === CONFIG.scenes[place].name)?.name ?? null;
 }
 
-/** the hours a place keeps, written once */
+/** the hours a place keeps, written once — a siege keeps one */
 function hoursOf(place: SceneKind): string {
   const { from, span } = clockOf(place);
-  return `${hhmm(from)} to ${hhmm((from + span) % 24)}`;
+  return isSiege(place) ? `Endless · ${hhmm(from)}` : `${hhmm(from)} to ${hhmm((from + span) % 24)}`;
 }
+
+/** so many boards a night, said with a plural that agrees */
+const boardsOf = (place: SceneKind): string => {
+  const n = lengthOf(place);
+  return isSiege(place) ? 'one board, for as long as you last' : `${n} ${n === 1 ? 'board' : 'boards'} a night`;
+};
 
 // ── W18 · Places ──────────────────────────────────────────────────────────
 
@@ -87,7 +93,7 @@ export function places(c: Between, here: Page[] = []): Screen {
     // built one leads with its SILHOUETTE (2026-09-20): no two places may
     // share a shape, so the shape is the place's mark.
     group(
-      ...PLACES.map((k) => {
+      ...placeOrder().map((k) => {
         const unlocked = open.includes(k);
         return row({
           kind: unlocked ? 'navigation' : 'plain',
@@ -256,12 +262,13 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
       // ONE WORD FOR A THING: a night is so many BOARDS deep, and the map's
       // nodes are boards too. "11 levels" beside "8 boards" was two words
       // for one thing on one line (2026-09-21)
-      el('div', { class: 'pl-head__where t-section', text: `${hoursOf(place)} · ${lengthOf(place)} boards a night` }),
+      el('div', { class: 'pl-head__where t-section', text: `${hoursOf(place)} · ${boardsOf(place)}` }),
       el('p', { class: 'pl-head__rule t-body', text: def.rule }),
     ),
     // the picker rides above the drawing it changes: a control and the thing
-    // it changes on screen together, Tonight's rule applied here
-    el('div', 'pl-pick', segmented({
+    // it changes on screen together, Tonight's rule applied here — and a
+    // siege has one difficulty and no ladder, so no picker
+    isSiege(place) ? null : el('div', 'pl-pick', segmented({
       labels: TIERS.map((t) => CONFIG.difficulty[t].name),
       selected: Math.max(0, TIERS.indexOf(tier)),
       disabled: TIERS.map((_, i) => i).filter((i) => !tierOpen(p, place, TIERS[i])),
@@ -271,16 +278,20 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     legendSlot,
     sectionHeader({ title: 'Your record here' }),
     el('div', 'bt-stats',
-      statTile('Nights', num(rec.nights), rec.nights ? `${num(rec.dawns)} reached dawn` : 'None yet'),
-      statTile('Best night', bestHere > 0 ? num(bestHere) : '—', on ? `on ${CONFIG.difficulty[on].name}` : 'Not yet played'),
-      statTile('Boards', num(rec.boards), rec.nights ? `${(rec.boards / rec.nights).toFixed(1)} a night` : 'None yet'),
+      isSiege(place)
+        ? statTile('Runs', num(rec.nights), rec.nights ? `${num(p.siege.wave + 1)} waves at the deepest today` : 'None yet')
+        : statTile('Nights', num(rec.nights), rec.nights ? `${num(rec.dawns)} reached dawn` : 'None yet'),
+      statTile(isSiege(place) ? 'Best run' : 'Best night', bestHere > 0 ? num(bestHere) : '—', isSiege(place) ? (bestHere > 0 ? 'Best ever' : 'Not yet played') : on ? `on ${CONFIG.difficulty[on].name}` : 'Not yet played'),
+      isSiege(place)
+        ? statTile('Best today', p.siege.best > 0 ? num(p.siege.best) : '—', p.siege.best > 0 ? 'Resets at midnight' : 'Not yet played today')
+        : statTile('Boards', num(rec.boards), rec.nights ? `${(rec.boards / rec.nights).toFixed(1)} a night` : 'None yet'),
       statTile('Put down', num(rec.kills), `${num(rec.breaches)} got through`),
     ),
     // a save from before the record existed has nights it cannot place:
     // the page says so rather than claiming none were walked
     rec.nights === 0 && p.stats.nights > 0 ? footnote('Nights here are counted from your next one.') : null,
-    sectionHeader({ title: 'How hard' }),
-    tiers,
+    isSiege(place) ? null : sectionHeader({ title: 'How hard' }),
+    isSiege(place) ? null : tiers,
     // THE CONTRACTS WRITTEN AGAINST THIS PLACE (2026-09-21): beat it at each
     // difficulty, hold every board, the nights and the kills here — shown
     // as the place opens, done ones first
@@ -294,10 +305,12 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     sectionHeader({ title: 'The chain' }),
     group(
       row({ kind: 'plain', title: 'What opens it', subtitle: `${featOf(p, place)}.` }),
-      row({
-        kind: 'plain', title: 'What beating it opens',
-        subtitle: `Easy opens Medium here${next ? ` and ${next}` : ''}. Medium opens Hard.${next ? '' : ' Nothing stands past it yet.'}`,
-      }),
+      isSiege(place)
+        ? row({ kind: 'plain', title: 'What it is', subtitle: 'A board that never ends. The waves climb until you fall, and the score is the point — the day’s best, and the best ever.' })
+        : row({
+          kind: 'plain', title: 'What beating it opens',
+          subtitle: `Easy opens Medium here${next ? ` and ${next}` : ''}. Medium opens Hard.${next ? '' : ' Nothing stands past it yet.'}`,
+        }),
     ),
     // a night under way holds the board and the run; starting another would
     // take both. Shown and disabled, never hidden, so the player learns why

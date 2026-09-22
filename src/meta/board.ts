@@ -129,7 +129,9 @@ export function pinSpecial(kind: SpecialKind | null): void {
  *  there. What the dev switch `?place=` and the generator both use. */
 export function laneOf(scene: SceneKind): Pick<EncounterDef, 'gap' | 'trip' | 'hazardLine'> {
   const lane = CONFIG.scenes[scene].lane;
-  return lane ? { gap: { ...lane.gap }, ...(lane.trip ? { trip: { ...lane.trip } } : {}), hazardLine: lane.line } : {};
+  return lane
+    ? { ...(lane.gap ? { gap: { ...lane.gap } } : {}), ...(lane.trip ? { trip: { ...lane.trip } } : {}), hazardLine: lane.line }
+    : {};
 }
 
 /** A SPECIAL'S OWN FIELDS, the way `laneOf` hands over a place's rule: what

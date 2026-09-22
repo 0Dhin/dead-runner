@@ -79,8 +79,9 @@ export interface EncounterDef {
    *  lane, the stretch where a body whose centre crosses the edge FALLS
    *  while the ball still rebounds — a wall to the ball and a knee-high
    *  trip to the dead. The gap is where the ball goes too; this is the
-   *  longer stretch where only they do. Needs a `gap` to say which side. */
-  trip?: { from: number; to: number } | undefined;
+   *  longer stretch where only they do. `wall` names the side — or BOTH
+   *  (2026-09-22, the temple's edges) — and takes the gap's when absent. */
+  trip?: { from: number; to: number; wall?: 'left' | 'right' | 'both' } | undefined;
   /** the hazard said in the player's words, for W6's preview */
   hazardLine?: string;
   /** THE SKY THIS BOARD IS PLAYED UNDER (`CONFIG.sky.variants`): a named

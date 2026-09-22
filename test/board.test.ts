@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PLACES, TIERS, type EncounterDef, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, streams } from '../src/meta/board.ts';
-import { nightFor, type Night, type NightNode } from '../src/meta/night.ts';
+import { isSiege, nightFor, type Night, type NightNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
 
@@ -17,6 +17,8 @@ const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
  *  of boards the game can ask for, and it is small enough to walk rather
  *  than sample: six campaigns of ten levels apiece. */
 const CAMPAIGNS: Night[] = PLACES
+  // a siege is fed, not generated whole: `test/siege.test.ts` holds it
+  .filter((place) => !isSiege(place))
   .flatMap((place) => TIERS.map((tier) => nightFor(place, tier)));
 
 /** a node asking for a board at exactly this threat — the generator's whole

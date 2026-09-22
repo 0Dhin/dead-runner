@@ -14,12 +14,12 @@
 
 import {
   BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer,
-} from 'three';
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config.ts';
 import { approach, clamp } from '../math.ts';
 import { type CameraSpec, type Eye, cameraAt, followMax, paddleRowZ, setCamera, solveEye } from './camera.ts';
 import { fogFar, fogNear, setHaze } from './fog.ts';
+import { starField } from './paint.ts';
 import { keyDirection } from './sky.ts';
 
 
@@ -105,6 +105,9 @@ export interface Stage {
   /** the breach line and its lamp: the board's chrome, off under a screen
    *  (see `View.chrome`) */
   chrome(on: boolean): void;
+  /** STARS on the backdrop (2026-09-22, `SceneDef.stars`): the field
+   *  baked at boot, shown for a place in space and hidden for the rest */
+  stars(on: boolean): void;
   /** TRUE while the GPU has taken the context back. three re-uploads
    *  everything on its own when it comes back and `render()` is a no-op
    *  until then, so nothing here breaks — but the game must not keep
@@ -333,6 +336,24 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const backdrop = new Mesh(new PlaneGeometry(400, 160), backdropMat);
   backdrop.position.set(0, 79, -H / 2 - R.corridor - 14);
   scene.add(backdrop);
+  // THE STARS (2026-09-22): POINTS on a shell round the set, at a constant
+  // pixel size — additive, unfogged, depth-tested so the platform and
+  // everything on it occlude them. A textured quad was tried first and
+  // measured as a grey smear: a texel stretched over six hundred units at
+  // a grazing angle is a smudge, and a star is a point of light or it is
+  // nothing; a floor of points was tried second and read as a dozen stars
+  // on a wide window (`render.stars` has the count). On a phone the top
+  // edge of every frame lands on the road (`camera.ts`), so what says space
+  // is the stars past the platform's edges; a wide window sees them in its
+  // corners and over the far end — WHICH IS WHY THE BACKDROP GOES when the
+  // stars are on: it stands across the whole sky past the corridor and is
+  // painted a haze this place has none of (its sky's `haze` is 0, and a
+  // raw-cleared black meets a tone-mapped black at the same value, which
+  // is the one case the quad was never needed for). Shown only for a place
+  // that asks (`SceneDef.stars`); two draws, and nothing else.
+  const stars = starField(R.stars.radius, R.stars.faint, R.stars.bright);
+  stars.visible = false;
+  scene.add(stars);
 
   // the breach line
   let chromeOn = true;
@@ -414,6 +435,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       fog.far = fogFar(span);
     },
     resize,
+    stars(on) { stars.visible = on; backdrop.visible = !on; },
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,
     screen(x, y, h) {
@@ -472,6 +494,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       pan += (panWant - pan) * approach(R.camera.follow.rate, dt);
       punch = punchWant > punch ? punchWant : punch + (punchWant - punch) * approach(R.camera.punch.rate, dt);
       menuK += (menuWant - menuK) * approach(menuWant > menuK ? R.camera.menu.in : R.camera.menu.out, dt);
+      // the stars wheel, slowly enough to be felt and never seen
+      if (stars.visible) stars.rotation.y += dt * R.stars.drift;
       // camera shake: a decaying jitter, pan only, so the read never rotates
       if (shakeAmt > 0.001) {
         shakeT += dt * 60;

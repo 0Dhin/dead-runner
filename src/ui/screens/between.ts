@@ -12,7 +12,7 @@
 // the router at the bottom is the only thing that knows there are four.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type Earned, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, placeOrder, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
@@ -306,7 +306,7 @@ export function tonight(c: Between): Screen {
     // cards with nothing over it is a row of cards nobody reads as a choice.
     sectionHeader({ title: 'Where' }),
     shelf([
-      ...PLACES.map((k) => placeCard(c, k, k === place)),
+      ...placeOrder().map((k) => placeCard(c, k, k === place)),
       ...CONFIG.night.coming.map((p) => comingCard(c, p.name, p.after)),
     ]),
     // TODAY (2026-09-21): the day's three contracts, where *Next* — the one

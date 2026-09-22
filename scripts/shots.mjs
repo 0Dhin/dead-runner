@@ -873,6 +873,30 @@ const CASES = [
   // one hit and nothing on the road for GROUNDED to check; depth 5 at 90 s
   // has thirteen up and nine down, which is the picture
   { name: 'park-horde', q: 'seed=7&node=5&play=1&place=park&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(90)), check: GROUNDED },
+  // ── THE TEMPLE (2026-09-22): the free place and the siege. A calibration
+  //    board on its set under the ball test (the checkerboard is the risk);
+  //    the siege itself a minute in with the reference driving, the crowd
+  //    up and bodies down for the grounded check; a wide window for the
+  //    void, the fragments and the stars; a body going over the edge ──
+  {
+    name: 'temple-night', q: 'seed=7&cal=0&play=1&place=illuminati',
+    run: async (p) => { await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },
+    check: BALL_TEST,
+  },
+  { name: 'temple-siege', q: 'seed=7&play=1&place=illuminati', run: (p) => p.evaluate((n) => __zb.step(n), s(75)), check: GROUNDED },
+  { name: 'temple-wide', q: 'seed=7&cal=0&play=1&place=illuminati', size: { width: 1440, height: 900, dpr: 1 }, run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  { name: 'temple-entering', q: 'seed=7&cal=2&play=1&place=illuminati', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
+  {
+    name: 'temple-fall', q: 'seed=7&cal=0&play=1&place=illuminati',
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n);
+      const sim = __zb.sim;
+      // over the right-hand balustrade, mid-lane: the edge on the side the park never had
+      const z = sim.zombies.find((b) => b.alive);
+      z.x = 8.7; z.y = 12; z.kx = 3;
+      __zb.step(45, false);
+    }, s(14)),
+  },
   ...[
     { name: 'park-blood', q: 'seed=7&cal=0&play=1&place=park&sky=blood', hour: 0.5 },
     { name: 'park-frost', q: 'seed=7&cal=0&play=1&place=park&sky=frost', hour: 0.5 },

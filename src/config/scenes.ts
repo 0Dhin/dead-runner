@@ -1,9 +1,14 @@
 import type { WallGapDef } from './board.ts';
+import type { SkyDef } from './sky.ts';
 import { ARENA_H, CORRIDOR } from './units.ts';
 import type { Range } from './units.ts';
 
-/** The places a board is set in. One today; `scenes` grows a row per place. */
-export type SceneKind = 'street' | 'park';
+/** The places a board is set in. `scenes` grows a row per place. THE
+ *  TEMPLE IS LAST (2026-09-22) and stays last: `campaignSeed` hashes a
+ *  place's INDEX, so a row added before the Street would re-seed every
+ *  level the Street and the Park were tuned on. Where a place is shown
+ *  first is `placeOrder`'s (the free places lead), never this list's. */
+export type SceneKind = 'street' | 'park' | 'illuminati';
 
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
 export type PropKind =
@@ -17,7 +22,9 @@ export type PropKind =
   // THE PARK (2026-09-18): the terrace's edge and what stands beyond it
   | 'railing' | 'balustrade' | 'edging' | 'retaining' | 'steps' | 'rubble' | 'globelamp'
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
-  | 'gate' | 'obelisk' | 'tuft' | 'leaves';
+  | 'gate' | 'obelisk' | 'tuft' | 'leaves'
+  // THE TEMPLE (2026-09-22): a floor in the void, and what stands on it
+  | 'ledge' | 'templerail' | 'pillar' | 'pillarlit' | 'brazier' | 'templedoor' | 'eye' | 'hexagram' | 'fragment';
 
 /**
  * How a scene is DRESSED: a short list of rules the dresser runs in order,
@@ -119,6 +126,14 @@ export interface GrainDef {
    *  the value up and down — a park lawn's cue, 0 for none */
   stripes?: number;
   stripeDepth?: number;
+  /** A CHECKERBOARD (2026-09-22, the temple's mosaic pavement): this many
+   *  squares along each edge of the tile — EVEN, or the tile's seam shows
+   *  — the light ones lifted as far as a texel goes (×1.25 over the
+   *  surface's colour), the dark ones cut by `checkerDepth`. So the
+   *  surface colour is the LIGHT square's, near enough, and the ball test
+   *  is what sets it: a white floor out-shouts the ball. */
+  checker?: number;
+  checkerDepth?: number;
 }
 
 /** A place. Everything about the picture that is not the game: ground,
@@ -137,7 +152,7 @@ export interface SceneDef {
    *  row of the board's own hazard vocabulary, merged onto EVERY board
    *  played here by the generator (`meta/board.ts`, `laneOf`): the Park's
    *  terrace, open from the first tick. `line` is W6's preview of it. */
-  lane?: { gap: WallGapDef; trip?: { from: number; to: number }; line: string };
+  lane?: { gap?: WallGapDef; trip?: { from: number; to: number; wall?: 'left' | 'right' | 'both' }; line: string };
   /** …with, on the open wall's side, a stretch a BODY goes over but the
    *  ball rebounds off (`EncounterDef.trip`): a knee-high edging the dead
    *  trip on. The dresser lays the line rule's `trip` pieces across it. */
@@ -162,8 +177,14 @@ export interface SceneDef {
      *  the road instead of `pavementHeight` above it — a sunken garden the
      *  ball rolls into and a body falls into. Everything that asks how high
      *  the ground is at an x asks `groundHeightAt`, never `pavementHeight`
-     *  alone. The right flank is unchanged. */
-    drop?: { depth: number };
+     *  alone. The right flank is unchanged — unless `sides` says BOTH
+     *  (2026-09-22, the temple: a platform with the void either side). */
+    drop?: { depth: number; sides?: 'left' | 'both' };
+    /** THE FLANKS ARE NOTHING (2026-09-22): no pavement plane is drawn, and
+     *  past the platform's edge the frame shows the sky's own colour — the
+     *  temple floats. What a scatter stands on the flanks stands on the
+     *  drop's floor, far below, adrift. */
+    void?: boolean;
     /** the strip between the lane's edge and the pavement, at road height:
      *  where the barricade stands and the kerb behind it */
     gutter: number;
@@ -209,6 +230,18 @@ export interface SceneDef {
    *  and not a prop because nothing may stand in the corridor, and because
    *  the point is that you never see what is burning. */
   backlight: { y: number; height: number; color: number; halo: number; pool: { y: number; radius: number } } | null;
+  /** A SKY OF ITS OWN (2026-09-22): the light table is the day's and keyed
+   *  by hour, and a place in space has no day. Frames of its own replace
+   *  `CONFIG.sky.frames` while a board is played here, and `rate` is its
+   *  clock — 0 pins the hour, which a siege wants: it has no dawn to run
+   *  to. Everything else about the light is read exactly as it always was. */
+  sky?: { frames: SkyDef[]; rate: number };
+  /** STARS IN THE VOID: a field baked at boot (`paint.ts`), drawn unfogged
+   *  on a floor far BELOW the set — not on the sky, which no frame ever
+   *  reaches (the camera is solved so the top edge lands on the road, on a
+   *  phone and a wide window alike). A platform in space is seen from
+   *  above, and what says space is the stars past its edges. */
+  stars?: boolean;
   dress: DressRule[];
 }
 
@@ -572,6 +605,112 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // the wood spans the widened lawns: 27 beyond either kerb, where 18
       // ended at the old lawn's edge
       { rule: 'treeline', at: ARENA_H + CORRIDOR - 1, reach: 27, kinds: ['treefar', 'treefar', 'poplar'], every: [2.2, 3.4], depth: 3, scale: [0.9, 1.3] },
+    ],
+  },
+  // ILLUMINATI (2026-09-22): THE FREE PLACE, AND THE SIEGE. A temple floor
+  // floating in the dark — a mosaic pavement between two marble
+  // balustrades, Boaz and Jachin at the porch the horde comes through,
+  // braziers along the edges for light, the eye on the apron behind the
+  // bearer where a phone looks hardest, a hexagram inlaid mid-lane — and
+  // past the balustrade, nothing: the void on both sides. THE ONE RULE is
+  // the edge: the balustrade keeps the ball, and a body shoved against it
+  // goes over (`lane`, the Park's trip on both sides and no gap). The
+  // campaign is a SIEGE (`CONFIG.campaigns`): one board that never ends,
+  // the sky pinned at one hour (`sky`), the kit the day's (`meta/kit.ts`).
+  //
+  // WHAT A PHONE SEES decides the whole set: at the shipped pitch the top
+  // edge lands on the floor at about 35, so the sky is never in frame and
+  // "space" has to come from the edges — the void past the balustrade, a
+  // body going over it, cold motes over the floor, fragments of the temple
+  // adrift far below on a wide screen. The pillars stand just past the
+  // ball's ceiling, in frame, and the door at the corridor's end is the
+  // wide screens'. THE FLOOR IS THE RISK: a checkerboard is a lot of edge,
+  // and the ball has to stay the brightest thing on it, so the light
+  // squares are bone and never white, the dark ones near black, and every
+  // inlay is dim gold under the ball's value (measured by `npm run shots`).
+  illuminati: {
+    name: 'Illuminati',
+    rule: 'A floor in the void. The balustrade keeps the ball; a body shoved against it goes over the edge.',
+    story: 'A temple adrift in the dark, and the horde comes through its door. Bring light to the floor and hold it for as long as you can — the waves never stop.',
+    lane: {
+      trip: { from: 0.5, to: ARENA_H, wall: 'both' },
+      line: 'The edge is the void on both sides. The balustrade keeps the ball; a body shoved against it goes over.',
+    },
+    ground: {
+      // bone, not white: the light squares are this ×1.25 and the dark
+      // ones a quarter of it (`roadGrain.checker`)
+      road: 0x6e6a60,
+      pavement: 0x000000,
+      gutter: 1.1,
+      pavementWidth: 18,
+      pavementHeight: 0,
+      drop: { depth: 6, sides: 'both' },
+      void: true,
+      roadGrain: { period: 2, coarse: 0.05, fine: 0.05, specks: 0.006, tint: 0.02, checker: 2, checkerDepth: 0.74 },
+      // no history on a temple floor: the macro is nearly nothing
+      macro: { wash: 0.04, washTint: 0.03, pour: 0, tracks: 0, gutter: 0, cracks: 0, crackDepth: 0 },
+      pavementGrain: { period: 1, coarse: 0, fine: 0, specks: 0 },
+    },
+    // brazier gold: the warm light against a cold sky
+    lamp: { color: 0xffb860, gain: 0.85 },
+    stains: { count: 0, size: [1, 1], opacity: 0, tracks: 0 },
+    life: { rats: 0, bats: false, steam: [] },
+    litter: null,
+    // cold motes over the floor, the whole way: what drifts in a void
+    mist: { count: 8, color: 0x3a3c66, size: [3.5, 6], from: -2, to: ARENA_H + 6 },
+    backlight: null,
+    sky: {
+      rate: 0,
+      frames: [
+        {
+          hour: 0,
+          // a hard cold moon, HIGH — a low key across a platform with no
+          // walls has nothing to rake, and the map wants a shadow under
+          // every pillar and body, short and sharp
+          key: { color: 0xc8d2ff, intensity: 2.6, elevation: 58, azimuth: 345 },
+          fill: { sky: 0x2a2d52, ground: 0x08080e, intensity: 0.5 },
+          fog: 0x020208,
+          haze: 0x000000,
+          fogSpan: 0.9,
+          shade: 0.3,
+          lamps: 1,
+          mist: 0x1c1e3a,
+          shadow: 0x0a0b20,
+          bodies: { tint: 0xdde2ff, gain: 1.25 },
+          shadowStrength: 0.86, shadowSoft: 4.5,
+        },
+      ],
+    },
+    stars: true,
+    dress: [
+      // the platform's lip, both sides, past the balustrade: half over the void
+      { rule: 'repeat', kind: 'ledge', x: -1.35, every: 1 },
+      { rule: 'repeat', kind: 'ledge', x: 10.35, every: 1 },
+      // THE EYE on the apron, behind the bearer, and the hexagram mid-lane:
+      // flat inlays, dim gold, under the ball's value
+      { rule: 'place', kind: 'eye', x: 4.5, y: -0.55 },
+      { rule: 'place', kind: 'hexagram', x: 4.5, y: 12.5 },
+      // BOAZ AND JACHIN at the porch, just past the ball's ceiling and in a
+      // phone's frame: the dark globe left, the lit one right — the one
+      // real cold light, against the braziers
+      // …ON the platform, their plinths just clear of the lane: the flanks
+      // are the void, and a pillar stood past the gutter was dropped six
+      // units into it (measured — the porch test found no pillar at all)
+      { rule: 'place', kind: 'pillar', x: -0.75, y: ARENA_H + 1.6 },
+      { rule: 'place', kind: 'pillarlit', x: 9.75, y: ARENA_H + 1.6, yaw: Math.PI, light: true },
+      // braziers along the balustrade, alternating sides, all real
+      // …a unit out, on the lip, clear of the rail pieces' footprint: at
+      // −0.85 a bowl stood through the balustrade and the line skipped it
+      { rule: 'repeat', kind: 'brazier', x: -1.0, from: 2.5, every: 6.5, mirror: true, lights: [0, 1, 2, 3, 4, 5] },
+      // THE LINE: the balustrade both sides, unbroken — what the ball
+      // rebounds off and a body goes over
+      { rule: 'line', kinds: ['templerail'], gap: [0, 0.02] },
+      // THE DOOR at the corridor's end the horde comes through, a cold
+      // light behind it; the wide screens' — a phone never sees this far
+      { rule: 'place', kind: 'templedoor', x: 4.5, y: ARENA_H + CORRIDOR - 2 },
+      // fragments of the temple adrift in the void, far below, both sides:
+      // the middle distance a wide window sees
+      { rule: 'scatter', kinds: ['fragment'], count: 7, band: [2.5, 15], from: -3, to: ARENA_H + 10, scale: [0.6, 1.6] },
     ],
   },
 };

@@ -1238,6 +1238,22 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
       { kind: 'phrase', gain: 0.12, by: 'always', gust: 0 },
     ],
   },
+  // THE TEMPLE (2026-09-22): a breath under everything, the pad on the
+  // root, the murmur beyond the door, the braziers' hum, a shimmer in the
+  // gusts as the only light there is, the feet at the line, the piano.
+  // No crickets, no birds: nothing lives here and there is no dawn.
+  illuminati: {
+    layers: [
+      { kind: 'wind', gain: 0.09, by: 'always', gust: 0.5 },
+      { kind: 'whistle', gain: 0.05, by: 'always', gust: 0 },
+      { kind: 'drone', gain: 0.2, by: 'always', gust: 0 },
+      { kind: 'murmur', gain: 0.5, by: 'queued', gust: 0 },
+      { kind: 'hum', gain: 0.03, by: 'lamps', gust: 0 },
+      { kind: 'shimmer', gain: 0.02, by: 'always', gust: 3 },
+      { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
+      { kind: 'phrase', gain: 0.1, by: 'always', gust: 0 },
+    ],
+  },
 };
 
 /** the street is a canyon — facades 4.6 either side, 3.2–6.5 tall — so its
@@ -1246,6 +1262,9 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
 export const ROOMS: Record<SceneKind, RoomDef> = {
   street: { early: { taps: 12, span: 0.045, gain: 0.7 }, tail: { seconds: 1.4, bright: 0.35, gain: 0.5 }, width: 0.8, wet: 0.28 },
   park: { early: { taps: 5, span: 0.08, gain: 0.35 }, tail: { seconds: 2.2, bright: 0.2, gain: 0.45 }, width: 1.0, wet: 0.22 },
+  // a vast stone hall open to nothing: few early taps from the pillars and
+  // the floor, and a long dark tail
+  illuminati: { early: { taps: 7, span: 0.07, gain: 0.45 }, tail: { seconds: 3.4, bright: 0.18, gain: 0.55 }, width: 1.0, wet: 0.3 },
 };
 
 // ── the shell ─────────────────────────────────────────────────────────────
@@ -1383,7 +1402,7 @@ export const MIX = {
  *  lamps are on, major once they are off — the dawn as a change of mode. */
 export const MUSIC = {
   /** MIDI notes: the Street in D, the Park in F */
-  roots: { street: 62, park: 65 } as Record<SceneKind, number>,
+  roots: { street: 62, park: 65, illuminati: 57 } as Record<SceneKind, number>,
   night: [0, 3, 5, 7, 10] as readonly number[],
   dawn: [0, 2, 4, 7, 9] as readonly number[],
   zones: 6,

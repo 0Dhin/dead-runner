@@ -436,10 +436,13 @@ export function createScenery(stage: Stage): Scenery {
     pavementWidth = G.pavementWidth;
     gutter = G.gutter;
     paveL.scale.x = paveR.scale.x = G.pavementWidth;
-    // the left flank sits where the place says: a pavement, or a garden
-    // nine tenths of a unit down (`ground.drop`)
+    // each flank sits where the place says: a pavement, a garden nine
+    // tenths of a unit down (`ground.drop`) — or NOTHING (`ground.void`,
+    // the temple), where no plane is drawn and the sky shows past the edge
     paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), floorAt(-G.gutter - 1), paveL.position.z);
-    paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), G.pavementHeight, paveR.position.z);
+    paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), floorAt(W + G.gutter + 1), paveR.position.z);
+    paveL.visible = paveR.visible = !G.void;
+    stage.stars(!!sc.stars);
 
     // boxes, and the round things beside them: one write, two meshes
     M.n = 0;
@@ -605,7 +608,8 @@ export function createScenery(stage: Stage): Scenery {
    * in neither: it has a depth map (`render.keyShadow`).
    */
   function applySky(): void {
-    skyAt(hour, sky);
+    // a place with a sky of its own reads its frames, not the day's
+    skyAt(hour, sky, here.sky?.frames);
     // THE BLACKOUT, before anything reads the hour: the lamps are scaled
     // first so the CAST is gated by the dimmed value too — a cast belongs to
     // how far on the lamps are, and a sky that stayed at full strength over
@@ -655,7 +659,8 @@ export function createScenery(stage: Stage): Scenery {
       hour = sweepFrom + (sweepTo - sweepFrom) * smoothstep(sweepT);
       if (sweepT >= 1) sweepT = -1;
     } else {
-      hour += dt * CONFIG.sky.rate;
+      // …and a clock of its own: 0 pins the hour (the siege has no dawn)
+      hour += dt * (here.sky?.rate ?? CONFIG.sky.rate);
     }
     applySky();
 
