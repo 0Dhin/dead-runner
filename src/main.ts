@@ -76,7 +76,7 @@ if (Number.isFinite(P.pitch) || Number.isFinite(P.far)) {
 // THE SPRITES are one pool for every emitter (`render/vfx.ts`): the view's
 // bodies and the ball rig's wake spawn into it, so does every event `fx`
 // answers, and the loop integrates it once behind them
-const sprites = createSprites(stage);
+const sprites = createSprites(stage, { ground: true });
 const view = createView(stage, sprites);
 // THE SOUND (`audio/audio.ts`): built on the first gesture, keyed to the
 // same quality tier as the picture

@@ -38,6 +38,10 @@ const LIVE = CONFIG.pools.zombies;
 const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
+/** the breach line's light on the bodies near it (`render.breachLight`),
+ *  its red taken linear once, the way every light term here is */
+const BREACH = CONFIG.render.breachLight.bodies;
+const BREACH_RED = new Color(CONFIG.render.colors.breach);
 const FALL_SECONDS = 0.5;
 const SETTLE_SECONDS = FALL_SECONDS + 0.6;
 /** how far a corpse goes under the road as it sinks — its lying depth and
@@ -208,6 +212,8 @@ export class Puppets {
   /** …and the balls' light, in their own colour (`render/ball.ts`) */
   private readonly glowAttr: LightAttributes;
   private readonly glow: Glow = { r: 0, g: 0, b: 0, dx: 0, dy: 0, dh: 1 };
+  /** the breach line's light this frame (`Stage.breachLight`) */
+  private breach = 0;
   /** the hour the palettes were last lit for, so a still sky costs nothing */
   private litTint = -1;
   private litGain = -1;
@@ -333,6 +339,28 @@ export class Puppets {
     let gdx = this.glow.dx;
     let gdy = this.glow.dy;
     let gdh = this.glow.dh;
+    // …and THE BREACH LINE's red (`render.breachLight`, 2026-09-22), which
+    // was a GPU point light: a body within reach of the line stands in its
+    // glow, lit from the line's side and a little from below — the band is
+    // on the road, under a body's middle. Through the balls' term, so it
+    // costs no light; the bearer takes none of it.
+    const bk = this.breach;
+    if (bk > 0) {
+      const d = Math.abs(y - CONFIG.breach.y);
+      if (d < BREACH.reach) {
+        const f = 1 - d / BREACH.reach;
+        const w = f * f * BREACH.gain * bk;
+        const was = gr + gg + gb;
+        gr += BREACH_RED.r * w;
+        gg += BREACH_RED.g * w;
+        gb += BREACH_RED.b * w;
+        // the direction, weighted by how much of each light there is
+        const add = (BREACH_RED.r + BREACH_RED.g + BREACH_RED.b) * w;
+        gdx *= was; gdy = gdy * was - add * Math.sign(y - CONFIG.breach.y || 1); gdh = gdh * was - add * 0.4;
+        const n = Math.hypot(gdx, gdy, gdh) || 1;
+        gdx /= n; gdy /= n; gdh /= n;
+      }
+    }
     // …and a SHOCKED body (`vfx.arc.glow`, `Puppets.shock`) lights itself
     // the same way for the moment the charge is in it, white-lilac
     if (shock > 0) {
@@ -467,6 +495,7 @@ export class Puppets {
   update(sim: Sim, alpha: number, dt: number, light: SceneLight): void {
     this.time += dt;
     this.light(light.sky);
+    this.breach = this.stage.breachLight();
     const { wx, wz } = this.stage;
     const kEase = approach(16, dt);
     const kVel = approach(12, dt);

@@ -642,47 +642,134 @@ hashes the table's index and the Street's boards must stay the Street's;
 ## Shadows and light
 
 Two systems, split by who is casting. **The KEY has a real shadow map**
-(`render.keyShadow`, 2026-09-14) — one directional light, one fixed
-orthographic box, 2048². **Every lamp still throws a sprite**, because eight
-lamps is eight depth passes and that is plan §3's budget rule doing its job;
-there is still no point light for a street lamp, and the only point light in
-the scene is the breach's.
+(`render.keyShadow`, 2026-09-14) — one directional light, one orthographic
+box, 1024² on a phone and 2048² on a wide window. **Every lamp still throws
+a sprite**, because eight lamps is eight depth passes and that is plan §3's
+budget rule doing its job. There is no GPU point light in the scene at all
+since 2026-09-22 (the breach's was the last; see below).
 
 **Why the key is the exception to §3.** A shadow map costs (casters × the
 light's own pass) and is usually unbounded on both. Here neither is: the
-camera is pinned over a 9 × 24 arena — it slides a unit either way with the
-paddle and dollies once, for the ending, and one fixed box covers all of
-that — so there is no cascade and no per-frame refit, and everything in the
-set is boxes, the friendliest geometry a depth pass gets. Measured by flipping `keyShadow.on`: two draw calls and ~30 k
-depth-only triangles a frame. The fill (4 M texels at 2048²) is the part a
-phone would feel and is not yet measured on one; `keyShadow.on` is the
-switch and the config has the smaller-map trade written down.
+camera only ever slides over a 9 × 24 arena — a unit either way with the
+paddle, a dolly for the ending, a slide under Tonight — so ONE box holds
+everything it can see and there is no cascade, and everything in the set is
+boxes, the friendliest geometry a depth pass gets. Measured by flipping
+`keyShadow.on`: two draw calls and ~30 k depth-only triangles a frame.
 
 **Its darkness and softness are the hour's** (`SkyDef.shadowStrength`,
 `shadowSoft`, 2026-09-16). One strength (0.86) for the whole day was right
 under the moon and a slab by day: at noon the hemisphere fill is bright, so
 a cast shadow should be light, blue and soft, which is what BotW's midday
-shadows are and why its world never looks lit by a lamp.
+shadows are and why its world never looks lit by a lamp. Since the night
+pass the moon's is 0.9 and its edge crisp, because the moon carries the
+night now and a long hard shadow down the lane is the picture's best idea.
 
-**And the softness is LOAD-BEARING, with a measured floor.** It is three's
-PCF radius — the taps' spread in shadow-map texels, the same tap count at
-any value, so the whole range is free — and it was a single fixed 5 before
-it became the hour's. That 5 was found by A/B on a frozen night frame, and
-the numbers around it are why the hour's range is authored inside 4.5–6.5
-and never under it: at three's default of 1 the texels draw their own
-stair-stepped edges, which beside the lamps' soft sprites reads as a
-second, LOW-QUALITY shadow on the bearer and on every prop; 3 still steps;
-8 washes the contact out of the feet. At night the map is nearly the whole
-picture — with the sprites alone on a 22:00 frame the street is almost bare
-(the shadow lab), because a sprite's darkness is the lamps' proximity and
-most of the street is dark between them — so its edge quality IS the game's
-shadow quality. A phone's map is 1024, whose texels are coarser, so the
-floor matters more there and not less. The
-daytime keys also learned the canyon rule: 08:30 and an authored 15:00 sit
-high and nearer the lane's axis, so a facade's shadow is a strip along one
-kerb rather than the whole road (which is what the blend from noon to five
-had been doing on its way round). The map itself is the quality tier's:
-1024 texels on a phone, 2048 on a wide window (`render.perf.tiers`).
+**The low quality, and what it was (the night pass, 2026-09-22).** The key's
+shadows read as low quality on every screen, and it was two faults hiding
+each other. (1) THE FILTER: three r186's PCF is five hardware-compared taps
+on a Vogel disk rotated PER PIXEL by interleaved gradient noise — a sampler
+meant to be averaged by a temporal pass, which this game has none of — so
+every penumbra was a stipple and a soft facade's shadow was a screen-door
+grid. (2) THE BOX: one fixed square 56 units across, round the whole set,
+which a phone's 1024 map spent at 5.5 cm a texel on a strip of street
+perhaps sixteen units wide. The hours' radius had been authored at 4.5–6.5
+TEXELS because a smaller one showed the coarse map's stair-steps — which
+spread the noisy taps over ten texels, which is where the grain came from.
+
+What replaced them:
+
+- **`render/shadowmap.ts` patches three's PCF lookup** (a ShaderChunk patch,
+  so it reaches every receiver, imported by `stage.ts` before anything
+  compiles; it throws at boot if three's seams move). A FIXED pattern — the
+  same taps at every pixel, nothing to average, nothing to crawl — of a
+  centre and two rings of eight, each tap a hardware 2×2 compare, weighted
+  toward the middle. It SCOUTS: the centre and the outer ring go first, and
+  where all nine agree (fully lit or fully shadowed: nearly the whole
+  screen) that is the answer; only a penumbra pays for the inner ring. Nine
+  taps almost everywhere, seventeen on a thin band. The outer ring is eight
+  because a shadow edge entering between four scouts at 90° is inside the
+  kernel before one sees it, which draws a contour at the outer edge of
+  every soft shadow; at 45° it is about 1 % of the kernel's weight.
+- **The box is FITTED to the view, every frame** (`fitShadow` in
+  `stage.ts`, from `scene.onBeforeRender`, which three calls after the
+  scene's matrices and before the shadow pass, with the camera being
+  rendered). A directional light's shadow on a receiver sits at the
+  receiver's own place in the light's frame, so the map only has to hold
+  the RECEIVERS in view: the four corner rays met with the ground and with
+  a plane `fit.high` above it, into the light's frame, a square round them.
+  Its up is the lane (the long strip a phone sees lies along one axis), its
+  side is quantised to `fit.step` and its centre snapped to whole texels,
+  so the follow and the dollies slide it by texels. Never bigger than the
+  old square (`extent` is now the clamp). A ray that comes down is taken
+  all the way and the box is bounded up the lane where the murk has closed
+  over the road (`fog.far` and its billow) — a cap on the rays' length
+  stopped it short of the road Tonight's window shows, found in review; and
+  it reaches down to the place's lowest ground (`Stage.shadowFloor`, the
+  temple's void six units under the road). Measured: 2.4–2.7 cm a texel on
+  a 430 × 932 phone's street and Park, 3.7 on the temple; 1.9–2.3 on a
+  1440 × 900 desktop.
+- **`shadowSoft` is a width in the WORLD**, turned into three's texel
+  radius through the fitted texel, so a phone and a desktop draw the same
+  edge: 0.045 under the moon to 0.13 at noon.
+- **The far end casts nothing** (`keyShadow.farCast`, `depthCutAt`). The
+  moon comes from up the lane since the night pass, which is where the
+  junction is — a row of fronts 6 to 15 units tall across the corridor's
+  end, whose shadow at 24° is 34 units long: the whole street. It had been
+  laying a slab over the lower lane since the junction was built, unnoticed
+  while the moon was weak. The set's boxes wear a depth material that drops
+  any instance whose centre stands past the corridor's end, in the vertex
+  shader, so there is no discard; three copies an object's clipping planes
+  onto whatever depth material it uses, so a world clip plane could not
+  have been the shadow's alone.
+
+The daytime keys also learned the canyon rule: 08:30 and an authored 15:00
+sit high and nearer the lane's axis, so a facade's shadow is a strip along
+one kerb rather than the whole road (which is what the blend from noon to
+five had been doing on its way round), and the night's moon came round to
+352° for the same reason.
+
+**The breach line's light is painted** (`render.breachLight`, 2026-09-22).
+It was the scene's one GPU point light, and two things were wrong with it:
+the bearer stood inside its reach, so the player's own figure was washed
+maroon on every board — and the Neutral curve, finding a red channel over
+its knee, pulled the other two down with it, so his lit rim measured darker
+under it than without; and three's forward path evaluated it on every lit
+fragment of the frame to paint one patch of road. Now it is the lamps'
+vocabulary: a band of light IN the road along the whole line (the ground
+light, below), stepped like every pool, breathing with the threat, and the
+same red on the
+bodies within reach of the line through the balls' per-instance term
+(`Stage.breachLight()` read by `Puppets`). The bearer takes none of it.
+
+**Light on the ground** (`render/groundlight.ts`, 2026-09-22). Every light
+that lands on the road is summed INTO the ground material's irradiance and
+stepped by one function. The lamps always were (the lightmap); the lights
+that move were not — a ball's pool, a pickup's, a burning body's, the
+Beacon's and the breach line's band were additive quads over the road,
+flat discs with the asphalt painted out under them and lenses where two
+met. Now `lampLit` (road and pavements) takes `GROUND_GLSL`: a loop over at
+most `groundLight.max` moving lights (world x, z, radius; a colour × gain),
+broken at the live count, plus one breach-line term. The moving lights'
+falloffs are JOINED before they are stepped (`1 − Π(1 − v)`, colours
+weighted by how much each lands), so pools that meet are one shape; each
+keeps a smooth hot core under its source. `groundBand` steps a falloff onto
+`bands` tones, `hard` of the way, with the edge eased over a pixel and a
+half (`fwidth`, always in uniform flow) — and leaves the falloff smooth
+under the first step, so a pool melts into the road; the threshold is
+nudged by the surface's grain and a slow world-space wander, so an edge is
+a shape. The lamps' skirts go through the same function; their cores stay
+smooth. Writers call `Sprites.light` → `groundPool` during the view's
+update (the ball rig first; a fire's pool leaves `spare` slots for the
+pickups written after it), and the board's sprite pool — the one built
+with `{ ground: true }` — publishes the list in its own `update`, which
+`main.ts` runs after the view and before the render, zeroed while the
+chrome is off. The stage writes the breach term (`breachGround`) from the
+same `paintLine` that shows the line. A light that is not a lamp is gated
+by `SkyState.night`, the hour's lamps before a board's scale, so the
+blackout dims the lamps and never the ball. What went: three instanced
+meshes of additive quads (the ball's, the pickups', the vfx lights), the
+breach quad and its baked texture, and `poolTexture`/`bands`, a second
+copy of the step in JS.
 
 **What it changed.** The key came OUT of `set/light.ts` entirely — no
 direction, no stretch, no weight — so a sprite is the lamps' shadow alone.
@@ -1694,10 +1781,12 @@ sprites do since the same day:
   black, its top band the lit side. Measured twice: a dark blob was nothing
   at night; lifted a fifth of the way to white it was a chain of pale
   bubbles. `tones.matter.lift` is 0.08 and the warmth is in the ramp.
-- **Fire lights the road.** `Sprites.light` is a flat additive pool
-  rewritten every frame; the view lays one under each burning body,
-  breathing with the flames, and a fainter one under a burning corpse. The
-  ball already laid one, and it is most of what makes its fire read as light.
+- **Fire lights the road.** `Sprites.light` is a pool of light for this
+  frame; the view lays one under each burning body, breathing with the
+  flames, and a fainter one under a burning corpse. The ball already laid
+  one, and it is most of what makes its fire read as light. (Since
+  2026-09-22 a pool is light IN the road, not a quad on it — "Light on the
+  ground" has the account.)
 - **The Frost hardened.** The trail is CRYSTALS from the shard cell,
   tumbling as they fall; the shatter is fourteen chunks; a chilled body is
   pulled to ice at `vfx.frost.tint`; the rime a catch leaves is laid a step

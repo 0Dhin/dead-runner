@@ -623,11 +623,11 @@ const CASES = [
   // 20 s until 2026-09-19, when a walker started taking two hits: the first
   // kill comes later now, and a corpse has to have SETTLED for the grounded
   // check to have anything to look at
-  { name: 'night', q: 'seed=7&node=4&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
-  { name: 'paused', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
+  { name: 'night', q: 'seed=7&node=4&play=1&place=street', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
+  { name: 'paused', q: 'seed=7&cal=0&play=1&place=street', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
   // a night LEFT FOR NOW: the pause sheet's Gray, and Tonight's hero is the
   // waiting night with Continue on it (2026-09-17)
-  { name: 'waiting', q: 'seed=7&cal=0&play=1', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); await p.click('.sh-layer:last-child [data-act="secondary"]'); await p.waitForTimeout(400); } },
+  { name: 'waiting', q: 'seed=7&cal=0&play=1&place=street', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); await p.click('.sh-layer:last-child [data-act="secondary"]'); await p.waitForTimeout(400); } },
   // a desktop framing, for the letterbox
   // the same street by the clock: the grey before dawn, the sun coming up
   // across the lane, and full morning — the second and third boards' hours
@@ -788,29 +788,29 @@ const CASES = [
     // `on` is how many times the primary is pressed once the board's own
     // result card has landed. A cleared board leads to what the node owed and
     // then to the map, so one press is one screen along that road.
-    { name: 'map', q: 'seed=7&play=1', on: 1 },
+    { name: 'map', q: 'seed=7&play=1&place=street', on: 1 },
     // THE WIDTH GUARD. The map's nodes are DOM and its roads are an SVG, and
     // for a while the two only agreed at exactly 393: the nodes were absolute
     // pixels while the viewBox was centred in whatever width the field had.
     // A second capture at a width nothing else uses is what would catch that
     // coming back, since every other case here is a phone.
-    { name: 'map-wide', q: 'seed=7&play=1', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
-    { name: 'preview', q: 'seed=7&play=1', on: 1, then: '.rt-hit' },
+    { name: 'map-wide', q: 'seed=7&play=1&place=street', on: 1, size: { width: 1440, height: 900, dpr: 1 } },
+    { name: 'preview', q: 'seed=7&play=1&place=street', on: 1, then: '.rt-hit' },
     // THE LOADOUT ON THE ROAD (2026-09-21): off the map's Loadout row, mid
     // night — backs to The Night, ends in Done, the survivor slot flat
     // because a night is walked as one, and a swap here is the next
     // board's. Nothing photographed it before
-    { name: 'loadout-road', q: 'seed=7&play=1', on: 1, then: '.ng-foot .k-row' },
+    { name: 'loadout-road', q: 'seed=7&play=1&place=street', on: 1, then: '.ng-foot .k-row' },
     // THE HARD ROAD (2026-09-18): the second road out of the first fork —
     // the danger ring on the map above, and here what it costs beside what
     // it pays. A fork is only a decision if both halves are on screen.
-    { name: 'preview-hard', q: 'seed=7&play=1', on: 1, then: ':nth-match(.rt-hit, 2)' },
+    { name: 'preview-hard', q: 'seed=7&play=1&place=street', on: 1, then: ':nth-match(.rt-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
-    { name: 'find', q: 'seed=7&node=1&play=1', on: 1 },
+    { name: 'find', q: 'seed=7&node=1&play=1&place=street', on: 1 },
     // …and of this one a Brutes, which pays a draft — node 2 since the Street
     // was reshaped (2026-09-20; node 1 is the Shelter and paid nothing, so
     // this still was a map until 2026-09-21)
-    { name: 'draft', q: 'seed=1&node=2&play=1', on: 1 },
+    { name: 'draft', q: 'seed=1&node=2&play=1&place=street', on: 1 },
     // The last board of the night, so its result card IS Dawn — and on a
     // fresh profile clearing it OPENS Halloway Street's Medium and the Park,
     // so this is also the capture of the Opened list (2026-09-18). The WAIT
@@ -818,10 +818,10 @@ const CASES = [
     // 1.85 s on the wall clock, and the Opened list is one of the later
     // ones, so the old 150 ms caught the card with three of its rows still
     // to reveal and the one thing worth checking not yet drawn.
-    { name: 'dawn', q: 'seed=7&node=6&play=1', on: 0, wait: 2400 },
+    { name: 'dawn', q: 'seed=7&node=6&play=1&place=street', on: 0, wait: 2400 },
     // …and the same card with nothing left to open, which is the other half
     // of that screen and the one a returning player sees
-    { name: 'dawn-again', q: 'seed=7&node=6&play=1&unlock', on: 0, wait: 2400 },
+    { name: 'dawn-again', q: 'seed=7&node=6&play=1&unlock&place=street', on: 0, wait: 2400 },
   ].map((c) => ({
     name: c.name,
     q: c.q,

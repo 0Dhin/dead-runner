@@ -79,6 +79,7 @@
 import { Color, Material, ShaderChunk } from 'three';
 import { CONFIG } from '../config.ts';
 import { clamp } from '../math.ts';
+import { glsl } from './paint.ts';
 
 const F = CONFIG.render.fog;
 /** sim y from world z: `wz(y) = arena.h / 2 − y`, so y is this less z */
@@ -92,7 +93,6 @@ const DEEP = F.depth / F.hazeDepth;
  *  a silhouette (`fog.hazeMax`) */
 const HAZE_MAX = F.hazeMax;
 
-const glsl = (n: number): string => n.toFixed(5);
 
 ShaderChunk.fog_pars_vertex = /* glsl */`
 #ifdef USE_FOG

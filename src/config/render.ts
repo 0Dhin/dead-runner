@@ -53,8 +53,8 @@ export const POOLS = {
   litter: 26,
   mist: 14,
   /** real lamps a scene may grant. A caster slot, not a GPU light: since
-   *  2026-09-14 a lamp is baked and summed, and the only point light in the
-   *  scene is the breach's. */
+   *  2026-09-14 a lamp is baked and summed — and since 2026-09-22 there is
+   *  no GPU point light in the scene at all (`render.breachLight`). */
   lights: 8,
 };
 
@@ -77,10 +77,11 @@ export const RENDER = {
      *  overrides. Decided at boot. */
     phoneUnder: 500,
     tiers: {
-      /** the key's shadow map, square, texels a side — 2048 is ~2.7 cm a
-       *  texel over the `keyShadow.extent` box and 4 M depth texels a
-       *  frame, which is bandwidth a phone feels; 1024 is 5.5 cm, which
-       *  on a body 25 px tall nobody sees. And the device pixel ratio the
+      /** the key's shadow map, square, texels a side — 2048 is 4 M depth
+       *  texels a frame, which is bandwidth a phone feels, and over the
+       *  box FITTED to the view (`keyShadow.fit`) it is 1.9–2.3 cm a texel
+       *  on a desktop; 1024 on a phone is 2.4–3.7 cm (it was 5.5 over the
+       *  fixed box before 2026-09-22). And the device pixel ratio the
        *  canvas is capped at: 2 on both for now — a 3× phone renders at
        *  two-thirds of native and the HUD is DOM, so it stays crisp;
        *  1.5 is the next step down if the readout on a device says so. */
@@ -344,13 +345,13 @@ export const RENDER = {
    *
    * WHY THIS ONE IS AFFORDABLE WHEN THE RULE SAYS IT IS NOT. A shadow map
    * costs (casters × the light's own pass) and is usually unbounded on
-   * both terms. Here both are pinned: the camera is a FIXED orthographic
-   * one over a 9 × 20 arena, so the box below covers the whole visible
-   * world and never moves, needs no cascade and no per-frame refit; and
-   * everything in the scene is boxes, which is the friendliest geometry a
-   * depth pass ever gets. The sibling kit spends ±45 m on 4096 for an
-   * open world and calls that 2.2 cm a texel; `extent` 24 on 2048 is the
-   * same density on a set a twentieth of the size.
+   * both terms. Here both are pinned: the camera only ever slides over a
+   * 9 × 24 arena, so ONE box holds the whole visible world and there is
+   * no cascade; and everything in the scene is boxes, which is the
+   * friendliest geometry a depth pass ever gets. The box is refitted to
+   * the view every frame (`fit`) — eight rays and a square, nothing a
+   * frame notices — which is what the fixed box it replaced left on the
+   * table: most of a phone's texels were spent on street it cannot see.
    *
    * The LAMPS are still not GPU lights and still throw sprites
    * (`set/light.ts`) — eight of them is eight depth passes and that is
@@ -375,11 +376,44 @@ export const RENDER = {
      *  against 2.3) at a quarter of the fill — but it clips the facades'
      *  own shadows, which at these elevations run past 24 units. */
     on: true,
-    /** half-width of the shadow camera's box, world units, centred on the
-     *  lane. It has to hold the casters AND the ground their shadows fall
-     *  on: at the lowest key the arena allows, a 2-unit brute throws about
-     *  eight units, so the box is the set plus that. */
+    /** THE MOST THE BOX EVER HOLDS: half-width, world units, round the
+     *  lane. It was the box itself until 2026-09-22 — one fixed square
+     *  holding every shadow at every hour on every screen — and is now
+     *  only the clamp on the fit below, so no screen is ever worse off
+     *  than that square was. */
     extent: 28,
+    /** THE FIT (`Stage`, `fitShadow`, 2026-09-22): the box is fitted every
+     *  frame to what the camera about to render can see, because a
+     *  directional light's shadow on a receiver lives at the receiver's
+     *  own place in the light's frame — only the RECEIVERS in view have to
+     *  be in the map. The camera's four corner rays are met with the
+     *  ground at `low` and a plane at `high` (a facade's top, a brute's
+     *  head: the tallest thing that takes a shadow) — `low` is the floor,
+     *  and a place with ground lower than it says so (`Stage.shadowFloor`:
+     *  the temple's void is six down). A ray that comes down is taken all
+     *  the way; one that never does is taken as far as `reach`; and nothing
+     *  counts up the lane past where the murk has closed over the road
+     *  (`fog.far` and its billow), because a shadow there is on ground
+     *  nobody can see. (Capping every ray at `reach` was the first cut, and
+     *  it stopped the box three units short of the road Tonight's window
+     *  frames — found in review.) The square round them is grown by
+     *  `margin` plus the hour's penumbra either side, and its side rounded
+     *  up to `step` so the texel only changes when the view really does.
+     *  MEASURED on a 430 × 932 phone at 1024: 5.5 cm a texel under the
+     *  fixed box, 2.4–2.7 under the fit on the street and the Park
+     *  (midnight to noon — a high sun lays the lane's length out across
+     *  the map) and 3.7 on the temple; a 1440 × 900 desktop at 2048 went
+     *  2.7 → 1.9–2.3. */
+    fit: { low: -1, high: 7, reach: 60, margin: 0.4, step: 0.5 },
+    /** THE FAR END CASTS NOTHING (2026-09-22, `render/shadowmap.ts`'s
+     *  `depthCutAt`): a set box whose centre stands past the corridor's end
+     *  plus this (units up the lane; negative is short of it) is left out of
+     *  the depth pass. The junction across the lane's far end is 6–15 units
+     *  tall and the moon comes from up the lane: at 24° its fronts threw
+     *  the whole street into shadow, which was invisible only while the
+     *  moon was too weak to be missed and the first thing the night pass
+     *  photographed once it was not. */
+    farCast: -0.5,
     /** …and how deep along the light, which is cheap (it is depth range,
      *  not texels) so it is generous. */
     far: 120,
@@ -392,8 +426,10 @@ export const RENDER = {
     bias: -0.0004,
     normalBias: 0.05,
     /** The PCF blur is NOT here: it is the hour's, with the darkness
-     *  (`SkyDef.shadowSoft`), and that doc carries the A/B this entry was
-     *  found by. */
+     *  (`SkyDef.shadowSoft`, a width in the world). The FILTER is
+     *  `render/shadowmap.ts`: a fixed two-ring pattern that scouts before
+     *  it spends, in place of three's per-pixel-noise one, whose grain was
+     *  the "low quality" every soft shadow in the game was drawn with. */
     /** HOW DARK A CAST SHADOW GETS, 0..1 (three's `shadow.intensity`).
      *  1 takes the key away completely, which leaves the hemisphere fill
      *  as the only light — and the fill IS a colour at every hour, so a
@@ -663,6 +699,49 @@ export const RENDER = {
     flashEase: 6,
     /** how far a drop state pulls the rim toward its own colour */
     stateMix: 0.85,
+  },
+  /** LIGHT ON THE GROUND (`render/groundlight.ts`, 2026-09-22): every light
+   *  that lands on the road is summed INTO its irradiance and stepped by one
+   *  rule. `max` moving lights at once (a loop on the ground's pixels,
+   *  broken at the live count — the balls write first and are never the
+   *  ones dropped). `bands` flat tones, `hard` of the way from the smooth
+   *  falloff, with the falloff left smooth under the first step so a pool
+   *  melts into the road; `edge` is how far a step's threshold moves —
+   *  with the surface's own GRAIN (its speckle, its wear, its cracks) and
+   *  with a slow WANDER in world space a unit or so long — so an edge
+   *  follows the asphalt and is a shape, never a compass line. `core` is a
+   *  moving light's smooth hot spot under its source, the lamps' anatomy
+   *  (a pool of one flat disc was the "solid circle"). `gain` turns the brightness a pool was drawn at as an
+   *  additive sprite into irradiance on the road's own dark albedo, so
+   *  every caller's number kept its meaning. The lamps' skirts take the
+   *  same steps; `bands` 0 is every pool smooth. `spare` is how many slots
+   *  a FIRE's pool leaves for what is written after it (the pickups), so a
+   *  burning crowd can never take a pickup's light off the road. */
+  groundLight: { max: 16, spare: 4, bands: 2, hard: 0.8, edge: { grain: 0.15, wander: 0.18 }, core: 1.2, gain: 16 },
+  /** THE BREACH LINE'S LIGHT (2026-09-22), IN THE ROAD — it was the scene's one
+   *  GPU point light (18 at rest, 58 on a pulse, 9 units of reach), and two
+   *  things were wrong with that. The bearer stands a unit and a half above
+   *  the line, inside its reach, so the player's own figure was washed a
+   *  maroon smear on every board, the least readable thing on the screen
+   *  that most needed reading. And three's forward path evaluates a point
+   *  light on every lit fragment of every material whether or not it
+   *  reaches, so the one light cost the whole frame to paint one patch of
+   *  road. Now it is the lamps' own vocabulary: a band of light IN THE
+   *  ROAD along the whole line (the line glows, not a bulb in its middle;
+   *  `render/groundlight.ts`, stepped like every pool), falling `reach` up
+   *  the lane and `below` onto the apron, a little brighter mid-lane
+   *  (`centre`, the old bulb's ghost). `road` is its strength at rest and
+   *  how much a pulse adds (`groundLight.gain` turns it into irradiance);
+   *  `bodies` is the same red, `gain` × that strength, as a light on what
+   *  stands within `reach` of the line — through the balls' own
+   *  per-instance term, so it costs no light — and the bearer is left out
+   *  of it on purpose. */
+  breachLight: {
+    reach: 1.8,
+    below: 0.6,
+    centre: 0.85,
+    road: { rest: 0.2, pulse: 0.8 },
+    bodies: { gain: 3, reach: 2.8 },
   },
   colors: {
     breach: 0xff3b3b,

@@ -172,6 +172,8 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   sky.shadowStrength = S.sky.shadowStrength;
   sky.shadowSoft = S.sky.shadowSoft;
   sky.lamps = 0;
+  // and no night for a ball's or a fire's light to show in (`SkyState.night`)
+  sky.night = 0;
   sky.mist = 0;
   // The murk never reaches a sitter — it is stated UP THE LANE and starts
   // past the ceiling (`render/fog.ts`), and the stand is at the middle of the
@@ -287,9 +289,10 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   }
 
   /** WHAT IS IN THE SHOT, by name. Only the two lights survive — the key and
-   *  the fill, which are what the sitter is lit by; the breach's point light
-   *  goes with the rest, or a red lamp at the line would be sitting in every
-   *  portrait's shade side. */
+   *  the fill, which are what the sitter is lit by. (The breach line's red
+   *  point light went with the rest until 2026-09-22, when it stopped being a
+   *  light; its red on a body reaches only `breachLight.bodies.reach` from
+   *  the line, and the stand is mid-arena, far past it.) */
   function only(names: string[]): void {
     for (const o of scene.children) o.visible = o instanceof DirectionalLight || o instanceof HemisphereLight;
     for (const n of names) {

@@ -11,6 +11,11 @@ import { clamp } from '../math.ts';
  *  of these, and every one of them used to spell out its own clamp. */
 export const toByte = (v: number): number => clamp(Math.round(v * 255), 0, 255);
 
+/** a number as a GLSL float literal — always with a point, which GLSL ES
+ *  demands of a float and `String(2)` would not give. The murk's chunk and
+ *  the shadow filter bake their constants into the source with it. */
+export const glsl = (n: number): string => n.toFixed(5);
+
 /**
  * A packed 0xRRGGBB with each channel scaled and clamped.
  *

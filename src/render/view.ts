@@ -28,6 +28,9 @@ import { Color as BeaconColor } from 'three';
 const beaconTint = new BeaconColor();
 
 const R = CONFIG.render;
+/** the ground's moving lights (`render/groundlight.ts`): a fire's pool
+ *  leaves `spare` of them for the pickups drawn after it */
+const GL = CONFIG.render.groundLight;
 /** one ring and one shadow per zombie slot — the sim's pool, not a guess */
 const POOL = CONFIG.pools.zombies;
 
@@ -256,15 +259,6 @@ export function createView(stage: Stage, sprites: Sprites): View {
   };
 
   const faceCamera = stage.camera.quaternion.clone();
-  // the mark on the road is LIGHT, not a sticker: the same soft additive
-  // sprite the ball's pool is, in the drop's colour — an opaque coloured
-  // disc under a cut crystal read as a game token, not a thing in the street
-  const dropPoolGeo = new PlaneGeometry(2, 2);
-  dropPoolGeo.rotateX(-Math.PI / 2);
-  const dropRings = pooled(dropPoolGeo, new MeshBasicMaterial({
-    map: glowTexture(), transparent: true, opacity: DFX.poolOpacity, depthWrite: false, blending: AdditiveBlending,
-  }), N_DROPS);
-  dropRings.renderOrder = LAYER.pool;
 
 
   function update(sim: Sim, alpha: number, dt: number, emit = true): void {
@@ -290,12 +284,12 @@ export function createView(stage: Stage, sprites: Sprites): View {
     // fire's kind, in the row's rim colour, just up the lane of the bar so
     // it shows past the bearer
     const shieldGlow = CONFIG.paddles[sim.paddleKind].glow;
-    if (shieldGlow && light.sky.lamps > 0 && chromeOn) {
+    if (shieldGlow && light.sky.night > 0 && chromeOn) {
       const g = light.glows;
       const i = g.n++;
       const p = sim.paddle;
       const px = lerp(p.px, p.x, alpha);
-      const dark = light.sky.lamps;
+      const dark = light.sky.night;
       beaconTint.set(CONFIG.paddles[sim.paddleKind].edge);
       g.x[i] = px;
       g.y[i] = p.y + 0.4;
@@ -352,7 +346,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
         // the road under a burning body takes its light, breathing with
         // the flames (`vfx.fire.pool`) — the ball's own pool, on a body
         const breathe = 0.7 + 0.3 * Math.sin(time * 21 + z.id * 1.7) * Math.sin(time * 8.3 + z.id);
-        sprites.light(x, zz, V.fire.pool.size * (0.6 + z.r), V.fire.pool.colour, V.fire.pool.gain * breathe * light.sky.lamps);
+        sprites.light(x, zz, V.fire.pool.size * (0.6 + z.r), V.fire.pool.colour, V.fire.pool.gain * breathe * light.sky.night, GL.spare);
       }
       if (weather && (alight || chilled)) {
         const h = CONFIG.zombies[z.type].height;
@@ -431,7 +425,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
           sprites.mark('scorch', wx(c.x), wz(c.y), V.fire.scorch.size, V.fire.scorch.life, V.fire.scorch.dark);
         }
         if (chromeOn && age < V.fire.body.corpse) {
-          sprites.light(wx(c.x), wz(c.y), V.fire.pool.size, V.fire.pool.colour, V.fire.pool.corpseGain * (1 - age / V.fire.body.corpse) * light.sky.lamps);
+          sprites.light(wx(c.x), wz(c.y), V.fire.pool.size, V.fire.pool.colour, V.fire.pool.corpseGain * (1 - age / V.fire.body.corpse) * light.sky.night, GL.spare);
         }
         if (weather && age < V.fire.body.corpse) {
           corpseFire[j] += dt * V.fire.body.corpseRate * (1 - age / V.fire.body.corpse);
@@ -508,14 +502,11 @@ export function createView(stage: Stage, sprites: Sprites): View {
       dummy.updateMatrix();
       dropHalos.setMatrixAt(nd, dummy.matrix);
       dropHalos.setColorAt(nd, dropColor[d.kind]);
-      // the pool is the road's: restate x and z, or it rides the lift with
-      // the drop and the light slides off the spot the drop is actually on
-      dummy.position.set(x, 0.006, z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(CONFIG.drops.r * DFX.pool);
-      dummy.updateMatrix();
-      dropRings.setMatrixAt(nd, dummy.matrix);
-      dropRings.setColorAt(nd, dropColor[d.kind]);
+      // the mark on the road is LIGHT, not a sticker — in the road, the
+      // ball's pool's rule, in the drop's colour: an opaque coloured disc
+      // under a cut crystal read as a game token. At the drop's own x and z,
+      // never the lifted ones, or the light slides off the spot it is on.
+      sprites.light(x, z, CONFIG.drops.r * DFX.pool, dropColor[d.kind], DFX.poolOpacity);
       nd++;
     }
     for (const form of ['cluster', 'lance', 'canister'] as const) {
@@ -526,9 +517,6 @@ export function createView(stage: Stage, sprites: Sprites): View {
     dropHalos.count = nd;
     dropHalos.instanceMatrix.needsUpdate = true;
     if (dropHalos.instanceColor) dropHalos.instanceColor.needsUpdate = true;
-    dropRings.count = nd;
-    dropRings.instanceMatrix.needsUpdate = true;
-    if (dropRings.instanceColor) dropRings.instanceColor.needsUpdate = true;
 
     // the boarded cordon fails plank by plank: hits knock them down in a
     // scattered order and the survivors lean harder
@@ -579,7 +567,6 @@ export function createView(stage: Stage, sprites: Sprites): View {
       sprites.chrome(on);
       rings.visible = on;
       dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
-      dropRings.visible = on;
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },

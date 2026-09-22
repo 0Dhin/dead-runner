@@ -16,7 +16,8 @@
 // are not GPU lights (see `light.ts`): their light on the ground is a
 // texture the road multiplies itself by, baked when the board is dressed,
 // and their light on things is a float per instance. The hour dims both
-// with two uniforms. The only point light in the scene is the breach's.
+// with two uniforms. There is no GPU point light in the scene at all: the
+// breach's red was the last, and is painted since 2026-09-22 (`stage.ts`).
 
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture,
@@ -32,6 +33,8 @@ import { glowQuad, glowTexture } from '../glow.ts';
 import { f32, instanced } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
+import { depthCutAt } from '../shadowmap.ts';
+import { GROUND, GROUND_GLSL } from '../groundlight.ts';
 import { castSky, createSkyState, skyAt, wrapHour } from '../sky.ts';
 import { LAYER, type Stage } from '../stage.ts';
 import { FAR, FLICKERS, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressing, dress, groundHeightAt, throwShadows } from './dress.ts';
@@ -130,12 +133,13 @@ function lampLit(m: MeshLambertMaterial, macro = false): void {
     // hook: an own `onBeforeCompile` shadows the prototype's, which is where
     // that uniform is otherwise bound.
     bindHaze(shader);
-    Object.assign(shader.uniforms, LAMP);
+    // and every other light on the ground (`render/groundlight.ts`)
+    Object.assign(shader.uniforms, LAMP, GROUND);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;');
+      .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 lampWorld = modelMatrix * vec4(transformed, 1.0);\nvLampUv = (lampWorld.xz - uLampOrigin) * uLampInvSize;\nvGroundXZ = lampWorld.xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;' + (macro ? '\nuniform sampler2D uMacroMap;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;' + (macro ? '\nuniform sampler2D uMacroMap;' : '') + GROUND_GLSL)
       // THE GRAIN FLATTENS UNDER THE LIGHT (`set.lamp.flatten`): the map is
       // a modulation about the material's own colour, so mixing back toward
       // `diffuse` by how lit the texel is takes the speckle out where glare
@@ -145,11 +149,25 @@ function lampLit(m: MeshLambertMaterial, macro = false): void {
       // the lamp map's own UV. The glare flatten applies to BOTH (a lit
       // patch keeps neither speckle nor wear — glare is glare). The
       // pavement keeps the plain single-sample path.
-      .replace('#include <map_fragment>', macro
-        ? '#include <map_fragment>\nvec4 macroT = texture2D(uMacroMap, vLampUv);\ndiffuseColor.rgb *= macroT.rgb * 1.6667;\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nfloat lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);'
-        : '#include <map_fragment>\nvec4 lampTexel = texture2D(uLampMap, vLampUv);\nfloat lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);')
-      // the skirt in rg and the core in ba, each by group (`bakeLampMap`)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g + uCoreSteady * lampTexel.b + uCoreFlicker * lampTexel.a;');
+      //
+      // THE LIGHT IS STEPPED HERE (`render/groundlight.ts`'s `groundBand`):
+      // the skirt channels (rg) of the lamps, and the moving lights and the
+      // breach line summed at this pixel — every step's threshold nudged by
+      // the surface's own grain, taken once the macro has had its say, so a
+      // pool's edge follows the asphalt's wear and cracks. The lamps' cores
+      // (ba) stay the smooth hot spot. On the lightmap's normalised shapes,
+      // BEFORE the hour and the flicker multiply in, so a stuttering lamp
+      // dims its rings and never moves them.
+      .replace('#include <map_fragment>', `#include <map_fragment>${macro ? '\nvec4 macroT = texture2D(uMacroMap, vLampUv);\ndiffuseColor.rgb *= macroT.rgb * 1.6667;' : ''}
+float groundGrain = (dot(diffuseColor.rgb, vec3(1.0)) / max(dot(diffuse, vec3(1.0)), 1e-3) - 1.0) * uGroundBands.z + groundWander(vGroundXZ);
+vec4 lampTexel = texture2D(uLampMap, vLampUv);
+lampTexel.rg = vec2(groundBand(lampTexel.r, groundGrain), groundBand(lampTexel.g, groundGrain));
+vec3 groundLit = groundLight(vGroundXZ, groundGrain);
+float lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);`)
+      // the skirt in rg and the core in ba, each by group (`bakeLampMap`),
+      // and the light that moves
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g + uCoreSteady * lampTexel.b + uCoreFlicker * lampTexel.a + groundLit;');
   };
 }
 
@@ -262,6 +280,10 @@ export function createScenery(stage: Stage): Scenery {
   // Every box the dresser stands is a caster and a catcher. One InstancedMesh
   // is one extra draw in the depth pass however many props are in it, which is
   // the whole reason the key can afford a map here (`render.keyShadow`).
+  // THE JUNCTION CASTS NOTHING (`render.keyShadow.farCast`): the moon comes
+  // from up the lane, and the fronts across its far end would lay the whole
+  // street in shadow — `render/shadowmap.ts` has the account
+  const farDepth = depthCutAt(wz(H + CONFIG.render.corridor + CONFIG.render.keyShadow.farCast));
   const makeBatch = (geometry: BufferGeometry, cap: number): Batch => {
     const lamp = lampAttribute(geometry, cap);
     glowAttribute(geometry, cap); // zero: a ball lights bodies, not the street's furniture
@@ -270,6 +292,8 @@ export function createScenery(stage: Stage): Scenery {
     const leaf = foliageAttribute(geometry, cap);
     const mesh = instanced(scene, geometry, makeCelMaterial(), cap);
     mesh.castShadow = mesh.receiveShadow = true;
+    // …except what stands past the corridor's end (`keyShadow.farCast`)
+    mesh.customDepthMaterial = farDepth;
     mesh.count = 0;
     return { mesh, lamp, leaf, s: new Float32Array(cap), f: new Float32Array(cap), n: 0 };
   };
@@ -418,6 +442,8 @@ export function createScenery(stage: Stage): Scenery {
     // the board's hazards ride in with the encounter: the same rows the sim
     // collides with, stood up as props
     here = sc;
+    // how low the ground goes here, which the key's fitted box reaches down to
+    stage.shadowFloor(G.drop ? -G.drop.depth : 0);
     skyKind = enc.sky;
     // A SPECIAL'S PICTURE (`CONFIG.specials`, 2026-09-18): the board may dim
     // the lamps to a fraction of the hour's and close the murk early. Both
@@ -627,7 +653,20 @@ export function createScenery(stage: Stage): Scenery {
     // not noticed. It is also what makes the ground's pools, the sprite
     // shadows, the mist and the balls' glow fade all agree, since every one
     // of them reads `sky.lamps`.
-    if (lampScale !== 1) sky.lamps *= lampScale;
+    if (lampScale !== 1) {
+      // …AND THE MOON GOES IN WITH THEM (2026-09-22). The moon carries the
+      // night since the night pass lifted it into the main light, so lamps
+      // alone going out left a moonlit street and a special whose line —
+      // "the ball is the only light you have" — was false. The key and the
+      // fill dim by the root of the lamps' scale, as far as it is night:
+      // not to black, which is a screen nobody can play, but to the dark
+      // the street was before the night pass, which is what the blackout
+      // was tuned in.
+      const k = 1 + (Math.sqrt(lampScale) - 1) * sky.lamps;
+      sky.keyIntensity *= k;
+      sky.fillIntensity *= k;
+      sky.lamps *= lampScale;
+    }
     // the board's cast over the hour, before anything reads it
     castSky(castPin ?? skyKind, sky);
     stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);

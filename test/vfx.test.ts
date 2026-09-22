@@ -68,7 +68,16 @@ describe('the particle table', () => {
 
   it('the pools and the tones are sane', () => {
     const P = CONFIG.vfx.pools;
-    for (const n of [P.energy, P.matter, P.marks, P.lights]) { expect(n).toBeGreaterThan(0); expect(Number.isInteger(n)).toBe(true); }
+    for (const n of [P.energy, P.matter, P.marks, P.sigils]) { expect(n).toBeGreaterThan(0); expect(Number.isInteger(n)).toBe(true); }
+    // …and the ground's moving lights: a loop on every ground pixel, so it
+    // is a small whole number, and the steps are steps
+    const G = CONFIG.render.groundLight;
+    expect(Number.isInteger(G.max)).toBe(true);
+    expect(G.max).toBeGreaterThanOrEqual(CONFIG.ball.maxBalls + 1);
+    expect(G.max).toBeLessThanOrEqual(16);
+    expect(Number.isInteger(G.bands) && G.bands >= 0).toBe(true);
+    expect(G.hard).toBeGreaterThanOrEqual(0);
+    expect(G.hard).toBeLessThanOrEqual(1);
     for (const t of Object.values(CONFIG.vfx.tones)) {
       expect(t.bands).toBeGreaterThanOrEqual(2);
       expect(t.shade).toBeGreaterThan(0);

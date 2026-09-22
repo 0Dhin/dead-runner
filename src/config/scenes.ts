@@ -38,7 +38,8 @@ export type PropKind =
  *  place    one prop, exactly there — the authored landmarks
  *  repeat   a prop every `every` units up the lane; `mirror` flips it to the
  *           far side on alternate steps, `lights` names the steps that get a
- *           REAL point light (the pool of light is free; the light is not),
+ *           REAL light — a caster slot: baked into the lightmap, lit onto
+ *           things and aimed into shadows (`set/light.ts`), never a GPU one,
  *           `flicker` the ones that stutter
  *  line     THE BARRICADE: pieces laid end to end along the lane's edge, both
  *           sides, each flush to the line so the ball visibly meets it.
@@ -680,7 +681,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
           mist: 0x1c1e3a,
           shadow: 0x0a0b20,
           bodies: { tint: 0xdde2ff, gain: 1.25 },
-          shadowStrength: 0.86, shadowSoft: 4.5,
+          shadowStrength: 0.86, shadowSoft: 0.045,
         },
       ],
     },
@@ -802,6 +803,11 @@ export const SET = {
     skirt: 1.5,
     core: { radius: 0.8, gain: 1.3, hot: 0xffcf66, mix: 0.7, things: 0.6 },
     flatten: 0.75,
+    /** The SKIRT is stepped into flat tones (2026-09-22) by the one rule
+     *  every light on the ground takes — `render.groundLight`, which has
+     *  the numbers and `render/groundlight.ts` the account. The CORE stays
+     *  smooth, the hot spot under the head: stepped as well, a pool drew a
+     *  ring for each and photographed as a target. */
     /** the lightmap's grain. Eight texels a unit is soft enough to hide
      *  the texel and sharp enough to keep a kerb's edge in a pool. */
     texelsPerUnit: 8,

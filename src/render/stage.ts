@@ -13,12 +13,16 @@
 // `render/camera.ts`, solved from the screen's aspect.
 
 import {
-  BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Vector3, WebGLRenderer } from 'three';
+  BoxGeometry, type Camera, Color, DirectionalLight, Fog, HemisphereLight, Matrix4, Mesh, MeshBasicMaterial,
+  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config.ts';
 import { approach, clamp } from '../math.ts';
 import { type CameraSpec, type Eye, cameraAt, followMax, paddleRowZ, setCamera, solveEye } from './camera.ts';
 import { fogFar, fogNear, setHaze } from './fog.ts';
+import { breachGround } from './groundlight.ts';
+// the key's shadow filter: a ShaderChunk patch, so it has to land before the
+// first material compiles — which importing it here guarantees
+import './shadowmap.ts';
 import { createStars } from './stars.ts';
 import { keyDirection } from './sky.ts';
 
@@ -102,9 +106,18 @@ export interface Stage {
    *  board is CLEARED (`render.ceremony.redOut`): the threat is over and
    *  the red goes out. A loss keeps its red. */
   update(dt: number, pulse: number, red?: number): void;
-  /** the breach line and its lamp: the board's chrome, off under a screen
+  /** the breach line and its light: the board's chrome, off under a screen
    *  (see `View.chrome`) */
   chrome(on: boolean): void;
+  /** THE BREACH LINE'S LIGHT this frame (`render.breachLight`): its rest,
+   *  more on a pulse, 0 while the line is out — what the bodies near it are
+   *  lit red by (`Puppets`), now that it is no GPU light */
+  breachLight(): number;
+  /** THE LOWEST GROUND a place has (a height, world units; 0 is the road):
+   *  the key's fitted box reaches down to it (`render.keyShadow.fit`). The
+   *  scenery states it when it dresses a board — the Park's garden is 0.9
+   *  down, the temple's void 6. */
+  shadowFloor(y: number): void;
   /** STARS on the backdrop (2026-09-22, `SceneDef.stars`): the field
    *  baked at boot, shown for a place in space and hidden for the rest */
   stars(on: boolean): void;
@@ -192,8 +205,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   // PCF, not VSM. `PCFSoftShadowMap` is deprecated in r186 and silently
   // becomes this anyway; VSM is the other real option and is wrong here,
   // because under it every shadow RECEIVER also becomes a caster — which
-  // would put the road itself in the depth pass. The softness this picture
-  // wants comes from `shadow.radius` and from the cel bands, not the filter.
+  // would put the road itself in the depth pass. The PCF lookup itself is
+  // ours (`render/shadowmap.ts`: fixed taps, no per-pixel noise), and its
+  // softness is the hour's penumbra in the world, turned into texels by
+  // the fitted box below.
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
@@ -265,19 +280,19 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     rowB.set(W / 2, 0, z).project(camera);
   }
 
-  // ── lights: the key (the hour says what colour and from where), a fill,
-  //    and one red lamp on the breach line — the only point light in the
-  //    scene. A street lamp is not one (see set/light.ts). ──
+  // ── lights: the key (the hour says what colour and from where) and a
+  //    fill. Nothing else: a street lamp is not a GPU light (set/light.ts)
+  //    and since 2026-09-22 neither is the breach line. ──
   const key = new DirectionalLight(0xffe6c8, 2.4);
   if (KS.on) {
     key.castShadow = true;
     key.shadow.mapSize.set(T.shadow, T.shadow);
-    // The box never moves and never needs to: the camera is fixed and the
-    // set is 9 × 20 plus its corridor, so one ortho frustum covers every
-    // shadow the game can draw. No cascade, no per-frame refit — the two
-    // things that make a shadow map expensive in an open world are the two
-    // things this arena does not have.
+    // The box is FITTED to what the camera sees, every frame (`fitShadow`
+    // below); these are only its opening values and its depth. Its UP is
+    // the lane, so the long thin strip a phone sees of the street lies
+    // along one axis of the map instead of across its diagonal.
     const cam = key.shadow.camera;
+    cam.up.set(0, 0, -1);
     cam.left = -KS.extent;
     cam.right = KS.extent;
     cam.top = KS.extent;
@@ -289,11 +304,99 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     key.shadow.normalBias = KS.normalBias;
   }
   scene.add(key, key.target);
+  // NO POINT LIGHT (2026-09-22). The breach's red was one, and the bearer
+  // stood inside it — see `render.breachLight`; it is painted below.
+
+  // ── THE SHADOW'S BOX, FITTED TO THE VIEW (2026-09-22) ──
+  // It was one fixed square 56 units across, centred on the lane: every
+  // shadow the set could throw at every hour on every screen, which a phone
+  // spent at 5.5 cm a texel (1024 over 56) while seeing a strip of street
+  // perhaps sixteen units wide. A directional light's shadow on a receiver
+  // is found at that receiver's own place in the light's frame, so the map
+  // only has to hold what the CAMERA can see — a caster outside the box
+  // throws onto nothing inside it. So: the four corner rays of whatever
+  // camera is about to render, met with the ground and with a plane
+  // `fit.high` above it, taken into the light's frame, and a square round
+  // them. Square because the map is, and a square texel is what lets one
+  // radius mean one width in both directions. Its side is QUANTISED and its
+  // centre SNAPPED to whole texels, so the camera's follow and dollies
+  // slide the box by texels and a shadow's edge never crawls as they do.
+  // Refitted from `scene.onBeforeRender`, which three calls after the
+  // scene's matrices and before the shadow pass, with the camera being
+  // rendered — the studio's re-aimed one included.
+  const FIT = KS.fit;
+  const lightBasis = new Matrix4();
+  const lightX = new Vector3();
+  const lightY = new Vector3();
+  const fitEye = new Vector3();
+  const fitRay = new Vector3();
+  const fitAt = new Vector3();
+  const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  /** the hour's penumbra, world units (`SkyDef.shadowSoft`) */
+  let penumbra = 0.06;
+  /** the lowest ground in the place (`shadowFloor`) — a void's floor is
+   *  six units under the road, and islands stand on it */
+  let fitLow: number = FIT.low;
+  /** the box as last set, so an unchanged fit costs no projection */
+  let fitCx = NaN;
+  let fitCy = NaN;
+  let fitSide = NaN;
+  function fitShadow(view: Camera): void {
+    const cam = key.shadow.camera;
+    // the light's frame as three will build it for the shadow pass: the
+    // camera at the light, looking at its target, `cam.up` its up
+    lightBasis.lookAt(key.position, key.target.position, cam.up);
+    lightX.setFromMatrixColumn(lightBasis, 0);
+    lightY.setFromMatrixColumn(lightBasis, 1);
+    fitEye.setFromMatrixPosition(view.matrixWorld);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const [nx, ny] of CORNERS) {
+      fitRay.set(nx, ny, 0.5).unproject(view).sub(fitEye).normalize();
+      for (let k = 0; k < 2; k++) {
+        const h = k === 0 ? fitLow : FIT.high;
+        // a ray that never comes down to this plane (a studio lens looking
+        // level, the sky above a wide window) is taken as far as `reach`;
+        // one that does is taken all the way — capping it too stopped the
+        // box short of the road Tonight's window shows (2026-09-22, review)
+        const t = fitRay.y < -1e-4 ? Math.max(0, (h - fitEye.y) / fitRay.y) : FIT.reach;
+        fitAt.copy(fitEye).addScaledVector(fitRay, t);
+        // …never past the old fixed box across, and never up the lane past
+        // where the murk has closed over the road (`fog.far`, with its
+        // billow): a shadow out there is on ground nobody can see
+        fitAt.x = clamp(fitAt.x, -KS.extent, KS.extent);
+        fitAt.z = clamp(fitAt.z, H / 2 - fog.far - R.fog.billow, KS.extent);
+        fitAt.sub(key.position);
+        const a = fitAt.dot(lightX);
+        const b = fitAt.dot(lightY);
+        if (a < x0) x0 = a;
+        if (a > x1) x1 = a;
+        if (b < y0) y0 = b;
+        if (b > y1) y1 = b;
+      }
+    }
+    const pad = 2 * (FIT.margin + penumbra);
+    const side = Math.ceil((Math.max(x1 - x0, y1 - y0) + pad) / FIT.step) * FIT.step;
+    const texel = side / key.shadow.mapSize.x;
+    const cx = Math.round((x0 + x1) / 2 / texel) * texel;
+    const cy = Math.round((y0 + y1) / 2 / texel) * texel;
+    if (cx !== fitCx || cy !== fitCy || side !== fitSide) {
+      fitCx = cx;
+      fitCy = cy;
+      fitSide = side;
+      cam.left = cx - side / 2;
+      cam.right = cx + side / 2;
+      cam.bottom = cy - side / 2;
+      cam.top = cy + side / 2;
+      cam.updateProjectionMatrix();
+    }
+    key.shadow.radius = penumbra / texel;
+  }
+  if (KS.on) scene.onBeforeRender = (_r, _s, view) => fitShadow(view);
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
   scene.add(fill);
-  const lamp = new PointLight(R.colors.breach, 18, 9, 2);
-  lamp.position.set(0, 0.9, H / 2 - CONFIG.breach.y);
-  scene.add(lamp);
 
   // ── the furniture: the game's own marks on the ground, same in every scene ──
   // THE SILL — the ball's ceiling, drawn flat on the ground rather than as a
@@ -359,14 +462,24 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const breach = new Mesh(new BoxGeometry(W, 0.05, 0.08), breachMat);
   breach.position.set(0, 0.03, H / 2 - CONFIG.breach.y);
   scene.add(breach);
-  const breachGlow = new Mesh(
-    new PlaneGeometry(W, 0.5),
-    new MeshBasicMaterial({ color: R.colors.breach, transparent: true, opacity: 0.12, depthWrite: false }),
-  );
-  breachGlow.rotation.x = -Math.PI / 2;
-  breachGlow.position.set(0, 0.005, H / 2 - CONFIG.breach.y + 0.25);
-  breachGlow.renderOrder = LAYER.furniture;
-  scene.add(breachGlow);
+  // …and ITS LIGHT (`render.breachLight`), which is not a mesh: the road
+  // lights itself with it (`render/groundlight.ts`), so the band along the
+  // line is stepped by the rule every pool is and a sprite shadow still
+  // falls across it
+  const BL = R.breachLight;
+  /** how strong the line's light is this frame — its rest, more on a
+   *  pulse, 0 while it is out; the road's band and the red on the bodies
+   *  near it are both this */
+  let breathe: number = BL.road.rest;
+  let pulseNow = 0;
+  /** the line and its light, from the chrome, the red that is left and the
+   *  pulse — one place, because both the frame and the chrome switch it */
+  function paintLine(): void {
+    const show = chromeOn && redNow > 0.02;
+    breach.visible = show;
+    breathe = show ? (BL.road.rest + pulseNow * BL.road.pulse) * redNow : 0;
+    breachGround(breachColor, breathe);
+  }
 
   // ── fit ───────────────────────────────────────────────────────────────
   let cssW = 1;
@@ -404,7 +517,9 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       key.color.set(color);
       key.intensity = intensity;
       key.shadow.intensity = shadowStrength;
-      key.shadow.radius = shadowSoft;
+      // a width in the WORLD, turned into texels by the fit — so a phone's
+      // 1024 map and a desktop's 2048 draw the same shadow
+      penumbra = shadowSoft;
       // The direction from the scene TOWARD the light (`keyDirection`, which
       // also holds the shadow map's elevation floor). A directional light
       // only has a direction — but the shadow camera is a real camera AT
@@ -432,6 +547,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     },
     resize,
     stars(on) { if (on) stars.place(camera); stars.group.visible = on; backdrop.visible = !on; },
+    shadowFloor(y) { fitLow = Math.min(FIT.low, y - 0.1); },
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,
     screen(x, y, h) {
@@ -465,10 +581,9 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     view(pitch, farScale) { setCamera(pitch, farScale); fit(); },
     chrome(on) {
       chromeOn = on;
-      breach.visible = on && redNow > 0.02;
-      breachGlow.visible = on && redNow > 0.02;
-      lamp.visible = on && redNow > 0.02;
+      paintLine();
     },
+    breachLight: () => breathe,
     lost: () => contextLost,
     onContext(cb) { listeners.push(cb); },
     update(dt, pulse, red = 1) {
@@ -476,14 +591,9 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       // whole of it dies with `red` when the board is won (a black bar is
       // not "no line", so at the bottom of the fade it is hidden outright)
       redNow = red;
-      const k = 1 + pulse * 2.2;
-      breachMat.color.copy(breachColor).multiplyScalar(k * red);
-      breachGlow.material.opacity = (0.12 + pulse * 0.3) * red;
-      lamp.intensity = (18 + pulse * 40) * red;
-      const show = chromeOn && red > 0.02;
-      breach.visible = show;
-      breachGlow.visible = show;
-      lamp.visible = show;
+      pulseNow = pulse;
+      breachMat.color.copy(breachColor).multiplyScalar((1 + pulse * 2.2) * red);
+      paintLine();
       // the follow, lerped tight (see `render.camera.follow` for why tight);
       // the punch-in goes IN as told (main eases it over the ending's 900 ms)
       // and comes OUT on its own lerp

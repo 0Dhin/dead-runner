@@ -15,8 +15,9 @@
 // horde, once for the props — and the third is a texture the road multiplies
 // itself by. None of them is a GPU light: a point light in three's forward
 // path is paid per fragment on every lit surface in the frame, where a lamp
-// here costs a texel and a float, and the scene has one point light left, on
-// the breach line.
+// here costs a texel and a float. The scene has no point light at all since
+// 2026-09-22: the breach line's was the last, and it lights the road through
+// `render/groundlight.ts` now, as every light on the ground does.
 //
 // THE KEY IS NOT IN THIS FILE. It has a real shadow map (`render.keyShadow`),
 // so everything here is about the LAMPS and only the lamps — which is also

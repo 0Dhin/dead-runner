@@ -46,6 +46,13 @@ export interface SkyState {
   fogSpan: number;
   shade: number;
   lamps: number;
+  /** HOW NIGHT IT IS, 0..1: the hour's `lamps` before a board scales them
+   *  (the blackout). What a light that is not a lamp — a ball, a fire, a lit
+   *  shield — shows by: in a blackout the lamps go out and the dark does not
+   *  get lighter, so the ball's light is exactly as strong as any night's,
+   *  which is the special's whole line (2026-09-22; it read the scaled
+   *  lamps until then, and a blackout ball lit the road at an eighth). */
+  night: number;
   mist: number;
   shadow: number;
   bodyTint: number;
@@ -59,8 +66,8 @@ export function createSkyState(): SkyState {
   return {
     keyColor: 0, keyIntensity: 0, elevation: 0, azimuth: 0,
     fillSky: 0, fillGround: 0, fillIntensity: 0,
-    fog: 0, haze: 0, fogSpan: 1, shade: 0.45, lamps: 1, mist: 0, shadow: 0, bodyTint: 0xffffff, bodyGain: 1,
-    shadowStrength: 0.86, shadowSoft: 1,
+    fog: 0, haze: 0, fogSpan: 1, shade: 0.45, lamps: 1, night: 1, mist: 0, shadow: 0, bodyTint: 0xffffff, bodyGain: 1,
+    shadowStrength: 0.86, shadowSoft: 0.06,
   };
 }
 
@@ -150,6 +157,7 @@ function blend(a: SkyDef, b: SkyDef, t: number, out: SkyState): void {
   out.fogSpan = mix(a.fogSpan, b.fogSpan, t);
   out.shade = mix(a.shade, b.shade, t);
   out.lamps = mix(a.lamps, b.lamps, t);
+  out.night = out.lamps;
   out.mist = mixHex(a.mist, b.mist, t);
   out.shadow = mixHex(a.shadow, b.shadow, t);
   out.bodyTint = mixHex(a.bodies.tint, b.bodies.tint, t);

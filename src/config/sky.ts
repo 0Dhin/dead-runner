@@ -108,22 +108,21 @@ export interface SkyDef {
    *  stylisation a cast shadow does not go through; a little deeper than
    *  the form shadow is right, too much reads as a hole in the road. */
   shadowStrength: number;
-  /** …and how SOFT its edge is: three's `shadow.radius`, the PCF taps'
-   *  spread in shadow-map texels — the same tap count at any value, so the
-   *  whole range costs the same. Tighter at night under a moon, wider by
-   *  day under a sky.
+  /** …and how SOFT its edge is: the PENUMBRA'S RADIUS IN WORLD UNITS
+   *  (2026-09-22). The stage turns it into three's `shadow.radius` through
+   *  the fitted box's texel, so a phone's 1024 map and a desktop's 2048
+   *  draw the same edge. Crisp under the moon, where a shadow reaching
+   *  down the lane toward the player is the creepiest thing in the
+   *  picture; wider by day under a sky, the way BotW's noon shadows are.
    *
-   *  THE BAND IS MEASURED AND THE FLOOR IS REAL. It was a single fixed 5,
-   *  found by A/B on a frozen night frame (2026-09-16): at 1, three's
-   *  default, the map's texels draw their own edges and every shadow in the
-   *  game — the bearer's, a lamp post's, a truck's — has visible
-   *  stair-steps, which is what "a second, low-quality shadow beside the
-   *  lamps' soft sprites" turned out to mean; 3 still steps; 8 washes out
-   *  the contact at the feet; 5 reads as penumbra. So the hour's range is
-   *  authored INSIDE 4.5–6.5 and never under it — the day/night difference
-   *  is a shade of penumbra, not a licence to go hard. A phone's map is
-   *  1024 (`render.perf.tiers`), whose texels are coarser still, so the
-   *  floor matters more there, not less. */
+   *  IT WAS IN TEXELS, AUTHORED 4.5–6.5, and that floor was not a taste —
+   *  it was hiding two faults. At three's default of 1 the coarse map
+   *  (5.5 cm a texel on a phone, the fixed box's) drew stair-steps on every
+   *  edge; wider hid them, at the price of spreading three's five noisy
+   *  taps over ten texels, which is where the grain came from. The fit
+   *  (`render.keyShadow.fit`) cut a phone's texel to about half and the filter
+   *  (`render/shadowmap.ts`) is smooth and still, so a crisp edge is
+   *  affordable now — which is what moonlight casts. */
   shadowSoft: number;
 }
 
@@ -143,17 +142,17 @@ export interface SkyDef {
  * been different nights with nothing on screen to say why (2026-09-20).
  */
 const NIGHT_LOOK = {
-  key: { color: 0xb8c4ee, intensity: 3.0, elevation: 24, azimuth: 335 },
-  fill: { sky: 0x39415e, ground: 0x0d0a08, intensity: 0.4 },
-  fog: 0x080a12,
+  key: { color: 0xa9c4f2, intensity: 5.0, elevation: 24, azimuth: 352 },
+  fill: { sky: 0x3a5584, ground: 0x14121a, intensity: 0.85 },
+  fog: 0x080c18,
   haze: 0x0d1120,
   fogSpan: 0.85,
-  shade: 0.3,
+  shade: 0.32,
   lamps: 1,
-  mist: 0x1a1c26,
-  shadow: 0x0c0e1a,
+  mist: 0x1e2436,
+  shadow: 0x10183a,
   bodies: { tint: 0xdde5f7, gain: 1.3 },
-  shadowStrength: 0.86, shadowSoft: 4.5,
+  shadowStrength: 0.9, shadowSoft: 0.045,
 };
 
 const SKY_FRAMES: SkyDef[] = [
@@ -164,15 +163,15 @@ const SKY_FRAMES: SkyDef[] = [
   {
     hour: 4.2,
     ...NIGHT_LOOK,
-    key: { ...NIGHT_LOOK.key, elevation: 18, azimuth: 340 },
+    key: { ...NIGHT_LOOK.key, elevation: 19, azimuth: 356 },
     fill: { ...NIGHT_LOOK.fill, intensity: 0.45 },
   },
   // PREDAWN — the moon is down and nothing has replaced it yet: a faint
   // grey-blue from everywhere, lamps still carrying the street
   {
     hour: 5.4,
-    key: { color: 0x9aa6c8, intensity: 1.0, elevation: 12, azimuth: 30 },
-    fill: { sky: 0x66708c, ground: 0x1a1714, intensity: 1.6 },
+    key: { color: 0x9aa6c8, intensity: 2.2, elevation: 14, azimuth: 20 },
+    fill: { sky: 0x6c7aa0, ground: 0x1c1a1e, intensity: 3.3 },
     fog: 0x171a26,
     haze: 0x3c4459,
     fogSpan: 1,
@@ -181,7 +180,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x3a3e4a,
     shadow: 0x1c2230,
     bodies: { tint: 0xd8dce8, gain: 1.08 },
-    shadowStrength: 0.8, shadowSoft: 5,
+    shadowStrength: 0.8, shadowSoft: 0.065,
   },
   // SUNRISE — a hard warm sun barely off the horizon, DOWN THE LANE and
   // a little to the right, so the horde is backlit walking out of it and
@@ -198,8 +197,8 @@ const SKY_FRAMES: SkyDef[] = [
   // both.
   {
     hour: 6.6,
-    key: { color: 0xffb474, intensity: 4.2, elevation: 12, azimuth: 14 },
-    fill: { sky: 0x8090b8, ground: 0x3a2c22, intensity: 1.8 },
+    key: { color: 0xffb474, intensity: 5.2, elevation: 12, azimuth: 14 },
+    fill: { sky: 0x8898c0, ground: 0x3a2c22, intensity: 3.8 },
     fog: 0x2a2a36,
     haze: 0xc09a86,
     fogSpan: 1.05,
@@ -208,7 +207,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x525866,
     shadow: 0x283052,
     bodies: { tint: 0xffe4cc, gain: 1.0 },
-    shadowStrength: 0.74, shadowSoft: 5.5,
+    shadowStrength: 0.74, shadowSoft: 0.08,
   },
   // MORNING — the sun has colour still but is up; lamps are off and the
   // street is a street
@@ -224,7 +223,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x50586a,
     shadow: 0x3a4a72,
     bodies: { tint: 0xffffff, gain: 1.0 },
-    shadowStrength: 0.62, shadowSoft: 6,
+    shadowStrength: 0.62, shadowSoft: 0.1,
   },
   // DAY — high and white; short flat shadows
   {
@@ -239,7 +238,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x5a6272,
     shadow: 0x4a5c8a,
     bodies: { tint: 0xffffff, gain: 1.0 },
-    shadowStrength: 0.55, shadowSoft: 6.5,
+    shadowStrength: 0.55, shadowSoft: 0.13,
   },
   // MID-AFTERNOON — authored (2026-09-16), because the blend from noon to
   // five swung the key square across the canyon on its way round and a
@@ -257,7 +256,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x586070,
     shadow: 0x445890,
     bodies: { tint: 0xffffff, gain: 1.0 },
-    shadowStrength: 0.58, shadowSoft: 6.5,
+    shadowStrength: 0.58, shadowSoft: 0.12,
   },
   // the afternoon runs the morning backward; the sun crosses to the left
   {
@@ -272,7 +271,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x525a68,
     shadow: 0x3c4470,
     bodies: { tint: 0xfff4e6, gain: 1.0 },
-    shadowStrength: 0.64, shadowSoft: 6,
+    shadowStrength: 0.64, shadowSoft: 0.1,
   },
   // DUSK — the lamps come on into a sky that is still not black
   {
@@ -287,7 +286,7 @@ const SKY_FRAMES: SkyDef[] = [
     mist: 0x3c3846,
     shadow: 0x262038,
     bodies: { tint: 0xe8dcd8, gain: 1.05 },
-    shadowStrength: 0.76, shadowSoft: 5,
+    shadowStrength: 0.76, shadowSoft: 0.07,
   },
   // NIGHT again by nine, and it is the SAME object as midnight — that is
   // what makes the clock wrap without a seam
@@ -298,10 +297,13 @@ const SKY_VARIANTS: Record<SkyVariantKind, SkyVariant> = {
   clear: { line: '', key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
   // WINE, not red: the moon a dusky rose, the sky plum, the murk and
   // the haze pulled toward maroon and kept dark, the shadows violet.
-  // The breach line and the eyes keep pure red to themselves.
+  // The breach line and the eyes keep pure red to themselves. The moon's
+  // blue held up and its strength brought down on 2026-09-22: once the
+  // night pass made the moon the street's main light, the old cast turned
+  // the whole road crimson under the line it is meant to leave alone.
   blood: {
     line: 'A blood moon.',
-    key: [1.12, 0.5, 0.52], intensity: 1.12, fill: [1.25, 0.6, 0.7], fog: [1.6, 0.65, 0.72], haze: [1.9, 0.6, 0.68],
+    key: [1.05, 0.52, 0.72], intensity: 0.9, fill: [1.12, 0.58, 0.9], fog: [1.6, 0.65, 0.72], haze: [1.9, 0.6, 0.68],
     shadow: [1.4, 0.55, 0.78], mist: [1.4, 0.65, 0.72], bodies: [1.06, 0.9, 0.9],
   },
   // a hard cold moon: everything a step bluer and brighter, the murk

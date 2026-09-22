@@ -126,7 +126,12 @@ like `?unlock`'s): the full game locked, the gates and the unlock sheet
 where they would be. AND THE SMOKE HARNESS SAYS `place=street` on every
 route stretch (2026-09-22): a fresh profile boots on the Illuminati, whose
 one board never clears, so a harness that assumes the Street has to ask
-for it. `?hour=`, `?seed=`, `?auto`,
+for it — and so does every `npm run shots` case that shoots a route
+(`night`, `map`, `preview`, `find`, `draft`, `dawn`, `paused`,
+`waiting`), which photographed the temple or timed out until the night
+pass (2026-09-22). The menu cases from `tonight` to `ball-sheet` still
+press Play expecting the Street's map and time out; a full run stops
+there, so shoot the picture with `--only`. `?hour=`, `?seed=`, `?auto`,
 `?play` as before — `?seed=` now overrides the CAMPAIGN's own seed, which
 moves which arrangement each level draws and never the route, because the
 route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `survivor`,
@@ -840,9 +845,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   beats — then embers that fall and lit smoke that lingers, the two slow
   ones. Smoke is soot with a warm underside (measured twice: a dark blob was
   nothing at night, lifted a fifth to white it was a chain of pale bubbles).
-  A burning body lays a warm pool on the road (`Sprites.light`, rewritten
-  every frame — the ball's own pool on a body, and most of what makes fire
-  read as light); the Frost trails hard-edged CRYSTALS from the shard cell,
+  A burning body lays a warm pool IN the road (`Sprites.light` →
+  `groundPool`, rewritten every frame — the ball's own pool on a body, and
+  most of what makes fire read as light); the Frost trails hard-edged CRYSTALS from the shard cell,
   shatters bigger and tints a chilled body to ice at 0.5. A paused board
   spawns no weather (`View.update`'s `emit`); what is in the air finishes.
 - **The ball collides only with live, arcade-owned hitboxes.** Corpses and
@@ -1323,25 +1328,40 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   normalised light multiplied into the one set of rot palettes), never
   repainted for a place.
 - **The KEY has a real shadow map; every LAMP still throws a sprite.**
-  `render.keyShadow` is one directional light over one fixed ortho box —
-  affordable only because the camera is pinned over a 9 × 24 set of boxes
-  (it slides a unit and dollies once, and one box covers all of it), which
-  is why it is §3's exception and eight lamps are not. The key is not in
-  `set/light.ts` at all: one light, one shadow system. THE BALL is the one
-  thing that casts into the map but takes no lamp sprite (its own glow
-  would fill one; see `render/ball.ts`). **Its darkness and its PCF RADIUS
-  are the HOUR'S** (`SkyDef.shadowStrength`, `shadowSoft`, 2026-09-16):
-  0.86 and tight under the moon, ~0.55 and wide at noon, the way BotW's
-  midday shadows are light and blue because the sky-fill is strong — one
-  strength for the whole day was a slab across the lane. The radius is
-  load-bearing and the floor under it is measured, not free: at three's
-  default of 1 the map's texels draw their own stair-stepped edges and
-  every real shadow reads as a second, low-quality one beside the lamps'
-  soft sprites, and an A/B on a frozen frame put the right value near 5 —
-  so the hour's range is authored AROUND that, never under it, and a
-  phone's 1024 map (`render.perf.tiers`) has coarser texels still. At
-  night the map carries nearly the whole picture, the sprites being
-  near-invisible away from a lamp, so its edge quality IS the game's.
+  `render.keyShadow` is one directional light over one ortho box —
+  affordable only because the camera slides over a 9 × 24 set of boxes
+  and one box holds all of it, which is why it is §3's exception and
+  eight lamps are not. The key is not in `set/light.ts` at all: one light,
+  one shadow system. THE BALL is the one thing that casts into the map but
+  takes no lamp sprite (its own glow would fill one; see `render/ball.ts`).
+  **Its darkness and its PENUMBRA are the HOUR'S** (`SkyDef.shadowStrength`,
+  `shadowSoft`, 2026-09-16): 0.9 and crisp under the moon, ~0.55 and soft
+  at noon, the way BotW's midday shadows are light and blue because the
+  sky-fill is strong. At night the map carries nearly the whole picture, so
+  its edge quality IS the game's.
+  **THE LOW QUALITY WAS THREE'S NOISE AND A WASTED MAP** (the night pass,
+  2026-09-22). three r186's PCF rotates five taps per pixel by interleaved
+  gradient noise — a sampler built to be averaged by a temporal pass this
+  game will never have — so every penumbra was a stipple and every soft
+  facade shadow a screen-door grid; and the box was a fixed 56-unit square,
+  5.5 cm a texel on a phone's 1024 map, most of it street the phone cannot
+  see. The old "radius near 5" floor was the two faults hiding each other.
+  Now: `render/shadowmap.ts` patches the PCF lookup with a FIXED two-ring
+  pattern that SCOUTS (the centre and the outer eight; where all nine agree,
+  that is the answer, and only a penumbra pays for the inner eight — nine
+  taps nearly everywhere, seventeen on a thin band, no noise, nothing to
+  crawl); the box is FITTED every frame to what the rendering camera sees
+  (`keyShadow.fit`, `Stage`'s `fitShadow`, from `scene.onBeforeRender`),
+  its up the lane, its side quantised and its centre snapped to whole
+  texels so the follow never makes an edge crawl, and bounded up the lane
+  where the murk has closed over the road (`fog.far`) — measured 2.4–2.7
+  cm a texel on a phone's street and 3.7 on the temple (its void floor is
+  six units down, `Stage.shadowFloor`), 1.9–2.3 on a desktop, against 5.5
+  and 2.7; and
+  `shadowSoft` is a width IN THE WORLD (0.045 under the moon, 0.13 at
+  noon), turned into texels through the fit, so every screen draws the
+  same edge. A body's shadow reads as a body now — arms reaching down the
+  lane toward the player — which is what the stipple had been eating.
   **And a low key may not come ACROSS the canyon** applies to the daytime
   keys too: 08:30 and 15:00 are authored high and nearer the lane's axis
   so a facade's shadow is a strip along one kerb, not the whole road.
@@ -1435,20 +1455,62 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   azimuth near 90 or 270 throws the near wall over the whole road, and the
   frame has no sun in it whatever its numbers say. The lower the key, the
   nearer its azimuth runs to the lane's own axis. Sunrise was 7°/96 and
-  rendered as a second night the moment shadows were real.
+  rendered as a second night the moment shadows were real. **AND THE
+  JUNCTION CASTS NOTHING** (`keyShadow.farCast`, `depthCutAt` in
+  `render/shadowmap.ts`, 2026-09-22): a key ON the lane's axis from up the
+  lane — the moon since the night pass — meets the row of fronts across the
+  corridor's end, 6 to 15 units tall, and at 24° a 15-unit front throws 34
+  units: the whole street. It did, for as long as the junction stood; the
+  dark slab over the lower lane in every midnight still was its shadow,
+  unnoticed while the moon was too weak to miss. A set box whose centre is
+  past the corridor's end is left out of the depth pass, per instance in the
+  vertex shader (three copies an object's clipping planes onto any depth
+  material, so a clip plane cannot be the shadow's alone).
 - **A lamp is not a GPU light, and the hour is a table.** `set/light.ts` is
   one field with three users: baked into the ground as a lightmap the road
   multiplies itself by, added onto props and bodies as a float per instance
   (`lampLight`, emissive so it lights the shade side), and aimed into every
-  shadow. The only point light in the scene is the breach's, and there will
-  be no more: three's forward path pays a point light on every pixel of
-  every lit surface, eight lamps is eight of those, and it would buy only a
-  direction — which is cheaper as an attribute. `CONFIG.sky.frames` is the
+  shadow. THERE IS NO GPU POINT LIGHT IN THE SCENE, and there will be none:
+  three's forward path pays a point light on every pixel of every lit
+  surface, eight lamps is eight of those, and it would buy only a direction
+  — which is cheaper as an attribute. The BREACH LINE's red was the last one
+  (18 at rest, 58 on a pulse, 9 units of reach) until 2026-09-22, and the
+  bearer stood inside its reach, so the player's own figure was a maroon
+  smear on every board and the Neutral curve pulled his rim DOWN (a red
+  channel over the knee drags the others with it). It is painted now
+  (`render.breachLight`): a band of light IN the road along the whole line
+  (`render/groundlight.ts`), stepped like every pool, and the same red on
+  the BODIES within
+  reach of it through the balls' per-instance term (`Puppets`, off
+  `Stage.breachLight()`) — never on the bearer. `CONFIG.sky.frames` is the
   day as keyframes; an encounter names the hour it opens at and the clock
   runs on at `sky.rate`. A place says what stands where and what colour its
   lamps are; the sky says everything about the light — key, fill, murk,
   haze, cel floor, body tint, how far on the lamps are. The run is authored
   night → dawn → morning.
+- **NIGHT IS A COLOUR, NOT DARKNESS, AND THE MOON CARRIES IT** (the night
+  pass, `NIGHT_LOOK` in `config/sky.ts`, 2026-09-22). The lane — where the
+  eye is the whole game — measured 12 of 255 at midnight and the same at
+  sunrise, a third of the temple's 40 with a third of its spread: a
+  navy-black road with brown smudges on it and a horde of silhouettes. Now
+  the MOON is the street's main light (5.0, a cool blue, the fill lifted to
+  0.85 in a bluer sky), so the lane sits at a moonlit mid-dark blue (32)
+  with the sodium pools warm against it, and the dark hours read as an arc
+  — midnight 32, the small hours 30, predawn 28, sunrise 34, morning 68 —
+  measured on `fight`, `night`, `predawn`, `sunrise`, `morning` (the mean
+  grey of the lane's crop). The murk at the far end stays black, so bodies
+  still walk out of the dark; the dark is the reveal at the ceiling, not
+  across the whole lane. The moon came round to the lane's axis (352°, and
+  356° in the small hours) because a low key 25° off it laid the facades
+  over half the road, and the junction stopped casting (above) because the
+  axis is where the junction is. With the moon carrying the night, every
+  body throws a long crisp shadow down the lane at the player — the
+  creepiest thing in the picture, and free. TWO SPECIALS MOVED WITH IT: the
+  BLACKOUT dims the key and the fill by the root of its lamp scale as far as
+  it is night (a moonlit street made its line — "the ball is the only light
+  you have" — false), back to 8–12; and the BLOOD MOON keeps more of the
+  moon's blue and less of its strength, because the old cast over the
+  brighter moon turned the road crimson under the line.
 - **A LIGHT ON A THING HAS A DIRECTION** (`lampDir`, `glowDir`, 2026-09-16).
   `lampAt` returns where the lamp light comes from — the lamps' heads,
   weighted by how much each lands there — and `glowAt` the same for the
@@ -1458,8 +1520,18 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   bounce. A light that lands on every face alike is paint, and that was the
   larger half of why a pool read as printed on the road. The props take
   their direction once at dress, the horde and the bearer every frame.
-- **A POOL IS A SKIRT AND A CORE, AMBER ALL THE WAY IN, AND SMOOTH INSIDE**
-  (`set.lamp.skirt`, `set.lamp.core`, `set.lamp.flatten`). The skirt is a
+- **A POOL IS A SKIRT AND A CORE, AMBER ALL THE WAY IN, THE SKIRT IN FLAT
+  TONES** (`set.lamp.skirt`, `set.lamp.core`, `set.lamp.flatten`).
+  SINCE THE NIGHT PASS (2026-09-22) the skirt is STEPPED by the ground's
+  one rule (`groundBand`, `render.groundLight` — the next bullet), on the
+  lightmap's own shapes before the hour and the flicker multiply in, so a
+  stuttering lamp dims its steps and never moves them — the particles'
+  rule (flat tones, a hard edge) on the one light still drawn as a blur,
+  with the falloff left smooth under the first step so the pool melts into
+  the road. The CORE stays smooth: stepped as well, a pool drew five rings,
+  a row of targets. A PAINTED glow (the backlight, the signal) keeps the
+  smooth sprite — banded, the backlight was a bullseye at the far end.
+  `groundLight.bands` 0 is every pool smooth. The skirt is a
   peak to the hood's edge; the core is a tight gaussian under the head in a
   colour of its own, the sodium pulled toward a HOTTER SODIUM, never toward
   white — orange-white multiplied into a blue-grey road is pink-grey, which
@@ -1479,6 +1551,32 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   source. A cone of light in the air was on the list and was left out: it
   exists to connect a head to a pool drawn below it, and the pool sits
   beside the head here with the halo already spilling into it.
+- **EVERY LIGHT ON THE GROUND IS THE ROAD'S, AND IS STEPPED BY ONE RULE**
+  (`render/groundlight.ts`, `render.groundLight`, 2026-09-22). The lamps
+  were always IN the road (the lightmap, multiplied by its colour and
+  grain); the lights that MOVE were additive quads laid ON it — the ball's
+  pool, a pickup's, a burning body's, a lit shield's, the breach's band —
+  flat discs of colour with the asphalt painted out under them, stacking
+  into lenses where two met: the "solid circles". Now the ground material
+  (`lampLit`, road and pavements alike) sums a per-frame list of up to
+  `max` moving lights and the breach line into its irradiance, so every
+  pool shows the surface it lands on, a stain and a sprite shadow fall over
+  it, and two pools that meet MERGE (their falloffs joined, `1 − Π(1 − v)`,
+  stepped once). `groundBand` is the only band function in the game: two
+  tones, `hard` 0.8, and UNDER THE FIRST STEP THE FALLOFF STAYS SMOOTH, so
+  a pool's reach melts into the road and only its inner shape is crisp;
+  every step's threshold moves with the surface's grain and a slow wander
+  in world space (`edge`), so no pool is a compass line; a moving light
+  keeps a smooth HOT CORE under its source (`core`), the lamps' anatomy.
+  Writers call `Sprites.light` (the ball rig first, so a ball's pool is
+  never the one dropped; a FIRE's leaves `spare` slots for the pickups
+  drawn after it), and the BOARD's sprite pool publishes the list once a
+  frame under its chrome (`createSprites(stage, { ground: true })` in
+  `main.ts` alone). It replaced three instanced meshes of additive quads,
+  a breach quad and its texture, and a second copy of the band function
+  in JS. A light that is not a lamp shows by `SkyState.night` — the hour's
+  lamps BEFORE a board scales them — so a blackout's ball is its light.
+
 - **A POOL SITS UNDER ITS HEAD, HONESTLY — and for one day it did not**
   (`PropGlow.hang`, made and retired 2026-09-16). Under the orthographic
   camera a head 4.2 up drew 2.8 units further up the screen than the ground
@@ -1727,9 +1825,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   (`energyMaterial`, `CONFIG.dropFx`, 2026-09-16): the gems and the lance
   are cut so every facet takes its own band against the key, the canister
   is smooth so its lid reads lit over a shaded tin, the shade side is the
-  glow's hue, and the mark on the road is soft additive LIGHT, never an
-  opaque disc — a pickup glows, the ball SHINES, and the halo and pool
-  sizes in `dropFx` are held under the ball's on purpose.
+  glow's hue, and the mark on the road is LIGHT IN THE ROAD (`groundPool`,
+  since 2026-09-22), never an opaque disc — a pickup glows, the ball SHINES,
+  and the halo and pool sizes in `dropFx` are held under the ball's on
+  purpose.
 - **A TIMED WINDOW OPENS ON THE FIRST BODY, not when the board does**
   (`Sim.grantPierce`, armed; `openPierce`, opened). The horde walks in from
   beyond the ceiling, so first contact is 8.4–14.8 s after a board opens —

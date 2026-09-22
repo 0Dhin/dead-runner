@@ -51,12 +51,13 @@
 // writes to it, and the randomness is `Math.random`, as the debris's is.
 
 import {
-  AdditiveBlending, Color, DynamicDrawUsage, InstancedBufferAttribute, type InstancedMesh, Matrix4, MeshBasicMaterial,
-  NormalBlending, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, type Blending,
+  AdditiveBlending, Color, type ColorRepresentation, DynamicDrawUsage, InstancedBufferAttribute, type InstancedMesh, Matrix4,
+  MeshBasicMaterial, NormalBlending, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, type Blending,
 } from 'three';
 import { CONFIG, type PuffDef, type SpritePool } from '../config.ts';
 import { clamp, lerp } from '../math.ts';
 import { glowTexture } from './glow.ts';
+import { groundPool, publishGround } from './groundlight.ts';
 import { f32, instanced } from './instanced.ts';
 import { alphaTexture, rgbaTexture } from './paint.ts';
 import { shadowMaterial } from './shadow.ts';
@@ -91,9 +92,10 @@ export interface Sprites {
    *  seconds, `strength` its gain (a rime's brightness, a scorch's dark),
    *  `colour` a rime's hue */
   mark(kind: MarkKind, x: number, z: number, size: number, life: number, strength?: number, colour?: number): void;
-  /** a pool of light on the road at world (x, z) FOR THIS FRAME — rewritten
-   *  every frame by whoever is lit, the way the balls' pools are */
-  light(x: number, z: number, size: number, colour: number, gain: number): void;
+  /** a pool of light on the ground at world (x, z) FOR THIS FRAME, `size`
+   *  units out — rewritten every frame by whoever is lit, and lit IN the
+   *  road (`render/groundlight.ts`'s `groundPool`) */
+  light(x: number, z: number, size: number, colour: ColorRepresentation, gain: number, spare?: number): void;
   update(dt: number): void;
   reset(): void;
   /** the board's chrome: off under a screen */
@@ -687,7 +689,15 @@ class Sigils {
   }
 }
 
-export function createSprites(stage: Stage): Sprites {
+export interface SpritesOpts {
+  /** THE BOARD'S POOL owns the ground's moving lights: its `update` hands
+   *  the frame's pools to the road (`render/groundlight.ts`), under its own
+   *  chrome. The set's weather and the studio's do not — the list is the
+   *  frame's, and it is handed over once. */
+  ground?: boolean;
+}
+
+export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
   const map = bakeAtlas();
   const sigils = new Sigils(stage, bakeSigil(), V.pools.sigils, 'vfxSigils');
   // matter first, energy over it: a flame ADDS onto the smoke behind it,
@@ -702,15 +712,10 @@ export function createSprites(stage: Stage): Sprites {
     rime: new Marks(stage, true, V.pools.marks, 'vfxRime'),
     scorch: new Marks(stage, false, V.pools.marks, 'vfxScorch'),
   };
-  // the lights: a flat additive pool rewritten every frame, the balls'
-  // road pool for anything else that burns
-  const lightGeo = new PlaneGeometry(2, 2);
-  lightGeo.rotateX(-Math.PI / 2);
-  const lights = instanced(stage.scene, lightGeo, new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), V.pools.lights);
-  lights.name = 'vfxLights';
-  lights.renderOrder = LAYER.pool;
-  lights.count = 0;
-  let nLights = 0;
+  // the lights are not a mesh any more: a pool on the ground is the road's
+  // own light (`render/groundlight.ts`), and this pool only says when a
+  // frame's list is done — if it is the one that owns the ground
+  let chromeOn = true;
 
   const eye = stage.camera.position;
   const face = new Quaternion();
@@ -791,13 +796,8 @@ export function createSprites(stage: Stage): Sprites {
     mark(kind, x, z, size, life, strength = 1, colour = 0xffffff) {
       marks[kind].lay(x, z, size, life, strength, c.set(colour));
     },
-    light(x, z, size, colour, gain) {
-      if (nLights >= V.pools.lights) return;
-      pos.set(x, 0.0065, z);
-      m.compose(pos, flat, scale.set(size, 1, size));
-      lights.setMatrixAt(nLights, m);
-      lights.setColorAt(nLights, c.set(colour).multiplyScalar(gain));
-      nLights++;
+    light(x, z, size, colour, gain, spare) {
+      groundPool(x, z, size, colour, gain, spare);
     },
     update(dt) {
       face.copy(stage.camera.quaternion);
@@ -808,11 +808,9 @@ export function createSprites(stage: Stage): Sprites {
       marks.rime.update(dt, m, pos, scale, flat, c, true);
       marks.scorch.update(dt, m, pos, scale, flat, c, false);
       sigils.update(dt, m, pos, scale, q, Y, c);
-      // the lights were written since the last frame; draw them, then start again
-      lights.count = nLights;
-      lights.instanceMatrix.needsUpdate = true;
-      if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
-      nLights = 0;
+      // every pool on the ground was written since the last frame: hand the
+      // list to the road and start again
+      if (opts.ground) publishGround(chromeOn);
     },
     reset() {
       pools.matter.reset();
@@ -820,14 +818,12 @@ export function createSprites(stage: Stage): Sprites {
       marks.rime.reset();
       marks.scorch.reset();
       sigils.reset();
-      nLights = 0;
-      lights.count = 0;
     },
     chrome(on) {
       pools.matter.mesh.visible = pools.energy.mesh.visible = on;
       marks.rime.mesh.visible = marks.scorch.mesh.visible = on;
       sigils.mesh.visible = on;
-      lights.visible = on;
+      chromeOn = on;
     },
   };
 }

@@ -455,7 +455,7 @@ const BLAST = {
 
 export const VFX = {
   /** pool capacity per blend: a dead slot costs nothing, a live one is fill */
-  pools: { energy: 640, matter: 320, marks: 24, lights: 32, sigils: 16 },
+  pools: { energy: 640, matter: 320, marks: 24, sigils: 16 },
   /** THE SIGIL (2026-09-21): one baked alpha mark — rings, radial ticks, a
    *  triangle with a circle at each vertex, a centre dot — drawn flat on
    *  the road under the Void and where it unmakes a body. Its own texture

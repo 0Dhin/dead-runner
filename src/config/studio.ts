@@ -150,6 +150,6 @@ export const STUDIO = {
     /** the shade's hue, as `SkyDef.shadow` is: warm key, cool shadow */
     shadow: 0x2a3348,
     bodies: { tint: 0xfff4e6, gain: 1 },
-    shadowStrength: 0.7, shadowSoft: 4.5,
+    shadowStrength: 0.7, shadowSoft: 0.045,
   },
 };

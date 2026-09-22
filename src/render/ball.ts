@@ -49,17 +49,18 @@
 
 import {
   AdditiveBlending, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, type InstancedMesh, Matrix4,
-  MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3,
+  MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { BALL_KINDS, CONFIG, type BallDef } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
+import { groundPool } from './groundlight.ts';
 import { f32, instanced } from './instanced.ts';
 import { liftAt } from './lift.ts';
 import { type Glows, type SceneLight } from './set/light.ts';
 import { keyDirection } from './sky.ts';
-import { LAYER, type Stage } from './stage.ts';
+import type { Stage } from './stage.ts';
 import type { Sprites } from './vfx.ts';
 
 const FX = CONFIG.ballFx;
@@ -239,12 +240,6 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   // sprite was near-invisible anyway, except directly under a lamp where
   // `set.shadow.minLength` (0.45) smeared it LONGER than the ball. The key's
   // real shadow below is the one that grounds the ball, and it stays.
-  // the pool it lights on the road under it: additive, in the road, and
-  // gone by day
-  const poolGeo = new PlaneGeometry(2, 2);
-  poolGeo.rotateX(-Math.PI / 2);
-  const pools = instanced(scene, poolGeo, additiveSprite(), N);
-  pools.renderOrder = LAYER.pool;
 
   // ── per ball, carried between frames ──
   const squash = new Float32Array(N);
@@ -395,8 +390,9 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     // cool without taking its brightness — the row's core is the brightness
     color.set(sky.keyColor);
     KEY_TINT.value.copy(color).multiplyScalar(1 / Math.max(1e-4, (color.r + color.g + color.b) / 3));
-    // how dark the hour is, which is how much a ball's light shows
-    const dark = on ? sky.lamps : 0;
+    // how dark the hour is, which is how much a ball's light shows — the
+    // HOUR's, not the lamps' (`SkyState.night`): a blackout's ball is its light
+    const dark = on ? sky.night : 0;
     const glows: Glows = light.glows;
     glows.n = 0;
 
@@ -516,10 +512,10 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       const gx = lerp(bx, handX, inHandNow);
       const gy = lerp(by, handY, inHandNow);
 
-      // the road under it: the pool it lights…
-      m.compose(pos.set(pos.x, 0.005, pos.z), qRoll.identity(), scale.setScalar(FX.light.pool * def.light));
-      pools.setMatrixAt(nb, m);
-      pools.setColorAt(nb, color.copy(glowTint).multiplyScalar(FX.light.poolGain * dark));
+      // the road under it: the pool it lights, IN the road and gone by day
+      // (`render/groundlight.ts` — the balls write first, so theirs are
+      // never the pools dropped)…
+      groundPool(pos.x, pos.z, FX.light.pool * def.light, glowTint, FX.light.poolGain * dark);
       // THE VOID'S SIGIL (`vfx.void.sigil`): two layers of one mark under
       // it, turning against each other, in the glow's own colour — a mark
       // rather than a light, so it keeps a floor by day where the pool
@@ -595,9 +591,9 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       c.flash.needsUpdate = true;
       if (c.mesh.instanceColor) c.mesh.instanceColor.needsUpdate = true;
     }
-    halo.count = caster.count = pools.count = nb;
+    halo.count = caster.count = nb;
     trail.count = nt;
-    for (const mesh of [halo, caster, pools, trail]) {
+    for (const mesh of [halo, caster, trail]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -608,7 +604,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     chrome(visible) {
       on = visible;
       for (const k of BALL_KINDS) core[k].mesh.visible = visible;
-      halo.visible = caster.visible = pools.visible = trail.visible = visible;
+      halo.visible = caster.visible = trail.visible = visible;
     },
     reset() {
       // every per-ball carry-over. A stale lastV reads as a direction change
