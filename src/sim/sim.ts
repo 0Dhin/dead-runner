@@ -116,6 +116,16 @@ export class Sim {
   /** 0..1 — how close the nearest body is to breaching. Drives the line's
    *  glow and the lamp; 1 the moment anything commits. */
   threat = 0;
+  /** THE RALLY (2026-09-22): clean catches in a row. A lost ball, a lost
+   *  life or a fresh board resets it. Nothing in the sim reads it — the HUD
+   *  counts it up and the music climbs on it (`SCORE.rally`) — and it lives
+   *  here rather than in two presentation counters so that both say the
+   *  same number; replay state, folded by `hashSim`. */
+  streak = 0;
+  /** …and ONE THROW'S WORK: bodies put down since the last catch or serve,
+   *  which is what a multi-kill is (`SCORE.combo`). Fire, an arc and a
+   *  blast count — they are the throw's doing. */
+  flightKills = 0;
 
   rng = new Prng(0);
 
@@ -424,6 +434,8 @@ export class Sim {
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
+    this.streak = 0;
+    this.flightKills = 0;
     this.respawnAt = -1;
     this.paddle.x = this.paddle.px = this.W / 2;
     this.paddle.vx = 0;
@@ -567,6 +579,7 @@ export class Sim {
     b.hold = 0;
     b.holdSpeed = 0;
     b.charge = 0;
+    this.flightKills = 0;
     this.stickToPaddle(b);
     b.px = b.x;
     b.py = b.y;
@@ -1296,6 +1309,7 @@ export class Sim {
 
   private loseLife(x: number, y: number): void {
     this.lives--;
+    this.streak = 0;
     this.stats.livesLost++;
     this.emit('lifeLost', x, y, 0, 0, 0, this.lives);
     if (this.lives <= 0) {
@@ -1630,6 +1644,9 @@ export class Sim {
    *  speed each catch, capped. */
   private paddleBounce(b: Ball): void {
     const p = this.paddle;
+    // a clean catch: the rally grows, and the next throw starts its count
+    this.streak++;
+    this.flightKills = 0;
     let u = (b.x - p.x) / (p.w / 2);
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
@@ -1657,6 +1674,9 @@ export class Sim {
 
   private loseBall(b: Ball): void {
     b.alive = false;
+    // any ball lost breaks the rally — a split's third ball included, which
+    // is the music's rule (`MUSIC.streak`) and now the counter's
+    this.streak = 0;
     // DOWN THE STEPS (2026-09-18): out through a gap that was open from the
     // first tick — a place's drop — the ball is gone and the rally with it,
     // and a fresh one is served after the respawn as ever, but NO LIFE is
@@ -1986,6 +2006,7 @@ export class Sim {
     z.alive = false;
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
+    this.flightKills++;
     this.award(z.def.score);
     const byFire = by === 1;
     const c = this.corpses[this.corpseHead];

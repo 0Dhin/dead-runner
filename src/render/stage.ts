@@ -63,6 +63,12 @@ export interface Stage {
   resize(): void;
   wx(x: number): number;
   wz(y: number): number;
+  /** WHERE A SIM POINT IS ON SCREEN, in CSS px of the canvas (`h` is height
+   *  above the road) — for the one piece of chrome drawn AT a place in the
+   *  lane, the HUD's multi-kill mark (2026-09-22). Read live off the camera
+   *  as everything is; a fresh pair per call, since it is asked per event
+   *  and never per frame. */
+  screen(x: number, y: number, h: number): readonly [number, number];
   /** arena units per CSS pixel along x, at the current fit */
   unitsPerPixel(): number;
   /** the arena x under a client-space x */
@@ -249,6 +255,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   // converging camera every row has its own scale
   const rowA = new Vector3();
   const rowB = new Vector3();
+  const at = new Vector3();
   function rowOnScreen(): void {
     const z = paddleRowZ();
     rowA.set(-W / 2, 0, z).project(camera);
@@ -409,6 +416,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     resize,
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,
+    screen(x, y, h) {
+      at.set(x - W / 2, h, H / 2 - y).project(camera);
+      return [(at.x + 1) / 2 * canvas.clientWidth, (1 - at.y) / 2 * canvas.clientHeight];
+    },
     unitsPerPixel: () => { rowOnScreen(); return W / (((rowB.x - rowA.x) / 2) * cssW); },
     simXFromClient: (clientX) => { rowOnScreen(); return (((clientX / cssW) * 2 - 1 - rowA.x) / (rowB.x - rowA.x)) * W; },
     shake(amount) {

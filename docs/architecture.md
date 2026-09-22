@@ -89,7 +89,7 @@ src/app/
                          never fall behind the list (tested)
   pace.ts                whether to draw this frame at all: the display's rate
                          capped by skipping whole frames (tested)
-  hud.ts                 the MARGIN (score, hour, progress; dims in flight), the RAIL of cards, the TRAY of what you hold
+  hud.ts                 the MARGIN (score, the menu glyph, progress; dims in flight), the RALLY counter and the multi-kill MARK, the RAIL of cards, the TRAY of what you hold
   ui/icon.ts             the tray's glyphs, as paths in a 16-unit box
   save.ts                localStorage, and the only part of the save that touches one
                          — load/save, the night's key, the settings', and clearAll (Start over)

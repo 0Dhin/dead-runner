@@ -133,6 +133,22 @@ export const SCORE = {
   hit: 10,
   clearBonus: 500,
   lifeBonus: 200,
+  /** THE RALLY (2026-09-22): clean catches in a row, counted by the sim
+   *  (`Sim.streak`) and reset by a lost ball, a lost life or a fresh board.
+   *  The HUD draws it from `show` catches on, and the picture and the music
+   *  climb together at `tiers` — the counter takes the state colour at the
+   *  first and gold at the second, the tuned notes lift a fifth and then an
+   *  octave (`MUSIC.streak`, which reads these). It pays nothing, yet: a
+   *  rally is a skill read, and whether it should pay is a decision to be
+   *  made after it has been watched. */
+  rally: { show: 3, tiers: [6, 14] as readonly number[] },
+  /** A MULTI-KILL: bodies put down since the last catch or serve — one
+   *  throw's work (`Sim.flightKills`). From this many the HUD marks the
+   *  count at the spot, and it is the ONE number that floats in the lane:
+   *  a body's own score never varies, so "+50" on every corpse would be a
+   *  label, where three from one throw is news and the visible footprint of
+   *  the verb (a plough, a blast, an arc, a spread) that did it. */
+  combo: { from: 3 },
   /** THE VERDICT, by stars − 1 (2026-09-17). Stars alone are furniture; a
    *  named verdict gives them teeth, in the player's own glossary voice.
    *  The star rule is the sim's (`resolveOutcome`): 1 = cleared bleeding,

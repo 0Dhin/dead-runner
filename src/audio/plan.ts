@@ -51,7 +51,7 @@ export interface Cue {
 }
 
 /** what the planner reads of the sim: the events and what they point at */
-export type SimView = Pick<Sim, 'events' | 'eventCount' | 'zombies' | 'balls' | 'ballKind' | 'paddle'>;
+export type SimView = Pick<Sim, 'events' | 'eventCount' | 'zombies' | 'balls' | 'ballKind' | 'paddle' | 'streak'>;
 
 export interface Planner {
   /** the cues for this step's events, `now` being the batch's time in
@@ -59,8 +59,6 @@ export interface Planner {
    *  in (or nothing: a tuned layer then plays as stated) */
   consume(sim: SimView, now: number, key?: Key | null): Cue[];
   reset(): void;
-  /** clean catches since the last lost ball */
-  streak(): number;
 }
 
 const DUCKS = new Set(['lifeLost', 'over', 'blast']);
@@ -74,7 +72,10 @@ export function createPlanner(rng: () => number): Planner {
   // THE RALLY CLIMBS (`MUSIC.streak`): clean catches in a row lift every
   // tuned note by scale degrees, a lost ball drops it back
   const ST = CONFIG.audio.music.streak;
-  let streak = 0;
+  // THE RALLY IS THE SIM'S (`Sim.streak`, 2026-09-22): it was counted here
+  // off the events, and the HUD would have had to count it a second time.
+  // What this keeps is the tier it last heard, so a tier is said once.
+  let lastLift = 0;
   const liftOf = (n: number): number => { let l = 0; for (let i = 0; i < ST.at.length; i++) if (n >= ST.at[i]) l = ST.lift[i]; return l; };
   const W = CONFIG.arena.w;
   const H = CONFIG.arena.h;
@@ -84,13 +85,14 @@ export function createPlanner(rng: () => number): Planner {
     const cues: Cue[] = [];
     const voice = BALL_VOICES[sim.ballKind];
     const cap = CONFIG.balls[sim.ballKind].cap;
+    // the rally, before the cues: every tuned note in this batch lands on
+    // the tier it stands on, and a tier CLIMBED is said with two chime
+    // notes — a drop is heard in the next contact landing lower
+    const lift = liftOf(sim.streak);
+    const climbed = lift > lastLift;
+    lastLift = lift;
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
-      // the streak, before the cue: a catch counts, a loss resets, and a
-      // tier crossed is said with two chime notes
-      let climbed = false;
-      if (e.kind === 'paddle') { const was = liftOf(streak); streak++; climbed = liftOf(streak) !== was; }
-      else if (e.kind === 'ballLost' || e.kind === 'lifeLost' || e.kind === 'over') streak = 0;
       let name: string;
       let def: SoundDef;
       let layers: readonly SoundLayer[];
@@ -155,19 +157,17 @@ export function createPlanner(rng: () => number): Planner {
       const gain = def.gain * (1 + (rng() * 2 - 1) * j.gain) * (1 - v.gain + v.gain * force) * (1 + boost);
       const pan = def.spatial ? clamp(((e.x / W) * 2 - 1) * SP.width, -1, 1) : 0;
       const depth = def.spatial ? clamp((e.y - sim.paddle.y) / (H - sim.paddle.y), 0, 1) : 0;
-      const lift = liftOf(streak);
       cues.push({ name, def, layers, gain, pitch, decay, pan, depth, at: 0, duck: DUCKS.has(name), key, degree: (def.spatial ? degreeAt(e.x, W) : 0) + lift, tune: 0 });
-      if (climbed) {
-        const sd = SOUNDS.streak;
-        cues.push({ name: 'streak', def: sd, layers: sd.layers, gain: sd.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0.05, duck: false, key, degree: lift, tune: 0 });
-      }
+    }
+    if (climbed) {
+      const sd = SOUNDS.streak;
+      cues.push({ name: 'streak', def: sd, layers: sd.layers, gain: sd.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0.05, duck: false, key, degree: lift, tune: 0 });
     }
     return cues;
   }
 
   return {
     consume,
-    reset() { last.clear(); streak = 0; },
-    streak: () => streak,
+    reset() { last.clear(); lastLift = 0; },
   };
 }

@@ -1,5 +1,5 @@
 // The in-play HUD, in three parts. The MARGIN across the top: score, the
-// hour, a hairline of the board's progress. The RAIL under it: every
+// menu glyph, the rally, a hairline of the board's progress. The RAIL under it: every
 // transient card. The TRAY along the bottom: what you HOLD — lives, shield
 // pips, and what you are carrying. Reads the sim once per frame and only
 // touches the DOM when a value changed; layout is not free on a phone.
@@ -68,18 +68,59 @@
 //
 // The SCREENS are not here. They live on the shell (`ui/shell.ts`); this file
 // owns only what sits over the board while it is being played. There is no
-// pause button: the top edge is the gesture (`CONFIG.input.topEdge`).
+// pause button: the top edge is the gesture (`CONFIG.input.topEdge`) — and
+// THE CORNER GLYPH SAYS SO (2026-09-22): three bars where the hour used to
+// be, a real button that does what the edge does. The edge was tappable
+// chrome nobody could see, which is the inverse of the rule that visible
+// chrome is tappable chrome and just as broken. THE HOUR CAME OFF the same
+// day: nothing in play acts on it — the sky says the hour, the board's card
+// names it at the opening and the map says how far the night has gone — and
+// a number is on screen only where the player does something with it.
+//
+// THE RALLY (`SCORE.rally`, the same day) is the one live count up here: the
+// sim's `streak` of clean catches, drawn centred under the top edge from a
+// few catches on, popping on every catch, taking the state colour at the
+// first tier and gold at the second (the tiers the music climbs at — one
+// table, so the picture and the notes agree by construction), and on a lost
+// ball turning red and FALLING before it goes. It does not dim in flight:
+// the margin is reference, and a rally is the event of the rally. The
+// score itself KICKS on every award, harder for a heavy one, and stays at
+// the margin's 30 % while a ball is up — a twitch in the periphery being the
+// amount of attention a score deserves mid-rally.
+//
+// THE MARK (`SCORE.combo`) is the ONE number that floats in the lane: a
+// multi-kill's count at the spot of the body that made it, one mark per
+// throw. Not "+50" on every corpse — a body's own score never varies, so
+// that would be a label, and the rail's own measurement (8–13 cards on a
+// hard board, a quarter to a third wiped unread) was of a far quieter thing
+// than a number a contact. Three from one throw is news, and the visible
+// footprint of the verb that did it. It is DOM, projected through the
+// camera once at birth (`Stage.screen`): crisp type in tokens, no fill on
+// the lane, and a mark that lives 0.8 s does not need to follow the slide.
+//
+// AND A BREACH PULSES THE FRAME: a red bloom up from the line for a pip, the
+// whole edge for a life. Losing was the quietest thing on screen — a small
+// card and a glance from the bearer — and red is that line's own language.
 
-import { CONFIG, type DropKind } from '../config.ts';
+import { CONFIG, ZOMBIE_TYPES, type DropKind } from '../config.ts';
 import { icon, type IconName } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
-import { hhmm, num } from '../ui/format.ts';
+import { num } from '../ui/format.ts';
 import { clamp } from '../math.ts';
 
+export interface HudOpts {
+  /** the corner glyph's tap: the pause, exactly what the top edge does */
+  onMenu(): void;
+  /** where a sim point is on screen, in CSS px (`Stage.screen`) — for the
+   *  multi-kill mark, the one thing here drawn AT a place in the lane */
+  screen(x: number, y: number, h: number): readonly [number, number];
+}
+
 export interface Hud {
-  /** per frame. `hour` is the sky's clock, which is the scenery's to know */
-  update(sim: Sim, dtMs: number, hour: number): void;
+  /** per frame, in real milliseconds — the cards' and the mark's clocks
+   *  run on through a hitstop, which is the world's hold and not theirs */
+  update(sim: Sim, dtMs: number): void;
   /** the board's name, said once as the board is revealed — a card, never a
    *  title. The night is the RUN's to know (`meta/run.ts`), so it is told.
    *  On arriving somewhere new the place is named under it, on the same card:
@@ -131,21 +172,47 @@ const ACTIVE_MAX = Math.max(0, ...Object.values(CONFIG.paddles).map((r) => r.act
  *  in the order the sim emits them. */
 const DROPS: DropKind[] = ['multi', 'pierce', 'blast'];
 const DROP_ICON: Record<DropKind, IconName> = { multi: 'cluster', pierce: 'lance', blast: 'canister' };
+const RALLY = CONFIG.score.rally;
+const COMBO = CONFIG.score.combo;
+/** an award this heavy kicks the score harder: the heaviest body's own
+ *  score, so a brute going down and a board's bonus are the big kicks and
+ *  a walker is the small one */
+const HEAVY = Math.max(...ZOMBIE_TYPES.map((t) => CONFIG.zombies[t].score));
+/** ms a multi-kill's mark lives; a heavier count in the same throw restarts it */
+const MARK_MS = 800;
+/** the rally's tier for a count: 0 under the first, then 1, then 2 */
+const tierOf = (n: number): number => n >= RALLY.tiers[1] ? 2 : n >= RALLY.tiers[0] ? 1 : 0;
 
-export function createHud(): Hud {
+export function createHud(opts: HudOpts): Hud {
+  // a pop, a fall and a flash are motion, and a player who asked for less
+  // gets the state without the movement: the count still changes, the flash
+  // is half as strong, the mark still appears — it just does not travel
+  const motion = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const score = el('div', { class: 'hud__score', text: '0' });
-  const hour = el('div', { class: 'hud__hour' });
+  // THE MENU GLYPH: a real button (a keyboard and a screen reader get
+  // something to land on) that does what the top edge does. It is the one
+  // thing in the HUD that takes the pointer; the canvas under it never sees
+  // the tap, so no drag starts from the worst place to start one.
+  const menu = el('button', { class: 'hud__menu', type: 'button', 'aria-label': 'Pause' }, icon('menu', 'hud__menu-i'));
+  menu.addEventListener('click', () => opts.onMenu());
   const bar = el('i');
   const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
   // TWO ANCHORS, not three. The margin was score-left / hour-centre /
   // lives-right; the lives went to the tray and a centred hour over an empty
   // right column reads as a caption for the lane rather than as chrome. Score
-  // and hour to the two corners is the same information with nothing floating
-  // in the middle of the picture.
+  // left and the menu glyph right — the hour is gone (the head of this file
+  // says why), and what floats in the middle is the RALLY, which is not
+  // chrome but the event of the rally, and is there only while there is one.
   const margin = el('div', 'hud__margin',
     el('div', 'hud__col hud__col--left', score),
-    el('div', 'hud__col hud__col--right', hour),
+    el('div', 'hud__col hud__col--right', menu),
   );
+  const rallyNum = el('span', { class: 'hud__rally-n', text: '0' });
+  const rally = el('div', { class: 'hud__rally', 'aria-hidden': true }, rallyNum, el('span', { class: 'hud__rally-l', text: 'Rally' }));
+  // the two pulses: a bloom up from the breach line for a pip, the whole
+  // edge for a life. First in the HUD so everything else paints over them.
+  const flashLine = el('div', { class: 'hud__flash hud__flash--line', 'aria-hidden': true });
+  const flashLife = el('div', { class: 'hud__flash hud__flash--life', 'aria-hidden': true });
 
   // ── THE TRAY: what you HOLD, in the apron under the breach line ─────────
   const hearts = Array.from({ length: MARKS }, () => icon('heart', 'tray__i'));
@@ -172,16 +239,77 @@ export function createHud(): Hud {
     el('div', 'tray__side tray__side--right', pierce, blast, active, unit),
   );
   const rail = el('div', { class: 'rail', 'aria-live': 'polite' });
-  const hud = el('div', { class: 'hud', id: 'hud' }, progress, margin, rail, tray);
+  const hud = el('div', { class: 'hud', id: 'hud' }, flashLine, flashLife, progress, margin, rally, rail, tray);
   document.body.append(hud);
 
   const last = {
-    score: -1, hour: '', lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
-    shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1,
+    score: -1, lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
+    shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1, rally: 0,
   };
   /** oldest first, which is the order they are read in */
   const cards: Card[] = [];
   let now = 0;
+  /** the throw's mark, if one is up: the node, the count it says, when it
+   *  was last bumped, and its animation (cancelled on a bump, or its finish
+   *  would take the node away from under the bump) */
+  let mark: { node: HTMLElement; n: number; at: number; anim: Animation } | null = null;
+
+  /** A POP: the thing scales up and settles, restarted from the top each
+   *  time. The Web Animations API rather than a class, because a class has
+   *  to be removed, reflowed and re-added to run twice, and a pop is the one
+   *  thing here that runs twice in a row. Under reduced motion, nothing. */
+  function pop(node: HTMLElement, k: number, ms = 240): void {
+    if (!motion) return;
+    node.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})`, offset: 0.3 }, { transform: 'scale(1)' }], { duration: ms, easing: 'ease-out' });
+  }
+  function flash(node: HTMLElement, peak: number, ms: number): void {
+    node.animate([{ opacity: motion ? peak : peak * 0.5 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
+  }
+  /** THE RALLY BREAKS: the count turns red and falls out of the frame, then
+   *  the element is off. Only when a count was showing — a fresh board also
+   *  puts the sim's streak to 0, and that is handled quietly in `update`. */
+  function breakRally(): void {
+    if (last.rally < RALLY.show) return;
+    last.rally = 0;
+    rally.classList.add('hud__rally--broken');
+    const frames = motion
+      ? [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(0) scale(1.15)', opacity: 1, offset: 0.15 }, { transform: 'translateY(18px) scale(1)', opacity: 0 }]
+      : [{ opacity: 1 }, { opacity: 0 }];
+    const a = rallyNum.animate(frames, { duration: 520, easing: 'ease-in', fill: 'forwards' });
+    a.onfinish = () => { rally.classList.remove('hud__rally--on', 'hud__rally--broken'); a.cancel(); };
+  }
+  /** THE MARK: a multi-kill's count at the body that made it, one per
+   *  throw — a heavier count in the same throw moves the mark to the new
+   *  body and bumps it rather than laying a second one beside the first */
+  function markKill(sim: Sim, x: number, y: number): void {
+    const n = sim.flightKills;
+    if (n < COMBO.from) return;
+    const [sx, sy] = opts.screen(x, y, 0.9);
+    if (!(mark && n > mark.n && now - mark.at < MARK_MS)) {
+      if (mark) { mark.anim.cancel(); mark.node.remove(); }
+      const node = el('div', 'hud__mark', el('span', 'hud__mark-n'));
+      hud.append(node);
+      mark = { node, n: 0, at: 0, anim: node.animate([], { duration: 1 }) };
+    }
+    const m = mark;
+    m.anim.cancel();
+    m.n = n;
+    m.at = now;
+    m.node.style.left = `${sx}px`;
+    m.node.style.top = `${sy}px`;
+    const span = m.node.firstElementChild as HTMLElement;
+    span.textContent = `×${n}`;
+    const frames = motion
+      ? [
+        { transform: 'translateY(0) scale(0.6)', opacity: 0 },
+        { transform: 'translateY(-4px) scale(1.3)', opacity: 1, offset: 0.16 },
+        { transform: 'translateY(-8px) scale(1)', opacity: 1, offset: 0.45 },
+        { transform: 'translateY(-22px) scale(1)', opacity: 0 },
+      ]
+      : [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }];
+    m.anim = span.animate(frames, { duration: MARK_MS, easing: 'ease-out', fill: 'forwards' });
+    m.anim.onfinish = () => { if (mark === m) mark = null; m.node.remove(); };
+  }
 
   /** ONE CARD PER EVENT, and a node per card — this is the one place in the
    *  HUD that builds DOM rather than updating handles it kept. It is worth
@@ -232,13 +360,36 @@ export function createHud(): Hud {
     setTimeout(() => c.node.remove(), 200);
   }
 
-  function update(sim: Sim, dtMs: number, clock: number): void {
+  function update(sim: Sim, dtMs: number): void {
     now += dtMs;
     // grouped the way every other screen writes a score, so 1,520 on the
-    // board is 1,520 on the card that follows it
-    if (sim.score !== last.score) { last.score = sim.score; score.textContent = num(sim.score); }
-    const hh = hhmm(clock);
-    if (hh !== last.hour) { last.hour = hh; hour.textContent = hh; }
+    // board is 1,520 on the card that follows it — and KICKED on every
+    // award, harder for a heavy one. Not on the first write: a board opens
+    // with the night's score carried in, and that is not an award.
+    if (sim.score !== last.score) {
+      const d = sim.score - last.score;
+      if (last.score >= 0 && d > 0) pop(score, d >= HEAVY ? 1.3 : 1.12, d >= HEAVY ? 320 : 220);
+      last.score = sim.score;
+      score.textContent = num(sim.score);
+    }
+    // THE RALLY: shown from `show` catches, popped on every catch, harder on
+    // a tier crossed (the beat the two chime notes land on). A count that
+    // drops without a loss event — a fresh board — goes quietly; a loss
+    // breaks it in `consume`, where the event is, before this sees the 0.
+    const r = sim.streak;
+    if (r !== last.rally) {
+      const was = last.rally;
+      last.rally = r;
+      if (r >= RALLY.show) {
+        const tier = tierOf(r);
+        rallyNum.textContent = String(r);
+        rally.classList.toggle('hud__rally--t1', tier === 1);
+        rally.classList.toggle('hud__rally--t2', tier === 2);
+        rally.classList.remove('hud__rally--broken');
+        rally.classList.add('hud__rally--on');
+        pop(rallyNum, tier > tierOf(was) ? 1.6 : 1.22, tier > tierOf(was) ? 360 : 220);
+      } else if (was >= RALLY.show) rally.classList.remove('hud__rally--on');
+    }
     // THE TRAY, and only when a number moved — the same rule the margin has
     // kept since it was written: layout is not free on a phone.
     const max = Math.max(CONFIG.run.lives, sim.lives);
@@ -311,10 +462,15 @@ export function createHud(): Hud {
         // A PIP, NOT A LIFE. At zero pips a breach spends a life instead and
         // `loseLife` emits below, so this stays quiet there rather than
         // putting two cards up for one moment.
-        case 'breach': if (e.value > 0) say('breach', 'Shield breached', 1400, 'danger', 2); break;
+        case 'breach':
+          if (e.value > 0) { say('breach', 'Shield breached', 1400, 'danger', 2); flash(flashLine, 0.5, 420); }
+          break;
         // …and the life is ONE card whichever way it went — the last ball
-        // down, or a body through at no pips
-        case 'lifeLost': say('life', 'Life lost', 1800, 'danger', 1); break;
+        // down, or a body through at no pips; the frame pulses red at its
+        // edges, and the rally is broken if one was showing
+        case 'lifeLost': say('life', 'Life lost', 1800, 'danger', 1); flash(flashLife, 0.65, 700); breakRally(); break;
+        case 'ballLost': breakRally(); break;
+        case 'kill': markKill(sim, e.x, e.y); break;
         case 'pierceEnd': say('pierce', 'Pierce over', 900, 'info', 5); break;
         // the Keeper's save, said the moment it lands — the one event on
         // the shield worth a word, because it is the one you did not expect

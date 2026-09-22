@@ -44,6 +44,7 @@
 import type { EventKind } from '../sim/types.ts';
 import type { BallKind } from './balls.ts';
 import type { DropKind } from './drops.ts';
+import { SCORE } from './night.ts';
 import type { SceneKind } from './scenes.ts';
 import type { SurvivorKind } from './survivors.ts';
 import type { ZombieType } from './zombies.ts';
@@ -1225,7 +1226,7 @@ export const MUSIC = {
   /** the rally's climb: after this many clean catches, every tuned note is
    *  lifted this many scale DEGREES (three is a fifth in both pentatonics,
    *  five an octave); a lost ball resets it */
-  streak: { at: [6, 14] as readonly number[], lift: [3, 5] as readonly number[] },
+  streak: { at: SCORE.rally.tiers, lift: [3, 5] as readonly number[] },
   /** the drone's third: minor under the lamps, major at dawn — semitones
    *  over the root, and how long the slide between them takes */
   third: { night: 3, dawn: 4, slide: 4 },

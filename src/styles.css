@@ -62,6 +62,10 @@ html, body {
  * the one rule that reads it — a screen never has to remember to hide the
  * score, and none of them can forget. The rail is inside it, so it goes too. */
 html[data-screen] .hud { opacity: 0; pointer-events: none; }
+/* …and the one thing in it that takes the pointer goes with it — a parent's
+   `none` does not stop a child's `auto`, and an invisible button under a
+   screen would still answer a tap in the corner */
+html[data-screen] .hud__menu { pointer-events: none; }
 
 /* THE PADDLE IS THE HUD: what changes during a rally is drawn on it, in world
  * space (`render/paddle.ts`). What is up here is what you check between
@@ -105,9 +109,67 @@ html[data-screen] .hud { opacity: 0; pointer-events: none; }
 .hud--flight .hud__margin { opacity: 0.3; transition-duration: 0.12s; }
 .hud__col { display: flex; flex-direction: column; }
 .hud__col--right { align-items: flex-end; }
-.hud__score { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
-/* ambient: the clock is the night's shape, not a decision */
-.hud__hour { padding-top: 5px; font-size: 11px; letter-spacing: 0.08em; line-height: 1; color: var(--ink); opacity: 0.34; }
+/* the score KICKS on an award (`app/hud.ts`), growing out of its corner */
+.hud__score { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; transform-origin: 0 50%; }
+/* THE MENU GLYPH (2026-09-22): three bars where the hour was — a label for
+ * the top-edge gesture, which stays the whole width. The one thing in the
+ * HUD that takes the pointer. Padded out to a 32px target and pulled back by
+ * its margin so the bars sit where the hour's type did; a drop-shadow rather
+ * than a text-shadow, because an SVG takes no text-shadow. */
+.hud__menu {
+  pointer-events: auto;
+  appearance: none;
+  border: 0;
+  background: none;
+  width: 32px; height: 32px;
+  margin: -7px -7px 0 0;
+  padding: 0;
+  display: grid; place-items: center;
+  color: var(--ink);
+  opacity: 0.6;
+  cursor: pointer;
+  filter: drop-shadow(0 1px 4px var(--board-shadow));
+}
+.hud__menu-i { width: 18px; height: 18px; display: block; }
+/* THE RALLY: the sim's run of clean catches, centred under the top edge —
+ * not in the margin, because it does not dim in flight (the margin is
+ * reference and this is the event of the rally) and because it is there
+ * only while there is one. Tier 1 takes the state colour, tier 2 gold (the
+ * tiers the music climbs at); broken, the number goes red and falls. */
+.hud__rally {
+  position: absolute;
+  top: calc(9px + var(--sat));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px var(--board-shadow);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+.hud__rally--on { opacity: 1; }
+.hud__rally-n { display: block; font-size: 22px; font-weight: 800; line-height: 1; color: var(--ink); letter-spacing: -0.01em; }
+.hud__rally-l { display: block; margin-top: 3px; font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); opacity: 0.6; }
+.hud__rally--t1 .hud__rally-n { color: var(--state); }
+.hud__rally--t2 .hud__rally-n { color: var(--gold); }
+.hud__rally--broken .hud__rally-n { color: var(--danger); }
+/* THE MARK: a multi-kill's count at the body that made it — the one number
+ * that floats in the lane. Placed once through the camera; the span inside
+ * is what animates, so the placement is never fought over. */
+.hud__mark {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.hud__mark-n { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); text-shadow: 0 1px 6px var(--board-shadow); }
+/* THE PULSES: a bloom up from the breach line for a pip, the whole edge for a
+ * life. At rest invisible; `app/hud.ts` animates the opacity. Red is the
+ * line's own language. */
+.hud__flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+.hud__flash--line { background: radial-gradient(100% 55% at 50% 100%, var(--danger) 0%, transparent 70%); }
+.hud__flash--life { background: radial-gradient(120% 110% at 50% 50%, transparent 42%, var(--danger) 100%); }
 
 /* ---- the tray: what you HOLD, in the apron under the breach line --------- */
 /* THE PADDLE IS STILL THE HUD, and this is that rule followed rather than

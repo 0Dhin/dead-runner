@@ -474,6 +474,16 @@ export const RENDER = {
     /** seconds a thrown head's eyes take to go out */
     eyeFade: 1.1,
   },
+  /** HITSTOP (2026-09-22): seconds the WORLD HOLDS STILL after a brute goes
+   *  down — the sim not stepped, the puppets, the fx and the sprites handed
+   *  a dt of 0, the camera's shake and the clock left running so the frozen
+   *  frame still jitters. Of the classic juice list (flash, shake,
+   *  particles, sound, permanence, hitstop) it was the one missing. A brute
+   *  only: a walker goes down about once a contact, and a tide held still
+   *  on every one is a stutter. Presentation by construction — ticks not
+   *  run are ticks not run, and the log, the hash and the replay never
+   *  learn it happened. Nothing on a loss: defeat is quiet. */
+  hitstop: { brute: 0.07 },
   /** THE CLEAR CEREMONY (2026-09-17). What the 900 ms between a board
    *  ending and its screen does, and what the endings do behind theirs —
    *  presentation only, none of it can touch the sim. The count-up and

@@ -79,7 +79,8 @@ Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`9` open a board of tonight's night (as many as it has), `,` `.` wind the clock an hour
 (`<` `>` six), `-` `=` lower or raise the camera two degrees (`_` `+` pull
 the far end in or push it out), `f` toggles the frame-cost readout (fps of
-the display's Hz, render and step ms, draws, tris, the quality tier), `s`
+the display's Hz, render and step ms, draws, tris, the quality tier, and the
+sky's clock, since the margin stopped saying the hour on 2026-09-22), `s`
 `S` play the next or previous sound row centred (the rail names it), and
 the HUD rail says where you are. `?quality=phone|wide` pins the tier.
 `?node=0..N` does the same from a URL (clamped to the night's last board); `?pitch=42&far=0.74` re-aims the
@@ -255,7 +256,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   ACTIVE's charges, and the RELIEF's watch (lit while the unit drives, dim
   while you do; it was a line under the hour in three wordings, and the two
   reasons it is not driving are the opening card's to say). THE MARGIN IS
-  TWO ANCHORS since: score left, the hour right.
+  TWO ANCHORS since: score left, the menu glyph right (the hour came off on
+  2026-09-22; the rally bullet below says why).
   **EVERY TRANSIENT CARD IS A RAIL UNDER THE MARGIN**
   (`.rail`, 2026-09-20): small type, three deep, each card's kind carried by
   a 4px dot, a repeat bumping a COUNT rather than taking a slot, and the
@@ -280,6 +282,45 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the shelf's `.ld-shield` art drawn from the row's colours); `CONFIG.paddles`,
   `Sim.paddle`, `Profile.paddle` and `?paddle=` stay, because renaming a
   save field is a migration for nothing.
+- **THE HOUR IS OFF, THE CORNER GLYPH SAYS WHERE THE PAUSE IS, AND THE RALLY
+  IS THE COMBO** (`app/hud.ts`, `SCORE.rally`, `SCORE.combo`,
+  `render.hitstop`, 2026-09-22). The hour left the margin: nothing in play
+  acts on it — the sky says it, the board's card names it at the opening,
+  the map says how far the night has gone — and a number is on screen only
+  where the player does something with it (the dev readout under `f`
+  carries it now). Where it stood is a THREE-BAR GLYPH, a real button that
+  does what the top edge does: the edge was tappable chrome nobody could
+  see, which is the visible-chrome rule broken the other way round. THE
+  RALLY IS THE SIM'S (`Sim.streak`: clean catches in a row, reset by any
+  lost ball, a lost life or a fresh board, folded by `hashSim`) so that the
+  HUD's count and the music's climb are ONE number — it was a second
+  counter in `audio/plan.ts`, and `MUSIC.streak.at` now READS
+  `SCORE.rally.tiers`. Drawn centred under the top edge from three catches,
+  popping on every catch, `--state` at six and `--gold` at fourteen (the
+  beats the two chime notes land on), red and FALLING on a loss. It does
+  not dim in flight, being the event of the rally and not reference, and IT
+  PAYS NOTHING YET: whether a rally should pay is a decision to make after
+  watching it, not before. A MULTI-KILL (`Sim.flightKills`, bodies put
+  down since the last catch or serve — fire, an arc and a blast count, they
+  are the throw's doing) is MARKED AT THE SPOT from three, `×3`, the ONE
+  number that floats in the lane: a body's own score never varies, so "+50"
+  on every corpse is a label, and the rail's measurement (8–13 cards on a
+  hard board, a quarter to a third wiped unread) was of a far quieter thing
+  than a number a contact. It is DOM, projected once through `Stage.screen`
+  at birth and never following the camera's slide — one mark a throw, a
+  heavier count moving it to the new body. The score KICKS on an award,
+  harder at the heaviest body's score; a BREACH PULSES THE FRAME red (a
+  bloom up from the line for a pip, the whole edge for a life — losing was
+  the quietest thing on screen); and A BRUTE DOWN HOLDS THE WORLD 70 ms
+  (`render.hitstop`, `main.ts`: no ticks and a dt of 0 to the puppets, the
+  fx and the sprites, while the shake, the clock, the air and the HUD's
+  timers run on — of the classic juice list it was the one missing, and the
+  log, the hash and the replay never learn it happened). The breach line
+  already breathed with pressure (`Sim.threat`), so nothing was added
+  there. Pops, the fall and the flash go through the Web Animations API
+  and honour reduced motion (the count still changes; the flash is half as
+  strong). Not taken: a number per kill, combo text, a kill counter, a
+  visible timer, a rally that pays.
 - **The shield's body is never emissive, and teal means STATE.** The panel
   and the bearer are the cel material under the hour's light, sampling the
   lamp field where they stand, the bearer's palette lit by the hour the way

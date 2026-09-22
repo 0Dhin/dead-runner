@@ -149,6 +149,12 @@ let paused = false;
  *  is a route being read, not a night to come back to. */
 let begun = false;
 let acc = 0;
+/** HITSTOP (`render.hitstop`, 2026-09-22): seconds left of the world's hold
+ *  after a brute goes down. Set where the kill is seen (`stepOnce`), spent
+ *  by the frame: no ticks, and a dt of 0 to everything that integrates
+ *  render time. Nothing about it reaches the log or the hash. */
+let hitstop = 0;
+const HITSTOP = CONFIG.render.hitstop;
 /** delay before a result screen, so the last kill's feedback lands first */
 let screenAt = -1;
 const inp: SimInput = { move: 0, target: NaN, launch: false };
@@ -437,7 +443,7 @@ function announceBoard(): void {
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
 
-const hud = createHud();
+const hud = createHud({ onMenu: togglePause, screen: (x, y, h) => stage.screen(x, y, h) });
 // THE SHELL SOUNDS ITS OWN MOVES: a sheet rising, a page sliding in, one
 // going, and every button under the thumb (below) — glassy, short, quiet
 const shell = createShell(document.body, {
@@ -814,6 +820,12 @@ function stepOnce(): void {
   else input.poll(inp);
   recorder.record(sim.tick, inp);
   sim.step(inp);
+  // a brute down holds the world for a beat (`render.hitstop`); the slot's
+  // type is still the dead body's here, the re-arm being ticks away
+  for (let i = 0; i < sim.eventCount; i++) {
+    const e = sim.events[i];
+    if (e.kind === 'kill' && sim.zombies[e.id].type === 'brute') hitstop = HITSTOP.brute;
+  }
   view.consume(sim);
   fx.consume(sim);
   hud.consume(sim);
@@ -873,7 +885,16 @@ function frame(now: number): void {
   // the pause was refused because a screen was already up.
   const live = running && !paused && !hold && !stage.lost() && screens.current() === null
     && (sim.phase === 'ready' || sim.phase === 'playing');
-  if (live) {
+  // THE HITSTOP: for `render.hitstop` seconds after a brute goes down the
+  // sim is not stepped and the puppets, the fx and the sprites get a dt of
+  // 0, so the frame holds on the kill; the shake, the clock, the air and the
+  // HUD's own timers run on, which is what keeps a held frame from reading
+  // as a hitch. `acc` keeps its fraction, so the interpolated picture is the
+  // same one until the hold lets go.
+  const held = hitstop > 0;
+  if (held) hitstop -= dt;
+  const pdt = held ? 0 : dt;
+  if (live && !held) {
     acc += dt;
     const t0 = performance.now();
     let steps = 0;
@@ -957,9 +978,9 @@ function frame(now: number): void {
     hud.toast(unit ? 'The Relief takes the shield' : 'The shield is yours');
   }
   // a paused board spawns no weather: what is in the air finishes
-  view.update(sim, alpha, dt * slowmo, !paused);
-  fx.update(dt * slowmo);
-  sprites.update(dt * slowmo);
+  view.update(sim, alpha, pdt * slowmo, !paused);
+  fx.update(pdt * slowmo);
+  sprites.update(pdt * slowmo);
   // THE AIR follows the street: full on a board, back under a screen over
   // it, gone under the title (which covers the street completely)
   {
@@ -967,7 +988,7 @@ function frame(now: number): void {
     const { lamps, gust } = scenery.air();
     audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, survivor: run.survivorKind, musicInPlay: settings.musicInPlay });
   }
-  hud.update(sim, dt * 1000, scenery.hour());
+  hud.update(sim, dt * 1000);
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
   // the scene has to be current the moment Play uncovers it.
@@ -997,7 +1018,8 @@ if (import.meta.env.DEV) {
     },
     audition(dir) { const name = audio.audition(dir); hud.toast(`sound · ${name}`); return name; },
     skip() { audio.skip(); hud.toast(`music · ${audio.music() ?? 'nothing playing'}`); },
-    perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr`,
+    // …and the sky's clock, since the margin stopped saying it (2026-09-22)
+    perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr · ${hhmm(scenery.hour())}`,
   });
 }
 
@@ -1083,7 +1105,7 @@ if (import.meta.env.DEV) {
       }
       auto = was;
       idleInput = false;
-      hud.update(sim, n * sim.dt * 1000, scenery.hour());
+      hud.update(sim, n * sim.dt * 1000);
       stage.renderer.render(stage.scene, stage.camera);
     },
     setAuto(on) { auto = on; },

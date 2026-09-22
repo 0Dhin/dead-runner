@@ -23,9 +23,14 @@
  *  13px renders at 0.8 device pixels on a 1× screen and disappears, where a
  *  filled silhouette holds at any size — the same reason the horde is boxes
  *  and not wireframes. */
-export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap';
+export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap' | 'menu';
 
 const PATHS: Record<IconName, string> = {
+  // THE MENU: three bars, the corner glyph that says where the pause is
+  // (`app/hud.ts`, 2026-09-22). The top edge is still the gesture; this is
+  // the label for it, because a gesture nobody can see is a gesture nobody
+  // finds. Bars 2 tall so a 1× screen draws each one whole.
+  menu: 'M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z',
   // A LIFE. Squared at the shoulders rather than round, because everything
   // else in this game is boxes and a soft valentine heart beside a prim
   // horde reads as borrowed from another game.

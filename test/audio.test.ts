@@ -284,7 +284,7 @@ describe('the planner', () => {
   const H = CONFIG.arena.h;
   const ev = (kind: EventKind, x = W / 2, y = 8, nx = 0, ny = 0, id = 0, value = 0): SimEvent => ({ kind, x, y, nx, ny, id, value });
   const sim = (events: SimEvent[], ballKind: SimView['ballKind'] = 'standard'): SimView => ({
-    events, eventCount: events.length, ballKind,
+    events, eventCount: events.length, ballKind, streak: 0,
     zombies: [{ type: 'brute' }, { type: 'runner' }, { type: 'walker' }] as unknown as SimView['zombies'],
     balls: [] as unknown as SimView['balls'],
     paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
@@ -429,7 +429,7 @@ describe('the key', () => {
     const k = keyFor('street', 1);
     const p = createPlanner(() => 0.5);
     const sim: SimView = {
-      events: [{ kind: 'wall', x: W * 0.99, y: 8, nx: 2, ny: 5, id: 0, value: 0 }], eventCount: 1, ballKind: 'standard',
+      events: [{ kind: 'wall', x: W * 0.99, y: 8, nx: 2, ny: 5, id: 0, value: 0 }], eventCount: 1, ballKind: 'standard', streak: 0,
       zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
     };
     const [c] = p.consume(sim, 0, k);
@@ -479,27 +479,29 @@ describe('the third pass: nothing in flight is static, a rally climbs, a kill is
     const W = CONFIG.arena.w;
     const k = keyFor('street', 1);
     const p = createPlanner(() => 0.5);
-    const sim = (events: SimEvent[]): SimView => ({
-      events, eventCount: events.length, ballKind: 'standard',
+    // the rally is the sim's (`Sim.streak`): the planner hears the count
+    // and says the tier crossed, so the view carries the number
+    const sim = (events: SimEvent[], streak = 0): SimView => ({
+      events, eventCount: events.length, ballKind: 'standard', streak,
       zombies: [] as unknown as SimView['zombies'], balls: [] as unknown as SimView['balls'], paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
     });
-    const catchAt = (t: number) => p.consume(sim([{ kind: 'paddle', x: W / 2, y: 2, nx: 0, ny: 9, id: 0, value: 0 }]), t, k);
+    const catchAt = (t: number, n: number) => p.consume(sim([{ kind: 'paddle', x: W / 2, y: 2, nx: 0, ny: 9, id: 0, value: 0 }], n), t, k);
     const ST = MUSIC.streak;
     const base = degreeAt(W / 2, W);
     let t = 0;
     let said = 0;
     for (let n = 1; n <= ST.at[1] + 2; n++) {
-      const cues = catchAt(t += 1);
+      const cues = catchAt(t += 1, n);
       const c = cues.find((x) => x.name === 'shieldCatch')!;
       const lift = n >= ST.at[1] ? ST.lift[1] : n >= ST.at[0] ? ST.lift[0] : 0;
       expect(c.degree, `catch ${n}`).toBe(base + lift);
       said += cues.filter((x) => x.name === 'streak').length;
     }
     expect(said).toBe(2);
-    expect(p.streak()).toBe(ST.at[1] + 2);
-    p.consume(sim([{ kind: 'ballLost', x: 4, y: 1, nx: 0, ny: 0, id: 0, value: 0 }]), t += 1, k);
-    expect(p.streak()).toBe(0);
-    expect(catchAt(t += 1).find((x) => x.name === 'shieldCatch')!.degree).toBe(base);
+    p.consume(sim([{ kind: 'ballLost', x: 4, y: 1, nx: 0, ny: 0, id: 0, value: 0 }], 0), t += 1, k);
+    expect(catchAt(t += 1, 1).find((x) => x.name === 'shieldCatch')!.degree).toBe(base);
+    // …and the tiers are the rally's own, so the counter and the notes agree
+    expect(ST.at).toBe(CONFIG.score.rally.tiers);
   });
 
   it('the drone\'s third is minor under the lamps and major at dawn, a semitone apart', () => {

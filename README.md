@@ -55,14 +55,18 @@ after that *How to play* brings the same three back on a sheet.
   survivor with a riot shield, and the shield is the HUD:** your shield pips
   are the lit segments along its top rim, blast charges are the canisters on
   the bearer's back, and a drop you are carrying colours the rim. The margin keeps
-  the score, the hour and three marks for lives, and fades back while a ball
-  is in the air. A landscape phone gets a prompt to turn upright; nothing is
-  blocked.
+  the score and the menu glyph and fades back while a ball is in the air;
+  your lives and pips sit in the tray under the breach line. A run of clean
+  catches counts up as a **rally** under the top edge — it climbs in colour
+  as the music climbs, and a lost ball breaks it — and three or more bodies
+  from one throw are marked where the last one fell. A landscape phone gets a
+  prompt to turn upright; nothing is blocked.
 - **Mouse:** click once to launch; the shield then tracks the cursor.
 - **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
-- **Pause** is a tap on the **top edge** of the screen. There is no button:
-  nothing up there competes with the ball, and your thumb is never at the top
-  of the screen mid-rally. The sheet has three ways on: *Resume*; *Leave for
+- **Pause** is a tap on the **top edge** of the screen, or on the three-bar
+  glyph in the top-right corner, which is the same gesture with a label on
+  it: nothing up there competes with the ball, and your thumb is never at the
+  top of the screen mid-rally. The sheet has three ways on: *Resume*; *Leave for
   now*, which keeps the night exactly where it is — take a contract,
   browse the collection, close the tab, come back tomorrow, and *Continue*
   on Tonight puts you back on the pause sheet over the same board; or *Give

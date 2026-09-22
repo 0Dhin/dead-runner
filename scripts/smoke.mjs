@@ -209,8 +209,8 @@ async function main() {
     // 30 %; and the instant no ball is in flight it comes back.
     const marginOpacity = () => page.evaluate(() => Number(getComputedStyle(document.querySelector('.hud__margin')).opacity));
     check(Math.abs((await marginOpacity()) - 1) < 0.02, 'the margin is at full strength before the serve', `${await marginOpacity()}`);
-    const missingHud = await page.evaluate(() => ['.hud__enc', '.hud__shield', '.hud__mods', '.hud__sub'].every((sel) => document.querySelector(sel) === null));
-    check(missingHud, 'the board title, shield pips and drop chips are gone from the margin');
+    const missingHud = await page.evaluate(() => ['.hud__enc', '.hud__shield', '.hud__mods', '.hud__sub', '.hud__hour'].every((sel) => document.querySelector(sel) === null));
+    check(missingHud, 'the board title, shield pips, drop chips and the hour are gone from the margin');
 
     // ── touch: a drag moves the paddle relatively, then a tap launches ──
     const bandY = H * 0.86;
@@ -288,6 +288,15 @@ async function main() {
     await page.waitForTimeout(80);
     s = await state();
     check(!s.paused, 'Escape resumes');
+    // ── …and the corner glyph is that gesture made visible (2026-09-22) ──
+    await page.click('.hud__menu');
+    await page.waitForTimeout(80);
+    s = await state();
+    check(s.paused && s.screen === 'pause', 'the menu glyph in the corner pauses');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(80);
+    s = await state();
+    check(!s.paused, 'Escape resumes after the glyph');
 
     // ── a LOST WEBGL CONTEXT pauses the board (2026-09-20) ──────────────
     // The GPU takes the context back when the OS is short of memory or
