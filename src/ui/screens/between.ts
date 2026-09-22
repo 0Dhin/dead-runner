@@ -15,6 +15,8 @@ import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, PLA
 import { beaten, bestOf, chosenTier, contractDone, contractShown, contractsReady, entitled, placeOpen, statOf, tierOpen, tierWayIn, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
+import { dailyKit } from '../../meta/kit.ts';
+import { dropArt, survivorArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, hhmm, num } from '../format.ts';
@@ -24,7 +26,6 @@ import { collection } from './collection.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
 import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, survivorPage } from './item.ts';
-import { dropArt } from './loadout.ts';
 import { placeMark, placePage, type PlacePageOpts } from './place.ts';
 import { briefingSheet } from './start.ts';
 import { betweenPage, openPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
@@ -211,6 +212,30 @@ function placeCard(c: Between, place: SceneKind, chosen: boolean): HTMLElement {
   return card;
 }
 
+/**
+ * TODAY'S KIT (2026-09-22, `meta/kit.ts`): the three rows a siege is played
+ * with, on the card's own tab so a player sees what today hands out before
+ * pressing Play — the survivor with their portrait, the ball and the shield
+ * as the loadout draws them — and the one line that says why it is not a
+ * choice. The same three for everyone, which is what makes today's best a
+ * contest.
+ */
+function kitSection(): (Node | null)[] {
+  const kit = dailyKit(dayIndex());
+  const who = CONFIG.survivors[kit.survivor];
+  const ball = CONFIG.balls[kit.ball];
+  const paddle = CONFIG.paddles[kit.paddle];
+  return [
+    sectionHeader({ title: 'Today’s kit' }),
+    group(
+      row({ kind: 'value', title: 'Survivor', subtitle: who.hook, detail: who.name, icon: survivorArt(kit.survivor) }),
+      row({ kind: 'value', title: 'Ball', subtitle: ball.hook, detail: ball.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }) }),
+      row({ kind: 'value', title: 'Shield', subtitle: paddle.hook, detail: paddle.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }) }),
+    ),
+    footnote('The same three for everyone today, whether or not you own them. A new kit at midnight.'),
+  ];
+}
+
 /** …and one still to be built (`CONFIG.night.coming`), so the shelf says how
  *  far the map goes rather than ending at what exists today */
 function comingCard(c: Between, name: string, after: string): HTMLElement {
@@ -273,7 +298,9 @@ export function tonight(c: Between): Screen {
     // THE WAY TO END A WAITING NIGHT lives here, on the home page, because
     // the map's way out no longer ends anything and a night left on the map
     // has no pause sheet to end it from. Destructive, and it asks first.
-    c.suspended ? button({ text: 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
+    c.suspended ? button({ text: c.run.siege ? 'End the run' : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }) : null,
+    // a siege's three rows are the day's, said here before Play
+    ...(isSiege(place) ? kitSection() : []),
     // THE SECOND HALF OF THE PICKER. *How hard* lost its section header when
     // the Segmented moved onto the card; *Where* keeps one, because a row of
     // cards with nothing over it is a row of cards nobody reads as a choice.

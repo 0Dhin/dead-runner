@@ -12,6 +12,7 @@ import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
+import { dailyKit } from './meta/kit.ts';
 import { clearAll, clearRun, clearSiege, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { webStore, type StoreStatus } from './app/store.ts';
@@ -218,15 +219,19 @@ function placeFor(asked?: SceneKind | null): SceneKind {
 }
 
 function newNight(place: SceneKind, tier: Tier): Run {
+  // A SIEGE IS PLAYED WITH THE DAY'S KIT (`meta/kit.ts`, 2026-09-22): the
+  // three rows are the calendar's, the same for everyone, and never the
+  // profile's — a dev switch still names a row over it, for the harnesses
+  const kit = isSiege(place) ? dailyKit(dayIndex()) : null;
   return new Run({
     place,
     tier,
     ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
     at: P.node,
     pin: calParam,
-    paddle: P.paddle ?? paddleFor(profile),
-    ball: P.ball ?? ballFor(profile),
-    survivor: P.survivor ?? survivorFor(profile),
+    paddle: P.paddle ?? kit?.paddle ?? paddleFor(profile),
+    ball: P.ball ?? kit?.ball ?? ballFor(profile),
+    survivor: P.survivor ?? kit?.survivor ?? survivorFor(profile),
     // a campaign beaten before pays its base at the repeat rate — decided
     // here, because the run does not know the profile
     again: beaten(profile, place, tier),
@@ -734,9 +739,10 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     // the scrap in the bar goes where scrap is spent. From the road that
     // means leaving the night for now, which a settled night does for free
     onCollection: () => { shell.pop(); if (mode === 'road') persist(); showTab('collection'); },
-    // W4's shape for each live slot: a sheet over the loadout
-    onChoosePaddle: chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw),
-    onChooseBall: chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }, redraw),
+    // W4's shape for each live slot: a sheet over the loadout — and no
+    // sheet at all on a siege, whose rows are the day's kit
+    onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw),
+    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }, redraw),
     // THE SURVIVOR SLOT OPENS ITS SHEET WHENEVER THERE IS A TABLE TO BROWSE,
     // which is the test the ball and shield slots pass by not having one.
     // It used to ask how many rows were UNLOCKED — written when the table
@@ -751,7 +757,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     // A night under way still keeps its survivor — the rig wears them at a
     // board's opening (`setScene`) and a night is walked as one — and the
     // row says so where the finger lands rather than just going flat.
-    onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended()
+    onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended() && !run.siege
       ? chooser<SurvivorKind>(chooseSurvivor, (kind) => { run.survivorKind = kind; profile = { ...profile, survivor: kind }; }, redraw)
       : undefined,
   }, profile, mode);

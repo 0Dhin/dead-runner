@@ -32,7 +32,7 @@ import { el } from '../el.ts';
 import { chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
-import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
+import { betweenPage, equippedRows, openPage, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
 // ── W12 ───────────────────────────────────────────────────────────────────
@@ -106,9 +106,9 @@ export const collection: Page = (c, here) => {
     // what a shelf holds is a different skill to be tested, never a
     // stronger player
     sectionHeader({ title: `Shields · ${have.paddles} of ${of.paddles}`, action: { text: 'See all', onTap: () => openPage(c, here, shieldsPage) } }),
-    shelf(paddleTiles(p, c.run.paddleKind, browse<PaddleKind>(paddlePage))),
+    shelf(paddleTiles(p, equippedRows(c).paddle, browse<PaddleKind>(paddlePage))),
     sectionHeader({ title: `Balls · ${have.balls} of ${of.balls}`, action: { text: 'See all', onTap: () => openPage(c, here, ballsPage) } }),
-    shelf(ballTiles(p, c.run.ballKind, browse<BallKind>(ballPage))),
+    shelf(ballTiles(p, equippedRows(c).ball, browse<BallKind>(ballPage))),
     sectionHeader({ title: `Perks · ${of.perks} to draft`, action: { text: 'See all', onTap: () => openPage(c, here, perksPage) } }),
     shelf(perkTiles(browse<string>(perkPage))),
     sectionHeader({ title: 'More' }),
@@ -143,9 +143,9 @@ function shelfPage(id: string, title: string, tiles: (c: Between, here: Page[]) 
 // no note under the shields or the balls: every tile says its trade and
 // its way in, and "none is stronger" was the game explaining its design
 const shieldsPage = shelfPage('shields', 'Shields',
-  (c, here) => paddleTiles(c.profile, c.run.paddleKind, { onOpen: (k) => openPage(c, here, paddlePage(k)) }));
+  (c, here) => paddleTiles(c.profile, equippedRows(c).paddle, { onOpen: (k) => openPage(c, here, paddlePage(k)) }));
 const ballsPage = shelfPage('balls', 'Balls',
-  (c, here) => ballTiles(c.profile, c.run.ballKind, { onOpen: (k) => openPage(c, here, ballPage(k)) }));
+  (c, here) => ballTiles(c.profile, equippedRows(c).ball, { onOpen: (k) => openPage(c, here, ballPage(k)) }));
 const perksPage = shelfPage('perks', 'Perks',
   (c, here) => perkTiles({ onOpen: (id) => openPage(c, here, perkPage(id)) }),
   'Drafted on the road, three at a time. Gone at dawn.');

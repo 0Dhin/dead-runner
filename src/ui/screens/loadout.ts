@@ -56,10 +56,11 @@ export interface LoadoutActions {
   onBack(): void;
   /** the scrap in the nav bar goes where scrap is spent */
   onCollection(): void;
-  /** the paddle slot: W4's sheet, over this screen */
-  onChoosePaddle(): void;
+  /** the paddle slot: W4's sheet, over this screen — and absent on a
+   *  SIEGE (2026-09-22), whose rows are the day's kit and no one's choice */
+  onChoosePaddle?: (() => void) | undefined;
   /** …and the ball slot's */
-  onChooseBall(): void;
+  onChooseBall?: (() => void) | undefined;
   /** …and the survivor's, once the TABLE has more than one row — not once
    *  more than one is EARNED. A sheet showing one row owned and the rest
    *  locked with the way in is how the ball and shield slots already work,
@@ -290,6 +291,11 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   const road = mode === 'road';
   const held = run.perks.map((id) => CONFIG.perks[id].name);
   const who = CONFIG.survivors[run.survivorKind];
+  // THE DAILY KIT (2026-09-22, `meta/kit.ts`): a siege hands out its three
+  // rows by the day, so every slot is a Value row naming the day's — the
+  // same for everyone, new at midnight — and the perk slot is not shown
+  // at all, a siege drafting nothing
+  const kit = run.siege;
   return {
     id: 'loadout',
     chrome: {
@@ -304,7 +310,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       scrim: 0.72,
     },
     body: el('div', 'ld',
-      sectionHeader({ title: 'What you take in' }),
+      sectionHeader({ title: kit ? 'Today’s kit' : 'What you take in' }),
       group(
         // WHO, first (2026-09-17): the survivor is a row like the rest
         // (`CONFIG.survivors`), and the slot is a Navigation row the day
@@ -328,7 +334,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         // the chevron is what "this opens something" means (docs/ui.md).
         // Each dot is the row's own colour, read from it, never a stylesheet's
         row({
-          kind: 'navigation',
+          kind: a.onChooseBall ? 'navigation' : 'value',
           title: 'Ball',
           subtitle: ball.hook,
           detail: ball.name,
@@ -336,7 +342,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           onTap: a.onChooseBall,
         }),
         row({
-          kind: 'navigation',
+          kind: a.onChoosePaddle ? 'navigation' : 'value',
           title: 'Shield',
           subtitle: paddle.hook,
           detail: paddle.name,
@@ -345,7 +351,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         }),
         // on the road the slot says what IS held — a perk is drafted, never
         // packed, so it is read here and chosen elsewhere
-        row({
+        kit ? null : row({
           kind: 'value',
           title: 'Perk',
           subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road',
@@ -356,8 +362,9 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         }),
       ),
       // on the road, the one thing worth saying: when a change takes effect.
-      // Before the first board there is nothing to explain
-      road ? footnote('A change here is the next board’s.') : null,
+      // Before the first board there is nothing to explain — unless the
+      // three above are the day's, and then that is the thing to say
+      kit ? footnote('The same three for everyone today. A new kit at midnight.') : road ? footnote('A change here is the next board’s.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

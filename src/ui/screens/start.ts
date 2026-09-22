@@ -52,6 +52,9 @@ export interface StartOpts {
   /** a night left for now is waiting under this screen: the place and the
    *  hour are already its, and the one action is going back to it */
   resume?: boolean;
+  /** the board under this screen is a SIEGE (2026-09-22): no dawn to run
+   *  to, so the line says what it is instead of when it ends */
+  endless?: boolean;
   onPlay(): void;
   onHowToPlay(): void;
 }
@@ -63,7 +66,7 @@ export function startScreen(o: StartOpts): Screen {
   const place = CONFIG.scenes[o.sim.encounter.scene].name;
   // the hour the first board opens at, and where it runs to. It read
   // "23:36 until morning" for a while, which is a countdown to nothing
-  const when = `${hhmm(o.sim.encounter.hour)} to dawn`;
+  const when = o.endless ? 'Endless' : `${hhmm(o.sim.encounter.hour)} to dawn`;
 
   return {
     id: 'title',

@@ -10,7 +10,7 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { TIERS, type SceneKind, type Tier } from '../../config.ts';
+import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
 import { clearedFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
@@ -139,6 +139,16 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
     },
     body: el('div', 'bt', ...body),
   };
+}
+
+/** THE ROWS A SHELF CALLS EQUIPPED (2026-09-22): the run's, since a row
+ *  equipped while a night waits is the next board's — unless the run is a
+ *  SIEGE, whose rows are the day's kit and nobody's choice; then the
+ *  profile's remembered rows, which are what the next campaign opens with */
+export function equippedRows(c: Between): { paddle: PaddleKind; ball: BallKind; survivor: SurvivorKind } {
+  return c.run.siege
+    ? { paddle: c.profile.paddle, ball: c.profile.ball, survivor: c.profile.survivor }
+    : { paddle: c.run.paddleKind, ball: c.run.ballKind, survivor: c.run.survivorKind };
 }
 
 /** the row of pips a place wears: one per difficulty, lit where beaten.

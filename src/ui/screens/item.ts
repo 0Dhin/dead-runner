@@ -28,7 +28,7 @@ import { cssHex, num } from '../format.ts';
 import { type Tone, button, chip, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph, survivorArt, wayIn, type WayIn } from './loadout.ts';
-import { betweenPage, openPage, stackOf, type Between, type Page } from './between-shell.ts';
+import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
 
@@ -317,7 +317,7 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
 export const ballPage = (kind: BallKind): Page => (c, here) => {
   const def = CONFIG.balls[kind];
   const owned = unlockedBalls(c.profile).includes(kind);
-  const w = wayIn(def, c.profile, owned, c.run.ballKind === kind, true);
+  const w = wayIn(def, c.profile, owned, equippedRows(c).ball === kind, true);
   if (w.state === 'hidden') return hiddenPage(c, `ball-${kind}`, 'Balls', 'ball', w.feat!);
   const isBase = kind === 'standard';
   const st = standing(w, 'Ball');
@@ -335,7 +335,7 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
     ],
     footLine: wayLine(c, w),
     foot: wayFoot(c, w, def, () => ballArt(kind),
-      () => { c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }, stackOf(here)); },
+      () => { if (!c.run.siege) c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }, stackOf(here)); },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
@@ -367,7 +367,7 @@ function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
 export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
   const def = CONFIG.paddles[kind];
   const owned = unlockedPaddles(c.profile).includes(kind);
-  const w = wayIn(def, c.profile, owned, c.run.paddleKind === kind, true);
+  const w = wayIn(def, c.profile, owned, equippedRows(c).paddle === kind, true);
   if (w.state === 'hidden') return hiddenPage(c, `shield-${kind}`, 'Shields', 'shield', w.feat!);
   const isBase = kind === 'cordon';
   const st = standing(w, 'Shield');
@@ -384,7 +384,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
     ],
     footLine: wayLine(c, w),
     foot: wayFoot(c, w, def, () => paddleArt(kind),
-      () => { c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
+      () => { if (!c.run.siege) c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
@@ -539,7 +539,8 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
       () => {
         // a night under way is walked as one survivor: the change is the
         // next night's, and the profile is what carries it there
-        if (!c.suspended) c.run.survivorKind = kind;
+        // a siege's survivor is the day's kit: the profile's is the next campaign's
+        if (!c.suspended && !c.run.siege) c.run.survivorKind = kind;
         c.onProfile({ ...c.profile, survivor: kind }, stackOf(here));
       },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),

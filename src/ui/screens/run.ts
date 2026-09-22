@@ -563,6 +563,7 @@ function build(id: RunScreenId, v: View, best: number, a: RunActions, shell: She
       sim: v.sim,
       best,
       resume: v.resume,
+      endless: v.run.siege,
       onPlay: () => a.onPlay(),
       onHowToPlay: () => shell.push(() => briefingSheet(shell)),
     });
