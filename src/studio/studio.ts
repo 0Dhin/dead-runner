@@ -40,7 +40,7 @@
 import { Color, DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
 import { CONFIG, type SurvivorDef } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
-import { setCelShade, setGrounding, setLampTint, setRim, setShadeHue } from '../render/cel.ts';
+import { setCelShade, setCharacterHue, setGrounding, setLampTint, setRim, setShadeHue } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
 import { createSkyState } from '../render/sky.ts';
 import { createView } from '../render/view.ts';
@@ -199,6 +199,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   // contact. The plate's stand is what grounds a portrait.
   setGrounding(0, SET.grounding.h);
   setRim(color.set(sky.fillSky).multiplyScalar(SET.rim.gain), SET.rim.power);
+  setCharacterHue(CONFIG.render.character.hue.keep * sky.night);
   setLampTint(color.setScalar(0));
 
   const light: SceneLight = { casters: createCasters(), sky, steady: 0, flicker: 0, glows: createGlows() };

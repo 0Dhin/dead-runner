@@ -58,14 +58,14 @@ import {
 import { CONFIG, type SurvivorDef, type SurvivorMotion } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
-import { B, BONE_COUNT, SLOT, SLOTS, compileSkeleton, type Skeleton } from './body.ts';
+import { B, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
   CANISTER, CANISTER_PITCH, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
   restPose, sideStep, skidPose, slumpPose, snapPose, solveArm,
 } from './bearer.ts';
-import { foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
-import { clothSpring, lookPose, makePose, type Pose } from './gait.ts';
+import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { lookPose, makePose, swingPiece, type Pose } from './gait.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
 import { type Glow, type Lamp, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -109,11 +109,11 @@ const I_VISOR = I_BRIDGE + 1;
 const I_LITPART = I_VISOR + 2;
 const N_LIGHT = I_LITPART + N_LITPART;
 
-/** a gear box's bevel when its row says none (metres at scale 1): a pack, a
- *  cap, a pad are soft-edged things (`SurvivorGear.bevel`) */
-const GEAR_BEVEL = 0.014;
 /** the bones a row may swing, in the order the rig's springs hold them */
 const CLOTH_BONES = ['hair', 'strap', 'tail'] as const;
+const CLOTH = CONFIG.render.cloth.bearer;
+/** a survivor's boots: the table's old boot colour, which no row restates */
+const BOOTS = 0x3a4046;
 
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
@@ -183,7 +183,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const lampAttr = lampAttribute(geo, N_CEL);
   const glowAttr = glowAttribute(geo, N_CEL);
   const shapeAttr = shapeAttribute(geo, N_CEL);
-  foliageAttribute(geo, N_CEL); // zero: the bearer is no leaf, and the attribute has to exist (see cel.ts)
   const boxes = new InstancedMesh(geo, makeCelMaterial({ character: true }), N_CEL);
   boxes.frustumCulled = false;
   boxes.castShadow = boxes.receiveShadow = true;
@@ -229,9 +228,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
    *  horde's names, the skin the row's own */
   const base = SLOTS.map(() => new Color());
   const palette = base.map((c) => c.clone());
-  /** the cloth springs (`gait.ts` `clothSpring`), four numbers a bone, and
-   *  each bone's swing and whether it hangs, off the row */
+  /** the cloth springs (`gait.ts` `swingPiece`), four numbers a bone, and
+   *  each bone's whether the row swings it, how freely and whether it hangs */
   const cloth = new Float32Array(CLOTH_BONES.length * 4);
+  const clothOn = new Uint8Array(CLOTH_BONES.length);
   const clothSwing = new Float32Array(CLOTH_BONES.length);
   const clothHang = new Uint8Array(CLOTH_BONES.length);
   /** a bone with a colour of its own (`morph.color`): a face, a sock —
@@ -253,8 +253,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     s = sk.scale;
     g = s * def.build.girth;
     for (let i = 0; i < N; i++) {
-      boxLocal[i].makeScale(sk.size[i * 3], sk.size[i * 3 + 1], sk.size[i * 3 + 2]);
-      boxLocal[i].setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
+      boxMatrix(sk, i, boxLocal[i]);
     }
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
@@ -263,20 +262,16 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       gearLocal[j].makeScale(d.size[0] * g, d.size[1] * s, d.size[2] * g);
       gearLocal[j].setPosition(d.offset[0] * g, d.offset[1] * s, d.offset[2] * g);
     }
+    // the horde's slot names on a survivor's jacket, trousers and gloves —
+    // annotated, so a slot added to `SLOTS` is a slot a survivor has to say
     const [jacket, trousers, gloves] = def.palette;
-    base[SLOT.top].set(jacket);
-    base[SLOT.arm].set(jacket);
-    base[SLOT.skin].set(def.skin ?? jacket);
-    base[SLOT.bottom].set(trousers);
-    base[SLOT.shin].set(trousers);
-    base[SLOT.hand].set(gloves);
-    base[SLOT.sleeve].set(gloves);
-    base[SLOT.shoes].set(0x3a4046);
-    base[SLOT.hair].set(jacket);
-    base[SLOT.accent].set(jacket);
-    base[SLOT.coat].set(jacket);
+    const slots: Record<Slot, number> = {
+      skin: def.skin ?? jacket, top: jacket, arm: jacket, bottom: trousers, shin: trousers,
+      sleeve: gloves, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
+    };
+    SLOTS.forEach((slot, i) => base[i].set(slots[slot]));
     for (let i = 0; i < N; i++) {
-      const c = def.morph?.[Object.keys(B)[i]]?.color;
+      const c = def.morph?.[BONE_NAMES[i]]?.color;
       boneBase[i] = c === undefined ? null : new Color(c);
     }
     // THE SHAPE: the bones off the compiled skeleton (skin where the row has
@@ -285,25 +280,22 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const bevelK = def.build.bevel ?? 1;
     const sa = f32(shapeAttr);
     sa.fill(0);
-    for (let i = 0; i < N; i++) {
-      sa[i * 4] = sk.shape[i * 4];
-      sa[i * 4 + 1] = sk.shape[i * 4 + 1];
-      sa[i * 4 + 2] = sk.shape[i * 4 + 2];
-      sa[i * 4 + 3] = def.skin !== undefined && sk.slot[i] === SLOT.skin ? 2 : 1;
-    }
+    for (let i = 0; i < N; i++) shapeInto(sk, i, def.skin !== undefined && sk.slot[i] === SLOT.skin ? 2 : 1, sa, i);
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
       const k = (N + j) * 4;
       if (!d) continue;
       sa[k] = d.taper?.[0] ?? 0;
       sa[k + 1] = d.taper?.[1] ?? 0;
-      sa[k + 2] = (d.bevel ?? GEAR_BEVEL) * s * bevelK;
+      sa[k + 2] = (d.bevel ?? CONFIG.render.character.gearBevel) * s * bevelK;
       sa[k + 3] = 1;
     }
     shapeAttr.needsUpdate = true;
     CLOTH_BONES.forEach((name, k) => {
-      clothSwing[k] = def.cloth?.[name]?.swing ?? 0;
-      clothHang[k] = def.cloth?.[name]?.hang ? 1 : 0;
+      const piece = def.cloth?.[name];
+      clothOn[k] = piece ? 1 : 0;
+      clothSwing[k] = piece?.swing ?? 0;
+      clothHang[k] = piece?.hang ? 1 : 0;
     });
     cloth.fill(0);
     litTint = -1; // relit from the new base on the next frame
@@ -446,12 +438,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     mesh.setMatrixAt(index, mDraw);
   }
 
-  /** SECONDARY MOTION (`gait.ts` `clothSpring`): a ponytail, a radio, a
+  /** SECONDARY MOTION (`gait.ts` `swingPiece`): a ponytail, a radio, a
    *  baton, an antenna on springs driven by how the bearer moves — they
    *  trail a side-step and whip past when it stops (the drawn velocity,
    *  `vx`, and its change), jump on a catch and ride the step's bob. A
-   *  hanging piece takes the fold of everything above it back out, so it
-   *  hangs plumb; one that stands on its base (`hang` false) only whips. */
+   *  piece that hangs rests plumb; one that stands on its base only whips. */
   let clothVx = 0;
   function swingCloth(dt: number, kick: number, bob: number): void {
     if (dt <= 0) return;
@@ -460,20 +451,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     clothVx = vx;
     // the bearer faces up the lane, so his right is the world's +x, and a
     // piece trailing a move to the right swings to his LEFT: −z
-    const side = clamp(-vx * 0.05 - accel * 0.006, -0.7, 0.7);
-    const fore = clamp(-Math.max(0, kick) * 0.35 + bob * 3, -0.6, 0.6);
+    const side = clamp(-vx * CLOTH.speed - accel * CLOTH.accel, -CLOTH.side, CLOTH.side);
+    const fore = clamp(-Math.max(0, kick) * CLOTH.kick + bob * CLOTH.bob, -CLOTH.fore, CLOTH.fore);
     for (let k = 0; k < CLOTH_BONES.length; k++) {
-      const w = clothSwing[k];
-      if (w <= 0) continue;
-      const bone = B[CLOTH_BONES[k]];
-      // the fold above it: every upright bone from the pelvis to its parent
-      let plumb = 0;
-      if (clothHang[k]) {
-        for (let p = sk.parent[bone]; p >= 0; p = sk.parent[p]) plumb += angles[p * 3];
-      }
-      clothSpring(cloth, k * 4, plumb + fore, side, dt);
-      angles[bone * 3] = cloth[k * 4] * w + (1 - w) * plumb;
-      angles[bone * 3 + 2] = cloth[k * 4 + 2] * w;
+      if (!clothOn[k]) continue;
+      swingPiece(angles, cloth, k * 4, B[CLOTH_BONES[k]], clothSwing[k], clothHang[k] === 1, fore, side, dt);
     }
   }
 

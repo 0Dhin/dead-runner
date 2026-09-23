@@ -33,7 +33,9 @@
 // WHAT READS IT: the `shape` attribute, a vec4 per instance — taper across
 // x, taper across z, bevel, and what the surface IS (0 an object, 1 cloth,
 // 2 skin), which `cel.ts` reads for the character light. The horde's
-// puppets and the bearer's rig write it; nothing else takes this geometry.
+// puppets and the bearer's rig write it; nothing else takes this geometry
+// (the horde's shadow CASTERS are plain boxes that share the attribute and
+// draw through `shapedDepthMaterial`, with no inset: taper, no bevel).
 // A shaped box is never bigger than the unit box it came from, so every
 // bound the renderer and the harnesses read off a matrix (a corpse's lift,
 // a part's lie, `npm run shots`' grounded check) still bounds it.
@@ -207,8 +209,11 @@ export const SHAPE_NORMAL = /* glsl */ `
 `;
 
 /** THE SHADOW OF A SHAPED BOX: the key's depth pass drawn through the same
- *  deformation, or a tapered thigh throws a brick's shadow */
+ *  deformation, or a tapered thigh throws a brick's shadow. One material
+ *  for every shaped mesh (the horde's casters, the bearer), made once. */
+let shapedDepth: MeshDepthMaterial | null = null;
 export function shapedDepthMaterial(): MeshDepthMaterial {
+  if (shapedDepth) return shapedDepth;
   const m = new MeshDepthMaterial();
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -216,5 +221,6 @@ export function shapedDepthMaterial(): MeshDepthMaterial {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${SHAPE_POSITION}`);
   };
   m.customProgramCacheKey = () => 'shapedDepth';
+  shapedDepth = m;
   return m;
 }

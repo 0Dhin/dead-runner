@@ -16,7 +16,6 @@ describe('every body is a complete row', () => {
         expect(def[k].length, `${id}.${k}`).toBeGreaterThan(3);
       }
       expect(Number.isInteger(def.skin) && Number.isInteger(def.hands), `${id} has a skin`).toBe(true);
-      expect(def.outfits.length, `${id} is wearing something`).toBeGreaterThan(0);
       expect(def.hp, id).toBeGreaterThan(0);
       expect(def.score, id).toBeGreaterThan(0);
       expect(CONFIG.board.cost[id as ZombieType], `${id} costs a board something`).toBeGreaterThan(0);

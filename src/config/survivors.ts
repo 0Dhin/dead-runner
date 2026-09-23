@@ -1,5 +1,5 @@
 import type { Earned } from './earned.ts';
-import type { BoneMorph } from './zombies.ts';
+import type { BoneMorph, ClothPiece } from './zombies.ts';
 
 export type SurvivorKind = 'sentry' | 'keeper' | 'relief';
 
@@ -68,10 +68,10 @@ export interface SurvivorDef extends Earned {
   morph?: Record<string, BoneMorph>;
   motion: SurvivorMotion;
   /** WHAT SWINGS (2026-09-23): each cloth bone the row sized, how freely it
-   *  swings on its spring (`gait.ts` `clothSpring`), and whether it HANGS —
-   *  a ponytail hangs plumb whatever the head does, an antenna stands on
-   *  its base and only whips */
-  cloth?: Partial<Record<'hair' | 'strap' | 'tail', { swing: number; hang: boolean }>>;
+   *  swings and whether it HANGS (`ClothPiece`, the horde's own) — a
+   *  ponytail hangs plumb whatever the head does, an antenna stands on its
+   *  base and only whips */
+  cloth?: Partial<Record<'hair' | 'strap' | 'tail', ClothPiece>>;
   /** THE DIVE (the Keeper): a ball about to miss the shield's edge by up to
    *  `reach` while the shield is moving toward it at `speed` or more is
    *  SAVED — caught at the edge, by the offset rule — and the bearer is down
@@ -180,8 +180,10 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // in the shield's colour — the one accent the body carries
       { bone: 'head', offset: [0, 0.215, 0.005], size: [0.305, 0.14, 0.32], color: 'row', bevel: 0.06 },
       // …and its NECK GUARD, the flap down the back of the neck: the riot
-      // helmet's own silhouette, and from behind the only one it has
-      { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 'row', bevel: 0.012, taper: [-0.12, 0] },
+      // helmet's own silhouette, and from behind the only one it has. Dark
+      // cloth, as a real one is — in the shield's colour it faced the noon
+      // sun and the lens together and out-shone the Rift in the ball test
+      { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 0x232a33, bevel: 0.012, taper: [-0.12, 0] },
       { bone: 'chest', offset: [0, 0.13, 0.175], size: [0.31, 0.21, 0.1], color: 0x23272e },
       // the bedroll strapped over the pack, and the pauldrons
       { bone: 'chest', offset: [0, 0.265, 0.185], size: [0.34, 0.085, 0.095], color: 0x4a4636, bevel: 0.04 },
@@ -195,8 +197,8 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
       belly: { size: [0.34, 0.19, 0.24] },
       // the radio off the pack's right corner, and the baton at the left hip
-      strap: { size: [0.045, 0.1, 0.035], pivot: [0.16, 0.2, 0.2], offset: [0, -0.07, 0.01], color: 0x16181c },
-      tail: { size: [0.035, 0.3, 0.035], pivot: [-0.18, 0.08, 0.06], offset: [0, -0.14, 0.02], color: 0x121417 },
+      strap: { size: [0.045, 0.1, 0.035], anchor: [0.37, 0.26, 0.5], pivot: [0, 0, 0.06], offset: [0, -0.07, 0.01], color: 0x16181c },
+      tail: { size: [0.035, 0.3, 0.035], anchor: [-0.5, 0.15, 0.26], pivot: [-0.01, 0, 0], offset: [0, -0.14, 0.02], color: 0x121417 },
     },
     cloth: { strap: { swing: 1, hang: true }, tail: { swing: 0.6, hang: true } },
     motion: {
@@ -264,7 +266,7 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       thumbL: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [-0.075, -0.055, -0.01] },
       thumbR: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [0.075, -0.055, -0.01] },
       // the ponytail, tied under the cap's back and hanging down the nape
-      hair: { size: [0.07, 0.25, 0.07], pivot: [0, 0.17, 0.17], offset: [0, -0.115, 0.012], taper: [-0.5, -0.4], color: 0x4a2e1e, bevel: 0.026 },
+      hair: { size: [0.07, 0.25, 0.07], anchor: [0, 0.15, 0.5], pivot: [0, 0, 0.025], offset: [0, -0.115, 0.012], taper: [-0.5, -0.4], color: 0x4a2e1e, bevel: 0.026 },
     },
     cloth: { hair: { swing: 1, hang: true } },
     motion: {
@@ -327,11 +329,11 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // one across its BACK — the side this camera sees — so the lit
       // visor is a readout and not a rumour
       head: { size: [0.21, 0.23, 0.21], offset: [0, 0.12, 0], taper: [0, 0] },
-      eyeL: { size: [0.19, 0.05, 0.02], pivot: [-0.055, 0.088, -0.135], offset: [0.055, 0.03, 0.025] },
-      eyeR: { size: [0.19, 0.05, 0.02], pivot: [0.055, 0.088, -0.135], offset: [-0.055, 0.03, 0.245] },
+      eyeL: { size: [0.19, 0.05, 0.02], anchor: [0, 0, -0.5], pivot: [0, -0.002, -0.005] },
+      eyeR: { size: [0.19, 0.05, 0.02], anchor: [0, 0, 0.5], pivot: [0, -0.002, 0.005] },
       maw: { hide: true }, jaw: { hide: true }, brow: { hide: true },
       // the antenna, off the rack's corner, standing on its base
-      strap: { size: [0.025, 0.4, 0.025], pivot: [0.145, 0.23, 0.145], offset: [0, 0.2, 0], color: 0x1f2329 },
+      strap: { size: [0.025, 0.4, 0.025], anchor: [0.345, 0.37, 0.5], pivot: [0, 0, 0.005], offset: [0, 0.2, 0], color: 0x1f2329 },
       shoulderL: { size: [0.19, 0.15, 0.19] }, shoulderR: { size: [0.19, 0.15, 0.19] },
       armL: { size: [0.09, 0.33, 0.09] }, armR: { size: [0.09, 0.33, 0.09] },
       foreArmL: { size: [0.12, 0.25, 0.12] }, foreArmR: { size: [0.12, 0.25, 0.12] },

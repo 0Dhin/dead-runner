@@ -168,8 +168,8 @@ export const STUDIO = {
    *  street's night is sodium pools a studio has none of, and a card is not
    *  a street. What a portrait owes is the ROW — so the key is near-white
    *  and high enough to keep a face out of its own shadow, the fill carries
-   *  the shade side on a dark card, and `bodies` leaves the rot palettes at
-   *  their authored value instead of tinting them into an hour. */
+   *  the shade side on a dark card, and `bodies` leaves the horde's colours
+   *  at their authored value instead of tinting them into an hour. */
   sky: {
     key: { color: 0xfff3e0, intensity: 4.2, elevation: 44, azimuth: 214 },
     fill: { sky: 0x93a6c8, ground: 0x2a2724, intensity: 1.7 },

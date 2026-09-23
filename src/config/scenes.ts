@@ -284,8 +284,8 @@ export interface SceneDef {
  *  so the road, the light that falls on it and the far end carry the
  *  picture; pavements and fronts are for the wide screens.
  *
- *  Palette rule: nothing here may sit near a zombie palette
- *  (`zombies[].palette`) or the game colours below — the horde and the ball
+ *  Palette rule: nothing here may sit near a zombie's skin
+ *  (`zombies[].skin`) or the game colours below — the horde and the ball
  *  stay the brightest things in the frame. */
 export const SCENES: Record<SceneKind, SceneDef> = {
   street: {

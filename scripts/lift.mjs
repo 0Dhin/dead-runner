@@ -21,6 +21,7 @@
  * are the CAMERA'S numbers — run it again when `render.camera.pitch` moves.
  *
  *     npm run lift
+ *     npm run lift -- --headless        # the same GPU, and no window
  */
 import { createRequire } from 'node:module';
 import { Matrix4, Vector3 } from 'three';
@@ -60,7 +61,8 @@ function boxes(block, N) { const out = []; for (let i = 0; i < N; i++) { const b
 function footprint(bx) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const b of bx) { const ex = 0.5 * (Math.abs(b[0]) + Math.abs(b[4]) + Math.abs(b[8])); const ez = 0.5 * (Math.abs(b[2]) + Math.abs(b[6]) + Math.abs(b[10])); x0 = Math.min(x0, b[12] - ex); x1 = Math.max(x1, b[12] + ex); z0 = Math.min(z0, b[14] - ez); z1 = Math.max(z1, b[14] + ez); } return [x0, x1, z0, z1]; }
 
 const server = await startServer('');
-const browser = await chromium.launch(browserOptions(undefined, false));
+// `--headless` keeps the real GPU and opens no window (scripts/lib/server.mjs)
+const browser = await chromium.launch(browserOptions(undefined, process.argv.includes('--headless')));
 const corpseMax = {}, liveMin = {};
 let nCorpse = 0, nLive = 0;
 try {

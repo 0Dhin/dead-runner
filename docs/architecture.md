@@ -1515,6 +1515,15 @@ lessons, taken in order of what forty pixels can carry:
   block of fingers that curls and a thumb — the index finger was a box
   nobody could see, and its bone paid for the BROW, a ridge the eyes glow
   from under.
+- **The face and the cloth are ANCHORED** (`BoneDef.anchor`). An eye, the
+  brow, the mouth, the jaw, a head of hair, a tie, a coat's tail states its
+  pivot FROM a point of its parent's box — the box's centre plus `anchor` ×
+  its size — and its `pivot` is only the nudge from there. The first cut
+  stated them as absolute pivots, so every plan that resized a head restated
+  its eyes, brow, mouth and jaw, and every outfit that sized a hood or an
+  apron restated where it sat for its kind; anchored, a plan resizes the
+  head and the face goes with it, and an outfit fits any kind's chest.
+  `test/character.test.ts` holds the eyes on every look's face.
 - **Shaped boxes** (`render/shapebox.ts`). A per-instance `shape` (taper x,
   taper z, bevel in world units, and what the surface is) deforms a unit box
   in the vertex shader: the taper narrows one end, and the bevel pulls every
@@ -1538,24 +1547,40 @@ lessons, taken in order of what forty pixels can carry:
   draw and never in the shadow pass) and the whole cap in the shadow pass
   (`onBeforeShadow`, which runs first). 590 k → 390 k. Most of those are
   the dark blocks' degenerate triangles, which the GPU discards before
-  rasterising; the vertex count is what it was.
-- **The character light** (`cel.ts`, `CEL_CHARACTER`, `render.character`).
+  rasterising; the vertex count is what it was. The casters are built
+  EMPTY on the bodies' own buffers, and share their instance COLOURS too,
+  for one reason: three keys a depth program on whether a mesh has
+  instance colours, and the bearer's does — so the two are one program,
+  built at boot by the casters (drawn under the title, where the bearer,
+  being chrome, is not). Without that the first frame of play compiled the
+  bearer's shadow (found in review).
+- **The character light** (`cel.ts`, `CEL_CHARACTER`, `render.character`,
+  three's own toon chunk with its direct term replaced rather than a copy
+  of it).
   Three terms the street does not take, read per box off what the surface
   is (0 an object, 1 cloth, 2 skin): a RIM of the key's own light on the
   edges that face it and turn from the lens (BotW's backlit outline — the
   moon rims the horde from behind at night, and it dies in the key's shadow
   with the light it is made of); a TERMINATOR band where light turns to
   shade, saturated (gouache's hot edge) and warmed on skin; and a RAMP
-  that darkens the legs against the head. The ramp never LIFTS the head: at
-  1.05 the Net's and the Beacon's helmets out-shone the ball at noon.
-- **The kind's hue through the moon** (`render.bodyHue`). A palette
+  that darkens the legs against the head — PAINT over the finished pixel,
+  like the grounding; moved before tone mapping with the hue, the tone
+  curve's shoulder half undid it and the bearer out-shone the Rift at
+  noon. It never LIFTS the head: at 1.05 the Net's and the Beacon's
+  helmets out-shone the ball. A character has NO FOLIAGE: the crown and the
+  sway are compiled out of its program, which keeps its vertex attributes
+  at 13 of the 16 WebGL2 promises (it had reached 15).
+- **The kind's hue through the moon** (`render.character.hue`). A palette
   counter-tint was tried first and could not work: what the camera sees of
   a walker at night is its shade side, tinted by the hour's deep-blue
   shadow hue, and dividing that out of an albedo turns every body orange
   under a lamp. So it is per pixel: a character's lit colour is pulled back
   toward its own hue at the brightness the light gave it, `keep` × how
-  night it is. The moon still darkens, cools and shades; it no longer
-  repaints.
+  night it is, set with the hour's other cel state (`scenery.ts`, the
+  studio) — in LINEAR light before three tone-maps, on the REFLECTED light
+  alone, so the lamps, the balls' glow and the breach line's red keep their
+  colour on a body (the first cut ran after tone mapping and took them
+  too). The moon still darkens, cools and shades; it no longer repaints.
 - **Who they were** (`Outfit`, `CONFIG.zombies[].outfits`). The kind is
   the body, the skin and the eyes; the PERSON is the cloth, muted so the
   kind still reads first: office shirts and ties, hoodies, hospital gowns,
@@ -1570,15 +1595,29 @@ lessons, taken in order of what forty pixels can carry:
   the top of a head is as tall on screen as the face, and a full head of
   hair read as a crowd in top hats; a 'natural' head of hair is one of
   `CONFIG.hair`, rolled per body.
-- **What hangs, swings** (`gait.ts` `clothSpring`, `CLOTH`). Three cloth
+- **What hangs, swings** (`gait.ts` `clothSpring`, `render.cloth`). Three cloth
   bones, zero in the table until a look or a row sizes them — `hair` (a
   hood, a helmet, a ponytail), `strap` (a tie, an apron, a band, a radio,
   an antenna), `tail` (a coat's tail, a gown's back, a baton) — and the
   strap and tail, and whatever a survivor names (`SurvivorDef.cloth`), ride
-  damped springs toward plumb (the parent's fold taken back out), trailing
+  damped springs toward plumb (`plumbOf`: the NEGATIVE of the fold above
+  it — rotations add down a chain, and the first cut added the sum, so a
+  tie swung twice as far into the belly as the chest had folded and the
+  Keeper's ponytail stood up over her head when she went down), trailing
   the walk, swinging on the step, thrown by a hit. Under-damped on
-  purpose: a stop rocks past and back. A vest's band has swing 0 and rides
-  the chest like a box of it; an antenna does not hang, and only whips.
+  purpose: a stop rocks past and back. One helper drives every piece in
+  both rigs (`swingPiece`) off one type (`ClothPiece`: how freely it swings,
+  whether it hangs): a vest's band neither swings nor hangs and rides the
+  chest like a box of it; an antenna does not hang, and only whips.
+- **A corpse wears who it was, from the stash.** The look, the hair and the
+  arms a body had lost cross to its corpse on the KILL or FALL event
+  (`stashDead`), never off the live block on the corpse's first frame, which
+  may already be the next body; a body that fell used to grow its lost arm
+  back, since only a kill stashed the mask.
+- **The chrome lift was re-measured** (`npm run lift`): the reshaped brute's
+  corpse demands 1.14, so `far` is 1.37; the runner's thinner trunk reads
+  0.063 — a floor, the tool casting against whole unit boxes — and `near`
+  stays 0.08, which the noon ball test needs.
 - **The survivors have a shape language.** The Sentry square and heavy
   (the least bevelled person: a barrel chest, pauldrons, a bedroll on the
   pack, a radio and a baton swinging, a reflective band across the back);
@@ -2617,8 +2656,8 @@ pass.
 **What was audited and what it found (2026-09-18).** The two costs that
 scale with the horde are the puppets' POSING (CPU: 29 matrices a body then,
 31 since the character pass, live and falling; a settled corpse is written
-once) and the DEAD in the depth pass (a corpse is 29 boxes cast and drawn
-for as long as it lies there).
+once) and the DEAD in the depth pass (a corpse is 29 boxes then, 31 plain
+boxes since, cast and drawn for as long as it lies there).
 The pools went to 96 for the Park, so the second had to be bounded: THE
 FLOOR HAS A BUDGET (`render.corpseSink`, `render.corpseKeep`) — a faded
 corpse sinks into the road and is drawn no more, its stain and its thrown

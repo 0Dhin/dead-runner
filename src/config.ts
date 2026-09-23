@@ -31,7 +31,7 @@ import { SURVIVORS } from './config/survivors.ts';
 import { VFX } from './config/vfx.ts';
 
 export type { Earned } from './config/earned.ts';
-export type { BoneMorph, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
+export type { BoneMorph, ClothPiece, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
 export type { BallDef, BallKind } from './config/balls.ts';
 export type { PaddleDef, PaddleKind } from './config/paddles.ts';
 export type {

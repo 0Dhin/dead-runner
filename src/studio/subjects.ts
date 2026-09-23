@@ -77,7 +77,7 @@ function bodySubject(type: ZombieType): Subject {
       z.pressing = false;
       z.paused = false;
       // the kind's SIGNATURE look, not whoever this slot rolled: a negative
-      // entry tick is the puppets' word for it (`Puppets.rollLook`)
+      // entry tick is the puppets' word for it (`Puppets.dress`)
       z.enterTick = -1;
       // not holding either: a body milling in the crowd lets its arms hang
       // (`REACH_HOLD`), and the walk-on posture is the one the row is known by

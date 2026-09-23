@@ -1,7 +1,7 @@
 export type ZombieType = 'walker' | 'runner' | 'brute';
 
 /** A BODY'S SHAPE BY BONE NAME (`render/body.ts`): a box size, a box
- *  offset, a pivot, a taper, a bevel, a colour of its own, or hidden — each
+ *  offset, a pivot, a taper, a bevel, an anchor, a colour of its own, or hidden — each
  *  in metres at scale 1. A zombie's body PLAN is one (`ZombieDef.plan`), an
  *  outfit's cloth another (`Outfit.morph`), a survivor's build a third
  *  (`SurvivorDef.morph`). */
@@ -11,12 +11,25 @@ export interface BoneMorph {
   pivot?: [number, number, number];
   taper?: [number, number];
   bevel?: number;
+  /** where an anchored bone's pivot is stated from (`render/body.ts`
+   *  `BoneDef.anchor`); its `pivot` is then the nudge from there */
+  anchor?: [number, number, number];
+  /** a bone's own colour — a SURVIVOR's (`render/paddle.ts` relights it);
+   *  the horde colours every bone through its look's slots */
   color?: number;
   hide?: true;
 }
 
 /** a cloth colour, or the colour of something the body already has */
 export type Paint = number | 'top' | 'skin';
+
+/** HOW ONE HANGING PIECE MOVES (`gait.ts` `swingPiece`): how freely it
+ *  swings on its spring, and whether it HANGS plumb or stands on its base.
+ *  A tie is { 1, true }, an apron { 0.5, true }, an antenna { 1, false },
+ *  and a vest's band — wrapped round the chest, not hanging — { 0, false },
+ *  riding its parent like a box of it. The horde's outfits and the
+ *  survivors say it the same way. */
+export interface ClothPiece { swing: number; hang: boolean }
 
 /**
  * WHAT A BODY WAS WEARING WHEN IT TURNED (2026-09-23, the character pass).
@@ -51,9 +64,9 @@ export interface Outfit {
   coat?: Paint;
   /** the cloth bones (`hair`, `strap`, `tail`) and anything else it reshapes */
   morph?: Record<string, BoneMorph>;
-  /** how freely each hanging piece swings (`gait.ts` `clothPose`): a tie
-   *  1, a vest's band 0 — it is wrapped round the chest, not hanging */
-  swing?: { strap?: number; tail?: number };
+  /** how each hanging piece moves (`ClothPiece`); a sized strap or tail
+   *  that says nothing hangs and swings freely, a tie's way */
+  cloth?: Partial<Record<'strap' | 'tail', ClothPiece>>;
 }
 
 /** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
@@ -173,15 +186,15 @@ export interface ZombieDef {
 //
 // The legs are the one change with a consequence past the picture: the root
 // stands on them (`Skeleton.root`) and the stride scales with them
-// (`Skeleton.leg`), so a short-legged brute neither floats nor slides.
+// (`Skeleton.leg`), so a short-legged brute neither floats nor slides. The
+// FACE is not restated here: it is anchored to the head's front
+// (`BoneDef.anchor`), so a plan that resizes the head carries it along.
 
 const WALKER_PLAN: Record<string, BoneMorph> = {
   head: { size: [0.3, 0.29, 0.31], offset: [0, 0.14, 0], taper: [-0.12, -0.05], bevel: 0.055 },
-  eyeL: { pivot: [-0.068, 0.122, -0.162] },
-  eyeR: { pivot: [0.068, 0.122, -0.162] },
-  brow: { size: [0.26, 0.05, 0.065], pivot: [0, 0.17, -0.15] },
-  maw: { size: [0.13, 0.05, 0.02], pivot: [0, 0.05, -0.162] },
-  jaw: { size: [0.21, 0.07, 0.17], pivot: [0, 0.01, -0.06], offset: [0, -0.04, 0] },
+  brow: { size: [0.26, 0.05, 0.065] },
+  maw: { size: [0.13, 0.05, 0.02] },
+  jaw: { size: [0.21, 0.07, 0.17], offset: [0, -0.04, 0] },
   chest: { size: [0.36, 0.25, 0.23], taper: [-0.1, -0.05] },
   belly: { size: [0.33, 0.2, 0.27], offset: [0, 0.095, -0.025], bevel: 0.06 },
   shoulderL: { size: [0.14, 0.11, 0.14], pivot: [-0.2, 0.18, 0] },
@@ -206,11 +219,8 @@ const RUNNER_PLAN: Record<string, BoneMorph> = {
   chest: { size: [0.37, 0.23, 0.22], pivot: [0, 0.17, 0], offset: [0, 0.115, 0], taper: [-0.22, -0.1] },
   neck: { size: [0.095, 0.13, 0.1], pivot: [0, 0.215, -0.01], offset: [0, 0.055, 0] },
   head: { size: [0.24, 0.24, 0.27], pivot: [0, 0.1, -0.02], offset: [0, 0.12, 0], taper: [-0.12, -0.05], bevel: 0.045 },
-  eyeL: { pivot: [-0.055, 0.105, -0.142] },
-  eyeR: { pivot: [0.055, 0.105, -0.142] },
-  brow: { size: [0.21, 0.04, 0.05], pivot: [0, 0.145, -0.132] },
-  maw: { pivot: [0, 0.04, -0.142] },
-  jaw: { size: [0.17, 0.05, 0.14], pivot: [0, 0.01, -0.05] },
+  brow: { size: [0.21, 0.04, 0.05] },
+  jaw: { size: [0.17, 0.05, 0.14] },
   shoulderL: { size: [0.14, 0.12, 0.14], pivot: [-0.21, 0.175, 0] },
   shoulderR: { size: [0.14, 0.12, 0.14], pivot: [0.21, 0.175, 0] },
   armL: { size: [0.105, 0.34, 0.11], pivot: [-0.21, 0.175, 0], offset: [0, -0.17, 0] },
@@ -233,11 +243,8 @@ const BRUTE_PLAN: Record<string, BoneMorph> = {
   chest: { size: [0.46, 0.33, 0.31], offset: [0, 0.165, 0], taper: [-0.28, -0.15], bevel: 0.05 },
   neck: { size: [0.2, 0.06, 0.18], pivot: [0, 0.3, 0.02], offset: [0, 0.03, 0] },
   head: { size: [0.25, 0.245, 0.27], pivot: [0, 0.045, -0.05], offset: [0, 0.12, 0], taper: [-0.08, -0.04], bevel: 0.045 },
-  eyeL: { pivot: [-0.055, 0.1, -0.142] },
-  eyeR: { pivot: [0.055, 0.1, -0.142] },
-  brow: { size: [0.25, 0.065, 0.075], pivot: [0, 0.148, -0.128] },
-  maw: { pivot: [0, 0.04, -0.142] },
-  jaw: { size: [0.23, 0.085, 0.18], pivot: [0, 0.015, -0.05] },
+  brow: { size: [0.25, 0.065, 0.075] },
+  jaw: { size: [0.23, 0.085, 0.18] },
   // the traps: the shoulders rise to the ears
   shoulderL: { size: [0.22, 0.16, 0.22], pivot: [-0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
   shoulderR: { size: [0.22, 0.16, 0.22], pivot: [0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
@@ -273,30 +280,36 @@ const BRUTE_PLAN: Record<string, BoneMorph> = {
  *  read as a crowd in top hats (2026-09-23) */
 export const HAIR: number[] = [0x4a3a2c, 0x6a5038, 0x8a847a, 0x8c7a54, 0x6e4430, 0x35302c, 0xa39d92];
 
-/** hair on the crown, RECEDING: `top` is where the head's own top is
- *  (above its pivot), and the hair is a patch over the back of the crown,
- *  half sunk in and rounded, the forehead left bare. From this camera the
- *  top of a head is as tall on screen as the face, so a full head of hair
- *  hid the kind's skin — a crowd of hats — and a dead head's hair is
- *  thinning anyway (2026-09-23) */
-const CROWN = (w: number, d: number, top: number, h = 0.06): BoneMorph => ({
-  size: [w * 0.94, h, d * 0.62], offset: [0, top - 0.5 * h - 0.2 + 0.016, 0.06 + d * 0.16], taper: [0.2, 0.16], bevel: 0.03,
-});
-/** the head tops the crowns sit on (`WALKER_PLAN`, `RUNNER_PLAN`) */
-const WALKER_TOP = 0.285;
-const RUNNER_TOP = 0.24;
+/** hair on the crown, RECEDING, for a head of `head` size (a plan's own):
+ *  a patch over the back of the top, half sunk in and rounded, its back
+ *  edge flush with the back of the skull and the forehead left bare. From
+ *  this camera the top of a head is as tall on screen as the face, so a
+ *  full head of hair hid the kind's skin — a crowd of hats — and a dead
+ *  head's hair is thinning anyway (2026-09-23). Stated from the hair bone's
+ *  anchor, the middle of the top of the head. */
+const CROWN = (head: readonly number[], h = 0.06, grow = 0.01): BoneMorph => {
+  const d = (head[2] + grow) * 0.62;
+  return {
+    size: [(head[0] + grow) * 0.94, h, d],
+    offset: [0, 0.016 - 0.5 * h, head[2] / 2 + 0.01 - d / 2],
+    taper: [0.2, 0.16], bevel: 0.03,
+  };
+};
+/** the heads the crowns sit on */
+const WALKER_HEAD = WALKER_PLAN.head.size!;
+const RUNNER_HEAD = RUNNER_PLAN.head.size!;
 
 const WALKER_OUTFITS: Outfit[] = [
   {
     name: 'office', weight: 3, top: [0xa9a697, 0x8a98a4, 0xa3957f], bottom: 0x3f4249, shin: 'bottom', sleeve: 'top',
     shoes: 0x2a2724, hair: 'natural', accent: 0x2b3552,
-    morph: { hair: CROWN(0.31, 0.32, WALKER_TOP), strap: { size: [0.055, 0.24, 0.022], offset: [0, -0.12, -0.012] } },
+    morph: { hair: CROWN(WALKER_HEAD), strap: { size: [0.055, 0.24, 0.022], offset: [0, -0.12, -0.012] } },
   },
   {
     name: 'hoodie', weight: 3, top: [0x4d6466, 0x76693c, 0x3d4047, 0x5b4a5e], bottom: 0x34405a, shin: 'bottom', sleeve: 'top',
     shoes: 0x96968e, hair: 'top',
     // the hood down, bunched at the nape
-    morph: { hair: { size: [0.27, 0.13, 0.12], pivot: [0, 0.03, 0.16], offset: [0, 0, 0], bevel: 0.045 } },
+    morph: { hair: { size: [0.27, 0.13, 0.12], anchor: [0, -0.38, 0.5], pivot: [0, 0, 0.005], bevel: 0.045 } },
   },
   {
     name: 'patient', weight: 2, top: [0x87a39d, 0x98a1b2], bottom: 'top', shin: 'skin', sleeve: 'skin', shoes: 'skin', coat: 'top',
@@ -306,18 +319,19 @@ const WALKER_OUTFITS: Outfit[] = [
   {
     name: 'pyjamas', weight: 2, top: [0x6b6182, 0x5d7784], bottom: 'top', shin: 'bottom', sleeve: 'top', shoes: 0x75675a,
     hair: 0x98938a,
-    morph: { hair: CROWN(0.32, 0.33, WALKER_TOP, 0.08) },
+    morph: { hair: CROWN(WALKER_HEAD, 0.08, 0.02) },
   },
   {
     name: 'cook', weight: 1, top: [0x8a8274], bottom: 0x2f3136, shin: 'bottom', sleeve: 'skin', shoes: 0x26262a,
     hair: 'natural', accent: 0xbfb6a1,
-    morph: { hair: CROWN(0.31, 0.32, WALKER_TOP), strap: { size: [0.3, 0.44, 0.025], pivot: [0, 0.16, -0.17], offset: [0, -0.22, 0] } },
-    swing: { strap: 0.5 },
+    // the apron clears the paunch
+    morph: { hair: CROWN(WALKER_HEAD), strap: { size: [0.3, 0.44, 0.025], anchor: [0, 0.12, -0.5], pivot: [0, 0, -0.055], offset: [0, -0.22, 0] } },
+    cloth: { strap: { swing: 0.5, hang: true } },
   },
   {
     name: 'doctor', weight: 1, top: [0xb3b7b1], bottom: 0x393c43, shin: 'bottom', sleeve: 'top', shoes: 0x2a2a2d,
     hair: 0x69655f, coat: 'top',
-    morph: { hair: CROWN(0.31, 0.32, WALKER_TOP), tail: { size: [0.34, 0.48, 0.035], offset: [0, -0.24, 0.03] } },
+    morph: { hair: CROWN(WALKER_HEAD), tail: { size: [0.34, 0.48, 0.035], offset: [0, -0.24, 0.03] } },
   },
 ];
 
@@ -327,24 +341,24 @@ const RUNNER_OUTFITS: Outfit[] = [
     name: 'hood up', weight: 2, top: [0x6a6d74, 0x3a3c42, 0x4a3f36], bottom: 0x383b44, shin: 'bottom', sleeve: 'top', shoes: 0x2a2a2a,
     hair: 'top',
     // the hood up: the back and the top of the head, the face left open
-    morph: { hair: { size: [0.27, 0.22, 0.28], pivot: [0, 0.14, 0.035], offset: [0, 0, 0], bevel: 0.06 } },
+    morph: { hair: { size: [0.27, 0.22, 0.28], anchor: [0, 0.08, 0.13], bevel: 0.06 } },
   },
   {
     name: 'jogger', weight: 3, top: [0x4a5d80, 0x684a63, 0x5c6949], bottom: 0x2a2b31, shin: 'skin', sleeve: 'skin',
     shoes: 0xa3a39b, hair: 'natural',
-    morph: { hair: CROWN(0.26, 0.29, RUNNER_TOP) },
+    morph: { hair: CROWN(RUNNER_HEAD, 0.06, 0.02) },
   },
   {
     name: 'courier', weight: 2, top: [0x2e3238], bottom: 0x2f3440, shin: 'bottom', sleeve: 'top', shoes: 0x1f2024,
     hair: 'natural', accent: 0xa3b03c,
     // the vest's band, wrapped round the chest: it does not swing
-    morph: { hair: CROWN(0.26, 0.29, RUNNER_TOP), strap: { size: [0.4, 0.06, 0.25], offset: [0, -0.11, 0.12] } },
-    swing: { strap: 0 },
+    morph: { hair: CROWN(RUNNER_HEAD, 0.06, 0.02), strap: { size: [0.4, 0.06, 0.25], anchor: [0, -0.13, 0], pivot: [0, 0, 0], offset: [0, 0, 0] } },
+    cloth: { strap: { swing: 0, hang: false } },
   },
   {
     name: 'football', weight: 1, top: [0x2f5d8c, 0x6d3a4a, 0xcbc4b3], bottom: 0x22242a, shin: 0xcbc4b3, sleeve: 'skin',
     shoes: 0x1c1c1f, hair: 'natural',
-    morph: { hair: CROWN(0.26, 0.29, RUNNER_TOP) },
+    morph: { hair: CROWN(RUNNER_HEAD, 0.06, 0.02) },
   },
 ];
 
@@ -359,32 +373,32 @@ const BRUTE_OUTFITS: Outfit[] = [
     name: 'riot', weight: 3, top: [0x252c3a], bottom: 0x232833, shin: 'bottom', sleeve: 'top', shoes: 0x1a1c20,
     hair: 0x1b1f27, accent: 0x2f3746,
     morph: {
-      hair: { size: [0.3, 0.15, 0.3], pivot: [0, 0.195, 0.025], offset: [0, 0, 0], bevel: 0.06 },
-      strap: { size: [0.46, 0.24, 0.07], pivot: [0, 0.3, -0.16], offset: [0, -0.13, -0.01], bevel: 0.03 },
+      hair: { size: [0.3, 0.15, 0.3], anchor: [0, 0.31, 0.09], bevel: 0.06 },
+      strap: { size: [0.46, 0.24, 0.07], offset: [0, -0.13, -0.01], bevel: 0.03 },
     },
-    swing: { strap: 0 },
+    cloth: { strap: { swing: 0, hang: false } },
   },
   {
     name: 'site', weight: 2, top: [0x5a5e62, 0x4a4238], bottom: 0x3a4660, shin: 'bottom', sleeve: 'skin', shoes: 0x3a2e22,
     hair: 0xa88f3a, accent: 0xa6953a,
     morph: {
       // a hard hat, and the vest's band round the chest
-      hair: { size: [0.3, 0.1, 0.33], pivot: [0, 0.23, 0.005], offset: [0, 0, 0], bevel: 0.04 },
-      strap: { size: [0.48, 0.08, 0.35], offset: [0, -0.02, 0.16] },
+      hair: { size: [0.3, 0.1, 0.33], anchor: [0, 0.45, 0.02], bevel: 0.04 },
+      strap: { size: [0.48, 0.08, 0.35], anchor: [0, 0.29, 0], pivot: [0, 0, 0], offset: [0, 0, 0] },
     },
-    swing: { strap: 0 },
+    cloth: { strap: { swing: 0, hang: false } },
   },
   {
     name: 'butcher', weight: 1, top: [0x6c6860], bottom: 0x2d2e33, shin: 'bottom', sleeve: 'skin', shoes: 0x202022,
     accent: 0xb7ad98,
-    morph: { strap: { size: [0.42, 0.52, 0.03], pivot: [0, 0.26, -0.17], offset: [0, -0.26, 0] } },
-    swing: { strap: 0.5 },
+    morph: { strap: { size: [0.42, 0.52, 0.03], offset: [0, -0.26, 0] } },
+    cloth: { strap: { swing: 0.5, hang: true } },
   },
 ];
 
 /** What a body does between decisions, shared by every type.
- *  The skins are the rot palettes from the dead kit's zombie / tiny / tank
- *  rows: sallow green, rust-brown, charcoal.
+ *  The skins are the dead kit's zombie / tiny / tank rot palettes'
+ *  leading colours: sallow green, rust-brown, charcoal.
  *
  *  PACE, 2026-09-13: `speed` is down 15 % on every type and
  *  `breach.commitSpeed` with it — forward travel is the only thing that

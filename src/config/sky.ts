@@ -86,8 +86,8 @@ export interface SkyDef {
    *  black: blue by day and indigo at night is what makes a painted world
    *  read as painted (`render/shadow.ts`). */
   shadow: number;
-  /** HOW THE HORDE READS UNDER THIS LIGHT. The rot palettes in `zombies`
-   *  are the horde's identity and never change — an hour only declares the
+  /** HOW THE HORDE READS UNDER THIS LIGHT. The colours in `zombies` (a
+   *  kind's skin, an outfit's cloth) are the horde's identity and never change — an hour only declares the
    *  light it stands them in. `tint` MULTIPLIES, normalised so its own
    *  brightness is 1 and `gain` is the only brightness dial: that is the
    *  difference between a light and a wash. Blending toward a pale blue was
@@ -132,7 +132,7 @@ export interface SkyDef {
  * The moon sits LOW (24°) and up the arena, a little to the left: the horde
  * is rim-lit as it comes on, and everything standing rakes a shadow down the
  * street toward the player, so a body's shadow arrives out of the fog before
- * the body does. `bodies` is a cool light on the rot palettes with a lift, so
+ * the body does. `bodies` is a cool light on the horde's colours with a lift, so
  * the horde is not the darkest thing on a street full of lamps.
  *
  * It is authored ONCE because the clock WRAPS: the table has to restate the

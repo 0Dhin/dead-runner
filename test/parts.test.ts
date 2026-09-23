@@ -11,10 +11,11 @@
 // parent, so it stays behind as the stump; and an arm chain reaches the
 // hand, so nothing of the limb is left hanging off the chest.
 
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { composeBones } from './bones.ts';
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type ZombieType } from '../src/config.ts';
-import { B, BONE_COUNT, BONES, BONE_NAMES, PARENT, PARTS, PART_BONES_MAX, compileSkeleton, mergeMorph, type Skeleton } from '../src/render/body.ts';
+import { B, BONES, BONE_NAMES, PARENT, PARTS, PART_BONES_MAX, kindSkeleton, type Skeleton } from '../src/render/body.ts';
 import {
   POSTURES, SWING_MAX, armDrift, breakSigOf, corpsePose, flattenCorpse,
   gaitPose, gaitSigOf, idlePose, lungePose, makePose, posturePose, type Pose, type Posture,
@@ -27,27 +28,7 @@ const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
  *  skeletons the puppets draw (`Puppets`' looks), not the bare table */
 function bodiesOf(t: ZombieType): Skeleton[] {
   const def = CONFIG.zombies[t];
-  return def.outfits.map((o) => compileSkeleton(def.height, def.girth, mergeMorph(def.plan, o.morph)));
-}
-
-/** FK, mirroring `Puppets.compose` — a part's flight frame is a drawn bone's,
- *  so the claim below can only be made against really composed bones. */
-function compose(sk: Skeleton, a: Pose): Matrix4[] {
-  const world: Matrix4[] = [];
-  const q = new Quaternion(), qBase = new Quaternion(), e = new Euler();
-  const v = new Vector3(), one = new Vector3(1, 1, 1), m = new Matrix4(), id = new Matrix4();
-  for (let i = 0; i < BONE_COUNT; i++) world.push(new Matrix4());
-  for (let i = 0; i < BONE_COUNT; i++) {
-    q.setFromEuler(e.set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2], 'YXZ'));
-    if (sk.hasRot[i]) {
-      qBase.set(sk.rot[i * 4], sk.rot[i * 4 + 1], sk.rot[i * 4 + 2], sk.rot[i * 4 + 3]);
-      q.premultiply(qBase);
-    }
-    v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
-    m.compose(v, q, one);
-    world[i].multiplyMatrices(sk.parent[i] < 0 ? id : world[sk.parent[i]], m);
-  }
-  return world;
+  return def.outfits.map((o) => kindSkeleton(def, o));
 }
 
 /** How far a part's chain reaches along each axis of its own flight frame —
@@ -176,7 +157,7 @@ describe('the detachable parts', () => {
       for (const [name, build] of Object.entries(POSES)) {
         const a = makePose();
         build(a, po);
-        const world = compose(sk, a);
+        const world = composeBones(sk, a);
         for (const p of PARTS) {
           if (p.key === 'head') continue;
           const d = extents(p, sk, world);
@@ -206,7 +187,7 @@ describe('the detachable parts', () => {
     for (const t of TYPES) for (const sk of bodiesOf(t)) {
       const a = makePose();
       POSES.walk(a, POSTURES[t]);
-      const d = extents(head, sk, compose(sk, a));
+      const d = extents(head, sk, composeBones(sk, a));
       const max = Math.max(...d), min = Math.min(...d);
       const mid = d[0] + d[1] + d[2] - max - min;
       expect(max, `${t} head has a length`).toBeLessThan(mid * 1.5);

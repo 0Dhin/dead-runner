@@ -121,7 +121,8 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   low throat's comb reads as noise (it did, at 2048: 0.40).
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
-  `render.camera.pitch` moves; the numbers in `render.chromeLift` are its.
+  `render.camera.pitch` moves or a body plan changes; the numbers in
+  `render.chromeLift` are its. `--headless` opens no window.
 
 Under `npm run dev` only (`src/app/dev.ts`, compiled out of a build): `[` `]`
 or `1`-`9` open a board of tonight's night (as many as it has), `,` `.` wind the clock an hour
@@ -1269,10 +1270,13 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   ride) is pure depth and moves nothing on screen — the ball draws on the
   same pixel and still wins the test. Both demands are MEASURED (`npm run
   lift`) and under this camera they no longer leave a gap: a brute's corpse
-  demands 1.10 and a runner's trunk at contact allows 0.10 before the ball
-  shows through it. So the lift is SITUATIONAL — `far` with nothing living
-  within `reach` of the ball, `near` at contact, the slide along the ray so
-  only the depth test sees it. Re-measure when the pitch moves. Occlusion is
+  demands 1.14 and a runner's trunk at contact allows 0.063 before the ball
+  shows through it (2026-09-23, after the character pass reshaped both; a
+  floor, since the tool casts against whole unit boxes and a shaped box is
+  inside its own). So
+  the lift is SITUATIONAL — `far` with nothing living within `reach` of the
+  ball, `near` at contact, the slide along the ray so only the depth test
+  sees it. Re-measure when the pitch moves OR A BODY CHANGES SHAPE. Occlusion is
   decided at the same SCREEN POSITION, never the same z — reasoning it at
   the same z is how the first value came out half what it needed to be.
 - **A family of things is a table, not a code path.** `CONFIG.zombies`,
@@ -1318,13 +1322,23 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   fingers, thumb); the head has a BROW; three CLOTH bones (`hair`, `strap`,
   `tail`) are zero until something sizes them, and the strap and tail —
   and whatever a survivor's `cloth` names — swing on damped springs
-  (`gait.ts` `clothSpring`). THE CHARACTER LIGHT (`cel.ts` `CEL_CHARACTER`,
+  (`gait.ts` `swingPiece`, `render.cloth`) toward PLUMB, which is the
+  NEGATIVE of the fold above (rotations add down a chain). THE FACE AND THE CLOTH ARE
+  ANCHORED (`BoneDef.anchor`): an eye, the brow, a tie, a hood states its
+  pivot FROM a point of its parent's box, so a plan that resizes the head or
+  the chest carries them along and no plan or outfit restates them.
+  THE CHARACTER LIGHT (`cel.ts` `CEL_CHARACTER`,
   `render.character`) is the horde's and the bearer's alone: a rim of the
   key on edges that face it, a saturated terminator warmed on skin, a ramp
-  that darkens the legs (never lifting the head — the noon ball test), and
-  THE KIND'S HUE THROUGH THE MOON (`render.bodyHue`), per pixel, because
-  what the camera sees of a walker at night is its blue-tinted shade side
-  and a palette counter-tint turned every body orange under a lamp.
+  that darkens the legs, painted over the finished pixel (never lifting the
+  head, and never before the tone curve, whose shoulder undid it — both
+  measured by the noon ball test), and THE KIND'S HUE THROUGH THE MOON
+  (`render.character.hue`), per pixel, in linear light, on the reflected
+  light alone (the lamps and the breach line's red keep their colour on a
+  body), because what the camera sees of a walker at night is its
+  blue-tinted shade side and a palette counter-tint turned every body
+  orange under a lamp. A character has no foliage — its program stays at
+  13 of the 16 vertex attributes WebGL2 promises.
   Hair RECEDES: the top of a head is as tall on screen as the face, and a
   full head of hair read as a crowd in top hats.
 - **THE RENDERER'S HAND-MADE PIXELS ARE ONE MODULE** (`render/paint.ts`,
@@ -1514,7 +1528,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   its roofline (its glow in the air well past the fronts, so only the
   roofline cuts it; its light on the road a separate pool short of the
   road's end). The horde is LIT by the hour (`sky.frames[].bodies`, a
-  normalised light multiplied into the one set of rot palettes), never
+  normalised light multiplied into the horde's own colours), never
   repainted for a place.
 - **The KEY has a real shadow map; every LAMP still throws a sprite.**
   `render.keyShadow` is one directional light over one ortho box —

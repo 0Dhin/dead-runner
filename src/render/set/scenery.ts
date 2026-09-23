@@ -27,7 +27,7 @@ import {
 import { CONFIG, PLACES, type EncounterDef, type PropKind, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngleTo, qMulTo, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
-import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
+import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setCharacterHue, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze, setMurk } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
 import { f32, instanced } from '../instanced.ts';
@@ -769,6 +769,9 @@ export function createScenery(stage: Stage): Scenery {
     setShadeHue(color.set(sky.shadow));
     setGrounding(S.grounding.k, S.grounding.h);
     setRim(color.set(sky.fillSky).multiplyScalar(S.rim.gain), S.rim.power);
+    // a character keeps its own hue through the moon, as far as it is night
+    // (`render.character.hue`)
+    setCharacterHue(CONFIG.render.character.hue.keep * sky.night);
     if (Math.abs(sky.lamps - thrownLamps) > SH.rethrow || Number.isNaN(thrownLamps)) {
       thrownLamps = sky.lamps;
       throwShadows(D, sky.lamps);

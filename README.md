@@ -9,9 +9,10 @@ lethal ball in play, and turn its rebounds against a horde of boxy prim
 zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
 Vite. No framework.
 
-**Status: milestone M1, portrait, with the prim horde.** The 27-box prim
-zombies from the dead kit, each walking its own walk: they shamble in out of
-the dark beyond the top of the arena, gather into a loose mass partway down,
+**Status: milestone M1, portrait, with the prim horde.** The prim zombies
+from the dead kit — 31 shaped boxes each since the character pass, a body
+plan per kind and an outfit per body — each walking its own walk: they
+shamble in out of the dark beyond the top of the arena, gather into a loose mass partway down,
 peel off it one at a time, arc or march according to what they are, shoulder
 each other aside by weight, flinch from a ball that passes too close, and
 commit to the breach line individually. Three boards, the full loop (launch / rebound
@@ -358,8 +359,8 @@ src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
 src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig), view (drops,
                   drops, floor marks), paddle + bearer (the shield-bearer the
-                  paddle is drawn as), body (the 27-box prim table), gait
-                  (pose generators), puppet (posed bodies + corpses, two
+                  paddle is drawn as), body (the 31-box prim table), shapebox
+                  (the shaped box), gait (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings),
                   instanced (the one way an InstancedMesh is set up),
                   glow (the soft sprite every glowing thing shares),

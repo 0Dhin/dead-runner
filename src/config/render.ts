@@ -14,8 +14,8 @@ export const POOLS = {
    *  once. 32 until the Park (2026-09-18), 96 since the same evening:
    *  open ground brings the horde as a crowd, and a crowd is bodies on
    *  the board. The puppet mesh is sized from this — 96 live and 96 dead
-   *  is 192 bodies of 29 boxes in the same two draw calls, and the shadow
-   *  pass carries them too. Posing them is CPU: the dev readout's render
+   *  is 192 bodies of 31 boxes in the same two draw calls, and the shadow
+   *  pass carries them too (from plain boxes, `Puppets`' casters). Posing them is CPU: the dev readout's render
    *  time on a phone is the test. */
   zombies: 96,
   drops: 8,
@@ -218,15 +218,23 @@ export const RENDER = {
    *  (`npm run lift`: every settled corpse and every live body on the
    *  three calibration boards at two seeds, the body mesh's own instance
    *  matrices cast against from the live camera on the phone, 441 corpses
-   *  and 710 bodies on 2026-09-16 at the phone's 42°, on the 24 lane):
+   *  and 710 bodies on 2026-09-16 at the phone's 42°, on the 24 lane; and
+   *  again after the character pass reshaped every kind, 2026-09-23: 564
+   *  corpses and 842 bodies, the numbers in brackets):
    *
-   *  · A corpse demands up to 1.12 before a ball on the road behind it
-   *    draws in front (a brute's; a walker's 0.78, a runner's 0.55) — the
+   *  · A corpse demands up to 1.12 (1.14) before a ball on the road behind
+   *    it draws in front (a brute's; a walker's 0.78 (0.89), a runner's
+   *    0.55 (0.61)) — the
    *    ray from the ball has to get past the corpse's whole LENGTH now,
    *    not only its crest, because it leaves the road at 48° rather than
    *    the old camera's 56°.
-   *  · A live body at contact range ALLOWS only 0.12 (a runner's trunk,
-   *    the ball behind it; a walker's 0.45, a brute's 0.52) before the
+   *  · A live body at contact range ALLOWS only 0.12 (0.063: the runner's
+   *    trunk is thinner in its plan; a walker's 0.45 (0.40), a brute's 0.52
+   *    (0.53) — and a FLOOR, since the character pass: the tool casts
+   *    against each bone's whole unit box, and a shaped box, tapered and
+   *    bevelled, is inside it, so the real trunk lets the ball nearer than
+   *    it reports. `near` stays 0.08: at 0.05 the Rift at noon read 0.92
+   *    behind a body and failed the ball test it passes at 0.08) before the
    *    ball starts showing through it, which is an occlusion the player
    *    needs.
    *
@@ -245,7 +253,7 @@ export const RENDER = {
    *  shadows do NOT — those belong to the road, and lifting a shadow off
    *  the thing it is cast on is the one way to make this look worse than
    *  it started (2026-09-15). */
-  chromeLift: { far: 1.35, near: 0.08, reach: 0.5 },
+  chromeLift: { far: 1.37, near: 0.08, reach: 0.5 },
   /** World units kept visible beside the lane AT THE PADDLE'S ROW. Enough
    *  to show the barricade the ball bounces off on a phone; it was 0.3
    *  until the street arrived and 0.65 until the camera came down, and
@@ -686,18 +694,39 @@ export const RENDER = {
      *  still. */
     dawn: { to: 8.5, rise: 2, seconds: 7 },
   },
+  /** THE CLOTH (`gait.ts` `swingPiece`, 2026-09-23): what hangs off a body
+   *  — a tie, an apron, a coat's tail, a ponytail, a radio, an antenna —
+   *  on a damped spring toward plumb, driven by how the body moves. Under-
+   *  damped on purpose (`zeta` < 1): a stop rocks past and back. `maxDt`
+   *  is the longest step it takes at once, so a hitch in the frame cannot
+   *  kick it out of true. The HORDE's drive is its walk: `drag` trailing
+   *  at full pace (rad), `sway` and `swayZ` the step's swing fore-and-aft
+   *  and side to side, `lat` and `turn` leaning out of travel across the
+   *  body and out of a turn, `hit` a blow (`hitSide` of it across); the
+   *  tail takes the strap's drag, step, hit and side at the fractions in
+   *  `tail` (the step AGAINST the tie). The BEARER's is the shield's side-step: `speed` and `accel`
+   *  per unit of the drawn pace and its change, up to `side` radians; a
+   *  catch's `kick` and the step's `bob`, up to `fore`. */
+  cloth: {
+    omega: 11, zeta: 0.3, maxDt: 1 / 30,
+    horde: { drag: 0.2, sway: 0.1, swayZ: 0.08, lat: 0.3, turn: 0.08, hit: 0.8, hitSide: 0.6 },
+    tail: { drag: 0.8, step: -0.7, hit: 0.5, side: 0.7 },
+    bearer: { speed: 0.05, accel: 0.006, side: 0.7, kick: 0.35, bob: 3, fore: 0.6 },
+  },
   /** THE CHARACTER LIGHT (2026-09-23, the character pass, after Breath of
-   *  the Wild): three terms the horde and the bearer take and the street
+   *  the Wild): four terms the horde and the bearer take and the street
    *  does not (`cel.ts`, `CEL_CHARACTER`), each read per box off what the
-   *  surface is (`shapebox.ts`: 0 an object, 1 cloth, 2 skin).
+   *  surface is (`shapebox.ts`: 0 an object, 1 cloth, 2 skin) — the rim,
+   *  the terminator and the ramp here, the hue below.
    *
    *  · RIM — the key's own light on the edges that face it and turn away
    *    from the lens: BotW's backlit outline, which draws a figure without
    *    drawing a line. The moon comes from up the lane, so at night it
    *    rims the horde from behind — the silhouette walking out of the dark
    *    with a cold edge on it. `gain` over the key's own strength, `power`
-   *    how tight to the edge. Gone in the key's shadow, because the light
-   *    it is made of is.
+   *    how tight to the edge, `tint` how much of the surface's own colour
+   *    it carries against the light's. Gone in the key's shadow, because
+   *    the light it is made of is.
    *  · THE TERMINATOR — where light turns to shade, the colour SATURATES
    *    (`sat`, over a band `width` wide in the light's cosine): the
    *    painter's hot edge on a shadow, gouache's rather than a camera's.
@@ -711,22 +740,25 @@ export const RENDER = {
    *    lifts the head: `high` at 1.05 put the Net's and the Beacon's
    *    helmets over the ball in the noon ball test (1.00 and 0.99 against
    *    0.98), because a helmet in the sun is the rig's brightest pixel. */
-  /** THE KIND'S HUE THROUGH THE MOON (`cel.ts`, 2026-09-23). The night
-   *  pass made the moon the street's main light, and it comes from up the
-   *  lane — so what the camera sees of a body is its SHADE side, tinted by
-   *  the hour's deep blue shadow hue, and a green walker, a tan runner and a
-   *  grey brute came out one moonlit blue (measured on `shots/fight.png`):
-   *  the second thing a kind is read by, gone for the whole of the dark.
-   *  BotW's monsters keep their colours by night. So a character's lit
-   *  colour is pulled back toward its own hue at the brightness the light
-   *  gave it, `keep` of the way × how night it is: the moon still darkens,
-   *  cools and shades a body; it no longer repaints it. 0 is the moon's
-   *  way; 1 would be a sticker on the picture. */
-  bodyHue: { keep: 0.6 },
   character: {
-    rim: { gain: 0.55, power: 3 },
-    terminator: { width: 0.34, sat: 0.55, warm: [1.14, 0.98, 0.84] as [number, number, number] },
+    rim: { gain: 0.55, power: 3, tint: 0.45 },
+    /** a survivor's gear box's bevel when its row says none (metres at
+     *  scale 1): a pack, a cap, a pad are soft-edged things */
+    gearBevel: 0.014,
+    terminator: { width: 0.34, sat: 0.55, warm: [1.14, 0.98, 0.84] },
     ramp: { from: 0.1, to: 1.65, low: 0.84, high: 1 },
+    /** THE KIND'S HUE THROUGH THE MOON (`cel.ts`, 2026-09-23). The night
+     *  pass made the moon the street's main light, and it comes from up the
+     *  lane — so what the camera sees of a body is its SHADE side, tinted by
+     *  the hour's deep blue shadow hue, and a green walker, a tan runner and a
+     *  grey brute came out one moonlit blue (measured on `shots/fight.png`):
+     *  the second thing a kind is read by, gone for the whole of the dark.
+     *  BotW's monsters keep their colours by night. So a character's lit
+     *  colour is pulled back toward its own hue at the brightness the light
+     *  gave it, `keep` of the way × how night it is: the moon still darkens,
+     *  cools and shades a body; it no longer repaints it. 0 is the moon's
+     *  way; 1 would be a sticker on the picture. */
+    hue: { keep: 0.6 },
   },
   /** THE PADDLE IS A SHIELD-BEARER (`render/paddle.ts`, `render/bearer.ts`):
    *  a survivor on the horde's own bone table, braced behind a riot shield
@@ -806,8 +838,8 @@ export const RENDER = {
     },
     /** THE BEARER. Height and build on the horde's table; the cloth is
      *  the SURVIVOR row's (`survivors[].palette`, jacket / trousers /
-     *  gloves) and is lit by the hour the way the horde's rot palettes
-     *  are, so the two are one world. The helmet takes the row's shield
+     *  gloves) and is lit by the hour the way the horde's looks are
+     *  (`bodylight.ts`), so the two are one world. The helmet takes the row's shield
      *  colour (`GEAR`). */
     bearer: {
       /** how far behind the box's centre the pelvis stands while braced.

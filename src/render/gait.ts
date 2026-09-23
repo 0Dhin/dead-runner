@@ -24,7 +24,7 @@
 // assumed.
 
 import { smoothstep } from '../math.ts';
-import type { ZombieType } from '../config.ts';
+import { CONFIG, type ZombieType } from '../config.ts';
 import { B, BONE_COUNT, PARENT } from './body.ts';
 
 // ── the biped's numbers ───────────────────────────────────────────────────
@@ -83,48 +83,63 @@ export const addFingersX = (p: Pose, v: number): void => {
  * THE CLOTH (2026-09-23, the character pass): the strap and the tail —
  * a tie, an apron, a coat's tail, a gown's back, a ponytail, an antenna —
  * are the body's only bones that are not driven: each swings on a damped
- * spring toward where gravity and the body's motion put it, so a stop
- * rocks it past and back, a hit throws it, and a crowd's ties are not in
- * step. BotW moves everything that hangs; at forty pixels it is the tie
- * and the coat that say a body is a body and not a figure being slid.
+ * spring toward where gravity and the body's motion put it
+ * (`render.cloth`), so a stop rocks it past and back, a hit throws it, and
+ * a crowd's ties are not in step. BotW moves everything that hangs; at
+ * forty pixels it is the tie and the coat that say a body is a body and not
+ * a figure being slid.
  *
  * A spring's state is four numbers — its swing about x and z and how fast
  * each is moving — held by the rig (`Puppets.cloth`, the bearer's own in
- * `paddle.ts`); `state` is the two pieces' worth. Presentation only, and
- * integrated on render dt, which is legal here and nowhere in the sim.
+ * `paddle.ts`). Presentation only, and integrated on render dt, which is
+ * legal here and nowhere in the sim.
  */
-export const CLOTH = {
-  state: 8,
-  /** rad/s of the spring, and its damping ratio — under 1, so it overshoots */
-  omega: 11,
-  zeta: 0.3,
-  /** how far a piece trails back at full pace (rad) */
-  drag: 0.2,
-  /** the step's swing fore and aft (twice a stride) and side to side (once) */
-  sway: 0.1,
-  swayZ: 0.08,
-  /** how far it leans out of travel across the body, and out of a turn */
-  lat: 0.3,
-  turn: 0.08,
-  /** how hard a hit throws it */
-  hit: 0.8,
-  /** the longest step the spring takes in one go: a hitch in the frame
-   *  must not kick it out of true */
-  maxDt: 1 / 30,
-};
+const CL = CONFIG.render.cloth;
+/** the numbers a body's two hanging pieces hold, four each */
+export const CLOTH_STATE = 8;
 
 /** step one hanging piece's spring (four numbers at `st[o]`: x, its rate,
  *  z, its rate) toward (tx, tz) — semi-implicit, so it holds at any
  *  frame rate the loop can hand it */
 export function clothSpring(st: Float32Array, o: number, tx: number, tz: number, dt: number): void {
-  const h = Math.min(dt, CLOTH.maxDt);
+  const h = Math.min(dt, CL.maxDt);
   if (h <= 0) return;
-  const w2 = CLOTH.omega * CLOTH.omega;
-  const d = 2 * CLOTH.zeta * CLOTH.omega;
+  const w2 = CL.omega * CL.omega;
+  const d = 2 * CL.zeta * CL.omega;
   st[o + 1] += (w2 * (tx - st[o]) - d * st[o + 1]) * h;
   st[o] += st[o + 1] * h;
   st[o + 3] += (w2 * (tz - st[o + 2]) - d * st[o + 3]) * h;
   st[o + 2] += st[o + 3] * h;
+}
+
+/** the angle a hanging bone needs to hang PLUMB: the NEGATIVE of the summed
+ *  X of every upright bone above it. Rotations about one axis add down the
+ *  chain, so a chest folded forward by θ carries what hangs off it forward
+ *  by θ too, and the child must turn back by θ to hang straight — the rule
+ *  `posturePose` already keeps for the arms (the spine takes −fold, the arm
+ *  +fold). The first cut ADDED the sum, and every tie swung twice as far
+ *  into the belly as the chest had folded; the Keeper's ponytail stood up
+ *  over her head when she went down (found in review, 2026-09-23). */
+export function plumbOf(a: Pose, bone: number): number {
+  let x = 0;
+  for (let p = PARENT[bone]; p >= 0; p = PARENT[p]) x -= a[p * 3];
+  return x;
+}
+
+/** ONE HANGING PIECE, both rigs': its spring (four numbers at `st[o]`)
+ *  toward where it rests — plumb if it HANGS, its parent's own line if it
+ *  stands on its base (an antenna) — plus the body's drive, and its angle
+ *  written `swing` of the way from that rest to the spring. A piece with
+ *  swing 0 and no hang rides its parent like a box of it (a vest's band);
+ *  one with swing 0.5 hangs plumb and swings half as far (an apron). */
+export function swingPiece(
+  a: Pose, st: Float32Array, o: number, bone: number, swing: number, hang: boolean,
+  driveX: number, driveZ: number, dt: number,
+): void {
+  const rest = hang ? plumbOf(a, bone) : 0;
+  clothSpring(st, o, rest + driveX, driveZ, dt);
+  a[bone * 3] = rest + (st[o] - rest) * swing;
+  a[bone * 3 + 2] = st[o + 2] * swing;
 }
 const fr = (n: number): number => n - Math.floor(n);
 

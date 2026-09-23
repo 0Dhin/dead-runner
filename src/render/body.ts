@@ -24,13 +24,15 @@
 // · A HAND IS A MITT: a palm, one block of fingers that curls, a thumb —
 //   three boxes where the kit had four, because the index finger was a
 //   box nobody could see, and the freed bone pays for the brow.
-// · THE FACE HAS A BROW, so the eyes glow from under a ridge.
+// · THE FACE HAS A BROW, so the eyes glow from under a ridge, and the whole
+//   face is ANCHORED to the head's front (`anchor`), the cloth to the box it
+//   hangs from, so a plan that resizes a head carries its face along.
 // · THREE CLOTH BONES hang off the body for a row or an outfit to size:
 //   `hair` on the head (hair, a hood, a cap, a helmet, a ponytail), `strap`
 //   on the chest (a tie, an apron, a vest's band, a radio, an antenna) and
 //   `tail` on the pelvis (a coat's tail, a gown's flap, a baton). Their
 //   table size is ZERO — a body that says nothing about them has none —
-//   and they are the bones secondary motion swings (`gait.ts`, `clothPose`).
+//   and they are the bones secondary motion swings (`gait.ts` `clothSpring`).
 // · EVERY BOX IS SHAPED (`taper`, `bevel`): narrower at one end and bevelled
 //   on its edges in the vertex shader (`shapebox.ts`), so a thigh narrows to
 //   the knee and an edge catches the light. Still one unit geometry, still
@@ -49,7 +51,8 @@
 // Angles are local YXZ eulers applied inside the base rotation. On a hanging
 // limb +x swings it FORWARD; on an upright bone +x tips it BACK.
 
-import type { BoneMorph } from '../config.ts';
+import type { Matrix4 } from 'three';
+import type { BoneMorph, Outfit, ZombieDef } from '../config.ts';
 import { type Quat, qAxisAngle, qMul } from '../math.ts';
 
 export type V3 = [number, number, number];
@@ -69,7 +72,8 @@ export interface BoneDef {
   /** full box size (w, h, d) */
   geom: V3;
   parent?: string;
-  /** attach point in the PARENT's space (entity space for the root) */
+  /** attach point in the PARENT's space (entity space for the root) — or,
+   *  on an ANCHORED bone, the nudge from its anchor */
   pivot: V3;
   /** box centre relative to the pivot, bone-local */
   offset: V3;
@@ -84,6 +88,14 @@ export interface BoneDef {
   taper?: [number, number];
   /** the bevel on every edge, metres at scale 1 */
   bevel?: number;
+  /** ANCHORED (2026-09-23): the pivot is stated FROM a point of the
+   *  PARENT's box — its centre plus `anchor` × its size, so [0, 0.5, 0] is
+   *  the middle of its top and [0, 0, −0.5] the middle of its front — and
+   *  `pivot` is only the nudge from there. The face is ON the head and a
+   *  tie is ON the chest, so when a plan resizes the head or the chest they
+   *  go with it; stated as absolute pivots, every plan and every outfit had
+   *  to say again where each one sat. */
+  anchor?: V3;
 }
 
 const BODY_HEIGHT = 1.75;
@@ -95,29 +107,32 @@ const NONE: V3 = [0, 0, 0];
 export const BONES: Record<string, BoneDef> = {
   pelvis: { geom: box(0.34, 0.17, 0.23), pivot: [0, 0.03, 0], offset: [0, 0.055, 0], color: 'bottom', bevel: 0.03 },
   // a coat's tail, a gown's back: hung off the back of the waist
-  tail: { geom: NONE, parent: 'pelvis', pivot: [0, 0.12, 0.1], offset: [0, -0.2, 0.02], color: 'coat', bevel: 0.015 },
+  tail: { geom: NONE, parent: 'pelvis', anchor: [0, 0.38, 0.5], pivot: [0, 0, -0.015], offset: [0, -0.2, 0.02], color: 'coat', bevel: 0.015 },
   // Two-part spine: the belly takes a share of the lean, the chest the
   // counter-rotation — one hinge reads stiff, two read alive.
   belly: { geom: box(0.31, 0.19, 0.22), parent: 'pelvis', pivot: [0, 0.145, 0], offset: [0, 0.095, 0], color: 'top', bevel: 0.035 },
   // a V: shoulders over a narrower waist — the most readable shape a torso has
   chest: { geom: box(0.39, 0.26, 0.245), parent: 'belly', pivot: [0, 0.19, 0], offset: [0, 0.13, 0], color: 'top', bevel: 0.04, taper: [-0.14, -0.06] },
   // a tie, an apron, a vest's band: hung off the front of the collar
-  strap: { geom: NONE, parent: 'chest', pivot: [0, 0.22, -0.13], offset: [0, -0.1, -0.01], color: 'accent', bevel: 0.008 },
+  strap: { geom: NONE, parent: 'chest', anchor: [0, 0.35, -0.5], pivot: [0, 0, -0.008], offset: [0, -0.1, -0.01], color: 'accent', bevel: 0.008 },
   neck: { geom: box(0.12, 0.08, 0.13), parent: 'chest', pivot: [0, 0.245, 0], offset: [0, 0.035, 0], color: 0x2e343a, bevel: 0.02 },
   // the head is BIGGER than the kit's — the one feature a body is read by at
   // forty pixels — with a crown wider than its jaw
   head: { geom: box(0.27, 0.265, 0.29), parent: 'neck', pivot: [0, 0.065, 0], offset: [0, 0.13, 0], color: 'skin', bevel: 0.05, taper: [-0.1, -0.04] },
-  eyeL: { geom: box(0.055, 0.06, 0.02), parent: 'head', pivot: [-0.062, 0.112, -0.152], offset: [0, 0, 0], color: 'eye' },
-  eyeR: { geom: box(0.055, 0.06, 0.02), parent: 'head', pivot: [0.062, 0.112, -0.152], offset: [0, 0, 0], color: 'eye' },
+  // THE FACE is laid on the head's front (`anchor`): the eyes a little
+  // below its middle and a hair proud of it
+  eyeL: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [-0.23, -0.07, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
+  eyeR: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [0.23, -0.07, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
   // THE BROW (2026-09-23): a ridge over the eyes, so they glow from under it
-  brow: { geom: box(0.235, 0.045, 0.06), parent: 'head', pivot: [0, 0.157, -0.14], offset: [0, 0, 0], color: 'skin', bevel: 0.014 },
+  brow: { geom: box(0.235, 0.045, 0.06), parent: 'head', anchor: [0, 0.1, -0.5], pivot: [0, 0, 0.005], offset: [0, 0, 0], color: 'skin', bevel: 0.014 },
   // THE FACE, 2026-09-14: a dark maw on the front of the head and a slack
   // jaw hanging below it, forward — the two boxes that turn a head with
   // eyes into a zombie's head.
-  maw: { geom: box(0.12, 0.045, 0.02), parent: 'head', pivot: [0, 0.045, -0.152], offset: [0, 0, 0], color: 0x120606 },
-  jaw: { geom: box(0.19, 0.06, 0.16), parent: 'head', pivot: [0, 0.01, -0.055], offset: [0, -0.03, 0], color: 'skin', bevel: 0.018, taper: [-0.2, 0] },
-  // hair, a hood, a cap, a helmet — sized by whoever wears it
-  hair: { geom: NONE, parent: 'head', pivot: [0, 0.2, 0.02], offset: [0, 0, 0], color: 'hair', bevel: 0.03 },
+  maw: { geom: box(0.12, 0.045, 0.02), parent: 'head', anchor: [0, -0.32, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 0x120606 },
+  jaw: { geom: box(0.19, 0.06, 0.16), parent: 'head', anchor: [0, -0.45, -0.19], pivot: [0, 0, 0], offset: [0, -0.03, 0], color: 'skin', bevel: 0.018, taper: [-0.2, 0] },
+  // hair, a hood, a cap, a helmet — sized by whoever wears it, from the
+  // middle of the top of the head
+  hair: { geom: NONE, parent: 'head', anchor: [0, 0.5, 0], pivot: [0, 0, 0], offset: [0, 0, 0], color: 'hair', bevel: 0.03 },
   shoulderL: { geom: box(0.16, 0.13, 0.16), parent: 'chest', pivot: [-0.225, 0.195, 0], offset: [0, 0.01, 0], color: 'arm', bevel: 0.05 },
   shoulderR: { geom: box(0.16, 0.13, 0.16), parent: 'chest', pivot: [0.225, 0.195, 0], offset: [0, 0.01, 0], color: 'arm', bevel: 0.05 },
   armL: { geom: box(0.115, 0.33, 0.125), parent: 'chest', pivot: [-0.225, 0.195, 0], offset: [0, -0.165, 0], color: 'arm', bevel: 0.03, taper: [-0.12, -0.1] },
@@ -190,6 +205,28 @@ export function mergeMorph(...layers: (Record<string, BoneMorph> | undefined)[])
   return out;
 }
 
+/** A KIND'S BODY in one of its outfits: the plan under the cloth, at the
+ *  kind's height and girth — the skeleton the puppets draw a look on */
+export function kindSkeleton(def: ZombieDef, outfit?: Outfit): Skeleton {
+  return compileSkeleton(def.height, def.girth, mergeMorph(def.plan, outfit?.morph));
+}
+
+/** a bone's shape into the shaped box's per-instance attribute
+ *  (`shapebox.ts`): its taper and bevel, and `kind` — 1 cloth, 2 skin — for
+ *  the character light. Both rigs write their bones through this. */
+export function shapeInto(sk: Skeleton, i: number, kind: number, out: Float32Array, at: number): void {
+  out[at * 4] = sk.shape[i * 3];
+  out[at * 4 + 1] = sk.shape[i * 3 + 1];
+  out[at * 4 + 2] = sk.shape[i * 3 + 2];
+  out[at * 4 + 3] = kind;
+}
+
+/** the box within its bone, T(offset) · S(size), into `out` */
+export function boxMatrix(sk: Skeleton, i: number, out: Matrix4): Matrix4 {
+  out.makeScale(sk.size[i * 3], sk.size[i * 3 + 1], sk.size[i * 3 + 2]);
+  return out.setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
+}
+
 /** THE LEG, as the table has it: hip to knee and knee to ankle — the one
  *  chain the root's height and the gait's stride are read off */
 const LEG_BASE = -BONES.shinL.pivot[1] - BONES.footL.pivot[1];
@@ -210,9 +247,9 @@ export interface Skeleton {
   /** colour slot per bone (`SLOTS`), −1 = fixed colour, −2 = eye */
   slot: Int8Array;
   fixed: Uint32Array;
-  /** THE SHAPE per bone (`shapebox.ts`): taper x, taper z, bevel in world
-   *  units at this skeleton's scale, and a fourth the RIG fills (what kind
-   *  of surface it is: cloth or skin) — four floats a bone */
+  /** THE SHAPE per bone (`shapebox.ts`): taper x, taper z, and bevel in
+   *  world units at this skeleton's scale — three floats a bone; what kind
+   *  of surface it is (cloth, skin) is the rig's to say (`shapeInto`) */
   shape: Float32Array;
   /** the body's uniform scale (height / 1.75) */
   scale: number;
@@ -255,7 +292,7 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<
     hasRot: new Uint8Array(n),
     slot: new Int8Array(n),
     fixed: new Uint32Array(n),
-    shape: new Float32Array(n * 4),
+    shape: new Float32Array(n * 3),
     scale: s,
     root: 0,
     leg: 1,
@@ -267,19 +304,26 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<
     const offset = m?.offset ?? d.offset;
     const size = m?.hide ? NONE : m?.size ?? d.geom;
     const taper = m?.taper ?? d.taper;
-    sk.parent[i] = d.parent === undefined ? -1 : B[d.parent];
+    const anchor = m?.anchor ?? d.anchor;
+    const p = d.parent === undefined ? -1 : B[d.parent];
+    sk.parent[i] = p;
     sk.pivot[i * 3] = pivot[0] * g;
     sk.pivot[i * 3 + 1] = pivot[1] * s;
     sk.pivot[i * 3 + 2] = pivot[2] * g;
+    // an anchored pivot rides its parent's box, which the table's order has
+    // already compiled (a parent precedes its children)
+    if (anchor && p >= 0) {
+      for (let k = 0; k < 3; k++) sk.pivot[i * 3 + k] += sk.offset[p * 3 + k] + anchor[k] * sk.size[p * 3 + k];
+    }
     sk.offset[i * 3] = offset[0] * g;
     sk.offset[i * 3 + 1] = offset[1] * s;
     sk.offset[i * 3 + 2] = offset[2] * g;
     sk.size[i * 3] = size[0] * g;
     sk.size[i * 3 + 1] = size[1] * s;
     sk.size[i * 3 + 2] = size[2] * g;
-    sk.shape[i * 4] = taper?.[0] ?? 0;
-    sk.shape[i * 4 + 1] = taper?.[1] ?? 0;
-    sk.shape[i * 4 + 2] = (m?.bevel ?? d.bevel ?? 0) * s * bevel;
+    sk.shape[i * 3] = taper?.[0] ?? 0;
+    sk.shape[i * 3 + 1] = taper?.[1] ?? 0;
+    sk.shape[i * 3 + 2] = (m?.bevel ?? d.bevel ?? 0) * s * bevel;
     const r = d.rot ?? [0, 0, 0, 1];
     sk.rot.set(r, i * 4);
     sk.hasRot[i] = d.rot ? 1 : 0;

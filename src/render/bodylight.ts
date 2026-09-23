@@ -5,7 +5,7 @@
 // per rig, until the character pass (2026-09-23).
 //
 // What the character pass added is NOT here: a kind's hue kept through the
-// moon is a per-pixel matter (`cel.ts`, `render.bodyHue`), because what the
+// moon is a per-pixel matter (`cel.ts`, `render.character.hue`), because what the
 // camera sees of a walker at night is its SHADE side — the moon is up the
 // lane behind it — and the shade is tinted by the hour's shadow hue, which
 // no palette can divide back out without turning every body orange the
