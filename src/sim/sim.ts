@@ -27,6 +27,7 @@
 import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type WaveDef, type ZombieType, type SurvivorKind } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
+import { dcos, dhypot, dsin, powi, snapTarget } from './exact.ts';
 import { Grid } from './grid.ts';
 import {
   circleOverlapsAABB, sweepCircleAABB, sweepCircleWalls, sweepPointCircle, type Hit,
@@ -900,7 +901,9 @@ export class Sim {
     // nowhere, whatever the thumb does — the price of the save
     if (this.tick < this.diveUntil) { p.vx = 0; this.syncBox(); return; }
     let target = p.x;
-    if (!Number.isNaN(input.target)) target = input.target;
+    // the drag on its grid (`exact.ts`): what the recorder logs is what the
+    // sim was given, so a log of small whole numbers replays exactly
+    if (!Number.isNaN(input.target)) target = snapTarget(input.target);
     else if (input.move !== 0) target = p.x + input.move * CONFIG.paddle.keySpeed * this.dt;
     const half = p.w / 2;
     if (target < half) target = half;
@@ -950,12 +953,12 @@ export class Sim {
         // speed it arrived with — the sticky paddle's whole trade is time,
         // so the catch neither slows the ball nor re-rolls its direction
         const a = b.hold * this.paddle.maxAngle;
-        b.vx = b.holdSpeed * Math.sin(a);
-        b.vy = b.holdSpeed * Math.cos(a);
+        b.vx = b.holdSpeed * dsin(a);
+        b.vy = b.holdSpeed * dcos(a);
       } else {
         const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
-        b.vx = this.ball.speed * Math.sin(a);
-        b.vy = this.ball.speed * Math.cos(a);
+        b.vx = this.ball.speed * dsin(a);
+        b.vy = this.ball.speed * dcos(a);
       }
       // Onto the paddle FIRST. `launch` runs from `step` before
       // `updateBalls`, so a ball that detaches here never gets this tick's
@@ -1002,7 +1005,7 @@ export class Sim {
       const d = Math.sqrt(d2);
       if (d > 1e-5) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
       // the bar faces up the lane, so that is mostly where the shove goes
-      if (dy < 0.6) { dy = 0.6; const n = Math.hypot(dx, dy); dx /= n; dy /= n; }
+      if (dy < 0.6) { dy = 0.6; const n = dhypot(dx, dy); dx /= n; dy /= n; }
       z.kx = clamp(z.kx + dx * a.force, -max, max);
       z.ky = clamp(z.ky + dy * a.force, -max, max);
       z.staggerUntil = this.tick + a.staggerTicks;
@@ -1689,7 +1692,7 @@ export class Sim {
       if (kind === 0) {
         b.x += mx;
         b.y += my;
-        b.charge += Math.hypot(mx, my);
+        b.charge += dhypot(mx, my);
         break;
       }
 
@@ -1697,7 +1700,7 @@ export class Sim {
       b.y += my * bestT;
       // the charge is distance FLOWN (`BallDef.charge`): every unit of the
       // path counts, whatever ends the leg
-      b.charge += Math.hypot(mx, my) * bestT;
+      b.charge += dhypot(mx, my) * bestT;
       remaining *= 1 - bestT;
 
       if (kind === 4) {
@@ -1916,8 +1919,8 @@ export class Sim {
       this.emit('paddle', b.x, b.y, 0, 0, b.id, u);
       return;
     }
-    b.vx = speed * Math.sin(a);
-    b.vy = speed * Math.cos(a);
+    b.vx = speed * dsin(a);
+    b.vy = speed * dcos(a);
     this.emit('paddle', b.x, b.y, b.vx, b.vy, b.id, u);
   }
 
@@ -2032,7 +2035,7 @@ export class Sim {
       for (let k = 0; k < cnt; k++) {
         const o = this.zombies[this.cand[k]];
         if (!o.alive || this.inChain(o.id, n)) continue;
-        const gap = Math.hypot(o.x - src.x, o.y - src.y) - src.r - o.r;
+        const gap = dhypot(o.x - src.x, o.y - src.y) - src.r - o.r;
         if (gap > bl.arcReach) continue;
         if (gap < bestGap || (gap === bestGap && best !== null && o.id < best.id)) { bestGap = gap; best = o; }
       }
@@ -2089,7 +2092,7 @@ export class Sim {
         if (!z.alive) continue;
         let dx = b.x - z.x;
         let dy = b.y - z.y;
-        const d = Math.hypot(dx, dy);
+        const d = dhypot(dx, dy);
         if (d < 1e-5) continue;
         const gap = Math.max(0, d - z.r);
         if (gap > bl.pullReach) continue;
@@ -2175,7 +2178,7 @@ export class Sim {
    *  whether a fire was lit. */
   private ignite(z: Zombie, gen: number): boolean {
     const bl = this.ball;
-    const ticks = Math.round(bl.burnTicks * Math.pow(bl.burnDecay, gen));
+    const ticks = Math.round(bl.burnTicks * powi(bl.burnDecay, gen));
     if (ticks < bl.burnMin) return false;
     const was = this.tick < z.burnUntil;
     const until = this.tick + ticks;
@@ -2238,7 +2241,7 @@ export class Sim {
       for (let k = 0; k < n; k++) {
         const o = this.zombies[this.cand[k]];
         if (o === z || !o.alive || this.tick < o.burnUntil) continue;
-        const gap = Math.hypot(o.x - z.x, o.y - z.y) - z.r - o.r;
+        const gap = dhypot(o.x - z.x, o.y - z.y) - z.r - o.r;
         if (gap > bl.burnReach) continue;
         if (z.rng.next() >= bl.burnChance) continue;
         if (this.ignite(o, z.burnGen + 1) && ++alight >= bl.burnCap) break;
@@ -2258,7 +2261,7 @@ export class Sim {
       this.emit('burn', z.x, z.y, 0, 1, z.id, z.hp);
       return;
     }
-    const v = Math.hypot(z.vx, z.vy);
+    const v = dhypot(z.vx, z.vy);
     const dx = v > 1e-4 ? z.vx / v : 0;
     const dy = v > 1e-4 ? -z.vy / v : -1;
     this.kill(z, dx, dy, 1);
@@ -2428,8 +2431,8 @@ export class Sim {
         // to skip the phase below — those already spawned are in flight
         if (!nb) { full = true; break; }
         const a = (k % 2 === 0 ? -1 : 1) * split * Math.ceil(k / 2);
-        const c = Math.cos(a);
-        const s = Math.sin(a);
+        const c = dcos(a);
+        const s = dsin(a);
         nb.alive = true;
         nb.attached = false;
         nb.kind = src.kind; // a split is the same ball, twice

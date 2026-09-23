@@ -14,6 +14,7 @@ import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKin
 import { clearedFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
+import type { Standings } from '../../app/standings.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
 import type { Screen, ScreenFactory, Shell } from '../shell.ts';
@@ -87,6 +88,10 @@ export interface Between {
    *  things a player can ask of it. The app answers both by writing
    *  `Profile.full` down and redrawing. */
   store: { price: string | null; onUnlock(): void; onRestore(): void };
+  /** THE STANDINGS (2026-09-23, `app/standings.ts`): the Lodge's day, the
+   *  player's name on it, and the sheets that change it. `on` false — no
+   *  server — and every screen leaves them out */
+  standings: Standings;
 }
 
 /**

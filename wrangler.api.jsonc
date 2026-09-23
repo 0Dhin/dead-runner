@@ -1,0 +1,55 @@
+// THE STANDINGS' SERVER — a Worker of its own (2026-09-23).
+//
+// The game is static files (`wrangler.jsonc`, assets only) and stays so: this
+// is a second Worker beside it, the way the redirect is, so shipping the game
+// never touches the server and the server never touches the game.
+//
+//   npm run api:dev      → wrangler dev on :8787 with a LOCAL database
+//                          (nothing on the account is touched)
+//   npm run api:deploy   → applies the migrations, then ships it
+//
+// It REPLAYS every run it is sent (`meta/lodge.ts`), which is CPU: about a
+// second for a fifteen-minute siege, and a board may run an hour. The Workers
+// Free plan allows ten milliseconds a request, so this needs the Paid plan,
+// whose default is thirty seconds (`limits.cpu_ms`).
+//
+// Before the first deploy: `npx wrangler d1 create dead-runner` and put the
+// id it prints in `database_id` below, and give it a hostname in `routes`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dead-runner-api",
+  "main": "api/worker.ts",
+  "compatibility_date": "2026-09-13",
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dead-runner",
+      // filled in by `wrangler d1 create`; local dev does not need a real one
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "api/migrations"
+    }
+  ],
+
+  // the hostname, once it is chosen — a Worker custom domain makes its own
+  // DNS record and certificate on deploy, as the game's and the redirect's do
+  // "routes": [{ "pattern": "<hostname>", "custom_domain": true }],
+
+  // the cheap first line, before a replay is spent on anything: per IP on
+  // making a player, on runs sent and on a day read; per player on
+  // everything a player writes
+  "ratelimits": [
+    { "name": "JOIN", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "WRITE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RUNS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+    { "name": "READ", "namespace_id": "1004", "simple": { "limit": 120, "period": 60 } }
+  ],
+
+  "limits": { "cpu_ms": 30000 },
+
+  "vars": {
+    // who may call it from a browser: the site, a dev server on any local
+    // port, and the native apps' web views (Capacitor's iOS and Android)
+    "ORIGINS": "https://breakout.dhin.dev,http://localhost:*,http://127.0.0.1:*,http://localhost,capacitor://localhost,https://localhost"
+  }
+}

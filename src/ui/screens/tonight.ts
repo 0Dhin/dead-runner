@@ -99,6 +99,13 @@ function factOf(c: Between, place: SceneKind, tier: Tier): { fact: string; factT
   if (isSiege(place)) {
     const best = bestOf(c.profile, place, tier);
     const today = c.profile.siege.day === dayIndex() ? c.profile.siege : null;
+    // YOUR PLACE ON THE DAY (2026-09-23), when the standings have said it —
+    // it outranks the wave, which the Lodge's page and the ending still say
+    // the standings' best and the standings' place, never the local best
+    // beside the server's rank: a run still waiting, or one refused, is on
+    // the device and not on the day
+    const day = c.standings.cached(dayIndex());
+    if (day?.you) return { fact: `Best today ${num(day.you.score)} · #${num(day.you.rank)} of ${num(day.total)}`, factTone: day.you.rank <= 3 ? 'gold' : 'plain' };
     if (today && today.best > 0) return { fact: `Best today ${num(today.best)} · wave ${today.wave + 1}`, factTone: 'plain' };
     return { fact: best > 0 ? `Best ever ${num(best)} · not yet played today` : 'Not yet played', factTone: 'plain' };
   }
@@ -236,6 +243,17 @@ export function tonight(c: Between): Screen {
     ? [placeSlot(place)]
     : [...placeOrder().map(placeSlot), ...(CONFIG.night.coming.length ? [comingSlot()] : [])];
   const start = Math.max(0, slots.findIndex((s) => s.place === place));
+  // …and asked for, once the Lodge has been played today and the day is not
+  // already known (a run sent or a name changed drops it): the card rewrites
+  // its line when the server answers, never redrawing the page
+  if (c.standings.on && c.profile.siege.day === dayIndex() && c.profile.siege.best > 0 && !c.standings.cached(dayIndex())) {
+    void c.standings.day(dayIndex()).then(() => {
+      for (const s of slots) {
+        const k = s.place;
+        if (k && isSiege(k) && placeOpen(c.profile, k) && !(waiting && k === place)) s.card.update(factOf(c, k, 'easy'));
+      }
+    });
+  }
   /** the card that came to rest in the middle */
   let at = start;
 

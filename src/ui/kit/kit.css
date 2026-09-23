@@ -120,6 +120,39 @@ button.k-row:active { background: var(--bg-card2); }
   color: var(--label-secondary);
 }
 
+/* A RANK in the leading slot (`RowOpts.rank`, the standings, 2026-09-23):
+ * secondary ink, never the tint — teal is state, and a place on a list is
+ * not one — and tabular figures, so a column of them lines up */
+.k-row__rank {
+  min-width: 28px;
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.k-row__rank--top { color: var(--gold); }
+
+/* ── Field ───────────────────────────────────────────────────────────── */
+.k-field {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-h);
+  padding: 0 var(--inset);
+}
+.k-field__input {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--label-primary);
+  caret-color: var(--tint);
+}
+.k-field__input::placeholder { color: var(--label-tertiary); }
+
 /* ── Section header ──────────────────────────────────────────────────── */
 .k-sec {
   display: flex;

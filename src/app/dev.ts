@@ -10,6 +10,8 @@
 // which is why `npm run shots` is unaffected: the screen is untouched until a
 // key is pressed, and the harness presses none of these.
 
+import { typing } from './dom.ts';
+
 export interface Dev {
   /** how deep into the night the board on screen is, and open the night at a
    *  given depth instead */
@@ -45,7 +47,7 @@ export function installDev(dev: Dev): void {
   document.body.append(readout);
   setInterval(() => { if (!readout.hidden) readout.textContent = dev.perf(); }, 500);
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
     switch (e.key) {
       case '[': dev.open((dev.board() + dev.length() - 1) % dev.length()); return;
       case ']': dev.open((dev.board() + 1) % dev.length()); return;

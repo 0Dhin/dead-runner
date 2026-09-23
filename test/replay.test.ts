@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { CONFIG, type EncounterDef } from '../src/config.ts';
+import { siegeBoard } from '../src/meta/board.ts';
+import { siegeNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
-import { Player, Recorder, hashSim, replay } from '../src/sim/replay.ts';
+import { snapTarget } from '../src/sim/exact.ts';
+import { LOG_FORMAT, Player, Recorder, decodeFrames, encodeFrames, hashSim, logOf, rebuild, replay, type BoardLog, type Frame } from '../src/sim/replay.ts';
+import { Run } from '../src/meta/run.ts';
 import type { SimInput } from '../src/sim/types.ts';
-import { cal, ticks } from './helpers.ts';
+import { cal, recordReference, ticks } from './helpers.ts';
 
 describe('deterministic replay', () => {
   it('a seeded run replayed from its input log matches hash for hash', () => {
@@ -62,8 +67,6 @@ describe('deterministic replay', () => {
 
 // ── a board in progress, written down and rebuilt (2026-09-17) ────────────
 
-import { logOf, rebuild, type BoardLog } from '../src/sim/replay.ts';
-import { Run } from '../src/meta/run.ts';
 
 /** play an open board for `n` ticks on the autopilot, recording */
 function playInto(sim: Sim, rec: Recorder, n: number): void {
@@ -160,3 +163,81 @@ function autoRunTo(sim: Sim, seconds: number): number {
   }
   return -1;
 }
+
+/** the reference on a siege for `seconds`, recorded as the app records */
+function siege(seconds: number): { sim: Sim; frames: Frame[]; board: EncounterDef } {
+  const board = siegeBoard(7, siegeNode('illuminati', 'easy'));
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield });
+  return { sim, frames: recordReference(sim, seconds), board };
+}
+
+// A LOG IN BYTES (`encodeFrames`, `decodeFrames`, 2026-09-23): how a run
+// travels to the standings, decoded to exactly the frames played
+describe('a log in bytes', () => {
+  it('decodes to exactly the frames that were played, and replays to the same hash', () => {
+    const { sim, frames, board } = siege(90);
+    expect(sim.stats.hits).toBeGreaterThan(5);
+    const bytes = encodeFrames(frames);
+    const back = decodeFrames(bytes);
+    expect(back).toEqual(frames);
+    expect(hashSim(replay(board.seed, board, back!, sim.tick))).toBe(hashSim(sim));
+  });
+
+  it('a drag is about two bytes a frame — the reference moves every tick, worse than a thumb', () => {
+    const { frames } = siege(90);
+    const bytes = encodeFrames(frames);
+    expect(frames.length).toBeGreaterThan(1000);
+    expect(bytes.length / frames.length).toBeLessThan(2.5);
+  });
+
+  it('keys, taps, a pointer lifted and a long silence all survive', () => {
+    const frames: Frame[] = [
+      { tick: 0, move: 0, target: NaN, launch: true },
+      { tick: 3, move: 1, target: NaN, launch: false },
+      { tick: 40, move: -1, target: NaN, launch: false },
+      { tick: 41, move: 0, target: snapTarget(6.2), launch: false },
+      { tick: 42, move: 0, target: snapTarget(0.4), launch: true },
+      { tick: 100_000, move: 0, target: NaN, launch: false },
+    ];
+    expect(decodeFrames(encodeFrames(frames))).toEqual(frames);
+  });
+
+  it('anything that is not a log is refused, never half-read', () => {
+    const good = encodeFrames([{ tick: 5, move: 0, target: 4, launch: false }]);
+    expect(decodeFrames(new Uint8Array())).toBeNull();
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT + 1, ...good.slice(1)]))).toBeNull();
+    // a move of +2 is not a move
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0001_0110]))).toBeNull();
+    // cut off inside its target
+    expect(decodeFrames(good.slice(0, good.length - 1))).toBeNull();
+    // a varint that never ends
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0000_1000, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]))).toBeNull();
+  });
+
+  it('a log out of order is a bug in the caller, said at once — two frames on one tick included', () => {
+    const f = (tick: number, move = 0): Frame => ({ tick, move, target: NaN, launch: false });
+    expect(() => encodeFrames([f(9), f(3)])).toThrow();
+    expect(() => encodeFrames([f(9), f(9)])).toThrow();
+    expect(() => encodeFrames([f(1, 2)])).toThrow();
+    // …and the bytes of one are refused: a second frame on the first's tick
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0000_1010, 0, 0b0000_1010, 0]))).toBeNull();
+    expect(decodeFrames(encodeFrames([f(0), f(1)]))).toEqual([f(0), f(1)]);
+  });
+});
+
+describe('what a replay is never asked to do', () => {
+  it('a log claiming ticks past what a double can count is refused before a tick is played', () => {
+    const board = siegeBoard(7, siegeNode('illuminati', 'easy'));
+    const ledger = { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield };
+    const t0 = performance.now();
+    expect(rebuild(board.seed, board, { startedAt: 2 ** 53, ledger, frames: [], ticks: 2 ** 53 + 2, hash: 0 })).toBeNull();
+    expect(rebuild(board.seed, board, { startedAt: 1.5, ledger, frames: [], ticks: 3, hash: 0 })).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it('a drag can never write an infinity into a log', () => {
+    expect(snapTarget(Infinity)).toBe(64);
+    expect(snapTarget(-Infinity)).toBe(-64);
+    expect(() => encodeFrames([{ tick: 0, move: 0, target: Infinity, launch: false }])).toThrow();
+  });
+});

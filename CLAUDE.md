@@ -7,9 +7,11 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
 
 - `npm run dev` — dev server
 - `npm run check` — typecheck + tests + build; must pass before a change is
-  done. The typecheck is TWO projects: `tsconfig.json` (`src`, `test`, DOM
-  only) and `tsconfig.scripts.json` (`scripts/*.ts`, the one thing here
-  allowed to see node's globals). `scripts/levels.ts` was outside both until
+  done. The typecheck is THREE projects: `tsconfig.json` (`src`, `test`, DOM
+  only), `tsconfig.scripts.json` (`scripts/*.ts`, the one thing here
+  allowed to see node's globals) and `tsconfig.api.json` (`api/`, the
+  standings' Worker, on Cloudflare's runtime types — and the sim and meta
+  it imports, checked there against a runtime with no window). `scripts/levels.ts` was outside both until
   2026-09-20 and had drifted: it is the tuning authority and it imports the
   game's own tables, so a reshaped `CONFIG` has to break it here and not at
   2 a.m. in the middle of a tuning run.
@@ -119,6 +121,26 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   The rows every listen had called static measured 0.5; a chord, a hum, a
   chime, a crackle of pops read under 0.1. Frame it at 8192 points or a
   low throat's comb reads as noise (it did, at 2048: 0.40).
+- `npm run engines` — DOES EVERY ENGINE PLAY THE SAME GAME (2026-09-23).
+  Plays the Last Lodge on every ball, shield and survivor row with the
+  scripted player (`follow` in `test/helpers.ts` — pointer and keys, serves
+  and taps in flight; `scripts/engines-probe.ts` has no node and no DOM in
+  it) in node (V8), in
+  Bun and in WebKit's own `jsc` shell (JavaScriptCore), and fails if any
+  state hash differs — the leaderboard's whole trust is a server replaying a
+  phone's run. Bun is `BUN`, a `bun` on the PATH, or fetched once by `npx
+  bun@1`; the shell is `JSC`, a `jsc` on the PATH, WebKitGTK's or macOS's.
+  Playwright's WebKit will not start on this Arch box (it wants Ubuntu's ICU
+  74), which is why it is not the one used. Run it whenever the sim changes
+  how it computes anything. 5 s.
+- `npm run api:dev` / `npm run api:smoke` / `npm run api:deploy` — THE
+  STANDINGS' SERVER (2026-09-23, `api/`, `wrangler.api.jsonc`): a
+  local Worker on :8787 over a LOCAL D1 database (nothing on the account is
+  touched), the end-to-end check against it (it empties that database first;
+  the limit on making players means a second run wants a minute's gap), and
+  the deploy (migrations, then the Worker — the Paid plan, for the CPU a
+  replay takes). `VITE_STANDINGS=http://localhost:8787 npm run dev` is the
+  game talking to it; unset, the game has no standings at all.
 - `npm run lift` — measure the chrome lift's two bounds from the live camera
   (what a corpse demands, what a live body allows). Run it whenever
   `render.camera.pitch` moves or a body plan changes; the numbers in
@@ -215,6 +237,19 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **The sim never imports three.** `src/sim/*` is headless, fixed-step,
   allocation-free after construction, deterministic from (seed, input log).
   Render code reads it; nothing writes back. Tests import only the sim.
+  **AND EVERY ENGINE COMPUTES IT ALIKE** (`sim/exact.ts`, 2026-09-23): no
+  `Math.sin`, `cos`, `hypot`, `pow` or any other implementation-approximated
+  function in the sim — `dsin`, `dcos`, `dhypot`, `powi`, built of `+ − × ÷`
+  and `sqrt` — because a leaderboard replays a phone's run on a server, an
+  iPhone is JavaScriptCore and a Worker is V8, and their own `sin`, `cos` and
+  `hypot` DIFFER (measured, `npm run engines`). The drag reaches the sim on a
+  grid (`snapTarget`) so a log is small whole numbers, and a log travels as
+  bytes (`encodeFrames`, about two bytes a frame). The autopilot may use
+  `Math`: it makes inputs, and the log holds what it made. **AND THE SIM HAS
+  A VERSION** (`sim/version.ts`): a run carries it and the server refuses
+  another version's, so BUMP `SIM_VERSION` whenever the sim or a table it
+  reads plays differently — a tuning change included — and record the new
+  fingerprint in `test/version.test.ts`, which fails until you do.
 - **Tunable numbers live in `src/config.ts`.** Not inline. It is a BARREL
   over `src/config/` — one module per family, a table and the interface its
   rows are checked against together — so nothing that imports `CONFIG`
@@ -2726,6 +2761,25 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   proves across a reload. The record is `Profile.siege` for the day and
   `bests` for ever; `recordNight` skips the hour bands and the overrun
   chart for it. No perks, no draft, no dawn.
+- **THE LODGE HAS STANDINGS, AND A SCORE IS ONLY WHAT ITS REPLAY REACHED**
+  (`meta/lodge.ts`, `meta/names.ts`, `meta/protocol.ts`, `app/standings.ts`, `api/`,
+  `ui/screens/standings.ts`, 2026-09-23; `docs/architecture.md` has the
+  account). A second Worker with D1 is the one backend for web and apps. The
+  game sends a run's input log and the server REPLAYS it on the game's own
+  sim, on `siegeOpts` — the very options `newNight` makes every siege night
+  from — through `rebuild`, and ranks the replay's score; a hash it does not
+  reach is refused. Every shape the two ends exchange is `meta/protocol.ts`,
+  written once. The day is the player's local date, each player's BEST run of it
+  stands, ANYONE may post: a player is made silently on first need (a device
+  key, `zb.player`, no password), named *Quiet Warden 482* until they choose
+  a name — filtered, unique by `nameKey`, hidden after three reports — and a
+  player may leave. Never a shaped run, never a sealed session's, never a
+  score of nothing, never from another `SIM_VERSION`; an unsent run waits in
+  `zb.outbox` and goes when it can. A name is read as the ASCII it looks
+  like (`ascii` in `meta/names.ts`), or refused. Off entirely when the
+  build names no server (`VITE_STANDINGS`), so the harnesses see no network.
+  "Standings" is the player's word — a BOARD is what they play. The Street's
+  and the Park's all-time standings wait on a whole night being replayable.
 - **THE KIT IS THE DAY'S, AND IT IS THE RUN'S** (`meta/kit.ts`, 2026-09-22).
   `dailyKit(dayIndex())` draws a survivor, a ball and a shield on a stream
   salted off the day's seed (`KIT_SALT` — not the dailies in a hat), the
@@ -2865,6 +2919,14 @@ Assets-only: no `main`, no bindings, nothing to run at the edge.
   immediately; and for about a minute after one changes hands the edge can
   answer a 500 from a node caught mid-handover, so the retry rule below
   covers a moved hostname too.
+- **THE STANDINGS' SERVER IS A THIRD WORKER** (`wrangler.api.jsonc`,
+  `npm run api:deploy`, 2026-09-23): `dead-runner-api` with a D1 database
+  (`dead-runner`, migrations in `api/migrations/`), shipped by hand like the
+  redirect. It needs the WORKERS PAID PLAN — a replay is up to a few seconds
+  of CPU and the Free plan allows 10 ms a request. Before its first deploy:
+  `npx wrangler d1 create dead-runner` and its id into `database_id`, a
+  hostname in `routes`, and `VITE_STANDINGS` set for the game's production
+  build (`.env.production`), or the game ships with the standings off.
 - **Never claim `dhin.dev` or `www.dhin.dev`.** They are custom domains on a
   different Worker (`web`). This one owns a subdomain and nothing else.
 - **Verify by content-type, not status code.** `not_found_handling` is

@@ -10,6 +10,7 @@
 import { CONFIG } from '../config.ts';
 import type { SimInput } from '../sim/types.ts';
 import type { Stage } from '../render/stage.ts';
+import { typing } from '../app/dom.ts';
 
 export interface Input {
   /** fill `out` with the input in force right now; `launch` is one-shot */
@@ -104,7 +105,7 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
   canvas.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || typing(e)) return;
     switch (e.code) {
       case 'ArrowLeft': case 'KeyA': left = true; target = NaN; break;
       case 'ArrowRight': case 'KeyD': right = true; target = NaN; break;

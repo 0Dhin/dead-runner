@@ -24,6 +24,7 @@ import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './cont
 import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, survivorPage } from './item.ts';
 import { briefingSheet } from './start.ts';
+import { nameSheet } from './standings.ts';
 import { tonight } from './tonight.ts';
 import { betweenPage, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import './between.css';
@@ -255,7 +256,7 @@ function accountTiles(c: Between): HTMLElement {
   );
 }
 
-const accountPage: Page = (c) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
+const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
   sectionHeader({ title: 'What you have' }),
   accountTiles(c),
   // THE FULL GAME (2026-09-22): whether this player has it, said where the
@@ -270,6 +271,19 @@ const accountPage: Page = (c) => betweenPage(c, { id: 'account', title: 'Account
     onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
   })),
   footnote('Your progress lives in this browser, and nowhere else.'),
+  // YOUR NAME ON THE STANDINGS (2026-09-23): not progress — Start over keeps
+  // it — so it sits apart from what the save holds, and it is where a name
+  // is changed or the standings left, off the Lodge as well as its page
+  ...(c.standings.on ? [
+    sectionHeader({ title: 'The standings' }),
+    group(row({
+      kind: 'navigation',
+      title: 'Your name',
+      subtitle: c.standings.card() ? 'Beside your runs on the Last Lodge' : 'Given to you on your first run there',
+      detail: c.standings.card()?.name ?? '—',
+      onTap: () => c.shell.push(() => nameSheet(c, () => c.shell.rebuild(stackOf(here)(c)))),
+    })),
+  ] : []),
   sectionHeader({ title: 'Start over' }),
   button({ text: 'Start over', style: 'destructive', onTap: () => c.shell.push(() => startOverSheet(c)) }),
   footnote('Everything above goes, and your settings stay.'),

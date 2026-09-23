@@ -5,8 +5,8 @@
 // the shapes the pools, the set and the horde rely on.
 
 import { describe, expect, it } from 'vitest';
-import { InstancedBufferAttribute } from 'three';
-import { Dirty, uploadFirst, uploadSpan } from '../src/render/instanced.ts';
+import { BoxGeometry, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial } from 'three';
+import { Dirty, showFront, uploadFirst, uploadSpan } from '../src/render/instanced.ts';
 
 const attr = (n: number, size: number): InstancedBufferAttribute =>
   new InstancedBufferAttribute(new Float32Array(n * size), size);
@@ -66,5 +66,20 @@ describe('a shared attribute is flushed once a frame', () => {
     d.mark(30);
     d.flush();
     expect(a.updateRanges).toEqual([{ start: 120, count: 4 }]);
+  });
+});
+
+describe('a pool shows its live front', () => {
+  it('draws and sends that many, and is not drawn at all with none or its chrome down', () => {
+    const mesh = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 64);
+    const cell = attr(64, 1);
+    showFront(mesh, 5, true, [cell]);
+    expect([mesh.count, mesh.visible]).toEqual([5, true]);
+    expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 5 * 16 }]);
+    expect(cell.updateRanges).toEqual([{ start: 0, count: 5 }]);
+    showFront(mesh, 0, true);
+    expect(mesh.visible).toBe(false);
+    showFront(mesh, 5, false);
+    expect(mesh.visible).toBe(false);
   });
 });

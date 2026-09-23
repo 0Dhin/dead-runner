@@ -21,6 +21,7 @@ import type { Opened } from '../../meta/profile.ts';
 import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
+import type { Placed } from '../../app/standings.ts';
 import { el } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
@@ -58,6 +59,10 @@ export interface View {
    *  day's best score and deepest wave, and the all-time best — the numbers
    *  an endless board's ending is read against, since it has no Dawn */
   siege: { today: number; wave: number; runs: number; all: number } | null;
+  /** …AND WHERE THE RUN LANDED ON THE DAY'S STANDINGS (2026-09-23): the
+   *  run was sent as it ended and the server is replaying it; null when
+   *  there are no standings, or the run was not one to send */
+  placing: Promise<Placed> | null;
 }
 
 export interface RunActions {
@@ -250,6 +255,29 @@ function route(run: Run): HTMLElement {
 /** what the night is handing over, or taking away. A value may be drawn
  *  (the scrap with its glyph) and may carry a line under it (where the
  *  scrap came from) */
+/** THE ENDING'S LINE: where the run just sent landed on the day, filled in
+ *  when the server has replayed it — a row of "The day", replaced in place */
+function placedRow(placing: Promise<Placed>): HTMLElement {
+  const title = 'Your place today';
+  const now = row({ kind: 'value', title, subtitle: 'Checking your run…', detail: '…' });
+  void placing.then((p) => {
+    now.replaceWith(p.kind === 'placed'
+      ? row({
+        kind: 'value', title,
+        subtitle: `of ${num(p.total)} · ${p.improved ? 'a new best today' : `your best today, ${num(p.best)}, stands`}`,
+        detail: `#${num(p.rank)}`,
+        detailTone: p.rank <= 3 ? 'gold' : undefined,
+      })
+      : row({
+        kind: 'value', title, detail: '—',
+        subtitle: p.kind === 'waiting' ? 'Not sent yet. It goes when there is a connection.'
+          : p.kind === 'stale' ? 'Played on an older version of the game, so it is not ranked. Update to be ranked.'
+          : 'This run could not be checked, so it is not ranked.',
+      }));
+  });
+  return now;
+}
+
 function ledger(items: [string, string | Node, (string | undefined)?][]): HTMLElement {
   return group(...items.map(([title, detail, subtitle]) => row({ kind: 'value', title, detail, subtitle })));
 }
@@ -282,6 +310,13 @@ function overrun(v: View, best: number, a: RunActions): Screen {
     const sg = v.siege;
     const dayBest = run.score > 0 && run.score >= sg.today;
     const everBest = run.score > 0 && run.score >= sg.all;
+    const day = ledger([
+      ['Best today', num(Math.max(sg.today, run.score)), `${waveOf(Math.max(sg.wave, run.wave))} at the deepest`],
+      ['Runs today', num(sg.runs)],
+      ['Best ever', num(Math.max(sg.all, run.score))],
+    ]);
+    // the day's standings lead the day, once the run has been placed on them
+    if (v.placing) day.prepend(placedRow(v.placing));
     return {
       id: 'over',
       chrome: { scrim: 0.6 },
@@ -299,11 +334,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
             ]),
             ...doneRows(v.nightDone),
             sectionHeader({ title: 'The day' }),
-            ledger([
-              ['Best today', num(Math.max(sg.today, run.score)), `${waveOf(Math.max(sg.wave, run.wave))} at the deepest`],
-              ['Runs today', num(sg.runs)],
-              ['Best ever', num(Math.max(sg.all, run.score))],
-            ]),
+            day,
           ),
         ),
         endingFoot(v, a),

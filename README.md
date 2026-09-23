@@ -138,6 +138,14 @@ gestures on a sheet.
   *Normal* · *Loud*, plus whether the
   music plays under a live board or waits for between boards. It starts on
   your first tap; a hidden tab is silent.
+- **The Last Lodge has standings** (when the game is built with a server
+  for them): every day's best runs, the same waves and the same kit for
+  everyone. Your best run of the day stands; its ending says where it
+  landed, the Lodge's card on Tonight says your place, and its page has the
+  day. You are given a name (*Quiet Warden 482*) until you choose one —
+  on the Lodge's page or Settings → Account — and a name can be reported.
+  A score is never taken on the game's word: the run is replayed on the
+  server and ranked by what the replay reached.
 - **Settings** (the fourth tab) carries the game's switches: *Pause when
   you leave* (off, and a board plays on while you are away — the Relief
   keeps a watch it holds either way), *Screen shake*, the drag's feel
@@ -285,6 +293,19 @@ and static asset requests on Workers are free.
 npm run preview    # wrangler dev, serving dist exactly as production will
 npm run deploy     # builds, then ships it (needs `npx wrangler login` first)
 ```
+
+THE STANDINGS' SERVER is a second Worker (`wrangler.api.jsonc`,
+`api/`) with a D1 database, shipped on its own:
+
+```
+npm run api:dev     # the server on :8787 with a LOCAL database
+npm run api:smoke   # empties that database and walks every call against it
+npm run api:deploy  # migrations, then the Worker — needs the Paid plan
+VITE_STANDINGS=http://localhost:8787 npm run dev   # the game, talking to it
+```
+
+A build with no `VITE_STANDINGS` has no standings at all, which is how the
+game ships until the server does.
 
 Every push to `main` deploys automatically through
 `.github/workflows/deploy.yml`: it runs `npm run check` — typecheck, the full

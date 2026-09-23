@@ -14,6 +14,7 @@
 
 import { CONFIG, type EncounterDef } from '../config.ts';
 import { Sim } from './sim.ts';
+import { TARGET_STEPS, snapTarget } from './exact.ts';
 import type { Ledger, SimInput } from './types.ts';
 
 export interface Frame {
@@ -45,17 +46,20 @@ export class Recorder {
   }
 
   record(tick: number, input: SimInput): void {
+    // the target as the sim takes it (`snapTarget`): a drag that moves less
+    // than a step is no change, and the log holds what was actually played
+    const target = snapTarget(input.target);
     if (
       this.any &&
       input.move === this.lastMove &&
-      Object.is(input.target, this.lastTarget) &&
+      Object.is(target, this.lastTarget) &&
       input.launch === this.lastLaunch
     ) return;
     this.any = true;
     this.lastMove = input.move;
-    this.lastTarget = input.target;
+    this.lastTarget = target;
     this.lastLaunch = input.launch;
-    this.frames.push({ tick, move: input.move, target: input.target, launch: input.launch });
+    this.frames.push({ tick, move: input.move, target, launch: input.launch });
   }
 }
 
@@ -93,6 +97,95 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
 }
 
 /**
+ * A LOG IN BYTES (2026-09-23, the standings' first step). A run is sent
+ * to be checked as its input log, and a drag changes the input every frame
+ * or two — twelve minutes of a siege is forty thousand frames, a couple of
+ * megabytes as JSON. In bytes each frame is one byte of flags with the
+ * ticks since the last frame folded in, and, when a pointer is down, the
+ * target's move from the last one on the drag's grid (`snapTarget`) as a
+ * zigzag varint — two bytes a frame for a drag, one for a key.
+ *
+ *   byte 0             the format (`LOG_FORMAT`)
+ *   then per frame     flags: launch (bit 0), move + 1 (bits 1–2),
+ *                      no target (bit 3), ticks since the last frame
+ *                      (bits 4–7, 0 meaning a varint follows)
+ *                      [varint ticks]  [zigzag varint target steps]
+ *
+ * A log decodes to exactly the frames that were played, and `decodeFrames`
+ * answers null for anything that is not one — the server reads bytes from
+ * anyone. The recorder logs at most one frame a tick, so a log's ticks
+ * STRICTLY increase, which both ends hold it to: a decoded log is never
+ * longer than the run it claims, whatever bytes it was.
+ */
+export const LOG_FORMAT = 1;
+
+export function encodeFrames(frames: readonly Frame[]): Uint8Array {
+  const out: number[] = [LOG_FORMAT];
+  const varint = (v: number): void => {
+    while (v >= 0x80) { out.push((v % 0x80) | 0x80); v = Math.floor(v / 0x80); }
+    out.push(v);
+  };
+  let tick = 0;
+  let q = 0;
+  for (let n = 0; n < frames.length; n++) {
+    const f = frames[n];
+    const dt = f.tick - tick;
+    if (!Number.isInteger(dt) || dt < (n === 0 ? 0 : 1)) throw new Error(`log out of order at tick ${f.tick}`);
+    if (f.move !== -1 && f.move !== 0 && f.move !== 1) throw new Error(`move ${f.move} at tick ${f.tick}`);
+    tick = f.tick;
+    const none = Number.isNaN(f.target);
+    if (!none && !Number.isFinite(f.target)) throw new Error(`target ${f.target} at tick ${f.tick}`);
+    const inline = dt >= 1 && dt <= 15;
+    out.push((f.launch ? 1 : 0) | ((f.move + 1) << 1) | (none ? 8 : 0) | (inline ? dt << 4 : 0));
+    if (!inline) varint(dt);
+    if (none) continue;
+    const next = Math.round(f.target * TARGET_STEPS);
+    const d = next - q;
+    q = next;
+    varint(d < 0 ? -2 * d - 1 : 2 * d);
+  }
+  return Uint8Array.from(out);
+}
+
+export function decodeFrames(bytes: Uint8Array): Frame[] | null {
+  if (bytes.length === 0 || bytes[0] !== LOG_FORMAT) return null;
+  const frames: Frame[] = [];
+  let i = 1;
+  // five bytes is 35 bits, past any tick or step a log can hold
+  const varint = (): number => {
+    let v = 0;
+    let scale = 1;
+    for (let k = 0; k < 5; k++) {
+      if (i >= bytes.length) return -1;
+      const b = bytes[i++];
+      v += (b & 0x7f) * scale;
+      if (b < 0x80) return v;
+      scale *= 0x80;
+    }
+    return -1;
+  };
+  let tick = 0;
+  let q = 0;
+  while (i < bytes.length) {
+    const b = bytes[i++];
+    const m = (b >> 1) & 3;
+    if (m === 3) return null;
+    let dt = b >> 4;
+    if (dt === 0) { dt = varint(); if (dt < 0 || (dt === 0 && frames.length > 0)) return null; }
+    tick += dt;
+    let target = NaN;
+    if (!(b & 8)) {
+      const z = varint();
+      if (z < 0) return null;
+      q += z % 2 === 1 ? -(z + 1) / 2 : z / 2;
+      target = q / TARGET_STEPS;
+    }
+    frames.push({ tick, move: m - 1, target, launch: (b & 1) === 1 });
+  }
+  return frames;
+}
+
+/**
  * A BOARD IN PROGRESS, as the save keeps it: the tick it opened at (the
  * sim's clock runs on across a night, and a night's board time is measured
  * off it), the ledger it opened with — the run's paddle may have been
@@ -127,6 +220,10 @@ export function logOf(sim: Sim, opened: Ledger, frames: readonly Frame[]): Board
  * winding forward would walk every body in late.
  */
 export function rebuild(seed: number, board: EncounterDef, log: BoardLog): Sim | null {
+  // whole ticks a double can count: past 2⁵³ a `tick++` no longer moves the
+  // clock, and a log claiming to end out there would replay for ever — which
+  // a server reading logs from anyone must never be asked to do
+  if (!Number.isSafeInteger(log.startedAt) || !Number.isSafeInteger(log.ticks) || log.startedAt < 0) return null;
   if (log.ticks < log.startedAt || log.ticks - log.startedAt > MAX_BOARD_TICKS) return null;
   const sim = new Sim(seed, board, log.ledger);
   sim.tick = log.startedAt;

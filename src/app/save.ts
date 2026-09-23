@@ -41,6 +41,15 @@ const SETTINGS_KEY = 'zb.settings';
  *  wave as they stand, so a run the phone killed still counts. Not the run
  *  key — a siege is a sitting, never a night to come back to. */
 const SIEGE_KEY = 'zb.siege';
+/** WHO THIS DEVICE IS ON THE STANDINGS (`app/standings.ts`, 2026-09-23): the
+ *  id and secret key the server made and the name as it last said it. Not
+ *  progress — Start over keeps it, as it keeps the settings — and a sandboxed
+ *  session neither reads nor writes it, so a dev session cannot post as the
+ *  player. */
+const PLAYER_KEY = 'zb.player';
+/** …and the Lodge runs finished while the server could not be reached, to
+ *  be sent when it can */
+const OUTBOX_KEY = 'zb.outbox';
 
 function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -95,44 +104,53 @@ export function save(p: Profile): void {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
 }
 
-/** The saved night as JSON left it, or null. `Run.restore` is what decides
- *  whether it is a night at all; this only fetches it. */
-export function loadRun(): unknown {
+// ── the keys beside the profile ──────────────────────────────────────────
+// Every one is JSON under a key, read back as `unknown` for its own module to
+// salvage, and every one stops at the sandbox: a sealed session reads none of
+// them and writes none of them. One way to do that, not six copies of it.
+
+function readKey(key: string): unknown {
   if (sandboxed) return null;
-  const raw = item(RUN_KEY);
+  const raw = item(key);
   if (raw === null) return null;
   try { return JSON.parse(raw) as unknown; } catch { return null; }
 }
 
-export function saveRun(s: SavedRun): void {
+function writeKey(key: string, value: unknown): void {
   if (sandboxed) return;
-  try { localStorage.setItem(RUN_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode, or full */ }
 }
 
-/** the night is over, or was never one worth keeping */
-export function clearRun(): void {
+function removeKey(key: string): void {
   if (sandboxed) return;
-  try { localStorage.removeItem(RUN_KEY); } catch { /* nothing to clear */ }
+  try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
 }
+
+/** The saved night as JSON left it, or null. `Run.restore` is what decides
+ *  whether it is a night at all; this only fetches it. */
+export const loadRun = (): unknown => readKey(RUN_KEY);
+export const saveRun = (s: SavedRun): void => writeKey(RUN_KEY, s);
+/** the night is over, or was never one worth keeping */
+export const clearRun = (): void => removeKey(RUN_KEY);
 
 /** the siege note as JSON left it, or null; `readNote` in `meta/siege.ts`
  *  decides whether it is one */
-export function loadSiege(): unknown {
-  if (sandboxed) return null;
-  const raw = item(SIEGE_KEY);
-  if (raw === null) return null;
-  try { return JSON.parse(raw) as unknown; } catch { return null; }
-}
+export const loadSiege = (): unknown => readKey(SIEGE_KEY);
+export const saveSiege = (note: SiegeNote): void => writeKey(SIEGE_KEY, note);
+export const clearSiege = (): void => removeKey(SIEGE_KEY);
 
-export function saveSiege(note: SiegeNote): void {
-  if (sandboxed) return;
-  try { localStorage.setItem(SIEGE_KEY, JSON.stringify(note)); } catch { /* private mode, or full */ }
-}
+/** is this session sealed off from the save (`sandbox`) — and so from the
+ *  standings, which are the player's too */
+export const isSandboxed = (): boolean => sandboxed !== null;
 
-export function clearSiege(): void {
-  if (sandboxed) return;
-  try { localStorage.removeItem(SIEGE_KEY); } catch { /* nothing to clear */ }
-}
+/** who this device is on the standings; `app/standings.ts` salvages it */
+export const loadPlayer = (): unknown => readKey(PLAYER_KEY);
+export const savePlayer = (p: unknown): void => writeKey(PLAYER_KEY, p);
+export const clearPlayer = (): void => removeKey(PLAYER_KEY);
+
+/** the runs waiting to be sent — none is no key at all */
+export const loadOutbox = (): unknown => readKey(OUTBOX_KEY);
+export const saveOutbox = (list: readonly unknown[]): void => (list.length ? writeKey(OUTBOX_KEY, list) : removeKey(OUTBOX_KEY));
 
 /**
  * START OVER: every key of progress removed, so the next boot is a new
@@ -149,10 +167,7 @@ export function clearSiege(): void {
  * own in-memory profile and may not empty the player's disk.
  */
 export function clearAll(): void {
-  if (sandboxed) return;
-  for (const key of [KEY, RUN_KEY, SIEGE_KEY, LEGACY_BEST]) {
-    try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
-  }
+  for (const key of [KEY, RUN_KEY, SIEGE_KEY, LEGACY_BEST]) removeKey(key);
 }
 
 /** the settings, salvaged; the defaults when there are none or they will
@@ -161,7 +176,4 @@ export function loadSettings(): Settings {
   return readSettings(item(SETTINGS_KEY));
 }
 
-export function saveSettings(s: Settings): void {
-  if (sandboxed) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode, or full */ }
-}
+export const saveSettings = (s: Settings): void => writeKey(SETTINGS_KEY, s);

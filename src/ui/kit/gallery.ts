@@ -6,7 +6,7 @@ import { portrait } from '../art.ts';
 import { el } from '../el.ts';
 import { icon } from '../icon.ts';
 import {
-  button, chip, row, group, footnote, sectionHeader, segmented, tabBar, navBar,
+  button, chip, row, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
   tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
@@ -59,6 +59,20 @@ const app = el('div', 'kit-page',
       row({ kind: 'plain', title: 'Continue run', subtitle: 'Board 3 of 7 · 02:00 · 2 lives', icon: dot() }),
     ),
     footnote('Contracts and the daily reset at 00:00 in your own time zone.'),
+  ),
+
+  // a place on a list (`RowOpts.rank`, the standings): gold for the top three
+  bay('v3 / Row · rank',
+    group(
+      row({ kind: 'value', rank: 1, title: 'Grey Heron 42', subtitle: 'Wave 14', detail: '48,120' }),
+      row({ kind: 'value', rank: 3, title: 'Night Owl 7', subtitle: 'Wave 12', detail: '31,905', chip: chip('You', 'tint') }),
+      row({ kind: 'value', rank: 14, title: 'Quiet Warden 482', subtitle: 'Wave 9', detail: '12,340', onTap: () => {} }),
+    ),
+  ),
+
+  bay('v3 / Field',
+    group(field({ value: '', placeholder: 'Quiet Warden 482', label: 'Your name' }).node),
+    group(field({ value: 'Night Owl 7', label: 'Your name' }).node),
   ),
 
   bay('v3 / Segmented',

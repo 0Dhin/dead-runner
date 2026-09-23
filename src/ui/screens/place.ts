@@ -38,6 +38,7 @@ import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
 import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
+import { lodgeStandings } from './standings.ts';
 import { placeContracts } from './contracts.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
 import { IN_FULL_GAME } from './fullgame.ts';
@@ -308,6 +309,9 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     // a save from before the record existed has nights it cannot place:
     // the page says so rather than claiming none were walked
     rec.nights === 0 && p.stats.nights > 0 ? footnote('Nights here are counted from your next one.') : null,
+    // THE DAY'S STANDINGS (2026-09-23): a siege's page is where its day is
+    // read — the top of it, your place, your name (`screens/standings.ts`)
+    ...(siege ? lodgeStandings(c) : []),
     isSiege(place) ? null : sectionHeader({ title: 'How hard' }),
     isSiege(place) ? null : tiers,
     // THE CONTRACTS WRITTEN AGAINST THIS PLACE (2026-09-21): beat it at each

@@ -5,21 +5,22 @@
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
-import { Run } from './meta/run.ts';
+import { Run, type RunOpts } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type Opened, type Profile, ballFor, beaten, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
-import { dayIndex, daySeed } from './meta/daily.ts';
+import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
+import { LODGE, siegeOpts } from './meta/lodge.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
-import { dailyKit } from './meta/kit.ts';
-import { clearAll, clearRun, clearSiege, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
+import { clearAll, clearRun, clearSiege, isSandboxed, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { webStore, type StoreStatus } from './app/store.ts';
 import { spend } from './meta/profile.ts';
 import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
-import { Recorder, logOf, rebuild } from './sim/replay.ts';
+import { Recorder, encodeFrames, logOf, rebuild } from './sim/replay.ts';
+import { createStandings, type Placed } from './app/standings.ts';
 import type { Ledger, SimInput } from './sim/types.ts';
 import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
@@ -113,6 +114,13 @@ let profile = load();
 // backend says full, `?free` makes it say free — and written down only when
 // it changed. Everything downstream reads the profile and never the store.
 const store = webStore(P.free);
+/** THE STANDINGS (`app/standings.ts`, 2026-09-23): on when the build names a
+ *  server (`VITE_STANDINGS`), and sealed — reading, never writing — in a
+ *  session that is sealed off from the save */
+const standings = createStandings((import.meta.env.VITE_STANDINGS as string | undefined) || null, isSandboxed());
+/** where the last Lodge run is landing on the day's standings: sent as the
+ *  run ends (`bankNight`), read by its ending */
+let placing: Promise<Placed> | null = null;
 function grant(status: StoreStatus): void {
   const full = status === 'full';
   if (profile.full === full) return;
@@ -244,28 +252,25 @@ let announce = false;
 function placeFor(asked?: SceneKind | null): SceneKind { return placeAllowed(profile, asked ?? P.place, import.meta.env.DEV); }
 
 function newNight(place: SceneKind, tier: Tier): Run {
-  // A SIEGE IS PLAYED WITH THE DAY'S KIT (`meta/kit.ts`, 2026-09-22): the
-  // three rows are the calendar's, the same for everyone, and never the
-  // profile's — a dev switch still names a row over it, for the harnesses
-  const kit = isSiege(place) ? dailyKit(dayIndex()) : null;
+  // A SIEGE IS THE DAY'S (`siegeOpts`, `meta/lodge.ts`): its waves, its kit
+  // and its one difficulty, the same for everyone today — the very options
+  // the standings' server replays a Lodge run on. A route is the place at the
+  // difficulty chosen, on the player's own rows, and a campaign beaten before
+  // pays its base at the repeat rate (decided here, because the run does not
+  // know the profile)
+  const own: RunOpts = isSiege(place)
+    ? { ...siegeOpts(place, dayIndex()), ...(P.tier ? { tier: P.tier } : {}) }
+    : { place, tier, paddle: paddleFor(profile), ball: ballFor(profile), survivor: survivorFor(profile), again: beaten(profile, place, tier) };
+  // …and the dev switches over either, for the harnesses. A run they shape
+  // is never kept, and never sent to the standings
   return new Run({
-    place,
-    tier,
-    // …AND THE DAY'S BOARD: a siege's waves are drawn from the day's seed,
-    // the same for everyone today and new tomorrow, like its kit — so the
-    // daily record is a contest on one board. A dev `?seed=` outranks it
-    ...(P.seed ? { seed: Number(P.seed) >>> 0 } : isSiege(place) ? { seed: daySeed(dayIndex()) } : {}),
+    ...own,
+    ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
+    ...(P.paddle ? { paddle: P.paddle } : {}),
+    ...(P.ball ? { ball: P.ball } : {}),
+    ...(P.survivor ? { survivor: P.survivor } : {}),
     at: P.node,
     pin: calParam,
-    paddle: P.paddle ?? kit?.paddle ?? paddleFor(profile),
-    ball: P.ball ?? kit?.ball ?? ballFor(profile),
-    survivor: P.survivor ?? kit?.survivor ?? survivorFor(profile),
-    // a campaign beaten before pays its base at the repeat rate — decided
-    // here, because the run does not know the profile
-    again: beaten(profile, place, tier),
-    // a siege's run is the day's (its kit, its best); a route has no use
-    // for the date
-    day: isSiege(place) ? dayIndex() : 0,
   });
 }
 
@@ -303,6 +308,19 @@ function bankNight(): void {
   save(profile);
   // and there is nothing left to come back to
   persist();
+  // THE LODGE'S RUN GOES TO THE STANDINGS (`app/standings.ts`) — its input
+  // log, which the server replays; the score it is ranked by is the replay's.
+  // After the night is banked and written down, and never able to undo that:
+  // a standings that cannot take a run costs the run its place, nothing more.
+  // Never a shaped run, whose board is not the day's
+  if (run.place === LODGE && !P.shaped() && run.score > 0 && standings.writes) {
+    try {
+      const log = logOf(sim, opened, recorder.frames);
+      placing = standings.send({ day: run.day, startedAt: log.startedAt, ticks: log.ticks, hash: log.hash, log: encodeFrames(log.frames) });
+    } catch (e) {
+      console.warn('standings: the run could not be sent', e);
+    }
+  }
 }
 
 // ── a night can be left, and come back to ─────────────────────────────────
@@ -629,6 +647,7 @@ applySettings();
 function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true): void {
   const where = placeFor(place);
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
+  placing = null;
   begun = !viaLoadout;
   unlocked = [];
   seenDone = takeable(profile);
@@ -719,6 +738,7 @@ function between(): Between {
     // status, is written down through the one door `grant`, and the tab
     // is redrawn where the sheet was asked from — home, since the sheet
     // has popped and Tonight is where an unlocked player wants to be
+    standings,
     store: {
       price: store.price(),
       onUnlock: () => void store.purchase().then((s) => { const had = profile.full; grant(s); if (!had && profile.full) audio.ui('find'); showTab('tonight'); }),
@@ -796,6 +816,10 @@ function loadoutScreen(mode: LoadoutMode): Screen {
   return loadout(run, {
     onStart() {
       if (mode === 'road') { backToMap(); return; }
+      // A LODGE RUN IS THE DAY'S (`meta/lodge.ts`), and a card left on Tonight
+      // past midnight holds yesterday's — made again for today before a tick
+      // is played, or it would be sent to a day that is over
+      if (run.siege && !P.shaped() && run.day !== dayIndex()) newRun(true, run.place, run.tier, false);
       // the board was opened under Tonight with the ledger as it stood then;
       // a paddle or a ball chosen since has to reach it, and the board has
       // not ticked — and a survivor chosen since has to reach the rig, which
@@ -889,7 +913,7 @@ function view0(): View {
   const siege = run.siege
     ? { today: today?.best ?? 0, wave: today?.wave ?? 0, runs: (today?.runs ?? 0) + (banked ? 0 : 1), all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
     : null;
-  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege };
+  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege, placing: run.siege ? placing : null };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -1248,6 +1272,8 @@ stage.renderer.compileAsync(stage.scene, stage.camera)
   .catch(() => {
     // a context lost mid-compile: the first frame builds them, as it always did
   });
+// a Lodge run that could not be sent last time goes now, once the game is up
+if (standings.on) window.setTimeout(() => void standings.flush(), 4000);
 if (P.play) newRun();
 else screens.show('title', view0());
 

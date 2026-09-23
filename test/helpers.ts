@@ -1,6 +1,9 @@
-import { CONFIG, type EncounterDef } from '../src/config.ts';
-import type { Sim } from '../src/sim/sim.ts';
+import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SurvivorKind } from '../src/config.ts';
+import { LODGE, siegeOpts } from '../src/meta/lodge.ts';
+import { Run } from '../src/meta/run.ts';
+import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
+import { Recorder, type Frame } from '../src/sim/replay.ts';
 import type { Ball, SimInput, Zombie } from '../src/sim/types.ts';
 
 /** One of the three calibration boards (`CONFIG.run.calibration`) — the fixed
@@ -11,6 +14,71 @@ export const cal = (i: number): EncounterDef => CONFIG.run.calibration[i];
 export const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 export const HZ = CONFIG.sim.hz;
 export const ticks = (seconds: number): number => Math.round(seconds * HZ);
+
+/** THE REFERENCE, RECORDED AS THE APP RECORDS: `seconds` of the autopilot on
+ *  `sim` (or until it is over), every input logged the tick it was played —
+ *  a run a server could be sent */
+export function recordReference(sim: Sim, seconds: number): Frame[] {
+  const rec = new Recorder();
+  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const end = sim.tick + ticks(seconds);
+  while (sim.tick < end && sim.phase !== 'over') {
+    autopilot(sim, input);
+    rec.record(sim.tick, input);
+    sim.step(input);
+  }
+  return rec.frames;
+}
+
+/**
+ * A SCRIPTED PLAYER built of comparisons and arithmetic alone — the
+ * reference autopilot uses `Math.atan2` and friends, and a player whose
+ * INPUTS could differ between engines would prove nothing about the sim. It
+ * follows the lowest ball coming down, off-centre by a wobble that walks
+ * across the bar so the returns sweep every angle; every fourth spell of
+ * ~4 s it drives with the KEYS instead; it serves what waits and, now and
+ * then, taps with a ball in flight (a Ram's pulse).
+ */
+export function follow(sim: Sim, input: SimInput): void {
+  let best = -1;
+  let low = Infinity;
+  let waiting = false;
+  for (let i = 0; i < sim.balls.length; i++) {
+    const b = sim.balls[i];
+    if (!b.alive) continue;
+    if (b.attached) { waiting = true; continue; }
+    if (b.vy < 0 && b.y < low) { low = b.y; best = i; }
+  }
+  const wobble = (((sim.tick >> 7) % 7) - 3) * 0.12 * sim.paddle.w;
+  const keys = ((sim.tick >> 9) & 3) === 3;
+  const aim = best >= 0 ? sim.balls[best].x + wobble : NaN;
+  input.move = keys && best >= 0 ? (aim > sim.paddle.x ? 1 : -1) : 0;
+  input.target = keys ? NaN : aim;
+  input.launch = waiting ? sim.tick % 30 === 0 : sim.tick % 600 === 300;
+}
+
+/** the day `scriptedLodge` plays: any fixed day will do */
+export const SCRIPTED_DAY = 20719;
+
+/** THE LODGE ON A FIXED DAY, on the rows given, played by `follow` for
+ *  `seconds` (or until it is over) — what `npm run engines` plays on every
+ *  engine and `test/version.test.ts` fingerprints the sim with */
+export function scriptedLodge(
+  rows: { ball?: BallKind; paddle?: PaddleKind; survivor?: SurvivorKind },
+  seconds: number,
+  each?: (sim: Sim) => void,
+): Sim {
+  const run = new Run({ ...siegeOpts(LODGE, SCRIPTED_DAY), ...rows });
+  const sim = new Sim(run.seed, run.board(), run.ledger());
+  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const end = ticks(seconds);
+  while (sim.tick < end && sim.phase !== 'over') {
+    follow(sim, input);
+    sim.step(input);
+    each?.(sim);
+  }
+  return sim;
+}
 
 export function stepN(sim: Sim, n: number, input: SimInput = IDLE): void {
   for (let i = 0; i < n; i++) sim.step(input);

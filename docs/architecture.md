@@ -284,11 +284,44 @@ Every body carries its OWN `Prng`, seeded from (run seed, encounter seed,
 slot). That is deliberate: a shared stream would make a drop roll depend on
 how many zombies happened to be alive when a body last changed its mind, so
 the same input log would diverge the moment anything about the horde was
-retuned. The sim consumes only `Prng` for chance and never reads a clock. Trig
-(`Math.sin/cos` for launch/paddle angles) is engine-defined, so replays are
-bit-exact on one engine, not across engines; the fdlibm route `../dead`
-takes is the upgrade if cross-device replays are ever needed. `hashSim`
-folds float *bits*.
+retuned. The sim consumes only `Prng` for chance and never reads a clock.
+`hashSim` folds float *bits*.
+
+**And every engine computes it alike** (`sim/exact.ts`, 2026-09-23, the
+leaderboard's first step). ECMAScript leaves `Math.sin`, `cos`, `hypot` and
+`pow` implementation-approximated, and the sim used all four (the serve and
+the return angles, a split, the arc's and the burn's reach, the pull, a
+ball's charge, a burn's decay) — so a replay was bit-exact on one engine and
+not across them, which a leaderboard cannot live with: the player may be on
+an iPhone (JavaScriptCore, in Safari and in an iOS app's web view) and the
+server that checks the run is a Worker (V8). The sim now takes fdlibm's
+kernels for sin and cos (a Cody–Waite reduction, then the polynomials — the
+route this note named when it said the upgrade was there if cross-device
+replays were ever needed), `sqrt(x² + y²)` for hypot and repeated
+multiplication for a whole power: `+ − × ÷` and `sqrt`, which IEEE 754
+rounds exactly on every chip. The autopilot keeps `Math`'s functions,
+because it makes INPUTS and the recorder logs what it made. Measured: a
+scripted player on the Lodge's siege on every ball and shield row, 19 runs
+of 150 s, lands on the same hashes in node (V8), Bun and WebKitGTK's `jsc`
+(both JavaScriptCore) — and on the old maths the two engines disagreed on
+every run, because their own `sin`, `cos` and `hypot` differ over the same
+20,000 inputs. `npm run engines` is that check, and fails on any
+disagreement. The change is chaos, not tuning: over 30 siege seeds the
+reference's mean wave went 31.7 → 31.1 and over 60 street nights 60 dawns →
+59; over all 57 levels the totals read 38 lives and 199 through before and
+37 and 202 after, with the Park's Medium band flipping on three edge boards
+as CLAUDE.md says it will.
+
+**The drag is on a grid, and a log is bytes** (`snapTarget`, `encodeFrames`,
+`decodeFrames`). A pointer's target reaches the sim snapped to 1/256 of a
+unit (about a sixth of a CSS pixel on a phone) and the recorder logs the
+snapped value, so a log holds small whole numbers that replay exactly. In
+bytes each frame is a byte of flags with the ticks since the last one folded
+in, plus the target's move as a zigzag varint while a pointer is down: a
+fifteen-minute siege played by the reference is 17,257 frames and 37.8 KB
+(12.6 KB deflated) against about 1 MB of JSON, and replays in 0.76 s of V8.
+`decodeFrames` answers null for anything that is not a log, because a server
+reads bytes from anyone.
 
 ## The entry corridor
 
@@ -4204,6 +4237,145 @@ A setting never carries a number the player tunes — it names a choice, and
 `CONFIG` holds the numbers behind it. The tab (`between.ts`, W21) hands a
 new record back through `Between.onSettings`, which saves, applies and
 redraws.
+
+## The standings (2026-09-23)
+
+The Last Lodge's daily standings, in four places:
+
+```text
+api/                 the Worker and its D1 database (`wrangler.api.jsonc`)
+  worker.ts          the routes
+  players.ts         who is asking: made, named, reported, gone
+  lodge.ts           a run sent, replayed and ranked; a day read out
+  http.ts env.ts     the plumbing, and what the Worker is given
+  migrations/        the schema, applied by `npm run api:dev` / `api:deploy`
+src/meta/            the rules both ends share, headless and tested
+  lodge.ts           the day's siege (`siegeOpts`), the window a day is
+                     open, and the replay that is the only check
+  names.ts           the name rules, the filter, the generated names
+  protocol.ts        every request and answer's shape, and a run's wire form
+src/app/standings.ts the game's side, behind an interface like the store's
+src/ui/screens/standings.ts   the Lodge's day on its page, and the sheets
+```
+
+It is the one backend for the web and the future apps; Game Center and Play
+Games may mirror it, never replace it. A shape the two ends exchange is
+written ONCE (`protocol.ts`): the server types its answers with it, the game
+reads them into it defensively, the smoke script speaks it.
+
+**A score is only what its replay reached.** The game sends a run's INPUT
+LOG (`encodeFrames`, about two bytes a frame), the tick its board opened on
+and ended on, and the hash its own sim reached there. `verifyLodge` rebuilds
+the day's run — off `siegeOpts`, the options `newNight` makes every siege
+night from (its dev switches laid over them), so the two cannot drift — and
+hands it to `rebuild`, the same replay a saved night comes back through; the
+score ranked is the replay's. Two refusals: `log` — bytes that are not a log
+(the format itself holds a log's ticks to strictly increasing, since the
+recorder logs at most a frame a tick, so a decoded log is never longer than
+its run), or frames outside the run they claim — and `replay` — a length no
+board could have, or a hash the replay does not reach, which is also what a
+client on another build looks like. A fifteen-minute siege replays in about
+0.8 s of V8, which is
+why the server needs the Workers Paid plan (the Free plan allows 10 ms a
+request). It rests on the sim computing alike on every engine
+(`sim/exact.ts`, the Determinism section above).
+
+**A run says which sim played it** (`sim/version.ts`). A replay lands on
+the player's hash only on the sim that played it, so a run carries
+`SIM_VERSION` and the server refuses another version's as `version` — the
+game says to update, where it would otherwise say the run did not check: a
+tab left open across a deploy, and an app store build a few weeks behind the
+server, are the everyday cases. The number is bumped by hand, and
+`test/version.test.ts` makes it: it plays the Lodge on every ball, shield and
+survivor with the scripted player (`follow` in `test/helpers.ts`, the one
+`npm run engines` plays) and holds the fingerprint to the one recorded
+against the number — a tuning change counts.
+
+**The day is the player's local date** (`dayIndex`), as every daily in the
+game is, so a date is "today" somewhere for about fifty hours; `openDays`
+takes a run for any date that is today in some zone, plus two hours' grace
+for a run begun before a midnight. A Lodge run made on Tonight and left
+there past midnight is made again for the new day before a tick is played
+(the loadout's `onStart`). **Each player's best run of the day stands** (an
+upsert that keeps the higher score, `RETURNING` what now stands; an equal
+score ranks by who set it first); a run that scored nothing is refused
+(`empty`). The table keeps what is shown and nothing more — a best score,
+its wave, when it was set — and is indexed by player as well as by rank, so
+a player leaving is not a scan of every day there has been.
+
+**A player is made silently, on first need** — a run to send, a name to
+choose — as a public id and a secret key the device keeps (`zb.player`),
+stored on the server only as its SHA-256; the key rides in an
+`Authorization` header, never a cookie, which is why CORS here only keeps
+other sites off the server rather than guarding anyone's runs (and admits
+the apps' web views, `capacitor://localhost` and `https://localhost`). No
+password and no email: a login attached later will be a proof checked on
+the server and tied to the same player. A player may leave (the row and
+every run of theirs deleted — the stores will require it). *Start over*
+keeps the player, as it keeps the settings: a name is not progress.
+
+**Names**: generated until chosen (two words and a number from lists that
+avoid every word the game already means something by — every one of the
+518,400 is held to the rules by a test). A chosen one is read AS THE ASCII
+IT LOOKS LIKE (`ascii`: accents off, compatibility forms unfolded, the
+handful of Latin letters with no decomposition spelled out — `ß` is `ss`,
+`ø` an `o`, a dotless `ı` an `i`), and a name holding anything that does not
+read so — a small capital, another script — is refused: before that, "Shıt"
+passed on a dotless i and small capitals and fullwidth letters folded to an
+empty key. As read it is 3–16 characters of letters, digits, spaces and
+`. _ - '` with at least three letters or digits, filtered (words stored
+ROT13, matched after undoing stand-ins like `1` for `i`, short words only
+as whole words so "Assassin" and "Torpedo" pass, and only a TRAILING number
+left out — "717" at the end of a generated name spells a word with the
+stand-ins undone, and "S.h.1.t" does not get the same pass), the reserved
+words refused as a word or as how a name begins ("Admin1"), and unique by
+`nameKey`. Three distinct players WITH A RUN ON THE STANDINGS reporting a
+name hide it (*Name hidden*) until its player chooses another — the same
+name in another case or spelling is not another, so it stays hidden.
+
+**The server's first line** is per-address and per-player limits
+(`ratelimits` in `wrangler.api.jsonc`: making a player, runs sent, days
+read; everything a player writes) before a replay is spent on anything,
+and a replay that cannot be asked to run for ever (`rebuild` refuses a
+tick a double cannot count past).
+
+**The game's side**: off when the build names no server (`VITE_STANDINGS`
+unset), so the game ships before the server does and every harness
+photographs the same game; SEALED in a sandboxed session (`?unlock`,
+`?free`): it reads and never writes (`Standings.writes`). A run is sent at
+the end of `bankNight`, after the night is banked and written down and
+guarded so a standings that cannot take it costs the run its place and
+nothing else — never a shaped run, whose board is not the day's, and never
+one that scored nothing. One that cannot be sent waits in `zb.outbox` (six
+at most) and goes when it can: the game starting, the connection coming
+back, the app coming back to the front, another run going through; one the
+server refuses is dropped. The outbox is read and written at the moment it
+changes and never across an await, a player is made once however many
+things need one at the same moment, a 401 forgets only the key it was sent
+with, and no call waits more than ten seconds. Every read is asynchronous
+and a screen never waits on it: the ending's *Your place today* reads
+*Checking your run…* until the replay answers, the Lodge's page draws
+*Reading the standings…* and fills, and Tonight's Lodge card rewrites its
+fact line in place (`Poster.update`) when the day arrives — the server's
+best beside the server's place, never the device's best beside it. The keys
+the game listens for (`input.ts`, the dev keys) ignore a key typed into a
+field (`app/dom.ts` `typing`) — Space and Enter were cancelled on the whole
+window, so a name with a space in it could not be typed.
+
+**Known, and not yet answered**:
+- The reference player ships in the bundle, and a run it plays verifies —
+  the replay stops a FORGED score, not a bot-played one.
+- A key kept in `localStorage` can be evicted (Safari's storage limits), and
+  with it the player; a chosen name then stays held by nobody. Logins are
+  the answer; the native builds should keep the key in the Keychain and the
+  Keystore until then.
+- There is no way yet to act on reports beyond the automatic hide, and no
+  way to block a player (the App Store's guideline 1.2 asks for both).
+- A day read is not cached at the edge.
+
+`npm run api:smoke` walks every call against a local server;
+`test/lodge.test.ts`, `test/names.test.ts` and `test/version.test.ts` hold
+the replay, the names and the version; `npm run engines` holds the engines.
 
 ## The between-night screens, and what the stack had to learn (plan §8 P7)
 

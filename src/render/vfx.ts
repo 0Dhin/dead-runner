@@ -58,7 +58,7 @@ import { CONFIG, type PuffDef, type SpritePool } from '../config.ts';
 import { clamp, lerp } from '../math.ts';
 import { glowTexture } from './glow.ts';
 import { groundPool, publishGround } from './groundlight.ts';
-import { f32, instanced, uploadFirst } from './instanced.ts';
+import { f32, instanced, showFront } from './instanced.ts';
 import { alphaTexture, rgbaTexture } from './paint.ts';
 import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
@@ -356,6 +356,8 @@ class Pool {
   /** whether the board's chrome is up — an empty pool is hidden whatever */
   shown = true;
   private readonly cellAttr: InstancedBufferAttribute;
+  /** the per-sprite attributes sent with the matrices (`showFront`) */
+  private readonly extra: readonly InstancedBufferAttribute[];
   private readonly alphaAttr: InstancedBufferAttribute;
   private readonly erodeAttr: InstancedBufferAttribute;
   private readonly n: number;
@@ -402,6 +404,7 @@ class Pool {
     geo.setAttribute('aCell', this.cellAttr);
     geo.setAttribute('aAlpha', this.alphaAttr);
     geo.setAttribute('aErode', this.erodeAttr);
+    this.extra = [this.cellAttr, this.alphaAttr, this.erodeAttr];
     this.mesh = instanced(stage.scene, geo, spriteMaterial(map, blending, bands, shade, lift), n);
     this.mesh.name = name;
     this.mesh.renderOrder = order;
@@ -528,15 +531,7 @@ class Pool {
       erodes[k] = erode;
       k++;
     }
-    this.mesh.count = k;
-    // only the live ones go up, and an empty pool is not drawn at all
-    // (`uploadFirst`; an empty mesh still cost a program switch a frame)
-    this.mesh.visible = this.shown && k > 0;
-    uploadFirst(this.mesh.instanceMatrix, k);
-    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
-    uploadFirst(this.cellAttr, k);
-    uploadFirst(this.alphaAttr, k);
-    uploadFirst(this.erodeAttr, k);
+    showFront(this.mesh, k, this.shown, this.extra);
   }
 
   reset(): void {
@@ -607,10 +602,7 @@ class Marks {
       this.mesh.setColorAt(k, c);
       k++;
     }
-    this.mesh.count = k;
-    this.mesh.visible = this.shown && k > 0;
-    uploadFirst(this.mesh.instanceMatrix, k);
-    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
+    showFront(this.mesh, k, this.shown);
   }
 
   reset(): void {
@@ -695,10 +687,7 @@ class Sigils {
       this.mesh.setColorAt(k, c.setRGB(this.r[i] * g, this.g[i] * g, this.b[i] * g));
       k++;
     }
-    this.mesh.count = k;
-    this.mesh.visible = this.shown && k > 0;
-    uploadFirst(this.mesh.instanceMatrix, k);
-    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
+    showFront(this.mesh, k, this.shown);
     this.now = 0;
   }
 

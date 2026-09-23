@@ -67,6 +67,21 @@ export function uploadSpan(a: BufferAttribute, from: number, to: number): void {
   a.needsUpdate = true;
 }
 
+/** nothing extra to send (`showFront`'s default, so a call allocates none) */
+const NO_ATTRS: readonly BufferAttribute[] = [];
+
+/** A POOL'S LIVE FRONT, drawn and sent: `n` instances drawn, the mesh hidden
+ *  outright when there are none or its chrome is down (an empty mesh still
+ *  costs a program switch a frame), and only those `n` of its matrices, its
+ *  colours and any `extra` attribute uploaded (`uploadFirst`) */
+export function showFront(mesh: InstancedMesh, n: number, shown: boolean, extra: readonly BufferAttribute[] = NO_ATTRS): void {
+  mesh.count = n;
+  mesh.visible = shown && n > 0;
+  uploadFirst(mesh.instanceMatrix, n);
+  if (mesh.instanceColor) uploadFirst(mesh.instanceColor, n);
+  for (let i = 0; i < extra.length; i++) uploadFirst(extra[i], n);
+}
+
 /**
  * WHAT A FRAME TOUCHED, over attributes that several writers share
  * (2026-09-23). The set's props mesh is written whole when a board is

@@ -102,7 +102,7 @@ Each of the five has a `-soft` at 16 % for chips and haloes.
 Inter is the stand-in for SF Pro, which we may not ship. The face is named
 once, in `tokens.css`; every style is a class.
 
-## The kit — fifteen components, and that is the whole vocabulary
+## The kit — sixteen components, and that is the whole vocabulary
 
 Measured off the 393-wide frames. Content inset is **16** everywhere: a group
 is 361 wide inside a 393 screen, and a row's own padding is 16 again.
@@ -111,7 +111,8 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 |---|---|---|
 | **Button** | Style = Filled · Tinted · Gray · Plain · Destructive × Size = Large · Small | Large 361 × 50, Small hugs × 34 |
 | **Chip** | Tone = Tint · Neutral · State · Danger · Gold · Perk | hugs × 21, pill; an optional `lead` before the words — a glyph at 11 px (*Locked* with its padlock), or something drawn in their place (Tonight's pips) |
-| **Row** | Kind = Navigation · Value · Toggle · Plain | 361 × 63 (× 81 with a subtitle) |
+| **Row** | Kind = Navigation · Value · Toggle · Plain; a leading RANK in place of the icon (2026-09-23, the standings: tabular figures in secondary ink, gold for the top three — never the tint, which is state) | 361 × 63 (× 81 with a subtitle) |
+| **Field** | — | a text field in a group, the Row's shape with what is typed in the title's place: 17 px so Safari does not zoom onto it, the caret as its focus, a keyboard that says Done and does not autocorrect (2026-09-23 — a name on the standings, the first thing the game asks a player to type) |
 | **Section header** | — | 393 × 45 — tracked caps left, an optional tinted action right |
 | **Segmented** | Selected = 1 · 2 · 3 | 361 × 32 |
 | **Tab bar** | Active = Tonight · Collection · Contracts · Settings; a DOT at a glyph's shoulder, in the tint, ringed in the bar's colour, for a tab with something waiting on it (a contract done and not taken, 2026-09-21). **It FLOATS (2026-09-23):** a capsule of GLASS inset from the edges and lifted over the home indicator's strip, the chosen tab in a LENS of lighter glass that SLIDES between tabs (a view transition; the pages themselves swap with no animation), each glyph in outline until chosen and filled once it is — a crescent moon with a star, the bearer's shield, a clipboard with a tick, the sliders — labels 11 px at 60 % white, and a dark fade behind it, full bleed, so text passing under the capsule does not read below it. Opaque where blur cannot run or transparency is reduced | 336 × 58 at most, radius a pill, 12 px above the screen's foot (the strip's height less 12 where there is one); a page pads by `--tabbar-clear` |

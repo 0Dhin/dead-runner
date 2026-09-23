@@ -24,6 +24,9 @@ export interface RowOpts {
   detailTone?: Tone | undefined;
   /** the leading slot: a glyph, a dot, a thumbnail */
   icon?: Node | undefined;
+  /** …or a PLACE on a list (the standings): a number in the leading slot,
+   *  gold for the top three */
+  rank?: number | undefined;
   kind?: RowKind | undefined;
   /** Toggle rows only */
   on?: boolean | undefined;
@@ -61,7 +64,10 @@ export function row(o: RowOpts): HTMLElement {
     class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}`,
     ...(tag === 'button' ? { type: 'button', onclick: () => o.onTap!() } : {}),
   }) as HTMLElement;
-  if (o.icon) {
+  if (o.rank !== undefined) {
+    node.append(el('div', { class: `k-row__rank${o.rank <= 3 ? ' k-row__rank--top' : ''} t-body`, text: String(o.rank) }));
+    node.style.setProperty('--sep-left', 'calc(var(--inset) * 2 + 28px)');
+  } else if (o.icon) {
     node.append(el('div', 'k-row__icon', o.icon));
     // the separator stops at the text column, not at the row's edge
     node.style.setProperty('--sep-left', 'calc(var(--inset) * 2 + 28px)');
