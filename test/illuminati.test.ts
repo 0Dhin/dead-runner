@@ -134,16 +134,19 @@ describe('the set', () => {
     }
   });
 
-  it('the void is on both sides: the flanks drop, and what stands there stands far below', () => {
+  it('the void is on both sides: the flanks drop, and what is out there is the void\'s own', () => {
     expect(groundHeightAt(TEMPLE, -3)).toBeLessThan(-1);
     expect(groundHeightAt(TEMPLE, W + 3)).toBeLessThan(-1);
     expect(groundHeightAt(TEMPLE, W / 2)).toBe(0);
+    // the islands and fragments the dresser stood out there went on
+    // 2026-09-22: the void's furniture is `render/beyond.ts`, which a place
+    // asks for, and the board's seed no longer scatters columns across it
+    expect(TEMPLE.beyond).toBe(true);
     let adrift = 0;
     for (let i = 0; i < d.n; i++) {
-      const { bottom } = boxBounds(d, i);
-      if (Math.abs(d.x[i] - W / 2) > W / 2 + TEMPLE.ground.gutter + 1 && bottom < -2) adrift++;
+      if (Math.abs(d.x[i] - W / 2) > W / 2 + TEMPLE.ground.gutter + 1) adrift++;
     }
-    expect(adrift).toBeGreaterThan(3);
+    expect(adrift).toBe(0);
   });
 
   it('the floor is CLEAN: nothing lies in the lane but the margin along each edge, flat and under the ball\'s shadow', () => {

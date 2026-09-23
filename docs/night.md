@@ -63,7 +63,7 @@ what the profile keeps of it.
 
 | Place | Opens by | The one rule | New props | Hours |
 |---|---|---|---|---|
-| **The Illuminati** | from the start — the FREE game, and the home every new player lands on | the void on both sides: a trip at both edges and no gap, so the ball never leaves and a body shoved against the balustrade goes over. **Built 2026-09-22**, a SIEGE — one board that never ends, the day's board and the day's kit under a sky of its own, a daily record. Ten props of its own: the ledge and the flat margin, the balustrade's rail, the two pillars (the sun's globe and the moon's, both lit), the colonnade's column, the torchère, the pedimented door, the fragment in four kinds, the island | 10 | one hour, 00:00, and the clock does not run |
+| **The Illuminati** | from the start — the FREE game, and the home every new player lands on | the void on both sides: a trip at both edges and no gap, so the ball never leaves and a body shoved against the balustrade goes over. **Built 2026-09-22**, a SIEGE — one board that never ends, the day's board and the day's kit under a sky of its own, a daily record. Eight props of its own: the ledge and the flat margin, the balustrade's rail, the two pillars (the sun's globe and the moon's, both lit), the colonnade's column, the torchère, the pedimented door; and past the edges, not dressed but drawn (`render/beyond.ts`), the world coming apart: a Penrose terrace dissolving into cyan outlines, a half-rendered colonnade with Platonic capitals and Penrose's triangle on the pair by the porch, Metatron's Cube and the grid far below | 8 | one hour, 00:00, and the clock does not run |
 | **Halloway Street** | from the start | none. It is the baseline every board is tuned against, and the only place a new player sees | shipped | 22:00–08:00 |
 | **The Car Park** | beating the Park on Easy | two pillars stand IN the lane: the ball can come back off-axis, so a safe return is no longer a straight one | pillar, strip light (2 — cars and walls already exist) | any |
 | **The Park** | beating Halloway Street on Easy | **built 2026-09-18.** The terrace drops on the left: a ball down the steps by the shield costs the rally, not a life, and a body shoved into the edging above goes over. Open ground brings the horde as a crowd — three times the street's, ninety on the board at once, arriving over a longer time — and the tide streams a hundred and more through | railing, balustrade, edging, steps, retaining wall, lantern, oak, poplar, bare tree, treeline tree, bush, hedge, bandstand, fountain, flowerbed, gate, obelisk, tuft, leaves, tent, cot, noticeboard (22 of its own, plus the street's bench, bin, kerb, barricade and floodlight) — all boxes | 23:00–05:00 |
@@ -231,7 +231,10 @@ walks in lighter — the hole is danger already paid for. Every hazard is
 said on the preview before it is walked into (`hazardLine`; a gap wears the
 *Weak* danger chip and shows as a plywood patch between two blinking
 warning lamps), because a hole the ball dies through has to be a choice,
-never an ambush. The deepest boards may also draw the FLOOD — walkers and
+never an ambush. THE WRECK STILL HAS AN ALARM (2026-09-22): a ball on it
+sets it wailing for 3.5 s (not again for 12 after), and every body within
+earshot that has not committed walks to the noise — a trade the reference
+player measured as a trade, not a gift (docs/architecture.md). The deepest boards may also draw the FLOOD — walkers and
 runners at half everyone's arrival gaps, the body cap reached fast — so the
 small hours read as a crowd, not a queue.
 

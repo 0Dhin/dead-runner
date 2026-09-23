@@ -86,6 +86,14 @@ after that *How to play* brings the same three back on a sheet.
   there is the next board's — every row is a sidegrade, so it changes the
   skill being tested, never your strength. A night is walked as ONE
   survivor, so swapping one mid-night is the next night's.
+- **The street answers the ball.** A car it strikes rocks on its springs
+  and blinks its indicators, a dumpster bongs and puts out its rats, a lamp
+  beside the wall stutters and spits, crows go up off the barricade, the
+  park's trees shake loose their leaves, and the Last Lodge's torchères flare as
+  a ball goes by. The wreck that sometimes blocks the middle of the street
+  still has a working ALARM: hit it and it wails for a few seconds, and the
+  horde within earshot turns and walks to the noise — the ones near your
+  line walk back, and the ones behind the car come on faster.
 - **The collection** is shelves: your survivor, then every shield, ball and
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys

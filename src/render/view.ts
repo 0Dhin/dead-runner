@@ -108,6 +108,12 @@ export function createView(stage: Stage, sprites: Sprites): View {
   const corpseFire = new Float32Array(CONFIG.pools.corpses);
   /** which corpse generation has had its scorch laid, per slot */
   const scorched = new Int32Array(CONFIG.pools.corpses).fill(-1);
+  // a body falling into the void (the Last Lodge): the pixels it sheds as
+  // it falls, owed as a fraction, and the generation whose last burst is spent
+  const derez = new Float32Array(CONFIG.pools.corpses);
+  const derezGen = new Int32Array(CONFIG.pools.corpses).fill(-1);
+  const burst = new Int32Array(CONFIG.pools.corpses).fill(-1);
+  const fallAt = { x: 0, y: 0, z: 0 };
   let chromeOn = true;
 
   // this file packs live instances from the front and sets `count` per frame,
@@ -455,6 +461,30 @@ export function createView(stage: Stage, sprites: Sprites): View {
       if (!c.used) continue;
       // a body the Void UNMADE leaves no stain: there was nothing to spill
       if (c.taken) continue;
+      // INTO THE VOID (`render.abyss`): nothing to stain, and it comes apart
+      // as it falls — pixels shed off it, more the further it has gone, and
+      // a burst of them where the last of it goes
+      if (c.fell) {
+        const k = puppets.abyssAt(j, fallAt);
+        if (k >= 0) {
+          if (derezGen[j] !== c.gen) { derezGen[j] = c.gen; derez[j] = 0; }
+          if (k >= 1) {
+            if (burst[j] !== c.gen) {
+              burst[j] = c.gen;
+              if (weather) sprites.puff(V.derez.pixel, fallAt.x, fallAt.y, fallAt.z, V.derez.burst);
+              // …and the floor of the simulation, far below, ripples under it
+              stage.ripple(fallAt.x, fallAt.y, fallAt.z);
+            }
+          } else if (weather) {
+            derez[j] += dt * V.derez.rate * (0.2 + 1.6 * k * k);
+            while (derez[j] >= 1) {
+              derez[j] -= 1;
+              sprites.puff(V.derez.pixel, fallAt.x + (Math.random() - 0.5) * 0.9, fallAt.y + (Math.random() - 0.5) * 0.9, fallAt.z + (Math.random() - 0.5) * 0.6);
+            }
+          }
+          continue;
+        }
+      }
       const presence = puppets.presence(j);
       if (presence <= 0) continue;
       const age = (tick - c.tick) * sim.dt;

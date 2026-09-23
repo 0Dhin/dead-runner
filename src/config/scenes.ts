@@ -24,7 +24,7 @@ export type PropKind =
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
   | 'gate' | 'obelisk' | 'tuft' | 'leaves'
   // THE TEMPLE (2026-09-22): a floor in the void, and what stands on it
-  | 'ledge' | 'templeborder' | 'templepaving' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor' | 'fragment' | 'island';
+  | 'ledge' | 'templeborder' | 'templepaving' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor';
 
 /**
  * How a scene is DRESSED: a short list of rules the dresser runs in order,
@@ -234,7 +234,12 @@ export interface SceneDef {
    *  ambient life this place has — rats in its gutters, bats over its far
    *  lane, steam off its grates (sim x, y per vent). Presentation only,
    *  gameplay-blind; the motion's own numbers are `set.life`'s. */
-  life: { rats: number; bats: boolean; steam: [number, number][] };
+  life: {
+    rats: number; bats: boolean; steam: [number, number][];
+    /** CROWS (2026-09-22) perched along the barricade's top, put up by the
+     *  ball — how many, and whether the place's trees hold more to flush */
+    crows: number;
+  };
   /** the one thing that moves: scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
   /** LOW GROUND MIST drifting through a stretch of the lane, lit by whatever
@@ -263,6 +268,11 @@ export interface SceneDef {
    *  platform in space is seen from above, and what says space is the
    *  stars past its edges. */
   stars?: boolean;
+  /** BEYOND THE PLATFORM (`render.beyond`, `render/beyond.ts`): the void's
+   *  own furniture past the edges — sacred geometry turning in lines, the
+   *  simulation's grid far below, Penrose's floors adrift and his triangle.
+   *  A place in space asks for it; a street has buildings there. */
+  beyond?: boolean;
   dress: DressRule[];
 }
 
@@ -308,7 +318,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // decals multiplied the hour's shadow colour and could double-darken
     // under the baked bands; the stains keep only the blotches
     stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0 },
-    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]] },
+    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]], crows: 5 },
     litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
     mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
     // Something is burning further up Halloway Street. It is never on
@@ -495,7 +505,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // one cold light against the street's sodium, and against the fire
     lamp: { color: 0xcfe9c4, gain: 0.85 },
     stains: { count: 6, size: [1.0, 2.0], opacity: 0.4, tracks: 0 },
-    life: { rats: 2, bats: true, steam: [] },
+    life: { rats: 2, bats: true, steam: [], crows: 4 },
     // leaves on the wind, not scraps
     litter: { count: 22, color: 0x7a5828, speed: [0.25, 0.7] },
     mist: { count: 10, color: 0x4a5a48, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
@@ -650,9 +660,14 @@ export const SCENES: Record<SceneKind, SceneDef> = {
   // squares are bone and never white, the dark ones near black, and every
   // inlay is dim gold under the ball's value (measured by `npm run shots`).
   illuminati: {
-    name: 'Illuminati',
+    // THE LAST LODGE (2026-09-22): the player's name for it — a lodge's
+    // checkered floor and sun-and-moon pillars adrift among the stars, the
+    // last place standing, held for as long as you can. `illuminati` stays
+    // the code's word (the row key, `?place=`, a save), the way `paddle` is
+    // the code's word for a shield
+    name: 'The Last Lodge',
     rule: 'A floor in the void. The balustrade keeps the ball; a body shoved against it goes over the edge.',
-    story: 'A temple adrift in the dark, and the horde comes through its door. Bring light to the floor and hold it for as long as you can — the waves never stop.',
+    story: 'A lodge adrift among the stars, and the horde comes through its door. Bring light to the floor and hold it for as long as you can — the waves never stop.',
     lane: {
       trip: { from: 0.5, to: ARENA_H, wall: 'both' },
       line: 'The edge is the void on both sides. The balustrade keeps the ball; a body shoved against it goes over.',
@@ -681,7 +696,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // brazier gold: the warm light against a cold sky
     lamp: { color: 0xffb860, gain: 0.85, fire: true },
     stains: { count: 0, size: [1, 1], opacity: 0, tracks: 0 },
-    life: { rats: 0, bats: false, steam: [] },
+    life: { rats: 0, bats: false, steam: [], crows: 0 },
     litter: null,
     // cold motes over the floor, the whole way: what drifts in a void
     mist: { count: 8, color: 0x3a3c66, size: [3.5, 6], from: -2, to: ARENA_H + 6 },
@@ -709,6 +724,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       ],
     },
     stars: true,
+    beyond: true,
     dress: [
       // the platform's lip, both sides, past the balustrade: half over the void
       { rule: 'repeat', kind: 'ledge', x: -1.35, every: 1 },
@@ -744,12 +760,10 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       // THE DOOR at the corridor's end the horde comes through, a cold
       // light behind it; the wide screens' — a phone never sees this far
       { rule: 'place', kind: 'templedoor', x: 4.5, y: ARENA_H + CORRIDOR - 2 },
-      // two islands far out in the void, a light on each, and fragments of
-      // the temple adrift nearer in, both sides: the middle distance a
-      // wide window sees
-      { rule: 'place', kind: 'island', x: -8.5, y: 11, yaw: 0.5 },
-      { rule: 'place', kind: 'island', x: 18, y: 29, yaw: -0.8 },
-      { rule: 'scatter', kinds: ['fragment'], count: 9, band: [2.5, 15], from: -3, to: ARENA_H + 10, scale: [0.6, 1.6] },
+      // (the two ISLANDS and nine FRAGMENTS of the temple that stood out
+      // here went on 2026-09-22: the void has furniture of its own now,
+      // `beyond`, and a broken column scattered by the board's seed landed
+      // across the sacred geometry as often as beside it)
     ],
   },
 };
@@ -891,8 +905,24 @@ export const SET = {
     /** the flight: a loose handful crossing the far lane between long
      *  silences, wings as two boxes rolling counter-phase */
     bats: { wing: [0.38, 0.02, 0.13], color: 0x0e0e13, count: [3, 5], height: [5.2, 7.0], speed: [5.5, 8], every: [24, 46], band: [12, 24], flap: 21 },
-    /** the grates: two soft quads per vent looping up `rise` units */
-    steam: { size: [0.7, 1.5], rise: 1.7, speed: [0.3, 0.42], gain: 0.1, drift: 0.55 },
+    /** the grates: two soft quads per vent looping up `rise` units — and a
+     *  ball rolling past one within `stir` STIRS it (2026-09-22): a gout
+     *  of steam, `boost` × the gain, dying at `settle` a second */
+    steam: { size: [0.7, 1.5], rise: 1.7, speed: [0.3, 0.42], gain: 0.1, drift: 0.55, stir: 1.4, boost: 3, settle: 1.1 },
+    /** THE CROWS (2026-09-22): perched on the barricade's top along the far
+     *  half, a head and a body and folded wings; a ball's light within
+     *  `fear`, or a wall struck within `startle`, puts one up — off and
+     *  away from it at `speed`, climbing `climb`, gone in `gone` seconds —
+     *  and it flies back in to a perch `back` seconds later over `land`.
+     *  A shaken tree puts up the crows in it the same way. Dark boxes,
+     *  wings beating like the bats', and never a drop's motion. */
+    crows: {
+      body: [0.13, 0.11, 0.3], head: [0.09, 0.09, 0.1], wing: [0.34, 0.02, 0.14], color: 0x121216,
+      fear: 1.7, startle: 2.6, speed: [4.5, 6.5], climb: [2.5, 4.5], gone: 2.2, back: [14, 32], land: 1.8, flap: 16,
+      band: [9, 24],
+    },
+    /** a rat put out of a dumpster or a bin: a dash to the nearer gutter */
+    flee: { speed: [3.4, 4.6] },
   },
   /** how much of a painted fire survives daylight — it is a fire, not a
    *  lamp, and does not go out at dawn; it just stops mattering */

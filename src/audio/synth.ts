@@ -44,7 +44,12 @@ export interface Played {
  *  these and takes `tune` instead), multipliers on every layer's decay and
  *  gain, and the KEY with the scale degree across the lane a tuned layer
  *  lands on (`audio/key.ts`) */
-export interface Shape { pitch: number; decay: number; gain: number; tune?: number; degree?: number; key?: Key | null }
+export interface Shape {
+  pitch: number; decay: number; gain: number; tune?: number; degree?: number; key?: Key | null;
+  /** ROUND-ROBIN (`mix.contact.vary`): every layer after the first takes its
+   *  own level within ± this of the row's, so no two hits are one blend */
+  vary?: number;
+}
 
 /** a tuned layer's semitones: onto the key's nearest note from where the
  *  row states it, then a scale step per zone across the lane, then what the
@@ -63,13 +68,15 @@ const qFor = (decay: number, f: number): number => 0.455 * decay * f;
 export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: number, out: AudioNode, shape: Shape): Played {
   const sources: AudioScheduledSourceNode[] = [];
   let until = t0;
-  for (const l of layers) {
+  const vary = shape.vary ?? 0;
+  for (let li = 0; li < layers.length; li++) {
+    const l = layers[li];
     const t = t0 + (l.delay ?? 0);
     const decay = (l.kind === 'pings' ? l.each : l.decay) * shape.decay;
     const pitch = l.kind === 'tone' ? tunedPitch(l.freq, l, shape)
       : l.kind === 'modal' ? tunedPitch(CONFIG.audio.materials[l.material].modes[0].f, l, shape)
       : shape.pitch + (l.pitch ?? 0);
-    const gain = l.gain * shape.gain;
+    const gain = l.gain * shape.gain * (li > 0 && vary > 0 ? 1 + (env.rng() * 2 - 1) * vary : 1);
     const attack = l.attack ?? 0;
     const end = t + attack + decay;
     switch (l.kind) {
@@ -123,6 +130,23 @@ export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: num
   };
 }
 
+/** A SOURCE STARTED SAFELY (2026-09-22). `start` THROWS on a time or an
+ *  offset that is negative or not finite, and a throw in the sound engine
+ *  once reached the frame loop and stopped the game. Every source in the
+ *  engine starts through this: a bad time is now, a bad offset is 0. */
+export function startAt(src: AudioScheduledSourceNode, t: number, offset?: number): void {
+  const now = src.context.currentTime;
+  const when = Number.isFinite(t) ? Math.max(now, t) : now;
+  if (offset === undefined) src.start(when);
+  else (src as AudioBufferSourceNode).start(when, Number.isFinite(offset) ? Math.max(0, offset) : 0);
+}
+
+/** …and stopped safely, for the same reason */
+export function stopAt(src: AudioScheduledSourceNode, t: number): void {
+  const now = src.context.currentTime;
+  try { src.stop(Number.isFinite(t) ? Math.max(now, t) : now); } catch { /* already stopped */ }
+}
+
 /** SLOW NOISE ONTO A PARAM: the baked wobble played at `hz`, scaled by
  *  `depth`, added to whatever the param is doing. A roughness, a flutter,
  *  a stutter, a roar's unevenness — none of them a filter any more (a
@@ -137,8 +161,8 @@ export function modulate(env: SynthEnv, t: number, until: number, hz: number, de
   const g = ctx.createGain();
   g.gain.value = depth;
   src.connect(g).connect(param);
-  src.start(t, env.rng() * (env.slow.duration - 0.1));
-  if (Number.isFinite(until)) { src.stop(until + 0.05); src.onended = () => src.disconnect(); }
+  startAt(src, t, env.rng() * (env.slow.duration - 0.1));
+  if (Number.isFinite(until)) { stopAt(src, until + 0.05); src.onended = () => src.disconnect(); }
   return src;
 }
 
@@ -155,8 +179,8 @@ function envelope(ctx: BaseAudioContext, t: number, attack: number, peak: number
 
 /** a noise source is started by `noiseSource` (it needs its offset); everything else here */
 function run(src: AudioScheduledSourceNode, t: number, end: number, sources: AudioScheduledSourceNode[], started = false): void {
-  if (!started) src.start(t);
-  src.stop(end + 0.03);
+  if (!started) startAt(src, t);
+  stopAt(src, end + 0.03);
   // free the subgraph: everything downstream of a source is its own
   src.onended = () => src.disconnect();
   sources.push(src);
@@ -172,7 +196,7 @@ function noiseSource(env: SynthEnv, color: NoiseColor, t: number): AudioBufferSo
   src.loopStart = 0;
   src.loopEnd = buf.duration;
   const offset = env.rng() * (buf.duration - 0.05);
-  src.start(t, offset);
+  startAt(src, t, offset);
   return src;
 }
 
@@ -196,7 +220,7 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
     src.connect(ex).connect(bg);
     // the burst itself is the strike's transient, heard through the modes
     // only: a bandpass at 0.5 Q passes enough of it to read as the contact
-    src.stop(t + l.excite * 4 + 0.02);
+    stopAt(src, t + l.excite * 4 + 0.02);
     src.onended = () => src.disconnect();
     sources.push(src);
     return bg;
@@ -405,7 +429,7 @@ export function sustain(env: SynthEnv, kind: 'noise' | 'tone', t: number, out: A
   osc.type = o.wave ?? 'sine';
   osc.frequency.value = o.freq;
   osc.connect(out);
-  osc.start(t);
+  startAt(osc, t);
   return { src: osc, filter: null, osc };
 }
 

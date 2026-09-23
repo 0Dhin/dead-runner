@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type DressRule } from '../src/config.ts';
 import { GLOW_FIRE, FLICKERS, boxBounds, createDressing, dress, throwShadows } from '../src/render/set/dress.ts';
 import { type Shadow, casters, createCasters, shadowAt } from '../src/render/set/light.ts';
-import { PROPS } from '../src/render/set/props.ts';
+import { INDICATOR, PROPS } from '../src/render/set/props.ts';
 
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
@@ -297,5 +297,60 @@ describe('the set', () => {
       room(d.dn, CONFIG.pools.decals, 'decals');
       room(d.gn, CONFIG.pools.practicals, 'light pools');
     }
+  });
+});
+
+describe('the pieces that answer the ball (2026-09-22)', () => {
+  it('the lane\'s line is recorded piece by piece, by side, covering the lane', () => {
+    for (const place of ['street', 'park', 'illuminati'] as const) {
+      const d = createDressing();
+      dress(CONFIG.scenes[place], 7, d);
+      const P = d.pieces;
+      expect(P.n, place).toBeGreaterThan(0);
+      for (let k = 0; k < P.n; k++) {
+        expect(P.from[k]).toBeLessThan(P.to[k]);
+        expect(P.to[k]).toBeLessThanOrEqual(d.n);
+      }
+      // wherever the ball can meet a side wall, the set can say what it met
+      for (const side of [0, 1]) {
+        let covered = 0;
+        let asked = 0;
+        for (let y = 1; y < H - 1; y += 0.5) {
+          asked++;
+          for (let k = 0; k < P.n; k++) if (P.side[k] === side && Math.abs(P.y[k] - y) <= P.span[k] / 2 + 0.05) { covered++; break; }
+        }
+        expect(covered / asked, `${place}, side ${side}`).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
+  it('a board\'s hazards are recorded as the pieces they are', () => {
+    const wreck = CONFIG.board.layouts.find((l) => l.name === 'wreck')!;
+    const d = createDressing();
+    dress(CONFIG.scenes.street, 3, d, { blocks: wreck.blocks, bars: [{ x0: 0, x1: 3.6, y: 14 }] });
+    const P = d.pieces;
+    const car = [...Array(P.n).keys()].filter((k) => P.hz[k] >= 0 && P.kind[k] === 'car');
+    expect(car).toHaveLength(1);
+    expect(P.hz[car[0]]).toBe(wreck.blocks!.findIndex((b) => b.prop === 'car'));
+    // a bar is its jerseys, every one carrying the bar's index after the blocks
+    const bar = [...Array(P.n).keys()].filter((k) => P.hz[k] === wreck.blocks!.length);
+    expect(bar.length).toBeGreaterThan(0);
+    for (const k of bar) expect(P.kind[k]).toBe('jersey');
+  });
+
+  it('every row that answers can: a reach where it needs one, debris that exists, indicators on every car', () => {
+    for (const [kind, def] of Object.entries(PROPS)) {
+      const R = def.react;
+      if (!R) continue;
+      if (R.on !== 'hit') expect(R.reach ?? 0, kind).toBeGreaterThan(0);
+      if (R.throws) expect(CONFIG.vfx.debris[R.throws.row], kind).toBeDefined();
+      if (R.shake) { expect(R.shake.decay, kind).toBeGreaterThan(0); expect(R.shake.tip, kind).toBeLessThan(0.2); }
+      expect(R.rest, kind).toBeGreaterThanOrEqual(0);
+      if (R.blink) {
+        expect(R.blink.corners.length, kind).toBeGreaterThan(0);
+        expect(def.boxes.some((b) => typeof b.color === 'object' && b.color.lit === INDICATOR), `${kind} has indicators to blink`).toBe(true);
+      }
+    }
+    for (const k of ['car', 'police', 'van'] as const) expect(PROPS[k].react?.blink, k).toBeDefined();
   });
 });

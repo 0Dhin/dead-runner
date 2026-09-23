@@ -44,8 +44,9 @@
 import type { EventKind } from '../sim/types.ts';
 import type { BallKind } from './balls.ts';
 import type { DropKind } from './drops.ts';
+import { BOARD } from './board.ts';
 import { SCORE } from './night.ts';
-import type { SceneKind } from './scenes.ts';
+import type { PropKind, SceneKind } from './scenes.ts';
 import type { SurvivorKind } from './survivors.ts';
 import type { ZombieType } from './zombies.ts';
 
@@ -59,7 +60,7 @@ export type NoiseColor = 'white' | 'pink' | 'brown';
 /** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
 export type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth';
 export type Filter = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peaking';
-export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'oak' | 'ice' | 'chime' | 'bone' | 'tine' | 'pluck';
+export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'oak' | 'ice' | 'chime' | 'bone' | 'tine' | 'pluck' | 'iron' | 'marble';
 export type Vowel = 'uh' | 'oh' | 'ah' | 'ee';
 
 /** per-instance variation: semitones either way, a fraction of the decay,
@@ -216,10 +217,23 @@ export interface WakeLayer { kind: 'noise'; color: NoiseColor; filter: Filter; f
  *  that beats slowly and stays a pair when the tone is tuned */
 export interface WakeTone { kind: 'tone'; wave: Wave; freq: number; gain: number; tuned?: boolean; detune?: number }
 export interface WakePops { rate: number; lo: number; hi: number; q: number; decay: number; gain: number }
+/** GLINTS: tiny tuned bell-pings in flight, the key's notes inside the
+ *  band — ice ticking as it flies, where a held whistle was a whine */
+export interface WakeGlints { rate: number; lo: number; hi: number; each: number; gain: number }
 export interface WakeDef {
   layers: (WakeLayer | WakeTone)[];
   /** crackle: bursts a second at the cap, scaled by speed */
   pops?: WakePops;
+  glints?: WakeGlints;
+  /** A FLOURISH, NOT A DRONE (the eighth pass, 2026-09-22): a wake swells
+   *  after every launch and every contact and falls back over `tail`
+   *  seconds to `rest` of itself while the ball cruises — the contact is
+   *  the event and the wake is its tail. A held TONE rests near silence
+   *  (`test/audio.test.ts`); a roar or a rolling rumble may keep a floor,
+   *  because a fire does not go out between hits. Pops and glints come
+   *  thicker in the flourish and sparse in the rest. */
+  rest: number;
+  tail: number;
   gain: number;
   /** the level's exponent on speed / cap: 1 is proportional */
   bySpeed: number;
@@ -277,10 +291,12 @@ export interface RoomDef {
   wet: number;
 }
 
+/** a cue of a board's ending (`audio/finale.ts`, `FINALE`) */
+export type FinaleCue = 'begin' | 'tick' | 'land' | 'total' | 'star' | 'nostar' | 'verdict' | 'overrun' | 'dawn';
+
 export type UiKey =
   | 'tap' | 'push' | 'pop' | 'sheet' | 'toggle'
-  | 'buy' | 'equip' | 'star' | 'perfect' | 'verdict' | 'dawn' | 'find' | 'done' | 'card'
-  | 'tick' | 'land';
+  | 'buy' | 'equip' | 'find' | 'done' | 'card';
 
 // ── the materials ─────────────────────────────────────────────────────────
 
@@ -377,6 +393,27 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'bandpass', freq: 1800, q: 1 },
   },
+  /** WROUGHT IRON — the park's railings (2026-09-22): thin bars, a clang
+   *  that rings a moment, darker than steel plate */
+  iron: {
+    modes: [
+      { f: 470, decay: 0.3, gain: 0.8 },
+      { f: 1130, decay: 0.26, gain: 0.6 },
+      { f: 2230, decay: 0.18, gain: 0.4 },
+      { f: 3650, decay: 0.1, gain: 0.22 },
+    ],
+    excite: { color: 'white', filter: 'bandpass', freq: 2000, q: 0.8 },
+  },
+  /** MARBLE — the temple's rail: a hard bright click with a short ring,
+   *  where concrete is a dull knock */
+  marble: {
+    modes: [
+      { f: 880, decay: 0.09, gain: 1 },
+      { f: 2090, decay: 0.06, gain: 0.5 },
+      { f: 3900, decay: 0.04, gain: 0.28 },
+    ],
+    excite: { color: 'white', filter: 'highpass', freq: 1500 },
+  },
   /** THE MUSIC BOX (the score, 2026-09-22): a steel tine plucked by a pin.
    *  A long pure fundamental; a twin tine a hair sharp, the slow shimmer
    *  every music box has because no two tines are filed alike; a little
@@ -424,16 +461,176 @@ export type SoundKey =
   | 'shieldCatch' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
   | 'catchPanel' | 'catchOak' | 'catchMattress'
   | 'wallHit' | 'plankHit' | 'plankBreak'
-  | 'bodyHit' | 'fall' | 'breach' | 'lifeLost' | 'moan' | 'roar'
+  | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
-  | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest';
+  | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest'
+  | 'hitCar' | 'hitCarGlass' | 'hitDumpster' | 'hitCases' | 'hitBins' | 'hitSandbags' | 'hitPlywood' | 'hitIron' | 'hitStone' | 'hitMarble'
+  | 'alarm' | 'spark' | 'flare';
 
 const J: Jitter = { pitch: 1.5, decay: 0.2, gain: 0.15 };
 const NO_V = { gain: 0, pitch: 0 };
 
+// ── the set answers (2026-09-22) ──────────────────────────────────────────
+// A WALL IS WHAT STANDS THERE, AND A HAZARD IS WHAT IT IS. Every contact
+// with the barricade line was concrete, on a street whose line is concrete,
+// burlap, plywood and two dead cars, beside a park of iron railings and a
+// temple of marble; and a wreck, a dumpster and a pile of luggage mid-lane
+// all knocked like a kerb. The ear now asks the set what the ball struck
+// (`PROP_VOICES`, resolved by `Surfaces` off the dressing) and plays its
+// material under the ball's own note.
+
+/** a rattle, a latch, loose parts: three short clicks of filtered noise in
+ *  the band, uneven. It was three TONE pings at random pitches — a chirp,
+ *  and on a third of the street's wall hits (a car in the barricade line)
+ *  it was heard among the squeaks (2026-09-22) */
+const rattle = (lo: number, hi: number, gain: number, delay = 0): SoundLayer[] => {
+  const f = Math.sqrt(lo * hi);
+  return [
+    { kind: 'noise', color: 'pink', filter: 'bandpass', freq: f, q: 1.4, gain, decay: 0.012, delay },
+    { kind: 'noise', color: 'pink', filter: 'bandpass', freq: f * 0.8, q: 1.4, gain: gain * 0.7, decay: 0.01, delay: delay + 0.019 },
+    { kind: 'noise', color: 'pink', filter: 'bandpass', freq: f * 1.15, q: 1.4, gain: gain * 0.5, decay: 0.01, delay: delay + 0.043 },
+  ];
+};
+const HIT = { voices: 3, priority: 4, coalesce: 0.04, send: 0.3, spatial: true, velocity: { gain: 0.6, pitch: 2 }, jitter: J } as const;
+const CAR_HIT: SoundLayer[] = [
+  { kind: 'modal', material: 'sheet', excite: 0.007, gain: 0.85, decay: 0.3 },
+  { kind: 'tone', wave: 'sine', freq: 110, to: 70, glide: 0.07, gain: 0.5, decay: 0.12 },
+  ...rattle(1200, 2400, 0.3, 0.02),
+];
+/** THE ALARM (`board.hazard.alarm`): a whoop a half-second, rising a fifth,
+ *  for as long as the wreck wails — TUNED, so a car alarm on Halloway
+ *  Street is in the board's key, a triangle and a sine an octave over it
+ *  rather than a square, because a real one is a sound nobody wants for
+ *  four seconds */
+const WHOOPS = Math.round(BOARD.hazard.alarm.seconds / 0.5);
+const ALARM_LAYERS: SoundLayer[] = Array.from({ length: WHOOPS }, (_, i): SoundLayer[] => [
+  { kind: 'tone', wave: 'triangle', freq: 620, to: 930, glide: 0.34, attack: 0.02, gain: 0.2, decay: 0.42, delay: i * 0.5, tuned: true },
+  { kind: 'tone', wave: 'sine', freq: 1240, to: 1860, glide: 0.34, attack: 0.02, gain: 0.06, decay: 0.38, delay: i * 0.5, tuned: true },
+]).flat();
+
+const SET_SOUNDS = {
+  /** a car, a van: the panel bongs, the chassis thumps, the trim rattles */
+  hitCar: { bus: 'sfx', layers: CAR_HIT, gain: 0.7, ...HIT } satisfies SoundDef,
+  /** …and a hard enough ball takes a window: the glass, in key */
+  hitCarGlass: {
+    bus: 'sfx',
+    layers: [
+      ...CAR_HIT,
+      { kind: 'modal', material: 'ice', excite: 0.002, gain: 0.3, decay: 0.3, delay: 0.01 },
+      { kind: 'pings', wave: 'sine', n: 7, lo: 2500, hi: 6000, spread: 0.25, each: 0.12, order: 'random', gain: 0.16, delay: 0.02, tuned: true },
+    ],
+    gain: 0.75, ...HIT, coalesce: 0.2,
+  } satisfies SoundDef,
+  /** the dumpster: a deep steel bong, the thud of it jumping on its
+   *  wheels, and a lid clanging back down a beat later */
+  hitDumpster: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'sheet', excite: 0.01, gain: 1, decay: 0.3, pitch: -5 },
+      { kind: 'tone', wave: 'sine', freq: 75, to: 45, glide: 0.1, gain: 0.55, decay: 0.16 },
+      { kind: 'modal', material: 'steel', excite: 0.004, gain: 0.2, decay: 0.3, delay: 0.1, pitch: -7 },
+    ],
+    gain: 0.75, ...HIT,
+  } satisfies SoundDef,
+  /** the luggage: a hollow leather knock and a latch */
+  hitCases: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'oak', excite: 0.008, gain: 3, decay: 0.12, pitch: 3 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 700, gain: 0.7, decay: 0.07 },
+      ...rattle(1600, 2800, 0.3, 0.03),
+    ],
+    gain: 0.8, ...HIT,
+  } satisfies SoundDef,
+  /** the bins: plastic, hollow and higher, and their load shifting */
+  hitBins: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.006, gain: 4, decay: 0.12, pitch: 5 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1200, q: 1, gain: 0.8, decay: 0.05 },
+      ...rattle(900, 1800, 0.35, 0.04),
+    ],
+    gain: 0.8, ...HIT,
+  } satisfies SoundDef,
+  /** burlap: a soft heavy thump and the grit it sheds */
+  hitSandbags: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 420, to: 150, glide: 0.07, gain: 0.8, decay: 0.09 },
+      { kind: 'tone', wave: 'sine', freq: 95, to: 60, glide: 0.06, gain: 0.45, decay: 0.08 },
+    ],
+    gain: 0.45, ...HIT,
+  } satisfies SoundDef,
+  /** a hoarding: plywood on posts, a knock with the posts in it */
+  hitPlywood: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'plywood', excite: 0.006, gain: 0.95, decay: 0.14 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 800, q: 0.9, gain: 0.3, decay: 0.04 },
+      { kind: 'tone', wave: 'sine', freq: 120, to: 80, glide: 0.06, gain: 0.35, decay: 0.08 },
+    ],
+    gain: 0.6, ...HIT,
+  } satisfies SoundDef,
+  /** the park's railings: iron, a short clang */
+  hitIron: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'iron', excite: 0.004, gain: 0.7, decay: 0.3 },
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 3000, gain: 0.2, decay: 0.02 },
+    ],
+    gain: 0.4, ...HIT,
+  } satisfies SoundDef,
+  /** a balustrade, an edging: stone, a little brighter than the kerb */
+  hitStone: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'concrete', excite: 0.004, gain: 1.4, decay: 0.06, pitch: 3 },
+      { kind: 'tone', wave: 'sine', freq: 240, to: 150, glide: 0.04, gain: 0.3, decay: 0.06 },
+      { kind: 'noise', color: 'white', filter: 'lowpass', freq: 3600, gain: 0.3, decay: 0.025 },
+    ],
+    gain: 0.6, ...HIT,
+  } satisfies SoundDef,
+  /** the temple's rail: marble, a click with a ring in it */
+  hitMarble: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'marble', excite: 0.003, gain: 0.8, decay: 0.09 },
+      { kind: 'tone', wave: 'sine', freq: 180, to: 120, glide: 0.04, gain: 0.25, decay: 0.06 },
+    ],
+    gain: 0.55, ...HIT,
+  } satisfies SoundDef,
+  alarm: {
+    bus: 'sfx', layers: ALARM_LAYERS, gain: 0.6, voices: 1, priority: 6, coalesce: 1, send: 0.4, spatial: true,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
+  } satisfies SoundDef,
+  /** a lamp's head beside a hard contact: a crackle of pops — low and dry,
+   *  never a "tsk" up in the squeaks' band (2026-09-22) */
+  spark: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1700, q: 1.6, gain: 0.5, decay: 0.012 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2300, q: 1.6, gain: 0.35, decay: 0.01, delay: 0.045 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1300, q: 1.6, gain: 0.4, decay: 0.012, delay: 0.11 },
+    ],
+    gain: 0.28, voices: 2, priority: 1, coalesce: 0.4, send: 0.3, spatial: true,
+    velocity: NO_V, jitter: { pitch: 3, decay: 0.3, gain: 0.2 },
+  } satisfies SoundDef,
+  /** a torchère flaring in a ball's wind: a soft whoomph */
+  flare: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 280, to: 1300, glide: 0.18, q: 1.2, attack: 0.04, gain: 0.45, decay: 0.32 },
+      { kind: 'tone', wave: 'sine', freq: 70, to: 48, glide: 0.12, gain: 0.25, decay: 0.2 },
+    ],
+    gain: 0.45, voices: 2, priority: 2, coalesce: 0.5, send: 0.4, spatial: true,
+    velocity: NO_V, jitter: { pitch: 2, decay: 0.2, gain: 0.15 },
+  } satisfies SoundDef,
+};
+
 export const SOUNDS: Record<SoundKey, SoundDef> = {
+  ...SET_SOUNDS,
   // ── the ball on the world ──
   /** the shield: the material's ring, a slap, a thump under it */
   shieldCatch: {
@@ -631,6 +828,21 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.7, voices: 2, priority: 6, coalesce: 0.1, send: 0.4, spatial: true,
     velocity: NO_V, jitter: { pitch: 3, decay: 0.2, gain: 0.15 },
   },
+  /** INTO THE VOID (the Last Lodge, 2026-09-22): the rail scuffed, and
+   *  then no floor — a tone falling away the way a fall whistles in a
+   *  cartoon, and the pixels it comes apart into as a glitter going UP,
+   *  landing where the picture's burst does (`render.abyss.seconds`). It
+   *  played the terrace's landing a floor down: a thud on nothing. */
+  fallVoid: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 900, to: 400, glide: 0.2, q: 1.2, attack: 0.01, gain: 0.3, decay: 0.2 },
+      { kind: 'tone', wave: 'triangle', freq: 820, to: 150, glide: 1.35, attack: 0.08, gain: 0.16, decay: 1.25, delay: 0.2 },
+      { kind: 'pings', wave: 'sine', n: 6, lo: 1800, hi: 4200, spread: 0.28, each: 0.09, order: 'up', gain: 0.1, delay: 1.4, tuned: true },
+    ],
+    gain: 0.85, voices: 2, priority: 5, coalesce: 0.1, send: 0.5, spatial: true,
+    velocity: NO_V, jitter: { pitch: 3, decay: 0.2, gain: 0.15 },
+  },
   /** a body over the line: a sub whump at your feet and the shield cracking */
   breach: {
     bus: 'sfx',
@@ -740,16 +952,33 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.5, voices: 2, priority: 1, coalesce: 0.1, send: 0.3, spatial: true,
     velocity: NO_V, jitter: J,
   },
-  /** the Arc's hop: a zap — noise sweeping down through a resonance, a chirp */
+  /** THE ARC'S HOP IS A STRIKE AND A NOTE (2026-09-22). A strike first —
+   *  a hard crack, a zap sizzling down through the band, a crackle after it
+   *  and the jolt in the body it lands on, the lightning heard as lightning
+   *  — and over it a bright tuned zing, each hop of a chain a scale step
+   *  over the last and a beat after it (`plan.ts`), so a chain of three is
+   *  three strikes climbing the key. The eighth pass made it the zing
+   *  alone with a crack of static under it, and the listen could not hear
+   *  a lightning strike in it at all; before that it was three identical
+   *  zaps on one tick, folded into one by the coalescing. */
   arc: {
     bus: 'sfx',
     layers: [
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 4000, to: 800, glide: 0.05, q: 2, gain: 0.7, decay: 0.08 },
-      { kind: 'tone', wave: 'square', freq: 1400, to: 220, glide: 0.04, gain: 0.35, decay: 0.06 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, to: 600, glide: 0.04, q: 2, gain: 0.4, decay: 0.05, delay: 0.035 },
+      // the strike: the crack, the zap sweeping down, the sizzle
+      { kind: 'noise', color: 'white', filter: 'highpass', freq: 1800, gain: 0.9, decay: 0.035 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 6000, to: 900, glide: 0.08, q: 2.2, gain: 0.75, decay: 0.11 },
+      { kind: 'tone', wave: 'sawtooth', freq: 190, to: 120, glide: 0.08, gain: 0.14, decay: 0.08 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 4600, q: 4, gain: 0.4, decay: 0.01, delay: 0.03 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3400, q: 4, gain: 0.3, decay: 0.01, delay: 0.058 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 5400, q: 4, gain: 0.25, decay: 0.009, delay: 0.095 },
+      // the jolt in the body it landed on
+      { kind: 'tone', wave: 'sine', freq: 115, to: 58, glide: 0.06, gain: 0.35, decay: 0.1 },
+      // the note: a chain climbs the key
+      { kind: 'tone', wave: 'triangle', freq: 1318, attack: 0.002, gain: 0.2, decay: 0.16, tuned: true },
+      { kind: 'tone', wave: 'sine', freq: 2637, attack: 0.002, gain: 0.07, decay: 0.11, tuned: true },
     ],
-    gain: 0.65, voices: 3, priority: 5, coalesce: 0.02, send: 0.3, spatial: true,
-    velocity: NO_V, jitter: { pitch: 4, decay: 0.2, gain: 0.2 },
+    gain: 0.5, voices: 4, priority: 5, coalesce: 0.02, send: 0.4, spatial: true,
+    velocity: NO_V, jitter: { pitch: 2, decay: 0.2, gain: 0.15 },
   },
   /** the Comet spending its charge: a rising whoosh and a crack at the end */
   surge: {
@@ -973,6 +1202,25 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   },
 };
 
+/** WHAT A PROP SOUNDS OF when the ball strikes it — as a barricade piece
+ *  or as a hazard — and what it sounds of struck HARD (the ball's speed
+ *  over its cap past `at`): a window going. A prop with no row is concrete
+ *  (`wallHit`), which is what every wall was. */
+export const PROP_VOICES: Partial<Record<PropKind, { voice: SoundKey; hard?: SoundKey; at?: number }>> = {
+  car: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
+  police: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
+  van: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
+  dumpsterlow: { voice: 'hitDumpster' },
+  cases: { voice: 'hitCases' },
+  binspill: { voice: 'hitBins' },
+  sandbags: { voice: 'hitSandbags' },
+  hoarding: { voice: 'hitPlywood' },
+  railing: { voice: 'hitIron' },
+  balustrade: { voice: 'hitStone' },
+  edging: { voice: 'hitStone' },
+  templerail: { voice: 'hitMarble' },
+};
+
 // ── what the sim's events play ─────────────────────────────────────────────
 
 /** every event kind, and the row it plays — `null` for the three the planner
@@ -993,6 +1241,9 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   cleared: 'cleared', over: 'over',
   // THE SIEGE (2026-09-22): a wave arriving, and the shield relit at a rest
   wave: 'wave', rest: 'rest',
+  // THE SET ANSWERS (2026-09-22): a hazard is what it is (`PROP_VOICES`,
+  // through the board's own `Surfaces`), and the wreck's alarm wails
+  hazard: null, alarm: 'alarm',
 };
 
 export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };
@@ -1082,7 +1333,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
     wake: {
       layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 260, gain: 1 }],
       pops: { rate: 9, lo: 1600, hi: 3400, q: 3, decay: 0.018, gain: 0.5 },
-      gain: 0.12, bySpeed: 0.8, flicker: 0.5,
+      gain: 0.12, bySpeed: 0.8, flicker: 0.5, rest: 0.5, tail: 0.6,
     },
   },
   frost: {
@@ -1095,12 +1346,17 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.2, decay: 0.12 },
       { kind: 'tone', wave: 'sine', freq: 4186, attack: 0.003, gain: 0.06, decay: 0.4, tuned: true },
     ],
+    // THE FROST TICKS, IT DOES NOT WHINE (the eighth pass): the held pair
+    // at 2.6 kHz — where the ear is sharpest — sang the whole rally; now it
+    // rings out after a contact like struck glass and falls silent, and in
+    // between the ice ticks: a few glints a second, in key
     wake: {
       layers: [
         { kind: 'tone', wave: 'sine', freq: 2637, gain: 1, tuned: true, detune: 4 },
         { kind: 'tone', wave: 'sine', freq: 3951, gain: 0.3, tuned: true },
       ],
-      gain: 0.022, bySpeed: 1.2,
+      glints: { rate: 3.2, lo: 2800, hi: 6400, each: 0.12, gain: 0.6 },
+      gain: 0.02, bySpeed: 1.2, rest: 0, tail: 0.32,
     },
   },
   bowling: {
@@ -1112,7 +1368,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'tone', wave: 'sine', freq: 60, to: 35, glide: 0.15, gain: 0.5, decay: 0.3 },
       { kind: 'tone', wave: 'sine', freq: 65.4, attack: 0.004, gain: 0.4, decay: 0.35, tuned: true },
     ],
-    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 140, gain: 1 }], gain: 0.2, bySpeed: 1.2, flicker: 0.5 },
+    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 140, gain: 1 }], gain: 0.2, bySpeed: 1.2, flicker: 0.5, rest: 0.6, tail: 0.5 },
   },
   lantern: {
     tone: [
@@ -1125,7 +1381,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
     ],
     wake: {
       layers: [{ kind: 'tone', wave: 'sine', freq: 880, gain: 1, tuned: true, detune: 4 }],
-      gain: 0.03, bySpeed: 0.5,
+      gain: 0.03, bySpeed: 0.5, rest: 0.12, tail: 0.5,
     },
   },
   wildfire: {
@@ -1140,7 +1396,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
     wake: {
       layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 380, gain: 1 }],
       pops: { rate: 18, lo: 1200, hi: 3800, q: 2.5, decay: 0.022, gain: 0.55 },
-      gain: 0.16, bySpeed: 0.6, flicker: 0.7,
+      gain: 0.16, bySpeed: 0.6, flicker: 0.7, rest: 0.5, tail: 0.6,
     },
   },
   arc: {
@@ -1152,9 +1408,14 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 2500, gain: 0.4, decay: 0.06 },
       { kind: 'tone', wave: 'square', freq: 659, attack: 0.002, gain: 0.07, decay: 0.06, tuned: true },
     ],
+    // THE ARC SNAPS, IT DOES NOT BUZZ (the eighth pass): the sawtooth hum
+    // held for the whole rally is a tail after a contact now, and the
+    // charge crackles in between — electric snaps at an uneven rate, a
+    // few a second cruising and a burst of them after a hit
     wake: {
       layers: [{ kind: 'tone', wave: 'sawtooth', freq: 98, gain: 0.6, tuned: true, detune: 0.7 }],
-      gain: 0.04, bySpeed: 0.4, flicker: 0.5,
+      pops: { rate: 6, lo: 2800, hi: 7000, q: 5, decay: 0.006, gain: 0.5 },
+      gain: 0.04, bySpeed: 0.4, flicker: 0.5, rest: 0, tail: 0.22,
     },
   },
   void: {
@@ -1167,7 +1428,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'tone', wave: 'sine', freq: 300, to: 40, glide: 0.3, gain: 0.3, decay: 0.3 },
       { kind: 'tone', wave: 'sine', freq: 65.4, attack: 0.004, gain: 0.3, decay: 0.4, tuned: true },
     ],
-    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 150, gain: 1 }], gain: 0.16, bySpeed: 0.5, lfo: 0.4 },
+    wake: { layers: [{ kind: 'noise', color: 'brown', filter: 'lowpass', freq: 150, gain: 1 }], gain: 0.16, bySpeed: 0.5, lfo: 0.4, rest: 0.4, tail: 0.7 },
   },
   comet: {
     tone: [
@@ -1181,7 +1442,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
     ],
     wake: {
       layers: [{ kind: 'tone', wave: 'sine', freq: 1568, gain: 1, tuned: true }],
-      gain: 0.04, bySpeed: 1.6, pitchBySpeed: 12,
+      gain: 0.04, bySpeed: 1.6, pitchBySpeed: 12, rest: 0.15, tail: 0.35,
     },
   },
   rift: {
@@ -1195,7 +1456,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
     ],
     wake: {
       layers: [{ kind: 'tone', wave: 'sine', freq: 660, gain: 1, tuned: true, detune: 3.5 }],
-      gain: 0.035, bySpeed: 0.5,
+      gain: 0.035, bySpeed: 0.5, rest: 0.12, tail: 0.45,
     },
   },
 };
@@ -1233,9 +1494,15 @@ export const BED = {
    *  whole horde. It was three sawtooth throats HELD on an open fifth for
    *  the first half of every board, which was a chord and not a crowd. */
   murmur: { every: [5.5, 1.6] as [number, number], jitter: 0.45, pitch: -2, spread: 3, pan: 0.75, lowpass: 700, gain: 0.9, send: 0.8 },
-  /** dawn: chirps in phrases, from anywhere, each phrase opening on a note
-   *  of the key (the major pentatonic, by then) and sliding up off it */
-  birds: { every: [0.6, 2.4] as [number, number], n: [2, 5] as [number, number], freq: [2200, 3800] as [number, number], glide: 0.06, each: 0.09, gap: 0.11 },
+  /** dawn: a CALL now and then, from anywhere across the lane — two or
+   *  three notes of the key a step apart, each rising a little. It was a
+   *  phrase of two to five chirps every 0.6–2.4 s, each detuned at random,
+   *  at 2.2–3.8 kHz: 140 chirps a minute through the last boards of every
+   *  street night, heard as "a squeaking noise like mice or birds … too
+   *  often" (2026-09-22). A call every `every` seconds at full morning and
+   *  sparser before it (the interval over how far the lamps are out),
+   *  lower, rounder and in key. */
+  birds: { every: [8, 18] as [number, number], n: [2, 3] as [number, number], freq: [1700, 2700] as [number, number], rise: 1.12, glide: 0.08, attack: 0.02, each: 0.13, gap: 0.16 },
   /** feet dragging toward the line, keyed to the threat: a slow uneven
    *  shuffle from either side, the one bed layer that is INFORMATION */
   shuffle: { rate: 1.7, freq: 520, q: 0.9, decay: 0.13, spread: 0.5 },
@@ -1344,7 +1611,7 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
       { kind: 'wind', gain: 0.12, by: 'always', gust: 0.8 },
       { kind: 'whistle', gain: 0.06, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
-      { kind: 'birds', gain: 0.4, by: 'dawn', gust: 0 },
+      { kind: 'birds', gain: 0.22, by: 'dawn', gust: 0 },
       { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
       { kind: 'score', gain: 0.3, by: 'always', gust: 0 },
     ],
@@ -1354,7 +1621,7 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
       { kind: 'wind', gain: 0.12, by: 'always', gust: 0.8 },
       { kind: 'whistle', gain: 0.08, by: 'always', gust: 0 },
       { kind: 'murmur', gain: 0.5, by: 'queued', gust: 0 },
-      { kind: 'birds', gain: 0.6, by: 'dawn', gust: 0 },
+      { kind: 'birds', gain: 0.3, by: 'dawn', gust: 0 },
       { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
       { kind: 'score', gain: 0.3, by: 'always', gust: 0 },
     ],
@@ -1393,8 +1660,8 @@ const ui = (layers: SoundLayer[], gain: number, send = 0.35): SoundDef => ({
 
 /** glassy, short, pitched, and reverberant — the Sheikah slate's manner: a
  *  tap is a note, a page is a note going up or down, a sheet is air. The
- *  chime carries every musical moment there is — the stars, the dawn, a
- *  find — and there are no others. */
+ *  chime carries a find and a contract done; a board's ENDING is played on
+ *  the score's instruments (`FINALE`, the ninth pass). */
 export const UI: Record<UiKey, SoundDef> = {
   tap: ui([{ kind: 'tone', wave: 'sine', freq: 1320, attack: 0.002, gain: 0.2, decay: 0.07, tuned: true }], 0.6),
   push: ui([
@@ -1418,31 +1685,12 @@ export const UI: Record<UiKey, SoundDef> = {
     { kind: 'modal', material: 'shield', excite: 0.006, gain: 0.5, decay: 0.12 },
     { kind: 'tone', wave: 'sine', freq: 440, to: 660, glide: 0.06, gain: 0.15, decay: 0.2 },
   ], 0.7, 0.3),
-  star: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, tuned: true }], 0.7, 0.6),
-  perfect: ui([
-    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.5, decay: 1.6, pitch: 12, tuned: true },
-    { kind: 'pings', wave: 'sine', n: 5, lo: 2093, hi: 4186, spread: 0.2, each: 0.4, order: 'up', gain: 0.2, tuned: true },
-  ], 0.7, 0.7),
-  verdict: ui([
-    { kind: 'modal', material: 'chime', excite: 0.005, gain: 0.4, decay: 1.6, pitch: -5, tuned: true },
-    { kind: 'tone', wave: 'sine', freq: 110, attack: 0.02, gain: 0.15, decay: 0.8 },
-  ], 0.7, 0.6),
-  /** the morning: four notes, spaced — a piano that is a sound effect */
-  dawn: ui([{ kind: 'modal', material: 'chime', excite: 0.005, gain: 0.45, decay: 1.6, notes: [0, 7, 12, 16], every: 0.42, tuned: true }], 0.8, 0.8),
   find: ui([
     { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.6, notes: [0, 7, 12, 19], every: 0.09, tuned: true },
     { kind: 'pings', wave: 'sine', n: 6, lo: 3000, hi: 6000, spread: 0.5, each: 0.5, order: 'random', gain: 0.12, tuned: true },
   ], 0.8, 0.7),
   done: ui([{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.35, decay: 1.6, notes: [7, 12], every: 0.15, tuned: true }], 0.7, 0.6),
   card: ui([{ kind: 'tone', wave: 'sine', freq: 2200, gain: 0.05, decay: 0.03 }], 0.5, 0.2),
-  /** THE TALLY COUNTS: a tick per step of the roll, climbing the scale as
-   *  the number climbs (the screen hands the degree), and a chime where it
-   *  lands. The arcade's oldest reward, in key. */
-  tick: { ...ui([{ kind: 'tone', wave: 'triangle', freq: 1760, attack: 0.001, gain: 0.14, decay: 0.045, tuned: true }], 0.6, 0.25), voices: 4, coalesce: 0.03 },
-  land: ui([
-    { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.4, decay: 1.2, notes: [0, 12], every: 0.06, tuned: true },
-    { kind: 'noise', color: 'pink', filter: 'highpass', freq: 5000, gain: 0.06, decay: 0.08 },
-  ], 0.7, 0.5),
 };
 
 // ── the mix ───────────────────────────────────────────────────────────────
@@ -1509,6 +1757,27 @@ export const MIX = {
   wobbleHz: 8,
   /** a growl's rate: the same slow noise played fast enough to be a rasp */
   growlHz: 34,
+  /** THE BALLS, HEARD WELL (the eighth pass, 2026-09-22), after "the arc
+   *  ball and the frost ball sound good but it is too constant". A wake's
+   *  flourish rises over `attack` after a contact (so the hit's own
+   *  transient is heard clean first); a wake is quieter the further up the
+   *  lane (`far` of itself at the ceiling), fuller coming TOWARD the shield
+   *  (`approach`) and thinner going away (`recede`) — you hear it coming;
+   *  with several balls up only the nearest the shield is full (`others`);
+   *  and the longer a rally runs the more the wakes step back and let the
+   *  contacts' notes carry it (`fatigue`: `floor` of itself by `at` clean
+   *  catches). */
+  wake: { attack: 0.05, far: 0.35, approach: 0.15, recede: 0.25, others: 0.45, fatigue: { at: 16, floor: 0.55 } },
+  /** A CONTACT HAS A HAND IN IT: a slow ball's hit is duller than a fast
+   *  one's (a lowpass from `soft` Hz at a crawl to `hard` at the cap), each
+   *  hit's secondary layers take their own level within ± `vary` of the
+   *  row's (round-robin, so a long rally is never the same sample twice),
+   *  and a wall — which took its force off its NORMAL, a constant, until
+   *  now — takes the ball's pace like any contact, `wallTrim` keeping the
+   *  walls where the old constant had them on average */
+  contact: { soft: 2600, hard: 16000, vary: 0.3, wallTrim: 0.55 },
+  /** the Arc's chain as a run: a hop a scale step up and this many seconds after the last */
+  arcStep: 0.065,
   /** three formants at their Q pass a fifth of a sawtooth; this lifts every
    *  throat so a voice row reads at its stated gain. Measured on the sheet. */
   voiceBoost: 3.5,
@@ -1533,6 +1802,72 @@ export const MUSIC = {
   streak: { at: SCORE.rally.tiers, lift: [3, 5] as readonly number[] },
 };
 
+/** THE ENDINGS (the ninth pass, 2026-09-22; `audio/finale.ts`): what the
+ *  end of a board plays, on the SCORE's own instruments — the music box,
+ *  the bells, the pizzicato, the theremin — so a board ends in the voice it
+ *  was played in. It replaced a chime per star, a chime for the verdict,
+ *  four chime notes at dawn and nothing at all on a loss. Every note is
+ *  semitones over the instrument's register root (`BED.score`'s registers,
+ *  the key's root folded in) and every line is WRITTEN; the gains are the
+ *  mix, measured on the sheet. The TRIAD is the key's own — its third is
+ *  whichever of the minor and major thirds the hour's scale holds — where
+ *  the old star chord was a major triad laid over a minor key. */
+export const FINALE = {
+  /** THE COUNT IS A RUN: a music-box note each time the roll reaches a new
+   *  step of the key, `steps` steps over the roll — a scale climbing as the
+   *  number climbs, never a tick every frame */
+  tick: { steps: 10, gain: 0.2, decay: 0.35 },
+  /** a roll landing: a bell on the fifth, then the octave */
+  land: { notes: [7, 12], gain: 0.3, tine: 0.2 },
+  /** THE TOTAL LOCKS IN: a low pluck and a sub under the triad struck
+   *  (spread a hair, like a hand on a keyboard) */
+  total: { pluck: 0.55, sub: 0.3, chord: 0.24, spread: 0.035 },
+  /** THE STARS CLIMB THE TRIAD, fuller each: the box alone and a glint of
+   *  glass, then the box and a bell under it, then the octave, the whole
+   *  chord in bells, a low bloom and a sparkle rising */
+  star: { gain: 0.42, glass: 0.12, bell: 0.28, bloom: 0.45, sub: 0.28, sparkle: { n: 6, spread: 0.36, gain: 0.1 } },
+  /** a star not earned: its note, muted — felt, not silent */
+  nostar: { gain: 0.34, decay: 0.12 },
+  /** THE VERDICT IS THE CADENCE, by stars: one resolves gently down in
+   *  minor ("Still standing."), two climbs to a MAJOR chord whatever the
+   *  hour ("The shield held." — a minor piece ending major), three is the
+   *  theremin rising over the bells ("Not one through.") */
+  verdict: {
+    one: { notes: [7, 3, 0] as readonly number[], gap: 0.22, gain: 0.3, bell: 0.2 },
+    two: { notes: [0, 4, 7, 12] as readonly number[], gap: 0.1, gain: 0.3, bell: 0.22 },
+    three: { phrase: [[0, 2], [7, 2], [12, 6]] as Motif, beat: 0.2, gain: 0.11, bell: 0.24 },
+  },
+  /** THE BOX WINDS DOWN: a loss is the music box running out — a falling
+   *  line, each note later, flatter and softer than the last — under the
+   *  theremin's wail down to the root, and a low muted pluck to end it.
+   *  Goosebumps' campy dread, two seconds of it, and still quiet: defeat
+   *  is quiet. */
+  overrun: {
+    notes: [12, 7, 3, 2, 0, -5] as readonly number[],
+    at: [0, 0.2, 0.45, 0.76, 1.12, 1.56] as readonly number[],
+    sag: [0, -12, -28, -48, -72, -100] as readonly number[],
+    gain: 0.5, fade: 0.82,
+    theremin: { phrase: [[7, 3], [3, 3], [0, 6]] as Motif, beat: 0.22, gain: 0.12, at: 0.35 },
+    pluck: { at: 1.9, gain: 0.5, decay: 0.3 },
+  },
+  /** THE MORNING: the box plays its dawn line quick and bright in MAJOR,
+   *  a warm swell rises under it, the whole chord lands in bells, and the
+   *  birds answer */
+  dawn: {
+    motif: [[0, 1], [4, 1], [7, 1], [11, 1], [12, 4]] as Motif, beat: 0.2, gain: 0.4,
+    swell: { gain: 0.05, attack: 0.9, hold: 1.1, release: 1.8, lowpass: 1600 },
+    chord: 0.26, birds: [1.35, 1.6, 2.25, 2.45] as readonly number[], bird: 0.08,
+  },
+  /** THE AIR STEPS BACK while an ending plays: the player's music and the
+   *  street's air ducked to these, back over `release` */
+  hush: { music: 0.25, air: 0.45, release: 1.2 },
+  /** how much of the ending is in the room, and the whole ending's level —
+   *  measured on the sheet: three stars peaked at −1 dB and the count at
+   *  −2 at unity, over the find's −5.6, the loudest reward the shell had */
+  send: 0.5,
+  gain: 0.5,
+};
+
 export const AUDIO = {
   materials: MATERIALS,
   vowels: VOWELS,
@@ -1549,4 +1884,5 @@ export const AUDIO = {
   ui: UI,
   mix: MIX,
   music: MUSIC,
+  finale: FINALE,
 };

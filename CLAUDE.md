@@ -630,8 +630,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   hear moves the litter), and a MURMUR beyond the ceiling riding what is
   queued: the horde is heard before it is seen, which is the one thing
   about sound that is information. SILENCE IS THE DEFAULT AND MUSIC IS AN EVENT (after
-  Breath of the Wild): no bed of music; a struck `chime` material for the
-  stars, the dawn's four notes, a find, a contract done, and nothing else.
+  Breath of the Wild): no bed of music; a struck `chime` for a find and a
+  contract done, the score's sparse cues in play, and the ENDINGS on the
+  score's own instruments (the ninth pass, below).
   THE UNLOCK is the first gesture anywhere (capture listeners on the
   window, off once running, re-armed when iOS interrupts); a hidden page
   SUSPENDS the context (`audio.hidden`) and `sound: 'off'` does the same;
@@ -714,9 +715,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   a resonant whoosh, not a highpassed hiss. THE GUST IS 0..1 at
   `scenery.air()` (its raw peak is 1.56, and the park's wind was sized to
   1 and gusted to 1.56 — "the park wind gets too loud"). AND THE TALLY
-  COUNTS (`ui.tick`, `ui.land`, `Ceremony.tally`'s cue): a tuned tick every
-  45 ms while the score rolls, climbing the keyboard with it, and a chime
-  where it lands.
+  COUNTS (`Ceremony.tally`'s cue) — a tick every 45 ms and a chime where
+  it lands, until the ninth pass made the count a run (below).
   **THE MUSIC IS THE PLAYER'S OWN MP3s, FOUND BY THE BUILD** (`src/audio/
   music/track-N.mp3`, `audio/music.ts`, the fifth pass): one `import.meta.
   glob`, the portraits' pattern — Vite hashes each file into `/assets/` and
@@ -829,6 +829,95 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   A/B; and `__zb.audio().score` counts cues and bars, so
   `scripts/smoke.mjs` proves the score plays on a live board and not
   under a screen.
+  **THE BALLS, HEARD WELL: A FLIGHT IS A FLOURISH, NOT A DRONE** (the
+  eighth pass, 2026-09-22, after "the arc ball and the frost ball sound
+  good but it is too constant"). Five rows HELD a tone for as long as the
+  ball flew — the Frost a beating pair at 2.6 kHz, where the ear is
+  sharpest, the Arc a sawtooth buzz whose level barely followed speed, the
+  Lantern, the Comet and the Rift a hum — and a rally is a minute: the
+  pad's mistake again. A wake's BODY now swells after every launch and
+  contact (`audio.ts` `kick`: a wall, the shield or a hazard names its
+  ball; a body the ball nearest it) over `mix.wake.attack`, so the hit's
+  own transient is heard first, and falls back over the row's `tail` to
+  its `rest` (`WakeDef`): a held tone rests at 0.15 or under (a test holds
+  it), a roar or a rolling rumble keeps a floor because a fire does not
+  go out between hits. What TICKS is heard all through, thicker after a
+  hit: the Frost's GLINTS (tuned sine pings, the key's notes in its band)
+  and the Arc's SNAPS (its own `pops`) in place of the whine and the buzz.
+  Over all of it a level the engine sets per frame: quieter up the lane
+  (`far`), fuller coming AT the shield and thinner going away (`approach`,
+  `recede` — you hear it coming), only the ball nearest the shield in full
+  (`others`), and the wakes stepping back as a rally runs long
+  (`fatigue`) so the notes carry it. Measured with a contact every 0.9 s,
+  the Frost's flight is 5.7 dB under what it was and the Arc's 6.4, and
+  both are near silence between hits. THE ARC'S CHAIN IS A RUN: every hop
+  was the same zap on one tick, folded by the coalescing; each is a tuned
+  zing now, a scale step over the last and `mix.arcStep` after it, folded
+  only against its own hop. A CONTACT HAS A HAND IN IT (`mix.contact`): a
+  row that answers force is heard through a lowpass from `soft` at a crawl
+  to `hard` at the cap, every secondary layer takes its own level within ±
+  `vary` (round-robin — `Shape.vary`), and a WALL takes the ball's pace
+  like any contact: its force was the hit's NORMAL over the cap, a
+  constant, until now, and `wallTrim` keeps the walls where that constant
+  had them on average.
+  **A SOUND NEVER STOPS THE GAME** (2026-09-22, after a crash in play:
+  "Failed to execute 'start' on 'AudioBufferSourceNode'"). The eighth
+  pass's flourish read seconds-since-contact, and a contact is stamped
+  `mix.lookahead` AHEAD of the clock, so for a frame after every hit it was
+  negative: a negative envelope, a negative rate of pops and glints, and a
+  loop that counted backwards in time until a source started at a negative
+  time threw — up through `audio.update`, the frame loop, and onto the
+  fatal screen, on the Arc and the Frost. Three fixes, each enough alone:
+  `flourish()` clamps (pure, tested at negative, zero, NaN and infinite
+  times); every source starts and stops through `startAt`/`stopAt`, which
+  make a bad time now and a bad offset 0; the tick loops schedule at most
+  `MAX_TICKS` a frame; and every entry point of the engine is `guarded` —
+  a throw is skipped and said once in the console, and the board plays on.
+  THE ARC'S HOP IS A STRIKE AND A NOTE: a crack, a zap sweeping down, a
+  crackle and the jolt in the body, with the tuned zing over it — the zing
+  alone could not be heard as lightning.
+  **THE STREET DOES NOT SQUEAK** (2026-09-22, after "a squeaking noise
+  like mice or birds … happening too often"). Counted on the reference's
+  street play: the dawn BIRDS were 140 chirps a minute at full morning — a
+  phrase of two to five every 0.6–2.4 s, each detuned at random at 2.2–3.8
+  kHz, through the last boards of every street night (04:00 on) — against
+  4 car hits and 3 lamp sparks a minute. A call now: two or three notes of
+  the key a step apart, 1.7–2.7 kHz, a gentle rise, one every 8–18 s at
+  full morning and sparser before it, at about half the level. The
+  `rattle` in a car's, a bin's and a case's hit was three TONE pings at
+  random pitches (a chirp on a third of the street's wall hits) and is
+  three clicks of noise; the lamp's spark sits lower and rests 7 s; and the
+  crow's caw, which nothing played, is gone.
+  **A BOARD ENDS IN THE VOICE IT WAS PLAYED IN** (the ninth pass,
+  2026-09-22, `audio/finale.ts`, `FINALE`, `Audio.finale`). The endings
+  were a chime per star, a chime for the verdict, four chimes at dawn and
+  nothing on a loss — and the star chord was a MAJOR triad laid over a
+  minor key, so the second star was out of tune on every night board. They
+  are played on the score's instruments now, every note an exact frequency
+  off the key's root folded into its register (`tineAt`, `bellAt`,
+  `pluckAt`, `playTheremin`, `playBox` from `score.ts`). THE COUNT IS A
+  RUN: a music-box note each time the rolling score reaches a new step of
+  the key (`tickStep`), a bell where a roll lands, and the TOTAL locking in
+  — a low pluck, a sub, the triad struck in bells (`Ceremony.tally`'s cue
+  hears the value, so the last landing is known). THE STARS CLIMB THE KEY'S
+  OWN TRIAD (`triad`: its third is whichever the hour's scale holds),
+  fuller at every star — the box and a glint of glass, the box and a bell,
+  then the octave, the whole chord, a low bloom and a sparkle — and a star
+  NOT earned is its note muted, so a one-star board is felt. THE VERDICT IS
+  THE CADENCE: down in minor for one star, up to a major chord for two
+  (a minor piece ending major), the theremin rising over bells for three.
+  A LOSS IS THE MUSIC BOX WINDING DOWN — a falling line, each note later,
+  flatter and softer — under the theremin's wail and a low muted pluck,
+  played as the overrun's screen comes up (`main.ts`, never for a night
+  walked away from). THE DAWN is the box's dawn line in MAJOR over a warm
+  swell, the chord in bells, and the birds. THE AIR STEPS BACK for all of
+  it (`finale('begin', seconds)` ducks the player's music and the street's
+  air). A tap that lands the card at once (`Ceremony.skipped`) hears only
+  the total and the verdict. Levels measured on the sheet (`finale:*`
+  tiles): three stars −7 dB, the count −8, dawn −9, two stars −11, the
+  loss −13.5 and one star −14 — a build, and under the find's −5.6. The
+  six ceremony rows of the shell's table (tick, land, star, perfect,
+  verdict, dawn) are gone.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor
@@ -1492,6 +1581,38 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   Decisions roll a Prng off the dresser's seed, so a pinned still is the
   same picture twice. Two draws: one box mesh (cel, casting the key's
   shadow — a noon rat is grounded), one steam quad mesh.
+- **THE SET ANSWERS THE BALL, AND ONE ANSWER PLAYS** (`render/set/react.ts`,
+  `PropReact`, `Dressing.pieces`, `PROP_VOICES`, `board.hazard.alarm`,
+  2026-09-22). A hazard struck is its OWN event (`hazard`, `value` its index
+  into the blocks then the bars), not a `wall`. THE WRECK'S ALARM IS THE
+  SIM'S: a ball on any of its three circles (`LaneBlockDef.alarm`) wails
+  3.5 s unless it went in the last 12, and every UNCOMMITTED body within
+  4.5 is drawn to the car and turns its mind to it (`alarmPull`, the Void's
+  pull on a point, stopping `stand` off it) — the ones near the line walk
+  back, the ones behind the car come on faster, which is the price;
+  measured a trade, not a gift (210 reference boards: 14 lives and 210
+  through without it, 16 and 229 with), `hashSim` folds it, the preview
+  says it. EVERYTHING ELSE IS PRESENTATION and never writes back: the
+  dresser records the pieces that answer (every prop with a `react`, the
+  lane's line by side and span, the board's hazards by index) and the
+  scenery which instance each box became (`slotOf`); `react.ts` reads the
+  step's events and the balls' light and answers with a SPRING (the boxes
+  turned about the piece's foot, away from the blow), a THROW
+  (`vfx.debris`), a LIGHT (a lamp stutters, a torchère flares, a barrier's
+  warning lamps race — a multiplier on the glow), a BLINK (the `INDICATOR`
+  lenses every car and van carries, amber on the road under the corners,
+  the headlights' white while the alarm wails), a RUSTLE, a PULSE (light on
+  the temple's marble), a FLUSH (`life.flushRats`/`flushCrows`) and a
+  VOICE (`Audio.say`). CROWS perch on the barricade's top and go up at a
+  ball's light or a blow near them (`SceneDef.life.crows`); a grate a ball
+  passes gouts steam. AND A WALL IS WHAT STANDS THERE: the planner asks the
+  set what a wall or hazard contact struck (`Surfaces`, answered off the
+  dressing) and plays its material (`PROP_VOICES` — car, dumpster, cases,
+  bins, sandbags, plywood, iron, stone, marble; concrete for the rest), and
+  `fx.ts` no longer throws grey chips off everything. A reaction is a
+  tenth of a second: prove it with a cropped frame sequence, never a still.
+  Not built: a gas canister, sprinklers, a tipping brazier, breakable
+  luggage, the world answering the rally.
 - **A low key may not come ACROSS the canyon.** The set is facades 3.2–6.5
   tall set back 4.6 either side of a 9-wide lane; a key low in the sky at an
   azimuth near 90 or 270 throws the near wall over the whole road, and the
@@ -2434,6 +2555,11 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   already shadowed, riding the diffuse sum (Lambert outputs no specular).
   0.07 at a power of 220; 0.5 at 40 blew the whole floor to white. Zero on
   asphalt and grass.
+- **THE PLAYER CALLS IT THE LAST LODGE** (2026-09-22). `illuminati` is the
+  code's word — the row key, `?place=`, the saves, these notes — and *The
+  Last Lodge* is the player's (`scenes.illuminati.name`), chosen over *The
+  Starlit Lodge* and *The Outer Dark*; *The Void* was ruled out because a
+  ball already carries the name.
 - **THE TEMPLE IS A PLACE IN SPACE, AND IT COST THE ROW THREE FIELDS**
   (`CONFIG.scenes.illuminati`, 2026-09-22): `sky` (a place's own frames and
   rate, `skyAt(hour, out, frames)`, 0 here so the dawn never comes),
@@ -2466,6 +2592,53 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   laid and taken up the same evening (the user's call) — the only thing
   that lies in the lane is the flat margin, and a test holds it.
   `test/illuminati.test.ts` holds it.
+  **A BODY OVER THE EDGE FALLS AND NEVER LANDS** (`render.abyss`,
+  `Puppets.intoTheVoid`, `vfx.derez`, 2026-09-22): the terrace's rule —
+  drop the place's `ground.drop.depth` on a smoothstep and lie on what is
+  below — put a Lodge body six units down in half a second, lying on a
+  floor that is not drawn ("they fall for a little bit and then land in the
+  air"). With `drop.void` it goes over the rail at its feet, is shoved clear
+  of the walk, then FALLS under gravity, drifting out and tumbling end over
+  end about its own middle with its arms flung up, and over its last 40 %
+  shrinks away flaring pale while the view sheds it as PIXELS (a square
+  atlas cell, `PuffDef.grid`, white to cyan to violet — never white alone,
+  which the stars are) and bursts it where it goes. Whole (no limb thrown),
+  no stain, no floor budget, `presence` 0; it sounds `fallVoid` (the rail,
+  a tone falling away, a glitter up) where the terrace sounds a landing.
+  **BEYOND THE PLATFORM: THE LODGE IS THE LAST PLACE THE SIMULATION STILL
+  RENDERS** (`SceneDef.beyond`, `render.beyond`, `render/beyond.ts`,
+  `sacred.ts`, `penrose.ts`, 2026-09-22). The first pass put six unrelated
+  pieces in the void — nested solids, two Penrose islands, a lone Penrose
+  triangle, the grid, Metatron's Cube — each its own colour, motion and
+  scale, placed by eye; the user loved each and called the whole "a bunch
+  of random things floating around". So ONE IDEA, chosen by the user from
+  four: past the rail the world comes apart, told as a gradient from the
+  lane outward, MIRRORED about the lane, in ONE PALETTE (the lodge's marble
+  for what is rendered, one cyan `code` for what is not, the violet kept to
+  the sky and the gold to the torches), the lane keeping the strongest
+  contrast (the squint test). THE SHELF: the floor continues past the rail
+  as a dark lower terrace of Penrose's rhombs — the P3 tiling is EXACTLY
+  mirror-symmetric about the lane's axis (held by test), so both sides are
+  one floor — solid near the lip, then sunk and flickering, then only cyan
+  edges drawn in the fragment, then empty void; a tile's state is its
+  render distance against three uniforms, so a SCAN (three neighbouring
+  rungs — ribbons of direction 2 are straight lines across the lane — lit
+  from the rail outward) pushes the frontier back as it passes, and the
+  SIEGE draws it in (`Stage.pressure`, wave 1 to 25). Outlines sink to ONE
+  plane or they double into a tangle. THE COLONNADE: a row of columns each
+  side, solid marble to where each one's render stops (a cyan ring there),
+  faint wire flutes above, a Platonic solid in cyan lines as the capital;
+  the LAST PAIR, by the porch, carries Penrose's impossible triangle — the
+  order breaking down toward the door. UNDER IT: Metatron's Cube faint, the
+  grid far below, rippled where a body goes into the void. THE PLANET is a
+  wireframe globe: the one thing in the sky that looked finished. What the
+  first pass taught: a fat line's side is eye × dir (dir × eye culls every
+  quad); NO MATERIAL MAY NAME A UNIFORM `uHaze` (`fog.ts` binds the shared
+  haze over it and the float written to it poisoned the game's haze);
+  custom shaders take the deep haze by `hazeLaw`; the triangle's beams
+  overlap a hair and never run on under the next, and its darkest face must
+  stay lighter than the night or it reads as a chevron. A phone sees none
+  of it. `test/beyond.test.ts` holds the geometry.
 
 ## Deploying
 

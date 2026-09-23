@@ -26,7 +26,7 @@
 // walks in on. An overpass was tried and could not be seen. The far end is
 // LIGHT — the last lamp stutters, a dead signal on the corner blinks.
 
-import type { PropKind } from '../../config.ts';
+import type { DebrisKind, PropKind, SoundKey } from '../../config.ts';
 import type { V3 } from '../body.ts';
 import { type GrownTree, growTree } from './grow.ts';
 
@@ -108,8 +108,53 @@ export interface PropGlow {
   mode: 'steady' | 'blink' | 'fire';
 }
 
+/**
+ * HOW A PROP ANSWERS THE BALL (2026-09-22) — the set's interactivity, and
+ * all of it PRESENTATION: nothing here reaches back into play, the one
+ * thing that does being the wreck's alarm, which is the sim's
+ * (`board.hazard.alarm`). `render/set/react.ts` reads these; the sound of
+ * the contact itself is the planner's, off `PROP_VOICES` — what a prop
+ * SAYS here is only what the sim does not already sound.
+ */
+export interface PropReact {
+  /** what sets it off: the ball ON it (`hit` — a hazard, or a barricade
+   *  piece the wall's contact lands on), the ball striking the wall within
+   *  `reach` of it (`wall`), or a ball passing within `reach` (`near`) */
+  on: 'hit' | 'wall' | 'near';
+  reach?: number;
+  /** THE SPRING: it tips away from the blow by up to `tip` radians and
+   *  hops `hop` units, ringing at `hz` and dying at `decay` a second — a
+   *  faster ball, more of both */
+  shake?: { tip: number; hop: number; hz: number; decay: number };
+  /** its crown shakes: the leaves' sway times this, dying over `rest` */
+  rustle?: number;
+  /** what it throws (`vfx.debris`), how many, from how high; `hard` is the
+   *  ball's speed over its cap a throw needs (a window only breaks hard) */
+  throws?: { row: DebrisKind; n: number; h: number; hard?: number };
+  /** what bolts out of it: rats along the road, crows up out of it */
+  flush?: { rats?: number; crows?: number };
+  /** its own light answers: a lamp STUTTERS, a fire FLARES, and the
+   *  warning lamps near a barrier RACE */
+  light?: 'stutter' | 'flare' | 'race';
+  /** its indicators BLINK — the lenses of this colour (`INDICATOR`) and a
+   *  pool of amber on the road under each corner — for `chirp` seconds on a
+   *  blow, and for as long as an alarm wails; `head` is where the
+   *  headlights throw white onto the road while it wails */
+  blink?: { hz: number; chirp: number; corners: [number, number][]; head?: [number, number] };
+  /** A LIGHT ON THE FLOOR where the ball struck, growing as it fades (the
+   *  temple's marble) */
+  pulse?: { color: number; radius: number; seconds: number; gain: number };
+  /** what it says through the ear, spatially, at the prop */
+  say?: SoundKey;
+  /** seconds before the light, the flush and the voice answer again; the
+   *  spring and the throw answer every blow */
+  rest: number;
+}
+
 export interface PropDef {
   boxes: PropBox[];
+  /** how it answers the ball (`PropReact`) */
+  react?: PropReact;
   /** ARCHETYPES (2026-09-18): the grown trees come four to a kind, and the
    *  dresser stands one at random per placement — `boxes` is the first of
    *  them, and what the line rule and the footprint tests read */
@@ -176,6 +221,9 @@ const CANVAS = [0x7a745a, 0x6e6a52, 0x8f8d80];
 // the park's municipal paint: a bandstand green
 const PAINT_GREEN = 0x2e4a3a;
 const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 0x2a3a5a];
+/** AN INDICATOR's lens, unlit amber glass: `react.ts` finds the lenses it
+ *  blinks by this colour, so it is one no other lens may share */
+export const INDICATOR = 0x4a3008;
 
 /** the wheels, bumpers and lights every vehicle shares, for a body `w` wide
  *  and `l` long with its axles `ax` from centre */
@@ -193,8 +241,37 @@ function running(w: number, l: number, ax: number, wheel: number): PropBox[] {
     // tail lights stay faintly lit: a dead car still reads as a car at night
     box([0.34, 0.12, 0.05], [-w / 3, 0.72, -l / 2 - 0.02], { lit: 0x6a1a12 }),
     box([0.34, 0.12, 0.05], [w / 3, 0.72, -l / 2 - 0.02], { lit: 0x6a1a12 }),
+    // THE INDICATORS (2026-09-22): four corners of dark amber glass, dead
+    // until a blow or an alarm blinks them (`PropReact.blink`) — on the
+    // corners' tops too, because from this camera a car is its top
+    box([0.12, 0.1, 0.05], [-w / 2 + 0.07, 0.72, l / 2 + 0.02], { lit: INDICATOR }),
+    box([0.12, 0.1, 0.05], [w / 2 - 0.07, 0.72, l / 2 + 0.02], { lit: INDICATOR }),
+    box([0.12, 0.1, 0.05], [-w / 2 + 0.07, 0.72, -l / 2 - 0.02], { lit: INDICATOR }),
+    box([0.12, 0.1, 0.05], [w / 2 - 0.07, 0.72, -l / 2 - 0.02], { lit: INDICATOR }),
+    box([0.14, 0.03, 0.2], [-w / 2 + 0.1, 0.68, l / 2 - 0.12], { lit: INDICATOR }),
+    box([0.14, 0.03, 0.2], [w / 2 - 0.1, 0.68, l / 2 - 0.12], { lit: INDICATOR }),
   ];
 }
+
+// ── HOW THINGS ANSWER THE BALL (`PropReact`, 2026-09-22) ─────────────────
+/** a car, any car: it rocks on its springs, its indicators blink twice,
+ *  and a hard enough ball takes a window out. The wreck mid-lane wails
+ *  too (`board.hazard.alarm`), which blinks the same lights for as long */
+const CAR_REACT: PropReact = {
+  on: 'hit', shake: { tip: 0.055, hop: 0.035, hz: 3.2, decay: 2.2 },
+  throws: { row: 'glass', n: 7, h: 1.1, hard: 0.72 },
+  blink: { hz: 2.6, chirp: 0.7, corners: [[-0.85, 2.1], [0.85, 2.1], [-0.85, -2.1], [0.85, -2.1]], head: [0, 3.4] },
+  rest: 0.5,
+};
+const VAN_REACT: PropReact = { ...CAR_REACT, shake: { tip: 0.035, hop: 0.02, hz: 2.6, decay: 2.4 }, blink: { ...CAR_REACT.blink!, corners: [[-0.9, 2.3], [0.9, 2.3], [-0.9, -2.3], [0.9, -2.3]] } };
+/** a lamp beside the wall the ball struck: the head stutters and spits */
+const LAMP_REACT: PropReact = { on: 'wall', reach: 1.4, light: 'stutter', throws: { row: 'sparks', n: 5, h: 4.2 }, say: 'spark', rest: 7 };
+/** a tree along the lawn beside the wall the ball struck: the crown
+ *  shakes, leaves come down, and the crows in it go */
+const TREE_REACT: PropReact = { on: 'wall', reach: 5.5, rustle: 2.6, throws: { row: 'leaf', n: 5, h: 3.4 }, flush: { crows: 2 }, rest: 6 };
+/** …a bare one has no leaves to lose, and a bush no crows to put up */
+const BARE_REACT: PropReact = { on: 'wall', reach: 5.5, rustle: 2.6, flush: { crows: 2 }, rest: 6 };
+const BUSH_REACT: PropReact = { on: 'wall', reach: 3.2, rustle: 2.6, throws: { row: 'leaf', n: 3, h: 0.8 }, rest: 6 };
 
 /** a wall of sandbags: two bags deep, courses staggered, each bag its own
  *  slight yaw so the wall reads as stacked and not extruded */
@@ -436,8 +513,6 @@ const MARBLE_LINE = 0x5e5a52;
 const BRONZE = 0x5a4a2c;
 const GOLD = 0x9c7c34;
 const INDIGO = 0x1c1f4a;
-const CHECK_LIGHT = 0x8a8578;
-const CHECK_DARK = 0x1e1d1a;
 
 /** the balustrade: a base course, TURNED balusters on a pitch — a shaft,
  *  a bulb and a collar, three boxes each, since a round one on every three
@@ -540,56 +615,6 @@ function templeDoor(): PropBox[] {
   return out;
 }
 
-/** a piece of the floor, on a fragment adrift: a slab with a two-by-two
- *  of the checker still on it */
-function floorShard(x: number, y: number, z: number, w: number): PropBox[] {
-  const out: PropBox[] = [box([w, 0.4, w], [x, y + 0.2, z], MARBLE_DARK)];
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-    out.push(box([w * 0.47, 0.01, w * 0.47], [x + (i - 0.5) * w * 0.5, y + 0.405, z + (j - 0.5) * w * 0.5], (i + j) % 2 === 0 ? CHECK_LIGHT : CHECK_DARK));
-  }
-  return out;
-}
-
-/** THE FRAGMENTS adrift in the void below the platform, four kinds the
- *  scatter draws from: a slab with a broken course, a column drum on its
- *  side, a shard of the floor with the checker still on it, and a deep
- *  one three units lower with a stump of column standing */
-const FRAGMENT_SLAB: PropBox[] = [
-  box([1.6, 0.5, 1.1], [0, 0.25, 0], MARBLE_DARK),
-  { size: [0.7, 0.4, 0.5], at: [0.3, 0.7, -0.1], color: MARBLE, yaw: 0.4 },
-  { size: [0.3, 0.3, 0.3], at: [-0.5, 0.65, 0.2], color: MARBLE_LINE, yaw: -0.6 },
-];
-const FRAGMENT_DRUM: PropBox[] = [
-  { size: [0.8, 0.9, 0.8], at: [0, 0.4, 0], color: MARBLE, round: true, roll: 1.3 },
-  box([0.5, 0.3, 0.6], [0.7, 0.15, 0.2], MARBLE_DARK),
-];
-const FRAGMENT_SHARD: PropBox[] = [
-  ...floorShard(0, 0, 0, 1.9),
-  box([0.1, 0.5, 0.1], [0.6, 0.65, -0.7], MARBLE),
-  box([0.2, 0.15, 0.2], [0.6, 0.53, -0.7], MARBLE),
-];
-const FRAGMENT_DEEP: PropBox[] = [
-  box([2.2, 0.6, 1.8], [0, -2.7, 0], MARBLE_DARK),
-  round(0.5, 1.4, -1.7, MARBLE, 0.3, -0.2),
-  round(0.7, 0.16, -2.32, MARBLE, 0.3, -0.2),
-  { size: [0.9, 0.3, 0.5], at: [-0.6, -2.25, 0.4], color: MARBLE, yaw: 0.7 },
-];
-
-/** AN ISLAND far out in the void: a bigger piece of the floor with a
- *  broken column and a lit heap of coals on it — another light in the
- *  dark, for the wide screens' middle distance */
-function island(): PropBox[] {
-  return [
-    ...floorShard(0, 0, 0, 3.6),
-    round(0.5, 2.4, 1.6, MARBLE, -0.9, -0.7),
-    round(0.7, 0.16, 0.48, MARBLE, -0.9, -0.7),
-    { size: [0.5, 1.6, 0.5], at: [1.1, 0.9, 0.8], color: MARBLE, round: true, roll: 1.2 },
-    round(0.44, 0.1, 0.45, BRONZE, 0.9, -0.9),
-    box([0.24, 0.16, 0.24], [0.9, 0.58, -0.9], { lit: 0xffa040 }),
-    box([0.1, 0.14, 0.1], [0.94, 0.72, -0.92], { lit: 0xffe0a0 }),
-  ];
-}
-
 export const PROPS: Record<PropKind, PropDef> = {
   // A kerbstone: one segment of the pavement's edge, laid end to end by a
   // repeat rule so the kerb has joints. 0.16 high on a 0.13 pavement.
@@ -601,6 +626,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   jersey: {
     span: 3,
     paints: [0x4d4e54, 0x53545b, 0x48494f],
+    // concrete barely moves; a barrier across the lane sets its warning
+    // lamps racing
+    react: { on: 'hit', shake: { tip: 0.01, hop: 0, hz: 11, decay: 7 }, light: 'race', throws: { row: 'chips', n: 3, h: 0.6 }, rest: 1.5 },
     boxes: [
       box([0.6, 0.12, 2.98], [0, 0.06, 0], 'paint'),
       box([0.44, 0.3, 2.98], [0, 0.27, 0], 'paint'),
@@ -609,11 +637,13 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.62, 0.03, 2.98], [0, 0.015, 0], 0x2a2b2f),
     ],
   },
-  sandbags: { span: 2, paints: [0x6a5f4a, 0x5f5541, 0x726650], boxes: sandbags() },
+  sandbags: { span: 2, paints: [0x6a5f4a, 0x5f5541, 0x726650], boxes: sandbags(), react: { on: 'hit', throws: { row: 'grit', n: 4, h: 0.6 }, rest: 0.3 } },
   // plywood on a concrete footing, two posts behind it
   hoarding: {
     span: 2.5,
     paints: [0x6b5a3e, 0x5e4f36, 0x74634a],
+    // plywood on two posts: it shivers
+    react: { on: 'hit', shake: { tip: 0.035, hop: 0, hz: 7.5, decay: 4.5 }, throws: { row: 'chips', n: 3, h: 1.2 }, rest: 0.3 },
     boxes: [
       box([0.5, 0.25, 2.48], [0, 0.125, 0], 0x45464b),
       box([0.08, 1.55, 2.44], [0.1, 1.0, 0], 'paint'),
@@ -635,6 +665,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     span: 4.5,
     paints: CAR_PAINTS,
     boxes: CAR_BODY,
+    react: CAR_REACT,
   },
   // A patrol car from the cordon, dead where it stopped: the light bar is
   // out, one lens still faintly on. The one white thing on the street; its
@@ -644,6 +675,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     flee: true,
     span: 4.5,
     paints: [0xd2d3d6],
+    react: CAR_REACT,
     boxes: [
       ...CAR_BODY.map((b) => (b.at[1] === 0.77 ? { ...b, color: 0x1c1e24 } : b)),
       box([1.1, 0.12, 0.3], [0, 1.46, -0.2], IRON),
@@ -655,6 +687,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     along: true,
     flee: true,
     span: 4.9,
+    react: VAN_REACT,
     paints: [0x7a7a7e, 0x4a5a6a, 0x5a4a3a, 0x8a8a80],
     boxes: [
       box([1.9, 1.0, 4.6], [0, 0.78, 0], 'paint'),
@@ -720,6 +753,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     // stays dark — at 3 the street was spots — and the head's own halo is
     // the loudest thing, so the pool reads as the head's consequence
     glow: { at: [0.7, 4.18, 0], pool: [1.5, 0, 0], poolRadius: 2.2, haloRadius: 1.5, color: 0xffa14a, mode: 'steady' },
+    react: LAMP_REACT,
   },
   // The checkpoint's floodlight: a head on a mast over a generator, aimed
   // up the street (−z). Painted, not real — its pool lands on the breach
@@ -751,6 +785,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.18, 0.18, 0.05], [0.62, 3.08, 0.16], 0x0f2618),
     ],
     glow: { at: [0.62, 3.3, 0.2], pool: [1.7, 0, 0.3], poolRadius: 2.4, haloRadius: 0.7, color: 0xff9a2a, mode: 'blink' },
+    react: { ...LAMP_REACT, throws: { row: 'sparks', n: 7, h: 3.4 } },
   },
 
   // ── pavement furniture ────────────────────────────────────────────────
@@ -778,6 +813,8 @@ export const PROPS: Record<PropKind, PropDef> = {
   // one duffel in the street's blue, straps and handles doing the talking
   cases: {
     paints: [0x6a5a4a, 0x565d52, 0x745c50],
+    // the pile jumps and throws what was packed in it
+    react: { on: 'hit', shake: { tip: 0.09, hop: 0.07, hz: 6, decay: 4.2 }, throws: { row: 'cloth', n: 4, h: 0.6 }, rest: 0.3 },
     boxes: [
       // the trunk everything else leans on, ribbed with two banding strips
       box([1.0, 0.4, 0.66], [-0.22, 0.2, 0.1], 'paint'),
@@ -809,6 +846,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   // removed. Bins read because the street already taught them.
   binspill: {
     paints: [0x3d5147, 0x51473d, 0x474b52],
+    react: { on: 'hit', shake: { tip: 0.08, hop: 0.05, hz: 5.5, decay: 4 }, throws: { row: 'paper', n: 4, h: 0.5 }, flush: { rats: 1 }, rest: 6 },
     boxes: [
       // two bins on their sides at a tumble's angles
       { size: [0.52, 0.5, 0.72], at: [-0.3, 0.25, 0.05], color: 'paint', yaw: 0.35 },
@@ -834,6 +872,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   // measures it like everything else.
   dumpsterlow: {
     paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
+    // a bong, a jump on its wheels, the rubbish thrown — and whatever was
+    // living in it goes, now and then
+    react: { on: 'hit', shake: { tip: 0.045, hop: 0.06, hz: 4.5, decay: 3.2 }, throws: { row: 'paper', n: 5, h: 0.75 }, flush: { rats: 2 }, rest: 7 },
     boxes: [
       // four wheels under the corners, and the body standing on them
       box([0.15, 0.14, 0.15], [-0.7, 0.07, 0.35], RUBBER),
@@ -984,8 +1025,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   // the garden below and the lawn beside are dressed from the rest. Every
   // model here is built for THIS camera: a tree is its crown from above and
   // its trunk from behind, a lamp is its lantern, a bench its slats.
-  railing: { span: 3, boxes: railing() },
-  balustrade: { span: 3, boxes: balustrade() },
+  // iron shivers where it is struck; stone throws a little grit
+  railing: { span: 3, boxes: railing(), react: { on: 'hit', shake: { tip: 0.018, hop: 0, hz: 12, decay: 6 }, rest: 0.2 } },
+  balustrade: { span: 3, boxes: balustrade(), react: { on: 'hit', throws: { row: 'grit', n: 3, h: 0.6 }, rest: 0.3 } },
   // THE EDGING where the balustrade was torn out: a hooped iron rail at
   // the knee, on a stone kerb. A wall to a rolling ball; a trip to a body
   // shoved into it (`EncounterDef.trip`). Tall enough that the continuity
@@ -1030,6 +1072,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.06, 0.16, 0.06], [0, 3.85, 0], IRON),
     ],
     glow: { at: [0, 3.2, 0], pool: [1.2, 0, 0], poolRadius: 2.4, haloRadius: 1.3, color: 0xc8e8c0, mode: 'steady' },
+    react: { ...LAMP_REACT, reach: 1.6, throws: { row: 'sparks', n: 5, h: 3.2 } },
   },
   // THE TREES. An oak is a flared trunk, limbs leaning out of it, and a
   // crown in three layers — deep shade below, the row's leaf colour through
@@ -1037,13 +1080,13 @@ export const PROPS: Record<PropKind, PropDef> = {
   // grade across, and its shadow lies across the lawn. A poplar is the
   // tall narrow one, a column of shade with a lit tip. A bare tree is
   // limbs and twigs. The treeline is the cheap silhouette.
-  tree: grown(OAKS, LEAF),
-  poplar: { paints: LEAF, boxes: poplar(), crown: { at: [0, 5.3, 0], rx: 0.6, ry: 3.6 } },
-  treebare: grown(BARES),
+  tree: { ...grown(OAKS, LEAF), react: TREE_REACT },
+  poplar: { paints: LEAF, boxes: poplar(), crown: { at: [0, 5.3, 0], rx: 0.6, ry: 3.6 }, react: TREE_REACT },
+  treebare: { ...grown(BARES), react: BARE_REACT },
   treefar: { paints: LEAF, boxes: farTree(), crown: { at: [0, 4.8, 0], rx: 1.3, ry: 1.9 } },
   // a bush at a stand's edge and loose in the garden: three stems into one
   // low crown, the kit's scatter rule that a stand has an edge
-  bush: grown(BUSHES, LEAF),
+  bush: { ...grown(BUSHES, LEAF), react: BUSH_REACT },
   // a clipped hedge with an uneven top — a row of them is the lawn's back.
   // Leaves too, on a low blend: a hedge keeps its clipped faces
   hedge: {
@@ -1143,7 +1186,12 @@ export const PROPS: Record<PropKind, PropDef> = {
   // joint at each stone's end, the torchères standing on it — the
   // checker is the floor INSIDE the rail and this is what stops it there
   templepaving: { noFoot: true, boxes: [box([0.62, 0.06, 0.98], [0, 0.03, 0], MARBLE_DARK), box([0.62, 0.012, 0.05], [0, 0.066, 0.465], MARBLE_LINE)] },
-  templerail: { span: 3, boxes: templeRail() },
+  // THE MARBLE ANSWERS IN LIGHT: a pale ring on the floor where the ball
+  // struck the rail, growing as it fades — the temple's contact
+  templerail: {
+    span: 3, boxes: templeRail(),
+    react: { on: 'hit', throws: { row: 'chips', n: 2, h: 0.7 }, pulse: { color: 0xd8ccff, radius: 2.3, seconds: 0.6, gain: 0.8 }, rest: 0 },
+  },
   // the globes: the sun's a warm light and the moon's a cold one, each
   // landing a unit and a half into the lane — the two real lights that are
   // not a torchère
@@ -1158,14 +1206,14 @@ export const PROPS: Record<PropKind, PropDef> = {
   column: { boxes: column() },
   brazier: {
     boxes: brazier(),
+    // a ball past a torchère: the flame gutters in its wind and flares
+    react: { on: 'near', reach: 1.7, light: 'flare', say: 'flare', rest: 1.8 },
     glow: { at: [0, 1.72, 0], pool: [1.3, 0, 0], poolRadius: 2.3, haloRadius: 0.8, color: 0xffa040, mode: 'fire' },
   },
   templedoor: {
     boxes: templeDoor(),
     glow: { at: [0, 3.4, -0.2], pool: [0, 0, 1.6], poolRadius: 3.2, haloRadius: 2.6, color: 0x7f8fc8, mode: 'steady' },
   },
-  fragment: { boxes: FRAGMENT_SLAB, variants: [FRAGMENT_SLAB, FRAGMENT_DRUM, FRAGMENT_SHARD, FRAGMENT_DEEP] },
-  island: { boxes: island() },
   // the park's noticeboard by the gate, its notices still up
   noticeboard: {
     boxes: [

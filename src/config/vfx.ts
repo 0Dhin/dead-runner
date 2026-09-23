@@ -53,6 +53,9 @@ export const ATLAS = {
   star: 8,
   /** a streak, tapering both ends — a ray or a spark stretched */
   ray: 9,
+  /** a PIXEL: a hard square, bright in the middle — what a body in the
+   *  Last Lodge comes apart into as it falls (2026-09-22) */
+  pixel: 10,
 } as const;
 
 export interface PuffDef {
@@ -97,7 +100,12 @@ export interface PuffDef {
    *  there is clipped by it; a step toward the eye puts it on the near
    *  face where the camera sees it */
   lift: number;
+  /** square to the screen, never turned or drawn long: a PIXEL is a pixel */
+  grid?: boolean;
 }
+
+/** what a prop throws when the ball answers it (`PropReact.throws`) */
+export type DebrisKind = 'glass' | 'cloth' | 'paper' | 'leaf' | 'sparks' | 'chips' | 'grit';
 
 /** what kind of weather a ball row trails (`BallDef.wake`) */
 export type WakeKind = 'fire' | 'frost' | 'arc' | 'void' | 'comet' | 'rift';
@@ -453,6 +461,74 @@ const BLAST = {
   cubes: 10,
 };
 
+/** THE SET'S DEBRIS (2026-09-22): what a prop throws when the ball answers
+ *  it (`PropReact.throws`). All matter but the sparks — stuff, not light —
+ *  and every one FALLS: a window's glass hard and fast, a case's clothes
+ *  and a bin's paper fluttering (high drag, a spin, a slow fall), a tree's
+ *  leaves drifting longest, the barricade's chips ballistic. Small, few and
+ *  short, because a wall is struck every second and the lane is the
+ *  picture. */
+const DEBRIS: Record<DebrisKind, PuffDef> = {
+  glass: {
+    pool: 'matter', cells: [ATLAS.shard], life: [0.45, 0.75], size: [0.07, 0.13], grow: 0.9,
+    speed: [2, 4], rise: 1.8, gravity: -11, drag: 0.6, spin: 9,
+    ramp: [0xdfeaf0, 0xa9bcc6, 0x6f808a], alpha: [0.95, 0.7], fadeIn: 0, erode: [0.7, 1], stretch: 0, pop: 0,
+    jitter: 0.25, lift: 0.3,
+  },
+  cloth: {
+    pool: 'matter', cells: [ATLAS.shard], life: [0.9, 1.4], size: [0.16, 0.26], grow: 1,
+    speed: [1.2, 2.2], rise: 2.4, gravity: -4, drag: 2.2, spin: 5,
+    ramp: [0x8a6a58, 0x6a5a6e, 0x4a4c5e], alpha: [1, 0.8], fadeIn: 0, erode: [0.7, 1], stretch: 0, pop: 0.1,
+    jitter: 0.2, lift: 0.3,
+  },
+  paper: {
+    pool: 'matter', cells: [ATLAS.shard], life: [1.0, 1.6], size: [0.13, 0.22], grow: 1,
+    speed: [1, 2], rise: 2, gravity: -2.5, drag: 2.6, spin: 6,
+    ramp: [0xb8b2a0, 0x9a9484, 0x7a7466], alpha: [1, 0.75], fadeIn: 0, erode: [0.7, 1], stretch: 0, pop: 0.1,
+    jitter: 0.2, lift: 0.3,
+  },
+  leaf: {
+    pool: 'matter', cells: [ATLAS.shard], life: [1.6, 2.4], size: [0.12, 0.2], grow: 1,
+    speed: [0.4, 1.2], rise: 0.2, gravity: -1.3, drag: 2.4, spin: 4,
+    ramp: [0x6a5a2a, 0x5a4a22, 0x3e3218], alpha: [1, 0.8], fadeIn: 0, erode: [0.75, 1], stretch: 0, pop: 0.1,
+    jitter: 1.1, lift: 0.3,
+  },
+  sparks: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.3, 0.55], size: [0.06, 0.1], grow: 0.5,
+    speed: [1.8, 3.6], rise: 0.6, gravity: -8, drag: 0.9, spin: 0,
+    ramp: [0xfff8d8, 0xffc060, 0xff6a18], alpha: [1, 0.4], fadeIn: 0, erode: [0.6, 1], stretch: 0.26, pop: 0,
+    jitter: 0.08, lift: 0.3,
+  },
+  chips: {
+    pool: 'matter', cells: [ATLAS.shard], life: [0.35, 0.6], size: [0.06, 0.1], grow: 0.9,
+    speed: [1.5, 3], rise: 1.6, gravity: -10, drag: 0.8, spin: 10,
+    ramp: [0x9a9894, 0x7e7c78, 0x5e5c58], alpha: [1, 0.8], fadeIn: 0, erode: [0.75, 1], stretch: 0, pop: 0,
+    jitter: 0.1, lift: 0.25,
+  },
+  grit: {
+    pool: 'matter', cells: [ATLAS.soot], life: [0.5, 0.9], size: [0.2, 0.3], grow: 1.8,
+    speed: [0.4, 1.2], rise: 0.5, gravity: -0.4, drag: 1.8, spin: 0.6,
+    ramp: [0x8a7a5e, 0x6e624c, 0x5a503e], alpha: [0.38, 0.12], fadeIn: 0.1, erode: [0.3, 1], stretch: 0.1, pop: 0.12,
+    jitter: 0.15, lift: 0.25,
+  },
+};
+
+/** THE DE-REZ (the Last Lodge, 2026-09-22): a body falling into the void
+ *  comes apart into PIXELS as it goes — squares of cold light shed off it
+ *  and RISING, the simulation taking back what it drew, white to lavender
+ *  to the Lodge's indigo — and a burst of them where the last of it goes */
+const DEREZ = {
+  pixel: {
+    pool: 'energy', cells: [ATLAS.pixel], life: [0.6, 1.1], size: [0.15, 0.28], grow: 0.5,
+    speed: [0.3, 1.2], rise: 0.9, gravity: 0, drag: 1.1, spin: 0,
+    ramp: [0xffffff, 0x7ff0ff, 0x7040ff], alpha: [1, 0], fadeIn: 0, erode: [0.9, 1], stretch: 0, pop: 0.05,
+    jitter: 0.3, lift: 0.2, grid: true,
+  } satisfies PuffDef,
+  /** pixels shed a second while it falls, and the burst as it goes */
+  rate: 46,
+  burst: 34,
+};
+
 export const VFX = {
   /** pool capacity per blend: a dead slot costs nothing, a live one is fill */
   pools: { energy: 640, matter: 320, marks: 24, sigils: 16 },
@@ -482,6 +558,8 @@ export const VFX = {
   dust: DUST,
   ichor: ICHOR,
   blast: BLAST,
+  debris: DEBRIS,
+  derez: DEREZ,
   /** the most puffs any one call may spawn, so a flood of events cannot
    *  spend a whole pool on one tick */
   maxPerCall: 40,

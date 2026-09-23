@@ -20,7 +20,7 @@ import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
+import { B, BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
 import { type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
@@ -181,6 +181,8 @@ export class Puppets {
   private readonly v = new Vector3();
   private readonly vScale = new Vector3();
   private readonly axis = new Vector3();
+  private readonly vTip = new Vector3();
+  private readonly vNow = new Vector3();
   private readonly euler = new Euler();
   private readonly color = new Color();
   private readonly white = new Color(CONFIG.render.colors.stagger);
@@ -286,12 +288,31 @@ export class Puppets {
   /** how far below the road a body that went OVER THE EDGE lands
    *  (`ground.drop`); 0 where there is no edge to go over */
   private dropDepth = 0;
+  /** nothing under the edges (`ground.drop.void`): a body over one FALLS */
+  private abyss = false;
+  /** per corpse slot, how far through its fall into the void a body is
+   *  (0..1, 1 once it is gone; −1 for a body that did not go into it) and
+   *  where its middle is — what the view sheds its pixels from */
+  private readonly abyssK = new Float32Array(CONFIG.pools.corpses).fill(-1);
+  private readonly abyssPos = new Float32Array(CONFIG.pools.corpses * 3);
 
   /** Stand the horde in a new place: the road is what a corpse sinks into. */
   show(scene: SceneDef): void {
     this.groundTint.set(scene.ground.road);
     this.parts.show(scene.ground.road);
     this.dropDepth = scene.ground.drop?.depth ?? 0;
+    this.abyss = scene.ground.drop?.void === true;
+  }
+
+  /** corpse slot `j`'s fall into the void: its progress (0..1, 1 gone) with
+   *  its middle written to `out` as world x, y, z — or −1 */
+  abyssAt(j: number, out: { x: number; y: number; z: number }): number {
+    const k = this.abyssK[j];
+    if (k < 0) return k;
+    out.x = this.abyssPos[j * 3];
+    out.y = this.abyssPos[j * 3 + 1];
+    out.z = this.abyssPos[j * 3 + 2];
+    return k;
   }
 
   /**
@@ -411,6 +432,7 @@ export class Puppets {
   reset(): void {
     for (const l of this.live) l.active = false;
     for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; d.sinking = -1; d.sunk = 0; d.gone = false; d.span = CONFIG.render.corpseSink; }
+    this.abyssK.fill(-1);
     this.blockDark.fill(0);
     this.lost.fill(0);
     this.shocked.fill(0);
@@ -743,6 +765,7 @@ export class Puppets {
         d.gone = false;
         d.span = c.taken ? CONFIG.vfx.void.well.take : CONFIG.render.corpseSink;
         d.wall = 0;
+        this.abyssK[j] = c.fell && this.abyss ? 0 : -1;
         d.sig = gaitSigOf(c.id * 7 + c.gen * 13 + j);
         const src = this.live[c.id];
         if (src && src.type === c.type) {
@@ -801,6 +824,9 @@ export class Puppets {
         // live loop skips a dead body — so it flies from the corpse instead
         fly |= this.killFly[c.id];
         this.killFly[c.id] = 0;
+        // a body going into the void goes WHOLE: nothing struck it, and a
+        // limb thrown onto the walk would lie there after it had gone
+        if (c.fell && this.abyss) fly = 0;
         for (let p = 0; p < PARTS.length; p++) if (fly & (1 << p)) mask |= PARTS[p].mask;
         this.lost[block] = mask;
         d.fly = fly;
@@ -876,6 +902,10 @@ export class Puppets {
         this.q.setFromAxisAngle(this.axis.set(dx, 0, dz), d.roll * e);
         this.qFall.premultiply(this.q);
       }
+      if (this.abyssK[j] >= 0) {
+        this.intoTheVoid(j, block, c, d, sk, s, age, e, dx, dz, charred);
+        continue;
+      }
       // the slide rides the row's knock — the sim's own shove dial — so a
       // heavy ball BOWLS the body over and a light one drops it where it
       // stood; clamped so a body killed near the ceiling never ends up
@@ -927,6 +957,89 @@ export class Puppets {
     if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
     this.lampAttr.light.needsUpdate = this.lampAttr.dir.needsUpdate = true;
     this.glowAttr.light.needsUpdate = this.glowAttr.dir.needsUpdate = true;
+  }
+
+  /**
+   * INTO THE VOID (the Last Lodge, 2026-09-22). A body shoved over an edge
+   * with nothing under it drops the place's `ground.drop.depth` like any
+   * other — six units, in half a second, on a smoothstep — and so it FELL
+   * FOR A MOMENT AND LANDED IN THE AIR, lying on a floor that is not drawn.
+   * Here it is never caught: it goes over the rail pivoting at its feet the
+   * way every body goes down (`qFall`, the tip and the sprawl's roll), is
+   * shoved clear of the walk (`abyss.kick`), and then GRAVITY has it — an
+   * accelerating drop, a drift out from the platform, and a tumble end over
+   * end about its own middle rather than its feet, arms flung up and legs
+   * kicking. Over the last of its time it shrinks to nothing and flares
+   * pale, and the view sheds it as pixels (`vfx.derez`) — the simulation
+   * taking back what it drew. No stain, no settling, no floor budget spent.
+   */
+  private intoTheVoid(
+    j: number, block: number, c: Sim['corpses'][number], d: Downed, sk: Skeleton, s: number,
+    age: number, e: number, dx: number, dz: number, charred: number,
+  ): void {
+    const AB = CONFIG.render.abyss;
+    const k = age / AB.seconds;
+    if (k >= 1) {
+      d.gone = true;
+      this.abyssK[j] = 1;
+      this.blockDark[block] = 0;
+      this.darken(block);
+      return;
+    }
+    const side = c.dx < 0 ? -1 : 1;
+    const edge = side < 0 ? 0 : CONFIG.arena.w;
+    // over the rail and clear of the walk: a shove dying away over a drift
+    // that does not
+    const out = AB.drift * age + AB.kick * AB.ease * (1 - Math.exp(-age / AB.ease));
+    const t = Math.max(0, age - AB.hold);
+    const drop = 0.5 * AB.gravity * t * t;
+    // end over end about the axis it tipped on, each body at a rate of its
+    // own, the rate reached over `spinUp` so the tip runs into it unbroken
+    const r = ((c.id * 73 + c.gen * 151) % 97) / 97;
+    const w = AB.spin[0] + (AB.spin[1] - AB.spin[0]) * r;
+    const spin = w * (t - AB.spinUp * (1 - Math.exp(-t / AB.spinUp)));
+    // about its MIDDLE: where the tip alone put the hips stays where the
+    // hips are, and the tumble turns the body round them
+    const H = ROOT_HEIGHT * s;
+    this.vTip.set(0, H, 0).applyQuaternion(this.qFall);
+    this.q.setFromAxisAngle(this.axis.set(dz, 0, -dx), spin);
+    this.qFall.premultiply(this.q);
+    this.vNow.set(0, H, 0).applyQuaternion(this.qFall);
+    this.v.set(
+      this.stage.wx(edge) + side * out + this.vTip.x - this.vNow.x,
+      -drop + this.vTip.y - this.vNow.y,
+      this.stage.wz(c.y) + this.vTip.z - this.vNow.z,
+    );
+    this.mFall.compose(this.v, this.qFall, this.vScale.setScalar(1));
+    // the flail, over the sprawl the limbs were going limp toward: the
+    // arms flung up over the head, the legs kicking, out of step
+    const a = d.angles;
+    const fl = smoothstep(Math.min(1, t / 0.3));
+    const ph = age * AB.flailHz * Math.PI * 2 + r * 6.28;
+    const swing = AB.flail;
+    a[B.armL * 3] += (2.5 + swing * Math.sin(ph) - a[B.armL * 3]) * fl;
+    a[B.armR * 3] += (2.5 + swing * Math.sin(ph + 2.2) - a[B.armR * 3]) * fl;
+    a[B.armL * 3 + 2] += (-0.55 - a[B.armL * 3 + 2]) * fl;
+    a[B.armR * 3 + 2] += (0.55 - a[B.armR * 3 + 2]) * fl;
+    a[B.thighL * 3] += (0.5 + swing * Math.sin(ph * 1.3 + 1) - a[B.thighL * 3]) * fl;
+    a[B.thighR * 3] += (0.5 + swing * Math.sin(ph * 1.3 + 2.6) - a[B.thighR * 3]) * fl;
+    a[B.shinL * 3] += (-0.9 + 0.4 * Math.sin(ph * 1.3 + 2) - a[B.shinL * 3]) * fl;
+    a[B.shinR * 3] += (-0.9 + 0.4 * Math.sin(ph * 1.3 + 3.6) - a[B.shinR * 3]) * fl;
+    // …and over the last of it, it comes apart: smaller toward its middle
+    const gone = clamp((k - (1 - AB.dim)) / AB.dim, 0, 1);
+    this.v.set(0, H + 0.12 * s * e, 0);
+    this.vScale.setScalar(d.jitter * (1 - gone * gone));
+    this.mRoot.compose(this.v, this.qYaw, this.vScale);
+    this.mRoot.premultiply(this.mFall);
+    this.compose(sk, a, this.mRoot, 0, 0);
+    this.write(block, c.type, 0, this.lost[block]);
+    // its middle, for the pixels: the hips, as drawn
+    this.abyssPos[j * 3] = this.mRoot.elements[12];
+    this.abyssPos[j * 3 + 1] = this.mRoot.elements[13];
+    this.abyssPos[j * 3 + 2] = this.mRoot.elements[14];
+    this.abyssK[j] = k;
+    // the kill's white on the way over, then the flare as it comes apart
+    this.paint(block, c.type, charred, 0, Math.max(Math.max(0, 1 - age / KILL_FLASH) * 0.85, gone * 0.9), true, 0, 0);
   }
 
   /** Throw every part in `fly` (bits into `PARTS`) off the block's CURRENT
@@ -1076,7 +1189,8 @@ export class Puppets {
    *  falling to 0 as it sinks, 0 gone — the view's blood follows it */
   presence(j: number): number {
     const d = this.downed[j];
-    if (d.gone) return 0;
+    // a body falling into the void is not on any floor at all
+    if (d.gone || this.abyssK[j] >= 0) return 0;
     if (d.sinking < 0) return 1;
     return 1 - Math.min(1, d.sinking / d.span);
   }

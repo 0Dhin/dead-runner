@@ -13,7 +13,8 @@ import { boardFor } from '../src/meta/board.ts';
 import { createDressing, dress } from '../src/render/set/dress.ts';
 import { boxBounds } from '../src/render/set/dress.ts';
 import { PROPS } from '../src/render/set/props.ts';
-import { autoRun, cal, events, placeBall, stepN, ticks } from './helpers.ts';
+import { alone, autoRun, cal, events, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
+import { hashSim } from '../src/sim/replay.ts';
 
 const W = CONFIG.arena.w;
 const HZ = CONFIG.board.hazard;
@@ -173,10 +174,18 @@ describe('the ball and the hazards', () => {
     const b = placeBall(sim, 4.5, 7.5, 0, 8);
     // events are per-step, so the contact's chips have to be counted as
     // they happen rather than read off the last tick
-    let walls = 0;
-    for (let i = 0; i < ticks(0.4); i++) { stepN(sim, 1); walls += events(sim, 'wall'); }
+    // …and a hazard says it is one (2026-09-22): its own event, naming it
+    let struck = 0;
+    for (let i = 0; i < ticks(0.4); i++) {
+      stepN(sim, 1);
+      for (let k = 0; k < sim.eventCount; k++) {
+        const e = sim.events[k];
+        if (e.kind === 'hazard') { struck++; expect(e.value).toBe(0); }
+        expect(e.kind).not.toBe('wall');
+      }
+    }
     expect(b.vy).toBeLessThan(0); // bounced back down
-    expect(walls).toBeGreaterThan(0);
+    expect(struck).toBeGreaterThan(0);
     expect(b.y).toBeLessThan(10 - 0.8); // never inside it
   });
 
@@ -316,5 +325,80 @@ describe('the dresser and the hazards', () => {
     // …and the wall is still a wall either side of it
     expect(spans.some(([a]) => a < gap.from - 1)).toBe(true);
     expect(spans.some(([, b]) => b > gap.to + 1)).toBe(true);
+  });
+});
+
+describe('the car alarm (2026-09-22)', () => {
+  const wreck = CONFIG.board.layouts.find((l) => l.name === 'wreck')!;
+  const A = HZ.alarm;
+  const withWreck = (): EncounterDef => withHazards({ blocks: wreck.blocks! });
+
+  it('every circle of the wreck carries it, and no other layout has one', () => {
+    expect(wreck.blocks!.every((b) => b.alarm)).toBe(true);
+    for (const l of CONFIG.board.layouts) if (l !== wreck) expect((l.blocks ?? []).some((b) => b.alarm), l.name).toBe(false);
+    // the preview says so: a hazard the player can use is a hazard they are told of
+    expect(wreck.line).toMatch(/alarm/i);
+    expect(A.seconds).toBeGreaterThan(0);
+    expect(A.cooldown).toBeGreaterThanOrEqual(A.seconds);
+  });
+
+  it('a ball on the wreck sets it off, once, and not again inside its cooldown', () => {
+    const sim = new Sim(1, withWreck());
+    const alarms = (s: Sim): number => events(s, 'alarm');
+    let heard = 0;
+    placeBall(sim, 4.2, 7.5, 0, 9);
+    for (let i = 0; i < ticks(0.5); i++) { stepN(sim, 1); heard += alarms(sim); }
+    expect(heard).toBe(1);
+    expect(sim.alarmUntil).toBeGreaterThan(sim.tick);
+    expect(sim.alarmX).toBeCloseTo(4.2, 5);
+    // struck again at once: the same alarm, not a second
+    placeBall(sim, 4.2, 7.5, 0, 9);
+    for (let i = 0; i < ticks(0.5); i++) { stepN(sim, 1); heard += alarms(sim); }
+    expect(heard).toBe(1);
+    // …and after its cooldown, again
+    stepN(sim, ticks(A.seconds + A.cooldown));
+    placeBall(sim, 4.2, 7.5, 0, 9);
+    for (let i = 0; i < ticks(0.5); i++) { stepN(sim, 1); heard += alarms(sim); }
+    expect(heard).toBe(2);
+    // a block with no alarm never sounds one
+    const plain = new Sim(1, withHazards({ blocks: [{ x: 4.5, y: 11, r: 0.8, prop: 'cases' }] }));
+    placeBall(plain, 4.5, 7.5, 0, 9);
+    let none = 0;
+    for (let i = 0; i < ticks(0.5); i++) { stepN(plain, 1); none += alarms(plain); }
+    expect(none).toBe(0);
+  });
+
+  it('while it wails the crowd within earshot walks to it — never one that has chosen the line, never one out of reach', () => {
+    const sim = new Sim(2, withWreck());
+    alone(sim);
+    sim.zombieCount = 3;
+    const near = parkZombie(sim.zombies[0], 'walker', 1.2, 11.4);
+    const far = parkZombie(sim.zombies[1], 'walker', 4.2, 11.4 + A.reach + 3);
+    const set = parkZombie(sim.zombies[2], 'walker', 7.6, 11.4);
+    set.commitAt = sim.tick;
+    sim.phase = 'playing';
+    const was = { near: near.x, far: far.y, set: set.x };
+    sim.alarmUntil = sim.tick + ticks(A.seconds);
+    stepN(sim, ticks(1));
+    expect(near.x).toBeGreaterThan(was.near + 0.2);
+    expect(near.tx).toBeCloseTo(sim.alarmX, 5);
+    expect(far.y).toBeCloseTo(was.far, 5);
+    expect(set.x).toBeCloseTo(was.set, 5);
+    // it stands off the car, never in it
+    stepN(sim, ticks(A.seconds));
+    const d = Math.hypot(near.x - sim.alarmX, near.y - sim.alarmY);
+    expect(d).toBeGreaterThanOrEqual(A.stand + near.r - 1e-3);
+    // …and when it stops, nothing more is drawn
+    const stopped = near.x;
+    stepN(sim, ticks(1));
+    expect(near.x).toBeCloseTo(stopped, 5);
+  });
+
+  it('is replay state: two sims apart only by the alarm hash apart', () => {
+    const a = new Sim(3, withWreck());
+    const b = new Sim(3, withWreck());
+    expect(hashSim(a)).toBe(hashSim(b));
+    b.alarmUntil = b.tick + 10;
+    expect(hashSim(a)).not.toBe(hashSim(b));
   });
 });

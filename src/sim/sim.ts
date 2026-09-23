@@ -253,8 +253,17 @@ export class Sim {
    *  the paddle's slide rule; the gap is the one stretch of wall the ball
    *  leaves through and is lost. They are ARCADE-OWNED hitboxes — the rule
    *  that corpses and effects never change a rebound is untouched. */
-  readonly hzBlocks = Array.from({ length: CONFIG.board.hazard.maxBlocks }, () => ({ x: 0, y: 0, r: 0 }));
+  readonly hzBlocks = Array.from({ length: CONFIG.board.hazard.maxBlocks }, () => ({ x: 0, y: 0, r: 0, alarm: false }));
   hzBlockN = 0;
+  /** THE CAR ALARM (`board.hazard.alarm`, 2026-09-22): where it sounds
+   *  from (the middle of the circles that carry it), whether the board has
+   *  one, the tick it stops at and the tick it may go again. Replay state,
+   *  folded by `hashSim`. */
+  alarmX = 0;
+  alarmY = 0;
+  hasAlarm = false;
+  alarmUntil = -1;
+  alarmReady = 0;
   readonly hzBars = Array.from({ length: CONFIG.board.hazard.maxBars }, () => ({ x0: 0, y0: 0, x1: 0, y1: 0 }));
   hzBarN = 0;
   /** −1 none, 0 left wall, 1 right wall */
@@ -314,6 +323,8 @@ export class Sim {
    *  corpse's first frame) */
   private readonly rearmTicks = Math.round(0.1 * CONFIG.sim.hz);
   private readonly nearCooldownTicks = Math.round(CONFIG.horde.nearCooldown * CONFIG.sim.hz);
+  private readonly alarmTicks = Math.round(CONFIG.board.hazard.alarm.seconds * CONFIG.sim.hz);
+  private readonly alarmCoolTicks = Math.round(CONFIG.board.hazard.alarm.cooldown * CONFIG.sim.hz);
 
   constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
     this.seed = seed >>> 0;
@@ -455,11 +466,21 @@ export class Sim {
     // the board's hazards, copied into fixed slots. A row past the caps is
     // authoring error and dropped here rather than crashing a night.
     this.hzBlockN = 0;
+    let ax = 0;
+    let ay = 0;
+    let an = 0;
     for (const hb of enc.blocks ?? []) {
       if (this.hzBlockN >= this.hzBlocks.length) break;
       const slot = this.hzBlocks[this.hzBlockN++];
       slot.x = hb.x; slot.y = hb.y; slot.r = hb.r;
+      slot.alarm = !!hb.alarm;
+      if (hb.alarm) { ax += hb.x; ay += hb.y; an++; }
     }
+    this.hasAlarm = an > 0;
+    this.alarmX = an ? ax / an : 0;
+    this.alarmY = an ? ay / an : 0;
+    this.alarmUntil = -1;
+    this.alarmReady = this.tick;
     this.hzBarN = 0;
     const barHalf = CONFIG.board.hazard.barHalf;
     for (const bar of enc.bars ?? []) {
@@ -850,6 +871,7 @@ export class Sim {
     this.moveZombies();
     this.rebuildGrid();
     this.pull();
+    this.alarmPull();
     this.separate();
     this.blockAtHazards();
     this.blockAtPaddle();
@@ -1609,10 +1631,12 @@ export class Sim {
       const mx = b.vx * this.dt * remaining;
       const my = b.vy * this.dt * remaining;
       let bestT = 2;
-      let kind = 0; // 0 none, 1 wall, 2 paddle, 3 zombie
+      let kind = 0; // 0 none, 1 wall, 2 paddle, 3 zombie, 4 hazard
       let nx = 0;
       let ny = 0;
       let zid = -1;
+      /** which hazard: a block's index, or the block count plus a bar's */
+      let hk = -1;
 
       // the boarded stretch is still a WALL until its planks are gone
       const openWall = this.gapHp > 0 ? -1 : this.gapWall;
@@ -1638,13 +1662,13 @@ export class Sim {
       for (let k = 0; k < this.hzBlockN; k++) {
         const h = this.hzBlocks[k];
         if (sweepPointCircle(b.x, b.y, mx, my, h.x, h.y, b.r + h.r, hit) && hit.t < bestT) {
-          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny;
+          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny; hk = k;
         }
       }
       for (let k = 0; k < this.hzBarN; k++) {
         const bar = this.hzBars[k];
         if (sweepCircleAABB(b.x, b.y, mx, my, b.r, bar.x0, bar.y0, bar.x1, bar.y1, hit) && hit.t < bestT) {
-          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny;
+          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny; hk = this.hzBlockN + k;
         }
       }
       const reach = b.r + this.maxZombieR;
@@ -1676,7 +1700,14 @@ export class Sim {
       b.charge += Math.hypot(mx, my) * bestT;
       remaining *= 1 - bestT;
 
-      if (kind === 1 || kind === 4) {
+      if (kind === 4) {
+        // A HAZARD: it rebounds like the wall it is, and says which one it
+        // was, so the set can answer for it — a car rocks, a dumpster bongs
+        // — and a wreck with an alarm sets it off
+        this.reflect(b, nx, ny);
+        this.emit('hazard', b.x, b.y, nx, ny, b.id, hk);
+        if (hk < this.hzBlockN && this.hzBlocks[hk].alarm) this.soundAlarm();
+      } else if (kind === 1) {
         // a hit on the boarded stretch knocks a plank down. The wall that
         // was struck is the normal's to say: nx > 0 is the left one.
         const boarded = this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
@@ -1691,7 +1722,7 @@ export class Sim {
         // ball is lost through it as on any row. `px` is moved with it so
         // the renderer's interpolation does not sweep the ball across the
         // lane for a frame.
-        if (kind === 1 && this.ball.rift && Math.abs(nx) > 0.5 && !boarded) {
+        if (this.ball.rift && Math.abs(nx) > 0.5 && !boarded) {
           this.emit('rift', b.x, b.y, nx, 0, b.id, 0);
           b.x = nx > 0 ? this.W - b.r - NUDGE : b.r + NUDGE;
           b.px = b.x;
@@ -2083,6 +2114,54 @@ export class Sim {
         z.tx = clamp(b.x, z.r, this.W - z.r);
         this.clampX(z);
       }
+    }
+  }
+
+  // ── the car alarm (`board.hazard.alarm`) ────────────────────────────────
+
+  /** THE WRECK WAILS: a ball on a circle that carries an alarm sets it
+   *  going, unless it has gone within its cooldown — so a rally rattling
+   *  along the car is one alarm and not a stutter of them */
+  private soundAlarm(): void {
+    if (this.tick < this.alarmReady) return;
+    this.alarmUntil = this.tick + this.alarmTicks;
+    this.alarmReady = this.alarmUntil + this.alarmCoolTicks;
+    this.emit('alarm', this.alarmX, this.alarmY, 0, 0, 0, this.alarmTicks);
+  }
+
+  /**
+   * THE CROWD TURNS TO THE NOISE. While the alarm wails, every live body
+   * within `reach` of it (hull to the car's middle) that has not committed
+   * to the line is drawn toward it — `rate` at the car, nothing at the edge
+   * of the reach, the pull's own well — until it stands `stand` from the
+   * car's middle, where the car's own circles take over (`blockAtHazards`
+   * runs after this and keeps it out of them), and its drift target goes
+   * to the car's line: a mind changed, not a shove. It runs where the
+   * ball's pull runs, between the walk and the separation, so a gathered
+   * crowd settles rather than overlapping. No stream is spent.
+   */
+  private alarmPull(): void {
+    if (this.tick >= this.alarmUntil) return;
+    const A = CONFIG.board.hazard.alarm;
+    const reach = A.reach + this.maxZombieR;
+    const n = this.grid.query(this.alarmX - reach, this.alarmY - reach, this.alarmX + reach, this.alarmY + reach, this.cand);
+    for (let k = 0; k < n; k++) {
+      const z = this.zombies[this.cand[k]];
+      if (!z.alive || z.commitAt >= 0) continue;
+      let dx = this.alarmX - z.x;
+      let dy = this.alarmY - z.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 1e-5) continue;
+      const gap = Math.max(0, d - z.r);
+      if (gap > A.reach) continue;
+      const room = Math.max(0, d - z.r - A.stand);
+      const step = Math.min(A.rate * (1 - gap / A.reach) * this.dt, room);
+      dx /= d;
+      dy /= d;
+      z.x += dx * step;
+      z.y += dy * step;
+      z.tx = clamp(this.alarmX, z.r, this.W - z.r);
+      this.clampX(z);
     }
   }
 

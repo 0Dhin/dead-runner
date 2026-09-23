@@ -41,53 +41,71 @@ export interface Stars {
   update(dt: number, camera: Camera): void;
 }
 
-/** THE PLANET, painted once: a disc lit from the upper left with bands
- *  across it, and a thin ring tilted through it — the far half behind
- *  the disc, the near half over it. Muted and dim on purpose: nothing in
- *  the sky may out-shout the ball. */
-function planetTexture(gain: number): DataTexture {
+/** THE PLANET, painted once — AS THE SIMULATION HAS NOT DRAWN IT YET
+ *  (2026-09-22, the Last Lodge's one idea: the lodge is the last place the
+ *  world still renders). A globe's graticule in the code's cyan — parallels
+ *  and meridians on a sphere tilted toward the viewer, brighter at the limb
+ *  where they crowd — over a faint dark body that still hides the stars
+ *  behind it, and its ring a dotted ellipse, the far half behind the disc.
+ *  It was a lit, banded disc with a painted ring: the one thing in the sky
+ *  that had been finished. */
+function planetTexture(gain: number, wire: number): DataTexture {
   const N = 256;
   const c = (N - 1) / 2;
   const R = 0.44;
   const tilt = 0.38;
   const cs = Math.cos(tilt);
   const sn = Math.sin(tilt);
-  const light = new Vector3(-0.55, 0.6, 0.58).normalize();
-  const body0 = [0.7, 0.64, 0.86];
-  const body1 = [0.4, 0.34, 0.64];
-  const ring = [0.66, 0.6, 0.82];
+  const lean = 0.45;
+  const cl = Math.cos(lean);
+  const sl = Math.sin(lean);
+  const wr = ((wire >> 16) & 255) / 255;
+  const wg = ((wire >> 8) & 255) / 255;
+  const wb = (wire & 255) / 255;
+  const body = [0.03, 0.03, 0.07];
+  const step = Math.PI / 8;
   return rgbaTexture(N, N, (x, y, out) => {
     const u = (x - c) / c;
     const v = (y - c) / c;
-    // the ring's own frame, turned by the tilt
     const ru = u * cs + v * sn;
     const rv = -u * sn + v * cs;
     const e = Math.hypot(ru / 0.96, rv / 0.3);
-    // a band of rings, brighter where the divisions are not
-    const ringA = Math.max(0, 1 - Math.abs(e - 1) / 0.1) * (0.4 + 0.3 * (0.5 + 0.5 * Math.cos(e * 46)));
+    // the ring: dots round an ellipse
+    const ang = Math.atan2(rv / 0.3, ru / 0.96);
+    const dot = 0.5 + 0.5 * Math.cos(ang * 64);
+    const ringA = Math.max(0, 1 - Math.abs(e - 1) / 0.022) * (dot > 0.55 ? 1 : 0) * 0.8;
     const near = rv < 0;
     const r = Math.hypot(u, v);
-    let pr = 0; let pg = 0; let pb = 0; let pa = 0;
-    if (r < R + 0.01) {
-      const nx = u / R;
-      const ny = v / R;
+    let line = 0;
+    let pa = 0;
+    if (r < R + 0.012) {
+      const nx = Math.min(1, u / R);
+      const ny = Math.min(1, v / R);
       const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-      const lit = Math.max(0, nx * light.x + ny * light.y + nz * light.z);
-      const shade = 0.06 + 0.94 * Math.pow(lit, 0.85);
-      const t = rv / R;
-      const band = 0.5 + 0.5 * Math.sin(t * 13 + Math.sin(t * 5.3 + nx) * 1.3);
-      pr = (body0[0] + (body1[0] - body0[0]) * band) * shade * gain;
-      pg = (body0[1] + (body1[1] - body0[1]) * band) * shade * gain;
-      pb = (body0[2] + (body1[2] - body0[2]) * band) * shade * gain;
-      pa = Math.max(0, Math.min(1, (R + 0.01 - r) / 0.014));
+      // the sphere's own frame, its pole leaned toward the viewer
+      const py = ny * cl + nz * sl;
+      const pz = -ny * sl + nz * cl;
+      const lat = Math.asin(Math.max(-1, Math.min(1, py)));
+      const lon = Math.atan2(nx, pz);
+      // a line's width in radians grows toward the limb, where the sphere
+      // turns away and a fixed width on the texture is a wider angle
+      const wAng = 0.035 / Math.max(0.25, nz);
+      const dLat = Math.abs(((lat + step / 2) % step + step) % step - step / 2);
+      const dLon = Math.abs(((lon + step / 2) % step + step) % step - step / 2) * Math.cos(lat);
+      line = Math.max(1 - dLat / wAng, 1 - dLon / wAng, 0);
+      const rim = Math.max(0, 1 - Math.abs(r - R) / 0.012);
+      line = Math.max(line * 0.55, rim);
+      pa = Math.max(0, Math.min(1, (R + 0.012 - r) / 0.014));
     }
-    const a = ringA * 0.5;
-    if (pa > 0 && !near) { out[0] = pr; out[1] = pg; out[2] = pb; out[3] = pa; return; }
-    // the ring over whatever is under it
-    out[0] = pr * (1 - a) + ring[0] * gain * a;
-    out[1] = pg * (1 - a) + ring[1] * gain * a;
-    out[2] = pb * (1 - a) + ring[2] * gain * a;
-    out[3] = Math.max(pa, a);
+    const lr = body[0] + wr * line * gain;
+    const lg = body[1] + wg * line * gain;
+    const lb = body[2] + wb * line * gain;
+    if (pa > 0 && !near) { out[0] = lr; out[1] = lg; out[2] = lb; out[3] = Math.max(pa * 0.85, line); return; }
+    const a = ringA;
+    out[0] = lr * (1 - a) + wr * gain * a;
+    out[1] = lg * (1 - a) + wg * gain * a;
+    out[2] = lb * (1 - a) + wb * gain * a;
+    out[3] = Math.max(pa * 0.85, a, line * pa);
   });
 }
 
@@ -215,7 +233,7 @@ export function createStars(o: StarsDef): Stars {
       }
 
       // ── the planet, at its point of the frame ──
-      const planet = new Sprite(new SpriteMaterial({ map: planetTexture(o.planet.gain), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+      const planet = new Sprite(new SpriteMaterial({ map: planetTexture(o.planet.gain, o.planet.wire), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       unproject(camera, o.planet.ndc[0], o.planet.ndc[1], planet.position).multiplyScalar(o.radius * 0.97);
       planet.scale.set(o.planet.size, o.planet.size, 1);
       planet.renderOrder = -2;

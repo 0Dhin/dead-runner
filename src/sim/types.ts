@@ -202,6 +202,11 @@ export type EventKind =
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse' | 'dive'
   | 'gapCrack' | 'gapBreak' | 'fall'
+  // A HAZARD STRUCK (2026-09-22): the ball on one of the board's own
+  // solids, `value` the index into its blocks then its bars — it was a
+  // `wall` until the set learned to answer, and a wreck is not concrete;
+  // and THE CAR ALARM going off (`value` its length in ticks)
+  | 'hazard' | 'alarm'
   | 'ignite' | 'burn' | 'burnOut'
   | 'arc' | 'surge' | 'rift'
   | 'cleared' | 'over'

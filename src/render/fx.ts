@@ -289,11 +289,13 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           stage.shake(0.1);
           break;
         case 'wall':
-          // a ring, a few grey chips off the barricade and a breath of
-          // dust: the sound of concrete, since the barrier's face toward
-          // the lane cannot be seen. The Frost leaves rime on the road too.
+        case 'hazard':
+          // a ring and a breath of dust where it struck. What the thing
+          // throws is the SET's now (`set/react.ts`, 2026-09-22) — chips
+          // off concrete, grit off burlap, glass out of a car — where this
+          // threw grey chips off everything, a car and a railing included.
+          // The Frost leaves rime on the road too.
           ring(e.x, e.y, 0.1, 0.4, 0xffffff, 0.18, 0.35);
-          burst(e.x, e.y, 0.25, 3, e.nx, e.ny, 1.3, 2.6, R.colors.chip, 0.5);
           puff(V.dust.puff, e.x, e.y, 0.3, V.dust.wall, e.nx, e.ny, 1.4);
           if (frost) sprites.mark('rime', wx(e.x), wz(e.y), V.frost.rime.size, V.frost.rime.life, V.frost.rime.gain, V.frost.rime.colour);
           break;

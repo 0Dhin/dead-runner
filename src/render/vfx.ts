@@ -207,6 +207,14 @@ function ray(u: number, v: number, _seed: number, out: Float32Array): void {
   out[1] = clamp(1 - across / 0.5, 0, 1);
 }
 
+/** a pixel: a hard square with a crisp edge, bright in the middle and a
+ *  dimmer rim — a square reads as DIGITAL where every other cell is round */
+function pixel(u: number, v: number, _seed: number, out: Float32Array): void {
+  const d = Math.max(Math.abs(u), Math.abs(v));
+  out[0] = clamp((0.62 - d) / 0.04, 0, 1);
+  out[1] = d < 0.38 ? 1 : 0.35;
+}
+
 /**
  * THE SIGIL (2026-09-21): rings, sixteen radial ticks between the outer
  * two, a triangle with a circle at each vertex, a centre dot — coverage in
@@ -260,6 +268,7 @@ function bakeAtlas(): ReturnType<typeof rgbaTexture> {
     else if (cell === A.shard) shard(u, v, 1.3, out);
     else if (cell === A.star) star(u, v, 0.4, out);
     else if (cell === A.ray) ray(u, v, seed, out);
+    else if (cell === A.pixel) pixel(u, v, seed, out);
     // the erosion noise, blended with the coverage so the thin edges go
     // first and the middle last — mostly noise, so a sprite TEARS rather
     // than shrinking from its rim (measured: at 0.55/0.45 the smoke stayed
@@ -430,9 +439,9 @@ class Pool {
     this.s0[i] = s;
     this.s1[i] = s * def.grow;
     // nothing is a uniform circle: an aspect of its own, either way
-    this.aspect[i] = Math.pow(V.aspect, Math.random() * 2 - 1);
-    this.rot[i] = Math.random() * Math.PI * 2;
-    this.spin[i] = (Math.random() - 0.5) * 2 * def.spin;
+    this.aspect[i] = def.grid ? 1 : Math.pow(V.aspect, Math.random() * 2 - 1);
+    this.rot[i] = def.grid ? 0 : Math.random() * Math.PI * 2;
+    this.spin[i] = def.grid ? 0 : (Math.random() - 0.5) * 2 * def.spin;
     this.grav[i] = def.gravity;
     this.drag[i] = def.drag;
     this.stretch[i] = def.stretch;

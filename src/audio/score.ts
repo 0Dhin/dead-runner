@@ -28,7 +28,7 @@
 // time, that nothing is heard against them for long.
 
 import { CONFIG, type Key, type Motif, type SoundLayer } from '../config.ts';
-import { playLayers, semitones, type SynthEnv } from './synth.ts';
+import { playLayers, semitones, startAt, type SynthEnv } from './synth.ts';
 
 const S = CONFIG.audio.bed.score;
 const MATERIALS = CONFIG.audio.materials;
@@ -67,20 +67,30 @@ export const eighths = (m: Motif): number => m.reduce((n, [, e]) => n + e, 0);
 
 const TINE: readonly SoundLayer[] = [{ kind: 'modal', material: 'tine', excite: 0.002, gain: 1, decay: MATERIALS.tine.modes[0].decay }];
 const PLUCK: readonly SoundLayer[] = [{ kind: 'modal', material: 'pluck', excite: 0.004, gain: 1, decay: MATERIALS.pluck.modes[0].decay }];
+const BELL: readonly SoundLayer[] = [{ kind: 'modal', material: 'chime', excite: 0.004, gain: 1, decay: MATERIALS.chime.modes[0].decay }];
 
 /** the semitones that move a material authored at `base` Hz to `hz` */
 const pitchTo = (hz: number, base: number): number => 12 * Math.log2(hz / base);
 
+// THE INSTRUMENTS AS SINGLE NOTES (the finale's too, `audio/finale.ts`): a
+// note at an exact frequency, `decay` scaling how long it rings (under 1 is
+// damped — a muted pluck)
+export const tineAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
+  void playLayers(env, TINE, t, out, { pitch: pitchTo(hz, MATERIALS.tine.modes[0].f), decay, gain });
+export const pluckAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
+  void playLayers(env, PLUCK, t, out, { pitch: pitchTo(hz, MATERIALS.pluck.modes[0].f), decay, gain });
+export const bellAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
+  void playLayers(env, BELL, t, out, { pitch: pitchTo(hz, MATERIALS.chime.modes[0].f), decay, gain });
+
 /** A MOTIF ON THE BOX, from `t`; returns when its last note is struck */
-export function playBox(env: SynthEnv, out: AudioNode, t: number, key: Key, motif: Motif, gain: number): number {
+export function playBox(env: SynthEnv, out: AudioNode, t: number, key: Key, motif: Motif, gain: number, beat = S.beat): number {
   const root = registerRoot(key, S.box.register);
-  const base = MATERIALS.tine.modes[0].f;
   let at = t;
   for (const [n, e] of motif) {
     // a comb is plucked evenly; the pins are not all the same, so the
     // levels are, a little, not
-    if (n !== null) playLayers(env, TINE, at, out, { pitch: pitchTo(root * semitones(n), base), decay: 1, gain: gain * (0.85 + env.rng() * 0.15) });
-    at += e * S.beat;
+    if (n !== null) tineAt(env, out, at, root * semitones(n), gain * (0.85 + env.rng() * 0.15));
+    at += e * beat;
   }
   return at;
 }
@@ -91,7 +101,7 @@ export function playBox(env: SynthEnv, out: AudioNode, t: number, key: Key, moti
  *  late on every note, a swell on each re-articulation, and a long release.
  *  A rest lets the voice go and the next note comes in fresh. Returns when
  *  the line ends. */
-export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key, phrase: Motif, gain: number): number {
+export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key, phrase: Motif, gain: number, beat = S.beat): number {
   const T = S.theremin;
   const ctx = env.ctx;
   const root = registerRoot(key, T.register);
@@ -123,7 +133,7 @@ export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key,
   let at = t;
   let sounding = false;
   for (const [n, e] of phrase) {
-    const dur = e * S.beat;
+    const dur = e * beat;
     if (n === null) {
       if (sounding) p.setTargetAtTime(0, at, T.release / 6);
       sounding = false;
@@ -154,7 +164,7 @@ export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key,
   p.setTargetAtTime(0, at, T.release / 6);
   const end = at + T.release + 0.1;
   for (const o of [sine, reed, vib]) {
-    o.start(t);
+    startAt(o, t);
     o.stop(end);
   }
   // the last source to end frees the subgraph
@@ -165,10 +175,7 @@ export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key,
 /** A BAR OF PIZZICATO: four quarter notes from `t`, the downbeat leaning */
 export function playPizz(env: SynthEnv, out: AudioNode, t: number, key: Key, pattern: readonly number[], gain: number): void {
   const root = registerRoot(key, S.pizz.register);
-  const base = MATERIALS.pluck.modes[0].f;
-  pattern.forEach((n, k) => {
-    playLayers(env, PLUCK, t + k * 2 * S.beat, out, { pitch: pitchTo(root * semitones(n), base), decay: 1, gain: gain * (k === 0 ? 1 : 0.78) });
-  });
+  pattern.forEach((n, k) => pluckAt(env, out, t + k * 2 * S.beat, root * semitones(n), gain * (k === 0 ? 1 : 0.78)));
 }
 
 type CueKind = keyof typeof S.cues;

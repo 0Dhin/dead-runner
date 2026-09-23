@@ -23,6 +23,7 @@ import { breachGround } from './groundlight.ts';
 // the key's shadow filter: a ShaderChunk patch, so it has to land before the
 // first material compiles — which importing it here guarantees
 import './shadowmap.ts';
+import { createBeyond } from './beyond.ts';
 import { createStars } from './stars.ts';
 import { keyDirection } from './sky.ts';
 
@@ -121,6 +122,16 @@ export interface Stage {
   /** STARS on the backdrop (2026-09-22, `SceneDef.stars`): the field
    *  baked at boot, shown for a place in space and hidden for the rest */
   stars(on: boolean): void;
+  /** BEYOND THE PLATFORM (`SceneDef.beyond`, `render/beyond.ts`): the
+   *  void's own furniture, shown for a place that asks for it */
+  beyond(on: boolean): void;
+  /** a body reclaimed by the void at world (x, y, z): the grid far below
+   *  ripples where it meets it in the picture (nothing, where there is no
+   *  grid) */
+  ripple(x: number, y: number, z: number): void;
+  /** how hard the siege presses on the void's rendered edge, 0..1 — the
+   *  frontier past the rail creeps in as the waves climb */
+  pressure(k: number): void;
   /** TRUE while the GPU has taken the context back. three re-uploads
    *  everything on its own when it comes back and `render()` is a no-op
    *  until then, so nothing here breaks — but the game must not keep
@@ -456,6 +467,14 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   const stars = createStars(R.stars);
   stars.group.visible = false;
   scene.add(stars.group);
+  // …and between the platform and the stars, the void's own furniture
+  // (`render/beyond.ts`): sacred geometry in lines, the simulation's grid
+  // far below, Penrose's floors and his triangle — five draws, a place's
+  // own, never in the depth pass
+  const beyond = createBeyond(R.beyond, (x) => x - W / 2, (y) => H / 2 - y);
+  beyond.group.visible = false;
+  scene.add(beyond.group);
+  let hazeSpan = 1;
 
   // the breach line
   let chromeOn = true;
@@ -534,6 +553,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       key.position.multiplyScalar(KS.far / 2);
     },
     atmosphere(murk, haze, span) {
+      hazeSpan = span;
       // The MURK is what the air in the street is; the HAZE is what the far
       // end resolves to, and the background is painted the same colour so
       // that the two meet with nothing between them to make an edge of.
@@ -550,6 +570,9 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     },
     resize,
     stars(on) { if (on) stars.place(camera); stars.group.visible = on; backdrop.visible = !on; },
+    beyond(on) { beyond.group.visible = on; },
+    ripple(x, y, z) { if (beyond.group.visible) beyond.ripple(x, y, z); },
+    pressure(k) { beyond.pressure(k); },
     shadowFloor(y) { fitLow = Math.min(FIT.low, y - 0.1); },
     wx: (x) => x - W / 2,
     wz: (y) => H / 2 - y,
@@ -605,6 +628,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       menuK += (menuWant - menuK) * approach(menuWant > menuK ? R.camera.menu.in : R.camera.menu.out, dt);
       // the sky wheels, and now and then a meteor falls (`render/stars.ts`)
       if (stars.group.visible) stars.update(dt, camera);
+      if (beyond.group.visible) beyond.update(dt, camera, hazeSpan);
       // camera shake: a decaying jitter, pan only, so the read never rotates
       if (shakeAmt > 0.001) {
         shakeT += dt * 60;

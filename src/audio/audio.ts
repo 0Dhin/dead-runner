@@ -27,19 +27,20 @@
 // screens are `scripts/smoke.mjs`'s.
 
 import {
-  CONFIG, type AudioBus, type BallKind, type Key, type SceneKind, type SurvivorKind, type UiKey,
+  CONFIG, type AudioBus, type BallKind, type FinaleCue, type Key, type SceneKind, type SoundKey, type SurvivorKind, type UiKey,
 } from '../config.ts';
-import { AMBIENCE, BALL_VOICES, MIX, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
+import { AMBIENCE, BALL_VOICES, FINALE, MIX, MUSIC, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
 import { PLACES, SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
 import { clamp } from '../math.ts';
 import type { Sim } from '../sim/sim.ts';
 import { impulse, noise, softClip, wobble } from './bake.ts';
 import { createBed, type Bed } from './beds.ts';
-import { createPlanner, layersOf, type Cue, type Planner } from './plan.ts';
+import { createPlanner, layersOf, type Cue, type Planner, type Surfaces } from './plan.ts';
 import { glide, playLayers, type Played, type SynthEnv } from './synth.ts';
 import { createWake, type Wake } from './wake.ts';
 import { createMusic, TRACKS, type MusicPlayer } from './music.ts';
+import { createFinale, type Finale } from './finale.ts';
 
 export type AudioTier = keyof typeof MIX.tiers;
 
@@ -102,6 +103,14 @@ export interface Audio {
   audition(dir: number): string;
   /** what the board is in, for anything the app plays itself */
   key(): Key | null;
+  /** WHAT THE BALL STRUCK (2026-09-22): the set's answer, handed in once
+   *  by the app — a wall's piece and a hazard's prop, for their materials */
+  surfaces(s: Surfaces): void;
+  /** the SET says a row at (x, y) in the lane — a lamp's crackle, a crow */
+  say(key: SoundKey, x: number, y: number): void;
+  /** THE ENDINGS (`audio/finale.ts`): a cue of a board's end — `begin`
+   *  steps the air back for `n` seconds; the rest are the ceremony's */
+  finale(cue: FinaleCue, n?: number): void;
 }
 
 interface Graph {
@@ -120,6 +129,8 @@ interface Graph {
   reverbIn: GainNode;
   convolver: ConvolverNode;
   music: MusicPlayer;
+  /** the endings, into the shell's bus and the room */
+  finale: Finale;
 }
 
 interface Active {
@@ -149,6 +160,9 @@ export function createAudio(tier: AudioTier): Audio {
   const planner: Planner = createPlanner(Math.random);
   const active: Active[] = [];
   const wakes: (BallWake | null)[] = [];
+  /** when each ball slot last struck something, on the context's clock —
+   *  what a wake's flourish counts from */
+  const kickAt = new Float64Array(CONFIG.ball.maxBalls).fill(-Infinity);
   const rooms = new Map<SceneKind, AudioBuffer>();
   let walked = 0;
   let lastX = NaN;
@@ -156,6 +170,7 @@ export function createAudio(tier: AudioTier): Audio {
   let airAt = 0;
   /** what the board is in (`audio/key.ts`): the place's root, the hour's scale */
   let key: Key | null = null;
+  let surfaces: Surfaces | null = null;
 
   // ── the graph ──────────────────────────────────────────────────────────
 
@@ -206,7 +221,13 @@ export function createAudio(tier: AudioTier): Audio {
     const wet = bus();
     wet.gain.value = 0;
     reverbIn.connect(convolver).connect(wet).connect(master);
-    const g: Graph = { ctx, env, master, buses, wakeBus, duckAir, duckWake, duckMusic, musicIn, reverbIn, convolver, music };
+    const finOut = bus();
+    finOut.gain.value = FINALE.gain;
+    finOut.connect(buses.ui);
+    const finSend = bus();
+    finSend.gain.value = FINALE.send;
+    finOut.connect(finSend).connect(reverbIn);
+    const g: Graph = { ctx, env, master, buses, wakeBus, duckAir, duckWake, duckMusic, musicIn, reverbIn, convolver, music, finale: createFinale(env, finOut) };
     applyLevel(g, 0);
     ctx.addEventListener('statechange', () => {
       if (ctx.state === 'running') { unlocked = true; disarm(); if (scene && !bed) dress(g, scene, wet); }
@@ -331,16 +352,20 @@ export function createAudio(tier: AudioTier): Audio {
     const out = ctx.createGain();
     out.gain.value = cue.gain * (cue.def.spatial ? lerp(1, SP.farGain, cue.depth) : 1);
     let node: AudioNode = out;
+    // one lowpass for both what darkens a sound: distance up the lane, and
+    // a SOFT hit (`mix.contact`, the cue's `bright`) — the darker of the two
+    let cut = cue.bright ?? Infinity;
     if (cue.def.spatial) {
       const pan = ctx.createStereoPanner();
       pan.pan.value = cue.pan;
       node = node.connect(pan);
-      if (cue.depth > 0.05) {
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = lerp(SP.nearCut, SP.farCut, cue.depth);
-        node = node.connect(lp);
-      }
+      if (cue.depth > 0.05) cut = Math.min(cut, lerp(SP.nearCut, SP.farCut, cue.depth));
+    }
+    if (Number.isFinite(cut)) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = cut;
+      node = node.connect(lp);
     }
     node.connect(bus);
     const send = clamp(cue.def.send * (cue.def.spatial ? lerp(SP.nearSend, SP.farSend, cue.depth) / SP.nearSend : 1), 0, 1);
@@ -349,9 +374,20 @@ export function createAudio(tier: AudioTier): Audio {
       sg.gain.value = send;
       out.connect(sg).connect(g.reverbIn);
     }
-    const played = playLayers(g.env, cue.layers, t, out, { pitch: cue.pitch, decay: cue.decay, gain: 1, tune: cue.tune, degree: cue.degree, key: cue.key });
+    const played = playLayers(g.env, cue.layers, t, out, { pitch: cue.pitch, decay: cue.decay, gain: 1, tune: cue.tune, degree: cue.degree, key: cue.key, ...(cue.vary ? { vary: cue.vary } : {}) });
     active.push({ name: cue.name, priority: cue.def.priority, until: played.until + 0.1, out, played });
     if (cue.duck) duck(g, t);
+  }
+
+  /** THE AIR STEPS BACK for an ending: the player's music and the street's
+   *  air held down for `seconds`, then let go */
+  function hush(g: Graph, t: number, seconds: number): void {
+    const H = FINALE.hush;
+    for (const [node, to] of [[g.duckMusic, H.music], [g.duckAir, H.air]] as const) {
+      node.gain.cancelScheduledValues(t);
+      node.gain.setTargetAtTime(to, t, 0.12);
+      node.gain.setTargetAtTime(1, t + Math.max(0.5, seconds), H.release / 3);
+    }
   }
 
   function duck(g: Graph, t: number): void {
@@ -370,10 +406,45 @@ export function createAudio(tier: AudioTier): Audio {
     wakes[i] = null;
   }
 
+  /** A BALL STRUCK SOMETHING: its wake flourishes. A wall, the shield or a
+   *  hazard says which ball; a body does not, so it is the ball nearest it */
+  function kick(sim: Sim, t: number): void {
+    for (let i = 0; i < sim.eventCount; i++) {
+      const e = sim.events[i];
+      switch (e.kind) {
+        case 'wall': case 'paddle': case 'hazard': case 'launch':
+          if (e.id >= 0 && e.id < kickAt.length) kickAt[e.id] = t;
+          break;
+        case 'hit': case 'kill': {
+          let best = -1;
+          let bestD = 4;
+          for (let k = 0; k < sim.balls.length; k++) {
+            const b = sim.balls[k];
+            if (!b.alive || b.attached) continue;
+            const d = (b.x - e.x) ** 2 + (b.y - e.y) ** 2;
+            if (d < bestD) { bestD = d; best = k; }
+          }
+          if (best >= 0) kickAt[best] = t;
+          break;
+        }
+        default: break;
+      }
+    }
+  }
+
   function updateWakes(g: Graph, sim: Sim, live: boolean): void {
     const now = g.ctx.currentTime;
     const voice = BALL_VOICES[sim.ballKind];
     const cap = CONFIG.balls[sim.ballKind].cap;
+    const WK = MIX.wake;
+    // THE NEAREST THE SHIELD is the one heard in full; the rest behind it
+    let near = -1;
+    for (let i = 0; i < sim.balls.length; i++) {
+      const b = sim.balls[i];
+      if (b.alive && !b.attached && (near < 0 || b.y < sim.balls[near].y)) near = i;
+    }
+    // …and a long rally steps the wakes back for the notes to carry it
+    const fatigue = lerp(1, WK.fatigue.floor, clamp(sim.streak / WK.fatigue.at, 0, 1));
     for (let i = 0; i < sim.balls.length; i++) {
       const b = sim.balls[i];
       const on = live && b.alive && !b.attached && voice.wake !== null;
@@ -381,10 +452,17 @@ export function createAudio(tier: AudioTier): Audio {
       if (w && w.kind !== sim.ballKind) { dropWake(i, now); w = null; }
       if (!on) { w?.wake.rest(now); continue; }
       if (!w) { w = { kind: sim.ballKind, wake: createWake(g.env, voice.wake!, g.wakeBus, g.reverbIn, now, key) }; wakes[i] = w; }
-      const speed = Math.hypot(b.vx, b.vy) / cap;
+      const v = Math.hypot(b.vx, b.vy);
+      const speed = v / cap;
       const pan = clamp(((b.x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1);
       const depth = clamp((b.y - sim.paddle.y) / (CONFIG.arena.h - sim.paddle.y), 0, 1);
-      w.wake.update(speed, pan, depth, key, now);
+      // −1 straight at the shield, +1 straight away from it
+      const heading = v > 1e-6 ? b.vy / v : 0;
+      const mul = lerp(1, WK.far, depth)
+        * (heading < 0 ? 1 - WK.approach * heading : 1 - WK.recede * heading)
+        * (i === near ? 1 : WK.others)
+        * fatigue;
+      w.wake.update(speed, pan, depth, key, now, now - kickAt[i], mul);
     }
   }
 
@@ -412,13 +490,14 @@ export function createAudio(tier: AudioTier): Audio {
 
   // ── the facade ─────────────────────────────────────────────────────────
 
-  return {
+  return guarded({
     frame() { stepOffset = 0; },
     consume(sim) {
       if (!graph || graph.ctx.state !== 'running') return;
       const t = graph.ctx.currentTime + MIX.lookahead + stepOffset;
       stepOffset += sim.dt;
-      for (const cue of planner.consume(sim, t, key)) play(graph, cue, t + cue.at, graph.buses[cue.def.bus]);
+      for (const cue of planner.consume(sim, t, key, surfaces)) play(graph, cue, t + cue.at, graph.buses[cue.def.bus]);
+      kick(sim, t);
     },
     update(sim, _dt, w) {
       key = scene ? keyFor(scene, w.lamps) : null;
@@ -456,6 +535,7 @@ export function createAudio(tier: AudioTier): Audio {
       planner.reset();
       walked = 0;
       lastX = NaN;
+      kickAt.fill(-Infinity);
       if (!graph) return;
       const now = graph.ctx.currentTime;
       for (let i = 0; i < wakes.length; i++) dropWake(i, now);
@@ -474,6 +554,21 @@ export function createAudio(tier: AudioTier): Audio {
       settle();
     },
     key: () => key,
+    surfaces(s) { surfaces = s; },
+    finale(cue, n = 0) {
+      if (!graph || graph.ctx.state !== 'running') return;
+      const t = graph.ctx.currentTime + MIX.lookahead;
+      if (cue === 'begin') hush(graph, t, n);
+      // the morning is heard in MAJOR, whatever the sweep's lamps say yet
+      const k = key ?? keyFor(scene ?? 'street', 1);
+      graph.finale.play(cue, n, cue === 'dawn' ? { root: k.root, scale: MUSIC.dawn } : k, t);
+    },
+    say(name, x, y) {
+      if (!graph || graph.ctx.state !== 'running') return;
+      const t = graph.ctx.currentTime + MIX.lookahead;
+      const cue = planner.say(name, x, y, t, key, CONFIG.paddle.y);
+      if (cue) play(graph, cue, t, graph.buses[cue.def.bus]);
+    },
     audition(dir) {
       const all = [...SOUND_KEYS, ...UI_KEYS];
       auditionAt = (auditionAt + dir + all.length) % all.length;
@@ -494,5 +589,30 @@ export function createAudio(tier: AudioTier): Audio {
         score: bed ? { ...bed.score } : { cues: 0, bars: 0 },
       };
     },
-  };
+  });
 }
+
+/**
+ * A SOUND NEVER STOPS THE GAME (2026-09-22). A throw inside the engine — a
+ * source started at a bad time, once — ran up through the frame loop and
+ * put up the fatal screen mid-board. Every entry point of the facade is
+ * wrapped: a failure is skipped, said once in the console, and the board
+ * plays on in whatever sound is left. Presentation may fail; it may not
+ * take the game with it.
+ */
+function guarded(a: Audio): Audio {
+  let said = false;
+  const out: Record<string, unknown> = {};
+  for (const [name, v] of Object.entries(a)) {
+    out[name] = typeof v !== 'function' ? v : (...args: unknown[]): unknown => {
+      try {
+        return (v as (...x: unknown[]) => unknown).apply(a, args);
+      } catch (e) {
+        if (!said) { said = true; console.warn(`[audio] ${name} failed and was skipped:`, e); }
+        return undefined;
+      }
+    };
+  }
+  return out as unknown as Audio;
+}
+

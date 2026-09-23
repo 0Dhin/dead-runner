@@ -24,7 +24,7 @@ import {
   type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, ShaderChunk, Vector2,
 } from 'three';
-import { CONFIG, PLACES, type EncounterDef, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
+import { CONFIG, PLACES, type EncounterDef, type PropKind, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
 import { type Quat, qAxisAngleTo, qMulTo, qRotate, smoothstep } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
@@ -41,6 +41,7 @@ import { FAR, FLICKERS, GLOW_FIRE, GLOW_FLICKER, GLOW_STEADY, NEAR, createDressi
 import { type SceneLight, bakeLampMap, casters, createCasters, createGlows } from './light.ts';
 import { GRAIN_MEAN, grainTexture, roadMacroTexture } from './ground.ts';
 import { createLife } from './life.ts';
+import { NO_SLOT, createReact, type ReactSim, type Say } from './react.ts';
 import { createSprites } from '../vfx.ts';
 
 const W = CONFIG.arena.w;
@@ -79,6 +80,16 @@ export interface Scenery {
   /** THE NIGHT'S CAST, pinned (`?sky=`): a look at any sky over any board.
    *  `null` hands the choice back to the board (`EncounterDef.sky`). */
   cast(kind: SkyVariantKind | null): void;
+  /** THE SET ANSWERS THE BALL (`set/react.ts`, 2026-09-22): one sim step's
+   *  events — a hazard struck, a wall, the wreck's alarm, a blast — read,
+   *  never written back */
+  consume(sim: ReactSim): void;
+  /** what the board's hazard `i` is, and what stands in the lane's line at
+   *  (x, y): the ear's question, `PROP_VOICES` the answer */
+  hazardProp(i: number): PropKind | null;
+  wallAt(x: number, y: number): PropKind | null;
+  /** how the set speaks (a lamp's crackle, a flare) — the app hands it the ear */
+  onSay(say: Say): void;
 }
 
 const hash1 = (n: number): number => {
@@ -354,6 +365,16 @@ export function createScenery(stage: Stage): Scenery {
    *  dressed box it is, so the hour can recolour it without a search */
   const lensK = new Float32Array(P.lit);
   const litBox = new Int16Array(P.lit);
+  // THE SET ANSWERS (`set/react.ts`, 2026-09-22): what a reaction writes —
+  // a colour added to a lens (an indicator blinking), a multiplier on a
+  // glow (a lamp stuttering, a torchère flaring) — and which instance each
+  // dressed box was written to, so a spring can move a car's boxes
+  const lensAdd = new Float32Array(P.lit * 3);
+  const glowMul = new Float32Array(P.practicals).fill(1);
+  const slotOf = new Int32Array(P.props + P.lit + P.round);
+  let say: Say = () => {};
+  /** the barricade's top, where a crow may sit: x, y, height */
+  const perches: number[] = [];
   /** THE MOVERS: boxes the wind poses every frame. Their instance in the
    *  props mesh, their rest pose, and the hinge a flapping one swings on. */
   const M = {
@@ -499,7 +520,16 @@ export function createScenery(stage: Stage): Scenery {
     dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap, trip: enc.trip });
     weather.reset();
     fireAcc.fill(0);
-    life.show(sc, enc.seed);
+    // a crow sits on the top of a piece of the line, in the far half
+    perches.length = 0;
+    const band = CONFIG.set.life.crows.band;
+    for (let k = 0; k < D.pieces.n; k++) {
+      if (D.pieces.side[k] < 0 || D.pieces.y[k] < band[0] || D.pieces.y[k] > band[1]) continue;
+      let top = 0;
+      for (let i = D.pieces.from[k]; i < D.pieces.to[k]; i++) top = Math.max(top, D.h[i] + D.sy[i] / 2);
+      perches.push(D.pieces.x[k], D.pieces.y[k], top);
+    }
+    life.show(sc, enc.seed, perches);
 
     // ground
     const tex = textures[enc.scene];
@@ -524,6 +554,7 @@ export function createScenery(stage: Stage): Scenery {
     paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), floorAt(W + G.gutter + 1), paveR.position.z);
     paveL.visible = paveR.visible = !G.drop?.void;
     stage.stars(!!sc.stars);
+    stage.beyond(!!sc.beyond);
 
     // boxes, and the round things beside them: one write, two meshes
     M.n = 0;
@@ -541,6 +572,7 @@ export function createScenery(stage: Stage): Scenery {
       dummy.scale.set(D.sx[i], D.sy[i], D.sz[i]);
       dummy.updateMatrix();
       color.setHex(D.color[i]);
+      slotOf[i] = D.lit[i] ? -1 - nl : D.round[i] ? NO_SLOT : boxes.n;
       if (D.lit[i]) {
         lit.setMatrixAt(nl, dummy.matrix);
         lit.setColorAt(nl, color);
@@ -592,6 +624,7 @@ export function createScenery(stage: Stage): Scenery {
     lit.count = nl;
     lit.instanceMatrix.needsUpdate = true;
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
+    react.show(enc);
 
     // the props' shadows (thrown for the night key; the first sky pass below
     // throws them again for the hour) and the stains
@@ -745,6 +778,11 @@ export function createScenery(stage: Stage): Scenery {
 
   const hopRng = new Prng(0x51ab);
 
+  const react = createReact({
+    D, slot: slotOf, boxes: boxes.mesh, lit, leaf: f32(boxes.leaf.leaf), markLeaf: () => { boxes.leaf.leaf.needsUpdate = true; },
+    lensAdd, glowMul, weather, life, wx, wz,
+  }, (key, x, y) => say(key, x, y));
+
   function update(dt: number): void {
     time += dt;
     // THE GUST (2026-09-17): the wind is a slow constant plus BURSTS — two
@@ -789,6 +827,10 @@ export function createScenery(stage: Stage): Scenery {
       if (M.n) boxes.mesh.instanceMatrix.needsUpdate = true;
     }
 
+    // the set's answers to the ball: springs, blinks, flares (last frame's
+    // balls, as the rats read them — the rig writes this frame's after)
+    react.update(dt, live.glows);
+
     // ── the lamps: how far on the hour has them, and the stutter of the
     //    ones on their way out — into the lightmap's two colours, the
     //    things standing in them, the halos, and the lenses ──
@@ -830,6 +872,8 @@ export function createScenery(stage: Stage): Scenery {
       else if (mode === GLOW_FIRE) k = (S.fireByDay + (1 - S.fireByDay) * on) * (reduceMotion ? 1 : fire(time, glowPhase[g]));
       else if (mode === GLOW_STEADY || reduceMotion) k = on;
       else k = on * (mode === GLOW_FLICKER ? stutter(time, glowPhase[g]) : blink(time + glowPhase[g] * 0.01));
+      // …and whatever the ball has done to it: a stutter, a flare, a race
+      k *= glowMul[g];
       if (!real) pools.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.poolGain * k));
       // a halo is drawn unfogged (a source shows through haze), but it still
       // goes WITH DISTANCE: the deep haze dims it by hand, the way the fog
@@ -868,7 +912,14 @@ export function createScenery(stage: Stage): Scenery {
       }
     }
     weather.update(dt);
-    for (let n = 0; n < lit.count; n++) lit.setColorAt(n, color.setHex(D.color[litBox[n]]).multiplyScalar(Math.max(S.lensOff, lensK[n])));
+    for (let n = 0; n < lit.count; n++) {
+      color.setHex(D.color[litBox[n]]).multiplyScalar(Math.max(S.lensOff, lensK[n]));
+      // an indicator blinking (`react.ts`): its amber added to its glass
+      color.r += lensAdd[n * 3];
+      color.g += lensAdd[n * 3 + 1];
+      color.b += lensAdd[n * 3 + 2];
+      lit.setColorAt(n, color);
+    }
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
     // litter: carried up the street, swaying about its line, now and then
@@ -965,6 +1016,8 @@ export function createScenery(stage: Stage): Scenery {
       }
       if (changed) b.glow.light.needsUpdate = b.glow.dir.needsUpdate = true;
     }
+    // …and the set's own answering lights on the road, after the balls'
+    react.lights();
   }
 
   return {
@@ -994,5 +1047,9 @@ export function createScenery(stage: Stage): Scenery {
       castPin = kind;
       applySky();
     },
+    consume: (sim) => react.consume(sim),
+    hazardProp: (i) => react.hazardProp(i),
+    wallAt: (x, y) => react.wallAt(x, y),
+    onSay(fn) { say = fn; },
   };
 }

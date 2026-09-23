@@ -21,7 +21,7 @@ import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder, logOf, rebuild } from './sim/replay.ts';
 import type { Ledger, SimInput } from './sim/types.ts';
-import { approach, smoothstep } from './math.ts';
+import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
 import { BONE_COUNT } from './render/body.ts';
 import { createView } from './render/view.ts';
@@ -83,6 +83,14 @@ const view = createView(stage, sprites);
 const audio = createAudio(tierFor(P.quality ?? null));
 const fx = createFx(stage, sprites);
 const scenery = createScenery(stage);
+// THE SET ANSWERS THE BALL (2026-09-22): the ear asks it what was struck,
+// and it speaks through the ear
+audio.surfaces({
+  hazard: (i) => scenery.hazardProp(i),
+  wall: (x, y) => scenery.wallAt(x, y),
+  abyss: () => CONFIG.scenes[sim.encounter.scene].ground.drop?.void === true,
+});
+scenery.onSay((key, x, y) => audio.say(key, x, y));
 if (P.sky) scenery.cast(P.sky);
 
 // `?unlock`: the session's profile is an unlocked one held in memory, and
@@ -534,7 +542,7 @@ document.addEventListener('click', (e) => {
   audio.ui(b.classList.contains('k-switch') ? 'toggle' : 'tap');
 }, true);
 const screens = createRunScreens(shell, {
-  sound: (key, pitch, degree) => audio.ui(key, pitch, degree),
+  finale: (cue, n) => audio.finale(cue, n),
   // Play does not open a board: it opens Tonight, which is the between-night
   // home and the only place the tab bar exists (W2) — and with a night
   // waiting, Tonight is where it is offered back, so nothing new is made
@@ -931,6 +939,7 @@ function stepOnce(): void {
   }
   view.consume(sim);
   fx.consume(sim);
+  scenery.consume(sim);
   hud.consume(sim);
   audio.consume(sim);
 }
@@ -1035,6 +1044,9 @@ function frame(now: number): void {
       // murk lifting — the whole lighting rig as the fireworks. Proved by
       // `scripts/smoke.mjs`, the way anything about time passing is.
       if (endId === 'dawn') scenery.sweep(Math.max(CEREMONY.dawn.to, scenery.hour() + CEREMONY.dawn.rise), CEREMONY.dawn.seconds);
+      // A LOSS IS THE MUSIC BOX WINDING DOWN (`FINALE.overrun`), as its
+      // screen comes up — never for a night walked away from
+      if (endId === 'over' && run.outcome === 'overrun') { audio.finale('begin', 3); audio.finale('overrun'); }
       screens.show(endId, view0());
       screenAt = -1;
     }
@@ -1068,6 +1080,10 @@ function frame(now: number): void {
   // defeat is quiet. The camera and the clock stay on real time.
   const slowmo = screenAt >= 0 && sim.phase === 'cleared' ? CEREMONY.slow : 1;
   breachRed += ((sim.phase === 'cleared' ? 0 : 1) - breachRed) * approach(CEREMONY.redOut, dt);
+  // THE SIMULATION LOSING GROUND (`render.beyond`): as a siege's waves climb
+  // the Last Lodge's rendered edge creeps in; wave 25 is about where the
+  // reference is put down
+  stage.pressure(sim.waveOn > 1 ? clamp((sim.waveOn - 1) / 24, 0, 1) : 0);
   stage.update(dt, pulse(), breachRed);
   scenery.update(dt);
   // WHO HAS THE SHIELD, said three ways: the visor, the tray's glyph, and a

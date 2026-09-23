@@ -50,7 +50,12 @@ src/render/
   set/ground.ts          procedural asphalt/paving grain textures (512-texel tiles; blob mottle +
                          per-texel grit + flecks + the `streak` wear term along the lane, 2026-09-17)
   set/life.ts            THE STREET BREATHES: rats on the far pavement edge, bats across the far
-                         lane, steam off the grates — gameplay-blind, seeded, two draws (2026-09-17)
+                         lane, steam off the grates — gameplay-blind, seeded, two draws (2026-09-17);
+                         crows on the barricade's top, rats put out of a dumpster, a grate a ball
+                         rolls past gouting steam (2026-09-22)
+  set/react.ts           THE SET ANSWERS THE BALL: every placed prop with a `PropReact` — springs,
+                         throws, lights, flushes, a voice — off the sim's events and the balls'
+                         light, never written back (2026-09-22)
   view.ts                the drops (one silhouette per row of `CONFIG.drops.kinds` — cluster,
                          lance, canister — in the ball's own `energyMaterial`, each with a
                          halo and a pool of light on the road), the hit ring + shadow
@@ -545,7 +550,12 @@ left ground plane's height from it. The retaining wall is a `repeat` that
 stands on the lower lawn with its cap a hand above the path; the steps are
 a prop whose treads are authored BELOW zero. A fallen body (`Corpse.fell`)
 is dropped the terrace's depth by the puppets after the ground lift, which
-is measured against the road.
+is measured against the road — unless the drop is a VOID (the Last Lodge,
+`ground.drop.void`), where there is nothing to land on: `intoTheVoid`
+takes the body over the rail, lets gravity have it with a drift and an
+end-over-end tumble about its middle, and shrinks it away at
+`render.abyss.seconds`, publishing its progress and position
+(`Puppets.abyssAt`) for the view to shed pixels from (`vfx.derez`).
 
 **A line rule has sides, a trip and something fallen (2026-09-18).**
 `left` and `right` name each side's pieces (the park's railing and
@@ -585,9 +595,9 @@ frame, so the dawn never comes and nothing that keys off the hour moving
 ever fires). **THE FLANKS MAY BE NOTHING** (`ground.drop.void`: the pavement
 meshes are hidden, and `drop.sides: 'both'` drops the right flank as the
 park's left already dropped, so `groundHeightAt` puts everything dressed
-there six units down — the fragments of masonry adrift below the platform;
-a void without the drop is not a state, which is why the flag lives on the
-drop). **AND THERE IS A SKY** (`SceneDef.stars`, `render.stars`,
+there six units down; a void without the drop is not a state, which is
+why the flag lives on the drop — and what the void HOLDS is not dressed at
+all since 2026-09-22 (below, *beyond the platform*)). **AND THERE IS A SKY** (`SceneDef.stars`, `render.stars`,
 `render/stars.ts`): points on a SHELL round the set, constant pixel size,
 additive and unfogged, depth-tested so the platform occludes them — the
 faint many, most gathered into a BAND (a galaxy edge-on), the bright few
@@ -606,7 +616,53 @@ three frames off the left edge (measured with `__zb.camera`). The wheel is
 were tried and measured before the shell: a textured quad on the sky (a
 texel stretched over six hundred units at a grazing angle is a grey
 smear) and a floor of points below the set (bunched at the horizon,
-nothing under the eye; a dozen stars on a wide window). **AND THE
+nothing under the eye; a dozen stars on a wide window). **AND BETWEEN THE
+PLATFORM AND THE STARS** (`SceneDef.beyond`, `render.beyond`,
+`render/beyond.ts`, owned by the stage beside the stars and shown by the
+scenery the same way; the siege's pressure handed in by `Stage.pressure`
+from `main.ts`): one idea — the lodge is the last place the simulation
+still renders — mirrored about the lane in marble and one cyan, seven
+draws, none lit by a GPU light and none in the depth pass. THE SHELF is
+`render/penrose.ts`'s tiling (Robinson triangles subdivided by the golden
+ratio from a wheel of ten, paired on their bases into rhombs, the RIBBONS
+found by a union–find per edge direction over shared edges), centred on
+the lane's axis — a mirror axis of the wheel, so the two sides are exact
+reflections — and kept where it lies past the lip: flat quads with each
+tile's corner parameters, its render distance (distance out, a coastline
+along the lane, a mirror-invariant hash), its tone and its two ribbons.
+The vertex shader decides a tile's state against three thresholds in a
+uniform (solid, flickering by a coin per tile per third of a second, sunk
+to one plane, outline, gone) and the fragment draws the grout and the
+outline from the tile parameters' derivatives; a SCAN is three neighbouring
+direction-2 ribbons — straight rungs across the lane — lit from the rail
+outward, pushing the render distance back where it passes. THE COLONNADE
+is one instanced open cylinder: solid below a per-instance render height
+lowered by the pressure, flutes and faint rings above it, both in the
+fragment, drawn both sides (opaque, so no double draw). Its capitals and
+Metatron's Cube are the LINES: one instanced mesh of camera-facing quads
+(a segment's two ends in an object's frame, widened along eye × dir in
+view space and lengthened by half their width so a solid's corners meet as
+a knot of light), each object's turn a matrix in a uniform array of
+sixteen — a frame uploads matrices and gains, never a vertex. The GRID is
+one plane whose lines are drawn in the fragment (`fwidth` for the
+anti-aliasing, faded where they would crowd into moiré and by distance
+from the eye) with four RIPPLES in a uniform array; a body the void
+reclaims (`Puppets.abyssAt` reaching 1, in the view) rings it where the ray
+from the eye through its last place meets the grid. PENROSE'S TRIANGLE caps
+the last pair of columns: three boxes in an open chain whose free ends lie
+along the local (1, 1, 1); the camera never rotates, so that diagonal is
+turned onto its z every frame and the triangle rolls about it, and the
+vertex shader scales each point's view x and y by its depth over the
+centre's — an orthographic view along the camera axis — so the two ends
+meet exactly; where they meet, the nearer beam's fragments are thrown away
+wherever the farther lies behind them along the view (a slab test against
+a box a hair SMALLER than the beam — a hair larger lost the grazing
+fragments and left a line of sky), which is how a solid corner draws. The
+right-hand one is mirrored in view space about its own centre and culls
+front faces. Every custom shader here takes the deep haze per fragment by
+the game's own law (`hazeLaw` in `fog.ts`), and none names a uniform
+`uHaze`, which `fog.ts` binds over. The geometry is pure (`sacred.ts`,
+`penrose.ts`) and held by `test/beyond.test.ts`. **AND THE
 TORCHÈRES BURN** (`PropGlow.mode: 'fire'`, `SceneDef.lamp.fire`,
 `SET.torch`): a fire with a real light behind it joins the lightmap's
 flickering group, which a place whose lamps are fires makes BREATHE
@@ -630,8 +686,8 @@ is where the eye goes), turned balusters in boxes (a round one apiece is
 (four and a half diameters tall — at six the globes sat under the margin's
 score on every phone, measured on the still), the colonnade's column, the
 torchère on its pedestal, the pedimented door with its standards on the
-air, the fragment in four kinds and the island with a light on it — and
-the pillars stand on the platform at the porch, because at x −1.75 they
+air (the fragment in four kinds and the island with a light on it went on
+2026-09-22, for `beyond`) — and the pillars stand on the platform at the porch, because at x −1.75 they
 stood past the gutter and were dropped into the void with everything else
 there. THE TABLE'S ORDER IS NOT THE
 SHELF'S: `illuminati` is the last `SceneKind`, since a campaign's seed
@@ -2262,6 +2318,100 @@ before, rendered from HEAD in a worktree, for an A/B. `__zb.audio().score`
 counts cues and bars, so `scripts/smoke.mjs` proves the score plays on a
 live board and schedules nothing under the result screen.
 
+**The balls, heard well** (the eighth pass, 2026-09-22). The listen: "the
+arc ball and the frost ball sound good but it is too constant". Five ball
+rows held a tone for the whole of every flight — the Frost a beating pair
+of sines at 2.6 kHz, where the ear is most sensitive, the Arc a sawtooth
+buzz at a level that hardly moved with speed, the Lantern, the Comet and the
+Rift a hum — and nothing else about a flight changed while the ball was up.
+
+- A WAKE IS A FLOURISH (`WakeDef.rest`, `tail`; `audio/wake.ts`). Its body
+  — the tones, the roar — is a gain under an envelope the engine drives
+  with SECONDS SINCE THE BALL'S LAST CONTACT: in over `mix.wake.attack`
+  (50 ms, so the contact's own transient is heard clean), back over the
+  row's `tail` to `rest` of itself. A row that holds a tone rests at 0.15 or
+  under (the Frost and the Arc at 0); a fire keeps half, a bowling ball's
+  rumble 0.6, because those do not stop between hits. The engine kicks a
+  ball's clock (`kick` in `audio.ts`) on its wall, shield and hazard
+  contacts and its launch — events that name the ball — and on a hit or a
+  kill, which name the body, for the ball nearest it.
+- WHAT TICKS IS HEARD THROUGH IT. Pops and the new GLINTS (`WakeGlints`:
+  tuned sine pings on the key's notes inside a band) go to a gain of their
+  own beside the body, at the wake's level but outside its envelope, and
+  come thicker after a hit (`floor` of their rate in the rest, the row's
+  `rest` or a quarter, whichever is more). The Frost ticks with glints and
+  the Arc snaps with pops, where each held a tone.
+- WHERE THE BALL IS (`mix.wake`). Over both, a level the engine sets per
+  frame: `far` of itself at the ceiling (a wake only darkened with distance
+  before), up to `approach` more coming straight at the shield and
+  `recede` less going away, the ball nearest the shield in full and every
+  other at `others`, and all of them stepping back toward `fatigue.floor`
+  as the rally counts toward `fatigue.at` clean catches — the contacts'
+  notes carry a long rally.
+- THE ARC'S CHAIN IS A RUN. A chain's hops were emitted on one tick and
+  played one identical zap each, and the coalescing folded all but the
+  first. The planner now places hop n at `n × mix.arcStep` and `n` scale
+  degrees up, folded only against its own hop (`shape`'s `fold`), and the
+  `arc` row is a tuned zing over a crack of static: a chain of three is a
+  three-note run.
+- A CONTACT HAS A HAND IN IT (`mix.contact`, `Cue.bright`, `Cue.vary`,
+  `Shape.vary`). A row that answers force is played through a lowpass that
+  opens from `soft` Hz at a crawl to `hard` at the cap (one filter with the
+  distance's, the darker of the two), and each layer after the first takes
+  its own level within ± `vary` of the row's, so a long rally is never the
+  same blend twice. A WALL now takes the ball's pace as its force: it took
+  the hit's normal over the cap — a unit vector, so a constant — and
+  `wallTrim` scales the walls back to where that constant had them.
+
+Measured on the sheet with the wake struck every 0.9 s (its tiles are that
+now, 2.7 s long, since a held tile is a sound the game no longer plays):
+the Frost's flight 5.7 dB under its old level and the Arc's 6.4, both near
+silence between hits; `scripts/smoke.mjs` and a real-time probe on the
+Frost, the Arc and the Ember run clean.
+
+**A sound never stops the game** (2026-09-22). The flourish above crashed
+the game in play: a contact is stamped `mix.lookahead` ahead of the clock,
+so seconds-since-contact was negative for a frame after every hit, the
+envelope and the rate of pops and glints went negative with it, and the
+scheduling loop counted backwards until a buffer source was started at a
+negative time — which THROWS, and nothing caught it before the frame loop.
+The sheet could not see it: its wake tiles never ask for a time before a
+contact. Fixed three ways over: `flourish()` (pure, exported, tested at
+negative, zero, NaN and infinite times) clamps; every source in the engine
+starts and stops through `startAt`/`stopAt`, which turn a bad time into now
+and a bad offset into zero; the pop and glint loops schedule at most
+`MAX_TICKS` a frame; and the engine's facade is `guarded` — every entry
+point in a try, a failure skipped and said once in the console. The Arc's
+hop became a strike at the same time: a crack, a zap sweeping down, a
+crackle and the jolt in the body, under the tuned zing that climbs the
+chain — the zing on its own was not heard as lightning.
+
+**A board ends in the voice it was played in** (the ninth pass,
+2026-09-22; `audio/finale.ts`, `FINALE`). The endings were four rows of
+the shell's table — a chime per star at a major triad (out of key over a
+minor night), a chime for the verdict, four chimes at dawn, a tick and a
+chime for the roll — and nothing at all on a loss. `createFinale` plays
+them on the score's instruments, exported from `score.ts` as single notes
+(`tineAt`, `bellAt`, `pluckAt`) beside `playBox` and `playTheremin`, every
+note an exact frequency off the key's root folded into its register. The
+ceremony (`ui/screens/run.ts`) calls `RunActions.finale` at its own beats:
+`begin` (the engine ducks the player's music and the street's air for the
+ending, `FINALE.hush`), `tick` with the roll's progress (a music-box note
+only when `tickStep` reaches a new step of the key — a run, never a note a
+frame), `land` and `total` (the tally's cue now hears the value, so the
+last landing is the one that locks the score in: a low pluck, a sub, the
+key's triad struck in bells), `star` and `nostar` at each star's beat (the
+key's own triad — `triad`, its third whichever the hour's scale holds —
+fuller at every star; a missed star its note muted), and `verdict` with the
+stars (down in minor, up to a major chord, the theremin rising). A
+ceremony landed by a tap (`Ceremony.skipped`) hears only the total and the
+verdict. The app plays `overrun` as a lost night's screen comes up — the
+music box winding down under the theremin — and the dawn screen `dawn`,
+the box's dawn line in major over a swell with the birds, its roll unheard
+under it. One level for all of it (`FINALE.gain`), measured on the sheet's
+`finale:*` tiles: three stars −7 dB down to one star −14, the loss −13.5,
+under the find's −5.6.
+
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
 sounds, the shell's, each body's death, each ball on the shield and putting
@@ -2848,6 +2998,97 @@ the barricade line, drops a toppled piece in the gutter, and marks its lips
 dead signal's mode. W6's preview reads `hazardLine` so nothing is met
 unwarned. Guardrails live in `test/hazard.test.ts`; the horde-tuning
 clearability test strips hazards, because losing a gap board is its design.
+
+### The set answers the ball (2026-09-22)
+
+The ask was a car that makes a noise and flashes its lights when the ball
+strikes it, and every place feeling more alive for the same reason. Three
+things were built, and only one of them plays.
+
+**The wreck's alarm is the sim's** (`board.hazard.alarm`,
+`LaneBlockDef.alarm`, `Sim.soundAlarm`/`alarmPull`). A hazard struck is
+its own event now — `hazard`, `value` its index into the blocks then the
+bars — where it was a `wall`; a ball on a circle that carries an alarm (all
+three of the wreck's) sets it wailing for `seconds` unless it went within
+`cooldown`, and emits `alarm`. While it wails every body within `reach`
+that has not COMMITTED is drawn to the car's middle — `rate` at the car,
+nothing at the edge, stopping `stand` off it so `blockAtHazards` keeps it
+out of the circles — and its drift target turns to the car: the Void's
+pull on a point that does not move, run beside it. `alarmUntil` and
+`alarmReady` are folded by `hashSim`. It is a TRADE by construction — the
+bodies nearer the line walk back to the noise, the ones up the lane behind
+the car walk to it faster — and it measured as one: the reference over the
+three calibration boards with the wreck, seventy seeds each (210 boards),
+lost 14 lives with 210 bodies through with no alarm and 16 with 229 with
+it; `npm run levels` stayed in band at every tier (38 lives, 199 through,
+against 35 and 180, inside the ±8 of noise). The first cut wailed 4 s on a
+9 s cooldown and the reference set it off 4.6 times a board — a quarter of
+every board whooping — so it is 3.5 s on 12 now. The preview says so (*Its
+alarm still works.*), because a hazard the player can use is one they are
+told of.
+
+**Everything else is presentation** (`render/set/react.ts`, `PropReact` on
+the props). The dresser records THE PIECES THAT ANSWER (`Dressing.pieces`:
+every prop with a `react`, every piece of the lane's line by side and
+span, every board hazard by index — kind, box range, where, yaw, glow), and
+the scenery keeps which instance each dressed box became (`slotOf`: the
+props mesh, the lens mesh, or a cylinder that never moves). `react.ts`
+consumes the sim's events per step — a `hazard` answers its piece (a bar
+is several jerseys: the nearest), a side `wall` answers the line's piece at
+that point and every `wall`-triggered piece within its reach, an `alarm`
+blinks the wreck for its length, a `blast` startles the crows — and
+each frame checks the `near` pieces against the balls' light (a torchère's
+flare). An answer is up to seven things a row may carry: a SPRING (the
+piece's boxes turned about its foot, away from the blow, and hopped,
+ringing at `hz` and dying at `decay`, stronger for a faster ball; lenses
+move with it; a piece on the wind is left to the wind), a THROW (the new
+`vfx.debris` rows — glass, cloth, paper, leaves, sparks, chips, grit — off
+the set's own sprite pool), a LIGHT (a glow's level multiplied: a lamp
+STUTTERS, a torchère FLARES and lights the floor a moment, the warning lamps
+near a struck barrier RACE), a BLINK (the `INDICATOR` lenses every car and
+van carries, lit amber, with amber pools on the road under the corners and
+the headlights' white ahead while the alarm wails), a RUSTLE (a crown's
+sway attribute kicked), a PULSE (a ring of light on the temple's marble
+where the rail was struck, growing as it fades), and a FLUSH (rats out of a
+dumpster, crows out of a tree). The spring, the throw, the blink and the
+pulse answer every blow; the light, the rustle, the flush and the voice
+rest between answers (`rest`). Nothing answers while nothing is struck, and
+a spring re-uploads the props mesh only while it rings — which the pieces
+on the wind already do every frame.
+
+**What the ball struck is also what it SOUNDS of** (`PROP_VOICES`,
+`Surfaces`, 2026-09-22). Every wall contact was `wallHit` — concrete — on a
+street whose line is concrete, burlap, plywood and two dead cars, beside
+a park of iron railings and a temple of marble, and a wreck, a dumpster
+and a pile of luggage mid-lane all knocked like a kerb. The planner now
+asks the set (`Surfaces.wall(x, y)`, `Surfaces.hazard(i)`, answered by
+`react.ts` off the dressing, handed in by `main.ts`) and plays the prop's
+row under the ball's own note: `hitCar` (a sheet-steel bong, the chassis,
+the trim) and `hitCarGlass` past 0.72 of the cap, `hitDumpster`,
+`hitCases`, `hitBins`, `hitSandbags`, `hitPlywood`, `hitIron`, `hitStone`,
+`hitMarble` (two new materials, `iron` and `marble`), and concrete for a
+prop with no row. The levels are the old wall's, measured on the sheet
+(peaks −11.8 to −14.7 dB against `wallHit`'s −12.3; the cases and the bins
+first read eleven and fifteen under it). What the SET says that the sim
+does not sound goes through `Audio.say` → `Planner.say`, placed and
+coalesced like any row: a lamp's `spark`, a torchère's `flare`, a crow's
+`caw` (the throat on a small bird: the formants ×1.9, high, creaking).
+And the effects stopped throwing grey concrete chips off every wall —
+the set throws what each thing is made of.
+
+**The street's life answers too** (`set/life.ts`). CROWS perch on the
+barricade's top in the far half (`SceneDef.life.crows`: five on the
+street, four in the park, none in the temple), four boxes each — body,
+head, two wings folded along the sides — and go when a ball's light comes
+within `fear` or a wall is struck within `startle`: off over their flank,
+accelerating, climbing, gone, and back in to a free perch half a minute
+later, gliding to land. A shaken tree puts out crows that fly ACROSS the
+lane, since its lawn is barely in a phone's frame. A dumpster or a bin
+struck puts out rats that dash for the nearer gutter (their own three
+slots). A grate a ball rolls past gouts steam (`steam.stir`). Proved by
+looking — frame sequences cropped round each reaction, since a still
+cannot see a tenth of a second — and by `scripts/smoke.mjs` playing
+boards with it all on without an error.
 
 ### A place's one rule is a hazard row (2026-09-18)
 

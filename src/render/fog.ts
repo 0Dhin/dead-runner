@@ -200,6 +200,8 @@ ShaderChunk.fog_fragment = /* glsl */`
  * `uHaze` reads (0, 0, 0) and that material's far end goes black — loud,
  * not silent. `render/shadow.ts` learned the same lesson the other way.
  */
+// (a material of its own must not name a uniform `uHaze`: this binds over
+// it, and the shared colour then takes whatever that material writes)
 const HAZE = { value: new Color(0, 0, 0) };
 
 export function bindHaze(shader: { uniforms: Record<string, unknown> }): void {
@@ -250,3 +252,13 @@ export function hazeAt(y: number, span: number): number {
 
 /** …and where it closes, which is the hour's to stretch (`SkyDef.fogSpan`) */
 export const fogFar = (span: number): number => fogNear() + (murk ?? F).depth * span;
+
+/** THE DEEP HAZE'S LAW for a shader of its own (`render/beyond.ts`): where
+ *  it starts and closes up the lane, the scale on that, and its ceiling —
+ *  `hazeAt` evaluated per fragment is `max · (1 − exp(−close · d²))` with
+ *  `d = clamp((y − near) / (far − near) · deep, 0, 1)`, and `close` is
+ *  `hazeClose`. Written into `out` so a frame allocates nothing. */
+export function hazeLaw(span: number, out: { set(x: number, y: number, z: number, w: number): unknown }): void {
+  out.set(fogNear(), fogFar(span), DEEP, HAZE_MAX);
+}
+export const hazeClose = F.close;

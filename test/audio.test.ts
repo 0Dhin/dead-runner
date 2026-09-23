@@ -6,12 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BALL_KINDS, CONFIG, DROP_KINDS, LEVELS, PLACES, SOUND_KEYS, SURVIVOR_KINDS, UI_KEYS, ZOMBIE_TYPES,
-  type SoundLayer, type SoundDef,
+  type PropKind, type SoundLayer, type SoundDef,
 } from '../src/config.ts';
 import {
-  AMBIENCE, BALL_VOICES, BED, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, THROATS, UI, VOWELS,
+  AMBIENCE, BALL_VOICES, BED, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, PROP_VOICES, ROOMS, SOUNDS, STEPS, THROATS, UI, VOWELS,
 } from '../src/config/audio.ts';
 import { eighths, registerRoot } from '../src/audio/score.ts';
+import { flourish } from '../src/audio/wake.ts';
+import { tickStep, triad } from '../src/audio/finale.ts';
 import { impulse, noise, peakOf, softClip, wobble } from '../src/audio/bake.ts';
 import { createPlanner, type SimView } from '../src/audio/plan.ts';
 import { degreeAt, keyFor, midiHz, quantize, step } from '../src/audio/key.ts';
@@ -109,7 +111,7 @@ describe('the sound table', () => {
 
   it('every event kind says what it plays, and only the ones the planner resolves itself, and the flinch, are null', () => {
     const nulls = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k] === null).sort();
-    expect(nulls).toEqual(['ballLost', 'catch', 'commit', 'enter', 'kill', 'near']);
+    expect(nulls).toEqual(['ballLost', 'catch', 'commit', 'enter', 'hazard', 'kill', 'near']);
     for (const k of DROP_KINDS) expect(SOUNDS[DROP_CATCH[k]]).toBeDefined();
     expect(SOUNDS.ballLost).toBeDefined();
     expect(SOUNDS.ballDown).toBeDefined();
@@ -597,5 +599,220 @@ describe('the seventh pass: the horde has two voices, and the score is a music b
     // an instrument sounds the same in every register: every mode a sine,
     // and a click for the transient a sine does not have
     for (const m of ['tine', 'pluck'] as const) { expect(MATERIALS[m].sine).toBe(true); expect(MATERIALS[m].click ?? 0).toBeGreaterThan(0); }
+  });
+});
+
+describe('the set answers (2026-09-22)', () => {
+  const W = CONFIG.arena.w;
+  const cap = CONFIG.balls.standard.cap;
+  const view = (events: SimEvent[], vy = 0): SimView => ({
+    events, eventCount: events.length, ballKind: 'standard', streak: 0,
+    zombies: [] as unknown as SimView['zombies'], balls: [{ vx: 0, vy }] as unknown as SimView['balls'],
+    paddleKind: 'cordon', paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+  });
+  const ev = (kind: EventKind, value = 0): SimEvent => ({ kind, x: 0.2, y: 12, nx: 1, ny: 0, id: 0, value });
+  const surfaces = (wall: PropKind | null, hazard: PropKind | null) => ({ wall: () => wall, hazard: () => hazard });
+
+  it('a wall is what stands there, and concrete is what nothing is', () => {
+    const one = (s: ReturnType<typeof surfaces> | null) => createPlanner(() => 0.5).consume(view([ev('wall')]), 0, null, s)[0].name;
+    expect(one(null)).toBe('wallHit');
+    expect(one(surfaces(null, null))).toBe('wallHit');
+    expect(one(surfaces('jersey', null))).toBe('wallHit');
+    expect(one(surfaces('car', null))).toBe('hitCar');
+    expect(one(surfaces('railing', null))).toBe('hitIron');
+    expect(one(surfaces('templerail', null))).toBe('hitMarble');
+  });
+
+  it('a hazard is what it is, and a hard enough ball takes the car\'s window', () => {
+    const one = (vy: number) => createPlanner(() => 0.5).consume(view([ev('hazard', 1)], vy), 0, null, surfaces(null, 'car'))[0];
+    expect(one(cap * 0.3).name).toBe('hitCar');
+    expect(one(cap).name).toBe('hitCarGlass');
+    // it rides the ball's pace, and carries the ball's own note
+    expect(one(cap).gain).toBeGreaterThan(one(cap * 0.3).gain * 0.9);
+    expect(one(cap).layers.some((l) => l.tuned)).toBe(true);
+    expect(createPlanner(() => 0.5).consume(view([ev('hazard', 0)], cap), 0, null, surfaces(null, 'dumpsterlow'))[0].name).toBe('hitDumpster');
+  });
+
+  it('every voice a prop can have is a row, and every row the set says is too', () => {
+    for (const [prop, v] of Object.entries(PROP_VOICES)) {
+      expect(SOUNDS[v!.voice], prop).toBeDefined();
+      if (v!.hard) { expect(SOUNDS[v!.hard], prop).toBeDefined(); expect(v!.at).toBeGreaterThan(0); }
+    }
+    expect(EVENTS.alarm).toBe('alarm');
+  });
+
+  it('the alarm wails for as long as the sim\'s does', () => {
+    const end = Math.max(...SOUNDS.alarm.layers.map((l) => (l.delay ?? 0) + (l.kind === 'pings' ? l.each : l.decay)));
+    const secs = CONFIG.board.hazard.alarm.seconds;
+    expect(end).toBeGreaterThan(secs - 0.6);
+    expect(end).toBeLessThan(secs + 0.6);
+    // in key, like a contact: a car alarm on Halloway Street is a note
+    expect(SOUNDS.alarm.layers.every((l) => l.tuned)).toBe(true);
+  });
+
+  it('the set speaks where it stands, and folds a repeat like any row', () => {
+    const p = createPlanner(() => 0.5);
+    const c = p.say('spark', 0, 18, 0, null, CONFIG.paddle.y)!;
+    expect(c.name).toBe('spark');
+    expect(c.pan).toBeLessThan(0);
+    expect(c.depth).toBeGreaterThan(0.5);
+    expect(p.say('spark', W, 18, 0.01, null, CONFIG.paddle.y)).toBeNull();
+    expect(p.say('spark', W, 18, 5, null, CONFIG.paddle.y)!.pan).toBeGreaterThan(0);
+  });
+});
+
+describe('the eighth pass: the balls, heard well (2026-09-22)', () => {
+  const W = CONFIG.arena.w;
+  const cap = CONFIG.balls.standard.cap;
+  const view = (events: SimEvent[], vy = 0): SimView => ({
+    events, eventCount: events.length, ballKind: 'arc', streak: 0,
+    zombies: [] as unknown as SimView['zombies'], balls: [{ vx: 0, vy }] as unknown as SimView['balls'],
+    paddleKind: 'cordon', paddle: { y: CONFIG.paddle.y } as unknown as SimView['paddle'],
+  });
+
+  it('a wake is a flourish: a held tone rests near silence, and only a roar keeps a floor', () => {
+    for (const b of BALL_KINDS) {
+      const w = BALL_VOICES[b].wake;
+      if (!w) continue;
+      expect(w.rest, b).toBeGreaterThanOrEqual(0);
+      expect(w.rest, b).toBeLessThanOrEqual(1);
+      expect(w.tail, b).toBeGreaterThan(0.1);
+      expect(w.tail, b).toBeLessThan(1);
+      if (w.layers.some((l) => l.kind === 'tone')) expect(w.rest, `${b} holds a tone`).toBeLessThanOrEqual(0.2);
+    }
+    // the two the listen named tick in flight rather than hold a tone
+    expect(BALL_VOICES.frost.wake!.glints).toBeDefined();
+    expect(BALL_VOICES.frost.wake!.rest).toBe(0);
+    expect(BALL_VOICES.arc.wake!.pops).toBeDefined();
+    expect(BALL_VOICES.arc.wake!.rest).toBe(0);
+    const g = BALL_VOICES.frost.wake!.glints!;
+    expect(g.lo).toBeLessThan(g.hi);
+    // …and the mix keeps a far ball, a second ball and a long rally behind
+    const WK = MIX.wake;
+    for (const k of [WK.far, WK.others, WK.fatigue.floor]) { expect(k).toBeGreaterThan(0); expect(k).toBeLessThan(1); }
+    expect(WK.attack).toBeLessThan(0.1);
+  });
+
+  it('the Arc\'s chain is a run: a hop a step up and a beat after the last, none folded', () => {
+    const hop = (h: number): SimEvent => ({ kind: 'arc', x: 4, y: 12, nx: 1, ny: 0, id: h, value: h });
+    const cues = createPlanner(() => 0.5).consume(view([hop(0), hop(1), hop(2)]), 0, keyFor('street', 1)).filter((c) => c.name === 'arc');
+    expect(cues).toHaveLength(3);
+    expect(cues[1].degree - cues[0].degree).toBe(1);
+    expect(cues[2].degree - cues[0].degree).toBe(2);
+    expect(cues[1].at).toBeCloseTo(MIX.arcStep, 6);
+    expect(cues[2].at).toBeCloseTo(2 * MIX.arcStep, 6);
+    expect(SOUNDS.arc.layers.some((l) => l.tuned)).toBe(true);
+  });
+
+  it('a contact has a hand in it: a slow hit is duller and quieter, and a wall rides the ball\'s pace', () => {
+    const wall = (vy: number) => createPlanner(() => 0.5).consume(view([{ kind: 'wall', x: 0.2, y: 12, nx: 1, ny: 0, id: 0, value: 0 }], vy), 0)[0];
+    const slow = wall(cap * 0.3);
+    const fast = wall(cap);
+    expect(slow.bright!).toBeLessThan(fast.bright!);
+    expect(fast.bright!).toBeCloseTo(MIX.contact.hard, 0);
+    expect(slow.gain).toBeLessThan(fast.gain);
+    expect(slow.vary).toBe(MIX.contact.vary);
+    // a row that does not answer force (a life, a toll) is neither
+    const life = createPlanner(() => 0.5).consume(view([{ kind: 'lifeLost', x: 1, y: 1, nx: 0, ny: 0, id: 0, value: 0 }]), 0)[0];
+    expect(life.bright).toBeUndefined();
+    expect(life.vary).toBeUndefined();
+    void W;
+  });
+});
+
+describe('the flourish never runs time backwards (2026-09-22, the crash)', () => {
+  it('stays in bounds before, at and long after a contact — a contact is stamped AHEAD of the clock', () => {
+    for (const b of BALL_KINDS) {
+      const w = BALL_VOICES[b].wake;
+      if (!w) continue;
+      for (const since of [-0.05, -0.012, 0, 0.01, 0.2, 1, 30, Infinity, -Infinity, NaN]) {
+        const f = flourish(since, w.rest, w.tail);
+        for (const k of [f.fresh, f.body, f.thick]) {
+          expect(Number.isFinite(k), `${b} at ${since}`).toBe(true);
+          expect(k, `${b} at ${since}`).toBeGreaterThanOrEqual(0);
+          expect(k, `${b} at ${since}`).toBeLessThanOrEqual(1);
+        }
+        // the ticking never stops outright: a rate of zero is a division by it
+        expect(f.thick, `${b} at ${since}`).toBeGreaterThan(0.2);
+      }
+      // a contact a hair in the future is a contact now, not a negative one
+      expect(flourish(-0.03, w.rest, w.tail).fresh).toBe(0);
+    }
+  });
+});
+
+describe('the ninth pass: the endings (2026-09-22)', () => {
+  const F = CONFIG.audio.finale;
+
+  it('the stars climb the key\'s OWN triad: its third is the one the hour\'s scale holds', () => {
+    for (const p of PLACES) {
+      const night = keyFor(p, 1);
+      const dawn = keyFor(p, 0);
+      expect(triad(night)).toEqual([0, 3, 7]);
+      expect(triad(dawn)).toEqual([0, 4, 7]);
+      for (const k of [night, dawn]) for (const n of triad(k)) expect(k.scale).toContain(n);
+    }
+  });
+
+  it('the count is a run, never a tick a frame: one step at a time, in bounds', () => {
+    expect(tickStep(0)).toBe(0);
+    expect(tickStep(1)).toBe(F.tick.steps - 1);
+    expect(tickStep(-3)).toBe(0);
+    expect(tickStep(0.999)).toBe(F.tick.steps - 1);
+    let last = -1;
+    let steps = 0;
+    for (let p = 0; p <= 1; p += 0.01) { const k = tickStep(p); if (k > last) { steps++; last = k; } }
+    expect(steps).toBe(F.tick.steps);
+  });
+
+  it('the verdict is a cadence by stars: one resolves down in minor, two lands on a major chord, three rises', () => {
+    const V = F.verdict;
+    expect(V.one.notes[V.one.notes.length - 1]).toBe(0);
+    expect(V.one.notes).toContain(3);
+    expect(V.one.notes).not.toContain(4);
+    expect(V.two.notes).toContain(4);
+    expect(V.two.notes[V.two.notes.length - 1]).toBeGreaterThan(V.two.notes[0]);
+    const three = V.three.phrase.map(([n]) => n as number);
+    for (let i = 1; i < three.length; i++) expect(three[i]).toBeGreaterThan(three[i - 1]);
+  });
+
+  it('the box winds down: each note later, flatter and lower than the last', () => {
+    const O = F.overrun;
+    expect(O.at.length).toBe(O.notes.length);
+    expect(O.sag.length).toBe(O.notes.length);
+    for (let i = 1; i < O.notes.length; i++) {
+      expect(O.notes[i]).toBeLessThan(O.notes[i - 1]);
+      expect(O.at[i] - O.at[i - 1], 'the gaps grow').toBeGreaterThanOrEqual(i > 1 ? O.at[i - 1] - O.at[i - 2] - 1e-9 : 0);
+      expect(O.sag[i]).toBeLessThan(O.sag[i - 1]);
+    }
+    expect(O.fade).toBeLessThan(1);
+  });
+
+  it('the endings are the loudest thing in the shell by a margin, and never over it', () => {
+    expect(F.gain).toBeGreaterThan(0);
+    expect(F.gain).toBeLessThanOrEqual(1);
+    expect(F.hush.music).toBeLessThan(1);
+    expect(F.hush.air).toBeLessThan(1);
+    // the old ceremony's rows are gone: the shell's chime keeps the find and a contract done
+    for (const k of ['tick', 'land', 'star', 'perfect', 'verdict', 'dawn']) expect(UI_KEYS as readonly string[]).not.toContain(k);
+  });
+});
+
+describe('the street does not squeak (2026-09-22)', () => {
+  it('the dawn birds call now and then, in key, never a chirp a second', () => {
+    const B = CONFIG.audio.bed.birds;
+    expect(B.every[0]).toBeGreaterThanOrEqual(5);
+    expect(B.n[1]).toBeLessThanOrEqual(3);
+    expect(B.freq[1]).toBeLessThanOrEqual(3000);
+    expect(B.rise).toBeLessThan(1.25);
+    // at most a dozen notes a minute at full morning
+    expect((60 / ((B.every[0] + B.every[1]) / 2)) * B.n[1]).toBeLessThan(15);
+  });
+
+  it('a rattle is clicks, never pitched pings', () => {
+    for (const k of ['hitCar', 'hitCarGlass', 'hitCases', 'hitBins'] as const) {
+      const pings = SOUNDS[k].layers.filter((l) => l.kind === 'pings' && !l.tuned);
+      expect(pings, k).toHaveLength(0);
+    }
   });
 });

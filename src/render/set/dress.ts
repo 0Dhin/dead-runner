@@ -143,7 +143,35 @@ export interface Dressing {
    *  footprint — kept so `throwShadows` can run again when the lamps dim. The
    *  shadows are the first `stand.n` decals, in this order. */
   stand: { n: number; x: Float32Array; y: Float32Array; h: Float32Array; top: Float32Array; ex: Float32Array; ey: Float32Array };
+  /** THE PIECES THAT ANSWER (2026-09-22, `render/set/react.ts`): every
+   *  placed prop that has a `react`, stands in the barricade line, or is
+   *  one of the board's hazards — its kind, its boxes [from, to), where it
+   *  stands (its ground height), how it faces, its glow (−1: none), which
+   *  side of the lane's line it stands in (0 left, 1 right, −1 not the
+   *  line) and the length of it, and which of the board's hazards it is
+   *  (its index into the blocks then the bars; −1: the scene's own) */
+  pieces: Pieces;
 }
+
+export interface Pieces {
+  n: number;
+  kind: PropKind[];
+  from: Int32Array;
+  to: Int32Array;
+  x: Float32Array;
+  y: Float32Array;
+  h: Float32Array;
+  yaw: Float32Array;
+  glow: Int16Array;
+  side: Int8Array;
+  span: Float32Array;
+  hz: Int8Array;
+}
+
+/** how many answering pieces a board keeps: the street's line is some
+ *  thirty pieces and its lamps a dozen, the park's line and trees a few
+ *  more; past this a piece simply does not answer */
+const PIECE_CAP = 192;
 
 /** how many standing things a board keeps shadows for; the scatter past
  *  this simply throws none */
@@ -163,8 +191,18 @@ export function createDressing(): Dressing {
     glens: new Int16Array(POOLS.practicals), glensColor: new Uint32Array(POOLS.practicals),
     fxSeed: 0,
     stand: { n: 0, x: f(STAND_CAP), y: f(STAND_CAP), h: f(STAND_CAP), top: f(STAND_CAP), ex: f(STAND_CAP), ey: f(STAND_CAP) },
+    pieces: {
+      n: 0, kind: new Array<PropKind>(PIECE_CAP).fill('kerb'),
+      from: new Int32Array(PIECE_CAP), to: new Int32Array(PIECE_CAP),
+      x: f(PIECE_CAP), y: f(PIECE_CAP), h: f(PIECE_CAP), yaw: f(PIECE_CAP),
+      glow: new Int16Array(PIECE_CAP), side: new Int8Array(PIECE_CAP), span: f(PIECE_CAP), hz: new Int8Array(PIECE_CAP),
+    },
   };
 }
+
+/** what the prop being put IS, beyond its kind — set by the caller around
+ *  one `put`: a piece of the lane's line (its side), or a board hazard */
+const mark = { side: -1, hz: -1 };
 
 // ── footprints, so the scatter and line rules keep things apart ──────────
 // Only things that STAND take one: a marking on the road is not in anyone's
@@ -515,6 +553,7 @@ function put(
     cy = y - v3[2];
     phase = r.next() * TAU;
   }
+  const first = out.n;
   for (const b of boxes) {
     const lit = typeof b.color === 'object';
     let color = typeof b.color === 'number' ? b.color : b.color === 'paint' ? paint : b.color.lit;
@@ -564,6 +603,22 @@ function put(
       flicker ? GLOW_FLICKER : g.mode === 'fire' ? GLOW_FIRE : g.mode === 'blink' ? GLOW_BLINK : GLOW_STEADY,
       light, out.nLit > litBefore ? litBefore : -1, lensColor,
     );
+  }
+  // a piece that answers the ball — by its own row, or by where it stands
+  const pc = out.pieces;
+  if ((def.react || mark.side >= 0 || mark.hz >= 0) && pc.n < PIECE_CAP) {
+    const k = pc.n++;
+    pc.kind[k] = kind;
+    pc.from[k] = first;
+    pc.to[k] = out.n;
+    pc.x[k] = x;
+    pc.y[k] = y;
+    pc.h[k] = h - lift;
+    pc.yaw[k] = yaw;
+    pc.glow[k] = def.glow ? out.gn - 1 : -1;
+    pc.side[k] = mark.side;
+    pc.span[k] = def.span ?? 0;
+    pc.hz[k] = mark.hz;
   }
   // a marking has no footprint and casts no shadow; nor does a roof prop,
   // which is not on the ground the camera can see under
@@ -634,8 +689,10 @@ function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: '
       if (y + len > to + 0.6) break;
       const def = PROPS[kind];
       const flip = def.along && !def.flee && r.next() < 0.5;
+      mark.side = right ? 1 : 0;
       put(scene, out, r, kind, right ? W + e.hx : -e.hx, y + len / 2, def.flee ? 0 : (right ? Math.PI : 0) + (flip ? Math.PI : 0),
         -1, false, false, -1, 2 * e.hx > scene.ground.gutter);
+      mark.side = -1;
       y += len + r.range(rule.gap[0], rule.gap[1]);
     }
   }
@@ -849,6 +906,8 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
   out.n = out.nLit = out.nRound = out.dn = out.gn = 0;
   out.stand.n = 0;
+  out.pieces.n = 0;
+  mark.side = mark.hz = -1;
   feet.n = 0;
   lightsUsed = 0;
   sceneName = scene.name;
@@ -907,13 +966,17 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
   out.hazardFrom = out.n;
   const hazardDecals: [number, number, number, number, number, number][] = [];
   if (hazard) {
-    for (const hb of hazard.blocks ?? []) {
+    const blocks = hazard.blocks ?? [];
+    for (let bi = 0; bi < blocks.length; bi++) {
+      const hb = blocks[bi];
       if (!hb.prop) continue;
       const def = PROPS[hb.prop];
       // what fled noses at the player (`flee`); anything else lands askew —
       // and a car that DIED mid-lane is burnt out, never showroom paint
       const yaw = def.flee ? (r.next() - 0.5) * 0.5 : (r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.7;
+      mark.hz = bi;
       put(scene, out, r, hb.prop, hb.x, hb.y, yaw, def.flee ? 0x38362f : -1);
+      mark.hz = -1;
       // …and the mark of how it got there: skids up-lane of a thing that
       // fled (it braked hard to stop here), a grime stain under a heap.
       // COLLECTED, not pushed: the shadow pass below resets `dn` to
@@ -930,16 +993,20 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
         hazardDecals.push([hb.x, hb.y, 1.5, 1.2, r.next() * Math.PI, 0.3]);
       }
     }
-    for (const bar of hazard.bars ?? []) {
+    const bars = hazard.bars ?? [];
+    for (let bi = 0; bi < bars.length; bi++) {
+      const bar = bars[bi];
       // jerseys laid ACROSS the lane from the closed end, the cordon's own
       // piece turned side-on; the last piece pulls in so the span ends
       // where the sim's box does
       const len = PROPS.jersey.span as number;
       const pieces = Math.max(1, Math.ceil((bar.x1 - bar.x0) / len));
+      mark.hz = blocks.length + bi;
       for (let i = 0; i < pieces; i++) {
         const cx = Math.min(bar.x0 + (i + 0.5) * len, bar.x1 - len / 2);
         put(scene, out, r, 'jersey', cx, bar.y, Math.PI / 2, -1, false, false, -1, false);
       }
+      mark.hz = -1;
       // …and the cordon marks its own open end: a knocked-over warning
       // lamp, amber, still blinking. A dark barrier at night is a wall the
       // ball hits unannounced, and you must see what you are hitting.

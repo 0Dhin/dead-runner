@@ -26,6 +26,10 @@ export interface LaneBlockDef {
   y: number;
   r: number;
   prop?: PropKind;
+  /** THE CAR ALARM (2026-09-22): a ball on this circle sets it off
+   *  (`hazard.alarm`). Every circle of one wreck carries it, and the
+   *  alarm sounds from their middle. */
+  alarm?: boolean;
 }
 
 /** A barrier ACROSS the lane: an axis-aligned box from `x0` to `x1` at `y`,
@@ -408,12 +412,12 @@ const BOARD_LAYOUTS: BoardLayout[] = [
     // the car is one prop and three circles: the drawn wreck is 4.5
     // long, and a single circle that size would round its ends off by
     // half a body
-    name: 'wreck', line: 'A wreck blocks the middle of the street.',
+    name: 'wreck', line: 'A wreck blocks the middle of the street. Its alarm still works.',
     minThreat: 3.2, maxThreat: 99, weight: 3, jitter: 0.45,
     blocks: [
-      { x: 4.2, y: 12.9, r: 0.8 },
-      { x: 4.2, y: 11.4, r: 0.8, prop: 'car' },
-      { x: 4.2, y: 9.9, r: 0.8 },
+      { x: 4.2, y: 12.9, r: 0.8, alarm: true },
+      { x: 4.2, y: 11.4, r: 0.8, prop: 'car', alarm: true },
+      { x: 4.2, y: 9.9, r: 0.8, alarm: true },
     ],
   },
   {
@@ -554,6 +558,18 @@ export const BOARD = {
      *  (measured: a fall every ten boards). At the rail a stagger is a
      *  fall; that is what a knee-high edging does to a body. */
     tripReach: 1.3,
+    /** THE CAR ALARM (2026-09-22, `LaneBlockDef.alarm`): a ball on the
+     *  wreck sets it wailing for `seconds`, and it cannot go again for
+     *  `cooldown` after it stops. While it wails every body within `reach`
+     *  of the car that has not yet chosen its spot on the line is DRAWN to
+     *  it — `rate` units a second at the car, nothing at the edge of the
+     *  reach — and turns its mind to it (its drift target). What that buys
+     *  is time: the ones nearer the line walk BACK to the noise. What it
+     *  costs is written in the same line: the ones up the lane behind the
+     *  car walk to it FASTER, and the crowd it gathers is a crowd in one
+     *  place when it stops. A committed body never turns. The Beacon's
+     *  lure and the Void's pull on a point that does not move. */
+    alarm: { seconds: 3.5, cooldown: 12, reach: 4.5, rate: 1.1, stand: 0.9 },
     /** hazards keep this much lane clear of each wall (a ball's width and
      *  change), and stay between these y bounds: above the commit band,
      *  below where the horde walks in */

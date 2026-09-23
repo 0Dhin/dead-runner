@@ -16,6 +16,7 @@ import { noise, wobble } from '../audio/bake.ts';
 import { createBed } from '../audio/beds.ts';
 import { keyFor } from '../audio/key.ts';
 import { eighths, playBox, playPizz, playTheremin } from '../audio/score.ts';
+import { createFinale } from '../audio/finale.ts';
 import { playLayers, type SynthEnv } from '../audio/synth.ts';
 import { Prng } from '../sim/prng.ts';
 import { el } from '../ui/el.ts';
@@ -23,7 +24,7 @@ import { el } from '../ui/el.ts';
 export interface SoundSitter {
   id: string;
   label: string;
-  group: 'sound' | 'ui' | 'kill' | 'ball' | 'ballkill' | 'wake' | 'bed' | 'score';
+  group: 'sound' | 'ui' | 'kill' | 'ball' | 'ballkill' | 'wake' | 'bed' | 'score' | 'finale';
   /** seconds rendered */
   seconds: number;
 }
@@ -75,17 +76,35 @@ const oneShot = (id: string, label: string, group: Sitter['group'], def: SoundDe
 
 /** the wake as the engine builds it, steered from a crawl to over the cap
  *  and back across the lane, so the crackle's rate and the whistle's pitch
- *  are heard doing what speed does to them */
+ *  are heard doing what speed does to them — and STRUCK every `every`
+ *  seconds, so the tile is a rally's flourishes and rests and not a drone
+ *  the game no longer plays */
 function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): Sitter {
+  const every = 0.9;
   return {
     id, label, group: 'wake', seconds,
     play(env, out, t) {
       const w = createWake(env, def, out, null, t, KEY);
       for (let tt = 0; tt < seconds - 0.25; tt += 0.05) {
         const u = tt / seconds;
-        w.update(0.3 + 1.0 * Math.sin(u * Math.PI), Math.sin(u * Math.PI * 2) * 0.6, 0.3, KEY, t + tt);
+        w.update(0.3 + 1.0 * Math.sin(u * Math.PI), Math.sin(u * Math.PI * 2) * 0.6, 0.3, KEY, t + tt, tt % every, 1);
       }
       w.stop(t + seconds - 0.25);
+    },
+  };
+}
+
+/** THE ARC'S CHAIN AS THE PLANNER SENDS IT: three hops, a scale step and
+ *  `mix.arcStep` apart */
+function arcChainSitter(): Sitter {
+  const d = SOUNDS.arc;
+  return {
+    id: 'sound:arc:chain', label: 'arc · a chain of three', group: 'sound', seconds: 0.9,
+    play(env, out, t) {
+      const g = env.ctx.createGain();
+      g.gain.value = d.gain;
+      g.connect(out);
+      for (let hop = 0; hop < 3; hop++) playLayers(env, d.layers, t + hop * CONFIG.audio.mix.arcStep, g, { pitch: 0, decay: 1, gain: 1, key: KEY, degree: hop, tune: 0 });
     },
   };
 }
@@ -110,7 +129,8 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
         const u = tt / seconds;
         // the lamps stay on through a score's tile: its key is the night's,
         // and a mode change mid-motif is not what the tile is for
-        const lamps = kind === 'score' || u < 0.5 ? 1 : 0;
+        // …and the birds are heard in the morning they belong to
+        const lamps = kind === 'birds' ? 0 : kind === 'score' || u < 0.5 ? 1 : 0;
         bed.update({ lamps, queued: 1, threat: 0.7, gust: gustAt(u), crowd: 16, key: KEY, playing: true }, t + tt, CONFIG.audio.mix.air);
       }
       bed.stop(t + seconds - 0.3);
@@ -133,6 +153,45 @@ function scoreSitter(id: string, label: string, seconds: number, play: (env: Syn
   };
 }
 
+/** AN ENDING AS THE CEREMONY CUES IT (`FINALE`, `ui/screens/run.ts`): the
+ *  count, the stars and the verdict at the cleared card's own beats, the
+ *  loss, the dawn — on the ui bus's level, which is where they play */
+function finaleSitter(id: string, label: string, seconds: number, cues: (play: (cue: Parameters<ReturnType<typeof createFinale>['play']>[0], n: number, at: number, dawn?: boolean) => void) => void): Sitter {
+  return {
+    id, label, group: 'finale', seconds,
+    play(env, out, t) {
+      const g = env.ctx.createGain();
+      g.gain.value = CONFIG.audio.finale.gain;
+      g.connect(out);
+      const fin = createFinale(env, g);
+      const DAWN = keyFor('street', 0);
+      cues((cue, n, at, dawn) => fin.play(cue, n, dawn ? DAWN : KEY, t + at));
+    },
+  };
+}
+
+function finales(): Sitter[] {
+  const out: Sitter[] = [];
+  // the count: a roll of the bonus, landing, a second roll, the total
+  out.push(finaleSitter('finale:count', 'the count · two rolls and the total', 2.6, (play) => {
+    play('begin', 0, 0);
+    for (let k = 0; k <= 20; k++) play('tick', k / 21, 0.045 * k);
+    play('land', 0, 1.0);
+    for (let k = 0; k <= 10; k++) play('tick', 0.5 + k / 21, 1.25 + 0.045 * k);
+    play('total', 1, 1.8);
+  }));
+  // the stars and the verdict, at the card's beats (1500 + i·260, 2180)
+  for (const stars of [1, 2, 3]) {
+    out.push(finaleSitter(`finale:stars:${stars}`, `${stars} star${stars > 1 ? 's' : ''} and the verdict`, stars === 3 ? 4.6 : 3.2, (play) => {
+      for (let i = 0; i < 3; i++) play(i < stars ? 'star' : 'nostar', i, i * 0.26);
+      play('verdict', stars, 0.68);
+    }));
+  }
+  out.push(finaleSitter('finale:overrun', 'overrun · the box winds down', 3.6, (play) => play('overrun', 0, 0)));
+  out.push(finaleSitter('finale:dawn', 'dawn', 5.5, (play) => play('dawn', 0, 0, true)));
+  return out;
+}
+
 function sitters(): Sitter[] {
   const out: Sitter[] = [];
   const S = CONFIG.audio.bed.score;
@@ -141,15 +200,17 @@ function sitters(): Sitter[] {
     if (d.variants) d.variants.forEach((v, i) => out.push(oneShot(`sound:${k}:${i + 1}`, `${k} · ${i + 1}`, 'sound', d, v)));
     else out.push(oneShot(`sound:${k}`, k, 'sound', d, d.layers));
   }
+  out.push(arcChainSitter());
+  out.push(...finales());
   for (const k of UI_KEYS) out.push(oneShot(`ui:${k}`, k, 'ui', UI[k], UI[k].layers));
   for (const t of ZOMBIE_TYPES) out.push(oneShot(`kill:${t}`, `${t} put down`, 'kill', KILL, [...KILLS[t].layers, ...BALL_VOICES.standard.tone]));
   for (const b of BALL_KINDS) {
     const v = BALL_VOICES[b];
     out.push(oneShot(`ball:${b}`, `${b} on the shield`, 'ball', SOUNDS.shieldCatch, [...SOUNDS.shieldCatch.layers, ...v.tone]));
     if (v.kill.length) out.push(oneShot(`ballkill:${b}`, `${b} puts a walker down`, 'ballkill', KILL, [...KILLS.walker.layers, ...v.tone, ...v.kill]));
-    if (v.wake) out.push(wakeSitter(`wake:${b}`, `${b} in flight`, v.wake, 1.5));
+    if (v.wake) out.push(wakeSitter(`wake:${b}`, `${b} in flight`, v.wake, 2.7));
   }
-  for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, l.kind === 'score' ? 22 : l.kind === 'murmur' ? 6 : 3));
+  for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, l.kind === 'score' ? 22 : l.kind === 'murmur' || l.kind === 'birds' ? 6 : 3));
   // the score's lines, each on its instrument: every motif at night and at
   // dawn, every theremin phrase, and a bar of the pizzicato each way
   const DAWN = keyFor('street', 0);

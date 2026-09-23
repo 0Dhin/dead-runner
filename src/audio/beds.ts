@@ -22,9 +22,9 @@
 
 import { CONFIG, type AmbienceDef, type BedLayer, type Key } from '../config.ts';
 import { clamp } from '../math.ts';
-import { quantize, step } from './key.ts';
-import { createScore, type ScoreTally } from './score.ts';
-import { glide, modulate, playLayers, semitones, sustain, type SynthEnv } from './synth.ts';
+import { step } from './key.ts';
+import { createScore, registerRoot, type ScoreTally } from './score.ts';
+import { glide, modulate, playLayers, semitones, startAt, sustain, type SynthEnv } from './synth.ts';
 
 export interface BedWorld {
   /** how far on the lamps are, 0..1 — the dark hours */
@@ -100,7 +100,7 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
     g.gain.value = depth;
     o.connect(g);
     for (const p of params) g.connect(p);
-    o.start(t);
+    startAt(o, t);
     return o;
   }
 
@@ -237,28 +237,29 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         };
       }
       case 'birds': {
-        // no sustained voice: phrases scheduled as they come, each from its
-        // own place across the lane, opening on a note of the key
-        let next = t + 0.5;
+        // no sustained voice: a CALL now and then, from its own place across
+        // the lane, two or three notes of the key a step apart, each rising
+        // a little — sparser the less the lamps are out
+        let next = t + 1.5;
         return {
           def: l,
           tick(w, tt, level) {
-            if (level < 0.02) { next = Math.max(next, tt + 0.5); return; }
+            if (level < 0.02) { next = Math.max(next, tt + 1.5); return; }
             if (tt < next) return;
             const bd = B.birds;
             const key = w.key ?? DEFAULT_KEY;
             const n = between(env.rng, bd.n);
-            const f0 = range(env.rng, bd.freq);
-            const f = f0 * semitones(quantize(f0, key));
+            const root = registerRoot(key, bd.freq);
+            const d0 = Math.floor(env.rng() * 3);
             const pan = panner(env.rng() * 2 - 1, out);
             const s = ctx.createGain();
             s.gain.value = 0.5;
             pan.connect(s).connect(send);
             for (let k = 0; k < n; k++) {
-              const fk = f * (1 + (env.rng() - 0.5) * 0.12);
-              playLayers(env, [{ kind: 'tone', wave: 'sine', freq: fk, to: fk * 1.35, glide: bd.glide, attack: 0.008, gain: level * 0.5, decay: bd.each }], tt + k * bd.gap, pan, { pitch: 0, decay: 1, gain: 1 });
+              const fk = root * semitones(step(key, d0 + k));
+              playLayers(env, [{ kind: 'tone', wave: 'sine', freq: fk, to: fk * bd.rise, glide: bd.glide, attack: bd.attack, gain: level * 0.5, decay: bd.each }], tt + k * bd.gap, pan, { pitch: 0, decay: 1, gain: 1 });
             }
-            next = tt + range(env.rng, bd.every);
+            next = tt + range(env.rng, bd.every) / Math.max(0.35, 1 - w.lamps);
           },
           stop: () => { next = Infinity; },
         };

@@ -1,5 +1,8 @@
 import { CORRIDOR, DEG } from './units.ts';
 
+/** the solids `render/sacred.ts` can draw (`render.beyond.solids`) */
+export type SolidKind = 'tetra' | 'cube' | 'octa' | 'dodeca' | 'icosa' | 'merkaba';
+
 /** Fixed pool sizes. They are here rather than in sim.ts because the
  *  RENDERER has to agree with them exactly: a body's instance block is its
  *  sim slot, so a renderer sized from a different number silently draws one
@@ -559,8 +562,89 @@ export const RENDER = {
     ],
     band: { ndc: [[-0.9, 0.9], [0.9, -0.3]] as [[number, number], [number, number]], width: 0.16 },
     nebula: { count: 1600, layers: 4, size: [70, 190] as [number, number], gain: 0.032, knots: 7, along: 0.3, across: 0.075, palette: [0x5a3fa0, 0x2e6a7e, 0x7a3b7a, 0x3a4aa0, 0x2a3a7a] },
-    planet: { ndc: [-0.8, 0.55] as [number, number], size: 16, gain: 0.58 },
+    /** …drawn as the simulation has not rendered it yet: a graticule in
+     *  `wire`, the Last Lodge's cyan (`render.beyond.code`) */
+    planet: { ndc: [-0.8, 0.55] as [number, number], size: 16, gain: 0.7, wire: 0x5fdcff },
     meteor: { every: [4, 10] as [number, number], life: 0.8, length: 26, head: 7, ndc: { x: [0.6, 0.98] as [number, number], y: [0.3, 0.9] as [number, number] } },
+  },
+  /** BEYOND THE PLATFORM (the Last Lodge, 2026-09-22, `SceneDef.beyond`,
+   *  `render/beyond.ts`). ONE IDEA: THE LODGE IS THE LAST PLACE THE
+   *  SIMULATION STILL RENDERS, and past the rail the world comes apart.
+   *  The first pass put six pieces in the void — nested solids, a Penrose
+   *  island each side, the triangle, the grid, Metatron's Cube — each its
+   *  own colour, motion and scale, placed by eye, and the user's verdict
+   *  was "a bunch of random things floating around". So everything here is
+   *  MIRRORED about the lane, held to one palette (the lodge's MARBLE for
+   *  what is rendered, one CYAN, `code`, for what is not; the violet stays
+   *  in the sky and the gold in the torches) and tells the one story as a
+   *  gradient from the lane outward:
+   *
+   *  THE SHELF: the floor goes on past the rail as a lower terrace of
+   *  Penrose's rhombs (`levels` subdivisions of a disc of `radius` about
+   *  the lane's middle — the P3 tiling is exactly mirror-symmetric about
+   *  the lane's axis, so the two sides are one floor), solid marble near
+   *  the lip, then SINKING and flickering, then only its cyan edges, then
+   *  nothing — each tile's "render distance" is how far out it lies plus
+   *  `jitter`, against `solid`, `wire` and `gone`. The renderer fights
+   *  back: a SCAN runs out from the lane along one ribbon every `every`
+   *  seconds, and where it passes the frontier is pushed back `push` for a
+   *  moment. THE SIEGE PUSHES IN: at full `pressure` (the waves climbing,
+   *  `Stage.pressure`) the frontier stands `press` nearer the lodge.
+   *  THE COLONNADE: a row of columns each side in the dissolving floor,
+   *  solid marble from `base` to a render height drawn in `solid`, and
+   *  WIREFRAME above it to `top` — a glowing ring where the render stops —
+   *  each capped with a Platonic solid in cyan lines, the five in Plato's
+   *  order down the row, all turning at one `rate`, mirrored. THE CODE UNDER
+   *  IT ALL: Metatron's Cube flat and faint under the platform, the grid
+   *  far below, a body going into the void rippling it. THE SENTINELS: two
+   *  of Penrose's impossible triangles out past the porch, one each side
+   *  like the pillars they echo, mirrored, rolling slowly — the one thing
+   *  in the void a renderer cannot resolve. */
+  beyond: {
+    code: 0x49c4e6,
+    line: { width: 0.085 },
+    shelf: {
+      levels: 8, radius: 24,
+      /** out from the lane's edge to where the tiling starts, how far it
+       *  runs, its height (under the platform's lip), and along the lane */
+      lip: 1.6, width: 6, h: -0.75, from: -6, to: 36,
+      solid: 1.3, wire: 2.9, gone: 4.4, jitter: 0.9,
+      /** how far a tile has sunk by the time it is only an outline */
+      sink: 0.45,
+      depth: 0.16,
+      light: 0x4d4b5c, dark: 0x16151f, ambient: 0.5,
+      /** the band past `solid` where a tile flickers between solid and wire */
+      flicker: 0.7,
+      scan: { every: [2, 4] as [number, number], speed: 3.2, tail: 3.2, gain: 1.6, push: 2.6, light: 1.4 },
+      press: 2.4,
+    },
+    colonnade: {
+      /** out from the lane's edge, the first column's place up the lane
+       *  and the pitch, the base far below and the top */
+      out: 5.2, from: -2.5, every: 6.2, count: 5, base: -12, top: 1.6, r: 0.3,
+      /** where each column's render stops, drawn per column, and how much
+       *  lower it stands at full pressure */
+      solid: [-3.5, 0.2] as [number, number], press: 4.5,
+      capital: { r: 0.62, lift: 1, rate: 0.2, gain: 0.7 },
+      /** down the row from the near end; the LAST pair, by the porch,
+       *  carries Penrose's triangle instead (`sentinels`) */
+      kinds: ['tetra', 'cube', 'octa', 'icosa'] as SolidKind[],
+      wire: 0.4,
+    },
+    metatron: { at: [4.5, 14, -13] as [number, number, number], r: 3.3, sides: 48, rate: 0.01, gain: 0.16, width: 0.16 },
+    grid: {
+      h: -28, spacing: 4, scroll: 0.5, gain: 0.38, fade: 120, size: 520,
+      ripple: { speed: 9, width: 1.6, life: 3, gain: 1.4 },
+    },
+    /** THE LAST PAIR'S CAPITALS: Penrose's triangle on the two columns by
+     *  the porch, where the horde comes in — the order breaking down toward
+     *  the door. `lift` over the column's top */
+    sentinels: {
+      lift: 1.4, length: 2.2, width: 0.48, roll: 0.06,
+      /** its darkest face is still lighter than the night it stands in: at
+       *  0x3b3552 that face vanished and the triangle read as a chevron */
+      tones: [0xe6e0d4, 0x9a8fb8, 0x62588c] as [number, number, number],
+    },
   },
   /** THE CLEAR CEREMONY (2026-09-17). What the 900 ms between a board
    *  ending and its screen does, and what the endings do behind theirs —
@@ -755,6 +839,36 @@ export const RENDER = {
    *  stands within `reach` of the line — through the balls' own
    *  per-instance term, so it costs no light — and the bearer is left out
    *  of it on purpose. */
+  /** THE FALL INTO THE VOID (the Last Lodge, 2026-09-22): a body shoved
+   *  over an edge with nothing under it (`ground.drop.void`) is never
+   *  caught. It tips back over the edge as a body falls on the street, then
+   *  FALLS — `gravity` units a second squared, `drift` a second out from
+   *  the platform, easing, tumbling end over end at a rate of its own in
+   *  `spin` — darkening into the void over the last `dim` of its time and
+   *  gone at `seconds`, shedding pixels as it goes (`vfx.derez`). It fell
+   *  the drop's six units in half a second on a smoothstep until then, and
+   *  lay on nothing. A drop onto something (the park's lawn) is unchanged. */
+  abyss: {
+    /** the shove over the rail: `kick` units a second on top of the
+     *  drift, dying away over `ease` seconds — enough to clear the walk
+     *  (the gutter, 1.1) before the drop has taken much */
+    kick: 2.4, ease: 0.3,
+    /** seconds going over the rail before gravity has it */
+    hold: 0.25,
+    /** slower than a fall on the street — a void has no floor to hurry to,
+     *  and at 11 a body from the lower lane was off the bottom of the
+     *  frame before it came apart, its burst and its ripple unseen */
+    gravity: 6.5, drift: 1.4,
+    /** radians a second end over end, each body its own; reached over
+     *  `spinUp` seconds so the tip over the rail runs into it unbroken */
+    spin: [1.6, 3.2] as [number, number], spinUp: 0.4,
+    /** the arms flung up and the legs kicking as it goes: radians of
+     *  swing and cycles a second */
+    flail: 0.55, flailHz: 2.6,
+    seconds: 1.7,
+    /** the last share of its time: it shrinks to nothing, flaring pale */
+    dim: 0.5,
+  },
   breachLight: {
     reach: 1.8,
     below: 0.6,

@@ -204,5 +204,8 @@ export function hashSim(sim: Sim): number {
   mix(sim.mods.blast);
   mix(sim.dropReadyAt);
   mix(sim.diveUntil);
+  // THE CAR ALARM (2026-09-22): whether the wreck is wailing, and when it may again
+  mix(sim.alarmUntil);
+  mix(sim.alarmReady);
   return h >>> 0;
 }
