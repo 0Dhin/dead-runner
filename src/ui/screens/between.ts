@@ -508,7 +508,7 @@ const soundPage: Page = (c, here) => {
     footnote('The shield, the ball, the horde.'),
     sectionHeader({ title: 'The street' }),
     group(choice(LABELS, LEVELS, s.air, (air) => set({ air }))),
-    footnote('The wind, the lamps, what is still coming.'),
+    footnote('The wind, what is still coming, a music box now and then.'),
     sectionHeader({ title: 'Interface' }),
     group(choice(LABELS, LEVELS, s.shell, (shell) => set({ shell }))),
     footnote('Taps, pages, the tally.'),

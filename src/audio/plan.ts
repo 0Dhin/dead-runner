@@ -13,14 +13,14 @@
 //
 // THREE THINGS KEEP A STORM READABLE. Force: a contact's gain and pitch ride
 // the ball's speed against its cap, a kill's ride the body's weight, a
-// throat's pitch rides the body's type (a brute is low). Jitter: every row's
+// moan's pitch rides the body's type (a runner is high). Jitter: every row's
 // own, rolled per instance. Coalescing: a repeat of the same row inside its
 // window is folded into the last — and remembered, so the next one after
 // the window is a little louder for the ones it stands for. Three balls in
 // a tide fire `hit` ten times a second; nobody hears ten.
 
 import {
-  BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, SOUNDS, THROAT_CHANCE,
+  BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, SOUNDS, THROATS,
 } from '../config/audio.ts';
 import { CONFIG, DROP_KINDS, type Key, type SoundLayer, type SoundDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
@@ -66,6 +66,12 @@ const DUCKS = new Set(['lifeLost', 'over', 'blast']);
  *  row's `pitch` is semitones over the whole span. */
 const THROAT_FORCE: Record<ZombieType, number> = { walker: 0.55, runner: 1, brute: 0 };
 const CONTACTS = new Set(['paddle', 'wall', 'gapCrack', 'gapBreak', 'hit']);
+
+/** the layers one instance of a row plays: one of its bank, or its own */
+export function layersOf(def: SoundDef, rng: () => number): readonly SoundLayer[] {
+  const v = def.variants;
+  return v && v.length ? v[Math.floor(rng() * v.length)] : def.layers;
+}
 
 export function createPlanner(rng: () => number): Planner {
   const last = new Map<string, { at: number; skipped: number }>();
@@ -129,21 +135,29 @@ export function createPlanner(rng: () => number): Planner {
           force = clamp(Math.hypot(e.nx, e.ny) / cap, 0, 1);
           break;
         }
+        case 'enter':
+        case 'commit': {
+          // WHO SPEAKS (`THROATS`): the body says which voice, and THE
+          // ODDS are rolled before the coalescing, so a silent one counts
+          // for nothing
+          const type = sim.zombies[e.id].type;
+          const th = THROATS[e.kind][type];
+          if (!th || rng() >= th.chance) continue;
+          name = th.sound;
+          def = SOUNDS[th.sound];
+          layers = layersOf(def, rng);
+          force = THROAT_FORCE[type];
+          break;
+        }
         default: {
           const key = EVENTS[e.kind];
           if (key === null) continue;
           name = key;
           def = SOUNDS[key];
-          layers = CONTACTS.has(e.kind) ? [...def.layers, ...voice.tone] : def.layers;
+          const own = layersOf(def, rng);
+          layers = CONTACTS.has(e.kind) ? [...own, ...voice.tone] : own;
           if (e.kind === 'wall' || e.kind === 'gapCrack') force = clamp(Math.hypot(e.nx, e.ny) / cap, 0, 1);
           else if (e.kind === 'hit') force = 0.85;
-          else if (e.kind === 'enter' || e.kind === 'commit' || e.kind === 'near') {
-            // THE ODDS: not every body is heard (`THROAT_CHANCE`) — rolled
-            // before the coalescing, so a silent one counts for nothing
-            const type = sim.zombies[e.id].type;
-            if (rng() >= THROAT_CHANCE[e.kind][type]) continue;
-            force = THROAT_FORCE[type];
-          }
         }
       }
       if (def.chance !== undefined && rng() >= def.chance) continue;

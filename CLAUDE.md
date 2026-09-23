@@ -616,7 +616,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `BallVoice.kill`), a catch by drop, a lost ball by where it went, and
   every contact lays the BALL ROW'S NOTE over the material's sound. Force
   (speed over cap on a contact, weight on a kill, type on a throat: the
-  brute low), jitter per row, and COALESCING (a repeat inside the row's
+  runner high), jitter per row, and COALESCING (a repeat inside the row's
   window folds into the last and makes the next louder for it) are what
   keep a tide readable. The engine (`audio.ts`) is three buses into a
   limiter, a soft clip on the effects, one convolver as the room, a DUCK
@@ -625,12 +625,11 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   a 10 ms fade never a cut); x is pan and y is distance (quieter, darker,
   more room — no HRTF, the camera never turns). The WAKES are a loop per
   ball riding speed; the FEET fire by distance walked (`mix.stride`), the
-  Relief's a servo; the AIR (`beds.ts`) is layers keyed to the hour — the
-  lamps' hum and insects with the dark, birds with the dawn — the WIND ON
-  THE SCENERY'S OWN GUST (`scenery.air()`, so what you hear moves the
-  litter), and a MURMUR beyond the ceiling riding what is queued: the
-  horde is heard before it is seen, which is the one thing about sound
-  that is information. SILENCE IS THE DEFAULT AND MUSIC IS AN EVENT (after
+  Relief's a servo; the AIR (`beds.ts`) is a few layers — birds with the
+  dawn, the WIND ON THE SCENERY'S OWN GUST (`scenery.air()`, so what you
+  hear moves the litter), and a MURMUR beyond the ceiling riding what is
+  queued: the horde is heard before it is seen, which is the one thing
+  about sound that is information. SILENCE IS THE DEFAULT AND MUSIC IS AN EVENT (after
   Breath of the Wild): no bed of music; a struck `chime` material for the
   stars, the dawn's four notes, a find, a contract done, and nothing else.
   THE UNLOCK is the first gesture anywhere (capture listeners on the
@@ -644,7 +643,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   and take `modalBoost`) and heard by nobody yet but the author's
   spectrograms — the groans are the row to listen to first, being the one
   a synth may not carry, and if they do not hold, a generated bank of
-  eight is the one place a recording would be justified.
+  eight is the one place a recording would be justified. (They did not
+  hold, and the user chose to stay synthesized with FEWER, better voices:
+  the seventh pass, below.)
   **THE WIND IS LOW AND SLOW, NEVER A HISS** (the second pass, the same
   day, after the first listen): the first wind was brown noise through a
   BANDPASS at 380 Hz at half the mix plus a pink whistle at 2.5 kHz, and it
@@ -668,8 +669,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   shield's ring, the concrete's knock) keeps both. The Frost's shatter and
   the Comet's sparks are tuned `pings` (the scale's notes inside the band:
   an arpeggio), the drops' catches are chords, the shell's chimes and taps
-  land in key, the DRONE sits on the root and slides to a new place's over
-  two seconds. The `KILL` and the throats stay untuned: a death is not a
+  land in key. The `KILL` and the throats stay untuned: a death is not a
   note. Rows keep their timbre — a sine, a triangle, a square, glass, a
   sub — which is how ten balls stay ten and all of them in tune.
   **NOTHING IN FLIGHT IS STATIC** (the third pass, after the second
@@ -693,9 +693,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   ball drops it back — combat music entering quietly, as a system. A KILL
   IS A CHORD: every ball row voices its kill with a tuned note of its own
   (the Bowling and the Void the root an octave down, the Lantern a fifth
-  up, the Wildfire a dyad). THE DRONE'S THIRD SAYS THE MODE (`MUSIC.third`):
-  a minor third over the root under the lamps sliding to a major one as
-  they go out, so the dawn is heard in the drone before the birds.
+  up, the Wildfire a dyad). (The drone's third said the mode until the
+  seventh pass took the drone out; the score's lines are minor under the
+  lamps and major at dawn now.)
   **THE THROAT'S BREATH IS THE VOWEL WHISPERED** (the fourth pass, after
   the third listen): "near, commit, enter, fall, dive, launch, cleared,
   walker/runner/brute put down" all carried static, and the one thing they
@@ -748,52 +748,87 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   sound that comes on sometimes is almost pure noise, hard on the hearing".
   Five airs were filtered noises with a tone or two among them, and the
   gust lifted the whistle SIX TIMES (`gust: 5`) — that was the wind that
-  comes on. So every held layer of the air is TONAL now, on the board's
-  key (`BED`, `audio/beds.ts`): the city is a PAD (`drone`: root an octave
-  down, fifth, root, fifth above, each a pair of triangles beating at 0.3
-  Hz and drifting on its own slow noise, under a lowpass that breathes;
-  the third still says the mode — two detuned saws are a synthesizer
-  whatever they are under), the lamps HUM on the root (`hum`: its
-  harmonics as sines — the mains at 100 Hz against a root in D was a
-  tritone, which is what "humming" was), the crickets trill on the scale
-  a step apart (`insects`, a sine trill), the park's leaves are LIGHT
-  (`shimmer`: four triangles two octaves up on the scale, each fluttering
-  on its own fast noise, in the gusts), the murmur's throats sit on an
-  open fifth, and the dawn's birds open on a note of the major. THE WIND
-  SINGS (`whistle`, replacing the hiss): a gust's voice is an Aeolian
-  tone — a sine on a note of the key's upper octave with its octave under
-  it on the other side, swelling in late in the gust (`curve` 1.6) and
-  rising less than a semitone as it peaks, the next note picked a step or
-  two along the scale WHILE IT IS SILENT, so a night of gusts is a slow
-  pentatonic wander. THE PIANO (`phrase`, Breath of the Wild's field): a
-  few chime notes a random walk on the scale, from somewhere across the
-  lane and mostly in the room, soon after a board opens and then every
-  half-minute or so, ONLY WHILE THE BOARD IS PLAYED AND NO TRACK OF THE
-  PLAYER'S IS (`BedWorld.playing`) — a phrase, not a bed of music, and one
-  row to cut if it is too much. **AND THE AIR IS THE BOARD'S: BETWEEN
-  BOARDS IT STANDS DOWN** (`mix.menus` 0.4 → 0.1, `mix.air` 0.6 → 0.5,
-  the same listen): 0.4 was right while the air was WEATHER and wrong the
-  moment it became MUSIC, because between boards the player's own track is
-  playing in a key of its own and two tonal beds in two keys is the one
-  thing that cannot be mixed. The air steps aside for the music exactly as
-  the music steps aside for the board (`mix.music.inPlay`). The street is
-  still SEEN through Tonight's window; that is the window's job, not the
-  air's. Tuned content carries far further than noise at the same RMS —
-  the pad measures 6 dB under the drone it replaced and was heard as
-  louder — so every row this pass added sits UNDER the murmur, which is
-  the one layer of the air that is information (`test/audio.test.ts`). The one held noise
-  left is the BREATH (`wind`): brown under 110 Hz, a gust opening it to
+  comes on. So every held layer went TONAL, on the board's key: a pad, the
+  lamps' hum on the root (the mains at 100 Hz against a root in D was a
+  tritone, which is what "humming" was), crickets and a shimmer of leaves
+  on the scale, and a field piano — all of which the seventh pass took
+  out again (below). What stayed: THE WIND SINGS (`whistle`, replacing
+  the hiss) — a gust's voice is an Aeolian tone, a sine on a note of the
+  key's upper octave with its octave under it on the other side, swelling
+  in late in the gust (`curve` 1.6) and rising less than a semitone as it
+  peaks, the next note picked a step or two along the scale WHILE IT IS
+  SILENT, so a night of gusts is a slow pentatonic wander. **AND THE AIR
+  IS THE BOARD'S: BETWEEN BOARDS IT STANDS DOWN** (`mix.menus` 0.4 → 0.1,
+  `mix.air` 0.6 → 0.5, the same listen): between boards the player's own
+  track is playing in a key of its own, and two tonal beds in two keys is
+  the one thing that cannot be mixed. The air steps aside for the music
+  exactly as the music steps aside for the board (`mix.music.inPlay`).
+  TUNED CONTENT CARRIES FAR FURTHER THAN NOISE AT THE SAME RMS — the pad
+  measured 6 dB under the drone it replaced and was heard as louder — so
+  nothing musical in the air may sit over the murmur, which is the one
+  layer of it that is information (`test/audio.test.ts`). The one held
+  noise is the BREATH (`wind`): brown under 110 Hz, a gust opening it to
   165 and lifting it at most 1.8× (`test/audio.test.ts` holds a noise
-  layer's `gust` to 1). The murmur was not static and is not what changed
-  for that reason: it went to the open fifth for harmony's sake.
-  **THE HORDE DOES NOT ALL SPEAK** (`THROAT_CHANCE`, `SoundDef.chance`,
-  the same day): a board opens with thirty bodies walking in and every one
-  of them groaned, a chorus and not a sound. The odds a body is heard, by
-  what it did and what it is: a brute always (its arrival is an event), a
-  walker walking in one time in eight, half the commits — rolled BEFORE
-  the coalescing so a silent one counts for nothing — and `enter` repeats
-  no faster than every 0.9 s. The MURMUR already carries the crowd; a
-  groan should mean one body.
+  layer's `gust` to 1).
+  **THE HORDE HAS TWO VOICES, AND THE SCORE IS A MUSIC BOX** (the seventh
+  pass, 2026-09-22, after "a lot of zombie sounds that all sound very
+  similar and not very good", "the background music during the game is
+  not pleasant", and Breath of the Wild, Goosebumps and Are You Afraid of
+  the Dark? as the models). The user chose to stay SYNTHESIZED with fewer
+  voices over a recorded or generated bank. SEVEN rows spoke on one throat
+  — walking in, deciding on the line, a flinch at a ball, a yelp over the
+  edge, a groan inside every kill, and the bearer's grunts — and now TWO
+  do, each a small BANK (`SoundDef.variants`, one picked per instance by
+  `layersOf`): a MOAN (three shapes) is a body that has DECIDED ON THE
+  LINE, and a ROAR (two) is a brute. `THROATS` says who speaks: a walker
+  walking in never, a body at the line a third of the time, a brute
+  arriving always; a flinch is silent (`EVENTS.near` null); a kill is a
+  thud and the ball's note, never a groan; the bearer does not grunt (the
+  throw is air, the dive is air and a landing, a cleared board is the
+  shield grounded). THE THROAT IS BETTER, NOT ONLY RARER (`synth.ts`
+  `throat`): the mouth MOVES (`vowelTo`, the formants gliding — a held
+  vowel is a filtered buzz), the pitch has a LINE (`arch`, up a third of
+  the way in and falling away, the contour a moan is known by, where it
+  was a random wander), the throat CREAKS (`fry`, the saw's level swung
+  by a sine an octave under it — period doubling), a brute GROWLS
+  (`growl`, the slow noise played at 34 Hz), a moan is darker (`tilt`),
+  and every modulation acts on a stage BEFORE the envelope so it dies
+  with the sound (it rode the envelope's own param and swung the tail
+  round zero; the spectrograms of the old rows showed it as a deep pulse
+  every tenth of a second). THE MURMUR IS THE SAME MOANS, FAR
+  (`BED.murmur`): one at a time from anywhere across the lane, lowpassed,
+  lower, mostly in the room, quicker the more is queued — it was three
+  sawtooth throats HELD on an open fifth, a chord and not a crowd — so the
+  horde has one voice. THE AIR IS MOSTLY SILENCE: the pad, the lamps' hum,
+  the crickets, the shimmer and the field piano went — four held tonal
+  beds under every second of a board were what "not pleasant" meant, and
+  a random walk on a scale has no tune — and in their place is THE SCORE
+  (`audio/score.ts`, `BED.score`): a CUE lands on the bar every 16–34 s,
+  a WRITTEN motif on a MUSIC BOX (`tine`: a long fundamental, a twin a
+  hair sharp for the shimmer, the tine's own 6.27× partial, a pin's
+  click), a phrase on a THEREMIN (a sine with a triangle for the reed,
+  sliding between notes, the vibrato arriving late on every note), or the
+  box answered by the theremin; and when the crowd on the board is THICK
+  (`pizz.on` 12 bodies) a low PIZZICATO (`pluck`: a string's harmonics
+  and a finger's snap) walks under it for a PHRASE of four bars and then
+  RESTS four to eight, louder with the threat — combat music entering as
+  a system, never a loop (a park board holds eighty bodies for minutes).
+  The lines are minor with the sixth and the raised seventh under the
+  lamps — the lullaby's intervals — and major at dawn, when the theremin
+  stops; exact semitones over the place's root FOLDED INTO EACH
+  INSTRUMENT'S REGISTER (`registerRoot`), never quantized onto the
+  contacts' pentatonic. Only while a board is played and no track of the
+  player's is. A `sine` material is additive in every register (the
+  switch from a filter to a sine by ring is a change of timbre) and has
+  its transient from `click`. LEVELS ARE THE OLD AIR'S, MEASURED: the box
+  peaks near the field piano (−26 dB on the sheet), the theremin's RMS
+  near the pad's (at first it read −29.6, eleven over the pad the listen
+  had already called too much). `npm run sounds` has a tile per motif,
+  phrase and pizzicato bar (`score:*`), held to the static band like the
+  air; `shots/sounds-before/` is the pass before, rendered from HEAD for an
+  A/B; and `__zb.audio().score` counts cues and bars, so
+  `scripts/smoke.mjs` proves the score plays on a live board and not
+  under a screen.
 - **THE PARTICLES ARE SPRITES FROM TWO POOLS, AND THE ATLAS IS BAKED**
   (`render/vfx.ts`, `CONFIG.vfx`, 2026-09-20). Every soft thing in the
   street that is not a box — flame, sparks, smoke, frost, dust, ichor

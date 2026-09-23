@@ -177,17 +177,30 @@ function noiseSource(env: SynthEnv, color: NoiseColor, t: number): AudioBufferSo
 }
 
 /** the material struck once: a burst through its excitation filter feeding
- *  every mode; returns when the last mode has rung down */
+ *  every mode short enough to be a filter, and heard directly at the
+ *  material's `click`; returns when the last mode has rung down */
 function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): number {
   const m = CONFIG.audio.materials[l.material as MaterialKind];
   const ctx = env.ctx;
-  const burst = noiseSource(env, m.excite.color, t);
-  const ex = ctx.createBiquadFilter();
-  ex.type = m.excite.filter;
-  ex.frequency.value = m.excite.freq;
-  ex.Q.value = m.excite.q ?? 1;
-  const bg = envelope(ctx, t, 0, 1, l.excite);
-  burst.connect(ex).connect(bg);
+  // the burst is built only if something hears it: a SINE material's modes
+  // are not excited by it, and one without a click has no use for it
+  let bg: GainNode | null = null;
+  const burst = (): GainNode => {
+    if (bg) return bg;
+    const src = noiseSource(env, m.excite.color, t);
+    const ex = ctx.createBiquadFilter();
+    ex.type = m.excite.filter;
+    ex.frequency.value = m.excite.freq;
+    ex.Q.value = m.excite.q ?? 1;
+    bg = envelope(ctx, t, 0, 1, l.excite);
+    src.connect(ex).connect(bg);
+    // the burst itself is the strike's transient, heard through the modes
+    // only: a bandpass at 0.5 Q passes enough of it to read as the contact
+    src.stop(t + l.excite * 4 + 0.02);
+    src.onended = () => src.disconnect();
+    sources.push(src);
+    return bg;
+  };
   let last = t;
   const scale = decay / l.decay;
   for (const mode of m.modes) {
@@ -195,13 +208,13 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
     const f = mode.f * SEMI(pitch) * (1 + (env.rng() - 0.5) * 0.006);
     const md = mode.decay * scale;
     const q = qFor(md, f);
-    if (q <= MAX_Q) {
+    if (!m.sine && q <= MAX_Q) {
       const bq = ctx.createBiquadFilter();
       bq.type = 'bandpass';
       bq.frequency.value = f;
       bq.Q.value = Math.max(0.5, q);
       const g = envelope(ctx, t, 0, mode.gain * gain * CONFIG.audio.mix.modalBoost, md * 1.3);
-      bg.connect(bq).connect(g).connect(out);
+      burst().connect(bq).connect(g).connect(out);
       last = Math.max(last, t + md * 1.3);
     } else {
       const osc = ctx.createOscillator();
@@ -213,48 +226,79 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
       last = Math.max(last, t + md);
     }
   }
-  // the burst itself is the strike's transient, heard through the modes
-  // only: a bandpass at 0.5 Q passes enough of it to read as the contact
-  burst.stop(t + l.excite * 4 + 0.02);
-  burst.onended = () => burst.disconnect();
-  sources.push(burst);
+  if (m.click) {
+    const cg = ctx.createGain();
+    cg.gain.value = m.click * gain;
+    burst().connect(cg).connect(out);
+  }
   return last;
 }
 
-/** A THROAT. A sawtooth wanders from `freq` toward `to` in four steps of
- *  `wobble` semitones (a groan has no pitch, only a direction), TILTED by a
- *  lowpass before it reaches the vowel's three formants scaled by the
- *  throat; the BREATH is noise into the SAME formants — a whisper of the
- *  same vowel, never a hiss beside it; the TREMOR is mostly pitch (cents of
- *  vibrato at `tremor` Hz) with a little amplitude; and the ROUGHNESS is
- *  baked slow noise on the gain and, a little, on the pitch — a groan is
- *  not a clean vibrato. The first throat had raw white noise through a wide
- *  band for breath and a 14 Hz biquad for roughness, and every voice row
- *  carried static for it (the fourth pass, 2026-09-21). */
+/** A THROAT. A sawtooth follows a LINE from `freq` to `to` — arched `arch`
+ *  semitones a third of the way in and wandering `wobble` at the points
+ *  between, because a moan is recognised by its contour — TILTED by a
+ *  lowpass before it reaches the vowel's three formants, which GLIDE to
+ *  `vowelTo` over the sound (a mouth that moves is a voice; a held vowel
+ *  is a filtered buzz). FRY is the saw's level swung by a sine an octave
+ *  under it, so every other period is quieter — the period doubling of a
+ *  creaking throat. The BREATH is noise into the SAME formants — a whisper
+ *  of the same vowel, never a hiss beside it; the TREMOR is mostly pitch
+ *  (cents of vibrato at `tremor` Hz) with a little amplitude; the
+ *  ROUGHNESS is baked slow noise on the level and, a little, on the pitch,
+ *  and a GROWL is the same slow noise played fast. Every modulation acts
+ *  on a stage of its own BEFORE the envelope, so it is a share of the
+ *  sound and dies with it (it rode the envelope's own param, and swung the
+ *  tail round zero). The first throat had raw white noise for breath and a
+ *  14 Hz biquad for roughness, and carried static for it (the fourth pass,
+ *  2026-09-21); the seventh gave it the line, the moving mouth and the fry
+ *  (2026-09-22). */
 function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: number, attack: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
   const ctx = env.ctx;
   const M = CONFIG.audio.mix;
-  const v = CONFIG.audio.vowels[l.vowel];
+  const v0 = CONFIG.audio.vowels[l.vowel];
+  const v1 = CONFIG.audio.vowels[l.vowelTo ?? l.vowel];
   const len = attack + decay;
-  const osc = ctx.createOscillator();
-  osc.type = 'sawtooth';
   const f0 = l.freq * SEMI(pitch);
   const f1 = (l.to ?? l.freq) * SEMI(pitch);
-  osc.frequency.setValueAtTime(f0, t);
-  for (let k = 1; k <= 4; k++) {
-    const u = k / 4;
-    const wander = k === 4 ? 0 : (env.rng() * 2 - 1) * l.wobble;
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, (f0 + (f1 - f0) * u) * SEMI(wander)), t + len * u);
+  const arch = l.arch ?? 0;
+  const fry = l.fry ?? 0;
+  // THE LINE: the points a moan passes through, the arch a bump that peaks
+  // at 0.35 and is gone by 0.7, the wander only between the ends
+  const line: number[] = [];
+  for (let i = 0; i < LINE.length; i++) {
+    const u = LINE[i];
+    const bump = arch * Math.sin(Math.PI * Math.min(1, u / 0.7));
+    const wander = i === 0 || i === LINE.length - 1 ? 0 : (env.rng() * 2 - 1) * l.wobble;
+    line.push(Math.max(20, (f0 + (f1 - f0) * u) * SEMI(bump + wander)));
   }
-  // the source: the saw tilted, and the breath beside it, into one bus the
-  // formants all read — so the breath is the vowel whispered
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  const sub = fry > 0 ? ctx.createOscillator() : null;
+  for (const [o, k] of [[osc, 1], [sub, 0.5]] as const) {
+    if (!o) continue;
+    o.frequency.setValueAtTime(line[0] * k, t);
+    for (let i = 1; i < LINE.length; i++) o.frequency.exponentialRampToValueAtTime(line[i] * k, t + len * LINE[i]);
+  }
+  // the source: the saw tilted and creaking, and the breath beside it, into
+  // one bus the formants all read — so the breath is the vowel whispered
   const tilt = ctx.createBiquadFilter();
   tilt.type = 'lowpass';
-  tilt.frequency.value = M.tilt;
+  tilt.frequency.value = l.tilt ?? M.tilt;
   tilt.Q.value = 0.5;
   const source = ctx.createGain();
   source.gain.value = M.voiceBoost;
-  osc.connect(tilt).connect(source);
+  if (sub) {
+    const am = ctx.createGain();
+    am.gain.value = 1 - fry / 2;
+    const sg = ctx.createGain();
+    sg.gain.value = fry / 2;
+    sub.type = 'sine';
+    sub.connect(sg).connect(am.gain);
+    osc.connect(tilt).connect(am).connect(source);
+    run(sub, t, t + len, sources);
+  } else {
+    osc.connect(tilt).connect(source);
+  }
   if (l.breath > 0) {
     const n = noiseSource(env, 'pink', t);
     const bg = ctx.createGain();
@@ -262,21 +306,31 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     n.connect(bg).connect(source);
     run(n, t, t + len, sources, true);
   }
+  // the mouth: three formants, moving from one vowel to the other
   const sum = ctx.createGain();
   const weights = [1, 0.5, 0.25];
+  const moved = t + len * 0.85;
   for (let i = 0; i < 3; i++) {
     const bq = ctx.createBiquadFilter();
     bq.type = 'bandpass';
-    const f = v.f[i] * l.throat;
-    bq.frequency.value = f;
-    bq.Q.value = f / v.bw[i];
+    const fa = v0.f[i] * l.throat;
+    const fb = v1.f[i] * l.throat;
+    bq.frequency.setValueAtTime(fa, t);
+    bq.Q.setValueAtTime(fa / v0.bw[i], t);
+    if (v1 !== v0) {
+      bq.frequency.linearRampToValueAtTime(fb, moved);
+      bq.Q.linearRampToValueAtTime(fb / v1.bw[i], moved);
+    }
     const g = ctx.createGain();
     g.gain.value = weights[i];
     source.connect(bq).connect(g).connect(sum);
   }
+  // the modulations, on their own stage ahead of the envelope
+  const mod = ctx.createGain();
+  mod.gain.value = 1;
   const env0 = envelope(ctx, t, attack, gain, decay);
-  sum.connect(env0).connect(out);
-  // the tremor: vibrato in cents on the oscillator, a little tremolo on the gain
+  sum.connect(mod).connect(env0).connect(out);
+  // the tremor: vibrato in cents on the oscillators, a little tremolo on the level
   const lfo = ctx.createOscillator();
   lfo.type = 'sine';
   lfo.frequency.value = l.tremor;
@@ -284,17 +338,24 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
   vg.gain.value = M.vibrato;
   lfo.connect(vg).connect(osc.detune);
   const tg = ctx.createGain();
-  tg.gain.value = gain * M.tremolo;
-  lfo.connect(tg).connect(env0.gain);
+  tg.gain.value = M.tremolo;
+  lfo.connect(tg).connect(mod.gain);
   run(lfo, t, t + len, sources);
-  // the roughness: slow noise on the gain, and a little on the pitch
-  const rough = modulate(env, t, t + len, 11, gain * M.voiceRough, env0.gain);
+  // the roughness: slow noise on the level, and a little on the pitch
+  const rough = modulate(env, t, t + len, 11, M.voiceRough, mod.gain);
   const rp = ctx.createGain();
   rp.gain.value = 18;
   rough.connect(rp).connect(osc.detune);
   sources.push(rough);
+  // the sub rides the same detune, or the two drift out of phase and the
+  // creak becomes a slow beat
+  if (sub) { vg.connect(sub.detune); rp.connect(sub.detune); }
+  if (l.growl) sources.push(modulate(env, t, t + len, M.growlHz, l.growl, mod.gain));
   run(osc, t, t + len, sources);
 }
+
+/** where a throat's line is stated, as fractions of its length */
+const LINE = [0, 0.15, 0.35, 0.6, 0.85, 1];
 
 /** n short tones over `spread` seconds, random within the band (log-uniform,
  *  so a shatter is not top-heavy) or ordered up or down — and IN KEY when

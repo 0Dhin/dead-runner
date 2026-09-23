@@ -354,6 +354,7 @@ async function main() {
     let voicesSeen = 0;
     for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); voicesSeen = Math.max(voicesSeen, (await audio()).voices); }
     check(voicesSeen > 0, 'the rally plays voices', `${voicesSeen} at most over three seconds`);
+    const cuesBefore = (await audio()).score.cues;
     // a hidden page is silent: the context rests, and comes back with the page
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
     await page.waitForTimeout(150);
@@ -374,10 +375,16 @@ async function main() {
     }
     check(s.screen === 'cleared', 'the autopilot clears the night’s first board and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
     check(s.corpses === s.kills && s.kills > 0, 'every kill is still on the floor at the result screen', `corpses=${s.corpses} kills=${s.kills}`);
+    // THE SCORE (2026-09-22) plays on a live board — its first cue five to
+    // ten seconds into play — and nothing new under a screen
+    const cuesAtEnd = (await audio()).score;
+    check(cuesAtEnd.cues > 0, 'the score played a cue on the road', `cues=${cuesAtEnd.cues} (${cuesBefore} three seconds in) bars=${cuesAtEnd.bars}`);
     // ── the ceremony lands (2026-09-17): the rolled score reaches the sim's
     // own total, the stars light, the verdict answers. Wall-clock animation,
     // so it is this harness's to prove, not a still's.
     await page.waitForTimeout(2900);
+    const cuesUnder = (await audio()).score.cues;
+    check(cuesUnder === cuesAtEnd.cues, 'and none under the result screen', `${cuesAtEnd.cues} → ${cuesUnder}`);
     const tally = await page.evaluate(() => ({
       score: document.querySelector('.run__score--tally')?.textContent ?? '',
       verdict: document.querySelector('.run__verdict')?.textContent ?? '',

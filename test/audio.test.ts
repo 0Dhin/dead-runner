@@ -9,8 +9,9 @@ import {
   type SoundLayer, type SoundDef,
 } from '../src/config.ts';
 import {
-  AMBIENCE, BALL_VOICES, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, THROAT_CHANCE, UI, VOWELS,
+  AMBIENCE, BALL_VOICES, BED, DROP_CATCH, EVENTS, KILL, KILLS, MATERIALS, MIX, ROOMS, SOUNDS, STEPS, THROATS, UI, VOWELS,
 } from '../src/config/audio.ts';
+import { eighths, registerRoot } from '../src/audio/score.ts';
 import { impulse, noise, peakOf, softClip, wobble } from '../src/audio/bake.ts';
 import { createPlanner, type SimView } from '../src/audio/plan.ts';
 import { degreeAt, keyFor, midiHz, quantize, step } from '../src/audio/key.ts';
@@ -46,10 +47,12 @@ function checkLayer(l: SoundLayer): void {
       break;
     case 'voice':
       expect(VOWELS[l.vowel]).toBeDefined();
+      if (l.vowelTo) expect(VOWELS[l.vowelTo]).toBeDefined();
       expect(l.freq).toBeGreaterThan(20);
       expect(l.tremor).toBeGreaterThan(0);
       expect(l.throat).toBeGreaterThan(0.3);
       expect(l.breath).toBeGreaterThanOrEqual(0);
+      for (const k of [l.fry ?? 0, l.growl ?? 0]) { expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThanOrEqual(1); }
       break;
     case 'pings':
       expect(l.n).toBeGreaterThanOrEqual(1);
@@ -60,7 +63,7 @@ function checkLayer(l: SoundLayer): void {
 }
 
 describe('the sound table', () => {
-  it.each(ROWS)('%s keeps the bounds the engine relies on', (_name, d) => {
+  it.each(ROWS)('%s keeps the bounds the engine relies on', (name, d) => {
     expect(d.gain).toBeGreaterThan(0);
     expect(d.gain).toBeLessThanOrEqual(1.2);
     expect(d.voices).toBeGreaterThanOrEqual(1);
@@ -72,6 +75,12 @@ describe('the sound table', () => {
     expect(d.jitter.decay).toBeLessThan(0.9);
     expect(d.jitter.gain).toBeLessThan(0.9);
     for (const l of d.layers) checkLayer(l);
+    // a banked row plays one of its bank and has nothing of its own
+    if (d.variants) {
+      expect(d.layers).toEqual([]);
+      expect(d.variants.length).toBeGreaterThan(1);
+      for (const v of d.variants) { expect(v.length).toBeGreaterThan(0); for (const l of v) checkLayer(l); }
+    } else if (name !== 'kill') expect(d.layers.length).toBeGreaterThan(0);
   });
 
   it('the kill row carries no layers of its own: a death is the body\'s plus the ball\'s', () => {
@@ -98,9 +107,9 @@ describe('the sound table', () => {
     expect(c[2].f / c[0].f).toBeCloseTo(5.4, 1);
   });
 
-  it('every event kind says what it plays, and only the three the planner resolves itself are null', () => {
+  it('every event kind says what it plays, and only the ones the planner resolves itself, and the flinch, are null', () => {
     const nulls = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k] === null).sort();
-    expect(nulls).toEqual(['ballLost', 'catch', 'kill']);
+    expect(nulls).toEqual(['ballLost', 'catch', 'commit', 'enter', 'kill', 'near']);
     for (const k of DROP_KINDS) expect(SOUNDS[DROP_CATCH[k]]).toBeDefined();
     expect(SOUNDS.ballLost).toBeDefined();
     expect(SOUNDS.ballDown).toBeDefined();
@@ -133,13 +142,12 @@ describe('the sound table', () => {
       // the phone's room is at least a real room
       expect(MIX.tiers.phone.ir).toBeGreaterThanOrEqual(0.5);
     }
-    // the murmur is the horde: it rides what is queued, on both places
+    // the murmur is the horde: it rides what is queued, everywhere
     for (const p of PLACES) expect(AMBIENCE[p].layers.find((l) => l.kind === 'murmur')?.by).toBe('queued');
-    // and the dark hours have their own air — and the dawn its own, where
-    // a place has one: a sky of its own with the clock pinned (the temple,
-    // 2026-09-22) never reaches dawn and owes it no birds
+    // and the dawn has its own air where a place has one: a sky of its own
+    // with the clock pinned (the temple, 2026-09-22) never reaches dawn and
+    // owes it no birds
     for (const p of PLACES) {
-      expect(AMBIENCE[p].layers.some((l) => l.by === 'lamps')).toBe(true);
       if (!CONFIG.scenes[p].sky) expect(AMBIENCE[p].layers.some((l) => l.by === 'dawn')).toBe(true);
     }
   });
@@ -155,29 +163,17 @@ describe('the sound table', () => {
         // `wind` is the only bed kind built on a held noise (`beds.ts`):
         // a gust may not lift it past twice
         if (l.kind === 'wind') expect(l.gust, `${p}'s breath`).toBeLessThanOrEqual(1);
-        // nothing that was a hiss is in the table
-        expect(['hiss', 'rustle', 'buzz']).not.toContain(l.kind);
+        // nothing that was a hiss, and nothing that was held under every
+        // second of a board (the seventh pass), is in the table
+        expect(['hiss', 'rustle', 'buzz', 'drone', 'hum', 'insects', 'shimmer', 'phrase']).not.toContain(l.kind);
       }
-      // every place has the pad, the gust's note and the phrase
-      for (const k of ['drone', 'whistle', 'phrase']) expect(AMBIENCE[p].layers.some((l) => l.kind === k), `${p} has ${k}`).toBe(true);
+      // every place has the gust's note and the score
+      for (const k of ['whistle', 'score']) expect(AMBIENCE[p].layers.some((l) => l.kind === k), `${p} has ${k}`).toBe(true);
     }
-    // the pad is a chord of the key: root, fifth, octave — never a detuned pair of the same note
-    const ratios = B.drone.voices.map((v) => v.ratio);
-    expect(ratios).toContain(0.5);
-    expect(ratios).toContain(0.75);
-    expect(ratios).toContain(1);
-    expect(B.drone.beat).toBeGreaterThan(0);
-    expect(B.drone.beat).toBeLessThan(1);
-    // the lamps hum on the root, not the mains
-    expect(B.hum.ratio).toBe(0.5);
-    expect(B.hum.harmonics[0]).toBe(1);
     // the whistle lives in the key's upper octave and rises less than a semitone in a gust
     expect(B.whistle.degrees[0]).toBeGreaterThanOrEqual(MUSIC.night.length);
     expect(B.whistle.bend).toBeLessThan(1);
     expect(B.whistle.curve).toBeGreaterThanOrEqual(1);
-    // the phrase is rare and short: BotW's field piano, never a bed of music
-    expect(B.phrase.every[0]).toBeGreaterThanOrEqual(20);
-    expect(B.phrase.n[1]).toBeLessThanOrEqual(5);
   });
 
   it('the air is the board\'s: between boards it stands down for the player\'s own music', () => {
@@ -193,9 +189,7 @@ describe('the sound table', () => {
     for (const p of PLACES) {
       const murmur = AMBIENCE[p].layers.find((l) => l.kind === 'murmur')!.gain;
       for (const l of AMBIENCE[p].layers) {
-        if (l.kind === 'drone' || l.kind === 'whistle' || l.kind === 'phrase' || l.kind === 'shimmer') {
-          expect(l.gain, `${p}'s ${l.kind}`).toBeLessThan(murmur);
-        }
+        if (l.kind === 'whistle' || l.kind === 'score') expect(l.gain, `${p}'s ${l.kind}`).toBeLessThan(murmur);
       }
     }
   });
@@ -334,11 +328,18 @@ describe('the planner', () => {
     expect(fast.pitch).toBeGreaterThan(slow.pitch);
   });
 
-  it('a throat is pitched by the body: the runner high, the brute low', () => {
-    // a fixed roll under the odds, so both are heard and jittered alike
+  it('a moan is pitched by the body: the runner high, the walker low, and a brute roars', () => {
+    // a fixed roll under the odds, so all three are heard and jittered alike
     const brute = createPlanner(() => 0.1).consume(sim([ev('commit', 4, 12, 0, 0, 0)]), 0)[0];
     const runner = createPlanner(() => 0.1).consume(sim([ev('commit', 4, 12, 0, 0, 1)]), 0)[0];
-    expect(runner.pitch).toBeGreaterThan(brute.pitch + 4);
+    const walker = createPlanner(() => 0.1).consume(sim([ev('commit', 4, 12, 0, 0, 2)]), 0)[0];
+    expect(runner.name).toBe('moan');
+    expect(walker.name).toBe('moan');
+    expect(brute.name).toBe('roar');
+    expect(runner.pitch).toBeGreaterThan(walker.pitch + 2);
+    // one of the bank, whole
+    expect(SOUNDS.moan.variants).toContain(runner.layers);
+    expect(SOUNDS.roar.variants).toContain(brute.layers);
   });
 
   it('coalesces a repeat inside the row\'s window and remembers it in the next one', () => {
@@ -363,24 +364,33 @@ describe('the planner', () => {
     expect(wall.duck).toBe(false);
   });
 
-  it('the horde does not all speak: a walker walking in is heard one time in eight, a brute always', () => {
+  it('the horde does not all speak: a walker walking in is never heard, a brute always, a body at the line a third of the time', () => {
     const walkIn = (id: number, roll: number) => createPlanner(() => roll).consume(sim([ev('enter', 4, 24, 0, 0, id)]), 0);
-    expect(THROAT_CHANCE.enter.walker).toBeLessThan(0.2);
-    expect(THROAT_CHANCE.enter.brute).toBe(1);
+    expect(THROATS.enter.walker).toBeNull();
+    expect(THROATS.enter.runner).toBeNull();
+    expect(THROATS.enter.brute?.chance).toBe(1);
     // ids: 0 brute, 1 runner, 2 walker
-    expect(walkIn(2, 0.99)).toHaveLength(0);
-    expect(walkIn(2, 0.01)).toHaveLength(1);
+    expect(walkIn(2, 0.01)).toHaveLength(0);
     expect(walkIn(0, 0.99)).toHaveLength(1);
+    for (const t of ZOMBIE_TYPES) {
+      const c = THROATS.commit[t];
+      expect(c).not.toBeNull();
+      expect(c!.chance).toBeGreaterThan(0);
+      expect(c!.chance).toBeLessThan(0.5);
+    }
     // a silent one does not count toward the coalescing
-    const p = createPlanner(() => 0.99);
-    p.consume(sim([ev('enter', 4, 24, 0, 0, 2)]), 0);
-    expect(createPlanner(() => 0.5).consume(sim([ev('enter', 4, 24, 0, 0, 0)]), 0.1)).toHaveLength(1);
-    // and a board's opening is not a chorus: thirty walkers in, at most a few heard
+    const commit = (roll: number, at: number) => createPlanner(() => roll).consume(sim([ev('commit', 4, 12, 0, 0, 2)]), at);
+    expect(commit(0.99, 0)).toHaveLength(0);
+    expect(commit(0.01, 0.1)).toHaveLength(1);
+    // and a board's opening is not a chorus: thirty bodies deciding, a few heard
     let heard = 0;
     const r = new Prng(9);
     const q = createPlanner(() => r.next());
-    for (let i = 0; i < 30; i++) heard += q.consume(sim([ev('enter', 4, 24, 0, 0, 2)]), i * 0.1).length;
-    expect(heard).toBeLessThanOrEqual(3);
+    for (let i = 0; i < 30; i++) heard += q.consume(sim([ev('commit', 4, 12, 0, 0, 2)]), i * 1).length;
+    expect(heard).toBeLessThanOrEqual(16);
+    expect(heard).toBeGreaterThan(3);
+    // a flinch is silent
+    expect(createPlanner(() => 0.01).consume(sim([ev('near', 4, 12, 0, 0, 2)]), 0)).toHaveLength(0);
   });
 
   it('is deterministic from its stream', () => {
@@ -511,10 +521,81 @@ describe('the third pass: nothing in flight is static, a rally climbs, a kill is
     expect(ST.at).toBe(CONFIG.score.rally.tiers);
   });
 
-  it('the drone\'s third is minor under the lamps and major at dawn, a semitone apart', () => {
-    expect(MUSIC.third.night).toBe(3);
-    expect(MUSIC.third.dawn).toBe(4);
-    expect(MUSIC.night).toContain(MUSIC.third.night);
-    expect(MUSIC.dawn).toContain(MUSIC.third.dawn);
+});
+
+describe('the seventh pass: the horde has two voices, and the score is a music box', () => {
+  it('only the moan and the roar have a throat: a death is not a groan, and the bearer does not grunt', () => {
+    const throated = (layers: readonly SoundLayer[]): boolean => layers.some((l) => l.kind === 'voice');
+    for (const k of SOUND_KEYS) {
+      const d = SOUNDS[k];
+      const has = throated(d.layers) || (d.variants ?? []).some(throated);
+      expect(has, `${k} has a throat`).toBe(k === 'moan' || k === 'roar');
+    }
+    for (const t of ZOMBIE_TYPES) expect(throated(KILLS[t].layers), `a ${t}'s death groans`).toBe(false);
+    for (const b of BALL_KINDS) expect(throated([...BALL_VOICES[b].tone, ...BALL_VOICES[b].kill])).toBe(false);
+    // every voice in the bank moves its mouth and has a line
+    for (const v of [...SOUNDS.moan.variants!, ...SOUNDS.roar.variants!]) {
+      const th = v.find((l) => l.kind === 'voice')!;
+      expect(th.kind === 'voice' && th.vowelTo && th.vowelTo !== th.vowel, 'the mouth moves').toBe(true);
+      expect(th.kind === 'voice' && (th.arch ?? 0) > 0, 'the line arches').toBe(true);
+    }
+    // the moans are three shapes, and the roar is lower than any of them
+    expect(SOUNDS.moan.variants!.length).toBeGreaterThanOrEqual(3);
+    const f = (v: readonly SoundLayer[]) => (v.find((l) => l.kind === 'voice') as { freq: number }).freq;
+    expect(Math.max(...SOUNDS.roar.variants!.map(f))).toBeLessThan(Math.min(...SOUNDS.moan.variants!.map(f)));
+  });
+
+  it('the crowd beyond the ceiling is the same moans, far, and quicker the more is queued', () => {
+    const M = BED.murmur;
+    expect(M.every[1]).toBeLessThan(M.every[0]);
+    expect(M.lowpass).toBeLessThan(1000);
+    expect(M.pitch).toBeLessThanOrEqual(0);
+    expect(M.send).toBeGreaterThan(0.5);
+  });
+
+  it('the score is written in whole bars, sparse, and each instrument sits in its own register', () => {
+    const S = BED.score;
+    const lines = [...S.box.motifs.night, ...S.box.motifs.dawn, ...S.theremin.phrases];
+    for (const m of lines) {
+      expect(eighths(m) % 8, `a line of ${eighths(m)} eighths`).toBe(0);
+      for (const [n, e] of m) {
+        expect(e).toBeGreaterThan(0);
+        if (n !== null) { expect(n).toBeGreaterThanOrEqual(-5); expect(n).toBeLessThanOrEqual(14); }
+      }
+    }
+    // the night's lines are minor — the minor third, never the major — and
+    // the dawn's are major
+    const notes = (ms: readonly (readonly (readonly [number | null, number])[])[]) => ms.flat().map(([n]) => n).filter((n): n is number => n !== null).map((n) => ((n % 12) + 12) % 12);
+    expect(notes(S.box.motifs.night)).not.toContain(4);
+    expect(notes(S.theremin.phrases)).not.toContain(4);
+    expect(notes(S.box.motifs.dawn)).not.toContain(3);
+    for (const p of [...S.pizz.patterns.night]) expect(p.map((n) => n % 12)).not.toContain(4);
+    for (const p of [...S.pizz.patterns.dawn]) expect(p.map((n) => n % 12)).not.toContain(3);
+    for (const p of [...S.pizz.patterns.night, ...S.pizz.patterns.dawn]) expect(p).toHaveLength(4);
+    // silence is the default: a cue every quarter of a minute at the most
+    expect(S.every[0]).toBeGreaterThanOrEqual(15);
+    expect(S.first[0]).toBeGreaterThan(2);
+    // the pizzicato enters on a crowd and does not flicker on its edge, and
+    // it is a phrase with a rest after it, never a loop
+    expect(S.pizz.on).toBeGreaterThan(S.pizz.off);
+    expect(S.pizz.bars).toBeGreaterThan(0);
+    expect(S.pizz.rest[0]).toBeGreaterThanOrEqual(S.pizz.bars);
+    // every place's root folds into every register, and the registers stack
+    // low to high: the pizzicato, the theremin, the box
+    const regs = [S.pizz.register, S.theremin.register, S.box.register];
+    for (let i = 1; i < regs.length; i++) expect(regs[i][0]).toBeGreaterThanOrEqual(regs[i - 1][1]);
+    for (const p of PLACES) {
+      const k = keyFor(p, 1);
+      for (const r of regs) {
+        const f = registerRoot(k, r);
+        expect(f).toBeGreaterThanOrEqual(r[0]);
+        expect(f).toBeLessThan(r[1]);
+        // …and is the key's root in some octave
+        expect(Math.abs(Math.log2(f / k.root) - Math.round(Math.log2(f / k.root)))).toBeLessThan(1e-9);
+      }
+    }
+    // an instrument sounds the same in every register: every mode a sine,
+    // and a click for the transient a sine does not have
+    for (const m of ['tine', 'pluck'] as const) { expect(MATERIALS[m].sine).toBe(true); expect(MATERIALS[m].click ?? 0).toBeGreaterThan(0); }
   });
 });

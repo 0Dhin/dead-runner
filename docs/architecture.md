@@ -1951,11 +1951,11 @@ Four things play through it:
   what is queued, the threat, and the scenery's own gust (`scenery.air()`,
   the signal the litter, the flaps and the steam already ride, so the wind
   heard is the wind seen: Breath of the Wild's grass and its wind are one
-  system). The MURMUR is three throats beyond the ceiling riding what is
-  queued and not yet on the board, so the horde is heard before it is
-  seen; the lamps' HUM and the INSECTS come with the dark hours and the
-  BIRDS with the dawn, all keyed to how far on the lamps are. What the
-  rest of the air is made of is the sixth pass, below. THE AIR IS THE
+  system). The MURMUR is the horde's own moans, far, beyond the ceiling,
+  riding what is queued and not yet on the board, so the horde is heard
+  before it is seen; the BIRDS come with the dawn, keyed to how far on the
+  lamps are; and the SCORE comes and goes over it. What the air is made of
+  is the sixth pass and the seventh, below. THE AIR IS THE
   BOARD'S: under a screen over the street it drops to `mix.menus`, a trace
   — felt behind the glass, not heard — and under the title it is off.
 
@@ -1977,9 +1977,10 @@ contract done are the app's to say.
 **Silence is the default, and music is an event.** No bed of music, in
 play or out of it: sound here is information — a ball about to be lost, a
 body at the line, planks going — and a bed competes for the same channel.
-The only musical things are the chime's phrases, which is Breath of the
-Wild's piano behaving as a sound effect. The shell's sounds are the Sheikah
-slate's manner: glassy, short, pitched, reverberant.
+The musical things are the chime's phrases (Breath of the Wild's piano
+behaving as a sound effect) and, since the seventh pass, the SCORE's cues
+— a phrase every half-minute, never a bed (below). The shell's sounds are
+the Sheikah slate's manner: glassy, short, pitched, reverberant.
 
 **A contact is a note** (`audio/key.ts`, `MUSIC`, the second pass). A
 board is in a KEY: a root per place (`MUSIC.roots`, MIDI — the Street in D,
@@ -2025,20 +2026,20 @@ that rises with speed, over a low roar; that is what a crackle is. Glass and
 lanterns are tuned shimmers, a `detune` pair that beats and moves as a pair
 with the key. The Standard is silent in flight. The lamps HUM (three sines
 with a stutter) and the leaves FLUTTER (a fast random amplitude, deep, and
-only in the gusts). `wake.ts` is one module the engine and the sheet share,
+only in the gusts) — both gone in the seventh pass. `wake.ts` is one module the engine and the sheet share,
 and the sheet renders a bed layer at `mix.air` × its gain — the first sheet
 played every layer at 1 and was heard as a wall the game never plays.
 
-**The rally climbs, a kill is a chord, the drone says the mode.** Clean
+**The rally climbs, a kill is a chord.** Clean
 catches in a row (`MUSIC.streak`) lift every tuned note by scale degrees —
 three (a fifth in both pentatonics) at six, five (an octave) at fourteen —
 and two chime notes in key say the tier was reached; a lost ball drops it
 back and the next catch is heard lower. Every ball row voices its kill with
 a tuned note of its own on top of the body's death: the Bowling and the
 Void the root an octave down, the Lantern a fifth up, the Wildfire a dyad,
-the Arc a low square. The drone carries a THIRD over its root
-(`MUSIC.third`): minor under the lamps, sliding to major as they go out, so
-the dawn is heard in the drone before the birds arrive.
+the Arc a low square. (The drone carried a THIRD over its root that said
+the mode, minor under the lamps and major as they went out, until the
+seventh pass took the drone out; the score's lines say it now.)
 
 **The throat's breath is the vowel whispered** (the fourth pass, after the
 third listen). Every row the listen named — the groans, the grunt, the
@@ -2094,23 +2095,28 @@ board (quieter, ducked) or waits for between boards. `readSettings` reads
 the old `sound` field once more as the default the four salvage against, so
 a player who had chosen *Effects only* keeps the air off.
 
-**The horde does not all speak** (`THROAT_CHANCE`, `SoundDef.chance`). A
-board opens with thirty bodies walking in, and the first cut groaned for
-every one: a chorus, not a sound. A body is heard by the odds of what it
-did and what it is — a brute always, a walker walking in one time in
-eight, half the commits, most of the flinches — rolled before the
-coalescing so a silent one counts for nothing, and `enter` repeats no
-faster than every 0.9 s. The murmur already carries the crowd; a groan
-means one body. The music opens quiet and between boards by default.
+**The horde does not all speak** (`THROATS`, `SoundDef.chance`). A board
+opens with thirty bodies walking in, and the first cut groaned for every
+one: a chorus, not a sound. A body is heard by the odds of what it did and
+what it is — rolled before the coalescing so a silent one counts for
+nothing. Since the seventh pass (below) the table also says WHICH voice: a
+walker walking in is never heard, a body deciding on the line moans a
+third of the time, a brute roars arriving, always; a flinch is silent. The
+murmur carries the crowd; a moan means one body. The music opens quiet and
+between boards by default.
 
 **The air is in key, and a gust is a note** (the sixth pass, after the
 fifth listen). The listen named "humming" and "a wind sound that comes on
 sometimes, almost pure noise, hard on the hearing". Five airs were
 filtered noises with a tone or two among them, and the gust lifted the
 whistle six times (`gust: 5` on a hiss at 2.6 kHz) — that was the wind
-that comes on. Every held layer is TONAL now and sits on the board's key
+that comes on. Every held layer went TONAL and sat on the board's key
 (`BED`, `beds.ts`, each layer keeping its own copy of the key and sliding
-its tones when it changes):
+its tones when it changes). The PAD, the HUM, the SHIMMER, the INSECTS and
+the PHRASE below were all taken out in the seventh pass — four held tonal
+beds under every second of a board were what the next listen called "not
+pleasant" — and are kept here for what they taught; the WHISTLE and the
+BREATH stand:
 
 - the PAD (`drone`): the city under everything as a chord — the root an
   octave down, the fifth, the root, the fifth above, each a pair of
@@ -2157,7 +2163,8 @@ its tones when it changes):
   holds a noise layer's `gust` to 1 and the breath under the chest.
 
 The murmur was not static and did not change for that reason: it went to
-the fifth for harmony's sake and stays a saw because a murmur is voices.
+the fifth for harmony's sake. (The seventh pass made it the horde's own
+moans, far, one at a time — a held chord of three saws is not a crowd.)
 
 **And the air is the board's: between boards it stands down.** The listen
 after the sixth pass heard the new air "playing when it shouldn't, in the
@@ -2176,6 +2183,84 @@ against −29.9) and was heard as louder — so the levels of a tonal air
 cannot be inherited from the noisy one it replaces, and every row this
 pass added now sits under the murmur, the one layer of the air that is
 information.
+
+**The horde has two voices, and the score is a music box** (the seventh
+pass, 2026-09-22). The listen: "a lot of zombie sounds that all sound very
+similar and not very good", "the background music during the game is not
+pleasant", and Breath of the Wild, Goosebumps and Are You Afraid of the
+Dark? as what it should be. Offered a recorded or generated bank, the
+user chose to stay synthesized with fewer voices.
+
+- TWO VOICES, EACH A BANK. Seven rows spoke on one throat — walking in,
+  deciding on the line, a flinch, a yelp over the edge, a groan in every
+  kill, and the bearer's grunts at a throw, a dive and a cleared board.
+  Two do now: a MOAN (three shapes) for a body that has decided on the
+  line, a ROAR (two) for a brute. `SoundDef.variants` is a small bank,
+  one picked per instance by the planner's `layersOf`; `THROATS` resolves
+  an `enter` or a `commit` by the body to a row and its odds. A kill is a
+  thud and the ball's note; the bearer does not grunt.
+- A BETTER THROAT (`synth.ts`). The mouth MOVES (`vowelTo`: the three
+  formants and their Qs glide from one vowel to the next over 85 % of the
+  sound — a held vowel is a filtered buzz); the pitch has a LINE (`arch`:
+  up a bump that peaks a third of the way in and is gone by 70 %, then
+  down to `to` — the contour a moan is known by, where the old one was a
+  random wander in four steps); the throat CREAKS (`fry`: the saw's level
+  swung by a sine an octave under it, riding the same detune so the two
+  stay phase-locked — period doubling); a brute GROWLS (`growl`: the baked
+  slow noise played at `mix.growlHz`); a moan is darker (`tilt`). Every
+  modulation — tremolo, roughness, growl — acts on a gain stage AHEAD of
+  the envelope, so it is a share of the sound and dies with it; it rode
+  the envelope's own param, at a depth fixed to the peak, and swung the
+  tail round zero — the old rows' spectrograms show a deep pulse every
+  tenth of a second.
+- THE MURMUR IS THE SAME MOANS, FAR (`BED.murmur`): one at a time from
+  anywhere across the lane, two semitones low with three of spread,
+  lowpassed at 700 Hz, mostly in the room, every 5.5 s with a trickle
+  queued and every 1.6 s with the whole horde. One voice for the horde.
+- THE SCORE (`audio/score.ts`, `BED.score`), in place of the pad, the hum,
+  the crickets, the shimmer and the field piano. Three instruments, the
+  three sounds of a children's ghost story and the three a synth plays
+  honestly: a MUSIC BOX (`tine`: a 2.1 s fundamental, a twin 2.6 Hz sharp
+  for the shimmer every music box has, a faint octave, the cantilever's
+  6.27× partial gone in a sixth of a second, and a pin's `click`); a
+  THEREMIN (one voice a line — a sine with a triangle under it for the
+  reed, a `setTargetAtTime` portamento between notes, the first scooped up
+  45 cents, the vibrato ramped in 0.35 s into every note, a dip and swell
+  on each re-articulation, a long release); and a PIZZICATO (`pluck`: a
+  string's five harmonics, the higher ones shorter, and a finger's snap).
+  A CONDUCTOR (`createScore`) keeps a grid of bars from when the score was
+  built: every 16–34 s a CUE lands on the next bar — a motif on the box, a
+  phrase on the theremin, or the box answered by the theremin a bar after
+  it ends (odds 5 : 2 : 3), never the line played last — and when 12 or
+  more bodies are alive a PHRASE of four pizzicato bars walks under it,
+  cut short under 7, louder with the threat, then a REST of four to eight
+  bars whatever the crowd does (an ostinato under a park board's minutes
+  of eighty bodies would be a bed again). Every line is WRITTEN, in
+  eighths, whole bars: the night's minor with its sixth and raised
+  seventh (the lullaby down through the sixth to the leading note and
+  home, the question left on the sixth, the carousel's chromatic slide,
+  the nursery rhyme, the sting), the dawn's major, when the theremin
+  stops. The pitches are exact semitones over the place's root FOLDED
+  INTO EACH INSTRUMENT'S REGISTER (`registerRoot`: pizzicato 90–180 Hz,
+  theremin 250–500, box 500–1000), never quantized onto the contacts'
+  pentatonic. Only while a board is played and no track of the player's
+  is; over a screen nothing is scheduled and the next board opens with
+  its own quiet.
+- A `sine` MATERIAL is additive in every register, because the modal
+  switch from a filter to a sine by ring is a change of timbre and an
+  instrument has to sound the same at D3 and F3; its transient is its
+  `click` (the burst heard directly), which a sine mode never gets.
+- LEVELS ARE THE OLD AIR'S, measured on the sheet: the box peaks at
+  −26 dB, near the field piano's −27; the theremin's RMS near the pad's
+  −41 (it read −29.6 at first, eleven over the pad the listen had called
+  too much); the pizzicato peaks at −28.
+
+`npm run sounds` has a tile per motif, phrase and pizzicato bar
+(`score:*`), held to the static band like the air, and a long tile per
+place for the score and the murmur; `shots/sounds-before/` is the pass
+before, rendered from HEAD in a worktree, for an A/B. `__zb.audio().score`
+counts cues and bars, so `scripts/smoke.mjs` proves the score plays on a
+live board and schedules nothing under the result screen.
 
 **Measured, then heard.** `npm run sounds` (`sounds.html`,
 `src/studio/sounds.ts`, `scripts/sounds.mjs`) renders every row — the
@@ -2205,10 +2290,11 @@ ball-kill stacks) and the throats at −28 dB — three formants at their Q pass
 a fifth of a sawtooth, so `mix.voiceBoost` lifts every throat as
 `mix.modalBoost` lifts every mode. What the sheet cannot say is whether a
 row sounds right; that is the play button on every tile, `s`/`S` in the
-live mix, and a pair of ears. The groans are the row to listen to first:
+live mix, and a pair of ears. The groans were the row to listen to first:
 formant synthesis is the one technique here that may not carry a close-up,
-and if it does not, a generated bank of eight would be the one recording
-the game has a reason for. The real-time claims — unlocked by the first
+and a generated bank of eight would be the one recording the game has a
+reason for. The listen did find them wanting; the answer chosen was fewer
+and better synthesized ones (the seventh pass, above). The real-time claims — unlocked by the first
 tap, the air on under the board, voices in a rally, silent when hidden and
 back when shown — are `scripts/smoke.mjs`'s, and it makes them.
 

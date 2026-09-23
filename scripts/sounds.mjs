@@ -48,10 +48,12 @@ function judge(s, r) {
   const faults = [];
   if (r.peakDb > -0.5) faults.push(`clips (peak ${r.peakDb.toFixed(1)} dB)`);
   const quiet = s.group === 'wake' || s.group === 'bed';
-  if (quiet && r.flat > STATIC_MAX) faults.push(`static (${r.flat.toFixed(2)} over ${STATIC_MAX})`);
+  // the score is music: held to not being static as the air is
+  if ((quiet || s.group === 'score') && r.flat > STATIC_MAX) faults.push(`static (${r.flat.toFixed(2)} over ${STATIC_MAX})`);
   if (r.peakDb < (quiet ? -60 : -40)) faults.push(`inaudible (peak ${r.peakDb.toFixed(1)} dB)`);
   if (r.rmsDb < (quiet ? -75 : -60)) faults.push(`silent (rms ${r.rmsDb.toFixed(1)} dB)`);
-  if (r.seconds > 6) faults.push(`runs on (${r.seconds.toFixed(2)} s)`);
+  // a one-shot ends; a bed tile and a line of the score are as long as they are rendered
+  if (s.group !== 'bed' && s.group !== 'score' && r.seconds > 6) faults.push(`runs on (${r.seconds.toFixed(2)} s)`);
   if (!quiet && r.seconds < 0.005) faults.push(`nothing there (${r.seconds.toFixed(3)} s)`);
   if (Math.abs(r.dc) > 0.02) faults.push(`dc ${(r.dc * 1000).toFixed(1)}‰`);
   return faults;

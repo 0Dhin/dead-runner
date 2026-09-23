@@ -120,8 +120,10 @@ after that *How to play* brings the same three back on a sheet.
   each road.
 - **Sound** is synthesized on the spot — nothing recorded, nothing to
   download — and Settings → Sound has a level for each of it: the music,
-  the effects (the shield, the ball, the horde), the street's air, and the
-  interface, each *Off* · *Quiet* · *Normal* · *Loud*, plus whether the
+  the effects (the shield, the ball, the horde), the street's air (the
+  wind, the horde moaning far off, and the music box and theremin that
+  come and go over a board), and the interface, each *Off* · *Quiet* ·
+  *Normal* · *Loud*, plus whether the
   music plays under a live board or waits for between boards. It starts on
   your first tap; a hidden tab is silent.
 - **Settings** (the fourth tab) carries the game's switches: *Pause when

@@ -36,7 +36,7 @@ import { clamp } from '../math.ts';
 import type { Sim } from '../sim/sim.ts';
 import { impulse, noise, softClip, wobble } from './bake.ts';
 import { createBed, type Bed } from './beds.ts';
-import { createPlanner, type Cue, type Planner } from './plan.ts';
+import { createPlanner, layersOf, type Cue, type Planner } from './plan.ts';
 import { glide, playLayers, type Played, type SynthEnv } from './synth.ts';
 import { createWake, type Wake } from './wake.ts';
 import { createMusic, TRACKS, type MusicPlayer } from './music.ts';
@@ -73,6 +73,8 @@ export interface AudioStats {
   tracks: number;
   scene: SceneKind | null;
   key: { root: number; scale: number[] } | null;
+  /** what the place's score has played (`audio/score.ts`) */
+  score: { cues: number; bars: number };
 }
 
 export interface Audio {
@@ -432,7 +434,7 @@ export function createAudio(tier: AudioTier): Audio {
         const coming = sim.remaining() - sim.aliveZombies();
         const queued = coming > 0 ? clamp(0.15 + coming / 40, 0, 1) : 0;
         airAt = w.air * MIX.air;
-        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, key, playing: w.live && !graph.music.playing() }, graph.ctx.currentTime, airAt);
+        bed.update({ lamps: w.lamps, queued, threat: sim.threat, gust: w.gust, crowd: sim.aliveZombies(), key, playing: w.live && !graph.music.playing() }, graph.ctx.currentTime, airAt);
       }
     },
     ui(key, pitch = 0, degree = 0) {
@@ -478,7 +480,7 @@ export function createAudio(tier: AudioTier): Audio {
       const key = all[auditionAt];
       if (graph && graph.ctx.state === 'running') {
         const def = auditionAt < SOUND_KEYS.length ? SOUNDS[key as keyof typeof SOUNDS] : UI[key as keyof typeof UI];
-        const cue: Cue = { name: `audition:${key}`, def, layers: def.layers, gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree: 0, tune: 0 };
+        const cue: Cue = { name: `audition:${key}`, def, layers: layersOf(def, Math.random), gain: def.gain, pitch: 0, decay: 1, pan: 0, depth: 0, at: 0, duck: false, key: this.key(), degree: 0, tune: 0 };
         play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses[def.bus]);
       }
       return key;
@@ -489,6 +491,7 @@ export function createAudio(tier: AudioTier): Audio {
         unlocked, voices: active.length, wakes: wakes.filter((w) => w !== null).length,
         bed: bed !== null, air: airAt, levels: { ...levels }, music: graph?.music.now() ?? null, musicPlaying: graph?.music.playing() ?? false, tracks: TRACKS.length, scene,
         key: key ? { root: key.root, scale: key.scale.slice() } : null,
+        score: bed ? { ...bed.score } : { cues: 0, bars: 0 },
       };
     },
   };

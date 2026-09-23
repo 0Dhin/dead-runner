@@ -15,6 +15,7 @@ import { AMBIENCE, BALL_VOICES, KILL, KILLS, SOUNDS, UI } from '../config/audio.
 import { noise, wobble } from '../audio/bake.ts';
 import { createBed } from '../audio/beds.ts';
 import { keyFor } from '../audio/key.ts';
+import { eighths, playBox, playPizz, playTheremin } from '../audio/score.ts';
 import { playLayers, type SynthEnv } from '../audio/synth.ts';
 import { Prng } from '../sim/prng.ts';
 import { el } from '../ui/el.ts';
@@ -22,7 +23,7 @@ import { el } from '../ui/el.ts';
 export interface SoundSitter {
   id: string;
   label: string;
-  group: 'sound' | 'ui' | 'kill' | 'ball' | 'ballkill' | 'wake' | 'bed';
+  group: 'sound' | 'ui' | 'kill' | 'ball' | 'ballkill' | 'wake' | 'bed' | 'score';
   /** seconds rendered */
   seconds: number;
 }
@@ -91,7 +92,8 @@ function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): S
 
 /** a bed layer AT ITS IN-GAME LEVEL (`mix.air` × the row's gain, its `by`
  *  at full): the first sheet rendered every layer at 1 and was heard as a
- *  wall of static that the game never plays — the sheet has to be the mix */
+ *  wall of static that the game never plays — the sheet has to be the mix.
+ *  The score's first cue lands five to ten seconds in, so its tile is long. */
 function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
   return {
     id: `bed:${place}:${kind}`, label: `${place} · ${kind}`, group: 'bed', seconds,
@@ -106,16 +108,39 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
       const gustAt = (u: number): number => (u > 0.35 && u < 0.75 ? Math.sin(((u - 0.35) / 0.4) * Math.PI) : 0);
       for (let tt = 0; tt < seconds; tt += 0.05) {
         const u = tt / seconds;
-        bed.update({ lamps: u < 0.5 ? 1 : 0, queued: 1, threat: 0.7, gust: gustAt(u), key: KEY, playing: true }, t + tt, CONFIG.audio.mix.air);
+        // the lamps stay on through a score's tile: its key is the night's,
+        // and a mode change mid-motif is not what the tile is for
+        const lamps = kind === 'score' || u < 0.5 ? 1 : 0;
+        bed.update({ lamps, queued: 1, threat: 0.7, gust: gustAt(u), crowd: 16, key: KEY, playing: true }, t + tt, CONFIG.audio.mix.air);
       }
       bed.stop(t + seconds - 0.3);
     },
   };
 }
 
+/** one line of the score on its own instrument, at the level the score
+ *  plays it (`mix.air` × the layer's gain × the instrument's) */
+function scoreSitter(id: string, label: string, seconds: number, play: (env: SynthEnv, out: AudioNode, t: number) => void): Sitter {
+  const level = CONFIG.audio.mix.air * (AMBIENCE.street.layers.find((l) => l.kind === 'score')?.gain ?? 0);
+  return {
+    id, label, group: 'score', seconds,
+    play(env, out, t) {
+      const g = env.ctx.createGain();
+      g.gain.value = level;
+      g.connect(out);
+      play(env, g, t);
+    },
+  };
+}
+
 function sitters(): Sitter[] {
   const out: Sitter[] = [];
-  for (const k of SOUND_KEYS) out.push(oneShot(`sound:${k}`, k, 'sound', SOUNDS[k], SOUNDS[k].layers));
+  const S = CONFIG.audio.bed.score;
+  for (const k of SOUND_KEYS) {
+    const d = SOUNDS[k];
+    if (d.variants) d.variants.forEach((v, i) => out.push(oneShot(`sound:${k}:${i + 1}`, `${k} · ${i + 1}`, 'sound', d, v)));
+    else out.push(oneShot(`sound:${k}`, k, 'sound', d, d.layers));
+  }
   for (const k of UI_KEYS) out.push(oneShot(`ui:${k}`, k, 'ui', UI[k], UI[k].layers));
   for (const t of ZOMBIE_TYPES) out.push(oneShot(`kill:${t}`, `${t} put down`, 'kill', KILL, [...KILLS[t].layers, ...BALL_VOICES.standard.tone]));
   for (const b of BALL_KINDS) {
@@ -124,7 +149,20 @@ function sitters(): Sitter[] {
     if (v.kill.length) out.push(oneShot(`ballkill:${b}`, `${b} puts a walker down`, 'ballkill', KILL, [...KILLS.walker.layers, ...v.tone, ...v.kill]));
     if (v.wake) out.push(wakeSitter(`wake:${b}`, `${b} in flight`, v.wake, 1.5));
   }
-  for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, 3));
+  for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, l.kind === 'score' ? 22 : l.kind === 'murmur' ? 6 : 3));
+  // the score's lines, each on its instrument: every motif at night and at
+  // dawn, every theremin phrase, and a bar of the pizzicato each way
+  const DAWN = keyFor('street', 0);
+  for (const mode of ['night', 'dawn'] as const) {
+    S.box.motifs[mode].forEach((m, i) => out.push(scoreSitter(`score:box:${mode}:${i + 1}`, `box · ${mode} ${i + 1}`, eighths(m) * S.beat + 2.4, (env, o, t) => { playBox(env, o, t, mode === 'dawn' ? DAWN : KEY, m, S.box.gain); })));
+  }
+  S.theremin.phrases.forEach((m, i) => out.push(scoreSitter(`score:theremin:${i + 1}`, `theremin · ${i + 1}`, eighths(m) * S.beat + S.theremin.release + 0.6, (env, o, t) => { playTheremin(env, o, t, KEY, m, S.theremin.gain); })));
+  for (const mode of ['night', 'dawn'] as const) {
+    out.push(scoreSitter(`score:pizz:${mode}`, `pizzicato · ${mode}`, 8 * S.beat * 2 + 1, (env, o, t) => {
+      const pats = S.pizz.patterns[mode];
+      for (let b = 0; b < 2; b++) playPizz(env, o, t + b * 8 * S.beat, mode === 'dawn' ? DAWN : KEY, pats[b % pats.length], S.pizz.gain);
+    }));
+  }
   return out;
 }
 
