@@ -2139,6 +2139,33 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   asking every lamp of every texel — each lamp walks its own reach's texels
   now, byte-identical — and rebuilt the audio bed for the same place.
   `docs/architecture.md` ("Frame hygiene") has the measurements and how.
+  **AND A FRAME PAYS FOR WHAT IS SEEN** (the performance pass, 2026-09-23;
+  "Rendering budget rules" there has the numbers). UNDER A SCREEN the loop
+  draws at most `perf.menuFps` (30) and the key's map is LAZY
+  (`Stage.shadowsLive`: redrawn while the camera moves, when a board is
+  dressed — `refreshShadows` — and every `menuShadowEvery` s): Tonight was
+  the cost of a hard board, spent on a scrim. THE HORDE'S MESH IS PACKED
+  (`Puppets.claim`/`release`: a body takes the next slot when it walks on or
+  falls, and going dark the LAST slot's block moves into its place whole),
+  so `count` is the bodies there are — it drew all 6 120 blocks, ~4 700 of
+  them empty, in both passes (391 k → 153 k triangles); the limbs' pool is
+  at the FRONT, and a harness asks `__zb.bodyAt(block)`, never
+  `block × N`. UPLOAD WHAT IS USED (`uploadFirst`, `uploadSpan`, `Dirty` in
+  `render/instanced.ts`): three sends a whole array unless handed a range,
+  so a pool sends its live front, the set one range a frame (a whole write
+  outranking any range), and an empty pool is not drawn. THE PIXEL RATIO
+  FOLLOWS THE FRAMES (`app/governor.ts`, `perf.adapt`): 2 → 1.75 → 1.5 after
+  two seconds of play under 90 % of the cap, and only when the frames' own
+  work is small — a frame the CPU missed gains nothing from fewer pixels —
+  back up after eight clean seconds, the wait doubling each time a step up
+  is undone; `auto` quality only, and `?quality=` pins it (and really
+  outranks the setting now: `!P.quality !== null` was always true). A phone
+  in Low Power Mode, handed 30 frames a second, is drawn at the floor. And
+  the posing hands its per-body numbers through ONE scratch record
+  (`Puppets.arg`), not as arguments. MEASURE ALLOCATION AFTER A MINUTE OF
+  PLAY: at twenty seconds `Puppets.update` read 4 MB/s and at sixty 0.02 —
+  a long function deoptimises the first time each rare branch runs and
+  allocates every double until it is recompiled (`--trace-deopt`).
 - **A LOST WEBGL CONTEXT PAUSES THE BOARD** (`Stage.onContext`,
   `Stage.lost`, 2026-09-20). three heals the PICTURE on its own; it cannot
   know this is a GAME, and an ungated loop goes on walking the horde into a

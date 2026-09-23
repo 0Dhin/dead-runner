@@ -58,7 +58,7 @@ import { CONFIG, type PuffDef, type SpritePool } from '../config.ts';
 import { clamp, lerp } from '../math.ts';
 import { glowTexture } from './glow.ts';
 import { groundPool, publishGround } from './groundlight.ts';
-import { f32, instanced } from './instanced.ts';
+import { f32, instanced, uploadFirst } from './instanced.ts';
 import { alphaTexture, rgbaTexture } from './paint.ts';
 import { shadowMaterial } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
@@ -353,6 +353,8 @@ function spriteMaterial(map: ReturnType<typeof bakeAtlas>, blending: Blending, b
 // ── a pool ────────────────────────────────────────────────────────────────
 class Pool {
   readonly mesh: InstancedMesh;
+  /** whether the board's chrome is up — an empty pool is hidden whatever */
+  shown = true;
   private readonly cellAttr: InstancedBufferAttribute;
   private readonly alphaAttr: InstancedBufferAttribute;
   private readonly erodeAttr: InstancedBufferAttribute;
@@ -527,11 +529,14 @@ class Pool {
       k++;
     }
     this.mesh.count = k;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-    this.cellAttr.needsUpdate = true;
-    this.alphaAttr.needsUpdate = true;
-    this.erodeAttr.needsUpdate = true;
+    // only the live ones go up, and an empty pool is not drawn at all
+    // (`uploadFirst`; an empty mesh still cost a program switch a frame)
+    this.mesh.visible = this.shown && k > 0;
+    uploadFirst(this.mesh.instanceMatrix, k);
+    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
+    uploadFirst(this.cellAttr, k);
+    uploadFirst(this.alphaAttr, k);
+    uploadFirst(this.erodeAttr, k);
   }
 
   reset(): void {
@@ -543,6 +548,8 @@ class Pool {
 // ── the marks on the road ─────────────────────────────────────────────────
 class Marks {
   readonly mesh: InstancedMesh;
+  /** whether the board's chrome is up — an empty pool is hidden whatever */
+  shown = true;
   private readonly n: number;
   private head = 0;
   private readonly x: Float32Array;
@@ -601,8 +608,9 @@ class Marks {
       k++;
     }
     this.mesh.count = k;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = this.shown && k > 0;
+    uploadFirst(this.mesh.instanceMatrix, k);
+    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
   }
 
   reset(): void {
@@ -618,6 +626,8 @@ class Marks {
 // contracting). Both in one mesh, the immediate ones first.
 class Sigils {
   readonly mesh: InstancedMesh;
+  /** whether the board's chrome is up — an empty pool is hidden whatever */
+  shown = true;
   private readonly n: number;
   private head = 0;
   private now = 0;
@@ -686,8 +696,9 @@ class Sigils {
       k++;
     }
     this.mesh.count = k;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = this.shown && k > 0;
+    uploadFirst(this.mesh.instanceMatrix, k);
+    if (this.mesh.instanceColor) uploadFirst(this.mesh.instanceColor, k);
     this.now = 0;
   }
 
@@ -829,9 +840,10 @@ export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
       sigils.reset();
     },
     chrome(on) {
-      pools.matter.mesh.visible = pools.energy.mesh.visible = on;
-      marks.rime.mesh.visible = marks.scorch.mesh.visible = on;
-      sigils.mesh.visible = on;
+      for (const p of [pools.matter, pools.energy, marks.rime, marks.scorch, sigils]) {
+        p.shown = on;
+        p.mesh.visible = on && p.mesh.count > 0;
+      }
       chromeOn = on;
     },
   };

@@ -565,10 +565,14 @@ async function main() {
     s = await state();
     check(s.hour - dawnHour > 0.5, 'the day breaks behind the dawn screen', `hour ${dawnHour.toFixed(2)} → ${s.hour.toFixed(2)}`);
 
-    // the frame rate is measured while a board is still live — after the
-    // reloads below there is only a title screen, which draws nothing
-    const perf = await page.evaluate(() => __zb.perf());
-    check(perf.fps > 50, 'frame rate on this machine', JSON.stringify(perf));
+    // the frame rate is measured while the street is still drawn — after the
+    // reloads below there is only a title screen, which draws nothing. The
+    // dawn screen is up over it here, and under a screen the loop draws at
+    // most `perf.menuFps` (2026-09-23), so the bar is five sixths of the
+    // cap that applies and not of the play cap
+    const perf = await page.evaluate(() => ({ ...__zb.perf(), under: __zb.state().screen !== null, caps: __zb.CONFIG.render.perf }));
+    const cap = perf.under ? perf.caps.menuFps : perf.caps.fps;
+    check(perf.fps > cap * 5 / 6, 'frame rate on this machine', JSON.stringify({ ...perf, caps: undefined, cap }));
     check(errors.length === 0 && !s.err, 'no page errors while a night was played', errors.join(' | '));
 
     // ── the profile outlives the tab (plan §8 P6) ──────────────────────

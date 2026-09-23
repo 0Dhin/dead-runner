@@ -71,10 +71,25 @@ export const RENDER = {
     /** frames RENDERED per second, at most. The loop runs at the display's
      *  rate, and every ProMotion iPhone and most Androids run 120 Hz —
      *  twice the GPU work and heat for a picture nobody can tell apart.
-     *  The sim is fixed-step and does not care. The loop halves the
-     *  display's rate when it is well over this (1.5×, so a 90 Hz screen
-     *  keeps its 90 rather than juddering at 45), never thirds it. */
+     *  The sim is fixed-step and does not care. The loop draws every Nth
+     *  frame, N the display's rate over this FLOORED (`app/pace.ts`), so a
+     *  90 Hz screen keeps its 90 rather than juddering at 45 and nothing
+     *  ever lands under the cap: 60 → 60, 120 → 60, 144 → 72. */
     fps: 60,
+    /** …and UNDER A SCREEN, at most this (2026-09-23, the performance
+     *  pass). Tonight, the Collection, the tabs, the map and the pause sheet
+     *  all lay a 0.82 scrim over a street that does not tick, and it was
+     *  drawn at the full 60 all the same: measured, 2.4–3.2 ms of GPU a
+     *  frame under Tonight, as much as a hard board in play, and 16 % of a
+     *  throttled main thread — for lamps flickering and steam behind a page.
+     *  Thirty is half of it, and nothing that moves under a scrim is quick. */
+    menuFps: 30,
+    /** …and under a screen the key's SHADOW MAP is not redrawn every frame
+     *  (`Stage.shadowsLive`): only while the camera moves (the menu dolly),
+     *  when a board is dressed behind the page, and once every this many
+     *  seconds for what drifts slowly — the clock's key, a tarp on the wind.
+     *  The shadow pass was 43 % of a busy frame's GPU. */
+    menuShadowEvery: 1,
     /** THE QUALITY TIER, by the screen: a phone is a screen whose shorter
      *  CSS side is under this; everything else is `wide`. `?quality=`
      *  overrides. Decided at boot. */
@@ -85,11 +100,46 @@ export const RENDER = {
        *  box FITTED to the view (`keyShadow.fit`) it is 1.9–2.3 cm a texel
        *  on a desktop; 1024 on a phone is 2.4–3.7 cm (it was 5.5 over the
        *  fixed box before 2026-09-22). And the device pixel ratio the
-       *  canvas is capped at: 2 on both for now — a 3× phone renders at
-       *  two-thirds of native and the HUD is DOM, so it stays crisp;
-       *  1.5 is the next step down if the readout on a device says so. */
+       *  canvas is capped at: 2 on both — a 3× phone renders at two-thirds
+       *  of native and the HUD is DOM, so it stays crisp. Under that cap
+       *  the ratio FOLLOWS THE FRAMES (`adapt`). */
       phone: { shadow: 1024, pixelRatio: 2 },
       wide: { shadow: 2048, pixelRatio: 2 },
+    },
+    /** THE PIXEL RATIO FOLLOWS THE FRAMES (`app/governor.ts`, 2026-09-23).
+     *  Fill is what a phone feels, and the ratio is the one lever that
+     *  moves all of it — measured on a frozen busy street, 1.5 in place of
+     *  2 is a third off the GPU's frame and 1 is half. But a phone that
+     *  holds the cap at 2 should be drawn at 2, so the ratio is stepped
+     *  DOWN only while frames are being missed IN PLAY and missed by the
+     *  GPU (a frame whose own work is most of its budget is the CPU's, and
+     *  fewer pixels cannot help it), and back UP after a stretch of clean
+     *  frames, waiting twice as long each time a step up is undone. Only
+     *  under the `auto` quality: a pinned tier or `?quality=` pins this.
+     *  A phone in Low Power Mode, whose browser hands the page 30 frames a
+     *  second, reads as missing half of them and is drawn at the floor —
+     *  which is what that mode is asking for. */
+    adapt: {
+      /** the ratios it steps between, the tier's cap first */
+      steps: [2, 1.75, 1.5],
+      /** frames drawn a second, as a share of `fps`, under which frames are
+       *  being missed; and at or over which they are clean */
+      low: 0.9,
+      high: 0.97,
+      /** seconds the rate is smoothed over */
+      window: 1,
+      /** seconds of missed frames before a step down */
+      settle: 2,
+      /** seconds of clean frames before a step up; doubled, to `holdMax`,
+       *  each time a step up is undone within it */
+      hold: 8,
+      holdMax: 64,
+      /** a frame whose own work is over this share of the cap's frame is
+       *  the CPU's to miss */
+      work: 0.75,
+      /** seconds of play not judged after a screen, a pause or a boot —
+       *  the first frames back carry the gap and the first uploads */
+      quiet: 0.5,
     },
   },
   /** THE CAMERA: a pitch by aspect, a convergence, a follow and one move

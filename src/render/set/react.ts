@@ -59,6 +59,10 @@ export interface ReactHost {
   slot: Int32Array;
   boxes: InstancedMesh;
   lit: InstancedMesh;
+  /** a box's or a lens's matrix was written: the scenery sends what a frame
+   *  touched as one range (`instanced.ts` `Dirty`), never the whole mesh */
+  markBox(i: number): void;
+  markLit(i: number): void;
   /** the leaf attribute of the props mesh: [blend, phase, amp] a box */
   leaf: Float32Array;
   markLeaf(): void;
@@ -354,8 +358,8 @@ export function createReact(host: ReactHost, say: Say): React {
       q[0] = D.qx[i]; q[1] = D.qy[i]; q[2] = D.qz[i]; q[3] = D.qw[i];
       qMulTo(qr, qs, q);
       M.compose(px + v[0], py + v[1] + lift, pz + v[2], qr, D.sx[i], D.sy[i], D.sz[i]);
-      if (s >= 0) host.boxes.setMatrixAt(s, M.m);
-      else host.lit.setMatrixAt(-1 - s, M.m);
+      if (s >= 0) { host.boxes.setMatrixAt(s, M.m); host.markBox(s); }
+      else { host.lit.setMatrixAt(-1 - s, M.m); host.markLit(-1 - s); }
     }
   }
 
@@ -373,7 +377,6 @@ export function createReact(host: ReactHost, say: Say): React {
       }
     }
     // THE SPRINGS
-    let moved = false;
     for (let a = A.n - 1; a >= 0; a--) {
       A.t[a] += dt;
       const k = A.piece[a];
@@ -384,16 +387,10 @@ export function createReact(host: ReactHost, say: Say): React {
         pose(k, 0, 1, 0, 0);
         A.n--;
         A.piece[a] = A.piece[A.n]; A.t[a] = A.t[A.n]; A.amp[a] = A.amp[A.n]; A.ax[a] = A.ax[A.n]; A.az[a] = A.az[A.n];
-        moved = true;
         continue;
       }
       const sw = Math.sin(Math.PI * 2 * S.hz * A.t[a]) * env;
       pose(k, S.tip * sw, A.ax[a], A.az[a], S.hop * Math.max(0, sw));
-      moved = true;
-    }
-    if (moved) {
-      host.boxes.instanceMatrix.needsUpdate = true;
-      host.lit.instanceMatrix.needsUpdate = true;
     }
     // THE LIGHTS: every glow at its own level unless something is doing
     // something to it

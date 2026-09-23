@@ -740,7 +740,8 @@ What it found, and the rule each finding left:
   random layouts). `audio.place` no longer rebuilds the bed for the same
   place. The tap that opens a board went 80 → 54 ms at 4×.
 - **The frame allocates as little as it can.** Steady state (after thirty
-  seconds, so V8 has optimised what it will): 2.95 MB/s and 24 minor GCs in
+  seconds, so V8 has optimised what it will — a minute is safer, see
+  "Rendering budget rules"): 2.95 MB/s and 24 minor GCs in
   25 s before, 2.01 and 17 after. The rules the audit left, each measured
   A/B on a headless copy of the sim and the rigs: no `Math.hypot` in a
   per-frame path (V8 boxes its result, ~54 B a call — `shadowAt` alone was
@@ -2640,18 +2641,21 @@ a rally. Only a real browser can prove any of this, so it is
 ## Rendering budget rules
 
 The phone is the budget, and what a phone feels is FILL and REFRESH
-(`render.perf`): the loop renders at most 60 fps and a phone gets a 1024
-shadow map and a pixel ratio capped at 2. No post-processing pass, ever.
-The per-frame work is otherwise cheap where phones are strong: one
-directional key with one fixed-box shadow map (the exception plan §3
-allows, `render.keyShadow`), one hemisphere fill, the breach line's point
-light, and the lamps as a baked lightmap plus a float per instance — never
-a GPU light. The ground is Lambert, not Standard: it is the one material
+(`render.perf`): the loop renders at most 60 fps in play and 30 under a
+screen, a phone gets a 1024 shadow map, and the pixel ratio is capped at 2
+and stepped down from there only while frames are being missed
+(`app/governor.ts`). No post-processing pass, ever. The per-frame work is
+otherwise cheap where phones are strong: one directional key with one
+shadow map fitted to the view (the exception plan §3 allows,
+`render.keyShadow`), one hemisphere fill, and the lamps and the breach line
+as light painted into the ground plus a float per instance — never a GPU
+point light. The ground is Lambert, not Standard: it is the one material
 under every light on every pixel. Everything that moves is an
-`InstancedMesh` with `DynamicDrawUsage`; dead slots are zero-scale
-matrices. About 40 draw calls; 90–190 k triangles depending on the place
-and how many of the dead are on the floor, twice that through the depth
-pass.
+`InstancedMesh` with `DynamicDrawUsage`; the horde's mesh is PACKED, so its
+`count` is the bodies there are, and the other pools keep their live
+entries at the front and send only those. About 36 draw calls; 140–155 k
+triangles on a hard street through both passes (it was 390 k while the
+horde drew every block it had).
 
 **What was audited and what it found (2026-09-18).** The two costs that
 scale with the horde are the puppets' POSING (CPU: 29 matrices a body then,
@@ -2671,6 +2675,66 @@ live blocks — worth doing the day a device readout says the upload is
 felt, and not before); and the pixel ratio, whose next step down is 1.5 —
 the one lever that halves fill, and the one to try FIRST on a phone that
 struggles, from the `f` readout.
+
+**What the performance pass did (2026-09-23).** Measured before touching
+anything, by scratch probes in real time: CDP's CPU throttle, the main
+thread's metrics, V8's sampling heap profiler, and GPU time off
+`EXT_disjoint_timer_query_webgl2`, which headless Chromium on the RTX does
+expose — the absolute milliseconds are a desktop's, the PROPORTIONS are
+the finding. A busy street frame was 1.28 ms of GPU: the shadow pass 43 %,
+the ground's fill 42 %, the horde 38 % (most of it ~4 700 EMPTY blocks of
+the mesh's 6 120, drawn in both passes), the set 33 %, the transparent
+things 29 %, the bearer 17 %; a pixel ratio of 1.5 took a third off it.
+Under Tonight the scrimmed street was drawn at the full 60 for 2.4–3.2 ms
+each. Five changes, each measured again after:
+
+- **Under a screen: 30 fps and a lazy shadow** (`perf.menuFps`,
+  `Stage.shadowsLive`/`refreshShadows`, `perf.menuShadowEvery`). The key's
+  map is redrawn while the camera moves (the menu dolly), when a board is
+  dressed, and once a second for what drifts. Tonight: 60 draws of 2.7 ms
+  a second became 30 of 1.1 — four fifths off the GPU's second, and half
+  the main thread's at a 4× throttle (157 → 75 ms a second).
+- **The horde is packed** (`Puppets.claim`/`release`). A body takes the
+  next slot of the mesh when it walks on or falls, and when it goes dark
+  the LAST slot's block moves into its place, whole — every per-instance
+  array it is drawn with — so the run is unbroken and `count` is what is
+  there. The limbs' pool sits at the FRONT of the mesh, fixed; the shadow
+  caster (which shares the matrices) takes the count in `onBeforeShadow`.
+  A harness asks `__zb.bodyAt(block)` where a block is drawn; `block × N`
+  means nothing now. A hard street: 391 k → 153 k triangles and 1.78 →
+  1.41 ms of GPU; the Park's tide 419 k → 139 k; the Lodge's siege 403 k →
+  100 k and 3.35 → 0.87 ms.
+- **Upload what is used** (`uploadFirst`, `uploadSpan`, `Dirty` in
+  `render/instanced.ts`). three sends a whole array unless it is handed a
+  range: the horde's arrays went up whole every frame (743 KB), and so did
+  every sprite pool, empty or not, and the set's flaps, springs and glow.
+  A pool now sends its live front, the set one range from the first
+  instance touched to the last (a whole write outranking any range in the
+  same frame), and a pool with nothing alive is not drawn at all.
+- **The pixel ratio follows the frames** (`app/governor.ts`,
+  `perf.adapt`). Stepped 2 → 1.75 → 1.5 after two seconds of frames drawn
+  under 90 % of the cap in play, and only when the frames' own work is
+  small (a CPU-missed frame gains nothing from fewer pixels); back up after
+  eight clean seconds, the wait doubling each time a step up is undone.
+  Only under the `auto` quality. Proved by a probe that handed the page
+  two display frames in three: 2 → 1.5 in five seconds, back to 2 in twenty
+  once the frames came back; at a 6× CPU throttle it never moved.
+- **No numbers through a non-inlined call in the posing** (`Puppets.arg`,
+  one scratch record for the per-body values `paint`, `write`, `compose`
+  and `lampOn` read). AND THE ALLOCATION THE PROBE CHARGED TO THE POSING
+  WAS MOSTLY V8 WARMING UP: after twenty seconds of play `Puppets.update`
+  read 4 MB/s, after a minute 0.02–0.4. `--trace-deopt` showed why — a
+  function that long deoptimises the first time each rare branch runs (a
+  first kill, a first sink, a first limb thrown) and runs unoptimised,
+  every double a heap number, until it is recompiled; a dozen of those in
+  the first forty seconds and none after. Measure allocation after a
+  minute of play, never twenty seconds. (Safari's engine NaN-boxes its
+  doubles, so on an iPhone none of this allocates at all.)
+
+What is left, measured and not worth a change: three's own uniform uploads
+(a number crossing into WebGL is boxed), and the ground's fill, which is
+the Lambert ground under the lamp map and the moving lights at every pixel
+and which only the pixel ratio moves.
 
 `shots.mjs` finds the body mesh by NAME (`bodies`), not by picking the
 largest InstancedMesh: the set's props are unit cubes under the same cel

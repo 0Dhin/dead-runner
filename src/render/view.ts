@@ -53,6 +53,10 @@ export interface View {
   demo(what: 'dive', side: number): void;
   /** how much of corpse slot `j` is still on the floor (`Puppets.presence`) */
   presence(j: number): number;
+  /** where a block's boxes are drawn in the bodies mesh — its first
+   *  instance, or −1 while it is dark (`Puppets.bodyAt`); the harnesses'
+   *  way in, since the bodies are packed */
+  bodyAt(block: number): number;
   /** `emit` false stops the weather spawning — a paused board — while
    *  what is already in the air finishes */
   update(sim: Sim, alpha: number, dt: number, emit?: boolean): void;
@@ -642,6 +646,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     update, consume, reset,
     wear(def) { paddle.wear(def); },
     presence(j) { return puppets.presence(j); },
+    bodyAt(block) { return puppets.bodyAt(block); },
     drive(unit) { paddle.drive(unit); },
     bare(on) { paddle.bare(on); },
     alone(on) { paddle.alone(on); },

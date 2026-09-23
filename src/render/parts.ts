@@ -97,7 +97,8 @@ export class Parts {
   constructor(
     private readonly boxes: InstancedMesh,
     private readonly eyes: InstancedMesh,
-    /** first box / eye instance of the pool — the range after the bodies' */
+    /** first box / eye instance of the pool — the FRONT of the mesh since the
+     *  bodies were packed after it (`Puppets.slotOf`), so it is always drawn */
     private readonly box0: number,
     private readonly eye0: number,
     private readonly lampAttr: LightAttributes,
@@ -106,6 +107,8 @@ export class Parts {
      *  its bevel, copied off the body at detach like its colours */
     private readonly shapeAttr: InstancedBufferAttribute,
     private readonly zero: Matrix4,
+    /** the shapes changed: the puppets send them with the frame's uploads */
+    private readonly markShape: () => void,
   ) {
     for (let s = 0; s < POOL; s++) {
       const rel: Matrix4[] = [];
@@ -168,7 +171,7 @@ export class Parts {
       const to = (this.box0 + i * K + k) * 4;
       for (let c = 0; c < 4; c++) shapes[to + c] = shapes[from + c];
     }
-    this.shapeAttr.needsUpdate = true;
+    this.markShape();
     s.pos.y += lift;
     this.lie(s);
 

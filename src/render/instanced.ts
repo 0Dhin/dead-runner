@@ -39,3 +39,77 @@ export function instanced(scene: Scene, geometry: BufferGeometry, material: Mate
  */
 export const f32 = (a: BufferAttribute | InterleavedBufferAttribute): Float32Array =>
   a.array as Float32Array;
+
+/**
+ * UPLOAD WHAT IS USED (2026-09-23, the performance pass). three sends an
+ * attribute's WHOLE array to the GPU on `needsUpdate` unless it is handed an
+ * update range, and every instanced pool here keeps its live entries at the
+ * front: a sprite pool of 640 with thirty puffs alive was sending 640's
+ * worth of matrices, colours and cells every frame, and one with none alive
+ * was sending all of it too. This sends the first `n` instances' worth — the
+ * array's element count is `n × itemSize` — and nothing at all for none.
+ * Measured with the frame's other uploads at 1.1–1.5 MB a frame of play.
+ */
+export function uploadFirst(a: BufferAttribute, n: number): void {
+  a.clearUpdateRanges();
+  if (n <= 0) return;
+  a.addUpdateRange(0, n * a.itemSize);
+  a.needsUpdate = true;
+}
+
+/** …and a stretch in the middle: instances `from` to `to`, inclusive —
+ *  what a pool whose writes are scattered (a flapping tarp, a struck prop)
+ *  touched, sent as one range rather than the whole array */
+export function uploadSpan(a: BufferAttribute, from: number, to: number): void {
+  if (to < from) return;
+  a.clearUpdateRanges();
+  a.addUpdateRange(from * a.itemSize, (to - from + 1) * a.itemSize);
+  a.needsUpdate = true;
+}
+
+/**
+ * WHAT A FRAME TOUCHED, over attributes that several writers share
+ * (2026-09-23). The set's props mesh is written whole when a board is
+ * dressed and a few instances at a time after — a tarp on the wind, a prop
+ * springing from a blow, the boxes a ball is lighting — and an upload range
+ * is all-or-nothing per attribute: a partial range added after a full write
+ * in the same frame would have sent only the range. So writers MARK what
+ * they wrote (`mark`, or `markAll` for a whole write) and ONE `flush` a
+ * frame sends it: everything if anything was whole, else one range from the
+ * first instance touched to the last. A dressing also clears the ranges at
+ * once (`markAll` does), so a render before the next flush sends it whole.
+ */
+export class Dirty {
+  private lo = Infinity;
+  private hi = -1;
+  private all = false;
+
+  constructor(private readonly attrs: readonly BufferAttribute[]) {}
+
+  mark(i: number): void {
+    if (i < this.lo) this.lo = i;
+    if (i > this.hi) this.hi = i;
+  }
+
+  markAll(): void {
+    this.all = true;
+    for (let k = 0; k < this.attrs.length; k++) {
+      this.attrs[k].clearUpdateRanges();
+      this.attrs[k].needsUpdate = true;
+    }
+  }
+
+  flush(): void {
+    if (this.all) {
+      for (let k = 0; k < this.attrs.length; k++) {
+        this.attrs[k].clearUpdateRanges();
+        this.attrs[k].needsUpdate = true;
+      }
+    } else if (this.hi >= this.lo) {
+      for (let k = 0; k < this.attrs.length; k++) uploadSpan(this.attrs[k], this.lo, this.hi);
+    }
+    this.lo = Infinity;
+    this.hi = -1;
+    this.all = false;
+  }
+}

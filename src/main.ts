@@ -47,6 +47,7 @@ import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
 import { createPace } from './app/pace.ts';
+import { createGovernor } from './app/governor.ts';
 import { calBoardOf, readParams } from './app/params.ts';
 
 installErrorTraps();
@@ -147,7 +148,15 @@ function applySettings(): void {
   stage.allowShake(settings.shake);
   const L = CONFIG.audio.mix.levels;
   audio.setLevels({ sfx: L[settings.effects], ambience: L[settings.air], ui: L[settings.shell], music: L[settings.music] });
-  if (!P.quality !== null) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
+  if (P.quality === null) stage.retier(settings.quality === 'auto' ? tierFor(null) : settings.quality);
+  // a pinned tier pins the pixel ratio with it; `auto` hands it to the
+  // governor, which sets it on the next frame in play
+  if (!adaptive()) stage.resolution(Infinity);
+}
+/** whether the pixel ratio follows the frames (`app/governor.ts`): only
+ *  under the `auto` quality, and never under `?quality=` */
+function adaptive(): boolean {
+  return P.quality === null && settings.quality === 'auto';
 }
 let banked = false;
 /** WHAT THE NIGHT JUST ENDED OPENED — a place, a difficulty — for the Dawn
@@ -522,6 +531,8 @@ function setScene(): void {
   // who stands behind the shield: the run's survivor wears their row
   view.wear(CONFIG.survivors[run.survivorKind]);
   view.show(sim.encounter, scenery.show(sim.encounter));
+  // a new set casts new shadows, even under a page (`Stage.shadowsLive`)
+  stage.refreshShadows();
   audio.place(sim.encounter.scene);
   if (Number.isFinite(P.hour)) scenery.clock(P.hour);
   announce = true;
@@ -1007,14 +1018,22 @@ let last = performance.now();
 let chromeShown = true;
 /** the display's own rate, as the interval between animation frames, eased */
 const pace = createPace(last);
+/** the pixel ratio, stepped with the frames drawn in play */
+const governor = createGovernor();
 
 function frame(now: number): void {
   // WHETHER TO DRAW AT ALL (`app/pace.ts`): the display's rate is capped to
   // `render.perf.fps` by skipping whole frames, because what a phone feels
   // is pixels per second. The cap is the player's to lift
   // (`Settings.frameRate`): at the display's own rate every frame runs.
-  const beat = pace.frame(now, settings.frameRate === 'display' ? Infinity : CONFIG.render.perf.fps);
+  // …AND UNDER A SCREEN, AT MOST `perf.menuFps` (2026-09-23): the street
+  // behind a page does not tick, and drawing it at 60 was the whole cost of
+  // a hard board in play, spent on a scrim
+  const under = screens.current() !== null;
+  const cap = settings.frameRate === 'display' ? Infinity : CONFIG.render.perf.fps;
+  const beat = pace.frame(now, under ? Math.min(cap, CONFIG.render.perf.menuFps) : cap);
   if (!beat) return;
+  const w0 = performance.now();
   perf.hz = beat.hz;
   perf.fps = beat.fps;
   const dt = beat.dt;
@@ -1131,6 +1150,8 @@ function frame(now: number): void {
   // the Last Lodge's rendered edge creeps in; wave 25 is about where the
   // reference is put down
   stage.pressure(sim.waveOn > 1 ? clamp((sim.waveOn - 1) / 24, 0, 1) : 0);
+  // the key's shadow map is live in play and lazy under a screen
+  stage.shadowsLive(!under);
   stage.update(dt, pulse(), breachRed);
   scenery.update(dt);
   // WHO HAS THE SHIELD, said three ways: the visor, the tray's glyph, and a
@@ -1164,6 +1185,13 @@ function frame(now: number): void {
   perf.renderMs += (performance.now() - r0 - perf.renderMs) * 0.05;
   perf.drawCalls = stage.renderer.info.render.calls;
   perf.triangles = stage.renderer.info.render.triangles;
+  // THE PIXEL RATIO FOLLOWS THE FRAMES (`app/governor.ts`): judged on the
+  // frames of play alone, each with its own work, so a frame the CPU missed
+  // never costs the picture its pixels
+  if (adaptive()) {
+    if (live) stage.resolution(governor.frame(dt, performance.now() - w0));
+    else governor.idle();
+  }
 }
 
 stage.renderer.setAnimationLoop(frame);
@@ -1187,7 +1215,7 @@ if (import.meta.env.DEV) {
     audition(dir) { const name = audio.audition(dir); hud.toast(`sound · ${name}`); return name; },
     skip() { audio.skip(); hud.toast(`music · ${audio.music() ?? 'nothing playing'}`); },
     // …and the sky's clock, since the margin stopped saying it (2026-09-22)
-    perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${window.devicePixelRatio}× dpr · ${hhmm(scenery.hour())}`,
+    perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${stage.renderer.getPixelRatio()} of ${window.devicePixelRatio}× dpr · ${hhmm(scenery.hour())}`,
   });
 }
 
@@ -1210,7 +1238,13 @@ if (!restoreNight()) view.show(sim.encounter, scenery.show(sim.encounter));
 // the key's depth programs (built at the first shadow pass) and the first
 // uploads of the set's textures and buffers.
 stage.renderer.compileAsync(stage.scene, stage.camera)
-  .then(() => { if (!stage.lost()) stage.renderer.render(stage.scene, stage.camera); })
+  .then(() => {
+    if (stage.lost()) return;
+    // the shadow map is lazy under a screen (`Stage.shadowsLive`), and this
+    // frame is FOR the depth programs: it draws the shadow pass, whatever
+    stage.renderer.shadowMap.needsUpdate = true;
+    stage.renderer.render(stage.scene, stage.camera);
+  })
   .catch(() => {
     // a context lost mid-compile: the first frame builds them, as it always did
   });
@@ -1241,6 +1275,9 @@ interface ZbDebug {
    *  this by dividing the mesh's count, which stopped working when the
    *  detached-parts pool moved into the same mesh (`render/parts.ts`). */
   bones: number;
+  /** where a block's boxes start in the bodies mesh, or −1 while it is
+   *  dark: the bodies are PACKED (`Puppets.slotOf`), so never `block × N` */
+  bodyAt(block: number): number;
   /** freeze the RAF-driven stepping so `step` is the only clock */
   hold(on: boolean): void;
   /** advance n ticks — the autopilot plays, or nobody does (idle input; the
@@ -1249,7 +1286,7 @@ interface ZbDebug {
   setAuto(on: boolean): void;
   play(place?: SceneKind, tier?: Tier): void;
   state(): Record<string, unknown>;
-  perf(): typeof perf;
+  perf(): typeof perf & { dpr: number };
   replay(): { seed: number; board: EncounterDef; frames: ReturnType<Recorder['frames']['slice']> };
   /** the input log's frame count, for a "the recorder is recording" check */
   hud: typeof hud;
@@ -1284,6 +1321,9 @@ if (import.meta.env.DEV) {
     get sim() { return sim; },
     CONFIG,
     bones: BONE_COUNT,
+    // where a block is drawn in the packed bodies mesh (−1 dark): a live
+    // body's block is its slot, a corpse's the live pool plus its own
+    bodyAt: (block: number) => view.bodyAt(block),
     hold(on) { hold = on; },
     step(n, useAuto = true) {
       const was = auto;
@@ -1332,7 +1372,7 @@ if (import.meta.env.DEV) {
         hour: scenery.hour(),
       };
     },
-    perf: () => ({ ...perf, stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),
+    perf: () => ({ ...perf, dpr: stage.renderer.getPixelRatio(), stepMs: +perf.stepMs.toFixed(3), renderMs: +perf.renderMs.toFixed(2), fps: Math.round(perf.fps), hz: Math.round(perf.hz) }),
     replay: () => ({ seed: sim.seed, board: sim.encounter, frames: recorder.frames.slice() }),
     hud, fx, view,
     scene: stage.scene,

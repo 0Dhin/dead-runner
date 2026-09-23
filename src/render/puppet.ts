@@ -27,7 +27,7 @@ import {
 } from 'three';
 import { CONFIG, type ClothPiece, type Outfit, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
-import { f32, instanced } from './instanced.ts';
+import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
@@ -49,6 +49,10 @@ const LIVE = CONFIG.pools.zombies;
 const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
+/** the thrown parts' pool leads the mesh (`Parts`), always drawn; the
+ *  packed bodies follow it (`Puppets.slotOf`) */
+const PARTS_N = DISMEMBER.pool * PART_BONES_MAX;
+const PARTS_EYES = DISMEMBER.pool * 2;
 const CLOTH = CONFIG.render.cloth;
 /** the breach line's light on the bodies near it (`render.breachLight`),
  *  its red taken linear once, the way every light term here is */
@@ -166,6 +170,32 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
   return { looks, first, count };
 }
 
+/**
+ * THE NUMBERS A BODY'S FRAME HANDS ITS HELPERS, as FIELDS (2026-09-23, the
+ * performance pass). A number passed to a function V8 does not inline is
+ * boxed — a fresh heap object a call — and `update` is far too long for its
+ * helpers to be inlined into it, so the paint, the lamp light, the pose and
+ * the cloth were each called with a handful of numbers per body per frame.
+ * A field of an object is written in place. The frame-hygiene rule
+ * (`docs/architecture.md`) applied where it had not been — and most of the
+ * 4 MB/s the probe first charged to this frame turned out to be V8 warming
+ * up, which no change here can touch ("Rendering budget rules").
+ */
+interface Args {
+  /** where the body stands in sim units, and how alight and how shocked */
+  x: number; y: number; burn: number; shock: number;
+  /** the root's lateral ride while standing (`compose`) */
+  swayX: number;
+  /** how far the drawn body is raised off the road (`write`) */
+  lift: number;
+  /** the tint (`paint`): a darkening, a reddening, a flash, the sink toward
+   *  the road, ember and ice */
+  dark: number; redden: number; flash: number; fade: number; heat: number; cold: number;
+  /** the cloth's drive (`swingCloth`) */
+  pace: number; fwd: number; lat: number; moving: number; phase: number; turn: number;
+  hitFwd: number; hitRight: number; dt: number;
+}
+
 interface Flinch { fwd: number; right: number; t: number; mag: number; span: number }
 
 interface Live {
@@ -256,7 +286,19 @@ export class Puppets {
   private readonly cloth = new Float32Array(LIVE * CLOTH_STATE);
   private readonly live: Live[] = [];
   private readonly downed: Downed[] = [];
-  private readonly blockDark = new Uint8Array(LIVE + CORPSES);
+  /** THE PACKING (2026-09-23, the performance pass): each block that is
+   *  drawn — a live body, a corpse on the floor — holds a SLOT, and the
+   *  slots are packed after the thrown parts' pool, so the mesh draws, casts
+   *  and uploads what is there and not the pool's capacity. A block without
+   *  a slot (−1) is dark. Freed, a slot takes the LAST slot's block, moved
+   *  whole (`release`). It was 6 120 instances every frame whatever was
+   *  alive — a quarter of them on a busy street board. */
+  private readonly slotOf = new Int16Array(LIVE + CORPSES).fill(-1);
+  private readonly blockAt = new Int16Array(LIVE + CORPSES);
+  private used = 0;
+  /** the shape attribute changed (a body dressed, a slot moved, a part
+   *  thrown): send it with this frame's uploads */
+  private shapeDirty = false;
   /** DISMEMBERMENT (`CONFIG.render.dismember`, `render/parts.ts`). Per block,
    *  which BONES are gone (a bit per bone, `PARTS[..].mask`); `write` hides
    *  them in the one place, never per pose generator — the overlay law's
@@ -322,6 +364,12 @@ export class Puppets {
   private readonly corpseTint = new Color(CONFIG.render.colors.corpse);
   /** …and the ground it then sinks into, which is the scene's own road */
   private readonly groundTint = new Color(CONFIG.render.colors.corpse);
+  /** doubles from the first write, so V8 never has to widen a field */
+  private readonly arg: Args = {
+    x: 0.5, y: 0.5, burn: 0.5, shock: 0.5, swayX: 0.5, lift: 0.5,
+    dark: 0.5, redden: 0.5, flash: 0.5, fade: 0.5, heat: 0.5, cold: 0.5,
+    pace: 0.5, fwd: 0.5, lat: 0.5, moving: 0.5, phase: 0.5, turn: 0.5, hitFwd: 0.5, hitRight: 0.5, dt: 0.5,
+  };
   private readonly gaitIn: GaitIn = { phase: 0.5, swing: 0.5, swingN: 0.5, fwdFrac: 0.5, latFrac: 0.5, kneeBase: 0.5, thighBias: 0.5, lean: 0.5, limp: 0.5 };
   private readonly pA = makePose();
   private readonly pB = makePose();
@@ -350,8 +398,7 @@ export class Puppets {
     // the bodies' blocks, then the detached parts' — the parts pool rides in
     // the SAME two meshes (the "two draw calls" invariant, kept on purpose),
     // in slots after every body's, so block arithmetic never learns about it
-    const bodyCap = (LIVE + CORPSES) * N;
-    const cap = bodyCap + DISMEMBER.pool * PART_BONES_MAX;
+    const cap = PARTS_N + (LIVE + CORPSES) * N;
     // THE SHAPED BOX (2026-09-23): the unit box with its edges stitched, so a
     // bone can taper and bevel per instance — still one geometry, still one
     // draw (`shapebox.ts`)
@@ -390,7 +437,7 @@ export class Puppets {
     caster.frustumCulled = false;
     caster.castShadow = true;
     caster.customDepthMaterial = shapedDepthMaterial();
-    caster.onBeforeShadow = () => { caster.count = cap; };
+    caster.onBeforeShadow = () => { caster.count = this.boxes.count; };
     caster.onBeforeRender = () => { caster.count = 0; };
     // named, because the studio shows a shot's meshes BY NAME and a body's
     // portrait wants its own shadow falling across it
@@ -428,7 +475,9 @@ export class Puppets {
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
-    this.parts = new Parts(this.boxes, this.eyes, bodyCap, (LIVE + CORPSES) * 2, this.lampAttr, this.glowAttr, this.shapeAttr, this.zero.matrix);
+    // the parts' pool is FIRST, always drawn (a few dozen instances); the
+    // bodies are packed after it (`slotOf`)
+    this.parts = new Parts(this.boxes, this.eyes, 0, 0, this.lampAttr, this.glowAttr, this.shapeAttr, this.zero.matrix, () => { this.shapeDirty = true; });
     this.reset();
   }
 
@@ -491,7 +540,8 @@ export class Puppets {
    *  `burn` is how alight it is: a burning body LIGHTS ITSELF through the
    *  same per-instance term the balls use, from within — which is the
    *  strongest read a fire on a body has, and costs no light. */
-  private lampOn(block: number, light: SceneLight, x: number, y: number, burn = 0, shock = 0): void {
+  private lampOn(block: number, light: SceneLight): void {
+    const { x, y, burn, shock } = this.arg;
     lampAt(light.casters, x, y, this.lamp);
     const k = this.lamp.steady * light.steady + this.lamp.flicker * light.flicker;
     const arr = f32(this.lampAttr.light);
@@ -551,9 +601,10 @@ export class Puppets {
       const n = Math.sqrt(gdx * gdx + gdy * gdy + gdh * gdh) || 1;
       gdx /= n; gdy /= n; gdh /= n;
     }
+    const at = this.base(block);
     for (let i = 0; i < N; i++) {
-      const j = (block * N + i) * 3;
-      arr[block * N + i] = k;
+      const j = (at + i) * 3;
+      arr[at + i] = k;
       // sim axes to world: x is x, up is up, up the lane is −z
       ld[j] = this.lamp.dx; ld[j + 1] = this.lamp.dh; ld[j + 2] = -this.lamp.dy;
       g[j] = gr; g[j + 1] = gg; g[j + 2] = gb;
@@ -579,7 +630,8 @@ export class Puppets {
     for (const l of this.live) l.active = false;
     for (const d of this.downed) { d.gen = -1; d.settled = false; d.faded = false; d.fly = 0; d.sinking = -1; d.sunk = 0; d.gone = false; d.span = CONFIG.render.corpseSink; }
     this.abyssK.fill(-1);
-    this.blockDark.fill(0);
+    this.slotOf.fill(-1);
+    this.used = 0;
     this.lost.fill(0);
     this.shocked.fill(0);
     this.flyLive.fill(0);
@@ -588,7 +640,7 @@ export class Puppets {
     this.killFly.fill(0);
     this.killDressed.fill(0);
     this.parts.reset();
-    for (let b = 0; b < LIVE + CORPSES; b++) this.darken(b);
+    this.shapeDirty = true;
   }
 
   /**
@@ -666,6 +718,7 @@ export class Puppets {
 
   update(sim: Sim, alpha: number, dt: number, light: SceneLight): void {
     this.time += dt;
+    const A = this.arg;
     this.light(light.sky);
     this.breach = this.stage.breachLight();
     const { wx, wz } = this.stage;
@@ -687,7 +740,7 @@ export class Puppets {
       const z = sim.zombies[i];
       const l = this.live[z.id];
       if (!z.alive) {
-        if (l.active) { l.active = false; this.darken(z.id); }
+        if (l.active) { l.active = false; this.release(z.id); }
         continue;
       }
       const def = z.def;
@@ -695,6 +748,8 @@ export class Puppets {
       const zz = wz(lerp(z.py, z.y, alpha));
       if (!l.active) {
         l.active = true;
+        // a slot to be drawn in, before anything is written into it
+        this.claim(z.id);
         l.type = z.type;
         l.lastX = x;
         l.lastZ = zz;
@@ -719,13 +774,13 @@ export class Puppets {
         this.pA.fill(0);
         posturePose(this.pA, POSTURES[z.type], l.sig, REACH_WALK);
         l.angles.set(this.pA);
-        this.blockDark[z.id] = 0;
         this.lost[z.id] = 0;
         this.flyLive[z.id] = 0;
         // killMask, killFly and blastKill are NOT cleared here: they are a
         // dead body's stash for its corpse, and this activation may be the
         // very slot reuse the stash exists to survive
-        this.paint(z.id, 1, 0, 0);
+        this.tint(1, 0, 0, 0, 0, 0);
+        this.paint(z.id, false);
       }
       // velocity from the DRAWN motion, smoothed — the gait rides distance
       if (dt > 0) {
@@ -840,7 +895,16 @@ export class Puppets {
       // springs of their own off how the body moves — hanging true under a
       // folded trunk, trailing the walk, swinging with the step, thrown by
       // a hit — after the ease, so the spring is the only lag they have
-      this.swingCloth(z.id, look, a, speed / def.speed, fwdFrac, latFrac, moving, l.phase, l.turn, l.flinch.fwd * fk, l.flinch.right * fk, dt);
+      A.pace = speed / def.speed;
+      A.fwd = fwdFrac;
+      A.lat = latFrac;
+      A.moving = moving;
+      A.phase = l.phase;
+      A.turn = l.turn;
+      A.hitFwd = l.flinch.fwd * fk;
+      A.hitRight = l.flinch.right * fk;
+      A.dt = dt;
+      this.swingCloth(z.id, look, a);
 
       // root: on the floor, facing (fx, fz), bobbing with the stride, shaking
       // while stunned, coiling down as it commits
@@ -851,8 +915,10 @@ export class Puppets {
       this.v.set(x + shake, sk.root * l.jitter + (bob * moving - coil * 0.13) * s, zz);
       this.vScale.setScalar(l.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
-      this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
-      this.write(z.id, 0, this.lost[z.id]);
+      A.swayX = ride * (1 - moving);
+      this.compose(sk, a, this.mRoot);
+      A.lift = 0;
+      this.write(z.id, this.lost[z.id]);
       // ALIGHT: lit from within, breathing (`vfx.fire`) — and SHOCKED, lit
       // the same way for the moment the charge is in it (`vfx.arc`)
       const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
@@ -861,7 +927,11 @@ export class Puppets {
         shock = Math.min(1, this.shocked[z.id] / CONFIG.vfx.arc.hop.glowSeconds);
         this.shocked[z.id] -= dt;
       }
-      this.lampOn(z.id, light, lerp(z.px, z.x, alpha), lerp(z.py, z.y, alpha), burn, shock);
+      A.x = lerp(z.px, z.x, alpha);
+      A.y = lerp(z.py, z.y, alpha);
+      A.burn = burn;
+      A.shock = shock;
+      this.lampOn(z.id, light);
 
       // a hit knocked something off: it detaches at the bone's drawn
       // transform, on the same frame the mask hides the bone — no pop.
@@ -878,7 +948,13 @@ export class Puppets {
       // goes to ice
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
       const cold = sim.tick < z.chillUntil ? CONFIG.vfx.frost.tint : 0;
-      this.paint(z.id, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, Math.max(stunned ? fk * 0.85 : 0, shock * 0.55), false, 0, burn * 0.45, cold);
+      A.dark = burn > 0 ? hurt * 0.7 : hurt;
+      A.redden = committed ? 0.3 : 0;
+      A.flash = Math.max(stunned ? fk * 0.85 : 0, shock * 0.55);
+      A.fade = 0;
+      A.heat = burn * 0.45;
+      A.cold = cold;
+      this.paint(z.id, false);
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -904,16 +980,23 @@ export class Puppets {
       const d = this.downed[j];
       const block = LIVE + j;
       if (!c.used) {
-        if (d.gen !== -1) { d.gen = -1; this.darken(block); }
+        if (d.gen !== -1) { d.gen = -1; this.release(block); }
         continue;
       }
       if (d.gone && d.gen === c.gen) continue;
+      // a body just dropped here takes a slot first: its light is written
+      // below, before the rest of it
+      if (d.gen !== c.gen) this.claim(block);
       // a burned corpse keeps burning as picture for `vfx.fire.body.corpse`
       // seconds, dying down — then it is a charred body like any other
       const corpseAge = (tick - c.tick) * sim.dt;
       const ember = c.burned ? Math.max(0, 1 - corpseAge / CONFIG.vfx.fire.body.corpse) * this.flick(block) : 0;
       const charred = c.burned ? 0.42 : 0.85;
-      this.lampOn(block, light, c.x, c.y, ember);
+      A.x = c.x;
+      A.y = c.y;
+      A.burn = ember;
+      A.shock = 0;
+      this.lampOn(block, light);
       if (d.gen !== c.gen) {
         // a body just dropped here: carry the live pose and facing across
         d.gen = c.gen;
@@ -1000,8 +1083,8 @@ export class Puppets {
         for (let p = 0; p < PARTS.length; p++) if (fly & (1 << p)) mask |= PARTS[p].mask;
         this.lost[block] = mask;
         d.fly = fly;
-        this.blockDark[block] = 0;
-        this.paint(block, charred, 0, 0, true, 0, ember * 0.5);
+        this.tint(charred, 0, 0, 0, ember * 0.5, 0);
+        this.paint(block, true);
       }
       if (d.settled) {
         // The evidence stays but stops shouting: over `corpseFade` seconds a
@@ -1018,7 +1101,8 @@ export class Puppets {
             continue;
           }
           const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
-          this.paint(block, charred, 0, 0, true, k, ember * 0.5);
+          A.dark = charred; A.redden = 0; A.flash = 0; A.fade = k; A.heat = ember * 0.5; A.cold = 0;
+          this.paint(block, true);
           if (k >= 1) { d.faded = true; d.sinking = 0; }
           else if (c.tick < keepAfter) { d.faded = true; d.sinking = 0; }
           else continue;
@@ -1027,8 +1111,7 @@ export class Puppets {
         const u = Math.min(1, d.sinking / d.span);
         if (u >= 1) {
           d.gone = true;
-          this.blockDark[block] = 0;
-          this.darken(block);
+          this.release(block);
           continue;
         }
         // straight down, eased in: the last bones cross the road's plane
@@ -1088,12 +1171,14 @@ export class Puppets {
       this.vScale.setScalar(d.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
-      this.compose(sk, a, this.mRoot, 0, 0);
+      A.swayX = 0;
+      this.compose(sk, a, this.mRoot);
       // a body that went over the edge (`Corpse.fell`) drops the terrace's
       // depth as it falls and lies on what is below — the ground lift is
       // against the road, so the drop rides on after it
       const lift = this.groundLift(block, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
-      this.write(block, lift, this.lost[block]);
+      A.lift = lift;
+      this.write(block, this.lost[block]);
       if (d.fly) {
         this.throwParts(block, d.fly, c.type, lift, c.dx, c.dy, CONFIG.zombies[c.type].knock, sim.ball.knock, c.id, c.gen);
         d.fly = 0;
@@ -1101,14 +1186,16 @@ export class Puppets {
       // the impact pops white and burns off as the body goes down — the
       // stagger's flash spent once on death; repainted every fall frame so
       // the last one (flash 0) restores the corpse's colours exactly
-      this.paint(block, charred, 0, c.taken ? 0 : Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
+      A.dark = charred; A.redden = 0; A.flash = c.taken ? 0 : Math.max(0, 1 - age / KILL_FLASH) * 0.85;
+      A.fade = 0; A.heat = ember * 0.5; A.cold = 0;
+      this.paint(block, true);
       // UNMADE (`Corpse.taken`, the Void): the road takes it AS IT FALLS,
       // over `well.take` seconds, and it is drawn no more — no flash, no
       // settling, no floor budget spent. `sinking` is kept so `presence`
       // says how much of it is still there
       if (c.taken) {
         const k = Math.min(1, age / d.span);
-        if (k >= 1) { d.gone = true; this.blockDark[block] = 0; this.darken(block); continue; }
+        if (k >= 1) { d.gone = true; this.release(block); continue; }
         d.sinking = age;
         this.sink(block, -SINK_DEPTH * k * k);
         continue;
@@ -1121,12 +1208,24 @@ export class Puppets {
     // transform it was captured at; its writes ride the flags below
     this.parts.update(dt, light);
 
-    this.boxes.instanceMatrix.needsUpdate = true;
-    this.eyes.instanceMatrix.needsUpdate = true;
-    if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = true;
-    if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
-    this.lampAttr.light.needsUpdate = this.lampAttr.dir.needsUpdate = true;
-    this.glowAttr.light.needsUpdate = this.glowAttr.dir.needsUpdate = true;
+    // WHAT IS DRAWN IS WHAT IS THERE (`slotOf`): the parts' pool and the
+    // packed bodies, and only that much of each buffer goes up
+    const boxes = PARTS_N + this.used * N;
+    const eyes = PARTS_EYES + this.used * 2;
+    this.boxes.count = boxes;
+    this.eyes.count = eyes;
+    uploadFirst(this.boxes.instanceMatrix, boxes);
+    uploadFirst(this.boxes.instanceColor!, boxes);
+    uploadFirst(this.lampAttr.light, boxes);
+    uploadFirst(this.lampAttr.dir, boxes);
+    uploadFirst(this.glowAttr.light, boxes);
+    uploadFirst(this.glowAttr.dir, boxes);
+    uploadFirst(this.eyes.instanceMatrix, eyes);
+    uploadFirst(this.eyes.instanceColor!, eyes);
+    if (this.shapeDirty) {
+      uploadFirst(this.shapeAttr, boxes);
+      this.shapeDirty = false;
+    }
   }
 
   /**
@@ -1152,8 +1251,7 @@ export class Puppets {
     if (k >= 1) {
       d.gone = true;
       this.abyssK[j] = 1;
-      this.blockDark[block] = 0;
-      this.darken(block);
+      this.release(block);
       return;
     }
     const side = c.dx < 0 ? -1 : 1;
@@ -1201,15 +1299,19 @@ export class Puppets {
     this.vScale.setScalar(d.jitter * (1 - gone * gone));
     this.mRoot.compose(this.v, this.qYaw, this.vScale);
     this.mRoot.premultiply(this.mFall);
-    this.compose(sk, a, this.mRoot, 0, 0);
-    this.write(block, 0, this.lost[block]);
+    const A = this.arg;
+    A.swayX = 0;
+    this.compose(sk, a, this.mRoot);
+    A.lift = 0;
+    this.write(block, this.lost[block]);
     // its middle, for the pixels: the hips, as drawn
     this.abyssPos[j * 3] = this.mRoot.elements[12];
     this.abyssPos[j * 3 + 1] = this.mRoot.elements[13];
     this.abyssPos[j * 3 + 2] = this.mRoot.elements[14];
     this.abyssK[j] = k;
     // the kill's white on the way over, then the flare as it comes apart
-    this.paint(block, charred, 0, Math.max(Math.max(0, 1 - age / KILL_FLASH) * 0.85, gone * 0.9), true, 0, 0);
+    this.tint(charred, 0, Math.max(Math.max(0, 1 - age / KILL_FLASH) * 0.85, gone * 0.9), 0, 0, 0);
+    this.paint(block, true);
   }
 
   /** Throw every part in `fly` (bits into `PARTS`) off the block's CURRENT
@@ -1233,13 +1335,14 @@ export class Puppets {
     // is painted here in the corpse's own tone first — a severed limb is dead
     // flesh, the same tone the body it came off will settle to — and the
     // caller repaints the living body (or the falling corpse's flash) after.
-    this.paint(block, 0.85, 0, 0, true);
+    this.tint(0.85, 0, 0, 0, 0, 0);
+    this.paint(block, true);
     for (let p = 0; p < PARTS.length; p++) {
       if (!(fly & (1 << p))) continue;
       const def = PARTS[p];
       // sim direction to world: x is x, up the lane is −z
       this.parts.spawn(
-        def, sk, locals, this.world, lift, block * N,
+        def, sk, locals, this.world, lift, this.base(block),
         def.key === 'head' ? this.eyeColor[type] : null,
         nx, -ny, speed, breakSigOf(id, key + 89 * (p + 1)),
       );
@@ -1247,7 +1350,8 @@ export class Puppets {
   }
 
   /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
-  private compose(sk: Skeleton, a: Pose, root: Matrix4, swayX: number, bobY: number): void {
+  private compose(sk: Skeleton, a: Pose, root: Matrix4): void {
+    const swayX = this.arg.swayX;
     for (let i = 0; i < N; i++) {
       this.q.setFromEuler(this.euler.set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2], 'YXZ'));
       if (sk.hasRot[i]) {
@@ -1257,7 +1361,7 @@ export class Puppets {
       const p = sk.parent[i];
       this.v.set(
         sk.pivot[i * 3] + (p < 0 ? swayX * sk.scale : 0),
-        sk.pivot[i * 3 + 1] + (p < 0 ? bobY : 0),
+        sk.pivot[i * 3 + 1],
         sk.pivot[i * 3 + 2],
       );
       this.mLocal.compose(this.v, this.q, this.vScale.set(1, 1, 1));
@@ -1301,27 +1405,37 @@ export class Puppets {
    *  block's dismemberment mask (a bit per bone): a bone that has come off is
    *  written zero-scale HERE, in the one place, never per pose generator —
    *  the pose path keeps posing the stump it cannot see. */
-  private write(block: number, lift = 0, lost = 0): void {
+  private write(block: number, lost: number): void {
+    const lift = this.arg.lift;
     const look = this.looks[this.lookOf[block]];
     const locals = look.locals;
     const sk = look.sk;
+    const at = this.base(block);
+    const eyeAt = this.eyeBase(block);
     let eye = 0;
     for (let i = 0; i < N; i++) {
       const gone = (lost & (1 << i)) !== 0;
       if (gone) {
-        if (sk.slot[i] === -2) this.eyes.setMatrixAt(block * 2 + eye++, this.zero.matrix);
-        this.boxes.setMatrixAt(block * N + i, this.zero.matrix);
+        if (sk.slot[i] === -2) this.eyes.setMatrixAt(eyeAt + eye++, this.zero.matrix);
+        this.boxes.setMatrixAt(at + i, this.zero.matrix);
         continue;
       }
       this.mDraw.multiplyMatrices(this.world[i], locals[i]);
       if (lift !== 0) this.mDraw.elements[13] += lift;
       if (sk.slot[i] === -2) {
-        this.eyes.setMatrixAt(block * 2 + eye++, this.mDraw);
-        this.boxes.setMatrixAt(block * N + i, this.zero.matrix);
+        this.eyes.setMatrixAt(eyeAt + eye++, this.mDraw);
+        this.boxes.setMatrixAt(at + i, this.zero.matrix);
       } else {
-        this.boxes.setMatrixAt(block * N + i, this.mDraw);
+        this.boxes.setMatrixAt(at + i, this.mDraw);
       }
     }
+  }
+
+  /** set the tint `paint` reads — for the rare paths (a body walking on, a
+   *  corpse's first frame, a throw); a frame's own paints write the fields */
+  private tint(dark: number, redden: number, flash: number, fade: number, heat: number, cold: number): void {
+    const A = this.arg;
+    A.dark = dark; A.redden = redden; A.flash = flash; A.fade = fade; A.heat = heat; A.cold = cold;
   }
 
   /** Colour a block: its look's slot colours as the hour lights them, a
@@ -1329,11 +1443,13 @@ export class Puppets {
    *  flash (the stagger), for a corpse how far it has sunk toward the floor
    *  — and `heat`, how far it is pulled to ember (alight), `cold` how far
    *  to ice (chilled). */
-  private paint(block: number, dark: number, redden: number, flash: number, corpse = false, fade = 0, heat = 0, cold = 0): void {
+  private paint(block: number, corpse: boolean): void {
+    const { dark, redden, flash, fade, heat, cold } = this.arg;
     const look = this.looks[this.lookOf[block]];
     const sk = look.sk;
     const pal = look.lit;
     const type = look.type;
+    const at = this.base(block);
     for (let i = 0; i < N; i++) {
       const slot = sk.slot[i];
       if (slot === -2) continue;
@@ -1350,14 +1466,14 @@ export class Puppets {
       if (cold > 0) this.color.lerp(this.ice, cold);
       if (heat > 0) this.color.lerp(this.ember, heat);
       if (flash > 0) this.color.lerp(this.white, flash);
-      this.boxes.setColorAt(block * N + i, this.color);
+      this.boxes.setColorAt(at + i, this.color);
     }
     this.color.copy(this.eyeColor[type]);
     // a burning body's eyes go white-hot with it
     if (heat > 0) this.color.lerp(this.white, heat);
     if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
-    this.eyes.setColorAt(block * 2, this.color);
-    this.eyes.setColorAt(block * 2 + 1, this.color);
+    this.eyes.setColorAt(this.eyeBase(block), this.color);
+    this.eyes.setColorAt(this.eyeBase(block) + 1, this.color);
   }
 
   /** a body has just died (a kill) or gone over an edge (a fall): stash
@@ -1406,8 +1522,9 @@ export class Puppets {
   private setShape(block: number): void {
     const look = this.looks[this.lookOf[block]];
     const a = f32(this.shapeAttr);
-    for (let i = 0; i < N; i++) shapeInto(look.sk, i, look.kind[i], a, block * N + i);
-    this.shapeAttr.needsUpdate = true;
+    const at = this.base(block);
+    for (let i = 0; i < N; i++) shapeInto(look.sk, i, look.kind[i], a, at + i);
+    this.shapeDirty = true;
   }
 
 
@@ -1418,10 +1535,8 @@ export class Puppets {
    *  belly — and trails the walk, swings on the step (the tail against the
    *  tie), leans out of a turn and is thrown by a hit. A vest's band neither
    *  hangs nor swings (`Outfit.cloth`) and rides the chest like a box of it. */
-  private swingCloth(
-    id: number, look: Look, a: Pose, pace: number, fwd: number, lat: number,
-    moving: number, phase: number, turn: number, hitFwd: number, hitRight: number, dt: number,
-  ): void {
+  private swingCloth(id: number, look: Look, a: Pose): void {
+    const { pace, fwd, lat, moving, phase, turn, hitFwd, hitRight, dt } = this.arg;
     const H = CLOTH.horde;
     const T = CLOTH.tail;
     const o = id * CLOTH_STATE;
@@ -1448,19 +1563,63 @@ export class Puppets {
   /** lower a block's boxes and eyes by `dy`, as written */
   private sink(block: number, dy: number): void {
     const a = f32(this.boxes.instanceMatrix);
-    for (let i = 0; i < N; i++) a[(block * N + i) * 16 + 13] += dy;
+    const at = this.base(block);
+    for (let i = 0; i < N; i++) a[(at + i) * 16 + 13] += dy;
     const e = f32(this.eyes.instanceMatrix);
-    e[(block * 2) * 16 + 13] += dy;
-    e[(block * 2 + 1) * 16 + 13] += dy;
+    const ea = this.eyeBase(block);
+    e[ea * 16 + 13] += dy;
+    e[(ea + 1) * 16 + 13] += dy;
   }
 
-  private darken(block: number): void {
-    if (this.blockDark[block]) return;
-    this.blockDark[block] = 1;
-    for (let i = 0; i < N; i++) this.boxes.setMatrixAt(block * N + i, this.zero.matrix);
-    this.eyes.setMatrixAt(block * 2, this.zero.matrix);
-    this.eyes.setMatrixAt(block * 2 + 1, this.zero.matrix);
-    this.boxes.instanceMatrix.needsUpdate = true;
-    this.eyes.instanceMatrix.needsUpdate = true;
+  /** the first box instance of a drawn block, and its first eye */
+  private base(block: number): number {
+    return PARTS_N + this.slotOf[block] * N;
+  }
+
+  private eyeBase(block: number): number {
+    return PARTS_EYES + this.slotOf[block] * 2;
+  }
+
+  /** the first box instance a block is drawn at, or −1 while it is dark —
+   *  what a harness reads a body's matrices at (`__zb.bodyAt`) */
+  bodyAt(block: number): number {
+    return this.slotOf[block] < 0 ? -1 : this.base(block);
+  }
+
+  /** a block comes into the light: the next slot is its */
+  private claim(block: number): void {
+    if (this.slotOf[block] >= 0) return;
+    this.slotOf[block] = this.used;
+    this.blockAt[this.used] = block;
+    this.used++;
+  }
+
+  /** …and goes dark: the LAST slot's block moves into its place, whole —
+   *  every per-instance number it is drawn with — so the packed run stays
+   *  unbroken and the draw count is what is there */
+  private release(block: number): void {
+    const slot = this.slotOf[block];
+    if (slot < 0) return;
+    this.slotOf[block] = -1;
+    const last = --this.used;
+    if (slot === last) return;
+    const moved = this.blockAt[last];
+    const to = PARTS_N + slot * N;
+    const from = PARTS_N + last * N;
+    const each = (arr: Float32Array, size: number): void => { arr.copyWithin(to * size, from * size, (from + N) * size); };
+    each(f32(this.boxes.instanceMatrix), 16);
+    each(f32(this.boxes.instanceColor!), 3);
+    each(f32(this.lampAttr.light), 1);
+    each(f32(this.lampAttr.dir), 3);
+    each(f32(this.glowAttr.light), 3);
+    each(f32(this.glowAttr.dir), 3);
+    each(f32(this.shapeAttr), 4);
+    const et = PARTS_EYES + slot * 2;
+    const ef = PARTS_EYES + last * 2;
+    f32(this.eyes.instanceMatrix).copyWithin(et * 16, ef * 16, (ef + 2) * 16);
+    f32(this.eyes.instanceColor!).copyWithin(et * 3, ef * 3, (ef + 2) * 3);
+    this.slotOf[moved] = slot;
+    this.blockAt[slot] = moved;
+    this.shapeDirty = true;
   }
 }

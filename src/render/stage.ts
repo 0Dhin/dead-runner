@@ -49,6 +49,13 @@ export interface Stage {
   scene: Scene;
   /** the quality tier this stage was built at (`render.perf.tiers`) */
   tier: Tier;
+  /** THE SHADOW MAP IS LIVE in play and lazy under a screen
+   *  (`render.perf.menuShadowEvery`): redrawn only while the camera moves,
+   *  when asked (`refreshShadows`), and now and then. Called every frame. */
+  shadowsLive(on: boolean): void;
+  /** the board behind the page changed (a place re-dressed): redraw the
+   *  shadow map on the next frame, whatever `shadowsLive` says */
+  refreshShadows(): void;
   /** perspective, looking up the lane; its position is the EYE, which the
    *  chrome's lift and every billboard read live (it slides with the paddle) */
   camera: PerspectiveCamera;
@@ -86,6 +93,10 @@ export interface Stage {
   /** CHANGE THE QUALITY TIER LIVE (`Settings.quality`): the key's shadow
    *  map is rebuilt at the tier's size and the pixel ratio recapped */
   retier(next: Tier): void;
+  /** CAP THE PIXEL RATIO under the tier's own (`app/governor.ts`, which
+   *  steps it with the frames); Infinity leaves the tier's. The canvas is
+   *  reallocated only when the ratio it draws at actually changes. */
+  resolution(cap: number): void;
   /** THE FOLLOW: where the paddle is across the lane (world x), each frame.
    *  The camera takes a fraction of it, lerped tight (`render.camera.follow`) */
   follow(x: number): void;
@@ -503,13 +514,36 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     breachGround(breachColor, breathe);
   }
 
+  // ── the lazy shadow map (`shadowsLive`) ────────────────────────────────
+  let shadowLive = true;
+  let shadowClock = 0;
+  let shadowDirty = true;
+  const shadowEye = new Vector3(NaN, NaN, NaN);
+  function lazyShadows(dt: number): void {
+    renderer.shadowMap.autoUpdate = shadowLive;
+    if (shadowLive) { shadowDirty = false; return; }
+    shadowClock += dt;
+    // the camera moving (the menu dolly, a punch letting go) moves the fitted
+    // box, and a map drawn for the old box would slide under its casters
+    const moved = shadowEye.distanceToSquared(camera.position) > 1e-8;
+    shadowEye.copy(camera.position);
+    if (moved || shadowDirty || shadowClock >= R.perf.menuShadowEvery) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowClock = 0;
+      shadowDirty = false;
+    }
+  }
+
   // ── fit ───────────────────────────────────────────────────────────────
   let cssW = 1;
+  /** the governor's cap on the pixel ratio (`resolution`) */
+  let resCap = Infinity;
+  const ratio = (): number => Math.min(window.devicePixelRatio || 1, T.pixelRatio, resCap);
   function resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
     cssW = w;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, T.pixelRatio));
+    renderer.setPixelRatio(ratio());
     renderer.setSize(w, h, false);
     aspect = w / h;
     fit();
@@ -587,6 +621,8 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       shakeAmt = Math.min(0.6, shakeAmt + amount);
     },
     allowShake(on) { shakeOn = on; },
+    shadowsLive(on) { shadowLive = on; },
+    refreshShadows() { shadowDirty = true; },
     retier(next) {
       if (next === tier) return;
       tier = next;
@@ -599,6 +635,14 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
         key.shadow.map = null;
       }
       resize();
+    },
+    resolution(cap) {
+      if (cap === resCap) return;
+      const was = ratio();
+      resCap = cap;
+      // three's setPixelRatio reallocates the drawing buffer whatever the
+      // value, so a cap that changes nothing must not reach it
+      if (ratio() !== was) resize();
     },
     follow(x) { panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
     punch(k, x, z) { punchWant = clamp(k, 0, 1); focus.set(x, 0.9, z); },
@@ -639,6 +683,7 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
         shakeAmt = 0;
       }
       place();
+      lazyShadows(dt);
     },
   };
 }

@@ -143,7 +143,8 @@ gestures on a sheet.
   keeps a watch it holds either way), *Screen shake*, the drag's feel
   (Light · Normal · Heavy), the frame rate (60 a second saves the battery;
   the display's own rate is smoother on a 120 Hz phone) and the quality
-  (Auto by the screen, or pinned). Every one takes effect the moment it is
+  (Auto — chosen by the screen, and a touch softer while a slow phone is
+  missing frames — or pinned). Every one takes effect the moment it is
   thrown and is kept in this browser.
 
 Under `npm run dev` there are keys for *looking* at the game rather than

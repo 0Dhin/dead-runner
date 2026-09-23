@@ -79,14 +79,15 @@ try {
         if (__zb.sim.phase !== 'playing' && __zb.sim.phase !== 'ready') return null;
         const mesh = __zb.scene.getObjectByName('bodies');
         const LIVE = __zb.sim.zombies.length;
-        // from the app, not by dividing the count — the detached-parts pool
-        // lives in the same mesh past the bodies' blocks (shots.mjs's note)
+        // from the app, not by dividing the count — and WHERE each body is
+        // drawn from the app too: the bodies are packed (`__zb.bodyAt`)
         const N = __zb.bones;
+        const at = (block) => __zb.bodyAt(block);
         const a = mesh.instanceMatrix.array;
         const e = __zb.camera.position;
         const live = [], corpses = [];
-        for (let i = 0; i < LIVE; i++) { const z = __zb.sim.zombies[i]; if (!z.alive) continue; live.push({ x: z.x, y: z.y, r: z.r, type: z.type, m: Array.from(a.subarray(i * N * 16, (i + 1) * N * 16)) }); }
-        for (let j = 0; j < __zb.sim.corpses.length; j++) { const c = __zb.sim.corpses[j]; if (!c.used || (__zb.sim.tick - c.tick) / 120 < 1.2) continue; corpses.push({ type: c.type, m: Array.from(a.subarray((LIVE + j) * N * 16, (LIVE + j + 1) * N * 16)) }); }
+        for (let i = 0; i < LIVE; i++) { const z = __zb.sim.zombies[i]; const b = at(i); if (!z.alive || b < 0) continue; live.push({ x: z.x, y: z.y, r: z.r, type: z.type, m: Array.from(a.subarray(b * 16, (b + N) * 16)) }); }
+        for (let j = 0; j < __zb.sim.corpses.length; j++) { const c = __zb.sim.corpses[j]; const b = at(LIVE + j); if (!c.used || b < 0 || (__zb.sim.tick - c.tick) / 120 < 1.2) continue; corpses.push({ type: c.type, m: Array.from(a.subarray(b * 16, (b + N) * 16)) }); }
         return { eye: [e.x, e.y, e.z], N, live, corpses };
       });
       if (!snap) break;

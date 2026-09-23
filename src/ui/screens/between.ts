@@ -192,7 +192,7 @@ const gamePage: Page = (c, here) => {
     footnote('Sixty saves battery — the display’s own rate is smoother.'),
     sectionHeader({ title: 'Quality' }),
     group(choice(['Auto', 'Phone', 'Full'], QUALITIES, s.quality, (quality) => set({ quality }))),
-    footnote('Auto picks for your screen — Full costs battery on a phone.'),
+    footnote('Auto fits your screen and softens the picture if frames drop — Full costs battery on a phone.'),
   );
 };
 

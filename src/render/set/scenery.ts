@@ -30,7 +30,7 @@ import { Prng } from '../../sim/prng.ts';
 import { type FoliageAttributes, type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCelShade, setCharacterHue, setGrounding, setLampTint, setRim, setShadeHue, setWind } from '../cel.ts';
 import { bindHaze, setMurk } from '../fog.ts';
 import { glowQuad, glowTexture } from '../glow.ts';
-import { f32, instanced } from '../instanced.ts';
+import { Dirty, f32, instanced, uploadSpan } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
 import { depthCutAt } from '../shadowmap.ts';
@@ -244,6 +244,15 @@ interface Batch {
   lit: Int32Array;
   nLit: number;
   n: number;
+  /** WHAT A FRAME TOUCHED (`instanced.ts` `Dirty`): the matrices (a tarp, a
+   *  prop springing from a blow) and the balls' light, each sent as one
+   *  range a frame rather than the whole mesh */
+  moved: Dirty;
+  glowed: Dirty;
+  /** the instances whose lamp light FLICKERS (`f` non-zero), first and
+   *  last: a stutter re-sends only these, the hour everything */
+  flo: number;
+  fhi: number;
 }
 
 export function createScenery(stage: Stage): Scenery {
@@ -350,7 +359,10 @@ export function createScenery(stage: Stage): Scenery {
     mesh.customDepthMaterial = farDepth;
     mesh.count = 0;
     const f = (): Float32Array => new Float32Array(cap);
-    return { mesh, lamp, glow, leaf, s: f(), f: f(), px: f(), py: f(), ph: f(), pr: f(), lit: new Int32Array(cap), nLit: 0, n: 0 };
+    return {
+      mesh, lamp, glow, leaf, s: f(), f: f(), px: f(), py: f(), ph: f(), pr: f(), lit: new Int32Array(cap), nLit: 0, n: 0,
+      moved: new Dirty([mesh.instanceMatrix]), glowed: new Dirty([glow.light, glow.dir]), flo: 0, fhi: -1,
+    };
   };
   const boxes = makeBatch(new BoxGeometry(1, 1, 1), P.props);
   // A UNIT CYLINDER: diameter 1 across x and z and height 1, so a `size`
@@ -361,6 +373,8 @@ export function createScenery(stage: Stage): Scenery {
   const batches = [boxes, round];
   const lit = instanced(scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), P.lit);
   lit.count = 0;
+  /** the lit boxes' matrices a frame touched (a struck lamp swings) */
+  const litMoved = new Dirty([lit.instanceMatrix]);
   /** each lit box's lens factor: 1, or its lamp's stutter — and which
    *  dressed box it is, so the hour can recolour it without a search */
   const lensK = new Float32Array(P.lit);
@@ -563,7 +577,7 @@ export function createScenery(stage: Stage): Scenery {
     // a new dressing: whatever a ball lit on the last one is out
     for (const b of batches) {
       f32(b.glow.light).fill(0);
-      b.glow.light.needsUpdate = true;
+      b.glowed.markAll();
       b.nLit = 0;
     }
     for (let i = 0; i < D.n; i++) {
@@ -616,13 +630,17 @@ export function createScenery(stage: Stage): Scenery {
     }
     for (const b of batches) {
       b.mesh.count = b.n;
-      b.mesh.instanceMatrix.needsUpdate = true;
+      b.moved.markAll();
+      // the flickering stretch, for the stutter to re-send alone
+      b.flo = 0;
+      b.fhi = -1;
+      for (let i = 0; i < b.n; i++) if (b.f[i] !== 0) { if (b.fhi < 0) b.flo = i; b.fhi = i; }
       b.lamp.dir.needsUpdate = true;
       b.leaf.crown.needsUpdate = b.leaf.leaf.needsUpdate = true;
       if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
     }
     lit.count = nl;
-    lit.instanceMatrix.needsUpdate = true;
+    litMoved.markAll();
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
     react.show(enc);
 
@@ -783,6 +801,7 @@ export function createScenery(stage: Stage): Scenery {
 
   const react = createReact({
     D, slot: slotOf, boxes: boxes.mesh, lit, leaf: f32(boxes.leaf.leaf), markLeaf: () => { boxes.leaf.leaf.needsUpdate = true; },
+    markBox: (i) => boxes.moved.mark(i), markLit: (i) => litMoved.mark(i),
     lensAdd, glowMul, weather, life, wx, wz,
   }, (key, x, y) => say(key, x, y));
 
@@ -826,13 +845,16 @@ export function createScenery(stage: Stage): Scenery {
         dummy.scale.set(D.sx[i], D.sy[i], D.sz[i]);
         dummy.updateMatrix();
         boxes.mesh.setMatrixAt(M.inst[m], dummy.matrix);
+        boxes.moved.mark(M.inst[m]);
       }
-      if (M.n) boxes.mesh.instanceMatrix.needsUpdate = true;
     }
 
     // the set's answers to the ball: springs, blinks, flares (last frame's
     // balls, as the rats read them — the rig writes this frame's after)
     react.update(dt, live.glows);
+    // …and what the wind and the blows moved goes up, as one range each
+    boxes.moved.flush();
+    litMoved.flush();
 
     // ── the lamps: how far on the hour has them, and the stutter of the
     //    ones on their way out — into the lightmap's two colours, the
@@ -853,12 +875,19 @@ export function createScenery(stage: Stage): Scenery {
     live.flicker = on * flick;
 
     if (on !== wroteOn || flick !== wroteFlick) {
+      // the HOUR moves every instance's lamp light; a STUTTER alone moves
+      // only the ones on a flickering lamp — a stretch a fraction of the set
+      const whole = on !== wroteOn;
       wroteOn = on;
       wroteFlick = flick;
-      for (const b of batches) {
+      for (let bi = 0; bi < batches.length; bi++) {
+        const b = batches[bi];
         const arr = f32(b.lamp.light);
-        for (let i = 0; i < b.n; i++) arr[i] = b.s[i] * on + b.f[i] * flick * on;
-        b.lamp.light.needsUpdate = true;
+        const lo = whole ? 0 : b.flo;
+        const hi = whole ? b.n - 1 : b.fhi;
+        for (let i = lo; i <= hi; i++) arr[i] = b.s[i] * on + b.f[i] * flick * on;
+        if (whole) { b.lamp.light.clearUpdateRanges(); b.lamp.light.needsUpdate = true; }
+        else uploadSpan(b.lamp.light, lo, hi);
       }
       // every lens and lit window takes the hour; a lamp's lens takes its
       // stutter as well, below
@@ -980,10 +1009,10 @@ export function createScenery(stage: Stage): Scenery {
       const b = batches[bi];
       const on = f32(b.glow.light);
       const dir = f32(b.glow.dir);
-      let changed = b.nLit > 0;
       for (let n = 0; n < b.nLit; n++) {
         const j = b.lit[n] * 3;
         on[j] = on[j + 1] = on[j + 2] = 0;
+        b.glowed.mark(b.lit[n]);
       }
       b.nLit = 0;
       for (let k = 0; g.n > 0 && k < b.n; k++) {
@@ -1015,9 +1044,9 @@ export function createScenery(stage: Stage): Scenery {
         // sim axes to world: x is x, up is up, up the lane is −z
         dir[j] = vx / m; dir[j + 1] = vh / m; dir[j + 2] = -vy / m;
         b.lit[b.nLit++] = k;
-        changed = true;
+        b.glowed.mark(k);
       }
-      if (changed) b.glow.light.needsUpdate = b.glow.dir.needsUpdate = true;
+      b.glowed.flush();
     }
     // …and the set's own answering lights on the road, after the balls'
     react.lights();

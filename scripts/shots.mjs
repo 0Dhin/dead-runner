@@ -60,17 +60,14 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
   const dt = 1 / hz;
   const boxes = __zb.scene.getObjectByName('bodies');
   if (!boxes || !boxes.isInstancedMesh) return ['no mesh named "bodies" in the scene'];
-  // Derived, never written down: the mesh holds one block per live slot,
-  // then one per corpse slot, then the detached-parts pool — so the bone
-  // count comes from the app (`__zb.bones`) rather than by dividing the
-  // mesh's count, which stopped being a whole number of bodies when the
-  // parts moved in. A wrong count here reads straight across body
-  // boundaries and reports nonsense rather than failing.
+  // Derived, never written down: the bone count comes from the app
+  // (`__zb.bones`), and so does where each corpse is drawn (`__zb.bodyAt`)
+  // — the mesh is the parts' pool then the PACKED bodies, a block wherever
+  // its slot is. A wrong count here reads straight across body boundaries
+  // and reports nonsense rather than failing.
   const LIVE = __zb.sim.zombies.length;
   const N = __zb.bones;
-  if (!Number.isInteger(N) || boxes.count < (LIVE + __zb.sim.corpses.length) * N) {
-    return [`body mesh is ${boxes.count} instances, under ${LIVE + __zb.sim.corpses.length} bodies of ${N} bones`];
-  }
+  if (!Number.isInteger(N)) return [`no bone count from the app (${N})`];
   const a = boxes.instanceMatrix.array;
   const bad = [];
   let n = 0;
@@ -82,9 +79,13 @@ const corpseFloor = (page, maxSink, maxUpright) => page.evaluate(([sink, upright
     // the floor on purpose, and not a body on the floor to measure
     if ((__zb.sim.tick - c.tick) * dt > 1.1 + __zb.CONFIG.render.corpseFade) continue;
     if (__zb.view.presence && __zb.view.presence(j) < 1) continue;
+    // WHERE the corpse is drawn, from the app: the bodies are PACKED since
+    // 2026-09-23 (`Puppets.slotOf`), a block's boxes wherever its slot is
+    const at = __zb.bodyAt(LIVE + j);
+    if (at < 0) continue; // gone into the road, or never drawn
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < N; i++) {
-      const b = ((LIVE + j) * N + i) * 16;
+      const b = (at + i) * 16;
       const half = 0.5 * (Math.abs(a[b + 1]) + Math.abs(a[b + 5]) + Math.abs(a[b + 9]));
       if (half === 0) continue; // a zeroed slot: eyes are drawn from the other mesh
       lo = Math.min(lo, a[b + 13] - half);
