@@ -22,7 +22,8 @@
 // board behind the page (`onChoose`) without redrawing the page, so the
 // street under the scrim is the place in the middle and Play opens it at
 // once — and the deck, the scroll and the thumb are left exactly where
-// they were.
+// they were. The street changes place by a dissolve, never a cut
+// (`render/dissolve.ts`).
 //
 // ONE RUN AT A TIME: with a night waiting, the deck is that night's one
 // card, still, and the dock is Continue and Give up. Nothing else can be
@@ -32,12 +33,12 @@ import { CONFIG, TIERS, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, entitled, placeOpen, placeOrder, tierOpen, tierWayIn } from '../../meta/profile.ts';
 import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
-import { dailyKit, type Kit } from '../../meta/kit.ts';
+import { dailyKit } from '../../meta/kit.ts';
 import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
-import { button, chip, deck, poster, segmented, type Poster, type PosterTone } from '../kit/index.ts';
+import { button, chip, deck, poster, segmented, type Poster, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { todaySection } from './contracts.ts';
 import { IN_FULL_GAME, unlockSheet } from './fullgame.ts';
@@ -51,6 +52,9 @@ import './tonight.css';
  *  middle — long enough to see the deck arrive as it was, so the move reads
  *  as the game showing you something rather than the page jumping */
 const REVEAL_MS = 650;
+
+/** the difficulties, as the Segmented under the deck names them */
+const TIER_NAMES = TIERS.map((t) => CONFIG.difficulty[t].name);
 
 /** one card on the deck, and what it stands for */
 interface Slot {
@@ -68,14 +72,16 @@ function shapeOf(place: SceneKind): string {
   return `${n} ${n === 1 ? 'board' : 'boards'} · ${hhmm(from)}–${hhmm((from + span) % 24)}`;
 }
 
-/** a chip on a picture with a glyph leading it — the kit's chip is text */
-function glyphChip(text: string): HTMLElement {
-  return el('span', 'k-chip k-chip--neutral t-caption tn-chip', icon('lock', 'tn-chip__glyph'), text);
+/** a shut place's corner: a padlock before why */
+function lockChip(text: string): HTMLElement {
+  return chip(text, 'neutral', icon('lock', 'k-chip__glyph'));
 }
 
 /** the three difficulties' pips, on a chip so they read over a lamp */
 function pipsChip(c: Between, place: SceneKind): HTMLElement {
-  return el('span', 'k-chip k-chip--neutral tn-pips', tierPips(c.profile, place));
+  const pips = chip('', 'neutral', tierPips(c.profile, place));
+  pips.classList.add('tn-pips');
+  return pips;
 }
 
 /** NEW: a place that is open and has never been played, once the player has
@@ -120,7 +126,8 @@ function tierNote(c: Between, place: SceneKind, tier: Tier): string {
 
 /** TODAY'S KIT, on one row the height of the Segmented it stands in for:
  *  the survivor, the ball and the shield a siege hands everyone today */
-function kitStrip(kit: Kit): HTMLElement {
+function todaysKit(): HTMLElement {
+  const kit = dailyKit(dayIndex());
   const cell = (art: HTMLElement, name: string): HTMLElement =>
     el('div', 'tn-kit__cell', art, el('span', { class: 'tn-kit__name t-footnote-sb', text: name }));
   return el('div', { class: 'tn-kit', role: 'group', 'aria-label': 'Today’s kit' },
@@ -168,67 +175,40 @@ export function tonight(c: Between): Screen {
   };
 
   // ── the cards ──────────────────────────────────────────────────────────
-  const placeSlot = (k: SceneKind): Slot => {
+  /** a place's card: the night waiting there, a place still shut, or one
+   *  to play. Every one is the place's picture and opens its page. */
+  const posterOf = (k: SceneKind): PosterOpts => {
     const def = CONFIG.scenes[k];
-    const open = placeOpen(c.profile, k);
-    const mine = entitled(c.profile, k);
-    const t = k === place ? tier : chosenTier(c.profile, k);
+    const base = { art: portrait('places', k), title: def.name, onTap: () => about(k), label: `About ${def.name}` };
     if (waiting && k === place) {
       const node = c.run.node;
       const where = `${CONFIG.night.types[node.type].label} · ${hhmm(node.hour)}`;
       return {
-        place: k,
-        name: def.name,
-        card: poster({
-          art: portrait('places', k),
-          eyebrow: 'Unfinished',
-          tone: 'tint',
-          title: def.name,
-          corner: isSiege(k) ? null : pipsChip(c, k),
-          line: waiting.midBoard
-            ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
-            : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`,
-          fact: `Score ${num(waiting.score)} · ${waiting.lives} ${waiting.lives === 1 ? 'life' : 'lives'}`,
-          onTap: () => about(k),
-          label: `About ${def.name}`,
-        }),
+        ...base,
+        eyebrow: 'Unfinished',
+        tone: 'tint',
+        corner: isSiege(k) ? null : pipsChip(c, k),
+        line: waiting.midBoard
+          ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
+          : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`,
+        fact: `Score ${num(waiting.score)} · ${waiting.lives} ${waiting.lives === 1 ? 'life' : 'lives'}`,
       };
     }
-    if (!open) {
-      const way = mine ? wayIn(k).text : IN_FULL_GAME;
+    const face = { ...base, eyebrow: shapeOf(k), line: def.rule };
+    if (placeOpen(c.profile, k)) {
       return {
-        place: k,
-        name: def.name,
-        card: poster({
-          art: portrait('places', k),
-          eyebrow: shapeOf(k),
-          title: def.name,
-          corner: glyphChip(mine ? 'Locked' : 'Full game'),
-          line: def.rule,
-          fact: way,
-          shut: true,
-          // a place the purchase opens is a sheet away; one behind the chain
-          // still has its page, which says what opens it
-          onTap: mine ? () => about(k) : () => c.shell.push(() => unlockSheet(c)),
-          label: mine ? `About ${def.name}` : `${def.name} is in the full game`,
-        }),
+        ...face,
+        corner: isNew(c, k) ? chip('New', 'tint') : isSiege(k) ? chip('Daily') : pipsChip(c, k),
+        ...factOf(c, k, k === place ? tier : chosenTier(c.profile, k)),
       };
     }
-    return {
-      place: k,
-      name: def.name,
-      card: poster({
-        art: portrait('places', k),
-        eyebrow: shapeOf(k),
-        title: def.name,
-        corner: isNew(c, k) ? chip('New', 'tint') : isSiege(k) ? chip('Daily') : pipsChip(c, k),
-        line: def.rule,
-        ...factOf(c, k, t),
-        onTap: () => about(k),
-        label: `About ${def.name}`,
-      }),
-    };
+    // a place behind the chain still has its page, which says what opens
+    // it; one the purchase opens is a sheet away
+    return entitled(c.profile, k)
+      ? { ...face, corner: lockChip('Locked'), fact: wayIn(k).text, shut: true }
+      : { ...face, corner: lockChip('Full game'), fact: IN_FULL_GAME, shut: true, onTap: () => c.shell.push(() => unlockSheet(c)), label: `${def.name} is in the full game` };
   };
+  const placeSlot = (k: SceneKind): Slot => ({ place: k, name: CONFIG.scenes[k].name, card: poster(posterOf(k)) });
   /** …and one for the places still to be built, so the deck says how far the
    *  map goes rather than ending at what exists today — ONE card, not a card
    *  each: three dark cards at the end of a deck are three swipes of nothing */
@@ -256,6 +236,8 @@ export function tonight(c: Between): Screen {
     ? [placeSlot(place)]
     : [...placeOrder().map(placeSlot), ...(CONFIG.night.coming.length ? [comingSlot()] : [])];
   const start = Math.max(0, slots.findIndex((s) => s.place === place));
+  /** the card that came to rest in the middle */
+  let at = start;
 
   // ── the dock ───────────────────────────────────────────────────────────
   // Three rows of fixed height — a control, a sentence, the action — so a
@@ -265,6 +247,14 @@ export function tonight(c: Between): Screen {
   const acts = el('div', 'tn-dock__acts');
   const dock = el('div', 'tn-dock', ctl, note, acts);
 
+  /** the difficulty, with the ones not open greyed — and only shown, with
+   *  no `onPick`, while a night waits */
+  const tierPicker = (disabled: number[], onPick?: (i: number) => void): HTMLElement => segmented({
+    labels: TIER_NAMES,
+    selected: Math.max(0, TIERS.indexOf(tier)),
+    disabled,
+    ...(onPick ? { onPick } : {}),
+  });
   const chooseTier = (t: Tier): void => {
     tier = t;
     choose(place, t);
@@ -275,16 +265,14 @@ export function tonight(c: Between): Screen {
     text: 'Play', style: 'filled', role: 'primary', onTap: () => { flush(); c.onPlay(); },
   });
 
-  function drawDock(slot: Slot): void {
-    const k = slot.place;
+  function drawDock(k: SceneKind | null): void {
     if (waiting) {
-      fill(ctl, isSiege(place)
-        ? kitStrip(dailyKit(dayIndex()))
-        : segmented({ labels: TIERS.map((x) => CONFIG.difficulty[x].name), selected: TIERS.indexOf(tier), disabled: TIERS.map((_, i) => i) }));
+      const siege = isSiege(place);
+      fill(ctl, siege ? todaysKit() : tierPicker(TIERS.map((_, i) => i)));
       note.textContent = 'Finish the night under way, or give it up, before choosing another.';
       fill(acts,
         button({ text: 'Continue', style: 'filled', role: 'primary', onTap: c.onContinue }),
-        button({ text: c.run.siege ? END_RUN : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }),
+        button({ text: siege ? END_RUN : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }),
       );
       return;
     }
@@ -311,23 +299,20 @@ export function tonight(c: Between): Screen {
       return;
     }
     if (isSiege(k)) {
-      fill(ctl, kitStrip(dailyKit(dayIndex())));
+      fill(ctl, todaysKit());
       note.textContent = KIT_NOTE;
       fill(acts, play());
       return;
     }
-    fill(ctl, segmented({
-      labels: TIERS.map((x) => CONFIG.difficulty[x].name),
-      selected: Math.max(0, TIERS.indexOf(tier)),
-      disabled: TIERS.map((_, i) => i).filter((i) => !tierOpen(c.profile, k, TIERS[i])),
-      onPick: (i) => chooseTier(TIERS[i]),
-    }));
+    fill(ctl, tierPicker(
+      TIERS.map((_, i) => i).filter((i) => !tierOpen(c.profile, k, TIERS[i])),
+      (i) => chooseTier(TIERS[i]),
+    ));
     note.textContent = tierNote(c, k, tier);
     fill(acts, play());
   }
 
   // ── the deck ───────────────────────────────────────────────────────────
-  let at = start;
   const d = deck({
     cards: slots.map((s) => s.card.el),
     names: slots.map((s) => s.name),
@@ -347,10 +332,10 @@ export function tonight(c: Between): Screen {
         choose(place, tier);
         slots[i].card.update(factOf(c, place, tier));
       }
-      drawDock(slots[i]);
+      drawDock(k);
     },
   });
-  drawDock(slots[start]);
+  drawDock(slots[start].place);
 
   // A PLACE JUST OPENED is brought into the middle once, a moment after the
   // page arrives: the dawn that opened it said so, and this is where it is

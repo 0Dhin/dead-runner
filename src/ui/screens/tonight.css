@@ -55,10 +55,8 @@
   color: var(--label-primary);
 }
 
-/* the chips a card wears in its corner */
-.tn-chip { gap: 4px; }
-.tn-chip__glyph { width: 11px; height: 11px; flex: none; }
-.tn-pips { height: 22px; padding: 0 8px; }
+/* the pips a card wears in its corner, on the kit's chip */
+.tn-pips { height: 22px; }
 .tn-pips .bt-cards { gap: 4px; }
 .tn-pips .bt-cards i { width: 8px; height: 8px; }
 

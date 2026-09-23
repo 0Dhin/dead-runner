@@ -13,7 +13,10 @@
 // browser has no such event), so a card flicked past is never chosen on
 // the way. A tap on a card that is not in the middle brings it there
 // instead of pressing it — the card's own action is for the card you are
-// looking at — and so does a dot, an arrow, an arrow key, or focus.
+// looking at — and so does a dot, an arrow, an arrow key, or focus. And
+// focus follows it back: however a card came to the middle, a keyboard's
+// focus inside the deck moves onto it, so the focus ring is never left on
+// a neighbour that slid off to the edge.
 //
 // THE NEIGHBOURS STEP BACK on the compositor: each card scales and dims
 // over its own view timeline (`kit.css`), so nothing here runs per scroll
@@ -49,16 +52,24 @@ export interface Deck {
   el: HTMLElement;
   /** bring card `i` to the middle, as a swipe would */
   go(i: number): void;
-  /** the card in the middle now */
-  index(): number;
 }
 
 export function deck(o: DeckOpts): Deck {
   const row = el('div', { class: 'k-deck__row', role: 'list', 'aria-label': o.label });
   for (const card of o.cards) {
     card.classList.add('k-deck__card');
+    // a card with no action of its own is still somewhere a keyboard can
+    // stand, or the arrow keys would stop dead in front of it
+    if (!card.querySelector('button')) card.tabIndex = -1;
     row.append(card);
   }
+  /** where the keyboard stands on card `i`: its own button, or the card */
+  const focusable = (i: number): HTMLElement => o.cards[i].querySelector('button') ?? o.cards[i];
+  /** the card holding focus, if focus is anywhere inside one */
+  const focusedCard = (): number => {
+    const card = document.activeElement?.closest('.k-deck__card');
+    return card ? o.cards.indexOf(card as HTMLElement) : -1;
+  };
   const dots = el('div', { class: 'k-deck__dots' });
   const dotEls = o.names.map((name, i) => el('button', {
     class: 'k-deck__dot', type: 'button', 'aria-label': name,
@@ -111,7 +122,6 @@ export function deck(o: DeckOpts): Deck {
   // for — before anything is reported, so the card skated past is never
   // chosen on the way.
   let grab = -1;
-  row.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') grab = current; }, { passive: true });
   const settle = (): void => {
     const i = nearest();
     if (grab >= 0 && Math.abs(i - grab) > 1) {
@@ -122,6 +132,13 @@ export function deck(o: DeckOpts): Deck {
     }
     grab = -1;
     mark(i);
+    // FOCUS FOLLOWS THE CARD IN THE MIDDLE. A wheel, a trackpad or a dot
+    // moving the deck under a focused card left the focus ring on the
+    // neighbour it slid off to: a sliver of orange at the deck's edge
+    // (2026-09-23). A ring that was not showing stays hidden, since focus
+    // moved by script keeps the last focus's visibility.
+    const held = focusedCard();
+    if (held >= 0 && held !== i) focusable(i).focus({ preventScroll: true });
     if (i !== reported) {
       reported = i;
       o.onSettle?.(i);
@@ -177,9 +194,8 @@ export function deck(o: DeckOpts): Deck {
   }, true);
   // …and so does focus, and the arrow keys: selection follows focus, the
   // way a tab list's does
-  row.addEventListener('focusin', (e) => {
-    const card = (e.target as Element).closest('.k-deck__card');
-    const i = card ? o.cards.indexOf(card as HTMLElement) : -1;
+  row.addEventListener('focusin', () => {
+    const i = focusedCard();
     if (i >= 0 && i !== current) go(i);
   });
   wrap.addEventListener('keydown', (e) => {
@@ -187,7 +203,7 @@ export function deck(o: DeckOpts): Deck {
     e.preventDefault();
     const to = clamp(current + (e.key === 'ArrowRight' ? 1 : -1), 0, n - 1);
     go(to);
-    (o.cards[to].querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
+    focusable(to).focus({ preventScroll: true });
   });
 
   // DRAG, for a mouse, as the shelf does: snap off while the hand is on it,
@@ -199,7 +215,12 @@ export function deck(o: DeckOpts): Deck {
   let x0 = 0;
   let left0 = 0;
   row.addEventListener('pointerdown', (e) => {
-    if (o.still || e.pointerType !== 'mouse' || e.button !== 0) return;
+    // a finger or a pen: remember where the gesture began (above)
+    if (e.pointerType !== 'mouse') {
+      grab = current;
+      return;
+    }
+    if (o.still || e.button !== 0) return;
     dragging = true;
     claimed = false;
     x0 = e.clientX;
@@ -232,5 +253,5 @@ export function deck(o: DeckOpts): Deck {
   row.addEventListener('pointerup', drop);
   row.addEventListener('pointercancel', drop);
 
-  return { el: wrap, go, index: () => current };
+  return { el: wrap, go };
 }

@@ -54,9 +54,12 @@
   align-items: center;
   height: 21px;
   padding: 0 8px;
+  gap: 4px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
 }
+/* a glyph leading the words (`chip`'s `lead`) */
+.k-chip__glyph { width: 11px; height: 11px; flex: none; }
 .k-chip--tint { background: var(--tint-soft); color: var(--tint); }
 .k-chip--neutral { background: var(--bg-fill); color: var(--label-secondary); }
 .k-chip--state { background: var(--state-soft); color: var(--state); }
@@ -538,6 +541,9 @@ button.k-tile:active { opacity: 0.72; }
 .k-deck__row::-webkit-scrollbar { display: none; }
 .k-deck__card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .k-deck.is-still .k-deck__row { overflow-x: hidden; }
+/* a card with no button of its own takes the keyboard itself (`deck.ts`),
+ * and wears the same ring a card's button does (`.k-poster__hit`) */
+.k-deck__card:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .k-deck.is-dragging .k-deck__row { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .k-deck.is-dragging .k-deck__card { pointer-events: none; }
 /* THE NEIGHBOURS STEP BACK, on the compositor: every card scales and dims

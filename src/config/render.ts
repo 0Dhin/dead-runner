@@ -194,6 +194,13 @@ export const RENDER = {
      *  of the good band and is where it already was. */
     menu: { slide: 7, in: 1.2, out: 5 },
   },
+  /** THE BOARD DISSOLVES INTO THE NEXT ONE under Tonight (2026-09-23,
+   *  `render/dissolve.ts`): a card coming to rest re-dresses the board
+   *  behind the page, and the picture as it stood fades off the new one
+   *  over `seconds` rather than cutting to it. Half a second is a place
+   *  changing under a page you are reading; much longer and the dock has
+   *  said the new place while the street still shows the old one. */
+  dissolve: { seconds: 0.5 },
   /** HOW FAR THE BOARD'S CHROME FLOATS CLEAR OF THE DEAD, along the ray
    *  from the thing to the eye (`render/lift.ts`).
    *

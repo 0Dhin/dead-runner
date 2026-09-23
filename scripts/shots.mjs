@@ -10,7 +10,7 @@
  *
  *     npm run shots                      # every case, to ./shots
  *     npm run shots -- --only fight,cleared
- *     npm run shots -- --headless        # SwiftShader; fine for layout checks
+ *     npm run shots -- --headless        # the same GPU, and no window
  *     npm run shots -- --url http://localhost:5173
  *     npm run shots -- --out /some/dir --width 932 --height 430 --dpr 2
  */

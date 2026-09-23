@@ -15,6 +15,9 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   2 a.m. in the middle of a tuning run.
 - `npm run shots` / `node scripts/smoke.mjs` — real browser, real GPU. The
   picture and the feel are the things tests cannot see; look at the PNGs.
+  `--headless` keeps the real GPU (2026-09-23: Chromium's new headless runs
+  on the RTX through ANGLE) and opens NO WINDOW — run a harness that way
+  while the user is at the desktop; a headed one tiles in and takes focus.
 - `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
   393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
 - `npm run logo` — draw the WORDMARK (2026-09-23): Inter Black's outlines
@@ -2228,7 +2231,14 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   scroll and the deck stay exactly where they were, and the re-dress runs on
   the task after the next frame so the dock paints first (15–25 ms of main
   thread, 58–91 at a 4× throttle); Play and the card's own page land a
-  pending choice before they read the run. `Between.run` and `.profile` are
+  pending choice before they read the run. THE STREET DISSOLVES, IT NEVER
+  CUTS (`render/dissolve.ts`, `render.dissolve`, 2026-09-23): the quiet
+  choice holds the picture first — one render, one `drawImage` onto a 2D
+  canvas laid over the scene — re-dresses under it, and fades the copy off
+  the new board over half a second as a Web Animation, off the main thread.
+  A copy, because once re-dressed the old place exists only in the pixels.
+  FOCUS FOLLOWS THE CARD AT REST (`deck.ts`): a wheel moving the deck under
+  a focused card left the orange focus ring on the neighbour at the edge. `Between.run` and `.profile` are
   GETTERS for that reason — a page pushed after a quiet choice reads the run
   as it is. A SHUT card is looked at, never chosen. A place's page opens from
   a tap on the card in the middle (a tap on a neighbour brings it in; so do

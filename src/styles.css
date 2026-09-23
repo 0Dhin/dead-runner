@@ -48,6 +48,18 @@ html, body {
   touch-action: none;
   cursor: crosshair;
 }
+/* THE HELD PICTURE (`render/dissolve.ts`): the scene's own box, laid over
+ * it while one place dissolves into the next under Tonight, and never in
+ * the way of a finger */
+.dissolve {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  pointer-events: none;
+}
 .vignette {
   position: fixed;
   inset: 0;

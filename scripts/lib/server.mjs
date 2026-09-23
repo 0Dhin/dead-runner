@@ -34,7 +34,11 @@ export async function startServer(existingUrl = '') {
   return { url, stop };
 }
 
-/** Chromium on the real GPU. Headless resolves to SwiftShader on this machine. */
+/** Chromium on the real GPU. HEADLESS IS ON IT TOO since Chromium's new
+ *  headless (measured 2026-09-23, Chromium 152: ANGLE on the RTX 3070, the
+ *  smoke all clean and the Tonight stills 8/8) — and a headless run opens no
+ *  window to steal the desktop's focus, so `--headless` is the way to run a
+ *  harness beside someone working. Headed stays the default. */
 export function browserOptions(exec = process.env.ZB_CHROME ?? '/usr/bin/chromium', headless = false) {
   return {
     executablePath: exec,

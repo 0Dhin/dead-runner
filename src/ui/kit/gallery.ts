@@ -4,6 +4,7 @@
 
 import { portrait } from '../art.ts';
 import { el } from '../el.ts';
+import { icon } from '../icon.ts';
 import {
   button, chip, row, group, footnote, sectionHeader, segmented, tabBar, navBar,
   tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype,
@@ -46,7 +47,7 @@ const app = el('div', 'kit-page',
     ...BUTTONS.map((style) => el('div', 'left', button({ text: 'Equip', style, small: true }))),
   ),
 
-  bay('v3 / Chip', el('div', 'chips', ...TONES.map((tone) => chip('Equipped', tone)))),
+  bay('v3 / Chip', el('div', 'chips', ...TONES.map((tone) => chip('Equipped', tone)), chip('Locked', 'neutral', icon('lock', 'k-chip__glyph')))),
 
   bay('v3 / Section header', sectionHeader({ title: 'Tonight', action: { text: 'See all', onTap: () => {} } })),
 
@@ -103,7 +104,7 @@ const app = el('div', 'kit-page',
     start: 0,
     cards: [
       poster({ art: portrait('places', 'street'), eyebrow: '6 boards · 22:00–08:00', title: 'Halloway Street', corner: chip('New', 'tint'), line: 'The baseline. No tricks in the road — just the horde and the line.', fact: 'Beaten on Easy · best 14,600', factTone: 'gold', onTap: () => {} }).el,
-      poster({ art: portrait('places', 'park'), eyebrow: '8 boards · 23:00–05:00', title: 'The Park', corner: chip('Locked'), line: 'The terrace drops on the left.', fact: 'Beat Halloway Street on Easy to open', shut: true, onTap: () => {} }).el,
+      poster({ art: portrait('places', 'park'), eyebrow: '8 boards · 23:00–05:00', title: 'The Park', corner: chip('Locked', 'neutral', icon('lock', 'k-chip__glyph')), line: 'The terrace drops on the left.', fact: 'Beat Halloway Street on Easy to open', shut: true, onTap: () => {} }).el,
       poster({ art: null, eyebrow: 'Coming soon', title: 'Still to come', line: 'The Car Park, the Underpass and the Rooftop.', empty: true }).el,
     ],
   }).el)),

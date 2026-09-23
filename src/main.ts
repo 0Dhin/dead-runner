@@ -28,6 +28,7 @@ import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createSprites } from './render/vfx.ts';
 import { createScenery } from './render/set/scenery.ts';
+import { createDissolve } from './render/dissolve.ts';
 import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
@@ -83,6 +84,8 @@ const view = createView(stage, sprites);
 const audio = createAudio(tierFor(P.quality ?? null));
 const fx = createFx(stage, sprites);
 const scenery = createScenery(stage);
+// the street behind Tonight changes place by a dissolve, never a cut
+const dissolve = createDissolve(stage);
 // THE SET ANSWERS THE BALL (2026-09-22): the ear asks it what was struck,
 // and it speaks through the ear
 audio.surfaces({
@@ -498,7 +501,7 @@ function boardLine(): string {
  * board's tick into the first frame of the next one.
  */
 function openBoard(uncover = true): void {
-  input.reset(); view.reset(); fx.reset(); sprites.reset(); audio.reset(); audio.reset();
+  input.reset(); view.reset(); fx.reset(); sprites.reset(); audio.reset();
   saidUnit = run.watch === 'relief';
   saidAt = -Infinity;
   setScene();
@@ -638,6 +641,10 @@ function chooseNight(place: SceneKind, tier: Tier, redraw = true): void {
   // the picker offers only open places; a screen that got it wrong is
   // refused here rather than trusted (the entitlement's second lock)
   if (!placeOpen(profile, place)) return;
+  // the quiet choice is re-dressed under a page that stays, so the street
+  // behind it changes by a dissolve (`render/dissolve.ts`); a redraw brings
+  // its own screen, and that is the transition
+  if (!redraw) dissolve.hold();
   // A SIEGE HAS NO DIFFICULTY TO REMEMBER: its one is Easy, and writing that
   // over the profile's choice sent a player who swiped past the Lodge back
   // to the Street on Easy from Medium (2026-09-23)

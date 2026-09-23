@@ -8,6 +8,9 @@ import { el } from '../el.ts';
 
 export type Tone = 'tint' | 'neutral' | 'state' | 'danger' | 'gold' | 'perk';
 
-export function chip(text: string, tone: Tone = 'neutral'): HTMLSpanElement {
-  return el('span', { class: `k-chip k-chip--${tone} t-caption`, text });
+/** `lead` goes before the words: a glyph (`k-chip__glyph` sizes an icon to
+ *  the type), or something drawn that says it without any — Tonight's
+ *  difficulty pips, where `text` is empty */
+export function chip(text: string, tone: Tone = 'neutral', lead?: Node): HTMLSpanElement {
+  return el('span', `k-chip k-chip--${tone} t-caption`, lead, text || null);
 }

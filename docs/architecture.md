@@ -2767,13 +2767,36 @@ page reads the run as it is. A siege writes no difficulty over the profile's
 (`chooseNight`): its one is Easy, and swiping past the Lodge used to send the
 Street back to Easy from Medium.
 
+**The street dissolves, it never cuts** (`render/dissolve.ts`,
+`render.dissolve`). A re-dress changes the set, the sky and the hour in one
+frame, and under the 0.82 scrim that was a hard jump every time a card
+landed. So `chooseNight(…, false)` HOLDS the picture first: one render, one
+`drawImage` of the scene onto a plain 2D canvas laid straight after it
+(`.dissolve` in `styles.css`, under everything else), then the re-dress
+under it, and two frames later (the pace may skip the first) the held
+picture fades off the new board over half a second as a Web Animation on
+its own layer, so the re-dress's long task cannot stutter it. It is a copy
+and not two boards blended in the renderer because the dresser rebuilds
+the new set into the same meshes: once re-dressed, the old place exists
+only in the pixels. The copy is at CSS pixels, a quarter of a phone's
+buffer, which nobody can tell apart under the scrim. A second choice
+inside the first's fade copies what is ON SCREEN (the board drawn into the
+held picture at one minus its opacity), so the street never jumps back.
+Only the quiet choice holds: a redraw brings a screen of its own.
+
 **The deck's own rules.** Mandatory centre snap with `scroll-snap-stop`, and
 ONE CARD A GESTURE besides: a hard enough flick still carried Chromium two
 cards, so the deck remembers the card a finger landed on (`pointerdown`,
 touch) and walks a longer landing back to the neighbour before reporting
 anything. A tap on a neighbour brings it to the middle instead of pressing it
 (a capture-phase click listener on the row); so do the dots, the arrow keys
-and focus. A mouse gets drag and hover arrows, as the shelf does. The first
+and focus. FOCUS FOLLOWS BACK: however a card came to rest, a focus inside
+the deck moves onto it — a wheel or a trackpad moving the deck under a
+focused card used to leave the ring on the neighbour it slid off to, a
+sliver of orange at the edge (2026-09-23) — and a card with no button of
+its own (*Still to come*) takes focus itself, or the arrow keys stopped in
+front of it with the ring left behind. A mouse gets drag and hover arrows,
+as the shelf does. The first
 layout PLACES the start card in the middle (a ResizeObserver — nothing has a
 width before the screen is in the document); it is never scrolled to. The
 neighbours step back — scale 0.95, opacity 0.45 — on a scroll-driven
@@ -2783,7 +2806,7 @@ is none the cards stay full size. A shut card is looked at, never chosen.
 **The dock is three rows of fixed height** — a control, a sentence, the
 action — so every card's button lands where Play does and the page under it
 does not move as the deck is swiped. The card's height is what the screen
-leaves (`--poster-h` in `tonight.css`): 498 on a 393 × 852, 313 on an SE,
+leaves (`--poster-h` in `tonight.css`): 477 on a 393 × 852 (467 with a home indicator), 300 on an SE,
 capped at 560.
 
 **A place just opened is revealed once.** `bankNight` keeps the place a night

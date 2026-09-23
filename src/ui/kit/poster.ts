@@ -50,15 +50,13 @@ export interface PosterOpts {
 
 export interface Poster {
   el: HTMLElement;
-  /** rewrite what changes while the card is on screen — the eyebrow and the
-   *  fact follow the difficulty chosen under it — without touching the
-   *  picture, which would flash as it decoded again */
-  update(o: { eyebrow?: string; tone?: PosterTone; fact?: string | undefined; factTone?: PosterTone; corner?: Node | null }): void;
+  /** rewrite the fact, which follows the difficulty chosen under the card,
+   *  without touching the picture — a card redrawn would flash as its
+   *  picture decoded again */
+  update(o: { fact?: string | undefined; factTone?: PosterTone }): void;
 }
 
 export function poster(o: PosterOpts): Poster {
-  const eyebrow = el('div', { class: `k-poster__eyebrow t-section k-poster__eyebrow--${o.tone ?? 'plain'}`, text: o.eyebrow });
-  const corner = el('div', 'k-poster__corner', o.corner ?? null);
   const fact = el('div', { class: `k-poster__fact t-footnote k-poster__fact--${o.factTone ?? 'plain'}`, text: o.fact ?? '' });
   fact.hidden = !o.fact;
   const card = el('article', {
@@ -77,7 +75,10 @@ export function poster(o: PosterOpts): Poster {
     // card's whole width under them: beside a chip, "Halloway Street"
     // wrapped onto two lines on a 307-wide card
     el('div', 'k-poster__top',
-      el('div', 'k-poster__bar', eyebrow, corner),
+      el('div', 'k-poster__bar',
+        el('div', { class: `k-poster__eyebrow t-section k-poster__eyebrow--${o.tone ?? 'plain'}`, text: o.eyebrow }),
+        el('div', 'k-poster__corner', o.corner ?? null),
+      ),
       el('h3', 'k-poster__title t-title-1',
         el('span', { text: o.title }),
         o.onTap ? svg(18, CHEVRON, { class: 'k-poster__chev' }) : null,
@@ -98,14 +99,11 @@ export function poster(o: PosterOpts): Poster {
   return {
     el: card,
     update(u) {
-      if (u.eyebrow !== undefined) eyebrow.textContent = u.eyebrow;
-      if (u.tone) eyebrow.className = `k-poster__eyebrow t-section k-poster__eyebrow--${u.tone}`;
       if ('fact' in u) {
         fact.textContent = u.fact ?? '';
         fact.hidden = !u.fact;
       }
       if (u.factTone) fact.className = `k-poster__fact t-footnote k-poster__fact--${u.factTone}`;
-      if ('corner' in u) corner.replaceChildren(...(u.corner ? [u.corner] : []));
     },
   };
 }
