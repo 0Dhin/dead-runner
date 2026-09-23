@@ -11,8 +11,10 @@
 //   POST   /v1/lodge/runs         a LodgeWire                    → Placement
 //   GET    /v1/lodge/:day         the day (yours in it, with a key) → DayStandings
 //   POST   /v1/reports            { player }                     a name reported
-//   GET    /v1/health
+//   GET    /v1/health             { ok, sim } — the SIM_VERSION it replays on,
+//                                 which CI holds to the game it just shipped
 
+import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
 import { address, corsFor, fail, ok, withCors } from './http.ts';
 import { send, standings } from './lodge.ts';
@@ -34,7 +36,7 @@ export default {
 async function route(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
   const m = req.method;
-  if (m === 'GET' && path === '/v1/health') return ok({ ok: true });
+  if (m === 'GET' && path === '/v1/health') return ok({ ok: true, sim: SIM_VERSION });
   if (m === 'POST' && path === '/v1/players') return join(req, env);
   const day = /^\/v1\/lodge\/(\d{1,7})$/.exec(path);
   if (m === 'GET' && day) {

@@ -13,8 +13,10 @@
 // Free plan allows ten milliseconds a request, so this needs the Paid plan,
 // whose default is thirty seconds (`limits.cpu_ms`).
 //
-// Before the first deploy: `npx wrangler d1 create dead-runner` and put the
-// id it prints in `database_id` below, and give it a hostname in `routes`.
+// Its database was made with `npx wrangler d1 create dead-runner` on
+// 2026-09-23 (in WNAM), and it answers at breakout-api.dhin.dev — a
+// first-level subdomain beside the game's, so the certificate is the zone's
+// own. The game's production build names it in `.env.production`.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "dead-runner-api",
@@ -25,15 +27,14 @@
     {
       "binding": "DB",
       "database_name": "dead-runner",
-      // filled in by `wrangler d1 create`; local dev does not need a real one
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "98b341e2-96d5-4c04-969f-c7e95b1d7b1e",
       "migrations_dir": "api/migrations"
     }
   ],
 
-  // the hostname, once it is chosen — a Worker custom domain makes its own
-  // DNS record and certificate on deploy, as the game's and the redirect's do
-  // "routes": [{ "pattern": "<hostname>", "custom_domain": true }],
+  // a Worker custom domain makes its own DNS record and certificate on
+  // deploy, as the game's and the redirect's do
+  "routes": [{ "pattern": "breakout-api.dhin.dev", "custom_domain": true }],
 
   // the cheap first line, before a replay is spent on anything: per IP on
   // making a player, on runs sent and on a day read; per player on

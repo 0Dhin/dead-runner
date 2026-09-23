@@ -2920,13 +2920,20 @@ Assets-only: no `main`, no bindings, nothing to run at the edge.
   answer a 500 from a node caught mid-handover, so the retry rule below
   covers a moved hostname too.
 - **THE STANDINGS' SERVER IS A THIRD WORKER** (`wrangler.api.jsonc`,
-  `npm run api:deploy`, 2026-09-23): `dead-runner-api` with a D1 database
-  (`dead-runner`, migrations in `api/migrations/`), shipped by hand like the
-  redirect. It needs the WORKERS PAID PLAN — a replay is up to a few seconds
-  of CPU and the Free plan allows 10 ms a request. Before its first deploy:
-  `npx wrangler d1 create dead-runner` and its id into `database_id`, a
-  hostname in `routes`, and `VITE_STANDINGS` set for the game's production
-  build (`.env.production`), or the game ships with the standings off.
+  `npm run api:deploy`, live 2026-09-23): `dead-runner-api` at
+  `breakout-api.dhin.dev`, with the D1 database `dead-runner` (WNAM,
+  migrations in `api/migrations/`), shipped by hand like the redirect. It
+  needs the WORKERS PAID PLAN (the account has it — a deploy with
+  `limits.cpu_ms` is refused on Free, which allows 10 ms a request, and a
+  replay is up to a few seconds). The game's production build names it in
+  `.env.production`; the dev server and every harness do not read that file,
+  so they have no standings unless `VITE_STANDINGS` is set by hand. ITS SIM
+  MUST BE THE GAME'S: `/v1/health` answers the `SIM_VERSION` it replays on
+  and CI fails a main whose game plays another — a bumped version means
+  `npm run api:deploy` in the same breath as the push, or every run the new
+  game sends is refused. Never point `npm run api:smoke` at it: it makes
+  test players (the live check that was run creates one, sends a run and
+  deletes it, which takes the run with it).
 - **Never claim `dhin.dev` or `www.dhin.dev`.** They are custom domains on a
   different Worker (`web`). This one owns a subdomain and nothing else.
 - **Verify by content-type, not status code.** `not_found_handling` is

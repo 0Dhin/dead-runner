@@ -304,8 +304,12 @@ npm run api:deploy  # migrations, then the Worker — needs the Paid plan
 VITE_STANDINGS=http://localhost:8787 npm run dev   # the game, talking to it
 ```
 
-A build with no `VITE_STANDINGS` has no standings at all, which is how the
-game ships until the server does.
+It is live at `breakout-api.dhin.dev`; the production build names it in
+`.env.production`, and a dev build names nothing, so the dev server and the
+harnesses have no standings unless you set `VITE_STANDINGS` yourself. CI
+checks on every push to main that the server replays the same sim version
+as the game it just shipped — bump `SIM_VERSION` and `npm run api:deploy`
+goes with the push.
 
 Every push to `main` deploys automatically through
 `.github/workflows/deploy.yml`: it runs `npm run check` — typecheck, the full
