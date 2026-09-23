@@ -151,6 +151,8 @@ let banked = false;
  *  screen to name. Written by `bankNight` and cleared with each new run;
  *  empty for every ending but a first dawn on a campaign. */
 let unlocked: Opened[] = [];
+/** a place a night opened, not yet shown off on Tonight's deck */
+let reveal: SceneKind | null = null;
 /** WHAT THE NIGHT HAS FINISHED (2026-09-21): the contracts there were to
  *  take when the night began, and the ones that became takeable at each
  *  board's end — read off a PROJECTION of the night as it stands
@@ -283,6 +285,9 @@ function bankNight(): void {
   const folded = recordNight(profile, run);
   profile = folded.profile;
   unlocked = folded.opened;
+  // a PLACE this night opened is brought into the middle of Tonight's deck
+  // the next time it is drawn (`takeReveal`)
+  reveal = folded.opened.find((o) => o.tier === undefined)?.place ?? reveal;
   save(profile);
   // and there is nothing left to come back to
   persist();
@@ -296,7 +301,7 @@ function bankNight(): void {
  *  `scripts/smoke.mjs` prove a night comes back across a reload without ever
  *  writing over the player's own. */
 /** A NIGHT IS UNDER WAY and could be continued: begun and not over. What
- *  Tonight's hero turns into Continue for, and what the title's one action
+ *  Tonight's one card turns into Continue for, and what the title's one action
  *  goes back to. */
 const suspended = (): boolean => running && begun && !run.done;
 
@@ -483,7 +488,7 @@ function boardLine(): string {
  * `acc = 0`: the accumulator carried the leftover fraction of the last
  * board's tick into the first frame of the next one.
  */
-function openBoard(): void {
+function openBoard(uncover = true): void {
   input.reset(); view.reset(); fx.reset(); sprites.reset(); audio.reset(); audio.reset();
   saidUnit = run.watch === 'relief';
   saidAt = -Infinity;
@@ -492,7 +497,10 @@ function openBoard(): void {
   paused = false;
   acc = 0;
   screenAt = -1;
-  screens.show(null, view0());
+  // …UNCOVERED, unless the board is being re-dressed UNDER a screen that
+  // stays: Tonight's deck choosing a place (`onChoose`) changes the board
+  // behind the page and must not take the page away to do it
+  if (uncover) screens.show(null, view0());
   persist();
 }
 
@@ -583,7 +591,7 @@ applySettings();
  * opened straight onto its board — `?play`, `__zb.play`, the dev keys — it
  * has, there being no other moment for it to.
  */
-function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
+function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true): void {
   const where = placeFor(place);
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
   begun = !viaLoadout;
@@ -591,34 +599,39 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier): void {
   seenDone = takeable(profile);
   boardDone = [];
   nightDone = [];
-  begin();
+  begin(redraw);
   // the board is dressed and waiting underneath while Tonight is read
-  if (viaLoadout) showTab('tonight');
+  if (viaLoadout && redraw) showTab('tonight');
 }
 
 /**
  * TONIGHT'S PICKER: where, and how hard. The choice is remembered on the
- * profile the way the paddle is, and the run is remade at once — the hero
- * card is a WINDOW onto the live board, so choosing the Park has to dress
- * the Park behind it before the screen redraws, or the card shows the street
- * while its own title says Park.
+ * profile the way the paddle is, and the run is remade at once, so the board
+ * behind the page is always the place chosen and Play opens it without a
+ * wait. From a place's own page it redraws Tonight with the choice in the
+ * middle (`onPick`); from Tonight's deck it redraws NOTHING (`onChoose`,
+ * `redraw` false) — the card that came to rest is already in the middle, and
+ * a redraw would snap the page to its top under the thumb that chose.
  */
-function chooseNight(place: SceneKind, tier: Tier): void {
+function chooseNight(place: SceneKind, tier: Tier, redraw = true): void {
   // the picker offers only open places; a screen that got it wrong is
   // refused here rather than trusted (the entitlement's second lock)
   if (!placeOpen(profile, place)) return;
-  profile = { ...profile, place, tier };
+  // A SIEGE HAS NO DIFFICULTY TO REMEMBER: its one is Easy, and writing that
+  // over the profile's choice sent a player who swiped past the Lodge back
+  // to the Street on Easy from Medium (2026-09-23)
+  profile = { ...profile, place, tier: isSiege(place) ? profile.tier : tier };
   save(profile);
-  newRun(true, place, tier);
+  newRun(true, place, tier, redraw);
 }
 
 /** a new RUN's first board: everything `openBoard` does, plus the things that
  *  belong to a run rather than to a board */
-function begin(): void {
+function begin(uncover = true): void {
   openSim(true);
   announced = null;
   banked = false;
-  openBoard();
+  openBoard(uncover);
 }
 
 // ── the between-night screens (plan §8 P7) ────────────────────────────────
@@ -631,7 +644,6 @@ function between(): Between {
   const scrapFrom = shownScrap;
   shownScrap = profile.scrap;
   return {
-    profile,
     scrapFrom,
     settings,
     nowPlaying: () => audio.music(),
@@ -645,7 +657,11 @@ function between(): Between {
       if (stack) shell.rebuild(stack(between()));
       else showTab('settings');
     },
-    run,
+    // READ LIVE: Tonight re-makes the run without being redrawn
+    // (`onChoose`), so a page it pushes afterwards reads the run and the
+    // profile as they are, never as they were when the tab was drawn
+    get profile() { return profile; },
+    get run() { return run; },
     // a board open under the screens is the SIM's to count; between boards
     // the run has the ledger back
     suspended: suspended()
@@ -654,7 +670,9 @@ function between(): Between {
     shell,
     onTab: showTab,
     onPlay: () => openLoadout('night'),
-    onPick: chooseNight,
+    onPick: (place, tier) => chooseNight(place, tier),
+    onChoose: (place, tier) => chooseNight(place, tier, false),
+    takeReveal() { const k = reveal; reveal = null; return k; },
     onContinue: resume,
     onGiveUp: askGiveUp,
     onReset: startOver,
@@ -1064,10 +1082,11 @@ function frame(now: number): void {
   const alpha = live ? acc / sim.dt : 1;
   const r0 = performance.now();
   stage.follow(stage.wx(sim.paddle.x));
-  // THE MENU DOLLY (`render.camera.menu`): Tonight's hero window is a hole
-  // to the live street, and the card happens to sit over the fogged
-  // corridor — the dolly slides the camera down-lane so the window frames
-  // the mid-lane instead, and eases home the moment play is next.
+  // THE MENU DOLLY (`render.camera.menu`): under Tonight the street is the
+  // ground beneath the page's scrim — the place the deck has in the middle,
+  // re-dressed as it comes to rest — and the dolly slides the camera
+  // down-lane so what reads through it is the lit mid-lane rather than the
+  // fogged corridor, easing home the moment play is next.
   stage.menu((screens.current() as string | null) === 'tonight' ? 1 : 0);
   // THE PUNCH-IN rides the 900 ms above: eased in over the window, and let
   // go the moment a screen covers the board (the chrome is hidden under
@@ -1212,6 +1231,13 @@ interface ZbDebug {
   /** the renderer, for the harnesses' own questions of it — how many
    *  programs are built and when (`renderer.info.programs`) */
   renderer: THREE.WebGLRenderer;
+  /** A PLACE'S POSTER (`CONFIG.studio.place`, `scripts/studio.mjs`): the
+   *  board as it stands, from the studio's lens instead of the game's — the
+   *  breach line's red out, the tone map lifted by `exposure` — rendered
+   *  and read back in one task. Its mean luma comes back with it, which is
+   *  how the harness knows a poster is not black. The stage's own camera is
+   *  re-aimed and handed back: the next frame solves it again. */
+  photo(lens: { eye: readonly number[]; at: readonly number[]; fov: number; track: number }, exposure: number, quality: number): { url: string; luma: number };
   fx: typeof fx;
   view: typeof view;
   /** set the sky's clock, 0..24 — a still at a chosen hour */
@@ -1284,6 +1310,35 @@ if (import.meta.env.DEV) {
     scene: stage.scene,
     camera: stage.camera,
     renderer: stage.renderer,
+    photo(lens, exposure, quality) {
+      // the red goes first: `update` is also what re-solves the camera, so
+      // it has to run BEFORE the lens is set, never after
+      stage.update(0, 0, 0);
+      const cam = stage.camera;
+      const fov = cam.fov;
+      const lean = (sim.paddle.x - CONFIG.arena.w / 2) * lens.track;
+      cam.position.set(stage.wx(lens.eye[0] + lean), lens.eye[2], stage.wz(lens.eye[1]));
+      cam.up.set(0, 1, 0);
+      cam.lookAt(stage.wx(lens.at[0] + lean), lens.at[2], stage.wz(lens.at[1]));
+      cam.fov = lens.fov;
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      const was = stage.renderer.toneMappingExposure;
+      stage.renderer.toneMappingExposure = was * exposure;
+      stage.renderer.render(stage.scene, cam);
+      stage.renderer.toneMappingExposure = was;
+      const gl = stage.renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const h = gl.drawingBufferHeight;
+      const buf = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i += 4) sum += 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2];
+      const url = stage.renderer.domElement.toDataURL('image/webp', quality);
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+      return { url, luma: sum / (w * h * 255) };
+    },
     clock(hour) { scenery.clock(hour); },
     sample(x0, y0, x1, y1, h0, h1) {
       const gl = stage.renderer.getContext();

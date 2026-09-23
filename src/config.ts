@@ -54,7 +54,7 @@ export type {
   ContractDef, ContractGroup, ContractOf, ContractStat, DailyDef, PerkDef, PerkSlot, PerkTier, RunMods,
 } from './config/perks.ts';
 export type { EconomyDef } from './config/economy.ts';
-export type { StudioFrame } from './config/studio.ts';
+export type { PlaceShot, StudioFrame } from './config/studio.ts';
 export type { DebrisKind, PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 export type { SolidKind } from './config/render.ts';
 export type {

@@ -813,7 +813,7 @@ What replaced them:
   old square (`extent` is now the clamp). A ray that comes down is taken
   all the way and the box is bounded up the lane where the murk has closed
   over the road (`fog.far` and its billow) — a cap on the rays' length
-  stopped it short of the road Tonight's window shows, found in review; and
+  stopped it short of the far road a view up the lane shows, found in review; and
   it reaches down to the place's lowest ground (`Stage.shadowFloor`, the
   temple's void six units under the road). Measured: 2.4–2.7 cm a texel on
   a 430 × 932 phone's street and Park, 3.7 on the temple; 1.9–2.3 on a
@@ -999,8 +999,9 @@ off the dresser's stream). The 2026-09-16 lesson stands — the road stays
 plain of MARKINGS (arrows and a crossing read as clutter) — this pass is
 surface, not signage. And the camera gained one move outside play: the
 MENU DOLLY (`render.camera.menu`), a slide down-lane under Tonight's tab
-so the hero window frames the mid-lane instead of the fogged corridor,
-eased home before a serve matters; a pure translation, proved by the smoke
+so what reads through the page is the mid-lane rather than the fogged
+corridor (sized for the hero window, which the deck replaced on
+2026-09-23), eased home before a serve matters; a pure translation, proved by the smoke
 harness like every real-time claim.
 
 **The road is TWO MAPS** (2026-09-17, `roadMacroTexture` in `ground.ts`).
@@ -2232,7 +2233,7 @@ the one thing that cannot be mixed. So the air steps aside for the music
 (`mix.menus` 0.1) exactly as the music steps aside for the board
 (`mix.music.inPlay`), the piano yields to a playing track outright, and
 the road's air came down a step (`mix.air` 0.5). The street is still SEEN
-through Tonight's window; that is the window's job, not the air's. What
+under Tonight's scrim; that is the picture's job, not the air's. What
 the loudness taught: TUNED CONTENT CARRIES FURTHER THAN NOISE AT THE SAME
 LEVEL — the pad measured 6 dB under the drone it replaced (RMS −35.9
 against −29.9) and was heard as louder — so the levels of a tonal air
@@ -2588,14 +2589,13 @@ behind a sheet, because a sheet is felt over what is beneath it and the node
 preview's whole point is the map still visible above it. A sheet carries a
 grabber, and everything below the top layer is `inert`.
 
-**A screen may name a WINDOW** (`Screen.window`): one element in its body
-that the live board shows through. The shell's ground goes opaque black and
-is masked to everything but that element's rectangle — two mask layers
-composited to exclude, with a rounded-rect SVG for the corners — measured
-off the DOM on resize and on every scroll of the body, since the element is
-in the page's flow. Tonight's hero card is the one user. It is the only
-place the shell reads a layout back rather than stating one. (The map does
-the same thing one layer down, for the same reason — see `fitRoute` below.)
+**A screen could name a WINDOW** (`Screen.window`, 2026-09-17 to 2026-09-23):
+one element in its body that the live board showed through, the shell's
+ground masked to everything but its rectangle. Tonight's hero card was the
+one user, and it went with the deck (below, "Tonight is a deck"): only one
+board can be live, and a board under a screen is an empty street. The shell
+states every layout it draws now; the map still reads one back, one layer
+down (`fitRoute` below), and so does Tonight's deck, to centre a card.
 
 **THE MAP FITS THE ROOM IT IS GIVEN** (`fitRoute` in `screens/night.ts`,
 2026-09-20). The route's field states its own height — the night's layers at
@@ -2636,9 +2636,9 @@ did every way out of an ending, because those paths RE-DRESS THE BOARD: they
 clear the shell and put a screen straight back, and the second step had no
 idea it was a replacement. Two halves to the fix. `enterOf` stops asking
 whether both sides are tabs and asks only whether anything was there — and
-fading the PANEL alone was tried first and is not enough, because Tonight's
-scrim lives inside its hero card rather than on the shell's ground, so the
-window is a hole in a page that has not arrived yet. And the shell now
+fading the PANEL alone was tried first and was not enough, because Tonight's
+scrim then lived inside its hero card rather than on the shell's ground, so
+the window was a hole in a page that had not arrived yet. And the shell now
 remembers the screen that just left (`leaving`), for as long as "just" means
 the same turn: cleared on the next microtask, which is the end of the turn
 and before anything paints, so whatever a handler does synchronously counts
@@ -2726,27 +2726,75 @@ that drifts drifts on twenty screens at once.
 Vite builds `index.html` alone, so `kit.html` and the gallery never reach a
 deploy — and until a screen imports the kit, neither does a byte of it.
 
-### The window is two holes, and neither moves on scroll (2026-09-21)
+### Tonight is a deck (2026-09-23)
 
-Tonight's hero is a window: the ground is black everywhere but the card's
-rectangle and the live street shows through there. The first cut punched
-one hole in the layer's ground and re-measured it on every `scroll` event
-of the body — one frame behind the compositor, so on a phone's momentum
-scroll the hole lagged the card and the street showed beside it. A scroll
-event can never be early enough; the content has moved when it fires.
+`ui/screens/tonight.ts` is W2. The places are a DECK (`kit/deck.ts`) of
+POSTERS (`kit/poster.ts`): one tall card per place in `placeOrder`, each the
+place's photograph (`portrait('places', k)`, shot by `npm run studio` in the
+real game), and one card for the places still to come. The card that comes
+to rest in the middle is the choice; a DOCK under the deck acts on it.
 
-So the hole that follows the card IS CONTENT (`cutWindow`, `.sh-scroll`).
-A window page's scroller wraps its content in `.sh-scroll` — as tall as
-the content, never shorter than the viewport, its own stacking context —
-with a second ground behind the content (`z-index: −1`, which is the one
-way an absolutely positioned element paints behind in-flow siblings)
-carrying the card's hole at the card's offset within the wrapper, a number
-scroll cannot change. The layer's own ground keeps a hole the size of the
-scroller's viewport, static too, so the street shows only where the two
-overlap: the card, wherever it has scrolled to. Both are measured by
-ResizeObservers alone. `scripts/smoke.mjs` scrolls Tonight and reads the
-pixels either side of the card's edge, because the stills harness holds
-the clock and a still cannot see a frame of lag.
+**What it replaced, and why.** The hero card was a WINDOW onto the live
+board (`Screen.window`, `cutWindow`): the shell masked the card out of the
+page's ground, and — because re-measuring on `scroll` is a frame behind the
+compositor and a phone's momentum scroll showed the street beside the card —
+the hole that followed the card was CONTENT, a second ground inside the
+scroller with the hole at the card's own offset. That machinery worked and is
+gone, because the idea could not grow: only one board can be live, so a card
+for every place could only ever be a picture, and the live board under a
+screen is an EMPTY street (a board under a screen does not tick; its chrome
+hides), so even the one place it showed had no horde in it. Under it the
+places were a shelf of small cards below the fold on every phone — measured,
+the row began at y 995 on a 393 × 852 whose tab bar is at 803 — and a pick
+redrew the page to its top with the shelf reset, the chosen card scrolled
+out of sight.
+
+**A card at rest chooses without a redraw.** The deck reports a card once
+it has SETTLED (`scrollend`, or 140 ms of quiet where there is none), never
+while it is passing. Tonight then calls `Between.onChoose`, which is
+`chooseNight(place, tier, false)` → `newRun(true, …, redraw = false)` →
+`begin(false)` → `openBoard(false)`: the board is re-dressed behind the page
+and `screens.show(null)` — which would have taken the page away — is not
+called. The page, its scroll and the deck stay exactly where they were, and
+the dock is redrawn in place. The re-dress is 15–25 ms of main thread on a
+desktop and measured 58–91 ms at a 4× CPU throttle, so it runs on the task
+after the next frame (`requestAnimationFrame` then `setTimeout 0`): the dock
+paints first. A second card settling before then replaces the pending
+choice; Play and the card's own page land it before they read the run.
+Because a page can be pushed after a choice Tonight made without being
+redrawn, `Between.run` and `Between.profile` are GETTERS in `main.ts` — a
+page reads the run as it is. A siege writes no difficulty over the profile's
+(`chooseNight`): its one is Easy, and swiping past the Lodge used to send the
+Street back to Easy from Medium.
+
+**The deck's own rules.** Mandatory centre snap with `scroll-snap-stop`, and
+ONE CARD A GESTURE besides: a hard enough flick still carried Chromium two
+cards, so the deck remembers the card a finger landed on (`pointerdown`,
+touch) and walks a longer landing back to the neighbour before reporting
+anything. A tap on a neighbour brings it to the middle instead of pressing it
+(a capture-phase click listener on the row); so do the dots, the arrow keys
+and focus. A mouse gets drag and hover arrows, as the shelf does. The first
+layout PLACES the start card in the middle (a ResizeObserver — nothing has a
+width before the screen is in the document); it is never scrolled to. The
+neighbours step back — scale 0.95, opacity 0.45 — on a scroll-driven
+animation over each card's own view timeline, on the compositor; where there
+is none the cards stay full size. A shut card is looked at, never chosen.
+
+**The dock is three rows of fixed height** — a control, a sentence, the
+action — so every card's button lands where Play does and the page under it
+does not move as the deck is swiped. The card's height is what the screen
+leaves (`--poster-h` in `tonight.css`): 498 on a 393 × 852, 313 on an SE,
+capped at 560.
+
+**A place just opened is revealed once.** `bankNight` keeps the place a night
+opened (`reveal`, off `recordNight`'s `opened`); the next Tonight takes it
+(`takeReveal`) and slides the deck to it 650 ms after arriving, which chooses
+it. *New* on its card is derived — open, never played there, and the player
+has played something — so the first night there takes it off with nothing
+stored. `scripts/smoke.mjs` proves the quiet choice (the same layer, the same
+scroll, the dock following) and the ladder through the deck; the stills are
+`tonight`, `tonight-street`, `tonight-shut`, `tonight-new`, `tonight-park`,
+`free-tonight` and `waiting`.
 
 ## The start menu, and the eye field
 
@@ -3550,8 +3598,8 @@ main.ts          the policy: suspended · persist · restoreNight · suspend · 
 
 **Two exits, never one.** *Leave for now* keeps the night: the board stops
 where it is (the loop already refuses to tick a board under a screen), the
-run is written down, and Tonight's hero card becomes *Continue*, saying
-where it stands. *Give up the night* is the old Leave — scrap kept, score
+run is written down, and Tonight's deck becomes that night's one card over
+*Continue*, saying where it stands. *Give up the night* is the old Leave — scrap kept, score
 and perks gone, the attempt spent — moved behind the game's one confirm
 sheet (`giveUpSheet`), because on a phone a Destructive button a row under
 Resume is a slip away and the thing it spends is the day's only attempt.
@@ -4310,3 +4358,38 @@ The pictures are the only binaries in the repo and `ASSETS.md` carries their
 row. They are regenerated, never copied: the command that made them is in the
 repo, the app finds them through one glob, and `test/studio.test.ts` fails a
 row with no picture and a picture with no row, once per table.
+
+### A place's poster (2026-09-23)
+
+Tonight's deck (above, "Tonight is a deck") shows every place at once, and a
+place cannot be photographed in the studio's room: it is the whole dressed
+board — the scenery, the sky, the fire, the stars and the void. So the places
+are the one family `npm run studio` shoots in the GAME, on the same dev
+server, after the studio page has gone quiet and before any file is written
+(a write under `src/` reloads that page too).
+
+Each place's board is the row in `CONFIG.studio.place.shots` — a difficulty,
+a level and a seed — opened with `?play&hold` on the BASELINE rows (the
+Sentry, the Cordon, the Standard; a siege would otherwise be shot with the
+day's kit and come out a different picture every morning), held from the
+first frame (without `hold` the board ran in real time until the harness
+held it, and every run started a different board). The reference plays it;
+every `every` seconds the photographer scores the frame off the sim
+(`frameScore` in `scripts/studio.mjs`: the crowd in the middle distance, a
+ball in flight out in front of the bearer, bodies down, a cost for a body
+at his reach) and shoots only a frame that beats the best so far, through
+`__zb.photo`: the stage's own camera re-aimed on the studio's one LENS
+(behind and above the bearer, lower and nearer than play's, leaning half
+way toward him), the breach line's red out, the tone map's exposure lifted
+by a POSTER GRADE, rendered and read back in one task with its mean luma.
+The best frame is kept. A poster with no crowd or no ball, or a luma
+outside 0.035–0.45, fails the run. 900 × 1200, lossy WebP at 0.86, no
+alpha: a poster is the whole picture, and a squatter card crops it
+(`object-position` holds the crowd and the bearer).
+
+What it took to get there, by looking: the game's own camera shows the lane
+honestly and the crowd as figures a card cannot read; a low camera behind
+the bearer is BACKLIT (the moon sits up the lane since the night pass) and
+puts the horde at the far end; a lens between the two, with the frame FOUND
+rather than posed, is the one that puts the crowd in the upper middle, the
+ball out in front and the bearer at 70 % down, above the card's foot type.

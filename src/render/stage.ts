@@ -99,7 +99,7 @@ export interface Stage {
    *  (x, z) is the bearer in world. Eases out on its own when `k` drops. */
   punch(k: number, x: number, z: number): void;
   /** THE MENU DOLLY (`render.camera.menu`): `k` 0..1 is how far down-lane
-   *  the camera slides while Tonight's hero window frames the street.
+   *  the camera slides while Tonight is over the street.
    *  Eased both ways; a pure translation, like every camera move here. */
   menu(k: number): void;
   /** per-frame: breach-line pulse, the follow and the shake. `red` is how

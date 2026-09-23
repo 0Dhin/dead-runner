@@ -21,6 +21,7 @@ import { scrap, type TabId } from '../kit/index.ts';
 import { tabDots } from './contracts.ts';
 
 export interface Between {
+  /** the profile as it stands — READ LIVE, like `run` below */
   profile: Profile;
   /** the player's switches (`meta/settings.ts`), and the app applying a
    *  new record: saved, applied live, the tab redrawn — or, from a page
@@ -33,10 +34,13 @@ export interface Between {
   nowPlaying?: () => string | null;
   /** tonight's run: made but not begun, so the route the Tonight card reads
    *  — or the night UNDER WAY, when `suspended` says there is one, in which
-   *  case a row equipped on a shelf is the next board's */
+   *  case a row equipped on a shelf is the next board's. READ LIVE (a getter
+   *  in `main.ts`), like `profile`: Tonight changes the run without being
+   *  redrawn (`onChoose`), so a page it pushes afterwards has to see the run
+   *  as it is and not as it was when the tab was drawn. */
   run: Run;
-  /** A NIGHT LEFT FOR NOW, waiting to be continued — where it stands, as the
-   *  hero card says it. `midBoard` is a board open under the screens (the
+  /** A NIGHT LEFT FOR NOW, waiting to be continued — where it stands, as
+   *  Tonight's one card says it. `midBoard` is a board open under the screens (the
    *  score and lives are the sim's, since it owns them until the board
    *  ends); otherwise the run is on the map. Null when tonight has not begun. */
   suspended: { midBoard: boolean; score: number; lives: number } | null;
@@ -44,10 +48,20 @@ export interface Between {
   onTab(id: TabId): void;
   /** into tonight: the loadout, and then the first board */
   onPlay(): void;
-  /** WHERE, AND HOW HARD — Tonight's picker. The choice is remembered on the
-   *  profile and the run is remade at once, because the hero card is a window
-   *  onto the live board and has to be showing the place it names. */
+  /** WHERE, AND HOW HARD, from a page that is not Tonight — the place's own
+   *  page, the collection. The choice is remembered on the profile, the run
+   *  is remade at once, and Tonight is drawn afresh with it in the middle. */
   onPick(place: SceneKind, tier: Tier): void;
+  /** …and FROM TONIGHT ITSELF (2026-09-23): the same choice with nothing
+   *  redrawn. A card coming to rest on the deck, or a difficulty picked
+   *  under it, re-dresses the board behind the page and remembers the
+   *  choice — and the deck, the page's scroll and the thumb stay exactly
+   *  where they were, which a redraw cannot promise. */
+  onChoose(place: SceneKind, tier: Tier): void;
+  /** A PLACE JUST OPENED, to bring into the middle of Tonight's deck once —
+   *  the one a night opened (`recordNight`'s `opened`), handed over the
+   *  first time Tonight is drawn after it and never again */
+  takeReveal(): SceneKind | null;
   /** back into the night under way: the paused board, or the map */
   onContinue(): void;
   /** end the night under way — the app asks first, then banks what was kept */

@@ -8,9 +8,10 @@
 
 import '../ui/tokens.css';
 import '../ui/screens/loadout.css';
-import { CONFIG } from '../config.ts';
-import { portraitPlate, standColour } from '../ui/art.ts';
+import { CONFIG, PLACES } from '../config.ts';
+import { portrait, portraitPlate, standColour } from '../ui/art.ts';
 import { el } from '../ui/el.ts';
+import { poster } from '../ui/kit/index.ts';
 import { createStudio, type StudioRig } from './studio.ts';
 
 declare global {
@@ -26,6 +27,25 @@ document.body.append(canvas);
 const page = el('div', 'st-page',
   el('div', { class: 'st-head t-footnote', text: `the studio · ${CONFIG.studio.size.w}×${CONFIG.studio.size.h} · a row's icon, a tile, a page's hero` }),
 );
+// THE PLACES' POSTERS first (2026-09-23): shot in the game rather than
+// here (`scripts/studio.mjs`), and read back off the files, so the sheet
+// shows what the last run wrote — on the kit's own Poster, with the words
+// Tonight puts over them, at a phone's card and at an SE's
+const card = (k: (typeof PLACES)[number]): HTMLElement => poster({
+  art: portrait('places', k),
+  eyebrow: k,
+  title: CONFIG.scenes[k].name,
+  line: CONFIG.scenes[k].rule,
+  fact: 'Easy · not yet beaten',
+  onTap: () => {},
+}).el;
+page.append(el('div', 'st-places', ...PLACES.map((k) => el('div', 'st-place',
+  el('div', 'st-sitter__name',
+    el('div', { class: 't-headline', text: CONFIG.scenes[k].name }),
+    el('div', { class: 'st-sitter__id t-footnote', text: `places/${k}` }),
+  ),
+  el('div', 'st-place__cards', card(k), el('div', 'st-se', card(k))),
+))));
 // the sitters in columns: the sheet grows with the table, and a page that
 // grows only downward eventually outruns a full-page capture (studio.html)
 const grid = el('div', 'st-grid');

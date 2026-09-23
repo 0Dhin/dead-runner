@@ -168,10 +168,13 @@ export const RENDER = {
      *  goes; `rate` the lerp that eases it back out once a screen has
      *  covered the board. */
     punch: { in: 0.4, rate: 5 },
-    /** THE MENU DOLLY (2026-09-17): under Tonight's hero window the
-     *  camera slides `slide` units down-lane — a pure translation, never
-     *  a turn — so the window frames the mid-lane's lamps and wrecks
-     *  instead of the fogged corridor the card happens to sit over. It
+    /** THE MENU DOLLY (2026-09-17): under Tonight the camera slides
+     *  `slide` units down-lane — a pure translation, never a turn — so
+     *  what shows through the page is the mid-lane's lamps and wrecks
+     *  rather than the fogged corridor. (It was sized for the hero card
+     *  that was a WINDOW onto the board; since the deck, 2026-09-23, the
+     *  street is the ground under the page's scrim, board-wide, and the
+     *  lamps are what reads through it.) It
      *  eases in at `in` (1/s) while Tonight is up and home at `out` once
      *  play starts, quick enough that the thumb's mapping is settled
      *  before a serve matters. The punch-in stays the one camera move IN

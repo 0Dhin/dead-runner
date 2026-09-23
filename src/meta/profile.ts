@@ -118,7 +118,7 @@ export interface Profile {
    *  next tier here and the next place along the chain (`CONFIG.unlocks`),
    *  and it is the row of three pips the collection draws. */
   cleared: Partial<Record<SceneKind, number>>;
-  /** …and the best score on each, which is what Tonight's hero says */
+  /** …and the best score on each, which is what Tonight's card says */
   bests: Partial<Record<SceneKind, Partial<Record<Tier, number>>>>;
   /** THE WATCHES STOOD: a bitmask of the LEVELS cleared by hand, by node id,
    *  per place per tier — what the Relief may hold (`reliefHolds`). Cleared,
@@ -294,7 +294,7 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
       // …AND THE BEST THEY SET DOING IT. In v1 there was one place and one
       // difficulty, so a player's lifetime best IS their Halloway Street
       // Easy best — the one number the old save holds that the new shape
-      // has a home for. Without it the hero card read "Easy · Beaten" over
+      // has a home for. Without it Tonight's card read "Easy · Beaten" over
       // "Not yet beaten", which is the screen calling itself a liar (found
       // in review, 2026-09-18).
       bests: beat ? { street: { easy: count(stats.best) } } : {},
@@ -592,8 +592,8 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     }
     if (run.outcome === 'overrun') out.stats.overruns[bandOf(pastDusk(run.node.hour))]++;
   }
-  // the best on THIS level set, at THIS difficulty — what Tonight's hero
-  // card says about the night you are about to walk; a siege's all-time
+  // the best on THIS level set, at THIS difficulty — what the place's card
+  // on Tonight says about the night you are about to walk; a siege's all-time
   // best lives here too, on its one difficulty
   const row = out.bests[place]!;
   row[tier] = Math.max(row[tier] ?? 0, run.score);

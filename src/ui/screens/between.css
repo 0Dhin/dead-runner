@@ -13,100 +13,6 @@
 .bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
 .bt > .k-btn { margin: 6px var(--inset); width: auto; }
 
-/* ── W2's hero: the night on the window onto itself ─────────────────────── */
-
-/* A WINDOW. The card has no fill of its own: the shell cuts its rectangle
- * out of the page and the live board is what shows through (`Screen.window`
- * in shell.ts). The scrim inside it is a gradient so the text sits on the
- * road at the foot and the street stays a street through the middle. */
-.bt-hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  /* 70 % OF THE SCROLLER, stated in viewport units because the scroller's
-     own height is content-driven and a percentage of it would be circular.
-     The scroller is the screen under the large title's nav bar (93) — the
-     tab bar floats OVER it, content scrolling beneath — so 0.7 × (100svh −
-     93) is 70svh − 65. Measured: 531 of 759 on a 393 × 852 phone, 402 of 574
-     on an SE, 587 of 839 on a 430 × 932. `svh` rather than `vh`, or a
-     phone's collapsing browser chrome makes the card jump as you scroll. A
-     FLOOR, not a height: on a screen shorter than the text and the button
-     need, the page scrolls. */
-  min-height: calc(70svh - 65px);
-  margin: 0 var(--inset) 10px;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-
-/* Clear through the middle, where the street is the picture, and near-solid
- * at the foot, where the text is. The stops are authored for a card around
- * 600 tall: the old 8 → 30 → 84 was for 300, and stretched over twice that
- * it dimmed the whole street to a smear and the text still sat on the road. */
-.bt-hero__scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bg-base) 30%, transparent) 0%,
-    color-mix(in srgb, var(--bg-base) 8%, transparent) 22%,
-    color-mix(in srgb, var(--bg-base) 12%, transparent) 50%,
-    color-mix(in srgb, var(--bg-base) 88%, transparent) 84%,
-    color-mix(in srgb, var(--bg-base) 94%, transparent) 100%
-  );
-}
-
-/* the picker, at the top: the one control on the card */
-.bt-hero__top {
-  position: relative;
-  padding: 14px var(--inset) 0;
-}
-/* THE SEGMENTED SITS ON A PICTURE, so it brings its own ground. The kit's
-   track is `--bg-fill`, 8 % white, which is a track over a page and nothing
-   at all over a lamp: on a fresh profile Medium and Hard are DISABLED, drawn
-   in `--label-quaternary`, and over the window's bright band they were a
-   ladder you could not read. Material is the app's own answer to a control
-   over content — it is what the tab bar is — and it keeps the shut rungs
-   legible at whatever the street is doing behind them. */
-.bt-hero__top > .k-seg {
-  background: var(--bg-material);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .bt-hero__top > .k-seg { background: var(--bg-material-opaque); }
-}
-
-/* the identity and the action, at the foot, on the road */
-.bt-hero__text {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: auto;
-  padding: 18px var(--inset) var(--inset);
-}
-.bt-hero__eyebrow { color: var(--tint); }
-.bt-hero__name { margin: 0; color: var(--label-primary); }
-.bt-hero__line { margin: 0; color: var(--label-secondary); }
-.bt-hero__fact { margin: 6px 0 4px; color: var(--label-secondary); }
-
-/* THE TWO BUTTONS (2026-09-20): Play, and About this place. Play is one
-   word and the other is three, so the split follows the copy rather than
-   halving — halved, "About this place" wrapped on a 375. The Gray one sits
-   on a picture, so like the picker above it brings its own material: the
-   kit's 8 % fill is nothing over a lamp. */
-.bt-hero__acts { display: flex; gap: 8px; }
-.bt-hero__acts > .k-btn { flex: 1; width: auto; min-width: 0; padding: 0 12px; white-space: nowrap; }
-.bt-hero__acts > .k-btn--gray {
-  flex: 1.35;
-  background: var(--bg-material);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .bt-hero__acts > .k-btn--gray { background: var(--bg-material-opaque); }
-}
-
 /* ── W12's collector number (2026-09-17): yours over what there is, a
  * hairline of it, the difficulties beaten beside ─────────────────────── */
 
@@ -149,14 +55,6 @@
 }
 .bt-cards i.on { background: var(--gold); }
 
-.bt-rule {
-  margin: 0 var(--inset) 4px;
-  padding: 16px var(--inset);
-  border-radius: var(--radius-card);
-  background: var(--bg-card);
-}
-.bt-rule__eyebrow { color: var(--tint); }
-.bt-rule__line { margin: 6px 0 0; color: var(--label-primary); }
 
 /* a body's leading dot, in its own rot palette's head colour */
 .bt-body {
@@ -389,71 +287,7 @@
 /* a segmented choice sitting in a settings group */
 .bt-seg { padding: 10px 16px; }
 
-/* ── TONIGHT'S PLACE PICKER (2026-09-18) ───────────────────────────────────
-   A card per place on the shelf where the daily's one row used to be. It is
-   a card and not a Tile because a place is a name, a row of pips and a rule
-   — there is no art to put in a Tile's frame, and a stand-in disc for a
-   whole street would be the kind of placeholder that ships. 260 wide since
-   the silhouette joined the head (2026-09-20): at 232 the mark, the pips
-   and their gaps left 116 px for the name, and "Halloway Street" is 124 —
-   it wrapped onto two lines beside a one-line Park. The next card still
-   shows ~90 px at the edge, which is what says the shelf scrolls. */
-.bt-place {
-  position: relative;
-  flex: 0 0 auto;
-  width: 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--bg-card);
-  border: 1px solid transparent;
-}
-.bt-place.is-chosen {
-  border-color: var(--tint);
-  background: var(--tint-glow);
-}
-.bt-place.is-locked { opacity: 0.5; }
-/* one still to be built reads as further off again: it is not a thing you
-   can reach yet, only a thing that is coming */
-.bt-place.is-coming { opacity: 0.32; }
-.bt-place__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-/* the place's silhouette (`placeMark`), leading the name; an empty span on
-   a place not built yet keeps the name where the others put it */
-.bt-place__mark { display: block; flex: none; width: 24px; height: 30px; }
-.bt-place__name { flex: 1; min-width: 0; color: var(--label-primary); }
-.bt-place__line {
-  color: var(--label-secondary);
-  margin: 0;
-  /* two lines and then an ellipsis: the rules run to a sentence and a card
-     that grows with its copy makes a shelf of ragged heights */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-/* the whole card is the target, laid over it rather than wrapping it, so the
-   pips and the clamped text keep their own layout */
-.bt-place__hit {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  cursor: pointer;
-}
-.bt-place__hit:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
-/* the hero's eyebrow says the difficulty, and gold when it has been beaten —
-   the same gold the tier list and the hour cards' pips use for "earned" */
-.bt-hero__eyebrow.is-beaten { color: var(--gold); }
 
 /* ── the contracts hub (2026-09-21) ────────────────────────────────────── */
 

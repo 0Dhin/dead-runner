@@ -34,6 +34,18 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   frost, sparks, the sigil) are `Math.random` and re-shoot a little
   differently every run, so a full run touches their files whether or not
   anything changed; shoot `--only` what changed, and `git checkout` the rest.
+  **AND THE PLACES' POSTERS** (2026-09-23, `--only street,park,illuminati`):
+  each place's card on Tonight is shot in the REAL GAME on the same dev
+  server, not the studio's room — `?place=…&tier=…&node=…&seed=…&play&hold`
+  on the baseline rows, the reference playing, a frame scored every half
+  second (the crowd in the middle distance, a ball in flight out in front,
+  bodies down, nothing at the bearer's reach) and the best kept, through
+  `__zb.photo` (the studio's lens, the breach red out, a poster grade on
+  the exposure) — `CONFIG.studio.place`. Held from the first frame, or every
+  run started a different board. Shot before any file is written, since a
+  write reloads that page too; a poster with no crowd or ball, or a mean
+  luma outside 0.035–0.45, fails the run. On the contact sheet on the
+  kit's own Poster, at a phone's card and an SE's.
 - `npm run levels` — print every LEVEL of every place at every difficulty:
   what each one holds by kind, what it cost in threat points, and how the
   reference player did on it (cleared/lost, how long, lives spent, bodies
@@ -1392,9 +1404,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   PUNCH-IN is the one camera move IN PLAY, a dolly toward the bearer along
   the line it already sees him down, on the 900 ms before a result screen,
   never in a rally; the MENU DOLLY (`render.camera.menu`, 2026-09-17)
-  slides down-lane under Tonight's tab so the hero window frames the
-  mid-lane's lamps instead of the fogged corridor the card sits over, and
-  eases home before a serve matters; the shake is a jitter. All of them are
+  slides down-lane under Tonight's tab so what reads through the page's
+  scrim is the mid-lane's lamps rather than the fogged corridor (it was
+  sized for the hero WINDOW, which went on 2026-09-23), and eases home
+  before a serve matters; the shake is a jitter. All of them are
   translations: the paddle stays a horizontal line, and the drag maps
   through the paddle's row (`unitsPerPixel`, `simXFromClient` project that
   row). It was a fixed
@@ -2104,18 +2117,20 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   none of them. The fade is on the whole LAYER and the layer carries the
   ground the scrim is painted on, so fading one in fades its scrim in with
   it and the board comes up to FULL BRIGHTNESS for the animation's 0.18 s
-  before going back down. That is the whole screen flashing, and fading the
-  panel alone does not save it: Tonight's scrim is inside its hero CARD, so
-  the window is a hole in a page that has not arrived yet. The rule was
-  written for the tab bar in 2026-09-15 and was always the wider one.
+  before going back down. That is the whole screen flashing (and while
+  Tonight's hero was a window, fading the panel alone could not have saved
+  it: its scrim was inside the card). The rule was written for the tab bar
+  in 2026-09-15 and was always the wider one.
   **AND THE SHELL REMEMBERS THE SCREEN THAT JUST LEFT** (`leaving`), for as
   long as "just" means the same turn — cleared on the next microtask, which
   is the end of the turn and before anything paints. `replace` hands the
   outgoing screen to the incoming one; a caller that CLEARS and then mounts
   does the same thing in two steps, and the second step had no idea it was a
   replacement. That is every path that re-dresses the board under a screen it
-  is about to put straight back: Tonight's two pickers, the endings' *Home*
-  and *Another go*, and *Play* into a fresh night. Measured off the
+  is about to put straight back: a place chosen on its own page, the
+  endings' *Home* and *Another go*, and *Play* into a fresh night. Tonight's
+  deck re-dresses the board WITHOUT touching the stack (`onChoose`), which
+  is the rule taken to its end. Measured off the
   compositor, and `scripts/smoke.mjs` holds it — the stills harness holds the
   frame clock and photographs the settled screen, so it is blind to this by
   construction.
@@ -2156,24 +2171,53 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **The board's chrome hides under a screen.** Paddle, ball, rings, drops and
   the breach line are the game's UI in world space (`View.chrome`,
   `Stage.chrome`); under the map, a draft or a tab the street is scenery. The
-  pause sheet is the one exception. And Tonight's hero is a WINDOW
-  (`Screen.window`): the shell masks the card out of its ground and the live
-  street shows through — never a capture, never a grey card. **THE WINDOW
-  IS TWO HOLES AND NEITHER MOVES ON SCROLL** (`cutWindow`, `.sh-scroll`,
-  2026-09-21): the first cut punched one hole in the layer's ground and
-  re-measured it on every `scroll` event, which is one frame behind the
-  compositor — on a phone's momentum scroll the hole lagged the card and
-  the street showed beside it ("the card seems to overflow"). A scroll
-  event can never be early enough. So the hole that follows the card IS
-  CONTENT: a second ground inside the scroller, as tall as what scrolls,
-  with the card's hole at the card's own offset within it (scroll-
-  invariant), and the layer's ground keeps a hole the size of the
-  scroller's viewport; the street shows where the two overlap. Both are
-  measured by ResizeObservers alone — there is no scroll listener. The
-  inner ground is `z-index: −1` inside the wrapper's own stacking context,
-  which is the one way an absolutely positioned element paints BEHIND
-  in-flow content. `scripts/smoke.mjs` scrolls Tonight and reads the
-  pixels either side of the card's edge.
+  pause sheet is the one exception.
+- **TONIGHT IS A DECK, AND A CARD AT REST IS THE CHOICE** (`ui/screens/
+  tonight.ts`, `kit/deck.ts`, `kit/poster.ts`, 2026-09-23). The level select
+  is a row of tall cards, one per place plus ONE for the places still to
+  come, each the place's PHOTOGRAPH (below) with its night's shape and name
+  at the top where the far street is dark and its rule at the foot over the
+  road; the card that comes to rest in the middle is the choice. Under the
+  deck a DOCK acts on that card — the difficulty with its sentence right
+  under it and Play, today's kit on a siege, the way in and a *Go to* on a
+  shut place, *Unlock the full game* on a purchase-locked one — in rows of
+  fixed height, so Play never moves under the thumb as the deck is swiped.
+  WHAT IT REPLACED, MEASURED: a hero card that was a WINDOW onto the live
+  board (`Screen.window`, `cutWindow` — the shell punched a hole in the page,
+  two holes so it could not lag a scroll) with a shelf of small place cards
+  under it that began at y 995 on a 393 × 852 with the tab bar at 803, and a
+  pick that redrew the page to its top with the chosen card scrolled out of
+  sight. The window showed an EMPTY street — a board under a screen does not
+  tick and its chrome hides — so a place with its horde in it could only ever
+  be a picture, and only one board can be live, so a card for every place
+  could only ever be one. The window and its machinery are gone from the
+  shell; the street is the ground under Tonight's 0.82 scrim like any tab's.
+  A CARD AT REST RE-DRESSES THE BOARD WITHOUT A REDRAW (`Between.onChoose`,
+  `chooseNight(…, redraw = false)`, `openBoard(uncover)`): the page, its
+  scroll and the deck stay exactly where they were, and the re-dress runs on
+  the task after the next frame so the dock paints first (15–25 ms of main
+  thread, 58–91 at a 4× throttle); Play and the card's own page land a
+  pending choice before they read the run. `Between.run` and `.profile` are
+  GETTERS for that reason — a page pushed after a quiet choice reads the run
+  as it is. A SHUT card is looked at, never chosen. A place's page opens from
+  a tap on the card in the middle (a tap on a neighbour brings it in; so do
+  the dots, the arrow keys, focus, and a mouse's drag and hover arrows). The
+  deck moves ONE CARD A GESTURE: `scroll-snap-stop` says so and a hard
+  enough flick still carried Chromium two cards, so the deck remembers the
+  card a finger landed on and walks a longer landing back before reporting
+  it. The neighbours step back (scale and dim) on a scroll-driven animation,
+  on the compositor, and simply stay full size where there is none. A place
+  just opened is brought into the middle ONCE, a beat after Tonight arrives
+  (`takeReveal`, set by `bankNight` off `opened`), and wears *New* until its
+  first night — derived (`stats.places[k].nights === 0`, once the player has
+  any night at all), never stored. A siege writes no difficulty over the
+  profile's (swiping past the Lodge used to reset the Street to Easy). No
+  outline for a place beaten everywhere: the chip rule on a card — its three
+  pips gold and its fact line gold say so. With a night waiting the deck is
+  that night's one card, still, over Continue and Give up. `scripts/smoke.mjs`
+  proves the quiet choice (the same layer, the same scroll, the dock
+  following); `npm run shots` has `tonight-street`, `tonight-shut`,
+  `tonight-new` and `waiting`.
 - **THE COLLECTION IS SHELVES AND PAGES** (2026-09-17; `ui/screens/
   collection.ts`, `item.ts`, `horde.ts`, `kit/shelf.ts`). Every table is a
   horizontal Shelf (a slider on every pointer: flick, drag, hover arrows,
@@ -2193,8 +2237,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `ProfileStats.places`, 2026-09-20). The map's drawing is `routeField`
   now — the field, the lanes, a road stopping at a circle's edge — and the
   map hands it STATE (`spot`, `road`, `label`) rather than owning the
-  geometry; the place's page (W19, reachable from Places AND from Tonight's
-  card as *About this place*) draws the same route as an ITINERARY with no
+  geometry; the place's page (W19, reachable from Places AND from a tap on
+  the card in the middle of Tonight's deck) draws the same route as an ITINERARY with no
   "here": hours down the left, the type under each node, the hard road red,
   a level held by hand at the difficulty shown in the tint ring, and the
   nights that ENDED on a layer as a red count down the right. Every level
@@ -2268,7 +2312,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Run.save/restore`, `sim/replay.ts` `BoardLog`/`rebuild`, `app/save.ts`
   `zb.run`, the policy in `main.ts`; `docs/architecture.md` has the full
   account). Two exits: LEAVE FOR NOW keeps the night — the board stops under
-  the tabs, the run is written down, Tonight's hero becomes *Continue* — and
+  the tabs, the run is written down, Tonight's deck becomes that night's one
+  card over *Continue* — and
   GIVE UP THE NIGHT, behind the one confirm, is the old Leave. Mid-board the
   save is the ledger the board OPENED with plus the input log and `hashSim`;
   a reload REBUILDS the board from them, and a log that will not replay
@@ -2285,9 +2330,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   different levels at a different depth. Every check `restore` makes passes;
   a version is the only thing that can catch a number whose MEANING moved. It is refused whole when an essential
   field is wrong, row names checked as OWN keys, and a place or difficulty
-  this build has not got is one of those. ONE RUN AT A TIME: Tonight's
-  picker is shown and DISABLED while a night waits, with the reason under
-  it. A row swapped mid-night is the NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
+  this build has not got is one of those. ONE RUN AT A TIME: while a night
+  waits Tonight's deck is that night alone and its difficulty is shown and
+  DISABLED, with the reason under it. A row swapped mid-night is the NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
 - **A BOARD UNDER A SCREEN DOES NOT TICK.** The frame loop's `live` asks
   `screens.current() === null`, because Play opens the board and THEN puts
   Tonight over it — and `ready` is not a waiting phase, so `step` spawns the
@@ -2365,11 +2410,17 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   in `styles.css` reads it. A screen must never have to remember to hide the
   score, because none of them can be trusted to. And there is NO PAUSE BUTTON:
   the top edge is the gesture (`CONFIG.input.topEdge`).
-- **An art slot is the live board, not a capture.** W6, W10 and W11 all ask
-  the design for "the place as a capture"; they sit on the renderer through a
-  scrim instead — the street that overran you, the morning you reached. A
-  stored PNG would be a worse picture of the same thing and a row in
-  `ASSETS.md`. The cost is a darker scrim, which v3 already wanted.
+- **An art slot is the live board, not a capture — WHILE IT IS THE BOARD ON
+  SCREEN.** W6, W10 and W11 all ask the design for "the place as a capture";
+  they sit on the renderer through a scrim instead — the street that overran
+  you, the morning you reached. A stored PNG would be a worse picture of the
+  same thing and a row in `ASSETS.md`. The cost is a darker scrim, which v3
+  already wanted. **THE EXCEPTION IS A PLACE THAT IS NOT THE ONE DRESSED**
+  (2026-09-23): Tonight's deck shows every place at once and only one board
+  can be live, and the live board under a screen is an empty street besides
+  (it does not tick; its chrome hides). So each place has a POSTER, shot in
+  the real game by `npm run studio` (`CONFIG.studio.place`) and read by key
+  (`portrait('places', k)`) — the row rule below, applied to a place.
 - **…BUT A ROW'S ART IS A CAPTURE, AND THE STUDIO IS THE CAMERA**
   (`src/studio/`, `CONFIG.studio`, 2026-09-18). The rule above is about a
   PLACE: the street is live, already being drawn, and a still of it is
@@ -2421,7 +2472,12 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   are not either: `perkGlyph` is a FOOTPRINT, three glyphs for fifteen rows,
   and a perk writes six floats — there is no object. A ball is shot at a
   CRAWL (`studio.crawl`): its stretch and roll ride speed, and at a dead stop
-  the stretch has no direction to be aimed along.
+  the stretch has no direction to be aimed along. AND THE PLACES (2026-09-23),
+  whose poster is a whole dressed board and so is shot in the GAME, not the
+  studio's room — one lens for all three (behind and above the bearer, lower
+  and nearer than play's camera, leaning half way to him), a frame FOUND by
+  a photographer playing the board rather than posed, a poster grade on the
+  exposure, 900 × 1200 on no alpha, since a poster is the whole picture.
 - **The shell is a kit, and a colour lives once — THE BOARD'S CHROME
   INCLUDED.** `src/ui/tokens.css` is every colour, size and weight, 1:1 with
   the Figma "UI v3" collection; `src/styles.css` (the margin, the tray, the
@@ -2436,8 +2492,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   rather than trusting the bundle to have loaded it, because it is linked
   from `index.html` and paints before any JS runs — the fatal screen's whole
   job is to be legible when the bundle did not.
-  `src/ui/kit/` is the thirteen components every screen is assembled from
-  (`docs/ui.md`). No component and no screen names a colour of its own, a
+  `src/ui/kit/` is the components every screen is assembled from — fifteen,
+  with the Deck and the Poster of 2026-09-23 (`docs/ui.md`). No component and no screen names a colour of its own, a
   screen never paints its own chrome (it declares a nav bar, a tab bar, a
   sheet, and `ui/shell.ts` draws them), and a screen's own CSS is LAYOUT
   only — a new LOOK is a new kit variant. The three exceptions are the

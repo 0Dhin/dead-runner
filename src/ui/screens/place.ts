@@ -6,8 +6,8 @@
 // place is chosen and the map is where a night is walked; this is where a
 // place is STUDIED — its levels, at each difficulty, and what you have done
 // on them — which is why it is reachable from both the collection and
-// Tonight's card (*About this place*), and takes its back label from
-// whichever it was opened from.
+// Tonight's card (a tap on the card in the middle of the deck), and takes
+// its back label from whichever it was opened from.
 //
 // THE ROUTE IS THE HERO, drawn as an ITINERARY: the same drawing the map
 // makes (`route.ts`), with no "here" on it — every level full, the hours
@@ -18,9 +18,9 @@
 // level that has ENDED nights carries a red count beside its layer. A live
 // window onto the place was considered and not taken: the board under the
 // tabs is dressed for the CHOSEN run, so the Park's page over a Street run
-// would show the street — and a still of a place is against the rule that
-// a place is the live board (docs/ui.md). A photograph would be a worse
-// picture of the same thing.
+// would show the street. The place's PHOTOGRAPH is its card's on Tonight
+// (2026-09-23, `npm run studio`); this page's picture is the route, which
+// is the thing a card cannot show.
 //
 // EVERY NUMBER IS OFF THE TABLE OR THE PROFILE: `nightFor` for the levels,
 // `boardFor` for what walks in, `Profile.held`/`bests`/`cleared` for the

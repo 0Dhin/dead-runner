@@ -1,0 +1,67 @@
+/* W2 · Tonight, as a deck (2026-09-23). LAYOUT only — the cards are the
+ * kit's Poster, the row is the kit's Deck, and every colour is a token. */
+
+.tn { display: flex; flex-direction: column; }
+
+/* THE CARD IS WHAT IS LEFT OF THE SCREEN once everything that has to be on
+ * it is: the large title's bar (93), the tab bar that floats over the foot
+ * and the home indicator's strip, the deck's dots, the dock (a control, a
+ * sentence and Play — 152 with its padding) and a glimpse of Today under
+ * it, so the page says it goes on. Measured: 498 tall on a 393 × 852, 312
+ * on an SE, capped at 560 on a 430 × 932 where more would only be taller
+ * sky. A FLOOR too, so a card never shrinks below a picture — a screen
+ * shorter than that scrolls, and Play is still one flick away. `svh`, or a
+ * phone's collapsing browser chrome makes the card breathe as you scroll. */
+.tn .k-poster {
+  --poster-h: clamp(300px, calc(100svh - 93px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px) - 212px), 560px);
+}
+
+/* THE DOCK: three rows of fixed height, so every card's button lands where
+ * Play does and the page under it never moves as the deck is swiped */
+.tn-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px var(--inset) 6px;
+}
+.tn-dock__ctl { display: flex; flex-direction: column; justify-content: center; min-height: 32px; }
+.tn-dock__note { margin: 0; min-height: 36px; color: var(--label-secondary); }
+.tn-dock__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+
+/* TODAY'S KIT on a siege's card, one row the Segmented's height: three
+ * cells, a portrait and a name each */
+.tn-kit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  height: 32px;
+}
+.tn-kit__cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 8px 0 2px;
+  border-radius: 9px;
+  background: var(--bg-fill);
+}
+.tn-kit__cell .ld-portrait { width: 21px; height: 28px; }
+.tn-kit__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--label-primary);
+}
+
+/* the chips a card wears in its corner */
+.tn-chip { gap: 4px; }
+.tn-chip__glyph { width: 11px; height: 11px; flex: none; }
+.tn-pips { height: 22px; padding: 0 8px; }
+.tn-pips .bt-cards { gap: 4px; }
+.tn-pips .bt-cards i { width: 8px; height: 8px; }
+
+/* the places still to come, on the one card that stands for all of them */
+.tn-coming { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tn-coming__name { color: var(--label-secondary); }
+.tn-coming__rule { margin-top: 2px; color: var(--label-tertiary); }

@@ -187,10 +187,10 @@ export function routeField(night: Night, o: RouteOpts): Route {
  * is nothing to measure against.
  *
  * MEASURED rather than stated, because what is left is the clock's and the
- * foot's and both of those are type. It is the second place in the app that
- * reads a layout back — `cutWindow` in `shell.ts` is the first, for this
- * screen's cousin, the hero window — and for the same reason: the number is
- * not knowable before the browser has laid the page out.
+ * foot's and both of those are type. It is one of the few places in the app
+ * that reads a layout back (Tonight's deck is another, to centre a card),
+ * and for the same reason: the number is not knowable before the browser
+ * has laid the page out.
  */
 export function fitRoute(stage: HTMLElement, field: HTMLElement, height: number): void {
   const measure = (): void => {

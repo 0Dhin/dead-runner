@@ -17,15 +17,26 @@
  *     npm run studio -- --dry             # measure and report, write nothing
  *     npm run studio -- --dry --q "yaw=34&frames=140"   # sweep the framing
  *     npm run studio -- --out /tmp/art --url http://localhost:5173
+ *     npm run studio -- --only park        # a place's poster, by its key
  *
  * THE FRAME IS MEASURED, not eyeballed: every shot reports the ink it carries
  * and the bounding box of it, and a sitter that draws nothing or touches an
  * edge fails the run. A clipped head is the failure this catches, and it is
  * invisible in a thumbnail — which is the size the art is mostly seen at.
+ *
+ * AND THE PLACES (2026-09-23): each place's POSTER, the picture on its card
+ * on Tonight (`CONFIG.studio.place`). A place is not a sitter — it is the
+ * whole dressed board, sky and fire and void — so it is shot in the REAL
+ * GAME on the dev server rather than in the studio's empty room: the board
+ * the table names is played by the reference, the photographer looks every
+ * `every` seconds, and the frame with the most in it is kept (`frameScore`).
+ * A poster fails when no frame had a crowd and a ball in flight, or when
+ * the picture is near black or blown out.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { browserOptions, startServer } from './lib/server.mjs';
+import { CONFIG, PLACES } from '../src/config.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -42,6 +53,98 @@ const ONLY = arg('only', '').split(',').filter(Boolean);
 const INK = [0.02, 0.6];
 /** …and it must keep this much clear of every edge, or it is being cropped */
 const EDGE = 0.01;
+/** a poster's mean luma has to land in here: under it the night is mud at a
+ *  card's size, over it the grade has blown the street out */
+const POSTER_LUMA = [0.035, 0.45];
+/** …and the frame it keeps must have had at least this much in it */
+const POSTER_MIN = { crowd: 4, ball: 1 };
+
+/**
+ * WHAT MAKES A FRAME A POSTER, as a number (2026-09-23). The crowd in the
+ * middle distance is the subject — every live body between the bearer's
+ * reach and the far lamps, and more for one near enough to read as a body
+ * rather than a figure — capped, because the fortieth body adds nothing a
+ * card can show. A ball IN FLIGHT out in the middle ground is the light of
+ * the picture and the thing that says this is a game and not a diorama —
+ * one still at the bearer's hand is lost behind the shield. A few bodies
+ * already down tell the story, a little. And a body inside the bearer's
+ * reach COSTS: the moment before a breach reads as a loss.
+ * Read off the sim, in sim units, from the page (`__zb.sim`).
+ */
+function frameScore(f) {
+  return Math.min(f.crowd + 0.6 * f.near, 20) + 5 * f.ball + 0.4 * Math.min(f.corpses, 6) - 2 * f.close;
+}
+
+/** photograph every place's poster, or the ones `--only` names, and hand
+ *  the files back to be written with the rest */
+async function shootPlaces(browser, url) {
+  const P = CONFIG.studio.place;
+  const shots = [];
+  for (const id of PLACES) {
+    if (ONLY.length && !ONLY.includes(id)) continue;
+    const at = P.shots[id];
+    // the master's own size at a pixel ratio of 2, and the WIDE tier's
+    // shadow map whatever the viewport would pick
+    const page = await browser.newPage({ viewport: { width: P.size.w / 2, height: P.size.h / 2 }, deviceScaleFactor: 2 });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    // HELD FROM THE FIRST FRAME (`?hold`): a board opened by `?play` runs in
+    // real time until something holds it, so without this the photographer
+    // started a different board every run, a few hundred milliseconds in
+    // …AND ON THE BASELINE ROWS, the Sentry behind the Cordon with the
+    // Standard, for the reason every portrait holds the Cordon: a poster is
+    // of the place, and a siege would otherwise be shot with the DAY's kit
+    // and come out a different picture every morning
+    await page.goto(`${url}/?place=${id}&tier=${at.tier}&node=${at.node}&seed=${at.seed}&survivor=sentry&paddle=cordon&ball=standard&play=1&hold&quality=wide`);
+    await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 60_000 });
+    await page.waitForTimeout(800);
+    const step = (sec) => page.evaluate((n) => { for (let i = 0; i < n; i += 20) __zb.step(20, true); }, Math.round(sec * 120));
+    await step(at.from);
+    const board = await page.evaluate(() => { const s = __zb.state(); return `${s.encounter}${s.special ? ` · ${s.special}` : ''}`; });
+    let best = null;
+    for (let t = at.from; t <= at.to; t += P.every) {
+      await step(P.every);
+      const f = await page.evaluate(() => {
+        const s = __zb.sim;
+        let crowd = 0;
+        let near = 0;
+        let close = 0;
+        for (let i = 0; i < s.zombieCount; i++) {
+          const z = s.zombies[i];
+          if (!z.alive || z.pending) continue;
+          if (z.y > 5 && z.y < 17) crowd++;
+          if (z.y > 5 && z.y < 12) near++;
+          if (z.y <= 5) close++;
+        }
+        let ball = 0;
+        for (const b of s.balls) if (b.alive && !b.attached && b.y > 6 && b.y < 15) ball = 1;
+        let corpses = 0;
+        for (const c of s.corpses) if (c.used && c.y > 3 && c.y < 16) corpses++;
+        return { crowd, near, close, ball, corpses, live: s.phase === 'playing' || s.phase === 'ready' };
+      });
+      if (!f.live) break;
+      const score = frameScore(f);
+      if (best && score <= best.score) continue;
+      const pic = await page.evaluate(([lens, exposure, q]) => __zb.photo(lens, exposure, q), [P.lens, P.exposure, P.quality]);
+      best = { t, score, f, ...pic };
+    }
+    await page.close();
+    const complaints = [...errors];
+    if (!best) complaints.push('no frame was taken — the board ended before the window opened');
+    else {
+      if (best.f.crowd < POSTER_MIN.crowd || best.f.ball < POSTER_MIN.ball) complaints.push(`the best frame had ${best.f.crowd} in the crowd and ${best.f.ball ? 'a' : 'no'} ball in flight`);
+      if (best.luma < POSTER_LUMA[0] || best.luma > POSTER_LUMA[1]) complaints.push(`mean luma ${best.luma.toFixed(3)} is outside ${POSTER_LUMA.join('–')}`);
+    }
+    const png = best ? Buffer.from(best.url.slice(best.url.indexOf(',') + 1), 'base64') : null;
+    console.log(
+      `${complaints.length ? '!' : ' '} ${id.padEnd(10)} ${png ? (png.length / 1024).toFixed(1).padStart(6) : '     –'} kB` +
+      (best ? ` · ${board} · ${best.t.toFixed(1)} s in · ${best.f.crowd} in the crowd, ${best.f.corpses} down, ${best.f.ball ? 'a ball in flight' : 'no ball'} · luma ${best.luma.toFixed(3)}` : '') +
+      (complaints.length ? `\n    ${complaints.join('\n    ')}` : ''),
+    );
+    shots.push({ id, png, ok: complaints.length === 0 });
+  }
+  return shots;
+}
 
 async function main() {
   const server = await startServer(arg('url', ''));
@@ -79,6 +182,10 @@ async function main() {
     await ready();
     await page.waitForLoadState('networkidle').catch(() => {});
     const sitters = await ready();
+    // THE PLACES FIRST, and in memory: they are shot in the game on the same
+    // dev server, and a file written under `src/` would reload that page in
+    // the middle of a board. They are written with the rest, below.
+    const places = await shootPlaces(browser, server.url);
     /** take one, once more if the page went out from under it */
     const shoot = async (id) => {
       try {
@@ -116,6 +223,13 @@ async function main() {
         ` · x ${(shot.left * 100).toFixed(0)}–${(shot.right * 100).toFixed(0)} %` +
         (ok ? '' : `\n    ${complaints.join('\n    ')}`),
       );
+    }
+    for (const p of places) {
+      if (!p.ok) failed++;
+      if (!p.png || has('dry')) continue;
+      mkdirSync(`${OUT}/places`, { recursive: true });
+      writeFileSync(`${OUT}/places/${p.id}.webp`, p.png);
+      wrote++;
     }
     // the contact sheet: every sitter at the three sizes the app uses, over
     // the collection's own card. The art is judged here, not in the files.

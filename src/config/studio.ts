@@ -9,6 +9,9 @@
  *  hole. The subjects are `src/studio/subjects.ts`; the light is applied
  *  through the same six calls the scenery makes, so a portrait is the
  *  game's own material and never a second look. */
+import type { SceneKind } from './scenes.ts';
+import type { Tier } from './night.ts';
+
 /** A studio FRAME: how tall a box the sitter is fitted to, where its pivot
  *  sits in that box, and how far across it the camera aims. One per family,
  *  never per row — scale is information (`docs/ui.md`). */
@@ -29,6 +32,30 @@ const FRAMES: Record<string, StudioFrame> = {
    *  box) — and the floor set so a 0.8 riot shield sits in the middle of
    *  it and a 1.0 door still clears the top */
   shield: { h: 3.7, floor: 1.25, aim: 0 },
+};
+
+/** WHERE A PLACE IS PHOTOGRAPHED (2026-09-23, `npm run studio`): the
+ *  campaign's difficulty and level the photographer plays, the seed, and the
+ *  window of that board it waits through for its frame. A poster is a
+ *  MOMENT, so it is found rather than posed: the reference plays the real
+ *  board and the frame with the most in it is kept (`scripts/studio.mjs`
+ *  says what "the most" is). Hard, because a poster wants a crowd, and a
+ *  level with brutes where the place has one, because a brute is the
+ *  silhouette that reads at a card's size. */
+export interface PlaceShot {
+  tier: Tier;
+  node: number;
+  seed: number;
+  /** seconds into the board: the first frame worth scoring, and the last */
+  from: number;
+  to: number;
+}
+
+const PLACE_SHOTS: Record<SceneKind, PlaceShot> = {
+  street: { tier: 'hard', node: 2, seed: 7, from: 8, to: 70 },
+  park: { tier: 'hard', node: 2, seed: 7, from: 8, to: 70 },
+  // the siege climbs, so the crowd is worth waiting for
+  illuminati: { tier: 'easy', node: 0, seed: 7, from: 8, to: 110 },
 };
 
 export const STUDIO = {
@@ -151,5 +178,39 @@ export const STUDIO = {
     shadow: 0x2a3348,
     bodies: { tint: 0xfff4e6, gain: 1 },
     shadowStrength: 0.7, shadowSoft: 0.045,
+  },
+  /** A PLACE'S POSTER (2026-09-23): the picture on its card on Tonight.
+   *  The rule that a place is the LIVE board holds while it is on screen,
+   *  and only one board can be; a card for a place that is not the one
+   *  dressed is a row, and a row's art is a capture. So the place is shot
+   *  in the real game — the dresser, the sky, the fire, the void — on the
+   *  board `shots` names, by a photographer that plays it and keeps the
+   *  frame with the most in it.
+   *
+   *  ONE LENS FOR EVERY PLACE, for the reason the sitters share one: the
+   *  three cards are a set, side by side on one shelf. It stands behind
+   *  and above the bearer, lower and nearer than the game's own camera —
+   *  the game's eye has to fit the whole lane on a phone, and a poster
+   *  wants the crowd big — and it leans `track` of the way toward the
+   *  bearer so he is never cut by the edge. In sim units: x across, y up
+   *  the lane, and a height.
+   *
+   *  `exposure` is a POSTER GRADE on the tone map, the shot's alone: a
+   *  night street at the game's exposure is a mid-dark blue that reads at
+   *  a phone's full width and goes to mud at a card's, and nothing in play
+   *  ever sees it. The breach line's red is out of the picture as well
+   *  (`__zb.photo`): a poster is the place, not the threat.
+   *
+   *  The master is 3 : 4 at 900 × 1200, which covers the tallest card
+   *  (374 × 500 CSS px on a 430 phone) at a pixel ratio of 2.4 and every
+   *  other card at more; a squatter card crops it (`.k-poster__art`). */
+  place: {
+    size: { w: 900, h: 1200 },
+    quality: 0.86,
+    lens: { eye: [4.5, -7, 8] as [number, number, number], at: [4.5, 7, 0.5] as [number, number, number], fov: 44, track: 0.5 },
+    exposure: 1.35,
+    /** how often the photographer looks, in seconds of the board */
+    every: 0.5,
+    shots: PLACE_SHOTS,
   },
 };

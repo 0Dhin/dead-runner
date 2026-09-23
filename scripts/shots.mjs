@@ -279,6 +279,11 @@ const CASES = [
   // screens in the DOM and a stale button underneath is still a match.
   ...[
     { name: 'tonight', taps: [] },
+    // TONIGHT AS A DECK (2026-09-23): a fresh profile lands on the Lodge, the
+    // free game, so the Street's card — the one a new player swipes to — is
+    // its own case, the chosen place in the middle with the difficulty and
+    // Play under it
+    { name: 'tonight-street', q: 'seed=7&place=street', taps: [] },
     { name: 'loadout', taps: ['.sh-layer:last-child [data-act="primary"]'] },
     { name: 'collection', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
@@ -335,7 +340,7 @@ const CASES = [
     // ABOUT THIS PLACE, off Tonight's card (2026-09-20): the same page
     // pushed over the Tonight tab, its back chevron reading Tonight and its
     // button reading Play
-    { name: 'tonight-about', taps: ['.sh-layer:last-child .bt-hero__acts .k-btn--gray'] },
+    { name: 'tonight-about', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
     // THE COLLECTION'S PAGES (2026-09-17): the shelf pages off *See all*,
     // and W13's item pages off a tile — a shield, a ball, a perk, the
     // survivor, the drops. The hub itself is `collection` above
@@ -381,6 +386,25 @@ const CASES = [
   {
     name: 'tonight-park', q: 'seed=7&unlock&place=park&tier=hard',
     run: async (p) => { await p.click('.sh-layer:last-child [data-act="primary"]'); await p.waitForTimeout(400); },
+  },
+  // A PLACE JUST OPENED (2026-09-23): the Street beaten on Easy, a few
+  // nights behind the player and none of them in the Park — its card wears
+  // New in the corner, and the deck opens on it
+  {
+    name: 'tonight-new', q: 'seed=7', profile: { v: 3, full: true, place: 'park', cleared: { street: 1 }, bests: { street: { easy: 9400 } }, stats: { nights: 3 } },
+    run: async (p) => { await p.click('.sh-layer:last-child [data-act="primary"]'); await p.waitForTimeout(400); },
+  },
+  // …and A SHUT CARD brought to the middle: a new player's Park, behind the
+  // Street — the picture drained, the way in on the card and under it, and
+  // the dock's one button a road back to the Street
+  {
+    name: 'tonight-shut', q: 'seed=7&place=street',
+    run: async (p) => {
+      await p.click('.sh-layer:last-child [data-act="primary"]');
+      await p.waitForTimeout(400);
+      await p.click('.sh-layer:last-child .k-deck__dot:nth-child(3)');
+      await p.waitForTimeout(900);
+    },
   },
   // THE SHELF AS A SLIDER on a desktop (2026-09-17): the arrows appear on
   // hover for a fine pointer and page the shelf; a phone never shows them
@@ -625,8 +649,8 @@ const CASES = [
   // check to have anything to look at
   { name: 'night', q: 'seed=7&node=4&play=1&place=street', run: (p) => p.evaluate((n) => __zb.step(n), s(30)), check: GROUNDED },
   { name: 'paused', q: 'seed=7&cal=0&play=1&place=street', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); } },
-  // a night LEFT FOR NOW: the pause sheet's Gray, and Tonight's hero is the
-  // waiting night with Continue on it (2026-09-17)
+  // a night LEFT FOR NOW: the pause sheet's Gray, and Tonight's deck is the
+  // waiting night's one card, still, with Continue under it (2026-09-17)
   { name: 'waiting', q: 'seed=7&cal=0&play=1&place=street', run: async (p) => { await p.evaluate((n) => __zb.step(n), s(12)); await p.keyboard.press('KeyP'); await p.waitForTimeout(200); await p.click('.sh-layer:last-child [data-act="secondary"]'); await p.waitForTimeout(400); } },
   // a desktop framing, for the letterbox
   // the same street by the clock: the grey before dawn, the sun coming up

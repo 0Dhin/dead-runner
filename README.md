@@ -207,7 +207,10 @@ dawn. The Street, the Park, the collection and the contracts are the full
 game — one purchase, coming with the app stores; on the web all of it is
 open.
 
-Where you play and how hard is chosen on **Tonight**. Some layers of a
+Where you play and how hard is chosen on **Tonight**: swipe the places —
+each card a picture of that place in play — and the one that comes to rest
+in the middle is where you go; the difficulty and **Play** sit under it, and
+tapping the card opens everything about the place. Some layers of a
 night are a fork, and the two roads are always different kinds of thing —
 pressure against pay — so choosing one is a decision. **One road at a fork
 is considerably harder**, and it says so: a red ring on the map, and a

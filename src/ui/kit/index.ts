@@ -1,4 +1,4 @@
-// The v3 kit — twelve components and that is the whole vocabulary
+// The v3 kit — every component there is, and that is the whole vocabulary
 // (docs/ui.md). Importing the kit brings its styles with it, so a screen
 // imports one thing.
 
@@ -14,6 +14,8 @@ export { tabBar, type TabId } from './tabbar.ts';
 export { navBar, type NavOpts } from './navbar.ts';
 export { tile, type TileState, type TileOpts } from './tile.ts';
 export { shelf } from './shelf.ts';
+export { deck, type Deck, type DeckOpts } from './deck.ts';
+export { poster, type Poster, type PosterOpts, type PosterTone } from './poster.ts';
 export { mapNode, type NodeType, type NodeState } from './node.ts';
 export { toggle } from './toggle.ts';
 export { statusBar, homeIndicator } from './phone.ts';

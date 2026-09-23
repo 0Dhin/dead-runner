@@ -23,7 +23,7 @@
  *  13px renders at 0.8 device pixels on a 1× screen and disappears, where a
  *  filled silhouette holds at any size — the same reason the horde is boxes
  *  and not wireframes. */
-export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap' | 'menu';
+export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap' | 'menu' | 'lock';
 
 const PATHS: Record<IconName, string> = {
   // THE MENU: three bars, the corner glyph that says where the pause is
@@ -60,6 +60,9 @@ const PATHS: Record<IconName, string> = {
   // second subpath wound the other way, so `currentColor` fills the ring
   // and nothing else has to know it is a ring.
   scrap: 'M8 1 14.06 4.5v7L8 15 1.94 11.5v-7zm0 4.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
+  // A PLACE NOT YET OPEN (2026-09-23), on its card on Tonight: a padlock,
+  // the shackle one closed U so nothing has to be cut out of the body
+  lock: 'M4.6 7V5.4a3.4 3.4 0 0 1 6.8 0V7H9.8V5.4a1.8 1.8 0 0 0-3.6 0V7zM3.4 7h9.2a.9.9 0 0 1 .9.9v6.2a.9.9 0 0 1-.9.9H3.4a.9.9 0 0 1-.9-.9V7.9a.9.9 0 0 1 .9-.9z',
 };
 
 /** One glyph. `aria-hidden` on every one: the tray it sits in is decorative

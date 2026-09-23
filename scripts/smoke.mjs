@@ -90,38 +90,32 @@ async function main() {
         check(au.music !== null, `a track plays between boards (${au.tracks} in the folder)`, `music=${au.music} state=${au.state}`);
       } else check(au.music === null, 'no tracks in the folder, and the player is idle');
     }
-    // ── THE WINDOW DOES NOT LAG THE CARD (2026-09-21) ──────────────────
-    // Tonight's hero is a hole in the ground with the street behind it. The
-    // first cut re-measured the hole on every scroll event and the street
-    // showed beside the card on a phone's momentum scroll; now the hole that
-    // follows the card is content (`.sh-scroll`), so its offset is the same
-    // number before and after a scroll, and the pixels either side of the
-    // card's top edge say which side is street and which is ground.
+    // ── TONIGHT IS A DECK, AND A CARD AT REST IS THE CHOICE (2026-09-23) ──
+    // The place asked for is the card in the middle on arrival; swiping to
+    // another re-dresses the board behind the page WITHOUT redrawing the
+    // page — the same layer, the same scroll — and the dock under it follows.
+    // Time passing (a smooth snap settling) is this harness's to prove.
     {
-      const sharp = require('sharp');
-      const inner = '.sh-layer:last-child .sh-scroll > .sh-ground--inner';
-      const body = '.sh-layer:last-child .sh-body';
-      const winY = () => page.evaluate((sel) => document.querySelector(sel).style.getPropertyValue('--win-y'), inner);
-      const before = await winY();
-      const scrolled = await page.evaluate((sel) => { const b = document.querySelector(sel); b.scrollTop = 60; return b.scrollTop; }, body);
-      await page.waitForTimeout(120);
-      check(before !== '' && (await winY()) === before, 'the window\'s hole is content: its offset does not change when Tonight scrolls', `${before} → ${await winY()} (scrolled ${scrolled})`);
-      // across the card's LEFT edge at mid-height (the top edge scrolls under
-      // the nav bar): the margin outside it is ground, inside it the street
-      const r = await page.evaluate(() => { const e = document.querySelector('.bt-hero').getBoundingClientRect(); return { left: e.left, y: (Math.max(e.top, 100) + e.bottom) / 2 }; });
-      if (scrolled > 0) {
-        const clip = { x: Math.round(r.left) - 6, y: Math.round(r.y) - 1, width: 46, height: 2 };
-        const png = await page.screenshot({ clip });
-        const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
-        // deviceScaleFactor 2: 92 device px across; col 4 is 4 css px outside the edge, cols 20.. are inside
-        const px = (col) => { const i = (0 * info.width + col) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
-        const outside = px(4);
-        let inside = 0;
-        for (let col = 20; col < info.width; col++) inside = Math.max(inside, ...px(col));
-        check(Math.max(...outside) < 20, 'outside the card\'s edge is ground', `rgb(${outside})`);
-        check(inside > 20, 'and inside it the street shows through', `brightest ${inside}`);
-      } else check(true, 'Tonight is too short to scroll here; the pixel check is skipped', `scrolled=${scrolled}`);
-      await page.evaluate((sel) => { document.querySelector(sel).scrollTop = 0; }, body);
+      const centre = () => page.evaluate(() => document.querySelector('.sh-layer:last-child .k-poster.is-centre .k-poster__title')?.textContent ?? '');
+      check((await centre()) === 'Halloway Street', 'Tonight opens with the chosen place in the middle of the deck', await centre());
+      await page.evaluate(() => { const l = document.querySelector('.sh-layer:last-child'); l.dataset.probe = 'kept'; document.querySelector('.sh-layer:last-child .sh-body').scrollTop = 40; });
+      const top0 = await page.evaluate(() => document.querySelector('.sh-layer:last-child .sh-body').scrollTop);
+      await page.click('.sh-layer:last-child .k-deck__dot:nth-child(1)'); // the Lodge
+      await page.waitForTimeout(1100);
+      s = await state();
+      const kept = await page.evaluate(() => ({
+        probe: document.querySelector('.sh-layer:last-child')?.dataset.probe ?? null,
+        top: document.querySelector('.sh-layer:last-child .sh-body').scrollTop,
+        kit: document.querySelector('.sh-layer:last-child .tn-kit') !== null,
+      }));
+      check(s.place === 'illuminati' && s.screen === 'tonight', 'a card coming to rest chooses its place and re-dresses the board', `${s.place} screen=${s.screen}`);
+      check(kept.probe === 'kept' && kept.top === top0, 'without redrawing the page or moving its scroll', `probe=${kept.probe} scroll ${top0} → ${kept.top}`);
+      check(kept.kit, 'and the dock follows the card: the siege shows the day\'s kit');
+      await page.click('.sh-layer:last-child .k-deck__dot:nth-child(2)'); // back to the Street
+      await page.waitForTimeout(1100);
+      s = await state();
+      check(s.place === 'street' && (await centre()) === 'Halloway Street', 'and back again', `${s.place}`);
+      await page.evaluate(() => { document.querySelector('.sh-layer:last-child .sh-body').scrollTop = 0; });
     }
     // ── the four tabs, and the screens off the collection (plan §8 P7) ──
     for (const id of ['collection', 'contracts', 'settings', 'tonight']) {
@@ -443,7 +437,7 @@ async function main() {
     check(s.screen === 'title' && s.suspended && s.settled && s.survived === 1, 'a night left on the map survives a reload', `screen=${s.screen} survived=${s.survived}`);
     await tap('[data-act="primary"]'); // Back to the night → Tonight
     await page.waitForTimeout(250);
-    await tap('.bt-hero [data-act="primary"]'); // Continue
+    await tap('.tn-dock [data-act="primary"]'); // Continue
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'map' && s.node === 0, 'and Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
@@ -478,8 +472,8 @@ async function main() {
     const leftScore = s.score;
     const leftAlive = s.alive;
     check(s.screen === 'tonight' && s.paused && s.suspended && !s.settled, 'Leave for now puts the night on Tonight, paused mid-board', `screen=${s.screen} tick=${leftAt}`);
-    const heroText = (await page.locator('.sh-layer:last-child .bt-hero').innerText()).replace(/\s+/g, ' ');
-    check(/Continue/.test(heroText) && /Paused on board 2 of/.test(heroText), 'the hero card is the waiting night', heroText);
+    const heroText = (await page.locator('.sh-layer:last-child .tn').innerText()).replace(/\s+/g, ' ');
+    check(/Continue/.test(heroText) && /Paused on board 2 of/.test(heroText), 'Tonight\'s card is the waiting night, with Continue under it', heroText);
     // the tabs over a waiting board: nothing ticks under them
     await page.click('.k-tabs__item:nth-child(3)'); // Contracts
     await page.waitForTimeout(300);
@@ -495,8 +489,8 @@ async function main() {
     await page.waitForTimeout(220);
     const pickerOff = await page.locator('.sh-layer:last-child .k-seg__item').first().isDisabled();
     check(pickerOff, 'the place and difficulty picker is disabled while a night is under way');
-    const noPlaceTap = await page.locator('.sh-layer:last-child .bt-place__hit').count();
-    check(noPlaceTap === 0, 'and no place can be tapped either', `${noPlaceTap} still tappable`);
+    const cards = await page.locator('.sh-layer:last-child .k-deck__card').count();
+    check(cards === 1, 'and the deck is the waiting night alone: no other place to choose', `${cards} cards`);
     // the reload: the board comes back where it was left, on the pause sheet
     await page.reload();
     await page.waitForFunction(() => window.__zb !== undefined);
@@ -510,7 +504,7 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'tonight', 'and lands on Tonight', `screen=${s.screen}`);
-    await tap('.bt-hero [data-act="primary"]'); // Continue
+    await tap('.tn-dock [data-act="primary"]'); // Continue
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'pause' && s.paused && s.tick === leftAt, 'Continue lands on the pause sheet, never mid-rally', `screen=${s.screen} tick=${s.tick}`);
@@ -702,12 +696,11 @@ async function main() {
     s = await state();
     check(s.screen === 'title' && !s.suspended && !s.running, 'and nothing is left to come back to', `suspended=${s.suspended} running=${s.running}`);
 
-    // ── THE PICKER CHOOSES A CAMPAIGN, AND THE WINDOW FOLLOWS (2026-09-18).
-    // Tonight's hero is a hole cut through to the live board, so choosing a
-    // place has to re-dress the board BEHIND the card before the screen
-    // redraws — or the card says The Park over a picture of the street. This
-    // is the one claim about that screen a still cannot make, because both
-    // states are a correct-looking picture and only the transition is wrong.
+    // ── THE PICKER CHOOSES A CAMPAIGN, AND THE BOARD FOLLOWS (2026-09-18).
+    // Choosing a place re-dresses the board behind the page — Play opens it
+    // at once — and since the deck (2026-09-23) does it without a redraw.
+    // Both states are a correct-looking still; only the transition can be
+    // wrong, which is why it is proved here.
     // A NEW PLAYER'S LADDER, and it has to be checked on a NEW PLAYER'S
     // SAVE. This run has reached a dawn by now, which legitimately opens the
     // Park and Medium — asserting them shut here failed for the right
@@ -721,13 +714,14 @@ async function main() {
     await page.waitForTimeout(300);
     s = await state();
     check(s.place === 'illuminati' && s.tier === 'easy', 'a new player opens on the Illuminati, the free game, on Easy', `${s.place}/${s.tier}`);
-    // the shelf is the free place first, then the table's (`placeOrder`):
+    // the deck is the free place first, then the table's (`placeOrder`):
     // the Street is second and the Park third
-    const parkCard = page.locator('.sh-layer:last-child .bt-place:nth-child(3)');
-    check(await parkCard.evaluate((el) => el.classList.contains('is-locked')), 'the Park is locked until the Street is beaten');
-    // the ladder is a ROUTE's: a siege has one difficulty and no picker
-    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Street
-    await page.waitForTimeout(400);
+    const parkCard = page.locator('.sh-layer:last-child .k-deck__card:nth-child(3)');
+    check(await parkCard.evaluate((el) => el.classList.contains('is-shut')), 'the Park is shut until the Street is beaten');
+    // the ladder is a ROUTE's: a siege has one difficulty and no picker.
+    // A tap on a neighbour brings it to the middle, which chooses it
+    await page.click('.sh-layer:last-child .k-deck__card:nth-child(2)'); // the Street, a neighbour of the Lodge
+    await page.waitForTimeout(1100);
     s = await state();
     check(s.place === 'street' && s.tier === 'easy', 'the Street is open from the start, on Easy', `${s.place}/${s.tier}`);
     const mediumOff = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isDisabled();
@@ -764,10 +758,12 @@ async function main() {
     await page.waitForTimeout(500);
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(400);
-    await page.click('.sh-layer:last-child .bt-place:nth-child(2) .bt-place__hit'); // the Street, whose ladder this is
-    await page.waitForTimeout(400);
-    const parkOpen = await page.locator('.sh-layer:last-child .bt-place:nth-child(3)')
-      .evaluate((el) => !el.classList.contains('is-locked'));
+    // by its DOT: the Street may already be in the middle here, and a tap on
+    // the card in the middle opens the place's page rather than choosing it
+    await page.click('.sh-layer:last-child .k-deck__dot:nth-child(2)'); // the Street, whose ladder this is
+    await page.waitForTimeout(1100);
+    const parkOpen = await page.locator('.sh-layer:last-child .k-deck__card:nth-child(3)')
+      .evaluate((el) => !el.classList.contains('is-shut'));
     check(parkOpen, '…and after a reload the Park is open on Tonight');
     const mediumNowOn = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isEnabled();
     check(mediumNowOn, '…and Medium can be chosen');
@@ -780,10 +776,10 @@ async function main() {
     await page.waitForTimeout(400);
     await tap('[data-act="primary"]'); // Play → Tonight
     await page.waitForTimeout(300);
-    await page.click('.sh-layer:last-child .bt-place:nth-child(3) .bt-place__hit'); // the Park
-    await page.waitForTimeout(500);
+    await page.click('.sh-layer:last-child .k-deck__dot:nth-child(3)'); // the Park
+    await page.waitForTimeout(1100);
     s = await state();
-    check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the card', `${s.place} screen=${s.screen}`);
+    check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the page', `${s.place} screen=${s.screen}`);
     // …AND IT DOES NOT FLASH THE STREET (2026-09-20). Picking re-dresses the
     // board, which CLEARS the shell before putting Tonight back — so the
     // arriving layer had no idea it was a replacement and fell through to

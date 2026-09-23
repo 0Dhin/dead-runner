@@ -35,11 +35,6 @@ export interface Screen {
   /** full-bleed behind the panel: the start menu's murk, and later the
    *  captures W10 and W11 put their results on top of */
   back?: Node;
-  /** A WINDOW ONTO THE BOARD. The page goes opaque and this one element,
-   *  wherever it lands in the body, shows the live street through it —
-   *  App Store Today's hero card, drawn on the game rather than a capture.
-   *  The shell measures it and cuts the hole; the screen only names it. */
-  window?: HTMLElement;
   /** a tap on the ground behind the content, for a screen that wants one */
   onGround?(): void;
   /** anything the screen has to let go of when it leaves */
@@ -68,54 +63,6 @@ export interface Shell {
   rebuild(makes: ScreenFactory[]): void;
 }
 
-/** the window's rounded corners, which the mask has to draw itself: a CSS
- *  mask layer is a gradient or an image, and only an image has corners */
-const WINDOW_RADIUS = 12;
-
-/**
- * THE WINDOW IS TWO HOLES, AND NEITHER MOVES ON SCROLL (2026-09-21). Tonight's
- * hero is a window: the ground is black everywhere but the card's rectangle,
- * and the live street shows through there. The first cut punched one hole in
- * the layer's ground and re-measured it on every `scroll` event — which is
- * one frame behind the compositor, and on a phone's momentum scroll the hole
- * lagged the card and the street showed beside it. A scroll event can never
- * be early enough: the content has already moved when it fires.
- *
- * So the hole that follows the card IS CONTENT. A second ground sits inside
- * the scroller, as tall as what scrolls, with the card's hole cut at the
- * card's offset within it — a number that does not change on scroll — and
- * the compositor moves the two together. The layer's own ground keeps a
- * hole the size of the scroller's viewport, which is static too, so the
- * street shows only where both holes overlap: the card, where it is now.
- * Both are measured by ResizeObservers alone; there is no scroll listener.
- */
-function cutWindow(layer: HTMLElement, outer: HTMLElement, body: HTMLElement, scroll: HTMLElement, inner: HTMLElement, win: HTMLElement): () => void {
-  const set = (ground: HTMLElement, x: number, y: number, w: number, h: number, radius: number): void => {
-    ground.style.setProperty('--win-x', `${x.toFixed(1)}px`);
-    ground.style.setProperty('--win-y', `${y.toFixed(1)}px`);
-    ground.style.setProperty('--win-w', `${w.toFixed(1)}px`);
-    ground.style.setProperty('--win-h', `${h.toFixed(1)}px`);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${radius}" fill="#000"/></svg>`;
-    ground.style.setProperty('--win-img', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
-  };
-  const measure = (): void => {
-    const l = layer.getBoundingClientRect();
-    const b = body.getBoundingClientRect();
-    set(outer, b.left - l.left, b.top - l.top, b.width, b.height, 0);
-    // the card's place within what scrolls: both rects move together
-    const sc = scroll.getBoundingClientRect();
-    const r = win.getBoundingClientRect();
-    set(inner, r.left - sc.left, r.top - sc.top, r.width, r.height, WINDOW_RADIUS);
-  };
-  const ro = new ResizeObserver(measure);
-  ro.observe(win);
-  ro.observe(layer);
-  ro.observe(body);
-  ro.observe(scroll);
-  measure();
-  return () => ro.disconnect();
-}
-
 /** how a screen arrives, or null for a swap with no animation at all */
 type Enter = 'fade' | 'push' | 'rise' | null;
 
@@ -142,10 +89,10 @@ function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
   // a screen coming over the BOARD; where one screen is exchanged for
   // another the board was never uncovered, and animating the new one in is
   // the only thing that uncovers it. Opacity from zero lets the street
-  // through at full brightness for the length of the fade — and fading the
-  // panel alone does not save it, because Tonight's scrim is INSIDE its hero
-  // card rather than on the shell's ground, so the window is a hole in a
-  // page that has not arrived yet. It was written for the tab bar first
+  // through at full brightness for the length of the fade (and while
+  // Tonight's hero was a window cut through the page, 2026-09-17 to -23,
+  // fading the panel alone could not have saved it: its scrim was inside
+  // the card). It was written for the tab bar first
   // ("a tab is a place you are already in, and a native tab bar does not
   // animate between tabs either"); the rule was always the wider one.
   if (prev) return null;
@@ -163,7 +110,7 @@ export interface ShellHooks {
 export function createShell(host: HTMLElement = document.body, hooks: ShellHooks = {}): Shell {
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
-  const stack: { screen: Screen; layer: HTMLElement; dispose?: (() => void) | undefined }[] = [];
+  const stack: { screen: Screen; layer: HTMLElement }[] = [];
   /**
    * THE SCREEN THAT JUST LEFT, for as long as "just" means this turn.
    *
@@ -173,9 +120,10 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
    * two steps, and the second step had no idea it was a replacement — so it
    * fell through to the fade, and the fade took the scrim with it and
    * flashed the street. That is every path that re-dresses the board under a
-   * screen it is about to put back: Tonight's two pickers (the board is
-   * remade for the place and difficulty chosen), the endings' *Home* and
-   * *Another go*, and *Play* into a fresh night.
+   * screen it is about to put back: a place chosen from its own page (the
+   * board is remade for it and Tonight drawn afresh), the endings' *Home*
+   * and *Another go*, and *Play* into a fresh night. Tonight's own deck
+   * re-dresses the board without touching the stack at all (`onChoose`).
    *
    * Cleared on the next MICROTASK, which is the end of the turn and before
    * anything paints: whatever a handler does synchronously is one arrival,
@@ -183,13 +131,9 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
    */
   let leaving: Screen | null = null;
 
-  function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): { layer: HTMLElement; dispose?: (() => void) | undefined } {
+  function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): HTMLElement {
     const c = screen.chrome ?? {};
-    // a window page scrolls its own ground (`cutWindow`): the hole that
-    // follows the card is content, so it moves with the card and not after
-    const inner = screen.window ? el('div', 'sh-ground sh-ground--window sh-ground--inner') : null;
-    const scroll = screen.window ? el('div', 'sh-scroll', inner, screen.body) : null;
-    const body = el('div', 'sh-body', scroll ?? screen.body);
+    const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
       // a sheet carries a grabber: it is the one piece of chrome that says
       // "this sits over something, and it goes away"
@@ -198,12 +142,9 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
       body,
       c.tabs ? tabBar(c.tabs.active, c.tabs.onPick, c.tabs.dots) : null,
     );
-    // a page with a window is black everywhere the window is not, and the
-    // BLACK IS THE GROUND'S: the panel stays clear, or it would cover the hole
-    // it is asking for. The screen's scrim means nothing on such a page.
     const ground = el('div', {
-      class: `sh-ground${screen.window ? ' sh-ground--window' : ''}`,
-      style: screen.window ? '' : c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
+      class: 'sh-ground',
+      style: c.scrim ? `background: rgba(0,0,0,${c.scrim})` : '',
     });
     const enter = still ? null : enterOf(screen, prev, over);
     if (enter) hooks.enter?.(enter);
@@ -217,8 +158,7 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
         screen.onGround!();
       });
     }
-    const dispose = screen.window ? cutWindow(layer, ground, body, scroll!, inner!, screen.window) : undefined;
-    return { layer, dispose };
+    return layer;
   }
 
   /**
@@ -259,9 +199,9 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
 
   function mount(make: ScreenFactory, prev: Screen | null = null, still = false): void {
     const screen = make();
-    const { layer, dispose } = draw(screen, stack.length > 0, prev ?? leaving, still);
+    const layer = draw(screen, stack.length > 0, prev ?? leaving, still);
     root.append(layer);
-    stack.push({ screen, layer, dispose });
+    stack.push({ screen, layer });
     announce();
   }
 
@@ -274,7 +214,6 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
       leaving = top.screen;
       queueMicrotask(() => { leaving = null; });
     }
-    top.dispose?.();
     top.screen.release?.();
     top.layer.remove();
     announce();

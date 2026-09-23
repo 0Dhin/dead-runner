@@ -449,6 +449,208 @@ button.k-tile:active { opacity: 0.72; }
 .k-logo__a { color: var(--label-primary); }
 .k-logo__b { color: var(--tint); }
 
+/* ── Deck — big cards, one in the middle (2026-09-23) ────────────────────
+ * Tonight's place picker. The row is padded by the PEEK on both sides and a
+ * card is the row's whole inner width, so the card in the middle has its
+ * neighbours showing `peek − gap` at either edge — the tell that there is
+ * more, the way the shelf's third tile peeks. Mandatory snap to the centre
+ * with `scroll-snap-stop`, so a flick moves one card and never skates past
+ * the one you wanted. */
+.k-deck {
+  position: relative;
+  --deck-peek: 40px;
+  --deck-gap: 12px;
+}
+.k-deck__row {
+  display: flex;
+  gap: var(--deck-gap);
+  padding: 2px var(--deck-peek) 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.k-deck__row::-webkit-scrollbar { display: none; }
+.k-deck__card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.k-deck.is-still .k-deck__row { overflow-x: hidden; }
+.k-deck.is-dragging .k-deck__row { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.k-deck.is-dragging .k-deck__card { pointer-events: none; }
+/* THE NEIGHBOURS STEP BACK, on the compositor: every card scales and dims
+ * over its own view timeline across the row, full at the middle. Nothing
+ * runs per scroll frame, and where the browser has no scroll-driven
+ * animation the cards simply stay full size. */
+@supports (animation-timeline: view()) {
+  .k-deck__card {
+    animation: k-deck-step linear both;
+    animation-timeline: view(inline);
+  }
+}
+@keyframes k-deck-step {
+  0%, 100% { transform: scale(0.95); opacity: 0.45; }
+  50% { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .k-deck__card { animation: none; } }
+/* the dots: where you are among the cards, and a way to any of them. The
+ * one in the middle is a pill rather than a brighter dot, so it reads at a
+ * glance and in greyscale */
+.k-deck__dots { display: flex; justify-content: center; padding: 6px 0 0; }
+.k-deck__dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.k-deck__dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--label-quaternary);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.k-deck__dot[aria-current]::before { width: 16px; background: var(--label-primary); }
+.k-deck__dot:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; border-radius: var(--radius-ctl); }
+/* the arrows: a mouse has no flick, so the deck pages on a pair that appear
+ * on hover over the peeking edges — never on a touch screen */
+.k-deck__arrow {
+  position: absolute;
+  top: calc(50% - 30px);
+  display: none;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-material);
+  color: var(--label-primary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.k-deck__arrow--prev { left: 6px; }
+.k-deck__arrow--prev svg { rotate: 180deg; }
+.k-deck__arrow--next { right: 6px; }
+@media (hover: hover) and (pointer: fine) {
+  .k-deck__arrow { display: flex; }
+  .k-deck:hover .k-deck__arrow { opacity: 1; }
+  .k-deck.is-start .k-deck__arrow--prev,
+  .k-deck.is-end .k-deck__arrow--next { opacity: 0; pointer-events: none; }
+}
+
+/* ── Poster — a place with its picture (2026-09-23) ──────────────────────
+ * The photograph fills the card; the type sits where the picture is dark —
+ * the far end of the street at the top, the road at the foot — over two
+ * short scrims, and the middle, where the crowd is, is left clear. Its
+ * HEIGHT is the screen's to say (`--poster-h`): the picture is 3 : 4 and
+ * crops to whatever the card is, holding the crowd and the bearer. */
+.k-poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: var(--poster-h, 440px);
+  border-radius: var(--radius-poster);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg-card);
+  user-select: none;
+}
+.k-poster__art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+  -webkit-user-drag: none;
+}
+.k-poster__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-base) 78%, transparent) 0%,
+    color-mix(in srgb, var(--bg-base) 38%, transparent) 17%,
+    transparent 32%,
+    transparent 60%,
+    color-mix(in srgb, var(--bg-base) 55%, transparent) 76%,
+    color-mix(in srgb, var(--bg-base) 90%, transparent) 100%
+  );
+}
+.k-poster__top { padding: 14px 14px 0 18px; }
+.k-poster__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+.k-poster__eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-poster__eyebrow--plain { color: var(--label-secondary); }
+.k-poster__eyebrow--tint { color: var(--tint); }
+.k-poster__eyebrow--gold { color: var(--gold); }
+.k-poster__title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--label-primary);
+  text-shadow: 0 1px 14px var(--board-shadow);
+}
+.k-poster__chev { flex: none; margin-top: 3px; color: var(--label-secondary); }
+.k-poster__corner { flex: none; display: flex; }
+.k-poster__foot { display: flex; flex-direction: column; gap: 4px; padding: 0 18px 16px; }
+.k-poster__line {
+  margin: 0;
+  color: var(--label-primary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.k-poster__fact--plain { color: var(--label-secondary); }
+.k-poster__fact--tint { color: var(--tint); }
+.k-poster__fact--gold { color: var(--gold); }
+.k-poster__middle { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; }
+/* a chip on a picture brings its own ground: the kit's 8 % fill is nothing
+ * over a lamp, the lesson Tonight's Segmented learned on 2026-09-20 */
+.k-poster .k-chip {
+  background: var(--bg-material);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .k-poster .k-chip { background: var(--bg-material-opaque); }
+}
+/* SHUT: the place is shown as itself, dark and drained — the ladder you can
+ * see is the reason to climb it */
+.k-poster.is-shut .k-poster__art { filter: grayscale(0.8) brightness(0.42); }
+.k-poster.is-shut .k-poster__title { color: var(--label-secondary); }
+/* EMPTY: a place not built has no picture, so it gets the murk the start
+ * menu is drawn in */
+.k-poster.is-empty { background: linear-gradient(180deg, var(--murk), var(--bg-card) 70%); }
+.k-poster.is-empty .k-poster__scrim { display: none; }
+.k-poster__hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.k-poster__hit:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
+.k-poster__hit:active { background: color-mix(in srgb, var(--label-primary) 6%, transparent); }
+
 /* ── tone helpers: the five meanings, applied to text ─────────────────
  * Last in the file on purpose. A component states its own default ink
  * (a tile's note is secondary); a tone is the caller saying this one line

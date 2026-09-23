@@ -62,42 +62,6 @@
   inset: 0;
 }
 
-/* THE WINDOW. The ground is masked to everything BUT the window element's
- * rectangle, so the live board shows through exactly there and nowhere
- * else; the panel is opaque around it. `--win-*` are written by the shell
- * off the element's own layout (`cutWindow`). Two layers composited to
- * exclude, which is the one way CSS punches a hole. */
-.sh-ground--window {
-  background: var(--bg-base);
-  -webkit-mask-image: linear-gradient(#000, #000), var(--win-img, none);
-  mask-image: linear-gradient(#000, #000), var(--win-img, none);
-  -webkit-mask-size: 100% 100%, var(--win-w, 0px) var(--win-h, 0px);
-  mask-size: 100% 100%, var(--win-w, 0px) var(--win-h, 0px);
-  -webkit-mask-position: 0 0, var(--win-x, 0px) var(--win-y, 0px);
-  mask-position: 0 0, var(--win-x, 0px) var(--win-y, 0px);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-/* THE SECOND HOLE SCROLLS (`cutWindow`): a window page's scroller wraps its
- * content in `.sh-scroll`, as tall as the content and never shorter than
- * the viewport, with a ground of its own behind the content carrying the
- * card's hole at the card's own offset. `z-index: -1` inside the wrapper's
- * stacking context is what puts an absolutely positioned ground BEHIND
- * in-flow content rather than over it; `isolation` keeps that −1 from
- * falling behind the scroller itself. The layer's ground keeps the hole the
- * size of the scroller, so the street shows only where the two overlap. */
-.sh-scroll {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 auto;
-  min-height: 100%;
-}
-.sh-scroll > .sh-ground--inner { z-index: -1; }
-
 .sh-panel {
   position: relative;
   display: flex;

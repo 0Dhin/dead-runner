@@ -109,6 +109,9 @@
   --inset: 16px;           /* content inset, and a row's own padding */
   --inset-wide: 20px;      /* …and the start menu's, where the title is the content */
   --radius-card: 12px;
+  /* a card that is a PICTURE (the Poster, 2026-09-23): big enough that the
+   * card radius reads as a sharp corner on it */
+  --radius-poster: 18px;
   --radius-ctl: 10px;
   --radius-pill: 999px;
   --hairline: 1px;

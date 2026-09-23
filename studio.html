@@ -40,6 +40,14 @@
          darkened by a premultiply lands as a grey halo here and nowhere else */
       .st-white { padding: 8px; border-radius: 8px; background: #fff; }
       .st-err { color: var(--danger, #ff3b3b); white-space: pre-wrap; }
+      /* THE PLACES (2026-09-23): each poster on the card it is shown on, at
+         the size a 393 phone draws it and at the SE's squat one, because a
+         poster is judged by what its card crops it to */
+      .st-places { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 24px; }
+      .st-place { display: flex; flex-direction: column; gap: 8px; }
+      .st-place__cards { display: flex; align-items: flex-start; gap: 12px; }
+      .st-place .k-poster { width: 326px; --poster-h: 498px; }
+      .st-place .st-se .k-poster { width: 307px; --poster-h: 313px; }
     </style>
   </head>
   <body>

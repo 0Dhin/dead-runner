@@ -2,10 +2,11 @@
 // black, so it can be held against the Figma kit stage and photographed.
 // Dev only — Vite builds `index.html` alone, so this never ships.
 
+import { portrait } from '../art.ts';
 import { el } from '../el.ts';
 import {
   button, chip, row, group, footnote, sectionHeader, segmented, tabBar, navBar,
-  tile, shelf, mapNode, toggle, statusBar, homeIndicator, logotype,
+  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
 
@@ -93,6 +94,19 @@ const app = el('div', 'kit-page',
     note: NOTE[state],
     noteTone: NOTE_TONE[state],
   })))),
+
+  // THE DECK AND THE POSTER (2026-09-23): Tonight's places, one in the
+  // middle — a place open, one shut behind the chain, and one not built
+  bay('v3 / Deck + Poster', el('div', 'deck-bay', deck({
+    label: 'Places',
+    names: ['Open', 'Shut', 'Empty'],
+    start: 0,
+    cards: [
+      poster({ art: portrait('places', 'street'), eyebrow: '6 boards · 22:00–08:00', title: 'Halloway Street', corner: chip('New', 'tint'), line: 'The baseline. No tricks in the road — just the horde and the line.', fact: 'Beaten on Easy · best 14,600', factTone: 'gold', onTap: () => {} }).el,
+      poster({ art: portrait('places', 'park'), eyebrow: '8 boards · 23:00–05:00', title: 'The Park', corner: chip('Locked'), line: 'The terrace drops on the left.', fact: 'Beat Halloway Street on Easy to open', shut: true, onTap: () => {} }).el,
+      poster({ art: null, eyebrow: 'Coming soon', title: 'Still to come', line: 'The Car Park, the Underpass and the Rooftop.', empty: true }).el,
+    ],
+  }).el)),
 
   bay('v3 / Node', el('div', 'nodes', ...NODES.map((t, i) => mapNode(t, i === 0 ? 'taken' : i === 1 ? 'here' : 'ahead')))),
 
