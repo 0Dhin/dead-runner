@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballFor, beaten, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex, daySeed } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -305,6 +305,15 @@ function bankNight(): void {
  *  goes back to. */
 const suspended = (): boolean => running && begun && !run.done;
 
+/** A NEWCOMER: nobody who has finished a night, with none waiting — the
+ *  title's S2, and a Play that is a ball (`onPlay`) */
+const newcomer = (): boolean => profile.stats.nights === 0 && !suspended();
+/** …and where that first ball is: the first campaign open to them that is a
+ *  ROUTE — the Street, on the web — since a siege has no first board to
+ *  learn on. None on the free side, whose one place is the Lodge: there the
+ *  first Play opens Tonight like any other, where the day's kit is said */
+const firstPlace = (): SceneKind | null => placeOrder().find((k) => placeOpen(profile, k) && !isSiege(k)) ?? null;
+
 /**
  * WRITE THE NIGHT DOWN, or erase it. Called wherever the ledger changes
  * hands — a board opened, a board finished, a draft answered, a road taken,
@@ -551,10 +560,22 @@ document.addEventListener('click', (e) => {
 }, true);
 const screens = createRunScreens(shell, {
   finale: (cue, n) => audio.finale(cue, n),
-  // Play does not open a board: it opens Tonight, which is the between-night
-  // home and the only place the tab bar exists (W2) — and with a night
-  // waiting, Tonight is where it is offered back, so nothing new is made
-  onPlay() { enterDisplayNow(); if (suspended()) showTab('tonight'); else newRun(true); },
+  onPress() { enterDisplayNow(); },
+  // PLAY OPENS TONIGHT, the between-night home and the only place the tab
+  // bar exists (W2) — with two exceptions (2026-09-23). A night waiting is
+  // gone straight back into (*Continue*: the pause sheet, or the map), and
+  // A FIRST TAP IS A BALL: a player who has never finished a night goes
+  // straight into the first board of the first ROUTE open to them (the
+  // Street), on Easy, with no Tonight and no loadout between the tap and the
+  // street.
+  // Unless the URL asked for a run — `?place=park` is a link to the Park, and
+  // it lands on Tonight showing it, as every harness does
+  onPlay() {
+    const first = newcomer() && !P.shaped() ? firstPlace() : null;
+    if (suspended()) resume();
+    else if (first) newRun(false, first, 'easy');
+    else newRun(true);
+  },
   onResume() { paused = false; screens.show(null, view0()); },
   // AN ENDING LEADS HOME. It used to drop the player straight into board one
   // of a new night, unannounced. ANOTHER GO IS THE SAME CAMPAIGN: a place at a difficulty is a thing you
@@ -850,7 +871,7 @@ function view0(): View {
   const siege = run.siege
     ? { today: today?.best ?? 0, wave: today?.wave ?? 0, runs: (today?.runs ?? 0) + (banked ? 0 : 1), all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
     : null;
-  return { sim, run, unlocked, resume: suspended(), done: boardDone, nightDone, siege };
+  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────

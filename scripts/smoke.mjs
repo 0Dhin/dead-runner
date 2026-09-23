@@ -52,6 +52,14 @@ async function main() {
     // that is not scoped to the TOP layer finds the button underneath — two
     // screens in a row with a primary called "Into the night" is all it takes.
     const tap = (sel) => page.click(`.sh-layer:last-child ${sel}`);
+    // THE TITLE'S PLAY WAITS ON THE HORDE (2026-09-23): the eyes flare and
+    // the crowd lunges for a beat before the screen goes, so a tap on the
+    // title is waited out by what it lands on, not by a fixed pause
+    const fromTitle = async () => {
+      await tap('[data-act="primary"]');
+      await page.waitForFunction(() => __zb.state().screen !== 'title', null, { timeout: 5000 });
+      await page.waitForTimeout(150);
+    };
     const paddleX = () => page.evaluate(() => __zb.sim.paddle.x);
 
     // ── title → play by tapping the screen ─────────────────────────────
@@ -63,7 +71,7 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
     check(s.screen === 'title' && !s.running, 'boots to the title screen', JSON.stringify({ screen: s.screen }));
-    await tap('[data-act="primary"]'); // Play Tonight / Play Night One
+    await fromTitle(); // Play
     await page.waitForTimeout(250);
     s = await state();
     // Play opens Tonight (W2) — the between-night home, and the only place in
@@ -435,12 +443,10 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     s = await state();
     check(s.screen === 'title' && s.suspended && s.settled && s.survived === 1, 'a night left on the map survives a reload', `screen=${s.screen} survived=${s.survived}`);
-    await tap('[data-act="primary"]'); // Back to the night → Tonight
-    await page.waitForTimeout(250);
-    await tap('.tn-dock [data-act="primary"]'); // Continue
-    await page.waitForTimeout(250);
+    // the title's Continue goes straight back into the night (2026-09-23)
+    await fromTitle(); // Continue
     s = await state();
-    check(s.screen === 'map' && s.node === 0, 'and Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
+    check(s.screen === 'map' && s.node === 0, 'and the title\'s Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
 
     // tap a road, then walk it
     await tap('.rt-hit');
@@ -499,13 +505,9 @@ async function main() {
       'a reload rebuilds the board from its log, tick for tick',
       `screen=${s.screen} node=${s.node} tick=${s.tick} (was ${leftAt}) score=${s.score} (was ${leftScore}) alive=${s.alive} (was ${leftAlive})`);
     const titleBtn = await page.locator('.sh-layer:last-child [data-act="primary"]').innerText();
-    check(titleBtn === 'Back to the night', 'the title\'s one action goes back to it', titleBtn);
-    await tap('[data-act="primary"]'); // Back to the night → Tonight
-    await page.waitForTimeout(250);
-    s = await state();
-    check(s.screen === 'tonight', 'and lands on Tonight', `screen=${s.screen}`);
-    await tap('.tn-dock [data-act="primary"]'); // Continue
-    await page.waitForTimeout(250);
+    const titleWhere = await page.locator('.sh-layer:last-child .start__where').innerText().catch(() => '');
+    check(titleBtn === 'Continue' && /board 2 of/i.test(titleWhere), 'the title\'s one action is Continue, and it says where the night stands', `${titleBtn} · ${titleWhere}`);
+    await fromTitle(); // Continue
     s = await state();
     check(s.screen === 'pause' && s.paused && s.tick === leftAt, 'Continue lands on the pause sheet, never mid-rally', `screen=${s.screen} tick=${s.tick}`);
     await tap('[data-act="primary"]'); // Resume
@@ -583,7 +585,7 @@ async function main() {
     // found on the road; the Barrier's hundred and fifty is a second night's
     // work. Equip one through the real screens and reload.
     check(s.paddles.includes('blade') && s.paddles.includes('net'), 'a night to dawn earns the Blade, and the road hands over the Net', `open: ${s.paddles.join(',')}`);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
@@ -635,7 +637,11 @@ async function main() {
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('zb.profile')); p.scrap = 500; localStorage.setItem('zb.profile', JSON.stringify(p)); });
     await page.reload();
     await page.waitForFunction(() => window.__zb !== undefined);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    // a night is waiting, so the title's one action is Continue, which goes
+    // straight back to the board's pause sheet; Leave for now is the way to
+    // the tabs with it still waiting
+    await fromTitle(); // Continue → the pause sheet
+    await tap('[data-act="secondary"]'); // Leave for now → Tonight
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
@@ -706,11 +712,25 @@ async function main() {
     // Park and Medium — asserting them shut here failed for the right
     // reason, and the fix is to ask the question of a profile that has not
     // played rather than to weaken the claim.
+    // A FIRST TAP IS A BALL (2026-09-23): a player who has never finished a
+    // night, on a plain boot, goes from the title straight into the first
+    // board of the Street on Easy — no Tonight, no loadout. Asked of an
+    // UNSHAPED boot, since a URL that shapes the run lands on Tonight
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${server.url}/`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.waitForTimeout(400);
+    const firstLine = await page.locator('.sh-layer:last-child .start__tag').innerText();
+    check(/Drag/.test(firstLine) && /Tap/.test(firstLine), 'a first launch says how to play in one line', firstLine);
+    await fromTitle(); // Play
+    s = await state();
+    check(s.screen === null && s.place === 'street' && s.tier === 'easy' && s.node === 0 && (s.phase === 'ready' || s.phase === 'playing'),
+      'and its Play is a ball: the first board of the Street, on Easy', `screen=${s.screen} ${s.place}/${s.tier} node=${s.node} phase=${s.phase}`);
     await page.evaluate(() => localStorage.clear());
     await page.goto(`${server.url}/?seed=7`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(300);
     s = await state();
     check(s.place === 'illuminati' && s.tier === 'easy', 'a new player opens on the Illuminati, the free game, on Easy', `${s.place}/${s.tier}`);
@@ -756,7 +776,7 @@ async function main() {
     await page.goto(`${server.url}/`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(500);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(400);
     // by its DOT: the Street may already be in the middle here, and a tap on
     // the card in the middle opens the place's page rather than choosing it
@@ -774,7 +794,7 @@ async function main() {
     await page.goto(`${server.url}/?seed=7&unlock`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(300);
     await page.click('.sh-layer:last-child .k-deck__dot:nth-child(3)'); // the Park
     await page.waitForTimeout(1100);
@@ -878,7 +898,7 @@ async function main() {
     // and the switch itself is on the Settings tab: throwing it writes the record
     await page.goto(`${server.url}/?seed=7`);
     await page.waitForFunction(() => window.__zb !== undefined);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(4)'); // Settings
     await page.waitForTimeout(200);
@@ -911,7 +931,7 @@ async function main() {
     });
     await page.goto(`${server.url}/?seed=7`);
     await page.waitForFunction(() => window.__zb !== undefined);
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
     s = await state();
     check(s.banked === 4200 && s.owned.includes('ember') && s.nights === 9, 'a played profile to start over from', `scrap=${s.banked} owned=${s.owned.join(',')} nights=${s.nights}`);
@@ -1013,7 +1033,7 @@ async function main() {
     check((await records()).join('') === Object.values(KEPT).join(''), '…and BOOTING under it changed nothing on the disk');
 
     // now do the damage: claim, buy, equip, throw a switch, begin a night
-    await tap('[data-act="primary"]'); // Play → Tonight
+    await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
     // THE DOT AND THE TAKE (2026-09-21): a contract done and not taken marks
     // the tab, and taking it pays — the one interaction the hub is for
@@ -1076,7 +1096,7 @@ async function main() {
     check(fullBefore === true, 'the web store says full, and the disk says so', `full=${fullBefore}`);
     await page.goto(`${server.url}/?free`);
     await page.waitForFunction(() => window.__zb !== undefined);
-    await tap('[data-act="primary"]');
+    await fromTitle();
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'tonight', '`?free` boots to Tonight like any other boot', `screen=${s.screen}`);

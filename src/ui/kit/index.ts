@@ -19,5 +19,5 @@ export { poster, type Poster, type PosterOpts, type PosterTone } from './poster.
 export { mapNode, type NodeType, type NodeState } from './node.ts';
 export { toggle } from './toggle.ts';
 export { statusBar, homeIndicator } from './phone.ts';
-export { logotype } from './logotype.ts';
+export { logotype, type LogoOpts } from './logotype.ts';
 export { scrap, type ScrapOpts } from './scrap.ts';

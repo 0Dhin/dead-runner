@@ -20,6 +20,17 @@
    * transparency, a browser without it). Frosted glass with no blur behind it
    * is not frosted glass, it is 12 % of the text showing through. */
   --bg-material-opaque: #15171e;
+  /* GLASS: the floating tab bar's material (2026-09-23) — the sheet's
+   * material a step clearer, since it is small and blurs what is behind it
+   * harder; a light top edge where the glass catches the light, a hairline
+   * rim so it holds its shape over black, and a shadow under it, because a
+   * thing that floats has to be seen to */
+  --bg-glass: #1c1f28b8;
+  --glass-edge: #ffffff1f;
+  --glass-rim: #ffffff12;
+  --glass-shadow: #00000080;
+  /* the selection lens a tab sits in, inside the glass */
+  --glass-lens: #ffffff17;
   --separator: #f5f5f724;
 
   /* ── ink ──────────────────────────────────────────────────────────── */
@@ -117,11 +128,23 @@
   --hairline: 1px;
   --row-h: 63px;
   --nav-h: 44px;           /* the inline nav bar, and the top row of a large one */
-  --tabbar-h: 49px;        /* …before the home-indicator area is added */
+  /* THE TAB BAR FLOATS (2026-09-23): a capsule of glass over the page, not
+   * a slab across its foot. `--tabbar-h` is the capsule itself; `-w` its
+   * widest (four tabs of 84); `-lift` its gap above the screen's foot — it
+   * sits over the home indicator's strip the way the system's own does,
+   * and never nearer the edge than 12 on a phone that has no strip; and
+   * `-clear` is everything from the capsule's top edge down, which is what
+   * a page pads its foot by and a sheet clears. */
+  --tabbar-h: 58px;
+  --tabbar-w: 336px;
+  --tabbar-lift: max(12px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  --tabbar-clear: calc(var(--tabbar-h) + var(--tabbar-lift));
 
   /* Inter stands in for SF Pro in the Figma file. We ship no font binary
    * (ASSETS.md is the gate), and on the target device -apple-system IS
-   * SF Pro, which is what the design asked for. */
+   * SF Pro, which is what the design asked for. THE LOGOTYPE IS NOT TEXT
+   * (2026-09-23): a mark cannot be a different face on every device, so it
+   * is Inter Black's outlines, drawn (`npm run logo`, `kit/logotype.ts`). */
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, Roboto, 'Segoe UI', sans-serif;
 }
 
@@ -146,7 +169,7 @@
 .t-footnote    { font: 400 13px/18px var(--font-ui); }
 .t-section     { font: 400 13px/18px var(--font-ui); letter-spacing: 0.6px; text-transform: uppercase; }
 .t-caption     { font: 500 11px/13px var(--font-ui); letter-spacing: 0.2px; }
-.t-tab         { font: 500 10px/12px var(--font-ui); }
+.t-tab         { font: 500 11px/13px var(--font-ui); letter-spacing: 0.1px; }
 
 /* a number the eye should be able to compare down a column */
 .t-tabular { font-variant-numeric: tabular-nums; }

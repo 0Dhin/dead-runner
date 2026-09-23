@@ -4,27 +4,39 @@
 // S1 is what a returning player sees: the horde is already watching, the
 // title sits where the murk turns to black, and there is one action. S2 is
 // night one — the horde is further off, nothing has noticed you yet, and the
-// screen carries the three gestures instead of a best score. It replaces the
-// design's W1, so a first-time player reaches a ball in one tap rather than
-// spending a whole screen on a capture they are about to see anyway.
+// line under the title says how to play.
+//
+// WHAT IT IS FOR, since Tonight became the home (2026-09-23): the doorway.
+// The brand, the horde in the dark, and one way in — and its tap is also
+// the gesture a browser wants before it will play a sound or go fullscreen,
+// which is why it is not simply skipped. So it carries no more than that:
+// the eyebrow is where a WAITING night stands and nothing else (a place is
+// Tonight's to choose), the lifetime best went (bests are a place's and a
+// difficulty's now, and a number that is neither says nothing), and the
+// three gestures went to *How to play* — a first launch reads one line.
+//
+// A FIRST TAP IS A BALL. A player who has never finished a night goes
+// straight into the first board of the first campaign (`main.ts`); every
+// other Play opens Tonight, and *Continue* goes straight back into the
+// night that is waiting. Pressing it, THE HORDE NOTICES YOU (`murk.notice`)
+// and the screen goes a beat later — the fullscreen request is made in the
+// tap itself (`onPress`), because a request made after it is refused.
 //
 // S3 — the diegetic version where the paddle itself serves and there is no
 // button at all — is deliberately not built. It is the most characterful and
 // the only one that can leave a player on a screen with nothing to press;
 // it goes in when a playtest asks for it.
 
-import { CONFIG } from '../../config.ts';
 import { dailySeed } from '../../meta/daily.ts';
-import type { Sim } from '../../sim/sim.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
 import { button, group, logotype, row } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { murk } from './murk.ts';
 import './start.css';
 
-/** the three gestures, written once: S2 lists them and the briefing sheet
- *  shows the same three to a player who asks later */
+/** the three gestures, on the briefing sheet (*How to play*). The first
+ *  launch listed them under the title until 2026-09-23; it says them in one
+ *  line now and keeps the list a tap away */
 const GESTURES = [
   { title: 'Drag', line: 'Anywhere on the screen. The shield follows your thumb.' },
   { title: 'Tap', line: 'Serve the ball off the shield.' },
@@ -46,49 +58,56 @@ function breachLine(): HTMLElement {
   return el('div', 'start__breach', el('div', 'start__bloom'), el('div', 'start__line'));
 }
 
+/** how long the horde's lunge plays before the screen goes */
+const NOTICE_MS = 380;
+
 export interface StartOpts {
-  sim: Sim;
-  best: number;
-  /** a night left for now is waiting under this screen: the place and the
-   *  hour are already its, and the one action is going back to it */
-  resume?: boolean;
-  /** the board under this screen is a SIEGE (2026-09-22): no dawn to run
-   *  to, so the line says what it is instead of when it ends */
-  endless?: boolean;
+  /** the player has never finished a night: the field stands further off
+   *  and the line says how to play */
+  newcomer: boolean;
+  /** a night left for now is waiting under this screen: where it stands,
+   *  and the one action is going back into it */
+  resume: string | null;
+  /** the tap itself, SYNCHRONOUSLY — a fullscreen request made a beat later
+   *  has lost the gesture it needs */
+  onPress(): void;
   onPlay(): void;
   onHowToPlay(): void;
 }
 
 export function startScreen(o: StartOpts): Screen {
-  // night one is the run with nothing earned yet, which is the same test the
-  // design makes: S1 for returning players, S2 for the first launch
-  const first = o.best <= 0;
-  const place = CONFIG.scenes[o.sim.encounter.scene].name;
-  // the hour the first board opens at, and where it runs to. It read
-  // "23:36 until morning" for a while, which is a countdown to nothing
-  const when = o.endless ? 'Endless' : `${hhmm(o.sim.encounter.hour)} to dawn`;
+  const field = murk({ seed: dailySeed(), thin: o.newcomer && !o.resume, width: window.innerWidth });
+  const back = el('div', 'start__back', field.el, breachLine());
+  let gone = false;
+  const play = (): void => {
+    if (gone) return;
+    gone = true;
+    o.onPress();
+    field.notice();
+    back.classList.add('is-noticed');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) o.onPlay();
+    else window.setTimeout(() => { if (back.isConnected) o.onPlay(); }, NOTICE_MS);
+  };
+  const line = o.resume
+    ? 'The night is waiting where you left it.'
+    : o.newcomer
+      ? 'Drag to move the shield. Tap to serve. Hold the line till dawn.'
+      : 'Keep the ball in play. Hold the line until morning.';
 
   return {
     id: 'title',
     chrome: { opaque: true },
-    back: el('div', 'start__back', murk({ seed: dailySeed(), thin: first }), breachLine()),
+    back,
+    release: () => field.stop(),
     body: el('div', 'start',
-      el('div', { class: 'start__where t-section', text: `${place} · ${when}` }),
+      o.resume ? el('div', { class: 'start__where t-section', text: o.resume }) : null,
       // a CAP, not a size: the mark fills the column and only reaches 68 on a
       // phone wide enough for it (`.k-logo`). It was pinned at 62, which is
       // what overflowed the inset below 393
-      logotype(68),
-      first
-        ? gestureRows()
-        : el('p', { class: 'start__tag t-body', text: 'Keep the ball in play. Hold the line until morning.' }),
-      first
-        ? null
-        : el('div', { class: 'start__best t-footnote', text: `Your best ${num(o.best)}` }),
-      // PLAY opens Tonight, which is where a place and a difficulty are
-      // chosen (docs/levels.md). It said "Play Tonight" while the night was
-      // the date's and there was only one to play; there are six now.
-      button({ text: o.resume ? 'Back to the night' : first ? 'Play Night One' : 'Play', style: 'filled', role: 'primary', onTap: o.onPlay }),
-      first ? null : button({ text: 'How to play', style: 'plain', role: 'secondary', onTap: o.onHowToPlay }),
+      logotype(68, { eyes: true }),
+      el('p', { class: 'start__tag t-body', text: line }),
+      button({ text: o.resume ? 'Continue' : 'Play', style: 'filled', role: 'primary', onTap: play }),
+      button({ text: 'How to play', style: 'plain', role: 'secondary', onTap: o.onHowToPlay }),
     ),
   };
 }

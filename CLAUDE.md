@@ -17,6 +17,14 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   picture and the feel are the things tests cannot see; look at the PNGs.
 - `npm run kit` — photograph the v3 kit page (`kit.html`, dev only) at the
   393 CSS px every Figma frame is drawn at, to `shots/kit.png`.
+- `npm run logo` — draw the WORDMARK (2026-09-23): Inter Black's outlines
+  for ZOMBIE over BREAKOUT, set at the logotype's tracking and leading, the
+  horde's eyes seated in the O's counter, written as path data to
+  `src/ui/kit/wordmark.ts` (generated — never edit it by hand). The font is
+  a dev dependency (`@fontsource/inter`, read with `opentype.js`) and never
+  ships; the mark is a drawing because typed in the platform's stack it was
+  a different logo on every device, and an Arial clone on a Linux desktop.
+  `--dry` measures and writes nothing.
 - `npm run icons` — draw the app's icons and the link-preview card from the
   start menu's eye field, into `public/`, with a contact sheet at
   `shots/icons.png` at every size an icon is actually seen at. `--dry`
@@ -141,9 +149,11 @@ one board never clears, so a harness that assumes the Street has to ask
 for it — and so does every `npm run shots` case that shoots a route
 (`night`, `map`, `preview`, `find`, `draft`, `dawn`, `paused`,
 `waiting`), which photographed the temple or timed out until the night
-pass (2026-09-22). The menu cases from `tonight` to `ball-sheet` still
-press Play expecting the Street's map and time out; a full run stops
-there, so shoot the picture with `--only`. `?hour=`, `?seed=`, `?auto`,
+pass (2026-09-22). The menu cases that open a loadout or a place's route
+(`loadout`, the three W4 sheets, `place-tiers`, `place-level`) ask for the
+Street too since 2026-09-23, and a full run goes through again — 163 of 165,
+the two left being the noon ball test on the Ember and the Void (the paddle
+out-shouting the ball), owed since the night pass. `?hour=`, `?seed=`, `?auto`,
 `?play` as before — `?seed=` now overrides the CAMPAIGN's own seed, which
 moves which arrangement each level draws and never the route, because the
 route is a table. Any of `seed`, `cal`, `node`, `paddle`, `ball`, `survivor`,
@@ -2143,10 +2153,31 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   showing through the gaps. A SHEET never gets the black: it is felt over
   what is beneath, and the node preview exists to show the map above it. A
   screen declares one number; the shell decides what it is stated against.
+- **THE TAB BAR FLOATS** (`kit/tabbar.ts`, `--tabbar-*` and the glass tokens,
+  2026-09-23). A capsule of glass — 336 × 58 at most, a pill, inset from the
+  edges and lifted over the home indicator's strip (`--tabbar-lift`: the
+  strip less 12, never under 12) — in place of the stock full-width slab,
+  so the live street under every tab's scrim shows at its sides. Two boxes:
+  `.k-tabs` is a full-bleed BAND at the panel's foot, never hit-tested,
+  carrying a dark fade so text passing under the capsule does not read in
+  the gap beneath it; `.k-tabs__bar` is the capsule and the only thing that
+  takes a tap. The chosen tab sits in a LENS that SLIDES between tabs — a
+  view transition, since the bar is drawn afresh with every tab: the lens is
+  named `k-tab-lens` (never on an `[inert]` layer, or two of one name cancel
+  the transition), and the root's own cross-fade is off, so the PAGES still
+  swap with no animation, which is the shell's rule. Glyphs are this game's,
+  outline until chosen and filled once (a crescent moon with a star, the
+  bearer's shield, a clipboard with a tick cut out of the fill, the
+  sliders); labels 11 px at 60 % white — the old 32 % was below a label's
+  contrast. A page pads its foot by `--tabbar-clear` (`.bt`, `.it`, the
+  Tonight card's height) and a sheet over the bar clears the same; the
+  scroller no longer takes a negative margin, because the bar is out of
+  flow. Items stay the capsule's only children, so a harness's
+  `.k-tabs__item:nth-child(N)` still names the Nth tab.
 - **CHROME OUTRANKS CONTENT, AND SAYS SO** (2026-09-16). A screen's content
   scrolls UNDER the tab bar on purpose, so the bar's place in the paint
-  order is load-bearing and has to be STATED (`.k-tabs`: `position:
-  relative; z-index: 1`), never inherited from an effect — for two days
+  order is load-bearing and has to be STATED (`.k-tabs`: `z-index: 1`,
+  absolute since it floats), never inherited from an effect — for two days
   nothing but `backdrop-filter` incidentally making a stacking context held
   it there, so anywhere the filter does not run (hardware acceleration off,
   reduced transparency, a browser without it) the bar dropped into normal
@@ -2343,6 +2374,27 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   so is blind to this by construction; the guard is in `scripts/smoke.mjs`,
   which runs in real time. **Anything about time passing has to be proved by a
   real-time harness, never by the stills.**
+- **THE TITLE IS THE DOORWAY, AND A FIRST TAP IS A BALL** (`ui/screens/
+  start.ts`, `murk.ts`, `onPlay` in `main.ts`, 2026-09-23). Tonight is the
+  home, so the start menu carries the logotype (a drawing since the same
+  day — Inter Black's outlines, `npm run logo` — with the horde's eyes in its
+  O, `logotype(…, { eyes })`), one line, one button and *How to play* — and its
+  tap is the gesture a browser wants before sound and fullscreen, which is
+  why it is not skipped. Play opens Tonight, except: a waiting night is
+  *Continue*, straight back into it (`resume()`), with where it stands over
+  the logo; and a NEWCOMER (no night finished, none waiting) goes straight
+  into the first board of the first open ROUTE on Easy (`firstPlace()` — the
+  Street; none on the free side), unless the URL SHAPED the run
+  (`P.shaped()`: a link that names a place lands on Tonight showing it — so
+  every harness, which boots shaped, still lands on Tonight, and the smoke
+  proves the ball on a plain `/`). Pressing it the horde notices (the field
+  lunges) and the screen goes 380 ms later, so `RunActions.onPress` is
+  called in the tap for fullscreen and both harnesses wait for the title to
+  leave (`fromTitle`) rather than for a fixed pause. The eye field is alive —
+  it fills the room above the title (`--foot`), the eyes follow the hand (two
+  custom properties written once a frame, the turn worked out in CSS), the
+  layers close in over 48 s, a lamp flickers and silhouettes the bodies —
+  all of it `translate`/`scale`/`opacity` and off under reduced motion.
 - **An ending leads HOME, and copy is the player's.** The endings' primary
   opens the loadout over Tonight and the plain button is Home; nothing drops
   a player into a board unannounced. Nothing on screen says "row", "config",

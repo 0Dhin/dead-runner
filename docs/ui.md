@@ -58,7 +58,8 @@ filled because there is no surface behind it.
 | `bg/card` | `#15171e` | a grouped list, a card |
 | `bg/card2` | `#23252e` | a control *inside* a card |
 | `bg/fill` | `#ffffff14` | the Gray button, the unselected segment |
-| `bg/material` | `#15171ee0` | sheets, the tab bar, the pause overlay — with a backdrop blur |
+| `bg/material` | `#15171ee0` | sheets and the pause overlay — with a backdrop blur |
+| `bg/glass` | `#1c1f28b8` | the floating tab bar (2026-09-23), a step clearer than the material and blurred harder, with `glass/edge` (a light top edge), `glass/rim` (a hairline that holds its shape over black), `glass/shadow` under it, and `glass/lens`, the chosen tab's pill |
 | `separator` | `#f5f5f724` | the hairline inside a group |
 | `label/primary` | `#f5f5f7` | |
 | `label/secondary` | `#f5f5f799` | |
@@ -113,7 +114,7 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 | **Row** | Kind = Navigation · Value · Toggle · Plain | 361 × 63 (× 81 with a subtitle) |
 | **Section header** | — | 393 × 45 — tracked caps left, an optional tinted action right |
 | **Segmented** | Selected = 1 · 2 · 3 | 361 × 32 |
-| **Tab bar** | Active = Tonight · Collection · Contracts · Settings; a DOT at a glyph's shoulder, in the tint, for a tab with something waiting on it (a contract done and not taken, 2026-09-21) | 393 × 83, material |
+| **Tab bar** | Active = Tonight · Collection · Contracts · Settings; a DOT at a glyph's shoulder, in the tint, ringed in the bar's colour, for a tab with something waiting on it (a contract done and not taken, 2026-09-21). **It FLOATS (2026-09-23):** a capsule of GLASS inset from the edges and lifted over the home indicator's strip, the chosen tab in a LENS of lighter glass that SLIDES between tabs (a view transition; the pages themselves swap with no animation), each glyph in outline until chosen and filled once it is — a crescent moon with a star, the bearer's shield, a clipboard with a tick, the sliders — labels 11 px at 60 % white, and a dark fade behind it, full bleed, so text passing under the capsule does not read below it. Opaque where blur cannot run or transparency is reduced | 336 × 58 at most, radius a pill, 12 px above the screen's foot (the strip's height less 12 where there is one); a page pads by `--tabbar-clear` |
 | **Nav bar** | Kind = Large · Inline | 393 × 95 / 393 × 44 |
 | **Tile** | State = Owned · Equipped · Locked · Hidden · New | 172 × 204 |
 | **Shelf** | — | a scrolling row of Tiles at 156 wide, two in view and a third peeking, scroll-snapped (2026-09-17) |
@@ -122,7 +123,7 @@ is 361 wide inside a 393 screen, and a row's own padding is 16 again.
 | **Node** | Type = Start · Horde · Brutes · Cache · Shelter · Nest · Dawn | 52 × 52 |
 | **Toggle** | State = On · Off | 51 × 31 |
 | **Status bar** | — | 393 × 54 |
-| **Logotype** | — | ZOMBIE in `label/primary`, BREAKOUT in `tint`; Black (900) / 0.84 / −0.03em |
+| **Logotype** | Eyes (2026-09-23): a pair of the horde's red eyes in the counter of ZOMBIE's O, glowing (an SVG filter) and blinking on their own clock | an inline SVG of Inter Black's outlines (`npm run logo`), ZOMBIE in `label/primary` over BREAKOUT in `tint`, tracking −0.03 em, leading 0.8 em; 5.4 em wide, capped at `--logo` and shrinking to its column |
 
 Rules that come with them:
 
@@ -136,13 +137,24 @@ Rules that come with them:
   becomes a bigger card or an outline.
 - **Art slots are captures.** A grey box with a glyph is not a placeholder we
   ship; `shots/` already produces the captures the kit calls for.
-- **The logotype is sized to its column, never to a px** (2026-09-20). We ship
-  no font binary, so the face is the platform's and its width is not ours to
-  know; `--logo` is a CAP the mark takes only where there is room. Pinned at
-  62 px it overflowed the start menu's own inset on every phone under 393 —
-  341 px of BREAKOUT into a 335 px column at 375 — and the stills never caught
-  it, because the harness photographs at 430 where it fits. `LOGO_FITS` in
-  `scripts/shots.mjs` measures it at 320, 375, 393 and 430 now.
+- **The logotype is sized to its column, never to a px** (2026-09-20).
+  `--logo` is a CAP the mark takes only where there is room. Pinned at 62 px
+  the typed mark overflowed the start menu's own inset on every phone under
+  393 — 341 px of BREAKOUT into a 335 px column at 375 — and the stills never
+  caught it, because the harness photographs at 430 where it fits.
+  `LOGO_FITS` in `scripts/shots.mjs` measures it at 320, 375, 393 and 430.
+- **…and it is a DRAWING, not text** (2026-09-23). Typed in the platform's
+  stack it was a different logo on every device — SF Pro Black on an iPhone,
+  Roboto Black on Android, Segoe UI Black on Windows, and on a Linux desktop
+  Liberation Sans Bold, an Arial clone at 700 standing in for the 900 asked
+  for (measured through the DevTools protocol). It is Inter Black's outlines
+  now — the face the Figma frames were drawn in, OFL, so its glyphs may be
+  used as artwork, which SF Pro's licence does not allow off Apple's
+  platforms — laid out by `npm run logo` into `kit/wordmark.ts` and drawn as
+  an inline SVG (`role="img"`, *Zombie Breakout*): the same picture
+  everywhere, nothing to load, the eyes seated in the O by the generator
+  rather than measured at run time, and it scales to its column rather than
+  needing the `15.5vw` rule the text did.
 
 ## The screens
 
@@ -153,8 +165,8 @@ Seventeen between-night and in-night screens, three start screens. Marked
 
 | | Screen | What it is |
 |---|---|---|
-| S1 | Start — the murk | **the recommended one, and built.** Eyes in the dark, the title where the murk turns to black, one action |
-| S2 | Start — first launch | the same screen with a thinner, further-off horde, the three gestures and one button · **replaces W1**, so a first-time player reaches a ball in one tap. **Built** — it is what a player with nothing banked sees. Its button reads *Play Night One*; a returning player's reads **Play** (2026-09-18 — it said *Play Tonight* while the night was the date's and there was one to play; there are six now, and the button opens the screen where you pick one) |
+| S1 | Start — the murk | **the recommended one, and built — and REBUILT 2026-09-23 as the doorway** (Tonight is the home). Eyes in the dark that WATCH you, close in while you wait and are shown by a flickering lamp (the eye field, below); the logotype with the horde's eyes in its O; one line — *Keep the ball in play. Hold the line until morning.*; **Play**, which opens Tonight; a quiet *How to play*. Pressing Play the horde NOTICES YOU — every eye flares, the crowd lunges, the breach line flares — and the screen goes a beat later. **A night waiting** puts where it stands over the logo in the tint (*Halloway Street · board 2 of 6*) and the button reads **Continue**, going straight back into it (the pause sheet or the map). Gone: the place and hours over the logo (a place is Tonight's to choose) and the lifetime best (bests are a place's and a difficulty's) |
+| S2 | Start — first launch | the same screen with a thinner, further-off horde and no hot pupil — nothing has noticed you yet — and the line *Drag to move the shield. Tap to serve. Hold the line till dawn.* where the three gestures were a grouped list (they are *How to play*'s sheet now). **Its Play is a ball** (2026-09-23): a player who has never finished a night goes straight into the first board of the first ROUTE open to them — Halloway Street, on Easy — with no Tonight and no loadout; after that board the night goes on as any night does. Not on the free side, whose only place is the Lodge (Tonight says its day's kit first), and not from a URL that shapes the run (`?place=park` is a link to the Park, and lands on Tonight showing it). A newcomer is someone with no night finished and none waiting |
 | S3 | Start — the paddle serves | no button: the paddle sits at the thumb line with a ball on it and dragging starts the game. **Deliberately not built** — kept for a playtest, since it is the only one that can leave a player with nothing to press |
 
 ### Inside a night
@@ -215,32 +227,54 @@ a still of each (`free-*`).
 
 ## The eye field — the one piece of real art in the shell
 
-S1/S2's background, and cheap: about 24 pairs — 48 circles, 9 blurred bodies,
-2 blurred lamp ellipses. Static geometry, animated by transform only.
+S1/S2's background, and cheap: nothing but pairs of red eyes, the blurred
+bodies behind the nearer ones, two lamp pools and a flicker. Static geometry,
+animated by `translate`, `scale` and `opacity`, plus one `filter` on one
+element for the moment it notices you. REBUILT 2026-09-23 (`murk.ts`): it
+had been a field in the top 40 % of an 852 frame that drifted two pixels and
+blinked — beautiful up close, wallpaper at a glance, too small to read on a
+phone, and the same 24 pairs spread across a desktop.
 
-| Layer | Pairs | Eye | Band | Body | What it does |
+| Layer | Pairs per 393 px | Eye | Band (of the room) | Body | What it does |
 |---|---|---|---|---|---|
-| Far | 14–15 | 1.8–2.1 px | y 40–150 | none | depth. One soft red shadow at 20–35 % |
-| Mid | 5–6 | 2.6–3.2 px | y 155–220 | 0.30–0.40 | the crowd. Two shadows, a blurred body behind each. **One pair per screen is CLOSED** — a 1 px slit instead of two dots, and that single detail is what makes every other pair read as an eye |
-| Near | 3 | 4.6–5.8 px | y 230–280 | 0.58–0.65 | the threat. A 42 %-size pale pupil on the largest so it reads hot, not white. Heads tilt ±1° so no pair is level |
-| Bodies | — | — | — | `#0F1523` | two ellipses (76 × 52 shoulders, 23 × 25 head) under a 4–8 px blur at 16–34 %. *Lighter* than the void behind them, which is what fog actually does to a silhouette |
+| Horizon | 16 | 1.3–1.7 px | 6–30 % | none | depth: specks too far to resolve, one soft shadow, dimmed |
+| Far | 10 | 1.9–2.4 px | 20–50 % | 14–18 px at 16–24 % | the crowd behind the crowd |
+| Mid | 6 | 3–3.8 px | 44–72 % | 30–38 px at 30–40 % | the crowd. **One bodied pair per screen is CLOSED** — a slit, and that single detail is what makes every other pair read as an eye |
+| Near | 3.5 | 5.4–7 px | 72–95 % | 56–66 px at 50–60 % | the threat. A 42 %-size pale pupil on the largest so it reads hot |
 
-Built in `ui/screens/murk.ts`, with one correction taken from the frames
-themselves: the bands above are the spec panel's summary, and the drawn S1
-runs to y 335 while S2 tops out at 2.4 px with no near layer. The two fields
-are two rows, not one scaled by a density.
+**THE ROOM** is everything above the title's own block (`--foot`, 420 with
+the safe area), so the field fills it on any screen, and a wider screen is a
+wider crowd (pairs per 393 px, capped). Night one is its own row — horizon,
+far and a sparse mid, no near layer and no hot pupil — because a thinner crowd
+is a crowd standing further off, not a scaled copy.
 
-It has to move or it is wallpaper: each pair drifts ±3 px over 6–14 s (never
-in step — one shared sine is the tell); a pair blinks for 120 ms about once
-every 8 s and two pairs may never blink together; device tilt parallaxes the
-layers 2 / 5 / 9 px, capped, and off under Reduce Motion; on appear the field
-fades up over 900 ms back-to-front so the crowd assembles rather than cuts in.
+It is ALIVE:
+- **They watch you.** Every pair nearer than the horizon turns toward the
+  finger or the cursor, nearer ones further (up to 10 px); the one pupil
+  looks too. With no hand on the screen they look down, at the line.
+- **They close in while you wait**: each layer comes forward from the
+  vanishing point over 48 s — the near ones by a quarter — and stays there,
+  sinking into the scrim behind the title.
+- **A lamp flickers**, twice in a 21 s cycle, the first about five seconds
+  in: the two pools catch and the fog low in the room lights, and the bodies
+  — revealed on the same clock — stand against it as silhouettes. For a beat
+  you see how many there are.
+- **Pressing Play, they notice**: every eye flares, the crowd lunges, the
+  breach line flares, and the screen goes 380 ms later (the fullscreen
+  request is made in the tap itself).
+- Each pair drifts on its own 6–14 s with a negative delay and blinks for
+  120 ms of every 8 s; the field fades up back to front. Reduced motion keeps
+  the field and the fade and drops the rest.
 
 And its rules: **seeded by the date**, so everyone opens the app to the same
-crowd and its density is the night's wave count — the menu is a preview of the
-run. **Never behind type:** no eye above the scrim's 88 % mark. **One red
-only** (`#FF2A2A`, the game's own eye colour; the pale pupil is a highlight,
-never a second hue — amber belongs to the lamps and the UI).
+crowd. **Never over type:** the scrim takes the room's foot into black behind
+the title, and the nearest band ends above it. **One red only** (`--eye`, the
+game's own eye colour; the pale pupil is a highlight, never a second hue —
+amber belongs to the lamps, the flicker and the UI). Not taken: device-tilt
+parallax (iOS asks permission for it, and a menu is the wrong place to ask),
+the real street behind the eyes (the dark IS the idea, and this is the one
+screen where the renderer rests), a status line of what is waiting (Tonight
+carries it — the tab's dot, the Today section).
 
 ## What building the night's screens taught
 
@@ -375,8 +409,9 @@ a test (`npm run shots`, one case per screen).
   picked", so the fix removed a variant rather than adding one.
 - **Chrome outranks content, and says so** (2026-09-16). Content scrolls
   UNDER the tab bar on purpose, which makes the bar's place in the paint
-  order load-bearing — so it has to be STATED (`position: relative;
-  z-index: 1`), never inherited from an effect. It was inherited: nothing
+  order load-bearing — so it has to be STATED (`z-index: 1`; the bar is
+  `position: absolute` since it floats, 2026-09-23), never inherited from an
+  effect. It was inherited: nothing
   but `backdrop-filter` incidentally making a stacking context held the bar
   above the scroll, so anywhere the filter does not run — hardware
   acceleration off, reduced transparency, a browser without it — the bar

@@ -53,9 +53,12 @@ npm install
 npm run dev        # http://localhost:5173 — open on a phone on the same network too
 ```
 
-The app opens on the start menu — the horde already watching out of the murk.
-On a first launch it carries the three gestures instead of a best score, and
-after that *How to play* brings the same three back on a sheet.
+The app opens on the start menu — the horde already watching out of the
+murk, turning to follow your finger, creeping closer the longer you wait. On a
+first launch it says how to play in a line and *Play* drops you straight onto
+Halloway Street's first board; after that *Play* opens **Tonight**, and a
+night you left waiting comes back with *Continue*. *How to play* has the three
+gestures on a sheet.
 
 - **Touch (portrait):** drag anywhere to move the shield (it follows your
   thumb's motion, never jumps under it). Tap to launch — on The Net, to serve

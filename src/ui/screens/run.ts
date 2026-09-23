@@ -44,6 +44,10 @@ export interface View {
   unlocked: Opened[];
   /** a night is under way and waiting: the title's one action goes back to it */
   resume: boolean;
+  /** THE PLAYER HAS NEVER FINISHED A NIGHT (2026-09-23): the title stands
+   *  the horde further off, says how to play in a line, and its Play is a
+   *  ball — straight into the first board (`main.ts`) */
+  newcomer: boolean;
   /** THE CONTRACTS FINISHED (2026-09-21): on this board, and over the
    *  night — ids of standing contracts and dailies alike, read off a
    *  projection of the night as it stands (`main.ts`), so the cleared card
@@ -57,6 +61,10 @@ export interface View {
 }
 
 export interface RunActions {
+  /** THE TITLE'S TAP, synchronously: whatever needs the gesture it is in
+   *  (fullscreen and the portrait lock) — `onPlay` comes a beat later, when
+   *  the horde has noticed you */
+  onPress(): void;
   onPlay(): void;
   onResume(): void;
   /** the night is over and the player wants another: the loadout, over Tonight */
@@ -584,10 +592,12 @@ function build(id: RunScreenId, v: View, best: number, a: RunActions, shell: She
   // the title is the start menu now: S1 or S2 by whether anything is earned
   if (id === 'title') {
     return startScreen({
-      sim: v.sim,
-      best,
-      resume: v.resume,
-      endless: v.run.siege,
+      newcomer: v.newcomer,
+      // where a waiting night stands, in the words Tonight's card uses
+      resume: v.resume
+        ? `${CONFIG.scenes[v.run.place].name} · ${v.run.siege ? 'endless' : `board ${v.run.depth + 1} of ${v.run.length}`}`
+        : null,
+      onPress: () => a.onPress(),
       onPlay: () => a.onPlay(),
       onHowToPlay: () => shell.push(() => briefingSheet(shell)),
     });

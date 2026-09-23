@@ -112,7 +112,7 @@ const app = el('div', 'kit-page',
 
   bay('v3 / Toggle', el('div', 'chips', toggle(true), toggle(false))),
 
-  bay('v3 / Logotype', logotype()),
+  bay('v3 / Logotype', logotype(), logotype(54, { eyes: true })),
 );
 
 

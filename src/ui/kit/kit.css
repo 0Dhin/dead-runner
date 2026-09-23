@@ -151,64 +151,121 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-seg__item:disabled { color: var(--label-quaternary); cursor: default; }
 
-/* ── Tab bar — material, and content scrolls under it ──────────────────
- * CHROME OUTRANKS CONTENT, AND SAYS SO (2026-09-16). The bar is the one
- * thing here that content is deliberately slid beneath (`.sh-body`'s
- * negative bottom margin), so its place in the paint order has to be
- * stated, not inherited from an effect: `backdrop-filter` happens to make
- * a stacking context, and for a while that was the only thing holding the
- * bar above the scroll. Where the filter does not run — hardware
- * acceleration off, reduced transparency, a browser without it — the bar
- * fell back into normal flow and the scrolling text painted straight over
- * the tabs, labels and all (measured in the Browser pane: turning the
- * blur off put "The horde" on top of "Tonight"). */
+/* ── Tab bar — a capsule of glass floating over the page (2026-09-23) ────
+ * CHROME OUTRANKS CONTENT, AND SAYS SO (2026-09-16). Content is slid under
+ * the bar on purpose, so its place in the paint order is STATED here
+ * (`z-index: 1`), never inherited from an effect: for two days nothing but
+ * `backdrop-filter` incidentally making a stacking context held it up, and
+ * where the filter did not run the scrolling text painted over the tabs.
+ *
+ * TWO BOXES. `.k-tabs` is a full-bleed BAND at the foot, pinned to the
+ * panel and never hit-tested — a dark fade, so text passing under the
+ * capsule does not read in the gap beneath it — and `.k-tabs__bar` is the
+ * capsule inside it, the one thing that takes a tap. A page pads its foot
+ * by `--tabbar-clear` and a sheet over the bar clears the same. */
 .k-tabs {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
   z-index: 1;
   display: flex;
-  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--bg-material);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: inset 0 var(--hairline) 0 var(--separator);
+  justify-content: center;
+  width: 100vw;
+  translate: -50% 0;
+  padding: 26px var(--inset) var(--tabbar-lift);
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--bg-base) 72%, transparent) 40%,
+    color-mix(in srgb, var(--bg-base) 95%, transparent) 78%
+  );
 }
-/* …and where the blur cannot run, the material spends its translucency
+.k-tabs__bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  max-width: var(--tabbar-w);
+  height: var(--tabbar-h);
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-glass);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    0 12px 32px var(--glass-shadow);
+  pointer-events: auto;
+}
+/* …and where the blur cannot run, the glass spends its translucency
  * instead: a bar you can read text through is not a bar. Same rule when
  * the reader has asked for less transparency. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .k-tabs { background: var(--bg-material-opaque); }
+  .k-tabs__bar { background: var(--bg-material-opaque); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .k-tabs {
+  .k-tabs__bar {
     background: var(--bg-material-opaque);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 }
 .k-tabs__item {
+  position: relative;
+  isolation: isolate;
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding-top: 6px;
-  color: var(--label-tertiary);
+  gap: 2px;
+  border-radius: var(--radius-pill);
+  color: var(--label-secondary);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
 }
 .k-tabs__item.is-active { color: var(--tint); }
-.k-tabs__glyph { display: block; }
+.k-tabs__item:focus-visible { outline-offset: -2px; }
+/* the chosen tab's LENS, and the one thing that moves between tabs: named
+ * for a view transition (`tabbar.ts`), on the top layer only — a covered
+ * layer keeps its bar in the DOM, and two lenses of one name would cancel
+ * the transition outright */
+.k-tabs__lens {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-lens);
+  view-transition-name: k-tab-lens;
+}
+[inert] .k-tabs__lens { view-transition-name: none; }
+.k-tabs__glyph { display: block; transition: transform 0.18s ease; }
+.k-tabs__item:active .k-tabs__glyph { transform: scale(0.86); }
+.k-tabs__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* something waiting on a tab: a dot at the glyph's shoulder, in the tint
- * because the tint is the colour of a thing you can go and take */
-.k-tabs__item { position: relative; }
+ * because the tint is the colour of a thing you can go and take, ringed in
+ * the bar's own colour so it never runs into the glyph */
 .k-tabs__dot {
   position: absolute;
-  top: 6px;
-  left: calc(50% + 10px);
-  width: 7px;
-  height: 7px;
+  top: 7px;
+  left: calc(50% + 8px);
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--tint);
+  box-shadow: 0 0 0 2px var(--bg-material-opaque);
+}
+/* THE PAGES SWAP AS THEY ALWAYS HAVE: a view transition cross-fades the
+ * whole document by default, and a tab is a place you are already in, so
+ * the root's two pictures are switched with no animation and only the lens
+ * travels. The lens eases in the same curve as a sheet rising. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+::view-transition-group(k-tab-lens) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
 /* ── Scrap: the glyph and the number as one word ────────────────────── */
@@ -416,38 +473,45 @@ button.k-tile:active { opacity: 0.72; }
 .k-home { display: flex; align-items: center; justify-content: center; height: 34px; }
 .k-home__bar { width: 134px; height: 5px; border-radius: 3px; background: var(--label-primary); }
 
-/* ── Logotype ──────────────────────────────────────────────────────────
- * THE MARK IS THREE NUMBERS, AND THE WEIGHT IS THE SMALLEST OF THEM
- * (2026-09-20). 800 → 900 is Heavy → Black in SF Pro and in Roboto, which is
- * the ask; what is actually SEEN is the leading, 0.92 → 0.84, which locks the
- * two words into one block instead of two stacked lines. The tracking goes
- * with it and PAYS FOR the extra weight: measured in the app, BREAKOUT came
- * out 336.5 px against the old 341.4, so the heavier mark is NARROWER than
- * the one it replaces. There is no font binary in any of this — `--font-ui`
- * is the platform's own stack (ASSETS.md is the gate), so the face is SF Pro
- * on device, Roboto on Android and whatever a desktop has, and only the
- * weight is ours to ask for. */
-/* …AND IT IS SIZED TO ITS COLUMN, NEVER TO A PX (2026-09-20). `--logo` is a
- * CAP now, not a size. The face is the platform's, so how wide it sets is not
- * ours to know, and a fixed size overflowed the start menu's own inset on
- * every phone narrower than the 393 the kit is measured at — measured, on the
- * shipped mark: BREAKOUT ran 341 px into a 335 px column at 375 (the SE and
- * the 13 mini) and into 280 at 320, and the stills never caught it because
- * the harness photographs at 430, where it fits with 49 px to spare. `vw`
- * rather than a container query because the app is uncapped below
- * `--app-max` and the cap handles every width above it; 15.5 fits from 252 px
- * up. `LOGO_FITS` in `scripts/shots.mjs` is what holds it. The cap is also
- * what lets the mark get BIGGER where there is room — a 430 phone reads it at
- * 67 px against the 62 it was pinned to. */
-.k-logo {
-  font-family: var(--font-ui);
-  font-weight: 900;
-  font-size: min(var(--logo, 54px), 15.5vw);
-  line-height: 0.84;
-  letter-spacing: -0.03em;
+/* ── Logotype — Inter Black's outlines, drawn (2026-09-23) ─────────────
+ * A DRAWING, NOT TEXT: typed in the platform's stack the mark was SF Pro
+ * Black on an iPhone and an Arial clone at 700 on a Linux desktop, so it is
+ * outlines now (`npm run logo` → `wordmark.ts`, drawn by `logotype.ts`).
+ *
+ * IT IS SIZED TO ITS COLUMN, NEVER TO A PX (2026-09-20, kept): `--logo` is
+ * a CAP — the em the mark is set at where there is room, which lets a 430
+ * phone read it bigger — and `max-width` shrinks it to the column where
+ * there is not. The typed mark needed a `15.5vw` rule because BREAKOUT ran
+ * 341 px into a 335 px column at 375; a drawing scales, so the column is
+ * the rule. `--wm` is the mark's width in em, off the generator.
+ * `LOGO_FITS` in `scripts/shots.mjs` still holds it at 320 to 430. */
+.k-logo { line-height: 0; }
+.k-logo__mark {
+  display: block;
+  width: calc(var(--wm) * var(--logo, 54px));
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
 }
-.k-logo__a { color: var(--label-primary); }
-.k-logo__b { color: var(--tint); }
+.k-logo__a { fill: var(--label-primary); }
+.k-logo__b { fill: var(--tint); }
+/* THE O IS WATCHING (`logotype`'s `eyes`): the horde's eyes in the O's
+ * counter, in the eye field's own red — the glow is an SVG filter, in the
+ * drawing's units (`logotype.ts`) — blinking on a clock of their own, a
+ * little slower than the field's */
+.k-logo__eyes { fill: var(--eye); }
+.k-logo__eyes circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-logo-blink 6.5s 2.2s infinite;
+}
+@keyframes k-logo-blink {
+  0%, 97.6%, 100% { scale: 1 1; }
+  98.6% { scale: 1 0.1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-logo__eyes circle { animation: none; }
+}
 
 /* ── Deck — big cards, one in the middle (2026-09-23) ────────────────────
  * Tonight's place picker. The row is padded by the PEEK on both sides and a

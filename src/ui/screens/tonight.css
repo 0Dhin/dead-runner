@@ -7,13 +7,14 @@
  * it is: the large title's bar (93), the tab bar that floats over the foot
  * and the home indicator's strip, the deck's dots, the dock (a control, a
  * sentence and Play — 152 with its padding) and a glimpse of Today under
- * it, so the page says it goes on. Measured: 498 tall on a 393 × 852, 312
- * on an SE, capped at 560 on a 430 × 932 where more would only be taller
- * sky. A FLOOR too, so a card never shrinks below a picture — a screen
+ * it, so the page says it goes on. Measured since the bar floats
+ * (2026-09-23, `--tabbar-clear`): 477 tall on a 393 × 852 with no home
+ * indicator (467 with one), 300 on an SE, capped at 560 on a 430 × 932
+ * where more would only be taller sky. A FLOOR too, so a card never shrinks below a picture — a screen
  * shorter than that scrolls, and Play is still one flick away. `svh`, or a
  * phone's collapsing browser chrome makes the card breathe as you scroll. */
 .tn .k-poster {
-  --poster-h: clamp(300px, calc(100svh - 93px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px) - 212px), 560px);
+  --poster-h: clamp(300px, calc(100svh - 93px - var(--tabbar-clear) - 212px), 560px);
 }
 
 /* THE DOCK: three rows of fixed height, so every card's button lands where

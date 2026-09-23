@@ -2799,46 +2799,74 @@ scroll, the dock following) and the ladder through the deck; the stills are
 ## The start menu, and the eye field
 
 `ui/screens/start.ts` is S1 and S2 — one screen with two amounts of earned
-state, which is exactly how the design frames them. A player with nothing
-banked gets night one: a thinner, further-off horde and the three gestures in
-place of a best score. It replaces the design's own W1, so a first-time
-player reaches a ball in one tap. S3 — where the paddle serves and there is
-no button at all — is deliberately not built: it is the most characterful and
-the only one that can leave a player on a screen with nothing to press.
+state. SINCE TONIGHT BECAME THE HOME (2026-09-23) it is the doorway, and it
+carries no more than that: the logotype with the horde's eyes in its O, one
+line, one button, *How to play*. Its tap is also the gesture a browser wants
+before it will play a sound or go fullscreen, which is why it is not simply
+skipped. The eyebrow is where a WAITING night stands and nothing else; the
+place-and-hours line and the lifetime best went (a place is Tonight's to
+choose; bests are a place's and a difficulty's). A newcomer (`main.ts`
+`newcomer()`: no night finished and none waiting) reads one line of how to
+play where the three gestures were a list — they are the briefing sheet's.
 
-`ui/screens/murk.ts` is the field. About 24 pairs of eyes in three layers,
-48 circles and 9 blurred bodies, animated by `translate`, `rotate`, `scale`
-and `opacity` alone, so nothing in it can make a phone lay the page out
-again. It is seeded by `meta/daily.ts`, which is what makes the menu a
-preview of tonight's run rather than decoration.
+**Three ways out of one button** (`onPlay` in `main.ts`). A waiting night is
+*Continue*, straight back into it (`resume()`: the pause sheet or the map —
+it used to open Tonight, which offered Continue again). A NEWCOMER'S PLAY IS
+A BALL: straight into the first board of the first open ROUTE (`firstPlace()`
+— the Street on the web; none on the free side, whose only place is the
+Lodge, so that Play opens Tonight), on Easy, via `newRun(false, …)` — no
+Tonight and no loadout. Unless the URL shaped the run (`P.shaped()`):
+`?place=park` is a link to the Park and lands on Tonight showing it, and
+every harness boots shaped. Everything else opens Tonight. Pressing the
+button, the horde NOTICES (`murk.notice()` and the breach line's flare) and
+the navigation comes 380 ms later — so `RunActions.onPress` is its own call,
+made synchronously in the tap, because `enterDisplayNow` (fullscreen, the
+portrait lock) needs the gesture it is in. The harnesses wait for the title
+to leave (`fromTitle` in both) rather than for a fixed pause.
 
-**The numbers came off the FRAMES, not off the spec panel beside them.** The
-panel summarises three bands at y 40–150 / 155–220 / 230–280; the drawn S1
-runs to y 335 and S2 tops out at 2.4 px eyes with no near layer at all. So
-the two fields are two rows in `FIELDS`, not one scaled by a density: a
-thinner crowd is not a smaller copy of a full one, it is a crowd standing
-further off.
+`ui/screens/murk.ts` is the field (docs/ui.md has the table): four layers of
+pairs, the count per 393 px of width, placed as fractions of THE ROOM above
+the title's block (`--foot` in `murk.css`, so `top` is `calc((100% - var(--
+foot)) * var(--yn))`), seeded by `meta/daily.ts`. It is ALIVE, and none of it
+runs script per frame but the gaze: `pointermove`/`pointerdown` on the window
+write two custom properties on the field once a frame (`--px`, `--py`), and
+every pair works out its own turn in CSS from where it stands (`--xn`,
+`--yn`, the layer's `--gz`), eased by a transition — a finger's touch is
+looked at for 2.6 s and then they look down at the line again. The close-in
+is a 48 s `scale` on each layer from the vanishing point; the flicker is one
+full-screen layer's opacity and the bodies' opacity on the same 21 s clock,
+the bodies standing IN FRONT of the lit fog so it silhouettes them; the
+notice is a `scale` and a `filter` on the field. `Murk.stop()` lets go of the
+window's listeners, called from the screen's `release`.
 
-What earns its keep, in the order it matters: one pair per screen is CLOSED —
-a slit rather than two dots — and that single detail is what makes every
-other pair read as an eye. The eyes carry two soft shadows, because that is
-what glowing in the dark actually looks like, and the far layer gets one and
-dims, because it is too far to resolve. A body is LIGHTER than the void
-behind it, which is what fog does to a silhouette. One red only: the pale
-pupil on the largest near eye is a highlight, never a second hue — amber
-belongs to the lamps and the UI. And every pair drifts on its own duration
-with a NEGATIVE delay, because a field that begins in step never stops
-looking in step.
+**The logotype is a drawing** (`kit/logotype.ts`, `kit/wordmark.ts`,
+`scripts/logo.mjs`, the same day). Typed in `--font-ui` it was a different
+logo on every platform — and on a Linux desktop Liberation Sans Bold, an
+Arial clone at 700 for the 900 asked, which is what looked wrong on
+localhost. `npm run logo` reads Inter Black's outlines (`@fontsource/inter`
+through `opentype.js`, both dev dependencies; glyph by glyph, since
+opentype.js has not got every GSUB lookup Inter uses and Inter's kerning on
+these capitals is nothing), sets ZOMBIE over BREAKOUT at −0.03 em of
+tracking and 0.8 em of leading with the ink at x 0 and the capitals at y 0,
+finds the counter of the O as its smallest contour, seats the eyes on its
+centre (each 0.26 of the counter's width, 0.13 apart) and writes path data
+in font units. The component draws it as one inline SVG — two paths filled
+by the tokens, the eyes' glow an SVG filter in the drawing's own units (a
+CSS drop-shadow inside a scaled SVG is read in user units by one engine and
+in screen pixels by another), an id per mark — sized at `--wm` em capped by
+`--logo` and shrunk to its column by `max-width`. Nothing is measured at run
+time any more, and `LOGO_FITS` measures the drawing, which is the same on
+every machine.
 
-The lamp pools sit far enough off frame that what reaches the picture is the
-edge of a pool: one whose centre is on screen reads as a stain, not a lamp —
-the same lesson `set.lamp.rim` learned in the diorama.
-
-Not built, and each for a reason rather than an oversight: the device-tilt
-parallax (iOS gates `DeviceOrientationEvent` behind a permission prompt, and
-a menu is the wrong place to ask), the daily chip and the streak (the night
-is seeded now but the profile that would count a streak is P6), and the
-sound toggle (no audio yet).
+What earns its keep in the field, kept from the first pass: one pair per
+screen is CLOSED — a slit rather than two dots — and that single detail is
+what makes every other pair read as an eye. The eyes carry two soft shadows,
+because that is what glowing in the dark looks like; the horizon gets one and
+dims. A body is LIGHTER than the void behind it, which is what fog does to a
+silhouette. One red only. Every pair drifts on its own duration with a
+NEGATIVE delay, because a field that begins in step never stops looking in
+step. The lamp pools sit far enough off frame that what reaches the picture
+is the edge of a pool.
 
 ## The night (plan §8 P4)
 
@@ -3946,6 +3974,33 @@ through the scrim as dead buttons. A tab tapped from a pushed page unwinds
 the stack before switching (`showTab` pops to depth 1 — `Shell.depth` exists
 for exactly this), and a sheet risen over a tabbed page pads its foot clear
 of the bar (`sh-layer--overtabs` in `shell.ts`'s sync pass).
+
+**The tab bar floats** (2026-09-23, `kit/tabbar.ts`). It was the stock bar —
+a full-width material slab of 49 over the home indicator's strip, the chosen
+tab told apart by colour alone and the others at 32 % white. It is a capsule
+of glass now (`--bg-glass`, a light top edge, a hairline rim, a shadow),
+336 × 58 at most, lifted `--tabbar-lift` over the screen's foot: the strip
+less 12 where there is one, which puts it over the strip as the platform's
+own does, and never nearer than 12 where there is none. It is OUT OF FLOW
+(`position: absolute` on the panel), so the scroller runs to the panel's
+foot and lost its negative margin; a page pads by `--tabbar-clear` (the
+capsule and its lift), and so do a sheet over it and the Tonight card's
+height. Two boxes, because the capsule floats over content: `.k-tabs` is a
+full-bleed band at the foot carrying a dark fade and never hit-tested, and
+`.k-tabs__bar` inside it is the capsule, the one thing that takes a tap.
+The chosen tab sits in a LENS of lighter glass that SLIDES to the next tab:
+each screen declares its own bar and the shell draws it afresh, so there is
+no element to move, and a view transition (`document.startViewTransition`
+around `onPick`) captures the lens before and after and animates the one
+between — named `k-tab-lens`, and `none` on an `[inert]` layer, since a
+covered layer keeps its bar and two elements of one name cancel the whole
+transition. The root's own cross-fade is switched off, so the pages swap as
+they always have (a tab is a place you are already in). Where there are no
+view transitions, or motion is reduced, the lens lands. Items are the
+capsule's only children, so `.k-tabs__item:nth-child(N)` in the harnesses
+still names the Nth tab. The blur is on the capsule alone — about two
+thirds of the slab's area — which is the cheaper side of the note the bar
+has carried since 2026-09-15 about blur on a phone already drawing a horde.
 
 **Settings is the fourth tab** (W21, 2026-09-17; Stats was). A hub the way
 the collection is: Stats and How to play live behind navigation rows, and

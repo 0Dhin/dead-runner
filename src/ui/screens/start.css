@@ -12,11 +12,9 @@
      it, which is also what keeps it reachable on a taller phone */
   padding: 0 var(--inset-wide) calc(110px + env(safe-area-inset-bottom, 0px));
 }
-.start__where { color: var(--label-secondary); }
+.start__where { color: var(--tint); }
 .start .k-logo { margin: 0 0 4px; }
-.start__tag { margin: 0 0 4px; color: var(--label-secondary); max-width: 330px; }
-.start__best { color: var(--label-secondary); }
-.start .k-group { margin-bottom: 6px; }
+.start__tag { margin: 0 0 6px; color: var(--label-secondary); max-width: 330px; }
 .start .k-btn { margin-top: 2px; }
 .start__dot {
   width: 10px;
@@ -39,6 +37,13 @@
   position: absolute;
   inset: 0 0 2px;
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--danger) 26%, transparent));
+  /* the line BREATHES, as the board's own does with the crowd's pressure */
+  animation: start-breathe 4.8s ease-in-out infinite alternate;
+  transition: opacity 0.3s ease-out;
+}
+@keyframes start-breathe {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
 }
 .start__line {
   position: absolute;
@@ -48,6 +53,13 @@
   height: 2px;
   background: var(--danger);
   box-shadow: 0 0 14px 2px color-mix(in srgb, var(--danger) 55%, transparent);
+  transition: box-shadow 0.25s ease-out;
+}
+/* …and flares when the horde notices you (`start.ts`, `murk.notice`) */
+.start__back.is-noticed .start__bloom { animation: none; opacity: 1; scale: 1 1.8; transform-origin: bottom; transition: scale 0.36s cubic-bezier(0.55, 0, 0.8, 0.3); }
+.start__back.is-noticed .start__line { box-shadow: 0 0 26px 6px color-mix(in srgb, var(--danger) 75%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .start__bloom { animation: none; }
 }
 
 .start__sheet {

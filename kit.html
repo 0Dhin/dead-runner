@@ -21,6 +21,9 @@
       .nodes { display: flex; gap: 14px; flex-wrap: wrap; }
       .row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tint); display: block; }
       .deck-bay { margin: 0 -16px; }
+      /* the tab bar floats over a page's foot; on the kit page each of the
+         four stands in its bay, on the glass it would float over */
+      .bay .k-tabs { position: relative; left: auto; translate: none; width: auto; padding-top: 14px; padding-bottom: 14px; }
       .deck-bay .k-poster { --poster-h: 420px; }
     </style>
   </head>

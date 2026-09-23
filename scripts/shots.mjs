@@ -226,19 +226,25 @@ async function clearBoard(page) {
   await page.waitForTimeout(1300); // the result screen lands after 0.9 s
 }
 
+/** THE TITLE'S PLAY WAITS ON THE HORDE (2026-09-23): the eyes flare and the
+ *  crowd lunges for a beat before the screen goes, so a case that starts on
+ *  the title waits for what the tap lands on rather than a fixed pause */
+const fromTitle = async (p) => {
+  await p.click('.sh-layer:last-child [data-act="primary"]');
+  await p.waitForFunction(() => __zb.state().screen !== 'title', null, { timeout: 5000 });
+  await p.waitForTimeout(120);
+};
+
 /** THE MARK HAS TO FIT ITS COLUMN, AND THE STILLS CANNOT SEE THAT (2026-09-20).
- *  The harness photographs at 430 — the widest phone — where BREAKOUT sits in
- *  a 390 px column with 49 px to spare, so a title that overflows every
- *  narrower phone takes a clean picture here. It did: the mark was pinned at
- *  62 px and ran 341 px into a 335 px column at 375 (the SE, the 13 mini) and
- *  into 280 at 320. So the check RESIZES, and measures the ink rather than the
- *  box — `.k-logo__b` is stretched to the column by its flex parent and its
- *  own width says nothing about the glyphs overflowing it.
+ *  The harness photographs at 430 — the widest phone — where the mark has
+ *  room to spare, so a title that overflows every narrower phone takes a
+ *  clean picture here. It did: the typed mark was pinned at 62 px and ran
+ *  341 px into a 335 px column at 375 (the SE, the 13 mini) and into 280 at
+ *  320. So the check RESIZES and measures the mark against the column.
  *
- *  What it CANNOT prove: the face. `--font-ui` is the platform's stack, so
- *  this measures whatever the machine running it has, and SF Pro Display on
- *  the actual device is narrower — a pass here is the conservative case, and
- *  a phone is still the last word. */
+ *  SINCE THE MARK IS A DRAWING (2026-09-23, `npm run logo`) it is the same
+ *  outlines on every machine, so a pass here is a pass on the device — the
+ *  typed mark could only ever be measured in whatever face the machine had. */
 const LOGO_FITS = async (page) => {
   const bad = [];
   for (const width of [320, 375, 393, 430]) {
@@ -246,18 +252,18 @@ const LOGO_FITS = async (page) => {
     await page.waitForTimeout(90);
     const m = await page.evaluate(() => {
       const host = document.querySelector('.start');
-      const mark = document.querySelector('.k-logo__b');
+      const mark = document.querySelector('.k-logo__mark');
       if (!host || !mark) return null;
       const cs = getComputedStyle(host);
       const col = host.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const range = document.createRange();
-      range.selectNodeContents(mark);
-      return { col, ink: range.getBoundingClientRect().width, size: getComputedStyle(mark).fontSize };
+      const r = mark.getBoundingClientRect();
+      return { col, ink: r.width, tall: r.height };
     });
     if (!m) return ['no logotype on screen to measure'];
-    const line = `${width}: BREAKOUT ${m.ink.toFixed(1)} in a ${m.col.toFixed(0)} column at ${m.size}`;
+    const line = `${width}: the mark ${m.ink.toFixed(1)} × ${m.tall.toFixed(1)} in a ${m.col.toFixed(0)} column`;
     console.log(`            logo fit · ${line}`);
-    if (m.ink > m.col) bad.push(`the logotype overflows its inset — ${line}`);
+    if (m.ink > m.col + 0.5) bad.push(`the logotype overflows its inset — ${line}`);
+    if (m.ink < m.col * 0.6) bad.push(`the logotype has collapsed — ${line}`);
   }
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   return bad;
@@ -272,7 +278,8 @@ const LOGO_FITS = async (page) => {
  *  it cannot catch a regression. The one case that does not is `night`, which
  *  is there to photograph what the generator actually makes. */
 const CASES = [
-  { name: 'title', q: 'seed=7&cal=0', run: async () => {}, check: LOGO_FITS },
+  // the field fades up over a second and a half, layer by layer
+  { name: 'title', q: 'seed=7&cal=0', run: async (p) => { await p.waitForTimeout(1600); }, check: LOGO_FITS },
   // ── the between-night screens (plan §8 P7) ──
   // Play opens Tonight, the tab bar's home; the rest are a tap off it. The
   // selector is scoped to the TOP layer, because the stack keeps covered
@@ -284,7 +291,10 @@ const CASES = [
     // its own case, the chosen place in the middle with the difficulty and
     // Play under it
     { name: 'tonight-street', q: 'seed=7&place=street', taps: [] },
-    { name: 'loadout', taps: ['.sh-layer:last-child [data-act="primary"]'] },
+    // THE LOADOUT CASES ASK FOR THE STREET: a fresh profile opens on the
+    // Lodge since 2026-09-22, and a siege's loadout is the day's kit with no
+    // slot to open
+    { name: 'loadout', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]'] },
     { name: 'collection', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
     // …AND THE HUB ON A PLAYED PROFILE (2026-09-21): the day's three done
@@ -326,11 +336,13 @@ const CASES = [
     // 2026-09-20 the page leads with THE ITINERARY — the route drawn with
     // every level on it — so this is a fresh player's Street: no level held,
     // no night ended, Medium and Hard shut on the picker.
-    { name: 'place-tiers', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row--navigation'] },
+    // by the Street's NAME: the Places list leads with the Lodge, the free
+    // game, since 2026-09-22, and a siege has no itinerary to tap a level on
+    { name: 'place-tiers', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Halloway Street"))'] },
     // …a LEVEL off it: the third node is the Street's first hard road, the
     // Brutes under the blackout, so the sheet shows the danger row, the
     // special and the record together
-    { name: 'place-level', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row--navigation', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
+    { name: 'place-level', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Halloway Street"))', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
     // …and THE PARK ON A PLAYED PROFILE: eight levels, every one held by
     // hand on the difficulty shown, red counts down the right where nights
     // ended, the record tiles full — the other end of the ladder from the
@@ -363,8 +375,8 @@ const CASES = [
     { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
     // W4's sheets off the loadout: the shield's (the second Navigation row,
     // after the survivor's Value row) and the ball's
-    { name: 'paddle-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
-    { name: 'ball-sheet', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
+    { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
+    { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
   ].map((c) => ({
     name: c.name,
     profile: c.profile,
@@ -375,8 +387,8 @@ const CASES = [
     // is the unlocked one, deliberately and on its own.
     q: c.q ?? 'seed=7',
     run: async (p) => {
-      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play
-      await p.waitForTimeout(300);
+      await fromTitle(p); // Play
+      await p.waitForTimeout(180);
       for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
     },
   })),
@@ -385,14 +397,14 @@ const CASES = [
   // new player's and shows the Park locked behind the Street.
   {
     name: 'tonight-park', q: 'seed=7&unlock&place=park&tier=hard',
-    run: async (p) => { await p.click('.sh-layer:last-child [data-act="primary"]'); await p.waitForTimeout(400); },
+    run: async (p) => { await fromTitle(p); await p.waitForTimeout(280); },
   },
   // A PLACE JUST OPENED (2026-09-23): the Street beaten on Easy, a few
   // nights behind the player and none of them in the Park — its card wears
   // New in the corner, and the deck opens on it
   {
     name: 'tonight-new', q: 'seed=7', profile: { v: 3, full: true, place: 'park', cleared: { street: 1 }, bests: { street: { easy: 9400 } }, stats: { nights: 3 } },
-    run: async (p) => { await p.click('.sh-layer:last-child [data-act="primary"]'); await p.waitForTimeout(400); },
+    run: async (p) => { await fromTitle(p); await p.waitForTimeout(280); },
   },
   // …and A SHUT CARD brought to the middle: a new player's Park, behind the
   // Street — the picture drained, the way in on the card and under it, and
@@ -400,8 +412,8 @@ const CASES = [
   {
     name: 'tonight-shut', q: 'seed=7&place=street',
     run: async (p) => {
-      await p.click('.sh-layer:last-child [data-act="primary"]');
-      await p.waitForTimeout(400);
+      await fromTitle(p);
+      await p.waitForTimeout(280);
       await p.click('.sh-layer:last-child .k-deck__dot:nth-child(3)');
       await p.waitForTimeout(900);
     },
@@ -411,8 +423,8 @@ const CASES = [
   {
     name: 'collection-wide', q: 'seed=7', size: { width: 1440, height: 900, dpr: 1 }, mouse: true,
     run: async (p) => {
-      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play
-      await p.waitForTimeout(300);
+      await fromTitle(p); // Play
+      await p.waitForTimeout(180);
       await p.click('.k-tabs__item:nth-child(2)');
       await p.waitForTimeout(280);
       await p.locator('.sh-layer:last-child .k-shelf__arrow--next').first().click({ force: true });
@@ -753,13 +765,13 @@ const CASES = [
   //    earned (a profile written before the boot), and the Relief's page
   //    with the watches it can take ──
   {
-    name: 'survivor-sheet', q: 'seed=7&cal=0',
+    name: 'survivor-sheet', q: 'seed=7&cal=0&place=street',
     run: async (p) => {
       await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
       await p.reload();
       await p.waitForFunction(() => window.__zb !== undefined);
-      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play → Tonight
-      await p.waitForTimeout(250);
+      await fromTitle(p); // Play → Tonight
+      await p.waitForTimeout(150);
       await p.click('.sh-layer:last-child [data-act="primary"]'); // → the loadout
       await p.waitForTimeout(250);
       await p.click('.sh-layer:last-child .k-row--navigation'); // the survivor slot
@@ -772,8 +784,8 @@ const CASES = [
       await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
       await p.reload();
       await p.waitForFunction(() => window.__zb !== undefined);
-      await p.click('.sh-layer:last-child [data-act="primary"]'); // Play → Tonight
-      await p.waitForTimeout(250);
+      await fromTitle(p); // Play → Tonight
+      await p.waitForTimeout(150);
       await p.click('.k-tabs__item:nth-child(2)'); // Collection
       await p.waitForTimeout(250);
       await p.click('.sh-layer:last-child .k-group .k-row--navigation'); // the survivor's page

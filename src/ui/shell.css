@@ -90,7 +90,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* a sheet risen over a tab bar clears it (`shell.ts` sets the class) */
-.sh-layer--overtabs .sh-panel--sheet { padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+.sh-layer--overtabs .sh-panel--sheet { padding-bottom: calc(var(--tabbar-clear) + 12px); }
 .sh-grabber {
   flex: none;
   width: 36px;
@@ -120,6 +120,7 @@
   scrollbar-width: none;
 }
 .sh-body::-webkit-scrollbar { width: 0; height: 0; }
-/* content scrolls UNDER the material tab bar: a third row of tiles
- * disappearing beneath it is the cue that there is more */
-.sh-panel--page:has(> .k-tabs) .sh-body { margin-bottom: calc(var(--tabbar-h) * -1); }
+/* content scrolls UNDER the tab bar: it floats over the page (`.k-tabs` is
+ * absolute since 2026-09-23), so the body runs to the panel's foot and a
+ * page pads its own by `--tabbar-clear` — a row disappearing beneath the
+ * glass is the cue that there is more */
