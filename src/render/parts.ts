@@ -13,7 +13,7 @@
 // presentation — and every roll that shapes a throw comes in via `BreakSig`
 // (gait.ts), so a seed's board breaks the same way in every run.
 
-import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three';
 import { CONFIG } from '../config.ts';
 import { smoothstep } from '../math.ts';
 import { PART_BONES_MAX, type PartDef, type Skeleton } from './body.ts';
@@ -102,6 +102,9 @@ export class Parts {
     private readonly eye0: number,
     private readonly lampAttr: LightAttributes,
     private readonly glowAttr: LightAttributes,
+    /** the shaped box's numbers (`shapebox.ts`): a part keeps its taper and
+     *  its bevel, copied off the body at detach like its colours */
+    private readonly shapeAttr: InstancedBufferAttribute,
     private readonly zero: Matrix4,
   ) {
     for (let s = 0; s < POOL; s++) {
@@ -150,6 +153,7 @@ export class Parts {
     this.mFrame.compose(s.pos, s.quat, this.v.set(1, 1, 1));
     this.mFrame.invert();
     const srcColors = f32(this.boxes.instanceColor!);
+    const shapes = f32(this.shapeAttr);
     s.bones = def.bones.length;
     for (let k = 0; k < s.bones; k++) {
       const b = def.bones[k];
@@ -160,7 +164,11 @@ export class Parts {
       s.colors[k * 3] = srcColors[src];
       s.colors[k * 3 + 1] = srcColors[src + 1];
       s.colors[k * 3 + 2] = srcColors[src + 2];
+      const from = (srcBase + b) * 4;
+      const to = (this.box0 + i * K + k) * 4;
+      for (let c = 0; c < 4; c++) shapes[to + c] = shapes[from + c];
     }
+    this.shapeAttr.needsUpdate = true;
     s.pos.y += lift;
     this.lie(s);
 

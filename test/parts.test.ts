@@ -14,7 +14,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type ZombieType } from '../src/config.ts';
-import { B, BONE_COUNT, BONES, BONE_NAMES, PARENT, PARTS, PART_BONES_MAX, compileSkeleton, type Skeleton } from '../src/render/body.ts';
+import { B, BONE_COUNT, BONES, BONE_NAMES, PARENT, PARTS, PART_BONES_MAX, compileSkeleton, mergeMorph, type Skeleton } from '../src/render/body.ts';
 import {
   POSTURES, SWING_MAX, armDrift, breakSigOf, corpsePose, flattenCorpse,
   gaitPose, gaitSigOf, idlePose, lungePose, makePose, posturePose, type Pose, type Posture,
@@ -22,6 +22,13 @@ import {
 
 const D = CONFIG.render.dismember;
 const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
+
+/** every body a kind can be: its plan under each of its outfits — the
+ *  skeletons the puppets draw (`Puppets`' looks), not the bare table */
+function bodiesOf(t: ZombieType): Skeleton[] {
+  const def = CONFIG.zombies[t];
+  return def.outfits.map((o) => compileSkeleton(def.height, def.girth, mergeMorph(def.plan, o.morph)));
+}
 
 /** FK, mirroring `Puppets.compose` — a part's flight frame is a drawn bone's,
  *  so the claim below can only be made against really composed bones. */
@@ -129,7 +136,7 @@ describe('the detachable parts', () => {
       const p = PARTS.find((q) => q.key === key)!;
       const side = key === 'armL' ? 'L' : 'R';
       // the whole limb goes: upper arm, forearm, hand and every finger
-      for (const bone of ['arm', 'foreArm', 'hand', 'index', 'fingers', 'thumb']) {
+      for (const bone of ['arm', 'foreArm', 'hand', 'fingers', 'thumb']) {
         expect(p.bones, `${bone}${side} stayed behind`).toContain(B[`${bone}${side}`]);
       }
       // …and the cap does not, because it hangs off the chest, not the arm
@@ -164,8 +171,7 @@ describe('the detachable parts', () => {
   it('an arm off a LIVING body is an L — a thin axis and no length', () => {
     const seen: string[] = [];
     for (const t of TYPES) {
-      const def = CONFIG.zombies[t];
-      const sk = compileSkeleton(def.height, def.girth);
+      const sk = bodiesOf(t)[0];
       const po = POSTURES[t];
       for (const [name, build] of Object.entries(POSES)) {
         const a = makePose();
@@ -197,9 +203,7 @@ describe('the detachable parts', () => {
   // be forced onto one chosen face instead of keeping the way it fell
   it('a head is stubby: neither rule takes it', () => {
     const head = PARTS.find((p) => p.key === 'head')!;
-    for (const t of TYPES) {
-      const def = CONFIG.zombies[t];
-      const sk = compileSkeleton(def.height, def.girth);
+    for (const t of TYPES) for (const sk of bodiesOf(t)) {
       const a = makePose();
       POSES.walk(a, POSTURES[t]);
       const d = extents(head, sk, compose(sk, a));

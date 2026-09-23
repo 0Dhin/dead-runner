@@ -1,7 +1,16 @@
 // THE PUPPETS — every zombie and every corpse, as posed prim bodies, in two
-// draw calls: one InstancedMesh of unit cubes under the cel material for the
-// bones, one unlit InstancedMesh for the eyes. Reads the sim; owns only
-// presentation state (eased angles, gait phase, facing, look, flinch clocks).
+// draw calls: one InstancedMesh of SHAPED boxes (`shapebox.ts`: a unit box
+// that tapers and bevels per instance) under the character material for the
+// bones, one unlit InstancedMesh for the eyes — and, since 2026-09-23, a
+// third set of plain boxes that draws NOTHING in the main pass and the whole
+// horde into the key's shadow map (`caster`). Reads the sim; owns only
+// presentation state (eased angles, gait phase, facing, look, flinch clocks,
+// the cloth's springs).
+//
+// WHO A BODY WAS is a LOOK (the character pass): its kind's plan, an outfit
+// and a colourway (`config/zombies.ts`), rolled as it walks on and carried
+// onto its corpse, so the horde is Halloway Street's people and not one
+// mannequin at three sizes.
 //
 // Instance blocks are STABLE: live zombie z.id owns block z.id, corpse slot j
 // owns block LIVE + j. A block that goes dark is written zero-scale once and
@@ -14,18 +23,20 @@
 
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
-  BoxGeometry, Color, Euler, type InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
+  BoxGeometry, Color, Euler, Float32BufferAttribute, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type SceneDef, type ZombieType } from '../config.ts';
+import { CONFIG, type Outfit, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { B, BONE_COUNT, PARTS, PART_BONES_MAX, ROOT_HEIGHT, compileSkeleton, type Skeleton } from './body.ts';
-import { type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
+import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, compileSkeleton, mergeMorph, type Skeleton } from './body.ts';
+import { type LightAttributes, foliageAttribute, glowAttribute, lampAttribute, makeCelMaterial, setCharacterHue } from './cel.ts';
+import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
+import { bodyLight } from './bodylight.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
-  POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, coilPose, corpsePose, flattenCorpse,
+  CLOTH, POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, clothSpring, coilPose, corpsePose, flattenCorpse,
   flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose,
   type GaitIn, type GaitSig, type Pose,
 } from './gait.ts';
@@ -62,6 +73,98 @@ const REACH_HOLD = 0.4;
 const REACH_WALK = 0.72;
 const REACH_PRESS = 1.0;
 const REACH_COMMIT = 1.15;
+
+/**
+ * A LOOK (2026-09-23, the character pass): one kind of body in one outfit in
+ * one colourway — the skeleton its plan and its cloth compile to, the box
+ * within each bone, the slot colours as the row states them and as the hour
+ * lights them, and what each box's surface is (cloth or skin, for the
+ * character light). Every block wears one (`Puppets.lookOf`), rolled when a
+ * body walks on off its slot and the tick it entered, and carried onto its
+ * corpse; the kind's FIRST look is its signature, the portrait's.
+ */
+interface Look {
+  type: ZombieType;
+  sk: Skeleton;
+  locals: Matrix4[];
+  /** the slot colours as stated, and as the hour lights them */
+  base: Color[];
+  lit: Color[];
+  /** per bone: 1 cloth, 2 skin (`shapebox.ts`'s fourth number) */
+  kind: Float32Array;
+  /** how freely the strap and the tail swing (`Outfit.swing`) */
+  swingStrap: number;
+  swingTail: number;
+  /** the roll's weight: the outfit's, shared out over its colourways */
+  weight: number;
+  /** a head of hair whose colour is the BODY's (`CONFIG.hair`), not the look's */
+  natural: boolean;
+}
+
+/** the slot colours of an outfit in one colourway, off the kind's skin */
+function lookColours(def: ZombieDef, o: Outfit, top: number): number[] {
+  const paint = (p: Paint | undefined, fallback: number): number =>
+    p === undefined ? fallback : p === 'top' ? top : p === 'skin' ? def.skin : p;
+  const bottom = paint(o.bottom, top);
+  const c: number[] = new Array(SLOTS.length).fill(def.skin);
+  c[SLOT.skin] = def.skin;
+  c[SLOT.hand] = def.hands;
+  c[SLOT.top] = top;
+  c[SLOT.bottom] = bottom;
+  c[SLOT.shin] = o.shin === 'bottom' ? bottom : o.shin === 'skin' ? def.skin : paint(o.shin, bottom);
+  c[SLOT.sleeve] = o.sleeve === 'skin' ? def.hands : top;
+  c[SLOT.arm] = o.arm === 'skin' ? def.skin : top;
+  c[SLOT.shoes] = o.shoes === 'skin' ? def.hands : paint(o.shoes, 0x3a4046);
+  c[SLOT.hair] = o.hair === 'natural' ? CONFIG.hair[0] : paint(o.hair, def.skin);
+  c[SLOT.accent] = paint(o.accent, top);
+  c[SLOT.coat] = paint(o.coat, top);
+  return c;
+}
+
+/** which slots, in this outfit, are bare skin — the character light warms them */
+function skinSlots(o: Outfit): Set<number> {
+  const k = new Set<number>([SLOT.skin, SLOT.hand]);
+  if (o.sleeve === 'skin') k.add(SLOT.sleeve);
+  if (o.arm === 'skin') k.add(SLOT.arm);
+  if (o.shin === 'skin') k.add(SLOT.shin);
+  if (o.bottom === 'skin') k.add(SLOT.bottom);
+  if (o.shoes === 'skin') k.add(SLOT.shoes);
+  return k;
+}
+
+function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number> } {
+  const looks: Look[] = [];
+  const first = {} as Record<ZombieType, number>;
+  const count = {} as Record<ZombieType, number>;
+  for (const t of TYPES) {
+    const def = CONFIG.zombies[t];
+    first[t] = looks.length;
+    for (const o of def.outfits) {
+      // the outfit's cloth over the kind's plan, bone by bone
+      const sk = compileSkeleton(def.height, def.girth, mergeMorph(def.plan, o.morph));
+      const locals: Matrix4[] = [];
+      for (let i = 0; i < N; i++) {
+        const m = new Matrix4();
+        m.makeScale(sk.size[i * 3], sk.size[i * 3 + 1], sk.size[i * 3 + 2]);
+        m.setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
+        locals.push(m);
+      }
+      const skin = skinSlots(o);
+      const kind = new Float32Array(N);
+      for (let i = 0; i < N; i++) kind[i] = sk.slot[i] < 0 ? 1 : skin.has(sk.slot[i]) ? 2 : 1;
+      for (const top of o.top) {
+        const base = lookColours(def, o, top).map((c) => new Color(c));
+        looks.push({
+          type: t, sk, locals, base, lit: base.map((c) => c.clone()), kind,
+          swingStrap: o.swing?.strap ?? 1, swingTail: o.swing?.tail ?? 1,
+          weight: o.weight / o.top.length, natural: o.hair === 'natural',
+        });
+      }
+    }
+    count[t] = looks.length - first[t];
+  }
+  return { looks, first, count };
+}
 
 interface Flinch { fwd: number; right: number; t: number; mag: number; span: number }
 
@@ -133,9 +236,24 @@ interface Downed {
 export class Puppets {
   private readonly boxes: InstancedMesh;
   private readonly eyes: InstancedMesh;
-  private readonly skel: Record<ZombieType, Skeleton>;
-  /** per skeleton per bone: T(offset) · S(size) — the box within its bone */
-  private readonly boxLocal: Record<ZombieType, Matrix4[]>;
+  /** THE LOOKS (`Look`): every kind × outfit × colourway, and per kind
+   *  where its looks start and how many there are */
+  private readonly looks: Look[];
+  private readonly lookFirst: Record<ZombieType, number>;
+  private readonly lookCount: Record<ZombieType, number>;
+  /** the look each block wears — rolled as a body walks on, carried to its
+   *  corpse */
+  private readonly lookOf = new Uint8Array(LIVE + CORPSES);
+  /** …and the head of hair it has, where its look says 'natural' — an
+   *  index into `CONFIG.hair`, lit for the hour in `hairLit` */
+  private readonly hairOf = new Uint8Array(LIVE + CORPSES);
+  private readonly hairLit: Color[] = CONFIG.hair.map((c) => new Color(c));
+  /** the shaped box's per-instance numbers (`shapebox.ts`) */
+  private readonly shapeAttr: InstancedBufferAttribute;
+  /** SECONDARY MOTION (`gait.ts` `clothSpring`): per live slot, the strap's
+   *  and the tail's swing about x and z and how fast each is moving —
+   *  eight numbers a body, `CLOTH.state` of them */
+  private readonly cloth = new Float32Array(LIVE * CLOTH.state);
   private readonly live: Live[] = [];
   private readonly downed: Downed[] = [];
   private readonly blockDark = new Uint8Array(LIVE + CORPSES);
@@ -196,12 +314,10 @@ export class Puppets {
   private readonly corpseTint = new Color(CONFIG.render.colors.corpse);
   /** …and the ground it then sinks into, which is the scene's own road */
   private readonly groundTint = new Color(CONFIG.render.colors.corpse);
-  /** the type palettes as the CURRENT scene lights them (see `show`) */
   private readonly gaitIn: GaitIn = { phase: 0.5, swing: 0.5, swingN: 0.5, fwdFrac: 0.5, latFrac: 0.5, kneeBase: 0.5, thighBias: 0.5, lean: 0.5, limp: 0.5 };
   private readonly pA = makePose();
   private readonly pB = makePose();
   private readonly zero = new Object3D();
-  private readonly palettes: Record<ZombieType, Color[]>;
   private readonly eyeColor: Record<ZombieType, Color>;
   /** each block's own take on its palette — a little lighter or darker, a
    *  little warmer or cooler — so a crowd is not clones. Set when a body
@@ -228,14 +344,44 @@ export class Puppets {
     // in slots after every body's, so block arithmetic never learns about it
     const bodyCap = (LIVE + CORPSES) * N;
     const cap = bodyCap + DISMEMBER.pool * PART_BONES_MAX;
-    const geo = new BoxGeometry(1, 1, 1);
+    // THE SHAPED BOX (2026-09-23): the unit box with its edges stitched, so a
+    // bone can taper and bevel per instance — still one geometry, still one
+    // draw (`shapebox.ts`)
+    const geo = shapedBoxGeometry();
     this.lampAttr = lampAttribute(geo, cap);
     this.glowAttr = glowAttribute(geo, cap);
+    this.shapeAttr = shapeAttribute(geo, cap);
     foliageAttribute(geo, cap); // zero: a body is no leaf, and the attribute has to exist (see cel.ts)
-    this.boxes = instanced(stage.scene, geo, makeCelMaterial(), cap);
-    // The horde casts and catches the key's shadow — one InstancedMesh, so
-    // one extra draw in the depth pass for every body and every corpse.
-    this.boxes.castShadow = this.boxes.receiveShadow = true;
+    this.boxes = instanced(stage.scene, geo, makeCelMaterial({ character: true }), cap);
+    // The horde CATCHES the key's shadow on these boxes and CASTS it from a
+    // second set (`caster`, below) — one extra draw in the depth pass for
+    // every body and every corpse, as it always was
+    this.boxes.receiveShadow = true;
+    // THE SHADOW'S OWN BOXES (2026-09-23): the bevel is 32 triangles a box
+    // that a shadow two and a half centimetres a texel cannot show, and the
+    // depth pass draws every box the main pass does. So the key's map is
+    // drawn from PLAIN boxes — twelve triangles — sharing the bodies' own
+    // instance matrices and shapes (the same attribute objects, uploaded
+    // once), taper and all (`shapedDepthMaterial`; the inset is zero, so
+    // no bevel). three has no "shadow only" flag, and its shadow pass tests
+    // the MAIN camera's layers, so the set draws NOTHING in the main pass —
+    // its count is zero there (`onBeforeRender`, which three calls before
+    // every main-pass draw and never in the shadow pass) — and all of it in
+    // the shadow pass (`onBeforeShadow`), which runs first every frame.
+    const casterGeo = new BoxGeometry(1, 1, 1);
+    casterGeo.setAttribute('inset', new Float32BufferAttribute(new Float32Array(casterGeo.attributes.position.count * 3), 3));
+    casterGeo.setAttribute('shape', this.shapeAttr);
+    const caster = new InstancedMesh(casterGeo, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), cap);
+    caster.instanceMatrix = this.boxes.instanceMatrix;
+    caster.frustumCulled = false;
+    caster.castShadow = true;
+    caster.customDepthMaterial = shapedDepthMaterial();
+    caster.onBeforeShadow = () => { caster.count = cap; };
+    caster.onBeforeRender = () => { caster.count = 0; };
+    // named, because the studio shows a shot's meshes BY NAME and a body's
+    // portrait wants its own shadow falling across it
+    caster.name = 'bodyCasters';
+    stage.scene.add(caster);
     // the shot harness measures corpses off this mesh's raw matrices and has
     // to find it among every other InstancedMesh in the scene by name — the
     // set's prop mesh is the same geometry and material. It learns the block
@@ -249,25 +395,12 @@ export class Puppets {
     // rest, so a mesh nobody named cannot wander into the shot.
     this.eyes.name = 'bodyEyes';
 
-    this.skel = {} as never;
-    this.boxLocal = {} as never;
-    this.palettes = {} as never;
+    const built = buildLooks();
+    this.looks = built.looks;
+    this.lookFirst = built.first;
+    this.lookCount = built.count;
     this.eyeColor = {} as never;
-    for (const t of TYPES) {
-      const def = CONFIG.zombies[t];
-      const sk = compileSkeleton(def.height, def.girth);
-      this.skel[t] = sk;
-      const locals: Matrix4[] = [];
-      for (let i = 0; i < N; i++) {
-        const m = new Matrix4();
-        m.makeScale(sk.size[i * 3], sk.size[i * 3 + 1], sk.size[i * 3 + 2]);
-        m.setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
-        locals.push(m);
-      }
-      this.boxLocal[t] = locals;
-      this.palettes[t] = def.palette.map((c) => new Color(c));
-      this.eyeColor[t] = new Color(def.eyes);
-    }
+    for (const t of TYPES) this.eyeColor[t] = new Color(CONFIG.zombies[t].eyes);
     for (let i = 0; i < N; i++) this.world.push(new Matrix4());
     for (let i = 0; i < LIVE; i++) {
       this.live.push({
@@ -281,7 +414,7 @@ export class Puppets {
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
-    this.parts = new Parts(this.boxes, this.eyes, bodyCap, (LIVE + CORPSES) * 2, this.lampAttr, this.glowAttr, this.zero.matrix);
+    this.parts = new Parts(this.boxes, this.eyes, bodyCap, (LIVE + CORPSES) * 2, this.lampAttr, this.glowAttr, this.shapeAttr, this.zero.matrix);
     this.reset();
   }
 
@@ -316,10 +449,11 @@ export class Puppets {
   }
 
   /**
-   * Light the horde for the hour. The rot palettes in `CONFIG.zombies` are
-   * the horde's identity and never change; a sky's `bodies` row is the light
-   * they are standing in. One row per hour rather than a palette per hour —
-   * a walker has to be the same walker whenever it is walking.
+   * Light the horde for the hour. The looks' colours (`CONFIG.zombies`: a
+   * kind's skin, an outfit's cloth) are the horde's identity and never
+   * change; a sky's `bodies` row is the light they are standing in. One row
+   * per hour rather than a palette per hour — a walker has to be the same
+   * walker whenever it is walking.
    *
    * Live bodies are painted every frame and pick this up on the next one;
    * corpses are painted when they land and as they fade, and lie in whatever
@@ -327,18 +461,19 @@ export class Puppets {
    * lit live.
    */
   private light(sky: SkyState): void {
+    // THE KIND'S HUE THROUGH THE MOON (`cel.ts`, `render.bodyHue`): a
+    // uniform every character material shares, as far as it is night
+    setCharacterHue(CONFIG.render.bodyHue.keep * sky.night);
     if (sky.bodyTint === this.litTint && sky.bodyGain === this.litGain) return;
     this.litTint = sky.bodyTint;
     this.litGain = sky.bodyGain;
-    // normalise the light so `gain` is the only brightness dial — three works
-    // in linear here, which is where a light × albedo multiply belongs
-    const c = this.color.set(sky.bodyTint);
-    const k = sky.bodyGain / Math.max(1e-4, (c.r + c.g + c.b) / 3);
-    for (const t of TYPES) {
-      const src = CONFIG.zombies[t].palette;
-      const pal = this.palettes[t];
-      for (let i = 0; i < pal.length; i++) pal[i].set(src[i]).multiply(c).multiplyScalar(k);
+    // the hour's light on a body (`bodyLight`) — normalised so `gain` is the
+    // only brightness dial, in linear, where a light × albedo multiply belongs
+    const c = bodyLight(sky, this.color);
+    for (const look of this.looks) {
+      for (let i = 0; i < look.base.length; i++) look.lit[i].copy(look.base[i]).multiply(c);
     }
+    for (let i = 0; i < this.hairLit.length; i++) this.hairLit[i].set(CONFIG.hair[i]).multiply(c);
   }
 
   /** how much lamp light a body at sim (x, y) stands in, onto all its bones.
@@ -562,6 +697,11 @@ export class Puppets {
         l.jitter = 0.93 + 0.14 * ((z.id * 0.7548776662) % 1);
         this.tone[z.id] = 0.86 + 0.28 * ((z.id * 0.3819660113 + 0.21) % 1);
         this.warm[z.id] = ((z.id * 0.6180339887 + 0.5) % 1 - 0.5) * 0.14;
+        // WHO IT WAS: the look it walks on in, and the cloth hanging still
+        this.lookOf[z.id] = this.rollLook(z.type, z.id, z.enterTick);
+        this.hairOf[z.id] = z.enterTick < 0 ? 0 : Math.floor(((z.id * 0.7548776662 + z.enterTick * 0.5698402909 + 0.61) % 1) * CONFIG.hair.length);
+        this.setShape(z.id);
+        this.cloth.fill(0, z.id * CLOTH.state, (z.id + 1) * CLOTH.state);
         l.flinch.t = 99;
         // it walks on already carrying its posture, not standing to attention
         this.pA.fill(0);
@@ -573,7 +713,7 @@ export class Puppets {
         // killMask, killFly and blastKill are NOT cleared here: they are a
         // dead body's stash for its corpse, and this activation may be the
         // very slot reuse the stash exists to survive
-        this.paint(z.id, z.type, 1, 0, 0);
+        this.paint(z.id, 1, 0, 0);
       }
       // velocity from the DRAWN motion, smoothed — the gait rides distance
       if (dt > 0) {
@@ -610,11 +750,14 @@ export class Puppets {
         latFrac = (l.vx * rx + l.vz * rz) / speed;
       }
 
-      const sk = this.skel[z.type];
+      const look = this.looks[this.lookOf[z.id]];
+      const sk = look.sk;
       const po = POSTURES[z.type];
       const moving = smoothstep(Math.min(1, speed / (def.speed * 0.3)));
       const swingN = Math.min(1.15, speed / def.speed);
-      l.phase += (speed * dt * Math.PI * 2) / (STRIDE_WALK * l.sig.stride * sk.scale);
+      // the stride scales with the LEG (`Skeleton.leg`): a short-legged
+      // brute takes shorter steps for the same ground, or its feet slide
+      l.phase += (speed * dt * Math.PI * 2) / (STRIDE_WALK * l.sig.stride * sk.scale * sk.leg);
       l.idle += dt;
 
       const g = this.gaitIn;
@@ -681,6 +824,11 @@ export class Puppets {
 
       const a = l.angles;
       for (let k = 0; k < a.length; k++) a[k] += (t[k] - a[k]) * kEase;
+      // THE CLOTH (`clothSpring`): a tie, an apron, a coat's tail swing on
+      // springs of their own off how the body moves — hanging true under a
+      // folded trunk, trailing the walk, swinging with the step, thrown by
+      // a hit — after the ease, so the spring is the only lag they have
+      this.swingCloth(z.id, look, a, speed / def.speed, fwdFrac, latFrac, moving, l.phase, l.turn, l.flinch.fwd * fk, l.flinch.right * fk, dt);
 
       // root: on the floor, facing (fx, fz), bobbing with the stride, shaking
       // while stunned, coiling down as it commits
@@ -688,11 +836,11 @@ export class Puppets {
       const shake = stunned ? Math.sin(this.time * 70) * 0.03 * fk : 0;
       const yaw = Math.atan2(-l.fx, -l.fz);
       this.qYaw.setFromAxisAngle(this.axis.set(0, 1, 0), yaw);
-      this.v.set(x + shake, ROOT_HEIGHT * s + (bob * moving - coil * 0.13) * s, zz);
+      this.v.set(x + shake, sk.root * l.jitter + (bob * moving - coil * 0.13) * s, zz);
       this.vScale.setScalar(l.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.compose(sk, a, this.mRoot, ride * (1 - moving), 0);
-      this.write(z.id, z.type, 0, this.lost[z.id]);
+      this.write(z.id, 0, this.lost[z.id]);
       // ALIGHT: lit from within, breathing (`vfx.fire`) — and SHOCKED, lit
       // the same way for the moment the charge is in it (`vfx.arc`)
       const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
@@ -718,7 +866,7 @@ export class Puppets {
       // goes to ice
       const hurt = def.hp > 1 ? 0.55 + 0.45 * (z.hp / def.hp) : 1;
       const cold = sim.tick < z.chillUntil ? CONFIG.vfx.frost.tint : 0;
-      this.paint(z.id, z.type, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, Math.max(stunned ? fk * 0.85 : 0, shock * 0.55), false, 0, burn * 0.45, cold);
+      this.paint(z.id, burn > 0 ? hurt * 0.7 : hurt, committed ? 0.3 : 0, Math.max(stunned ? fk * 0.85 : 0, shock * 0.55), false, 0, burn * 0.45, cold);
     }
 
     // ── the fallen ──────────────────────────────────────────────────────
@@ -775,13 +923,17 @@ export class Puppets {
           d.jitter = src.jitter;
           this.tone[block] = this.tone[c.id];
           this.warm[block] = this.warm[c.id];
+          this.lookOf[block] = this.lookOf[c.id];
+          this.hairOf[block] = this.hairOf[c.id];
         } else {
           d.angles.fill(0);
           posturePose(d.angles, POSTURES[c.type], d.sig, REACH_WALK);
           d.fx = 0;
           d.fz = 1;
           d.jitter = 1;
+          this.lookOf[block] = this.lookFirst[c.type];
         }
+        this.setShape(block);
         d.roll = corpsePose(d.target, d.sig);
         // WHICH WAY IT LANDED DECIDES WHICH WAY LIMP IS. The sprawl is authored
         // in the body's own frame, where +X swings a limb forward. Once the fall
@@ -831,7 +983,7 @@ export class Puppets {
         this.lost[block] = mask;
         d.fly = fly;
         this.blockDark[block] = 0;
-        this.paint(block, c.type, charred, 0, 0, true, 0, ember * 0.5);
+        this.paint(block, charred, 0, 0, true, 0, ember * 0.5);
       }
       if (d.settled) {
         // The evidence stays but stops shouting: over `corpseFade` seconds a
@@ -848,7 +1000,7 @@ export class Puppets {
             continue;
           }
           const k = Math.min(1, ((tick - c.tick) * sim.dt - SETTLE_SECONDS) / CONFIG.render.corpseFade);
-          this.paint(block, c.type, charred, 0, 0, true, k, ember * 0.5);
+          this.paint(block, charred, 0, 0, true, k, ember * 0.5);
           if (k >= 1) { d.faded = true; d.sinking = 0; }
           else if (c.tick < keepAfter) { d.faded = true; d.sinking = 0; }
           else continue;
@@ -875,7 +1027,7 @@ export class Puppets {
       const a = d.angles;
       for (let k = 0; k < a.length; k++) a[k] += (d.target[k] - a[k]) * kFall;
 
-      const sk = this.skel[c.type];
+      const sk = this.looks[this.lookOf[block]].sk;
       const s = sk.scale * d.jitter;
       // fall direction in world; the body rotates about the floor axis
       // perpendicular to it, pivoting at the feet, and slides a little
@@ -914,7 +1066,7 @@ export class Puppets {
       const cy = Math.min(c.y + dz * -slide * e, CONFIG.arena.h - 0.35);
       this.v.set(wx(c.x) + dx * slide * e, 0, wz(cy));
       this.mFall.compose(this.v, this.qFall, this.vScale.setScalar(1));
-      this.v.set(0, ROOT_HEIGHT * s + 0.12 * s * e, 0);
+      this.v.set(0, sk.root * d.jitter + 0.12 * s * e, 0);
       this.vScale.setScalar(d.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
@@ -922,8 +1074,8 @@ export class Puppets {
       // a body that went over the edge (`Corpse.fell`) drops the terrace's
       // depth as it falls and lies on what is below — the ground lift is
       // against the road, so the drop rides on after it
-      const lift = this.groundLift(c.type, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
-      this.write(block, c.type, lift, this.lost[block]);
+      const lift = this.groundLift(block, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
+      this.write(block, lift, this.lost[block]);
       if (d.fly) {
         this.throwParts(block, d.fly, c.type, lift, c.dx, c.dy, CONFIG.zombies[c.type].knock, sim.ball.knock, c.id, c.gen);
         d.fly = 0;
@@ -931,7 +1083,7 @@ export class Puppets {
       // the impact pops white and burns off as the body goes down — the
       // stagger's flash spent once on death; repainted every fall frame so
       // the last one (flash 0) restores the corpse's colours exactly
-      this.paint(block, c.type, charred, 0, c.taken ? 0 : Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
+      this.paint(block, charred, 0, c.taken ? 0 : Math.max(0, 1 - age / KILL_FLASH) * 0.85, true, 0, ember * 0.5);
       // UNMADE (`Corpse.taken`, the Void): the road takes it AS IT FALLS,
       // over `well.take` seconds, and it is drawn no more — no flash, no
       // settling, no floor budget spent. `sinking` is kept so `presence`
@@ -1000,7 +1152,7 @@ export class Puppets {
     const spin = w * (t - AB.spinUp * (1 - Math.exp(-t / AB.spinUp)));
     // about its MIDDLE: where the tip alone put the hips stays where the
     // hips are, and the tumble turns the body round them
-    const H = ROOT_HEIGHT * s;
+    const H = sk.root * d.jitter;
     this.vTip.set(0, H, 0).applyQuaternion(this.qFall);
     this.q.setFromAxisAngle(this.axis.set(dz, 0, -dx), spin);
     this.qFall.premultiply(this.q);
@@ -1032,14 +1184,14 @@ export class Puppets {
     this.mRoot.compose(this.v, this.qYaw, this.vScale);
     this.mRoot.premultiply(this.mFall);
     this.compose(sk, a, this.mRoot, 0, 0);
-    this.write(block, c.type, 0, this.lost[block]);
+    this.write(block, 0, this.lost[block]);
     // its middle, for the pixels: the hips, as drawn
     this.abyssPos[j * 3] = this.mRoot.elements[12];
     this.abyssPos[j * 3 + 1] = this.mRoot.elements[13];
     this.abyssPos[j * 3 + 2] = this.mRoot.elements[14];
     this.abyssK[j] = k;
     // the kill's white on the way over, then the flare as it comes apart
-    this.paint(block, c.type, charred, 0, Math.max(Math.max(0, 1 - age / KILL_FLASH) * 0.85, gone * 0.9), true, 0, 0);
+    this.paint(block, charred, 0, Math.max(Math.max(0, 1 - age / KILL_FLASH) * 0.85, gone * 0.9), true, 0, 0);
   }
 
   /** Throw every part in `fly` (bits into `PARTS`) off the block's CURRENT
@@ -1051,8 +1203,9 @@ export class Puppets {
     block: number, fly: number, type: ZombieType, lift: number,
     nx: number, ny: number, bodyKnock: number, ballKnock: number, id: number, key: number,
   ): void {
-    const sk = this.skel[type];
-    const locals = this.boxLocal[type];
+    const look = this.looks[this.lookOf[block]];
+    const sk = look.sk;
+    const locals = look.locals;
     const speed = DISMEMBER.launch + bodyKnock * ballKnock * DISMEMBER.launchPerKnock;
     // A PART WEARS THE BODY'S OWN COLOURS, NOT THE FRAME'S (2026-09-20). The
     // pool copies the block's instance colours at detach, and a limb comes
@@ -1062,7 +1215,7 @@ export class Puppets {
     // is painted here in the corpse's own tone first — a severed limb is dead
     // flesh, the same tone the body it came off will settle to — and the
     // caller repaints the living body (or the falling corpse's flash) after.
-    this.paint(block, type, 0.85, 0, 0, true);
+    this.paint(block, 0.85, 0, 0, true);
     for (let p = 0; p < PARTS.length; p++) {
       if (!(fly & (1 << p))) continue;
       const def = PARTS[p];
@@ -1107,8 +1260,8 @@ export class Puppets {
    * whole board: every settled corpse had geometry under the floor, a walker by
    * up to 0.59 and a brute by 0.82 — about 40 % of its height.
    */
-  private groundLift(type: ZombieType, lost = 0): number {
-    const locals = this.boxLocal[type];
+  private groundLift(block: number, lost = 0): number {
+    const locals = this.looks[this.lookOf[block]].locals;
     let min = Infinity;
     for (let i = 0; i < N; i++) {
       // a bone that has come off cannot prop the body — or drag it down
@@ -1130,9 +1283,10 @@ export class Puppets {
    *  block's dismemberment mask (a bit per bone): a bone that has come off is
    *  written zero-scale HERE, in the one place, never per pose generator —
    *  the pose path keeps posing the stump it cannot see. */
-  private write(block: number, type: ZombieType, lift = 0, lost = 0): void {
-    const locals = this.boxLocal[type];
-    const sk = this.skel[type];
+  private write(block: number, lift = 0, lost = 0): void {
+    const look = this.looks[this.lookOf[block]];
+    const locals = look.locals;
+    const sk = look.sk;
     let eye = 0;
     for (let i = 0; i < N; i++) {
       const gone = (lost & (1 << i)) !== 0;
@@ -1152,19 +1306,22 @@ export class Puppets {
     }
   }
 
-  /** Colour a block: the type's rot palette, a darkening (hurt / corpse),
-   *  a reddening (a body that has committed), a flash (the stagger), for a
-   *  corpse how far it has sunk toward the floor — and `heat`, how far it
-   *  is pulled to ember (alight), `cold` how far to ice (chilled). */
-  private paint(block: number, type: ZombieType, dark: number, redden: number, flash: number, corpse = false, fade = 0, heat = 0, cold = 0): void {
-    const sk = this.skel[type];
-    const pal = this.palettes[type];
+  /** Colour a block: its look's slot colours as the hour lights them, a
+   *  darkening (hurt / corpse), a reddening (a body that has committed), a
+   *  flash (the stagger), for a corpse how far it has sunk toward the floor
+   *  — and `heat`, how far it is pulled to ember (alight), `cold` how far
+   *  to ice (chilled). */
+  private paint(block: number, dark: number, redden: number, flash: number, corpse = false, fade = 0, heat = 0, cold = 0): void {
+    const look = this.looks[this.lookOf[block]];
+    const sk = look.sk;
+    const pal = look.lit;
+    const type = look.type;
     for (let i = 0; i < N; i++) {
       const slot = sk.slot[i];
       if (slot === -2) continue;
       if (slot === -1) this.color.set(sk.fixed[i]);
       else {
-        this.color.copy(pal[slot] ?? pal[0]).multiplyScalar(this.tone[block]);
+        this.color.copy(slot === SLOT.hair && look.natural ? this.hairLit[this.hairOf[block]] : pal[slot]).multiplyScalar(this.tone[block]);
         this.color.r *= 1 + this.warm[block];
         this.color.b *= 1 - this.warm[block];
       }
@@ -1183,6 +1340,72 @@ export class Puppets {
     if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
     this.eyes.setColorAt(block * 2, this.color);
     this.eyes.setColorAt(block * 2 + 1, this.color);
+  }
+
+  /** THE ROLL FOR WHO A BODY WAS: its kind's looks, weighted, off its slot
+   *  and the tick it entered — pure, so a seed's board dresses the same
+   *  crowd every run, and a slot reused later in the board is somebody new.
+   *  A NEGATIVE tick is the studio asking for the kind's signature
+   *  (`studio/subjects.ts`), which is the first look. */
+  private rollLook(type: ZombieType, id: number, enter: number): number {
+    const first = this.lookFirst[type];
+    if (enter < 0) return first;
+    const n = this.lookCount[type];
+    let total = 0;
+    for (let i = 0; i < n; i++) total += this.looks[first + i].weight;
+    const u = (id * 0.618033988749895 + enter * 0.414213562373095 + 0.29) % 1;
+    let pick = u * total;
+    for (let i = 0; i < n; i++) {
+      pick -= this.looks[first + i].weight;
+      if (pick < 0) return first + i;
+    }
+    return first + n - 1;
+  }
+
+  /** write a block's shape — every bone's taper, bevel and surface — off
+   *  the look it wears (`shapebox.ts`) */
+  private setShape(block: number): void {
+    const look = this.looks[this.lookOf[block]];
+    const sh = look.sk.shape;
+    const a = f32(this.shapeAttr);
+    for (let i = 0; i < N; i++) {
+      const j = (block * N + i) * 4;
+      a[j] = sh[i * 4];
+      a[j + 1] = sh[i * 4 + 1];
+      a[j + 2] = sh[i * 4 + 2];
+      a[j + 3] = look.kind[i];
+    }
+    this.shapeAttr.needsUpdate = true;
+  }
+
+  /** SECONDARY MOTION: the strap and the tail on their springs
+   *  (`gait.ts` `clothSpring`), written straight into the eased angles.
+   *  A piece hangs TRUE — its parent's fold taken back out of it, so a tie
+   *  under a hunched chest hangs down, not along the belly — trails the
+   *  walk, swings on the step (the tail against the tie), leans out of a
+   *  turn and is thrown by a hit. A band round the chest has no swing at
+   *  all (`Outfit.swing` 0) and rides the chest like a box of it. */
+  private swingCloth(
+    id: number, look: Look, a: Pose, pace: number, fwd: number, lat: number,
+    moving: number, phase: number, turn: number, hitFwd: number, hitRight: number, dt: number,
+  ): void {
+    const o = id * CLOTH.state;
+    const st = this.cloth;
+    const run = Math.min(1.3, pace);
+    const drag = -CLOTH.drag * run * fwd;
+    const step = Math.sin(2 * phase) * CLOTH.sway * moving;
+    const side = Math.sin(phase) * CLOTH.swayZ * moving - lat * run * CLOTH.lat + turn * CLOTH.turn;
+    // the fold of what it hangs from: the spine's X for the strap, the
+    // pelvis's for the tail (upright bones: +x tips back, so their sum is
+    // what a hanging child needs to hang plumb)
+    const spine = a[B.pelvis * 3] + a[B.belly * 3] + a[B.chest * 3];
+    const hips = a[B.pelvis * 3];
+    clothSpring(st, o, spine + drag + step + hitFwd * CLOTH.hit, side - hitRight * CLOTH.hit * 0.6, dt);
+    clothSpring(st, o + 4, hips + drag * 0.8 - step * 0.7 + hitFwd * CLOTH.hit * 0.5, side * 0.7, dt);
+    a[B.strap * 3] = st[o] * look.swingStrap;
+    a[B.strap * 3 + 2] = st[o + 2] * look.swingStrap;
+    a[B.tail * 3] = st[o + 4] * look.swingTail;
+    a[B.tail * 3 + 2] = st[o + 6] * look.swingTail;
   }
 
   /** how much of corpse slot `j` is still on the floor: 1 lying there,

@@ -1,4 +1,5 @@
 import type { Earned } from './earned.ts';
+import type { BoneMorph } from './zombies.ts';
 
 export type SurvivorKind = 'sentry' | 'keeper' | 'relief';
 
@@ -37,14 +38,19 @@ export interface SurvivorDef extends Earned {
   hook: string;
   /** who they are, in the player's words — at most two sentences */
   line: string;
-  /** jacket, trousers, gloves — the bearer's three palette slots (head and
-   *  torso; pelvis, thighs and shins; forearms and hands), lit by the hour.
-   *  A bone the morph gives its own colour (a face, a sock) is relit too. */
+  /** jacket, trousers, gloves — the bearer's three palette slots (the
+   *  torso and arms; pelvis, thighs and shins; forearms and hands), lit by
+   *  the hour. A bone the morph gives its own colour (a sock) is relit too. */
   palette: [number, number, number];
+  /** the face and the nape: skin where a row shows it, the jacket's colour
+   *  (a balaclava, a machine's plate) where it says nothing */
+  skin?: number;
   ability?: { name: string; line: string };
   /** height in arena units (the prim rig is 1.75 at scale 1) and the width
-   *  multiplier on its boxes — the horde's own two morph numbers */
-  build: { height: number; girth: number };
+   *  multiplier on its boxes — the horde's own two morph numbers — and how
+   *  soft its edges are (`bevel`, a multiplier on every bevel in the body,
+   *  1 a person's; a machine is crisp) */
+  build: { height: number; girth: number; bevel?: number };
   /** the eyes' paint: a dark visor, a face's dark eyes. A row with a `visor`
    *  draws a LIT bar over them while it is driving (`render/paddle.ts`). */
   eyes: number;
@@ -56,9 +62,16 @@ export interface SurvivorDef extends Earned {
    *  is the shield row's colour — the one accent a body takes from the kit */
   gear: SurvivorGear[];
   /** per-bone reshaping, by bone name (`render/body.ts`): a size, a box
-   *  offset, a pivot, a colour of its own, or hidden. Metres at scale 1. */
+   *  offset, a pivot, a taper, a bevel, a colour of its own, or hidden.
+   *  Metres at scale 1. The three CLOTH bones — `hair`, `strap`, `tail` —
+   *  are zero until a morph sizes them. */
   morph?: Record<string, BoneMorph>;
   motion: SurvivorMotion;
+  /** WHAT SWINGS (2026-09-23): each cloth bone the row sized, how freely it
+   *  swings on its spring (`gait.ts` `clothSpring`), and whether it HANGS —
+   *  a ponytail hangs plumb whatever the head does, an antenna stands on
+   *  its base and only whips */
+  cloth?: Partial<Record<'hair' | 'strap' | 'tail', { swing: number; hang: boolean }>>;
   /** THE DIVE (the Keeper): a ball about to miss the shield's edge by up to
    *  `reach` while the shield is moving toward it at `speed` or more is
    *  SAVED — caught at the edge, by the offset rule — and the bearer is down
@@ -78,14 +91,10 @@ export interface SurvivorGear {
   offset: [number, number, number];
   size: [number, number, number];
   color: number | 'row';
-}
-
-export interface BoneMorph {
-  size?: [number, number, number];
-  offset?: [number, number, number];
-  pivot?: [number, number, number];
-  color?: number;
-  hide?: true;
+  /** the shaped box (`render/shapebox.ts`): its bevel (metres at scale 1;
+   *  a gear box's default is `GEAR_BEVEL`) and taper */
+  bevel?: number;
+  taper?: [number, number];
 }
 
 /**
@@ -160,14 +169,36 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     hook: 'Nothing but nerve.',
     line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
     palette: [0x3a4553, 0x262a31, 0x5c5145],
-    build: { height: 1.72, girth: 1.05 },
+    // SQUARE AND HEAVY (the character pass, 2026-09-23): a riot line's
+    // armour is boxes, so the Sentry is the least bevelled person — a
+    // barrel of a chest barely tapering to the waist, pauldrons, a bedroll
+    // on the pack, a radio off its corner and a baton at the hip swinging
+    build: { height: 1.72, girth: 1.05, bevel: 0.75 },
     eyes: 0x0d1014,
     gear: [
       // the helmet: a shell over the top half of the head, a shade wider,
       // in the shield's colour — the one accent the body carries
-      { bone: 'head', offset: [0, 0.19, 0.005], size: [0.275, 0.13, 0.29], color: 'row' },
-      { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
+      { bone: 'head', offset: [0, 0.215, 0.005], size: [0.305, 0.14, 0.32], color: 'row', bevel: 0.06 },
+      // …and its NECK GUARD, the flap down the back of the neck: the riot
+      // helmet's own silhouette, and from behind the only one it has
+      { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 'row', bevel: 0.012, taper: [-0.12, 0] },
+      { bone: 'chest', offset: [0, 0.13, 0.175], size: [0.31, 0.21, 0.1], color: 0x23272e },
+      // the bedroll strapped over the pack, and the pauldrons
+      { bone: 'chest', offset: [0, 0.265, 0.185], size: [0.34, 0.085, 0.095], color: 0x4a4636, bevel: 0.04 },
+      { bone: 'shoulderL', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
+      { bone: 'shoulderR', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
+      // the reflective band across the small of the back, below the pack:
+      // a riot line is read from behind by it, and so is he
+      { bone: 'belly', offset: [0, 0.12, 0.122], size: [0.33, 0.04, 0.012], color: 0x8a9298, bevel: 0.004 },
     ],
+    morph: {
+      chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
+      belly: { size: [0.34, 0.19, 0.24] },
+      // the radio off the pack's right corner, and the baton at the left hip
+      strap: { size: [0.045, 0.1, 0.035], pivot: [0.16, 0.2, 0.2], offset: [0, -0.07, 0.01], color: 0x16181c },
+      tail: { size: [0.035, 0.3, 0.035], pivot: [-0.18, 0.08, 0.06], offset: [0, -0.14, 0.02], color: 0x121417 },
+    },
+    cloth: { strap: { swing: 1, hang: true }, tail: { swing: 0.6, hang: true } },
     motion: {
       stance: { thigh: 0.9, knee: 1.5, wide: 0.32 },
       breathe: 1, stride: { step: 0.2, gain: 0.14, cadenceMax: 4.5 }, ease: 18, absorb: 1, ring: [0.04, 7, 19],
@@ -188,18 +219,21 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     // (the shins' own paint), the gloves a pale grey-cream held under
     // the ball's brightness — the ball test reads the whole rig
     palette: [0x5d3f8c, 0x1e1e24, 0xb3ab9c],
+    skin: 0x9a7a62,
+    // AN ATHLETE'S V (the character pass): shoulders over a narrow waist,
+    // and the ponytail on a spring of its own — it swings as she steps,
+    // and whips when she stops
     build: { height: 1.84, girth: 1.0 },
     eyes: 0x14100e,
     gear: [
       // a cap worn BACKWARD in the shield's colour: the peak faces the
       // camera, which is the one place a peak can be seen from up here
-      { bone: 'head', offset: [0, 0.2, 0.01], size: [0.25, 0.075, 0.27], color: 'row' },
-      { bone: 'head', offset: [0, 0.19, 0.19], size: [0.2, 0.025, 0.12], color: 'row' },
+      { bone: 'head', offset: [0, 0.235, 0.01], size: [0.285, 0.075, 0.305], color: 'row', bevel: 0.03 },
+      { bone: 'head', offset: [0, 0.21, 0.205], size: [0.2, 0.025, 0.12], color: 'row', bevel: 0.01 },
       { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
-      // her hair: the mass at the back under the cap, and a ponytail down
-      // the nape — the silhouette cue this camera can see
-      { bone: 'head', offset: [0, 0.135, 0.15], size: [0.15, 0.06, 0.09], color: 0x3a2418 },
-      { bone: 'head', offset: [0, 0.09, 0.165], size: [0.055, 0.2, 0.055], color: 0x3a2418 },
+      // her hair: the mass at the back under the cap (the ponytail is the
+      // `hair` bone, which swings)
+      { bone: 'head', offset: [0, 0.15, 0.16], size: [0.16, 0.07, 0.09], color: 0x3a2418, bevel: 0.03 },
       // the collar
       { bone: 'chest', offset: [0, 0.245, 0], size: [0.17, 0.04, 0.17], color: 0x7a5cad },
       // the 1 on her back, on the small of it below the pack: a bar, its
@@ -216,20 +250,23 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'shinR', offset: [0, -0.15, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
     ],
     morph: {
-      head: { color: 0x9a7a62 },
+      chest: { size: [0.41, 0.25, 0.235], taper: [-0.24, -0.1] },
+      belly: { size: [0.27, 0.19, 0.22] },
+      shoulderL: { size: [0.17, 0.13, 0.16] }, shoulderR: { size: [0.17, 0.13, 0.16] },
       shinL: { color: 0x5d3f8c }, shinR: { color: 0x5d3f8c },
       foreArmL: { size: [0.115, 0.25, 0.125] }, foreArmR: { size: [0.115, 0.25, 0.125] },
-      // the gloves: big blocky keeper's gloves, the fingers moved down
-      // to the bigger palm's edge
+      // the gloves: big blocky keeper's gloves — the mitt the table's hand
+      // already is, grown
       handL: { size: [0.15, 0.13, 0.085], offset: [0, -0.065, 0] },
       handR: { size: [0.15, 0.13, 0.085], offset: [0, -0.065, 0] },
-      indexL: { size: [0.036, 0.085, 0.045], offset: [0, -0.042, 0], pivot: [-0.05, -0.13, 0] },
-      indexR: { size: [0.036, 0.085, 0.045], offset: [0, -0.042, 0], pivot: [0.05, -0.13, 0] },
-      fingersL: { size: [0.08, 0.09, 0.045], offset: [0, -0.045, 0], pivot: [0.02, -0.13, 0] },
-      fingersR: { size: [0.08, 0.09, 0.045], offset: [0, -0.045, 0], pivot: [-0.02, -0.13, 0] },
-      thumbL: { size: [0.042, 0.075, 0.048], offset: [0, -0.037, 0], pivot: [-0.075, -0.055, -0.01] },
-      thumbR: { size: [0.042, 0.075, 0.048], offset: [0, -0.037, 0], pivot: [0.075, -0.055, -0.01] },
+      fingersL: { size: [0.14, 0.1, 0.075], offset: [0, -0.05, 0], pivot: [0, -0.13, 0.004] },
+      fingersR: { size: [0.14, 0.1, 0.075], offset: [0, -0.05, 0], pivot: [0, -0.13, 0.004] },
+      thumbL: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [-0.075, -0.055, -0.01] },
+      thumbR: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [0.075, -0.055, -0.01] },
+      // the ponytail, tied under the cap's back and hanging down the nape
+      hair: { size: [0.07, 0.25, 0.07], pivot: [0, 0.17, 0.17], offset: [0, -0.115, 0.012], taper: [-0.5, -0.4], color: 0x4a2e1e, bevel: 0.026 },
     },
+    cloth: { hair: { swing: 1, hang: true } },
     motion: {
       // a keeper's SET: wider than the riot line, less deep, on the toes
       stance: { thigh: 0.72, knee: 1.22, wide: 0.44 },
@@ -249,7 +286,10 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     // gunmetal plate, a darker frame, pale hydraulics. A person's height
     // and near a person's width: the unit stands in for one
     palette: [0x4a5160, 0x2c3138, 0x8a9099],
-    build: { height: 1.74, girth: 1.04 },
+    // CRISP (the character pass): a machine is the one body whose edges
+    // are knife edges — the people are bevelled, the unit barely is — and
+    // its antenna whips on its base when it stops
+    build: { height: 1.74, girth: 1.04, bevel: 0.15 },
     eyes: 0x0b0d10,
     visor: { lit: 0xcfe6ff, dim: 0x2a3540 },
     gear: [
@@ -259,9 +299,8 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'head', offset: [0, 0.155, 0.11], size: [0.2, 0.025, 0.05], color: 0x1f2329 },
       // the rack the canisters ride on, deeper than a pack
       { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.32, 0.2, 0.1], color: 0x23272e },
-      // the antenna, off the rack's corner, and its tip
-      { bone: 'chest', offset: [0.145, 0.36, 0.145], size: [0.025, 0.4, 0.025], color: 0x1f2329 },
-      { bone: 'chest', offset: [0.145, 0.57, 0.145], size: [0.05, 0.03, 0.05], color: 0x7d6a3a },
+      // the antenna's tip, on the antenna (the `strap` bone, which whips)
+      { bone: 'strap', offset: [0, 0.41, 0], size: [0.05, 0.03, 0.05], color: 0x7d6a3a },
       // a hydraulic spine down the waist's back
       { bone: 'belly', offset: [0, 0.085, 0.115], size: [0.06, 0.15, 0.025], color: 0x8a9099 },
       // unit bands on the pauldrons, painted, never lit
@@ -287,10 +326,12 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // a boxy head. The eyes are two bars: one across its face, and
       // one across its BACK — the side this camera sees — so the lit
       // visor is a readout and not a rumour
-      head: { size: [0.21, 0.23, 0.21] },
-      eyeL: { size: [0.19, 0.05, 0.02], offset: [0.055, 0.03, 0.025] },
-      eyeR: { size: [0.19, 0.05, 0.02], offset: [-0.055, 0.03, 0.245] },
-      maw: { hide: true }, jaw: { hide: true },
+      head: { size: [0.21, 0.23, 0.21], offset: [0, 0.12, 0], taper: [0, 0] },
+      eyeL: { size: [0.19, 0.05, 0.02], pivot: [-0.055, 0.088, -0.135], offset: [0.055, 0.03, 0.025] },
+      eyeR: { size: [0.19, 0.05, 0.02], pivot: [0.055, 0.088, -0.135], offset: [-0.055, 0.03, 0.245] },
+      maw: { hide: true }, jaw: { hide: true }, brow: { hide: true },
+      // the antenna, off the rack's corner, standing on its base
+      strap: { size: [0.025, 0.4, 0.025], pivot: [0.145, 0.23, 0.145], offset: [0, 0.2, 0], color: 0x1f2329 },
       shoulderL: { size: [0.19, 0.15, 0.19] }, shoulderR: { size: [0.19, 0.15, 0.19] },
       armL: { size: [0.09, 0.33, 0.09] }, armR: { size: [0.09, 0.33, 0.09] },
       foreArmL: { size: [0.12, 0.25, 0.12] }, foreArmR: { size: [0.12, 0.25, 0.12] },
@@ -307,6 +348,7 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       breathe: 0, stride: { step: 0.16, gain: 0.06, cadenceMax: 6 }, ease: 30, absorb: 0.35, ring: [0.025, 14, 30],
       breach: 'snap', loss: 'none', idle: 'scan', look: 14, bounce: 0, sway: 0,
     },
+    cloth: { strap: { swing: 1, hang: false } },
     relief: true,
     unlock: { stat: 'dawns', n: 1, line: 'Reach dawn once' },
     hidden: true,

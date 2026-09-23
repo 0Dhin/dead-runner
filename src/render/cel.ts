@@ -51,8 +51,11 @@
 
 import {
   type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat, Vector2,
+  Vector3,
 } from 'three';
+import { CONFIG } from '../config.ts';
 import { bindHaze } from './fog.ts';
+import { SHAPE_NORMAL, SHAPE_PARS, SHAPE_POSITION } from './shapebox.ts';
 
 /** each band as a fraction of the way from the shade floor to full light */
 const BANDS = [
@@ -129,8 +132,76 @@ export function setWind(beat: number, gust: number): void {
   WIND.value.set(beat, gust);
 }
 
-export function makeCelMaterial(): MeshToonMaterial {
+/** THE CHARACTER LIGHT's numbers (`render.character`), as uniforms every
+ *  character material shares — the rim, the terminator, the ramp */
+const CH = CONFIG.render.character;
+const CHAR_RIM = { value: new Vector2(CH.rim.gain, CH.rim.power) };
+const CHAR_TERM = { value: new Vector2(CH.terminator.width, CH.terminator.sat) };
+const CHAR_WARM = { value: new Vector3(...CH.terminator.warm) };
+const CHAR_RAMP = { value: new Vector3(CH.ramp.from, CH.ramp.to, 0) };
+const CHAR_RAMP_K = { value: new Vector2(CH.ramp.low, CH.ramp.high) };
+/** how far a character's lit colour is pulled back to its own hue (at the
+ *  same brightness): `render.bodyHue.keep` × how night it is, written each
+ *  frame by the puppets */
+const CHAR_HUE = { value: 0 };
+export function setCharacterHue(k: number): void {
+  CHAR_HUE.value = k;
+}
+
+/** THE TOON LIGHT, for a character (2026-09-23): three's `RE_Direct_Toon`
+ *  with the rim and the terminator added (`render.character`). `vCelKind`
+ *  says what the surface is — 0 an object (a shield's plank: none of it),
+ *  1 cloth, 2 skin. */
+const CHARACTER_TOON = /* glsl */ `
+varying vec3 vViewPosition;
+struct ToonMaterial {
+	vec3 diffuseColor;
+};
+void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;
+	vec3 dc = material.diffuseColor;
+	float character = min( vCelKind, 1.0 );
+	if ( character > 0.0 ) {
+		float dotNL = dot( geometryNormal, directLight.direction );
+		// the terminator: saturated where the light turns, warmed on skin
+		float band = ( 1.0 - smoothstep( 0.0, uCharTerm.x, abs( dotNL ) ) ) * character;
+		float l = dot( dc, vec3( 0.2126, 0.7152, 0.0722 ) );
+		vec3 rich = max( vec3( l ) + ( dc - vec3( l ) ) * ( 1.0 + uCharTerm.y ), vec3( 0.0 ) );
+		rich *= mix( vec3( 1.0 ), uCharWarm, clamp( vCelKind - 1.0, 0.0, 1.0 ) );
+		dc = mix( dc, rich, band );
+		// the rim: the key on the edges that face it and turn from the lens
+		float fres = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), uCharRim.y );
+		float lit = smoothstep( -0.05, 0.45, dotNL );
+		reflectedLight.directDiffuse += directLight.color * ( fres * lit * uCharRim.x * character ) * BRDF_Lambert( mix( vec3( 1.0 ), material.diffuseColor, 0.45 ) );
+	}
+	reflectedLight.directDiffuse += irradiance * BRDF_Lambert( dc );
+}
+void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
+	reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct				RE_Direct_Toon
+#define RE_IndirectDiffuse		RE_IndirectDiffuse_Toon
+`;
+
+/** A CEL MATERIAL, and what it is for. `shaped` takes the shaped box
+ *  (`shapebox.ts`: a taper and a bevel per instance, the geometry's
+ *  `inset` and an instanced `shape`); `character` adds the character light
+ *  (`render.character`) and implies `shaped`, since the surface's kind rides
+ *  the same attribute. The set's boxes take neither. */
+export interface CelOptions {
+  shaped?: boolean;
+  character?: boolean;
+}
+
+export function makeCelMaterial(opts: CelOptions = {}): MeshToonMaterial {
   const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
+  const shaped = opts.shaped === true || opts.character === true;
+  const character = opts.character === true;
+  // THE DEFINES ARE THE PROGRAM'S KEY: three folds a material's defines
+  // into its program cache key, so a character's program is never handed
+  // to a prop that shares this hook's source
+  if (shaped) m.defines = { ...m.defines, CEL_SHAPED: '' };
+  if (character) m.defines = { ...m.defines, CEL_CHARACTER: '' };
   m.onBeforeCompile = (shader) => {
     // Setting our own shadows `Material.prototype`'s, which is where the fog
     // chunk's second colour is bound (`render/fog.ts`). Forget this and the
@@ -145,8 +216,16 @@ export function makeCelMaterial(): MeshToonMaterial {
     shader.uniforms.uGroundK = GROUND_K;
     shader.uniforms.uGroundH = GROUND_H;
     shader.uniforms.uWind = WIND;
+    shader.uniforms.uCharRim = CHAR_RIM;
+    shader.uniforms.uCharTerm = CHAR_TERM;
+    shader.uniforms.uCharWarm = CHAR_WARM;
+    shader.uniforms.uCharRamp = CHAR_RAMP;
+    shader.uniforms.uCharRampK = CHAR_RAMP_K;
+    shader.uniforms.uCharHue = CHAR_HUE;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nattribute vec4 crown;\nattribute vec3 leaf;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;')
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nattribute vec4 crown;\nattribute vec3 leaf;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\n#ifdef CEL_SHAPED\n' + SHAPE_PARS + '\n#endif')
+      // THE SHAPED BOX's normals, through the taper's own map (`shapebox.ts`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef CEL_SHAPED\n' + SHAPE_NORMAL + '\n#endif')
       // THE CROWN'S NORMAL: a leaf box's vertex takes the normal of the
       // crown ellipsoid at that vertex (the box's world position against the
       // crown's centre, the vertical squashed by the aspect), blended over
@@ -165,9 +244,12 @@ export function makeCelMaterial(): MeshToonMaterial {
       // slides. The offset is stated in the world (up the lane, a little
       // across) and taken back through the instance's own basis, so a
       // yawed box leans the same way as its neighbour.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (leaf.z > 0.0) {\n\tfloat swell = 0.7 + 0.3 * sin(uWind.x * 0.31 + leaf.y * 0.7);\n\tfloat sw = (sin(uWind.x + leaf.y) + 0.35 * sin(uWind.x * 2.7 + leaf.y * 1.3)) * swell * (1.0 + uWind.y);\n\tvec3 swayW = vec3(0.35, 0.0, -1.0) * (leaf.z * sw * (position.y + 0.5));\n\tmat3 im = mat3(instanceMatrix);\n\ttransformed += (transpose(im) * swayW) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));\n}\n#endif\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CEL_SHAPED\n' + SHAPE_POSITION + '\nvCelKind = shape.w;\n#else\nvCelKind = 0.0;\n#endif\n#ifdef USE_INSTANCING\nif (leaf.z > 0.0) {\n\tfloat swell = 0.7 + 0.3 * sin(uWind.x * 0.31 + leaf.y * 0.7);\n\tfloat sw = (sin(uWind.x + leaf.y) + 0.35 * sin(uWind.x * 2.7 + leaf.y * 1.3)) * swell * (1.0 + uWind.y);\n\tvec3 swayW = vec3(0.35, 0.0, -1.0) * (leaf.z * sw * (position.y + 0.5));\n\tmat3 im = mat3(instanceMatrix);\n\ttransformed += (transpose(im) * swayW) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));\n}\n#endif\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;\nuniform vec3 uShadeHue;\nuniform float uShadeFloor;\nuniform float uGroundK;\nuniform float uGroundH;')
+      .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;\nuniform vec3 uShadeHue;\nuniform float uShadeFloor;\nuniform float uGroundK;\nuniform float uGroundH;\nuniform vec2 uCharRim;\nuniform vec2 uCharTerm;\nuniform vec3 uCharWarm;\nuniform vec3 uCharRamp;\nuniform vec2 uCharRampK;\nuniform float uCharHue;')
+      // THE CHARACTER LIGHT: three's toon direct term, with a rim and a
+      // terminator (`CHARACTER_TOON`); everything else keeps three's own
+      .replace('#include <lights_toon_pars_fragment>', character ? CHARACTER_TOON : '#include <lights_toon_pars_fragment>')
       // THE TINTED RAMP: three's chunk returns a grey band; this one pulls
       // the dark end toward the hour's shadow hue and blends to white at
       // full light — warm light, cool shadow, per material, for free. The
@@ -175,7 +257,7 @@ export function makeCelMaterial(): MeshToonMaterial {
       // bounce shaded by a blue-tinted ramp would blue the lamp.
       .replace('#include <gradientmap_pars_fragment>', 'uniform sampler2D gradientMap;\nfloat celBand(const in vec3 normal, const in vec3 lightDirection) {\n\tfloat dotNL = dot(normal, lightDirection);\n\treturn texture2D(gradientMap, vec2(dotNL * 0.5 + 0.5, 0.0)).r;\n}\nvec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {\n\tfloat v = celBand(normal, lightDirection);\n\tfloat w = clamp((v - uShadeFloor) / max(1e-3, 1.0 - uShadeFloor), 0.0, 1.0);\n\treturn v * mix(uShadeHue, vec3(1.0), w);\n}')
       // the grounding, just before the fog has its say
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(1.0), uShadeHue * 0.8, (1.0 - smoothstep(0.0, uGroundH, vWorldY)) * uGroundK);\n#include <fog_fragment>')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(1.0), uShadeHue * 0.8, (1.0 - smoothstep(0.0, uGroundH, vWorldY)) * uGroundK);\n#ifdef CEL_CHARACTER\n{\n\tfloat chr = min(vCelKind, 1.0);\n\tgl_FragColor.rgb *= mix(1.0, mix(uCharRampK.x, uCharRampK.y, smoothstep(uCharRamp.x, uCharRamp.y, vWorldY)), chr);\n\t// THE HUE OF THE KIND, THROUGH THE MOON: the lit colour pulled back to\n\t// the surface own hue, at the brightness the light gave it\n\tvec3 lw = vec3(0.2126, 0.7152, 0.0722);\n\tfloat lum = dot(gl_FragColor.rgb, lw);\n\tvec3 own = diffuseColor.rgb / max(dot(diffuseColor.rgb, lw), 0.02);\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, own * lum, uCharHue * chr);\n}\n#endif\n#include <fog_fragment>')
       // each light shaded by the face it lands on through the toon ramp —
       // the shade floor is the bounce, so the far side is never black
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lampFace = celBand(normal, normalize(vLampDir + vec3(0.0, 1e-4, 0.0)));\nfloat glowFace = celBand(normal, normalize(vGlowDir + vec3(0.0, 1e-4, 0.0)));\ntotalEmissiveRadiance += diffuseColor.rgb * (uLampTint * vLampLight * lampFace + vGlowLight * glowFace);')

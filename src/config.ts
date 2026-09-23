@@ -19,7 +19,7 @@ import { CAMPAIGNS, DIFFICULTY, NIGHT, RUN, SCORE, SPECIALS, UNLOCKS } from './c
 import { CONTRACTS, DAILIES, DAILY, PERKS } from './config/perks.ts';
 import { DROPS, DROP_FX } from './config/drops.ts';
 import { ECONOMY } from './config/economy.ts';
-import { HORDE, ZOMBIES } from './config/zombies.ts';
+import { HAIR, HORDE, ZOMBIES } from './config/zombies.ts';
 import { INPUT } from './config/input.ts';
 import { PADDLE, PADDLES } from './config/paddles.ts';
 import { POOLS, RENDER } from './config/render.ts';
@@ -31,11 +31,11 @@ import { SURVIVORS } from './config/survivors.ts';
 import { VFX } from './config/vfx.ts';
 
 export type { Earned } from './config/earned.ts';
-export type { Counter, ZombieDef, ZombieType } from './config/zombies.ts';
+export type { BoneMorph, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
 export type { BallDef, BallKind } from './config/balls.ts';
 export type { PaddleDef, PaddleKind } from './config/paddles.ts';
 export type {
-  BoneMorph, SurvivorDef, SurvivorGear, SurvivorKind, SurvivorMotion,
+  SurvivorDef, SurvivorGear, SurvivorKind, SurvivorMotion,
 } from './config/survivors.ts';
 export type { DropKind, DropRowDef } from './config/drops.ts';
 export type {
@@ -88,6 +88,7 @@ export const CONFIG = {
   dropFx: DROP_FX,
   vfx: VFX,
   zombies: ZOMBIES,
+  hair: HAIR,
   horde: HORDE,
   drops: DROPS,
   scenes: SCENES,

@@ -59,7 +59,7 @@ function bodySubject(type: ZombieType): Subject {
     id: type,
     label: def.name,
     frame: 'body',
-    meshes: ['bodies', 'bodyEyes'],
+    meshes: ['bodies', 'bodyEyes', 'bodyCasters'],
     pose(s) {
       const z = s.sim.zombies[S.slot];
       const pace = def.speed;
@@ -76,6 +76,9 @@ function bodySubject(type: ZombieType): Subject {
       z.chillUntil = 0;
       z.pressing = false;
       z.paused = false;
+      // the kind's SIGNATURE look, not whoever this slot rolled: a negative
+      // entry tick is the puppets' word for it (`Puppets.rollLook`)
+      z.enterTick = -1;
       // not holding either: a body milling in the crowd lets its arms hang
       // (`REACH_HOLD`), and the walk-on posture is the one the row is known by
       z.holdUntil = -1;

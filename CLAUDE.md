@@ -1163,7 +1163,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   clutter at the top of the frame and as competition at the fences, with
   nothing to hit. What the Park has instead is MORE HORDE: the live pool
   went 32 → 96 and the corpse pool with it (the puppet mesh is sized from
-  them — 192 bodies of 29 boxes in the same two draw calls; posing them is
+  them — 192 bodies of 31 boxes in the same two draw calls; posing them is
   CPU and the dev readout's render time on a phone is the test), and a
   place may say how much horde its boards bring (`horde.budget` × the
   threat's budget, `horde.cap` on the board at once, under the pool, and
@@ -1294,7 +1294,39 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
 - **Bodies are boxes, in two draw calls.** `render/body.ts` is the bone
   table; `render/puppet.ts` draws every zombie and corpse from one
   InstancedMesh (+ one for eyes). A new body feature is a pose generator in
-  `render/gait.ts`, not a new mesh.
+  `render/gait.ts`, not a new mesh. **THE BOXES ARE SHAPED** (the character
+  pass, 2026-09-23, after Breath of the Wild; `docs/architecture.md` has the
+  account): a per-instance `shape` TAPERS a box and BEVELS its edges in the
+  vertex shader (`render/shapebox.ts` — the box's own 24 vertices and 32
+  stitch triangles that open into chamfers), so a thigh narrows to the knee
+  and an edge catches light; still one unit geometry, still one draw. THE
+  SHADOW IS CAST FROM PLAIN BOXES: a third InstancedMesh sharing the
+  bodies' matrices and shapes draws nothing in the main pass (`count` 0 in
+  `onBeforeRender`) and the whole horde into the key's map
+  (`onBeforeShadow`), because the bevel is invisible at a shadow texel and
+  cost 200 k triangles a frame there. A KIND IS A BODY PLAN
+  (`ZombieDef.plan`: the walker's hung head and knee-long arms, the
+  runner's legs, the brute's gorilla shoulders and Popeye forearms) — the
+  root's height is read off the legs (`Skeleton.root`) and the stride scales
+  with them (`Skeleton.leg`) — and A BODY IS A LOOK: its kind, an OUTFIT
+  (`Outfit`: Halloway Street's evacuees, muted so the kind reads first) and
+  a colourway, rolled per body off its slot and entry tick and carried to
+  its corpse; a negative entry tick is the studio asking for the kind's
+  signature. Colours are NAMED SLOTS (`SLOTS`: skin, top, arm, bottom, shin,
+  sleeve, hand, shoes, hair, accent, coat) that a look fills and a survivor
+  maps onto its jacket, trousers and gloves. A hand is a MITT (palm,
+  fingers, thumb); the head has a BROW; three CLOTH bones (`hair`, `strap`,
+  `tail`) are zero until something sizes them, and the strap and tail —
+  and whatever a survivor's `cloth` names — swing on damped springs
+  (`gait.ts` `clothSpring`). THE CHARACTER LIGHT (`cel.ts` `CEL_CHARACTER`,
+  `render.character`) is the horde's and the bearer's alone: a rim of the
+  key on edges that face it, a saturated terminator warmed on skin, a ramp
+  that darkens the legs (never lifting the head — the noon ball test), and
+  THE KIND'S HUE THROUGH THE MOON (`render.bodyHue`), per pixel, because
+  what the camera sees of a walker at night is its blue-tinted shade side
+  and a palette counter-tint turned every body orange under a lamp.
+  Hair RECEDES: the top of a head is as tall on screen as the face, and a
+  full head of hair read as a crowd in top hats.
 - **THE RENDERER'S HAND-MADE PIXELS ARE ONE MODULE** (`render/paint.ts`,
   2026-09-20): `toByte`, `scaleHex`, `alphaTexture`, `groundFinish`,
   `writeTint`. Four shapes that had each been written out more than once —

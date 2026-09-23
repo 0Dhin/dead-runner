@@ -686,6 +686,48 @@ export const RENDER = {
      *  still. */
     dawn: { to: 8.5, rise: 2, seconds: 7 },
   },
+  /** THE CHARACTER LIGHT (2026-09-23, the character pass, after Breath of
+   *  the Wild): three terms the horde and the bearer take and the street
+   *  does not (`cel.ts`, `CEL_CHARACTER`), each read per box off what the
+   *  surface is (`shapebox.ts`: 0 an object, 1 cloth, 2 skin).
+   *
+   *  · RIM — the key's own light on the edges that face it and turn away
+   *    from the lens: BotW's backlit outline, which draws a figure without
+   *    drawing a line. The moon comes from up the lane, so at night it
+   *    rims the horde from behind — the silhouette walking out of the dark
+   *    with a cold edge on it. `gain` over the key's own strength, `power`
+   *    how tight to the edge. Gone in the key's shadow, because the light
+   *    it is made of is.
+   *  · THE TERMINATOR — where light turns to shade, the colour SATURATES
+   *    (`sat`, over a band `width` wide in the light's cosine): the
+   *    painter's hot edge on a shadow, gouache's rather than a camera's.
+   *    On SKIN it also warms (`warm`), the cheap subsurface every stylised
+   *    face has — so a zombie's sallow cheek turns bilious at the edge.
+   *  · THE RAMP — a figure a little darker at its feet than its head
+   *    (`low` at `from`, `high` at `to`, world height): the head and
+   *    shoulders are what a body is read by from up here, and a painter
+   *    puts the value there. The grounding (`set.grounding`) still does
+   *    the last half-unit above the road. It DARKENS the legs and never
+   *    lifts the head: `high` at 1.05 put the Net's and the Beacon's
+   *    helmets over the ball in the noon ball test (1.00 and 0.99 against
+   *    0.98), because a helmet in the sun is the rig's brightest pixel. */
+  /** THE KIND'S HUE THROUGH THE MOON (`cel.ts`, 2026-09-23). The night
+   *  pass made the moon the street's main light, and it comes from up the
+   *  lane — so what the camera sees of a body is its SHADE side, tinted by
+   *  the hour's deep blue shadow hue, and a green walker, a tan runner and a
+   *  grey brute came out one moonlit blue (measured on `shots/fight.png`):
+   *  the second thing a kind is read by, gone for the whole of the dark.
+   *  BotW's monsters keep their colours by night. So a character's lit
+   *  colour is pulled back toward its own hue at the brightness the light
+   *  gave it, `keep` of the way × how night it is: the moon still darkens,
+   *  cools and shades a body; it no longer repaints it. 0 is the moon's
+   *  way; 1 would be a sticker on the picture. */
+  bodyHue: { keep: 0.6 },
+  character: {
+    rim: { gain: 0.55, power: 3 },
+    terminator: { width: 0.34, sat: 0.55, warm: [1.14, 0.98, 0.84] as [number, number, number] },
+    ramp: { from: 0.1, to: 1.65, low: 0.84, high: 1 },
+  },
   /** THE PADDLE IS A SHIELD-BEARER (`render/paddle.ts`, `render/bearer.ts`):
    *  a survivor on the horde's own bone table, braced behind a riot shield
    *  whose front face is the sim's paddle box. THE PADDLE IS STILL THE HUD

@@ -67,11 +67,17 @@ src/render/
                          sim's paddle box; the HUD's in-rally half (rim pips, back canisters, caps)
   bearer.ts              its pose generators (brace, rest, down, side-step, skid, catch, bash,
                          glance, slump) and the two-bone arm solve that keeps the hands on it
-  body.ts                the 27-box prim table (ported from the dead kit) + compileSkeleton(height, girth)
+  body.ts                the 31-box prim table (ported from the dead kit, stylised 2026-09-23): named
+                         colour SLOTS, a taper and a bevel per bone, three cloth bones; compileSkeleton
+                         (height, girth, morph, bevel) with the root's height read off the legs
+  shapebox.ts            THE SHAPED BOX: the unit box with its edges stitched (24 vertices, 44
+                         triangles), tapered and bevelled per instance in the vertex shader
+  bodylight.ts           the hour's light on a body — one multiplier both rigs take
   gait.ts                pose generators: gait cycle, idle + break, undead posture per body,
-                         arm drift/lag, look, coil, lunge, flinch, corpse sprawl
-  puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes);
-                         the dismemberment masks (a hit costs a forearm, a kill throws a part)
+                         arm drift/lag, look, coil, lunge, flinch, corpse sprawl; the CLOTH spring
+  puppet.ts              Puppets: per-body eased angles/phase/facing/flinch, FK, two InstancedMeshes (boxes, eyes)
+                         and the shadow's plain-box casters; the LOOKS (kind × outfit × colourway);
+                         the dismemberment masks (a hit costs an arm, a kill throws a part)
   parts.ts               THE DETACHED PARTS: flying/landed limb chains in the same two meshes,
                          a ring pool — flight, one bounce, ease flat, fade like a corpse
   cel.ts                 the toon ramp (MeshToonMaterial) + the per-instance lamp float patched into it
@@ -1287,17 +1293,19 @@ through the pools. Bodies: pick `bodies.tint` to match the key, and set
 
 ## The puppets
 
-A body is a bone table: every bone a unit cube scaled to its box, placed by
+A body is a bone table: every bone a unit box scaled to its box — tapered
+and bevelled in the vertex shader since 2026-09-23 (below) — placed by
 `pivot` in its parent's frame with the box centre at `offset`, rotated by a
 base rotation then a local YXZ euler. `compileSkeleton` flattens that into
-typed arrays per zombie type (height scales lengths, girth scales widths).
+typed arrays per LOOK (height scales lengths, girth scales widths, the
+kind's plan and the outfit's cloth reshape bones by name).
 Per frame, each live zombie: velocity from the drawn motion → a facing that
 leans into travel → gait phase advanced by DISTANCE (never wall time, so
 feet don't slide) → gait and idle poses blended by speed → overlays: the
 body's own undead posture, the arms' secondary drift and lag, the commit's
 coil and lunge, a head that turns to watch the paddle (and until 2026-09-18
 turned to watch its MIRROR — see below), any flinch → eased
-toward with a 16/s exponential → FK → 27 matrices into one InstancedMesh
+toward with a 16/s exponential → the cloth's springs → FK → 31 matrices into one InstancedMesh
 (eyes into an unlit second one). Instance blocks are stable per zombie slot
 and per corpse slot; a dark block is written zero-scale once. A corpse copies
 the live pose on the kill event, falls about its feet over 0.5 s while easing
@@ -1479,6 +1487,110 @@ the head) and `test/parts.test.ts` holds the closure. The rules:
 The harness consequence: the `bodies` mesh's count stopped being a whole
 number of bodies when the part pool moved in, so `shots.mjs` and `lift.mjs`
 read bones-per-block from `__zb.bones` instead of dividing.
+
+## The character pass (2026-09-23)
+
+Asked for "high quality models that have our artistic style done well",
+after Breath of the Wild. What the pictures showed first: every kind was
+the same mannequin (the kit's anatomical table, seven and a half heads
+tall) at three sizes; a walker in play is about forty CSS pixels tall on a
+phone, so its head was a dot and its hands — eight of its 29 boxes — four
+pixels; and at night the moon, which comes from up the lane behind the
+horde, turned green walkers, tan runners and grey brutes one blue. BotW's
+lessons, taken in order of what forty pixels can carry:
+
+- **A kind is a BODY, then a colour.** `ZombieDef.plan` reshapes bones by
+  name: the walker a big hung head, a paunch and arms that reach the knee on
+  thin legs; the runner long legs under a short trunk, a V of a chest, a
+  small head craned forward; the brute a gorilla — traps that swallow the
+  neck, forearms that widen to the wrist, block fists, short thick legs.
+  Legs are the one change with a consequence past the picture, so the root's
+  height is DERIVED off the leg chain (`Skeleton.root`, the old constant
+  0.875) and the stride scales with it (`Skeleton.leg`), or a short-legged
+  brute floats and its feet slide. `test/character.test.ts` holds every
+  look's soles at zero and the three silhouettes apart as ratios height and
+  girth cannot fake.
+- **Stylised proportions, and a mitt.** The base table's head is bigger,
+  the feet chunkier, the chest a V (a taper), and a hand is a palm, one
+  block of fingers that curls and a thumb — the index finger was a box
+  nobody could see, and its bone paid for the BROW, a ridge the eyes glow
+  from under.
+- **Shaped boxes** (`render/shapebox.ts`). A per-instance `shape` (taper x,
+  taper z, bevel in world units, and what the surface is) deforms a unit box
+  in the vertex shader: the taper narrows one end, and the bevel pulls every
+  face in along itself so the 32 stitch triangles between the box's own 24
+  vertices open into chamfers whose normals run from one face's to the
+  other's — a rounded edge from the vertex count of a plain box. The bevel
+  is divided by the instance's scale per axis (a chest's and a finger's are
+  the same width in the world) and capped at 0.35 of a side. The normals go
+  through the taper's inverse transpose (worked in the module). A shaped box
+  is never bigger than the unit box, so every bound read off a matrix — a
+  corpse's lift, a part's lie, the grounded check — still bounds it.
+- **The shadow is cast by plain boxes.** The bevel is 32 triangles a box
+  that a 2.5 cm shadow texel cannot show, and the depth pass draws every box
+  the main pass does; measured, the stills went from about 190 k triangles
+  a frame to 590 k with the bevel in both passes. So the horde casts from a
+  third InstancedMesh of plain boxes sharing the bodies' own instance
+  matrices and shapes (the same attribute objects, uploaded once) through a
+  depth material that tapers them. three has no shadow-only flag and its
+  shadow pass tests the MAIN camera's layers, so the set's `count` is zero
+  in the main pass (`onBeforeRender`, which three calls before every main
+  draw and never in the shadow pass) and the whole cap in the shadow pass
+  (`onBeforeShadow`, which runs first). 590 k → 390 k. Most of those are
+  the dark blocks' degenerate triangles, which the GPU discards before
+  rasterising; the vertex count is what it was.
+- **The character light** (`cel.ts`, `CEL_CHARACTER`, `render.character`).
+  Three terms the street does not take, read per box off what the surface
+  is (0 an object, 1 cloth, 2 skin): a RIM of the key's own light on the
+  edges that face it and turn from the lens (BotW's backlit outline — the
+  moon rims the horde from behind at night, and it dies in the key's shadow
+  with the light it is made of); a TERMINATOR band where light turns to
+  shade, saturated (gouache's hot edge) and warmed on skin; and a RAMP
+  that darkens the legs against the head. The ramp never LIFTS the head: at
+  1.05 the Net's and the Beacon's helmets out-shone the ball at noon.
+- **The kind's hue through the moon** (`render.bodyHue`). A palette
+  counter-tint was tried first and could not work: what the camera sees of
+  a walker at night is its shade side, tinted by the hour's deep-blue
+  shadow hue, and dividing that out of an albedo turns every body orange
+  under a lamp. So it is per pixel: a character's lit colour is pulled back
+  toward its own hue at the brightness the light gave it, `keep` × how
+  night it is. The moon still darkens, cools and shades; it no longer
+  repaints.
+- **Who they were** (`Outfit`, `CONFIG.zombies[].outfits`). The kind is
+  the body, the skin and the eyes; the PERSON is the cloth, muted so the
+  kind still reads first: office shirts and ties, hoodies, hospital gowns,
+  pyjamas, a cook, a doctor's coat; joggers, couriers in a hi-vis band, a
+  hood up; and on the brutes the riot line that fell, a site worker, a
+  doorman, a butcher. Colours are named SLOTS (`body.ts`) — skin, top,
+  arm, bottom, shin, sleeve, hand, shoes, hair, accent, coat — and a LOOK
+  is a kind × outfit × colourway, rolled per body off its slot and entry
+  tick (pure: a seed's board dresses the same crowd) and carried onto its
+  corpse. A negative entry tick is the studio asking for the kind's
+  SIGNATURE, its first look. Hair is receding (`CROWN`): from this camera
+  the top of a head is as tall on screen as the face, and a full head of
+  hair read as a crowd in top hats; a 'natural' head of hair is one of
+  `CONFIG.hair`, rolled per body.
+- **What hangs, swings** (`gait.ts` `clothSpring`, `CLOTH`). Three cloth
+  bones, zero in the table until a look or a row sizes them — `hair` (a
+  hood, a helmet, a ponytail), `strap` (a tie, an apron, a band, a radio,
+  an antenna), `tail` (a coat's tail, a gown's back, a baton) — and the
+  strap and tail, and whatever a survivor names (`SurvivorDef.cloth`), ride
+  damped springs toward plumb (the parent's fold taken back out), trailing
+  the walk, swinging on the step, thrown by a hit. Under-damped on
+  purpose: a stop rocks past and back. A vest's band has swing 0 and rides
+  the chest like a box of it; an antenna does not hang, and only whips.
+- **The survivors have a shape language.** The Sentry square and heavy
+  (the least bevelled person: a barrel chest, pauldrons, a bedroll on the
+  pack, a radio and a baton swinging, a reflective band across the back);
+  the Keeper an athlete's V with her ponytail on a spring; the Relief
+  crisp (`build.bevel` 0.15) with its antenna whipping. A row's `skin`
+  shows where it shows — the Keeper's face; the Sentry's balaclava stays
+  the jacket's.
+
+Not taken: outlines (CLAUDE.md, and BotW's edge is the rim); a sculpted
+mesh from outside (it breaks nothing-binary, the masks, the studio and the
+boxes that are the style); painted textures on bodies (they shimmer at
+forty pixels); face detail past the brow (invisible in play).
 
 ## The ball, and adding another one
 
@@ -2503,9 +2615,10 @@ and how many of the dead are on the floor, twice that through the depth
 pass.
 
 **What was audited and what it found (2026-09-18).** The two costs that
-scale with the horde are the puppets' POSING (CPU: 29 matrices a body, live
-and falling; a settled corpse is written once) and the DEAD in the depth
-pass (a corpse is 29 boxes cast and drawn for as long as it lies there).
+scale with the horde are the puppets' POSING (CPU: 29 matrices a body then,
+31 since the character pass, live and falling; a settled corpse is written
+once) and the DEAD in the depth pass (a corpse is 29 boxes cast and drawn
+for as long as it lies there).
 The pools went to 96 for the Park, so the second had to be bounded: THE
 FLOOR HAS A BUDGET (`render.corpseSink`, `render.corpseKeep`) — a faded
 corpse sinks into the road and is drawn no more, its stain and its thrown

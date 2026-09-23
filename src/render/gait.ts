@@ -65,7 +65,7 @@ export const makePose = (): Pose => new Float32Array(N * 3);
 // V8 to inline into a pose this long, and every call past its budget boxes
 // its numbers; and a `for (const b of [l, r])` in a pose that runs every
 // frame builds its array every frame. So x alone is `setX`, a pair is
-// `addXPair`, the four finger bones are `fingersX`/`setFingersX`.
+// `addXPair`, the two finger blocks are `addFingersX`/`setFingersX`.
 export const set = (p: Pose, i: number, x: number, y: number, z: number): void => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; };
 export const setX = (p: Pose, i: number, x: number): void => { p[i * 3] = x; p[i * 3 + 1] = 0; p[i * 3 + 2] = 0; };
 export const addX = (p: Pose, i: number, v: number): void => { p[i * 3] += v; };
@@ -73,11 +73,59 @@ export const addY = (p: Pose, i: number, v: number): void => { p[i * 3 + 1] += v
 export const addZ = (p: Pose, i: number, v: number): void => { p[i * 3 + 2] += v; };
 export const addXPair = (p: Pose, l: number, r: number, v: number): void => { p[l * 3] += v; p[r * 3] += v; };
 export const setFingersX = (p: Pose, x: number): void => {
-  setX(p, B.indexL, x); setX(p, B.indexR, x); setX(p, B.fingersL, x); setX(p, B.fingersR, x);
+  setX(p, B.fingersL, x); setX(p, B.fingersR, x);
 };
 export const addFingersX = (p: Pose, v: number): void => {
-  addX(p, B.indexL, v); addX(p, B.indexR, v); addX(p, B.fingersL, v); addX(p, B.fingersR, v);
+  addX(p, B.fingersL, v); addX(p, B.fingersR, v);
 };
+
+/**
+ * THE CLOTH (2026-09-23, the character pass): the strap and the tail —
+ * a tie, an apron, a coat's tail, a gown's back, a ponytail, an antenna —
+ * are the body's only bones that are not driven: each swings on a damped
+ * spring toward where gravity and the body's motion put it, so a stop
+ * rocks it past and back, a hit throws it, and a crowd's ties are not in
+ * step. BotW moves everything that hangs; at forty pixels it is the tie
+ * and the coat that say a body is a body and not a figure being slid.
+ *
+ * A spring's state is four numbers — its swing about x and z and how fast
+ * each is moving — held by the rig (`Puppets.cloth`, the bearer's own in
+ * `paddle.ts`); `state` is the two pieces' worth. Presentation only, and
+ * integrated on render dt, which is legal here and nowhere in the sim.
+ */
+export const CLOTH = {
+  state: 8,
+  /** rad/s of the spring, and its damping ratio — under 1, so it overshoots */
+  omega: 11,
+  zeta: 0.3,
+  /** how far a piece trails back at full pace (rad) */
+  drag: 0.2,
+  /** the step's swing fore and aft (twice a stride) and side to side (once) */
+  sway: 0.1,
+  swayZ: 0.08,
+  /** how far it leans out of travel across the body, and out of a turn */
+  lat: 0.3,
+  turn: 0.08,
+  /** how hard a hit throws it */
+  hit: 0.8,
+  /** the longest step the spring takes in one go: a hitch in the frame
+   *  must not kick it out of true */
+  maxDt: 1 / 30,
+};
+
+/** step one hanging piece's spring (four numbers at `st[o]`: x, its rate,
+ *  z, its rate) toward (tx, tz) — semi-implicit, so it holds at any
+ *  frame rate the loop can hand it */
+export function clothSpring(st: Float32Array, o: number, tx: number, tz: number, dt: number): void {
+  const h = Math.min(dt, CLOTH.maxDt);
+  if (h <= 0) return;
+  const w2 = CLOTH.omega * CLOTH.omega;
+  const d = 2 * CLOTH.zeta * CLOTH.omega;
+  st[o + 1] += (w2 * (tx - st[o]) - d * st[o + 1]) * h;
+  st[o] += st[o + 1] * h;
+  st[o + 3] += (w2 * (tz - st[o + 2]) - d * st[o + 3]) * h;
+  st[o + 2] += st[o + 3] * h;
+}
 const fr = (n: number): number => n - Math.floor(n);
 
 /** Seconds between idle breaks — the look-around a standing body does so a
@@ -400,10 +448,8 @@ export function posturePose(t: Pose, po: Posture, sig: GaitSig, reach: number): 
   addX(t, B.handR, 0.25 + 0.2 * rr);
   const clawL = po.claw * (0.55 + 0.45 * rl);
   const clawR = po.claw * (0.55 + 0.45 * rr);
-  addX(t, B.indexL, clawL);
   addX(t, B.fingersL, clawL);
   addX(t, B.thumbL, clawL * 0.5);
-  addX(t, B.indexR, clawR);
   addX(t, B.fingersR, clawR);
   addX(t, B.thumbR, clawR * 0.5);
 }
@@ -432,7 +478,6 @@ export function armDrift(t: Pose, sig: GaitSig, clock: number, step: number, pla
   // the fingers work, slowly — a hand that never moves is a prop
   const cl = (0.5 + 0.5 * Math.sin(clock * 1.13 + sig.phase * 3.1)) * 0.22;
   addX(t, B.fingersL, cl * sig.armL);
-  addX(t, B.indexL, cl * 0.6 * sig.armL);
   addX(t, B.fingersR, (0.5 + 0.5 * Math.sin(clock * 0.94 + sig.phase)) * 0.22 * sig.armR);
 }
 

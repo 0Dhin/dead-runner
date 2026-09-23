@@ -1,4 +1,4 @@
-// THE SHIELD-BEARER'S POSES — a living human on the same 27-box table the
+// THE SHIELD-BEARER'S POSES — a living human on the same 31-box table the
 // horde walks on (`body.ts`), and the pose generators only a bearer needs:
 // a braced stance behind a shield, a side-step that never crosses its feet,
 // the absorb of a catch, the bash, the glance back at a breach, a keeper's
