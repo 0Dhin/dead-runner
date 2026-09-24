@@ -22,8 +22,8 @@
 // tap; the ring, the label and the dashed road are that, and W6 says what it
 // costs and what it pays.
 
-import { CONFIG } from '../../config.ts';
-import { boardFor } from '../../meta/board.ts';
+import { BALL_KINDS, CONFIG } from '../../config.ts';
+import { boardFor, goodOn } from '../../meta/board.ts';
 import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
@@ -262,10 +262,14 @@ function ballRow(run: Run, node: NightNode, a: NightActions): HTMLElement | null
   if (!a.onBall) return null;
   const k = run.ballKind;
   const any = packLine(run.carried) !== '';
+  // the packed balls right for this board (`goodOn`), said first
+  const board = boardFor(run.seed, node);
+  const good = BALL_KINDS.filter((b) => b !== 'standard' && run.carried[b] > 0 && goodOn(b, node, board)).map((b) => CONFIG.balls[b].name);
+  const packed = k === 'standard' ? (any ? `In the pack · ${packLine(run.carried)}` : 'Nothing in the pack') : `${run.carried[k]} in the pack · spent on this board`;
   return row({
     kind: any ? 'navigation' : 'value',
     title: 'Ball',
-    subtitle: k === 'standard' ? (any ? `In the pack · ${packLine(run.carried)}` : 'Nothing in the pack') : `${run.carried[k]} in the pack · spent on this board`,
+    subtitle: good.length && !good.includes(CONFIG.balls[k].name) ? `Good here: ${good.join(', ')}` : packed,
     detail: CONFIG.balls[k].name,
     icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(CONFIG.balls[k].core)}` }),
     onTap: any ? () => a.onBall!(node) : undefined,

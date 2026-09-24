@@ -109,6 +109,12 @@ export interface RunOpts {
   /** A LEG OF A WALK (2026-09-24): the night before's dawn walked on from,
    *  and everything it carries into this place */
   walk?: WalkLeg;
+  /** `?ball=` (dev and the harnesses): this ball on every board, whatever
+   *  the pack holds and never spent — a shaped run banks nothing anyway.
+   *  It pinned the row before balls were spent, and the per-row ball test
+   *  photographs through it (found in review: it had quietly become the
+   *  Standard) */
+  pinBall?: BallKind;
   /** DREAD (2026-09-24, `CONFIG.dread`): the rungs past Hard this night is
    *  asked for — only ever on Hard, and never past what is open (the app
    *  decides, off the profile) */
@@ -174,6 +180,8 @@ export class Run {
   readonly seed: number;
   readonly night: Night;
   readonly pin: EncounterDef | null;
+  /** the dev switch's ball (`RunOpts.pinBall`), or none */
+  readonly pinBall: BallKind | null;
 
   /** where the player is standing */
   node: NightNode;
@@ -268,12 +276,14 @@ export class Run {
     this.night = nightFor(o.place, o.tier, o.dread ?? 0);
     this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
+    this.pinBall = o.pinBall ?? null;
     const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     this.again = o.again === true;
     this.day = o.day ?? 0;
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
+    if (o.pinBall) this.ballKind = o.pinBall;
     if (o.survivor) this.survivorKind = o.survivor;
     // a siege carries nothing: its rows are the day's, and it is a sitting
     if (!this.siege) {
@@ -300,8 +310,9 @@ export class Run {
   /** CAN THE NEXT BOARD BE PLAYED ON THIS BALL: the Standard always, any
    *  other while the pack still holds one */
   canPlay(kind: BallKind): boolean {
-    // a siege plays the day's kit, which is nobody's pack
-    return this.siege || kind === 'standard' || (this.carried[kind] ?? 0) > 0;
+    // a siege plays the day's kit, which is nobody's pack — and a dev
+    // switch's ball is the harness's, whatever the pack holds
+    return this.siege || kind === 'standard' || kind === this.pinBall || (this.carried[kind] ?? 0) > 0;
   }
 
   /** THE PACK CHANGED on the loadout, before the night began — never after
@@ -375,7 +386,17 @@ export class Run {
     // the board it always was, plus one.
     if (!this.fallenOn()) return base;
     const F = CONFIG.stash.fallen;
-    return { ...base, waves: [...base.waves, { type: 'walker', count: 1, at: F.at, gap: 1, from: F.from, to: F.to, fallen: true }] };
+    // …AND ON A BOARD ALREADY AT THE QUEUE'S CAP, one body makes room: the
+    // Park's Nest at Hard and five rungs of Dread spends exactly
+    // `board.maxTotal`, and one more threw out of `new Sim` (found in review)
+    let over = base.waves.reduce((n, w) => n + w.count, 0) + 1 - CONFIG.board.maxTotal;
+    const waves = base.waves.map((w) => ({ ...w }));
+    for (let i = waves.length - 1; i >= 0 && over > 0; i--) {
+      const take = Math.min(over, waves[i].count - 1);
+      waves[i].count -= take;
+      over -= take;
+    }
+    return { ...base, waves: [...waves, { type: 'walker', count: 1, at: F.at, gap: 1, from: F.from, to: F.to, fallen: true }] };
   }
 
   /** …and what it opens with. The sim takes this and hands it back. */
@@ -517,14 +538,19 @@ export class Run {
   wares(mine: readonly BallKind[]): Ware[] {
     const T = CONFIG.stash.trade;
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x3c6ef372)) >>> 0);
-    const out: Ware[] = [];
+    // THE ORDER IS FIXED, the ball last: a stall's wares are bought by index
+    // and a row unlocked while one waits (leave for now, buy a row, come
+    // back) must add a ware at the END, never shift the ones already bought
+    // (found in review) — and the drop is drawn first for the same reason
+    const out: Ware[] = [
+      { kind: 'pips', n: T.pips.n, price: T.pips.price },
+      { kind: 'drop', drop: DROP_KINDS[Math.floor(r.next() * DROP_KINDS.length)], price: T.drop },
+    ];
     const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
     if (pool.length) {
       const ball = pool[Math.floor(r.next() * pool.length)];
       out.push({ kind: 'balls', ball, n: T.balls, price: Math.round(CONFIG.stash.price[ball] * T.balls * T.markup) });
     }
-    out.push({ kind: 'pips', n: T.pips.n, price: T.pips.price });
-    out.push({ kind: 'drop', drop: DROP_KINDS[Math.floor(r.next() * DROP_KINDS.length)], price: T.drop });
     return out;
   }
 
@@ -607,10 +633,7 @@ export class Run {
     this.spendBoard(sim, struck);
     // …AND THE FALLEN WERE MET, if this was their board: put down (or over
     // the edge, which is down) and what they carried is recovered
-    if (this.fallenOn()) {
-      this.fallenMet = true;
-      if (sim.stats.fallen === 1 && this.fallen) this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap };
-    }
+    this.meetFallen(sim, true);
     this.lives = sim.lives;
     this.shield = sim.shield;
     // a siege's reach: the wave that was walking on when it ended
@@ -625,11 +648,25 @@ export class Run {
     this.stars.push(sim.stars);
   }
 
+  /** THE FALLEN ON THIS BOARD, met: recovered if the sim put them down.
+   *  `over` — the board is done with them — marks them met whatever their
+   *  ending; a board given up before they walked on leaves them waiting */
+  private meetFallen(sim: Sim, over: boolean): void {
+    if (!this.fallenOn() || !over) return;
+    this.fallenMet = true;
+    if (sim.stats.fallen === 1 && this.fallen) this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap };
+  }
+
   /** a board's ball, off the pack: once, by the thumb, and only a stocked one */
   private spendBoard(sim: Sim, struck: boolean): void {
     if (this.siege) return;
+    // a board the Relief held spent nothing, and the pick waits for the
+    // next board the thumb plays (found in review: it was cleared)
+    if (struck) return;
+    // a dev switch's ball (`?ball=`) is every board's and never spent
+    if (this.pinBall) { this.ballKind = this.pinBall; return; }
     const k = sim.ballKind;
-    if (!struck && k !== 'standard' && this.carried[k] > 0) {
+    if (k !== 'standard' && this.carried[k] > 0) {
       this.carried[k]--;
       this.spent++;
     }
@@ -790,7 +827,14 @@ export class Run {
       // board banks nothing, but the ball it was being played on was in
       // play — and that ball is spent (2026-09-24)
       if (this.siege) this.fold(sim);
-      else this.spendBoard(sim, this.watch === 'relief');
+      else {
+        this.spendBoard(sim, this.watch === 'relief');
+        // …and a fallen met on it is met: put down already, and what they
+        // carried is recovered and safe, whatever the night does next (found
+        // in review — a give-up after the kill lost the pack the HUD had
+        // just said was back)
+        this.meetFallen(sim, sim.stats.fallen !== 0);
+      }
     }
     this.owed = null;
     this.settle('left');

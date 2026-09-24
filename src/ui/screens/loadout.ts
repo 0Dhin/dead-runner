@@ -39,6 +39,8 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
+import type { NightNode } from '../../meta/night.ts';
+import { boardFor, goodOn } from '../../meta/board.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import type { Kit } from '../../meta/kit.ts';
 import { el } from '../el.ts';
@@ -262,18 +264,24 @@ export function packLine(pack: Record<BallKind, number>): string {
  *  with how many are left. The one picked is the next board's alone — a
  *  ball from the pack is spent by being played, and the board after goes
  *  back to the Standard until another is picked. */
-export function packTiles(run: Run, a: BallActions): HTMLElement[] {
+export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLElement[] {
+  // GOOD HERE (2026-09-24, `BallDef.good`, `goodOn`): what the board ahead
+  // IS — a Brutes board, a Nest, a crowd, the dark — against what each ball
+  // is the right ball for, measured, never a guess
+  const board = node ? boardFor(run.seed, node) : null;
   return BALL_KINDS.filter((id) => run.canPlay(id)).map((id) => {
     const def = CONFIG.balls[id];
     const picked = id === run.ballKind;
     const n = run.carried[id];
+    const good = node && board ? goodOn(id, node, board) : false;
+    const count = id === 'standard' ? 'Never runs out' : `${n} in the pack`;
     return tile({
       name: def.name,
       line: def.hook,
       state: picked ? 'equipped' : 'owned',
       badge: picked ? 'Picked' : undefined,
-      note: id === 'standard' ? 'Never runs out' : `${n} in the pack`,
-      noteTone: picked ? 'state' : undefined,
+      note: good ? `Good here · ${count}` : count,
+      noteTone: good ? 'tint' : picked ? 'state' : undefined,
       art: ballArt(id),
       onTap: picked ? undefined : () => a.onPick?.(id),
     });
@@ -378,8 +386,11 @@ function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: (
 
 export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen =>
   chooseSheet('paddle', 'Choose a shield', paddleTiles(profile, run.paddleKind, a), a.onClose);
-export const chooseBall = (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
-  chooseSheet('ball', 'Ball for the next board', packTiles(run, a), a.onClose);
+/** the ball sheet for one board — `node` the board it is picked for, so a
+ *  ball right for it says so; none on the road's loadout, where the next
+ *  road is not chosen yet */
+export const chooseBallFor = (node?: NightNode) => (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
+  chooseSheet('ball', node ? `Ball for the ${CONFIG.night.types[node.type].label}` : 'Ball for the next board', packTiles(run, a, node), a.onClose);
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
   chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, a), a.onClose);
 

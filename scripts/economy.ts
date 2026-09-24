@@ -50,6 +50,7 @@ import {
   recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile,
 } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
+import { goodOn } from '../src/meta/board.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Prng } from '../src/sim/prng.ts';
@@ -164,6 +165,10 @@ function lookShelf(p: Profile): { id: string; price: number }[] {
 /** the ball a player picks for a board: the one the pack holds most of,
  *  on a board worth one; else the Standard */
 function pickBall(run: Run): BallKind {
+  // the one the preview says is GOOD HERE, if the pack holds it (`goodOn`)
+  const board = run.board();
+  const good = BALL_KINDS.find((k) => k !== 'standard' && run.carried[k] > 0 && goodOn(k, run.node, board));
+  if (good) return good;
   if (!worthABall(run.node)) return 'standard';
   let best: BallKind = 'standard';
   for (const k of BALL_KINDS) if (k !== 'standard' && run.carried[k] > (best === 'standard' ? 0 : run.carried[best])) best = k;

@@ -42,7 +42,9 @@ export const DREAD: DreadDef = {
     { name: 'Restless', line: 'More of them on every board.', budget: 1.2 },
     { name: 'Hungry', line: 'They come on faster.', pace: 0.85 },
     { name: 'Heavy', line: 'Brutes walk in earlier in the night.', threat: 0.8 },
-    { name: 'Sleepless', line: 'The crowd never thins: every board streams.', stream: true, budget: 1.1 },
+    // (it streamed every board until the review noticed Hard already does:
+    // Dread is Hard's alone, so a streaming rung did nothing but its budget)
+    { name: 'Sleepless', line: 'Heavier again, and more of them.', threat: 0.6, budget: 1.1 },
     { name: 'Swarming', line: 'Faster again, and more of them.', pace: 0.85, budget: 1.15 },
   ],
   pay: 0.25,

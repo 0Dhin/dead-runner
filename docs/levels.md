@@ -126,7 +126,8 @@ changed:
 **Halloway Street** — 22:00 to 08:00, six boards two hours apart. The short
 night, and the one a new player learns on: it walks you in before it asks
 anything, both specials sit in the dark, and the last road before Dawn is a
-plain horde.
+TRADER (2026-09-24; it was a plain horde): a lighter board with a stall at
+its end, where the night's scrap buys what the pack faces the morning with.
 
 | Depth | Hour | Safe road | Hard road | Special |
 |---|---|---|---|---|
@@ -134,7 +135,7 @@ plain horde.
 | 1 | 00:00 | Shelter | Brutes | Blackout |
 | 2 | 02:00 | Horde | | |
 | 3 | 04:00 | Cache | Nest | Blood moon |
-| 4 | 06:00 | Horde | | |
+| 4 | 06:00 | Trader | | |
 | 5 | 08:00 | Dawn | | |
 
 **The Park** — 23:00 to 05:00. The most horde of any place and by far the
@@ -155,12 +156,20 @@ held by `test/park.test.ts`).
 | 2 | 00:43 | Brutes | | |
 | 3 | 01:34 | Shelter | Nest | Blood moon |
 | 4 | 02:26 | Horde | | |
-| 5 | 03:17 | Horde | | |
+| 5 | 03:17 | Trader | | |
 | 6 | 04:09 | Cache | Horde | The murk |
 | 7 | 05:00 | Dawn | | *(the tide, pinned)* |
 
 Eight boards fifty-one minutes apart: the long night, forking straight out of
-Start, two plain boards back to back through the small hours.
+Start, a plain board and then the TRADER through the small hours (2026-09-24;
+the second of two plain boards until then).
+
+**THE TRADER'S THREAT IS −0.8, MEASURED** (`npm run levels`, 2026-09-24): at
+−0.5 the Park's cost the reference two lives on Easy, over that tier's band;
+at −0.8 every tier is back in band and the totals are the baseline's. Its
+stall (`CONFIG.stash.trade`) sells one ball of a row the player has at the
+stash's price, two pips for 30 and a drop for 25, out of the night's own
+scrap, which lands as each board clears.
 
 The Park's Dawn pins the `tide` shape by name rather than drawing it by
 weight: the siege is what the place is for, and "usually" is not something a
@@ -375,6 +384,30 @@ fast probe — on the first sixteen boards `goodOn` marks for a ball, the ball
 costs the reference less than the Standard does on the same boards (the
 margins were Ember −28 %, Frost −34, Bowling −25, Lantern −15, Wildfire −70,
 Arc −43, Void −55, Comet −28). The full measurement stays the instrument's.
+
+## Dread — the ladder past Hard (2026-09-24)
+
+A place beaten on Hard opens rung one of DREAD, and a dawn at a rung opens
+the next (`dreadOpen`, `Profile.dread`), five in all (`CONFIG.dread`):
+
+| Rung | Name | What it adds | Cumulative with |
+|---|---|---|---|
+| 1 | Restless | ×1.2 every board's body budget | — |
+| 2 | Hungry | ×0.85 every arrival gap | 1 |
+| 3 | Heavy | +0.8 threat — heavier shapes, brutes earlier | 1–2 |
+| 4 | Sleepless | +0.6 threat, ×1.1 budget | 1–3 |
+| 5 | Swarming | ×0.85 gaps, ×1.15 budget | 1–4 |
+
+Each rung pays `dread.pay` (0.25) more of a night's own rate and `dread.score`
+(0.15) more on every point, so a place's best is set high on the ladder. It
+is Hard's alone — `nightFor` folds the threat into every node and `boardFor`
+the budget and pace (`dreadOf`) — never a siege's, and the Relief never holds
+a board with Dread on it. SLEEPLESS STREAMED every board until the review
+noticed Hard already does, so it was a budget and nothing else; it is threat
+now. THE LADDER IS NOT YET MEASURED past its existence: `npm run levels` has
+no `--dread` yet, and the claim to hold it to — each rung costing the
+reference more than the one under it, the top still clearable some nights —
+is owed.
 
 ## Specials — a row a level may name
 

@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type SurvivorDef, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -35,7 +35,7 @@ import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
 import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
 import { takeOne, theFind, theTrader } from './ui/screens/draft.ts';
-import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSurvivor, loadout, packLine, packSheet } from './ui/screens/loadout.ts';
+import { type LoadoutMode, type PickActions, chooseBallFor, choosePaddle, chooseSurvivor, loadout, packLine, packSheet } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -108,6 +108,13 @@ if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 // harmless since the next plain boot wrote it back, and still a dev switch
 // touching a save
 else if (P.free) sandbox(load());
+// ONE TAB AT A TIME (`app/save.ts` `claimTab`, 2026-09-24): this tab takes
+// the save BEFORE it reads it — so another tab has stopped writing by the
+// time this one loads what it wrote (found in review: claimed after the
+// read, a night the old tab banked in between was written back over) — and
+// if another takes it later this one stops, pauses its board and says where
+// the game went. A second tab playing the same stash was a pack spent twice
+claimTab(() => { onElsewhere(); });
 let profile = load();
 // THE STORE SAYS WHAT THE PLAYER HAS (`app/store.ts`, 2026-09-22): the
 // profile's `full` is its cached answer, re-said at every boot — the web
@@ -279,7 +286,7 @@ function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg, dread?: number):
     ...own,
     ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
     ...(P.paddle ? { paddle: P.paddle } : {}),
-    ...(P.ball ? { ball: P.ball } : {}),
+    ...(P.ball ? { ball: P.ball, pinBall: P.ball } : {}),
     ...(P.survivor ? { survivor: P.survivor } : {}),
     at: P.node,
     pin: calParam,
@@ -316,7 +323,8 @@ function bankNight(): void {
   unlocked = folded.opened;
   // a PLACE this night opened is brought into the middle of Tonight's deck
   // the next time it is drawn (`takeReveal`)
-  reveal = folded.opened.find((o) => o.tier === undefined)?.place ?? reveal;
+  // (a PLACE, not a rung of Dread, which names a place it did not open)
+  reveal = folded.opened.find((o) => o.tier === undefined && o.dread === undefined)?.place ?? reveal;
   save(profile);
   // and there is nothing left to come back to
   persist();
@@ -593,6 +601,12 @@ function setScene(): void {
   announce = true;
 }
 
+/** the game went to another tab: the board pauses, and the card says so */
+function onElsewhere(): void {
+  if (running && !paused && screens.current() === null) togglePause();
+  document.body.append(elsewhereCard());
+}
+
 /** THE GAME WENT TO ANOTHER TAB: a card over everything, and the one way
  *  back — this tab, reloaded, takes the save back */
 function elsewhereCard(): HTMLElement {
@@ -704,7 +718,8 @@ const screens = createRunScreens(shell, {
   onGiveUp() { askGiveUp(); },
   // the best comes off the HUD and onto the endings, where comparing is the
   // point: the profile's, or tonight's if it has already beaten it
-}, () => Math.max(profile.stats.best, run.score, sim.score));
+  // …the NIGHT's own score: a walk's runs on across its places (`scoreFrom`)
+}, () => Math.max(profile.stats.best, run.score - run.scoreFrom, sim.score - run.scoreFrom));
 // THE DRAG CARRIES A LIGHT ROW FURTHER (`PaddleDef.weight`, 2026-09-22): the
 // setting's feel, times the thumb's gain over the weight on a row under 1 —
 // quick and twitchy — and 1 on any row at or over it, whose weight is felt
@@ -724,7 +739,13 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = tru
   const where = placeFor(place);
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where), walk, dread);
   placing = null;
-  begun = !viaLoadout;
+  // A LEG OF A WALK HAS BEGUN the moment it is made (found in review,
+  // 2026-09-24): the scrap it carries has already been taken back out of
+  // the balance, so a leg that was only "a route being read" was written
+  // nowhere — backing out of the loadout, a reload or a swipe on Tonight
+  // replaced it and the walk's scrap was gone. Begun, it is a night waiting,
+  // written down, and Tonight is its one card over Continue
+  begun = !viaLoadout || walk !== undefined;
   unlocked = [];
   seenDone = takeable(profile);
   boardDone = [];
@@ -745,8 +766,9 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = tru
  */
 function chooseNight(place: SceneKind, tier: Tier, redraw = true): void {
   // the picker offers only open places; a screen that got it wrong is
-  // refused here rather than trusted (the entitlement's second lock)
-  if (!placeOpen(profile, place)) return;
+  // refused here rather than trusted (the entitlement's second lock) — and
+  // never over a night that is waiting, whose deck is that night alone
+  if (!placeOpen(profile, place) || suspended()) return;
   // the quiet choice is re-dressed under a page that stays, so the street
   // behind it changes by a dissolve (`render/dissolve.ts`); a redraw brings
   // its own screen, and that is the transition
@@ -926,10 +948,10 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw, mode === 'night'),
     // THE NEXT BOARD'S BALL is picked from the pack, and is that board's
     // alone — the run's, never the profile's
-    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; }, redraw, false),
+    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBallFor(mode === 'night' ? run.node : undefined), (kind) => { run.ballKind = kind; }, redraw, false),
     // THE PACK, before the night begins: what it reserves, and what the
     // next night packs again (`Profile.pack`)
-    onPack: run.siege || begun ? undefined : () => openPack(redraw),
+    onPack: run.siege || begun || run.leg > 0 ? undefined : () => openPack(redraw),
     // THE SURVIVOR SLOT OPENS ITS SHEET WHENEVER THERE IS A TABLE TO BROWSE,
     // which is the test the ball and shield slots pass by not having one.
     // It used to ask how many rows were UNLOCKED — written when the table
@@ -973,10 +995,12 @@ const mapActions = (): NightActions => ({
   onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road'),
   // THE NEXT BOARD'S BALL, off the road's preview: the sheet over the
   // preview, and the preview redrawn with the pick
-  onBall: (node) => chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; },
+  onBall: (node) => chooser<BallKind>(chooseBallFor(node), (kind) => { run.ballKind = kind; },
     () => shell.rebuild([mapScreen, () => nodePreview(run, node, mapActions(), shell)]), false)(),
   // with the Relief along, the preview says who will hold each road
-  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => P.held || heldByHand(profile, run, node) : undefined,
+  // (the whole rule, not only the level held: never the fallen's board,
+  // never a night with Dread on it — found in review)
+  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
 });
 const mapScreen = (): Screen => nightMap(run, mapActions(), shell);
 
@@ -1054,7 +1078,10 @@ function betweenBoards(): void {
     audio.ui('find');
     shell.push(() => theFind(run, profile.owned, unlockedBalls(profile), {
       onDone: betweenBoards,
-      onKeep(id) { profile = keepFind(profile, id); save(profile); },
+      // a shaped run banks nothing, and a find is banking (found in review:
+      // `?node=1` wrote a found row — and now its starter balls — into the
+      // player's own save)
+      onKeep(id) { if (!P.kept()) return; profile = keepFind(profile, id); save(profile); },
     }));
   }
   // THE TRADER (2026-09-24): a stall over the board that earned it, bought
@@ -1400,14 +1427,6 @@ stage.renderer.compileAsync(stage.scene, stage.camera)
   .catch(() => {
     // a context lost mid-compile: the first frame builds them, as it always did
   });
-// ONE TAB AT A TIME (`app/save.ts` `claimTab`, 2026-09-24): this tab takes
-// the save, and if another takes it later this one stops, pauses its board
-// and says where the game went — a second tab playing the same stash was a
-// way to spend a pack twice
-claimTab(() => {
-  if (running && !paused && screens.current() === null) togglePause();
-  document.body.append(elsewhereCard());
-});
 // a Lodge run that could not be sent last time goes now, once the game is up
 if (standings.on) window.setTimeout(() => void standings.flush(), 4000);
 if (P.play) newRun();

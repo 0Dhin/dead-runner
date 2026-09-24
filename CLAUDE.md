@@ -2049,12 +2049,18 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   (`Run.recovered`), safe from then whatever happens to the night; through
   the line and it is gone; fall again first and the one before is gone for
   good (one fallen at a time). The Relief never holds the fallen's board.
-  It is a SIM change (`hashSim` folds it, SIM_VERSION 2) and the Lodge never
+  Giving up after the fallen is down keeps the recovery (`Run.meetFallen` on
+  the way out), and a board already at `board.maxTotal` gives up one body to
+  make room (both found in review).
+  It is a SIM change (`hashSim` folds it, SIM_VERSION 2 then 3 with the board
+  pass) and the Lodge never
   has one. A DAWN CAN WALK ON (`walkTo`, `walkOn`, `WalkLeg`): the next place
   along the chain at the same difficulty, carrying the lives, the pips, the
   perks, the score, what is left of the pack and every scrap the walk has
   earned — taken back OUT of the balance the dawn just banked it into, so
-  going home is the only way it is safe — each leg paying `stash.walk.bonus`
+  going home is the only way it is safe, and so the leg is BEGUN the moment
+  it is made (written down, Tonight's one card) or backing out of its
+  loadout lost it (found in review) — each leg paying `stash.walk.bonus`
   more and never at the repeat rate, a night's own records keeping only its
   own score (`Run.scoreFrom`). An EMPTY FIND is a cache of balls for the pack
   (`Run.cache`), where it paid a flat 30. THE TRADER (node type `trader`,
@@ -2820,6 +2826,38 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   cross. Alternating the widths removes it at the source. No crossings, and
   every line on the map is one somebody can walk (`test/night.test.ts`
   holds both).
+- **AND A BOARD IS WHAT IT IS CALLED** (`board.lean`, `leansOf` in
+  `meta/board.ts`, 2026-09-24). A node's `favours` only filtered the shapes,
+  so a Nest was 30 % runners and a Brutes board 5 % brutes, and no ball could
+  be the right answer to either. Now a SHARE of the budget is spent on the
+  favoured kind before the shape spends the rest (`lean.node`: brute 0.5,
+  runner 0.55; `lean.special` 0.3, compounding on one kind, never over 0.85
+  between them), and the body cap trims the leaned kind LAST: a Brutes board
+  is 52 % brute by cost, a blood-moon Nest 59 % runner, every other node what
+  it was. NOTHING LEANS TO WALKERS — a walker costs one, so a walker-leaned
+  Horde met the cap and the trim took its runners and brutes, and a Horde at
+  threat 7 came out cheaper than one at 5. No threat, budget or tree moved:
+  `npm run levels` stayed in band at every tier (28 lives / 170 through, from
+  37 / 204 without it). **A BALL IS RIGHT FOR SOME BOARDS, AND SAYS WHICH**
+  (`BallDef.good`, `goodOn`/`boardKinds`): `brutes · runners · crowd ·
+  sparse · dark`, read off the board — the dark for a blackout or the murk and
+  nothing else; a Brutes node and a Nest by type; a stream, or 30+ bodies
+  under a third runners with fewer than four brutes, a crowd; under 30
+  sparse. The per-board picker and W6's Ball row say *Good here*. It is a
+  claim `npm run counters` measures and `test/counters.test.ts` holds: on the
+  boards it marks, the ball costs the reference that can miss less than the
+  Standard. Two verbs joined the table: `chill.burst`, the Frost's SHATTER (a
+  kill chills every body within reach, because the hit that kills a runner
+  can never chill it) and `arc.vs` (a hop lands its KIND's damage: the Arc's
+  kills a runner and flings the rest). FOR THE REFERENCE THAT CAN MISS, PACE
+  IS STRENGTH (more contacts a second), never a price: the Ember went back to
+  the Standard's pace and pays in drops. THE LANTERN'S CEILING IS THE DARK —
+  even infinite light buys 19 % there, because the dark costs lateness, not
+  blindness. The Wildfire is worse on nothing and the Rift right for nothing
+  (its `good` is empty); both are said, not forced. `SIM_VERSION` 3. A
+  blackout or murk board is `the dark` and nothing else on `npm run
+  counters`: on the Street the dark IS the Brutes hard road, and until it was
+  split out it moved a ball's "small" and "brutes" by thirty points a side.
 - **A board is a threat number, spent.** `CONFIG.board.cost` is what a body
   costs and `CONFIG.board.shapes` is the arrangements a budget can be spent
   in; the threat buys the budget and the shape spends it (`meta/board.ts`).

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, read, recordNight, reliefHolds, spend, wearLook, type Profile } from '../src/meta/profile.ts';
+import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, read, recordNight, reliefHolds, spend, walkOn, walkTo, wearLook, type Profile } from '../src/meta/profile.ts';
 import { IDLE, autoRun, cal } from './helpers.ts';
 
 const S = CONFIG.stash;
@@ -362,5 +362,86 @@ describe('the wardrobe', () => {
     expect(p.looks).toEqual(['cordonBlack']);
     expect(p.worn.paddles).toEqual({ cordon: 'cordonBlack' });
     expect(p.worn.survivors).toEqual({});
+  });
+});
+
+describe('what the review found (2026-09-24)', () => {
+  const fallen = { place: 'street' as const, depth: 0, balls: pack({ frost: 3 }), scrap: 50, survivor: 'sentry' as const, paddle: 'cordon' as const };
+
+  it('giving up after putting the fallen down keeps what they carried', () => {
+    const p = { ...fresh(), fallen };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pin: cal(0), fallen: fallenIn(p, 'street') });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    autoRun(sim, 300, (s) => s.stats.fallen !== 0 || s.phase === 'cleared' || s.phase === 'over');
+    expect(sim.stats.fallen).toBe(1);
+    run.leave(sim);
+    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 50 });
+    const out = recordNight(p, run).profile;
+    expect(out.stock.frost).toBe(3);
+    expect(out.stats.recovered).toBe(1);
+    expect(out.stats.lost).toBe(0);
+  });
+
+  it('a board at the queue’s cap makes room for the fallen rather than throwing', () => {
+    const top = CONFIG.dread.rungs.length;
+    for (const node of new Run({ place: 'park', tier: 'hard', seed: 1, dread: top }).night.nodes) {
+      const run = new Run({ place: 'park', tier: 'hard', dread: top, fallen: { ...fallen, depth: node.depth } });
+      run.node = node;
+      const board = run.board();
+      expect(board.waves.reduce((n, w) => n + w.count, 0)).toBeLessThanOrEqual(CONFIG.board.maxTotal);
+      expect(() => new Sim(run.seed, board, run.ledger())).not.toThrow();
+    }
+  });
+
+  it('a dev switch’s ball is every board’s and never spent', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pinBall: 'ember' });
+    expect(run.ledger().ball).toBe('ember');
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    run.finish(sim);
+    expect(run.ballKind).toBe('ember');
+    expect(run.spent).toBe(0);
+  });
+
+  it('a board the Relief held leaves the pick for the next board', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: pack({ frost: 2 }), survivor: 'relief' });
+    run.watch = 'relief';
+    const sim = new Sim(run.seed, run.board(), run.ledger(true));
+    expect(sim.ballKind).toBe('standard');
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    run.finish(sim);
+    expect(run.ballKind).toBe('frost');
+    expect(run.carried.frost).toBe(2);
+  });
+
+  it('walking on takes the walk’s scrap back out of what the dawn banked, and carries it all', () => {
+    const p = { ...fresh(), owned: ['frost'], granted: ['frost'] as BallKind[], stock: pack({ frost: 4 }), cleared: { street: 1 } };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: pack({ frost: 3 }) });
+    run.carried.frost = 2;
+    run.spent = 1;
+    run.outcome = 'dawn';
+    run.scrap = 180;
+    run.lives = 2;
+    run.perks.push('brace');
+    const banked = recordNight(p, run).profile;
+    expect(banked.scrap).toBe(180);
+    expect(banked.stock.frost).toBe(3);
+    const to = walkTo(banked, run);
+    expect(to).toBe('park');
+    const w = walkOn(banked, run);
+    expect(w.profile.scrap).toBe(0);
+    expect(w.leg).toMatchObject({ leg: 1, scrap: 180, lives: 2, perks: ['brace'] });
+    expect(w.leg.carried.frost).toBe(2);
+    const leg = new Run({ place: 'park', tier: 'easy', seed: 4, walk: w.leg });
+    expect(leg.carriedScrap).toBe(180);
+    expect(leg.boardPay()).toBeGreaterThan(new Run({ place: 'park', tier: 'easy', seed: 4 }).boardPay());
+    // …and a fall on the leg leaves the walk's scrap on the fallen
+    leg.outcome = 'overrun';
+    leg.scrap = 20;
+    const fell = recordNight(w.profile, leg).profile;
+    expect(fell.scrap).toBe(10);
+    expect(fell.fallen!.place).toBe('park');
+    expect(fell.fallen!.scrap).toBe(10 + 180);
+    expect(fell.stock.frost).toBe(1);
   });
 });
