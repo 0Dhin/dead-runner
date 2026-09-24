@@ -32,6 +32,16 @@ const FRAMES: Record<string, StudioFrame> = {
    *  box) — and the floor set so a 0.8 riot shield sits in the middle of
    *  it and a 1.0 door still clears the top */
   shield: { h: 3.7, floor: 1.25, aim: 0 },
+  /** PACK is the pack rows alone (2026-09-24): hung where a braced bearer
+   *  carries them, so the box is up at his back — a negative floor, since
+   *  the frame's middle sits about an arena unit above the ground (the
+   *  rucksack's crossbar measured 1.43 up and its belt under 0.7) — and
+   *  sized to the rucksack with its frame and its bedroll, the satchel
+   *  small in it because a satchel is small. The aim is past the bearer's
+   *  own (his frame's −0.16), since a pack hangs behind his axis and the
+   *  yaw carries it across: unnudged it sat at 28 % of the width, at −0.2
+   *  the rucksack's crossbar was 2 % off the left edge */
+  pack: { h: 1.05, floor: -0.5, aim: -0.27 },
 };
 
 /** WHERE A PLACE IS PHOTOGRAPHED (2026-09-23, `npm run studio`): the

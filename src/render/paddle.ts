@@ -102,6 +102,9 @@ const N_LITPART = Math.max(0, ...SHIELDS.map((r) => r.build.parts.filter((p) => 
 const PK = P.packs;
 type PackBuild = (typeof PK.tiers)[PackKind];
 const N_PACK = Math.max(...Object.values(PK.tiers).map((t) => t.boxes.length));
+/** no pack at all (`pack(null)`): nothing to draw, and the canisters, which
+ *  ride a pack, are not drawn either */
+const NO_PACK: PackBuild = { bone: 'chest', boxes: [], canister: PK.tiers.backpack.canister };
 const I_PACK = N + N_GEAR;
 const I_SHIELD = I_PACK + N_PACK;
 const N_CEL = I_SHIELD + N_PART;
@@ -162,8 +165,17 @@ export interface PaddleRig {
    *  dive to `side` (±1), from a standing brace */
   demo(what: 'dive', side: number): void;
   /** THE PACK ON HIS BACK (2026-09-24, `render.paddle.packs`): which tier
-   *  of `CONFIG.stash.packs` is drawn, the canisters riding it */
-  pack(kind: PackKind): void;
+   *  of `CONFIG.stash.packs` is drawn, the canisters riding it — or NONE,
+   *  which is the studio's (a survivor's portrait is the person; the pack
+   *  has a portrait of its own), and takes the canisters with it, since
+   *  they ride the pack */
+  pack(kind: PackKind | null): void;
+  /** THE STUDIO'S THIRD MODE (2026-09-24): the PACK without the bearer —
+   *  its boxes alone, on the bones the posed rig would hang them from, no
+   *  body, no gear, no shield, no canisters, no shadow. Unturned: the lens
+   *  stands where the game's camera does and already sees a pack's back.
+   *  Never on in the game. */
+  packOnly(on: boolean): void;
 }
 
 /** a sharp attack then a damped ring-down, so a recoil comes back through
@@ -319,9 +331,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     litTint = -1; // relit from the new base on the next frame
   }
   // ── THE PACK: one build a tier (`render.paddle.packs`), its boxes laid
-  //    out in its bone's frame at the row's scale, soft-edged like the gear ──
+  //    out in their bones' frames at the row's scale, soft-edged like the
+  //    gear. A box may name a bone of its own (a strap over the shoulders,
+  //    a belt round the waist); the rest hang on the build's, and so do the
+  //    canisters ──
   let pack: PackBuild = PK.tiers.backpack;
   let packBone = B.chest;
+  const packBoneOf: number[] = new Array<number>(N_PACK).fill(B.chest);
   const packLocal: Matrix4[] = [];
   for (let k = 0; k < N_PACK; k++) packLocal.push(new Matrix4());
   const ePack = new Euler();
@@ -335,6 +351,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let k = 0; k < N_PACK; k++) {
       const b = pack.boxes[k];
       const at = (I_PACK + k) * 4;
+      packBoneOf[k] = b?.bone !== undefined ? (B[b.bone] ?? packBone) : packBone;
       if (!b) { packLocal[k].makeScale(0, 0, 0); sa[at] = sa[at + 1] = sa[at + 2] = sa[at + 3] = 0; continue; }
       vPack.set(b.offset[0] * g, b.offset[1] * s, b.offset[2] * g);
       sPack.set(b.size[0] * g, b.size[1] * s, b.size[2] * g);
@@ -423,6 +440,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   /** the shield's body in the colour the player chose (`paint`), or the row's */
   let painted: number | null = null;
   let alone = false;
+  /** …or the pack without either (`packOnly`) */
+  let packOnly = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
   const mSwing = new Matrix4();
   const mTmp = new Matrix4();
@@ -816,7 +835,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       boxes.setMatrixAt(N + j, mDraw);
     }
     for (let k = 0; k < N_PACK; k++) {
-      mDraw.multiplyMatrices(world[packBone], packLocal[k]);
+      mDraw.multiplyMatrices(world[packBoneOf[k]], packLocal[k]);
       boxes.setMatrixAt(I_PACK + k, mDraw);
     }
     // THE BUILD'S PARTS, each stated at the row's own width: every x rides
@@ -837,6 +856,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // and its visor off; the shield's own parts and lights stay
     if (alone) {
       for (let i = 0; i < I_SHIELD; i++) boxes.setMatrixAt(i, zeroM);
+    }
+    // THE PACK ALONE (the studio's): the body and its gear off, the pack's
+    // boxes kept where the posed bones hang them, the shield's parts off
+    if (packOnly) {
+      for (let i = 0; i < I_PACK; i++) boxes.setMatrixAt(i, zeroM);
+      for (let i = I_SHIELD; i < N_CEL; i++) boxes.setMatrixAt(i, zeroM);
     }
     boxes.instanceMatrix.needsUpdate = true;
 
@@ -866,10 +891,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     if (lamps || hands) lights.setMatrixAt(I_BRIDGE, zeroM);
     else shieldPart(I_BRIDGE, lights, vPart.set(0, rimY, SH.thick / 2), sPart.set(SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth));
-    // the canisters ride the PACK's back face, at its pitch
+    // the canisters ride the PACK's outward face, at its pitch — and with
+    // no pack there is nothing for them to ride
     const can = pack.canister;
     for (let i = 0; i < N_NOTCH; i++) {
-      if (alone) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
+      if (alone || packOnly || pack === NO_PACK) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);
       mDraw.setPosition((can.at[0] + (i - (N_NOTCH - 1) / 2) * can.pitch) * g, can.at[1] * s, can.at[2] * g);
       mDraw.premultiply(world[packBone]);
@@ -889,7 +915,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // on one that does not
     for (let i = 0; i < 2; i++) {
       const eye = i === 0 ? B.eyeL : B.eyeR;
-      if (row.visor && !alone) {
+      if (row.visor && !alone && !packOnly) {
         mDraw.copy(boxLocal[eye]);
         mDraw.elements[0] *= 1.06; mDraw.elements[5] *= 1.12; mDraw.elements[10] *= 1.6;
         mDraw.multiplyMatrices(world[eye], mDraw);
@@ -908,8 +934,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // parts are not contiguous (the canisters ride the bearer's back and the
     // visor its head, and both stay), so the rim, its bridge and the caps
     // are zeroed the way an unheld pip already is. Never on in the game.
-    boxes.count = bare ? I_SHIELD : N_CEL;
-    if (bare) {
+    boxes.count = bare || packOnly ? I_SHIELD : N_CEL;
+    if (bare || packOnly) {
       for (let i = 0; i < N_SEG; i++) lights.setMatrixAt(i, zeroM);
       lights.setMatrixAt(I_BRIDGE, zeroM);
       lights.setMatrixAt(I_CAP, zeroM);
@@ -994,7 +1020,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     shadow.rotation.set(0, Math.atan2(cast.dy, cast.dx), 0);
     shadow.scale.set(half + r * 0.5, 1, r * 0.85);
     shadowMat.opacity = cast.alpha;
-    shadow.visible = cast.alpha > 0.005 && !alone;
+    shadow.visible = cast.alpha > 0.005 && !alone && !packOnly;
   }
 
   function consume(sim: Sim): void {
@@ -1090,11 +1116,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // meets the lens, which stands at the near end like the game's camera
     alone(on) { alone = on; group.rotation.y = on ? Math.PI : 0; },
     pack(kind) {
-      const next = PK.tiers[kind];
+      const next = kind === null ? NO_PACK : PK.tiers[kind];
       if (next === pack) return;
       pack = next;
       fitPack();
     },
+    packOnly(on) { packOnly = on; },
     demo(what, side) {
       if (what !== 'dive') return;
       diveT = 0;

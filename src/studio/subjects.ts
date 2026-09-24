@@ -13,7 +13,7 @@
 // studio's and are the same for every sitter — which is the whole reason the
 // pictures match.
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PaddleKind, type SurvivorKind, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PackKind, type PaddleKind, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Studio } from './studio.ts';
 
 const S = CONFIG.studio;
@@ -30,7 +30,7 @@ export interface Subject {
    *  because a ball in the bodies' box is a dot. The lens's angle, distance
    *  and light are the studio's and are the same whichever box this names —
    *  that is what keeps the pictures a set. */
-  frame: 'body' | 'energy' | 'shield';
+  frame: 'body' | 'energy' | 'shield' | 'pack';
   /** THE MESHES THIS SHOT IS OF, by name. Everything else in the scene is
    *  hidden, so nothing can wander into a portrait; a name the scene does not
    *  have throws. A family added here names its own meshes where they are
@@ -148,6 +148,10 @@ function survivorSubject(kind: SurvivorKind): Subject {
       // what the harness is for). The arms stay solved onto handles that are
       // no longer drawn, which from behind is a brace, and right.
       s.bare(true);
+      // AND NO PACK (2026-09-24): the pack is the rig's, one build a tier,
+      // with a portrait of its own — on the person it hid the back the row
+      // was authored onto, and said which tier happened to be worn
+      s.pack(null);
       const p = s.sim.paddle;
       // on the mark with no drag behind it: `px === x` is a bearer standing
       // still, and the side-step's phase is distance, not time
@@ -284,12 +288,53 @@ function shieldSubject(kind: PaddleKind): Subject {
   };
 }
 
+/**
+ * A PACK, alone, hung where the bearer would carry it (2026-09-24).
+ *
+ * The pack is an OBJECT the bearer wears (`render.paddle.packs`, one build a
+ * tier) and the tier is the claim its page makes — three balls, four, six —
+ * so it is shot the way a shield is: without the person, in a box of its own
+ * sized to the biggest tier, SCALE BEING INFORMATION (the satchel is small in
+ * its frame because a satchel is small). Its boxes hang on the bones a posed
+ * bearer would hang them from (`PaddleRig.packOnly` leaves the bones and
+ * takes the body), so a satchel sits behind a hip that is not drawn and the
+ * straps run over shoulders that are not there — which from this lens reads
+ * as a bag hanging, and is the same picture the street shows.
+ *
+ * UNTURNED, unlike a shield: the lens stands where the game's camera does,
+ * and a pack is the one object whose OUTWARD face is the side the player
+ * knows — so the three-quarter of its back the lens already takes is the
+ * portrait. Worn by the Sentry (the studio's default), whose scale every
+ * box is stated at.
+ */
+function packSubject(kind: PackKind): Subject {
+  const def = CONFIG.stash.packs[kind];
+  return {
+    group: 'packs',
+    id: kind,
+    label: def.name,
+    frame: 'pack',
+    // the pack's boxes are the bearer's cel mesh; nothing lit rides an
+    // unworn pack (the canisters are off with the body)
+    meshes: ['paddle'],
+    pose(s) {
+      s.pack(kind);
+      s.packOnly(true);
+      const p = s.sim.paddle;
+      p.x = p.px = s.stand.x;
+      p.y = s.stand.y;
+      for (let i = 0; i < S.settle; i++) s.frame(S.walk.dt);
+    },
+  };
+}
+
 /** Every row of every table, in the order the contact sheet shows them —
- *  bodies, the people who hold the line, what you hold, what you find.
- *  Nothing else depends on the order. */
+ *  bodies, the people who hold the line, what they carry it in, what you
+ *  hold, what you find. Nothing else depends on the order. */
 export const SUBJECTS: Subject[] = [
   ...ZOMBIE_TYPES.map(bodySubject),
   ...SURVIVOR_KINDS.map(survivorSubject),
+  ...PACK_KINDS.map(packSubject),
   // bare hands are no object to photograph (2026-09-24); the shelf draws a glyph
   ...PADDLE_KINDS.filter((k) => k !== 'hands').map(shieldSubject),
   ...BALL_KINDS.map(ballSubject),

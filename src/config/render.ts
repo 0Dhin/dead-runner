@@ -3,13 +3,25 @@ import { CORRIDOR, DEG } from './units.ts';
 
 /** THE PACK ON THE BEARER (2026-09-24, `CONFIG.stash.packs`): what the
  *  stash rides in, drawn on his back by the rig (`render/paddle.ts`) as a
- *  kit of boxes hung on a bone — the survivors' gear rule on an object
+ *  kit of boxes hung on bones — the survivors' gear rule on an object
  *  every survivor wears — one build a tier, so the tier is READ off the
- *  bearer: a satchel low on one hip, the school bag where the pack has
- *  always sat, a frame pack standing up past the shoulders. The blast
- *  canisters ride the pack's own back face (`canister`), at a pitch the
- *  pack's width allows. Offsets and sizes in the bone's frame at scale 1
- *  (the bone table's units); a box may turn (`rot`, radians). */
+ *  bearer: a messenger bag behind one hip, the school bag square on the
+ *  back, a frame pack standing up past the shoulders with a bedroll under
+ *  it. The blast canisters ride the pack's own outward face (`canister`),
+ *  at a pitch the pack's width allows. Offsets and sizes in the bone's
+ *  frame at scale 1 (the bone table's units: +Y up the bone, +Z the back,
+ *  +X the bearer's right); a box may turn (`rot`, radians), and may hang
+ *  on a bone of its own (`bone`) — the straps run over the shoulders and
+ *  a hip belt round the waist, which no one bone holds.
+ *
+ *  BUILT FOR THIS CAMERA (the second pass, the same day): it looks DOWN on
+ *  the bearer's back, so what a pack is read by is its top and its outward
+ *  face — a flap, a lid, a roll top, the straps crossing the shoulder tops,
+ *  a bedroll's length — and never its front. THE BACK IS THE PACK'S: a
+ *  survivor row keeps its identity off it (`config/survivors.ts`), so
+ *  nothing here has to dodge a number or a band. The packs are
+ *  PHOTOGRAPHED (`npm run studio`, `studio.frame.pack`) alone, from the
+ *  same lens that takes a survivor's back. */
 export interface PackBox {
   offset: [number, number, number];
   size: [number, number, number];
@@ -18,45 +30,106 @@ export interface PackBox {
   bevel?: number;
   taper?: [number, number];
   rot?: [number, number, number];
+  /** a bone of its own, over the build's (`render/body.ts` names) */
+  bone?: string;
 }
 export interface PackBuild {
+  /** the bone the pack hangs on: every box without one of its own */
   bone: string;
   boxes: PackBox[];
-  /** the blast canisters: where the row of them is centred, and their pitch */
+  /** the blast canisters: where the row of them is centred, and their pitch
+   *  (in the build's bone's frame) */
   canister: { at: [number, number, number]; pitch: number };
 }
+/** the metal on a pack: a buckle's brass, a frame's alloy, a zip's pull */
+const BRASS = 0x8a7a4a;
+const ALLOY = 0x8e9298;
+const ZIP = 0x9a9a92;
+/** the bedroll's olive: the Sentry's, which rode his own pack until the
+ *  pack was the rig's, and rides the rucksack now */
+const BEDROLL = 0x4a4636;
 const PACKS: Record<PackKind, PackBuild> = {
-  // a small bag on a strap, hung low behind the right hip: the bag, its
-  // flap, and the strap crossing the back up to the left shoulder
+  // A MESSENGER BAG behind the right hip: a body wider at the mouth than
+  // the foot, the flap over its top third with two brass buckles on its
+  // face, a pocket under the flap, a bottle pocket on its outer end — and
+  // the wide strap crossing the back to the LEFT shoulder, in two pieces
+  // because the waist and the chest are two bones and one bar across both
+  // would clip as the chest breathes
   satchel: {
     bone: 'belly',
     boxes: [
-      { offset: [0.1, 0.07, 0.165], size: [0.21, 0.15, 0.09] },
-      { offset: [0.1, 0.13, 0.17], size: [0.22, 0.05, 0.1], color: 'trim', bevel: 0.01 },
-      { offset: [-0.03, 0.2, 0.125], size: [0.05, 0.36, 0.015], color: 'trim', rot: [0, 0, -0.62] },
+      { offset: [0.1, 0.07, 0.165], size: [0.22, 0.16, 0.09], taper: [-0.1, -0.15], bevel: 0.02 },
+      { offset: [0.1, 0.115, 0.17], size: [0.235, 0.085, 0.11], color: 'trim', bevel: 0.012 },
+      { offset: [0.05, 0.08, 0.226], size: [0.03, 0.05, 0.01], color: BRASS, bevel: 0.003 },
+      { offset: [0.15, 0.08, 0.226], size: [0.03, 0.05, 0.01], color: BRASS, bevel: 0.003 },
+      { offset: [0.1, 0.03, 0.213], size: [0.15, 0.065, 0.012], color: 'trim', bevel: 0.006 },
+      { offset: [0.215, 0.05, 0.165], size: [0.025, 0.1, 0.06], color: 'trim', bevel: 0.008 },
+      // the strap: up from the bag's mouth to the waist's top, then on the
+      // chest to the left shoulder's inner edge, where the shoulder cap
+      // takes it over
+      { offset: [0.06, 0.18, 0.135], size: [0.07, 0.17, 0.016], color: 'trim', rot: [0, 0, 0.82], bevel: 0.005 },
+      { bone: 'chest', offset: [-0.1, 0.15, 0.15], size: [0.07, 0.31, 0.016], color: 'trim', rot: [0, 0, 0.78], bevel: 0.005 },
     ],
-    canister: { at: [0.1, 0.075, 0.215], pitch: 0.055 },
+    canister: { at: [0.1, 0.1, 0.235], pitch: 0.055 },
   },
-  // the school bag, where every survivor's own pack sat: the bag, its lid
+  // THE SCHOOL BAG, square on the back: a soft bevelled body, the zipped
+  // lid across its top, a grab handle standing off it, a front pocket on
+  // the outward face with its zip, and TWO SHOULDER STRAPS running over
+  // the shoulder tops — on the chest, inside the shoulder caps, where a
+  // strap sits on a person and where this camera sees it
   backpack: {
     bone: 'chest',
     boxes: [
-      { offset: [0, 0.12, 0.18], size: [0.31, 0.24, 0.12] },
-      { offset: [0, 0.255, 0.18], size: [0.3, 0.06, 0.13], color: 'trim', bevel: 0.02 },
+      { offset: [0, 0.11, 0.185], size: [0.32, 0.26, 0.13], taper: [-0.06, -0.04], bevel: 0.03 },
+      { offset: [0, 0.25, 0.18], size: [0.3, 0.05, 0.13], color: 'trim', bevel: 0.02 },
+      { offset: [0, 0.29, 0.18], size: [0.1, 0.02, 0.03], color: 'trim', bevel: 0.008 },
+      { offset: [0, 0.06, 0.255], size: [0.24, 0.13, 0.03], color: 'trim', bevel: 0.015 },
+      { offset: [0, 0.128, 0.272], size: [0.22, 0.01, 0.006], color: ZIP, bevel: 0.002 },
+      // each strap in two: flat over the shoulder top, then down the front
+      // of the chest — one flat bar stuck out like a plank once the body
+      // was off (the portrait), and a bar cannot bend
+      { offset: [-0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
+      { offset: [0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
+      { offset: [-0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
+      { offset: [0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
     ],
-    canister: { at: [0, 0.13, 0.245], pitch: 0.09 },
+    canister: { at: [0, 0.19, 0.26], pitch: 0.09 },
   },
-  // the frame pack: the sack standing up past the shoulders, a roll on top,
-  // a pocket down each side
+  // THE FRAME PACK: a tall sack narrowing to its foot, a roll top under a
+  // lid, two alloy rails up its sides joined by a bar over the top (the
+  // frame this camera reads a frame pack by), a bottle pocket low on each
+  // side inside the rails, two lid straps down the outward face, THE
+  // BEDROLL strapped under it, the shoulder straps over the shoulder tops
+  // and a hip belt round the waist
   rucksack: {
     bone: 'chest',
     boxes: [
-      { offset: [0, 0.2, 0.2], size: [0.34, 0.42, 0.15], taper: [-0.06, 0] },
-      { offset: [0, 0.45, 0.19], size: [0.3, 0.1, 0.14], color: 0x4a4636, bevel: 0.04 },
-      { offset: [-0.195, 0.15, 0.19], size: [0.06, 0.2, 0.11], color: 'trim' },
-      { offset: [0.195, 0.15, 0.19], size: [0.06, 0.2, 0.11], color: 'trim' },
+      { offset: [0, 0.16, 0.2], size: [0.34, 0.44, 0.17], taper: [-0.06, -0.05], bevel: 0.03 },
+      { offset: [0, 0.4, 0.195], size: [0.32, 0.07, 0.16], color: 'trim', bevel: 0.035 },
+      { offset: [0, 0.445, 0.215], size: [0.34, 0.04, 0.15], bevel: 0.02 },
+      { offset: [-0.23, 0.2, 0.2], size: [0.025, 0.57, 0.025], color: ALLOY, bevel: 0.006 },
+      { offset: [0.23, 0.2, 0.2], size: [0.025, 0.57, 0.025], color: ALLOY, bevel: 0.006 },
+      { offset: [0, 0.475, 0.2], size: [0.48, 0.022, 0.022], color: ALLOY, bevel: 0.006 },
+      { offset: [-0.19, 0.06, 0.19], size: [0.05, 0.2, 0.12], color: 'trim', bevel: 0.012 },
+      { offset: [0.19, 0.06, 0.19], size: [0.05, 0.2, 0.12], color: 'trim', bevel: 0.012 },
+      { offset: [-0.1, 0.33, 0.29], size: [0.035, 0.14, 0.012], color: 'trim', bevel: 0.004 },
+      { offset: [0.1, 0.33, 0.29], size: [0.035, 0.14, 0.012], color: 'trim', bevel: 0.004 },
+      { offset: [0, -0.11, 0.2], size: [0.4, 0.09, 0.11], color: BEDROLL, bevel: 0.04 },
+      { offset: [-0.11, -0.11, 0.2], size: [0.03, 0.1, 0.12], color: 'trim', bevel: 0.004 },
+      { offset: [0.11, -0.11, 0.2], size: [0.03, 0.1, 0.12], color: 'trim', bevel: 0.004 },
+      // the shoulder straps, the school bag's (above)
+      { offset: [-0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
+      { offset: [0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
+      { offset: [-0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
+      { offset: [0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
+      // the hip belt: a padded wing at each hip and the strip behind, on
+      // the waist's bone — a box round the whole waist was a slab from
+      // above, and a slab hanging under the bedroll once the body was off
+      { bone: 'belly', offset: [-0.175, 0.05, 0.02], size: [0.03, 0.07, 0.2], color: 'trim', bevel: 0.012 },
+      { bone: 'belly', offset: [0.175, 0.05, 0.02], size: [0.03, 0.07, 0.2], color: 'trim', bevel: 0.012 },
+      { bone: 'belly', offset: [0, 0.05, 0.115], size: [0.34, 0.045, 0.02], color: 'trim', bevel: 0.008 },
     ],
-    canister: { at: [0, 0.17, 0.285], pitch: 0.09 },
+    canister: { at: [0, 0.1, 0.29], pitch: 0.09 },
   },
 };
 
@@ -994,10 +1067,11 @@ export const RENDER = {
       scan: { steps: 7, arc: 0.7, every: 0.9 },
     },
     /** THE PACK (`PACKS`, above): its cloth, muted so the helmet and the
-     *  canisters stay the read; its trim; and `back`, the offset up the
-     *  chest's back from which a survivor row's OWN gear box is the pack's
-     *  place and is left out — the Sentry's pack and bedroll, the Keeper's
-     *  pack, the Relief's rack all sat there, and the pack is the rig's now */
+     *  canisters stay the read; its trim (the straps, a flap, a lid); and
+     *  `back`, the offset up the chest's back from which a survivor row's
+     *  OWN gear box is the pack's place and is left out — the Sentry's pack
+     *  and bedroll, the Keeper's pack, the Relief's rack all sat there, and
+     *  the pack is the rig's now */
     packs: { cloth: 0x4b4a3e, trim: 0x2b2d31, back: 0.15, tiers: PACKS },
     /** a catch flares the rim this much, decaying at `flashEase` */
     flash: 1.2,

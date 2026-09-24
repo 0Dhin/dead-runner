@@ -510,6 +510,16 @@ one the studio was built on: **does the drawing lie about the row?**
   side with the handles on it. The portrait is the face the horde sees; the
   back, which is the side the player knows, is what the build is authored
   for in play.
+- **The packs are, since 2026-09-24**, for the shields' reason: a pack is
+  an OBJECT the bearer wears (`render.paddle.packs` — a messenger bag, a
+  school bag, a frame pack with a bedroll under it), and its page's numeral
+  said only how many balls it holds. Shot alone (`PaddleRig.packOnly`) in a
+  box of their own (`studio.frame.pack`, sized to the rucksack, so the
+  satchel is small in it because a satchel is small), hung where a braced
+  bearer would carry them, and UNTURNED — unlike a shield, a pack's outward
+  face is the side the player knows, and the lens already takes it. The
+  survivors are shot with no pack on, so their portrait is the person and
+  not a record of the tier worn the day they were taken.
 - **The perks are NOT, categorically.** `perkGlyph` is a FOOTPRINT — three
   glyphs (shield · ball · night) for fifteen rows — and that is the design: the
   surface you will watch it work on. A perk writes six floats. There is no

@@ -49,6 +49,9 @@ export function standColour(id: string): number {
   if (Object.hasOwn(CONFIG.survivors, id)) return CONFIG.survivors[id as SurvivorKind].palette[0];
   if (Object.hasOwn(CONFIG.balls, id)) return CONFIG.balls[id as BallKind].glow;
   if (Object.hasOwn(CONFIG.paddles, id)) return CONFIG.paddles[id as PaddleKind].body;
+  // a PACK (2026-09-24) stands on the fallen's colour, which its page is
+  // already drawn in: what a pack carries is what the fallen carries away
+  if (Object.hasOwn(CONFIG.stash.packs, id)) return colors.fallen;
   return colors.corpse;
 }
 

@@ -28,8 +28,12 @@ export type SurvivorKind = 'sentry' | 'keeper' | 'relief';
  * boxes hung on named bones (`gear`), a per-bone reshaping (`morph` — the
  * Keeper's gloves, the Relief's tracked base), and the motion tics that
  * make a body read as itself (`motion`). The camera looks at the bearer
- * from behind and above, so every row's identity is on its back, its
- * shoulders and the top of its head.
+ * from behind and above, so every row's identity is on the top of its head,
+ * its shoulders, its arms and its legs — AND NEVER ON ITS BACK, WHICH IS THE
+ * PACK'S (2026-09-24, `render.paddle.packs`): every bearer wears one of the
+ * three tiers there, the satchel hanging behind the right hip and the frame
+ * pack's bedroll under the shoulder blades, so a number or a band on the
+ * back was half hidden on every row.
  */
 export interface SurvivorDef extends Earned {
   name: string;
@@ -159,20 +163,28 @@ export interface SurvivorMotion {
  *
  *  Gear and morph offsets are metres at scale 1 in the bone's own frame
  *  (`render/body.ts`: +Y up the bone, the face at −Z, so +Z is the back
- *  — the side this camera sees, which is why a row's detail goes on its
- *  back: rams, plates, a ponytail, a number). The pack the blast
- *  canisters ride in is on every row, because the canisters are drawn
- *  against it. */
+ *  — the side this camera sees). A row's detail goes on the head, the
+ *  shoulders, the arms, the legs and the HIPS (a belt, a number on the
+ *  shorts) — never the chest's back or the small of it, which the pack
+ *  covers (`render.paddle.packs`: the rig draws the worn tier there and
+ *  the blast canisters ride it). */
 export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
   sentry: {
     name: 'The Sentry',
     hook: 'Nothing but nerve.',
     line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
     palette: [0x3a4553, 0x262a31, 0x5c5145],
+    // A PALE MAN (2026-09-24): the row had no skin, so the face, brow, jaw
+    // and nape were painted the jacket's slate and he read as a helmet on a
+    // uniform. Warm and pale, held under the ball test's ceiling by the
+    // helmet and its neck guard, which cover most of what this camera sees
+    // of a head
+    skin: 0xe2bfa2,
     // SQUARE AND HEAVY (the character pass, 2026-09-23): a riot line's
     // armour is boxes, so the Sentry is the least bevelled person — a
-    // barrel of a chest barely tapering to the waist, pauldrons, a bedroll
-    // on the pack, a radio off its corner and a baton at the hip swinging
+    // barrel of a chest barely tapering to the waist, pauldrons, a radio at
+    // the ribs and a baton at the hip swinging (the bedroll he carried rides
+    // the rucksack now, `render.paddle.packs`)
     build: { height: 1.72, girth: 1.05, bevel: 0.75 },
     eyes: 0x0d1014,
     gear: [
@@ -184,20 +196,24 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // cloth, as a real one is — in the shield's colour it faced the noon
       // sun and the lens together and out-shone the Rift in the ball test
       { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 0x232a33, bevel: 0.012, taper: [-0.12, 0] },
-      // (the pack on his back is the rig's now, one build a tier —
+      // the pauldrons (the pack on his back is the rig's, one build a tier —
       // `render.paddle.packs`, 2026-09-24 — so the row keeps no pack and no
-      // bedroll of its own; the pauldrons)
+      // bedroll of its own)
       { bone: 'shoulderL', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
       { bone: 'shoulderR', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
-      // the reflective band across the small of the back, below the pack:
-      // a riot line is read from behind by it, and so is he
-      { bone: 'belly', offset: [0, 0.12, 0.122], size: [0.33, 0.04, 0.012], color: 0x8a9298, bevel: 0.004 },
+      // the reflective band at the HIPS, a duty belt's: a riot line is read
+      // from behind by it, and so is he. It sat across the small of the
+      // back until the satchel hung over its right half (2026-09-24); the
+      // pelvis is under every pack, and the rucksack's hip belt rides the
+      // waist above it
+      { bone: 'pelvis', offset: [0, 0.07, 0.118], size: [0.35, 0.045, 0.012], color: 0x8a9298, bevel: 0.004 },
     ],
     morph: {
       chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
       belly: { size: [0.34, 0.19, 0.24] },
-      // the radio off the pack's right corner, and the baton at the left hip
-      strap: { size: [0.045, 0.1, 0.035], anchor: [0.37, 0.26, 0.5], pivot: [0, 0, 0.06], offset: [0, -0.07, 0.01], color: 0x16181c },
+      // the radio at the right ribs, under the arm (off the pack's corner
+      // until the rucksack stood there), and the baton at the left hip
+      strap: { size: [0.045, 0.1, 0.035], anchor: [0.5, 0.2, 0.15], pivot: [0.02, 0, 0], offset: [0, -0.07, 0.01], color: 0x16181c },
       tail: { size: [0.035, 0.3, 0.035], anchor: [-0.5, 0.15, 0.26], pivot: [-0.01, 0, 0], offset: [0, -0.14, 0.02], color: 0x121417 },
     },
     cloth: { strap: { swing: 1, hang: true }, tail: { swing: 0.6, hang: true } },
@@ -238,11 +254,14 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'head', offset: [0, 0.15, 0.16], size: [0.16, 0.07, 0.09], color: 0x3a2418, bevel: 0.03 },
       // the collar
       { bone: 'chest', offset: [0, 0.245, 0], size: [0.17, 0.04, 0.17], color: 0x7a5cad },
-      // the 1 on her back, on the small of it below the pack: a bar, its
-      // flag, its foot
-      { bone: 'belly', offset: [0, 0.095, 0.113], size: [0.055, 0.17, 0.012], color: 0xe6e2d8 },
-      { bone: 'belly', offset: [-0.038, 0.165, 0.113], size: [0.036, 0.03, 0.012], color: 0xe6e2d8 },
-      { bone: 'belly', offset: [0, 0.02, 0.113], size: [0.12, 0.028, 0.012], color: 0xe6e2d8 },
+      // the 1 on her SHORTS, low on their back and left of centre: a bar,
+      // its flag, its foot. It was on the small of her back until the
+      // satchel hung over its right half and the rucksack's bedroll over its
+      // top (2026-09-24); the pelvis is the one stretch of her trunk no pack
+      // reaches, and the number stays hers from behind
+      { bone: 'pelvis', offset: [-0.075, 0.055, 0.118], size: [0.042, 0.125, 0.012], color: 0xe6e2d8 },
+      { bone: 'pelvis', offset: [-0.104, 0.105, 0.118], size: [0.028, 0.024, 0.012], color: 0xe6e2d8 },
+      { bone: 'pelvis', offset: [-0.075, 0.0, 0.118], size: [0.095, 0.022, 0.012], color: 0xe6e2d8 },
       // elbow pads on the back of each elbow, and the hoops on her socks
       { bone: 'foreArmL', offset: [0, 0.005, 0.065], size: [0.12, 0.09, 0.05], color: 0x2a2a30 },
       { bone: 'foreArmR', offset: [0, 0.005, 0.065], size: [0.12, 0.09, 0.05], color: 0x2a2a30 },

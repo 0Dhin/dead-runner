@@ -3749,9 +3749,10 @@ forty milliseconds and holds); a loss slumps or does nothing but blink the
 visor; the idle break is a re-`grip` or a stepped `scan` of the street; the
 head tracks at the row's `look` rate; the side-step is the row's `stride`
 (a servo's is short and quick). The camera sees the bearer from behind and
-above, so a row's identity is on its back, shoulders and crown: the Keeper's
-cap is worn backward, her ponytail hangs down the nape and her number sits
-below the pack; the Relief — a humanoid mech in a wide crouch, rams on the
+above, so a row's identity is on its crown, shoulders, arms, legs and hips
+— never its back, which is the pack's (2026-09-24): the Keeper's cap is
+worn backward, her ponytail hangs down the nape and her number is on her
+shorts; the Relief — a humanoid mech in a wide crouch, rams on the
 backs of its thighs, calf plates, knee and elbow actuators, a crest in the
 shield's colour — carries its visor as two bars, one across the head's face
 and one across its BACK, and it is the one lit thing on a body: lit while
@@ -5013,6 +5014,35 @@ does not grow a pack already on the road. The rig draws the worn tier as a
 kit of boxes on the bearer's back (`render.paddle.packs`, one build a tier),
 and the blast canisters ride whichever pack is worn; a survivor row's own
 box on the chest's back was the pack's place and is gone from the table.
+
+**The packs are objects, built for this camera, and photographed** (the
+second pass, 2026-09-24). The camera looks down on the bearer's back, so a
+pack is read by its top and its outward face: the satchel is a messenger
+bag behind the right hip (a tapered body, the flap with two brass buckles,
+a pocket under it, a bottle pocket on its end, and the wide strap crossing
+the back to the left shoulder in two pieces — the waist and the chest are
+two bones, and one bar across both clips as the chest breathes); the
+backpack is the school bag (a bevelled body, the zipped lid, a grab handle,
+a front pocket with its zip, and two shoulder straps over the shoulder tops
+on the chest inside the shoulder caps, each in two pieces since a bar
+cannot bend); the rucksack is a frame pack (a tall sack under a roll top
+and a lid, two alloy rails joined by a bar over the top, bottle pockets,
+lid straps, the bedroll strapped under it, the straps, and a hip belt that
+is two side pads and a strip behind, because a box round the whole waist
+was a slab from above). A box may hang on a bone of its own
+(`PackBox.bone`). The consequence for the survivors is that THE BACK IS
+THE PACK'S: the satchel hung over the right half of the Keeper's number
+and of the Sentry's reflective band, so the number is on her shorts (low,
+left of centre) and the band is a duty belt at his hips — the pelvis being
+the one stretch of the trunk no pack reaches — and his radio hangs at his
+ribs rather than off the pack's corner. The packs are shot in the studio
+alone (`PaddleRig.packOnly`: the body, gear, shield, canisters and shadow
+off, the pack's boxes left on the bones a posed bearer would hang them
+from), unturned because the lens at the near end already sees a pack's
+back, in a frame of their own (`studio.frame.pack`, sized to the rucksack
+and aimed past the bearer's own since a pack hangs behind his axis) —
+`portrait('packs', k)`; and a survivor is shot with `pack(null)`, which
+draws no pack and no canisters, so the portrait is the person.
 
 **Bare hands hold the ball** (`paddles.hands.sticky`, 2026-09-24). A bare
 catch is the Net's rule in the sim — the ball sits where it was caught and a

@@ -52,8 +52,9 @@ export interface View {
   fallen(who: SurvivorKind | null, glow: number | null, shield?: PaddleKind | null): void;
   /** THE PACK ON THE BEARER (2026-09-24, `CONFIG.stash.packs`): which of
    *  the three he carries — drawn on his back, the canisters riding it
-   *  (`PaddleRig.pack`). The backpack until told otherwise */
-  pack(kind: PackKind): void;
+   *  (`PaddleRig.pack`) — or none, which is the studio's. The backpack
+   *  until told otherwise */
+  pack(kind: PackKind | null): void;
   /** the shield's paint, or the row's own (`PaddleRig.paint`) */
   paint(body: number | null): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
@@ -62,6 +63,8 @@ export interface View {
   bare(on: boolean): void;
   /** …and the shield without the bearer, facing the lens (`PaddleRig.alone`) */
   alone(on: boolean): void;
+  /** …and the pack without either (`PaddleRig.packOnly`, 2026-09-24) */
+  packOnly(on: boolean): void;
   /** the harness's way to pose an event: a dive to `side` */
   demo(what: 'dive', side: number): void;
   /** how much of corpse slot `j` is still on the floor (`Puppets.presence`) */
@@ -688,6 +691,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     drive(unit) { paddle.drive(unit); },
     bare(on) { paddle.bare(on); },
     alone(on) { paddle.alone(on); },
+    packOnly(on) { paddle.packOnly(on); },
     demo(what, side) { paddle.demo(what, side); },
   };
 }

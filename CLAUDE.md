@@ -2084,13 +2084,39 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   nothing was lost. THE BONE TABLE IS AT ITS MASK WORD'S LIMIT: a
   thirty-third bone is a second mask word first. **THE PACK IS THE RIG'S,
   ONE BUILD A TIER** (`render.paddle.packs`, `View.pack`): what the stash
-  rides in is drawn on the bearer as a kit of boxes on a bone — a satchel
-  low on one hip, the school bag, a frame pack past the shoulders — so the
+  rides in is drawn on the bearer as a kit of boxes on bones — so the
   tier is read off him, and the blast canisters ride whichever pack is worn
   (`PackBuild.canister`; `bearer.ts` no longer says where they sit). Drawn
-  before the shield's parts, so the studio's bare bearer keeps it; a
-  survivor row's own box on the chest's back was the pack's place and is
-  gone from the table.
+  before the shield's parts; a survivor row's own box on the chest's back
+  was the pack's place and is gone from the table. **AND THE PACKS ARE
+  OBJECTS, BUILT FOR THIS CAMERA** (the second pass, 2026-09-24): a
+  MESSENGER BAG behind the right hip (a tapered body, the flap with two
+  brass buckles, a pocket, a bottle pocket, the wide strap crossing the
+  back to the LEFT shoulder in two pieces because the waist and the chest
+  are two bones), the SCHOOL BAG (a bevelled body, the zipped lid, a grab
+  handle, a front pocket with its zip, and two shoulder straps over the
+  shoulder tops — on the chest inside the shoulder caps, each in two
+  pieces since a bar cannot bend), and the FRAME PACK (a tall sack under
+  a roll top and a lid, two alloy rails joined by a bar over the top,
+  bottle pockets, lid straps, THE BEDROLL strapped under it — the Sentry's
+  old bedroll, moved — the straps, and a hip belt that is two side pads and
+  a strip because a box round the waist was a slab from above). A box may
+  hang on a bone of its own (`PackBox.bone`: the straps, the belt).
+  **SO THE BACK IS THE PACK'S, AND A SURVIVOR'S IDENTITY IS OFF IT**: the
+  satchel hung over the right half of the Keeper's number and the Sentry's
+  reflective band (both on the small of the back), so the number is on her
+  SHORTS, low and left of centre, and the band is a DUTY BELT at his hips —
+  the pelvis is the one stretch of the trunk no pack reaches; his radio
+  moved from the pack's corner to his ribs. The Sentry has a SKIN now
+  (0xe2bfa2, a pale man; he was painted his jacket's slate). **AND THE
+  PACKS ARE PHOTOGRAPHED** (`studio.frame.pack`, `PaddleRig.packOnly`,
+  `portrait('packs', k)`): alone, on the bones a posed bearer would hang
+  them from, unturned because the lens already sees a pack's back, in a
+  frame sized to the rucksack and aimed past the bearer's own (a pack
+  hangs behind his axis and the yaw carries it across; −0.27, measured);
+  the satchel is small in it because a satchel is small. The survivors
+  are shot with NO PACK (`pack(null)`, which takes the canisters with it),
+  so the portrait is the person.
 - **THE MARKS ARE A ROW'S OWN UPGRADES** (`CONFIG.marks`, `Profile.marks`,
   `markPrice`/`buyMark`, 2026-09-24): two past the row as written on every
   ball and shield (hands none), each a permanent share of the run's bag
@@ -2718,9 +2744,11 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `?survivor=<row>` and `?held` are the harnesses' way in; a Relief board
   playing itself in real time is `scripts/smoke.mjs`'s to prove, and it
   does. The camera sees the bearer from behind and above, so a row's
-  identity lives on its back, its shoulders and the top of its head — the
-  Keeper's cap is worn BACKWARD, her ponytail and number are on her back,
-  the Relief's rams and calf plates are on the backs of its legs. The rig's
+  identity lives on the top of its head, its shoulders, its arms and its
+  legs — and never on its back, which is the PACK'S since 2026-09-24 — the
+  Keeper's cap is worn BACKWARD, her ponytail hangs down the nape and her
+  number is on her shorts, the Relief's rams and calf plates are on the
+  backs of its legs. The rig's
   motion is a table (`SurvivorMotion`): the base poses take the row's
   stance and breathing, the stride is the row's (a servo's is short and
   quick), each event picks its envelope off the row (a glance or a snap, a
@@ -2918,7 +2946,13 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the table). The horde, the survivors, the balls, the drops — and, since
   2026-09-22, the SHIELDS, which were NOT while a shield was a panel and a
   rim CSS could draw honestly (what it lied about was width alone), and are
-  OBJECTS now (`PaddleDef.build`), shot alone in a frame of their own. PERKS
+  OBJECTS now (`PaddleDef.build`), shot alone in a frame of their own — and,
+  since 2026-09-24, the PACKS (`studio.frame.pack`, `PaddleRig.packOnly`),
+  the same case: a messenger bag, a school bag and a frame pack are
+  objects, shot alone and UNTURNED (the lens already sees a pack's back),
+  hung where a braced bearer would carry them, the satchel small in the
+  rucksack's frame because a satchel is small; and the survivors are shot
+  with no pack on, so their portrait is the person. PERKS
   are not either: `perkGlyph` is a FOOTPRINT, three glyphs for fifteen rows,
   and a perk writes six floats — there is no object. A ball is shot at a
   CRAWL (`studio.crawl`): its stretch and roll ride speed, and at a dead stop

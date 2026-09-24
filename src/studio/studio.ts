@@ -38,7 +38,7 @@
 // never sees it (`studio.html` is not an entry, the way `kit.html` is not).
 
 import { Color, DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
-import { CONFIG, type SurvivorDef } from '../config.ts';
+import { CONFIG, type PackKind, type SurvivorDef } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
 import { setCelShade, setCharacterHue, setGrounding, setLampTint, setRim, setShadeHue } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
@@ -93,6 +93,11 @@ export interface Studio {
   /** …and WITHOUT THE BEARER, facing the lens: a shield row is the object
    *  (2026-09-22, `PaddleRig.alone`) */
   alone(on: boolean): void;
+  /** WHICH PACK the bearer wears, or none (2026-09-24, `View.pack`): a
+   *  survivor is shot without one, since the pack has a portrait of its own */
+  pack(kind: PackKind | null): void;
+  /** …and THE PACK WITHOUT THE BEARER (`PaddleRig.packOnly`) */
+  packOnly(on: boolean): void;
   /** where the sitter's head should look, in sim units off the stand: the
    *  studio puts the thing a head watches to the camera's side */
   readonly gazeAt: number;
@@ -285,6 +290,8 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     view.drive(false);
     view.bare(false);
     view.alone(false);
+    view.packOnly(false);
+    view.pack('backpack');
     view.reset();
     sprites.reset();
   }
@@ -346,6 +353,8 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     wear(def, unit) { view.wear(def); view.drive(unit); },
     bare(on) { view.bare(on); },
     alone(on) { view.alone(on); },
+    pack(kind) { view.pack(kind); },
+    packOnly(on) { view.packOnly(on); },
   };
 
   // A SITTER IS FOUND BY ITS ID, so two of them cannot share one: the second
