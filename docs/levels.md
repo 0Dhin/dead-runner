@@ -405,22 +405,46 @@ the next (`dreadOpen`, `Profile.dread`), five in all (`CONFIG.dread`):
 
 | Rung | Name | What it adds | Cumulative with |
 |---|---|---|---|
-| 1 | Restless | ×1.2 every board's body budget | — |
-| 2 | Hungry | ×0.85 every arrival gap | 1 |
-| 3 | Heavy | +0.8 threat — heavier shapes, brutes earlier | 1–2 |
-| 4 | Sleepless | +0.6 threat, ×1.1 budget | 1–3 |
-| 5 | Swarming | ×0.85 gaps, ×1.15 budget | 1–4 |
+| 1 | Restless | ×1.12 every board's body budget | — |
+| 2 | Hungry | ×0.92 every arrival gap | 1 |
+| 3 | Heavy | +0.4 threat — heavier shapes, brutes earlier | 1–2 |
+| 4 | Sleepless | ×1.1 budget | 1–3 |
+| 5 | Swarming | ×0.92 gaps | 1–4 |
 
 Each rung pays `dread.pay` (0.25) more of a night's own rate and `dread.score`
 (0.15) more on every point, so a place's best is set high on the ladder. It
 is Hard's alone — `nightFor` folds the threat into every node and `boardFor`
 the budget and pace (`dreadOf`) — never a siege's, and the Relief never holds
-a board with Dread on it. SLEEPLESS STREAMED every board until the review
-noticed Hard already does, so it was a budget and nothing else; it is threat
-now. THE LADDER IS NOT YET MEASURED past its existence: `npm run levels` has
-no `--dread` yet, and the claim to hold it to — each rung costing the
-reference more than the one under it, the top still clearable some nights —
-is owed.
+a board with Dread on it.
+
+**THE LADDER IS MEASURED** (`npm run levels -- --dread all --seeds 6`, the
+perfect reference, since the bands are stated on it). The claim: over both
+places together each rung costs more than the one under it, and the top
+still clears half of what Hard itself clears in each place — a ladder a
+player chooses, never a wall. Cost is 5 × lives + bodies through over 114
+nights a rung:
+
+| Rung | Street cost (cleared of 48) | Park cost (cleared of 66) | Both |
+|---|---|---|---|
+| 0 | 471 (42) | 1027 (36) | 1498 |
+| 1 | 429 (42) | 1204 (32) | 1633 |
+| 2 | 457 (39) | 1249 (28) | 1706 |
+| 3 | 462 (43) | 1377 (23) | 1839 |
+| 4 | 455 (39) | 1389 (22) | 1844 |
+| 5 | 590 (36) | 1321 (22) | 1911 |
+
+Three lessons. ONE SEED CANNOT READ A RUNG: the Street's own campaign seed
+swung 52 → 122 → 107 → 110 → 108 down the first table, which is the crowd's
+eight-lives-either-way noise over a few percent of rung, so the instrument
+walks six campaign seeds and judges the climb over both places summed. THE
+PARK'S HARD IS ITS OWN FLOOR: its Hard clears 36 of 66 before any rung, so
+a top held to a flat half of its levels was a wall on a place that already
+is one — the top is held to half of what Hard clears THERE. And the first
+table (×1.2, ×0.85, +0.8, +0.6 and ×1.1, ×0.85 and ×1.15) climbed cleanly
+and walled the Park's top at 16 of 66; a ladder players climb for pay has
+to leave the last rung a road. `test/marks.test.ts` holds that every rung
+folds at least as heavy as the last in every dial, and that the top costs
+the autopilot more than the bottom on a probe.
 
 ## Specials — a row a level may name
 

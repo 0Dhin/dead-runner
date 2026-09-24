@@ -54,6 +54,15 @@
 //                                          wave it reaches — the climb has
 //                                          to beat it, and not at once
 //   node scripts/levels.ts --siege --place street --seeds 5 --patience 1200
+//   node scripts/levels.ts --dread 3       DREAD (2026-09-24): Hard at that
+//                                          rung of the ladder past it — the
+//                                          bands are Hard's, so read the
+//                                          totals; `--dread all` walks every
+//                                          rung and prints THE LADDER, whose
+//                                          claim is that each rung costs the
+//                                          reference more than the one under
+//                                          it and the top is still cleared
+//                                          on half its levels
 //
 // READ THE TOTALS, NOT THE BANDS, for a row: the last line sums the lives
 // lost and the bodies through over every level played. The instrument's
@@ -95,6 +104,11 @@ const paddle = (flag('paddle') ?? 'cordon') as PaddleKind;
  *  below are stated for the autopilot; read `--human` by its totals, which
  *  are what pace and the dark cost a player. */
 const human = args.includes('--human');
+/** DREAD (2026-09-24, `CONFIG.dread`): the rungs past Hard the walk is
+ *  played at — a number, or `all` for the ladder, one rung after another */
+const dreadArg = flag('dread');
+const dreadAll = dreadArg === 'all';
+const dread = dreadAll || dreadArg === null ? 0 : Math.max(0, Math.min(CONFIG.dread.rungs.length, Number(dreadArg) || 0));
 if (!PADDLE_KINDS.includes(paddle)) throw new Error(`no shield row called "${paddle}" — one of ${PADDLE_KINDS.join(', ')}`);
 
 /** what the header and the totals say the reference held, if not the baseline */
@@ -135,8 +149,8 @@ interface Played {
 }
 
 /** The reference player on one board, from a fresh sheet of lives. */
-function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
-  const board = boardFor(nightFor(place, tier).seed, node);
+function run(place: SceneKind, tier: Tier, node: NightNode, rung = dread, seed = nightFor(place, tier, rung).seed): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
+  const board = boardFor(seed, node);
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
@@ -151,14 +165,14 @@ function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase
   return cost('timeout', PATIENCE[tier]);
 }
 
-function measure(place: SceneKind, tier: Tier): Played[] {
-  const night = nightFor(place, tier);
+function measure(place: SceneKind, tier: Tier, rung = dread): Played[] {
+  const night = nightFor(place, tier, rung);
   const out: Played[] = [];
   for (const node of night.nodes) {
     const board = boardFor(night.seed, node);
     const by: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0 };
     for (const w of board.waves) by[w.type] += w.count;
-    const result = play ? run(place, tier, node) : { phase: '—', seconds: 0, lives: 0, through: 0 };
+    const result = play ? run(place, tier, node, rung) : { phase: '—', seconds: 0, lives: 0, through: 0 };
     out.push({
       node,
       walkers: by.walker,
@@ -301,9 +315,10 @@ const pad = (s: string, w: number): string => s.padEnd(w);
 const num = (n: number | string, w: number): string => String(n).padStart(w);
 const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
-function table(place: SceneKind, tier: Tier, rows: Played[]): void {
+function table(place: SceneKind, tier: Tier, rows: Played[], rung = dread): void {
   const D = CONFIG.difficulty[tier];
-  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}\x1b[0m   ${D.line}${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
+  const dreadSaid = tier === 'hard' && rung > 0 ? ` · Dread ${rung} (${CONFIG.dread.rungs.slice(0, rung).map((r) => r.name).join(', ')})` : '';
+  console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}${dreadSaid}\x1b[0m   ${D.line}${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
   console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
   console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
   for (const r of rows) {
@@ -332,6 +347,61 @@ if (siegeMode) {
   // that means anything, and Easy is the identity, so it is Easy unless asked
   for (const place of places) allOk = siegeTable(place, onlyTier ?? 'easy') && allOk;
   console.log(allOk ? '\n\x1b[32mThe climb is inside its band.\x1b[0m' : '\n\x1b[31mThe climb is outside its band — see the FAIL lines above.\x1b[0m');
+  process.exitCode = allOk ? 0 : 1;
+} else if (dreadAll) {
+  // THE LADDER: Hard at every rung, per place — the claim is monotonic
+  // cost and a top that is still cleared on half its levels
+  console.log(`\x1b[2m  Dread, rung by rung, on Hard, over ${SEEDS} campaign seeds (--seeds): lives the reference lost and bodies through over every night, and the levels it cleared\x1b[0m`);
+  // THE CLAIM IS JUDGED OVER BOTH PLACES TOGETHER: a place has ONE real
+  // seed, and a rung of a few percent on it is inside the crowd's own noise
+  // (measured 2026-09-24: eight lives either way, as every tuning pass has
+  // said) — summed over the two the steps read, and the top is held per
+  // place, since a wall in one place is a wall
+  const combined: number[] = [];
+  for (const place of places.filter((p) => !isSiege(p))) {
+    console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · Hard${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}\x1b[0m`);
+    console.log(`  ${pad('rung', 6)}${pad('name', 11)}${num('lives', 6)}${num('thru', 6)}${num('cost', 7)}${num('cleared', 9)}  claim`);
+    let last = -1;
+    let floor = 0;
+    let ok = true;
+    for (let rung = 0; rung <= CONFIG.dread.rungs.length; rung++) {
+      // OVER `--seeds` CAMPAIGN SEEDS, not the one real one: a rung's step
+      // is a few percent and one seed's crowd swings eight lives either way
+      const night = nightFor(place, 'hard', rung);
+      const rows: Pick<Played, 'phase' | 'lives' | 'through'>[] = [];
+      for (let s = 0; s < SEEDS; s++) {
+        const seed = s === 0 ? night.seed : (night.seed ^ Math.imul(s + 1, 0x9e3779b1)) >>> 0;
+        for (const node of night.nodes) rows.push(run(place, 'hard', node, rung, seed));
+      }
+      const lv = rows.reduce((s, r) => s + r.lives, 0);
+      const th = rows.reduce((s, r) => s + r.through, 0);
+      const cost = lv * 5 + th;
+      const won = rows.filter((r) => r.phase === 'cleared').length;
+      combined[rung] = (combined[rung] ?? 0) + cost;
+      const up = cost > last;
+      // THE TOP IS A ROAD, NOT A WALL: it still clears at least half of what
+      // Hard itself clears here — against the place's own floor, because the
+      // Park's Hard is at 36 of 66 before any rung, and a flat half would
+      // call the ladder a wall on a place whose Hard already is one
+      if (rung === 0) floor = won;
+      const half = won * 2 >= floor;
+      const claim = rung === 0 ? '' : `${up ? 'more than the rung under it' : 'not more than the rung under it here'}${rung === CONFIG.dread.rungs.length ? `, ${half ? `and the top still clears half of what Hard does (${won} of ${floor})` : `AND THE TOP IS A WALL (${won} of Hard's ${floor})`}` : ''}`;
+      const bad = rung === CONFIG.dread.rungs.length && !half;
+      if (bad) ok = false;
+      const line = `  ${pad(String(rung), 6)}${pad(rung ? CONFIG.dread.rungs[rung - 1].name : '—', 11)}${num(lv, 6)}${num(th, 6)}${num(cost, 7)}${num(`${won}/${rows.length}`, 9)}  ${claim}`;
+      console.log(bad ? `\x1b[31m${line}\x1b[0m` : line);
+      last = cost;
+    }
+    allOk = ok && allOk;
+  }
+  console.log(`\n\x1b[1mBoth places\x1b[0m   ${pad('rung', 6)}${num('cost', 6)}  claim`);
+  for (let rung = 0; rung < combined.length; rung++) {
+    const up = rung === 0 || combined[rung] > combined[rung - 1];
+    if (!up) allOk = false;
+    const line = `               ${pad(String(rung), 6)}${num(combined[rung], 6)}  ${rung === 0 ? '' : up ? 'costs more than the rung under it' : 'NOT MORE than the rung under it'}`;
+    console.log(up ? line : `\x1b[31m${line}\x1b[0m`);
+  }
+  console.log(allOk ? '\n\x1b[32mThe ladder climbs, and its top is still a road.\x1b[0m' : '\n\x1b[31mA rung of the ladder is out of order — see the lines above.\x1b[0m');
   process.exitCode = allOk ? 0 : 1;
 } else {
 console.log('\x1b[2m  lvl: depth, H a hard road · all: bodies, * queued past the live pool · cost: threat points spent\n  life: lives the reference lost · thru: bodies past the line\x1b[0m');

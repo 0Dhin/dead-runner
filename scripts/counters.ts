@@ -42,6 +42,18 @@
 //                                               before a board is played, in
 //                                               every worker — no edit to the
 //                                               table to try a number
+//   node scripts/counters.ts --marks            THE MARKS (2026-09-24): every
+//                                               ball (on the Cordon) and every
+//                                               shield (on the Standard) at
+//                                               mark II and mark III against
+//                                               ITSELF as written, on the same
+//                                               boards — `--row frost,ram`
+//                                               narrows it
+//
+// THE MARKS' CLAIM (`config/marks.ts`): mark II is a clear step — at least
+// 8 % cheaper than the row as written, beyond two standard errors — and
+// mark III stays under a third cheaper, which is the ceiling a row's
+// upgrades may reach; `test/marks.test.ts` holds the ceiling on a probe.
 //
 // Headless, like `levels.ts`: `src/meta` and `src/sim` only, and the boards
 // are played across worker threads, one job a (place, tier, seed).
@@ -49,9 +61,10 @@
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { BALL_KINDS, CONFIG, PLACES, TIERS, type BallKind, type SceneKind, type Tier } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, marksOf, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { boardFor, streams } from '../src/meta/board.ts';
 import { isSiege, nightFor } from '../src/meta/night.ts';
+import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { HUMAN, createHuman, type HumanSpec } from '../src/sim/human.ts';
@@ -63,7 +76,12 @@ const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
  *  `{"frost":{"chill":{"aura":0.6}}}` keeps the chill's other fields) */
 type Patch = Partial<Record<BallKind, Record<string, unknown>>>;
 
-interface Job { place: SceneKind; tier: Tier; seed: number; balls: BallKind[]; human: boolean; patch: Patch; spec: HumanSpec; set: Record<string, unknown> }
+/** ONE ARM of a measurement: a ball on a shield, at a mark of each — the
+ *  default run is every ball on the Cordon at mark 0, keyed by the ball's
+ *  name; `--marks` is every row at every mark, keyed `row@n` */
+interface Arm { key: string; ball: BallKind; paddle: PaddleKind; marks: Record<string, number> }
+
+interface Job { place: SceneKind; tier: Tier; seed: number; arms: Arm[]; human: boolean; patch: Patch; spec: HumanSpec; set: Record<string, unknown> }
 
 /** `--set '{"difficulty.medium.budget":1.3}'`: any number in CONFIG, by its
  *  path (a shape by `name=…`), laid on before the boards are generated */
@@ -107,12 +125,15 @@ interface BoardRow {
   hazard: string;
   gap: boolean;
   streams: boolean;
-  by: Partial<Record<BallKind, [number, number, number, number, number]>>;
+  by: Record<string, [number, number, number, number, number]>;
 }
 
 function play(job: Job): BoardRow[] {
   const night = nightFor(job.place, job.tier);
   const seed = (night.seed ^ Math.imul(job.seed + 1, 0x9e3779b1)) >>> 0;
+  // the bag a mark writes is the RUN's to fold (`Run.mods`), so one run
+  // stands in for the ledger's marks on every arm — its night is any night
+  const bag = new Run({ place: job.place, tier: job.tier });
   const out: BoardRow[] = [];
   for (const node of night.nodes) {
     const board = boardFor(seed, node);
@@ -124,8 +145,11 @@ function play(job: Job): BoardRow[] {
       special: node.special ?? null, total, runner: n.runner / total, brute: n.brute / total,
       hazard: board.hazardLine ?? '', gap: board.gap !== undefined && board.gap !== null, streams: streams(board), by: {},
     };
-    for (const ball of job.balls) {
-      const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle: 'cordon' });
+    for (const arm of job.arms) {
+      bag.marks = arm.marks;
+      bag.paddleKind = arm.paddle;
+      const mods = bag.mods(arm.ball);
+      const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball: arm.ball, paddle: arm.paddle, mods });
       const input: SimInput = { move: 0, target: NaN, launch: false };
       const drive = job.human ? createHuman(board.seed, job.spec) : autopilot;
       const max = Math.round(PATIENCE[job.tier] * CONFIG.sim.hz);
@@ -134,7 +158,7 @@ function play(job: Job): BoardRow[] {
         sim.step(input);
         if (sim.phase === 'cleared' || sim.phase === 'over') break;
       }
-      row.by[ball] = [sim.stats.livesLost, sim.stats.breaches, Math.round(sim.tick / CONFIG.sim.hz), sim.phase === 'cleared' ? 1 : 0, sim.stats.ballsLost];
+      row.by[arm.key] = [sim.stats.livesLost, sim.stats.breaches, Math.round(sim.tick / CONFIG.sim.hz), sim.phase === 'cleared' ? 1 : 0, sim.stats.ballsLost];
     }
     out.push(row);
   }
@@ -162,8 +186,21 @@ if (!isMainThread) {
   const patch = JSON.parse(flag('patch') ?? '{}') as Patch;
   const spec: HumanSpec = { ...HUMAN, ...(JSON.parse(flag('human') ?? '{}') as Partial<HumanSpec>) };
   const set = JSON.parse(flag('set') ?? '{}') as Record<string, unknown>;
+  // THE MARKS MODE: every row at marks 0, II and III — a ball on the Cordon,
+  // a shield under the Standard — so a row is measured against ITSELF
+  const marksMode = args.includes('--marks');
+  const rowsAsked = flag('row')?.split(',') ?? null;
+  const markRows: { row: string; ball: BallKind; paddle: PaddleKind }[] = marksMode
+    ? [
+      ...BALL_KINDS.map((b) => ({ row: b as string, ball: b, paddle: 'cordon' as PaddleKind })),
+      ...PADDLE_KINDS.filter((k) => marksOf(k).length > 0).map((k) => ({ row: k as string, ball: 'standard' as BallKind, paddle: k })),
+    ].filter((r) => marksOf(r.row).length > 0 && (!rowsAsked || rowsAsked.includes(r.row)))
+    : [];
+  const arms: Arm[] = marksMode
+    ? markRows.flatMap((r) => [0, 1, 2].map((n) => ({ key: `${r.row}@${n}`, ball: r.ball, paddle: r.paddle, marks: { [r.row]: n } })))
+    : balls.map((b) => ({ key: b, ball: b, paddle: 'cordon' as PaddleKind, marks: {} }));
   const jobs: Job[] = [];
-  for (const place of places) for (const tier of tiers) for (let s = 0; s < seeds; s++) jobs.push({ place, tier, seed: s, balls, human, patch, spec, set });
+  for (const place of places) for (const tier of tiers) for (let s = 0; s < seeds; s++) jobs.push({ place, tier, seed: s, arms, human, patch, spec, set });
   const workers = Math.max(1, Math.min(jobs.length, Number(flag('workers') ?? 0) || availableParallelism() - 1));
   const t0 = performance.now();
 
@@ -226,6 +263,31 @@ if (!isMainThread) {
     return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1) / xs.length);
   };
   const pct = (x: number): string => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
+
+  if (marksMode) {
+    console.log(`\n${rows.length} boards · ${seeds} seeds · ${human ? 'the reference that can miss' : 'the autopilot'} · ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+    console.log('Δ is the paired mean of a row AT A MARK against the same row as written, on the same board, as a share of its cost there. * beyond two standard errors.');
+    console.log('the claim: mark II at least 8 % cheaper (and sure of it), mark III under 33 % cheaper — a row at its last mark stays under a third stronger.\n');
+    let bad = 0;
+    for (const r of markRows) {
+      const b0 = rows.map((x) => cost(x.by[`${r.row}@0`]));
+      const rel: string[] = [];
+      let ok = true;
+      for (const n of [1, 2]) {
+        const d = rows.map((x, i) => cost(x.by[`${r.row}@${n}`]) - b0[i]);
+        const m = mean(d) / mean(b0);
+        const sure = Math.abs(mean(d)) > 2 * se(d);
+        rel.push(`mark ${n === 1 ? 'II' : 'III'} ${pct(m).padStart(5)}${sure ? '*' : ' '}`);
+        if (n === 1 && !(sure && m <= -0.08)) ok = false;
+        if (n === 2 && !(m > -0.33)) ok = false;
+      }
+      if (!ok) bad++;
+      const name = (CONFIG.balls as Record<string, { name: string }>)[r.row]?.name ?? CONFIG.paddles[r.row as PaddleKind].name;
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(13)} as written ${mean(b0).toFixed(2).padStart(6)} a board · ${rel.join(' · ')}`);
+    }
+    console.log(bad ? `\n${bad} rows outside the marks' claim.` : '\nEvery mark is a step, and no ladder tops a third.');
+    process.exit(bad ? 1 : 0);
+  }
 
   const base = rows.map((r) => cost(r.by.standard!));
   const baseLost = mean(rows.map((r) => r.by.standard![4]));

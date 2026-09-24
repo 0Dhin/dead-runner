@@ -38,14 +38,21 @@ export interface DreadDef {
 }
 
 export const DREAD: DreadDef = {
+  // MEASURED (2026-09-24, `npm run levels -- --dread all --seeds 6`, the
+  // perfect reference — the bands' own): over both places the ladder costs
+  // more at every rung (1498 · 1633 · 1706 · 1839 · 1844 · 1911, cost =
+  // 5 × lives + through over 114 nights a rung), and the top still clears
+  // half of what Hard itself clears in each place (the Street 36 of Hard's
+  // 42, the Park 22 of its 36). The first table (×1.2, ×0.85, +0.8, +0.6
+  // and ×1.1, ×0.85 and ×1.15) climbed too but walled the Park's top at 16;
+  // one seed is never enough to read a rung — the crowd's own noise is
+  // eight lives either way, and a rung is a few percent
   rungs: [
-    { name: 'Restless', line: 'More of them on every board.', budget: 1.2 },
-    { name: 'Hungry', line: 'They come on faster.', pace: 0.85 },
-    { name: 'Heavy', line: 'Brutes walk in earlier in the night.', threat: 0.8 },
-    // (it streamed every board until the review noticed Hard already does:
-    // Dread is Hard's alone, so a streaming rung did nothing but its budget)
-    { name: 'Sleepless', line: 'Heavier again, and more of them.', threat: 0.6, budget: 1.1 },
-    { name: 'Swarming', line: 'Faster again, and more of them.', pace: 0.85, budget: 1.15 },
+    { name: 'Restless', line: 'More of them on every board.', budget: 1.12 },
+    { name: 'Hungry', line: 'They come on faster.', pace: 0.92 },
+    { name: 'Heavy', line: 'Brutes walk in earlier in the night.', threat: 0.4 },
+    { name: 'Sleepless', line: 'More of them again.', budget: 1.1 },
+    { name: 'Swarming', line: 'Faster again.', pace: 0.92 },
   ],
   pay: 0.25,
   score: 0.15,
