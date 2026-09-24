@@ -43,7 +43,7 @@
 // touches the DOM, and it borrows the sim's Prng rather than carrying a
 // second one.
 
-import { CONFIG, PLACES, TIERS, type NodeType, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
+import { CONFIG, PLACES, TIERS, dreadOf, type NodeType, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
 
 export interface NightNode {
   id: number;
@@ -69,6 +69,10 @@ export interface NightNode {
   hour: number;
   /** the one difficulty number. `meta/board.ts` spends it */
   threat: number;
+  /** DREAD (2026-09-24, `CONFIG.dread`): how many rungs past Hard the night
+   *  was asked for — 0 on any night that asked for none. The board spends
+   *  its budget, pace and streaming; its threat is in `threat` already */
+  dread: number;
   /** the roads out of it — every node at the next depth */
   roads: number[];
 }
@@ -107,10 +111,14 @@ export function campaignSeed(place: SceneKind, tier: Tier): number {
  * in this function at all, which is the point of D2 (docs/levels.md): a
  * level a player can learn is a level that is the same twice.
  */
-export function nightFor(place: SceneKind, tier: Tier): Night {
+export function nightFor(place: SceneKind, tier: Tier, dread = 0): Night {
   const N = CONFIG.night;
   const camp = CONFIG.campaigns[place];
   const D = CONFIG.difficulty[tier];
+  // DREAD IS HARD'S LADDER (`CONFIG.dread`): only ever on Hard, never on a
+  // siege, and never past the rungs there are
+  const rung = tier === 'hard' && camp.kind === 'route' ? Math.max(0, Math.min(dread, CONFIG.dread.rungs.length)) : 0;
+  const X = dreadOf(rung);
   const seed = campaignSeed(place, tier);
   // A SIEGE IS ONE NODE AND NO ROADS (2026-09-22): the board that never
   // ends, its clock standing still, opening at the climb's base. It has no
@@ -135,7 +143,7 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
       // the climb is spread over THIS night's depth, so Dawn asks the same
       // of a six-board night and an eight-board one
       const threat = N.threat.base + (N.threat.climb * d) / (depth - 1) + N.types[type].threat
-        + (hard ? N.hardRoad.threat : 0) + D.threat;
+        + (hard ? N.hardRoad.threat : 0) + D.threat + X.threat;
       ids.push(nodes.length);
       nodes.push({
         id: nodes.length,
@@ -149,6 +157,7 @@ export function nightFor(place: SceneKind, tier: Tier): Night {
         ...(L.shape ? { shape: L.shape } : {}),
         hour: (camp.from + (camp.span * d) / (depth - 1)) % 24,
         threat: Math.max(0.2, threat),
+        dread: rung,
         roads: [],
       });
     }
@@ -183,7 +192,7 @@ export const clockOf = (place: SceneKind): { from: number; span: number } => {
  *  difficulty's offset, which `siegeWave` recomputes per wave. */
 export function siegeNode(place: SceneKind, tier: Tier): NightNode {
   return {
-    id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false,
+    id: 0, depth: 0, lane: 0, type: 'siege', scene: place, tier, hard: false, dread: 0,
     hour: CONFIG.night.from, threat: Math.max(0.2, CONFIG.night.siege.climb.base + CONFIG.difficulty[tier].threat), roads: [],
   };
 }

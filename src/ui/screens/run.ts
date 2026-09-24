@@ -214,7 +214,7 @@ const reached = (run: Run): string => hhmm(run.path.length ? run.path[run.path.l
  *  because a night is a place at a difficulty and an ending has to say which */
 const whichNight = (run: Run): string => (run.siege
   ? `${CONFIG.scenes[run.place].name} · Endless`
-  : `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`);
+  : `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}${run.dread > 0 ? ` · Dread ${run.dread}` : ''}`);
 
 /** the player's count of a wave: the sim's index, from one */
 export const waveOf = (k: number): string => `Wave ${k + 1}`;
@@ -225,8 +225,8 @@ export const waveOf = (k: number): string => `Wave ${k + 1}`;
 function openedRows(unlocked: Opened[]): HTMLElement {
   return group(...unlocked.map((o) => row({
     kind: 'value',
-    title: o.tier ? `${CONFIG.scenes[o.place].name} · ${CONFIG.difficulty[o.tier].name}` : CONFIG.scenes[o.place].name,
-    subtitle: o.tier ? CONFIG.difficulty[o.tier].line : CONFIG.scenes[o.place].rule,
+    title: o.dread ? `${CONFIG.scenes[o.place].name} · Dread ${o.dread}` : o.tier ? `${CONFIG.scenes[o.place].name} · ${CONFIG.difficulty[o.tier].name}` : CONFIG.scenes[o.place].name,
+    subtitle: o.dread ? CONFIG.dread.rungs[o.dread - 1].line : o.tier ? CONFIG.difficulty[o.tier].line : CONFIG.scenes[o.place].rule,
     detail: 'New',
     detailTone: 'tint',
   })));

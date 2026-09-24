@@ -109,6 +109,10 @@ export interface RunOpts {
   /** A LEG OF A WALK (2026-09-24): the night before's dawn walked on from,
    *  and everything it carries into this place */
   walk?: WalkLeg;
+  /** DREAD (2026-09-24, `CONFIG.dread`): the rungs past Hard this night is
+   *  asked for — only ever on Hard, and never past what is open (the app
+   *  decides, off the profile) */
+  dread?: number;
   /** THE LOCAL DAY THIS RUN BEGAN ON (`dayIndex`, 2026-09-22): a siege's
    *  kit is the day's and its best is kept per day, so a run that crosses
    *  midnight stays the day's it started on. 0 on a route, which has no
@@ -261,7 +265,7 @@ export class Run {
   private boardOver = false;
 
   constructor(o: RunOpts) {
-    this.night = nightFor(o.place, o.tier);
+    this.night = nightFor(o.place, o.tier, o.dread ?? 0);
     this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
     const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
@@ -334,6 +338,12 @@ export class Run {
 
   get tier(): Tier {
     return this.night.tier;
+  }
+
+  /** the rungs of Dread this night was asked for — the night's, as every
+   *  node agrees */
+  get dread(): number {
+    return this.night.nodes[0]?.dread ?? 0;
   }
 
   /** A SIEGE (2026-09-22): one board that never ends. No Dawn to settle, no
@@ -694,7 +704,9 @@ export class Run {
    *  it is the same place, carried a night longer */
   private payRate(): number {
     const P = CONFIG.night.pay;
-    return CONFIG.difficulty[this.tier].pay * (this.leg > 0 ? 1 + CONFIG.stash.walk.bonus * this.leg : this.again ? P.repeat : 1);
+    // …and DREAD pays on top, a share a rung (`CONFIG.dread.pay`)
+    const dread = 1 + CONFIG.dread.pay * this.dread;
+    return CONFIG.difficulty[this.tier].pay * dread * (this.leg > 0 ? 1 + CONFIG.stash.walk.bonus * this.leg : this.again ? P.repeat : 1);
   }
 
   /** what one board survived pays, at the night's rate */
@@ -789,6 +801,7 @@ export class Run {
       seed: this.seed,
       place: this.place,
       tier: this.tier,
+      dread: this.dread,
       node: this.node.id,
       path: this.path.map((n) => n.id),
       stars: this.stars.slice(),
@@ -869,7 +882,9 @@ export class Run {
     if (recovered === undefined || typeof raw.fallenMet !== 'boolean') return null;
     // the seed is the campaign's unless a dev switch overrode it, and the
     // saved one is taken at its word only if it is a plausible seed at all
-    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor, fallen });
+    // DREAD is part of what the night IS: a count up the ladder, or none
+    if (raw.dread !== undefined && (!isCount(raw.dread) || raw.dread > CONFIG.dread.rungs.length)) return null;
+    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor, fallen, dread: (raw.dread as number | undefined) ?? 0 });
     const night = run.night;
 
     // the road walked has to be one that CAN be walked: from Start, road by
@@ -982,6 +997,8 @@ export interface SavedRun {
   seed: number;
   place: SceneKind;
   tier: Tier;
+  /** the rungs of Dread (`Run.dread`) */
+  dread: number;
   node: number;
   path: number[];
   stars: number[];

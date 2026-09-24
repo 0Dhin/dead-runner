@@ -30,7 +30,7 @@
 // chosen until it is finished, and the dock says so.
 
 import { CONFIG, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, entitled, placeOpen, placeOrder, tierOpen, tierWayIn } from '../../meta/profile.ts';
+import { dreadOpen, beaten, bestOf, chosenTier, entitled, placeOpen, placeOrder, tierOpen, tierWayIn } from '../../meta/profile.ts';
 import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
@@ -38,7 +38,7 @@ import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
 import { bareName, hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
-import { button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
+import { stepper, button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { todaySection } from './contracts.ts';
 import { IN_FULL_GAME, unlockSheet } from './fullgame.ts';
@@ -132,6 +132,13 @@ const played = (c: Between, place: SceneKind): boolean => c.profile.stats.places
 function footOf(c: Between, place: SceneKind, tier: Tier): PosterFoot {
   const face = isSiege(place) && played(c, place) ? lodgeFace(c) : null;
   return face ?? { line: fallenLine(c, place) ?? CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
+}
+
+/** what the first `n` rungs of Dread add, in a line: the newest rung's own
+ *  words, and how many there are under it */
+function dreadLine(n: number): string {
+  const top = CONFIG.dread.rungs[n - 1];
+  return n > 1 ? `${top.line} On top of ${n - 1} more.` : top.line;
 }
 
 /** YOUR FALLEN IS HERE (2026-09-24): the card of the place a lost night
@@ -307,7 +314,7 @@ export function tonight(c: Between): Screen {
   const chooseTier = (t: Tier): void => {
     tier = t;
     choose(place, t);
-    note.textContent = tierNote(c, place, t);
+    drawNote(place);
     slots[at].card.update(footOf(c, place, t));
   };
   const play = (): HTMLElement => button({
@@ -357,8 +364,25 @@ export function tonight(c: Between): Screen {
       TIERS.map((_, i) => i).filter((i) => !tierOpen(c.profile, k, TIERS[i])),
       (i) => chooseTier(TIERS[i]),
     ));
-    note.textContent = tierNote(c, k, tier);
+    drawNote(k);
     fill(acts, play());
+  }
+
+  /** THE NOTE UNDER THE DIFFICULTY: its sentence — or on Hard, once Hard is
+   *  beaten here, THE DREAD (2026-09-24): the rung asked for, what it adds,
+   *  and a stepper, in the note's own row so Play never moves */
+  function drawNote(k: SceneKind): void {
+    const open = tier === 'hard' ? dreadOpen(c.profile, k) : 0;
+    if (open === 0) { note.classList.remove('tn-dock__note--dread'); note.textContent = tierNote(c, k, tier); return; }
+    const n = Math.min(c.profile.dreadPick, open);
+    note.classList.add('tn-dock__note--dread');
+    fill(note,
+      el('span', 'tn-dread__text',
+        el('span', { class: 'tn-dread__name t-footnote-sb', text: n > 0 ? `Dread ${n}` : 'No Dread' }),
+        el('span', { class: 'tn-dread__line t-footnote', text: n > 0 ? dreadLine(n) : `${open === 1 ? 'A rung' : `${open} rungs`} open past Hard. Each pays more.` }),
+      ),
+      stepper({ value: n, max: open, label: 'rungs of Dread', onStep: (v) => { c.onDread(k, v); drawNote(k); } }),
+    );
   }
 
   // ── under the dock ─────────────────────────────────────────────────────

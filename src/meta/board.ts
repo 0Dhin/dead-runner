@@ -21,7 +21,7 @@
 // Headless, like all of `src/meta/`: it never imports three and never touches
 // the DOM.
 
-import { CONFIG, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, dreadOf, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 import { clamp } from '../math.ts';
@@ -182,6 +182,9 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   // brings (docs/levels.md). Both are numbers on the board and nothing else:
   // the sim reads the waves they bought and never learns either name.
   const D = CONFIG.difficulty[node.tier];
+  // …AND THE DREAD ON IT (`CONFIG.dread`): the rungs past Hard, one number
+  // of the horde each — its threat is the node's already
+  const X = dreadOf(node.dread ?? 0);
   const kind = pinnedSpecial ?? node.special;
   const special = kind ? CONFIG.specials[kind] : undefined;
   const seed = boardSeed(runSeed, node);
@@ -197,7 +200,7 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const horde = CONFIG.scenes[node.scene].horde;
   const budget = Math.max(B.minBodies, Math.round(
     (B.budget.base + B.budget.per * spent) * (shape.budget ?? 1) * (horde?.budget ?? 1)
-    * D.budget * (special?.horde?.budget ?? 1),
+    * D.budget * (special?.horde?.budget ?? 1) * X.budget,
   ));
 
   // one seeded slide for the WHOLE layout — per-block jitter would tear a
@@ -222,7 +225,7 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   // streams — queues past it, with `board.maxTotal` the cap instead. That is
   // what "a crazy amount of zombies" has to mean when the pool is fixed at
   // 96 and posing them is CPU: more in TOTAL, arriving closer together.
-  const cap = shape.stream || D.stream
+  const cap = shape.stream || D.stream || X.stream
     ? B.maxTotal
     : Math.min(CONFIG.pools.zombies, Math.round((horde?.cap ?? B.maxBodies) * (D.cap / CONFIG.difficulty.easy.cap)));
   const counts = spendShape(shape, budget, cap);
@@ -239,10 +242,13 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     // THE HARD ROAD PAYS (`night.hardRoad.score`): a multiplier the sim
     // spends on every point, so the road that costs more is worth more and
     // neither half of that is a special case anywhere else
-    ...(node.hard ? { scoreMult: CONFIG.night.hardRoad.score } : {}),
+    // …and DREAD pays on every point too, on top of it
+    ...(node.hard || (node.dread ?? 0) > 0
+      ? { scoreMult: (node.hard ? CONFIG.night.hardRoad.score : 1) * (1 + CONFIG.dread.score * (node.dread ?? 0)) }
+      : {}),
     // …and a SPECIAL brings its picture: the cast, the lamps, the murk
     ...(kind ? specialOf(kind) : {}),
-    waves: waves(shape.pushes, counts, (horde?.pace ?? 1) * D.pace * (special?.horde?.pace ?? 1)),
+    waves: waves(shape.pushes, counts, (horde?.pace ?? 1) * D.pace * (special?.horde?.pace ?? 1) * X.pace),
     ...(blocks ? { blocks } : {}),
     ...(bars ? { bars } : {}),
     ...(layout.gap ? { gap: layout.gap } : lane.gap ? { gap: lane.gap } : {}),

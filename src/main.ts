@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballsIn, beaten, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballsIn, beaten, dreadOpen, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -252,7 +252,10 @@ let announce = false;
  */
 function placeFor(asked?: SceneKind | null): SceneKind { return placeAllowed(profile, asked ?? P.place, import.meta.env.DEV); }
 
-function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg): Run {
+function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg, dread?: number): Run {
+  // DREAD (2026-09-24): the rung asked for — the player's last choice, or a
+  // walk's own — as far as this place has it open, and only ever on Hard
+  const rung = tier === 'hard' ? Math.min(dread ?? profile.dreadPick, dreadOpen(profile, place)) : 0;
   // A SIEGE IS THE DAY'S (`siegeOpts`, `meta/lodge.ts`): its waves, its kit
   // and its one difficulty, the same for everyone today — the very options
   // the standings' server replays a Lodge run on. A route is the place at the
@@ -268,6 +271,7 @@ function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg): Run {
       pack: packFor(profile), fallen: fallenIn(profile, place),
       // …or A LEG OF A WALK, which carries its pack and everything else in
       ...(walk ? { walk } : {}),
+      dread: rung,
     };
   // …and the dev switches over either, for the harnesses. A run they shape
   // is never kept, and never sent to the standings
@@ -609,6 +613,8 @@ function announceBoard(): void {
   // has just changed and the player is owed the reason. W6 said it before
   // the road was walked; this is the same line, where it lands.
   if (sim.encounter.special) parts.push(CONFIG.specials[sim.encounter.special].line);
+  // …and DREAD, on the night's first board: how far past Hard this is
+  if (run.dread > 0 && run.path.length === 0) parts.push(`Dread ${run.dread}`);
   if (CONFIG.survivors[run.survivorKind].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
@@ -670,7 +676,7 @@ const screens = createRunScreens(shell, {
     const w = walkOn(profile, run);
     // a shaped run banked nothing, so there is nothing to take back out
     if (P.kept()) { profile = w.profile; save(profile); }
-    newRun(true, to, run.tier, true, w.leg);
+    newRun(true, to, run.tier, true, w.leg, Math.min(run.dread, dreadOpen(profile, to)));
     openLoadout('night');
   },
   // a cleared board leads to what the node owed and then to the map. The map
@@ -696,9 +702,9 @@ applySettings();
  * opened straight onto its board — `?play`, `__zb.play`, the dev keys — it
  * has, there being no other moment for it to.
  */
-function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true, walk?: WalkLeg): void {
+function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true, walk?: WalkLeg, dread?: number): void {
   const where = placeFor(place);
-  run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where), walk);
+  run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where), walk, dread);
   placing = null;
   begun = !viaLoadout;
   unlocked = [];
@@ -782,6 +788,13 @@ function between(): Between {
     onPlay: () => openLoadout('night'),
     onPick: (place, tier) => chooseNight(place, tier),
     onChoose: (place, tier) => chooseNight(place, tier, false),
+    // DREAD, picked on the dock (2026-09-24): remembered, and the night
+    // re-made under the page the way a quiet choice is
+    onDread(place, n) {
+      profile = { ...profile, dreadPick: n };
+      save(profile);
+      chooseNight(place, 'hard', false);
+    },
     takeReveal() { const k = reveal; reveal = null; return k; },
     onContinue: resume,
     onGiveUp: askGiveUp,

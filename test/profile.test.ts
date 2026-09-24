@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -616,11 +616,42 @@ describe('what it opens', () => {
     expect(recordNight(fresh(), run).profile.cleared.street).toBeUndefined();
   });
 
-  it('beating the last difficulty opens no further one', () => {
+  it('beating the last difficulty opens no further one — it opens the first rung of Dread', () => {
     const run = new Run({ place: 'street', tier: 'hard' });
     run.outcome = 'dawn';
     const p: Profile = { ...fresh(), cleared: { street: 0b011 } };
-    expect(recordNight(p, run).opened).toEqual([]);
+    expect(recordNight(p, run).opened).toEqual([{ place: 'street', dread: 1 }]);
+    // …and a second dawn on Hard with no Dread opens nothing more
+    const again = recordNight(recordNight(p, run).profile, run);
+    expect(again.opened).toEqual([]);
+  });
+
+  it('a dawn at a rung of Dread opens the next, and never past the top', () => {
+    const top = CONFIG.dread.rungs.length;
+    const base: Profile = { ...fresh(), cleared: { street: 0b111 } };
+    expect(dreadOpen(base, 'street')).toBe(1);
+    const run = new Run({ place: 'street', tier: 'hard', dread: 1 });
+    expect(run.dread).toBe(1);
+    run.outcome = 'dawn';
+    const after = recordNight(base, run);
+    expect(after.opened).toEqual([{ place: 'street', dread: 2 }]);
+    expect(dreadOpen(after.profile, 'street')).toBe(2);
+    const topRun = new Run({ place: 'street', tier: 'hard', dread: top + 3 });
+    expect(topRun.dread).toBe(top);
+    topRun.outcome = 'dawn';
+    expect(dreadOpen(recordNight({ ...base, dread: { street: top - 1 } }, topRun).profile, 'street')).toBe(top);
+    // Dread is Hard's alone, and never a siege's
+    expect(new Run({ place: 'street', tier: 'medium', dread: 2 }).dread).toBe(0);
+    expect(dreadOpen({ ...base, cleared: { street: 0b011 } }, 'street')).toBe(0);
+  });
+
+  it('Dread makes every board heavier and pays more on it', () => {
+    const plain = new Run({ place: 'street', tier: 'hard', seed: 3 });
+    const dread = new Run({ place: 'street', tier: 'hard', seed: 3, dread: CONFIG.dread.rungs.length });
+    const count = (r: Run): number => r.board().waves.reduce((s, w) => s + w.count, 0);
+    expect(count(dread)).toBeGreaterThan(count(plain));
+    expect(dread.board().scoreMult ?? 1).toBeGreaterThan(plain.board().scoreMult ?? 1);
+    expect(dread.boardPay()).toBeGreaterThan(plain.boardPay());
   });
 });
 

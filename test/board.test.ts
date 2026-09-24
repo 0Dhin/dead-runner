@@ -24,7 +24,7 @@ const CAMPAIGNS: Night[] = PLACES
 /** a node asking for a board at exactly this threat — the generator's whole
  *  input surface, without a route around it */
 const ask = (threat: number, id = 0): NightNode => ({
-  id, depth: 0, lane: 0, type: 'horde', scene: 'street', tier: 'easy', hard: false, hour: 23, threat, roads: [],
+  id, depth: 0, lane: 0, type: 'horde', scene: 'street', tier: 'easy', hard: false, dread: 0, hour: 23, threat, roads: [],
 });
 
 const has = (b: EncounterDef, t: ZombieType): boolean => b.waves.some((w) => w.type === t);

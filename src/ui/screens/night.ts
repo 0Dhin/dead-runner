@@ -193,7 +193,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
       // in is the single most useful thing a glance at this screen can give.
       nav: {
         kind: 'inline',
-        title: `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}`,
+        title: `${CONFIG.scenes[run.place].name} · ${CONFIG.difficulty[run.tier].name}${run.dread > 0 ? ` · Dread ${run.dread}` : ''}`,
         back: { text: 'Tonight', onTap: a.onHome },
         detail: hhmm(run.node.hour),
       },

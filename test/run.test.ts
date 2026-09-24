@@ -13,7 +13,7 @@ const SEEDS = [1, 7, 42, 99, 12345, 888, 31337, 5];
 /** a node of a chosen type to stand the run on. `roads` non-empty so it is
  *  not read as Dawn — what is under test here is the pay, not the route. */
 const nodeOf = (type: NodeType): NightNode => ({
-  id: 0, depth: 2, lane: 0, type, scene: 'street', tier: 'easy', hard: false, hour: 1, threat: 3, roads: [1],
+  id: 0, depth: 2, lane: 0, type, scene: 'street', tier: 'easy', hard: false, dread: 0, hour: 1, threat: 3, roads: [1],
 });
 
 /** a board that was cleared without costing anything, so the only thing that

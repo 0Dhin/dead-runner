@@ -59,6 +59,9 @@ export interface Between {
    *  choice — and the deck, the page's scroll and the thumb stay exactly
    *  where they were, which a redraw cannot promise. */
   onChoose(place: SceneKind, tier: Tier): void;
+  /** DREAD, stepped on Tonight's dock (2026-09-24): the rung Hard is asked
+   *  for, remembered, and the night re-made quietly */
+  onDread(place: SceneKind, n: number): void;
   /** A PLACE JUST OPENED, to bring into the middle of Tonight's deck once —
    *  the one a night opened (`recordNight`'s `opened`), handed over the
    *  first time Tonight is drawn after it and never again */

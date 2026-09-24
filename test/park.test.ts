@@ -31,7 +31,7 @@ const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
 const inPark = (i = 0): EncounterDef => ({ ...cal(i), scene: 'park', ...laneOf('park') });
 
 const ask = (threat: number, scene: SceneKind, id = 0): NightNode => ({
-  id, depth: 0, lane: 0, type: 'horde', scene, tier: 'easy', hard: false, hour: 23, threat, roads: [],
+  id, depth: 0, lane: 0, type: 'horde', scene, tier: 'easy', hard: false, dread: 0, hour: 23, threat, roads: [],
 });
 
 describe('the park is a row', () => {

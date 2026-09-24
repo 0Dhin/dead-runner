@@ -160,6 +160,12 @@ export interface Profile {
   /** THE WALKS: the best score a walk has reached, and the most places one
    *  has walked through to dawn */
   walks: { best: number; longest: number };
+  /** DREAD (2026-09-24, `CONFIG.dread`): per place, the highest rung a dawn
+   *  has been reached on, on Hard — so a place beaten on Hard has rung one
+   *  open, and a dawn at rung n opens n + 1 (`dreadOpen`) — and the rung the
+   *  player last chose, asked for again wherever it is open */
+  dread: Partial<Record<SceneKind, number>>;
+  dreadPick: number;
   /** THE SIEGE TODAY (2026-09-22): the best score and the deepest wave on
    *  the endless board, on the day it was set — a siege is a daily contest,
    *  its kit and its waves the day's — and how many runs the day has had.
@@ -217,6 +223,8 @@ export function emptyProfile(): Profile {
     pack: noBalls(),
     fallen: null,
     walks: { best: 0, longest: 0 },
+    dread: {},
+    dreadPick: 0,
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -436,6 +444,10 @@ export function read(input: unknown): Profile {
     pack: noStandard(rebuilt(base.pack, raw.pack)),
     fallen: fallenOf(raw.fallen),
     walks: { best: count(isObj(raw.walks) ? raw.walks.best : 0), longest: count(isObj(raw.walks) ? raw.walks.longest : 0) },
+    // a rung past the ladder's top is the top: the ladder may have grown
+    // shorter since, never a rung that is not there
+    dread: dreadsOf(raw.dread),
+    dreadPick: Math.min(count(raw.dreadPick), CONFIG.dread.rungs.length),
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -493,6 +505,25 @@ function dailyOf(raw: unknown): Daily {
 function siegeOf(raw: unknown): SiegeRecord {
   const d = isObj(raw) ? raw : {};
   return { day: count(d.day), best: count(d.best), wave: count(d.wave), runs: count(d.runs) };
+}
+
+/** the rungs reached, per place, at today's places and today's ladder */
+function dreadsOf(raw: unknown): Partial<Record<SceneKind, number>> {
+  const src = isObj(raw) ? raw : {};
+  const out: Partial<Record<SceneKind, number>> = {};
+  for (const place of PLACES) {
+    const n = Math.min(count(src[place]), CONFIG.dread.rungs.length);
+    if (n > 0 && !isSiege(place)) out[place] = n;
+  }
+  return out;
+}
+
+/** HOW FAR UP THE LADDER A PLACE IS OPEN (`CONFIG.dread`): nothing until
+ *  it is beaten on Hard, then one rung past the highest a dawn was reached
+ *  on — never past the top */
+export function dreadOpen(p: Profile, place: SceneKind): number {
+  if (isSiege(place) || !beaten(p, place, 'hard')) return 0;
+  return Math.min(CONFIG.dread.rungs.length, (p.dread[place] ?? 0) + 1);
 }
 
 /** the Standard is never a count: it is free, and it never runs out */
@@ -582,6 +613,8 @@ export { bandOf, pastDusk };
 export interface Opened {
   place: SceneKind;
   tier?: Tier;
+  /** …or the next rung of DREAD, once Hard is beaten (2026-09-24) */
+  dread?: number;
 }
 
 /**
@@ -756,6 +789,14 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   if (run.outcome === 'dawn') {
     out.dawns++;
     out.cleared[place] = (p.cleared[place] ?? 0) | bit;
+    // A DAWN ON HARD OPENS THE NEXT RUNG OF DREAD (2026-09-24): the first
+    // opens rung one, a dawn at rung n opens n + 1, up to the top
+    if (tier === 'hard' && !run.siege) {
+      const was = dreadOpen(p, place);
+      out.dread = { ...p.dread, ...(run.dread > 0 ? { [place]: Math.max(p.dread[place] ?? 0, run.dread) } : {}) };
+      const now = dreadOpen(out, place);
+      if (now > was) opened.push({ place, dread: now });
+    }
     if (!again) {
       const next = TIERS[tierIndex(tier) + 1];
       if (next) opened.push({ place, tier: next });
@@ -799,7 +840,9 @@ export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): b
   CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node)
   // …AND NEVER THE FALLEN'S (2026-09-24): a board the unit holds is struck
   // from the tally, and putting your own fallen down is the thumb's to do
-  && !run.fallenOn(node);
+  && !run.fallenOn(node)
+  // …AND NEVER A BOARD WITH DREAD ON IT: it held that level on Hard, not this
+  && run.dread === 0;
 
 /** the watches stood in a place, per difficulty — the Relief's page: how
  *  many of its levels you have cleared by hand, of how many there are */
