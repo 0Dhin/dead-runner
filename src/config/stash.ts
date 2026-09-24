@@ -93,6 +93,9 @@ export const STASH: StashDef = {
   cache: 2,
   starter: 3,
   fallen: { keep: 0.5, hp: 3, at: 6, from: 0.35, to: 0.65, score: 250 },
-  trade: { balls: 2, markup: 1.2, pips: { n: 2, price: 40 }, drop: 35 },
+  // one ball at the stash's own price, pips 30, a drop 25 (2026-09-24): at
+  // two balls and a fifth over, the stall's cheapest ball was 96 against a
+  // Street night's 80-odd by its fourth board, and nothing was ever bought
+  trade: { balls: 1, markup: 1, pips: { n: 2, price: 30 }, drop: 25 },
   walk: { bonus: 0.5 },
 };

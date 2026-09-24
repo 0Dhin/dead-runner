@@ -378,6 +378,21 @@ const CASES = [
     // after the survivor's Value row) and the ball's
     { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
     { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
+    // THE ROGUELIKE (2026-09-24): the loadout with a pack in it, the Pack
+    // sheet's steppers, the first board's ball picked off the pack, Tonight
+    // on Hard with DREAD in the note row, and a shield's page down at its
+    // Paint — each on the unlocked profile, which has a stash to show
+    { name: 'loadout-pack', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]'] },
+    { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(2)'] },
+    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(3)'] },
+    { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
+    // …and TONIGHT WITH YOUR FALLEN on the Street: the card says where they
+    // walk and what they carry, where its rule was
+    {
+      name: 'tonight-fallen', q: 'seed=7&place=street', taps: [],
+      profile: { v: 4, full: true, scrap: 240, owned: ['frost'], granted: ['frost'], stock: { frost: 2 }, stats: { nights: 4 },
+        fallen: { place: 'street', depth: 2, balls: { frost: 2 }, scrap: 64, survivor: 'keeper', paddle: 'cordon' } },
+    },
   ].map((c) => ({
     name: c.name,
     profile: c.profile,
@@ -844,6 +859,10 @@ const CASES = [
     { name: 'preview-hard', q: 'seed=7&play=1&place=street', on: 1, then: ':nth-match(.rt-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1&place=street', on: 1 },
+    // THE TRADER (2026-09-24): its board cleared, *Take stock* pressed, the
+    // stall — for what the night has earned, on a profile with a ball of its
+    // own to sell more of
+    { name: 'trader', q: 'seed=7&node=4&play=1&place=street&unlock', on: 1 },
     // …and of this one a Brutes, which pays a draft — node 2 since the Street
     // was reshaped (2026-09-20; node 1 is the Shelter and paid nothing, so
     // this still was a map until 2026-09-21)
