@@ -31,7 +31,6 @@
  * and both are set inline from the row */
 .ld-dot--perk { --tone: var(--perk); }
 /* the pack is the night's own kit, in the tint (2026-09-24) */
-.ld-dot--pack { --tone: var(--tint); }
 
 /* ── W4, for the shield: the sheet, and a shield drawn as itself ─────── */
 

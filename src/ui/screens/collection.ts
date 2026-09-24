@@ -30,7 +30,7 @@ import { places } from './place.ts';
 import { ballsIn, beatable, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
-import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
+import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions, packArt } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, packPage, paddlePage, perkPage, survivorPage } from './item.ts';
 import { betweenPage, equippedRows, openPage, type Between, type Page } from './between-shell.ts';
 import './between.css';
@@ -107,7 +107,7 @@ export const collection: Page = (c, here) => {
       kind: 'navigation',
       title: CONFIG.stash.packs[p.packKind].name,
       subtitle: `${CONFIG.stash.packs[p.packKind].slots} balls a night · ${ballsIn(p.stock)} in the stash`,
-      icon: el('span', 'ld-dot ld-dot--pack'),
+      icon: packArt(p.packKind),
       chip: chip('Worn', 'state'),
       onTap: () => openPage(c, here, packPage),
     })),

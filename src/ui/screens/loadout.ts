@@ -488,7 +488,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           subtitle: road ? 'What is left of it' : `${CONFIG.stash.packs[profile.packKind].name} · up to ${run.slots} balls`,
           detail: packLine(run.carried) || 'Empty',
           dim: !a.onPack && !packLine(run.carried),
-          icon: el('span', 'ld-dot ld-dot--pack'),
+          icon: packArt(profile.packKind),
           onTap: a.onPack,
         }),
         // THE FIRST BOARD'S BALL is picked here, since it has no preview to
