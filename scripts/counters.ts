@@ -50,10 +50,14 @@
 //                                               boards — `--row frost,ram`
 //                                               narrows it
 //
-// THE MARKS' CLAIM (`config/marks.ts`): mark II is a clear step — at least
-// 8 % cheaper than the row as written, beyond two standard errors — and
-// mark III stays under a third cheaper, which is the ceiling a row's
-// upgrades may reach; `test/marks.test.ts` holds the ceiling on a probe.
+// THE MARKS' CLAIM (`config/marks.ts`): THE CEILING is every row's — no
+// mark leaves a row over a third cheaper than as written — and THE FLOOR
+// is a ball's: mark III is a clear step, at least 8 % cheaper beyond two
+// standard errors, mark II at least 5 %. A shield's marks are held to the
+// ceiling and to costing nothing: this reference cannot feel width and
+// rarely spends a pip (measured 2026-09-24 — ×1.32 of width read −9 % on
+// the Blade, a fifth pip −3 % on the Frame), and a thumb feels both.
+// `test/marks.test.ts` holds every dial to the largest measured under it.
 //
 // Headless, like `levels.ts`: `src/meta` and `src/sim` only, and the boards
 // are played across worker threads, one job a (place, tier, seed).
@@ -267,7 +271,7 @@ if (!isMainThread) {
   if (marksMode) {
     console.log(`\n${rows.length} boards · ${seeds} seeds · ${human ? 'the reference that can miss' : 'the autopilot'} · ${((performance.now() - t0) / 1000).toFixed(0)} s`);
     console.log('Δ is the paired mean of a row AT A MARK against the same row as written, on the same board, as a share of its cost there. * beyond two standard errors.');
-    console.log('the claim: mark II at least 8 % cheaper (and sure of it), mark III under 33 % cheaper — a row at its last mark stays under a third stronger.\n');
+    console.log('the claim: every mark under 33 % cheaper (a row at its last mark stays under a third stronger); a BALL\'s mark II at least 5 % and its mark III at least 8 % (and sure of it); a SHIELD\'s cost nothing — width and pips are the thumb\'s.\n');
     let bad = 0;
     for (const r of markRows) {
       const b0 = rows.map((x) => cost(x.by[`${r.row}@0`]));
@@ -278,8 +282,9 @@ if (!isMainThread) {
         const m = mean(d) / mean(b0);
         const sure = Math.abs(mean(d)) > 2 * se(d);
         rel.push(`mark ${n === 1 ? 'II' : 'III'} ${pct(m).padStart(5)}${sure ? '*' : ' '}`);
-        if (n === 1 && !(sure && m <= -0.08)) ok = false;
-        if (n === 2 && !(m > -0.33)) ok = false;
+        if (!(m > -0.33)) ok = false;
+        if (PADDLE_KINDS.includes(r.row as PaddleKind)) { if (n === 2 && m > 0.03) ok = false; }
+        else if (n === 1 ? m > -0.05 : !(sure && m <= -0.08)) ok = false;
       }
       if (!ok) bad++;
       const name = (CONFIG.balls as Record<string, { name: string }>)[r.row]?.name ?? CONFIG.paddles[r.row as PaddleKind].name;

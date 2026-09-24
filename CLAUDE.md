@@ -2091,10 +2091,32 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   once the row has cleared `boards` boards (the record per row) and for
   `cost` scrap, so a row you play is the row that grows; `run.marks` is set
   by the app wherever the profile changes and never saved with the run. On
-  the row's page as a ladder (*Taken*, a price, *n boards to go*). NOT YET
-  MEASURED on the counters instrument — a `--marks` flag is owed, and the
-  ceiling to hold (a row at mark III under a third stronger) is stated in
-  `config/marks.ts` and not yet held.
+  the row's page as a ladder (*Taken*, a price, *n boards to go*).
+  MEASURED (`npm run counters -- --marks --seeds 6`: every row at mark II
+  and III against ITSELF as written, on the same 342 boards, on the
+  reference that can miss): THE CEILING is every row's — under a third
+  cheaper at mark III — and THE FLOOR is a ball's, mark III felt beyond
+  two standard errors. Every ball's own verb registered when it was the
+  verb that was turned (chill, burn, pull, charge, the Bowling's `vs`, a
+  hop; and `drops`, which is the economy's dial and the read on rows with
+  no verb the sim feels — the Standard −9/−18 %, the Ember −6/−12, the
+  Wildfire −22/−20, the Void −13/−24), and `knock` registered on NOTHING
+  (the Bowling at ×2.1 read 0 %), so no mark turns it. A SHIELD'S MARKS
+  ARE THE THUMB'S: the reference cannot feel width (×1.32 read −9 % on the
+  Blade), rarely spends a pip (a fifth on the Frame, −3 %) and never runs
+  out of the Ram's charges or the Blade's gain — so a shield's ladder is a
+  tenth of width and a pip, held to the ceiling and to costing nothing,
+  and only the Cordon (−10/−11 %) and the Barrier's `contact` (−9/−14 %)
+  register. `test/marks.test.ts` holds every dial to the largest the
+  instrument measured under the ceiling, in a second, where a probe of two
+  dozen human-played boards took 43 s and read the Rift 62 % stronger
+  against the instrument's 13 %. AND THE DREAD LADDER IS MEASURED
+  (`npm run levels -- --dread all --seeds 6`, docs/levels.md): each rung
+  costs the perfect reference more over both places summed, and the top
+  still clears half of what Hard itself clears in each place — the first
+  table (×1.2, ×0.85, +0.8, …) walled the Park's top at 16 of 66; one
+  campaign seed cannot read a rung, since a rung is a few percent and the
+  crowd's noise is eight lives either way.
 - **THE PACK IS AN OBJECT THE BEARER WEARS** (`CONFIG.stash.packs`,
   `Profile.packKind`, `packSlots`, 2026-09-24): three tiers, each earned
   like a row — the satchel (3) every player begins with, the backpack (4)
