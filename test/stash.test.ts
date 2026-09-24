@@ -130,6 +130,18 @@ describe('a night and its pack', () => {
     expect(out.fallen!.balls.frost).toBe(2);
   });
 
+  it('giving up mid-board spends the ball the board was in play on', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: pack({ frost: 2 }) });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    for (let i = 0; i < 120; i++) sim.step(IDLE);
+    run.leave(sim);
+    expect(run.carried.frost).toBe(1);
+    expect(run.spent).toBe(1);
+    const out = recordNight({ ...fresh(), owned: ['frost'], granted: ['frost'], stock: pack({ frost: 3 }) }, run).profile;
+    expect(out.stock.frost).toBe(1);
+    expect(out.fallen!.balls.frost).toBe(1);
+  });
+
   it('a siege carries nothing and banks whole', () => {
     const run = new Run({ place: 'illuminati', tier: 'easy', seed: 3, ball: 'comet', pack: pack({ frost: 2 }) });
     expect(run.carried.frost).toBe(0);

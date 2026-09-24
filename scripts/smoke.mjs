@@ -1132,6 +1132,87 @@ async function main() {
     check(folded.note === null && !!folded.siege && folded.siege.best >= (note?.score ?? 1) && folded.siege.runs >= 1,
       'the next boot banks it as a run that ended where it stood, and clears the note', JSON.stringify(folded));
 
+    // ── THE ROGUELIKE (2026-09-24): a ball packed, spent by being played, a
+    // night given up — which is falling — and the fallen met the next night
+    // and put down. The stash is settled only when a night is banked, the
+    // debit is the board the sim actually played, and a fallen is one more
+    // body on its layer's board: all things only a whole app across its own
+    // screens can say together
+    // in a context of its own: nothing an earlier stretch left on the disk
+    // or in memory may reach it
+    {
+    const rctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true });
+    const page = await rctx.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const state = () => page.evaluate(() => __zb.state());
+    const tap = (sel) => page.click(`.sh-layer:last-child ${sel}`);
+    const fromTitle = async () => {
+      await tap('[data-act="primary"]');
+      await page.waitForFunction(() => __zb.state().screen !== 'title', null, { timeout: 5000 });
+      await page.waitForTimeout(150);
+    };
+    await page.goto(`${server.url}/?place=street`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({
+      v: 4, full: true, scrap: 100, owned: ['frost'], granted: ['frost'], stock: { frost: 3 }, pack: { frost: 2 }, stats: { nights: 5 },
+    })));
+    await page.goto(`${server.url}/?place=street&keep&seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await fromTitle();
+    await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Play' }).first().click();
+    await page.waitForTimeout(250);
+    s = await state();
+    check(s.screen === 'loadout' && s.carried.frost === 2, 'the night packs what was packed last, as far as the stash holds it', `screen=${s.screen} carried=${JSON.stringify(s.carried)}`);
+    await page.locator('.sh-layer:last-child .k-row').filter({ hasText: 'First board' }).first().click();
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-tile').filter({ hasText: 'Frost' }).first().click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.ball === 'frost' && s.screen === null, 'the first board is played on the ball picked for it', `ball=${s.ball} screen=${s.screen}`);
+    // give it up from the pause sheet: the board was in play on a Frost, so
+    // that ball is spent, and the other stays on the road with the fallen
+    await page.evaluate(() => { __zb.hold(true); __zb.step(120); });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-btn--destructive').click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]');
+    await page.waitForTimeout(300);
+    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
+    check(saved.stock?.frost === 1 && saved.fallen?.place === 'street' && saved.fallen?.depth === 0 && saved.fallen?.balls?.frost === 1,
+      'giving up is falling: the ball played is spent, the one still packed is on the fallen', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
+    // …and the next night in that place meets them on that board
+    await page.goto(`${server.url}/?place=street&keep&seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await fromTitle();
+    const card = await page.locator('.sh-layer:last-child').innerText();
+    check(/Your fallen/.test(card), 'Tonight\'s card says where the fallen walks', card.slice(0, 120).replace(/\s+/g, ' '));
+    await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Play' }).first().click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.fallenHere === 0, 'the night carries the fallen on its first layer', `fallenHere=${s.fallenHere}`);
+    await page.evaluate(() => __zb.hold(true));
+    await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
+    const met = await page.evaluate(() => ({ phase: __zb.sim.phase, fallen: __zb.sim.stats.fallen }));
+    check(met.fallen === 1, 'the reference puts the fallen down on that board', JSON.stringify(met));
+    await page.evaluate(() => __zb.hold(false));
+    await page.waitForTimeout(1300);
+    s = await state();
+    check(s.recovered === true, 'and what they carried is recovered', `recovered=${s.recovered} screen=${s.screen}`);
+    // the pack comes home when the night is banked: give it up to bank it
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.evaluate(() => window.__zb.state());
+    await page.goto(`${server.url}/?place=street&keep&seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
+    check(saved.fallen?.place === 'street', 'a night left waiting has not banked the recovery yet — the stash moves only at bank', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
+    await rctx.close();
+    }
+
     // a corrupt save must not brick the app — the one thing P6 exists for
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));
     await page.reload();

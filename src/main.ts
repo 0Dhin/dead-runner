@@ -508,8 +508,11 @@ function resume(): void {
  *  banked is kept, the attempt is spent, and the ending says you walked. */
 function giveUp(): void {
   if (run.done) return;
-  // a siege's open board is the run: it is folded on the way out
-  run.leave(run.siege && running ? sim : undefined);
+  // a siege's open board is the run: it is folded on the way out — and a
+  // route's open board is handed over too, so the ball it was being played
+  // on is spent (2026-09-24; found by `scripts/smoke.mjs`: the fallen carried
+  // the very ball the board was in play on)
+  run.leave(running && !run.settled ? sim : undefined);
   bankNight();
   paused = false;
   screenAt = -1;

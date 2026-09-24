@@ -1016,8 +1016,18 @@ export function grantStarters(p: Profile): Profile {
   const due = unlockedBalls(p).filter((k) => k !== 'standard' && !p.granted.includes(k));
   if (due.length === 0) return p;
   const stock = { ...p.stock };
-  for (const k of due) stock[k] += CONFIG.stash.starter;
-  return { ...p, stock, granted: [...p.granted, ...due] };
+  const pack = { ...p.pack };
+  // …AND INTO THE PACK where there is room: a ball new to the player is a
+  // ball they want to try, and one left in the stash until they find the
+  // pack sheet is a ball nobody plays
+  let room = CONFIG.stash.pack - ballsIn(pack);
+  for (const k of due) {
+    stock[k] += CONFIG.stash.starter;
+    const n = Math.max(0, Math.min(room, CONFIG.stash.starter));
+    pack[k] = (pack[k] ?? 0) + n;
+    room -= n;
+  }
+  return { ...p, stock, pack, granted: [...p.granted, ...due] };
 }
 
 /** THE FALLEN THIS PLACE HOLDS, as a night meets them — or nobody. The one
