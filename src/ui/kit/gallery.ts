@@ -7,7 +7,7 @@ import { el } from '../el.ts';
 import { icon } from '../icon.ts';
 import {
   button, chip, row, rowGap, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
-  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype,
+  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype, stepper,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
 
@@ -75,6 +75,13 @@ const app = el('div', 'kit-page',
   bay('v3 / Field',
     group(field({ value: '', placeholder: 'Quiet Warden 482', label: 'Your name' }).node),
     group(field({ value: 'Night Owl 7', label: 'Your name' }).node),
+  ),
+
+  bay('v3 / Stepper',
+    group(
+      row({ kind: 'value', title: 'Frost', subtitle: '4 in the stash', detail: stepper({ value: 2, max: 4, label: 'Frost in the pack', onStep: () => {} }) }),
+      row({ kind: 'value', title: 'Ember', subtitle: 'None in the stash', dim: true, detail: stepper({ value: 0, max: 0, label: 'Ember in the pack', onStep: () => {} }) }),
+    ),
   ),
 
   bay('v3 / Segmented',

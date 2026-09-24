@@ -462,6 +462,9 @@ export function boardKinds(node: NightNode, board: EncounterDef): BallGood[] {
   for (const w of board.waves) { if (w.type === 'runner') runners += w.count; else if (w.type === 'brute') brutes += w.count; }
   if (streams(board) || (n >= 30 && runners < 0.3 * n && brutes < 4)) out.push('crowd');
   if (n < 30) out.push('sparse');
+  // a HAZARD standing in the lane — a wreck, a barrier — is what the
+  // preview's lane line says, and the Rift's board
+  if ((board.blocks?.length ?? 0) > 0 || (board.bars?.length ?? 0) > 0) out.push('hazard');
   return out;
 }
 

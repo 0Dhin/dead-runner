@@ -43,8 +43,9 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 
  *  `npm run counters` holds on the reference that can miss: `brutes` a
  *  Brutes board, `runners` a Nest, `crowd` a big or streaming crowd or a
  *  plain Horde, `sparse` a board of under thirty, `dark` the Blackout or the
- *  murk. `goodOn` in `meta/board.ts` reads it against a board. */
-export type BallGood = 'brutes' | 'runners' | 'crowd' | 'sparse' | 'dark';
+ *  murk, `hazard` a wreck or a barrier standing in the lane. `goodOn` in
+ *  `meta/board.ts` reads it against a board. */
+export type BallGood = 'brutes' | 'runners' | 'crowd' | 'sparse' | 'dark' | 'hazard';
 
 export interface BallDef extends Earned {
   name: string;
@@ -532,10 +533,11 @@ export const BALLS: Record<BallKind, BallDef> = {
     name: 'Rift',
     hook: 'Through the walls.',
     line: 'It does not rebound off the side walls. Out through one, back in through the other.',
-    // NO BOARD IT IS CLEARLY RIGHT FOR, measured (2026-09-24): within a
-    // few percent of the Standard on every kind a preview can say on the
-    // reference that can miss — a skill ball, not a counter
-    good: [],
+    // THE HAZARD LANE is where it is right (measured 2026-09-24 by the
+    // board pass: −35 % against the Standard over 35 wreck-lane boards,
+    // beyond two standard errors) — a wall it goes through is a wreck it
+    // goes round. Within a few percent of the Standard everywhere else
+    good: ['hazard'],
     damage: 1, speed: 10, cap: 15, knock: 1, gain: 1, drops: 1,
     rift: true,
     // ROSE GLASS: cut like the Frost so it reads as a crystal, at two

@@ -111,7 +111,7 @@ export const lockedCollection: Page = (c) => {
     sectionHeader({ title: `Shields · ${PADDLE_KINDS.length}` }),
     shelf(paddleTiles(p, null, peek)),
     sectionHeader({ title: `Balls · ${BALL_KINDS.length}` }),
-    shelf(ballTiles(p, null, peek)),
+    shelf(ballTiles(p, peek)),
     sectionHeader({ title: `Survivors · ${SURVIVOR_KINDS.length}` }),
     shelf(survivorTiles(p, null, peek)),
     footnote('A row changes the skill being tested, never your strength.'),

@@ -212,8 +212,10 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
         group(row({
           kind: 'navigation',
           title: 'Loadout',
-          subtitle: packLine(run.carried) ? `Pack · ${packLine(run.carried)}` : undefined,
-          detail: `${CONFIG.paddles[run.paddleKind].name} · ${CONFIG.balls[run.ballKind].name}`,
+          // the shield, and what is left of the pack: the ball is the road's
+          // to pick, on its preview
+          subtitle: packLine(run.carried) ? `Pack · ${packLine(run.carried)}` : 'Pack · empty',
+          detail: CONFIG.paddles[run.paddleKind].name,
           onTap: a.onLoadout,
         })),
         el('div', { class: 'ng-hint t-footnote', text: run.node.roads.length > 1 ? 'Two roads. Tap one to see what is down it.' : 'Tap the road ahead.' }),

@@ -371,7 +371,9 @@ export const NIGHT = {
   pay: {
     /** a skipped draft banks this */
     skip: 30,
-    /** …a find you already own pays this instead of an item */
+    /** …a find with nothing left to find pays this — only to a player with
+     *  no ball but the Standard, since 2026-09-24: anyone else is handed a
+     *  CACHE of balls for the pack instead (`stash.cache`) */
     duplicate: 30,
     /** EVERY BOARD SURVIVED PAYS THIS, on every ending — dawn included
      *  (2026-09-21). It was the overrun's alone, so a night walked to

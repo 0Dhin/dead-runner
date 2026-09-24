@@ -108,7 +108,7 @@ export const collection: Page = (c, here) => {
     sectionHeader({ title: `Shields · ${have.paddles} of ${of.paddles}`, action: { text: 'See all', onTap: () => openPage(c, here, shieldsPage) } }),
     shelf(paddleTiles(p, equippedRows(c).paddle, browse<PaddleKind>(paddlePage))),
     sectionHeader({ title: `Balls · ${have.balls} of ${of.balls}`, action: { text: 'See all', onTap: () => openPage(c, here, ballsPage) } }),
-    shelf(ballTiles(p, equippedRows(c).ball, browse<BallKind>(ballPage))),
+    shelf(ballTiles(p, browse<BallKind>(ballPage))),
     sectionHeader({ title: `Perks · ${of.perks} to draft`, action: { text: 'See all', onTap: () => openPage(c, here, perksPage) } }),
     shelf(perkTiles(browse<string>(perkPage))),
     sectionHeader({ title: 'More' }),
@@ -145,7 +145,7 @@ function shelfPage(id: string, title: string, tiles: (c: Between, here: Page[]) 
 const shieldsPage = shelfPage('shields', 'Shields',
   (c, here) => paddleTiles(c.profile, equippedRows(c).paddle, { onOpen: (k) => openPage(c, here, paddlePage(k)) }));
 const ballsPage = shelfPage('balls', 'Balls',
-  (c, here) => ballTiles(c.profile, equippedRows(c).ball, { onOpen: (k) => openPage(c, here, ballPage(k)) }));
+  (c, here) => ballTiles(c.profile, { onOpen: (k) => openPage(c, here, ballPage(k)) }));
 const perksPage = shelfPage('perks', 'Perks',
   (c, here) => perkTiles({ onOpen: (id) => openPage(c, here, perkPage(id)) }),
   'Drafted on the road, three at a time. Gone at dawn.');

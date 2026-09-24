@@ -10,7 +10,7 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
+import { TIERS, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
 import { clearedFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
@@ -167,12 +167,12 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
  *  equipped while a night waits is the next board's — unless the run is a
  *  SIEGE, whose rows are the day's kit and nobody's choice; then the
  *  profile's remembered rows, which are what the next campaign opens with */
-export function equippedRows(c: Between): { paddle: PaddleKind; ball: BallKind | null; survivor: SurvivorKind } {
-  // A BALL IS NEVER EQUIPPED (2026-09-24): it is packed and spent, a board
-  // at a time, so no ball tile is the equipped one
+export function equippedRows(c: Between): { paddle: PaddleKind; survivor: SurvivorKind } {
+  // a ball is never among them (2026-09-24): it is packed and spent, a
+  // board at a time
   return c.run.siege
-    ? { paddle: c.profile.paddle, ball: null, survivor: c.profile.survivor }
-    : { paddle: c.run.paddleKind, ball: null, survivor: c.run.survivorKind };
+    ? { paddle: c.profile.paddle, survivor: c.profile.survivor }
+    : { paddle: c.run.paddleKind, survivor: c.run.survivorKind };
 }
 
 /** one of a header's tiles — Stats', Account's, a place's record, your place

@@ -333,7 +333,7 @@ function pacePart(p: number): string {
 /** THE BOARDS A BALL IS RIGHT FOR (`BallDef.good`, 2026-09-24), in the
  *  player's words — the same kinds the preview marks a ball against */
 const GOOD_WORDS: Record<BallGood, string> = {
-  brutes: 'Brutes', runners: 'Runners', crowd: 'A big crowd', sparse: 'A thin crowd', dark: 'The dark',
+  brutes: 'Brutes', runners: 'Runners', crowd: 'A big crowd', sparse: 'A thin crowd', dark: 'The dark', hazard: 'A wreck in the lane',
 };
 
 function goodRow(def: BallDef): Node | null {
@@ -436,9 +436,9 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       c.suspended && reserved > 0 ? footnote(`${reserved} of them packed for the night waiting.`) : null,
     ],
     footLine: wayLine(c, w),
-    foot: owned ? stockFoot(c, kind, here) : wayFoot(c, w, def, () => ballArt(kind),
-      () => {},
-      (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
+    // yours: bought a lot at a time; not yet: the way in (never "Equip" — a
+    // ball is packed, not equipped, so the equip branch is unreachable here)
+    foot: owned ? stockFoot(c, kind, here) : wayFoot(c, w, def, () => ballArt(kind), () => {}, (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
 

@@ -240,11 +240,12 @@ export const ballArt = (kind: BallKind, big = false): HTMLElement =>
 /** every ball row as a tile — a row that is yours says how many balls of
  *  it the stash holds, since a ball is a thing SPENT now (2026-09-24); the
  *  Standard, which never runs out, says so */
-export function ballTiles(profile: Profile, equipped: BallKind | null, a: BallActions): HTMLElement[] {
+export function ballTiles(profile: Profile, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
+  // never an equipped one: a ball is packed and spent, a board at a time
   return BALL_KINDS.map((id) => {
     const def = CONFIG.balls[id];
-    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(id), a, stashNote(profile, id));
+    return earnedTile(id, def, 'ball', profile, open.includes(id), false, ballArt(id), a, stashNote(profile, id));
   });
 }
 
@@ -452,9 +453,13 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           icon: el('span', 'ld-dot ld-dot--pack'),
           onTap: a.onPack,
         }),
-        row({
+        // THE FIRST BOARD'S BALL is picked here, since it has no preview to
+        // be picked on; every board after is picked on the map's preview,
+        // where what walks in is read, so the road's loadout has no ball
+        // row at all — two places to pick one was one too many (2026-09-24)
+        road ? null : row({
           kind: a.onChooseBall ? 'navigation' : 'value',
-          title: road ? 'Next board' : 'First board',
+          title: 'First board',
           subtitle: run.ballKind === 'standard' ? ball.hook : `${ball.hook} · ${run.carried[run.ballKind]} in the pack`,
           detail: ball.name,
           icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }),
@@ -483,7 +488,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       // on the road, the one thing worth saying: when a change takes effect.
       // Before the first board there is nothing to explain — unless the
       // three above are the day's, and then that is the thing to say
-      kit ? footnote(KIT_NOTE) : road ? footnote('A change here is the next board’s.') : null,
+      kit ? footnote(KIT_NOTE) : road ? footnote('A shield swapped here is the next board’s. A ball is picked on the road ahead.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

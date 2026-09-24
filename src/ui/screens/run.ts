@@ -607,7 +607,8 @@ function paused(v: View, a: RunActions): Screen {
         row({ kind: 'value', title: 'Score', detail: num(sim.score) }),
         row({ kind: 'value', title: 'Lives', detail: String(sim.lives) }),
         row({ kind: 'value', title: 'Shield', detail: `${sim.shield} of ${sim.maxShield} pips`, detailTone: sim.shield > 0 ? 'state' : undefined }),
-        siege ? null : row({ kind: 'value', title: 'Scrap banked', detail: scrap(run.scrap) }),
+        // the night's, not banked yet: half of it is the fallen's if it ends here
+        siege ? null : row({ kind: 'value', title: 'Scrap this night', detail: scrap(run.scrap + run.carriedScrap) }),
         held.length ? row({ kind: 'value', title: 'Holding', detail: held.join(' · '), detailTone: 'perk' }) : null,
       ),
       button({ text: 'Resume', style: 'filled', role: 'primary', onTap: () => a.onResume() }),
@@ -664,7 +665,9 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
         // …AND WHAT STAYS ON THE ROAD (2026-09-24): giving up is falling, or
         // it would be the way to keep a pack
-        row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left), detail: 'On the road', detailTone: 'tint' }),
+        packLine(run.carried) || run.takings(true).left > 0
+          ? row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left), detail: 'On the road', detailTone: 'tint' })
+          : null,
         row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),
       button({ text: 'Give up the night', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),

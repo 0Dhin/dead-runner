@@ -703,7 +703,9 @@ export class Run {
     // a shelter's pips land whoever held the board — the shield still has
     // to hold — but a draft or a find is the thumb's to earn
     if (pays === 'shield') this.shield = Math.min(CONFIG.breach.shield, this.shield + CONFIG.night.pay.shield);
-    else if (pays !== 'none' && !struck) this.owed = pays;
+    // …and so does a TRADER's stall: it sells for scrap already earned,
+    // and is the road's, not a reward the thumb has to earn
+    else if (pays === 'trade' || (pays !== 'none' && !struck)) this.owed = pays;
 
     // no road out of it is Dawn. The perks are NOT cleared here: they vanish
     // by the run being over, and W11's two lists are what you were holding

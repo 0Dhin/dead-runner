@@ -28,7 +28,7 @@ import './level.css';
 export const PAYS: Record<string, { text: string; tone: Tone; line: string } | null> = {
   none: null,
   perk: { text: 'Draft', tone: 'perk', line: 'A perk, drafted from three. It lasts until dawn.' },
-  find: { text: 'Find', tone: 'tint', line: 'A find, and a drop to carry on.' },
+  find: { text: 'Find', tone: 'tint', line: 'A find — or, with nothing left to find, balls for the pack — and a drop to carry on.' },
   // the chip says what it is worth, not what it is called
   shield: { text: `+${CONFIG.night.pay.shield} shield`, tone: 'state', line: `${CONFIG.night.pay.shield} shield pips back.` },
   trade: { text: 'Trader', tone: 'tint', line: 'A trader: balls, pips and a drop, for what the night has earned.' },

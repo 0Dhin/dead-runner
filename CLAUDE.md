@@ -2788,7 +2788,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   rather than trusting the bundle to have loaded it, because it is linked
   from `index.html` and paints before any JS runs — the fatal screen's whole
   job is to be legible when the bundle did not.
-  `src/ui/kit/` is the components every screen is assembled from — fifteen,
+  `src/ui/kit/` is the components every screen is assembled from — seventeen,
+  with the Stepper of 2026-09-24 (the pack's count, a row's detail),
   with the Deck and the Poster of 2026-09-23 (`docs/ui.md`). No component and no screen names a colour of its own, a
   screen never paints its own chrome (it declares a nav bar, a tab bar, a
   sheet, and `ui/shell.ts` draws them), and a screen's own CSS is LAYOUT

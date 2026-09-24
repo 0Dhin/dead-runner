@@ -503,6 +503,13 @@ export function stats(c: Between): Screen {
       statTile('Perfect boards', num(p.stats.perfect), 'Not one through.'),
     ),
     nightSpark(p.stats.recent, p.stats.best),
+    // THE LOOP (2026-09-24): what the pack cost and what came back
+    sectionHeader({ title: 'The pack' }),
+    group(
+      row({ kind: 'value', title: 'Balls played', detail: num(p.stats.spent) }),
+      row({ kind: 'value', title: 'Fallen put down', subtitle: p.stats.lost ? `${num(p.stats.lost)} balls lost with one` : undefined, detail: num(p.stats.recovered) }),
+      row({ kind: 'value', title: 'Longest walk', detail: p.walks.longest ? `${num(p.walks.longest)} ${p.walks.longest === 1 ? 'place' : 'places'}` : 'None yet' }),
+    ),
     sectionHeader({ title: 'The horde' }),
     hordeLedger(c),
     sectionHeader({ title: 'Drops caught' }),
