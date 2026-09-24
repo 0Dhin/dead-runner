@@ -498,6 +498,20 @@ export const BOARD = {
    *  2.2 is the most the runner can take with the reference still
    *  tracking; the brute's 4 → 5 is simply its fourth hit. */
   cost: { walker: 1, runner: 2.2, brute: 5 } satisfies Record<ZombieType, number>,
+  /** A BOARD IS WHAT IT IS CALLED (2026-09-24): the share of a board's body
+   *  budget spent on the kind its node FAVOURS (`NodeDef.favours`) — and,
+   *  on top, on the kind its SPECIAL favours — before the shape spends the
+   *  rest. The favour only filtered the shapes until then, and a Brutes
+   *  board measured 12 % brutes by cost and a Nest 29 % runners (probed
+   *  over 40 seeds): the preview said Brutes and the road brought walkers,
+   *  and no ball could be the right one for a board that was not what it
+   *  said. The threat budget is honest either way — a brute still costs
+   *  five — so a leaned board is the same size of fight made of the thing
+   *  its name promises. NOTHING LEANS TO WALKERS, and that is measured: a
+   *  walker costs one, so a walker-leaned board met the body cap and the
+   *  trim then took its runners and brutes — a Horde at threat 7 came out
+   *  CHEAPER than one at threat 5. A plain Horde is the horde as it comes. */
+  lean: { node: { brute: 0.5, runner: 0.55, walker: 0 }, special: 0.3 } satisfies { node: Record<ZombieType, number>; special: number },
   /** threat → budget, and the inverse is what "calibrated" means: the three
    *  authored boards spend 10, 24.4 and 48 points, which puts them at
    *  threat 1.0, 3.4 and 7.3 — the start of a night, its middle, and just

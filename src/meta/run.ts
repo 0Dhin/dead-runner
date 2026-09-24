@@ -384,7 +384,7 @@ export class Run {
     // banks nothing, so it may spend nothing — the pick waits for the next
     // board the thumb plays
     const ball = relief || !this.canPlay(this.ballKind) ? 'standard' : this.ballKind;
-    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(), carry: this.carry };
+    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(ball), carry: this.carry };
   }
 
   /**
@@ -393,11 +393,17 @@ export class Run {
    * and that is six lines here rather than a rule per perk, which is what
    * keeps `CONFIG.perks` a table P9 can pour rows into without touching code.
    */
-  mods(): RunMods {
+  mods(ball?: BallKind): RunMods {
     const out = noMods();
     for (const id of this.perks) {
-      const m = CONFIG.perks[id]?.mods;
+      const def = CONFIG.perks[id];
+      const m = def?.mods;
       if (!m) continue;
+      // A PERK FOR ONE BALL works only on a board played on that ball
+      // (`PerkDef.ball`, 2026-09-24) — two rows share a verb now (the Ember
+      // and the Bowling ball both name a kind they hit), so the sim's "only
+      // a row with the verb reads it" is not enough on its own
+      if (def.ball && def.ball !== ball) continue;
       if (m.paddle) out.paddle *= m.paddle;
       if (m.shield) out.shield = Math.max(out.shield, m.shield);
       if (m.blast) out.blast += m.blast;

@@ -197,7 +197,13 @@ if (!isMainThread) {
   // THE MIX AS THE PREVIEW SAYS IT ("24 walkers · 11 runners · 3 brutes"):
   // a third or more runners is a runners' board, four or more brutes a
   // brutes' board — a board may be both — and neither is a walkers' crowd
+  // A DARK BOARD IS THE DARK AND NOTHING ELSE (2026-09-24): the Street's
+  // Blackout is its Brutes hard road, so every dark board was also a small
+  // Brutes board, and a ball's light — which the reference feels only in
+  // the dark — moved its "small" and its "brutes" by thirty points a side.
+  // The dark is counted on its own, and the kinds are counted on lit boards.
   const cats = (r: BoardRow): string[] => {
+    if (r.special === 'blackout' || r.special === 'fog') return ['the dark', `road ${r.hard ? 'hard' : 'safe'}`];
     const runners = r.runner >= 0.3;
     const brutes = Math.round(r.brute * r.total) >= 4;
     return [
@@ -208,7 +214,7 @@ if (!isMainThread) {
       r.total < 30 ? 'small (<30)' : r.total < 70 ? 'mid (30–70)' : 'big (70+)',
       r.streams ? 'streams' : 'fits the pool',
       `lane: ${hazardOf(r)}`,
-      r.special === 'blackout' || r.special === 'fog' ? 'the dark' : `special ${r.special ?? 'none'}`,
+      `special ${r.special ?? 'none'}`,
       `road ${r.hard ? 'hard' : 'safe'}`,
     ];
   };

@@ -136,12 +136,39 @@ describe('the board generator', () => {
   });
 
   it('…but it is a lean, not a code path: too early and it is just a board', () => {
-    // nothing with a brute in it is affordable at threat 1, and a Brutes node
-    // that early is still a board rather than a special case
+    // a Brutes node at threat 1 affords ONE brute out of its lean (half of
+    // ten points, `board.lean`) and is still a board of walkers around it,
+    // not a special case — no brute shape is affordable that early
     SEEDS.forEach((seed, i) => {
-      expect(has(boardFor(seed, { ...ask(1, i), type: 'brutes' }), 'brute')).toBe(false);
-      expect(bodyCount(boardFor(seed, { ...ask(1, i), type: 'brutes' }))).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
+      const b = boardFor(seed, { ...ask(1, i), type: 'brutes' });
+      expect(b.waves.filter((w) => w.type === 'brute').reduce((s, w) => s + w.count, 0)).toBeLessThanOrEqual(1);
+      expect(bodyCount(b)).toBeGreaterThanOrEqual(CONFIG.board.minBodies);
     });
+  });
+
+  it('A BOARD IS WHAT IT IS CALLED: a Brutes board is brutes by cost, a Nest runners', () => {
+    // the preview's word is the crowd (`board.lean`): over the seeds, a
+    // Brutes node at a mid-night threat spends near half its points on
+    // brutes, a Nest near half on runners, and a plain Horde leans on
+    // neither
+    const share = (type: 'brutes' | 'nest' | 'horde', kind: 'brute' | 'runner'): number => {
+      let of = 0;
+      let all = 0;
+      SEEDS.forEach((seed, i) => {
+        const b = boardFor(seed, { ...ask(5, i), type });
+        for (const w of b.waves) {
+          const c = w.count * CONFIG.board.cost[w.type];
+          all += c;
+          if (w.type === kind) of += c;
+        }
+      });
+      return of / all;
+    };
+    expect(share('brutes', 'brute')).toBeGreaterThan(0.4);
+    expect(share('nest', 'runner')).toBeGreaterThan(0.45);
+    // …and a Horde is the horde as it comes: well short of either
+    expect(share('horde', 'brute')).toBeLessThan(share('brutes', 'brute') / 2);
+    expect(share('horde', 'runner')).toBeLessThan(share('nest', 'runner') * 0.8);
   });
 
   it('the autopilot clears a generated board at every threat a night uses', () => {
