@@ -38,8 +38,20 @@ export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 
  * STATE (pierce, blast) tints the glow and never the core, so an upgraded
  * ball still reads as itself.
  */
+/** THE BOARDS A BALL IS THE RIGHT ONE FOR (2026-09-24, `BallDef.good`) —
+ *  a small vocabulary of what the board's preview SAYS, each one a claim
+ *  `npm run counters` holds on the reference that can miss: `brutes` a
+ *  Brutes board, `runners` a Nest, `crowd` a big or streaming crowd or a
+ *  plain Horde, `sparse` a board of under thirty, `dark` the Blackout or the
+ *  murk. `goodOn` in `meta/board.ts` reads it against a board. */
+export type BallGood = 'brutes' | 'runners' | 'crowd' | 'sparse' | 'dark';
+
 export interface BallDef extends Earned {
   name: string;
+  /** what boards this row is the right ball for — only what is MEASURED
+   *  (`npm run counters`), and empty for a row that is not clearly better
+   *  anywhere. The per-board picker marks it "Good here". */
+  good: BallGood[];
   /** THE HOOK: five words or fewer, the trade at a glance — what a tile,
    *  a slot and a list say under the name (2026-09-21). A `line` was doing
    *  both jobs and truncated mid-word on every shelf. */
@@ -66,7 +78,10 @@ export interface BallDef extends Earned {
   /** multiplier on the chance a kill drops something */
   drops: number;
   /** CHILL: a body it hits walks at `pace` of its speed for `seconds` */
-  chill?: { seconds: number; pace: number };
+  chill?: { seconds: number; pace: number;
+    /** THE SHATTER (2026-09-24): a body the ball puts down chills every
+     *  body within this much of it, hull to hull — 0 or absent, none */
+    burst?: number };
   /** PLOUGH: it does not rebound off a body it puts down — it carries on
    *  through the kill. A body it merely hurts still returns it. */
   plough?: boolean;
@@ -97,7 +112,11 @@ export interface BallDef extends Earned {
    *  the Standard however short the reach. Released by a kill, the skill
    *  is where the killing blow lands. Nearest, not random: a chain reads,
    *  and no stream is spent. */
-  arc?: { hops: number; reach: number; damage: number; jolt: number };
+  arc?: { hops: number; reach: number; damage: number; jolt: number;
+    /** a hop's hit BY KIND (2026-09-24), where it differs from `damage`:
+     *  the chain that only throws a walker aside is enough to put a runner
+     *  down, one point being all a runner has */
+    vs?: Partial<Record<ZombieType, number>> };
   /** PULL: while a ball is in flight every body within `reach` of its
    *  hull is DRAWN toward it, at up to `rate` units a second at the hull
    *  and nothing at the edge of reach — position and MIND both, the bar's
@@ -170,13 +189,16 @@ export const BALL = {
  *  drawn against the Figma's ball sheet (W4) and given one trade:
  *
  *    Standard  the baseline. Everything is tuned against it.
- *    Ember     hits for a whole brute, so one drops in one — for PACE: it
- *              launches faster and caps higher, the harder ball to track.
- *              The sheet's trade was a shorter glow; sight is the brief's
- *              guardrail and the ball test exists so the ball is never
- *              the thing you cannot see, so pace is the honest cost.
- *    Frost     chills what it hits: two seconds at half pace with a longer
- *              stagger — for being slow itself, capped low. Control
+ *    Ember     hits a brute for a whole brute, so one drops in one
+ *              (`vs`), and is the Standard on everything else — for what it
+ *              leaves behind (a quarter of the drops). It was paid in PACE
+ *              until 2026-09-24, and for a reference that can miss pace is
+ *              strength, not a price. The sheet's trade was a shorter glow;
+ *              sight is the brief's guardrail, so that was never taken.
+ *    Frost     chills what it hits: three seconds at a third of its pace
+ *              with a longer stagger, and what it puts down SHATTERS and
+ *              chills the pack round it (`chill.burst`, 2026-09-24) — for
+ *              being slow itself, capped low, and dim in the dark. Control
  *              against pace. Cut ice, flat-shaded.
  *    Bowling   heavy: ploughs through a body it puts down instead of
  *              rebounding, and shoves hard — for a low launch and a low
@@ -200,7 +222,8 @@ export const BALL = {
  *
  *    Arc       chain lightning (2026-09-21): a body it puts down RELEASES
  *              the charge, which JUMPS to the nearest body within reach,
- *              and on, a whole point each — for a light shove of its own
+ *              and on — a RUNNER it lands on goes down (`arc.vs`), anything
+ *              heavier is only flung — for a light shove of its own
  *              and a JOLT on every body it lands on, away from the one it
  *              came from, so the clump that fed the chain is thrown apart
  *              by it. Thins a crowd round a kill, never buys distance.
@@ -238,6 +261,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     name: 'Standard',
     hook: 'The baseline.',
     line: 'No tricks. Everything else is measured against it.',
+    good: [],
     damage: 1, speed: 10, cap: 16, knock: 1, gain: 1, drops: 1,
     core: 0xfff4d6, glow: 0xffd9a0, halo: 2.4, glowOpacity: 0.42,
     facets: 3, seam: 0.3, trail: 14, spin: 1.4, light: 1,
@@ -245,42 +269,47 @@ export const BALLS: Record<BallKind, BallDef> = {
   ember: {
     name: 'Ember',
     hook: 'Drops a brute in one.',
-    line: 'Hits a brute for four, so it goes down in one. Fast off the shield, and faster with every catch.',
-    // FOUR FOR A BRUTE AND ONE FOR THE REST (2026-09-24, `vs`). Four for
-    // everybody, since 2026-09-19, one-shot every body on the board and
-    // was never a sidegrade — it only looked like one to a reference that
-    // never misses and so never paid for pace. On the reference that can
-    // (`sim/human.ts`, `npm run counters`) it was 65 % under the
-    // Standard's cost a board: a third of the damage the Standard took.
-    // The promise the line, the shelf and the brute's page all make is the
-    // brute, so the four is the brute's alone (`BallDef.vs`), and the pace
-    // is a quicker climb rather than a faster serve: the Standard's launch,
-    // a cap one over, and 1.4 of the gain. 10 % under the Standard's cost,
-    // inside the band.
-    damage: 1, vs: { brute: 4 }, speed: 10, cap: 17, knock: 1, gain: 1.4, drops: 1,
-    // the glow went from orange-red toward GOLD on 2026-09-20, when the
-    // Wildfire took open flame: a hot coal against a fire, so the two warm
-    // rows read apart across a fogged lane
+    line: 'Hits a brute for four, so it goes down in one. It leaves little behind, and a plain horde wears it down.',
+    // THE BRUTE KILLER (2026-09-24, the second counters pass): four for a
+    // brute and one for anything else, since the four for everything was
+    // 65 % strong. Its price is what a kill LEAVES — a quarter of the drops
+    // — which is the cost a long board of walkers feels: on the reference
+    // that can miss, Brutes −42 %, a plain Horde +25 %, +7 % overall
+    good: ['brutes'],
+    damage: 1, vs: { brute: 4 }, speed: 10, cap: 15, knock: 0.7, gain: 1.1, drops: 0.25,
     core: 0xffb24a, glow: 0xffa020, halo: 2.6, glowOpacity: 0.5,
     facets: 3, seam: 0.35, trail: 18, spin: 1.8, light: 1.1,
     cost: 500,
   },
   frost: {
     name: 'Frost',
-    hook: 'Slows what it hits.',
-    line: 'Anything it touches walks at half pace for two seconds. Slow itself, and it stays slow.',
+    hook: 'Slows the pack.',
+    line: 'What it hits walks at a third of its pace for three seconds, and what it puts down shatters and chills the pack around it. It throws little light.',
+    // THE SHATTER (`chill.burst`, 2026-09-24): a chill that only lands on
+    // what survives the hit never touched a runner, which has one point to
+    // lose, so a cold ball could not meet a Nest. Its kill chills every
+    // body within three of it now. Measured on the reference that can miss:
+    // the Nest −23 %, mid-size boards −21 %, the dark +26 % (its light is
+    // 0.55 — a cold, dim ball), −10 % overall
+    good: ['runners'],
     damage: 1, speed: 9, cap: 13, knock: 0.8, gain: 1, drops: 1,
-    chill: { seconds: 2, pace: 0.5 },
+    chill: { seconds: 3, pace: 0.35, burst: 3 },
     core: 0xe4f7ff, glow: 0x7fd4ff, halo: 2.4, glowOpacity: 0.45,
-    facets: 1, cut: true, seam: 0, trail: 12, spin: 1.0, light: 0.9,
+    facets: 1, cut: true, seam: 0, trail: 12, spin: 1.0, light: 0.55,
     wake: 'frost',
     find: true,
   },
   bowling: {
     name: 'Bowling',
-    hook: 'Heavy. Ploughs through.',
-    line: 'Carries on through what it puts down and shoves back what it does not. It never gets fast.',
-    damage: 1, speed: 8, cap: 12, knock: 1.8, gain: 1, drops: 1,
+    hook: 'Bowls through a crowd.',
+    line: 'Puts a walker down in one hit and carries on through it. Slow, and no use against the quick or the heavy.',
+    // THROUGH A CROWD (2026-09-24): two for a walker, so the plough has
+    // something to plough through, paid for in pace (6, never past 8) and
+    // in drops. On the reference that can miss: walkers −52 %, a streaming
+    // board −34 %, a Horde −27 %; the Nest +33 %, the dark +28 %, −8 %
+    // overall. At 7 and 9 it was 26 % strong
+    good: ['crowd'],
+    damage: 1, vs: { walker: 2 }, speed: 6, cap: 8, knock: 1.8, gain: 1, drops: 0.5,
     plough: true,
     core: 0xc9ced8, glow: 0xa9bfff, halo: 2.0, glowOpacity: 0.32,
     facets: 3, seam: 0.55, trail: 10, spin: 0.8, light: 0.6,
@@ -288,11 +317,17 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   lantern: {
     name: 'Lantern',
-    hook: 'Lights the road. Drops more.',
-    line: 'Lights the road and everything on it, and what it puts down drops more. Slow to gather pace.',
+    hook: 'Lights the dark.',
+    line: 'Lights the road and everything on it, so a board with the lamps out reads like one with them on. What it puts down drops more.',
+    // THE DARK'S BALL (2026-09-24): 3.6 of light. Measured, the reference
+    // that can miss gains at most 19 % in the dark from ANY light — a
+    // Standard with unlimited light is −19 % there — so the Lantern sits at
+    // its ceiling on the one kind of board light changes; a person reading
+    // a blacked-out street feels more than the reference does
+    good: ['dark'],
     damage: 1, speed: 10, cap: 15, knock: 1, gain: 0.5, drops: 1.5,
     core: 0xfffbe8, glow: 0xffe07a, halo: 3.4, glowOpacity: 0.6,
-    facets: 3, seam: 0.2, trail: 16, spin: 1.2, light: 2.4,
+    facets: 3, seam: 0.2, trail: 16, spin: 1.2, light: 3.6,
     unlock: { stat: 'dawns', n: 3, line: 'Reach dawn three times' },
     hidden: true,
   },
@@ -300,10 +335,17 @@ export const BALLS: Record<BallKind, BallDef> = {
     name: 'Wildfire',
     hook: 'Sets the horde alight.',
     line: 'What it hits burns, and the fire spreads to the body beside it. What burns runs at you, and leaves nothing behind.',
+    // A FIRE FOR WHAT TAKES MORE THAN ONE HIT (2026-09-24): a brute burns
+    // down its four, and a runner — one point — dies before it can catch.
+    // On the reference that can miss it was 18 % strong; `drops` 0.6 and a
+    // panic of 1.6 price it (the front rank alight runs harder at you) to
+    // Brutes −45 %, −11 % overall. It is worse nowhere a preview can say —
+    // slowed to where a runner board costs it, the brutes' edge goes too
+    good: ['brutes'],
     // the Standard's hit with a lighter shove: a body it lights is meant to
     // keep walking, alight, into the crowd. The cap is a step under the
     // Standard's — a fire ball is not also a fast one.
-    damage: 1, speed: 10, cap: 15, knock: 0.7, gain: 1, drops: 1,
+    damage: 1, speed: 10, cap: 15, knock: 0.7, gain: 1, drops: 0.6,
     // 2.5 s at 0.5 hp/s finishes the walker the ball already hit (2 hp)
     // at two seconds and leaves a brute (4) standing on two; a neighbour
     // caught burns 0.6× as long — long enough to panic, not to die of it
@@ -316,7 +358,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     // 35, 183 to 180). Panic 1.5 tipped the Park's Easy Nest to two lives
     // and 1.25 flipped a different edge board the other way — the bands
     // flip one board on any change, the totals are the instrument.
-    burn: { seconds: 2.5, dps: 0.5, reach: 0.35, every: 0.4, chance: 0.55, decay: 0.6, min: 0.5, cap: 16, panic: 1.3 },
+    burn: { seconds: 2.5, dps: 0.5, reach: 0.35, every: 0.4, chance: 0.55, decay: 0.6, min: 0.5, cap: 16, panic: 1.6 },
     core: 0xfff1b8, glow: 0xff4a12, halo: 2.8, glowOpacity: 0.55,
     facets: 3, seam: 0.45, trail: 20, spin: 1.6, light: 1.5,
     wake: 'fire', flicker: 1,
@@ -325,8 +367,8 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   arc: {
     name: 'Arc',
-    hook: 'Kills scatter the rank.',
-    line: 'A body it puts down throws the charge to the next, and the next, and the next. What it lands on is flung aside, not hurt.',
+    hook: 'The chain puts runners down.',
+    line: 'A body it puts down throws the charge to the next, and the next. A runner it lands on goes down; anything heavier is flung aside.',
     // THE CHAIN SCATTERS, IT DOES NOT KILL (2026-09-21, the second pass).
     // This row went through more of the instrument than any other (`npm
     // run levels --ball arc`, totals against the Standard's 35 lives and
@@ -359,12 +401,18 @@ export const BALLS: Record<BallKind, BallDef> = {
     // because it is one line away: reach 1.3 with the hops still hurting,
     // paid at speed 8 and cap 11, is 32 and 183 — and buys 41 % → 45 %,
     // which is a number nobody feels
-    damage: 1, speed: 10, cap: 16, knock: 0.6, gain: 1, drops: 1,
+    // THE CHAIN PUTS A RUNNER DOWN (`arc.vs`, 2026-09-24): a hop that
+    // hurts nothing but a runner, which has one point to lose — so a pack
+    // of them is a chain, and a crowd of walkers is only scattered. Paid
+    // for in pace and drops, and in the shove. On the reference that can
+    // miss: the Nest −29 %, Brutes +41 %, walkers +29 %, +6 % overall
+    good: ['runners'],
+    damage: 1, speed: 9, cap: 13, knock: 0.4, gain: 1, drops: 0.35,
     // THREE hops within 1.8 of hull: a rank is a chain now, where 0.9 took
     // a clump. The jolt is 1.6× a body's own knock, ACROSS the lane —
     // measured to open a gap a ball's width in a rank — and with `damage`
     // at 0 the shove IS the verb
-    arc: { hops: 3, reach: 1.8, damage: 0, jolt: 1.6 },
+    arc: { hops: 3, reach: 2.1, damage: 0, jolt: 2.6, vs: { runner: 1 } },
     // white with a LILAC glow: the Frost is sky-blue, ichor is indigo, and
     // lilac-white reads apart from both across a fogged lane
     core: 0xffffff, glow: 0xb49cff, halo: 2.6, glowOpacity: 0.5,
@@ -374,8 +422,13 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   void: {
     name: 'The Void',
-    hook: 'Draws the horde to it.',
-    line: 'Pulls every body near it toward it in flight, and brings them home with it. What it puts down is unmade.',
+    hook: 'Gathers a thin crowd.',
+    line: 'Pulls every body near it toward it in flight, and what it puts down is unmade. It throws almost no light.',
+    // A THIN CROWD'S BALL (2026-09-24): gathering a board of a dozen is
+    // worth most — sparse boards −33 % on the reference that can miss —
+    // and a black ball throws little light (0.4), so the dark costs it
+    // (+32 %); −2 % overall
+    good: ['sparse'],
     // it swallows rather than shoves: the smallest knock in the table, and
     // a step under the Standard's cap — a ball that gathers the crowd is
     // not also a fast one
@@ -437,7 +490,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     // Bowling went pewter, and it lives or dies by the ball test: the rim,
     // the halo and the sigil under it are what carry the brightest pixel
     core: 0x14061f, glow: 0xd24bff, halo: 2.8, glowOpacity: 0.6,
-    facets: 3, seam: 0, trail: 16, spin: 0.9, light: 1.4,
+    facets: 3, seam: 0, trail: 16, spin: 0.9, light: 0.4,
     wake: 'void',
     unlock: { stat: 'overruns', n: 10, line: 'Be overrun ten times' },
     hidden: true,
@@ -445,7 +498,11 @@ export const BALLS: Record<BallKind, BallDef> = {
   comet: {
     name: 'Comet',
     hook: 'A long flight hits harder.',
-    line: 'A clean flight the length of the lane lands an extra blow on whatever it meets. In a crowd it is only a ball.',
+    line: 'A clean flight the length of the lane lands an extra blow on whatever it meets. Best on a board with room in it; it throws little light.',
+    // A BOARD WITH ROOM IN IT (2026-09-24): sparse boards −29 % on the
+    // reference that can miss, the dark +30 % at a light of 0.5, −3 %
+    // overall
+    good: ['sparse'],
     // a lighter shove and a slower gather: the charge is the pace here
     // …AND THE CHARGE IS ONE BLOW, EARNED (2026-09-24). On the reference
     // that can miss (`npm run counters`) the charge alone was worth a
@@ -467,7 +524,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     core: 0xeaffe4, glow: 0x4dff88, halo: 2.5, glowOpacity: 0.45,
     // the longest tail in the table, and it is the readout: it is drawn
     // at a third of this with no charge and all of it at full
-    facets: 3, seam: 0.3, trail: 28, spin: 1.6, light: 1.1,
+    facets: 3, seam: 0.3, trail: 28, spin: 1.6, light: 0.5,
     wake: 'comet',
     find: true,
   },
@@ -475,6 +532,10 @@ export const BALLS: Record<BallKind, BallDef> = {
     name: 'Rift',
     hook: 'Through the walls.',
     line: 'It does not rebound off the side walls. Out through one, back in through the other.',
+    // NO BOARD IT IS CLEARLY RIGHT FOR, measured (2026-09-24): within a
+    // few percent of the Standard on every kind a preview can say on the
+    // reference that can miss — a skill ball, not a counter
+    good: [],
     damage: 1, speed: 10, cap: 15, knock: 1, gain: 1, drops: 1,
     rift: true,
     // ROSE GLASS: cut like the Frost so it reads as a crystal, at two

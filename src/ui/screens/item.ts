@@ -19,7 +19,7 @@
 // A change made here — equipping, buying — redraws the whole stack under
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
-import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
+import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
 import { buyBalls, spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
@@ -287,9 +287,46 @@ const BALL_STATS: Stat<BallDef>[] = [
   { key: 'drops', label: 'Drops', fmt: 'mult' },
 ];
 
+/** small numbers in words, the way the rest of the copy says them */
+const WORDS: Record<number, string> = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+const word = (n: number): string => WORDS[n] ?? String(n);
+
+/** a fraction of a body's pace, the way somebody would say it */
+function pacePart(p: number): string {
+  if (Math.abs(p - 0.5) < 0.03) return 'half its pace';
+  if (Math.abs(p - 1 / 3) < 0.03) return 'a third of its pace';
+  if (Math.abs(p - 0.25) < 0.03) return 'a quarter of its pace';
+  return `${Math.round(p * 100)} % of its pace`;
+}
+
+/** THE BOARDS A BALL IS RIGHT FOR (`BallDef.good`, 2026-09-24), in the
+ *  player's words — the same kinds the preview marks a ball against */
+const GOOD_WORDS: Record<BallGood, string> = {
+  brutes: 'Brutes', runners: 'Runners', crowd: 'A big crowd', sparse: 'A thin crowd', dark: 'The dark',
+};
+
+function goodRow(def: BallDef): Node | null {
+  if (!def.good.length) return null;
+  return group(row({ kind: 'value', title: 'Good against', detail: def.good.map((g) => GOOD_WORDS[g]).join(' · ') }));
+}
+
 function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   const out: { title: string; subtitle: string }[] = [];
-  if (def.chill) out.push({ title: 'Chills what it hits', subtitle: `Half pace for ${def.chill.seconds} seconds, and a longer stagger.` });
+  // A HIT BY KIND (`vs`): the Ember's brute in one, the Bowling's walker —
+  // the trade's Hit bar is the row's damage to everything else
+  for (const t of ZOMBIE_TYPES) {
+    const n = def.vs?.[t];
+    if (n === undefined || n === def.damage) continue;
+    const z = CONFIG.zombies[t];
+    const name = z.name.toLowerCase();
+    out.push(n >= z.hp
+      ? { title: `Puts a ${name} down in one`, subtitle: `Hits a ${name} for ${word(n)}, and anything else for ${word(def.damage)}.` }
+      : { title: `Hits a ${name} for ${word(n)}`, subtitle: `Anything else for ${word(def.damage)}.` });
+  }
+  if (def.chill) {
+    out.push({ title: 'Chills what it hits', subtitle: `It walks at ${pacePart(def.chill.pace)} for ${def.chill.seconds} seconds, and staggers longer.` });
+    if (def.chill.burst) out.push({ title: 'What it puts down shatters', subtitle: 'The ice chills every body standing near it, as if the ball had touched it.' });
+  }
   if (def.plough) out.push({ title: 'Ploughs through', subtitle: 'Carries on through a body it puts down. One it only hurts still returns it.' });
   if (def.burn) {
     const b = def.burn;
@@ -297,7 +334,13 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
     out.push({ title: 'What burns runs', subtitle: `A burning body comes at you at ${Math.round(b.panic * 100)} % pace, and drops nothing when it goes down.` });
   }
   if (def.arc) {
-    out.push({ title: 'A kill passes the charge on', subtitle: `To the nearest body within reach, ${def.arc.hops} times, a point each.` });
+    const a = def.arc;
+    out.push({ title: 'A kill passes the charge on', subtitle: `To the nearest body within reach, and on again, ${word(a.hops)} times.` });
+    const kills = ZOMBIE_TYPES.filter((t) => (a.vs?.[t] ?? a.damage) >= CONFIG.zombies[t].hp);
+    if (kills.length) {
+      const names = kills.map((t) => `${CONFIG.zombies[t].name.toLowerCase()}s`).join(' and ');
+      out.push({ title: `The charge puts ${names} down`, subtitle: 'Anything heavier it lands on is flung aside instead.' });
+    }
     out.push({ title: 'What it shocks is thrown apart', subtitle: 'Each body the charge lands on is knocked sideways, so the next jump finds fewer.' });
   }
   if (def.pull) {
@@ -351,6 +394,7 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
     body: [
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against Standard' }),
       trade(CONFIG.balls, def, CONFIG.balls.standard, BALL_STATS, isBase, 'Standard'),
+      goodRow(def),
       ...verbs(ballVerbs(def)),
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
       // the contracts written against this row, once it is yours
@@ -576,9 +620,6 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
 
 // ── W22 · Drops ───────────────────────────────────────────────────────────
 
-/** small numbers in words, the way the rest of the copy says them */
-const WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
-
 /** the three drops as a reference, each drawn as itself, with how many of
  *  each you have caught — the same silhouettes the street shows and the
  *  find's picker draws (`dropArt`) */
@@ -592,6 +633,6 @@ export const dropsPage: Page = (c) => {
     // a hundred" is a tuning number and "one in four" is a fact about play.
     // How a drop shows on the ball and the bearer was a section here, and
     // it was the renderer explaining itself (2026-09-21)
-    footnote(`About one kill in ${WORDS[Math.round(1 / CONFIG.drops.chance)] ?? Math.round(1 / CONFIG.drops.chance)} drops one. A Lantern or a perk raises the odds.`),
+    footnote(`About one kill in ${word(Math.round(1 / CONFIG.drops.chance))} drops one. A Lantern or a perk raises the odds.`),
   );
 };

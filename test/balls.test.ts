@@ -194,6 +194,32 @@ describe('the ball table', () => {
   });
 });
 
+describe('the Frost’s kill shatters (2026-09-24)', () => {
+  it('a body the Frost puts down chills every body within reach of it, and the Standard’s chills nobody', () => {
+    for (const kind of ['frost', 'standard'] as const) {
+      const sim = on(kind, 71);
+      alone(sim);
+      // a runner to put down (one point), a walker a body's width off it,
+      // and one well out of reach
+      const hit = parkZombie(sim.zombies[0], 'runner', sim.W / 2, 13, 1);
+      const near = parkZombie(sim.zombies[1], 'walker', sim.W / 2 + 1.2, 13.2, 2);
+      const far = parkZombie(sim.zombies[2], 'walker', sim.W / 2 - 4.2, 17, 2);
+      // `alone` leaves the board one slot wide; these three are its crowd
+      sim.zombieCount = 3;
+      near.chillUntil = far.chillUntil = 0;
+      placeBall(sim, sim.W / 2, 13 - hit.r - 0.5, 0, 8);
+      for (let t = 0; t < ticks(1) && hit.alive; t++) sim.step({ move: 0, target: NaN, launch: false });
+      expect(hit.alive).toBe(false);
+      const burst = CONFIG.balls.frost.chill!.burst ?? 0;
+      if (kind === 'frost') {
+        expect(burst).toBeGreaterThan(1.2);
+        expect(near.chillUntil).toBeGreaterThan(sim.tick);
+      } else expect(near.chillUntil).toBe(0);
+      expect(far.chillUntil).toBe(0);
+    }
+  });
+});
+
 describe('the Frost chills what it hits', () => {
   /** a walker walking down the lane at a fixed pace, struck once from
    *  below; the ball is taken away after the hit so nothing hits it again */
@@ -214,7 +240,7 @@ describe('the Frost chills what it hits', () => {
     return { sim, z };
   }
 
-  it('a hit body walks at half pace for two seconds, then its own again', () => {
+  it('a hit body walks slowed for the row’s seconds, then its own again', () => {
     const f = chilled('frost');
     const s = chilled('standard');
     // the strike landed on the tick just stepped: two seconds from it
@@ -225,9 +251,10 @@ describe('the Frost chills what it hits', () => {
     // its stagger is longer too
     expect(f.z.staggerUntil - t0).toBeGreaterThan(s.z.staggerUntil - s.sim.tick);
     const walk = (x: { sim: Sim }, sec: number): void => stepN(x.sim, ticks(sec));
-    walk(f, 1.4); walk(s, 1.4);
+    const secs = CONFIG.balls.frost.chill!.seconds;
+    walk(f, secs * 0.7); walk(s, secs * 0.7);
     expect(f.z.vy).toBeLessThan(0.7 * s.z.vy);
-    walk(f, 2); walk(s, 2);
+    walk(f, secs); walk(s, secs);
     expect(Math.abs(f.z.vy - s.z.vy)).toBeLessThan(0.1 * s.z.vy);
   });
 });
@@ -679,6 +706,25 @@ describe('the arc verb', () => {
     // the one drop is the BALL's own kill of body 0 — the row has its
     // economy back, and a hop rolls nothing because it kills nothing
     expect(drops).toBe(1);
+  });
+
+  it('…except a RUNNER: the chain puts the quick down and flings the rest (2026-09-24)', () => {
+    // `arc.vs`: a hop lands its KIND's damage. The row's one board is a
+    // Nest, and a runner has one point to lose — so the lightning that only
+    // scatters a walker or a brute kills a runner where it stands.
+    const row = CONFIG.balls.arc.arc!;
+    expect(row.vs?.runner ?? 0).toBeGreaterThan(0);
+    const sim = rank('arc', 3, 0.3);
+    parkZombie(sim.zombies[1], 'runner', sim.zombies[1].x, 12);
+    let hops = 0;
+    for (let i = 0; i < ticks(1); i++) { sim.step(IDLE_INPUT); hops += hopsSeen(sim); if (sim.stats.hits) break; }
+    expect(hops, 'the charge jumped past the runner').toBeGreaterThanOrEqual(2);
+    expect(sim.zombies[0].alive, 'the struck walker went down').toBe(false);
+    expect(sim.zombies[1].alive, 'the runner the chain landed on went down').toBe(false);
+    expect(sim.zombies[2].alive, 'the walker after it is thrown, not hurt').toBe(true);
+    expect(sim.zombies[2].hp).toBe(3);
+    // the same chain on the Standard's damage table would have left it up
+    expect(CONFIG.balls.arc.arc!.damage).toBe(0);
   });
 });
 

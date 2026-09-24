@@ -9,4 +9,4 @@
 // and `test/version.test.ts` fails until it is: it plays the Lodge on every
 // ball, shield and survivor and holds the hashes to the ones recorded
 // against this number.
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;

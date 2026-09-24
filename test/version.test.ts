@@ -24,6 +24,11 @@ const RECORDED: Record<number, number> = {
   // (`BallDef.vs`), the Void pulls at 2.5, the Comet's charge is one blow
   // a flight of 20, and Medium's budget is 1.3
   2: 0xbe81b3fe,
+  // the second counters pass (2026-09-24): a board is what it is called
+  // (`board.lean`), the Frost's kill shatters (`chill.burst`), the Arc's
+  // chain puts a runner down (`arc.vs`), and the ball table retuned into
+  // counters on the reference that can miss
+  3: 0x4160eb10,
 };
 
 function fingerprint(): number {

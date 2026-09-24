@@ -224,16 +224,20 @@ every tier. As shipped, on the Standard:
 
 | | bodies | seconds | lives the reference lost | bodies past the line | levels it lost |
 |---|---|---|---|---|---|
-| Street · Easy | 7–28 | 51–94 | 0 | 6 | 0 |
-| Street · Medium | 17–44 | 52–100 | 0 | 8 | 0 |
-| Street · Hard | 36–103 | 58–108 | 4 | 23 | 0 |
-| Park · Easy | 9–130 | 65–267 | 1 | 9 | 0 |
-| Park · Medium | 23–202 | 105–291 | 9 | 47 | 2 |
-| Park · Hard | 42–423 | 89–171 | 21 | 87 | 5 |
+| Street · Easy | 7–28 | 51–129 | 1 | 8 | 0 |
+| Street · Medium | 16–42 | 50–100 | 1 | 8 | 0 |
+| Street · Hard | 36–74 | 53–87 | 4 | 32 | 0 |
+| Park · Easy | 9–130 | 54–297 | 1 | 15 | 0 |
+| Park · Medium | 21–187 | 83–280 | 11 | 56 | 1 |
+| Park · Hard | 42–335 | 77–153 | 10 | 51 | 2 |
 
-(2026-09-20, after the trees were reshaped — six boards on the Street, eight
-in the Park, the climb spread over each. Before it, at seven apiece: Street ·
-Hard lost one level for eight lives, Park · Hard four levels for fifteen.)
+(2026-09-24, after the boards were made what they are called — the lean,
+below. Every tier stayed in its band with no threat, budget or tree moved:
+28 lives and 170 through over the 57 levels, against 37 and 204 on the same
+build without the lean. The lean made the boards HEAVIER per body and
+FEWER in bodies — a brute is five walkers' worth of budget — and the
+reference, which never misses, is better at few heavy bodies than at many
+light ones.)
 
 Against the same table before the hp pass (2026-09-19), which is the useful
 comparison: every round is about half again as long, and the pressure on
@@ -302,27 +306,75 @@ any CONFIG number without an edit, `--human` moves the reference's limits,
 the Standard overall, 25 % BETTER on some kind of board and 25 % worse on
 another, both beyond two standard errors.
 
-**Parity holds on it; the situational half does not, yet.** As shipped the
-overall column is Ember −10 %, Frost +7, Bowling −3, Lantern −5, Wildfire
-−13, Arc +2, Void −9, Comet −9, Rift −8, against the Standard's 15.6 a board
-(8 seeds). It took three rows moving: the Ember's four became the brute's
-alone (`BallDef.vs`, the one verb the pass added — 65 % strong before), the
-Void's pull 4.0 → 2.5 (25 % strong), the Comet's charge a point per 10 up to
-3 → one point per 20 with three-quarters of the drops (21 % strong; the
-charge alone was the strength, since one extra point is a walker down in one
-hit). What the table does NOT show is a ball that is clearly the right tool
-for one kind of board and the wrong one for another: most rows' groups sit
-inside ±20 % of their overall, and the few that pass 25 % are the Start and
-the Shelter, whose cost is too small to choose a ball for. The reason is in
-the boards, not the balls. Per body, a walker costs the Standard 0.05, a
-runner 0.47 and a brute 0.66 (a least-squares fit over 342 boards); runners
-carry the cost on every kind of board, and a node's `favours` only filters
-the shapes, so a Nest is 30 % runners and a Brutes board 5 % brutes — the
-preview's names are not yet the boards' contents. A brute one-shot that
-costs a board nothing else measured 7 % overall and nothing anywhere. **The
-counters premise needs the board kinds to be what they say** — a Nest that
-is mostly runners, a Brutes board whose threat is mostly brutes, a Horde of
-walkers — before any row can be the right answer to one of them.
+**A BOARD IS WHAT IT IS CALLED** (`board.lean`, `leansOf` in
+`meta/board.ts`, 2026-09-24). The first pass found the table could not show a
+right ball for a board, and the reason was the boards: a node's `favours`
+only FILTERED the shapes, so a Nest was 30 % runners and a Brutes board 5 %
+brutes, and runners carried the cost everywhere (per body, a walker costs the
+Standard 0.05, a runner 0.47 and a brute 0.66 — a least-squares fit over 342
+boards). Now the generator spends a SHARE of the budget on the favoured kind
+BEFORE the shape spends the rest — `lean.node` per kind (a brute half of it,
+a runner 0.55) and `lean.special` 0.3 for a special's own favours, the two
+compounding on one kind and never more than 0.85 between them — and when the
+body cap trims, the leaned kind is trimmed LAST. Over 40 seeds a Brutes board
+is 52 % brute by cost (about ten brutes in fifty), a Nest under the blood moon
+59 % runner, and a Horde, a Cache, a Shelter, a Start and a Dawn exactly what
+they were. **NOTHING LEANS TO WALKERS**, and that is measured: a walker costs
+one, so a walker-leaned Horde met the body cap and the trim then took its
+runners and brutes — a Horde at threat 7 came out cheaper than one at threat 5,
+the "more threat is more board" guardrail failed, and the Park's cap was
+passed. A plain Horde is the horde as it comes, which is 84 % walkers already.
+
+**AND A DARK BOARD IS THE DARK.** `npm run counters` groups a blackout or a
+murk board as `the dark` and nothing else, because on the Street the dark IS
+the Brutes hard road: until it was split out, the dark moved a ball's "small"
+and "brutes" groups by thirty points a side.
+
+**The right ball for the board, measured** (16 seeds, the reference that can
+miss, cost against the Standard's 15.2 a board on the same board; * is beyond
+two SE; six of nine rows PASS the instrument's claim):
+
+| Ball | overall | better on | worse on | `good` |
+|---|---|---|---|---|
+| Ember | +7 % | brutes −42 %* | a Horde +25 %*, walkers +21 %* | brutes |
+| Frost | −10 % | a lane with a hazard −32 to −52 %* (few boards), a Nest −23 %* | the dark +26 %* | runners |
+| Bowling | −8 % | walkers −52 %*, streams −34 %*, a Horde −27 %* | a Nest +33 %*, the dark +28 %* | crowd |
+| Lantern | ±0 | the dark −15 to −19 % | — | dark |
+| Wildfire | −11 % | brutes −45 %* | nothing clearly | brutes |
+| Arc | +6 % | a Nest −29 %* | brutes +41 %*, walkers +29 %* | runners |
+| Void | −2 % | small boards −33 %* | the dark +32 %* | sparse |
+| Comet | −3 % | small boards −29 %* | the dark +30 %* | sparse |
+| Rift | −5 % | a wreck in the lane −35 %* (35 boards) | nothing clearly | — |
+
+What moved to get there: the Ember's pace went back to the Standard's with its
+drops at a quarter (a slowed Ember lost its brute edge — for the reference that
+can miss, **pace is strength**, more contacts a second); the Frost chills to
+0.35 of a body's pace and gained the one new verb, the SHATTER
+(`chill.burst`: a body it puts down chills every body within 3 of it, because
+a runner has one point and the hit that kills it can never chill it — so a
+chill that only landed on survivors could never slow the pack a Nest brings);
+the Bowling puts a WALKER down in one (`vs`) and is slow; the Arc's hops kill
+a RUNNER and nothing heavier (`arc.vs`, over a hop that otherwise does no
+damage), paid in drops at 0.35; the Wildfire's panic went 1.3 → 1.6 and its
+drops to 0.6; the Lantern, the Void and the Comet took their light down (the
+Lantern up to 3.6) so the dark is where two of them pay. Three rows do not
+meet the whole claim, and they are said here rather than forced: **the
+Lantern's ceiling is the dark itself** — even a ball of infinite light buys
+19 % there, because the dark costs the reference lateness, not blindness;
+**the Wildfire is worse on nothing** (every way of pricing it on a board kind
+took its brute edge with it); and **the Rift has no board it is clearly right
+for**, so its `good` is empty and the preview never marks it.
+
+**`BallDef.good` is that table as a claim** (`brutes · runners · crowd ·
+sparse · dark`), and `goodOn(ball, node, board)` in `meta/board.ts` is what
+the preview reads: the dark for a blackout or the murk and nothing else; a
+Brutes node is `brutes`, a Nest `runners`; a streaming board, or thirty
+bodies or more with under a third of them runners and fewer than four brutes,
+is `crowd`; under thirty is `sparse`. `test/counters.test.ts` holds it on a
+fast probe — on the first sixteen boards `goodOn` marks for a ball, the ball
+costs the reference less than the Standard does on the same boards (the
+margins were Ember −28 %, Frost −34, Bowling −25, Lantern −15, Wildfire −70,
+Arc −43, Void −55, Comet −28). The full measurement stays the instrument's.
 
 ## Specials — a row a level may name
 

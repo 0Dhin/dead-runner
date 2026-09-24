@@ -21,7 +21,7 @@
 // Headless, like all of `src/meta/`: it never imports three and never touches
 // the DOM.
 
-import { CONFIG, dreadOf, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, dreadOf, type BallGood, type BallKind, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 import { clamp } from '../math.ts';
@@ -228,7 +228,7 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const cap = shape.stream || D.stream || X.stream
     ? B.maxTotal
     : Math.min(CONFIG.pools.zombies, Math.round((horde?.cap ?? B.maxBodies) * (D.cap / CONFIG.difficulty.easy.cap)));
-  const counts = spendShape(shape, budget, cap);
+  const counts = spendShape(shape, budget, cap, leansOf(node));
 
   // the place's own rule rides under the layout's: a park board with a
   // wreck in it says both, the drop first
@@ -260,12 +260,29 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
 /** A SHAPE'S PUSHES SPENT: the budget shared out push by push, no push
  *  ever empty, the whole trimmed to `cap` and padded to `minBodies`. Both
  *  the board generator and the siege's waves spend this way. */
-function spendShape(shape: BoardShape, budget: number, cap: number): Counts[] {
+function spendShape(shape: BoardShape, budget: number, cap: number, leans: readonly Lean[] = []): Counts[] {
   const B = CONFIG.board;
   const counts = shape.pushes.map(none);
+  // THE LEAN FIRST (`board.lean`): each favoured kind's share of the budget,
+  // as bodies of that kind, laid across the pushes by their own shares —
+  // largest remainder, so a board that can afford four brutes has four and
+  // the push that is most of the board carries most of them
+  let reserved = 0;
+  for (const l of leans) {
+    const n = Math.floor((l.share * budget) / B.cost[l.type]);
+    if (n <= 0) continue;
+    reserved += n * B.cost[l.type];
+    const raw = shape.pushes.map((p) => p.share * n);
+    const got = raw.map(Math.floor);
+    let left = n - got.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => ({ i, frac: v - Math.floor(v) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+    for (let k = 0; left > 0; k = (k + 1) % order.length, left--) got[order[k].i]++;
+    got.forEach((g, i) => { counts[i][l.type] += g; });
+  }
+  const rest = Math.max(0, budget - reserved);
   let purse = 0;
   shape.pushes.forEach((p, i) => {
-    purse = spend(p.share * budget + purse, p.mix, counts[i]);
+    purse = spend(p.share * rest + purse, p.mix, counts[i]);
     // no push is ever empty: an arrangement that names five pushes is five
     // moments in a board, and one of them arriving with nobody in it is a
     // board that reads as shorter than it is
@@ -274,7 +291,7 @@ function spendShape(shape: BoardShape, budget: number, cap: number): Counts[] {
       if (t) { counts[i][t] = 1; purse -= B.cost[t]; }
     }
   });
-  for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes)) break;
+  for (let n = total0(counts); n > cap; n = total0(counts)) if (!trim(counts, shape.pushes, leans)) break;
   for (let n = total0(counts); n < B.minBodies; n = total0(counts)) {
     const t = cheapest(shape.pushes[0].mix) ?? 'walker';
     counts[0][t]++;
@@ -353,16 +370,48 @@ const total0 = (counts: Counts[]): number => counts.reduce((s, c) => s + total(c
 /** Take one body off the fullest push, cheapest first — trimming the heavy
  *  end would turn an over-budget brute board into a walker board, which is
  *  the shape changing because of an arithmetic cap. */
-function trim(counts: Counts[], pushes: readonly PushShape[]): boolean {
+function trim(counts: Counts[], pushes: readonly PushShape[], leans: readonly Lean[] = []): boolean {
   let at = -1;
   let most = 0;
   for (let i = 0; i < counts.length; i++) if (total(counts[i]) > most) { most = total(counts[i]); at = i; }
   if (at < 0) return false;
-  for (let i = ORDER.length - 1; i >= 0; i--) {
-    const t = ORDER[i];
-    if (pushes[at].mix[t] && counts[at][t] > 0) { counts[at][t]--; return true; }
+  // the cheapest body the push is made of goes first — and a LEANED kind
+  // last, so the cap takes the filler before it takes what the board is
+  // called for
+  const leaned = (t: ZombieType): boolean => leans.some((l) => l.type === t);
+  for (const pass of [false, true]) {
+    for (let i = ORDER.length - 1; i >= 0; i--) {
+      const t = ORDER[i];
+      if (leaned(t) !== pass) continue;
+      if ((pushes[at].mix[t] || leaned(t)) && counts[at][t] > 0) { counts[at][t]--; return true; }
+    }
   }
   return false;
+}
+
+/** one kind a board is LEANED toward, and the share of its budget spent on it */
+interface Lean { type: ZombieType; share: number }
+
+/** WHAT A BOARD IS CALLED FOR (`board.lean`): the node type's favoured kind
+ *  at its share, and a special's favoured kind at the special's — the same
+ *  kind twice compounding rather than adding past the whole */
+function leansOf(node: NightNode): Lean[] {
+  const L = CONFIG.board.lean;
+  const out: Lean[] = [];
+  const add = (type: ZombieType, share: number): void => {
+    const was = out.find((l) => l.type === type);
+    if (was) was.share = 1 - (1 - was.share) * (1 - share);
+    else out.push({ type, share });
+  };
+  const own = CONFIG.night.types[node.type].favours;
+  if (own) add(own, L.node[own]);
+  const kind = pinnedSpecial ?? node.special;
+  const theirs = kind ? CONFIG.specials[kind].horde?.favours : undefined;
+  if (theirs) add(theirs, L.special);
+  // never more than most of the board: the shape keeps something to spend
+  const sum = out.reduce((s, l) => s + l.share, 0);
+  if (sum > 0.85) for (const l of out) l.share *= 0.85 / sum;
+  return out;
 }
 
 /** The shape's pushes and their counts as the sim's authoring surface. A push
@@ -390,3 +439,36 @@ export const bodyCount = (board: EncounterDef): number => board.waves.reduce((s,
 /** …and what it costs, which is what the threat bought. */
 export const boardCost = (board: EncounterDef): number =>
   board.waves.reduce((s, w) => s + w.count * CONFIG.board.cost[w.type], 0);
+
+// ── the right ball for the board (2026-09-24) ─────────────────────────────
+
+/** WHAT A BOARD IS, in the vocabulary a ball's `good` is written in — read
+ *  off the node and the generated board, the same facts the preview shows.
+ *  The dark is the dark and nothing else, as `npm run counters` counts it:
+ *  the Street's Blackout is a Brutes board, and a dim ball on it is the
+ *  wrong ball whatever its kind */
+export function boardKinds(node: NightNode, board: EncounterDef): BallGood[] {
+  const special = board.special ?? node.special;
+  if (special === 'blackout' || special === 'fog') return ['dark'];
+  const out: BallGood[] = [];
+  if (node.type === 'brutes') out.push('brutes');
+  if (node.type === 'nest') out.push('runners');
+  // a CROWD is walkers in number — the kind a plough and a fire go
+  // through — or a board that streams past the pool; a Horde of runners is
+  // not one, and a Street Horde often is not (measured on the Bowling ball)
+  const n = bodyCount(board);
+  let runners = 0;
+  let brutes = 0;
+  for (const w of board.waves) { if (w.type === 'runner') runners += w.count; else if (w.type === 'brute') brutes += w.count; }
+  if (streams(board) || (n >= 30 && runners < 0.3 * n && brutes < 4)) out.push('crowd');
+  if (n < 30) out.push('sparse');
+  return out;
+}
+
+/** IS THIS BALL THE RIGHT ONE FOR THIS BOARD — its `good` meeting what the
+ *  board is (`boardKinds`). What the per-board picker marks "Good here" */
+export function goodOn(ball: BallKind, node: NightNode, board: EncounterDef): boolean {
+  const good = CONFIG.balls[ball].good;
+  if (good.length === 0) return false;
+  return boardKinds(node, board).some((k) => good.includes(k));
+}

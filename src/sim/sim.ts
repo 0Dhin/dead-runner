@@ -143,7 +143,7 @@ export class Sim {
   readonly ball = {
     speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap,
     knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
-    chillTicks: 0, chillPace: 1, plough: false,
+    chillTicks: 0, chillPace: 1, chillBurst: 0, plough: false,
     // THE HIT BY KIND (`BallDef.vs`) — filled by `startBoard`, so a
     // contact reads a number and never a row
     vs: { walker: 1, runner: 1, brute: 1 } as Record<ZombieType, number>,
@@ -154,6 +154,9 @@ export class Sim {
     // reach, 0 per and false are rows without them, and each verb's pass
     // is skipped whole on that
     arcHops: 0, arcReach: 0, arcDamage: 0, arcJolt: 1,
+    // a hop's hit BY KIND (`BallDef.arc.vs`): the row's `damage` on every
+    // kind it does not name
+    arcVs: { walker: 0, runner: 0, brute: 0 } as Record<ZombieType, number>,
     pullReach: 0, pullRate: 0,
     chargePer: 0, chargeMax: 0,
     rift: false,
@@ -404,6 +407,7 @@ export class Sim {
     bl.gain = br.gain;
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
+    bl.chillBurst = br.chill?.burst ?? 0;
     bl.vs.walker = br.vs?.walker ?? br.damage;
     bl.vs.runner = br.vs?.runner ?? br.damage;
     bl.vs.brute = br.vs?.brute ?? br.damage;
@@ -423,6 +427,9 @@ export class Sim {
     bl.arcHops = br.arc ? Math.min(br.arc.hops, this.arcChain.length - 1) : 0;
     bl.arcReach = br.arc ? br.arc.reach : 0;
     bl.arcDamage = br.arc ? br.arc.damage : 0;
+    bl.arcVs.walker = br.arc?.vs?.walker ?? bl.arcDamage;
+    bl.arcVs.runner = br.arc?.vs?.runner ?? bl.arcDamage;
+    bl.arcVs.brute = br.arc?.vs?.brute ?? bl.arcDamage;
     bl.arcJolt = br.arc ? br.arc.jolt : 1;
     bl.pullReach = br.pull ? br.pull.reach : 0;
     bl.pullRate = br.pull ? br.pull.rate : 0;
@@ -2020,6 +2027,28 @@ export class Sim {
     // a multi-kill per contact: four times the Standard however short the
     // reach, strength and not skill
     if (this.ball.arcHops > 0 && !z.alive) this.arc(z);
+    // THE SHATTER (`BallDef.chill.burst`, 2026-09-24): a body the ball PUT
+    // DOWN breaks into ice, and every body within reach of it is chilled
+    // as if the ball had touched it. A runner is never chilled by the hit
+    // that kills it — it has one point to lose — so a chill that only
+    // lands on what survives could never slow the pack it ran with; this
+    // is what lets a cold ball meet a Nest
+    if (this.ball.chillBurst > 0 && !z.alive) this.shatter(z);
+  }
+
+  /** the ice a chilling kill leaves: every live body within `chillBurst` of
+   *  the one put down, hull to hull, chilled for the row's seconds */
+  private shatter(z: Zombie): void {
+    const reach = this.ball.chillBurst;
+    const until = this.tick + this.ball.chillTicks;
+    for (let i = 0; i < this.zombieCount; i++) {
+      const o = this.zombies[i];
+      if (!o.alive || o === z) continue;
+      const dx = o.x - z.x;
+      const dy = o.y - z.y;
+      const gap = Math.sqrt(dx * dx + dy * dy) - o.r - z.r;
+      if (gap <= reach && o.chillUntil < until) o.chillUntil = until;
+    }
   }
 
   // ── the arc (`BallDef.arc`) ─────────────────────────────────────────────
@@ -2027,8 +2056,10 @@ export class Sim {
   /**
    * A KILL THAT JUMPS. From the body the ball put down, the charge leaps to
    * the NEAREST live body within `arcReach` of the last one's hull that the
-   * chain has not landed on yet, `arcHops` times, each landing `arcDamage`
-   * through the same `damage()` door a hit uses — so it staggers, scores,
+   * chain has not landed on yet, `arcHops` times, each landing its KIND's
+   * damage (`arcVs`, `arc.vs` over `arc.damage` — the Arc's is a runner's
+   * one point and nothing to the rest, 2026-09-24) through the same
+   * `damage()` door a hit uses — so it staggers, scores,
    * can put a body down (a kill that rolls a drop like any of the ball's)
    * and can tip one over an edge. The shove it gives is AWAY FROM THE BODY
    * IT CAME FROM, at `arcJolt` × the body's own knock: the clump that fed
@@ -2073,7 +2104,7 @@ export class Sim {
       // FROM the last body BY the whole delta: the renderer draws the bolt
       // between the two, and the hop count is the value
       this.emit('arc', src.x, src.y, best.x - src.x, best.y - src.y, best.id, hop);
-      this.damage(best, bl.arcDamage, side, 0, bl.arcJolt, 2);
+      this.damage(best, bl.arcVs[best.type], side, 0, bl.arcJolt, 2);
       src = best;
     }
   }
