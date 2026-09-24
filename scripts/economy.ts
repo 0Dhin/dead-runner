@@ -47,8 +47,7 @@ import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, TIERS, type BallK
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import {
   ballsIn, beaten, buyBalls, buyLook, buyPack, claim, packSlots, paddleFor, replaceShield, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
-  recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile,
-} from '../src/meta/profile.ts';
+  recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile, kitOf, withKit } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
 import { goodOn } from '../src/meta/board.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
@@ -220,7 +219,7 @@ function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: P
         p = keepFind(p, id);
         // a shield found bare-handed is the one carried from now on, and in
         // hand again if it was the one lost
-        if (run.paddleKind === id) p = { ...p, paddle: id as PaddleKind, lost: p.lost.filter((k) => k !== id) };
+        if (run.paddleKind === id) p = withKit({ ...p, lost: p.lost.filter((k) => k !== id) }, { paddle: id as PaddleKind });
       } else if (cache) run.takeCache(cache); else run.bank();
     }
     const roads = run.roads();
@@ -329,7 +328,7 @@ function walk(who: Player): Tally {
     // lost and is not the Cordon: a player who fell plays bare-handed until
     // a shelter hands them the Cordon again, and the one they actually play
     // is worth its price to them; a row lost and not missed stays lost
-    for (const k of p.lost.filter((x) => x === p.paddle && x !== 'cordon')) {
+    for (const k of p.lost.filter((x) => x === kitOf(p).paddle && x !== 'cordon')) {
       const was = p.scrap;
       p = replaceShield(p, k);
       if (p.scrap < was) { t.onShields += was - p.scrap; t.replaced++; }
@@ -340,7 +339,7 @@ function walk(who: Player): Tally {
       const next = SHELF.find((r) => !p.owned.includes(r.id));
       if (!next || p.scrap < next.cost) break;
       p = next.table === 'pack' ? buyPack(p, next.id as PackKind) : spend(p, next.cost, next.id);
-      if (next.table === 'paddle') p = { ...p, paddle: next.id as PaddleKind };
+      if (next.table === 'paddle') p = withKit(p, { paddle: next.id as PaddleKind });
       t.bought.push({ id: next.id, day: d + 1 });
     }
     // …and with what is left the stash is kept at the player's mark, a ball
@@ -363,7 +362,7 @@ function walk(who: Player): Tally {
       want[k] = n;
       room -= n;
     }
-    p = { ...p, pack: want };
+    p = withKit(p, { pack: want });
     // …AND PAST ALL THAT, A LOOK (2026-09-24, `CONFIG.wardrobe`): the
     // cheapest one of a row that is theirs, when a reserve is left over —
     // the sink with no bottom a nightly player keeps finding

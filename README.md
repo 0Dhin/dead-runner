@@ -138,11 +138,15 @@ gestures on a sheet.
   still has a working ALARM: hit it and it wails for a few seconds, and the
   horde within earshot turns and walks to the noise — the ones near your
   line walk back, and the ones behind the car come on faster.
-- **The collection** is shelves: your survivor, then every shield, ball and
-  perk, each with its own page showing the trade against the baseline, what
-  it does, your record with it, and the one button that takes it in or buys
-  it — or, on a ball that is yours, how many are in the stash and a way to
-  buy more; and on a shield or a survivor, its looks. Drops, Places and The
+- **The collection** is your roster. The survivors are a deck of cards, the
+  one in the middle drawn live in their own kit — every survivor holds their
+  own shield, pack and packed balls, so the Keeper can stand ready with the
+  Net and Frosts while the Sentry holds the Ram and Embers — and swiping to a
+  card picks them. Under the deck is that survivor's kit as slots (tap one
+  to pick) and *Play*. Then the shop — what is for sale now, what to
+  restock, what is still to earn — and the shelves: every shield, ball and
+  perk with its own page showing the trade against the baseline, what it
+  does, your record with it, its marks and looks. Drops, Places and The
   horde are a row each beneath.
 - **Shields** are ten things a survivor could have picked up on the street,
   and every one tests a different skill, never a stronger arm: the

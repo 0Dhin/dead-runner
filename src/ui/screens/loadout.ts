@@ -37,14 +37,13 @@
 // change of strength (docs/night.md).
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
-import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors, packKindFor, heldBy } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
-import type { Kit } from '../../meta/kit.ts';
 import { el, svg } from '../el.ts';
-import { cssHex, num } from '../format.ts';
+import { bareName, cssHex, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
@@ -240,7 +239,11 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: Pa
   return order.map((id) => {
     const def = CONFIG.paddles[id];
     const lost = profile.lost.includes(id) ? { price: replacePrice(id), onFallen: profile.fallen?.paddle === id } : undefined;
-    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a, undefined, lost);
+    // ON THE SHELF (the roster, 2026-09-24): a shield another survivor holds
+    // says so, where "Yours" said nothing about where it was
+    const holders = a.onOpen ? heldBy(profile, id).filter((w) => w !== profile.survivor) : [];
+    const note = holders.length ? `On the ${holders.map((w) => bareName(CONFIG.survivors[w].name)).join(', the ')}` : undefined;
+    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a, note, lost);
   });
 }
 
@@ -353,19 +356,6 @@ export function survivorTiles(profile: Profile, equipped: SurvivorKind | null, a
   });
 }
 
-/** THE DAY'S THREE AS VALUE ROWS (2026-09-22, `meta/kit.ts`): what the
- *  loadout shows on a siege and what Tonight's card shows under it — one
- *  drawing, each dot the row's own colour */
-export function kitRows(kit: Kit): HTMLElement[] {
-  const who = CONFIG.survivors[kit.survivor];
-  const ball = CONFIG.balls[kit.ball];
-  const paddle = CONFIG.paddles[kit.paddle];
-  return [
-    row({ kind: 'value', title: 'Survivor', subtitle: who.hook, detail: who.name, icon: survivorArt(kit.survivor) }),
-    row({ kind: 'value', title: 'Ball', subtitle: ball.hook, detail: ball.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }) }),
-    row({ kind: 'value', title: 'Shield', subtitle: paddle.hook, detail: paddle.name, icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }) }),
-  ];
-}
 /** the one line said under the kit, wherever it is shown */
 export const KIT_NOTE = 'The same three for everyone today. A new kit at midnight.';
 
@@ -375,11 +365,17 @@ export const KIT_NOTE = 'The same three for everyone today. A new kit at midnigh
  *  the stage cannot draw. With no hook (a screen with no app behind it,
  *  the kit page) it is the portrait alone. */
 export function liveHero(onHero: ((plate: HTMLCanvasElement, survivor: SurvivorKind) => void) | undefined, kind: SurvivorKind): HTMLElement {
-  const fallback = survivorArt(kind, true);
-  if (!onHero) return el('div', 'k-live', fallback);
-  const plate = el('canvas', { class: 'k-live__shot', 'aria-hidden': true });
+  if (!onHero) return el('div', 'k-live', survivorArt(kind, true));
+  const { node, plate } = liveCard(kind);
   onHero(plate, kind);
-  return el('div', 'k-live', fallback, plate);
+  return node;
+}
+
+/** …in two parts, for a screen that hands the plate over ITSELF — the
+ *  roster, where only the card in the middle is drawn live */
+export function liveCard(kind: SurvivorKind): { node: HTMLElement; plate: HTMLCanvasElement } {
+  const plate = el('canvas', { class: 'k-live__shot', 'aria-hidden': true });
+  return { node: el('div', 'k-live', survivorArt(kind, true), plate), plate };
 }
 
 /**
@@ -418,7 +414,8 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   if (kit) strip.push({ art: ballArt(run.ballKind), name: ball.name, note: 'Ball' });
   else {
     // THE PACK and its slots: chosen before the night, read on the road
-    strip.push({ art: packArt(profile.packKind), name: CONFIG.stash.packs[profile.packKind].name, note: road ? 'What is left' : `${run.slots} balls`, onTap: a.onPack });
+    const worn = packKindFor(profile, run.survivorKind);
+    strip.push({ art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: road ? 'What is left' : `${run.slots} balls`, onTap: a.onPack });
     const packed = packedList(run.carried);
     for (let i = 0; i < run.slots; i++) {
       const k = packed[i];

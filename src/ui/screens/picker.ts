@@ -13,8 +13,8 @@
 // Every slot on the loadout and on a survivor's page opens one of these;
 // the collection's pages keep their one button for the deep path.
 
-import { BALL_KINDS, CONFIG, type BallKind } from '../../config.ts';
-import { type Profile, unlockedBalls } from '../../meta/profile.ts';
+import { CONFIG, type BallKind, type SurvivorKind } from '../../config.ts';
+import { type Profile, packKindFor, unlockedBalls } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { el } from '../el.ts';
@@ -23,7 +23,7 @@ import { button, footnote, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, packTiles, packedCount, packedList, paddleTiles, survivorTiles, type BallActions, type PaddleActions, type SurvivorActions } from './loadout.ts';
 
-export interface PickerOpts {
+interface PickerOpts {
   id: string;
   title: string;
   /** beside the title: a count (`2 of 6`) */
@@ -40,7 +40,7 @@ export interface PickerOpts {
 
 /** the sheet every picker is: the tiles two across, and nothing said that
  *  a tile does not already say (2026-09-21) */
-export function pickerSheet(o: PickerOpts): Screen {
+function pickerSheet(o: PickerOpts): Screen {
   return {
     id: o.id,
     chrome: { sheet: true, scrim: 0.4 },
@@ -83,7 +83,7 @@ export interface PackPickerActions {
  *  below, tapped IN while there is room and stock. It replaced a list of
  *  steppers, which counted a thing the player wanted to SEE. `size` is the
  *  pack's slots, `pack` what is in it. */
-export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions): Screen {
+export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: SurvivorKind = profile.survivor): Screen {
   const packed = packedCount(pack);
   const room = size - packed;
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
@@ -107,7 +107,7 @@ export function packPicker(pack: Record<BallKind, number>, profile: Profile, siz
   });
   return pickerSheet({
     id: 'pack',
-    title: CONFIG.stash.packs[profile.packKind].name,
+    title: CONFIG.stash.packs[packKindFor(profile, who)].name,
     count: `${packed} of ${size}`,
     slots: slots(items),
     tiles,
@@ -118,6 +118,3 @@ export function packPicker(pack: Record<BallKind, number>, profile: Profile, siz
     onClose: a.onClose,
   });
 }
-
-/** every ball row's count, for a page that only looks (the road) */
-export const packCounts = (pack: Record<BallKind, number>): BallKind[] => BALL_KINDS.filter((k) => k !== 'standard' && pack[k] > 0);

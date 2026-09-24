@@ -33,7 +33,7 @@ import { count, ids, isCount, isObj, isRow } from './salvage.ts';
  *  daily went with the seeded route; v4 the day a ball became a thing SPENT
  *  (2026-09-24): a count in the stash, packed a few at a time, lost with a
  *  night that ends early. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
@@ -86,6 +86,18 @@ export interface ProfileStats {
   places: Record<SceneKind, PlaceRecord>;
 }
 
+/** what one survivor holds when they go out (`Profile.kits`) */
+export interface SurvivorKit {
+  /** the shield, checked against what is HELD when a night is made (`paddleFor`) */
+  paddle: PaddleKind;
+  /** the pack worn (`CONFIG.stash.packs`), checked against what is open (`packKindFor`) */
+  packKind: PackKind;
+  /** what the pack carried last, packed again for the next night as far as
+   *  the stash allows (`packFor`). Only what is CARRIED is at risk — a night
+   *  reserves it, and the stash is only touched when the night is banked */
+  pack: Record<BallKind, number>;
+}
+
 export interface Profile {
   v: number;
   /** THE FULL GAME (2026-09-22). The game is free to play with one
@@ -105,16 +117,10 @@ export interface Profile {
    *  what is open where a night is made rather than here */
   place: SceneKind;
   tier: Tier;
-  /** the shield the loadout takes in, kept between nights. Salvaged to
-   *  bare hands if the save names a row this build does not have — and
-   *  checked against what is HELD when a night is made, not here */
-  paddle: PaddleKind;
   /** SHIELDS LOST (2026-09-24): rows unlocked and not in hand — on the
    *  fallen, or gone with one — until they are taken back or REPLACED for
    *  a price (`replaceShield`). A bearer with none plays bare-handed */
   lost: PaddleKind[];
-  /** THE PACK WORN (`CONFIG.stash.packs`): how many balls a night carries */
-  packKind: PackKind;
   /** THE MARKS (`CONFIG.marks`): how far up each row's ladder, by row id */
   marks: Record<string, number>;
   /** …and the survivor, on the same terms; the Sentry is the fallback */
@@ -156,11 +162,16 @@ export interface Profile {
    *  so a row becoming yours hands them over once — DERIVED like a contract
    *  (`grantStarters`), so a row a feat opens gets them the moment it opens */
   granted: BallKind[];
-  /** THE PACK THE LOADOUT REMEMBERS: what the player carried last, packed
-   *  again for the next night as far as the stash allows. Only what is
-   *  CARRIED is at risk — a night reserves these, and the stash is only
-   *  touched when the night is banked (`recordNight`) */
-  pack: Record<BallKind, number>;
+  /** EVERY SURVIVOR HOLDS THEIR OWN KIT (2026-09-24, the roster): the
+   *  shield, the pack tier and what is packed, per row — so the Keeper can
+   *  stand ready with the Net and two Frosts while the Sentry holds the Ram
+   *  and Embers, and picking a survivor is picking a loadout. The stash of
+   *  balls is shared (a count is a count) and only what the survivor who
+   *  goes out carries leaves it; a shield may be held by several at once,
+   *  and losing it to the fallen takes it from all (`lost`). It was three
+   *  fields on the profile — `paddle`, `packKind`, `pack` — one kit for
+   *  everyone; v5 hands that kit to every survivor. */
+  kits: Record<SurvivorKind, SurvivorKit>;
   /** THE FALLEN (2026-09-24): the bearer a night left on the road, and what
    *  they carry — one at a time. Walk that place, reach that board, put
    *  them down, and it is yours again; fall first and it is gone. */
@@ -231,14 +242,12 @@ export function emptyProfile(): Profile {
     tier: 'easy',
     // EVERY PLAYER BEGINS BARE-HANDED (2026-09-24): the checkpoint's shield
     // is at the first shelter
-    paddle: 'hands',
     lost: [],
-    packKind: 'satchel',
     marks: {},
     survivor: 'sentry',
     stock: noBalls(),
     granted: [],
-    pack: noBalls(),
+    kits: allKits(noKit()),
     fallen: null,
     walks: { best: 0, longest: 0 },
     dread: {},
@@ -272,6 +281,23 @@ const bandArray = (): number[] => CONFIG.night.bands.map(() => 0);
 
 /** a count of every ball row, all nothing — the stash's shape, and a pack's */
 export const noBalls = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
+/** a survivor's kit as a new player has it: bare hands, the satchel, nothing packed */
+const noKit = (): SurvivorKit => ({ paddle: 'hands', packKind: 'satchel', pack: noBalls() });
+/** the same kit on every survivor */
+const allKits = (kit: SurvivorKit): Record<SurvivorKind, SurvivorKit> => recordsFor(SURVIVOR_KINDS, () => ({ ...kit, pack: { ...kit.pack } }));
+/** the kits salvaged field by field, a survivor at a time: a row this build
+ *  has not got costs that field its default, never the kit or the roster */
+function kitsFrom(raw: unknown): Record<SurvivorKind, SurvivorKit> {
+  const table = isObj(raw) ? raw : {};
+  return Object.fromEntries(SURVIVOR_KINDS.map((k) => {
+    const kit = isObj(table[k]) ? table[k] : {};
+    return [k, {
+      paddle: isRow(CONFIG.paddles, kit.paddle) ? kit.paddle : 'hands',
+      packKind: isRow(CONFIG.stash.packs, kit.packKind) ? kit.packKind : 'satchel',
+      pack: noStandard(rebuilt(noBalls(), kit.pack)),
+    }];
+  })) as Record<SurvivorKind, SurvivorKit>;
+}
 
 /** how many balls a count holds, the Standard never among them */
 export const ballsIn = (b: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : b[k] ?? 0), 0);
@@ -400,6 +426,14 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   // open from the start and is a find now, so it is written into `owned`
   // or their next night would be bare-handed for no fault of theirs
   3: (raw) => ({ ...raw, owned: [...ids(raw.owned), 'cordon'] }),
+  // v4 → v5: EVERY SURVIVOR HOLDS THEIR OWN KIT (2026-09-24). The one
+  // shield, pack tier and packed set the profile kept are handed to every
+  // survivor, so a player wakes up with exactly the kit they had on
+  // whoever they had it on, and the roster starts from there
+  4: (raw) => ({
+    ...raw,
+    kits: Object.fromEntries(SURVIVOR_KINDS.map((k) => [k, { paddle: raw.paddle, packKind: raw.packKind, pack: raw.pack }])),
+  }),
 };
 
 /**
@@ -458,9 +492,7 @@ export function read(input: unknown): Profile {
     owned: ids(raw.owned),
     place: isRow(CONFIG.scenes, raw.place) ? raw.place : homePlace(),
     tier: isRow(CONFIG.difficulty, raw.tier) ? raw.tier : 'easy',
-    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands',
     lost: ids(raw.lost).filter((id): id is PaddleKind => isRow(CONFIG.paddles, id) && id !== 'hands'),
-    packKind: isRow(CONFIG.stash.packs, raw.packKind) ? raw.packKind : 'satchel',
     // a mark past a row's ladder is its top, a row this build has not got is forgotten
     marks: Object.fromEntries(Object.entries(counters(raw.marks)).filter(([id]) => marksOf(id).length > 0).map(([id, n]) => [id, Math.min(n, marksOf(id).length)])),
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
@@ -468,7 +500,7 @@ export function read(input: unknown): Profile {
     // number; the Standard is never a count
     stock: noStandard(rebuilt(base.stock, raw.stock)),
     granted: ids(raw.granted).filter((id): id is BallKind => isRow(CONFIG.balls, id)),
-    pack: noStandard(rebuilt(base.pack, raw.pack)),
+    kits: kitsFrom(raw.kits),
     fallen: fallenOf(raw.fallen),
     walks: { best: count(isObj(raw.walks) ? raw.walks.best : 0), longest: count(isObj(raw.walks) ? raw.walks.longest : 0) },
     // a rung past the ladder's top is the top: the ladder may have grown
@@ -951,7 +983,7 @@ export const heldFor = (p: Profile, place: SceneKind): { tier: Tier; at: number;
  *  then read "16 of 10" (found in review, 2026-09-18 — `?unlock` set a full
  *  sixteen bits for a campaign of ten). A count is only honest against the
  *  thing it counts. */
-export function bitsIn(mask: number, of: number): number {
+function bitsIn(mask: number, of: number): number {
   let n = 0;
   for (let i = 0; i < of; i++) if (mask & (1 << i)) n++;
   return n;
@@ -1044,7 +1076,7 @@ export function grantStarters(p: Profile): Profile {
   const due = unlockedBalls(p).filter((k) => k !== 'standard' && !p.granted.includes(k));
   if (due.length === 0) return p;
   const stock = { ...p.stock };
-  const pack = { ...p.pack };
+  const pack = { ...kitOf(p).pack };
   // …AND INTO THE PACK where there is room: a ball new to the player is a
   // ball they want to try, and one left in the stash until they find the
   // pack sheet is a ball nobody plays
@@ -1055,7 +1087,7 @@ export function grantStarters(p: Profile): Profile {
     pack[k] = (pack[k] ?? 0) + n;
     room -= n;
   }
-  return { ...p, stock, pack, granted: [...p.granted, ...due] };
+  return withKit({ ...p, stock, granted: [...p.granted, ...due] }, { pack });
 }
 
 /** THE FALLEN THIS PLACE HOLDS, as a night meets them — or nobody. The one
@@ -1105,12 +1137,13 @@ export function buyBalls(p: Profile, kind: BallKind, n: number): Profile {
 /** THE PACK A NIGHT CAN TAKE: what the player packed, as far as the stash
  *  holds it and the pack has room, in the table's order — so a stash that
  *  ran low since the last night packs what there is rather than refusing */
-export function packFor(p: Profile, want: Record<BallKind, number> = p.pack): Record<BallKind, number> {
+export function packFor(p: Profile, want?: Record<BallKind, number>, who: SurvivorKind = p.survivor): Record<BallKind, number> {
+  const w = want ?? kitOf(p, who).pack;
   const out = noBalls();
-  let room = packSlots(p);
+  let room = packSlots(p, who);
   for (const k of BALL_KINDS) {
     if (k === 'standard' || !unlockedBalls(p).includes(k)) continue;
-    const n = Math.min(want[k] ?? 0, p.stock[k], room);
+    const n = Math.min(w[k] ?? 0, p.stock[k], room);
     out[k] = n;
     room -= n;
   }
@@ -1287,9 +1320,16 @@ export const unlockedSurvivors = (p: Profile): SurvivorKind[] => unlockedIn(CONF
 /** THE SHIELDS IN HAND (2026-09-24): unlocked and not lost — and bare
  *  hands, always, which are no shield and can never be lost */
 export const heldPaddles = (p: Profile): PaddleKind[] => unlockedPaddles(p).filter((k) => !p.lost.includes(k));
-/** the shield a night opens with: the one remembered, if it is in hand —
- *  else bare hands, never another shield the player did not choose */
-export const paddleFor = (p: Profile): PaddleKind => (heldPaddles(p).includes(p.paddle) ? p.paddle : 'hands');
+/** A SURVIVOR'S KIT (`Profile.kits`), the equipped survivor's by default */
+export const kitOf = (p: Profile, who: SurvivorKind = p.survivor): SurvivorKit => p.kits[who];
+/** …changed: the one writer of a kit, so nothing else spells the shape */
+export const withKit = (p: Profile, patch: Partial<SurvivorKit>, who: SurvivorKind = p.survivor): Profile =>
+  ({ ...p, kits: { ...p.kits, [who]: { ...p.kits[who], ...patch } } });
+/** the shield a night opens with: the survivor's, if it is in hand — else
+ *  bare hands, never another shield the player did not choose */
+export const paddleFor = (p: Profile, who: SurvivorKind = p.survivor): PaddleKind => (heldPaddles(p).includes(kitOf(p, who).paddle) ? kitOf(p, who).paddle : 'hands');
+/** WHO HOLDS A SHIELD: every survivor whose kit names it (a shelf's note) */
+export const heldBy = (p: Profile, k: PaddleKind): SurvivorKind[] => SURVIVOR_KINDS.filter((who) => kitOf(p, who).paddle === k);
 
 /** WHAT A LOST SHIELD COSTS TO REPLACE (`stash.replace` of its band, or
  *  of the lowest band for a row that was found or earned): a survivor on
@@ -1306,14 +1346,20 @@ export function replaceShield(p: Profile, k: PaddleKind): Profile {
 /** THE PACKS THAT ARE OPEN (`CONFIG.stash.packs`, an earned table like any
  *  row), and how many balls the one worn holds */
 export const unlockedPacks = (p: Profile): PackKind[] => unlockedIn(CONFIG.stash.packs, p);
-export const packSlots = (p: Profile): number => CONFIG.stash.packs[unlockedPacks(p).includes(p.packKind) ? p.packKind : 'satchel'].slots;
-/** a pack bought (`Earned.cost`), and worn at once */
+/** the pack a survivor wears, if it is open — else the satchel */
+export const packKindFor = (p: Profile, who: SurvivorKind = p.survivor): PackKind => (unlockedPacks(p).includes(kitOf(p, who).packKind) ? kitOf(p, who).packKind : 'satchel');
+export const packSlots = (p: Profile, who: SurvivorKind = p.survivor): number => CONFIG.stash.packs[packKindFor(p, who)].slots;
+/** a pack bought (`Earned.cost`), and worn at once by the survivor equipped */
 export function buyPack(p: Profile, k: PackKind): Profile {
   const def = CONFIG.stash.packs[k];
   if (def.cost === undefined || p.owned.includes(k) || def.cost > p.scrap) return p;
-  return { ...p, scrap: p.scrap - def.cost, owned: [...p.owned, k], packKind: k };
+  return withKit({ ...p, scrap: p.scrap - def.cost, owned: [...p.owned, k] }, { packKind: k });
 }
-export const wearPack = (p: Profile, k: PackKind): Profile => (unlockedPacks(p).includes(k) ? { ...p, packKind: k } : p);
+export const wearPack = (p: Profile, k: PackKind, who: SurvivorKind = p.survivor): Profile => (unlockedPacks(p).includes(k) ? withKit(p, { packKind: k }, who) : p);
+/** WHAT A RUN TAKES FROM A SURVIVOR'S KIT: the shield in hand, the pack's
+ *  slots, and the pack as far as the stash holds it (`Run.takeKit`) */
+export const kitForRun = (p: Profile, who: SurvivorKind = p.survivor): { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> } =>
+  ({ paddle: paddleFor(p, who), slots: packSlots(p, who), pack: packFor(p, undefined, who) });
 
 /** A MARK BOUGHT (`CONFIG.marks`, 2026-09-24): the row's next one, once the
  *  row has cleared the boards it asks and the scrap is there — never on

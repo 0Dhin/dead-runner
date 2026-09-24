@@ -1092,8 +1092,11 @@ export const RENDER = {
    *  on the bearer as equipped, drawn into a survivor's page. `zoom` widens
    *  the frame over the studio's (a bare catch holds the ball over the
    *  head, and the studio's frame cropped it), `lift` raises the aim so
-   *  the headroom is above him and not under his feet */
-  hero: { zoom: 1.3, lift: 0.22 },
+   *  the headroom is above him and not under his feet; `tall` is the pair
+   *  for a plate taller than it is wide (the roster's cards), whose type
+   *  sits over the top of the picture — smaller and lower, so the ball he
+   *  holds up clears the name */
+  hero: { zoom: 1.3, lift: 0.22, tall: { zoom: 1.55, lift: 0.5 } },
   /** LIGHT ON THE GROUND (`render/groundlight.ts`, 2026-09-22): every light
    *  that lands on the road is summed INTO its irradiance and stepped by one
    *  rule. `max` moving lights at once (a loop on the ground's pixels,

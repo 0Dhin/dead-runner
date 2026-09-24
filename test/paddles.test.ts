@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PADDLE_KINDS, type PaddleKind } from '../src/config.ts';
-import { emptyProfile, keepFind, paddleFor, read, spend, unlockedPaddles } from '../src/meta/profile.ts';
+import { emptyProfile, keepFind, kitOf, paddleFor, read, spend, unlockedPaddles, withKit } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -343,13 +343,14 @@ describe('how a paddle is earned', () => {
     expect(spend({ ...p, scrap: 50 }, 40, 'blade').owned).toEqual(['blade']);
   });
 
-  it('a save naming an unearned or unknown paddle opens on the Cordon', () => {
-    const p = { ...emptyProfile(), paddle: 'blade' as const };
+  it('a save naming an unearned or unknown paddle opens on bare hands', () => {
+    const p = withKit(emptyProfile(), { paddle: 'blade' });
     expect(paddleFor(p)).toBe('hands');
     expect(paddleFor({ ...p, deepest: 5 })).toBe('blade');
-    expect(read({ paddle: 'excalibur' }).paddle).toBe('hands');
-    expect(read({ paddle: 42 }).paddle).toBe('hands');
-    expect(read({ paddle: 'net' }).paddle).toBe('net');
+    // an old save's one shield is every survivor's now (v4 → v5), salvaged
+    expect(kitOf(read({ paddle: 'excalibur' })).paddle).toBe('hands');
+    expect(kitOf(read({ paddle: 42 })).paddle).toBe('hands');
+    expect(kitOf(read({ paddle: 'net' })).paddle).toBe('net');
   });
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {

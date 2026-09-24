@@ -41,7 +41,9 @@ export interface PosterRank {
 
 export interface PosterOpts {
   /** the photograph, or null for a place not built */
-  art: string | null;
+  /** …or a LIVE card (`k-live`, the roster's survivor drawn by the app
+   *  every frame) in place of a photograph's URL */
+  art: string | HTMLElement | null;
   eyebrow: string;
   tone?: PosterTone;
   title: string;
@@ -105,13 +107,13 @@ export function poster(o: PosterOpts): Poster {
     class: `k-poster${o.shut ? ' is-shut' : ''}${o.empty ? ' is-empty' : ''}`,
     role: 'listitem',
   },
-    o.art ? el('img', {
+    typeof o.art === 'string' ? el('img', {
       class: 'k-poster__art',
       src: o.art,
       alt: '',
       decoding: 'async',
       draggable: 'false',
-    }) : null,
+    }) : o.art ? el('div', 'k-poster__art k-poster__art--live', o.art) : null,
     el('div', 'k-poster__scrim'),
     // the eyebrow shares its row with the corner, and the name has the
     // card's whole width under them: beside a chip, "Halloway Street"

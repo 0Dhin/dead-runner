@@ -55,7 +55,7 @@
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type PackKind, type SurvivorDef, type SurvivorMotion } from '../config.ts';
+import { CONFIG, type PaddleKind, type PackKind, type SurvivorDef, type SurvivorMotion } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import { B, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
@@ -149,6 +149,10 @@ export interface PaddleRig {
   /** THE SHIELD'S PAINT (2026-09-24, `CONFIG.wardrobe`): its body in the
    *  colour the player chose, or the row's own; the rim never moves */
   paint(body: number | null): void;
+  /** THE SHIELD DRAWN, if not the sim's (2026-09-24): the live hero shows a
+   *  survivor's OWN shield, which is not the board's while another row is
+   *  out — the row's own width, no perks; null draws the sim's */
+  shield(kind: PaddleKind | null): void;
   /** WHO IS DRIVING, for a row with a visor: the unit (lit) or the thumb
    *  (dim). Rows without one ignore it. */
   drive(unit: boolean): void;
@@ -439,6 +443,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let bare = false;
   /** the shield's body in the colour the player chose (`paint`), or the row's */
   let painted: number | null = null;
+  let shieldOverride: PaddleKind | null = null;
   let alone = false;
   /** …or the pack without either (`packOnly`) */
   let packOnly = false;
@@ -530,9 +535,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null): void {
     time += dt;
     relight(light);
-    const shieldRow = CONFIG.paddles[sim.paddleKind];
+    const shieldRow = CONFIG.paddles[shieldOverride ?? sim.paddleKind];
     const p = sim.paddle;
-    const { w, h } = p;
+    const w = shieldOverride ? shieldRow.w : p.w;
+    const h = p.h;
     // the row's build, its height, and the live width over the row's own
     // (a perk, a gate opening): every x in the build rides it
     const build = shieldRow.build;
@@ -1110,6 +1116,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     chrome(on) { group.visible = on; },
     wear(def) { if (def !== row) dress(def); },
     paint(body) { painted = body; },
+    shield(kind) { shieldOverride = kind; },
     drive(unit) { driving = unit; },
     bare(on) { bare = on; },
     // turned about the paddle's own centre: the face that met the horde now

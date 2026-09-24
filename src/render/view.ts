@@ -57,6 +57,8 @@ export interface View {
   pack(kind: PackKind | null): void;
   /** the shield's paint, or the row's own (`PaddleRig.paint`) */
   paint(body: number | null): void;
+  /** the shield DRAWN, if not the sim's — the live hero's (`PaddleRig.shield`) */
+  shield(kind: PaddleKind | null): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
   drive(unit: boolean): void;
   /** the studio's: the bearer without the shield (`PaddleRig.bare`) … */
@@ -680,6 +682,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     update, consume, reset,
     wear(def) { paddle.wear(def); },
     paint(body) { paddle.paint(body); },
+    shield(kind) { paddle.shield(kind); },
     pack(kind) { paddle.pack(kind); },
     fallen(who, glow, shield = null) {
       puppets.fallen(who, shield);

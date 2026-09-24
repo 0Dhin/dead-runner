@@ -335,6 +335,17 @@ export class Run {
   /** THE PACK CHANGED on the loadout, before the night began — never after
    *  a board has been played, and never on a later leg of a walk, whose pack
    *  is what the walk carried in */
+  /** A SURVIVOR'S KIT TAKEN UP (2026-09-24, `kitForRun`): the shield, the
+   *  pack's slots and the pack, when the survivor is chosen before a night
+   *  begins — under `repack`'s own guard, since a night under way keeps
+   *  what it went out with */
+  takeKit(kit: { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> }): void {
+    if (this.path.length > 0 || this.leg > 0 || this.siege) return;
+    this.paddleKind = kit.paddle;
+    this.slots = kit.slots;
+    this.repack(kit.pack);
+  }
+
   repack(pack: Record<BallKind, number>): void {
     if (this.path.length > 0 || this.leg > 0 || this.siege) return;
     // never over the pack's own slots, whatever a sheet asked for

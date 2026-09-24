@@ -11,7 +11,7 @@
 // owned it the two imported each other in a circle.
 
 import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
-import { clearedFor, type Profile } from '../../meta/profile.ts';
+import { clearedFor, paddleFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Standings } from '../../app/standings.ts';
@@ -72,7 +72,11 @@ export interface Between {
    *  should be now, remembered on the profile and reserved for tonight's
    *  night while it is not yet begun — the loadout's rule, from the
    *  collection. The page rebuilds itself when the picker closes. */
-  onPackSet(pack: Record<BallKind, number>): void;
+  onPackSet(pack: Record<BallKind, number>, who: SurvivorKind): void;
+  /** A SURVIVOR TAKEN UP (2026-09-24, the roster): the profile's, and the
+   *  run's with their kit while a night is not yet begun (`Run.takeKit`);
+   *  with a stack, the screens are rebuilt to show it */
+  onSurvivor(kind: SurvivorKind, stack?: (c: Between) => ScreenFactory[]): void;
   /** A PLACE JUST OPENED, to bring into the middle of Tonight's deck once —
    *  the one a night opened (`recordNight`'s `opened`), handed over the
    *  first time Tonight is drawn after it and never again */
@@ -182,7 +186,7 @@ export function equippedRows(c: Between): { paddle: PaddleKind; survivor: Surviv
   // a ball is never among them (2026-09-24): it is packed and spent, a
   // board at a time
   return c.run.siege
-    ? { paddle: c.profile.paddle, survivor: c.profile.survivor }
+    ? { paddle: paddleFor(c.profile), survivor: c.profile.survivor }
     : { paddle: c.run.paddleKind, survivor: c.run.survivorKind };
 }
 

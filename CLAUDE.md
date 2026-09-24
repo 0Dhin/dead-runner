@@ -499,9 +499,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   under Tonight has faded before anyone can read it. **PADDLE IS THE CODE'S WORD, SHIELD IS
   THE PLAYER'S:** every string on screen says shield (the *Shields* shelf,
   the *Shield* slot, *Choose a shield*, the find's chip, the perks' lines,
-  the shelf's portrait of the object); `CONFIG.paddles`,
-  `Sim.paddle`, `Profile.paddle` and `?paddle=` stay, because renaming a
-  save field is a migration for nothing.
+  the shelf's portrait of the object); `CONFIG.paddles`, `Sim.paddle`,
+  `SurvivorKit.paddle` and `?paddle=` stay, because renaming a save field
+  is a migration for nothing.
 - **THE HOUR IS OFF, THE CORNER GLYPH SAYS WHERE THE PAUSE IS, AND THE RALLY
   IS THE COMBO** (`app/hud.ts`, `SCORE.rally`, `SCORE.combo`,
   `render.hitstop`, 2026-09-22). The hour left the margin: nothing in play
@@ -2631,12 +2631,42 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   proves the quiet choice (the same layer, the same scroll, the dock
   following); `npm run shots` has `tonight-street`, `tonight-shut`,
   `tonight-new` and `waiting`.
-- **THE COLLECTION IS SHELVES AND PAGES** (2026-09-17; `ui/screens/
-  collection.ts`, `item.ts`, `horde.ts`, `kit/shelf.ts`). Every table is a
+- **THE COLLECTION IS A ROSTER, AND EVERY SURVIVOR HOLDS THEIR OWN KIT**
+  (`ui/screens/collection.ts`, `Profile.kits`, `SurvivorKit`, `kitOf`,
+  `withKit`, `kitForRun`, `Run.takeKit`, 2026-09-24, the user's call —
+  "greatly improve how we show our survivor and how we can equip things …
+  different characters holding different items"). The tab opens on THE
+  SURVIVORS AS A DECK (`kit/deck.ts`, Tonight's), the card in the middle
+  drawn LIVE in that survivor's own kit — the hero pass with the row's
+  shield drawn over the sim's (`View.shield`, the rig's `shieldOverride`,
+  the row's own width) — and A CARD AT REST IS THE SURVIVOR: swiping takes
+  them up (`Between.onSurvivor` → `takeSurvivor`: the profile's, and the
+  run's WITH THEIR KIT while the night is not begun), no page, no button, a
+  shut card looked at and never chosen. The DOCK under it is that survivor's
+  kit strip (every slot a picker) over *Play · the place* (or *Continue the
+  night*), so the fast path is a swipe, a tap or two and the button; a shut
+  survivor's dock is the way in. Then THE SHOP — *For sale* (priced rows not
+  yet yours, cheapest first, one-tap buy through the buy sheet, a price in
+  quiet ink until it can be met), *Restock* (every ball row that is yours,
+  its count, *Buy 5*), *Still to earn* (feat rows with their progress) —
+  because three shelves of tiles with one note each could not say where a
+  thing is bought. Then the shelves, the catalogue: a shield another
+  survivor holds says *On the Keeper*. THE KITS: `Profile.kits` is a
+  `SurvivorKit` per row (shield, pack tier, the packed set), replacing the
+  profile's `paddle`, `packKind` and `pack` (v4 → v5 hands the one kit to
+  every survivor, so nothing changes on the morning of the migration);
+  `paddleFor`, `packKindFor`, `packSlots`, `packFor` take a survivor and
+  default to the one equipped; `withKit` is the one writer; the stash is
+  shared and only the survivor who goes out draws on it; a shield may be
+  on several survivors at once (`heldBy`) and a loss takes it from all. The
+  loadout's pickers write the run's survivor's kit; a page's slot writes the
+  page's survivor's (`equipActions`, `equipPaddle`, `openPackPicker(…, who)`;
+  `kitInUse` is the one survivor whose kit is on the road). `test/stash.
+  test.ts` holds the kits, the migration, the salvage and `takeKit`.
+  THE SHELVES AND PAGES stay as they were (2026-09-17): every table a
   horizontal Shelf (a slider on every pointer: flick, drag, hover arrows,
   wheel); a TILE OPENS THE ROW'S PAGE and equipping and buying live behind
-  the page's one button (`PickActions.onOpen` browses, `onPick` picks — W4's
-  sheets still equip on tap). A page shows a TRADE, never a rating: paired
+  the page's one button (`PickActions.onOpen` browses, `onPick` picks). A page shows a TRADE, never a rating: paired
   bars against the baseline row, the delta in quiet ink, never green or red,
   because every row is a sidegrade. Bodies have pages too, and their words
   (`ZombieDef.name/role/line/tell/counter/counters`) live on the row, so a

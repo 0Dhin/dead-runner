@@ -5044,6 +5044,23 @@ and aimed past the bearer's own since a pack hangs behind his axis) —
 `portrait('packs', k)`; and a survivor is shot with `pack(null)`, which
 draws no pack and no canisters, so the portrait is the person.
 
+**Every survivor holds their own kit, and the roster is the picker of
+pickers** (`Profile.kits`, `SurvivorKit`, `Run.takeKit`, `picker.ts`,
+`collection.ts`, 2026-09-24). The profile's one shield, pack tier and packed
+set became a kit per survivor (`kitOf`, `withKit` the one writer; v4 → v5
+hands the old kit to every survivor). Every accessor a night is made from —
+`paddleFor`, `packKindFor`, `packSlots`, `packFor`, `kitForRun` — takes a
+survivor and defaults to the one equipped, and `Run.takeKit` is how a
+survivor picked before a night carries their kit into it (under `repack`'s
+guard, since a night under way keeps what it went out with). The stash is
+shared: a count is a count, and only the survivor who goes out draws on it;
+a shield may be named by several kits and a loss (`lost`) takes it out of
+every hand. One PICKER (a sheet of the rows as tiles, the pack's with its
+slots across the top) is every choice, and a SLOT is every affordance: on
+the loadout (the run's survivor's kit), on a survivor's page and on the
+roster's dock (that survivor's), the same sheet with the same rule — a tap
+on a picture picks it.
+
 **Bare hands hold the ball** (`paddles.hands.sticky`, 2026-09-24). A bare
 catch is the Net's rule in the sim — the ball sits where it was caught and a
 tap throws it at the speed it arrived with — so a throw is aimed and the

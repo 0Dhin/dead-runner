@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile, kitOf } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -815,7 +815,7 @@ describe('the survivor is a row (2026-09-17)', () => {
 
   it('a row name off the prototype chain falls back (found in review)', () => {
     const p = read(JSON.stringify({ v: 1, paddle: 'constructor', ball: 'toString', survivor: '__proto__', stats: { perks: { constructor: 3, brace: 1 } } }));
-    expect(p.paddle).toBe('hands');
+    expect(kitOf(p).paddle).toBe('hands');
     expect(p.survivor).toBe('sentry');
     expect(p.stats.perks).toEqual({ brace: 1 });
   });

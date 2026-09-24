@@ -371,7 +371,9 @@ const CASES = [
     // where the rest would come from
     { name: 'buy-sheet', profile: { v: 3, scrap: 900 }, taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)', '.sh-layer:last-child [data-act="primary"]'] },
     { name: 'item-perk', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 3) .k-tile:nth-child(1)'] },
-    { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row--navigation'] },
+    // THE ROSTER (2026-09-24): the card in the middle opens the survivor's
+    // page, and the dock's second slot the pack's
+    { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster__hit'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
     { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
     // THE PICKERS off the loadout (2026-09-24, `picker.ts`): every slot of
@@ -393,7 +395,7 @@ const CASES = [
     // page of its own, and a lost shield's page sells it back
     { name: 'shelf-hands', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'shield-marks', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'], scroll: 900 },
-    { name: 'pack-page', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row:nth-child(2)'] },
+    { name: 'pack-page', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .cl-dock .k-slot:nth-child(2)'] },
     {
       name: 'shield-lost', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'],
       profile: { v: 4, full: true, scrap: 300, owned: ['cordon'], lost: ['cordon'], stats: { nights: 3 },
@@ -805,7 +807,7 @@ const CASES = [
       await p.waitForTimeout(150);
       await p.click('.sh-layer:last-child [data-act="primary"]'); // → the loadout
       await p.waitForTimeout(250);
-      await p.click('.sh-layer:last-child .k-row--navigation'); // the survivor slot
+      await p.click('.sh-layer:last-child .k-slots .k-slot:nth-child(1)'); // the survivor slot
       await p.waitForTimeout(400);
     },
   },
@@ -819,7 +821,7 @@ const CASES = [
       await p.waitForTimeout(150);
       await p.click('.k-tabs__item:nth-child(2)'); // Collection
       await p.waitForTimeout(250);
-      await p.click('.sh-layer:last-child .k-group .k-row--navigation'); // the survivor's page
+      await p.click('.sh-layer:last-child .k-poster__hit'); // the card in the middle: the survivor's page
       await p.waitForTimeout(300);
       await p.click('.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Relief"))');
       await p.waitForTimeout(400);

@@ -1,0 +1,17 @@
+/* W10 The Collection, as a ROSTER (2026-09-24): the survivors as a deck,
+ * the one in the middle live; a dock under it with that survivor's kit
+ * and Play; the shop; the shelves. LAYOUT only — every colour is a token. */
+
+/* the deck's cards, shorter than Tonight's: a survivor is a figure, not a
+ * street, and the dock has to be on screen with the card */
+.cl-roster { padding: 2px 0 0; }
+.cl-roster .k-poster { --poster-h: clamp(280px, calc(100svh - 93px - var(--tabbar-clear) - 300px), 420px); }
+
+/* the dock: the kit strip (`k-slots` pads itself), the one button under it
+ * inset like a card, and a shut survivor's way in as a group */
+.cl-dock { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 6px; }
+.cl-dock > .k-btn { width: auto; margin: 0 var(--inset); }
+.cl-dock > .k-group { margin: 0 var(--inset); }
+
+/* a price that cannot be met yet, on a shop row */
+.cl-price { color: var(--label-tertiary); font-variant-numeric: tabular-nums; }

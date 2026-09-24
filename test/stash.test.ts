@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, buyMark, buyPack, heldPaddles, markPrice, packSlots, paddleFor, read, recordNight, reliefHolds, replacePrice, replaceShield, spend, unlockedPacks, walkOn, walkTo, wearLook, wearPack, type Profile } from '../src/meta/profile.ts';
+import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, buyMark, buyPack, heldPaddles, markPrice, packSlots, paddleFor, read, recordNight, reliefHolds, replacePrice, replaceShield, spend, unlockedPacks, walkOn, walkTo, wearLook, wearPack, type Profile, withKit, packKindFor, kitOf, heldBy, kitForRun } from '../src/meta/profile.ts';
 import { dailyKit } from '../src/meta/kit.ts';
 import { IDLE, autoRun, cal } from './helpers.ts';
 
@@ -489,7 +489,7 @@ describe('bare hands, and a shield lost (2026-09-24)', () => {
   });
 
   it('a fall loses the shield to the fallen; putting them down takes it back; a lost one is bought back', () => {
-    const p = { ...fresh(), owned: ['cordon'], paddle: 'cordon' as const, scrap: 500 };
+    const p = withKit({ ...fresh(), owned: ['cordon'], scrap: 500 }, { paddle: 'cordon' });
     expect(paddleFor(p)).toBe('cordon');
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'cordon' });
     run.leave();
@@ -530,7 +530,7 @@ describe('bare hands, and a shield lost (2026-09-24)', () => {
     for (let d = 20_000; d < 20_100; d++) expect(dailyKit(d).paddle).not.toBe('hands');
     const old = read({ v: 3, owned: [], scrap: 10 });
     expect(old.owned).toContain('cordon');
-    expect(paddleFor({ ...old, paddle: 'cordon' })).toBe('cordon');
+    expect(paddleFor(withKit(old, { paddle: 'cordon' }))).toBe('cordon');
   });
 });
 
@@ -574,7 +574,7 @@ describe('the marks and the pack (2026-09-24)', () => {
     expect(packSlots(p)).toBe(3);
     expect(wearPack(p, 'rucksack')).toBe(p);
     const bought = buyPack({ ...p, scrap: 2000 }, 'rucksack');
-    expect(bought.packKind).toBe('rucksack');
+    expect(packKindFor(bought)).toBe('rucksack');
     expect(packSlots(bought)).toBe(6);
     expect(packSlots(wearPack(bought, 'satchel'))).toBe(3);
     // a worn pack the save no longer earns falls back to the satchel
@@ -582,5 +582,69 @@ describe('the marks and the pack (2026-09-24)', () => {
     // and the run keeps the slots it was packed with
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, slots: 6 });
     expect(Run.restore(viaJson(run.save()))!.run.slots).toBe(6);
+  });
+});
+
+// THE ROSTER (2026-09-24): every survivor holds their own kit — the shield,
+// the pack tier, what is packed — and picking a survivor is picking a
+// loadout. The stash is shared; a shield may be on several at once, and
+// losing it takes it from all.
+describe('every survivor holds their own kit', () => {
+  const stocked = (): Profile => ({ ...fresh(), owned: ['cordon', 'net', 'frost', 'backpack'], scrap: 0, stock: { ...noBalls(), frost: 3 }, granted: ['frost'] });
+
+  it('a kit written on one survivor leaves the others as they were', () => {
+    let p = withKit(stocked(), { paddle: 'net', packKind: 'backpack', pack: { ...noBalls(), frost: 2 } }, 'keeper');
+    expect(kitOf(p, 'keeper').paddle).toBe('net');
+    expect(kitOf(p, 'sentry').paddle).toBe('hands');
+    expect(paddleFor(p, 'keeper')).toBe('net');
+    expect(paddleFor(p)).toBe('hands'); // the Sentry is equipped
+    expect(packSlots(p, 'keeper')).toBe(4);
+    expect(packSlots(p, 'sentry')).toBe(3);
+    expect(packFor(p, undefined, 'keeper').frost).toBe(2);
+    expect(packFor(p, undefined, 'sentry').frost).toBe(0);
+    // the stash is one: the Keeper's two Frosts and the Sentry's are the same three
+    p = withKit(p, { pack: { ...noBalls(), frost: 3 } }, 'sentry');
+    expect(packFor(p, undefined, 'sentry').frost).toBe(3);
+    expect(packFor(p, undefined, 'keeper').frost).toBe(2);
+  });
+
+  it('a shield may be on several survivors, says who holds it, and is lost from all', () => {
+    let p = withKit(withKit(stocked(), { paddle: 'cordon' }, 'sentry'), { paddle: 'cordon' }, 'keeper');
+    expect(heldBy(p, 'cordon').sort()).toEqual(['keeper', 'sentry']);
+    p = { ...p, lost: ['cordon'] };
+    expect(paddleFor(p, 'sentry')).toBe('hands');
+    expect(paddleFor(p, 'keeper')).toBe('hands');
+    expect(heldBy(p, 'cordon').length).toBe(2); // still named, not in hand
+  });
+
+  it('a run takes a survivor\'s kit up before the night, and keeps its own once under way', () => {
+    const p = withKit(stocked(), { paddle: 'net', packKind: 'backpack', pack: { ...noBalls(), frost: 2 } }, 'keeper');
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3 });
+    run.takeKit(kitForRun(p, 'keeper'));
+    expect(run.paddleKind).toBe('net');
+    expect(run.slots).toBe(4);
+    expect(run.carried.frost).toBe(2);
+    // a night under way keeps what it went out with
+    run.path.push(run.node);
+    run.takeKit(kitForRun(p, 'sentry'));
+    expect(run.paddleKind).toBe('net');
+    expect(run.carried.frost).toBe(2);
+  });
+
+  it('an old save hands its one kit to every survivor (v4 → v5), salvaged field by field', () => {
+    // (`granted`, or the read hands the row its starters and packs them
+    // onto whoever is equipped, which is the stash's rule and not this test's)
+    const old = read({ v: 4, owned: ['net', 'frost', 'backpack'], granted: ['frost'], paddle: 'net', packKind: 'backpack', pack: { frost: 2 }, stock: { frost: 5 } });
+    for (const who of ['sentry', 'keeper', 'relief'] as const) {
+      expect(kitOf(old, who)).toEqual({ paddle: 'net', packKind: 'backpack', pack: { ...noBalls(), frost: 2 } });
+    }
+    const bad = read({ v: 5, kits: { sentry: { paddle: 'excalibur', packKind: 42, pack: { frost: 'many', arc: 1 } }, keeper: null } });
+    expect(kitOf(bad, 'sentry')).toEqual({ paddle: 'hands', packKind: 'satchel', pack: { ...noBalls(), arc: 1 } });
+    expect(kitOf(bad, 'keeper')).toEqual({ paddle: 'hands', packKind: 'satchel', pack: noBalls() });
+    // buying a pack wears it on the survivor equipped, and nobody else
+    const rich = { ...stocked(), scrap: 5000 };
+    const bought = buyPack(rich, 'rucksack');
+    expect(packKindFor(bought)).toBe('rucksack');
+    expect(packKindFor(bought, 'keeper')).toBe('satchel');
   });
 });

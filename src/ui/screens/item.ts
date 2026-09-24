@@ -20,7 +20,7 @@
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
 import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { buyBalls, buyLook, buyMark, buyPack, markPrice, packFor, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
+import { buyBalls, buyLook, buyMark, buyPack, markPrice, packFor, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces, withKit, packKindFor } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
@@ -92,7 +92,7 @@ function standing(w: WayIn, noun: string): { eyebrow: string; chip: ItemOpts['ch
 }
 
 /** the feat still to do, and how far along it is */
-function featRow(feat: NonNullable<WayIn['feat']>): HTMLElement {
+export function featRow(feat: NonNullable<WayIn['feat']>): HTMLElement {
   return el('div', 'it-feat',
     el('div', 'it-feat__head',
       el('div', { class: 'it-feat__line t-body', text: feat.line }),
@@ -158,7 +158,7 @@ function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () =
  * the same reason the give-up sheet exists. Not now is Gray; the ground
  * dismisses it too.
  */
-function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () => void): Screen {
+export function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () => void): Screen {
   const after = c.profile.scrap - cost;
   return {
     id: 'buy',
@@ -253,17 +253,18 @@ function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', ro
  * under them. The one place the pack is chosen; the loadout's Pack sheet
  * only fills it.
  */
-/** whether the pack is tonight's, already on the road — packed, and not
- *  repacked from here (the loadout's rule): a night waiting, a walk's
- *  later leg, a siege */
-const packOnRoad = (c: Between): boolean => c.suspended !== null || c.run.leg > 0 || c.run.siege;
+/** WHOSE KIT IS ON THE ROAD (2026-09-24, the roster): a night under way —
+ *  waiting, or a walk's later leg — is walked with the survivor it went out
+ *  as, and THEIR kit is the run's until it ends; every other survivor's is
+ *  free to change. A siege takes the day's kit and touches nobody's. */
+const kitInUse = (c: Between, who: SurvivorKind): boolean => !c.run.siege && who === c.run.survivorKind && (c.suspended !== null || c.run.leg > 0);
 
 /** THE PACK PICKER FROM A PAGE (2026-09-24, `picker.ts`): a tap packs or
  *  unpacks one and the sheet redraws in place; closing it redraws the
  *  page under it, so the slots show what was packed */
-function openPackPicker(c: Between, here: Page[]): void {
-  const sheet = (): Screen => packPicker(packFor(c.profile), c.profile, packSlots(c.profile), {
-    onChange(next) { c.onPackSet(next); c.shell.replace(sheet); },
+function openPackPicker(c: Between, here: Page[], who: SurvivorKind): void {
+  const sheet = (): Screen => packPicker(packFor(c.profile, undefined, who), c.profile, packSlots(c.profile, who), {
+    onChange(next) { c.onPackSet(next, who); c.shell.replace(sheet); },
     onClose() { c.shell.pop(); c.onProfile(c.profile, stackOf(here)); },
   });
   c.shell.push(sheet);
@@ -272,35 +273,36 @@ function openPackPicker(c: Between, here: Page[]): void {
 /** A SHIELD OR A SURVIVOR PICKED FROM A PAGE'S SLOT: the page's own
  *  Equip, through the picker — tonight's while a night is not under way,
  *  and every night's after. A priced row is bought on its page. */
-function equipActions<K extends PaddleKind | SurvivorKind>(c: Between, here: Page[], table: 'paddle' | 'survivor'): PickActions<K> & { onClose(): void } {
+function equipActions<K extends PaddleKind | SurvivorKind>(c: Between, here: Page[], table: 'paddle' | 'survivor', who: SurvivorKind): PickActions<K> & { onClose(): void } {
   return {
     onPick(kind) {
       c.shell.pop();
-      const free = !c.suspended && !c.run.siege;
-      if (table === 'paddle') {
-        if (free) c.run.paddleKind = kind as PaddleKind;
-        c.onProfile({ ...c.profile, paddle: kind as PaddleKind }, stackOf(here));
-      } else {
-        if (free) c.run.survivorKind = kind as SurvivorKind;
-        c.onProfile({ ...c.profile, survivor: kind as SurvivorKind }, stackOf(here));
-      }
+      if (table === 'paddle') equipPaddle(c, here, kind as PaddleKind, who);
+      else c.onSurvivor(kind as SurvivorKind, stackOf(here));
     },
     onClose: () => c.shell.pop(),
   };
 }
 
+/** A SHIELD EQUIPPED ON A SURVIVOR (their kit); tonight's too, while that
+ *  survivor is the run's and the night is not yet under way */
+function equipPaddle(c: Between, here: Page[], kind: PaddleKind, who: SurvivorKind): void {
+  if (who === c.run.survivorKind && !kitInUse(c, who) && !c.run.siege) c.run.paddleKind = kind;
+  c.onProfile(withKit(c.profile, { paddle: kind }, who), stackOf(here));
+}
+
 /** THE PACK'S SLOTS (2026-09-24): as many as the pack holds, each the ball
  *  packed in it or empty — every one opens the pack picker, since a slot
  *  is where packing is done; on the road a packed ball opens its page */
-function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number): SlotOpts[] {
+function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number, who: SurvivorKind): SlotOpts[] {
   const packed = packedList(pack);
-  const onRoad = packOnRoad(c);
+  const onRoad = kitInUse(c, who);
   const out: SlotOpts[] = [];
   for (let i = 0; i < size; i++) {
     const k = packed[i];
     out.push(k
-      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k)) : () => openPackPicker(c, here) }
-      : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => openPackPicker(c, here) }) });
+      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k)) : () => openPackPicker(c, here, who) }
+      : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => openPackPicker(c, here, who) }) });
   }
   return out;
 }
@@ -309,14 +311,15 @@ function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>,
  *  its slots with what is packed; the stash as rows with a Stepper each, so
  *  packing is done here as well as on the loadout's Pack sheet (one drawing,
  *  `packRows`); and the tiers, each earned like a row. */
-export const packPage: Page = (c, here) => {
+const packPage: Page = (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);
-  const worn = open.includes(p.packKind) ? p.packKind : 'satchel';
+  const who = p.survivor;
+  const worn = packKindFor(p, who);
   const def = CONFIG.stash.packs[worn];
-  const onRoad = packOnRoad(c);
-  const pack = onRoad ? c.run.carried : packFor(p);
-  const size = onRoad ? c.run.slots : packSlots(p);
+  const onRoad = kitInUse(c, who);
+  const pack = onRoad ? c.run.carried : packFor(p, undefined, who);
+  const size = onRoad ? c.run.slots : packSlots(p, who);
   const mine = BALL_KINDS.filter((k) => k !== 'standard' && unlockedBalls(p).includes(k));
   const tiers = PACK_KINDS.map((k) => {
     const t = CONFIG.stash.packs[k];
@@ -333,7 +336,7 @@ export const packPage: Page = (c, here) => {
     chip: { text: `${def.slots} balls`, tone: 'tint' }, eyebrow: 'Pack · Worn',
     body: [
       sectionHeader({ title: onRoad ? 'In the pack tonight' : 'In the pack' }),
-      slots(packSlotItems(c, here, pack, size)),
+      slots(packSlotItems(c, here, pack, size, who)),
       footnote(onRoad ? 'A pack on the road stays packed. The next night packs again.' : 'Tap a slot to pack. Everything your fallen carries away rides in it.'),
       sectionHeader({ title: 'The stash' }),
       mine.length
@@ -635,7 +638,7 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
         })
         : button({ text: `Replace · ${num(w.price!)} scrap`, label: el('span', null, 'Replace · ', scrap(w.price!)), style: 'gray', disabled: true }))
       : wayFoot(c, w, def, () => paddleArt(kind),
-        () => { if (!c.run.siege) c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
+        () => equipPaddle(c, here, kind, c.profile.survivor),
         (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
@@ -728,12 +731,12 @@ function nightRecord(r: NightRecord): (Node | null)[] {
  *  equipped, its mark in the corner; the pack worn; and the pack's slots
  *  with what is packed — each a way to its page. With a night waiting it is
  *  that night's; otherwise what the next night takes. */
-function kitStrip(c: Between, here: Page[]): (Node | null)[] {
+export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLElement {
   const p = c.profile;
-  const onRoad = packOnRoad(c);
-  const paddle = onRoad ? c.run.paddleKind : paddleFor(p);
-  const pack = onRoad ? c.run.carried : packFor(p);
-  const size = onRoad ? c.run.slots : packSlots(p);
+  const onRoad = kitInUse(c, who);
+  const paddle = onRoad ? c.run.paddleKind : paddleFor(p, who);
+  const pack = onRoad ? c.run.carried : packFor(p, undefined, who);
+  const size = onRoad ? c.run.slots : packSlots(p, who);
   const mark = p.marks[paddle] ?? 0;
   // every slot opens its picker (the loadout's rule, `picker.ts`); on the
   // road, where nothing is chosen, a slot opens the row's page instead
@@ -741,12 +744,12 @@ function kitStrip(c: Between, here: Page[]): (Node | null)[] {
     {
       art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
       ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
-      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions<PaddleKind>(c, here, 'paddle'))),
+      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions<PaddleKind>(c, here, 'paddle', who))),
     },
-    { art: packArt(p.packKind), name: CONFIG.stash.packs[p.packKind].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage) },
-    ...packSlotItems(c, here, pack, size),
+    { art: packArt(packKindFor(p, who)), name: CONFIG.stash.packs[packKindFor(p, who)].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage) },
+    ...packSlotItems(c, here, pack, size, who),
   ];
-  return [sectionHeader({ title: 'Standing in' }), slots(items)];
+  return slots(items);
 }
 
 /** The Relief's page: the boards it will hold, which are the LEVELS cleared
@@ -789,7 +792,8 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
     body: [
       // THE CHARACTER SHEET (2026-09-24): the kit first — it is what the
       // hero above is wearing
-      ...kitStrip(c, here),
+      sectionHeader({ title: 'Standing in' }),
+      kitStrip(c, here, kind),
       sectionHeader({ title: 'What they bring' }),
       group(
         def.ability
@@ -835,8 +839,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
         // a night under way is walked as one survivor: the change is the
         // next night's, and the profile is what carries it there
         // a siege's survivor is the day's kit: the profile's is the next campaign's
-        if (!c.suspended && !c.run.siege) c.run.survivorKind = kind;
-        c.onProfile({ ...c.profile, survivor: kind }, stackOf(here));
+        c.onSurvivor(kind, stackOf(here));
       },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });

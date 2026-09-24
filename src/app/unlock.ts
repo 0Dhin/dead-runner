@@ -21,7 +21,7 @@
 // game — the run-shaping params above it are read unconditionally and do
 // ship, harmless because a shaped run is nobody's daily, but present.
 
-import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind, type BallKind } from '../config.ts';
 import { dayIndex } from '../meta/daily.ts';
 import { dailyDraw } from '../meta/dailies.ts';
 import { isSiege, levelsOf, nightFor } from '../meta/night.ts';
@@ -133,13 +133,18 @@ export function unlockedProfile(): Profile {
     // sheet, the per-board pick and a ball's page all have something in them
     stock: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'standard' ? 0 : 12])) as Profile['stock'],
     granted: BALL_KINDS.filter((k) => k !== 'standard'),
-    pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'frost' || k === 'wildfire' ? 2 : 0])) as Profile['pack'],
     walks: { best: 31_000, longest: 2 },
     // a few looks owned and one worn, so the wardrobe has every state to show
     looks: ['sentryOlive', 'cordonBlack', 'doorRed'],
     // nothing lost, the biggest pack worn, and a few marks taken
     lost: [],
-    packKind: 'rucksack',
+    // EVERY SURVIVOR PRE-STACKED (2026-09-24, the roster): a different kit
+    // on each, so the deck and the strips have three loadouts to show
+    kits: {
+      sentry: { paddle: 'cordon', packKind: 'rucksack', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'frost' || k === 'wildfire' ? 2 : 0])) as Record<BallKind, number> },
+      keeper: { paddle: 'net', packKind: 'backpack', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'ember' ? 2 : k === 'arc' ? 1 : 0])) as Record<BallKind, number> },
+      relief: { paddle: 'blade', packKind: 'satchel', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'bowling' ? 2 : 0])) as Record<BallKind, number> },
+    },
     marks: { cordon: 2, ember: 1, frost: 1 },
     worn: { survivors: {}, paddles: { cordon: 'cordonBlack' } },
     // THE DAY'S THREE, drawn for today and counted from zero, so each is done

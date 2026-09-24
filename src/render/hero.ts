@@ -86,8 +86,11 @@ export function createHero(stage: Stage): Hero {
       if (plate.width !== pw || plate.height !== ph) { plate.width = pw; plate.height = ph; }
 
       // the studio's lens, aimed at the bearer where he stands
+      // the framing: a wide plate's, or a tall one's (a poster, with type
+      // over the top of the picture)
+      const look = h > w ? CONFIG.render.hero.tall : CONFIG.render.hero;
       const pivotX = stage.wx(px);
-      const pivotY = frame.h / 2 - frame.floor + CONFIG.render.hero.lift;
+      const pivotY = frame.h / 2 - frame.floor + look.lift;
       const pivotZ = stage.wz(py);
       const yaw = S.camera.yaw * DEG;
       const pitch = S.camera.pitch * DEG;
@@ -99,7 +102,7 @@ export function createHero(stage: Stage): Hero {
       at.set(pivotX + frame.aim, pivotY, pivotZ);
       camera.position.copy(eye);
       camera.lookAt(at);
-      camera.fov = 2 * Math.atan(frame.h * CONFIG.render.hero.zoom / 2 / S.camera.dist) / DEG;
+      camera.fov = 2 * Math.atan(frame.h * look.zoom / 2 / S.camera.dist) / DEG;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
 
