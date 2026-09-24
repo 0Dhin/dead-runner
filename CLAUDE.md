@@ -86,23 +86,43 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   it was put down on and where each life went, against `SIEGE_BAND` —
   nothing lost for five waves, wave 12 every time, never wave 45. The
   ordinary walk skips a siege, and so does `npm run economy`.
-- `npm run economy` — how many DAYS a row costs (2026-09-21). Three kinds of
-  player (nightly, three a week, twice a day) walk nine weeks with every
-  night played FOR REAL — the reference on the real sim, `Run` and
-  `recordNight` as the app uses them, the dailies rolled over, every
-  contract taken the day it is done — and buy the cheapest row the day they
-  can; it prints the day each row was bought and the split of scrap by
-  source, then PASS/FAIL per player against the bands' own claim (about
-  two, four and eight nights a row, SUMMED OVER THE SHELF AS IT STANDS —
-  five rows and about twenty nights since the Frame, 2026-09-22; it was
-  three hand-written windows for a shelf of four, and a fifth priced row
-  failed two of them for being on the shelf at all — so the shelf in about
-  twenty nights) and a split where no source carries more than 60 % or less than
-  15 % of the first month. `--days 21` is the quick look, `--dawn 0.8`
-  scales how often the players reach dawn, `--seed` moves their luck about
-  two days. 45 s. Move a price, a pay or a contract and run this before
-  believing it. THE PLAYER IS THE MODEL, NOT THE SIM: what a board yields is
-  measured, what a player does with a night is assumed and printed.
+- `npm run economy` — how many DAYS a row costs, and whether SCRAP KEEPS A
+  JOB (2026-09-21; the roguelike's since 2026-09-24). Three kinds of player
+  (nightly, three a week, twice a day) walk nine weeks with every night
+  played FOR REAL — the reference on the real sim, `Run` and `recordNight`
+  as the app uses them (the pack from the stash, a fallen met in its place),
+  the dailies rolled over, every contract taken the day it is done — and buy
+  the cheapest row the day they can, then keep a stash of balls stocked,
+  pack four, play one on every board worth one (a hard road, a special, a
+  Nest, Brutes, Dawn), walk on from some dawns, go back for a fallen, and
+  once the shelf is theirs buy LOOKS (the wardrobe). It prints the day each
+  row was bought, the split of scrap by source, balls bought and lost, looks
+  bought and what is left idle, then PASS/FAIL per player: the bands' own
+  claim (about two, four and eight nights a row, SUMMED OVER THE SHELF AS IT
+  STANDS — so the shelf in about twenty nights), SCRAP KEEPS A JOB (under
+  fifteen nights' pay idle at the end — 8,630 sat idle by day 63 before
+  balls were spent, and 6,158 still did with balls at 20–30 and no
+  wardrobe), a stocked ball on a fifth to two thirds of the boards, and a
+  split where no source carries more than 60 % or less than 15 % of the
+  first month. `--days 21` is the quick look, `--dawn 0.8` scales how often
+  the players reach dawn, `--seed` moves their luck about two days. About a
+  minute. Move a price, a pay or a contract and run this before believing
+  it. THE PLAYER IS THE MODEL, NOT THE SIM: what a board yields is measured,
+  what a player does with a night is assumed and printed.
+- `npm run counters` — THE STASH'S INSTRUMENT (2026-09-24): every route
+  level on every ball against the Standard ON THE SAME BOARD, cost = 5 ×
+  lives + bodies through + 15 for a lost board, grouped by what the board's
+  preview SHOWS (node type, the mix, size, streaming, the lane, the dark,
+  the road), on the REFERENCE THAT CAN MISS; `--seeds`, `--ball`,
+  `--perfect`, `--patch` (ball rows), `--set` (any CONFIG path), `--human`,
+  `--all`, `--json`; worker threads, about a minute. And `npm run levels --
+  --human` plays the table on that reference (`sim/human.ts`): the
+  autopilot's catches with a 0.2 s reaction to a bounce, a landing misjudged
+  by speed and distance, a 24 u/s thumb, a little aim and the dark —
+  calibrated so the Street reaches dawn about three nights in four on Easy.
+  Its bands are the autopilot's; read its totals. THE AUTOPILOT NEVER PAYS
+  FOR PACE, which is why the Ember at four damage to everything read as
+  parity for a week and measured 65 % strong here.
 - `npm run sounds` — render EVERY SOUND offline on the game's own synth
   (`sounds.html`, dev only, an OfflineAudioContext with a seeded stream so a
   render is the same twice), measure each (peak, RMS over its own span,
@@ -529,7 +549,15 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   name again; every ball on a board is the same row, because `serve` hands
   out `ballKind` and a split inherits its parent. A row changes the SKILL
   being tested — pace (Ember), control (Frost), momentum (Bowling), a rush
-  (Wildfire) — never the player's strength. The Standard is the ball the
+  (Wildfire) — never the player's strength. **A ROW'S HIT MAY NAME A KIND**
+  (`BallDef.vs`, 2026-09-24, the eighth verb): the Ember's four is a brute's
+  alone. **AND PARITY IS MEASURED ON THE REFERENCE THAT CAN MISS**: every row
+  within about 15 % of the Standard's cost on `npm run counters`. The Ember
+  at four for everything was 65 % strong and had looked like parity only
+  because the autopilot never pays for pace. Being the RIGHT BALL FOR A KIND
+  OF BOARD is the claim the stash rests on, and it needs boards that are what
+  they say — a Brutes board was 5 % brutes and a Nest 30 % runners until
+  the board pass. The Standard is the ball the
   game shipped with, number for number. A row's verbs are `chill` (a hit
   body walks at a fraction of its pace for a while, with a longer stagger),
   `plough` (it carries on through a body it PUT DOWN, and is still returned
@@ -1955,36 +1983,103 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   jumped it to its top, which read as the switch misfiring. `?quality=`
   outranks the setting, for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
   survives a reload and a blur, and throwing the switch writes the record.
-- **SCRAP'S ONLY JOB IS PACE, AND PACE IS MEASURED** (`CONFIG.economy`,
-  `night.pay`, `Run.income`, `npm run economy`, 2026-09-21). It buys rows and
-  never power, so what a price MEANS is nights: a priced row sits on one of
-  three BANDS (500 · 1,000 · 2,000, about two, four and eight nights), a
-  future row picks a band and not a number (`test/economy.test.ts` holds
-  every priced row to one), and the instrument says what the bands mean in
-  days. THE NIGHT'S OWN PAY lands on every ending — `board` per board
-  survived, dawn included (it was the overrun's alone, so morning banked
-  less than dying on board five), `dawn` on top — times the difficulty's
-  `pay` (Easy 1, Medium 1.5, Hard 2: a harder night pays more, which is a
-  reason to climb and never an advantage) and at `repeat` on a campaign
-  beaten before; the CHOICES (a skip, a duplicate, the hard road, a perk
-  paid once) pay in full. The repeat rate is applied BY THE RUN at its
-  ending (`Run.again`, set by `newNight` off `beaten`), not by the fold, so
-  the ending screen says what the profile receives — it used to say the
-  full amount over a halved deposit. `Run.income` is the ledger by source,
-  saved with the run (a save without it reads as zeros and a first walk),
-  and the endings' *Scrap banked* says it in a line (`incomeLine`) — one
-  ledger, so a number on a screen and a number in the instrument are the
-  same number. The split it targets over a nightly player's first month is
-  about 40 / 30 / 30, nights / contracts / dailies: a night is always worth
-  playing for its own sake and never the only way. ON SCREEN the glyph is
-  a hex nut (`ui/icon.ts`, the kit's `scrap`) worn by every VALUE — a
-  price, a pay, the nav balance, the ledger — and prose keeps the word; a
-  balance that changed ROLLS in the nav bar (`Between.scrapFrom`, the app
-  remembering what the bar last said); BUYING ASKS FIRST, a sheet with the
-  balance either side of the price, and a price you cannot meet says where
-  the rest would come from (`nearestPay`). Not taken: scrap for places or
-  difficulties (a ladder, never a purchase), a second currency, selling a
-  row back, login scrap with no play behind it.
+- **SCRAP HAS TWO JOBS: PACE, AND UPKEEP** (`CONFIG.economy`, `CONFIG.stash`,
+  `night.pay`, `Run.income`, `npm run economy`, 2026-09-21; the upkeep since
+  2026-09-24). It buys rows and never power, so what a ROW'S price MEANS is
+  nights: a priced row sits on one of three BANDS (500 · 1,000 · 2,000,
+  about two, four and eight nights), a future row picks a band and not a
+  number (`test/economy.test.ts` holds every priced row to one), and the
+  instrument says what the bands mean in days. And it buys BALLS, a ball at
+  a time (40–55, `stash.price`: about three and a half boards' pay, a night
+  spends two or three) and LOOKS (`CONFIG.wardrobe`), which is what keeps it
+  working once the shelf is bought — the shelf was bought out in about
+  twenty nights and the balance then sat there. THE NIGHT'S OWN PAY: `board`
+  per board survived, landing AS EACH BOARD CLEARS (2026-09-24 — the night's
+  scrap is the night's to spend at a trader), `dawn` on top — times the
+  difficulty's `pay` (Easy 1, Medium 1.5, Hard 2: a harder night pays more,
+  which is a reason to climb and never an advantage), Dread's share a rung,
+  a walk's leg bonus, and at `repeat` on a campaign beaten before (never on
+  a walk's later leg); the CHOICES (a skip, the hard road, a perk paid once)
+  pay in full. The repeat rate is applied BY THE RUN (`Run.again`, set by
+  `newNight` off `beaten`), so the ending screen says what the profile
+  receives. `Run.income` is the ledger in by source and `Run.traded` the one
+  way out (sources less traded is the night's scrap), saved with the run,
+  and the endings' *Scrap banked* says it in a line (`incomeLine`). WHAT A
+  NIGHT BANKS is `Run.takings()`: all of it at dawn (and everything a walk
+  carried), HALF of its own if it ends early — the rest stays on the fallen
+  — and a siege whole. The split it targets over a nightly player's first
+  month is about 40 / 30 / 30, nights / contracts / dailies. ON SCREEN the
+  glyph is a hex nut (`ui/icon.ts`, the kit's `scrap`) worn by every VALUE
+  and prose keeps the word; a balance that changed ROLLS in the nav bar;
+  BUYING A ROW ASKS FIRST, a sheet with the balance either side of the
+  price — a ball and a look do not, being small change whose count moves
+  under the button. Not taken: scrap for places or difficulties (a ladder,
+  never a purchase), a second currency, selling a row back, money for scrap
+  or balls (the purchase is the user's to design — undecided 2026-09-24).
+- **A BALL IS A THING SPENT, AND A LOST NIGHT LEAVES A FALLEN** (the
+  roguelike, `CONFIG.stash`, `meta/profile.ts`, `meta/run.ts`,
+  `test/stash.test.ts`, 2026-09-24). A ball row is UNLOCKED once, as it always
+  was; every one but the Standard is then a COUNT in the stash
+  (`Profile.stock`), a row handing over `stash.starter` balls the day it
+  becomes yours (`grantStarters`, derived with the contracts, `derive`), bought
+  a lot at a time on its own page (`buyBalls`). A night PACKS up to
+  `stash.pack` (`packFor`, remembered as `Profile.pack`, chosen on the
+  loadout's Pack sheet before the night begins and never after), and EACH
+  BOARD is played on the Standard — free, never running out — or a ball from
+  the pack, picked on the board's preview (the map's W6 sheet, the loadout's
+  First/Next board row) and SPENT by being played, won or lost; the board
+  after goes back to the Standard, because a ball is spent on purpose. THE
+  STASH IS SETTLED ONLY WHEN A NIGHT IS BANKED (`recordNight`): the run holds
+  what it RESERVED and what is still CARRIED (`Run.reserved`/`carried`), so a
+  night that never comes back — a reload, a refused run save, a dev switch —
+  costs nothing, and the debit is derived off the board the sim actually
+  played (`Run.spendBoard`, at the fold), so a board rebuilt from its log
+  spends what it opened on. A board the RELIEF holds is played on the
+  Standard (`Run.ledger(relief)`; the watch is decided before the ledger is
+  written). A night that ENDS EARLY — overrun, or given up, which is the
+  same thing now or giving up would be the way to keep a pack
+  (`Run.early`) — banks HALF its scrap (`stash.fallen.keep`) and leaves the
+  rest, with every ball still carried, on THE FALLEN (`Profile.fallen`): the
+  bearer rises with the horde on the LAYER where they fell, either road —
+  one more walker on that board, appended LAST so every other body keeps its
+  stream (`WaveDef.fallen`, `Zombie.fallen`, `stash.fallen.hp` × tougher),
+  in their own survivor's colours (`Puppets.fallen`), ringed and lighting
+  the road in the glow of the ball they carry most of, carded as they walk
+  on. Put down — or over the edge, which is down — and it is RECOVERED
+  (`Run.recovered`), safe from then whatever happens to the night; through
+  the line and it is gone; fall again first and the one before is gone for
+  good (one fallen at a time). The Relief never holds the fallen's board.
+  It is a SIM change (`hashSim` folds it, SIM_VERSION 2) and the Lodge never
+  has one. A DAWN CAN WALK ON (`walkTo`, `walkOn`, `WalkLeg`): the next place
+  along the chain at the same difficulty, carrying the lives, the pips, the
+  perks, the score, what is left of the pack and every scrap the walk has
+  earned — taken back OUT of the balance the dawn just banked it into, so
+  going home is the only way it is safe — each leg paying `stash.walk.bonus`
+  more and never at the repeat rate, a night's own records keeping only its
+  own score (`Run.scoreFrom`). An EMPTY FIND is a cache of balls for the pack
+  (`Run.cache`), where it paid a flat 30. THE TRADER (node type `trader`,
+  before the Street's dawn and halfway down the Park) is a lighter board
+  (−0.8, measured) with a stall at its end — balls for the pack, pips, a
+  drop — bought out of the night's own scrap (`Run.wares`, `Run.buy`). And
+  ONE TAB AT A TIME (`app/save.ts` `claimTab`): the newest tab of the origin
+  takes the save and any other stops writing and says so, because a second
+  tab still holding yesterday's stash was a way to spend a pack twice.
+- **DREAD IS THE LADDER PAST HARD** (`CONFIG.dread`, `dreadOpen`,
+  2026-09-24): a place beaten on Hard opens rung one, a dawn at a rung opens
+  the next, five in all, CUMULATIVE, each ONE NUMBER OF THE HORDE (budget,
+  pace, threat, streaming — `dreadOf`, applied in `nightFor` and `boardFor`,
+  the sim never learning a rung exists) and each paying `dread.pay` more a
+  night and `dread.score` more a point. Chosen with a stepper in the note
+  row under Hard on Tonight's dock (so Play never moves), remembered as
+  `Profile.dreadPick`, carried on a walk as far as the next place has it
+  open, said on the map, the first board's card and the endings. The Relief
+  never holds a board with Dread on it.
+- **THE WARDROBE IS ONLY EVER A LOOK** (`CONFIG.wardrobe`, `buyLook`,
+  `wearLook`, 2026-09-24): two outfits a survivor (their three palette
+  slots) and two paints a shield (its body; the rim stays the row's, no two
+  rows sharing one), bought with scrap and worn from the row's own page,
+  drawn in the street (`View.wear` of the outfit's def, `View.paint`). The
+  sink scrap needs past the shelf; it never touches a number the sim copies.
 - **A contract's progress is DERIVED off a counter the profile already keeps**
   (`ContractStat`), never incremented — so a contract added in a later build
   is already as far along as the player's history says, and a row can never
@@ -2070,7 +2165,8 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   never more on screen at once; Hard streams, up to `board.maxTotal` (600).
   Easy changes NOTHING (threat 0, budget 1, pace 1, cap `board.maxBodies`),
   so every number the calibration boards were tuned against still means what
-  it meant. **ONE ROAD AT A FORK IS CONSIDERABLY HARDER**
+  it meant. Medium's budget is ×1.3 since 2026-09-24: the Park's seed drew
+  the tide on five Medium levels, and the ladder had inverted there. **ONE ROAD AT A FORK IS CONSIDERABLY HARDER**
   (`CONFIG.night.hardRoad`): +2 threat on top of the node type's own bias —
   more than a Nest's spike — and it pays 1.5× on every point the board
   scores plus 40 scrap for clearing it. The map rings it red, names it, and
@@ -2088,7 +2184,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   could clear; what a hard board does to a PLAYER is put bodies on the line,
   and the reference takes those breaches and loses those lives like anyone.
   The gate for shipping Hard is still a person beating Halloway Street on it.
-- **A perk is a row that writes six floats; the sim never learns its name.**
+- **A perk is a row that writes a bag of numbers; the sim never learns its name.**
   `CONFIG.perks` is the pool, `Run.mods()` adds up what is held, and the sim
   reads `RunMods` at `startBoard` like any other tuning — paddle width, pips,
   charges, pierce, drop chance, knock. The combine rule is per FIELD, not per
@@ -2102,7 +2198,16 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   is the draft's odds (`night.tierWeight`, 6:3:1, weighted without
   replacement in `Run.draft`, still seeded per (run, node)) and a chip on
   the screens — never a border, never on a shield or ball row, which are
-  sidegrades and would be lied about by a rarity frame; the footprint
+  sidegrades and would be lied about by a rarity frame. **A PERK FOR ONE
+  BALL** (`PerkDef.ball`, 2026-09-24): Kindling, Deep freeze, Conductor,
+  Undertow, Slipstream and Hot iron make one ball's own verb stronger (the
+  bag's `burn`, `chill`, `arc`, `pull`, `charge`, `vs`, read at `startBoard`
+  only by a row that HAS the verb, so a Wildfire perk does nothing on a
+  Standard board) and are DEALT only while the pack holds that ball — common,
+  for that reason: what was packed decides what the road offers, and a pack
+  and a draft make a build between them. Pack rat is one more of every ball
+  in the pack. A board log from before a field existed reads it as the row
+  as written (`noMods`). The footprint
   (shield · ball · night) is the glyph every surface that names a perk leads
   with. THE VISIBLE-FOOTPRINT RULE: every row must land on something DRAWN —
   a perk the player cannot see working is a number they forget they took.
@@ -2470,7 +2575,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   account). Two exits: LEAVE FOR NOW keeps the night — the board stops under
   the tabs, the run is written down, Tonight's deck becomes that night's one
   card over *Continue* — and
-  GIVE UP THE NIGHT, behind the one confirm, is the old Leave. Mid-board the
+  GIVE UP THE NIGHT, behind the one confirm, is the old Leave — and since
+  2026-09-24 it is FALLING: half the night's scrap banks and the pack stays
+  on the road with the fallen, and the sheet says both. Mid-board the
   save is the ledger the board OPENED with plus the input log and `hashSim`;
   a reload REBUILDS the board from them, and a log that will not replay
   restarts the board as it opened. A board that ended before it was left is
@@ -2488,7 +2595,11 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   field is wrong, row names checked as OWN keys, and a place or difficulty
   this build has not got is one of those. ONE RUN AT A TIME: while a night
   waits Tonight's deck is that night alone and its difficulty is shown and
-  DISABLED, with the reason under it. A row swapped mid-night is the NEXT board's. Real-time claims are `scripts/smoke.mjs`'s to prove.
+  DISABLED, with the reason under it. A shield swapped mid-night is the NEXT
+  board's; a ball is picked off the pack a board at a time (above), and the
+  pack itself is the night's, chosen before it begins — the collection never
+  equips a ball, and nothing on the road buys anything but the trader's
+  stall. Real-time claims are `scripts/smoke.mjs`'s to prove.
 - **A BOARD UNDER A SCREEN DOES NOT TICK.** The frame loop's `live` asks
   `screens.current() === null`, because Play opens the board and THEN puts
   Tonight over it — and `ready` is not a waiting phase, so `step` spawns the
@@ -2520,7 +2631,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   custom properties written once a frame, the turn worked out in CSS), the
   layers close in over 48 s, a lamp flickers and silhouettes the bodies —
   all of it `translate`/`scale`/`opacity` and off under reduced motion.
-- **An ending leads HOME, and copy is the player's.** The endings' primary
+- **An ending leads HOME, and copy is the player's.** A dawn that can walk
+  on offers the next place first (*Walk on to the Park*) and *Go home and
+  bank it* under it (2026-09-24); otherwise the endings' primary
   opens the loadout over Tonight and the plain button is Home; nothing drops
   a player into a board unannounced. Nothing on screen says "row", "config",
   "tuned" or how the game is built — the Figma's amber notes are ours, not

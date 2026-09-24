@@ -5,6 +5,11 @@ player walks between dusk and dawn, what a night gives that outlives it, and
 the table a place is. It is the v3 designs (Figma ▸ *v3 — Apple-informed*,
 sections 8–10) written down, plus the decisions taken to make them buildable.
 
+> **THE ROGUELIKE (2026-09-24)** — a ball spent from a pack, the fallen, the
+> walk, the trader, Dread and the wardrobe — is `docs/brief.md`'s *The
+> roguelike* row and CLAUDE.md's *A ball is a thing spent*; what here
+> contradicts them is older.
+>
 > **The ROUTE half of this page was replaced on 2026-09-18.** A night was the
 > DATE's — a seeded route through whatever places were unlocked, one scored
 > attempt a day — and that is what made the levels feel mixed up. A place is a
@@ -272,7 +277,9 @@ small hours read as a crowd, not a queue.
   pack — because a perk the player cannot see working is a number they
   forget they took.
 - **The find.** The one permanent moment in a run, so the one moment with a
-  flourish. An item enters your pool for good; a duplicate pays scrap instead.
+  flourish. An item enters your pool for good; with nothing left to find it is
+  a CACHE of two balls of a row that is yours, into the pack (2026-09-24),
+  and scrap only for a player with no ball but the Standard.
   Then you choose a drop to carry into the next board. *(Built 2026-09-15 —
   the halo, the pay-out and the drop; and the permanent ITEM the same day
   the paddles landed: a find hands over a paddle row marked `find` that the
@@ -297,7 +304,9 @@ small hours read as a crowd, not a queue.
   ONE RUN AT A TIME: Tonight's picker is shown and DISABLED while a night
   waits, with the reason under it, so a second campaign cannot take the board
   out from under the first. *Give up the night* is the old Leave, behind the
-  game's one confirm: scrap kept, score and perks gone.
+  game's one confirm — and since 2026-09-24 it is FALLING: half the night's
+  scrap banks, the rest and the pack stay on the fallen, score and perks
+  gone.
   Between boards the loadout is a row on the map, and the shelves equip
   onto the waiting night: a row swapped mid-night is the NEXT board's, and
   since every row is a sidegrade it changes the skill tested, never the
@@ -307,7 +316,7 @@ small hours read as a crowd, not a queue.
 
 | | What it is | Earned by |
 |---|---|---|
-| **Scrap** | the currency. Buys rows in the collection, never power. **ITS ONLY JOB IS PACE (2026-09-21):** a priced row sits on one of three BANDS (`CONFIG.economy.bands`, 500 · 1,000 · 2,000 — about two, four and eight nights of play), a future row picks a band and not a number, and `npm run economy` measures what the bands mean in DAYS for three kinds of player. The glyph is a hex nut (`ui/icon.ts`, the kit's `scrap`), worn by every VALUE — a price, a pay, the nav bar's balance, the endings' ledger — while prose keeps the word. Buying ASKS FIRST: a sheet with the price and the balance either side of it (W13). A balance that changed ROLLS to its new number in the nav bar | **the night's own pay** (`night.pay`): every board survived pays `board` on every ending, dawn included, and dawn pays `dawn` on top, both × the difficulty's `pay` (Easy 1, Medium 1.5, Hard 2) and at `repeat` (half) on a campaign beaten before — applied by the RUN at its ending, so the screen says what lands; **the choices**: a skipped draft, a duplicate find, the hard road cleared, a perk paid once; **the contracts and the dailies**. Over a nightly player's first month the split is about 40 / 30 / 30, nights / contracts / dailies — a night is always worth playing for its own sake and never the only way. `Run.income` is the ledger, by source, and the endings say it in a line. *(Built 2026-09-15 — `Profile.scrap`, and `spend` never lets it go on credit.)* |
+| **Scrap** | the currency. Buys rows in the collection, BALLS for the stash a ball at a time and LOOKS from the wardrobe (2026-09-24 — `docs/brief.md` *The roguelike*), never power. **ITS FIRST JOB IS PACE (2026-09-21):** a priced row sits on one of three BANDS (`CONFIG.economy.bands`, 500 · 1,000 · 2,000 — about two, four and eight nights of play), a future row picks a band and not a number, and `npm run economy` measures what the bands mean in DAYS for three kinds of player. The glyph is a hex nut (`ui/icon.ts`, the kit's `scrap`), worn by every VALUE — a price, a pay, the nav bar's balance, the endings' ledger — while prose keeps the word. Buying ASKS FIRST: a sheet with the price and the balance either side of it (W13). A balance that changed ROLLS to its new number in the nav bar | **the night's own pay** (`night.pay`): every board survived pays `board` on every ending, dawn included, and dawn pays `dawn` on top, both × the difficulty's `pay` (Easy 1, Medium 1.5, Hard 2) and at `repeat` (half) on a campaign beaten before — applied by the RUN at its ending, so the screen says what lands; **the choices**: a skipped draft, a duplicate find, the hard road cleared, a perk paid once; **the contracts and the dailies**. Over a nightly player's first month the split is about 40 / 30 / 30, nights / contracts / dailies — a night is always worth playing for its own sake and never the only way. `Run.income` is the ledger, by source, and the endings say it in a line. *(Built 2026-09-15 — `Profile.scrap`, and `spend` never lets it go on credit.)* |
 | **Finds** | balls, paddles, perks entering your permanent pool | surviving the board that holds them. *(Built: the Net and the Frost are `find` rows, one pool across both tables.)* |
 | **Balls** | `CONFIG.balls` — ten rows, every one a SIDEGRADE like a paddle: a different skill tested (pace, control, momentum, a rush, placing the killing blow, shepherding, patience, a mirrored geometry), never a stronger player | a scrap price (Ember 500, Bowling 1,000, Arc 2,000 — the three bands), a find on the road (Frost, Comet), or a feat off a counter the profile keeps (the Lantern, hidden until three dawns; the Wildfire, hidden until four hundred put down; the Void, hidden until ten nights have ended; the Rift, in the open, at forty boards survived). The Standard is open from the start |
 | **Paddles** | `CONFIG.paddles` — TEN rows since 2026-09-22, every one a SIDEGRADE (a different skill tested, never a stronger player) and every one an OBJECT a survivor could have picked up on the street, with a build, a material and a catch of its own (`PaddleDef.build`): the Cordon's riot shield, the Barrier's road-works barrier, the Blade's guardrail, the Net's cargo net, the Ram's cruiser door, the Gate's folding grille (unfolds with the rally), the Frame's sash window (open in the middle), the Beacon's lit shelter panel (draws the horde), the Door's front door (a moving catch bends the return), the Mattress (the ball never comes off it at full pace) | a feat off a counter the profile keeps (The Barrier: 150 put down; The Blade: reach 03:00; The Gate: five boards with none through; The Door: 500 hits; The Mattress: eight nights), a find on the road (The Net, The Beacon), or a scrap price (The Ram, 500; The Frame, 1,000). The Cordon is open from the start |

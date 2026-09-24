@@ -4937,3 +4937,49 @@ the bearer is BACKLIT (the moon sits up the lane since the night pass) and
 puts the horde at the far end; a lens between the two, with the frame FOUND
 rather than posed, is the one that puts the crowd in the upper middle, the
 ball out in front and the bearer at 70 % down, above the card's foot type.
+
+
+## The roguelike's stash, and the one moment it is touched (2026-09-24)
+
+A ball is a thing SPENT: every row but the Standard is a count in
+`Profile.stock`, a night reserves a pack of them, and each board spends one
+by being played on it. Three rules keep that count honest, and each is where
+it is for a reason the code review found before it could bite.
+
+**The stash is settled only when a night is banked** (`recordNight`). The
+run holds `reserved` (taken from the stash, for the whole walk) and
+`carried` (what is in the pack now — a board played on a ball takes one, a
+cache or a trader adds some), and the fold does the arithmetic once: at dawn
+`stock += carried − reserved`, ending early `stock −= reserved` and the
+fallen takes `carried`. Debiting at the moment a board opened would have
+leaked in three ways: the profile and the run save are two keys written at
+different times, so a tab killed between them lost or doubled a ball; a run
+save refused after a version bump would have taken its pack with it; and a
+shaped (dev) run, which banks nothing, would have spent the player's balls.
+Settled at bank, all three are refunds by construction.
+
+**A spend is derived off the sim's own row, at the fold** (`Run.spendBoard`).
+A board is opened more than once in the app's life — under Tonight, again at
+*Into the night* when the loadout changed a row, and REBUILT from its log on
+a reload — so a count taken at an opening counted twice; the fold runs once
+per board and reads `sim.ballKind`, which is what the board was actually
+played on. A Relief board is played on the Standard (`Run.ledger(relief)`,
+the watch decided before the ledger is written) and spends nothing.
+
+**One tab at a time** (`app/save.ts` `claimTab`). Two tabs of one origin
+share one disk and the last writer wins, which was harmless while scrap was
+all a night changed and became a way to spend a pack twice. The newest tab
+says so on a `BroadcastChannel`; any other stops writing on the spot and
+puts up a card over everything, whose one button reloads it and takes the
+save back. A sealed session (`?unlock`, `?free`) neither claims nor yields.
+Cloud save, when it comes, is this rule across devices: a revision the
+server checks, never a merge by the larger number.
+
+**The fallen is sim state, and the only part of the loop that is.** One
+more walker appended LAST to the board of the layer where a lost night's
+bearer fell (`Run.board`, `WaveDef.fallen`), so every other body keeps the
+stream `Sim.append` seeded it with and the board is the board it was, plus
+one; tougher (`stash.fallen.hp`); its ending said as a `fallen` event and
+kept in `Stats.fallen`, which `hashSim` folds with `Zombie.fallen`. Nothing
+else about the stash reaches the sim: a ball is still a row copied at the
+opening, and the pack is the meta's.

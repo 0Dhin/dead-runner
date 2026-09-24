@@ -83,13 +83,40 @@ gestures on a sheet.
   now*, which keeps the night exactly where it is — take a contract,
   browse the collection, close the tab, come back tomorrow, and *Continue*
   on Tonight puts you back on the pause sheet over the same board; or *Give
-  up the night*, which asks first and keeps the scrap. The map's way out is
-  *Tonight*, and it keeps the night too.
+  up the night*, which asks first — and giving up is falling (below). The
+  map's way out is *Tonight*, and it keeps the night too.
+- **Balls are spent, and a lost night leaves your fallen behind.** Every
+  ball but the Standard is a count in your STASH: a ball comes with three
+  when it becomes yours, and more are bought on its page in the collection.
+  Before a night you PACK up to four (the loadout's *Pack*), and every board
+  is played on the Standard — free, and it never runs out — or on a ball
+  from the pack, picked on the board's preview on the map where it says what
+  walks in. A ball is spent by being played, and the board after goes back
+  to the Standard until you pick another. What is left in the pack at dawn
+  comes home. A night that ends early — overrun, or given up — banks half
+  its scrap, and your bearer rises with the horde on the board where they
+  fell, carrying the rest and every ball still in the pack: in your
+  survivor's colours, ringed and lit in the colour of what they carry. Reach
+  that board again and put them down, and it is all yours again; let them
+  through, or fall again first, and it is gone.
+- **At dawn you can walk on** to the next place, at the same difficulty,
+  with your lives, perks, pack and everything the walk has earned — banked
+  only when you choose to go home, and on your fallen if you do not get
+  there. Each place further pays more. Past Hard, a place opens **Dread**: a
+  ladder of five rungs, each one more thing the horde does, each paying more
+  — chosen on Tonight under Hard. A **Trader** stands on the road before
+  the Street's dawn and halfway down the Park, selling balls for the pack,
+  pips and a drop for what the night has earned so far. Some perks are for
+  one ball (the Wildfire's fire, the Frost's chill) and turn up only while
+  your pack holds it. And the collection sells **looks** — an outfit for a
+  survivor, a paint for a shield — that are only ever a look.
 - **Loadout between boards:** the map carries a *Loadout* row, and the
-  collection's pages equip while a night waits. A shield or ball swapped
+  collection's shield pages equip while a night waits. A shield swapped
   there is the next board's — every row is a sidegrade, so it changes the
-  skill being tested, never your strength. A night is walked as ONE
-  survivor, so swapping one mid-night is the next night's.
+  skill being tested, never your strength; a ball is picked off the pack a
+  board at a time. A night is walked as ONE survivor, so swapping one
+  mid-night is the next night's. The game plays in one tab at a time: open
+  it in a second and the first stops and says so.
 - **The street answers the ball.** A car it strikes rocks on its springs
   and blinks its indicators, a dumpster bongs and puts out its rats, a lamp
   beside the wall stutters and spits, crows go up off the barricade, the
@@ -101,7 +128,9 @@ gestures on a sheet.
 - **The collection** is shelves: your survivor, then every shield, ball and
   perk, each with its own page showing the trade against the baseline, what
   it does, your record with it, and the one button that takes it in or buys
-  it. Drops, Places and The horde are a row each beneath.
+  it — or, on a ball that is yours, how many are in the stash and a way to
+  buy more; and on a shield or a survivor, its looks. Drops, Places and The
+  horde are a row each beneath.
 - **Shields** are ten things a survivor could have picked up on the street,
   and every one tests a different skill, never a stronger arm: the
   checkpoint's riot shield, a road-works barrier that hurts what leans on
