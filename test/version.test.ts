@@ -19,6 +19,8 @@ import { scriptedLodge } from './helpers.ts';
 /** the fingerprint each version played to */
 const RECORDED: Record<number, number> = {
   1: 0x7c028378,
+  // the fallen (2026-09-24): a marked body the hash folds
+  2: 0xc5298c48,
 };
 
 function fingerprint(): number {

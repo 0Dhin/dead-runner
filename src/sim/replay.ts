@@ -286,7 +286,7 @@ export function hashSim(sim: Sim): number {
     mix(z.hp); mix(z.staggerUntil); mix(z.chillUntil); mix(z.nextDecide); mix(z.commitAt);
     mix(z.burnUntil); mix(z.burnGen); mix(z.burnNext); f(z.burnAcc);
     mix(z.paused ? 1 : 0); mix(z.pressing ? 1 : 0); mix(z.holdUntil); mix(z.orbitSign);
-    mix(z.nearUntil); mix(z.wave); mix(z.rng.state());
+    mix(z.nearUntil); mix(z.wave); mix(z.rng.state()); mix(z.fallen ? 1 : 0);
   }
   for (const d of sim.drops) {
     mix(d.alive ? 1 : 0);
@@ -304,5 +304,7 @@ export function hashSim(sim: Sim): number {
   // THE CAR ALARM (2026-09-22): whether the wreck is wailing, and when it may again
   mix(sim.alarmUntil);
   mix(sim.alarmReady);
+  // THE FALLEN (2026-09-24): whether they have been put down or got through
+  mix(sim.stats.fallen);
   return h >>> 0;
 }

@@ -241,6 +241,8 @@ export function createPlanner(rng: () => number): Planner {
         default: {
           const key = EVENTS[e.kind];
           if (key === null) continue;
+          // the fallen through the line is heard as the breach it also is
+          if (e.kind === 'fallen' && e.value !== 1) continue;
           name = key;
           def = SOUNDS[key];
           const own = layersOf(def, rng);

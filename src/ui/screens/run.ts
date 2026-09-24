@@ -16,16 +16,17 @@
 // attempt was now spent. The primary opens the loadout over Tonight and the
 // plain button under it is Home, which is the design's own pair.
 
-import { CONFIG, type FinaleCue } from '../../config.ts';
+import { CONFIG, type BallKind, type FinaleCue, type SceneKind } from '../../config.ts';
 import type { Opened } from '../../meta/profile.ts';
 import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Placed } from '../../app/standings.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { bareName, hhmm, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
 import { incomeLine } from './income.ts';
+import { packLine } from './loadout.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { briefingSheet, startScreen } from './start.ts';
 import './run.css';
@@ -63,6 +64,9 @@ export interface View {
    *  run was sent as it ended and the server is replaying it; null when
    *  there are no standings, or the run was not one to send */
   placing: Promise<Placed> | null;
+  /** THE WALK (2026-09-24): where this dawn can walk on to — the next place
+   *  along the chain at the same difficulty — or null */
+  walk: SceneKind | null;
 }
 
 export interface RunActions {
@@ -76,6 +80,8 @@ export interface RunActions {
   onRestart(): void;
   /** …or just Tonight */
   onHome(): void;
+  /** WALK ON from a dawn into the next place, carrying everything (`View.walk`) */
+  onWalkOn(): void;
   /** the board is over and answered — on to the map */
   onNext(): void;
   /** LEAVE FOR NOW: the night waits, exactly where it is, on Tonight */
@@ -292,10 +298,32 @@ function endingFoot(v: View, a: RunActions): HTMLElement {
   // which was the right word for a route drawn from the date and the wrong
   // one for a campaign. It leads through the loadout over Tonight, where the
   // picker is, so choosing somewhere else is still one tap away.
+  // …AND A DAWN THAT CAN WALK ON LEADS ON (2026-09-24): the next place is
+  // the primary and going home — banking it all — is the plain one under it
+  if (v.walk) {
+    return el('div', 'run__foot',
+      button({ text: `Walk on to ${CONFIG.scenes[v.walk].name}`, style: 'filled', role: 'primary', onTap: () => a.onWalkOn() }),
+      button({ text: 'Go home and bank it', style: 'plain', role: 'secondary', onTap: () => a.onHome() }),
+    );
+  }
   return el('div', 'run__foot',
     button({ text: v.run.outcome === 'dawn' ? 'Play it again' : 'Try again', style: 'filled', role: 'primary', onTap: () => a.onRestart() }),
     button({ text: 'Home', style: 'plain', role: 'secondary', onTap: () => a.onHome() }),
   );
+}
+
+/** WHAT THE FALLEN MEANT TONIGHT, as rows (2026-09-24): what came back from
+ *  one put down, and — on a night that ended early — what stays on the
+ *  road with the one this night leaves. Empty for a night that met nobody
+ *  and lost nothing. */
+function recoveredRows(run: Run): HTMLElement[] {
+  if (!run.recovered) return [];
+  return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap), detail: 'Back', detailTone: 'state' })];
+}
+
+/** a pack and some scrap, in a line: "Frost ×2 · 60 scrap" */
+function carriedLine(balls: Record<BallKind, number>, scrap: number): string {
+  return [packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'Nothing';
 }
 
 // ── W10 · Overrun ─────────────────────────────────────────────────────────
@@ -343,6 +371,9 @@ function overrun(v: View, best: number, a: RunActions): Screen {
       ),
     };
   }
+  const take = run.takings();
+  const recovered = recoveredRows(run);
+  const fallenHere = take.left > 0 || packLine(run.carried) !== '';
   return {
     id: 'over',
     // the street that overran you is the picture, and it is a night one
@@ -357,12 +388,23 @@ function overrun(v: View, best: number, a: RunActions): Screen {
           // what you KEEP comes before what you lost. That order is the screen
           sectionHeader({ title: 'You keep' }),
           ledger([
-            ['Scrap banked', scrap(run.scrap), incomeLine(run)],
+            ['Scrap banked', scrap(take.banked), take.left > 0 ? `Half of what the night earned · ${incomeLine(run)}` : incomeLine(run)],
             ['Reached', reached(run)],
             ['Boards survived', `${run.totals.boards} of ${run.length}`],
             ['Best night', num(best)],
           ]),
+          recovered.length ? group(...recovered) : null,
           ...doneRows(v.nightDone),
+          // THE FALLEN (2026-09-24): who this night leaves on the road, and
+          // what they carry — the reason to come back to this board
+          fallenHere ? sectionHeader({ title: 'Your fallen' }) : null,
+          fallenHere ? group(row({
+            kind: 'value',
+            title: `${CONFIG.scenes[run.place].name} · board ${run.depth + 1}`,
+            subtitle: `Your ${bareName(CONFIG.survivors[run.survivorKind].name)} walks with them now, carrying ${carriedLine(run.carried, take.left)}. Reach this board again and put them down to take it back.`,
+            detail: 'Waiting',
+            detailTone: 'tint',
+          })) : null,
           // RED, TWICE — and that is the budget spent
           sectionHeader({ title: lost ? 'You lost' : 'You left behind', tone: lost ? 'danger' : undefined }),
           ledger([
@@ -387,6 +429,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
   const body = el('div', 'run run--result');
   const c = ceremony(body);
   const scoreEl = el('div', { class: 'run__score t-title-1' });
+  const recovered = recoveredRows(run);
   // THE MORNING IS ITS OWN MUSIC (`FINALE.dawn`): the box's dawn line over
   // a swell, the chord and the birds — the count rolls under it unheard,
   // because a run up a minor key under a major line is two tunes at once
@@ -403,7 +446,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
     el('div', 'run__scroll',
       el('div', 'run__result',
         // the score and the stars sit ON the morning, above everything else
-        c.reveal(el('div', { class: 'run__eyebrow t-section', text: whichNight(run) }), 0),
+        c.reveal(el('div', { class: 'run__eyebrow t-section', text: run.leg > 0 ? `${whichNight(run)} · the walk, place ${run.leg + 1}` : whichNight(run) }), 0),
         c.reveal(el('h1', { class: 'run__title t-large-title', text: 'Dawn' }), 300, 'run__cue run__cue--stamp'),
         c.reveal(scoreEl, 600),
         c.reveal(el('div', { class: 'run__stars run__stars--big' },
@@ -424,13 +467,17 @@ function dawn(v: View, best: number, a: RunActions): Screen {
         // the two lists that are MEMORY: where you went, and what it gave
         c.reveal(sectionHeader({ title: 'The road you walked' }), 1600),
         c.reveal(route(run), 1600),
-        c.reveal(sectionHeader({ title: 'What outlives it' }), 1850),
+        c.reveal(sectionHeader({ title: v.walk ? 'What you carry' : 'What outlives it' }), 1850),
         c.reveal(ledger([
-          ['Scrap banked', scrap(run.scrap), incomeLine(run)],
+          [v.walk ? 'Scrap' : 'Scrap banked', scrap(run.scrap + run.carriedScrap), run.carriedScrap > 0 ? `${num(run.carriedScrap)} carried in · ${incomeLine(run)}` : incomeLine(run)],
+          ...(packLine(run.carried) ? [[v.walk ? 'Your pack' : 'Back in the stash', packLine(run.carried)] as [string, string]] : []),
           ['Put down', num(run.totals.kills)],
           ['Time on the boards', `${Math.round(run.totals.ticks / CONFIG.sim.hz / 60)} min`],
           ['Best night', num(best)],
         ]), 1850),
+        recovered.length ? c.reveal(group(...recovered), 1850) : null,
+        // THE WALK (2026-09-24): what walking on means, said where it is chosen
+        v.walk ? c.reveal(footnote(`Walk on and all of it comes with you, with your lives and your perks. Bank it at a later dawn, or fall and it stays with your fallen.`), 1900) : null,
       ),
     ),
     endingFoot(v, a),
@@ -508,6 +555,10 @@ function cleared(v: View, a: RunActions): Screen {
     // long way to wait to hear about it
     ...v.done.map((id) => contractOf(id)).filter((d) => d !== undefined).map((d) =>
       c.reveal(el('div', { class: 'run__contract t-subhead', text: `${d!.name} · done` }), 2300)),
+    // THE FALLEN PUT DOWN ON THIS BOARD (2026-09-24): the pack is back
+    ...(sim.stats.fallen === 1 && run.recovered
+      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your pack is back · ${carriedLine(run.recovered.balls, run.recovered.scrap)}` }), 2300)]
+      : []),
     c.reveal(button({
       text: run.owed ? 'Take stock' : 'The road on',
       style: 'filled', role: 'primary', onTap: () => a.onNext(),
@@ -610,7 +661,10 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
       group(
         // what leaving would land: the boards survived pay on the way out
         // (`Run.basePay`), the choices already have
-        row({ kind: 'value', title: 'Scrap banked', subtitle: `Stays yours · ${incomeLine(run, true)}`, detail: scrap(run.scrap + run.basePay('left').boards) }),
+        row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
+        // …AND WHAT STAYS ON THE ROAD (2026-09-24): giving up is falling, or
+        // it would be the way to keep a pack
+        row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left), detail: 'On the road', detailTone: 'tint' }),
         row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),
       button({ text: 'Give up the night', style: 'destructive', role: 'primary', onTap: () => { shell.pop(); onConfirm(); } }),

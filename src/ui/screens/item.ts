@@ -20,14 +20,14 @@
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
 import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
+import { buyBalls, spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { type Tone, button, chip, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, dropArt, paddleArt, perkGlyph, survivorArt, wayIn, type WayIn } from './loadout.ts';
+import { ballArt, dropArt, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type WayIn } from './loadout.ts';
 import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
@@ -314,13 +314,37 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   return out;
 }
 
+/** THE STASH'S FOOT (2026-09-24): a ball that is yours is BOUGHT a few at a
+ *  time, and the page says how many there are — the Standard is free and
+ *  never runs out. No sheet first: a ball is small change and the count
+ *  that moves under the button is the confirmation */
+function stockFoot(c: Between, kind: BallKind, here: Page[]): Node {
+  if (kind === 'standard') return button({ text: 'Never runs out', style: 'gray', disabled: true });
+  const price = CONFIG.stash.price[kind];
+  const lots = CONFIG.stash.lots;
+  return el('div', 'it-lots',
+    ...lots.map((n, i) => {
+      const cost = price * n;
+      const can = c.profile.scrap >= cost;
+      return button({
+        text: `Buy ${n} · ${num(cost)} scrap`, label: el('span', null, `Buy ${n} · `, scrap(cost)),
+        style: i === 0 && can ? 'filled' : 'gray', role: i === 0 ? 'primary' : 'secondary', disabled: !can,
+        onTap: () => c.onProfile(buyBalls(c.profile, kind, n), stackOf(here)),
+      });
+    }),
+  );
+}
+
 export const ballPage = (kind: BallKind): Page => (c, here) => {
   const def = CONFIG.balls[kind];
   const owned = unlockedBalls(c.profile).includes(kind);
-  const w = wayIn(def, c.profile, owned, equippedRows(c).ball === kind, true);
+  const w = wayIn(def, c.profile, owned, false, true);
   if (w.state === 'hidden') return hiddenPage(c, `ball-${kind}`, 'Balls', 'ball', w.feat!);
   const isBase = kind === 'standard';
   const st = standing(w, 'Ball');
+  // a ball that is yours says how many there are, where "Yours" was
+  if (owned) st.eyebrow = `Ball · ${stashNote(c.profile, kind)}`;
+  const reserved = c.run.siege || c.run.done ? 0 : c.run.carried[kind];
   return itemScreen(c, {
     id: `ball-${kind}`, back: 'Balls', name: def.name, line: def.line, art: ballArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
@@ -332,10 +356,13 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       // the contracts written against this row, once it is yours
       ...rowContracts(c, { ball: kind }, stackOf(here)),
       ...wayRows(c, w),
+      // a night waiting with some of these packed: they are still the
+      // stash's until it is banked, and the page says they are spoken for
+      c.suspended && reserved > 0 ? footnote(`${reserved} of them packed for the night waiting.`) : null,
     ],
     footLine: wayLine(c, w),
-    foot: wayFoot(c, w, def, () => ballArt(kind),
-      () => { if (!c.run.siege) c.run.ballKind = kind; c.onProfile({ ...c.profile, ball: kind }, stackOf(here)); },
+    foot: owned ? stockFoot(c, kind, here) : wayFoot(c, w, def, () => ballArt(kind),
+      () => {},
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };

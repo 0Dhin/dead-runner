@@ -79,6 +79,9 @@ export interface Stats {
   /** balls lost DOWN THE STEPS — through a gap that was open from the
    *  first tick — which cost the rally and not a life, so not `ballsLost` */
   overEdge: number;
+  /** THE FALLEN's ending on this board (2026-09-24): 0 not met, 1 put down
+   *  (the pack recovered), 2 through the line (the pack gone) */
+  fallen: number;
 }
 
 export class Sim {
@@ -213,6 +216,8 @@ export class Sim {
   private readonly qU = new Float32Array(CONFIG.board.maxTotal);
   /** which WAVE each entry belongs to (the siege's; 0 on any other board) */
   private readonly qWave = new Int32Array(CONFIG.board.maxTotal);
+  /** the entry that is THE FALLEN (`WaveDef.fallen`), 1, or not, 0 */
+  private readonly qFallen = new Uint8Array(CONFIG.board.maxTotal);
   private readonly order = new Int32Array(CONFIG.board.maxTotal);
   /** scratch for sorting one appended wave by the tick it walks on */
   private readonly qSort = new Int32Array(CONFIG.board.maxTotal);
@@ -245,7 +250,7 @@ export class Sim {
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = {
     kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
-    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, falls: 0, overEdge: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, falls: 0, overEdge: 0, fallen: 0,
   };
 
   /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
@@ -337,7 +342,7 @@ export class Sim {
     this.maxZombieR = maxR;
     for (let i = 0; i < CONFIG.pools.zombies; i++) {
       this.zombies.push({
-        id: i, pending: false, alive: false, breached: false, type: 'walker', def: CONFIG.zombies.walker,
+        id: i, pending: false, alive: false, breached: false, fallen: false, type: 'walker', def: CONFIG.zombies.walker,
         x: 0, y: 0, px: 0, py: 0, r: 0, hp: 0, vy: 0, vx: 0, tx: 0, lane: 0, pace: 1,
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
@@ -518,6 +523,7 @@ export class Sim {
     this.stats.dives = 0;
     this.stats.falls = 0;
     this.stats.overEdge = 0;
+    this.stats.fallen = 0;
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
@@ -606,6 +612,7 @@ export class Sim {
         // that walk in one after another are never neighbours
         this.qU[e] = w.count === 1 ? 0.5 : (0.5 + i * GOLDEN) % 1;
         this.qWave[e] = wave;
+        this.qFallen[e] = w.fallen ? 1 : 0;
         this.qSort[n++] = e;
         this.total++;
       }
@@ -675,7 +682,9 @@ export class Sim {
     z.type = type;
     z.def = def;
     z.r = def.r;
-    z.hp = def.hp;
+    // THE FALLEN IS TOUGHER (`stash.fallen.hp`): a bearer, not a stranger
+    z.fallen = this.qFallen[e] === 1;
+    z.hp = z.fallen ? Math.round(def.hp * CONFIG.stash.fallen.hp) : def.hp;
     const lane = this.qLo[e] + (this.qHi[e] - this.qLo[e]) * this.qU[e] + r.range(-S.laneJitter, S.laneJitter);
     z.lane = clamp(lane, def.r, this.W - def.r);
     z.x = z.px = z.lane;
@@ -1429,6 +1438,8 @@ export class Sim {
    *  its own over is not. Counted with the kills: it was put down. */
   private fall(z: Zombie, side: number): void {
     z.alive = false;
+    // over the edge is down: the fallen's pack comes back all the same
+    if (z.fallen) this.fallenDown(z);
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
     this.stats.falls++;
@@ -1497,6 +1508,11 @@ export class Sim {
   private breach(z: Zombie): void {
     z.alive = false;
     z.breached = true;
+    // THE FALLEN GOT THROUGH, and what they carried went with them
+    if (z.fallen) {
+      this.stats.fallen = 2;
+      this.emit('fallen', z.x, z.y, 0, -1, z.id, 2);
+    }
     this.stats.breaches++;
     this.emit('breach', z.x, z.y, 0, -1, z.id, this.shield);
     if (this.shield > 0) {
@@ -2304,6 +2320,7 @@ export class Sim {
    *  PULLS every kill is the Void's and the corpse is `taken`, said as 3. */
   private kill(z: Zombie, dx: number, dy: number, by = 0): void {
     z.alive = false;
+    if (z.fallen) this.fallenDown(z);
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
     this.flightKills++;
@@ -2332,6 +2349,14 @@ export class Sim {
     // is the economy's lever on a verb that kills without the ball
     // touching — and the ball's own kill still rolls, burning or not
     if (!byFire) this.rollDrop(z.x, z.y);
+  }
+
+  /** THE FALLEN PUT DOWN (2026-09-24): the pack is recovered — said once,
+   *  and paid its points on top of the walker's own */
+  private fallenDown(z: Zombie): void {
+    this.stats.fallen = 1;
+    this.award(CONFIG.stash.fallen.score);
+    this.emit('fallen', z.x, z.y, 0, 0, z.id, 1);
   }
 
   // ── drops & modifiers ───────────────────────────────────────────────────

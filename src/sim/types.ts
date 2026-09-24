@@ -88,6 +88,9 @@ export interface Zombie {
   alive: boolean;
   /** left the board over the breach line (as opposed to dying) */
   breached: boolean;
+  /** THE FALLEN (2026-09-24): the bearer a lost night left on the road,
+   *  walking with the horde and carrying the pack (`WaveDef.fallen`) */
+  fallen: boolean;
   type: ZombieType;
   def: ZombieDef;
   x: number;
@@ -212,7 +215,10 @@ export type EventKind =
   | 'cleared' | 'over'
   // THE SIEGE (2026-09-22): a wave's first body walking on (`value` is the
   // wave's index), and the shield relit at a rest
-  | 'wave' | 'rest';
+  | 'wave' | 'rest'
+  // THE FALLEN (2026-09-24): `value` 1 put down (or over the edge), 2 through
+  // the line — the one body whose ending the run has to hear about
+  | 'fallen';
 
 /** Pooled, mutable event record. `x, y` is where it happened, `nx, ny` a
  *  direction if the event has one, `id` the entity, `value` a per-kind

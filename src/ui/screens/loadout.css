@@ -30,6 +30,8 @@
  * to its row in `CONFIG.balls` and a shield's to its row in `CONFIG.paddles`,
  * and both are set inline from the row */
 .ld-dot--perk { --tone: var(--perk); }
+/* the pack is the night's own kit, in the tint (2026-09-24) */
+.ld-dot--pack { --tone: var(--tint); }
 
 /* ── W4, for the shield: the sheet, and a shield drawn as itself ─────── */
 
@@ -39,9 +41,13 @@
   gap: 12px;
   padding: 6px 0 8px;
 }
-.ld-sheet__head { padding: 0 var(--inset); }
+.ld-sheet__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 var(--inset); }
 .ld-sheet__head h2 { margin: 0; color: var(--label-primary); }
-.ld-sheet__line { margin: 4px 0 0; color: var(--label-secondary); }
+/* the pack's count, beside its title (2026-09-24) */
+.ld-sheet__count { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.ld-sheet > .k-btn { width: auto; margin: 4px var(--inset) 0; }
+.ld-sheet > .k-group { margin: 0 var(--inset); }
+.ld-sheet > .k-footnote { padding: 0 var(--inset); }
 /* the tiles, two across — 172 wide each, which is what a 393 panel holds
    with the inset either side and one gutter between */
 .ld-tiles {

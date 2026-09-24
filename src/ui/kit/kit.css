@@ -3,7 +3,7 @@
  * Measured off the 393-wide Figma frames; see docs/ui.md for the variants. */
 
 .k-btn, .k-row, .k-sec__action, .k-nav__back, .k-nav__action,
-.k-seg__item, .k-tabs__item, .k-tile, .k-switch, .k-shelf__arrow {
+.k-seg__item, .k-tabs__item, .k-tile, .k-switch, .k-shelf__arrow, .k-step__btn {
   -webkit-appearance: none;
   appearance: none;
   border: 0;
@@ -13,7 +13,7 @@
   cursor: pointer;
 }
 .k-btn:focus-visible, .k-row:focus-visible, .k-tile:focus-visible,
-.k-seg__item:focus-visible, .k-tabs__item:focus-visible, .k-switch:focus-visible {
+.k-seg__item:focus-visible, .k-tabs__item:focus-visible, .k-switch:focus-visible, .k-step__btn:focus-visible {
   outline: 2px solid var(--tint);
   outline-offset: 2px;
 }
@@ -199,6 +199,31 @@ button.k-row:active { background: var(--bg-card2); }
   font-weight: 600;
 }
 .k-seg__item:disabled { color: var(--label-quaternary); cursor: default; }
+
+/* ── Stepper — the pack's count, a row's detail (2026-09-24) ─────────── */
+.k-step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg-fill);
+}
+.k-step__btn {
+  width: 34px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--label-primary);
+  font: 500 20px/28px var(--font-ui);
+}
+.k-step__btn:not(:disabled):active { background: var(--bg-card2); }
+.k-step__btn:disabled { color: var(--label-quaternary); cursor: default; }
+.k-step__n {
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ── Tab bar — a capsule of glass floating over the page (2026-09-23) ────
  * CHROME OUTRANKS CONTENT, AND SAYS SO (2026-09-16). Content is slid under

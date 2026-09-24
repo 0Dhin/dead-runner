@@ -1036,5 +1036,13 @@ export const RENDER = {
     pierce: 0xc07cff,
     blast: 0xff9a3c,
     stagger: 0xffffff,
+    /** THE FALLEN's ring and light where they carry no ball — scrap alone —
+     *  the tint's amber (2026-09-24); one carrying balls takes the glow of
+     *  the ball it carries most of */
+    fallen: 0xffa040,
   },
+  /** THE FALLEN's light on the road (2026-09-24): a pool the size of a
+   *  lamp's core, day or night, so the one body carrying your pack is found
+   *  in a crowd of eighty */
+  fallen: { pool: 1.3, gain: 0.7 },
 };

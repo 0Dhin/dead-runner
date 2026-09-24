@@ -465,7 +465,7 @@ export type SoundKey =
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
-  | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest'
+  | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest' | 'recover'
   | 'hitCar' | 'hitCarGlass' | 'hitDumpster' | 'hitCases' | 'hitBins' | 'hitSandbags' | 'hitPlywood' | 'hitIron' | 'hitStone' | 'hitMarble'
   | 'alarm' | 'spark' | 'flare';
 
@@ -1168,6 +1168,18 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.6, voices: 1, priority: 6, coalesce: 0.5, send: 0.6, spatial: false,
     velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
   },
+  /** THE FALLEN PUT DOWN (2026-09-24): the pack is yours again. The rest's
+   *  climbing chime carried an octave higher, over a low struck note — the
+   *  one kill in the game that is a reward before it is a kill */
+  recover: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'chime', excite: 0.004, gain: 0.34, decay: 1.8, notes: [0, 4, 7, 12], every: 0.1, tuned: true },
+      { kind: 'modal', material: 'steel', excite: 0.02, gain: 0.25, decay: 1.1, notes: [-12], every: 0.05, tuned: true },
+    ],
+    gain: 0.7, voices: 1, priority: 7, coalesce: 0.5, send: 0.6, spatial: false,
+    velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
+  },
 
   // ── the bearer's feet ──
   step: {
@@ -1244,6 +1256,9 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   // THE SET ANSWERS (2026-09-22): a hazard is what it is (`PROP_VOICES`,
   // through the board's own `Surfaces`), and the wreck's alarm wails
   hazard: null, alarm: 'alarm',
+  // THE FALLEN (2026-09-24): put down is a chord; through the line is the
+  // breach's own sound, which that event already plays (`plan.ts`)
+  fallen: 'recover',
 };
 
 export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };

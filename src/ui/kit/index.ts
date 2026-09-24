@@ -11,6 +11,7 @@ export { row, rowGap, group, footnote, type RowKind, type RowOpts } from './row.
 export { field, type FieldOpts } from './field.ts';
 export { sectionHeader } from './section.ts';
 export { segmented } from './segmented.ts';
+export { stepper, type StepperOpts } from './stepper.ts';
 export { tabBar, type TabId } from './tabbar.ts';
 export { navBar, type NavOpts } from './navbar.ts';
 export { tile, type TileState, type TileOpts } from './tile.ts';

@@ -11,8 +11,6 @@
 export type SkyVariantKind = 'clear' | 'blood' | 'frost';
 
 export interface SkyVariant {
-  /** the player's line for it, on the board's card; empty says nothing */
-  line: string;
   key: [number, number, number];
   intensity: number;
   fill: [number, number, number];
@@ -307,7 +305,7 @@ const SKY_FRAMES: SkyDef[] = [
 ];
 
 const SKY_VARIANTS: Record<SkyVariantKind, SkyVariant> = {
-  clear: { line: '', key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
+  clear: { key: [1, 1, 1], intensity: 1, fill: [1, 1, 1], fog: [1, 1, 1], haze: [1, 1, 1], shadow: [1, 1, 1], mist: [1, 1, 1], bodies: [1, 1, 1] },
   // WINE, not red: the moon a dusky rose, the sky plum, the murk and
   // the haze pulled toward maroon and kept dark, the shadows violet.
   // The breach line and the eyes keep pure red to themselves. The moon's
@@ -315,14 +313,12 @@ const SKY_VARIANTS: Record<SkyVariantKind, SkyVariant> = {
   // night pass made the moon the street's main light, the old cast turned
   // the whole road crimson under the line it is meant to leave alone.
   blood: {
-    line: 'A blood moon.',
     key: [1.05, 0.52, 0.72], intensity: 0.9, fill: [1.12, 0.58, 0.9], fog: [1.6, 0.65, 0.72], haze: [1.9, 0.6, 0.68],
     shadow: [1.4, 0.55, 0.78], mist: [1.4, 0.65, 0.72], bodies: [1.06, 0.9, 0.9],
   },
   // a hard cold moon: everything a step bluer and brighter, the murk
   // paler, the shadows deeper indigo — the night the frost came
   frost: {
-    line: 'A hard frost.',
     key: [0.86, 0.98, 1.22], intensity: 1.12, fill: [0.85, 1.0, 1.28], fog: [0.95, 1.1, 1.35], haze: [0.85, 1.0, 1.3],
     shadow: [0.8, 0.92, 1.3], mist: [0.95, 1.08, 1.3], bodies: [0.9, 1.0, 1.1],
   },

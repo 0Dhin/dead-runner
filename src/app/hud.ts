@@ -139,6 +139,10 @@ export interface Hud {
    *  words by the board's opening card and the handover card, which is
    *  where a reason belongs. */
   watch(state: 'holds' | 'yours' | null): void;
+  /** THE FALLEN ON THIS BOARD (2026-09-24), in words for the cards: who
+   *  they were and what they carry — told as the board opens, since the
+   *  HUD cannot know a night's past */
+  fallen(who: { name: string; carried: string } | null): void;
 }
 
 /** lives marks built once: the sheet's lives plus every life a perk can
@@ -459,6 +463,9 @@ export function createHud(opts: HudOpts): Hud {
     for (let i = cards.length - 1; i >= 0; i--) if (now > cards[i].until) drop(cards[i]);
   }
 
+  /** the fallen on this board, for the cards (`Hud.fallen`) */
+  let fallen: { name: string; carried: string } | null = null;
+
   function consume(sim: Sim): void {
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
@@ -502,6 +509,15 @@ export function createHud(opts: HudOpts): Hud {
         // wave is the board card's, not a card of its own.
         case 'wave': if (e.value > 0) say('wave', `Wave ${e.value + 1}`, 1600, 'info', 3); break;
         case 'rest': say('rest', 'Shield restored', 1400, 'state', 3); break;
+        // THE FALLEN (2026-09-24): said as they walk on — the one body on
+        // the board worth naming — and as they end, whichever way
+        case 'enter':
+          if (fallen && sim.zombies[e.id].fallen) say('fallen', `Your fallen ${fallen.name}`, 3200, 'state', 1, `Carrying ${fallen.carried}`);
+          break;
+        case 'fallen':
+          if (e.value === 1) say('fallen', 'Your pack is back', 2600, 'state', 1, fallen?.carried ?? '');
+          else say('fallen', 'Your fallen got through', 2600, 'danger', 1, 'What they carried is gone');
+          break;
         default: break;
       }
     }
@@ -510,6 +526,7 @@ export function createHud(opts: HudOpts): Hud {
   return {
     update,
     consume,
+    fallen(who) { fallen = who; },
     // THE NAME LEADS. It was `say(sub, …, text)` until 2026-09-20 — the
     // place, the special and the watch as the headline and the board's own
     // name beneath, which is backwards and, with a special's sentence in it,

@@ -25,7 +25,7 @@ import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, Float32BufferAttribute, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type ClothPiece, type Outfit, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
+import { CONFIG, SURVIVOR_KINDS, type ClothPiece, type Outfit, type Paint, type SceneDef, type SurvivorKind, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
@@ -141,10 +141,11 @@ function lookSlots(def: ZombieDef, o: Outfit, top: number): Record<Slot, Worn> {
   };
 }
 
-function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number> } {
+function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number>; fallen: Record<SurvivorKind, number> } {
   const looks: Look[] = [];
   const first = {} as Record<ZombieType, number>;
   const count = {} as Record<ZombieType, number>;
+  const fallen = {} as Record<SurvivorKind, number>;
   for (const t of TYPES) {
     const def = CONFIG.zombies[t];
     first[t] = looks.length;
@@ -167,7 +168,33 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
     }
     count[t] = looks.length - first[t];
   }
-  return { looks, first, count };
+  // THE FALLEN (2026-09-24): a walker in a survivor's own colours — the
+  // jacket, the trousers, the gloves (`SurvivorDef.palette`) — over the
+  // walker's first cut, so the one walking at you out of the horde is
+  // recognisably the bearer you lost. Never rolled: worn by the one marked
+  // body (`Zombie.fallen`), for whichever survivor fell.
+  const walker = CONFIG.zombies.walker;
+  const cut = walker.outfits[0];
+  const sk = kindSkeleton(walker, cut);
+  const locals: Matrix4[] = [];
+  for (let i = 0; i < N; i++) locals.push(boxMatrix(sk, i, new Matrix4()));
+  for (const s of SURVIVOR_KINDS) {
+    const [jacket, trousers, gloves] = CONFIG.survivors[s].palette;
+    const o: Outfit = { ...cut, top: [jacket], bottom: trousers, shin: 'bottom', sleeve: 'top', shoes: trousers };
+    const slots = lookSlots(walker, o, jacket);
+    slots.hand = { c: gloves, skin: false };
+    const kind = new Float32Array(N);
+    for (let i = 0; i < N; i++) kind[i] = sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
+    const base = SLOTS.map((slot) => new Color(slots[slot].c));
+    fallen[s] = looks.length;
+    looks.push({
+      type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
+      strap: cut.cloth?.strap ?? FREE, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false,
+    });
+  }
+  // `lookOf` is a byte a block, so the table has to fit one
+  if (looks.length > 255) throw new Error(`${looks.length} looks do not fit a byte`);
+  return { looks, first, count, fallen };
 }
 
 /**
@@ -271,6 +298,9 @@ export class Puppets {
   private readonly looks: Look[];
   private readonly lookFirst: Record<ZombieType, number>;
   private readonly lookCount: Record<ZombieType, number>;
+  /** THE FALLEN's look, per survivor, and who fell on this board (2026-09-24) */
+  private readonly fallenLook: Record<SurvivorKind, number>;
+  private fallenAs: SurvivorKind | null = null;
   /** the look each block wears — rolled as a body walks on, carried to its
    *  corpse */
   private readonly lookOf = new Uint8Array(LIVE + CORPSES);
@@ -460,6 +490,7 @@ export class Puppets {
     this.looks = built.looks;
     this.lookFirst = built.first;
     this.lookCount = built.count;
+    this.fallenLook = built.fallen;
     this.eyeColor = {} as never;
     for (const t of TYPES) this.eyeColor[t] = new Color(CONFIG.zombies[t].eyes);
     for (let i = 0; i < N; i++) this.world.push(new Matrix4());
@@ -617,6 +648,11 @@ export class Puppets {
    *  the view relays. Presentation only, as the flinch is. */
   private readonly shocked = new Float32Array(LIVE);
 
+  /** WHO FELL, for the one marked body on this board to wear (`Zombie.fallen`) */
+  fallen(who: SurvivorKind | null): void {
+    this.fallenAs = who;
+  }
+
   shock(id: number, seconds: number): void {
     if (id >= 0 && id < LIVE) this.shocked[id] = Math.max(this.shocked[id], seconds);
   }
@@ -766,8 +802,13 @@ export class Puppets {
         l.jitter = 0.93 + 0.14 * ((z.id * 0.7548776662) % 1);
         this.tone[z.id] = 0.86 + 0.28 * ((z.id * 0.3819660113 + 0.21) % 1);
         this.warm[z.id] = ((z.id * 0.6180339887 + 0.5) % 1 - 0.5) * 0.14;
-        // WHO IT WAS, and the cloth hanging still
-        this.dress(z.id, z.type, z.id, z.enterTick);
+        // WHO IT WAS, and the cloth hanging still — the fallen in their
+        // own colours, whoever they were
+        if (z.fallen && this.fallenAs) {
+          this.lookOf[z.id] = this.fallenLook[this.fallenAs];
+          this.hairOf[z.id] = 0;
+          this.setShape(z.id);
+        } else this.dress(z.id, z.type, z.id, z.enterTick);
         this.cloth.fill(0, z.id * CLOTH_STATE, (z.id + 1) * CLOTH_STATE);
         l.flinch.t = 99;
         // it walks on already carrying its posture, not standing to attention

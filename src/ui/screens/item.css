@@ -77,6 +77,8 @@
  * before a scroll, and never painted over the trade. It was pinned above
  * the tab bar for a moment and drew itself across the rows beneath. ───── */
 .it-foot { margin: 6px var(--inset) 10px; }
+/* a ball's lots, side by side (2026-09-24) */
+.it-lots { display: flex; gap: 10px; }
 
 /* ── the buy sheet (2026-09-21): the row, the price, the balance either
  *    side of it, and the one button that spends ─────────────────────── */

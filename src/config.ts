@@ -19,6 +19,7 @@ import { CAMPAIGNS, DIFFICULTY, NIGHT, RUN, SCORE, SPECIALS, UNLOCKS } from './c
 import { CONTRACTS, DAILIES, DAILY, PERKS } from './config/perks.ts';
 import { DROPS, DROP_FX } from './config/drops.ts';
 import { ECONOMY } from './config/economy.ts';
+import { STASH } from './config/stash.ts';
 import { HAIR, HORDE, ZOMBIES } from './config/zombies.ts';
 import { INPUT } from './config/input.ts';
 import { PADDLE, PADDLES } from './config/paddles.ts';
@@ -54,6 +55,7 @@ export type {
   ContractDef, ContractGroup, ContractOf, ContractStat, DailyDef, PerkDef, PerkSlot, PerkTier, RunMods,
 } from './config/perks.ts';
 export type { EconomyDef } from './config/economy.ts';
+export type { StashDef } from './config/stash.ts';
 export type { PlaceShot, StudioFrame } from './config/studio.ts';
 export type { DebrisKind, PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 export type { SolidKind } from './config/render.ts';
@@ -103,6 +105,7 @@ export const CONFIG = {
   campaigns: CAMPAIGNS,
   unlocks: UNLOCKS,
   economy: ECONOMY,
+  stash: STASH,
   contracts: CONTRACTS,
   dailies: DAILIES,
   daily: DAILY,

@@ -22,16 +22,18 @@
 // mangled saves at it without a browser.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
-import type { Run } from './run.ts';
-import { bandOf, isSiege, levelsOf, pastDusk, type NightNode } from './night.ts';
+import type { FallenOnRoad, Run, WalkLeg } from './run.ts';
+import { bandOf, isSiege, lengthOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
 import { count, ids, isCount, isObj, isRow } from './salvage.ts';
 
 /** Bumped only when a field is renamed or changes meaning. v0 is the bare
  *  `zb.best` number the game kept before there was a profile at all; v2 is
  *  the day places became CAMPAIGNS (2026-09-18) and the hour cards and the
- *  daily went with the seeded route. */
-export const SAVE_VERSION = 3;
+ *  daily went with the seeded route; v4 the day a ball became a thing SPENT
+ *  (2026-09-24): a count in the stash, packed a few at a time, lost with a
+ *  night that ends early. */
+export const SAVE_VERSION = 4;
 
 /** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
@@ -71,6 +73,12 @@ export interface ProfileStats {
   paddles: Record<PaddleKind, RowRecord>;
   survivors: Record<SurvivorKind, NightRecord>;
   perks: Record<string, number>;
+  /** THE STASH'S LEDGER (2026-09-24): balls played off the pack, fallen
+   *  put down and what they gave back, and balls lost with a fallen that
+   *  never came back — what a contract about the loop is written against */
+  spent: number;
+  recovered: number;
+  lost: number;
   /** A RECORD PER PLACE (2026-09-20, `PlaceRecord`): the nights walked in
    *  each, and the level each of those ended on — what a place's page shows
    *  as yours. Keyed by place and rebuilt from TODAY's places; its
@@ -101,8 +109,6 @@ export interface Profile {
    *  Cordon if the save names a row this build does not have — and checked
    *  against what is unlocked when a night is made, not here */
   paddle: PaddleKind;
-  /** …and the ball, on the same terms; the Standard is the fallback */
-  ball: BallKind;
   /** …and the survivor, on the same terms; the Sentry is the fallback */
   survivor: SurvivorKind;
   /** THE COUNTERS ROWS ARE EARNED OFF. `deepest` is hours past dusk, so it
@@ -133,12 +139,46 @@ export interface Profile {
    *  drawn for, where each counter stood at the draw, which are taken, and
    *  the streak — the days kept in a row, and the last day that was */
   daily: Daily;
+  /** THE STASH (2026-09-24, `CONFIG.stash`): how many of each ball row the
+   *  player has — every row but the Standard is a count now, bought with
+   *  scrap a ball at a time and SPENT by being played. Rebuilt at today's
+   *  rows; the Standard's entry is always 0, since it never runs out. */
+  stock: Record<BallKind, number>;
+  /** the rows whose starter balls have been handed over (`stash.starter`),
+   *  so a row becoming yours hands them over once — DERIVED like a contract
+   *  (`grantStarters`), so a row a feat opens gets them the moment it opens */
+  granted: BallKind[];
+  /** THE PACK THE LOADOUT REMEMBERS: what the player carried last, packed
+   *  again for the next night as far as the stash allows. Only what is
+   *  CARRIED is at risk — a night reserves these, and the stash is only
+   *  touched when the night is banked (`recordNight`) */
+  pack: Record<BallKind, number>;
+  /** THE FALLEN (2026-09-24): the bearer a night left on the road, and what
+   *  they carry — one at a time. Walk that place, reach that board, put
+   *  them down, and it is yours again; fall first and it is gone. */
+  fallen: Fallen | null;
+  /** THE WALKS: the best score a walk has reached, and the most places one
+   *  has walked through to dawn */
+  walks: { best: number; longest: number };
   /** THE SIEGE TODAY (2026-09-22): the best score and the deepest wave on
    *  the endless board, on the day it was set — a siege is a daily contest,
    *  its kit and its waves the day's — and how many runs the day has had.
    *  The all-time best is `bests[place]`, like any campaign's. */
   siege: SiegeRecord;
   stats: ProfileStats;
+}
+
+/** WHO A NIGHT LEFT BEHIND, and where: the place and the LAYER they fell on
+ *  (either road of it), what was in their pack and the scrap the night could
+ *  not bank, and who they were — the fallen wears the survivor's colours
+ *  and the shield's paint, so the one walking at you is recognisably yours */
+export interface Fallen {
+  place: SceneKind;
+  depth: number;
+  balls: Record<BallKind, number>;
+  scrap: number;
+  survivor: SurvivorKind;
+  paddle: PaddleKind;
 }
 
 export interface SiegeRecord {
@@ -171,8 +211,12 @@ export function emptyProfile(): Profile {
     place: homePlace(),
     tier: 'easy',
     paddle: 'cordon',
-    ball: 'standard',
     survivor: 'sentry',
+    stock: noBalls(),
+    granted: [],
+    pack: noBalls(),
+    fallen: null,
+    walks: { best: 0, longest: 0 },
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -186,7 +230,7 @@ export function emptyProfile(): Profile {
     stats: {
       nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
-      recent: [], overruns: bandArray(),
+      recent: [], overruns: bandArray(), spent: 0, recovered: 0, lost: 0,
       balls: recordsFor(BALL_KINDS, emptyRowRecord),
       paddles: recordsFor(PADDLE_KINDS, emptyRowRecord),
       survivors: recordsFor(SURVIVOR_KINDS, emptyNightRecord),
@@ -197,6 +241,12 @@ export function emptyProfile(): Profile {
 }
 
 const bandArray = (): number[] => CONFIG.night.bands.map(() => 0);
+
+/** a count of every ball row, all nothing — the stash's shape, and a pack's */
+export const noBalls = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
+
+/** how many balls a count holds, the Standard never among them */
+export const ballsIn = (b: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : b[k] ?? 0), 0);
 
 /** a fresh record per place, each sized to that place's own levels */
 function placeRecords(): Record<SceneKind, PlaceRecord> {
@@ -312,6 +362,13 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   // is the ONLY field keyed by node id — `cleared` is per tier and `bests`
   // per (place, tier), and both mean what they always did.
   2: (raw) => ({ ...raw, held: {} }),
+  // v3 → v4: A BALL BECAME A THING SPENT (2026-09-24). Nothing moves: the
+  // stash, the pack and the fallen are new fields and salvage to nothing,
+  // the equipped `ball` is simply no longer read (a night's first board is
+  // chosen from its pack), and every row already yours is handed its
+  // starter balls by the derive pass (`grantStarters`) — so a player who
+  // owned the Wildfire yesterday opens today with three of them.
+  3: (raw) => raw,
 };
 
 /**
@@ -361,7 +418,7 @@ export function read(input: unknown): Profile {
   // added in a build is then as far along as the save says AT BOOT, not
   // after the next night is banked — fifty rows arriving at "0 of 200" over
   // a history of thousands was the tell
-  return contractsAfter({
+  return derive({
     v: SAVE_VERSION,
     // a claim to the full game is only ever the literal `true` — anything
     // else is not a purchase, and the store re-says it at boot anyway
@@ -371,8 +428,14 @@ export function read(input: unknown): Profile {
     place: isRow(CONFIG.scenes, raw.place) ? raw.place : homePlace(),
     tier: isRow(CONFIG.difficulty, raw.tier) ? raw.tier : 'easy',
     paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
-    ball: isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard',
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
+    // the stash and the pack at TODAY's rows, a poisoned count costing one
+    // number; the Standard is never a count
+    stock: noStandard(rebuilt(base.stock, raw.stock)),
+    granted: ids(raw.granted).filter((id): id is BallKind => isRow(CONFIG.balls, id)),
+    pack: noStandard(rebuilt(base.pack, raw.pack)),
+    fallen: fallenOf(raw.fallen),
+    walks: { best: count(isObj(raw.walks) ? raw.walks.best : 0), longest: count(isObj(raw.walks) ? raw.walks.longest : 0) },
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -401,6 +464,9 @@ export function read(input: unknown): Profile {
       ballsLost: count(stats.ballsLost),
       ticks: count(stats.ticks),
       recent: (Array.isArray(stats.recent) ? stats.recent : []).slice(-20).map((v) => count(v)),
+      spent: count(stats.spent),
+      recovered: count(stats.recovered),
+      lost: count(stats.lost),
       // the band table can GROW between builds, so the array is rebuilt at
       // today's length rather than trusted at yesterday's
       overruns: base.stats.overruns.map((_, i) => count(overruns[i])),
@@ -427,6 +493,31 @@ function dailyOf(raw: unknown): Daily {
 function siegeOf(raw: unknown): SiegeRecord {
   const d = isObj(raw) ? raw : {};
   return { day: count(d.day), best: count(d.best), wave: count(d.wave), runs: count(d.runs) };
+}
+
+/** the Standard is never a count: it is free, and it never runs out */
+function noStandard(b: Record<BallKind, number>): Record<BallKind, number> {
+  return { ...b, standard: 0 };
+}
+
+/** the fallen, whole or not at all: a place and a survivor this build has,
+ *  a layer that place has, and counts — anything less is no fallen, which
+ *  costs what they carried and nothing else */
+function fallenOf(raw: unknown): Fallen | null {
+  if (!isObj(raw)) return null;
+  if (!isRow(CONFIG.scenes, raw.place) || isSiege(raw.place)) return null;
+  if (!isCount(raw.depth) || raw.depth >= lengthOf(raw.place)) return null;
+  const balls = noStandard(rebuilt(noBalls(), raw.balls));
+  const scrap = count(raw.scrap);
+  if (ballsIn(balls) === 0 && scrap === 0) return null;
+  return {
+    place: raw.place,
+    depth: raw.depth,
+    balls,
+    scrap,
+    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
+    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+  };
 }
 
 /** a counter table keyed by PLACE, rebuilt at today's places — a place this
@@ -528,7 +619,58 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     },
   };
 
-  out.scrap += run.scrap;
+  // THE NIGHT'S SCRAP (2026-09-24). A night that reaches dawn banks all of
+  // it, and everything the walk carried to it; one that ENDS EARLY —
+  // overrun, or given up, which is the same thing now — banks
+  // `stash.fallen.keep` of its own and leaves the rest ON THE FALLEN, with
+  // whatever the walk had carried. A siege is a sitting and banks whole:
+  // it can only ever end by being lost, and it is the day's contest.
+  const early = run.early;
+  const take = run.takings();
+  out.scrap += take.banked;
+  out.stock = { ...p.stock };
+  out.stats.spent += run.spent;
+  // THE FALLEN MET TONIGHT: put down, and what they carried comes home —
+  // safe from here, whatever happens to the night that found it; through
+  // the line, and it is gone for good
+  if (run.recovered) {
+    out.scrap += run.recovered.scrap;
+    for (const k of BALL_KINDS) if (k !== 'standard') out.stock[k] += run.recovered.balls[k] ?? 0;
+    out.stats.recovered++;
+    out.fallen = null;
+  } else if (run.fallenMet && p.fallen) {
+    out.stats.lost += ballsIn(p.fallen.balls);
+    out.fallen = null;
+  }
+  // THE PACK, SETTLED — the one moment the stash is touched by a night, so
+  // a night that is never banked (a reload, a refused save, a dev run)
+  // costs nothing. What was played is spent whatever the ending; what is
+  // left comes home at dawn and stays on the road otherwise.
+  for (const k of BALL_KINDS) {
+    if (k === 'standard') continue;
+    const was = out.stock[k];
+    out.stock[k] = Math.max(0, early ? was - run.reserved[k] : was + run.carried[k] - run.reserved[k]);
+  }
+  // …AND A NIGHT THAT ENDS EARLY LEAVES ITS BEARER ON THE ROAD, carrying
+  // the pack and the scrap it could not bank — and the one who was already
+  // out there, if they were never met, is gone for good
+  if (early) {
+    const balls = { ...run.carried, standard: 0 };
+    const scrap = take.left;
+    if (ballsIn(balls) > 0 || scrap > 0) {
+      if (out.fallen) out.stats.lost += ballsIn(out.fallen.balls);
+      out.fallen = { place, depth: run.node.depth, balls, scrap, survivor: run.survivorKind, paddle: run.paddleKind };
+    }
+  }
+  // THE NIGHT'S OWN SCORE is what a night's records keep: a walk's score
+  // runs on across its places, and the Park's best is not the Street's too
+  const score = Math.max(0, run.score - run.scoreFrom);
+  if (run.leg > 0 || run.outcome === 'dawn') {
+    out.walks = {
+      best: run.leg > 0 ? Math.max(p.walks.best, run.score) : p.walks.best,
+      longest: run.outcome === 'dawn' ? Math.max(p.walks.longest, run.leg + 1) : p.walks.longest,
+    };
+  }
   out.stats.nights++;
   out.stats.boards += run.totals.boards;
   out.stats.kills += run.totals.kills;
@@ -539,8 +681,8 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   out.stats.ballsLost += run.totals.ballsLost;
   out.stats.ticks += run.totals.ticks;
   out.stats.breaches += run.totals.breaches;
-  out.stats.best = Math.max(out.stats.best, run.score);
-  out.stats.recent = [...p.stats.recent, run.score].slice(-20);
+  out.stats.best = Math.max(out.stats.best, score);
+  out.stats.recent = [...p.stats.recent, score].slice(-20);
   // THE RECORD PER ROW: the boards each ball and shield was held on, tallied
   // by the run per board (`Run.finish`); the night as its survivor; the
   // perks held at the end, one night each
@@ -556,7 +698,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
       dawns: run.outcome === 'dawn' ? 1 : 0,
       boards: run.totals.boards,
       kills: run.totals.kills,
-      best: run.score,
+      best: score,
     }, NIGHT_BEST);
   }
   for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
@@ -570,7 +712,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     kills: run.totals.kills,
     breaches: run.totals.breaches,
     ticks: run.totals.ticks,
-    best: run.score,
+    best: score,
     // a siege's one level is where every one of its nights ends
     endedAt: run.outcome === 'overrun' || (run.siege && run.outcome !== 'running') ? run.node.id : -1,
   });
@@ -596,7 +738,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   // on Tonight says about the night you are about to walk; a siege's all-time
   // best lives here too, on its one difficulty
   const row = out.bests[place]!;
-  row[tier] = Math.max(row[tier] ?? 0, run.score);
+  row[tier] = Math.max(row[tier] ?? 0, score);
   // the watches stood by hand this night (`Run.held`, a bitmask of node
   // ids): OR'd in — what the Relief may hold from the next night on
   const watch = out.held[place]!;
@@ -626,8 +768,11 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     }
   }
 
-  return { profile: contractsAfter(out), opened };
+  return { profile: derive(out), opened };
 }
+
+/** does this night end early — overrun or given up (`Run.early`) */
+export const endsEarly = (run: Run): boolean => run.early;
 
 // ── who holds a board ─────────────────────────────────────────────────────
 
@@ -651,7 +796,10 @@ export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
 /** THE RELIEF HOLDS A BOARD the player has already held by hand, and no
  *  other. Read where a board opens (`main.ts`), never mid-board. */
 export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): boolean =>
-  CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node);
+  CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node)
+  // …AND NEVER THE FALLEN'S (2026-09-24): a board the unit holds is struck
+  // from the tally, and putting your own fallen down is the thumb's to do
+  && !run.fallenOn(node);
 
 /** the watches stood in a place, per difficulty — the Relief's page: how
  *  many of its levels you have cleared by hand, of how many there are */
@@ -724,6 +872,10 @@ export function statOf(p: Profile, stat: ContractStat, of: ContractOf = {}): num
     // (test/profile.test.ts), or the read would ask itself
     case 'balls': return unlockedBalls(p).length;
     case 'shields': return unlockedPaddles(p).length;
+    // THE LOOP (2026-09-24): the stash's own ledger, and the walks
+    case 'spent': return p.stats.spent;
+    case 'recovered': return p.stats.recovered;
+    case 'walked': return p.walks.longest;
   }
 }
 
@@ -736,6 +888,86 @@ export function contractsAfter(p: Profile): Profile {
     contracts[id] = Math.min(def.n, statOf(p, def.stat, def.of));
   }
   return { ...p, contracts };
+}
+
+/** EVERYTHING DERIVED OFF THE COUNTERS, in one pass: the contracts'
+ *  progress, and the starter balls of every row that has become yours.
+ *  Run wherever the counters can have moved — a read, a night banked, a
+ *  row bought or found — so neither is ever behind what the save says. */
+export function derive(p: Profile): Profile {
+  return grantStarters(contractsAfter(p));
+}
+
+/** A ROW BECOMING YOURS COMES WITH BALLS (`stash.starter`): a feat, a price
+ *  or a find, the day it lands — and the rows a player already had the day
+ *  balls became a thing spent, on their first boot of this build. Once per
+ *  row (`granted`), and derived rather than paid at each door, so a row a
+ *  feat opens mid-night has its balls by the time the night is banked. */
+export function grantStarters(p: Profile): Profile {
+  const due = unlockedBalls(p).filter((k) => k !== 'standard' && !p.granted.includes(k));
+  if (due.length === 0) return p;
+  const stock = { ...p.stock };
+  for (const k of due) stock[k] += CONFIG.stash.starter;
+  return { ...p, stock, granted: [...p.granted, ...due] };
+}
+
+/** THE FALLEN THIS PLACE HOLDS, as a night meets them — or nobody. The one
+ *  a night leaves is in the profile until it is met; a night in their place
+ *  carries them */
+export function fallenIn(p: Profile, place: SceneKind): FallenOnRoad | null {
+  const f = p.fallen;
+  if (!f || f.place !== place || isSiege(place)) return null;
+  return { depth: f.depth, balls: { ...f.balls }, scrap: f.scrap, survivor: f.survivor, paddle: f.paddle };
+}
+
+/** WHERE A DAWN CAN WALK ON TO (2026-09-24): the next place along the chain
+ *  (`CONFIG.unlocks`), at the same difficulty, if that is open — read after
+ *  the dawn is banked, so a first dawn that opens the next place can walk
+ *  straight into it. Nowhere for a siege, or a night that did not reach
+ *  dawn, or the last place there is. */
+export function walkTo(p: Profile, run: Run): SceneKind | null {
+  if (run.siege || run.outcome !== 'dawn') return null;
+  const next = PLACES.find((k) => CONFIG.unlocks[k]?.after === run.place && !isSiege(k));
+  return next && tierOpen(p, next, run.tier) ? next : null;
+}
+
+/** WALKING ON (2026-09-24): what a banked dawn hands the next place — the
+ *  lives, the pips, the perks and the score as they stand, what is left of
+ *  the pack (reserved from the stash again, as far as it holds it), and
+ *  every scrap the walk has earned, taken back OUT of the balance the dawn
+ *  just banked it into: carried on, it is at risk again. The profile comes
+ *  back with it taken out. */
+export function walkOn(p: Profile, run: Run): { profile: Profile; leg: WalkLeg } {
+  const scrap = Math.min(p.scrap, run.scrap + run.carriedScrap);
+  const carried = noBalls();
+  for (const k of BALL_KINDS) if (k !== 'standard') carried[k] = Math.min(run.carried[k], p.stock[k]);
+  return {
+    profile: { ...p, scrap: p.scrap - scrap },
+    leg: { leg: run.leg + 1, score: run.score, lives: run.lives, shield: run.shield, perks: run.perks.slice(), reserved: { ...carried }, carried, scrap },
+  };
+}
+
+/** BALLS BOUGHT for the stash — only of a row that is yours, and never on
+ *  credit */
+export function buyBalls(p: Profile, kind: BallKind, n: number): Profile {
+  const cost = CONFIG.stash.price[kind] * n;
+  if (kind === 'standard' || n <= 0 || cost > p.scrap || !unlockedBalls(p).includes(kind)) return p;
+  return { ...p, scrap: p.scrap - cost, stock: { ...p.stock, [kind]: p.stock[kind] + n } };
+}
+
+/** THE PACK A NIGHT CAN TAKE: what the player packed, as far as the stash
+ *  holds it and the pack has room, in the table's order — so a stash that
+ *  ran low since the last night packs what there is rather than refusing */
+export function packFor(p: Profile, want: Record<BallKind, number> = p.pack): Record<BallKind, number> {
+  const out = noBalls();
+  let room = CONFIG.stash.pack;
+  for (const k of BALL_KINDS) {
+    if (k === 'standard' || !unlockedBalls(p).includes(k)) continue;
+    const n = Math.min(want[k] ?? 0, p.stock[k], room);
+    out[k] = n;
+    room -= n;
+  }
+  return out;
 }
 
 /**
@@ -773,8 +1005,12 @@ export const contractDone = (p: Profile, id: string): boolean =>
 
 /** Take a finished contract's pay. Once — `claimed` is what makes it once. */
 export function claim(p: Profile, id: string): Profile {
-  if (!CONFIG.contracts[id] || !contractDone(p, id) || p.claimed.includes(id)) return p;
-  return { ...p, scrap: p.scrap + CONFIG.contracts[id].pay, claimed: [...p.claimed, id] };
+  const def = CONFIG.contracts[id];
+  if (!def || !contractDone(p, id) || p.claimed.includes(id)) return p;
+  // a contract on a ball row pays some of that row too (`ContractDef.balls`)
+  const ball = def.of?.ball;
+  const stock = def.balls && ball && ball !== 'standard' ? { ...p.stock, [ball]: p.stock[ball] + def.balls } : p.stock;
+  return { ...p, scrap: p.scrap + def.pay, stock, claimed: [...p.claimed, id] };
 }
 
 // ── what it opens ─────────────────────────────────────────────────────────
@@ -902,18 +1138,17 @@ export const unlockedSurvivors = (p: Profile): SurvivorKind[] => unlockedIn(CONF
 /** the row a night opens with: the one the profile remembers, if it is
  *  still (or yet) earned — else the one the game shipped with */
 export const paddleFor = (p: Profile): PaddleKind => (unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon');
-export const ballFor = (p: Profile): BallKind => (unlockedBalls(p).includes(p.ball) ? p.ball : 'standard');
 export const survivorFor = (p: Profile): SurvivorKind => (unlockedSurvivors(p).includes(p.survivor) ? p.survivor : 'sentry');
 
 /** a find kept: the row enters the permanent pool. Idempotent, like `spend` */
 export function keepFind(p: Profile, id: string): Profile {
   if (p.owned.includes(id)) return p;
-  return { ...p, owned: [...p.owned, id] };
+  return derive({ ...p, owned: [...p.owned, id] });
 }
 
 /** Buying a row in the collection. Never power, and never on credit. */
 export function spend(p: Profile, cost: number, id: string): Profile {
   if (cost > p.scrap || p.owned.includes(id)) return p;
-  return { ...p, scrap: p.scrap - cost, owned: [...p.owned, id] };
+  return derive({ ...p, scrap: p.scrap - cost, owned: [...p.owned, id] });
 }
 

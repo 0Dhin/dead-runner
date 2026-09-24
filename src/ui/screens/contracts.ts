@@ -16,7 +16,7 @@ import { CONFIG, CONTRACT_IDS, PLACES, type ContractDef, type SceneKind } from '
 import { claim, contractDone, contractShown, contractsReady } from '../../meta/profile.ts';
 import { claimDaily, dailiesReady, dailyAt, dailyDone, dailyIds, dailyKept, streakBonus, streakToday } from '../../meta/dailies.ts';
 import { el } from '../el.ts';
-import { num } from '../format.ts';
+import { bareName, num } from '../format.ts';
 import { button, chip, footnote, group, scrap, sectionHeader, type TabId } from '../kit/index.ts';
 import type { Between } from './between-shell.ts';
 
@@ -107,8 +107,10 @@ export function contractRow(c: Between, id: string, stack?: Parameters<Between['
   const at = c.profile.contracts[id] ?? 0;
   const done = contractDone(c.profile, id);
   const paid = c.profile.claimed.includes(id);
+  // …and a contract that pays balls says which, under its line
+  const balls = def.balls && def.of?.ball ? ` Pays ${def.balls} ${bareName(CONFIG.balls[def.of.ball].name).replace(/ ball$/, '')} balls too.` : '';
   return taskRow({
-    name: def.name, line: def.line, at, n: def.n, done, paid,
+    name: def.name, line: `${def.line}${balls}`, at, n: def.n, done, paid,
     tail: payTail(def.pay, done, paid, () => c.onProfile(claim(c.profile, id), stack)),
   });
 }

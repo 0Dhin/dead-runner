@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bandOf, beaten, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -674,7 +674,7 @@ describe('the stats page counters (2026-09-17)', () => {
 describe('a record per row (2026-09-17)', () => {
   /** a night played on the autopilot, its rows swapped between two boards */
   function nightSwapping(seed: number): { p: Profile; run: Run } {
-    const run = new Run({ place: 'street', tier: 'easy', seed, survivor: 'sentry' });
+    const run = new Run({ place: 'street', tier: 'easy', seed, survivor: 'sentry', pack: { ...noBalls(), ember: 9 } });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     let boards = 0;
     for (;;) {
@@ -683,8 +683,11 @@ describe('a record per row (2026-09-17)', () => {
       if (run.done) break;
       if (run.owed === 'perk') run.keep(run.draft()[0]); else if (run.owed) run.bank();
       run.go();
-      // after the first board the night swaps to the Blade and Ember
-      if (++boards === 1) { run.paddleKind = 'blade'; run.ballKind = 'ember'; }
+      // after the first board the night swaps to the Blade, and plays every
+      // board after it on an Ember from the pack — picked afresh each time,
+      // since a ball from the pack is spent on purpose
+      if (++boards === 1) run.paddleKind = 'blade';
+      run.ballKind = 'ember';
       sim.startBoard(run.board(), run.ledger());
     }
     return { p: recordNight(fresh(), run).profile, run };
@@ -782,7 +785,6 @@ describe('the survivor is a row (2026-09-17)', () => {
   it('a row name off the prototype chain falls back (found in review)', () => {
     const p = read(JSON.stringify({ v: 1, paddle: 'constructor', ball: 'toString', survivor: '__proto__', stats: { perks: { constructor: 3, brace: 1 } } }));
     expect(p.paddle).toBe('cordon');
-    expect(p.ball).toBe('standard');
     expect(p.survivor).toBe('sentry');
     expect(p.stats.perks).toEqual({ brace: 1 });
   });

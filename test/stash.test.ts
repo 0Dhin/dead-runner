@@ -1,0 +1,248 @@
+// THE STASH, THE PACK AND THE FALLEN (2026-09-24, `CONFIG.stash`) — a ball
+// is a thing SPENT: a count in the stash, packed a few at a time, played a
+// board at a time, and lost with a night that ends early to a fallen who can
+// be found again. These hold the rules; `recordNight` is the one place any
+// of it touches the stash, so most of it is read there.
+
+import { describe, expect, it } from 'vitest';
+import { CONFIG, type BallKind } from '../src/config.ts';
+import { Run } from '../src/meta/run.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { buyBalls, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, read, recordNight, reliefHolds, spend, type Profile } from '../src/meta/profile.ts';
+import { IDLE, autoRun, cal } from './helpers.ts';
+
+const S = CONFIG.stash;
+const fresh = (): Profile => ({ ...emptyProfile(), full: true });
+const pack = (o: Partial<Record<BallKind, number>>): Record<BallKind, number> => ({ ...noBalls(), ...o });
+/** a JSON round trip, as the disk does it */
+const viaJson = <T>(v: T): unknown => JSON.parse(JSON.stringify(v));
+
+/** a night lost on its first board: one life, the shield parked, the horde
+ *  through — the Street's first board is seven walkers, which three lives
+ *  would outlast */
+function lostAtFirst(run: Run): Sim {
+  run.lives = 1;
+  const sim = new Sim(run.seed, run.board(), run.ledger());
+  for (let i = 0; i < 200_000 && sim.phase !== 'over'; i++) sim.step(IDLE);
+  run.finish(sim);
+  return sim;
+}
+
+describe('the stash', () => {
+  it('a row that becomes yours comes with its starter balls, once', () => {
+    const p = fresh();
+    expect(p.stock.ember).toBe(0);
+    const bought = spend({ ...p, scrap: 5000 }, CONFIG.balls.ember.cost!, 'ember');
+    expect(bought.stock.ember).toBe(S.starter);
+    // derived again, nothing more is handed over
+    expect(grantStarters(bought).stock.ember).toBe(S.starter);
+    // …and a row a feat opens gets them the moment the counter says so
+    expect(read({ ...p, dawns: 3 }).stock.lantern).toBe(S.starter);
+  });
+
+  it('a save from before balls were spent hands every row it owned its starters on the first read', () => {
+    const p = read({ v: 3, owned: ['ember', 'frost'], scrap: 100 });
+    expect(p.stock.ember).toBe(S.starter);
+    expect(p.stock.frost).toBe(S.starter);
+    expect(p.stock.bowling).toBe(0);
+    expect(p.granted).toEqual(expect.arrayContaining(['ember', 'frost']));
+  });
+
+  it('the Standard is never a count, and a poisoned count costs one number', () => {
+    const p = read({ v: 4, owned: ['ember'], granted: ['ember'], stock: { standard: 50, ember: 7, frost: 'x', moon: 3 } });
+    expect(p.stock.standard).toBe(0);
+    expect(p.stock.ember).toBe(7);
+    expect(p.stock.frost).toBe(0);
+    expect((p.stock as Record<string, number>).moon).toBeUndefined();
+  });
+
+  it('balls are bought a lot at a time, only of a row that is yours, and never on credit', () => {
+    const p = { ...fresh(), owned: ['ember'], granted: ['ember' as BallKind], scrap: 100 };
+    const one = buyBalls(p, 'ember', 1);
+    expect(one.stock.ember).toBe(1);
+    expect(one.scrap).toBe(100 - S.price.ember);
+    expect(buyBalls(p, 'ember', 100)).toBe(p);
+    expect(buyBalls(p, 'frost', 1)).toBe(p);
+    expect(buyBalls(p, 'standard', 1)).toBe(p);
+  });
+
+  it('a pack is what was asked for, as far as the stash holds it and the pack has room', () => {
+    const p = { ...fresh(), owned: ['ember', 'frost'], granted: ['ember', 'frost'] as BallKind[], stock: pack({ ember: 1, frost: 9 }) };
+    const got = packFor(p, pack({ ember: 3, frost: 9 }));
+    expect(got.ember).toBe(1);
+    expect(got.frost).toBe(S.pack - 1);
+    expect(got.ember + got.frost).toBe(S.pack);
+  });
+});
+
+describe('a night and its pack', () => {
+  it('a ball is spent by being played, won or lost, and the next board is the Standard until one is picked', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: pack({ frost: 2 }) });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    expect(sim.ballKind).toBe('frost');
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    run.finish(sim);
+    expect(run.carried.frost).toBe(1);
+    expect(run.spent).toBe(1);
+    expect(run.ballKind).toBe('standard');
+  });
+
+  it('dawn brings home what is left of the pack; the stash loses only what was played', () => {
+    const p = { ...fresh(), owned: ['frost'], granted: ['frost'] as BallKind[], stock: pack({ frost: 5 }) };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: packFor(p, pack({ frost: 3 })) });
+    run.carried.frost = 1;
+    run.spent = 2;
+    run.outcome = 'dawn';
+    run.scrap = 100;
+    const out = recordNight(p, run).profile;
+    expect(out.stock.frost).toBe(3);
+    expect(out.scrap).toBe(100);
+    expect(out.fallen).toBeNull();
+    expect(out.stats.spent).toBe(2);
+  });
+
+  it('a night that ends early banks half its scrap and leaves the rest, and the pack, on the fallen', () => {
+    const p = { ...fresh(), owned: ['frost'], granted: ['frost'] as BallKind[], stock: pack({ frost: 5 }) };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: pack({ frost: 3 }) });
+    lostAtFirst(run);
+    expect(run.outcome).toBe('overrun');
+    expect(endsEarly(run)).toBe(true);
+    run.scrap = 101;
+    const out = recordNight(p, run).profile;
+    const kept = Math.ceil(101 * S.fallen.keep);
+    expect(out.scrap).toBe(kept);
+    // the three packed left the stash; what the board played is spent, and
+    // the rest is on the road
+    expect(out.stock.frost).toBe(2);
+    expect(out.fallen).not.toBeNull();
+    expect(out.fallen!.place).toBe('street');
+    expect(out.fallen!.depth).toBe(0);
+    expect(out.fallen!.balls.frost).toBe(run.carried.frost);
+    expect(out.fallen!.scrap).toBe(101 - kept);
+  });
+
+  it('giving up is ending early: the pack stays on the road', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: pack({ frost: 2 }) });
+    run.leave();
+    expect(endsEarly(run)).toBe(true);
+    const out = recordNight({ ...fresh(), owned: ['frost'], granted: ['frost'], stock: pack({ frost: 2 }) }, run).profile;
+    expect(out.stock.frost).toBe(0);
+    expect(out.fallen!.balls.frost).toBe(2);
+  });
+
+  it('a siege carries nothing and banks whole', () => {
+    const run = new Run({ place: 'illuminati', tier: 'easy', seed: 3, ball: 'comet', pack: pack({ frost: 2 }) });
+    expect(run.carried.frost).toBe(0);
+    expect(run.ballKind).toBe('comet');
+    run.scrap = 80;
+    run.outcome = 'overrun';
+    expect(endsEarly(run)).toBe(false);
+    const out = recordNight(fresh(), run).profile;
+    expect(out.scrap).toBe(80);
+    expect(out.fallen).toBeNull();
+  });
+});
+
+describe('the fallen', () => {
+  const fallen = { place: 'street' as const, depth: 0, balls: pack({ frost: 2 }), scrap: 60, survivor: 'sentry' as const, paddle: 'cordon' as const };
+
+  it('walk on their layer, and they are one more body on its board — marked, tougher, and last', () => {
+    const p = { ...fresh(), fallen };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pin: cal(0), fallen: fallenIn(p, 'street') });
+    expect(run.fallenOn()).toBe(true);
+    const board = run.board();
+    expect(board.waves.length).toBe(cal(0).waves.length + 1);
+    expect(board.waves[board.waves.length - 1].fallen).toBe(true);
+    // a night elsewhere never meets them
+    expect(fallenIn(p, 'park')).toBeNull();
+  });
+
+  it('put down, and what they carried comes home — whatever happens to the night after', () => {
+    const p = { ...fresh(), fallen };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pin: cal(0), fallen: fallenIn(p, 'street') });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    const armed = sim.zombies.filter((z) => z.pending || z.alive);
+    expect(armed.filter((z) => z.fallen).length).toBe(1);
+    expect(armed.find((z) => z.fallen)!.hp).toBe(Math.round(CONFIG.zombies.walker.hp * S.fallen.hp));
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    expect(sim.phase).toBe('cleared');
+    expect(sim.stats.fallen).toBe(1);
+    run.finish(sim);
+    expect(run.fallenMet).toBe(true);
+    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 60 });
+    // …and even a night that is then given up keeps it
+    run.leave();
+    const out = recordNight(p, run).profile;
+    expect(out.stock.frost).toBe(2);
+    expect(out.stats.recovered).toBe(1);
+    expect(out.scrap).toBeGreaterThanOrEqual(60);
+  });
+
+  it('through the line, and it is gone for good', () => {
+    const p = { ...fresh(), fallen };
+    // a board of the fallen alone, and nobody on the shield
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pin: { ...cal(0), waves: [] }, fallen: fallenIn(p, 'street') });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    for (let i = 0; i < 100_000 && sim.phase !== 'cleared' && sim.phase !== 'over'; i++) sim.step(IDLE);
+    expect(sim.stats.fallen).toBe(2);
+    run.finish(sim);
+    expect(run.recovered).toBeNull();
+    const out = recordNight(p, run).profile;
+    expect(out.fallen).toBeNull();
+    expect(out.stats.lost).toBe(2);
+  });
+
+  it('there is one fallen at a time: falling again leaves the one before gone for good', () => {
+    const p = { ...fresh(), fallen: { ...fallen, place: 'park' as const } };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: pack({ frost: 1 }) });
+    lostAtFirst(run);
+    const out = recordNight({ ...p, owned: ['frost'], granted: ['frost'], stock: pack({ frost: 1 }) }, run).profile;
+    expect(out.fallen!.place).toBe('street');
+    expect(out.stats.lost).toBe(2);
+  });
+
+  it('the Relief never holds the fallen’s board', () => {
+    const p = { ...fresh(), fallen, held: { street: { easy: 0xff } } };
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, survivor: 'relief', fallen: fallenIn(p, 'street') });
+    expect(reliefHolds(p, run)).toBe(false);
+    const other = new Run({ place: 'street', tier: 'easy', seed: 3, survivor: 'relief' });
+    expect(reliefHolds({ ...p, fallen: null }, other)).toBe(true);
+  });
+
+  it('a save names a fallen whole or not at all', () => {
+    expect(read({ v: 4, fallen }).fallen).toEqual(fallen);
+    expect(read({ v: 4, fallen: { ...fallen, place: 'moon' } }).fallen).toBeNull();
+    expect(read({ v: 4, fallen: { ...fallen, place: 'illuminati' } }).fallen).toBeNull();
+    expect(read({ v: 4, fallen: { ...fallen, depth: 99 } }).fallen).toBeNull();
+    // someone with nothing on them is nobody to find
+    expect(read({ v: 4, fallen: { ...fallen, balls: {}, scrap: 0 } }).fallen).toBeNull();
+  });
+});
+
+describe('the saved night', () => {
+  it('keeps the pack, the fallen and the walk across a reload', () => {
+    const f = { depth: 2, balls: pack({ arc: 1 }), scrap: 40, survivor: 'keeper' as const, paddle: 'net' as const };
+    const run = new Run({
+      place: 'park', tier: 'easy', seed: 5, fallen: f,
+      walk: { leg: 1, score: 1200, lives: 2, shield: 1, perks: ['brace'], reserved: pack({ frost: 3 }), carried: pack({ frost: 2 }), scrap: 90 },
+    });
+    run.ballKind = 'frost';
+    const back = Run.restore(viaJson(run.save()))!.run;
+    expect(back.reserved.frost).toBe(3);
+    expect(back.carried.frost).toBe(2);
+    expect(back.ballKind).toBe('frost');
+    expect(back.fallen).toEqual(f);
+    expect(back.leg).toBe(1);
+    expect(back.scoreFrom).toBe(1200);
+    expect(back.carriedScrap).toBe(90);
+    expect(back.lives).toBe(2);
+    expect(back.perks).toEqual(['brace']);
+  });
+
+  it('a pack with a number in it that was never a number is refused whole', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, pack: pack({ frost: 2 }) });
+    const saved = viaJson(run.save()) as Record<string, unknown>;
+    expect(Run.restore({ ...saved, carried: { frost: -1 } })).toBeNull();
+    expect(Run.restore({ ...saved, reserved: 'lots' })).toBeNull();
+  });
+});

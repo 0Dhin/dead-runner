@@ -98,11 +98,47 @@ export interface RunOpts {
   /** THIS CAMPAIGN HAS BEEN BEATEN BEFORE (`beaten`, decided by the app
    *  where a night is made): its base pay lands at `night.pay.repeat` */
   again?: boolean;
+  /** THE PACK (2026-09-24): the balls this night reserves from the stash —
+   *  what the loadout packed, as far as the stash holds it (`packFor`). The
+   *  stash is not touched until the night is banked */
+  pack?: Record<BallKind, number>;
+  /** THE FALLEN waiting in this place, if any (`Profile.fallen`): met on
+   *  their layer, whichever road — the app hands it over, because the run
+   *  does not know the profile */
+  fallen?: FallenOnRoad | null;
+  /** A LEG OF A WALK (2026-09-24): the night before's dawn walked on from,
+   *  and everything it carries into this place */
+  walk?: WalkLeg;
   /** THE LOCAL DAY THIS RUN BEGAN ON (`dayIndex`, 2026-09-22): a siege's
    *  kit is the day's and its best is kept per day, so a run that crosses
    *  midnight stays the day's it started on. 0 on a route, which has no
    *  use for it. */
   day?: number;
+}
+
+/** THE FALLEN, as a night meets them: the layer they stand on and what they
+ *  carry — the profile's record, minus the place, which the night already is */
+export interface FallenOnRoad {
+  depth: number;
+  balls: Record<BallKind, number>;
+  scrap: number;
+  survivor: SurvivorKind;
+  paddle: PaddleKind;
+}
+
+/** WHAT A WALK CARRIES FROM ONE DAWN INTO THE NEXT PLACE (2026-09-24): which
+ *  leg this is, the score so far, the lives and pips left, the perks held,
+ *  the balls reserved from the stash and those still in the pack, and every
+ *  scrap the walk has earned — banked only when the player goes home */
+export interface WalkLeg {
+  leg: number;
+  score: number;
+  lives: number;
+  shield: number;
+  perks: string[];
+  reserved: Record<BallKind, number>;
+  carried: Record<BallKind, number>;
+  scrap: number;
 }
 
 /** WHERE A NIGHT'S SCRAP CAME FROM (2026-09-21). The endings say it in
@@ -182,6 +218,29 @@ export class Run {
   day = 0;
   wave = 0;
 
+  /** THE PACK (2026-09-24): the balls RESERVED from the stash for this
+   *  night — or this walk, which reserves once — and the balls still IN the
+   *  pack, which a board played on one spends and a find adds to. The stash
+   *  is settled off the two when the night is banked (`recordNight`), never
+   *  before, so a night that is not banked costs nothing. */
+  readonly reserved: Record<BallKind, number> = noPack();
+  readonly carried: Record<BallKind, number> = noPack();
+  /** balls played off the pack this night */
+  spent = 0;
+  /** THE FALLEN in this place, if there is one to meet, and whether they
+   *  have been: met on the board of their layer, and RECOVERED if they were
+   *  put down there — what they carried then lands in the stash whatever
+   *  happens to the rest of the night */
+  readonly fallen: FallenOnRoad | null = null;
+  fallenMet = false;
+  recovered: { balls: Record<BallKind, number>; scrap: number } | null = null;
+  /** THE WALK (2026-09-24): which leg of one this night is (0 is a night on
+   *  its own), the score it opened at — the night's records keep only its
+   *  own — and the scrap earlier legs carried in */
+  leg = 0;
+  scoreFrom = 0;
+  carriedScrap = 0;
+
   readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
   /** what the node just cleared owes, until a screen answers for it: a draft
@@ -201,6 +260,48 @@ export class Run {
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
     if (o.survivor) this.survivorKind = o.survivor;
+    // a siege carries nothing: its rows are the day's, and it is a sitting
+    if (!this.siege) {
+      if (o.walk) {
+        const w = o.walk;
+        this.leg = w.leg;
+        this.score = this.scoreFrom = w.score;
+        this.lives = w.lives;
+        this.shield = w.shield;
+        this.perks.push(...w.perks.filter((id) => isRow(CONFIG.perks, id)));
+        Object.assign(this.reserved, w.reserved, { standard: 0 });
+        Object.assign(this.carried, w.carried, { standard: 0 });
+        this.carriedScrap = w.scrap;
+      } else if (o.pack) {
+        Object.assign(this.reserved, o.pack, { standard: 0 });
+        Object.assign(this.carried, o.pack, { standard: 0 });
+      }
+      if (o.fallen && o.fallen.depth < this.night.layers.length) this.fallen = o.fallen;
+    }
+    // a ball the pack does not hold is the Standard
+    if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
+  }
+
+  /** CAN THE NEXT BOARD BE PLAYED ON THIS BALL: the Standard always, any
+   *  other while the pack still holds one */
+  canPlay(kind: BallKind): boolean {
+    // a siege plays the day's kit, which is nobody's pack
+    return this.siege || kind === 'standard' || (this.carried[kind] ?? 0) > 0;
+  }
+
+  /** THE PACK CHANGED on the loadout, before the night began — never after
+   *  a board has been played, and never on a later leg of a walk, whose pack
+   *  is what the walk carried in */
+  repack(pack: Record<BallKind, number>): void {
+    if (this.path.length > 0 || this.leg > 0 || this.siege) return;
+    for (const k of BALL_KINDS) this.reserved[k] = this.carried[k] = k === 'standard' ? 0 : pack[k] ?? 0;
+    if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
+  }
+
+  /** IS THE FALLEN ON THIS NODE'S BOARD: their layer, either road, and not
+   *  yet met tonight */
+  fallenOn(node: NightNode = this.node): boolean {
+    return this.fallen !== null && !this.fallenMet && node.depth === this.fallen.depth;
   }
 
   /** how deep into the night, 0-based — the map's column, and `n of seven` */
@@ -245,12 +346,24 @@ export class Run {
   /** The board the player is standing on. Stable for (run, node): re-entering
    *  a node plays the same board, which is what makes a daily a fair contest. */
   board(): EncounterDef {
-    return this.pin ?? boardFor(this.seed, this.node);
+    const base = this.pin ?? boardFor(this.seed, this.node);
+    // THE FALLEN WALKS WITH THEM (2026-09-24): one more body on their
+    // layer's board, marked, tougher, walking on a few seconds in across the
+    // middle of the lane. Appended LAST, so every other body keeps the
+    // stream it had (`Sim.append` seeds by schedule order) and the board is
+    // the board it always was, plus one.
+    if (!this.fallenOn()) return base;
+    const F = CONFIG.stash.fallen;
+    return { ...base, waves: [...base.waves, { type: 'walker', count: 1, at: F.at, gap: 1, from: F.from, to: F.to, fallen: true }] };
   }
 
   /** …and what it opens with. The sim takes this and hands it back. */
-  ledger(): Ledger {
-    return { lives: this.lives, score: this.score, shield: this.shield, ball: this.ballKind, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(), carry: this.carry };
+  ledger(relief = false): Ledger {
+    // A BOARD THE RELIEF HOLDS IS PLAYED ON THE STANDARD (2026-09-24): it
+    // banks nothing, so it may spend nothing — the pick waits for the next
+    // board the thumb plays
+    const ball = relief || !this.canPlay(this.ballKind) ? 'standard' : this.ballKind;
+    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(), carry: this.carry };
   }
 
   /**
@@ -326,6 +439,27 @@ export class Run {
     return pool[Math.floor(r.next() * pool.length)];
   }
 
+  /**
+   * A CACHE OF BALLS (2026-09-24): what a find hands over when there is no
+   * row left to find — `stash.cache` balls of one of the rows the player
+   * has (the app says which), into the pack. Stable for (run, node), like
+   * the find, so leaving the screen is not a reroll. Null for a player with
+   * no ball but the Standard, whose find still banks scrap.
+   */
+  cache(mine: readonly BallKind[]): { ball: BallKind; n: number } | null {
+    const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
+    if (pool.length === 0 || this.siege) return null;
+    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x7a3b9d21)) >>> 0);
+    return { ball: pool[Math.floor(r.next() * pool.length)], n: CONFIG.stash.cache };
+  }
+
+  /** …taken: into the pack, and the find answered */
+  takeCache(c: { ball: BallKind; n: number }): void {
+    if (this.owed !== 'find') return;
+    this.carried[c.ball] += c.n;
+    this.owed = null;
+  }
+
   /** The roads out of here. Two at a fork, one otherwise, none at Dawn. */
   roads(): NightNode[] {
     return this.node.roads.map((id) => this.night.nodes[id]);
@@ -375,6 +509,17 @@ export class Run {
       this.totals.livesLost += sim.stats.livesLost;
       this.totals.ticks += sim.tick - sim.stats.startedAt;
     }
+    // THE BALL WAS SPENT BY BEING PLAYED (2026-09-24), won or lost — the
+    // sim's own row says which, so a board rebuilt from its log spends what
+    // it was opened on. The next board is the Standard's until one is
+    // picked: a ball from the pack is spent on purpose, never by default.
+    this.spendBoard(sim, struck);
+    // …AND THE FALLEN WERE MET, if this was their board: put down (or over
+    // the edge, which is down) and what they carried is recovered
+    if (this.fallenOn()) {
+      this.fallenMet = true;
+      if (sim.stats.fallen === 1 && this.fallen) this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap };
+    }
     this.lives = sim.lives;
     this.shield = sim.shield;
     // a siege's reach: the wave that was walking on when it ended
@@ -387,6 +532,17 @@ export class Run {
     // a capture of WHERE it happened, so the last node is not lost with it
     this.path.push(this.node);
     this.stars.push(sim.stars);
+  }
+
+  /** a board's ball, off the pack: once, by the thumb, and only a stocked one */
+  private spendBoard(sim: Sim, struck: boolean): void {
+    if (this.siege) return;
+    const k = sim.ballKind;
+    if (!struck && k !== 'standard' && this.carried[k] > 0) {
+      this.carried[k]--;
+      this.spent++;
+    }
+    this.ballKind = 'standard';
   }
 
   finish(sim: Sim): void {
@@ -422,6 +578,30 @@ export class Run {
     if (this.node.roads.length === 0) this.settle('dawn');
   }
 
+  /** DOES THIS NIGHT END EARLY — overrun, or given up. Walking away is not
+   *  being overrun, and the ending still says which; but both leave the
+   *  bearer on the road with the pack (2026-09-24), or giving up would be
+   *  the way to keep it. A siege never does: it is a sitting, lost or not. */
+  get early(): boolean {
+    return !this.siege && (this.outcome === 'overrun' || this.outcome === 'left');
+  }
+
+  /**
+   * WHAT THE NIGHT BANKS, AND WHAT IT LEAVES ON THE ROAD (2026-09-24). At
+   * dawn, all of it and everything the walk carried in; ending early,
+   * `stash.fallen.keep` of the night's own, and the rest — with what the
+   * walk carried — on the fallen. `leaving` previews a give-up that has not
+   * happened yet (the base pay it would land, `basePay`), for its sheet.
+   * `recordNight` banks exactly this, so the ending says what lands.
+   */
+  takings(leaving = false): { banked: number; left: number } {
+    const early = leaving ? !this.siege : this.early;
+    const own = this.scrap + (leaving ? this.basePay('left').boards : 0);
+    if (!early) return { banked: own + this.carriedScrap, left: 0 };
+    const banked = Math.ceil(own * CONFIG.stash.fallen.keep);
+    return { banked, left: own - banked + this.carriedScrap };
+  }
+
   /** scrap in, and where from */
   private pay(source: ScrapSource, n: number): void {
     if (n <= 0) return;
@@ -439,7 +619,9 @@ export class Run {
    */
   basePay(outcome: Exclude<Outcome, 'running'>): { boards: number; dawn: number; waves: number } {
     const P = CONFIG.night.pay;
-    const rate = CONFIG.difficulty[this.tier].pay * (this.again ? P.repeat : 1);
+    // A LEG OF A WALK PAYS MORE (`stash.walk.bonus`) and is never at the
+    // repeat rate: it is the same place, carried a night longer
+    const rate = CONFIG.difficulty[this.tier].pay * (this.leg > 0 ? 1 + CONFIG.stash.walk.bonus * this.leg : this.again ? P.repeat : 1);
     return {
       boards: Math.round(this.totals.boards * P.board * rate),
       dawn: outcome === 'dawn' ? Math.round(P.dawn * rate) : 0,
@@ -493,7 +675,13 @@ export class Run {
    *  so. */
   leave(sim?: Sim): void {
     if (this.done) return;
-    if (sim && !this.boardOver) this.fold(sim);
+    if (sim && !this.boardOver) {
+      // a siege's board is the run and is folded whole; a route's open
+      // board banks nothing, but the ball it was being played on was in
+      // play — and that ball is spent (2026-09-24)
+      if (this.siege) this.fold(sim);
+      else this.spendBoard(sim, this.watch === 'relief');
+    }
     this.owed = null;
     this.settle('left');
   }
@@ -553,6 +741,15 @@ export class Run {
       },
       owed: this.owed,
       held: this.held,
+      reserved: { ...this.reserved },
+      carried: { ...this.carried },
+      spent: this.spent,
+      fallen: this.fallen ? { ...this.fallen, balls: { ...this.fallen.balls } } : null,
+      fallenMet: this.fallenMet,
+      recovered: this.recovered ? { balls: { ...this.recovered.balls }, scrap: this.recovered.scrap } : null,
+      leg: this.leg,
+      scoreFrom: this.scoreFrom,
+      carriedScrap: this.carriedScrap,
       settled: this.boardOver,
       board: this.boardOver ? null : board,
     };
@@ -587,9 +784,19 @@ export class Run {
     const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
     const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon';
     const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';
+    // THE PACK AND THE FALLEN (2026-09-24): counts through and through, or
+    // the night is refused — a pack with a number in it that was never a
+    // number would settle the stash off it
+    const reserved = readPack(raw.reserved);
+    const carried = readPack(raw.carried);
+    if (!reserved || !carried || !isCount(raw.spent) || !isCount(raw.leg) || !isCount(raw.scoreFrom) || !isCount(raw.carriedScrap)) return null;
+    const fallen = raw.fallen === null ? null : readFallen(raw.fallen);
+    if (fallen === undefined) return null;
+    const recovered = raw.recovered === null ? null : readRecovered(raw.recovered);
+    if (recovered === undefined || typeof raw.fallenMet !== 'boolean') return null;
     // the seed is the campaign's unless a dev switch overrode it, and the
     // saved one is taken at its word only if it is a plausible seed at all
-    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor });
+    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor, fallen });
     const night = run.night;
 
     // the road walked has to be one that CAN be walked: from Start, road by
@@ -653,6 +860,17 @@ export class Run {
     Object.assign(run.totals, totals);
     run.held = held;
     run.owed = raw.owed as Pay | null;
+    Object.assign(run.reserved, reserved);
+    Object.assign(run.carried, carried);
+    run.spent = raw.spent;
+    run.fallenMet = raw.fallenMet;
+    run.recovered = recovered;
+    run.leg = raw.leg;
+    run.scoreFrom = Math.min(raw.scoreFrom, raw.score);
+    run.carriedScrap = raw.carriedScrap;
+    // the ball the next board was picked on, if the pack still holds one —
+    // the constructor could not know, the pack arriving after it
+    run.ballKind = run.canPlay(ball) ? ball : 'standard';
     run.boardOver = raw.settled;
 
     return { run, board: raw.settled ? null : readLog(raw.board) };
@@ -673,8 +891,13 @@ export class Run {
  *  route through the new graph and restores onto entirely different levels
  *  at a different depth. `restore` cannot catch that: every check it makes
  *  passes. A version is the only thing that can, which is exactly what
- *  "changes meaning" is for. */
-export const RUN_SAVE_VERSION = 3;
+ *  "changes meaning" is for.
+ *
+ *  v4 IS THE DAY A BALL BECAME A THING SPENT (2026-09-24): a night carries
+ *  a pack, may meet a fallen and may be a leg of a walk. A v3 night is
+ *  dropped, and costs nothing — the stash is only settled when a night is
+ *  banked, so a night that never comes back never touched it. */
+export const RUN_SAVE_VERSION = 4;
 
 /** the night as written down — `Run.save` and `Run.restore` are the two
  *  ends of it, and `app/save.ts` is where it lives */
@@ -704,6 +927,18 @@ export interface SavedRun {
   owed: Pay | null;
   /** levels cleared by hand this night, a bitmask of node ids (`Run.held`) */
   held: number;
+  /** the pack: reserved from the stash, and still in it (`Run.reserved`) */
+  reserved: Record<BallKind, number>;
+  carried: Record<BallKind, number>;
+  spent: number;
+  /** the fallen this place holds, whether they have been met, and what came back */
+  fallen: FallenOnRoad | null;
+  fallenMet: boolean;
+  recovered: { balls: Record<BallKind, number>; scrap: number } | null;
+  /** the walk: which leg, the score it opened at, the scrap carried in */
+  leg: number;
+  scoreFrom: number;
+  carriedScrap: number;
   /** between boards (true) or with a board open (false, and `board` says where it stands) */
   settled: boolean;
   board: BoardLog | null;
@@ -716,6 +951,40 @@ export interface SavedRun {
 function countOrZero(v: unknown): number | undefined {
   if (v === undefined) return 0;
   return isCount(v) ? v : undefined;
+}
+
+/** a pack at today's rows, counts only — the Standard is never one */
+const noPack = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
+
+function readPack(raw: unknown): Record<BallKind, number> | null {
+  if (!isObj(raw)) return null;
+  const out = noPack();
+  for (const k of BALL_KINDS) {
+    const n = countOrZero(raw[k]);
+    if (n === undefined) return null;
+    out[k] = k === 'standard' ? 0 : n;
+  }
+  return out;
+}
+
+/** a fallen read back whole, or `undefined` for a refusal */
+function readFallen(raw: unknown): FallenOnRoad | undefined {
+  if (!isObj(raw) || !isCount(raw.depth) || !isCount(raw.scrap)) return undefined;
+  const balls = readPack(raw.balls);
+  if (!balls) return undefined;
+  return {
+    depth: raw.depth,
+    balls,
+    scrap: raw.scrap,
+    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
+    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+  };
+}
+
+function readRecovered(raw: unknown): { balls: Record<BallKind, number>; scrap: number } | undefined {
+  if (!isObj(raw) || !isCount(raw.scrap)) return undefined;
+  const balls = readPack(raw.balls);
+  return balls ? { balls, scrap: raw.scrap } : undefined;
 }
 
 /** a record table read back: a row or a field added since the save starts

@@ -27,11 +27,12 @@ import { boardFor } from '../../meta/board.ts';
 import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
-import { hhmm } from '../format.ts';
+import { bareName, cssHex, hhmm, num } from '../format.ts';
 import { button, chip, group, row, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
 import { fitRoute, routeField, type RoadState, type RouteSpot } from './route.ts';
+import { packLine } from './loadout.ts';
 import './night.css';
 
 /** The pitch between layers, and the room above the first and below the last.
@@ -103,6 +104,9 @@ export interface NightActions {
   onHome(): void;
   /** change what the next board is played with: the loadout, over the map */
   onLoadout(): void;
+  /** THE NEXT BOARD'S BALL (2026-09-24): the Standard or one from the pack,
+   *  picked on the preview where what walks in is read */
+  onBall?: ((node: NightNode) => void) | undefined;
   /** WITH THE RELIEF ALONG: whether the unit will hold this node's board
    *  (a place and hour cleared by hand) or hand it over. Absent for any
    *  other survivor, and the preview says nothing. */
@@ -146,6 +150,9 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
   // one node on the map a player must not walk into by accident
   const label = (node: NightNode): string | undefined => {
     const s = spot(node);
+    // …AND THE FALLEN'S LAYER IS ALWAYS NAMED (2026-09-24): the board where
+    // your pack is waiting is the one thing on the map worth walking to
+    if (run.fallenOn(node)) return 'Your fallen';
     const named = s.live || s.state === 'here' || node.roads.length === 0 || node.hard;
     return named ? (node.hard ? 'Hard road' : CONFIG.night.types[node.type].label) : undefined;
   };
@@ -205,6 +212,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
         group(row({
           kind: 'navigation',
           title: 'Loadout',
+          subtitle: packLine(run.carried) ? `Pack · ${packLine(run.carried)}` : undefined,
           detail: `${CONFIG.paddles[run.paddleKind].name} · ${CONFIG.balls[run.ballKind].name}`,
           onTap: a.onLoadout,
         })),
@@ -235,7 +243,36 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   }));
 }
 
-function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
+/** THE FALLEN ON THIS BOARD, said where the road is chosen: who, and what
+ *  they carry — the reason to walk it */
+export function fallenRow(run: Run): HTMLElement | null {
+  const f = run.fallen;
+  if (!f) return null;
+  const carried = [packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(' · ');
+  return row({
+    kind: 'plain',
+    title: `Your fallen ${bareName(CONFIG.survivors[f.survivor].name)}`,
+    subtitle: `Walks with them, carrying ${carried}. Put them down to take it back.`,
+    chip: chip('Fallen', 'tint'),
+  });
+}
+
+/** the next board's ball, as a row the preview can open */
+function ballRow(run: Run, node: NightNode, a: NightActions): HTMLElement | null {
+  if (!a.onBall) return null;
+  const k = run.ballKind;
+  const any = packLine(run.carried) !== '';
+  return row({
+    kind: any ? 'navigation' : 'value',
+    title: 'Ball',
+    subtitle: k === 'standard' ? (any ? `In the pack · ${packLine(run.carried)}` : 'Nothing in the pack') : `${run.carried[k]} in the pack · spent on this board`,
+    detail: CONFIG.balls[k].name,
+    icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(CONFIG.balls[k].core)}` }),
+    onTap: any ? () => a.onBall!(node) : undefined,
+  });
+}
+
+export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
   const other = otherRoad(run, node, a, shell);
 
   return {
@@ -244,6 +281,8 @@ function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): 
     onGround: () => shell.pop(),
     body: levelSheetBody(node,
       levelHead(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`),
+      // the fallen first, when they are down this road: it is the reason
+      run.fallenOn(node) ? group(fallenRow(run)) : null,
       group(
         // the facts every level has (`level.ts`): the hard road's price, the
         // special, the threat, what walks in, the lane, what it pays…
@@ -258,6 +297,8 @@ function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): 
           })
           : null,
       ),
+      // …and what it is played with: picked here, where what walks in is read
+      a.onBall ? group(ballRow(run, node, a)) : null,
       other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,
       el('div', 'lv-foot',

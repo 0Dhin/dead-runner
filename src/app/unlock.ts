@@ -25,7 +25,7 @@ import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type S
 import { dayIndex } from '../meta/daily.ts';
 import { dailyDraw } from '../meta/dailies.ts';
 import { isSiege, levelsOf, nightFor } from '../meta/night.ts';
-import { contractsAfter, emptyProfile, type Profile } from '../meta/profile.ts';
+import { derive, emptyProfile, type Profile } from '../meta/profile.ts';
 import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '../meta/record.ts';
 
 /** scrap enough to buy every priced row several times over and still be
@@ -94,7 +94,7 @@ export function unlockedProfile(): Profile {
     bests[place] = Object.fromEntries(TIERS.map((t, i) => [t, 9400 + i * 5200]));
     held[place] = Object.fromEntries(TIERS.map((t) => [t, allLevels(place)]));
   }
-  return contractsAfter({
+  return derive({
     ...p,
     // the full game, whatever the store would have said: this is the switch
     // for looking at everything, and the locked half is `?free`'s to show
@@ -127,6 +127,13 @@ export function unlockedProfile(): Profile {
     // rather than only after you happen to visit; `contractsAfter` reads it
     // on the way past and leaves it alone.
     contracts: { collection: 1 },
+    // A STASH WORTH PACKING (2026-09-24): a dozen of every ball, the starters
+    // already handed over, and a pack of four remembered — so the pack
+    // sheet, the per-board pick and a ball's page all have something in them
+    stock: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'standard' ? 0 : 12])) as Profile['stock'],
+    granted: BALL_KINDS.filter((k) => k !== 'standard'),
+    pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'frost' || k === 'wildfire' ? 2 : 0])) as Profile['pack'],
+    walks: { best: 31_000, longest: 2 },
     // THE DAY'S THREE, drawn for today and counted from zero, so each is done
     // from boot — and a week's streak behind them, so the chip and the
     // bonus on the first Take are there to look at
@@ -141,7 +148,7 @@ export function unlockedProfile(): Profile {
       killsBy: { walker: 3600, runner: 1500, brute: 900 },
       breaches: 46, best: 18400, perfect: 31,
       drops: { multi: 48, pierce: 37, blast: 32 },
-      hits: 12000, ballsLost: 63, ticks: 520_000,
+      hits: 12000, ballsLost: 63, ticks: 520_000, spent: 140, recovered: 6, lost: 5,
       balls: recordsFor(BALL_KINDS, rowRecord),
       paddles: recordsFor(PADDLE_KINDS, rowRecord),
       survivors: recordsFor(SURVIVOR_KINDS, nightRecord),

@@ -18,7 +18,7 @@
 // On both, the action is pinned to the FOOT. It sat under the content, which
 // put it at a different height on every screen of the night.
 
-import { CONFIG, DROP_KINDS, type DropKind, type PerkTier } from '../../config.ts';
+import { CONFIG, DROP_KINDS, type BallKind, type DropKind, type PerkTier } from '../../config.ts';
 import { type Run, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { type Tone, button, chip, scrap, segmented } from '../kit/index.ts';
@@ -109,7 +109,7 @@ export function takeOne(run: Run, a: DraftActions): Screen {
 /** the drops' words and shapes live in `CONFIG.drops.kinds`, read here and
  *  by the renderer alike, so the picker and the street can never disagree */
 
-export function theFind(run: Run, owned: readonly string[], a: FindActions): Screen {
+export function theFind(run: Run, owned: readonly string[], mine: readonly BallKind[], a: FindActions): Screen {
   // THE PERMANENT HALF. A find hands over a row the player does not own yet
   // — a shield or a ball row marked `find` — and it enters the pool for good
   // with no choice in it, which is what "a find" means. When there is
@@ -118,6 +118,10 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
   // node), like the draft.
   const item = run.find(owned);
   const found = item ? foundRow(item) : null;
+  // …AND WITH NOTHING LEFT TO FIND, A CACHE OF BALLS for the pack
+  // (2026-09-24), where it paid a flat handful of scrap; the scrap is left
+  // only for a player with no ball but the Standard
+  const cache = found ? null : run.cache(mine);
   const paid = CONFIG.night.pay.duplicate;
   let chosen: DropKind = 'pierce';
 
@@ -155,8 +159,16 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
             el('h1', { class: 'dr__title t-large-title', text: found.def.name }),
             chip(found.kind === 'paddle' ? 'Shield' : 'Ball', 'state'),
           ))
-          : el('h1', { class: 'dr__title t-large-title' }, scrap(paid)),
-        el('p', { class: 'dr__sub t-subhead', text: found ? `${found.def.hook} Yours for good.` : 'Banked. Scrap outlives the night.' }),
+          : cache
+            ? el('div', 'dr-item', ballArt(cache.ball, true), el('div', 'dr-item__text',
+              el('h1', { class: 'dr__title t-large-title', text: `${CONFIG.balls[cache.ball].name} ×${cache.n}` }),
+              chip('Into the pack', 'tint'),
+            ))
+            : el('h1', { class: 'dr__title t-large-title' }, scrap(paid)),
+        el('p', {
+          class: 'dr__sub t-subhead',
+          text: found ? `${found.def.hook} Yours for good.` : cache ? `${CONFIG.balls[cache.ball].hook} Home with you at dawn.` : 'Banked. Scrap outlives the night.',
+        }),
         el('div', { class: 'dr__pick t-section', text: 'Carry one into the next board' }),
         picker,
         el('div', 'dr-drop__card', art, line),
@@ -166,7 +178,7 @@ export function theFind(run: Run, owned: readonly string[], a: FindActions): Scr
         style: 'filled',
         role: 'primary',
         onTap: () => {
-          if (item) { run.keep(item); a.onKeep(item); } else run.bank();
+          if (item) { run.keep(item); a.onKeep(item); } else if (cache) run.takeCache(cache); else run.bank();
           run.carryDrop(chosen);
           a.onDone();
         },

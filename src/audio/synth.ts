@@ -20,7 +20,6 @@
 // never knows which.
 
 import { CONFIG, type Key, type SoundLayer, type MaterialKind, type ModalLayer, type NoiseColor, type PingsLayer, type VoiceLayer } from '../config.ts';
-import { clamp } from '../math.ts';
 import { quantize, step } from './key.ts';
 
 export interface SynthEnv {
@@ -439,4 +438,3 @@ export function glide(p: AudioParam, v: number, t: number, tau = 0.05): void {
 }
 
 export const semitones = SEMI;
-export { clamp };

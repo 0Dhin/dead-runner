@@ -43,7 +43,7 @@ import { portrait, portraitPlate, standColour } from '../art.ts';
 import type { Kit } from '../../meta/kit.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { button, footnote, group, row, scrap, sectionHeader, tile } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader, stepper, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
@@ -60,8 +60,12 @@ export interface LoadoutActions {
   /** the paddle slot: W4's sheet, over this screen — and absent on a
    *  SIEGE (2026-09-22), whose rows are the day's kit and no one's choice */
   onChoosePaddle?: (() => void) | undefined;
-  /** …and the ball slot's */
+  /** …and the ball slot's: which ball the NEXT board is played on — the
+   *  Standard, or one from the pack (2026-09-24) */
   onChooseBall?: (() => void) | undefined;
+  /** THE PACK (2026-09-24): what the night carries, chosen before it begins
+   *  and read-only once it has */
+  onPack?: (() => void) | undefined;
   /** …and the survivor's, once the TABLE has more than one row — not once
    *  more than one is EARNED. A sheet showing one row owned and the rest
    *  locked with the way in is how the ball and shield slots already work,
@@ -180,10 +184,13 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
  */
 function earnedTile<K extends string>(
   id: K, def: Earned & { name: string; hook: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
-  art: HTMLElement, a: PickActions<K>,
+  art: HTMLElement, a: PickActions<K>, ownNote?: string,
 ): HTMLElement {
   const browse = !!a.onOpen;
   const w = wayIn(def, profile, owned, equipped, browse);
+  // an owned row may say something of its own in place of "Yours": a ball
+  // says how many there are (2026-09-24)
+  if (ownNote !== undefined && w.state === 'owned') w.note = ownNote;
   if (w.state === 'hidden') {
     return tile({
       name: `Unknown ${noun}`, line: `${w.feat!.line} to reveal.`, state: 'hidden', note: w.note,
@@ -228,13 +235,87 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: Pa
 export const ballArt = (kind: BallKind, big = false): HTMLElement =>
   portraitPlate(portrait('balls', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
-/** every ball row as a tile */
+/** every ball row as a tile — a row that is yours says how many balls of
+ *  it the stash holds, since a ball is a thing SPENT now (2026-09-24); the
+ *  Standard, which never runs out, says so */
 export function ballTiles(profile: Profile, equipped: BallKind | null, a: BallActions): HTMLElement[] {
   const open = unlockedBalls(profile);
   return BALL_KINDS.map((id) => {
     const def = CONFIG.balls[id];
-    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(id), a);
+    return earnedTile(id, def, 'ball', profile, open.includes(id), id === equipped, ballArt(id), a, stashNote(profile, id));
   });
+}
+
+/** how many of a ball there are, in the words every surface uses */
+export const stashNote = (profile: Profile, id: BallKind): string =>
+  (id === 'standard' ? 'Never runs out' : profile.stock[id] > 0 ? `${num(profile.stock[id])} in the stash` : 'None left');
+
+/** what the pack holds, as a line: "Wildfire ×2 · Frost", or nothing */
+export function packLine(pack: Record<BallKind, number>): string {
+  const parts = BALL_KINDS.filter((k) => k !== 'standard' && pack[k] > 0)
+    .map((k) => (pack[k] > 1 ? `${CONFIG.balls[k].name} ×${pack[k]}` : CONFIG.balls[k].name));
+  return parts.join(' · ');
+}
+
+/** THE NEXT BOARD'S BALL (2026-09-24), a sheet of what can be played: the
+ *  Standard, free and never running out, and every ball still in the pack
+ *  with how many are left. The one picked is the next board's alone — a
+ *  ball from the pack is spent by being played, and the board after goes
+ *  back to the Standard until another is picked. */
+export function packTiles(run: Run, a: BallActions): HTMLElement[] {
+  return BALL_KINDS.filter((id) => run.canPlay(id)).map((id) => {
+    const def = CONFIG.balls[id];
+    const picked = id === run.ballKind;
+    const n = run.carried[id];
+    return tile({
+      name: def.name,
+      line: def.hook,
+      state: picked ? 'equipped' : 'owned',
+      badge: picked ? 'Picked' : undefined,
+      note: id === 'standard' ? 'Never runs out' : `${n} in the pack`,
+      noteTone: picked ? 'state' : undefined,
+      art: ballArt(id),
+      onTap: picked ? undefined : () => a.onPick?.(id),
+    });
+  });
+}
+
+/** THE PACK, chosen before the night begins (2026-09-24): every ball row
+ *  that is yours, how many the stash holds, and how many go in — up to
+ *  `stash.pack` of any mix. What is packed is RESERVED, not spent: a ball
+ *  is spent by being played, and what is still in the pack at dawn comes
+ *  home. What is still in it when the night is lost stays with the fallen. */
+export function packSheet(pack: Record<BallKind, number>, profile: Profile, a: { onStep(kind: BallKind, n: number): void; onClose(): void }): Screen {
+  const size = CONFIG.stash.pack;
+  const packed = BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
+  const room = size - packed;
+  const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
+  return {
+    id: 'pack',
+    chrome: { sheet: true, scrim: 0.4 },
+    onGround: a.onClose,
+    body: el('div', 'ld-sheet',
+      el('div', 'ld-sheet__head',
+        el('h2', { class: 't-title-2', text: 'Pack' }),
+        el('div', { class: 'ld-sheet__count t-subhead', text: `${packed} of ${size}` }),
+      ),
+      mine.length
+        ? group(...mine.map((k) => {
+          const have = profile.stock[k];
+          return row({
+            kind: 'value',
+            title: CONFIG.balls[k].name,
+            subtitle: have > 0 ? `${num(have)} in the stash` : 'None in the stash',
+            icon: ballArt(k),
+            dim: have === 0,
+            detail: stepper({ value: pack[k], max: Math.min(have, pack[k] + room), label: `${CONFIG.balls[k].name} in the pack`, onStep: (n) => a.onStep(k, n) }),
+          });
+        }))
+        : group(row({ kind: 'plain', title: 'Nothing to pack yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
+      mine.length ? footnote('More balls are bought on their pages in the Collection.') : null,
+      button({ text: 'Done', style: 'filled', role: 'primary', onTap: a.onClose }),
+    ),
+  };
 }
 
 /** A SURVIVOR AS THEMSELVES: the row PHOTOGRAPHED in the studio
@@ -297,8 +378,8 @@ function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: (
 
 export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen =>
   chooseSheet('paddle', 'Choose a shield', paddleTiles(profile, run.paddleKind, a), a.onClose);
-export const chooseBall = (run: Run, profile: Profile, a: BallActions & { onClose(): void }): Screen =>
-  chooseSheet('ball', 'Choose a ball', ballTiles(profile, run.ballKind, a), a.onClose);
+export const chooseBall = (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
+  chooseSheet('ball', 'Ball for the next board', packTiles(run, a), a.onClose);
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
   chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, a), a.onClose);
 
@@ -350,10 +431,20 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         // the two slots with a choice behind them: Navigation rows, because
         // the chevron is what "this opens something" means (docs/ui.md).
         // Each dot is the row's own colour, read from it, never a stylesheet's
+        // THE PACK (2026-09-24): chosen before the night, read on the road
+        row({
+          kind: a.onPack ? 'navigation' : 'value',
+          title: 'Pack',
+          subtitle: road ? 'What is left of it' : `Up to ${CONFIG.stash.pack} balls`,
+          detail: packLine(run.carried) || 'Empty',
+          dim: !a.onPack && !packLine(run.carried),
+          icon: el('span', 'ld-dot ld-dot--pack'),
+          onTap: a.onPack,
+        }),
         row({
           kind: a.onChooseBall ? 'navigation' : 'value',
-          title: 'Ball',
-          subtitle: ball.hook,
+          title: road ? 'Next board' : 'First board',
+          subtitle: run.ballKind === 'standard' ? ball.hook : `${ball.hook} · ${run.carried[run.ballKind]} in the pack`,
           detail: ball.name,
           icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }),
           onTap: a.onChooseBall,

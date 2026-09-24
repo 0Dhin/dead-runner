@@ -4,10 +4,10 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
-import { Run, type RunOpts } from './meta/run.ts';
+import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
+import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballFor, beaten, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, beaten, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -33,14 +33,14 @@ import { createDissolve } from './render/dissolve.ts';
 import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
-import { nightMap } from './ui/screens/night.ts';
+import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
 import { takeOne, theFind } from './ui/screens/draft.ts';
-import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSurvivor, loadout } from './ui/screens/loadout.ts';
+import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSurvivor, loadout, packLine, packSheet } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
 import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
-import { hhmm } from './ui/format.ts';
+import { bareName, hhmm, num } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -252,7 +252,7 @@ let announce = false;
  */
 function placeFor(asked?: SceneKind | null): SceneKind { return placeAllowed(profile, asked ?? P.place, import.meta.env.DEV); }
 
-function newNight(place: SceneKind, tier: Tier): Run {
+function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg): Run {
   // A SIEGE IS THE DAY'S (`siegeOpts`, `meta/lodge.ts`): its waves, its kit
   // and its one difficulty, the same for everyone today — the very options
   // the standings' server replays a Lodge run on. A route is the place at the
@@ -261,7 +261,14 @@ function newNight(place: SceneKind, tier: Tier): Run {
   // know the profile)
   const own: RunOpts = isSiege(place)
     ? { ...siegeOpts(place, dayIndex()), ...(P.tier ? { tier: P.tier } : {}) }
-    : { place, tier, paddle: paddleFor(profile), ball: ballFor(profile), survivor: survivorFor(profile), again: beaten(profile, place, tier) };
+    : {
+      place, tier, paddle: paddleFor(profile), survivor: survivorFor(profile), again: beaten(profile, place, tier),
+      // THE PACK AND THE FALLEN (2026-09-24): what the stash can give of the
+      // pack last carried, and whoever a lost night left in this place
+      pack: packFor(profile), fallen: fallenIn(profile, place),
+      // …or A LEG OF A WALK, which carries its pack and everything else in
+      ...(walk ? { walk } : {}),
+    };
   // …and the dev switches over either, for the harnesses. A run they shape
   // is never kept, and never sent to the standings
   return new Run({
@@ -381,11 +388,13 @@ function persist(): void {
 /** the sim opens the run's current board — freshly built, or the sim it has
  *  — and the ledger it opens with is written down beside a new log */
 function openSim(fresh: boolean): void {
-  opened = run.ledger();
+  // WHO HOLDS IT FIRST (2026-09-24): a board the Relief holds is played on
+  // the Standard, so the ledger has to know before it is written
+  watch();
+  opened = run.ledger(run.watch === 'relief');
   if (fresh) sim = new Sim(run.seed, run.board(), opened);
   else sim.startBoard(run.board(), opened);
   recorder = new Recorder();
-  watch();
 }
 
 /**
@@ -441,7 +450,8 @@ function restoreNight(): boolean {
   const saved = Run.restore(loadRun());
   if (!saved) { clearRun(); return false; }
   run = saved.run;
-  opened = run.ledger();
+  watch();
+  opened = run.ledger(run.watch === 'relief');
   sim = new Sim(run.seed, run.board(), opened);
   recorder = new Recorder();
   if (saved.board) {
@@ -453,7 +463,6 @@ function restoreNight(): boolean {
   begun = true;
   banked = false;
   announced = null;
-  watch();
   input.reset(); view.reset(); fx.reset(); sprites.reset();
   setScene();
   running = true;
@@ -549,12 +558,31 @@ function openBoard(uncover = true): void {
 function setScene(): void {
   // who stands behind the shield: the run's survivor wears their row
   view.wear(CONFIG.survivors[run.survivorKind]);
+  // …and who walks with the horde, when this is the fallen's board: they
+  // wear their own survivor, and the cards name them and what they carry
+  const f = run.fallenOn() ? run.fallen : null;
+  view.fallen(f ? f.survivor : null, f ? fallenGlow(f.balls) : null);
+  hud.fallen(f ? { name: bareName(CONFIG.survivors[f.survivor].name), carried: carriedLine(f.balls, f.scrap) } : null);
   view.show(sim.encounter, scenery.show(sim.encounter));
   // a new set casts new shadows, even under a page (`Stage.shadowsLive`)
   stage.refreshShadows();
   audio.place(sim.encounter.scene);
   if (Number.isFinite(P.hour)) scenery.clock(P.hour);
   announce = true;
+}
+
+/** what a fallen carries, in a line: "Frost ×2 · 60 scrap" */
+function carriedLine(balls: Record<BallKind, number>, scrap: number): string {
+  return [packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'nothing';
+}
+
+/** THE LIGHT A FALLEN CARRIES: the glow of the ball they carry most of, so
+ *  the pack is seen before it is recovered — the tint where they carry
+ *  scrap alone */
+function fallenGlow(balls: Record<BallKind, number>): number | null {
+  let best: BallKind | null = null;
+  for (const k of BALL_KINDS) if (k !== 'standard' && balls[k] > 0 && (!best || balls[k] > balls[best])) best = k;
+  return best ? CONFIG.balls[best].glow : null;
 }
 
 /** the board is in front of the player now: name where it is set, if that
@@ -622,6 +650,19 @@ const screens = createRunScreens(shell, {
   onHome() {
     newRun(true, run.place, run.tier);
   },
+  // WALK ON (2026-09-24): from a dawn, into the next place along the chain
+  // at the same difficulty — the dawn already banked, and what the walk
+  // carries taken back out of the balance, at risk again. Through the
+  // loadout, over Tonight, like any night's first board.
+  onWalkOn() {
+    const to = walkTo(profile, run);
+    if (!to) return;
+    const w = walkOn(profile, run);
+    // a shaped run banked nothing, so there is nothing to take back out
+    if (P.kept()) { profile = w.profile; save(profile); }
+    newRun(true, to, run.tier, true, w.leg);
+    openLoadout('night');
+  },
   // a cleared board leads to what the node owed and then to the map. The map
   // is where the next board is chosen, so nothing here picks a road.
   onNext() { betweenBoards(); },
@@ -645,9 +686,9 @@ applySettings();
  * opened straight onto its board — `?play`, `__zb.play`, the dev keys — it
  * has, there being no other moment for it to.
  */
-function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true): void {
+function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true, walk?: WalkLeg): void {
   const where = placeFor(place);
-  run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where));
+  run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where), walk);
   placing = null;
   begun = !viaLoadout;
   unlocked = [];
@@ -838,8 +879,15 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     onCollection: () => { shell.pop(); if (mode === 'road') persist(); showTab('collection'); },
     // W4's shape for each live slot: a sheet over the loadout — and no
     // sheet at all on a siege, whose rows are the day's kit
-    onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw),
-    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; profile = { ...profile, ball: kind }; }, redraw),
+    // a shield is bought before the night and never on the road: the road
+    // spends nothing but the pack (2026-09-24)
+    onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = { ...profile, paddle: kind }; }, redraw, mode === 'night'),
+    // THE NEXT BOARD'S BALL is picked from the pack, and is that board's
+    // alone — the run's, never the profile's
+    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; }, redraw, false),
+    // THE PACK, before the night begins: what it reserves, and what the
+    // next night packs again (`Profile.pack`)
+    onPack: run.siege || begun ? undefined : () => openPack(redraw),
     // THE SURVIVOR SLOT OPENS ITS SHEET WHENEVER THERE IS A TABLE TO BROWSE,
     // which is the test the ball and shield slots pass by not having one.
     // It used to ask how many rows were UNLOCKED — written when the table
@@ -860,12 +908,35 @@ function loadoutScreen(mode: LoadoutMode): Screen {
   }, profile, mode);
 }
 
+/** THE PACK SHEET (2026-09-24), over the loadout: a step re-packs the run
+ *  and is remembered for the next night; the sheet redraws in place, and
+ *  closing it redraws the loadout under it */
+function openPack(redraw: () => void): void {
+  const sheet = (): Screen => packSheet(run.carried, profile, {
+    onStep(kind, n) {
+      const pack = { ...run.carried, [kind]: n };
+      run.repack(pack);
+      profile = { ...profile, pack: { ...pack } };
+      save(profile);
+      audio.ui('equip');
+      shell.replace(sheet);
+    },
+    onClose() { shell.pop(); redraw(); },
+  });
+  shell.push(sheet);
+}
+
 /** the map, as the shell makes it: the one place a road is chosen */
-const mapScreen = (): Screen => nightMap(run, {
+const mapActions = (): NightActions => ({
   onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road'),
+  // THE NEXT BOARD'S BALL, off the road's preview: the sheet over the
+  // preview, and the preview redrawn with the pick
+  onBall: (node) => chooser<BallKind>(chooseBall, (kind) => { run.ballKind = kind; },
+    () => shell.rebuild([mapScreen, () => nodePreview(run, node, mapActions(), shell)]), false)(),
   // with the Relief along, the preview says who will hold each road
   holds: CONFIG.survivors[run.survivorKind].relief ? (node) => P.held || heldByHand(profile, run, node) : undefined,
-}, shell);
+});
+const mapScreen = (): Screen => nightMap(run, mapActions(), shell);
 
 /** back from the road's loadout: the map is REMADE, not uncovered — its
  *  Loadout row names what the next board is played with, and a swap on the
@@ -882,8 +953,9 @@ function chooser<K extends string>(
   open: (run: Run, profile: Profile, a: PickActions<K> & { onClose(): void }) => Screen,
   equip: (kind: K) => void,
   redraw: () => void,
+  buying = true,
 ): () => void {
-  const a = {
+  const a: PickActions<K> & { onClose(): void } = {
     onPick(kind: K) {
       equip(kind);
       save(profile);
@@ -892,12 +964,14 @@ function chooser<K extends string>(
       shell.pop();
       redraw();
     },
-    onBuy(kind: K, cost: number) {
-      profile = spend(profile, cost, kind);
-      save(profile);
-      audio.ui('buy');
-      shell.replace(() => open(run, profile, a));
-    },
+    ...(buying ? {
+      onBuy(kind: K, cost: number) {
+        profile = spend(profile, cost, kind);
+        save(profile);
+        audio.ui('buy');
+        shell.replace(() => open(run, profile, a));
+      },
+    } : {}),
     onClose: () => shell.pop(),
   };
   return () => shell.push(() => open(run, profile, a));
@@ -914,7 +988,9 @@ function view0(): View {
   const siege = run.siege
     ? { today: today?.best ?? 0, wave: today?.wave ?? 0, runs: (today?.runs ?? 0) + (banked ? 0 : 1), all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
     : null;
-  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege, placing: run.siege ? placing : null };
+  // THE WALK (2026-09-24): where a dawn can walk on to, once it is banked
+  const walk = banked && run.outcome === 'dawn' ? walkTo(profile, run) : null;
+  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege, placing: run.siege ? placing : null, walk };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -934,7 +1010,7 @@ function betweenBoards(): void {
   // one they do; the profile is what remembers it, so the app writes it down
   else if (run.owed === 'find') {
     audio.ui('find');
-    shell.push(() => theFind(run, profile.owned, {
+    shell.push(() => theFind(run, profile.owned, unlockedBalls(profile), {
       onDone: betweenBoards,
       onKeep(id) { profile = keepFind(profile, id); save(profile); },
     }));
@@ -1388,7 +1464,9 @@ if (import.meta.env.DEV) {
         cleared: clearedFor(profile, run.place), opened: unlocked.slice(),
         held: (profile.held[run.place] ?? {})[run.tier] ?? 0, heldNow: run.held,
         owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
-        ballsOpen: unlockedBalls(profile), ballEquipped: profile.ball,
+        ballsOpen: unlockedBalls(profile), ballNext: run.ballKind, stock: { ...profile.stock }, carried: { ...run.carried },
+        fallen: profile.fallen ? { place: profile.fallen.place, depth: profile.fallen.depth } : null, fallenHere: run.fallen?.depth ?? null,
+        recovered: run.recovered !== null, leg: run.leg,
         corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
         node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
         siege: run.siege, wave: sim.waveOn, fed: sim.wave, total: sim.total, queued: sim.queued(),

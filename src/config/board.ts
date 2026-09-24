@@ -15,6 +15,10 @@ export interface WaveDef {
   /** the band of the arena's width this group walks in through, 0..1 */
   from: number;
   to: number;
+  /** THE FALLEN (2026-09-24, `CONFIG.stash.fallen`): this group is the one
+   *  body a lost night left on the road — marked, tougher, and carrying the
+   *  pack. Only ever a group of one, and only ever the board's last */
+  fallen?: boolean;
 }
 
 /** A solid the board stands in the lane: a circle the ball rebounds off and

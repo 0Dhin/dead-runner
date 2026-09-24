@@ -132,7 +132,7 @@ interface Night { run: Run; profile: Profile }
 /** a night as the app walks one: made off the profile, played board by
  *  board, its drafts and finds answered, folded at the end */
 function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: Prng): Night {
-  const run = new Run({ place, tier, again: beaten(p, place, tier), ball: p.ball, paddle: p.paddle });
+  const run = new Run({ place, tier, again: beaten(p, place, tier), paddle: p.paddle });
   const willDawn = rng.next() < who.dawn[tier] * DAWN;
   // a lost night: the shield is parked from this board on, and the sim
   // decides where it actually ends
@@ -214,7 +214,7 @@ function walk(who: Player): Tally {
       const next = SHELF.find((r) => !p.owned.includes(r.id));
       if (!next || p.scrap < next.cost) break;
       p = spend(p, next.cost, next.id);
-      if (next.table === 'ball') p = { ...p, ball: next.id as BallKind }; else p = { ...p, paddle: next.id as PaddleKind };
+      if (next.table === 'paddle') p = { ...p, paddle: next.id as PaddleKind };
       t.bought.push({ id: next.id, day: d + 1 });
     }
     const nightsSoFar = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);

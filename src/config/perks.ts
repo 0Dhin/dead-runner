@@ -40,7 +40,10 @@ import type { ZombieType } from './zombies.ts';
  *  and `shields` are how many rows of a table are open to you. */
 export type ContractStat =
   | 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns'
-  | 'nights' | 'hits' | 'perfect' | 'drops' | 'cleared' | 'held' | 'balls' | 'shields';
+  | 'nights' | 'hits' | 'perfect' | 'drops' | 'cleared' | 'held' | 'balls' | 'shields'
+  // THE LOOP (2026-09-24): balls played off the pack, fallen put down, and
+  // the most places a walk has carried through to dawn
+  | 'spent' | 'recovered' | 'walked';
 
 /** WHICH of a counter — the qualifier a contract may put on its stat. Each
  *  names a row of a table the profile already keeps a record per row of
@@ -71,6 +74,10 @@ export interface ContractDef {
   n: number;
   /** …and what it pays, once */
   pay: number;
+  /** …and BALLS, for a contract written against a ball row (`of.ball`):
+   *  this many of that row into the stash (2026-09-24) — a contract asking
+   *  for boards on a ball the player buys a board at a time pays some back */
+  balls?: number;
   group: ContractGroup;
   /** A CHAIN: shown only once the contract named here has been PAID, so
    *  Cullers is followed by Reapers and a list of thirty is never thirty
@@ -197,6 +204,12 @@ export const CONTRACTS: Record<string, ContractDef> = {
   smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 40, group: 'night' },
   firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 60, group: 'night' },
   regular: { name: 'Regular', line: 'Reach dawn five times.', stat: 'dawns', n: 5, pay: 100, group: 'night', after: 'firstLight' },
+  // ── the loop (2026-09-24): the pack spent, the fallen found, the walk ──
+  spendthrift: { name: 'Spendthrift', line: 'Play twenty-five balls from your pack.', stat: 'spent', n: 25, pay: 60, group: 'night' },
+  quartermaster: { name: 'Quartermaster', line: 'Play a hundred balls from your pack.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
+  homeAgain: { name: 'Home again', line: 'Put your fallen down and take the pack back.', stat: 'recovered', n: 1, pay: 60, group: 'night' },
+  undertaker: { name: 'Undertaker', line: 'Put your fallen down five times.', stat: 'recovered', n: 5, pay: 120, group: 'night', after: 'homeAgain' },
+  theWalk: { name: 'The walk', line: 'Walk on from one dawn and reach the next.', stat: 'walked', n: 2, pay: 150, group: 'night' },
   oldHand: { name: 'Old hand', line: 'Reach dawn twenty times.', stat: 'dawns', n: 20, pay: 200, group: 'night', after: 'regular' },
   notOneThrough: { name: 'Not one through', line: 'Clear five boards with none through.', stat: 'perfect', n: 5, pay: 50, group: 'night' },
   cleanSheet: { name: 'Clean sheet', line: 'Clear twenty-five boards with none through.', stat: 'perfect', n: 25, pay: 100, group: 'night', after: 'notOneThrough' },
@@ -236,15 +249,15 @@ export const CONTRACTS: Record<string, ContractDef> = {
   groundskeeper: { name: 'Groundskeeper', line: 'Put a thousand down there.', stat: 'kills', of: { place: 'park' }, n: 1000, pay: 80, group: 'place' },
   // ── your kit: one per row, shown once the row is yours ──────────────
   standardBearer: { name: 'Standard-bearer', line: 'Clear twenty boards with the Standard.', stat: 'boards', of: { ball: 'standard' }, n: 20, pay: 30, group: 'kit' },
-  hotHand: { name: 'Hot hand', line: 'Clear fifteen boards with the Ember.', stat: 'boards', of: { ball: 'ember' }, n: 15, pay: 40, group: 'kit' },
-  coldSnap: { name: 'Cold snap', line: 'Put down a hundred and fifty with the Frost.', stat: 'kills', of: { ball: 'frost' }, n: 150, pay: 40, group: 'kit' },
-  heavyRoller: { name: 'Heavy roller', line: 'Clear fifteen boards with the Bowling ball.', stat: 'boards', of: { ball: 'bowling' }, n: 15, pay: 40, group: 'kit' },
-  lampLit: { name: 'Lamp-lit', line: 'Clear fifteen boards with the Lantern.', stat: 'boards', of: { ball: 'lantern' }, n: 15, pay: 40, group: 'kit' },
-  burnItDown: { name: 'Burn it down', line: 'Put down three hundred with the Wildfire.', stat: 'kills', of: { ball: 'wildfire' }, n: 300, pay: 50, group: 'kit' },
-  liveWire: { name: 'Live wire', line: 'Put down two hundred with the Arc.', stat: 'kills', of: { ball: 'arc' }, n: 200, pay: 40, group: 'kit' },
-  eventHorizon: { name: 'Event horizon', line: 'Clear fifteen boards with the Void.', stat: 'boards', of: { ball: 'void' }, n: 15, pay: 40, group: 'kit' },
-  longTail: { name: 'Long tail', line: 'Clear fifteen boards with the Comet.', stat: 'boards', of: { ball: 'comet' }, n: 15, pay: 40, group: 'kit' },
-  throughTheRift: { name: 'Through the Rift', line: 'Put down two hundred with the Rift.', stat: 'kills', of: { ball: 'rift' }, n: 200, pay: 40, group: 'kit' },
+  hotHand: { name: 'Hot hand', line: 'Clear six boards with the Ember.', stat: 'boards', of: { ball: 'ember' }, n: 6, pay: 40, balls: 5, group: 'kit' },
+  coldSnap: { name: 'Cold snap', line: 'Put down sixty with the Frost.', stat: 'kills', of: { ball: 'frost' }, n: 60, pay: 40, balls: 5, group: 'kit' },
+  heavyRoller: { name: 'Heavy roller', line: 'Clear six boards with the Bowling ball.', stat: 'boards', of: { ball: 'bowling' }, n: 6, pay: 40, balls: 5, group: 'kit' },
+  lampLit: { name: 'Lamp-lit', line: 'Clear six boards with the Lantern.', stat: 'boards', of: { ball: 'lantern' }, n: 6, pay: 40, balls: 5, group: 'kit' },
+  burnItDown: { name: 'Burn it down', line: 'Put down a hundred with the Wildfire.', stat: 'kills', of: { ball: 'wildfire' }, n: 100, pay: 50, balls: 5, group: 'kit' },
+  liveWire: { name: 'Live wire', line: 'Put down eighty with the Arc.', stat: 'kills', of: { ball: 'arc' }, n: 80, pay: 40, balls: 5, group: 'kit' },
+  eventHorizon: { name: 'Event horizon', line: 'Clear six boards with the Void.', stat: 'boards', of: { ball: 'void' }, n: 6, pay: 40, balls: 5, group: 'kit' },
+  longTail: { name: 'Long tail', line: 'Clear six boards with the Comet.', stat: 'boards', of: { ball: 'comet' }, n: 6, pay: 40, balls: 5, group: 'kit' },
+  throughTheRift: { name: 'Through the Rift', line: 'Put down eighty with the Rift.', stat: 'kills', of: { ball: 'rift' }, n: 80, pay: 40, balls: 5, group: 'kit' },
   cordonHeld: { name: 'Cordon held', line: 'Clear twenty boards behind the Cordon.', stat: 'boards', of: { paddle: 'cordon' }, n: 20, pay: 30, group: 'kit' },
   wall: { name: 'The wall', line: 'Clear fifteen boards behind the Barrier.', stat: 'boards', of: { paddle: 'barrier' }, n: 15, pay: 40, group: 'kit' },
   edge: { name: 'The edge', line: 'Put down two hundred with the Blade.', stat: 'kills', of: { paddle: 'blade' }, n: 200, pay: 40, group: 'kit' },

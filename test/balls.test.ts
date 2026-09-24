@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, type BallKind } from '../src/config.ts';
-import { ballFor, emptyProfile, keepFind, read, spend, unlockedBalls } from '../src/meta/profile.ts';
+import { emptyProfile, keepFind, noBalls, spend, unlockedBalls } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -269,7 +269,6 @@ describe('the Bowling ploughs', () => {
 describe('how a ball is earned', () => {
   it('a fresh profile has the Standard and nothing else', () => {
     expect(unlockedBalls(emptyProfile())).toEqual(['standard']);
-    expect(ballFor(emptyProfile())).toBe('standard');
   });
 
   it('a feat row opens off the counter it names — the hidden Lantern on dawns', () => {
@@ -287,21 +286,19 @@ describe('how a ball is earned', () => {
     expect(unlockedBalls(spend({ ...p, scrap: 999 }, CONFIG.balls.ember.cost!, 'ember'))).toContain('ember');
   });
 
-  it('a save naming an unearned or unknown ball opens on the Standard', () => {
-    const p = { ...emptyProfile(), ball: 'lantern' as const };
-    expect(ballFor(p)).toBe('standard');
-    expect(ballFor({ ...p, dawns: 3 })).toBe('lantern');
-    expect(read({ ball: 'moon' }).ball).toBe('standard');
-    expect(read({ ball: 42 }).ball).toBe('standard');
-    expect(read({ ball: 'ember' }).ball).toBe('ember');
-    expect(read({}).ball).toBe('standard');
+  it('a ball the pack does not hold is played as the Standard', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 9, ball: 'frost' });
+    expect(run.ballKind).toBe('standard');
+    expect(run.ledger().ball).toBe('standard');
   });
 
-  it('the run takes the ball in and the ledger hands it to every board', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 9, ball: 'frost' });
+  it('the run takes a packed ball in and the ledger hands it to the board', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 9, ball: 'frost', pack: { ...noBalls(), frost: 2 } });
     expect(run.ledger().ball).toBe('frost');
     const sim = new Sim(run.seed, run.board(), run.ledger());
     expect(sim.ballKind).toBe('frost');
+    // …and a board the Relief holds is played on the Standard
+    expect(run.ledger(true).ball).toBe('standard');
   });
 });
 

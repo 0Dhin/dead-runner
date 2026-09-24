@@ -9,7 +9,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
-import { CONFIG, type DropKind, type EncounterDef, type SurvivorDef, type ZombieType } from '../config.ts';
+import { CONFIG, type DropKind, type EncounterDef, type SurvivorDef, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
@@ -43,6 +43,11 @@ export interface View {
   /** who stands behind the shield: the survivor row (`CONFIG.survivors`) —
    *  its build, kit, cloth and motion, dressed onto the rig */
   wear(survivor: SurvivorDef): void;
+  /** THE FALLEN ON THIS BOARD (2026-09-24): the survivor they were, for
+   *  the one marked body to wear, and the glow of what they carry — a ring
+   *  and a pool of it on the road under them, so the pack is seen before it
+   *  is taken back. Null for a board with nobody of yours on it */
+  fallen(who: SurvivorKind | null, glow: number | null): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
   drive(unit: boolean): void;
   /** the studio's: the bearer without the shield (`PaddleRig.bare`) … */
@@ -93,6 +98,9 @@ export function createView(stage: Stage, sprites: Sprites): View {
    *  fire's, a shocked one the Arc's, a body being DRAWN the Void's */
   const chillColor = new Color(CONFIG.balls.frost.glow);
   const fireColor = new Color(V.fire.ring);
+  // THE FALLEN's colour: what they carry, or the tint where it is scrap alone
+  const fallenColor = new Color(R.colors.fallen);
+  let fallenGain = 0;
   const arcColor = new Color(V.arc.ring);
   const voidColor = new Color(V.void.ring);
   /** SHOCKED (`vfx.arc.hop.glowSeconds`): drawn time a body's ring stays
@@ -378,6 +386,8 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const staggered = z.staggerUntil > tick;
       if (shocked) color.lerp(arcColor, 0.85);
       if (staggered) color.lerp(white, 0.6);
+      // THE FALLEN wears the colour of what they carry, and never fades
+      if (z.fallen) color.copy(fallenColor);
       rings.setColorAt(nh, color);
       // how near the nearest ball is, past the body's own edge — the waiting
       // ball in the hand counts, so the crowd at the bar reads before a serve
@@ -390,8 +400,14 @@ export function createView(stage: Stage, sprites: Sprites): View {
         const d = Math.sqrt(dx * dx + dy * dy) - z.r;
         if (d < near) near = d;
       }
-      const saying = z.commitAt >= 0 || alight || chilled || shocked || staggered || pulled;
+      const saying = z.fallen || z.commitAt >= 0 || alight || chilled || shocked || staggered || pulled;
       ringA[nh] = saying ? 1 : 1 - smoothstep((near - R.rings.near) / (R.rings.far - R.rings.near));
+      // …AND LIGHTS THE ROAD UNDER THEM, breathing slowly: a lantern in the
+      // crowd, seen from the far end, day or night
+      if (z.fallen && chromeOn) {
+        const breathe = 0.75 + 0.25 * Math.sin(time * 2.4);
+        sprites.light(x, zz, R.fallen.pool, fallenColor, R.fallen.gain * fallenGain * breathe, GL.spare);
+      }
       if (alight && chromeOn) {
         // the road under a burning body takes its light, breathing with
         // the flames (`vfx.fire.pool`) — the ball's own pool, on a body
@@ -645,6 +661,11 @@ export function createView(stage: Stage, sprites: Sprites): View {
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },
+    fallen(who, glow) {
+      puppets.fallen(who);
+      fallenColor.set(glow ?? R.colors.fallen);
+      fallenGain = who ? 1 : 0;
+    },
     presence(j) { return puppets.presence(j); },
     bodyAt(block) { return puppets.bodyAt(block); },
     drive(unit) { paddle.drive(unit); },

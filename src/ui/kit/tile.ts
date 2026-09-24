@@ -22,6 +22,9 @@ export interface TileOpts {
   /** the item's own colour, for the stand-in disc */
   colour?: string | undefined;
   art?: Node | undefined;
+  /** the corner chip's words where the state's own would be wrong — a ball
+   *  picked for the next board is never "Equipped" (2026-09-24) */
+  badge?: string | undefined;
   onTap?: (() => void) | undefined;
 }
 
@@ -32,7 +35,8 @@ const BADGE: Partial<Record<TileState, { text: string; tone: Tone }>> = {
 
 export function tile(o: TileOpts): HTMLElement {
   const state = o.state ?? 'owned';
-  const badge = BADGE[state];
+  const own = BADGE[state];
+  const badge = own && o.badge ? { ...own, text: o.badge } : own;
   const art = el('div', 'k-tile__art',
     o.art ?? (state === 'hidden'
       ? el('div', { class: 'k-tile__unknown t-title-2', text: '?' })

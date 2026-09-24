@@ -299,6 +299,8 @@ describe('a night left for now', () => {
     // the board just played was on the Cordon; the map's loadout swaps it
     expect(sim.paddleKind).toBe('cordon');
     run.paddleKind = 'blade';
+    // a ball is picked off the pack, so the pack has to hold one
+    run.carried.ember = 2;
     run.ballKind = 'ember';
     // …and the swap is in the save, so a reload keeps it
     const back = Run.restore(viaJson(run.save()))!.run;

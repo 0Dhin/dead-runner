@@ -164,10 +164,12 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
  *  equipped while a night waits is the next board's — unless the run is a
  *  SIEGE, whose rows are the day's kit and nobody's choice; then the
  *  profile's remembered rows, which are what the next campaign opens with */
-export function equippedRows(c: Between): { paddle: PaddleKind; ball: BallKind; survivor: SurvivorKind } {
+export function equippedRows(c: Between): { paddle: PaddleKind; ball: BallKind | null; survivor: SurvivorKind } {
+  // A BALL IS NEVER EQUIPPED (2026-09-24): it is packed and spent, a board
+  // at a time, so no ball tile is the equipped one
   return c.run.siege
-    ? { paddle: c.profile.paddle, ball: c.profile.ball, survivor: c.profile.survivor }
-    : { paddle: c.run.paddleKind, ball: c.run.ballKind, survivor: c.run.survivorKind };
+    ? { paddle: c.profile.paddle, ball: null, survivor: c.profile.survivor }
+    : { paddle: c.run.paddleKind, ball: null, survivor: c.run.survivorKind };
 }
 
 /** one of a header's tiles — Stats', Account's, a place's record, your place

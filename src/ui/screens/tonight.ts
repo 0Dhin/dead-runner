@@ -36,7 +36,7 @@ import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
 import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { bareName, hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
 import { button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
@@ -47,6 +47,7 @@ import { placePage, type PlacePageOpts } from './place.ts';
 import { END_RUN } from './run.ts';
 import { lodgeFace, yesterdaySection } from './standings.ts';
 import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
+import { packLine } from './loadout.ts';
 import './tonight.css';
 
 /** how long the page sits still before a place just opened slides into the
@@ -130,7 +131,17 @@ const played = (c: Between, place: SceneKind): boolean => c.profile.stats.places
  *  puts the old fact back over the standings */
 function footOf(c: Between, place: SceneKind, tier: Tier): PosterFoot {
   const face = isSiege(place) && played(c, place) ? lodgeFace(c) : null;
-  return face ?? { line: CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
+  return face ?? { line: fallenLine(c, place) ?? CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
+}
+
+/** YOUR FALLEN IS HERE (2026-09-24): the card of the place a lost night
+ *  left them in says so where the place's rule was — the one thing about
+ *  that place worth reading tonight */
+function fallenLine(c: Between, place: SceneKind): string | null {
+  const f = c.profile.fallen;
+  if (!f || f.place !== place) return null;
+  const what = [packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(' and ');
+  return `Your fallen ${bareName(CONFIG.survivors[f.survivor].name)} walks board ${f.depth + 1} with ${what}.`;
 }
 
 /** what opens a place, in the player's words */

@@ -499,7 +499,9 @@ export function createLife(stage: Stage): Life {
     bat.t += dt;
     // bats fly the DARK hours only — the lamps' own gain is the gate, so a
     // flight can cross a night or a dawn board and never a noon practice
-    if (bat.n === 0 && bat.t >= bat.next && sky.lamps > 0.3) {
+    // …and only where the place HAS bats (`SceneDef.life.bats`): the flag
+    // was never read, and bats flew over the Last Lodge's void (2026-09-24)
+    if (here.life.bats && bat.n === 0 && bat.t >= bat.next && sky.lamps > 0.3) {
       bat.n = Math.round(r.range(L.bats.count[0], L.bats.count[1]));
       bat.t = 0;
       bat.dir = r.next() < 0.5 ? 1 : -1;
