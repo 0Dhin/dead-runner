@@ -171,9 +171,18 @@ campaign's last level may be.
 ```
          threat   budget   cap   streams   pace
 easy       +0      ×1       28     no      ×1
-medium     +1      ×1.4     44     no      ×0.85
+medium     +1      ×1.3     44     no      ×0.85
 hard       +2.6    ×2.0     96     yes     ×0.5
 ```
+
+Medium's budget was ×1.4 until 2026-09-24: the Park's own seed draws the
+TIDE on five of Medium's eleven levels (weighted two, and a Brutes node leans
+on shapes with a brute in them, which the tide has), and at ×1.4 those were
+116–202 bodies — the reference lost safe levels 2, 6 and 7 while Hard, which
+drew the tide twice, cleared eight of eleven. The ladder had inverted on one
+seed: over eight campaign seeds Medium was always the middle rung (94 % of
+safe levels cleared against Hard's 53 %). ×1.3 is the smallest step that
+clears that seed's tides, and they still sit near the edge.
 
 The two budgets were ×1.8 and ×4.5 until 2026-09-19. Nothing about the
 tiers changed; the HORDE did — a walker takes two hits now and a brute
@@ -261,6 +270,59 @@ so the band gained its other half: it must still clear half of them.
 **What no test can tell you** is the difference between "very very difficult"
 and "impossible". The gate for shipping Hard is still a person beating
 Halloway Street on it.
+
+### The reference that can miss, and the right ball for the board (2026-09-24)
+
+The reference above never misses a ball, so it is blind to three things half
+the ball and shield rows are priced in: pace, width, and the dark. The Ember
+was the proof — four damage to everything, its whole price being pace, and it
+measured as a third of the Standard's damage. So there is a second reference,
+`sim/human.ts`, which plays the same catches with a person's limits
+(`HUMAN`): it keeps its old plan for `reaction` (0.2 s) after the ball turns,
+re-judges the landing every `replan` with an error that grows with the ball's
+speed and the fall still to come, drags no faster than a `thumb` (24 u/s),
+aims a little off, and on a dark board (a blackout's lamps, the murk) sees
+the bounce later and the bodies worse — less so under a ball that throws more
+light. Calibrated on whole nights on the Standard and the Cordon: Halloway
+Street reaches dawn about three nights in four on Easy, two in ten on Medium,
+never on Hard. **Reaction is the term pace pays in**; a large landing error
+costs balls at any pace and teaches nothing about a row. `npm run levels --
+--human` plays the table on it; its bands are stated for the autopilot, so
+read its totals.
+
+`npm run counters` is the instrument the stash is priced against: every
+route level at every tier over several campaign seeds, played on every ball
+row by the reference that can miss, each ball compared with the Standard ON
+THE SAME BOARD (the board's luck cancels), cost = 5 × lives + bodies through
++ 15 for a board lost, grouped by what the preview SHOWS — the node type, the
+mix (a third runners, four brutes, or neither), the crowd's size, whether it
+streams, the lane, the dark, the road. `--patch` and `--set` sweep a row or
+any CONFIG number without an edit, `--human` moves the reference's limits,
+`--all` prints every group. The claim it holds each ball to: within 15 % of
+the Standard overall, 25 % BETTER on some kind of board and 25 % worse on
+another, both beyond two standard errors.
+
+**Parity holds on it; the situational half does not, yet.** As shipped the
+overall column is Ember −10 %, Frost +7, Bowling −3, Lantern −5, Wildfire
+−13, Arc +2, Void −9, Comet −9, Rift −8, against the Standard's 15.6 a board
+(8 seeds). It took three rows moving: the Ember's four became the brute's
+alone (`BallDef.vs`, the one verb the pass added — 65 % strong before), the
+Void's pull 4.0 → 2.5 (25 % strong), the Comet's charge a point per 10 up to
+3 → one point per 20 with three-quarters of the drops (21 % strong; the
+charge alone was the strength, since one extra point is a walker down in one
+hit). What the table does NOT show is a ball that is clearly the right tool
+for one kind of board and the wrong one for another: most rows' groups sit
+inside ±20 % of their overall, and the few that pass 25 % are the Start and
+the Shelter, whose cost is too small to choose a ball for. The reason is in
+the boards, not the balls. Per body, a walker costs the Standard 0.05, a
+runner 0.47 and a brute 0.66 (a least-squares fit over 342 boards); runners
+carry the cost on every kind of board, and a node's `favours` only filters
+the shapes, so a Nest is 30 % runners and a Brutes board 5 % brutes — the
+preview's names are not yet the boards' contents. A brute one-shot that
+costs a board nothing else measured 7 % overall and nothing anywhere. **The
+counters premise needs the board kinds to be what they say** — a Nest that
+is mostly runners, a Brutes board whose threat is mostly brutes, a Horde of
+walkers — before any row can be the right answer to one of them.
 
 ## Specials — a row a level may name
 

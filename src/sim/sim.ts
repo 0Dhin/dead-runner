@@ -141,9 +141,12 @@ export class Sim {
    *  `serve` hands out `ballKind` and a split inherits its parent — so the
    *  board has one set of numbers, not one per ball. */
   readonly ball = {
-    speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap, damage: CONFIG.balls.standard.damage,
+    speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap,
     knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
     chillTicks: 0, chillPace: 1, plough: false,
+    // THE HIT BY KIND (`BallDef.vs`) — filled by `startBoard`, so a
+    // contact reads a number and never a row
+    vs: { walker: 1, runner: 1, brute: 1 } as Record<ZombieType, number>,
     // BURN (`BallDef.burn`), as ticks and rates: 0 `burnTicks` is a row
     // without it, and `burn()` is skipped whole
     burnTicks: 0, burnDps: 0, burnReach: 0, burnEvery: 0, burnChance: 0, burnDecay: 0, burnMin: 0, burnCap: 0, burnPanic: 1,
@@ -396,12 +399,14 @@ export class Sim {
     const bl = this.ball;
     bl.speed = br.speed;
     bl.cap = br.cap;
-    bl.damage = br.damage;
     // a perk's knock multiplies the ROW's, the way a width does the paddle's
     bl.knock = br.knock * (m ? m.knock : 1);
     bl.gain = br.gain;
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
+    bl.vs.walker = br.vs?.walker ?? br.damage;
+    bl.vs.runner = br.vs?.runner ?? br.damage;
+    bl.vs.brute = br.vs?.brute ?? br.damage;
     bl.plough = br.plough === true;
     const bn = br.burn;
     bl.burnTicks = bn ? Math.round(bn.seconds * CONFIG.sim.hz) : 0;
@@ -2000,7 +2005,7 @@ export class Sim {
     // the distance flown since the last body, capped. The caller zeroes
     // the ball's charge after this returns — the contact that spends it
     // has to read it first
-    let amount = this.ball.damage;
+    let amount = this.ball.vs[z.type];
     if (this.ball.chargePer > 0) {
       const bonus = Math.min(this.ball.chargeMax, Math.floor(b.charge / this.ball.chargePer));
       if (bonus > 0) {

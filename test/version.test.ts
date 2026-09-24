@@ -19,8 +19,11 @@ import { scriptedLodge } from './helpers.ts';
 /** the fingerprint each version played to */
 const RECORDED: Record<number, number> = {
   1: 0x7c028378,
-  // the fallen (2026-09-24): a marked body the hash folds
-  2: 0xc5298c48,
+  // the roguelike (2026-09-24): the fallen, a marked body the hash folds;
+  // and the counters pass — the Ember's four is a brute's alone
+  // (`BallDef.vs`), the Void pulls at 2.5, the Comet's charge is one blow
+  // a flight of 20, and Medium's budget is 1.3
+  2: 0xbe81b3fe,
 };
 
 function fingerprint(): number {

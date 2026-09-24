@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, CONFIG, type BallKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, ZOMBIE_TYPES, type BallKind } from '../src/config.ts';
 import { emptyProfile, keepFind, noBalls, spend, unlockedBalls } from '../src/meta/profile.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -39,7 +39,7 @@ describe('the ball table', () => {
     expect(sim.ballKind).toBe('standard');
     expect(sim.ball.speed).toBe(CONFIG.balls.standard.speed);
     expect(sim.ball.cap).toBe(CONFIG.balls.standard.cap);
-    expect(sim.ball.damage).toBe(CONFIG.balls.standard.damage);
+    expect(sim.ball.vs).toEqual({ walker: 1, runner: 1, brute: 1 });
   });
 
   it('every row keeps the bounds a board relies on', () => {
@@ -56,6 +56,7 @@ describe('the ball table', () => {
       // nought is a trade (the Arc: nothing it kills leaves anything), a
       // negative is nonsense
       expect(row.drops, `${id}.drops`).toBeGreaterThanOrEqual(0);
+      for (const t of ZOMBIE_TYPES) if (row.vs?.[t] !== undefined) expect(row.vs[t], `${id}.vs.${t}`).toBeGreaterThan(0);
       if (row.chill) {
         expect(row.chill.pace).toBeGreaterThan(0);
         expect(row.chill.pace).toBeLessThan(1);
@@ -89,7 +90,9 @@ describe('the ball table', () => {
       expect(sim.ballKind).toBe(id);
       expect(sim.ball.speed).toBe(row.speed);
       expect(sim.ball.cap).toBe(row.cap);
-      expect(sim.ball.damage).toBe(row.damage);
+      // THE HIT BY KIND (`BallDef.vs`): the row's own where it names a
+      // kind, its `damage` for every other
+      for (const t of ZOMBIE_TYPES) expect(sim.ball.vs[t], `${id} against a ${t}`).toBe(row.vs?.[t] ?? row.damage);
       expect(sim.ball.knock).toBe(row.knock);
       expect(sim.ball.gain).toBe(row.gain);
       expect(sim.ball.plough).toBe(row.plough === true);
@@ -765,8 +768,9 @@ describe('the charge verb', () => {
   it('the hit grows a point per `per` units up to `max`, and a surge says how many', () => {
     const row = CONFIG.balls.comet.charge!;
     // a brute two flights up: the ball is given `per` units × 2 of clean
-    // road and lands +2 — then, on a second board, more than the cap
-    for (const [units, want] of [[row.per * 2 + 0.5, 2], [row.per * (row.max + 3), row.max]] as const) {
+    // road and lands +2, or the cap if that is less — then, on a second
+    // board, more than the cap
+    for (const [units, want] of [[row.per * 2 + 0.5, Math.min(2, row.max)], [row.per * (row.max + 3), row.max]] as const) {
       const sim = on('comet', 25);
       alone(sim);
       const z = parkZombie(sim.zombies[0], 'brute', sim.W / 2, 22);
