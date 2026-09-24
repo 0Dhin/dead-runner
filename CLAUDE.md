@@ -1236,7 +1236,7 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   clutter at the top of the frame and as competition at the fences, with
   nothing to hit. What the Park has instead is MORE HORDE: the live pool
   went 32 → 96 and the corpse pool with it (the puppet mesh is sized from
-  them — 192 bodies of 31 boxes in the same two draw calls; posing them is
+  them — 192 bodies of 32 boxes in the same two draw calls; posing them is
   CPU and the dev readout's render time on a phone is the test), and a
   place may say how much horde its boards bring (`horde.budget` × the
   threat's budget, `horde.cap` on the board at once, under the pool, and
@@ -2054,6 +2054,33 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   back (`Run.recovered.paddle`, worn at once if bare). Hands are never
   lost, never in the day's kit, never photographed (the shelf draws two
   palms), and have no marks. A v3 save is handed the Cordon in `owned`.
+- **THE BEARER CAN CATCH WITH HIS HANDS, AND A HAND IS A ROW WITH NO
+  OBJECT** (`render/paddle.ts`, `render.paddle.shield.hands`, 2026-09-24).
+  A shield row whose build has no parts draws nothing on the box — no rim,
+  no bridge, no caps — and the arms are solved to the box's ends, palms
+  out, a catch gathering both toward the ball by the absorb; a row with no
+  pips never wears him down, and the helmet takes the survivor's own jacket
+  rather than a shield's accent. The hands land where the ball meets the
+  box on screen (measured: y 726 against 727 on a phone, the Cordon's
+  handle-hands at 728). Ball test on the row: 0.80 vs 1.00 at night, 0.88
+  vs 0.96 at noon. **THE FALLEN WEARS YOUR SHIELD ON THEIR BACK**
+  (`Puppets.fallen(who, shield)`, `SLUNG_MORPH`, the `back` bone): a 32nd
+  bone hung off the back of the collar and never swung carries a slab in
+  the row's body colour, and the strap, re-anchored beside it, is the strip
+  along its top in the rim's — both rigid on the chest so they never part
+  (plumb on two bones drifted a tenth of a unit with the hunch). One size
+  for every row, a token and not a measurement, wider than the shoulders
+  and proud of the head, hidden through the dismemberment mask when
+  nothing was lost. THE BONE TABLE IS AT ITS MASK WORD'S LIMIT: a
+  thirty-third bone is a second mask word first. **THE PACK IS THE RIG'S,
+  ONE BUILD A TIER** (`render.paddle.packs`, `View.pack`): what the stash
+  rides in is drawn on the bearer as a kit of boxes on a bone — a satchel
+  low on one hip, the school bag, a frame pack past the shoulders — so the
+  tier is read off him, and the blast canisters ride whichever pack is worn
+  (`PackBuild.canister`; `bearer.ts` no longer says where they sit). Drawn
+  before the shield's parts, so the studio's bare bearer keeps it; a
+  survivor row's own box on the chest's back was the pack's place and is
+  gone from the table.
 - **THE MARKS ARE A ROW'S OWN UPGRADES** (`CONFIG.marks`, `Profile.marks`,
   `markPrice`/`buyMark`, 2026-09-24): two past the row as written on every
   ball and shield (hands none), each a permanent share of the run's bag

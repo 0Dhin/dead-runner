@@ -184,9 +184,9 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // cloth, as a real one is — in the shield's colour it faced the noon
       // sun and the lens together and out-shone the Rift in the ball test
       { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 0x232a33, bevel: 0.012, taper: [-0.12, 0] },
-      { bone: 'chest', offset: [0, 0.13, 0.175], size: [0.31, 0.21, 0.1], color: 0x23272e },
-      // the bedroll strapped over the pack, and the pauldrons
-      { bone: 'chest', offset: [0, 0.265, 0.185], size: [0.34, 0.085, 0.095], color: 0x4a4636, bevel: 0.04 },
+      // (the pack on his back is the rig's now, one build a tier —
+      // `render.paddle.packs`, 2026-09-24 — so the row keeps no pack and no
+      // bedroll of its own; the pauldrons)
       { bone: 'shoulderL', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
       { bone: 'shoulderR', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
       // the reflective band across the small of the back, below the pack:
@@ -232,7 +232,7 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       // camera, which is the one place a peak can be seen from up here
       { bone: 'head', offset: [0, 0.235, 0.01], size: [0.285, 0.075, 0.305], color: 'row', bevel: 0.03 },
       { bone: 'head', offset: [0, 0.21, 0.205], size: [0.2, 0.025, 0.12], color: 'row', bevel: 0.01 },
-      { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.3, 0.2, 0.09], color: 0x23272e },
+      // (her pack is the rig's, one build a tier, 2026-09-24)
       // her hair: the mass at the back under the cap (the ponytail is the
       // `hair` bone, which swings)
       { bone: 'head', offset: [0, 0.15, 0.16], size: [0.16, 0.07, 0.09], color: 0x3a2418, bevel: 0.03 },
@@ -299,8 +299,8 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'head', offset: [0, 0.245, 0], size: [0.08, 0.05, 0.21], color: 'row' },
       // a hood over the back bar
       { bone: 'head', offset: [0, 0.155, 0.11], size: [0.2, 0.025, 0.05], color: 0x1f2329 },
-      // the rack the canisters ride on, deeper than a pack
-      { bone: 'chest', offset: [0, 0.13, 0.165], size: [0.32, 0.2, 0.1], color: 0x23272e },
+      // (the rack the canisters rode on is the rig's pack now, one build a
+      // tier, 2026-09-24)
       // the antenna's tip, on the antenna (the `strap` bone, which whips)
       { bone: 'strap', offset: [0, 0.41, 0], size: [0.05, 0.03, 0.05], color: 0x7d6a3a },
       // a hydraulic spine down the waist's back

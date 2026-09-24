@@ -593,7 +593,9 @@ function setScene(): void {
   // …and who walks with the horde, when this is the fallen's board: they
   // wear their own survivor, and the cards name them and what they carry
   const f = run.fallenOn() ? run.fallen : null;
-  view.fallen(f ? f.survivor : null, f ? fallenGlow(f.balls) : null);
+  view.fallen(f ? f.survivor : null, f ? fallenGlow(f.balls) : null, f && f.paddle !== 'hands' ? f.paddle : null);
+  // …and the pack on his back is the one worn (`CONFIG.stash.packs`)
+  view.pack(profile.packKind);
   hud.fallen(f ? { name: bareName(CONFIG.survivors[f.survivor].name), carried: carriedLine(f.balls, f.scrap) } : null);
   view.show(sim.encounter, scenery.show(sim.encounter));
   // a new set casts new shadows, even under a page (`Stage.shadowsLive`)
@@ -857,8 +859,10 @@ function between(): Between {
       if (next.scrap > profile.scrap) audio.ui('buy');
       profile = next;
       save(profile);
-      // a mark bought while a night waits is the next board's
+      // a mark bought while a night waits is the next board's, and a pack
+      // worn is on his back at once
       run.marks = profile.marks;
+      view.pack(profile.packKind);
       // a row equipped on a shelf is the waiting night's next board's
       persist();
       // a change made on a PUSHED page redraws the whole stack under it,
@@ -937,6 +941,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
       if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind || sim.survivorKind !== run.survivorKind) openSim(false);
       view.wear(wornSurvivor(run.survivorKind));
       view.paint(profile.worn.paddles[run.paddleKind] ? paintOf(profile, run.paddleKind) : null);
+      view.pack(profile.packKind);
       begun = true;
       persist();
       shell.clear();
