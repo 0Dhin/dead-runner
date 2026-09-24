@@ -12,12 +12,13 @@ export interface SlotOpts {
   art: Node | null;
   name: string;
   /** one short fact under the name: a tier, a count, a mark */
-  note?: string;
+  note?: string | undefined;
   /** a chip in the plate's corner: a mark (II, III), a state */
-  mark?: { text: string; tone: Tone };
+  mark?: { text: string; tone: Tone } | undefined;
   /** an empty slot: a dashed ring, `name` says what would go there */
-  empty?: boolean;
-  onTap?(): void;
+  empty?: boolean | undefined;
+  /** a way to the row's page or its picker; none is a fact */
+  onTap?: (() => void) | undefined;
 }
 
 export function slots(items: SlotOpts[]): HTMLElement {

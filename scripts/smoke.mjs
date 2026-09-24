@@ -629,8 +629,9 @@ async function main() {
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Into the night → loadout
     await page.waitForTimeout(250);
-    // by the row's title: the Survivor row above it says "shield" in its line
-    const slot = await page.locator('.sh-layer:last-child .k-row:has(.k-row__title:text-is("Shield"))').innerText();
+    // the strip's second slot is the shield's (the loadout is the character
+    // sheet since 2026-09-24: survivor, shield, pack, the pack's slots)
+    const slot = await page.locator('.sh-layer:last-child .k-slots .k-slot:nth-child(2)').innerText();
     check(slot.includes('The Blade'), 'the loadout\'s shield slot names it', slot.replace(/\s+/g, ' '));
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(250);
@@ -1171,7 +1172,7 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'loadout' && s.carried.frost === 2, 'the night packs what was packed last, as far as the stash holds it', `screen=${s.screen} carried=${JSON.stringify(s.carried)}`);
-    await page.locator('.sh-layer:last-child .k-row').filter({ hasText: 'First board' }).first().click();
+    await page.locator('.sh-layer:last-child .k-row--navigation').filter({ hasText: 'Ball' }).first().click();
     await page.waitForTimeout(250);
     await page.locator('.sh-layer:last-child .k-tile').filter({ hasText: 'Frost' }).first().click();
     await page.waitForTimeout(250);

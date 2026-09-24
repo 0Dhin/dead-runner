@@ -374,17 +374,19 @@ const CASES = [
     { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row--navigation'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
     { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
-    // W4's sheets off the loadout: the shield's (the second Navigation row,
-    // after the survivor's Value row) and the ball's
-    { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', ':nth-match(.sh-layer:last-child .k-row--navigation, 2)'] },
+    // THE PICKERS off the loadout (2026-09-24, `picker.ts`): every slot of
+    // the character sheet's strip opens one — the shield's (the second slot)
+    // and the first board's ball (the one Navigation row under the strip)
+    { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(2)'] },
     { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
-    // THE ROGUELIKE (2026-09-24): the loadout with a pack in it, the Pack
-    // sheet's steppers, the first board's ball picked off the pack, Tonight
-    // on Hard with DREAD in the note row, and a shield's page down at its
-    // Paint — each on the unlocked profile, which has a stash to show
+    // THE ROGUELIKE (2026-09-24): the loadout with a pack in it (the live
+    // hero over the strip), the PACK PICKER off its third slot, the first
+    // board's ball picked off the pack, Tonight on Hard with DREAD in the
+    // note row, and a shield's page down at its Paint — each on the
+    // unlocked profile, which has a stash to show
     { name: 'loadout-pack', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]'] },
-    { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(2)'] },
-    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(3)'] },
+    { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(3)'] },
+    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
     { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
     // BARE HANDS, THE MARKS AND THE PACK (2026-09-24): a fresh shelf leads
     // with two palms, a shield's page carries its ladder, the pack has a

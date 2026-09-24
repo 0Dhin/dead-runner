@@ -36,7 +36,9 @@ import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
 import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
 import { takeOne, theFind, theTrader } from './ui/screens/draft.ts';
-import { type LoadoutMode, type PickActions, chooseBallFor, choosePaddle, chooseSurvivor, loadout, packLine, packSheet } from './ui/screens/loadout.ts';
+import { type LoadoutMode, type PickActions, loadout, packLine } from './ui/screens/loadout.ts';
+import { chooseBallFor, choosePaddle, chooseSurvivor, packPicker } from './ui/screens/picker.ts';
+import { boardFor, goodOn } from './meta/board.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -840,22 +842,8 @@ function between(): Between {
       save(profile);
       chooseNight(place, 'hard', false);
     },
-    onHero(plate, survivor) {
-      // the board under the page wears the row the page is about, in its
-      // worn look, until the plate leaves the document (`frame`)
-      heroOn = { plate, survivor, card: '', seen: false, since: performance.now() };
-      view.wear(wornSurvivor(survivor));
-    },
-    onPackStep(kind, n, stack) {
-      // the Pack sheet's rule (`openPack`), from the collection: remembered
-      // for the next night, and tonight's while it has not begun
-      const pack = { ...packFor(profile), [kind]: n };
-      if (!run.siege && !begun && run.leg === 0) run.repack(pack);
-      profile = { ...profile, pack: { ...pack } };
-      save(profile);
-      audio.ui('equip');
-      shell.rebuild(stack(between()));
-    },
+    onHero: showHero,
+    onPackSet: setPack,
     takeReveal() { const k = reveal; reveal = null; return k; },
     onContinue: resume,
     onGiveUp: askGiveUp,
@@ -995,23 +983,21 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended() && !run.siege
       ? chooser<SurvivorKind>(chooseSurvivor, (kind) => { run.survivorKind = kind; profile = { ...profile, survivor: kind }; }, redraw)
       : undefined,
+    onHero: showHero,
   }, profile, mode);
 }
 
-/** THE PACK SHEET (2026-09-24), over the loadout: a step re-packs the run
- *  and is remembered for the next night; the sheet redraws in place, and
- *  closing it redraws the loadout under it */
+/** THE PACK PICKER (2026-09-24, `picker.ts`), over the loadout: a tap
+ *  packs or unpacks one — the run re-packed and the next night remembering
+ *  it — and the sheet redraws in place; closing it redraws the loadout
+ *  under it. A ball right for the FIRST board says so on its tile. */
 function openPack(redraw: () => void): void {
-  const sheet = (): Screen => packSheet(run.carried, profile, run.slots, {
-    onStep(kind, n) {
-      const pack = { ...run.carried, [kind]: n };
-      run.repack(pack);
-      profile = { ...profile, pack: { ...pack } };
-      save(profile);
-      audio.ui('equip');
-      shell.replace(sheet);
-    },
+  const node = run.node;
+  const board = boardFor(run.seed, node);
+  const sheet = (): Screen => packPicker(run.carried, profile, run.slots, {
+    onChange(next) { setPack(next); shell.replace(sheet); },
     onClose() { shell.pop(); redraw(); },
+    good: (kind) => goodOn(kind, node, board),
   });
   shell.push(sheet);
 }
@@ -1242,6 +1228,22 @@ const governor = createGovernor();
 // either not arrived yet or has gone, and only the second ends the hero
 const hero = createHero(stage);
 let heroOn: { plate: HTMLCanvasElement; survivor: SurvivorKind; card: string; seen: boolean; since: number } | null = null;
+/** a page or the loadout hands over its plate: the board under it wears
+ *  the row the plate is about, in its worn look, until the plate leaves
+ *  the document (`frame`) */
+function showHero(plate: HTMLCanvasElement, survivor: SurvivorKind): void {
+  heroOn = { plate, survivor, card: '', seen: false, since: performance.now() };
+  view.wear(wornSurvivor(survivor));
+}
+/** THE PACK AS IT SHOULD BE NOW (`picker.ts`, from the loadout or a page):
+ *  remembered for the next night (`Profile.pack`), and tonight's while it
+ *  has not begun — the run reserves it (`Run.repack`) */
+function setPack(next: Record<BallKind, number>): void {
+  if (!run.siege && !begun && run.leg === 0) run.repack(next);
+  profile = { ...profile, pack: { ...next } };
+  save(profile);
+  audio.ui('equip');
+}
 
 function frame(now: number): void {
   // WHETHER TO DRAW AT ALL (`app/pace.ts`): the display's rate is capped to

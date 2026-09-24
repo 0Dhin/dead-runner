@@ -99,7 +99,9 @@ gestures on a sheet.
 - **Balls are spent, and a lost night leaves your fallen behind.** Every
   ball but the Standard is a count in your STASH: a ball comes with three
   when it becomes yours, and more are bought on its page in the collection.
-  Before a night you PACK up to four (the loadout's *Pack*), and every board
+  Before a night you PACK it — the loadout is your character sheet: you,
+  live, over a strip of slots (survivor, shield, pack, and the pack's slots);
+  tap any slot to pick, tap a ball's picture to pack it — and every board
   is played on the Standard — free, and it never runs out — or on a ball
   from the pack, picked on the board's preview on the map where it says what
   walks in. A ball is spent by being played, and the board after goes back

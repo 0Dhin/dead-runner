@@ -2,12 +2,15 @@
 // black, so it can be held against the Figma kit stage and photographed.
 // Dev only — Vite builds `index.html` alone, so this never ships.
 
-import { portrait } from '../art.ts';
+import { portrait, portraitPlate, standColour } from '../art.ts';
+
+/** a row's portrait on its plate, for the slots */
+const plate = (group: string, id: string): HTMLElement => portraitPlate(portrait(group, id), standColour(id));
 import { el } from '../el.ts';
 import { icon } from '../icon.ts';
 import {
   button, chip, row, rowGap, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
-  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype, stepper,
+  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype, stepper, slots,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
 
@@ -75,6 +78,17 @@ const app = el('div', 'kit-page',
   bay('v3 / Field',
     group(field({ value: '', placeholder: 'Quiet Warden 482', label: 'Your name' }).node),
     group(field({ value: 'Night Owl 7', label: 'Your name' }).node),
+  ),
+
+  // what is carried, as slots (2026-09-24): a shield with its mark, a pack,
+  // a packed ball, an empty slot — a tap on one opens its picker
+  bay('v3 / Slots',
+    slots([
+      { art: plate('shields', 'cordon'), name: 'The Cordon', note: 'Shield', mark: { text: 'II', tone: 'tint' }, onTap: () => {} },
+      { art: plate('packs', 'backpack'), name: 'Backpack', note: '4 balls', onTap: () => {} },
+      { art: plate('balls', 'frost'), name: 'Frost', onTap: () => {} },
+      { art: null, name: 'Empty', empty: true, onTap: () => {} },
+    ]),
   ),
 
   bay('v3 / Stepper',

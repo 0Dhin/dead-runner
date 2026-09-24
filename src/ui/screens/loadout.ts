@@ -45,7 +45,7 @@ import { portrait, portraitPlate, standColour } from '../art.ts';
 import type { Kit } from '../../meta/kit.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { button, footnote, group, row, scrap, sectionHeader, stepper, tile } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
 
@@ -75,6 +75,9 @@ export interface LoadoutActions {
    *  exists. Left out on the road, where a night is walked as one survivor
    *  (`main.ts`); the row then says so rather than going quietly flat. */
   onChooseSurvivor?: (() => void) | undefined;
+  /** THE LIVE HERO (2026-09-24, `render/hero.ts`): the app draws the rig
+   *  into the plate the loadout hands it, wearing the run's row */
+  onHero?: ((plate: HTMLCanvasElement, survivor: SurvivorKind) => void) | undefined;
 }
 
 /** What a sheet or a shelf can do with a row of an earned table. A PICKER
@@ -307,56 +310,15 @@ export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLEleme
   });
 }
 
-/** THE PACK, chosen before the night begins (2026-09-24): every ball row
- *  that is yours, how many the stash holds, and how many go in — up to
- *  `stash.pack` of any mix. What is packed is RESERVED, not spent: a ball
- *  is spent by being played, and what is still in the pack at dawn comes
- *  home. What is still in it when the night is lost stays with the fallen. */
 /** how many a pack holds of everything but the Standard */
 export const packedCount = (pack: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
 
-/** THE STASH AS ROWS TO PACK FROM (2026-09-24): every ball row that is
- *  yours, how many the stash holds, and a Stepper for how many go in — the
- *  one drawing the loadout's Pack sheet and the pack's own page share, so
- *  packing is one thing wherever it is done. `onStep` null draws the counts
- *  with no stepper (a pack already on the road) */
-export function packRows(pack: Record<BallKind, number>, profile: Profile, size: number, onStep: ((kind: BallKind, n: number) => void) | null): HTMLElement {
-  const room = size - packedCount(pack);
-  const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
-  return mine.length
-    ? group(...mine.map((k) => {
-      const have = profile.stock[k];
-      return row({
-        kind: 'value',
-        title: CONFIG.balls[k].name,
-        subtitle: have > 0 ? `${num(have)} in the stash` : 'None in the stash',
-        icon: ballArt(k),
-        dim: have === 0,
-        detail: onStep
-          ? stepper({ value: pack[k], max: Math.min(have, pack[k] + room), label: `${CONFIG.balls[k].name} in the pack`, onStep: (n) => onStep(k, n) })
-          : `${num(pack[k])} packed`,
-      });
-    }))
-    : group(row({ kind: 'plain', title: 'Nothing to pack yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' }));
-}
-
-export function packSheet(pack: Record<BallKind, number>, profile: Profile, size: number, a: { onStep(kind: BallKind, n: number): void; onClose(): void }): Screen {
-  const packed = packedCount(pack);
-  const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
-  return {
-    id: 'pack',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: a.onClose,
-    body: el('div', 'ld-sheet',
-      el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: CONFIG.stash.packs[profile.packKind].name }),
-        el('div', { class: 'ld-sheet__count t-subhead', text: `${packed} of ${size}` }),
-      ),
-      packRows(pack, profile, size, a.onStep),
-      mine.length ? footnote('More balls are bought on their pages in the Collection.') : null,
-      button({ text: 'Done', style: 'filled', role: 'primary', onTap: a.onClose }),
-    ),
-  };
+/** the balls a pack holds, one entry each, in the table's order — the
+ *  order its slots are drawn in everywhere (2026-09-24) */
+export function packedList(pack: Record<BallKind, number>): BallKind[] {
+  const out: BallKind[] = [];
+  for (const k of BALL_KINDS) for (let i = 0; i < (k === 'standard' ? 0 : pack[k]); i++) out.push(k);
+  return out;
 }
 
 /** THE PACK AS ITSELF (2026-09-24): the tier photographed in the studio,
@@ -407,32 +369,30 @@ export function kitRows(kit: Kit): HTMLElement[] {
 /** the one line said under the kit, wherever it is shown */
 export const KIT_NOTE = 'The same three for everyone today. A new kit at midnight.';
 
-/** W4: a sheet over the loadout, the tiles two across, for either live slot */
-function chooseSheet(id: string, title: string, tiles: HTMLElement[], onClose: () => void): Screen {
-  return {
-    id,
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: onClose,
-    // the title and the tiles, and nothing under them: every tile already
-    // says its trade and its way in, and the two lines this carried were
-    // the game explaining its own design (2026-09-21)
-    body: el('div', 'ld-sheet',
-      el('div', 'ld-sheet__head', el('h2', { class: 't-title-2', text: title })),
-      el('div', 'ld-tiles', ...tiles),
-    ),
-  };
+/** THE LIVE HERO'S PLATE (`render/hero.ts`, 2026-09-24): a canvas the app
+ *  draws the rig into every frame, wearing `kind` with what is equipped —
+ *  the portrait under it shows until the first frame lands, and whenever
+ *  the stage cannot draw. With no hook (a screen with no app behind it,
+ *  the kit page) it is the portrait alone. */
+export function liveHero(onHero: ((plate: HTMLCanvasElement, survivor: SurvivorKind) => void) | undefined, kind: SurvivorKind): HTMLElement {
+  const fallback = survivorArt(kind, true);
+  if (!onHero) return el('div', 'k-live', fallback);
+  const plate = el('canvas', { class: 'k-live__shot', 'aria-hidden': true });
+  onHero(plate, kind);
+  return el('div', 'k-live', fallback, plate);
 }
 
-export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen =>
-  chooseSheet('paddle', 'Choose a shield', paddleTiles(profile, run.paddleKind, a), a.onClose);
-/** the ball sheet for one board — `node` the board it is picked for, so a
- *  ball right for it says so; none on the road's loadout, where the next
- *  road is not chosen yet */
-export const chooseBallFor = (node?: NightNode) => (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
-  chooseSheet('ball', node ? `Ball for the ${CONFIG.night.types[node.type].label}` : 'Ball for the next board', packTiles(run, a, node), a.onClose);
-export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
-  chooseSheet('survivor', 'Choose a survivor', survivorTiles(profile, run.survivorKind, a), a.onClose);
-
+/**
+ * THE LOADOUT IS THE CHARACTER SHEET (2026-09-24, the user's call). The live
+ * hero — the bearer as he will stand on the first board, in his look, the
+ * pack on his back, the shield in hand — over a STRIP OF SLOTS: the
+ * survivor, the shield (its mark in the corner), the pack and the pack's
+ * slots with what is packed. Every slot opens a picker (`picker.ts`), and
+ * tapping any pack slot opens the pack's, so packing is tapping. Under it
+ * the first board's ball (picked off what is packed) and the perk slot, then
+ * the one button. It was four slots as rows with dots for icons, a Pack row
+ * with a stepper sheet behind it, and a picture of nothing.
+ */
 export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: LoadoutMode = 'night'): Screen {
   const ball: BallDef = CONFIG.balls[run.ballKind];
   const paddle = CONFIG.paddles[run.paddleKind];
@@ -440,10 +400,31 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   const held = run.perks.map((id) => CONFIG.perks[id].name);
   const who = CONFIG.survivors[run.survivorKind];
   // THE DAILY KIT (2026-09-22, `meta/kit.ts`): a siege hands out its three
-  // rows by the day, so every slot is a Value row naming the day's — the
-  // same for everyone, new at midnight — and the perk slot is not shown
-  // at all, a siege drafting nothing
+  // rows by the day, so the strip is the day's — the same for everyone, new
+  // at midnight — with nothing to tap, and no perk slot, a siege drafting
+  // nothing
   const kit = run.siege;
+  const mark = profile.marks[run.paddleKind] ?? 0;
+  const strip: SlotOpts[] = [
+    // WHO, first: the survivor is the NIGHT's, so on the road the slot says
+    // so where the finger lands rather than going quietly flat
+    { art: survivorArt(run.survivorKind), name: who.name, note: !a.onChooseSurvivor && road ? 'For the night' : 'Survivor', onTap: a.onChooseSurvivor },
+    {
+      art: paddleArt(run.paddleKind), name: paddle.name, note: 'Shield',
+      ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as const } } : {}),
+      onTap: a.onChoosePaddle,
+    },
+  ];
+  if (kit) strip.push({ art: ballArt(run.ballKind), name: ball.name, note: 'Ball' });
+  else {
+    // THE PACK and its slots: chosen before the night, read on the road
+    strip.push({ art: packArt(profile.packKind), name: CONFIG.stash.packs[profile.packKind].name, note: road ? 'What is left' : `${run.slots} balls`, onTap: a.onPack });
+    const packed = packedList(run.carried);
+    for (let i = 0; i < run.slots; i++) {
+      const k = packed[i];
+      strip.push(k ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: a.onPack } : { art: null, name: 'Empty', empty: true, onTap: a.onPack });
+    }
+  }
   return {
     id: 'loadout',
     chrome: {
@@ -458,58 +439,23 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       scrim: 0.72,
     },
     body: el('div', 'ld',
-      sectionHeader({ title: kit ? 'Today’s kit' : 'What you take in' }),
-      group(...(kit ? kitRows({ survivor: run.survivorKind, ball: run.ballKind, paddle: run.paddleKind }) : [
-        // WHO, first (2026-09-17): the survivor is a row like the rest
-        // (`CONFIG.survivors`), and the slot is a Navigation row the day
-        // there is a second to choose; until then a Value row that names
-        // the one there is — shown, never hidden, like the perk slot
-        row({
-          kind: a.onChooseSurvivor ? 'navigation' : 'value',
-          title: 'Survivor',
-          // A SLOT THAT CANNOT BE OPENED SAYS WHY, where the finger lands.
-          // The ball and the shield are the next board's on the road; the
-          // survivor is the NIGHT's, so this slot alone goes flat there —
-          // and a row that simply loses its chevron between two that keep
-          // theirs reads as broken, not as a rule (2026-09-18). It is the
-          // same sentence the survivor's own page puts under its button.
-          subtitle: !a.onChooseSurvivor && road ? 'Chosen for the whole night.' : who.hook,
-          detail: who.name,
-          icon: survivorArt(run.survivorKind),
-          onTap: a.onChooseSurvivor,
-        }),
-        // the two slots with a choice behind them: Navigation rows, because
-        // the chevron is what "this opens something" means (docs/ui.md).
-        // Each dot is the row's own colour, read from it, never a stylesheet's
-        // THE PACK (2026-09-24): chosen before the night, read on the road
-        row({
-          kind: a.onPack ? 'navigation' : 'value',
-          title: 'Pack',
-          subtitle: road ? 'What is left of it' : `${CONFIG.stash.packs[profile.packKind].name} · up to ${run.slots} balls`,
-          detail: packLine(run.carried) || 'Empty',
-          dim: !a.onPack && !packLine(run.carried),
-          icon: packArt(profile.packKind),
-          onTap: a.onPack,
-        }),
-        // THE FIRST BOARD'S BALL is picked here, since it has no preview to
-        // be picked on; every board after is picked on the map's preview,
-        // where what walks in is read, so the road's loadout has no ball
-        // row at all — two places to pick one was one too many (2026-09-24)
+      liveHero(a.onHero, run.survivorKind),
+      sectionHeader({ title: kit ? 'Today’s kit' : 'Standing in' }),
+      slots(strip),
+      kit ? footnote(KIT_NOTE) : null,
+      // THE FIRST BOARD'S BALL is picked here, since it has no preview to
+      // be picked on; every board after is picked on the map's preview,
+      // where what walks in is read, so the road's loadout has no ball
+      // row at all — two places to pick one was one too many (2026-09-24)
+      kit ? null : sectionHeader({ title: road ? 'The road' : 'The first board' }),
+      kit ? null : group(
         road ? null : row({
           kind: a.onChooseBall ? 'navigation' : 'value',
-          title: 'First board',
+          title: 'Ball',
           subtitle: run.ballKind === 'standard' ? ball.hook : `${ball.hook} · ${run.carried[run.ballKind]} in the pack`,
           detail: ball.name,
-          icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(ball.core)}` }),
+          icon: ballArt(run.ballKind),
           onTap: a.onChooseBall,
-        }),
-        row({
-          kind: a.onChoosePaddle ? 'navigation' : 'value',
-          title: 'Shield',
-          subtitle: paddle.hook,
-          detail: paddle.name,
-          icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(paddle.body)}` }),
-          onTap: a.onChoosePaddle,
         }),
         // on the road the slot says what IS held — a perk is drafted, never
         // packed, so it is read here and chosen elsewhere
@@ -522,11 +468,8 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           icon: el('span', 'ld-dot ld-dot--perk'),
           dim: held.length === 0,
         }),
-      ])),
-      // on the road, the one thing worth saying: when a change takes effect.
-      // Before the first board there is nothing to explain — unless the
-      // three above are the day's, and then that is the thing to say
-      kit ? footnote(KIT_NOTE) : road ? footnote('A shield swapped here is the next board’s. A ball is picked on the road ahead.') : null,
+      ),
+      road ? footnote('A shield swapped here is the next board’s. A ball is picked on the road ahead.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

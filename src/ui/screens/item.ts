@@ -27,7 +27,8 @@ import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { type SlotOpts, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, dropArt, packArt, packRows, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type WayIn } from './loadout.ts';
+import { ballArt, dropArt, liveHero, packArt, packedList, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type PickActions, type WayIn } from './loadout.ts';
+import { choosePaddle, packPicker } from './picker.ts';
 import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
@@ -252,31 +253,57 @@ function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', ro
  * under them. The one place the pack is chosen; the loadout's Pack sheet
  * only fills it.
  */
-/** the balls a pack holds, one entry each, in the table's order */
-function packedList(pack: Record<BallKind, number>): BallKind[] {
-  const out: BallKind[] = [];
-  for (const k of BALL_KINDS) for (let i = 0; i < (k === 'standard' ? 0 : pack[k]); i++) out.push(k);
-  return out;
-}
-
-/** THE PACK'S SLOTS (2026-09-24): as many as the pack holds, each the ball
- *  packed in it (a way to its page) or empty */
-function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number): SlotOpts[] {
-  const packed = packedList(pack);
-  const out: SlotOpts[] = [];
-  for (let i = 0; i < size; i++) {
-    const k = packed[i];
-    out.push(k
-      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: () => openPage(c, here, ballPage(k)) }
-      : { art: null, name: 'Empty', empty: true });
-  }
-  return out;
-}
-
 /** whether the pack is tonight's, already on the road — packed, and not
  *  repacked from here (the loadout's rule): a night waiting, a walk's
  *  later leg, a siege */
 const packOnRoad = (c: Between): boolean => c.suspended !== null || c.run.leg > 0 || c.run.siege;
+
+/** THE PACK PICKER FROM A PAGE (2026-09-24, `picker.ts`): a tap packs or
+ *  unpacks one and the sheet redraws in place; closing it redraws the
+ *  page under it, so the slots show what was packed */
+function openPackPicker(c: Between, here: Page[]): void {
+  const sheet = (): Screen => packPicker(packFor(c.profile), c.profile, packSlots(c.profile), {
+    onChange(next) { c.onPackSet(next); c.shell.replace(sheet); },
+    onClose() { c.shell.pop(); c.onProfile(c.profile, stackOf(here)); },
+  });
+  c.shell.push(sheet);
+}
+
+/** A SHIELD OR A SURVIVOR PICKED FROM A PAGE'S SLOT: the page's own
+ *  Equip, through the picker — tonight's while a night is not under way,
+ *  and every night's after. A priced row is bought on its page. */
+function equipActions<K extends PaddleKind | SurvivorKind>(c: Between, here: Page[], table: 'paddle' | 'survivor'): PickActions<K> & { onClose(): void } {
+  return {
+    onPick(kind) {
+      c.shell.pop();
+      const free = !c.suspended && !c.run.siege;
+      if (table === 'paddle') {
+        if (free) c.run.paddleKind = kind as PaddleKind;
+        c.onProfile({ ...c.profile, paddle: kind as PaddleKind }, stackOf(here));
+      } else {
+        if (free) c.run.survivorKind = kind as SurvivorKind;
+        c.onProfile({ ...c.profile, survivor: kind as SurvivorKind }, stackOf(here));
+      }
+    },
+    onClose: () => c.shell.pop(),
+  };
+}
+
+/** THE PACK'S SLOTS (2026-09-24): as many as the pack holds, each the ball
+ *  packed in it or empty — every one opens the pack picker, since a slot
+ *  is where packing is done; on the road a packed ball opens its page */
+function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number): SlotOpts[] {
+  const packed = packedList(pack);
+  const onRoad = packOnRoad(c);
+  const out: SlotOpts[] = [];
+  for (let i = 0; i < size; i++) {
+    const k = packed[i];
+    out.push(k
+      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k)) : () => openPackPicker(c, here) }
+      : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => openPackPicker(c, here) }) });
+  }
+  return out;
+}
 
 /** THE PACK'S PAGE IS THE INVENTORY (2026-09-24): the tier worn, photographed;
  *  its slots with what is packed; the stash as rows with a Stepper each, so
@@ -290,6 +317,7 @@ export const packPage: Page = (c, here) => {
   const onRoad = packOnRoad(c);
   const pack = onRoad ? c.run.carried : packFor(p);
   const size = onRoad ? c.run.slots : packSlots(p);
+  const mine = BALL_KINDS.filter((k) => k !== 'standard' && unlockedBalls(p).includes(k));
   const tiers = PACK_KINDS.map((k) => {
     const t = CONFIG.stash.packs[k];
     const w = wayIn(t, p, open.includes(k), k === worn, false);
@@ -306,10 +334,12 @@ export const packPage: Page = (c, here) => {
     body: [
       sectionHeader({ title: onRoad ? 'In the pack tonight' : 'In the pack' }),
       slots(packSlotItems(c, here, pack, size)),
-      onRoad ? footnote('A pack on the road stays packed. The next night packs again.') : null,
+      footnote(onRoad ? 'A pack on the road stays packed. The next night packs again.' : 'Tap a slot to pack. Everything your fallen carries away rides in it.'),
       sectionHeader({ title: 'The stash' }),
-      packRows(pack, p, size, onRoad ? null : (k, n) => c.onPackStep(k, n, stackOf(here))),
-      footnote('Every ball you carry into a night rides in it, and everything your fallen carries away. More are bought on their pages.'),
+      mine.length
+        ? group(...mine.map((k) => row({ kind: 'navigation', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k)) })))
+        : group(row({ kind: 'plain', title: 'Nothing yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
+      footnote('More are bought on their pages.'),
       sectionHeader({ title: 'Packs' }),
       group(...tiers),
     ],
@@ -694,16 +724,6 @@ function nightRecord(r: NightRecord): (Node | null)[] {
   ];
 }
 
-/** THE LIVE HERO (2026-09-24, `render/hero.ts`): the plate is a canvas the
- *  app draws the rig into every frame, wearing this row with what is
- *  equipped — the portrait under it shows until the first frame lands, and
- *  whenever the stage cannot draw */
-function livePlate(c: Between, kind: SurvivorKind): HTMLElement {
-  const plate = el('canvas', { class: 'it-live', 'aria-hidden': true });
-  c.onHero(plate, kind);
-  return el('div', 'it-live__wrap', survivorArt(kind, true), plate);
-}
-
 /** THE KIT STRIP (2026-09-24): what the bearer is standing in — the shield
  *  equipped, its mark in the corner; the pack worn; and the pack's slots
  *  with what is packed — each a way to its page. With a night waiting it is
@@ -714,12 +734,14 @@ function kitStrip(c: Between, here: Page[]): (Node | null)[] {
   const paddle = onRoad ? c.run.paddleKind : paddleFor(p);
   const pack = onRoad ? c.run.carried : packFor(p);
   const size = onRoad ? c.run.slots : packSlots(p);
-  const mark = (p.marks as Partial<Record<string, number>>)[paddle] ?? 0;
+  const mark = p.marks[paddle] ?? 0;
+  // every slot opens its picker (the loadout's rule, `picker.ts`); on the
+  // road, where nothing is chosen, a slot opens the row's page instead
   const items: SlotOpts[] = [
     {
       art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
       ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
-      onTap: () => openPage(c, here, paddlePage(paddle)),
+      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions<PaddleKind>(c, here, 'paddle'))),
     },
     { art: packArt(p.packKind), name: CONFIG.stash.packs[p.packKind].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage) },
     ...packSlotItems(c, here, pack, size),
@@ -762,7 +784,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   // "every other row" `never`, and the roster is exactly what a second row adds
   const others = (SURVIVOR_KINDS as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
-    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: livePlate(c, kind), hero: 'live', colour: standColour(kind),
+    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: liveHero(c.onHero, kind), hero: 'live', colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       // THE CHARACTER SHEET (2026-09-24): the kit first — it is what the

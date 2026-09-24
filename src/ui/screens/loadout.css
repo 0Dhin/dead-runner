@@ -8,6 +8,10 @@
   padding: 0 0 calc(var(--inset) + env(safe-area-inset-bottom, 0px));
 }
 
+/* THE CHARACTER SHEET (2026-09-24): the live hero at the top, inset like
+ * a card; the slots strip pads itself */
+.ld > .k-live { margin: 4px var(--inset) 8px; }
+
 /* the kit's Large button is `width: 100%`, so an inset is a margin AND a
  * width — margins alone push it 32 px past the screen */
 .ld > .k-btn { margin: 18px var(--inset) 0; width: auto; }

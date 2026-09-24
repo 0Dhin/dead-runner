@@ -100,12 +100,10 @@
 .it-look__short { color: var(--label-tertiary); }
 
 
-/* THE LIVE HERO (2026-09-24, `render/hero.ts`): the survivor's plate is a
- * canvas the app draws the rig into every frame, over the portrait, which
- * shows until the first frame lands and whenever the stage cannot draw */
+/* THE LIVE HERO (2026-09-24): the survivor's plate is the kit's live card
+ * (`k-live`), filling the hero */
 .it-hero--live { height: 256px; }
-.it-live__wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.it-live { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg-card); }
+.it-hero--live .k-live { position: absolute; inset: 0; height: auto; border-radius: 0; }
 
 /* THE CHARACTER SHEET (2026-09-24): the record as three numerals in a
  * strip, and the kit as slots (`k-slots`) under their own header */

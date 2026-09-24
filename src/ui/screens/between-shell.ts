@@ -68,11 +68,11 @@ export interface Between {
    *  frame for as long as the plate is on the page; the board under the
    *  page wears the row too, and goes back to the run's when the page goes */
   onHero(plate: HTMLCanvasElement, survivor: SurvivorKind): void;
-  /** THE PACK, packed from its own page (2026-09-24): a count for one ball
-   *  row, remembered on the profile and reserved for tonight's night while
-   *  it is not yet begun — the loadout's Pack sheet's rule, from the
-   *  collection; the stack is rebuilt so the page shows the count */
-  onPackStep(kind: BallKind, n: number, stack: (c: Between) => ScreenFactory[]): void;
+  /** THE PACK, packed from a page's picker (2026-09-24): the pack as it
+   *  should be now, remembered on the profile and reserved for tonight's
+   *  night while it is not yet begun — the loadout's rule, from the
+   *  collection. The page rebuilds itself when the picker closes. */
+  onPackSet(pack: Record<BallKind, number>): void;
   /** A PLACE JUST OPENED, to bring into the middle of Tonight's deck once —
    *  the one a night opened (`recordNight`'s `opened`), handed over the
    *  first time Tonight is drawn after it and never again */

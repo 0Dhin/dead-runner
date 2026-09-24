@@ -2157,9 +2157,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Profile.packKind`, `packSlots`, 2026-09-24): three tiers, each earned
   like a row — the satchel (3) every player begins with, the backpack (4)
   for twelve boards survived, the rucksack (6) for a price — chosen on the
-  pack's own page in the collection (a row under the survivor), filled on
-  the loadout's Pack sheet, drawn on the bearer's back (`View.pack`), and
-  the run keeps the slots it was packed with (`Run.slots`).
+  pack's own page in the collection (a row under the survivor), filled by
+  tapping its slots (the PICKER, below), drawn on the bearer's back
+  (`View.pack`), and the run keeps the slots it was packed with
+  (`Run.slots`).
 - **A BALL IS A THING SPENT, AND A LOST NIGHT LEAVES A FALLEN** (the
   roguelike, `CONFIG.stash`, `meta/profile.ts`, `meta/run.ts`,
   `test/stash.test.ts`, 2026-09-24). A ball row is UNLOCKED once, as it always
@@ -2167,8 +2168,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   (`Profile.stock`), a row handing over `stash.starter` balls the day it
   becomes yours (`grantStarters`, derived with the contracts, `derive`), bought
   a lot at a time on its own page (`buyBalls`). A night PACKS up to
-  `stash.pack` (`packFor`, remembered as `Profile.pack`, chosen on the
-  loadout's Pack sheet before the night begins and never after), and EACH
+  `stash.pack` (`packFor`, remembered as `Profile.pack`, packed by tapping
+  the pack's slots on the loadout or a page before the night begins and
+  never after), and EACH
   BOARD is played on the Standard — free, never running out — or a ball from
   the pack, picked on the board's preview (the map's W6 sheet, the loadout's
   First/Next board row) and SPENT by being played, won or lost; the board
@@ -2674,11 +2676,31 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   portraits, empty ones dashed — each a way to its page), what they bring,
   looks, the record as a strip of three numerals, contracts, the roster.
   AND THE PACK'S PAGE IS THE INVENTORY: the tier photographed, *In the pack*
-  as slots, the stash as rows with a Stepper each (`packRows`, the one
-  drawing the loadout's Pack sheet shares, so packing is one thing;
-  `Between.onPackStep` is `openPack`'s rule from the collection — the
-  profile's pack, and tonight's while it has not begun), then the tiers with
-  their portraits. A pack on the road is shown packed and not repacked.
+  as slots, the stash as rows that lead to the balls' pages, then the tiers
+  with their portraits. A pack on the road is shown packed and not repacked.
+- **ONE PICKER, AND SLOTS EVERYWHERE** (`ui/screens/picker.ts`, `kit/slots.ts`,
+  2026-09-24, the user's call — "easier to select the balls to be in our
+  backpack and how selecting our items works … in a consistent way"). A
+  SLOT SHOWS A PICTURE, TAPPING A SLOT OPENS THE PICKER, TAPPING A PICTURE
+  PICKS IT — the one grammar for a survivor, a shield, the pack and a
+  board's ball. THE PICKER (`pickerSheet`) is a sheet of the rows as tiles
+  (their portraits, the kit's states, the way in under a locked one), a
+  title, a count where one is due, and for the pack THE SLOTS ACROSS THE
+  TOP (`packPicker`: a packed ball tapped OUT, a stash tile tapped IN while
+  there is room and stock, *Good here* on the ball right for the first
+  board, the sheet redrawn in place and the screen under it redrawn when
+  it closes). THE LOADOUT IS THE CHARACTER SHEET: the live hero, then the
+  strip — Survivor · Shield (its mark chipped) · Pack · the pack's slots —
+  every slot a picker, then the first board's ball (picked off what is
+  packed, the same picker) and the perk slot, then the one button; on the
+  road the survivor's slot says *For the night* and the pack's *What is
+  left*, and a siege's strip is the day's kit with nothing to tap. A
+  survivor's page (the collection's character sheet) opens the same pickers
+  from its strip (`equipActions`: the page's own Equip through the picker;
+  `Between.onPackSet` the pack's) and the pack page's slots open the pack
+  picker. WHAT WENT: the loadout's four slot rows with dots, the Pack sheet
+  of steppers and the pack page's second list of them, and `chooseSheet`
+  (the pickers are it). The Stepper is Dread's alone now.
 - **A PLACE'S PAGE IS ITS ROUTE, DRAWN ONCE, AND A PLACE KEEPS ITS OWN
   RECORD** (`ui/screens/route.ts`, `level.ts`, `place.ts`,
   `ProfileStats.places`, 2026-09-20). The map's drawing is `routeField`
