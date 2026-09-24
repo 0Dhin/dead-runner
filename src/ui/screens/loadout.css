@@ -145,5 +145,6 @@
  * everything in here keeps its own height. */
 .ld > * { flex: none; }
 
-/* bare hands on a shield's plate (2026-09-24): no portrait, two open palms */
-.ld-portrait .ld-hands { position: relative; display: block; margin: auto; }
+/* bare hands on a shield's plate (2026-09-24): no portrait, two open palms,
+ * centred where the shot would sit */
+.ld-portrait .ld-hands { position: absolute; inset: 0; margin: auto; }

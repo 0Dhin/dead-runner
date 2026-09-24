@@ -98,8 +98,11 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   once the shelf is theirs buy LOOKS (the wardrobe). It prints the day each
   row was bought, the split of scrap by source, balls bought and lost, looks
   bought and what is left idle, then PASS/FAIL per player: the bands' own
-  claim (about two, four and eight nights a row, SUMMED OVER THE SHELF AS IT
-  STANDS — so the shelf in about twenty nights), SCRAP KEEPS A JOB (under
+  claim (about two, four and eight nights a row, SUMMED OVER THE SHELF UNDER
+  THE TOP BAND — the 2,000 row was always the long game and with balls,
+  looks, a lost shield and the pack to buy it is the last thing bought by a
+  long way; the window is 0.7–1.6× those nights since scrap has more jobs
+  than rows), SCRAP KEEPS A JOB (under
   fifteen nights' pay idle at the end — 8,630 sat idle by day 63 before
   balls were spent, and 6,158 still did with balls at 20–30 and no
   wardrobe), a stocked ball on a fifth to two thirds of the boards, and a
@@ -108,7 +111,13 @@ Touch-first 3D breakout vs a zombie horde. TypeScript + Vite + Three.js
   the players reach dawn, `--seed` moves their luck about two days. About a
   minute. Move a price, a pay or a contract and run this before believing
   it. THE PLAYER IS THE MODEL, NOT THE SIM: what a board yields is measured,
-  what a player does with a night is assumed and printed.
+  what a player does with a night is assumed and printed — and the model
+  buys back the shield it plays when it is lost (never the Cordon, which a
+  shelter hands back), which is what found the shield tax (2026-09-24: at
+  40 % of the band the nightly player paid a shelf's worth in nine weeks).
+  The grinder, who loses three nights in four in the model, lands its last
+  paced row about five days past its window on balls alone, and that is
+  the design.
 - `npm run counters` — THE STASH'S INSTRUMENT (2026-09-24): every route
   level on every ball against the Standard ON THE SAME BOARD, cost = 5 ×
   lives + bodies through + 15 for a lost board, grouped by what the board's

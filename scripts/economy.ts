@@ -133,7 +133,14 @@ const SHELF: { id: BallKind | PaddleKind | PackKind; cost: number; table: 'ball'
   ...PACK_KINDS.filter((k) => CONFIG.stash.packs[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.stash.packs[k].cost!, table: 'pack' as const })),
 ].sort((a, b) => a.cost - b.cost);
 const SHELF_TOTAL = SHELF.reduce((s, r) => s + r.cost, 0);
-const SHELF_NIGHTS = SHELF.reduce((s, r) => s + nightsFor(r.cost), 0);
+/** THE PACE IS CLAIMED OF THE SHELF UNDER THE TOP BAND (2026-09-24): the
+ *  2,000 row was always the long game, and with balls, looks, a lost
+ *  shield and the pack to buy it is the last thing bought by a long way —
+ *  a claim that includes it says nothing about the rows a player actually
+ *  reaches for */
+const TOP = CONFIG.economy.bands[CONFIG.economy.bands.length - 1];
+const PACED = SHELF.filter((r) => r.cost < TOP);
+const SHELF_NIGHTS = PACED.reduce((s, r) => s + nightsFor(r.cost), 0);
 
 // ── one night, for real ───────────────────────────────────────────────────
 
@@ -394,7 +401,8 @@ for (const who of PLAYERS) {
   const t = walk(who);
   const nightsIn = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);
   const total = nightsIn + t.contracts + t.dailies;
-  const done = t.bought.length === SHELF.length ? t.bought[t.bought.length - 1].day : null;
+  const paced = t.bought.filter((b) => PACED.some((r) => r.id === b.id));
+  const done = paced.length === PACED.length ? paced[paced.length - 1].day : null;
   const perNight = nightsIn / Math.max(1, t.nights);
   console.log(`${who.name} — ${who.line} · ${t.nights} nights, ${t.dawns} dawns, ${t.walks} walked on, ${t.falls} lost`);
   console.log(`  in      ${num(total)}  nights ${num(nightsIn)} (${SCRAP_SOURCES.map((s) => `${s} ${num(t.income[s])}`).join(' · ')}) · contracts ${num(t.contracts)} · dailies ${num(t.dailies)}`);
@@ -406,7 +414,7 @@ for (const who of PLAYERS) {
   // the verdict
   const claims: [boolean, string][] = [];
   const window = pace(who, SHELF_NIGHTS);
-  claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf (${SHELF.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
+  claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf under ${num(TOP)} (${PACED.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
   // fifteen, not ten: a player on two nights a day buys out the wardrobe in
   // about seven weeks, and a catalog is only ever so long — the balls are
   // the sink with no bottom, and they are what keeps this under the line
