@@ -26,7 +26,7 @@
 import type { LodgeRun } from '../meta/lodge.ts';
 import { NAME_WHY, type NameRefusal } from '../meta/names.ts';
 import { type DayStandings, type LodgeWire, type Platform, type PlayerCard, type PlayerKey, type Standing, toWire } from '../meta/protocol.ts';
-import { clearPlayer, loadOutbox, loadPlayer, saveOutbox, savePlayer } from './save.ts';
+import { clearPlaced, clearPlayer, loadOutbox, loadPlaced, loadPlayer, saveOutbox, savePlaced, savePlayer } from './save.ts';
 
 /** what sending a run came to, as the ending says it: placed, waiting to be
  *  sent, played on an older version of the game, or refused */
@@ -53,6 +53,9 @@ export interface Standings {
   /** the last read of a day, without asking again — dropped whenever
    *  something that would change it is sent, and stale after `FRESH` */
   cached(day: number): DayStandings | null;
+  /** the place this device's last run of `day` went in at, or null — what
+   *  the day says now is measured against it (`meta/podium.ts`) */
+  placedAt(day: number): number | null;
   send(run: LodgeRun): Promise<Placed>;
   rename(name: string): Promise<Renamed>;
   report(player: string): Promise<boolean>;
@@ -79,6 +82,9 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
   const writes = url !== null && !sealed;
   let me = readPlayer(loadPlayer());
   const days = new Map<number, { d: DayStandings; at: number }>();
+  /** a day already being read: a second ask for it waits on the same answer
+   *  (Tonight's card and the section under it both want yesterday) */
+  const reading = new Map<string, Promise<DayStandings | null>>();
 
   /** a call to the server — or null when it could not be reached at all.
    *  A 401 forgets the key it was sent with, and only that one: a player
@@ -131,6 +137,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     // far the run moved them
     const was = days.get(w.day)?.d.you?.rank ?? null;
     days.delete(w.day);
+    savePlaced({ day: w.day, rank: best.rank });
     return { kind: 'placed', rank: best.rank, best: best.score, total: Number(r.json.total) || 0, improved: r.json.improved === true, was };
   }
 
@@ -160,6 +167,29 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void flush(); });
   }
 
+  /** one read of a day, remembered */
+  async function readDay(day: number, top?: number): Promise<DayStandings | null> {
+    const r = await call('GET', `/v1/lodge/${day}${top ? `?top=${top}` : ''}`);
+    if (!r || r.status !== 200) return null;
+    const you = r.json.you as DayStandings['you'];
+    const card = readCard(r.json.me);
+    const d: DayStandings = {
+      day,
+      total: Number(r.json.total) || 0,
+      top: readStandings(r.json.top),
+      ...(Array.isArray(r.json.around) ? { around: readStandings(r.json.around) } : {}),
+      ...(you && typeof you.rank === 'number' ? { you } : {}),
+      ...(card ? { me: card } : {}),
+    };
+    // the server's word on who this is — a name changed on another device
+    if (me && card?.id === me.id && (card.name !== me.name || card.named !== me.named)) {
+      me = { ...me, name: card.name, named: card.named };
+      savePlayer(me);
+    }
+    days.set(day, { d, at: Date.now() });
+    return d;
+  }
+
   return {
     on: url !== null,
     writes,
@@ -168,26 +198,19 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       const hit = days.get(day);
       return hit && Date.now() - hit.at < FRESH ? hit.d : null;
     },
+    placedAt: (day) => {
+      const p = loadPlaced() as { day?: unknown; rank?: unknown } | null;
+      return p && p.day === day && typeof p.rank === 'number' && Number.isInteger(p.rank) && p.rank > 0 ? p.rank : null;
+    },
 
-    async day(day, top) {
-      const r = await call('GET', `/v1/lodge/${day}${top ? `?top=${top}` : ''}`);
-      if (!r || r.status !== 200) return null;
-      const you = r.json.you as DayStandings['you'];
-      const d: DayStandings = {
-        day,
-        total: Number(r.json.total) || 0,
-        top: readStandings(r.json.top),
-        ...(Array.isArray(r.json.around) ? { around: readStandings(r.json.around) } : {}),
-        ...(you && typeof you.rank === 'number' ? { you } : {}),
-      };
-      // the server's word on who this is — a name changed on another device
-      const card = readCard(r.json.me);
-      if (me && card?.id === me.id && (card.name !== me.name || card.named !== me.named)) {
-        me = { ...me, name: card.name, named: card.named };
-        savePlayer(me);
+    day(day, top) {
+      const key = `${day}:${top ?? ''}`;
+      let p = reading.get(key);
+      if (!p) {
+        p = readDay(day, top).finally(() => reading.delete(key));
+        reading.set(key, p);
       }
-      days.set(day, { d, at: Date.now() });
-      return d;
+      return p;
     },
 
     async send(run) {
@@ -234,6 +257,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       if (!r || (r.status !== 200 && r.status !== 401)) return false;
       me = null;
       clearPlayer();
+      clearPlaced();
       saveOutbox([]);
       days.clear();
       return true;

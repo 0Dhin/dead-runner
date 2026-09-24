@@ -113,13 +113,24 @@ const app = el('div', 'kit-page',
   })))),
 
   // THE DECK AND THE POSTER (2026-09-23): Tonight's places, one in the
-  // middle — a place open, one shut behind the chain, and one not built
+  // middle — a place open, the Lodge with its day's standings at the foot
+  // (2026-09-24), one shut behind the chain, and one not built
   bay('v3 / Deck + Poster', el('div', 'deck-bay', deck({
     label: 'Places',
-    names: ['Open', 'Shut', 'Empty'],
-    start: 0,
+    names: ['Open', 'Standings', 'Shut', 'Empty'],
+    start: 1,
     cards: [
       poster({ art: portrait('places', 'street'), eyebrow: '6 boards · 22:00–08:00', title: 'Halloway Street', corner: chip('New', 'tint'), line: 'The baseline. No tricks in the road — just the horde and the line.', fact: 'Beaten on Easy · best 14,600', factTone: 'gold', onTap: () => {} }).el,
+      poster({
+        art: portrait('places', 'illuminati'), eyebrow: 'Endless', title: 'The Last Lodge', corner: chip('Daily'),
+        ranks: [
+          { rank: 1, name: 'Iron Moth', score: '12,340' },
+          { rank: 6, name: 'Quiet Warden 482', score: '4,550' },
+          { rank: 7, name: 'You', score: '4,210', you: true },
+        ],
+        fact: '340 behind Quiet Warden 482',
+        onTap: () => {},
+      }).el,
       poster({ art: portrait('places', 'park'), eyebrow: '8 boards · 23:00–05:00', title: 'The Park', corner: chip('Locked', 'neutral', icon('lock', 'k-chip__glyph')), line: 'The terrace drops on the left.', fact: 'Beat Halloway Street on Easy to open', shut: true, onTap: () => {} }).el,
       poster({ art: null, eyebrow: 'Coming soon', title: 'Still to come', line: 'The Car Park, the Underpass and the Rooftop.', empty: true }).el,
     ],

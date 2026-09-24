@@ -4255,8 +4255,11 @@ src/meta/            the rules both ends share, headless and tested
                      open, and the replay that is the only check
   names.ts           the name rules, the filter, the generated names
   protocol.ts        every request and answer's shape, and a run's wire form
+  podium.ts          which three places Tonight's Lodge card shows (the
+                     game's alone — the server never asks)
 src/app/standings.ts the game's side, behind an interface like the store's
-src/ui/screens/standings.ts   the Lodge's day on its page, and the sheets
+src/ui/screens/standings.ts   the Lodge's day on its page, Tonight's Lodge
+                     card and yesterday under it, and the sheets
 ```
 
 It is the one backend for the web and the future apps; Game Center and Play
@@ -4395,9 +4398,24 @@ with, and no call waits more than ten seconds. Every read is asynchronous
 and a screen never waits on it: the ending's *Your place today* reads
 *Checking your run…* until the replay answers, the Lodge's page draws
 *Reading the standings…* and fills, and Tonight's Lodge card rewrites its
-fact line in place (`Poster.update`) when the day arrives — the server's
-best beside the server's place, never the device's best beside it, and
-before you have played, how many are on the day and what tops it. The day
+foot in place (`Poster.update`) when the day arrives. **THE LODGE'S CARD IS
+A PODIUM** (2026-09-24): once the player has run the Lodge, the card's
+sentence gives way to THREE PLACES ON THE DAY (`meta/podium.ts`, pure and
+tested) — the top three before you are on it; on it, the leader, the place
+just above yours and you ("You", lifted in the tint) — over one line that
+leads with the NEWS: places lost since your run (`Standings.placedAt`, the
+rank the server gave your last run, kept in `zb.placed` for its day and
+cleared by leaving), then the gap to the one above or the lead over the one
+below, and before you are on today's, yesterday's result or how many are on
+it and how long the day has left. A player who has never run it keeps the
+sentence, which says what the place is. Tonight reads today's and
+yesterday's days when the Lodge's card can be chosen, and two asks for one
+day in flight share one request (Tonight's card and the section under it
+both want yesterday). UNDER THE DOCK, while the Lodge is the card in the
+middle, *Yesterday's standings* — final, the top three and your place —
+stand where the dailies do under every other card (half the daily pool is
+nothing a siege can move), and the space never gets shorter as the deck is
+swiped, or a page scrolled down would clamp and jump the deck. The day
 is read at TWO DEPTHS: the Lodge's page shows the top five and your place
 (`GET /v1/lodge/:day`, ten deep), and *See all* opens the whole day, today
 or yesterday, a hundred deep (`?top=100`, `TOP_MAX`, clamped by the

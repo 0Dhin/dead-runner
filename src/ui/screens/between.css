@@ -8,12 +8,15 @@
   gap: 2px;
   padding: 0 0 calc(var(--tabbar-clear) + 24px);
 }
+/* A PART of a page — sections a screen swaps as one (Tonight's space under
+ * the dock) — keeps the page's own rhythm for its children */
+.bt-part { display: flex; flex-direction: column; gap: 2px; }
 
-.bt > .k-group,
-.bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
-.bt > .k-btn { margin: 6px var(--inset); width: auto; }
+:is(.bt, .bt-part) > .k-group,
+:is(.bt, .bt-part) > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
+:is(.bt, .bt-part) > .k-btn { margin: 6px var(--inset); width: auto; }
 /* a group straight after a footnote is a new thought, not the same list */
-.bt > .k-footnote + .k-group { margin-top: 14px; }
+:is(.bt, .bt-part) > .k-footnote + .k-group { margin-top: 14px; }
 
 /* ── W12's collector number (2026-09-17): yours over what there is, a
  * hairline of it, the difficulties beaten beside ─────────────────────── */

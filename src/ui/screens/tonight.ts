@@ -38,13 +38,14 @@ import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
-import { button, chip, deck, poster, segmented, type Poster, type PosterOpts, type PosterTone } from '../kit/index.ts';
+import { button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { todaySection } from './contracts.ts';
 import { IN_FULL_GAME, unlockSheet } from './fullgame.ts';
 import { KIT_NOTE, ballArt, paddleArt, survivorArt } from './loadout.ts';
 import { placePage, type PlacePageOpts } from './place.ts';
 import { END_RUN } from './run.ts';
+import { lodgeFace, yesterdaySection } from './standings.ts';
 import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
 import './tonight.css';
 
@@ -116,6 +117,20 @@ function factOf(c: Between, place: SceneKind, tier: Tier): { fact: string; factT
   const best = bestOf(c.profile, place, tier);
   if (beaten(c.profile, place, tier)) return { fact: best > 0 ? `Beaten on ${t} · best ${num(best)}` : `Beaten on ${t}`, factTone: 'gold' };
   return { fact: best > 0 ? `${t} · best ${num(best)}` : `${t} · not yet beaten`, factTone: 'plain' };
+}
+
+/** HAS THE PLAYER RUN IT: the Lodge's card keeps its sentence until they
+ *  have, because a first look needs to be told what the place is; after
+ *  that the sentence gives way to the day's standings (`lodgeFace`) */
+const played = (c: Between, place: SceneKind): boolean => c.profile.stats.places[place].nights > 0;
+
+/** THE WHOLE FOOT OF A CARD that can be played: its sentence and its fact —
+ *  or, on the Lodge once run, three places on the day. Every rewrite of a
+ *  card goes through here, so a tier picked or a card coming to rest never
+ *  puts the old fact back over the standings */
+function footOf(c: Between, place: SceneKind, tier: Tier): PosterFoot {
+  const face = isSiege(place) && played(c, place) ? lodgeFace(c) : null;
+  return face ?? { line: CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
 }
 
 /** what opens a place, in the player's words */
@@ -209,7 +224,7 @@ export function tonight(c: Between): Screen {
       return {
         ...face,
         corner: isNew(c, k) ? chip('New', 'tint') : isSiege(k) ? chip('Daily') : pipsChip(c, k),
-        ...factOf(c, k, k === place ? tier : chosenTier(c.profile, k)),
+        ...footOf(c, k, k === place ? tier : chosenTier(c.profile, k)),
       };
     }
     // a place behind the chain still has its page, which says what opens
@@ -246,17 +261,18 @@ export function tonight(c: Between): Screen {
     ? [placeSlot(place)]
     : [...placeOrder().map(placeSlot), ...(CONFIG.night.coming.length ? [comingSlot()] : [])];
   const start = Math.max(0, slots.findIndex((s) => s.place === place));
-  // …and asked for whenever the day is not already known (a run sent or a
-  // name changed drops it) and the Lodge's card is one that can be chosen:
-  // the card rewrites its line when the server answers, never redrawing the page
-  const lodge = slots.some((s) => s.place && isSiege(s.place) && placeOpen(c.profile, s.place));
-  if (c.standings.on && lodge && !c.standings.cached(dayIndex())) {
-    void c.standings.day(dayIndex()).then(() => {
-      for (const s of slots) {
-        const k = s.place;
-        if (k && isSiege(k) && placeOpen(c.profile, k) && !(waiting && k === place)) s.card.update(factOf(c, k, 'easy'));
-      }
-    });
+  // THE LODGE'S DAY, asked for whenever it is not already known (a run sent
+  // or a name changed drops it) and the Lodge's card is one that can be
+  // chosen — today's, and once the player has run it yesterday's too, which
+  // the card says before they are on today's. The card rewrites its foot
+  // when the server answers, never redrawing the page
+  const lodge = slots.find((s) => s.place && isSiege(s.place) && placeOpen(c.profile, s.place) && !(waiting && s.place === place));
+  if (c.standings.on && lodge?.place) {
+    const k = lodge.place;
+    const today = dayIndex();
+    const days = played(c, k) ? [today, today - 1] : [today];
+    const asks = days.filter((d) => !c.standings.cached(d)).map((d) => c.standings.day(d));
+    if (asks.length) void Promise.all(asks).then(() => lodge.card.update(footOf(c, k, 'easy')));
   }
   /** the card that came to rest in the middle */
   let at = start;
@@ -281,7 +297,7 @@ export function tonight(c: Between): Screen {
     tier = t;
     choose(place, t);
     note.textContent = tierNote(c, place, t);
-    slots[at].card.update(factOf(c, place, t));
+    slots[at].card.update(footOf(c, place, t));
   };
   const play = (): HTMLElement => button({
     text: 'Play', style: 'filled', role: 'primary', onTap: () => { flush(); c.onPlay(); },
@@ -334,6 +350,28 @@ export function tonight(c: Between): Screen {
     fill(acts, play());
   }
 
+  // ── under the dock ─────────────────────────────────────────────────────
+  // TODAY'S DAILIES under every card — except the Lodge, whose day is its
+  // standings: under its card stands YESTERDAY'S, final (`yesterdaySection`
+  // says why). Each is built the first time it is wanted and kept, so a
+  // swipe back and forth moves nodes rather than drawing them again. THE
+  // PAGE NEVER GETS SHORTER as the deck is swiped: a shorter section under a
+  // page scrolled down would clamp the scroll and jump the deck under the
+  // thumb, so the space keeps the tallest height it has held
+  const dailies = c.profile.full ? todaySection(c, true) : [];
+  let yesterday: (Node | null)[] | null = null;
+  const below = el('div', 'bt-part');
+  let tallest = 0;
+  function drawBelow(k: SceneKind | null): void {
+    const lodgeDay = k !== null && isSiege(k) && placeOpen(c.profile, k) && c.standings.on && !waiting;
+    const kids = lodgeDay ? (yesterday ??= yesterdaySection(c, 'tonight')) : dailies;
+    if (below.isConnected) {
+      tallest = Math.max(tallest, below.offsetHeight);
+      below.style.minHeight = `${tallest}px`;
+    }
+    fill(below, ...kids);
+  }
+
   // ── the deck ───────────────────────────────────────────────────────────
   const d = deck({
     cards: slots.map((s) => s.card.el),
@@ -352,12 +390,14 @@ export function tonight(c: Between): Screen {
         place = k;
         tier = chosenTier(c.profile, k);
         choose(place, tier);
-        slots[i].card.update(factOf(c, place, tier));
+        slots[i].card.update(footOf(c, place, tier));
       }
       drawDock(k);
+      drawBelow(k);
     },
   });
   drawDock(slots[start].place);
+  drawBelow(slots[start].place);
 
   // A PLACE JUST OPENED is brought into the middle once, a moment after the
   // page arrives: the dawn that opened it said so, and this is where it is
@@ -369,8 +409,9 @@ export function tonight(c: Between): Screen {
   return betweenPage(c, { id: 'tonight', title: 'Tonight' },
     el('div', 'tn', d.el, dock),
     // TODAY: the day's three contracts, where the home page still pulls —
-    // toward something new tomorrow. The full game's; the free side has none
-    ...(c.profile.full ? todaySection(c, true) : []),
+    // toward something new tomorrow (the full game's; the free side has
+    // none) — or the Lodge's yesterday
+    below,
   );
 }
 

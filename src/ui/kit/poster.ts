@@ -24,6 +24,21 @@ const CHEVRON = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke
  *  the player (the tint), or something earned (gold) */
 export type PosterTone = 'plain' | 'tint' | 'gold';
 
+/** ONE PLACE ON A DAY'S STANDINGS, at the card's foot (2026-09-24): the
+ *  Lodge's card shows three of them in place of its sentence. A place more
+ *  than one below the row before it has places skipped above it, and the
+ *  card draws the break */
+export interface PosterRank {
+  rank: number;
+  name: string;
+  /** the score, as the screen writes numbers */
+  score: string;
+  /** the player's own: lifted, the way a list lifts it */
+  you?: boolean;
+  /** a name hidden by reports */
+  dim?: boolean;
+}
+
 export interface PosterOpts {
   /** the photograph, or null for a place not built */
   art: string | null;
@@ -36,6 +51,8 @@ export interface PosterOpts {
   middle?: Node | null;
   /** the sentence at the foot, three lines at most */
   line?: string | undefined;
+  /** …or in its place, a few places on a day's standings */
+  ranks?: PosterRank[] | undefined;
   /** under it, small: a best, a way in — gold when it says something earned */
   fact?: string | undefined;
   factTone?: PosterTone;
@@ -50,15 +67,40 @@ export interface PosterOpts {
 
 export interface Poster {
   el: HTMLElement;
-  /** rewrite the fact, which follows the difficulty chosen under the card,
-   *  without touching the picture — a card redrawn would flash as its
-   *  picture decoded again */
-  update(o: { fact?: string | undefined; factTone?: PosterTone }): void;
+  /** rewrite the foot — the fact, which follows the difficulty chosen under
+   *  the card, and on the Lodge the sentence or the standings, which follow
+   *  the server's answer — without touching the picture: a card redrawn
+   *  would flash as its picture decoded again. A key left out is left alone */
+  update(o: PosterFoot): void;
+}
+
+/** the foot of a card, as `Poster.update` rewrites it */
+export interface PosterFoot {
+  line?: string | undefined;
+  ranks?: PosterRank[] | undefined;
+  fact?: string | undefined;
+  factTone?: PosterTone;
+}
+
+/** the standings at a card's foot, on a ground of their own so they read
+ *  over any picture — or nothing, for none */
+function rankRows(ranks: PosterRank[] | undefined): HTMLElement[] {
+  return (ranks ?? []).map((r, i, all) => el('li', {
+    class: `k-poster__rank${r.you ? ' is-you' : ''}${r.dim ? ' is-dim' : ''}${i > 0 && r.rank > all[i - 1].rank + 1 ? ' is-after-gap' : ''}`,
+  },
+    el('span', { class: `k-poster__rank-n${r.rank <= 3 ? ' is-top' : ''}`, text: String(r.rank) }),
+    el('span', { class: 'k-poster__rank-name', text: r.name }),
+    el('span', { class: 'k-poster__rank-score', text: r.score }),
+  ));
 }
 
 export function poster(o: PosterOpts): Poster {
   const fact = el('div', { class: `k-poster__fact t-footnote k-poster__fact--${o.factTone ?? 'plain'}`, text: o.fact ?? '' });
   fact.hidden = !o.fact;
+  const line = el('p', { class: 'k-poster__line t-subhead', text: o.line ?? '' });
+  line.hidden = !o.line;
+  const ranks = el('ol', { class: 'k-poster__ranks t-footnote', 'aria-label': 'Standings' }, ...rankRows(o.ranks));
+  ranks.hidden = !o.ranks?.length;
   const card = el('article', {
     class: `k-poster${o.shut ? ' is-shut' : ''}${o.empty ? ' is-empty' : ''}`,
     role: 'listitem',
@@ -85,10 +127,7 @@ export function poster(o: PosterOpts): Poster {
       ),
     ),
     o.middle ? el('div', 'k-poster__middle', o.middle) : null,
-    el('div', 'k-poster__foot',
-      o.line ? el('p', { class: 'k-poster__line t-subhead', text: o.line }) : null,
-      fact,
-    ),
+    el('div', 'k-poster__foot', line, ranks, fact),
     // the whole card is the target, laid over it rather than wrapping it,
     // so the type keeps its own layout
     o.onTap ? el('button', {
@@ -99,6 +138,14 @@ export function poster(o: PosterOpts): Poster {
   return {
     el: card,
     update(u) {
+      if ('line' in u) {
+        line.textContent = u.line ?? '';
+        line.hidden = !u.line;
+      }
+      if ('ranks' in u) {
+        ranks.replaceChildren(...rankRows(u.ranks));
+        ranks.hidden = !u.ranks?.length;
+      }
       if ('fact' in u) {
         fact.textContent = u.fact ?? '';
         fact.hidden = !u.fact;

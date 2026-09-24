@@ -16,10 +16,11 @@
 
 import { dayIndex } from '../../meta/daily.ts';
 import { NAME_MAX, NAME_WHY, checkName } from '../../meta/names.ts';
+import { podium } from '../../meta/podium.ts';
 import { TOP_MAX, type DayStandings, type Standing } from '../../meta/protocol.ts';
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, type TabId } from '../kit/index.ts';
+import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, type PosterFoot, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { waveOf } from './run.ts';
@@ -27,12 +28,15 @@ import { waveOf } from './run.ts';
 /** how many of the day the Lodge's page shows before *See all* */
 const SUMMARY = 5;
 
-/** what is left of the player's own day, as they would say it */
-export function untilMidnight(now = new Date()): string {
+/** what is left of the player's own day, as they would say it — `short`
+ *  drops the minutes while there are hours enough not to need them, for a
+ *  line on a card that has one line to say it in */
+export function untilMidnight(now = new Date(), short = false): string {
   const end = new Date(now);
   end.setHours(24, 0, 0, 0);
   const min = Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 60_000));
   const h = Math.floor(min / 60);
+  if (short && h >= 2) return `${h} h`;
   return h > 0 ? `${h} h ${min % 60} min` : `${min} min`;
 }
 
@@ -148,14 +152,98 @@ export function lodgeStandings(c: Between, tab: TabId): (Node | null)[] {
 }
 
 /**
+ * THE LODGE'S CARD ON TONIGHT (2026-09-24), once the player has run it and
+ * the day has been read: three places on the day (`meta/podium.ts`) where the
+ * card's sentence was, and one line under them — the NEWS first (places lost
+ * since your run: what the day did while you were away), then the one to
+ * pass or the lead; and before you are on today's, yesterday's result, or how
+ * many are on it and how long it has left. Your own row says "You": your name
+ * is on the Lodge's page, and on a card this small the row has to be found at
+ * a glance. Null when nothing has been read to say it from, and the card
+ * says what it always said.
+ */
+export function lodgeFace(c: Between): PosterFoot | null {
+  if (!c.standings.on) return null;
+  const day = dayIndex();
+  const d = c.standings.cached(day);
+  if (!d) return null;
+  const y = c.standings.cached(day - 1)?.you;
+  const lastNight: PosterFoot | null = y
+    ? { fact: `Yesterday you finished #${num(y.rank)} of ${num(c.standings.cached(day - 1)!.total)}`, factTone: y.rank <= 3 ? 'gold' : 'plain' }
+    : null;
+  if (d.total === 0) return { line: 'No runs yet today. The first run tops it.', ranks: [], fact: lastNight?.fact, factTone: lastNight?.factTone ?? 'plain' };
+
+  const p = podium(d, c.standings.placedAt(day));
+  const foot: PosterFoot = {
+    line: undefined,
+    ranks: p.rows.map((s) => ({
+      rank: s.rank,
+      name: s.you ? 'You' : s.name ?? 'Name hidden',
+      score: num(s.score),
+      you: s.you,
+      dim: !s.you && s.name === null,
+    })),
+  };
+  const you = d.you;
+  if (!you) return { ...foot, ...(lastNight ?? { fact: `${num(d.total)} on today’s standings · ${untilMidnight(new Date(), true)} left`, factTone: 'plain' }) };
+  if (p.passed > 0) return { ...foot, fact: `Down ${num(p.passed)} ${p.passed === 1 ? 'place' : 'places'} since your run`, factTone: 'tint' };
+  if (you.rank === 1) return { ...foot, fact: p.below ? `First, ahead by ${num(you.score - p.below.score)}` : 'First on today’s standings', factTone: 'gold' };
+  const tone = you.rank <= 3 ? 'gold' : 'plain';
+  const a = p.above;
+  if (!a) return { ...foot, fact: `#${num(you.rank)} of ${num(d.total)} today`, factTone: tone };
+  const who = a.name ?? `#${num(a.rank)}`;
+  const gap = a.score - you.score;
+  return { ...foot, fact: gap > 0 ? `${num(gap)} behind ${who}` : `Level with ${who}`, factTone: tone };
+}
+
+/**
+ * YESTERDAY, UNDER TONIGHT'S DOCK while the Lodge is the card in the middle
+ * (2026-09-24): the day just ended, final — its top three, and your place in
+ * it when you were lower. It stands where the dailies do under every other
+ * card, because half of the daily pool (a dawn, a nest, boards survived, a
+ * board with none through) is nothing the Lodge can move; the dailies are
+ * still counted there, and are a tab away. A day's winners are on every
+ * player's Tonight for the whole of the next day, which is a reason to win
+ * one. Yesterday is final, so it is read once and not again while it is
+ * fresh — a report is the one thing that re-reads it.
+ */
+export function yesterdaySection(c: Between, tab: TabId): (Node | null)[] {
+  const day = dayIndex() - 1;
+  const slot = group(row({ kind: 'plain', title: 'Reading the standings…' }));
+  const note = footnote('');
+  note.hidden = true;
+  const draw = (d: DayStandings | null): void => {
+    if (!d || d.total === 0) {
+      fill(slot, emptyRow(d, false));
+      note.hidden = true;
+      return;
+    }
+    fill(slot, ...dayRows(c, d, 3, 0, () => read(true)));
+    note.textContent = dayLine(d, false);
+    note.hidden = false;
+  };
+  function read(again: boolean): void {
+    const cached = c.standings.cached(day);
+    if (cached) draw(cached);
+    if (again || !cached) void c.standings.day(day).then(draw);
+  }
+  read(false);
+  return [
+    sectionHeader({ title: 'Yesterday’s standings', action: { text: 'See all', onTap: () => c.shell.push(() => standingsPage(c, tab, () => read(true), { yesterday: true, back: 'Tonight' })) } }),
+    slot,
+    note,
+  ];
+}
+
+/**
  * THE WHOLE DAY — today or yesterday, a hundred deep. Your place leads it as
  * two tiles (where you stand, what put you there), the list marks your row,
  * and a name on it can be reported. Reads the day on arrival and on every
  * switch; a day already read is drawn at once and refreshed under it.
  */
-export function standingsPage(c: Between, tab: TabId, after: () => void): Screen {
+export function standingsPage(c: Between, tab: TabId, after: () => void, o: { yesterday?: boolean; back?: string } = {}): Screen {
   const today = dayIndex();
-  let day = today;
+  let day = o.yesterday ? today - 1 : today;
   const head = el('div', 'bt-stats');
   const list = group(row({ kind: 'plain', title: 'Reading the standings…' }));
   const note = footnote('');
@@ -204,10 +292,10 @@ export function standingsPage(c: Between, tab: TabId, after: () => void): Screen
   }
   refresh();
 
-  return betweenPage(c, { id: 'standings', title: 'Standings', back: 'The Last Lodge', tab },
+  return betweenPage(c, { id: 'standings', title: 'Standings', back: o.back ?? 'The Last Lodge', tab },
     el('div', 'bt-seg', segmented({
       labels: ['Today', 'Yesterday'],
-      selected: 0,
+      selected: today - day,
       onPick: (i) => { day = today - i; refresh(); },
     })),
     head,

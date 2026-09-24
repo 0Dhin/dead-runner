@@ -733,6 +733,43 @@ button.k-tile:active { opacity: 0.72; }
   line-clamp: 3;
   overflow: hidden;
 }
+/* THE STANDINGS AT THE FOOT (2026-09-24, `PosterOpts.ranks`): a few places
+ * on glass — the chip's ground, for the chip's reason: a picture has a lamp
+ * somewhere under every line. Your own is lifted as a list lifts it
+ * (`.k-row--mine`); places skipped are a dotted rule, not a row */
+.k-poster__ranks {
+  margin: 0 -8px;
+  padding: 4px 0;
+  list-style: none;
+  border-radius: var(--radius-ctl);
+  overflow: hidden;
+  background: var(--bg-material);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .k-poster__ranks { background: var(--bg-material-opaque); }
+}
+.k-poster__rank {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 10px 3px 8px;
+  color: var(--label-primary);
+}
+.k-poster__rank.is-you { background: var(--tint-soft); }
+.k-poster__rank.is-you .k-poster__rank-name { color: var(--tint); font-weight: 600; }
+.k-poster__rank.is-dim .k-poster__rank-name { color: var(--label-tertiary); }
+.k-poster__rank.is-after-gap { border-top: var(--hairline) dotted var(--separator); margin-top: 3px; padding-top: 6px; }
+.k-poster__rank-n {
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.k-poster__rank-n.is-top { color: var(--gold); }
+.k-poster__rank-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-poster__rank-score { font-variant-numeric: tabular-nums; }
 .k-poster__fact--plain { color: var(--label-secondary); }
 .k-poster__fact--tint { color: var(--tint); }
 .k-poster__fact--gold { color: var(--gold); }

@@ -50,6 +50,9 @@ const PLAYER_KEY = 'zb.player';
 /** …and the Lodge runs finished while the server could not be reached, to
  *  be sent when it can */
 const OUTBOX_KEY = 'zb.outbox';
+/** …and the place the last run went in at, on its day — what Tonight's
+ *  Lodge card counts "down so many places since your run" from */
+const PLACED_KEY = 'zb.placed';
 
 function item(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -151,6 +154,11 @@ export const clearPlayer = (): void => removeKey(PLAYER_KEY);
 /** the runs waiting to be sent — none is no key at all */
 export const loadOutbox = (): unknown => readKey(OUTBOX_KEY);
 export const saveOutbox = (list: readonly unknown[]): void => (list.length ? writeKey(OUTBOX_KEY, list) : removeKey(OUTBOX_KEY));
+
+/** where the last run was placed; `app/standings.ts` salvages it */
+export const loadPlaced = (): unknown => readKey(PLACED_KEY);
+export const savePlaced = (p: { day: number; rank: number }): void => writeKey(PLACED_KEY, p);
+export const clearPlaced = (): void => removeKey(PLACED_KEY);
 
 /**
  * START OVER: every key of progress removed, so the next boot is a new

@@ -2791,6 +2791,15 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   the next Lodge run would silently make the player again; Account carries
   the name, the switch and the way out. The Lodge's page shows the top five
   and you, *See all* the whole day (today or yesterday, a hundred deep).
+  **AND TONIGHT'S LODGE CARD IS A PODIUM** (`meta/podium.ts`, 2026-09-24):
+  once the player has run it, three places on the day where the rule was —
+  the top three, or the leader, the one to pass and *You* — over one line
+  that leads with the news (*Down 2 places since your run*, counted from
+  the rank the server gave the last run, `zb.placed`), then the gap or the
+  lead, and before you are on today's, yesterday's result. Under the dock,
+  while the Lodge is in the middle, YESTERDAY'S STANDINGS stand where the
+  dailies do (half the pool is nothing a siege moves), and the space never
+  shrinks as the deck is swiped, or a scrolled page would clamp and jump.
 - **THE KIT IS THE DAY'S, AND IT IS THE RUN'S** (`meta/kit.ts`, 2026-09-22).
   `dailyKit(dayIndex())` draws a survivor, a ball and a shield on a stream
   salted off the day's seed (`KIT_SALT` — not the dailies in a hat), the
