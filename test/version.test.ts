@@ -19,6 +19,10 @@ import { scriptedLodge } from './helpers.ts';
 /** the fingerprint each version played to */
 const RECORDED: Record<number, number> = {
   1: 0x7c028378,
+  // the counters pass (2026-09-24): the Ember's four is a brute's alone
+  // (`BallDef.vs`), the Void pulls at 2.5, the Comet's charge is one blow
+  // a flight of 20, and Medium's budget is 1.3
+  2: 0x3314706e,
 };
 
 function fingerprint(): number {

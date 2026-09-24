@@ -405,7 +405,18 @@ export const DIFFICULTY: Record<Tier, DifficultyDef> = {
   // came down against `npm run levels` rather than by arithmetic — Hard
   // was losing four of the street's ten levels, three lives at a time,
   // and the reference does not miss balls.
-  medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.4, pay: 1.5, cap: 44, stream: false, pace: 0.85 },
+  // …AND MEDIUM CAME DOWN AGAIN, TO 1.3 (2026-09-24), for the Park alone
+  // and the TIDE alone: the Park's own seed draws the tide on five of
+  // Medium's eleven levels (it is weighted two, and a Brutes node leans
+  // on shapes with a brute in them, which the tide has), and a Medium tide
+  // is 1.3 × 2.2 × 1.4 of the budget — 116 to 202 bodies. The reference
+  // lost safe levels 2, 6 and 7 there while Hard, drawing the tide twice,
+  // cleared eight of eleven: the ladder inverted on one seed. Over eight
+  // campaign seeds Medium was always the middle rung (94 % of safe levels
+  // cleared against Hard's 53 %), so this is that seed's tides, and 1.3
+  // is the smallest step that clears them; the tides still sit near the
+  // edge (Dawn costs the reference two lives), which is where they belong.
+  medium: { name: 'Medium', line: 'Nearly twice the horde, and heavier with it.', threat: 1, budget: 1.3, pay: 1.5, cap: 44, stream: false, pace: 0.85 },
   hard: { name: 'Hard', line: 'A crowd that does not stop. Very few hold it.', threat: 2.6, budget: 2.0, pay: 2, cap: 96, stream: true, pace: 0.5 },
 };
 

@@ -67,6 +67,7 @@ import { daySeed } from '../src/meta/daily.ts';
 import { type NightNode, isSiege, nightFor, siegeNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
+import { createHuman } from '../src/sim/human.ts';
 import type { SimInput } from '../src/sim/types.ts';
 
 const args = process.argv.slice(2);
@@ -88,6 +89,12 @@ if (!BALL_KINDS.includes(ball)) throw new Error(`no ball row called "${ball}" �
  *  (`autopilot.ts`) — so what a row measures is its numbers, and a row
  *  whose totals come out easier than the Cordon's is strength. */
 const paddle = (flag('paddle') ?? 'cordon') as PaddleKind;
+/** THE REFERENCE THAT CAN MISS (2026-09-24, `sim/human.ts`): `--human` plays
+ *  every board with a person's limits — a reaction, a misjudged landing, a
+ *  thumb's pace — in place of the autopilot, which never misses. The bands
+ *  below are stated for the autopilot; read `--human` by its totals, which
+ *  are what pace and the dark cost a player. */
+const human = args.includes('--human');
 if (!PADDLE_KINDS.includes(paddle)) throw new Error(`no shield row called "${paddle}" — one of ${PADDLE_KINDS.join(', ')}`);
 
 /** what the header and the totals say the reference held, if not the baseline */
@@ -133,10 +140,11 @@ function run(place: SceneKind, tier: Tier, node: NightNode): Pick<Played, 'phase
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
+  const drive = human ? createHuman(board.seed) : autopilot;
   const cost = (phase: string, seconds: number): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> =>
     ({ phase, seconds, lives: sim.stats.livesLost, through: sim.stats.breaches });
   for (let i = 0; i < max; i++) {
-    autopilot(sim, input);
+    drive(sim, input);
     sim.step(input);
     if (sim.phase === 'cleared' || sim.phase === 'over') return cost(sim.phase, sim.tick / CONFIG.sim.hz);
   }
@@ -242,10 +250,11 @@ function playSiege(place: SceneKind, tier: Tier, seed: number): SiegeRun {
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(SIEGE_PATIENCE * CONFIG.sim.hz);
+  const drive = human ? createHuman(board.seed) : autopilot;
   const lost: number[] = [];
   let lives = sim.lives;
   for (let i = 0; i < max; i++) {
-    autopilot(sim, input);
+    drive(sim, input);
     sim.step(input);
     if (sim.lives < lives) { lost.push(sim.waveOn + 1); lives = sim.lives; }
     if (sim.phase === 'over') return { seed, wave: sim.waveOn + 1, seconds: sim.tick / CONFIG.sim.hz, lost, through: sim.stats.breaches, kills: sim.stats.kills, ended: true };

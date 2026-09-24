@@ -27,6 +27,7 @@
     "logo": "node scripts/logo.mjs",
     "levels": "node scripts/levels.ts",
     "economy": "node scripts/economy.ts",
+    "counters": "node scripts/counters.ts",
     "engines": "node scripts/engines.mjs",
     "sounds": "node scripts/sounds.mjs"
   },

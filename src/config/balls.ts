@@ -1,4 +1,5 @@
 import type { Earned } from './earned.ts';
+import type { ZombieType } from './zombies.ts';
 import { DEG } from './units.ts';
 import type { WakeKind } from './vfx.ts';
 
@@ -49,6 +50,12 @@ export interface BallDef extends Earned {
   // ── the sim's numbers, copied onto `Sim.ball` at the opening ──
   /** damage one contact does to a body */
   damage: number;
+  /** …AND BY THE BODY'S KIND, where the row says otherwise (2026-09-24, the
+   *  counters pass): the Ember's four is a brute's four and nobody else's.
+   *  A kind not named here takes `damage`. The one verb that pass added,
+   *  because a ball that is the right tool for a kind of board has to be
+   *  able to tell the bodies on it apart. */
+  vs?: Partial<Record<ZombieType, number>>;
   /** launch speed, and the most the catches can take it to (units/s) */
   speed: number;
   cap: number;
@@ -238,13 +245,19 @@ export const BALLS: Record<BallKind, BallDef> = {
   ember: {
     name: 'Ember',
     hook: 'Drops a brute in one.',
-    line: 'Hits for four, so a brute goes down in one. Fast off the shield, and faster with every catch.',
-    // 3 until the brute took four hits (2026-09-19). One-shotting a brute
-    // IS this row's trade — the line, the shelf and the brute's own page
-    // all say so — so the number follows the promise rather than the
-    // other way round. It is still one hit per body, which is what keeps
-    // it a sidegrade: what it buys is pace, and pace is what it pays.
-    damage: 4, speed: 12, cap: 18, knock: 1, gain: 1, drops: 1,
+    line: 'Hits a brute for four, so it goes down in one. Fast off the shield, and faster with every catch.',
+    // FOUR FOR A BRUTE AND ONE FOR THE REST (2026-09-24, `vs`). Four for
+    // everybody, since 2026-09-19, one-shot every body on the board and
+    // was never a sidegrade — it only looked like one to a reference that
+    // never misses and so never paid for pace. On the reference that can
+    // (`sim/human.ts`, `npm run counters`) it was 65 % under the
+    // Standard's cost a board: a third of the damage the Standard took.
+    // The promise the line, the shelf and the brute's page all make is the
+    // brute, so the four is the brute's alone (`BallDef.vs`), and the pace
+    // is a quicker climb rather than a faster serve: the Standard's launch,
+    // a cap one over, and 1.4 of the gain. 10 % under the Standard's cost,
+    // inside the band.
+    damage: 1, vs: { brute: 4 }, speed: 10, cap: 17, knock: 1, gain: 1.4, drops: 1,
     // the glow went from orange-red toward GOLD on 2026-09-20, when the
     // Wildfire took open flame: a hot coal against a fire, so the two warm
     // rows read apart across a fogged lane
@@ -377,6 +390,13 @@ export const BALLS: Record<BallKind, BallDef> = {
     // the contact RATE outweighing the longer dwell (measured both ways).
     // `drops` went 0.4 → 0 and `gain` 1 → 0.4 when the reach widened
     damage: 1, speed: 10, cap: 15, knock: 0.35, gain: 0.4, drops: 0,
+    // …AND THE RATE CAME DOWN TO 2.5 (2026-09-24). Everything below was
+    // measured on the reference that never misses, which pays nothing for
+    // a crowd gathered onto the ball — and the reference that CAN miss
+    // measured the row at 4.0 a quarter under the Standard's cost a board
+    // (`npm run counters`), the strongest row on the table after the Ember.
+    // At 2.5 it is 9 % under: a pass still moves a walker most of a body's
+    // width, which is what the row is for
     // full at the hull and nothing at the edge of reach. MEASURED against
     // the reference over every level of both places (`npm run levels
     // --ball void`, the totals against the Standard's 35 lives and 180
@@ -411,7 +431,7 @@ export const BALLS: Record<BallKind, BallDef> = {
     // only because it thins the CONTACTS, not because it slows the ball.
     // The ring under a drawn body says which; the light the ball lays
     // reaches further than the pull does
-    pull: { reach: 2.6, rate: 4.0 },
+    pull: { reach: 2.6, rate: 2.5 },
     // A HOLE. The near-black core is Malice's black, the rim its magenta;
     // nothing else in the set is either. The one dark ball since the
     // Bowling went pewter, and it lives or dies by the ball test: the rim,
@@ -424,22 +444,25 @@ export const BALLS: Record<BallKind, BallDef> = {
   },
   comet: {
     name: 'Comet',
-    hook: 'Harder the further it flies.',
-    line: 'Hits harder the further it has flown since the last body. Clean flights up the lane are the whole trick.',
-    // a lighter shove and a slower gather: the charge is the pace here,
-    // and a full one lands like an Ember
-    damage: 1, speed: 10, cap: 16, knock: 0.8, gain: 0.85, drops: 1,
-    // a flight from the shield to the ceiling is ~22 units, so a straight
-    // shot arrives at the back of the crowd at +2 and one that came off
-    // the sill first at +3, a brute in one — and a flight into the front
-    // rank, two units up, arrives at nothing. MEASURED (`npm run levels
-    // --ball comet`, totals against the Standard's 35 lives and 180
-    // through): 7 was 25 and 139, a quarter strong, because the
-    // reference's returns off the sill come down ten units into the crowd
-    // and every one of them was a point; 10 is 29 and 152 and 12 is 34
-    // and 164, both inside the instrument's noise of parity, and 10 keeps
-    // the sill-to-crowd return worth one
-    charge: { per: 10, max: 3 },
+    hook: 'A long flight hits harder.',
+    line: 'A clean flight the length of the lane lands an extra blow on whatever it meets. In a crowd it is only a ball.',
+    // a lighter shove and a slower gather: the charge is the pace here
+    // …AND THE CHARGE IS ONE BLOW, EARNED (2026-09-24). On the reference
+    // that can miss (`npm run counters`) the charge alone was worth a
+    // fifth of the Standard's cost a board — without it the row measured
+    // 4 % under, with it 21–29 % — because one extra point is a walker
+    // down in one hit, and a walker is most of every crowd. So it is one
+    // point for a whole flight of 20 (from the shield to the back of the
+    // crowd), paid for with a quarter of the drops: 9 % under
+    damage: 1, speed: 10, cap: 16, knock: 0.8, gain: 0.85, drops: 0.75,
+    // a flight from the shield to the ceiling is ~22 units, so only a
+    // straight shot to the back of the crowd — or one that came off the
+    // sill — arrives charged, and a flight into the front rank arrives at
+    // nothing. It was a point per 10 up to 3 until 2026-09-24, measured at
+    // parity on the reference that never misses (`npm run levels --ball
+    // comet`: 29 and 152 against the Standard's 35 and 180) and at a fifth
+    // too strong on the one that can (above)
+    charge: { per: 20, max: 1 },
     // GREEN, the one hue no row held: pale green-white over emerald
     core: 0xeaffe4, glow: 0x4dff88, halo: 2.5, glowOpacity: 0.45,
     // the longest tail in the table, and it is the readout: it is drawn
