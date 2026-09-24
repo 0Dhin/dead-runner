@@ -8,10 +8,10 @@ import type { ZombieType } from './zombies.ts';
  *  (docs/ui.md). Every one of them is a BOARD — the type changes what it
  *  pays and how its threat sits, never whether you play it, which is what
  *  keeps "a board is where difficulty lives" literally true. */
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
 
 /** What clearing a node hands the run. The table, not a code path. */
-export type Pay = 'none' | 'perk' | 'find' | 'shield';
+export type Pay = 'none' | 'perk' | 'find' | 'shield' | 'trade';
 
 /** a place designed and not yet built: what the collection shows locked */
 export interface ComingPlace {
@@ -281,6 +281,13 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   // fork; its `threat` and `against` are the row's shape and nothing reads
   // them, since the threat is the wave's (`siegeWave`, `NIGHT.siege.climb`)
   siege: { label: 'Siege', threat: 0, pays: 'none', against: [] },
+  // THE TRADER (2026-09-24): a lighter board, and someone at the end of it
+  // selling balls for the pack, pips and a drop — for what the night has
+  // earned, which lands as each board clears. The one place on the road
+  // the night's scrap is spent, and a decision the pack makes interesting.
+  // −0.8 measured (`npm run levels`): at −0.5 the Park's trader board cost
+  // the reference two lives on Easy, over its band
+  trader: { label: 'Trader', threat: -0.8, pays: 'trade', against: ['horde', 'brutes', 'nest'] },
 };
 
 /** THE PLACES STILL TO COME — the launch set in docs/night.md, as rows
@@ -462,7 +469,9 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
       { type: 'shelter', hard: 'brutes', special: 'blackout' },
       { type: 'horde' },
       { type: 'cache', hard: 'nest', special: 'blood' },
-      { type: 'horde' },
+      // THE TRADER (2026-09-24): the last board before the morning one,
+      // where the night's scrap buys what the pack will face dawn with
+      { type: 'trader' },
       { type: 'dawn' },
     ] satisfies LayerDef[],
   },
@@ -486,7 +495,9 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
       { type: 'brutes' },
       { type: 'shelter', hard: 'nest', special: 'blood' },
       { type: 'horde' },
-      { type: 'horde' },
+      // THE TRADER (2026-09-24): halfway down the long night, between the
+      // two plain boards it used to be the second of
+      { type: 'trader' },
       { type: 'cache', hard: 'horde', special: 'fog' },
       { type: 'dawn', shape: 'tide' },
     ] satisfies LayerDef[],

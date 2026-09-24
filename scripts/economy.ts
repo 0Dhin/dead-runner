@@ -1,45 +1,54 @@
-// THE ECONOMY INSTRUMENT (2026-09-21): how many DAYS a row costs.
+// THE ECONOMY INSTRUMENT (2026-09-21; the roguelike's since 2026-09-24): how
+// many DAYS a row costs, and whether scrap KEEPS A JOB once the shelf is
+// bought.
 //
 // `npm run levels` answers "is this board fair"; this answers "is this
 // price fair" — and neither is answered by arithmetic. Three kinds of
 // player walk the game for a stretch of days, every night played FOR REAL
 // (the reference player on the real sim, a night made by `Run` exactly as
-// `main.ts` makes one, folded by `recordNight` exactly as the app folds it,
-// the dailies rolled over by `rolloverDaily`, every contract taken the day
-// it is done), and each buys the cheapest row they can afford the day they
-// can afford it. What comes out is the day each row was bought and where
-// the scrap came from — nights, contracts, dailies — which is the whole of
-// what a price MEANS.
+// `main.ts` makes one — its pack from the stash, its fallen if one waits in
+// that place — folded by `recordNight` exactly as the app folds it, the
+// dailies rolled over by `rolloverDaily`, every contract taken the day it is
+// done). Each buys the cheapest row the day they can, and with what is left
+// keeps a stash of balls stocked, packs four a night, and plays one on every
+// board worth one. What comes out is the day each row was bought, where the
+// scrap came from, and where it WENT — rows, balls, and the fallen.
 //
 // THE PLAYER IS THE MODEL, not the sim. The reference clears every board,
 // so what a board yields (kills, drops, hits) is measured; what a PLAYER
 // does with a night is assumed and stated: how often they reach dawn on
 // each difficulty, how often they take the hard road, how often they skip
-// a draft for the scrap. `--dawn 0.8` scales the first; the rest are the
-// table below. A lost night parks the shield from a chosen board on, which
-// is a real loss on the real sim and not a subtraction.
-//
-// Every board is played (a night is 6–8 of them, and a board takes the sim
-// about 70 ms), so the default nine weeks is a couple of minutes. `--days
-// 21` is the quick look; `--seed` moves the players' luck and nothing else.
+// a draft, how often they walk on from a dawn, which boards they spend a
+// ball on. `--dawn 0.8` scales the first; the rest are the table below. A
+// lost night parks the shield from a chosen board on, which is a real loss
+// on the real sim — and leaves a real fallen, whom the next night in that
+// place meets and the reference puts down (or not).
 //
 //   npm run economy                     nine weeks, three players
 //   npm run economy -- --days 28        four weeks
 //   npm run economy -- --dawn 0.8       players who reach dawn more often
 //
-// It ends with a verdict, `levels`-style: the pace each player should land
-// in, said as days, and whether they did. THE PACE IS THE BANDS' CLAIM —
-// about two, four and eight nights a row (`CONFIG.economy`), summed over
-// the shelf as it stands (five rows and twenty nights on 2026-09-22: three
-// weeks nightly, seven at three a week, ten days playing twice a day) —
-// with a few days either side for a player's luck (`--seed` moves it about
-// two). Move a price, a pay or a contract and run this before believing it.
+// It ends with a verdict, `levels`-style:
+//   - THE SHELF'S PACE: the bands' claim — about two, four and eight nights
+//     a row (`CONFIG.economy`), summed over the shelf — in days, with a few
+//     days either side for a player's luck;
+//   - SCRAP KEEPS A JOB: after the first four weeks, the balance at the end
+//     is under ten nights' income — it was 8,630 and idle by day 63 before
+//     balls were a thing spent;
+//   - A BALL IS PLAYED WHERE IT IS WORTH ONE: a stocked ball on between a
+//     fifth and two thirds of the boards past the first week;
+//   - and the split: no source more than 60 % or less than 15 % of the
+//     first month.
+// Move a price, a pay or a contract and run this before believing it.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
-import { beaten, claim, contractsAfter, contractsReady, emptyProfile, keepFind, placeOpen, recordNight, spend, tierOpen, type Profile } from '../src/meta/profile.ts';
-import { isSiege } from '../src/meta/night.ts';
-import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource } from '../src/meta/run.ts';
+import {
+  ballsIn, beaten, buyBalls, claim, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
+  recordNight, spend, tierOpen, unlockedBalls, walkOn, walkTo, type Profile,
+} from '../src/meta/profile.ts';
+import { isSiege, type NightNode } from '../src/meta/night.ts';
+import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Prng } from '../src/sim/prng.ts';
 import { Sim } from '../src/sim/sim.ts';
@@ -58,6 +67,10 @@ interface Player {
   hardRoad: number;
   /** how often a draft is skipped for its scrap */
   skip: number;
+  /** how often a dawn that can walk on does */
+  walk: number;
+  /** the balls kept in the stash, bought back up to after the day's rows */
+  stash: number;
   /** nights a day, on average — what turns the shelf's nights into days */
   perDay: number;
 }
@@ -65,24 +78,28 @@ interface Player {
 const PLAYERS: Player[] = [
   {
     name: 'Nightly', line: 'one night a day',
-    nights: () => 1, dawn: { easy: 0.55, medium: 0.4, hard: 0.25 }, hardRoad: 0.5, skip: 0.2, perDay: 1,
+    nights: () => 1, dawn: { easy: 0.55, medium: 0.4, hard: 0.25 }, hardRoad: 0.5, skip: 0.2, walk: 0.5, stash: 8, perDay: 1,
   },
   {
     name: 'Weekend', line: 'three nights a week',
-    nights: (d) => (d % 7 >= 4 ? 1 : 0), dawn: { easy: 0.5, medium: 0.35, hard: 0.2 }, hardRoad: 0.4, skip: 0.2, perDay: 3 / 7,
+    nights: (d) => (d % 7 >= 4 ? 1 : 0), dawn: { easy: 0.5, medium: 0.35, hard: 0.2 }, hardRoad: 0.4, skip: 0.2, walk: 0.3, stash: 6, perDay: 3 / 7,
   },
   {
     name: 'Grinder', line: 'two nights a day',
-    nights: () => 2, dawn: { easy: 0.7, medium: 0.55, hard: 0.4 }, hardRoad: 0.7, skip: 0.3, perDay: 2,
+    nights: () => 2, dawn: { easy: 0.7, medium: 0.55, hard: 0.4 }, hardRoad: 0.7, skip: 0.3, walk: 0.7, stash: 12, perDay: 2,
   },
 ];
+
+/** WHICH BOARDS A PLAYER SPENDS A BALL ON: the ones that ask something —
+ *  a hard road, a special, a Nest, Brutes, Dawn. A Shelter and a Start are
+ *  the Standard's. The model's; a person may spend more freely. */
+const worthABall = (n: NightNode): boolean =>
+  n.hard || n.special !== undefined || n.type === 'nest' || n.type === 'brutes' || n.type === 'dawn';
 
 /** THE PACE IS THE SHELF'S, NOT WRITTEN DOWN (2026-09-22): a band is a
  *  claim in nights — two, four, eight — so the shelf's nights are the sum
  *  of its rows' bands, and a player's window is those nights at their own
- *  rate, with a few days either side for luck. It was three hand-written
- *  windows for a shelf of four, and a fifth priced row (the Frame) failed
- *  two of them for being on the shelf at all. */
+ *  rate, with a few days either side for luck. */
 const nightsFor = (cost: number): number => 2 ** (CONFIG.economy.bands.indexOf(cost) + 1);
 const pace = (who: Player, shelfNights: number): { from: number; to: number } => {
   const days = shelfNights / who.perDay;
@@ -127,18 +144,35 @@ function playBoard(sim: Sim, park: boolean): void {
   }
 }
 
-interface Night { run: Run; profile: Profile }
+interface Night { run: Run; profile: Profile; boards: number; onBall: number }
+
+/** the ball a player picks for a board: the one the pack holds most of,
+ *  on a board worth one; else the Standard */
+function pickBall(run: Run): BallKind {
+  if (!worthABall(run.node)) return 'standard';
+  let best: BallKind = 'standard';
+  for (const k of BALL_KINDS) if (k !== 'standard' && run.carried[k] > (best === 'standard' ? 0 : run.carried[best])) best = k;
+  return best;
+}
 
 /** a night as the app walks one: made off the profile, played board by
  *  board, its drafts and finds answered, folded at the end */
-function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: Prng): Night {
-  const run = new Run({ place, tier, again: beaten(p, place, tier), paddle: p.paddle });
+function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: Prng, walk?: WalkLeg): Night {
+  const run = new Run({
+    place, tier, again: beaten(p, place, tier), paddle: p.paddle,
+    pack: packFor(p), fallen: fallenIn(p, place), ...(walk ? { walk } : {}),
+  });
   const willDawn = rng.next() < who.dawn[tier] * DAWN;
   // a lost night: the shield is parked from this board on, and the sim
   // decides where it actually ends
   const loseAt = willDawn ? Infinity : 1 + Math.floor(rng.next() * run.length);
+  run.ballKind = pickBall(run);
   const sim = new Sim(run.seed, run.board(), run.ledger());
+  let boards = 0;
+  let onBall = 0;
   for (let board = 1; ; board++) {
+    boards++;
+    if (sim.ballKind !== 'standard') onBall++;
     playBoard(sim, board >= loseAt);
     run.finish(sim);
     if (run.done) break;
@@ -147,15 +181,19 @@ function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: P
       if (!ids.length || rng.next() < who.skip) run.bank(); else run.keep(ids[0]);
     } else if (run.owed === 'find') {
       const id = run.find(p.owned);
-      if (id) { run.keep(id); p = keepFind(p, id); } else run.bank();
+      const cache = id ? null : run.cache(unlockedBalls(p));
+      if (id) { run.keep(id); p = keepFind(p, id); } else if (cache) run.takeCache(cache); else run.bank();
     }
     const roads = run.roads();
     const hard = roads.find((r) => r.hard);
     const plain = roads.find((r) => !r.hard) ?? roads[0];
-    run.go(hard && rng.next() < who.hardRoad ? hard : plain);
+    // a road with your fallen down it is always the one walked
+    const fallen = roads.find((r) => run.fallenOn(r));
+    run.go(fallen ?? (hard && rng.next() < who.hardRoad ? hard : plain));
+    run.ballKind = pickBall(run);
     sim.startBoard(run.board(), run.ledger());
   }
-  return { run, profile: recordNight(p, run).profile };
+  return { run, profile: recordNight(p, run).profile, boards, onBall };
 }
 
 // ── the days ──────────────────────────────────────────────────────────────
@@ -170,10 +208,22 @@ function noonOf(d: number): Date {
 interface Tally {
   nights: number;
   dawns: number;
+  walks: number;
   income: Record<ScrapSource, number>;
   contracts: number;
   dailies: number;
   bought: { id: string; day: number }[];
+  /** scrap spent on balls, and how many */
+  onBalls: number;
+  balls: number;
+  /** boards, and boards played on a stocked ball — after the first week */
+  boards: number;
+  onBall: number;
+  /** nights that ended early, the fallen met and put down, and the balls a
+   *  fallen took with them for good */
+  falls: number;
+  recovered: number;
+  lost: number;
   left: number;
   /** running totals by source at the end of each day, for the split */
   byDay: { nights: number; contracts: number; dailies: number }[];
@@ -181,7 +231,10 @@ interface Tally {
 
 function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
-  const t: Tally = { nights: 0, dawns: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [], left: 0, byDay: [] };
+  const t: Tally = {
+    nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [],
+    onBalls: 0, balls: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
+  };
   const DAY0 = 20_000;
   // the full game: the instrument measures the paid ladder, never the free side
   let p: Profile = { ...emptyProfile(), full: true };
@@ -192,24 +245,44 @@ function walk(who: Player): Tally {
     p = rolloverDaily(p, noonOf(DAY0 + d));
     for (let i = 0; i < who.nights(d); i++) {
       // what is open, walked in turn — the newest thing as it opens, and the
-      // old ones again, which is where the repeat rate shows
+      // old ones again, which is where the repeat rate shows. A fallen
+      // waiting somewhere is gone back for first: the pack is on them.
       const open = PLACES.flatMap((place) => TIERS.map((tier) => ({ place, tier })))
         // a siege is not a night: it never ends, pays by the wave, and is
         // the free game's — the instrument measures the paid ladder
         .filter((c) => placeOpen(p, c.place) && tierOpen(p, c.place, c.tier) && !isSiege(c.place));
-      const pick = open[played % open.length];
-      const night = playNight(p, pick.place, pick.tier, who, rng);
-      p = night.profile;
+      const back = p.fallen ? open.find((c) => c.place === p.fallen!.place && c.tier === 'easy') : undefined;
+      const pick = back ?? open[played % open.length];
+      let leg: WalkLeg | undefined;
+      let place = pick.place;
+      for (;;) {
+        const lostBefore = p.stats.lost;
+        const recBefore = p.stats.recovered;
+        const night = playNight(p, place, pick.tier, who, rng, leg);
+        p = night.profile;
+        t.nights++;
+        if (night.run.outcome === 'dawn') t.dawns++;
+        if (night.run.early) t.falls++;
+        t.recovered += p.stats.recovered - recBefore;
+        t.lost += p.stats.lost - lostBefore;
+        for (const s of SCRAP_SOURCES) t.income[s] += night.run.income[s];
+        if (d >= 7) { t.boards += night.boards; t.onBall += night.onBall; }
+        // …AND A DAWN MAY WALK ON, carrying it all into the next place
+        const to = walkTo(p, night.run);
+        if (!to || rng.next() >= who.walk) break;
+        const w = walkOn(p, night.run);
+        p = w.profile;
+        leg = w.leg;
+        place = to;
+        t.walks++;
+      }
       played++;
-      t.nights++;
-      if (night.run.outcome === 'dawn') t.dawns++;
-      for (const s of SCRAP_SOURCES) t.income[s] += night.run.income[s];
     }
     // everything done is taken the day it is done
     for (const id of contractsReady(p)) { const was = p.scrap; p = claim(p, id); t.contracts += p.scrap - was; }
     for (const id of dailiesReady(p)) { const was = p.scrap; p = claimDaily(p, id); t.dailies += p.scrap - was; }
-    // …and the cheapest row not yet owned is bought the day it can be, and
-    // equipped, because a row bought is a row played
+    // …the cheapest row not yet owned is bought the day it can be — a
+    // shield equipped, since a row bought is a row played…
     for (;;) {
       const next = SHELF.find((r) => !p.owned.includes(r.id));
       if (!next || p.scrap < next.cost) break;
@@ -217,6 +290,27 @@ function walk(who: Player): Tally {
       if (next.table === 'paddle') p = { ...p, paddle: next.id as PaddleKind };
       t.bought.push({ id: next.id, day: d + 1 });
     }
+    // …and with what is left the stash is kept at the player's mark, a ball
+    // at a time across the rows that are theirs, the fewest first — and the
+    // pack is the four the stash holds most of
+    const mine = unlockedBalls(p).filter((k) => k !== 'standard');
+    for (let guard = 0; mine.length && ballsIn(p.stock) < who.stash && guard < 100; guard++) {
+      const k = mine.reduce((a, b) => (p.stock[b] < p.stock[a] ? b : a));
+      const was = p.scrap;
+      const next = buyBalls(p, k, 1);
+      if (next === p) break;
+      p = next;
+      t.onBalls += was - p.scrap;
+      t.balls++;
+    }
+    const want = noBalls();
+    let room = CONFIG.stash.pack;
+    for (const k of [...mine].sort((a, b) => p.stock[b] - p.stock[a])) {
+      const n = Math.min(room, p.stock[k], 2);
+      want[k] = n;
+      room -= n;
+    }
+    p = { ...p, pack: want };
     const nightsSoFar = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);
     t.byDay.push({ nights: nightsSoFar, contracts: t.contracts, dailies: t.dailies });
   }
@@ -232,6 +326,7 @@ const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: s
 
 console.log(`\nTHE SHELF · ${SHELF.map((r) => `${nameOf(r.id)} ${num(r.cost)}`).join(' · ')} · ${num(SHELF_TOTAL)} in all`);
 console.log(`a night pays ${CONFIG.night.pay.board} a board and ${CONFIG.night.pay.dawn} at dawn, × ${TIERS.map((t) => `${CONFIG.difficulty[t].name} ${CONFIG.difficulty[t].pay}`).join(' / ')}, ${CONFIG.night.pay.repeat} of that on a campaign beaten before`);
+console.log(`a ball ${BALL_KINDS.filter((k) => k !== 'standard').map((k) => CONFIG.stash.price[k]).filter((v, i, a) => a.indexOf(v) === i).join('–')} scrap · a pack of ${CONFIG.stash.pack} · a fall banks ${Math.round(CONFIG.stash.fallen.keep * 100)} % and leaves the rest on the fallen`);
 console.log(`${DAYS} days · dawn rates × ${DAWN} · seed ${SEED}\n`);
 
 let allOk = true;
@@ -241,15 +336,20 @@ for (const who of PLAYERS) {
   const nightsIn = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);
   const total = nightsIn + t.contracts + t.dailies;
   const done = t.bought.length === SHELF.length ? t.bought[t.bought.length - 1].day : null;
-  console.log(`${who.name} — ${who.line} · ${t.nights} nights, ${t.dawns} dawns`);
+  const perNight = nightsIn / Math.max(1, t.nights);
+  console.log(`${who.name} — ${who.line} · ${t.nights} nights, ${t.dawns} dawns, ${t.walks} walked on, ${t.falls} lost`);
   console.log(`  in      ${num(total)}  nights ${num(nightsIn)} (${SCRAP_SOURCES.map((s) => `${s} ${num(t.income[s])}`).join(' · ')}) · contracts ${num(t.contracts)} · dailies ${num(t.dailies)}`);
   console.log(`  share   nights ${pct(nightsIn, total)} · contracts ${pct(t.contracts, total)} · dailies ${pct(t.dailies, total)}`);
-  console.log(`  bought  ${t.bought.map((b) => `${nameOf(b.id)} day ${b.day}`).join(' · ') || 'nothing'}${done ? ` → the shelf by day ${done}` : ' → the shelf not yet'} · ${num(t.left)} left`);
-  // the verdict: the pace, and the split over the first four weeks — no
-  // one source carrying the economy, none of them pointless
+  console.log(`  rows    ${t.bought.map((b) => `${nameOf(b.id)} day ${b.day}`).join(' · ') || 'nothing'}${done ? ` → the shelf by day ${done}` : ' → the shelf not yet'}`);
+  console.log(`  balls   ${num(t.balls)} bought for ${num(t.onBalls)} · on a ball ${pct(t.onBall, t.boards)} of boards past the first week · the fallen met and put down ${t.recovered} times, ${num(t.lost)} balls lost with one`);
+  console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay`);
+  // the verdict
   const claims: [boolean, string][] = [];
   const window = pace(who, SHELF_NIGHTS);
   claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf (${SHELF.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
+  if (DAYS >= 28) claims.push([t.left < 10 * perNight, `scrap keeps a job: under ten nights' pay idle at the end (${(t.left / Math.max(1, perNight)).toFixed(1)})`]);
+  const share = t.onBall / Math.max(1, t.boards);
+  claims.push([share >= 0.2 && share <= 0.67, `a stocked ball on a fifth to two thirds of the boards past the first week (${pct(t.onBall, t.boards)})`]);
   const at = t.byDay[Math.min(27, t.byDay.length - 1)];
   const sum = at.nights + at.contracts + at.dailies;
   const shares = [at.nights, at.contracts, at.dailies].map((n) => n / Math.max(1, sum));

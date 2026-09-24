@@ -31,6 +31,7 @@ export const PAYS: Record<string, { text: string; tone: Tone; line: string } | n
   find: { text: 'Find', tone: 'tint', line: 'A find, and a drop to carry on.' },
   // the chip says what it is worth, not what it is called
   shield: { text: `+${CONFIG.night.pay.shield} shield`, tone: 'state', line: `${CONFIG.night.pay.shield} shield pips back.` },
+  trade: { text: 'Trader', tone: 'tint', line: 'A trader: balls, pips and a drop, for what the night has earned.' },
 };
 
 /** threat as five pips — a preview's only number, because a threat of 6.4

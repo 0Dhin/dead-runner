@@ -659,8 +659,8 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
         el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length}` }),
       ),
       group(
-        // what leaving would land: the boards survived pay on the way out
-        // (`Run.basePay`), the choices already have
+        // what leaving would land: the boards survived have paid as they
+        // cleared, and half of it stays on the road with the fallen
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
         // …AND WHAT STAYS ON THE ROAD (2026-09-24): giving up is falling, or
         // it would be the way to keep a pack

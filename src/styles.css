@@ -401,3 +401,35 @@ html[data-screen] .hud__menu { pointer-events: none; }
      saying it is transient — what goes is the slide */
   .rail__card { transform: none; transition: opacity 0.16s ease; }
 }
+
+/* ONE TAB AT A TIME (2026-09-24, `app/save.ts` `claimTab`): the card over
+ * everything when the game has gone to another tab */
+.elsewhere {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--board-shadow);
+}
+.elsewhere__card {
+  max-width: 340px;
+  padding: 22px 20px 18px;
+  border-radius: var(--radius-card);
+  background: var(--bg-material-opaque);
+  color: var(--label-primary);
+  text-align: center;
+}
+.elsewhere__card h2 { margin: 0 0 8px; }
+.elsewhere__card p { margin: 0 0 16px; color: var(--label-secondary); }
+.elsewhere__btn {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--label-primary);
+  color: var(--bg-base);
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -19,8 +19,9 @@
 // put it at a different height on every screen of the night.
 
 import { CONFIG, DROP_KINDS, type BallKind, type DropKind, type PerkTier } from '../../config.ts';
-import { type Run, foundRow } from '../../meta/run.ts';
+import { type Run, type Ware, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
+import { num } from '../format.ts';
 import { type Tone, button, chip, scrap, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph } from './loadout.ts';
@@ -182,6 +183,63 @@ export function theFind(run: Run, owned: readonly string[], mine: readonly BallK
           run.carryDrop(chosen);
           a.onDone();
         },
+      })),
+    ),
+  };
+}
+
+// ── the trader (2026-09-24) ───────────────────────────────────────────────
+
+export interface TraderActions extends DraftActions {
+  /** a ware bought: the stall is redrawn with it */
+  onBuy(): void;
+}
+
+/** A WARE AS A ROW: what it is, drawn as itself where it has a shape, what
+ *  it does, and the one button that buys it — or why it cannot be */
+function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
+  const bought = run.bought.includes(i);
+  const art = w.kind === 'balls' ? ballArt(w.ball) : w.kind === 'drop' ? dropArt(w.drop) : el('span', 'dr-ware__pips', ...Array.from({ length: w.n }, () => el('i')));
+  const title = w.kind === 'balls' ? `${CONFIG.balls[w.ball].name} ×${w.n}` : w.kind === 'pips' ? `${w.n} shield pips` : CONFIG.drops.kinds[w.drop].name;
+  const line = w.kind === 'balls' ? `Into the pack. ${CONFIG.balls[w.ball].hook}` : w.kind === 'pips' ? 'Back on the shield, now.' : 'Falls at the next board’s opening.';
+  const why = run.canBuy(w, i) ? null
+    : bought ? 'Bought'
+      : w.price > run.scrap ? `${num(w.price - run.scrap)} short`
+        : w.kind === 'pips' ? 'The shield is whole' : 'Already carrying one';
+  return el('div', `dr-ware${bought ? ' dr-ware--bought' : ''}`,
+    el('div', 'dr-ware__art', art),
+    el('div', 'dr-ware__text',
+      el('div', { class: 'dr-ware__name t-body', text: title }),
+      el('div', { class: 'dr-ware__line t-footnote', text: line }),
+    ),
+    why
+      ? el('div', { class: 'dr-ware__why t-footnote', text: why })
+      : button({
+        text: `${num(w.price)} scrap`, label: scrap(w.price), style: 'tinted', small: true,
+        onTap: () => { if (run.buy(w, i)) { a.sound?.('equip'); a.onBuy(); } },
+      }),
+  );
+}
+
+/** THE TRADER: a stall at the end of a trader board, selling for what the
+ *  night has earned — which lands as each board clears. Walking on answers
+ *  it; nothing is owed for leaving empty-handed. */
+export function theTrader(run: Run, mine: readonly BallKind[], a: TraderActions): Screen {
+  const wares = run.wares(mine);
+  return {
+    id: 'trader',
+    chrome: { scrim: 0.72 },
+    back: el('div', 'dr-halo', el('i', 'dr-halo__far'), el('i', 'dr-halo__near')),
+    body: el('div', 'dr dr--find',
+      el('div', 'dr__scroll',
+        el('div', { class: 'dr__eyebrow t-section', text: 'A trader' }),
+        el('h1', { class: 'dr__title t-large-title' }, scrap(run.scrap)),
+        el('p', { class: 'dr__sub t-subhead', text: 'What the night has earned. Spend it here, or carry it on.' }),
+        el('div', 'dr-wares', ...wares.map((w, i) => wareRow(run, w, i, a))),
+      ),
+      el('div', 'dr__foot', button({
+        text: 'Walk on', style: 'filled', role: 'primary',
+        onTap: () => { run.bank(); a.onDone(); },
       })),
     ),
   };

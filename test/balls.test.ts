@@ -172,14 +172,18 @@ describe('the ball table', () => {
 
   it('the autopilot still reaches dawn on every row', () => {
     for (const id of BALL_KINDS) {
-      const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: id });
+      // every board on the row: a pack of them, picked afresh each board,
+      // since a ball from the pack is spent on purpose
+      const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: id, pack: { ...noBalls(), [id]: 9 } });
       const sim = new Sim(run.seed, run.board(), run.ledger());
       const input: SimInput = { move: 0, target: NaN, launch: false };
       for (;;) {
+        expect(sim.ballKind).toBe(id);
         for (let t = 0; t < ticks(300) && sim.phase !== 'cleared' && sim.phase !== 'over'; t++) sim.step(autopilot(sim, input));
         run.finish(sim);
         if (run.done) break;
         run.go();
+        run.ballKind = id;
         sim.startBoard(run.board(), run.ledger());
       }
       expect(run.outcome, id).toBe('dawn');

@@ -8,12 +8,12 @@ import { CONFIG } from '../../config.ts';
 import type { Run } from '../../meta/run.ts';
 import { num } from '../format.ts';
 
-/** `leaving` previews the base pay a give-up would land (`Run.basePay`)
- *  where the ending has already landed it */
+/** `leaving` says it for a give-up that has not happened yet: the boards
+ *  have paid as they cleared (2026-09-24), so only the dawn is left out */
 export function incomeLine(run: Run, leaving = false): string {
   const P = CONFIG.night.pay;
   const inc = run.income;
-  const boardsPay = leaving ? run.basePay('left').boards : inc.boards;
+  const boardsPay = inc.boards;
   const n = run.totals.boards;
   const parts: string[] = [];
   const few = (k: number, one: string, many: string): string => (k === 1 ? one : `${k} ${many}`);

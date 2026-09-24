@@ -246,3 +246,76 @@ describe('the saved night', () => {
     expect(Run.restore({ ...saved, reserved: 'lots' })).toBeNull();
   });
 });
+
+describe('the trader', () => {
+  /** a run standing on a trader board it has just cleared, with scrap */
+  function atStall(scrapHeld: number): Run {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 11, pack: pack({ frost: 1 }) });
+    const at = run.night.nodes.find((n) => n.type === 'trader')!;
+    // walked there, road by road, and the board on it over — the state a
+    // save of a night standing at a stall has
+    for (let d = 0; d <= at.depth; d++) { run.path.push(run.night.nodes[run.night.layers[d][0]]); run.stars.push(1); }
+    run.node = at;
+    (run as unknown as { boardOver: boolean }).boardOver = true;
+    run.owed = 'trade';
+    run.scrap = scrapHeld;
+    run.shield = 1;
+    return run;
+  }
+
+  it('stands on both campaigns, never at a fork', () => {
+    for (const place of ['street', 'park'] as const) {
+      const run = new Run({ place, tier: 'easy', seed: 1 });
+      const t = run.night.nodes.filter((n) => n.type === 'trader');
+      expect(t.length, place).toBe(1);
+      expect(run.night.layers[t[0].depth].length).toBe(1);
+    }
+  });
+
+  it('sells the same stall twice, balls of a row that is yours, and each ware once', () => {
+    const run = atStall(500);
+    const a = run.wares(['standard', 'frost']);
+    expect(run.wares(['standard', 'frost'])).toEqual(a);
+    const balls = a.findIndex((w) => w.kind === 'balls');
+    const w = a[balls];
+    expect(w.kind === 'balls' && w.ball).toBe('frost');
+    expect(run.buy(w, balls)).toBe(true);
+    expect(run.carried.frost).toBe(1 + CONFIG.stash.trade.balls);
+    expect(run.scrap).toBe(500 - w.price);
+    expect(run.traded).toBe(w.price);
+    expect(run.buy(w, balls)).toBe(false);
+    // …and a player with no ball of their own is sold pips and a drop
+    expect(run.wares(['standard']).some((x) => x.kind === 'balls')).toBe(false);
+  });
+
+  it('is paid out of the night’s scrap, never on credit, and pips only where there is room', () => {
+    const poor = atStall(10);
+    const wares = poor.wares(['frost']);
+    wares.forEach((w, i) => expect(poor.buy(w, i)).toBe(false));
+    const run = atStall(500);
+    const ws = run.wares(['frost']);
+    const pips = ws.findIndex((w) => w.kind === 'pips');
+    expect(run.buy(ws[pips], pips)).toBe(true);
+    expect(run.shield).toBe(Math.min(CONFIG.breach.shield, 1 + CONFIG.stash.trade.pips.n));
+    const full = atStall(500);
+    full.shield = CONFIG.breach.shield;
+    expect(full.canBuy(ws[pips], pips)).toBe(false);
+  });
+
+  it('the ledger in, less what the trader took, is the night’s scrap — and it survives a save', () => {
+    const run = atStall(0);
+    run.scrap = 0;
+    // income as the night would have landed it
+    (run.income as Record<string, number>).boards = 120;
+    run.scrap = 120;
+    const ws = run.wares(['frost']);
+    const d = ws.findIndex((w) => w.kind === 'drop');
+    run.buy(ws[d], d);
+    const inc = Object.values(run.income).reduce((s, n) => s + n, 0);
+    expect(inc - run.traded).toBe(run.scrap);
+    const back = Run.restore(viaJson(run.save()))!.run;
+    expect(back.traded).toBe(run.traded);
+    expect(back.bought).toEqual([d]);
+    expect(back.owed).toBe('trade');
+  });
+});

@@ -104,6 +104,7 @@ export function load(): Profile {
  *  not an error state, it is a session that will not be remembered. */
 export function save(p: Profile): void {
   if (sandboxed) { sandboxed = p; return; }
+  if (elsewhere) return;
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
 }
 
@@ -120,12 +121,12 @@ function readKey(key: string): unknown {
 }
 
 function writeKey(key: string, value: unknown): void {
-  if (sandboxed) return;
+  if (sandboxed || elsewhere) return;
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode, or full */ }
 }
 
 function removeKey(key: string): void {
-  if (sandboxed) return;
+  if (sandboxed || elsewhere) return;
   try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
 }
 
@@ -145,6 +146,31 @@ export const clearSiege = (): void => removeKey(SIEGE_KEY);
 /** is this session sealed off from the save (`sandbox`) — and so from the
  *  standings, which are the player's too */
 export const isSandboxed = (): boolean => sandboxed !== null;
+
+/**
+ * ONE TAB AT A TIME (2026-09-24). Two tabs of the game on one origin share
+ * one disk, and the last to write wins: harmless while scrap was the only
+ * thing a night changed, and a way to DUPLICATE the stash the day balls
+ * became a thing spent — play a pack to its end in one tab and the other,
+ * still holding the old stash, writes it back. So the newest tab to open
+ * takes the save: it says so on a channel every tab of the origin hears,
+ * and any other tab stops writing on the spot and says why (`onLost`). A
+ * sealed session (`sandbox`) writes nothing and takes nothing, so it
+ * neither claims nor yields.
+ */
+let elsewhere = false;
+export function claimTab(onLost: () => void): void {
+  if (sandboxed || typeof BroadcastChannel === 'undefined') return;
+  const id = `${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}`;
+  const ch = new BroadcastChannel('zb.tab');
+  ch.onmessage = (e: MessageEvent) => {
+    const d = e.data as { hello?: unknown } | null;
+    if (elsewhere || !d || typeof d.hello !== 'string' || d.hello === id) return;
+    elsewhere = true;
+    onLost();
+  };
+  ch.postMessage({ hello: id });
+}
 
 /** who this device is on the standings; `app/standings.ts` salvages it */
 export const loadPlayer = (): unknown => readKey(PLAYER_KEY);

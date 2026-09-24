@@ -7,13 +7,13 @@ import { Vector3 } from 'three';
 import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, beaten, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballsIn, beaten, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
 import { LODGE, siegeOpts } from './meta/lodge.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
-import { clearAll, clearRun, clearSiege, isSandboxed, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
+import { claimTab, clearAll, clearRun, clearSiege, isSandboxed, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { webStore, type StoreStatus } from './app/store.ts';
 import { spend } from './meta/profile.ts';
@@ -34,7 +34,7 @@ import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
 import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
-import { takeOne, theFind } from './ui/screens/draft.ts';
+import { takeOne, theFind, theTrader } from './ui/screens/draft.ts';
 import { type LoadoutMode, type PickActions, chooseBall, choosePaddle, chooseSurvivor, loadout, packLine, packSheet } from './ui/screens/loadout.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import type { Between } from './ui/screens/between-shell.ts';
@@ -379,7 +379,7 @@ function persist(): void {
   // the tab going hidden fires blur, visibilitychange and pagehide in a row,
   // each landing here; the same state is written once
   const stamp = [run.place, run.tier, run.node.id, run.settled, sim.tick, recorder.frames.length, run.paddleKind, run.ballKind, run.survivorKind,
-    run.perks.length, run.scrap, run.owed, run.carry, run.lives, run.score, run.shield].join('|');
+    run.perks.length, run.scrap, run.owed, run.carry, run.lives, run.score, run.shield, ballsIn(run.carried), run.bought.length].join('|');
   if (stamp === persisted) return;
   persisted = stamp;
   saveRun(run.save(!run.settled && running ? logOf(sim, opened, recorder.frames) : null));
@@ -569,6 +569,16 @@ function setScene(): void {
   audio.place(sim.encounter.scene);
   if (Number.isFinite(P.hour)) scenery.clock(P.hour);
   announce = true;
+}
+
+/** THE GAME WENT TO ANOTHER TAB: a card over everything, and the one way
+ *  back — this tab, reloaded, takes the save back */
+function elsewhereCard(): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'elsewhere';
+  card.innerHTML = '<div class="elsewhere__card"><h2 class="t-title-2">Open in another tab</h2><p class="t-subhead">Zombie Breakout is playing in another tab or window, so this one has stopped.</p><button class="elsewhere__btn t-body" type="button">Play here instead</button></div>';
+  card.querySelector('button')!.addEventListener('click', () => location.reload());
+  return card;
 }
 
 /** what a fallen carries, in a line: "Frost ×2 · 60 scrap" */
@@ -1015,6 +1025,15 @@ function betweenBoards(): void {
       onKeep(id) { profile = keepFind(profile, id); save(profile); },
     }));
   }
+  // THE TRADER (2026-09-24): a stall over the board that earned it, bought
+  // from out of the night's own scrap, redrawn in place with every buy
+  else if (run.owed === 'trade') {
+    const stall = (): Screen => theTrader(run, unlockedBalls(profile), {
+      onDone: betweenBoards,
+      onBuy: () => { audio.ui('buy'); persist(); shell.replace(stall); },
+    });
+    shell.push(stall);
+  }
   else shell.push(mapScreen);
 }
 
@@ -1349,6 +1368,14 @@ stage.renderer.compileAsync(stage.scene, stage.camera)
   .catch(() => {
     // a context lost mid-compile: the first frame builds them, as it always did
   });
+// ONE TAB AT A TIME (`app/save.ts` `claimTab`, 2026-09-24): this tab takes
+// the save, and if another takes it later this one stops, pauses its board
+// and says where the game went — a second tab playing the same stash was a
+// way to spend a pack twice
+claimTab(() => {
+  if (running && !paused && screens.current() === null) togglePause();
+  document.body.append(elsewhereCard());
+});
 // a Lodge run that could not be sent last time goes now, once the game is up
 if (standings.on) window.setTimeout(() => void standings.flush(), 4000);
 if (P.play) newRun();

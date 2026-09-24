@@ -62,6 +62,10 @@ export interface StashDef {
     /** the points it is worth, on top of the walker's own */
     score: number;
   };
+  /** THE TRADER (`NodeType` 'trader'): what the one at the end of a trader
+   *  board sells, for the night's own scrap — balls for the pack at the
+   *  stash's price times `markup`, a few pips back, and a drop to carry */
+  trade: { balls: number; markup: number; pips: { n: number; price: number }; drop: number };
   /** THE WALK: each leg past the first pays its night's base this much more
    *  (`1 + bonus × leg`) — the pay for carrying everything a night longer */
   walk: { bonus: number };
@@ -85,5 +89,6 @@ export const STASH: StashDef = {
   cache: 2,
   starter: 3,
   fallen: { keep: 0.5, hp: 3, at: 6, from: 0.35, to: 0.65, score: 250 },
+  trade: { balls: 2, markup: 1.2, pips: { n: 2, price: 40 }, drop: 35 },
   walk: { bonus: 0.5 },
 };

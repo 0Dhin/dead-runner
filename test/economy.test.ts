@@ -95,9 +95,11 @@ describe('what a night pays', () => {
     const sim = new Sim(run.seed, run.board(), run.ledger());
     autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
     run.finish(sim);
-    const preview = run.scrap + run.basePay('left').boards;
+    // a board survived has paid as it cleared, so what the sheet says a
+    // give-up banks is what the ending banks
+    const preview = run.takings(true);
     run.leave();
-    expect(run.scrap).toBe(preview);
+    expect(run.takings()).toEqual(preview);
     expect(run.income.boards).toBe(Math.round(run.totals.boards * CONFIG.night.pay.board));
   });
 

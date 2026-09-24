@@ -141,3 +141,25 @@
   height: 300px;
   background: radial-gradient(circle, color-mix(in srgb, var(--tint) 14%, transparent) 0%, transparent 68%);
 }
+
+/* ── the trader (2026-09-24): the stall, a row a ware ─────────────────── */
+.dr-wares { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 361px; margin-top: 10px; }
+.dr-ware {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  text-align: left;
+}
+.dr-ware--bought { opacity: 0.55; }
+.dr-ware__art { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.dr-ware__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dr-ware__name { color: var(--label-primary); }
+.dr-ware__line { color: var(--label-secondary); }
+.dr-ware__why { flex: none; color: var(--label-tertiary); }
+.dr-ware > .k-btn { flex: none; width: auto; }
+/* two pips, lit, the shield's own state teal */
+.dr-ware__pips { display: flex; gap: 4px; }
+.dr-ware__pips i { width: 10px; height: 18px; border-radius: 3px; background: var(--state); box-shadow: 0 0 8px var(--state-soft, transparent); }

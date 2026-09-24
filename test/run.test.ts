@@ -117,14 +117,17 @@ describe('a run through a night', () => {
     skipped.finish(clearedFree());
     expect(skipped.owed).toBe('perk');
     skipped.bank();
-    expect(skipped.scrap).toBe(CONFIG.night.pay.skip);
+    // the board survived has paid as it cleared, and the skip on top
+    expect(skipped.scrap).toBe(skipped.boardPay() + CONFIG.night.pay.skip);
+    expect(skipped.income.skips).toBe(CONFIG.night.pay.skip);
     expect(skipped.perks).toHaveLength(0);
 
     const took = new Run({ place: 'street', tier: 'easy', seed: 4242 });
     took.node = nodeOf('horde');
     took.finish(clearedFree());
     took.keep('brace');
-    expect(took.scrap).toBe(0);
+    expect(took.scrap).toBe(took.boardPay());
+    expect(took.income.skips).toBe(0);
     expect(took.perks).toEqual(['brace']);
     expect(took.owed).toBeNull();
 
@@ -142,7 +145,8 @@ describe('a run through a night', () => {
     duplicate.finish(clearedFree());
     expect(duplicate.owed).toBe('find');
     duplicate.bank();
-    expect(duplicate.scrap).toBe(CONFIG.night.pay.duplicate);
+    expect(duplicate.scrap).toBe(duplicate.boardPay() + CONFIG.night.pay.duplicate);
+    expect(duplicate.income.duplicates).toBe(CONFIG.night.pay.duplicate);
   });
 
   it('walking on without answering the draft is a skip', () => {

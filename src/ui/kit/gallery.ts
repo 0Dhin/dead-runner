@@ -14,7 +14,7 @@ import {
 const BUTTONS: ButtonStyle[] = ['filled', 'tinted', 'gray', 'plain', 'destructive'];
 const TONES: Tone[] = ['tint', 'neutral', 'state', 'danger', 'gold', 'perk'];
 const TILES: TileState[] = ['owned', 'equipped', 'locked', 'hidden', 'new'];
-const NODES: NodeType[] = ['start', 'horde', 'brutes', 'cache', 'shelter', 'nest', 'dawn'];
+const NODES: NodeType[] = ['start', 'horde', 'brutes', 'cache', 'shelter', 'nest', 'trader', 'dawn'];
 
 const NOTE: Record<TileState, string> = {
   owned: 'Tap to equip',

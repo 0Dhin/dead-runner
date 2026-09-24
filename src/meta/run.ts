@@ -116,6 +116,12 @@ export interface RunOpts {
   day?: number;
 }
 
+/** ONE THING A TRADER SELLS (`Run.wares`) */
+export type Ware =
+  | { kind: 'balls'; ball: BallKind; n: number; price: number }
+  | { kind: 'pips'; n: number; price: number }
+  | { kind: 'drop'; drop: DropKind; price: number };
+
 /** THE FALLEN, as a night meets them: the layer they stand on and what they
  *  carry — the profile's record, minus the place, which the night already is */
 export interface FallenOnRoad {
@@ -240,6 +246,11 @@ export class Run {
   leg = 0;
   scoreFrom = 0;
   carriedScrap = 0;
+  /** THE TRADER (2026-09-24): scrap spent at traders this night — the
+   *  ledger's one way OUT, so the sources less this are the night's scrap —
+   *  and the wares bought at the stall this node, by index */
+  traded = 0;
+  readonly bought: number[] = [];
 
   readonly totals: Totals = emptyTotals();
   outcome: Outcome = 'running';
@@ -460,6 +471,50 @@ export class Run {
     this.owed = null;
   }
 
+  /**
+   * THE TRADER'S WARES (2026-09-24): what the one at the end of a trader
+   * board sells, for the night's own scrap — balls of one of the player's
+   * rows into the pack, pips back on the shield, and a drop for the next
+   * board. Stable for (run, node), like a draft, so leaving and coming back
+   * is the same stall; each ware is bought once (`bought`).
+   */
+  wares(mine: readonly BallKind[]): Ware[] {
+    const T = CONFIG.stash.trade;
+    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x3c6ef372)) >>> 0);
+    const out: Ware[] = [];
+    const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
+    if (pool.length) {
+      const ball = pool[Math.floor(r.next() * pool.length)];
+      out.push({ kind: 'balls', ball, n: T.balls, price: Math.round(CONFIG.stash.price[ball] * T.balls * T.markup) });
+    }
+    out.push({ kind: 'pips', n: T.pips.n, price: T.pips.price });
+    out.push({ kind: 'drop', drop: DROP_KINDS[Math.floor(r.next() * DROP_KINDS.length)], price: T.drop });
+    return out;
+  }
+
+  /** can this ware be bought now: not yet bought here, affordable out of
+   *  the night's own scrap, and of use — pips with room for them, a drop
+   *  with nothing already carried */
+  canBuy(w: Ware, i: number): boolean {
+    if (this.owed !== 'trade' || this.bought.includes(i) || w.price > this.scrap) return false;
+    if (w.kind === 'pips') return this.shield < CONFIG.breach.shield;
+    if (w.kind === 'drop') return this.carry === null;
+    return true;
+  }
+
+  /** …bought: paid out of the night's scrap, and into the pack, the shield
+   *  or the next board's opening */
+  buy(w: Ware, i: number): boolean {
+    if (!this.canBuy(w, i)) return false;
+    this.scrap -= w.price;
+    this.traded += w.price;
+    this.bought.push(i);
+    if (w.kind === 'balls') this.carried[w.ball] += w.n;
+    else if (w.kind === 'pips') this.shield = Math.min(CONFIG.breach.shield, this.shield + w.n);
+    else this.carry = w.drop;
+    return true;
+  }
+
   /** The roads out of here. Two at a fork, one otherwise, none at Dawn. */
   roads(): NightNode[] {
     return this.node.roads.map((id) => this.night.nodes[id]);
@@ -558,6 +613,10 @@ export class Run {
 
     if (!struck) {
       this.totals.boards++;
+      // A BOARD SURVIVED PAYS AS IT CLEARS (2026-09-24), where it paid at
+      // the night's end: the night's scrap is the night's to spend on the
+      // road now (a trader), and the pack's risk is that scrap's too
+      this.pay('boards', this.boardPay());
       // THE WATCH STOOD: this LEVEL, at this difficulty, cleared by the
       // thumb — what the Relief may hold from here on (`heldByHand`)
       this.held |= 1 << this.node.id;
@@ -591,12 +650,13 @@ export class Run {
    * dawn, all of it and everything the walk carried in; ending early,
    * `stash.fallen.keep` of the night's own, and the rest — with what the
    * walk carried — on the fallen. `leaving` previews a give-up that has not
-   * happened yet (the base pay it would land, `basePay`), for its sheet.
+   * happened yet, for its sheet — the same numbers, since a board's pay has
+   * already landed as it cleared.
    * `recordNight` banks exactly this, so the ending says what lands.
    */
   takings(leaving = false): { banked: number; left: number } {
     const early = leaving ? !this.siege : this.early;
-    const own = this.scrap + (leaving ? this.basePay('left').boards : 0);
+    const own = this.scrap;
     if (!early) return { banked: own + this.carriedScrap, left: 0 };
     const banked = Math.ceil(own * CONFIG.stash.fallen.keep);
     return { banked, left: own - banked + this.carriedScrap };
@@ -617,13 +677,10 @@ export class Run {
    * choices (a skip, a duplicate, the hard road) are paid in full as they
    * happen and are not here.
    */
-  basePay(outcome: Exclude<Outcome, 'running'>): { boards: number; dawn: number; waves: number } {
+  basePay(outcome: Exclude<Outcome, 'running'>): { dawn: number; waves: number } {
     const P = CONFIG.night.pay;
-    // A LEG OF A WALK PAYS MORE (`stash.walk.bonus`) and is never at the
-    // repeat rate: it is the same place, carried a night longer
-    const rate = CONFIG.difficulty[this.tier].pay * (this.leg > 0 ? 1 + CONFIG.stash.walk.bonus * this.leg : this.again ? P.repeat : 1);
+    const rate = this.payRate();
     return {
-      boards: Math.round(this.totals.boards * P.board * rate),
       dawn: outcome === 'dawn' ? Math.round(P.dawn * rate) : 0,
       // A SIEGE PAYS BY THE WAVE (`night.pay.wave`): the waves it reached,
       // on any ending — losing is its only one, and leaving is that too
@@ -631,10 +688,23 @@ export class Run {
     };
   }
 
+  /** THE RATE the night's own pay lands at: the difficulty's, and on a
+   *  campaign beaten before the repeat rate — except on a LEG OF A WALK,
+   *  which pays more (`stash.walk.bonus`) and is never at the repeat rate:
+   *  it is the same place, carried a night longer */
+  private payRate(): number {
+    const P = CONFIG.night.pay;
+    return CONFIG.difficulty[this.tier].pay * (this.leg > 0 ? 1 + CONFIG.stash.walk.bonus * this.leg : this.again ? P.repeat : 1);
+  }
+
+  /** what one board survived pays, at the night's rate */
+  boardPay(): number {
+    return Math.round(CONFIG.night.pay.board * this.payRate());
+  }
+
   /** the night ends: its base pay lands, and the outcome is written */
   private settle(outcome: Exclude<Outcome, 'running'>): void {
     const base = this.basePay(outcome);
-    this.pay('boards', base.boards);
     this.pay('dawn', base.dawn);
     this.pay('waves', base.waves);
     this.outcome = outcome;
@@ -701,6 +771,7 @@ export class Run {
     if (this.owed) this.bank();
     this.node = this.night.nodes[id];
     this.boardOver = false;
+    this.bought.length = 0;
     return this.node;
   }
 
@@ -750,6 +821,8 @@ export class Run {
       leg: this.leg,
       scoreFrom: this.scoreFrom,
       carriedScrap: this.carriedScrap,
+      traded: this.traded,
+      bought: this.bought.slice(),
       settled: this.boardOver,
       board: this.boardOver ? null : board,
     };
@@ -818,7 +891,7 @@ export class Run {
     if (!isCount(raw.lives) || !isCount(raw.shield) || !isCount(raw.score) || !isCount(raw.scrap)) return null;
     // a run standing on a node with no board open and no ending is settled
     // by definition; an unsettled run cannot be owed anything yet
-    if (raw.owed !== null && raw.owed !== 'perk' && raw.owed !== 'find') return null;
+    if (raw.owed !== null && raw.owed !== 'perk' && raw.owed !== 'find' && raw.owed !== 'trade') return null;
     if (raw.owed !== null && !raw.settled) return null;
     if (raw.carry !== null && !DROP_KINDS.includes(raw.carry as DropKind)) return null;
     const totals = readTotals(raw.totals);
@@ -868,6 +941,9 @@ export class Run {
     run.leg = raw.leg;
     run.scoreFrom = Math.min(raw.scoreFrom, raw.score);
     run.carriedScrap = raw.carriedScrap;
+    // the trader's ledger: an addition since v4 began, so absent is none
+    run.traded = countOrZero(raw.traded) ?? 0;
+    if (Array.isArray(raw.bought)) for (const i of raw.bought) if (isCount(i) && i < 8 && !run.bought.includes(i)) run.bought.push(i);
     // the ball the next board was picked on, if the pack still holds one —
     // the constructor could not know, the pack arriving after it
     run.ballKind = run.canPlay(ball) ? ball : 'standard';
@@ -939,6 +1015,9 @@ export interface SavedRun {
   leg: number;
   scoreFrom: number;
   carriedScrap: number;
+  /** scrap spent at traders, and the wares bought at this node's stall */
+  traded: number;
+  bought: number[];
   /** between boards (true) or with a board open (false, and `board` says where it stands) */
   settled: boolean;
   board: BoardLog | null;

@@ -8,7 +8,7 @@
 
 import { el, svg } from '../el.ts';
 
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
 /** where the route is: behind you, under you, or still ahead */
 export type NodeState = 'taken' | 'here' | 'ahead';
 
@@ -24,6 +24,9 @@ const NODES: Record<NodeType, { tone: string; glyph: string }> = {
   // eye in the triangle, since the place it stands for is the temple's
   // a ring: the board that comes round on itself. It was an eye in a
   // triangle until the inlays came off the temple's floor (2026-09-22)
+  // THE TRADER (2026-09-24): the scrap's own hex nut, in the tint scrap
+  // wears everywhere — the board where it is spent
+  trader: { tone: 'tint', glyph: '<path d="M12 3.2 19.6 7.6v8.8L12 20.8 4.4 16.4V7.6Z" fill="currentColor"/><circle cx="12" cy="12" r="3.2" fill="var(--bg-card)"/>' },
   siege: { tone: 'label-primary', glyph: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/>' },
 };
 
