@@ -402,16 +402,20 @@ export class Sim {
     // a perk's knock multiplies the ROW's, the way a width does the paddle's
     bl.knock = br.knock * (m ? m.knock : 1);
     bl.gain = br.gain;
-    bl.chillTicks = br.chill ? Math.round(br.chill.seconds * CONFIG.sim.hz) : 0;
+    // …and a perk for this row's own verb multiplies it (`RunMods.burn` and
+    // the rest, 2026-09-24): read only by a row that has the verb
+    bl.chillTicks = br.chill ? Math.round(br.chill.seconds * (m ? m.chill : 1) * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
-    bl.vs.walker = br.vs?.walker ?? br.damage;
-    bl.vs.runner = br.vs?.runner ?? br.damage;
-    bl.vs.brute = br.vs?.brute ?? br.damage;
+    const vs = br.vs && m ? m.vs : 1;
+    bl.vs.walker = (br.vs?.walker ?? br.damage) * vs;
+    bl.vs.runner = (br.vs?.runner ?? br.damage) * vs;
+    bl.vs.brute = (br.vs?.brute ?? br.damage) * vs;
     bl.plough = br.plough === true;
     const bn = br.burn;
-    bl.burnTicks = bn ? Math.round(bn.seconds * CONFIG.sim.hz) : 0;
+    const burn = m ? m.burn : 1;
+    bl.burnTicks = bn ? Math.round(bn.seconds * burn * CONFIG.sim.hz) : 0;
     bl.burnDps = bn ? bn.dps : 0;
-    bl.burnReach = bn ? bn.reach : 0;
+    bl.burnReach = bn ? bn.reach * burn : 0;
     bl.burnEvery = bn ? Math.max(1, Math.round(bn.every * CONFIG.sim.hz)) : 0;
     bl.burnChance = bn ? bn.chance : 0;
     bl.burnDecay = bn ? bn.decay : 0;
@@ -420,14 +424,14 @@ export class Sim {
     bl.burnPanic = bn ? bn.panic : 1;
     // the four of 2026-09-21, each as numbers the pass reads and a zero
     // that skips it
-    bl.arcHops = br.arc ? Math.min(br.arc.hops, this.arcChain.length - 1) : 0;
+    bl.arcHops = br.arc ? Math.min(br.arc.hops + (m ? m.arc : 0), this.arcChain.length - 1) : 0;
     bl.arcReach = br.arc ? br.arc.reach : 0;
     bl.arcDamage = br.arc ? br.arc.damage : 0;
     bl.arcJolt = br.arc ? br.arc.jolt : 1;
     bl.pullReach = br.pull ? br.pull.reach : 0;
-    bl.pullRate = br.pull ? br.pull.rate : 0;
+    bl.pullRate = br.pull ? br.pull.rate * (m ? m.pull : 1) : 0;
     bl.chargePer = br.charge ? br.charge.per : 0;
-    bl.chargeMax = br.charge ? br.charge.max : 0;
+    bl.chargeMax = br.charge ? br.charge.max * (m ? m.charge : 1) : 0;
     bl.rift = br.rift === true;
     // the row, copied: from here on the paddle is six numbers and a flag,
     // and a perk's width multiplies the row's rather than a constant

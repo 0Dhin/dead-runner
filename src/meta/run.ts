@@ -394,7 +394,7 @@ export class Run {
    * keeps `CONFIG.perks` a table P9 can pour rows into without touching code.
    */
   mods(): RunMods {
-    const out: RunMods = { paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1 };
+    const out = noMods();
     for (const id of this.perks) {
       const m = CONFIG.perks[id]?.mods;
       if (!m) continue;
@@ -404,6 +404,13 @@ export class Run {
       if (m.pierce) out.pierce = Math.max(out.pierce, m.pierce);
       if (m.drops) out.drops *= m.drops;
       if (m.knock) out.knock *= m.knock;
+      // a ball's own verb: its multipliers multiply, its hops add
+      if (m.burn) out.burn *= m.burn;
+      if (m.chill) out.chill *= m.chill;
+      if (m.arc) out.arc += m.arc;
+      if (m.pull) out.pull *= m.pull;
+      if (m.charge) out.charge *= m.charge;
+      if (m.vs) out.vs *= m.vs;
     }
     return out;
   }
@@ -418,7 +425,10 @@ export class Run {
    * for everyone, because the walk is seeded per (run, node) like the rest.
    */
   draft(): string[] {
-    const pool = PERK_IDS.filter((id) => !this.perks.includes(id));
+    // A PERK FOR ONE BALL is dealt only while the pack holds that ball
+    // (`PerkDef.ball`, 2026-09-24) — a Wildfire perk on a night without
+    // one is a dead card — and a pack perk only while there is a pack
+    const pool = PERK_IDS.filter((id) => !this.perks.includes(id) && this.dealable(id));
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x6c078965)) >>> 0);
     const out: string[] = [];
     for (let i = 0; i < CONFIG.night.draft && pool.length; i++) {
@@ -433,6 +443,16 @@ export class Run {
       out.push(pool.splice(pick, 1)[0]);
     }
     return out;
+  }
+
+  /** can this perk be dealt tonight: a ball's own perk while the pack holds
+   *  that ball (or it is being played now), a pack perk while there is a
+   *  pack, and any other always */
+  private dealable(id: string): boolean {
+    const def = CONFIG.perks[id];
+    if (def.ball) return this.carried[def.ball] > 0 || this.ballKind === def.ball;
+    if (def.once?.pack) return BALL_KINDS.some((k) => k !== 'standard' && this.carried[k] > 0);
+    return true;
   }
 
   /** the drop chosen at a find, to fall at the next board's opening */
@@ -732,6 +752,8 @@ export class Run {
       // numbers, so they land here rather than in the bag
       if (def.once?.lives) this.lives += def.once.lives;
       if (def.once?.scrap) this.pay('perks', def.once.scrap);
+      // …and the pack's: one more of every ball it still holds
+      if (def.once?.pack) for (const k of BALL_KINDS) if (k !== 'standard' && this.carried[k] > 0) this.carried[k] += def.once.pack;
     }
     this.owed = null;
   }
@@ -1049,6 +1071,12 @@ function countOrZero(v: unknown): number | undefined {
   return isCount(v) ? v : undefined;
 }
 
+/** THE BAG WITH NOTHING IN IT: every board played on the row as written */
+export const noMods = (): RunMods => ({
+  paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
+  burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
+});
+
 /** a pack at today's rows, counts only — the Standard is never one */
 const noPack = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
 
@@ -1151,10 +1179,14 @@ function readLog(raw: unknown): BoardLog | null {
   const carry = L.carry === null || L.carry === undefined ? null : DROP_KINDS.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
   if (carry === undefined) return null;
   if (!isObj(L.mods)) return null;
-  const mods = {} as RunMods;
-  for (const k of ['paddle', 'shield', 'blast', 'pierce', 'drops', 'knock'] as const) {
-    if (typeof L.mods[k] !== 'number' || !Number.isFinite(L.mods[k])) return null;
-    mods[k] = L.mods[k] as number;
+  // every field there is: one a log from before it existed does not carry
+  // is the row as written (`noMods`), and one it does must be a number
+  const mods = noMods();
+  for (const k of Object.keys(mods) as (keyof RunMods)[]) {
+    const v = L.mods[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    mods[k] = v;
   }
   const frames: Frame[] = [];
   let lastTick = -1;

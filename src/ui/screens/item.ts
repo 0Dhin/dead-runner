@@ -444,6 +444,15 @@ function perkRows(id: string): HTMLElement[] {
   if (m.pierce !== undefined) out.push(row({ kind: 'value', title: 'Pierce, from the first body', detail: `${m.pierce} s` }));
   if (m.drops !== undefined) out.push(row({ kind: 'value', title: 'Kills that drop something', detail: `×${tidy(m.drops)}` }));
   if (m.knock !== undefined) out.push(row({ kind: 'value', title: 'Shove on every hit', detail: `×${tidy(m.knock)}` }));
+  // a ball's own verb (2026-09-24): said as what that ball does, stronger
+  if (m.burn !== undefined) out.push(row({ kind: 'value', title: 'How long and how far the fire burns', detail: `×${tidy(m.burn)}` }));
+  if (m.chill !== undefined) out.push(row({ kind: 'value', title: 'How long a body stays slow', detail: `×${tidy(m.chill)}` }));
+  if (m.arc !== undefined) out.push(row({ kind: 'value', title: 'Bodies the charge jumps', detail: `+${m.arc}` }));
+  if (m.pull !== undefined) out.push(row({ kind: 'value', title: 'How hard it pulls', detail: `×${tidy(m.pull)}` }));
+  if (m.charge !== undefined) out.push(row({ kind: 'value', title: 'How high the charge builds', detail: `×${tidy(m.charge)}` }));
+  if (m.vs !== undefined) out.push(row({ kind: 'value', title: 'Every hit', detail: `×${tidy(m.vs)}` }));
+  if (def.once?.pack) out.push(row({ kind: 'value', title: 'Of every ball in your pack, on taking it', detail: `+${def.once.pack}` }));
+  if (def.ball) out.push(row({ kind: 'value', title: 'Dealt while your pack holds', detail: CONFIG.balls[def.ball].name }));
   if (def.once?.lives) out.push(row({ kind: 'value', title: def.once.lives === 1 ? 'A life, on taking it' : 'Lives, on taking it', detail: `+${def.once.lives}` }));
   if (def.once?.scrap) out.push(row({ kind: 'value', title: 'Scrap, on taking it', detail: scrap(def.once.scrap, { sign: '+' }) }));
   return out;

@@ -21,6 +21,19 @@ export interface RunMods {
   drops: number;
   /** multiplier on the ball's knock — how hard a hit shoves a body back */
   knock: number;
+  /** THE BALL'S OWN VERB, stronger (2026-09-24) — each read only by a row
+   *  that HAS the verb, so a perk for the Wildfire does nothing on a board
+   *  played on the Standard: × the burn's seconds and reach, × the chill's
+   *  seconds, + the arc's hops, × the pull's rate, × the charge's ceiling,
+   *  × a row's hit by kind (`BallDef.vs`). 1 (or 0 hops) is the row as
+   *  written. The draft deals these only while the pack holds that ball
+   *  (`PerkDef.ball`), which is what makes a pack a build */
+  burn: number;
+  chill: number;
+  arc: number;
+  pull: number;
+  charge: number;
+  vs: number;
 }
 
 import type { BallKind } from './balls.ts';
@@ -134,8 +147,13 @@ export interface PerkDef {
   slot: PerkSlot;
   /** written into the run's bag for every board after it is taken */
   mods?: Partial<RunMods>;
-  /** …or paid once, on taking it, because a life is not a per-board number */
-  once?: { lives?: number; scrap?: number };
+  /** …or paid once, on taking it, because a life is not a per-board number
+   *  — and `pack`, one more of every ball the pack still holds */
+  once?: { lives?: number; scrap?: number; pack?: number };
+  /** A PERK FOR ONE BALL (2026-09-24): dealt only while the pack holds that
+   *  row, and working only on the boards played on it — the draft and the
+   *  pack making a build between them */
+  ball?: BallKind;
 }
 
 /** THE PERK POOL. A draft offers three of these and they last until dawn.
@@ -177,6 +195,16 @@ export const PERKS: Record<string, PerkDef> = {
   // a "per board" life
   stitched: { name: 'Stitched', line: 'One more life, right now.', tier: 'scarce', slot: 'night', once: { lives: 1 } },
   gleaner: { name: 'Gleaner', line: 'Twice as many kills leave something behind.', tier: 'scarce', slot: 'night', mods: { drops: 2 } },
+  // ── for one ball (2026-09-24): dealt only while the pack holds it, and
+  // COMMON for that reason — the pool they are drawn from is the pack's,
+  // so a ball carried is a ball whose perk turns up ────────────────────
+  kindling: { name: 'Kindling', line: 'The Wildfire’s fire burns half again as long, and catches further.', tier: 'common', slot: 'ball', ball: 'wildfire', mods: { burn: 1.5 } },
+  deepFreeze: { name: 'Deep freeze', line: 'What the Frost hits stays slow almost twice as long.', tier: 'common', slot: 'ball', ball: 'frost', mods: { chill: 1.8 } },
+  conductor: { name: 'Conductor', line: 'The Arc’s charge jumps two more bodies.', tier: 'common', slot: 'ball', ball: 'arc', mods: { arc: 2 } },
+  undertow: { name: 'Undertow', line: 'The Void pulls them in harder.', tier: 'common', slot: 'ball', ball: 'void', mods: { pull: 1.4 } },
+  slipstream: { name: 'Slipstream', line: 'The Comet’s charge builds twice as high.', tier: 'common', slot: 'ball', ball: 'comet', mods: { charge: 2 } },
+  hotIron: { name: 'Hot iron', line: 'The Ember drops a walker in one, too.', tier: 'common', slot: 'ball', ball: 'ember', mods: { vs: 2 } },
+  packRat: { name: 'Pack rat', line: 'One more of every ball in your pack, right now.', tier: 'common', slot: 'night', once: { pack: 1 } },
   // ── prized ──────────────────────────────────────────────────────────
   phalanx: { name: 'Phalanx', line: 'A wider shield, and a fourth pip that refills with the rest.', tier: 'prized', slot: 'shield', mods: { paddle: 1.3, shield: 4 } },
   juggernaut: { name: 'Juggernaut', line: 'Every hit shoves them back twice as hard.', tier: 'prized', slot: 'ball', mods: { knock: 2 } },

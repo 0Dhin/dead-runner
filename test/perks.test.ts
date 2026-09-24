@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
+import { noBalls } from '../src/meta/profile.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun, cal, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
@@ -33,7 +34,11 @@ describe('perks and the draft', () => {
   });
 
   it('nothing held is the bag the game was tuned at', () => {
-    expect(noPerks().mods()).toEqual({ paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1 });
+    expect(noPerks().mods()).toEqual({
+      paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
+      // a ball's own verb, as written (2026-09-24)
+      burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
+    });
   });
 
   it('each field combines by its own rule', () => {
@@ -197,5 +202,48 @@ describe('perks and the draft', () => {
     }
     expect(run.outcome).toBe('dawn');
     expect(run.perks.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a perk for one ball (2026-09-24)', () => {
+  it('is dealt only while the pack holds that ball, and a pack perk only while there is a pack', () => {
+    const bare = new Run({ place: 'street', tier: 'easy', seed: 5 });
+    const ballPerks = Object.entries(CONFIG.perks).filter(([, d]) => d.ball).map(([id]) => id);
+    expect(ballPerks.length).toBeGreaterThan(0);
+    // every draft of a night with nothing packed, over many nodes, deals none
+    for (const n of bare.night.nodes) {
+      bare.node = n;
+      for (const id of bare.draft()) {
+        expect(CONFIG.perks[id].ball, id).toBeUndefined();
+        expect(CONFIG.perks[id].once?.pack, id).toBeUndefined();
+      }
+    }
+    const packed = new Run({ place: 'street', tier: 'easy', seed: 5, pack: { ...noBalls(), wildfire: 2 } });
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 40; seed++) {
+      const r = new Run({ place: 'street', tier: 'easy', seed, pack: { ...noBalls(), wildfire: 2 } });
+      for (const n of r.night.nodes) { r.node = n; for (const id of r.draft()) seen.add(id); }
+    }
+    expect(seen.has('kindling')).toBe(true);
+    expect(seen.has('deepFreeze')).toBe(false);
+    expect(packed.carried.wildfire).toBe(2);
+  });
+
+  it('works on its own ball and does nothing on another', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, ball: 'wildfire', pack: { ...noBalls(), wildfire: 2 } });
+    run.perks.push('kindling');
+    const on = new Sim(run.seed, run.board(), run.ledger());
+    expect(on.ball.burnTicks).toBe(Math.round(CONFIG.balls.wildfire.burn!.seconds * 1.5 * CONFIG.sim.hz));
+    const off = new Sim(run.seed, run.board(), { ...run.ledger(), ball: 'standard' });
+    expect(off.ball.burnTicks).toBe(0);
+  });
+
+  it('Pack rat is one more of every ball the pack still holds', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, pack: { ...noBalls(), frost: 1, arc: 2 } });
+    run.owed = 'perk';
+    run.keep('packRat');
+    expect(run.carried.frost).toBe(2);
+    expect(run.carried.arc).toBe(3);
+    expect(run.carried.ember).toBe(0);
   });
 });
