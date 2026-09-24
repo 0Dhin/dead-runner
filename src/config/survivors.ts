@@ -83,8 +83,8 @@ export interface SurvivorDef extends Earned {
    *  with a real price, auto-triggered off the drag's own speed, so it costs
    *  no new gesture. */
   dive?: { reach: number; speed: number; down: number };
-  /** THE RELIEF: on a board whose place and hour band the player has
-   *  cleared by hand, the reference player (`sim/autopilot.ts`) holds the
+  /** THE RELIEF: on a board whose LEVEL the player has cleared by hand at
+   *  that difficulty (`heldByHand`), the reference player (`sim/autopilot.ts`) holds the
    *  shield; on any other it hands over. A board it holds banks nothing —
    *  no score, no finds, no draft (`Run.finish`). */
   relief?: true;
@@ -153,7 +153,7 @@ export interface SurvivorMotion {
  *                her. Dramatic saves with a real price. Found on the road.
  *    The Relief  the unit that takes the watch you have already stood: a
  *                humanoid riot-control automaton. On a board
- *                whose place and hour you have cleared by hand it plays
+ *                whose level you have cleared by hand it plays
  *                itself (the reference player), banks nothing, and hands
  *                over on any board you have not. Your thumb outranks it.
  *                Hidden until you have reached dawn once by hand.

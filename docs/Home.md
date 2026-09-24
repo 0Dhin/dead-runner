@@ -23,6 +23,7 @@ points here for everything else.
 | the **numbers** as last measured, and the command that made them | [measurements](measurements/) |
 | what happened, **when** | [log](log/) — a note per pass, dated |
 | the **pictures** | [canvases](canvases/) — the module map (generated), the night's loop, the screen flow |
+| every note as a **table** | [Notes.base](Notes.base) — all notes, systems by date, decisions and the rejected ones, the log; the checker's stale report is `node scripts/docs.ts --stale` |
 
 ## How a note is written
 

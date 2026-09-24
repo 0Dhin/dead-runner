@@ -3,7 +3,7 @@ import type { ZombieType } from './zombies.ts';
 import { DEG } from './units.ts';
 import type { WakeKind } from './vfx.ts';
 
-/** Ball variants. One today; upgrades add rows, not code paths. */
+/** Ball variants. Ten rows; a new ball is a new row, not a code path. */
 export type BallKind = 'standard' | 'ember' | 'frost' | 'bowling' | 'lantern' | 'wildfire' | 'arc' | 'void' | 'comet' | 'rift';
 
 /**
@@ -237,7 +237,7 @@ export const BALL = {
  *              dark ball in the set, and it passes the ball test on its
  *              rim and its sigil or it does not ship.
  *    Comet     the hit grows with distance flown since the last body, a
- *              point per seven units to three over — for nothing in a
+ *              point per twenty units, one over (2026-09-24) — for nothing in a
  *              crowd, where every flight is a contact, and a lighter
  *              shove. Patience against a rush. Green: the one hue no row
  *              held, and green comets are real. The tail is the readout.
@@ -392,11 +392,11 @@ export const BALLS: Record<BallKind, BallDef> = {
     // cost, scattering the ranks a later chain would have used, but a weak
     // and non-monotonic one (3.0 is 9 and 77, 5.0 is 18 and 109).
     //
-    // So the hops stop hurting and the row buys its pace and its economy
-    // BACK: 1.8 of reach, three hops, `arc.damage` 0, at the Standard's
-    // speed and cap with `drops` restored to 1 — 32 and 171, which is
-    // where it already stood, for 81 % of kills chaining and 2.12 hops
-    // landing. Three times the lightning at the same strength. A hop still
+    // So the hops stop hurting and the row bought its pace and its economy
+    // BACK (2026-09-21): 1.8 of reach, three hops, `arc.damage` 0, at the
+    // Standard's speed and cap with `drops` restored to 1 — 32 and 171,
+    // which is where it already stood, for 81 % of kills chaining and 2.12
+    // hops landing. (The row below has moved since, on the counters pass.) Three times the lightning at the same strength. A hop still
     // throws its body across the lane and still marks it shocked; what it
     // no longer does is take a point of hp. The alternative, kept here
     // because it is one line away: reach 1.3 with the hops still hurting,

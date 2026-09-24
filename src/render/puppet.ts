@@ -226,7 +226,7 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
  * helpers to be inlined into it, so the paint, the lamp light, the pose and
  * the cloth were each called with a handful of numbers per body per frame.
  * A field of an object is written in place. The frame-hygiene rule
- * (`docs/architecture.md`) applied where it had not been — and most of the
+ * (`docs/systems/render-bodies.md`) applied where it had not been — and most of the
  * 4 MB/s the probe first charged to this frame turned out to be V8 warming
  * up, which no change here can touch ("Rendering budget rules").
  */

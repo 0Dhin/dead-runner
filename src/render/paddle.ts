@@ -22,7 +22,7 @@
 // readout: lit while the unit drives, dim while the thumb does, dark on an
 // overrun, a blink on a lost ball.
 //
-// THE PADDLE IS STILL THE HUD (docs/ui.md), and the readouts moved with it:
+// THE PADDLE IS STILL THE HUD (docs/screens/hud.md), and the readouts moved with it:
 //
 //   · the SHIELD PIPS are the shield's own top rim, split into as many lit
 //     segments as the run may hold — a breach puts one out. The name was

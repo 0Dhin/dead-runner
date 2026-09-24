@@ -109,7 +109,7 @@ describe('the Dread ladder', () => {
 
   it('the top of the ladder still opens on a board the autopilot clears: a ladder, never a wall', () => {
     // the whole ladder is the instrument's (`npm run levels -- --dread all
-    // --seeds 6`, docs/levels.md); this is the one claim cheap enough to
+    // --seeds 6`, docs/measurements/dread.md); this is the one claim cheap enough to
     // hold here — Start at the top rung, in each place, cleared for a life
     const top = CONFIG.dread.rungs.length;
     for (const place of ['street', 'park'] as SceneKind[]) {

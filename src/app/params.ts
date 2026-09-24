@@ -52,7 +52,7 @@ export interface Params {
   held: boolean;
   /** `?place=park&tier=hard` PLAYS THAT CAMPAIGN whether or not it is
    *  earned — the real thing since 2026-09-18, not a dressing switch: a
-   *  place and a difficulty are what a night IS (docs/levels.md). */
+   *  place and a difficulty are what a night IS (docs/systems/night-and-board.md). */
   place: SceneKind | null;
   tier: Tier | null;
   /** `?special=blood` pins a special onto every board; `?sky=blood` casts a

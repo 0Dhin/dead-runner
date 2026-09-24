@@ -1,5 +1,5 @@
 // W3 Loadout — the screen between pressing Play and the first board — and
-// W4, the sheet a slot opens to choose from (docs/ui.md, plan §8 P5, P9).
+// W4, the sheet a slot opens to choose from (docs/screens/loadout.md, plan §8 P5, P9).
 // Three slots as a grouped list with the choice on the right, and the one
 // button under them.
 //
@@ -12,7 +12,7 @@
 // week its first row ships teaches nothing (the same rule the hour bands
 // follow — shown and disabled, never hidden).
 //
-// A ball and a paddle are SIDEGRADES (docs/night.md): every row is a trade,
+// A ball and a paddle are SIDEGRADES (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md): every row is a trade,
 // and the sheet says what each one costs as plainly as what it gives. A
 // HIDDEN row (the Lantern) is the shelf's question mark until its feat is
 // done, with the feat and how far along it is written under it.
@@ -34,7 +34,7 @@
 // board's — the sim copies a row at a board's opening and
 // never reads it again — and only the next board's, so swapping a shield
 // mid-night is choosing the skill to be tested against a road, never a
-// change of strength (docs/night.md).
+// change of strength (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md).
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors, packKindFor, heldBy } from '../../meta/profile.ts';

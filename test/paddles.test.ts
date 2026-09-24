@@ -1,4 +1,4 @@
-// THE PADDLE TABLE (docs/brief.md, docs/night.md). A paddle is a row the sim
+// THE PADDLE TABLE (docs/systems/shields.md). A paddle is a row the sim
 // reads once at a board's opening; every row is a sidegrade; and two bounds
 // hold across the whole table, because the deadlock they guard against was
 // real once. These pin the wiring an unlockable paddle relies on, so a new

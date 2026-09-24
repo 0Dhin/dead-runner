@@ -1,4 +1,4 @@
-// THE PROFILE — what outlives a night (plan §8 P6, docs/night.md).
+// THE PROFILE — what outlives a night (plan §8 P6, docs/systems/profile-and-save.md).
 //
 // Scrap, what you own, which places and difficulties you have beaten, the
 // contracts and the stats. It is the only long-lived state the game has, and the one
@@ -742,7 +742,7 @@ export interface Opened {
  * wrong — and one place for the screens to read.
  *
  * It answers WHAT IT OPENED as well, because opening something is the whole
- * shape of progress now (docs/levels.md) and the Dawn screen has to name it:
+ * shape of progress now (docs/systems/night-and-board.md) and the Dawn screen has to name it:
  * beating a place on Easy opens the next place AND this place's Medium, and
  * beating Medium opens Hard.
  */

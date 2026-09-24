@@ -1,0 +1,503 @@
+{
+  "nodes": [
+    {
+      "id": "src/config",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 260,
+      "height": 110,
+      "text": "**src/config/** · 23 files\n\n[systems/sim.md](../../docs/systems/sim.md)"
+    },
+    {
+      "id": "src/sim",
+      "type": "text",
+      "x": -160,
+      "y": 230,
+      "width": 260,
+      "height": 110,
+      "text": "**src/sim/** · 10 files\n\n[systems/sim.md](../../docs/systems/sim.md)"
+    },
+    {
+      "id": "src/meta",
+      "type": "text",
+      "x": 160,
+      "y": 230,
+      "width": 260,
+      "height": 110,
+      "text": "**src/meta/** · 15 files\n\n[systems/run.md](../../docs/systems/run.md)"
+    },
+    {
+      "id": "src/render",
+      "type": "text",
+      "x": -480,
+      "y": 460,
+      "width": 260,
+      "height": 110,
+      "text": "**src/render/** · 30 files\n\n[systems/render-stage-and-camera.md](../../docs/systems/render-stage-and-camera.md)"
+    },
+    {
+      "id": "src/render/set",
+      "type": "text",
+      "x": -160,
+      "y": 460,
+      "width": 260,
+      "height": 110,
+      "text": "**src/render/set/** · 8 files\n\n[systems/render-set.md](../../docs/systems/render-set.md)"
+    },
+    {
+      "id": "src/audio",
+      "type": "text",
+      "x": 160,
+      "y": 460,
+      "width": 260,
+      "height": 110,
+      "text": "**src/audio/** · 10 files\n\n[systems/audio.md](../../docs/systems/audio.md)"
+    },
+    {
+      "id": "src/studio",
+      "type": "text",
+      "x": 480,
+      "y": 460,
+      "width": 260,
+      "height": 110,
+      "text": "**src/studio/** · 4 files\n\n[systems/studio-and-art.md](../../docs/systems/studio-and-art.md)"
+    },
+    {
+      "id": "src/ui/kit",
+      "type": "text",
+      "x": -320,
+      "y": 690,
+      "width": 260,
+      "height": 110,
+      "text": "**src/ui/kit/** · 22 files\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"
+    },
+    {
+      "id": "src/ui",
+      "type": "text",
+      "x": 0,
+      "y": 690,
+      "width": 260,
+      "height": 110,
+      "text": "**src/ui/** · 5 files\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"
+    },
+    {
+      "id": "src/ui/screens",
+      "type": "text",
+      "x": 320,
+      "y": 690,
+      "width": 260,
+      "height": 110,
+      "text": "**src/ui/screens/** · 20 files\n\n[screens](../../docs/screens)"
+    },
+    {
+      "id": "src/app",
+      "type": "text",
+      "x": -320,
+      "y": 920,
+      "width": 260,
+      "height": 110,
+      "text": "**src/app/** · 12 files\n\n[systems/params-and-dev.md](../../docs/systems/params-and-dev.md)"
+    },
+    {
+      "id": "src",
+      "type": "text",
+      "x": 0,
+      "y": 920,
+      "width": 260,
+      "height": 110,
+      "text": "**src/** · 4 files\n\n[Home.md](../../docs/Home.md)"
+    },
+    {
+      "id": "api",
+      "type": "text",
+      "x": 320,
+      "y": 920,
+      "width": 260,
+      "height": 110,
+      "text": "**api/** · 6 files\n\n[systems/standings.md](../../docs/systems/standings.md)"
+    }
+  ],
+  "edges": [
+    {
+      "id": "src/app→src",
+      "fromNode": "src/app",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "6"
+    },
+    {
+      "id": "src/app→src/ui",
+      "fromNode": "src/app",
+      "toNode": "src/ui",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "3"
+    },
+    {
+      "id": "src/app→src/sim",
+      "fromNode": "src/app",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src/app→src/meta",
+      "fromNode": "src/app",
+      "toNode": "src/meta",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "12"
+    },
+    {
+      "id": "src/audio→src",
+      "fromNode": "src/audio",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "15"
+    },
+    {
+      "id": "src/audio→src/config",
+      "fromNode": "src/audio",
+      "toNode": "src/config",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "4"
+    },
+    {
+      "id": "src/audio→src/sim",
+      "fromNode": "src/audio",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "3"
+    },
+    {
+      "id": "src/config→src/sim",
+      "fromNode": "src/config",
+      "toNode": "src/sim",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "src→src/config",
+      "fromNode": "src",
+      "toNode": "src/config",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "43"
+    },
+    {
+      "id": "src→src/sim",
+      "fromNode": "src",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "5"
+    },
+    {
+      "id": "src→src/render",
+      "fromNode": "src",
+      "toNode": "src/render",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "8"
+    },
+    {
+      "id": "src→src/app",
+      "fromNode": "src",
+      "toNode": "src/app",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "13"
+    },
+    {
+      "id": "src→src/meta",
+      "fromNode": "src",
+      "toNode": "src/meta",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "11"
+    },
+    {
+      "id": "src→src/render/set",
+      "fromNode": "src",
+      "toNode": "src/render/set",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src→src/ui",
+      "fromNode": "src",
+      "toNode": "src/ui",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "2"
+    },
+    {
+      "id": "src→src/ui/screens",
+      "fromNode": "src",
+      "toNode": "src/ui/screens",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "7"
+    },
+    {
+      "id": "src→src/ui/kit",
+      "fromNode": "src",
+      "toNode": "src/ui/kit",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src→src/audio",
+      "fromNode": "src",
+      "toNode": "src/audio",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src/meta→src",
+      "fromNode": "src/meta",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "11"
+    },
+    {
+      "id": "src/meta→src/sim",
+      "fromNode": "src/meta",
+      "toNode": "src/sim",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "10"
+    },
+    {
+      "id": "src/meta→src/config",
+      "fromNode": "src/meta",
+      "toNode": "src/config",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src/render→src",
+      "fromNode": "src/render",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "38"
+    },
+    {
+      "id": "src/render→src/sim",
+      "fromNode": "src/render",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "6"
+    },
+    {
+      "id": "src/render→src/render/set",
+      "fromNode": "src/render",
+      "toNode": "src/render/set",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "5"
+    },
+    {
+      "id": "src/render/set→src",
+      "fromNode": "src/render/set",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "14"
+    },
+    {
+      "id": "src/render/set→src/sim",
+      "fromNode": "src/render/set",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "5"
+    },
+    {
+      "id": "src/render/set→src/render",
+      "fromNode": "src/render/set",
+      "toNode": "src/render",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "24"
+    },
+    {
+      "id": "src/sim→src",
+      "fromNode": "src/sim",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "6"
+    },
+    {
+      "id": "src/studio→src/ui",
+      "fromNode": "src/studio",
+      "toNode": "src/ui",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "4"
+    },
+    {
+      "id": "src/studio→src/ui/screens",
+      "fromNode": "src/studio",
+      "toNode": "src/ui/screens",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "src/studio→src",
+      "fromNode": "src/studio",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "4"
+    },
+    {
+      "id": "src/studio→src/ui/kit",
+      "fromNode": "src/studio",
+      "toNode": "src/ui/kit",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "src/studio→src/audio",
+      "fromNode": "src/studio",
+      "toNode": "src/audio",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "7"
+    },
+    {
+      "id": "src/studio→src/config",
+      "fromNode": "src/studio",
+      "toNode": "src/config",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "src/studio→src/sim",
+      "fromNode": "src/studio",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "2"
+    },
+    {
+      "id": "src/studio→src/render",
+      "fromNode": "src/studio",
+      "toNode": "src/render",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "5"
+    },
+    {
+      "id": "src/studio→src/render/set",
+      "fromNode": "src/studio",
+      "toNode": "src/render/set",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "src/ui→src",
+      "fromNode": "src/ui",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "src/ui/kit→src/ui",
+      "fromNode": "src/ui/kit",
+      "toNode": "src/ui",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "24"
+    },
+    {
+      "id": "src/ui/kit→src",
+      "fromNode": "src/ui/kit",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "2"
+    },
+    {
+      "id": "src/ui/screens→src",
+      "fromNode": "src/ui/screens",
+      "toNode": "src",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "18"
+    },
+    {
+      "id": "src/ui/screens→src/meta",
+      "fromNode": "src/ui/screens",
+      "toNode": "src/meta",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "41"
+    },
+    {
+      "id": "src/ui/screens→src/app",
+      "fromNode": "src/ui/screens",
+      "toNode": "src/app",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "2"
+    },
+    {
+      "id": "src/ui/screens→src/ui",
+      "fromNode": "src/ui/screens",
+      "toNode": "src/ui",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "54"
+    },
+    {
+      "id": "src/ui/screens→src/ui/kit",
+      "fromNode": "src/ui/screens",
+      "toNode": "src/ui/kit",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "18"
+    },
+    {
+      "id": "src/ui/screens→src/sim",
+      "fromNode": "src/ui/screens",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "2"
+    },
+    {
+      "id": "src/ui→src/ui/kit",
+      "fromNode": "src/ui",
+      "toNode": "src/ui/kit",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "api→src/meta",
+      "fromNode": "api",
+      "toNode": "src/meta",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "6"
+    },
+    {
+      "id": "api→src/sim",
+      "fromNode": "api",
+      "toNode": "src/sim",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "2"
+    }
+  ]
+}

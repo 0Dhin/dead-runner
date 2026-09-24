@@ -1,6 +1,6 @@
 // `npm run levels` — EVERY LEVEL OF EVERY PLACE AT EVERY DIFFICULTY, printed.
 //
-// The tuning instrument for docs/levels.md. Three numbers decide how hard a
+// The tuning instrument for docs/instruments/levels.md. Three numbers decide how hard a
 // night is (`CONFIG.difficulty`) and they are placeholders until something
 // measures them, so this walks all thirty-odd levels, prints what each one
 // actually holds, plays every one with the reference player, and says PASS or

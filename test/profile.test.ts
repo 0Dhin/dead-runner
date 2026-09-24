@@ -289,7 +289,7 @@ describe('what a night does to it', () => {
     // what the hour cards used to be. A card said where you had BEEN; this
     // says what you have BEATEN, which is the thing a campaign makes
     // countable — and it is per difficulty, so clearing Easy claims nothing
-    // about Hard (docs/levels.md).
+    // about Hard (docs/systems/difficulty-and-dread.md).
     const { p } = night(7);
     expect(clearedFor(p, 'street')).toEqual([true, false, false]);
     expect(clearedFor(fresh(), 'street')).toEqual([false, false, false]);
@@ -445,7 +445,7 @@ describe('contracts', () => {
     expect(statOf(won, 'held', { place: 'street', tier: 'easy' })).toBe(2);
     expect(statOf(won, 'held', { place: 'street' })).toBe(3);
     expect(statOf(won, 'held', { place: 'park' })).toBe(0);
-    // how much of a table is yours: the Standard and the Cordon to start
+    // how much of a table is yours: the Standard and bare hands to start
     expect(statOf(p, 'balls')).toBe(1);
     expect(statOf(p, 'shields')).toBe(1);
     expect(statOf({ ...p, owned: ['ember', 'net'] }, 'balls')).toBe(2);
@@ -657,7 +657,7 @@ describe('what it opens', () => {
 
 // THE DAILY IS GONE (2026-09-18). It was one scored attempt a day against a
 // route drawn from the date, and a route drawn from the date cannot also be a
-// set of levels you can set out to beat (docs/levels.md, D1). What replaced
+// set of levels you can set out to beat (docs/decisions/2026-09-18-a-night-is-a-place-at-a-difficulty.md). What replaced
 // its tests is the chain above: what a dawn opens, and what a repeat pays.
 
 describe('scrap buys rows, never power', () => {

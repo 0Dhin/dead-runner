@@ -1,5 +1,5 @@
 // W13 AN ITEM — a ball's, a shield's, a perk's or a survivor's own page —
-// and W22 Drops, the reference beside them (docs/ui.md, 2026-09-17).
+// and W22 Drops, the reference beside them (docs/screens/collection.md, 2026-09-17).
 //
 // THE PRODUCT-PAGE RHYTHM the design drew for Ember, cut for every table:
 // the row as itself on a card with its state in the corner; the name; one
@@ -12,7 +12,7 @@
 // nothing else: a page that names it has revealed it.
 //
 // NO GOOD, NO BAD. Every ball and shield is a sidegrade by law
-// (docs/night.md), so a delta is a number in quiet ink and never green or
+// (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md), so a delta is a number in quiet ink and never green or
 // red — a page that coloured Ember's +2 hit good and its pace a cost would
 // be arguing with the game.
 //
@@ -308,9 +308,9 @@ function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>,
 }
 
 /** THE PACK'S PAGE IS THE INVENTORY (2026-09-24): the tier worn, photographed;
- *  its slots with what is packed; the stash as rows with a Stepper each, so
- *  packing is done here as well as on the loadout's Pack sheet (one drawing,
- *  `packRows`); and the tiers, each earned like a row. */
+ *  its slots with what is packed, each a way into the pack picker; the
+ *  stash as rows that lead to the balls' pages; and the tiers, each earned
+ *  like a row. */
 const packPage: Page = (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);

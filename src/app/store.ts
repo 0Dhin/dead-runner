@@ -7,7 +7,7 @@
 // the native builds will carry a store plugin that has to be a SECOND
 // backend of this interface rather than a second set of screens.
 //
-// So this is the adapter the plan named (`plan.md` §3: "purchases … are
+// So this is the adapter the plan named (`docs/log/2026-09-roadmap.md`, the plan's §3: "purchases … are
 // future adapters behind interfaces"), with one backend. The WEB answers
 // FULL: the live site stays the whole game until the stores ship, and
 // nobody playing today loses the Park. `?free` (dev only, `app/params.ts`)

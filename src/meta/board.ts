@@ -1,6 +1,6 @@
 // THE BOARD GENERATOR — one threat number, spent (plan §8 P4).
 //
-// A board is where difficulty lives (docs/night.md), and since 2026-09-14 the
+// A board is where difficulty lives (docs/systems/night-and-board.md), and since 2026-09-14 the
 // seven a night needs are generated rather than authored: twenty-one hand
 // rows would be twenty-one things to retune every time a walker's speed
 // moved, and the route has to be free to ask for a board at any threat.
@@ -12,7 +12,8 @@
 // budget; the shape spends it. A new kind of board is a new shape row.
 //
 // The three boards in `CONFIG.run.calibration` are what the numbers are tuned
-// against: they spend 10, 23 and 43 points — threat 1.0, 3.2 and 6.5 — and
+// against: they spend 10, 24.4 and 48 points — threat 1.0, 3.4 and 7.3 since
+// the horde's hp went up (2026-09-19) — and
 // their arrangements are the first, second and fourth shape rows, so the
 // generator asked for a board at their threats produces one of the same size
 // and made of the same things as the ones the game was balanced on
@@ -179,7 +180,7 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   if (node.type === 'siege') return siegeBoard(runSeed, node);
   const B = CONFIG.board;
   // HOW HARD THE NIGHT WAS ASKED TO BE, and what the level's own special
-  // brings (docs/levels.md). Both are numbers on the board and nothing else:
+  // brings (docs/systems/difficulty-and-dread.md). Both are numbers on the board and nothing else:
   // the sim reads the waves they bought and never learns either name.
   const D = CONFIG.difficulty[node.tier];
   // …AND THE DREAD ON IT (`CONFIG.dread`): the rungs past Hard, one number

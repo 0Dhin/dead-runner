@@ -4,7 +4,7 @@
 // Every night used to be generated from the date: the route, the boards,
 // what waited at each node, so that everyone who opened the app on the same
 // day walked the same night and the daily was a fair contest. A place is a
-// CAMPAIGN now (docs/levels.md) — a fixed table of levels you can set out to
+// CAMPAIGN now (docs/systems/night-and-board.md) — a fixed table of levels you can set out to
 // beat — and a route drawn from the calendar cannot also be that, so that
 // daily went and took the seeded route with it.
 //

@@ -2,12 +2,12 @@
  * THE LIVE HERO (2026-09-24) — the bearer, as equipped, drawn live into a
  * page.
  *
- * A survivor's page is a character sheet now (docs/ui.md W13), and its plate
+ * A survivor's page is a character sheet now (docs/screens/item-survivor.md), and its plate
  * is not a portrait but the rig itself: the row in the look it wears, the
  * pack on its back, the shield in its hands and the waiting ball held up,
  * breathing — as the bearer stands on the board under the page, which the
  * page's black base is covering. This is the renderer-in-the-shell the
- * portraits exist to avoid (`docs/ui.md`, "what is photographed"), allowed
+ * portraits exist to avoid (`docs/systems/studio-and-art.md`), allowed
  * for ONE plate on purpose: a portrait cannot show what is equipped, since
  * the equipment is the player's, and the thing a character sheet is for is
  * seeing your build on your character.

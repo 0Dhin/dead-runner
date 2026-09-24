@@ -239,7 +239,7 @@ let announced: SceneKind | null = null;
 let announce = false;
 
 /**
- * A NIGHT IS A PLACE AND A DIFFICULTY (docs/levels.md). Tonight's picker
+ * A NIGHT IS A PLACE AND A DIFFICULTY (docs/systems/night-and-board.md). Tonight's picker
  * chooses them, the profile remembers the choice, and the campaign table
  * does the rest — the same levels every time, which is what makes "beat
  * the Street" a thing a player can set out to do.
@@ -921,7 +921,7 @@ function startOver(): void {
 
 function showTab(id: TabId): void {
   // the Stocktake contract steers at the collection — a contract selling the
-  // collection, which is the healthiest kind of ad (docs/night.md). This is
+  // collection, which is the healthiest kind of ad (docs/systems/economy-and-contracts.md). This is
   // the counter behind it, and it only ever ticks once — and never on the
   // free side, where the tab is a locked page and not the collection
   if (id === 'collection' && profile.full && !profile.contracts.collection) {
@@ -937,7 +937,7 @@ function showTab(id: TabId): void {
 /** W3: the last thing between Tonight and the first board — or, on the
  *  `road`, a page over the map that changes what the next board is played
  *  with. The sim copies a row at a board's opening and never reads it
- *  again, so nothing here reaches into a board (docs/night.md). */
+ *  again, so nothing here reaches into a board (docs/systems/run.md). */
 function openLoadout(mode: LoadoutMode): void {
   shell.push(() => loadoutScreen(mode));
 }

@@ -1,6 +1,6 @@
 // THE BETWEEN-NIGHT SCREENS — W2 Tonight, W15 Contracts, W21 Settings and
 // W17 Stats (a page off Settings since 2026-09-17), and the tab bar the four
-// tabs hang off (docs/ui.md, plan §8 P7).
+// tabs hang off (docs/systems/shell-and-kit.md, plan §8 P7).
 //
 // These are the only screens in the game that carry a tab bar. There is none
 // inside a run: nothing may compete with the ball. Each is a PAGE with a

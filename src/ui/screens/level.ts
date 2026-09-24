@@ -2,7 +2,7 @@
 // and the level sheet a place's page opens off its itinerary (2026-09-20).
 //
 // A level is one node of a place's tree — a board at a depth, of a type, at
-// an hour, on the safe or the hard road (docs/levels.md) — and the facts a
+// an hour, on the safe or the hard road (docs/systems/night-and-board.md) — and the facts a
 // player wants about one before walking it are the same on both screens:
 // what it costs, what walks in, what stands in the lane, what it pays. Two
 // screens writing those rows separately would be two screens that disagree
@@ -74,7 +74,7 @@ export function hazardRow(node: NightNode, seed: number): HTMLElement | null {
 
 /** THE HARD ROAD'S ROW, said before anything else on it: a fork is only a
  *  decision if both halves are on screen, so the price and the pay are one
- *  row and they lead (docs/levels.md) */
+ *  row and they lead (docs/systems/night-and-board.md) */
 export function hardRoadRow(): HTMLElement {
   const HR = CONFIG.night.hardRoad;
   return row({

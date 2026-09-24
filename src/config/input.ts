@@ -9,7 +9,7 @@ export const INPUT = {
   tapMs: 220,
   tapSlop: 12,
   /** CSS px down the top of the screen that PAUSE instead of steering. The
-   *  design has no pause button (docs/ui.md); the top edge is the gesture.
+   *  design has no pause button (docs/screens/pause.md); the top edge is the gesture.
    *  Deep enough to hit with a thumb reaching, shallow enough that it is
    *  above everything the game is drawn in — the ball's ceiling is further
    *  down than this on every phone in `npm run shots`. */

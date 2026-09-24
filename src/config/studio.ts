@@ -14,7 +14,7 @@ import type { Tier } from './night.ts';
 
 /** A studio FRAME: how tall a box the sitter is fitted to, where its pivot
  *  sits in that box, and how far across it the camera aims. One per family,
- *  never per row — scale is information (`docs/ui.md`). */
+ *  never per row — scale is information (`docs/systems/studio-and-art.md`). */
 export interface StudioFrame {
   h: number;
   floor: number;

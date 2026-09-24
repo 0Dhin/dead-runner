@@ -25,7 +25,7 @@ export interface Ledger {
    *  again (`CONFIG.survivors`). The Relief is not here — who DRIVES is
    *  input, and the sim never learns. */
   survivor?: SurvivorKind;
-  /** what the run's perks add up to, as five floats. The sim applies them and
+  /** what the run's perks add up to, as a bag of numbers. The sim applies them and
    *  could not name a perk if it tried (`RunMods` in config.ts). */
   mods?: RunMods;
   /** a drop chosen at a find and carried into this board. It falls at the

@@ -1,4 +1,4 @@
-// THE SURVIVOR TABLE (docs/brief.md, docs/night.md, 2026-09-18). A
+// THE SURVIVOR TABLE (docs/systems/survivors.md, 2026-09-18). A
 // survivor is a row the rig dresses, the sim reads once at a board's
 // opening, and the meta earns; every row is a sidegrade. Two rows carry the
 // two mechanisms a survivor may have — the Keeper's DIVE, a sim verb, and
@@ -202,7 +202,7 @@ const clearedSim = (survivor: SurvivorKind = 'relief'): Sim => ({
 
 describe('the Relief', () => {
   it('holds a level at a difficulty cleared by hand, and no other', () => {
-    // the unit is the LEVEL since the campaigns landed (docs/levels.md): an
+    // the unit is the LEVEL since the campaigns landed (docs/systems/night-and-board.md): an
     // hour band was the right one while a place's boards were never the same
     // twice, and a level is the thing that repeats now
     const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });

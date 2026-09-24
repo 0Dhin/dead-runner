@@ -14,7 +14,7 @@
  * has cleared `boards` boards (the record per row, `ProfileStats.balls` and
  * `.paddles`), so scrap alone never marks a ball nobody throws, and a row
  * you play is the row that grows. This is strength — scrap buys progression
- * in the story, never on a ranked board (docs/brief.md, *The roguelike*);
+ * in the story, never on a ranked board (docs/decisions/2026-09-24-scrap-buys-progression-never-on-a-ranked-board.md);
  * the Lodge's kit carries no marks. Hands have no marks: they are no row.
  *
  * MEASURED (`npm run counters -- --marks --seeds 6`: every row at every mark

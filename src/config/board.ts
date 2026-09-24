@@ -226,7 +226,7 @@ export const SPAWN = {
  *  Until 2026-09-13 this was "the thumb's control band", which no ordinary
  *  zombie was ever alive inside (plan §2). That guardrail is gone: the line
  *  moved BELOW the paddle and the paddle became solid to bodies, so blocking
- *  them with it is now the point. See docs/brief.md. */
+ *  them with it is now the point. See docs/decisions/2026-09-13-the-paddle-is-solid-to-the-horde.md. */
 export const BAND = { top: 2.9 };
 
 /** The breach line sits above the band. A live zombie whose centre crosses
@@ -472,7 +472,7 @@ const BOARD_LAYOUTS: BoardLayout[] = [
 /** THE BOARD GENERATOR — a threat number, and a table of arrangements to
  *  spend it in (`meta/board.ts`). The three boards in `run.calibration` are
  *  what these numbers are tuned against; a new kind of board is a new row
- *  here, never a code path (decided 2026-09-14, docs/night.md). */
+ *  here, never a code path (decided 2026-09-14, docs/systems/night-and-board.md). */
 export const BOARD = {
   /** what a body costs out of the budget. The whole of "which bodies" is
    *  this table against the shape's mix — no shape names a head count.
@@ -531,7 +531,7 @@ export const BOARD = {
    *  non-streaming cap for its own boards (`SceneDef.horde`). 600 since
    *  2026-09-18: the live pool is 96 and posing them is CPU, so "a crazy
    *  amount of zombies" can only mean more in TOTAL arriving closer
-   *  together, never more on screen at once (docs/levels.md). */
+   *  together, never more on screen at once (docs/systems/difficulty-and-dread.md). */
   maxTotal: 600,
   /** …and none fewer than this, or a node is not a board */
   minBodies: 6,

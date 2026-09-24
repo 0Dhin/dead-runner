@@ -24,7 +24,7 @@ import { Sim } from '../src/sim/sim.ts';
 import type { SimInput } from '../src/sim/types.ts';
 
 const API = process.env.API ?? 'http://localhost:8787';
-/** A BAN, as a moderator runs it (`docs/architecture.md`): the player flagged,
+/** A BAN, as a moderator runs it (`docs/systems/standings.md`): the player flagged,
  *  so every write of theirs is refused, and taken off every board */
 const BAN = (id: string): string => `UPDATE players SET banned = 1 WHERE id = '${id}'; DELETE FROM bests WHERE player = '${id}';`;
 const sql = (command: string): void => {

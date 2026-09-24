@@ -1,4 +1,4 @@
-/* The v3 kit's variables, 1:1 with the Figma collection "UI v3" (docs/ui.md).
+/* The v3 kit's variables, 1:1 with the Figma collection "UI v3" (docs/systems/shell-and-kit.md).
  * This is the ONLY place any of these values is written: no component and no
  * screen may name a colour, a size or a weight of its own. Names match the
  * Figma tokens so a change there maps to a line here. */

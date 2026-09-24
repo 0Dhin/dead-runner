@@ -6,7 +6,7 @@
 // hands a new record back.
 //
 // Every setting here is a REAL switch — something the loop, the stage or
-// the input reads live (docs/ui.md W21: no dead toggles). A setting is
+// the input reads live (docs/screens/settings.md: no dead toggles). A setting is
 // never a number the player tunes; it names a choice, and `CONFIG` holds
 // the numbers behind it (`input.drag`, `render.perf`).
 

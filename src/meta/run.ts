@@ -10,7 +10,7 @@
 // (`Sim.startBoard`, and `Ledger` in `sim/types.ts`.)
 //
 // Perks vanish at dawn; scrap does not — that sentence is the whole economy
-// (docs/night.md), and it is why `perks` lives on the run and `scrap` is what
+// (docs/systems/run.md), and it is why `perks` lives on the run and `scrap` is what
 // the run hands the profile at the end of it.
 //
 // A NIGHT CAN BE LEFT AND COME BACK TO (2026-09-17). `save()` is the ledger
@@ -73,7 +73,7 @@ const emptyTotals = (): Totals => ({
 
 export interface RunOpts {
   /** WHERE, and HOW HARD — the whole of what a night is chosen to be
-   *  (docs/levels.md). Tonight's picker hands these over, the campaign table
+   *  (docs/systems/night-and-board.md). Tonight's picker hands these over, the campaign table
    *  does the rest, and the seed follows from the pair. */
   place: SceneKind;
   tier: Tier;
@@ -869,7 +869,7 @@ export class Run {
   }
 
   /** …or bank it instead. A skipped draft and a find you already own are the
-   *  two places scrap comes from mid-night (docs/night.md). */
+   *  two places scrap comes from mid-night (docs/systems/run.md). */
   bank(): void {
     if (this.owed === 'perk') this.pay('skips', CONFIG.night.pay.skip);
     else if (this.owed === 'find') this.pay('duplicates', CONFIG.night.pay.duplicate);

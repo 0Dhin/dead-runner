@@ -16,7 +16,7 @@
 // than one that held on and let the crowd in (found on the Lantern in the
 // dark, 2026-09-24 — every Standard board there lost, and the metric said
 // the Lantern was worse). The claim every ball row is held to
-// (docs/levels.md):
+// (docs/instruments/counters.md):
 //
 //   overall   within about 15 % of the Standard's mean cost
 //   better    at least 25 % less cost on some kind of board, beyond two

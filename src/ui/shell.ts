@@ -1,6 +1,6 @@
 // The screen stack. Everything the player sees that is not the board goes
 // through here, and a screen never paints its own chrome: it DECLARES a nav
-// bar, a tab bar, a sheet, and the shell draws them (docs/ui.md).
+// bar, a tab bar, a sheet, and the shell draws them (docs/systems/shell-and-kit.md).
 //
 // A stack rather than a single slot, because the v3 flow is a stack: the map
 // presents a node preview over itself, the loadout presents a ball picker,

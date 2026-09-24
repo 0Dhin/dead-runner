@@ -1,5 +1,5 @@
 // The v3 kit — every component there is, and that is the whole vocabulary
-// (docs/ui.md). Importing the kit brings its styles with it, so a screen
+// (docs/systems/shell-and-kit.md). Importing the kit brings its styles with it, so a screen
 // imports one thing.
 
 import '../tokens.css';

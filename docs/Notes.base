@@ -1,0 +1,87 @@
+filters:
+  and:
+    - file.hasProperty("kind")
+    - file.inFolder("docs")
+properties:
+  file.name:
+    displayName: Note
+  kind:
+    displayName: Kind
+  status:
+    displayName: Status
+  updated:
+    displayName: Updated
+  decided:
+    displayName: Decided
+views:
+  - type: table
+    name: All notes
+    order:
+      - file.name
+      - kind
+      - status
+      - updated
+    sort:
+      - property: kind
+        direction: ASC
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Systems
+    filters:
+      and:
+        - kind == "system"
+    order:
+      - file.name
+      - status
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: Decisions
+    filters:
+      and:
+        - kind == "decision"
+    order:
+      - file.name
+      - status
+      - decided
+      - superseded-by
+    sort:
+      - property: decided
+        direction: DESC
+  - type: table
+    name: Rejected
+    filters:
+      and:
+        - kind == "decision"
+        - status == "rejected"
+    order:
+      - file.name
+      - decided
+    sort:
+      - property: decided
+        direction: DESC
+  - type: table
+    name: Log
+    filters:
+      and:
+        - kind == "log"
+    order:
+      - file.name
+      - date
+    sort:
+      - property: date
+        direction: DESC
+  - type: table
+    name: Drafts and superseded
+    filters:
+      or:
+        - status == "draft"
+        - status == "superseded"
+    order:
+      - file.name
+      - kind
+      - status
+      - updated

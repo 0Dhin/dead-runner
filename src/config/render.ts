@@ -946,7 +946,7 @@ export const RENDER = {
   /** THE PADDLE IS A SHIELD-BEARER (`render/paddle.ts`, `render/bearer.ts`):
    *  a survivor on the horde's own bone table, braced behind a riot shield
    *  whose front face is the sim's paddle box. THE PADDLE IS STILL THE HUD
-   *  (docs/ui.md): the shield pips are the shield's own top rim in
+   *  (docs/screens/hud.md): the shield pips are the shield's own top rim in
    *  segments, the blast charges are canisters on the bearer's back, an
    *  active's charges are the shield's side frames, a drop state is the
    *  hue the lit rim takes — and a bearer with no pips left sags. Colours

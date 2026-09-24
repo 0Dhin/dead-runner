@@ -8,7 +8,7 @@ import { hashSim } from '../src/sim/replay.ts';
 import type { SimInput, Zombie } from '../src/sim/types.ts';
 import { IDLE as IDLE_INPUT, alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
-// THE BALL TABLE (docs/brief.md, docs/night.md). A ball is a row the sim
+// THE BALL TABLE (docs/systems/balls.md). A ball is a row the sim
 // reads once at a board's opening, the way a paddle is; every row is a
 // sidegrade; and the bounds a board relies on hold across the whole table.
 // These pin the wiring an unlockable ball relies on, so a new ball is a row

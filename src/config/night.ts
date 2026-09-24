@@ -5,7 +5,7 @@ import type { SkyVariantKind } from './sky.ts';
 import type { ZombieType } from './zombies.ts';
 
 /** A node on the night's map, and the `Node` component's variants
- *  (docs/ui.md). Every one of them is a BOARD — the type changes what it
+ *  (docs/screens/map.md). Every one of them is a BOARD — the type changes what it
  *  pays and how its threat sits, never whether you play it, which is what
  *  keeps "a board is where difficulty lives" literally true. */
 export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
@@ -46,7 +46,7 @@ export interface NodeDef {
 /** HOW HARD A NIGHT IS ASKED TO BE (2026-09-18). Three rows, and every one
  *  of them is ZOMBIES: more of them, heavier kinds, arriving closer together.
  *  Never a wider shield, a faster ball or another life — difficulty is the
- *  board's, exactly as threat is (docs/levels.md), and the sim never learns
+ *  board's, exactly as threat is (docs/systems/night-and-board.md), and the sim never learns
  *  the tier's name; it reads the waves the tier bought. */
 export type Tier = 'easy' | 'medium' | 'hard';
 
@@ -102,7 +102,7 @@ export interface LayerDef {
   /** the safe road's type, and the only road when the layer does not fork */
   type: NodeType;
   /** …and the hard road's. Present is what MAKES the layer a fork, so the
-   *  diamond law (`docs/night.md`) is a fact about this table. A fork's two
+   *  diamond law (`docs/decisions/2026-09-15-a-fork-is-a-diamond.md`) is a fact about this table. A fork's two
    *  roads must be different kinds of thing — the hard one is named in the
    *  safe one's `against` list, and `test/night.test.ts` holds it. */
   hard?: NodeType;
@@ -115,7 +115,7 @@ export interface LayerDef {
 }
 
 /** A PLACE'S CAMPAIGN: its levels, and the clock they sit on. Adding a
- *  place is adding a `scenes` row and one of these (docs/levels.md). HOW
+ *  place is adding a `scenes` row and one of these (docs/systems/night-and-board.md). HOW
  *  MANY layers, and where the forks fall, is the place's own — the Street
  *  is six and the Park eight (2026-09-20), and `test/night.test.ts` holds
  *  that no two places share a length or a shape, because two campaigns
@@ -138,7 +138,7 @@ export interface RouteDef {
   layers: LayerDef[];
 }
 
-/** a SIEGE: one board that never ends (`docs/levels.md`). It names no
+/** a SIEGE: one board that never ends (`docs/systems/lodge-and-siege.md`). It names no
  *  hours — its clock stands at the night's start and runs nowhere, and a
  *  siege place brings a sky of its own (`SceneDef.sky`) — and no layers:
  *  the wave index is its whole route (`NIGHT.siege` is the law). */
@@ -290,7 +290,7 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   trader: { label: 'Trader', threat: -0.8, pays: 'trade', against: ['horde', 'brutes', 'nest'] },
 };
 
-/** THE PLACES STILL TO COME — the launch set in docs/night.md, as rows
+/** THE PLACES STILL TO COME — the launch set in docs/systems/night-and-board.md, as rows
  *  the collection shows locked with what opens each, so the screen
  *  teaches what there is to reach for before it is built. When a place is
  *  built it becomes a `scenes` row, a `campaigns` row and an `unlocks`
@@ -303,7 +303,7 @@ const COMING: ComingPlace[] = [
 ];
 
 /** THE NIGHT — the route, and nothing else. It arranges places and boards;
- *  it owns no difficulty of its own (docs/night.md). Generated in
+ *  it owns no difficulty of its own (docs/systems/night-and-board.md). Generated in
  *  `meta/night.ts` from the daily seed, so everyone walks the same one. */
 export const NIGHT = {
   /** THE CANONICAL NIGHT — 22:00, and ten hours to dawn. Every place's own
@@ -324,7 +324,7 @@ export const NIGHT = {
    *  eight-board Park both open at `base` and reach Dawn at `base + climb`,
    *  so what a longer night adds is boards, never a harder morning. */
   threat: { base: 1, climb: 5.4 },
-  /** THE HARD ROAD, and it is meant to be a big deal (docs/levels.md): at a
+  /** THE HARD ROAD, and it is meant to be a big deal (docs/systems/night-and-board.md): at a
    *  fork one road is considerably harder than the other, and it pays for
    *  it. The threat is ON TOP of the node type's own bias — more than a
    *  Nest's spike — and every point the board scores is multiplied. What it
@@ -348,7 +348,7 @@ export const NIGHT = {
     feedAt: 20,
   } satisfies SiegeLaw,
   /** THE DRAFT: how many cards a Take One offers. Three, and no Filled
-   *  button on the screen — there is no default choice (docs/ui.md). */
+   *  button on the screen — there is no default choice (docs/screens/draft.md). */
   draft: 3,
   /** …and its odds by tier, weighted without replacement (`Run.draft`).
    *  6:3:1 — commons carry the draft, a prized row is the rare sight the
@@ -359,7 +359,7 @@ export const NIGHT = {
    *  so they are one number that only grows across a night rather than a
    *  clock that wraps at midnight. Three of them, which is what W19 draws
    *  as a row of three pips. A band a place cannot open at is shown and
-   *  DISABLED, never hidden (docs/night.md). */
+   *  DISABLED, never hidden (docs/screens/place.md). */
   bands: [
     { name: 'Night', from: 0, to: 4 },
     { name: 'The small hours', from: 4, to: 7 },
@@ -395,7 +395,7 @@ export const NIGHT = {
      *  (`board` and `dawn`, after the difficulty's rate). Without the
      *  daily's one-attempt rule the easiest place is a scrap farm
      *  otherwise, and scrap has to keep meaning "a choice"
-     *  (docs/levels.md). Score is unaffected, and so are finds, perks and
+     *  (docs/systems/difficulty-and-dread.md). Score is unaffected, and so are finds, perks and
      *  the choices' pay: it is the night's own currency that thins out,
      *  never the run. Applied by the RUN at its ending (`Run.again`), so
      *  the ending screen says what the profile receives. */
@@ -404,7 +404,7 @@ export const NIGHT = {
 };
 
 /** THE DIFFICULTIES — three rows, and the numbers are the horde's
- *  (docs/levels.md). Held to a measured clear rate per tier by
+ *  (docs/systems/difficulty-and-dread.md). Held to a measured clear rate per tier by
  *  `test/board.test.ts` and printed by `npm run levels`. */
 export const DIFFICULTY: Record<Tier, DifficultyDef> = {
   easy: { name: 'Easy', line: 'The horde as it comes.', threat: 0, budget: 1, pay: 1, cap: 28, stream: false, pace: 1 },
@@ -450,7 +450,7 @@ export const SPECIALS: Record<SpecialKind, SpecialDef> = {
   frost: { name: 'Hard frost', line: 'A cold snap. They are quick tonight.', sky: 'frost', horde: { pace: 0.8, favours: 'runner' } },
 };
 
-/** THE CAMPAIGNS — a place's levels, as a table (docs/levels.md).
+/** THE CAMPAIGNS — a place's levels, as a table (docs/systems/night-and-board.md).
  *
  * This is what replaced the seeded route on 2026-09-18. A night used to be
  * drawn from the DATE: the seed picked seven types, scattered them across

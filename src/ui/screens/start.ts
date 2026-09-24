@@ -1,5 +1,5 @@
 // The start menu — S1 and S2, which are one screen with two amounts of
-// earned state (docs/ui.md).
+// earned state (docs/screens/title.md).
 //
 // S1 is what a returning player sees: the horde is already watching, the
 // title sits where the murk turns to black, and there is one action. S2 is

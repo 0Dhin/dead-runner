@@ -105,7 +105,7 @@ export interface NoiseLayer extends LayerBase {
 }
 /** a material struck: a burst exciting the material's modes. `notes` plays
  *  the strike again at each offset, `every` seconds apart — the chime's
- *  phrases, which is all the music the game has */
+ *  phrases (the score in `score.ts` is the rest of the music) */
 export interface ModalLayer extends LayerBase {
   kind: 'modal';
   material: MaterialKind;
@@ -1742,8 +1742,9 @@ export const MIX = {
   /** soft-clip drive on the effects bus — weight, and the thing that keeps
    *  a stack of impacts from reading as digital */
   saturate: 0.6,
-  /** the world steps back for the moment: what a breach, a life and the
-   *  overrun do to the air, the wakes and the music */
+  /** the world steps back for the moment: what a lost life, the overrun
+   *  and a blast do to the air, the wakes and the music (`DUCKS` in
+   *  `plan.ts` — a pip lost does not duck) */
   duck: { ambience: 0.35, sfx: 0.15, music: 0.45, attack: 0.02, hold: 0.35, release: 0.6 },
   /** seconds ahead a sound is scheduled — the main thread's jitter */
   lookahead: 0.012,
@@ -1770,8 +1771,8 @@ export const MIX = {
    *  its own key, and two tonal beds in two keys is the one thing that
    *  cannot be mixed. So the air steps aside for the music exactly as the
    *  music steps aside for the board (`music.inPlay`) — felt behind the
-   *  glass, not heard. The street is still SEEN through Tonight's window;
-   *  that is the window's job, not the air's. */
+   *  glass, not heard. The street is still SEEN under Tonight's scrim;
+   *  that is the picture's job, not the air's. */
   air: 0.5,
   menus: 0.1,
   /** units the bearer side-steps between footfalls */

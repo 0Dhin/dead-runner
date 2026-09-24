@@ -1,5 +1,5 @@
 // W5 The Night — the run map — and W6, the node preview that opens off it
-// (docs/ui.md, plan §8 P5).
+// (docs/screens/map.md, plan §8 P5).
 //
 // The map IS the title: no nav bar, no large title, nothing above it but the
 // sky clock. Its layers run top to bottom, Start at the top and Dawn at the
@@ -90,7 +90,7 @@ function clock(run: Run): HTMLElement {
 // THE PLACE BAND IS GONE (2026-09-18). It named the stretch of night each
 // run of boards sat in, and it was the only thing on the map saying a night
 // was a journey rather than seven boards in a row — but a night is ONE place
-// now (docs/levels.md), so it was one label, repeated down the gutter, saying
+// now (docs/systems/night-and-board.md), so it was one label, repeated down the gutter, saying
 // what the nav bar already said. The nav bar says it: the place, and how hard.
 
 // ── W5 ────────────────────────────────────────────────────────────────────
@@ -208,7 +208,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
         // a row at a board's opening and never reads it again, so a shield
         // swapped on the map is the next board's and only the next board's
         // — a row is a sidegrade, so a fork against a broken cordon may be
-        // met with the Net without anyone's strength changing (docs/night.md)
+        // met with the Net without anyone's strength changing (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md)
         group(row({
           kind: 'navigation',
           title: 'Loadout',
@@ -227,7 +227,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
 // ── W6 ────────────────────────────────────────────────────────────────────
 
 /** The road NOT taken, as a row. Showing the other road is what makes
- *  routing a decision rather than a tap (docs/night.md). */
+ *  routing a decision rather than a tap (docs/systems/night-and-board.md). */
 function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HTMLElement | null {
   const other = run.node.roads.map((id) => run.night.nodes[id]).find((n) => n.id !== node.id);
   if (!other) return null;

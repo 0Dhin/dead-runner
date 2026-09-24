@@ -5,7 +5,7 @@
  * a rung opens the next: a ladder with no top the player is made to climb,
  * only one they choose to. Each rung is CUMULATIVE — Dread 3 is the first
  * three rungs at once — and each is ONE NUMBER OF THE HORDE, the specials'
- * rule applied to a ladder (docs/levels.md: a difficulty is zombies, never a
+ * rule applied to a ladder (docs/systems/difficulty-and-dread.md: a difficulty is zombies, never a
  * wider shield, a faster ball or another life). The sim never learns a rung
  * exists: it reads the waves the rung bought, as it reads a difficulty's.
  *

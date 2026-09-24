@@ -1,4 +1,4 @@
-// THE NIGHT — a place's levels, at one difficulty (docs/levels.md).
+// THE NIGHT — a place's levels, at one difficulty (docs/systems/night-and-board.md).
 //
 // Until 2026-09-18 this file GENERATED a route from the date: a seed picked
 // seven node types, scattered them across whatever places the profile had
@@ -79,7 +79,7 @@ export interface NightNode {
 
 export interface Night {
   /** the place this whole night is walked in. A night no longer crosses
-   *  places: a place IS the campaign (docs/levels.md) */
+   *  places: a place IS the campaign (docs/systems/night-and-board.md) */
   place: SceneKind;
   tier: Tier;
   /** the board seeds hang off this — `hash(place, tier)`, so the same
@@ -108,7 +108,7 @@ export function campaignSeed(place: SceneKind, tier: Tier): number {
  * draws them.
  *
  * Every number here comes off the table or off the tier — there is no roll
- * in this function at all, which is the point of D2 (docs/levels.md): a
+ * in this function at all, which is the point of D2 (docs/systems/night-and-board.md): a
  * level a player can learn is a level that is the same twice.
  */
 export function nightFor(place: SceneKind, tier: Tier, dread = 0): Night {

@@ -2,7 +2,7 @@
  * WHAT A RUN CARRIES INTO A BOARD, as a bag of numbers.
  *
  * The sim applies this at `startBoard` and has no idea a perk exists: it
- * reads six floats, the way it reads any other tuning. That is what keeps
+ * reads a bag of numbers, the way it reads any other tuning. That is what keeps
  * "the sim never knows about the meta" true while a draft is changing how the
  * board plays — a perk is a row that writes into this bag, never a branch in
  * the sim. Growing the pool means growing THIS vocabulary a float at a time,
@@ -136,7 +136,7 @@ export type PerkTier = 'common' | 'scarce' | 'prized';
 export type PerkSlot = 'shield' | 'ball' | 'night';
 
 /** A perk: one row, one line of copy, and what it writes into `RunMods`.
- *  Perks vanish at dawn; scrap does not (docs/night.md).
+ *  Perks vanish at dawn; scrap does not (docs/systems/economy-and-contracts.md).
  *
  *  THE VISIBLE-FOOTPRINT RULE (2026-09-16): every row must land on
  *  something DRAWN — a wider bar, a harder shove, a canister on the pack, a
@@ -164,7 +164,7 @@ export interface PerkDef {
 
 /** THE PERK POOL. A draft offers three of these and they last until dawn.
  *
- *  Every row either writes into `RunMods` — six floats the sim applies at
+ *  Every row either writes into `RunMods` — the numbers the sim applies at
  *  a board's opening and could not name if it tried — or is paid once on
  *  taking it, because a life is not a per-board number. There is no perk
  *  whose effect is a branch somewhere, and there never should be: plan §8
@@ -307,13 +307,15 @@ export const CONTRACTS: Record<string, ContractDef> = {
   theWatch: { name: 'The watch', line: 'Play five nights as the Relief.', stat: 'nights', of: { survivor: 'relief' }, n: 5, pay: 50, group: 'kit' },
   // ── the collection ──────────────────────────────────────────────────
   // the one that steers at the collection: a contract selling the
-  // collection, which is the healthiest kind of ad (docs/night.md). Its
+  // collection, which is the healthiest kind of ad (docs/systems/economy-and-contracts.md). Its
   // counter is a flag the app ticks the first time the tab opens.
   stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 20, group: 'collection' },
   fiveBalls: { name: 'Collector', line: 'Have five balls to choose from.', stat: 'balls', n: 5, pay: 60, group: 'collection' },
   everyBall: { name: 'The full rack', line: 'Have every ball there is.', stat: 'balls', n: 10, pay: 150, group: 'collection', after: 'fiveBalls' },
   threeShields: { name: 'Armoury', line: 'Have three shields to choose from.', stat: 'shields', n: 3, pay: 50, group: 'collection' },
-  everyShield: { name: 'The full wall', line: 'Have every shield there is.', stat: 'shields', n: 5, pay: 120, group: 'collection', after: 'threeShields' },
+  // `shields` counts bare hands the way `balls` counts the Standard, so every
+  // shield there is is the ten rows plus hands (it read 5, and paid at four)
+  everyShield: { name: 'The full wall', line: 'Have every shield there is.', stat: 'shields', n: 11, pay: 120, group: 'collection', after: 'threeShields' },
 };
 
 /** how the dailies are drawn and what a streak pays: `pick` a day, a

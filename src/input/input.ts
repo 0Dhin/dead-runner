@@ -45,7 +45,7 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
 
   canvas.addEventListener('pointerdown', (e) => {
     if (pointerId !== -1) return; // one thumb; a second finger is ignored
-    // THE TOP EDGE IS THE PAUSE (docs/ui.md): the design took the button off
+    // THE TOP EDGE IS THE PAUSE (docs/screens/pause.md): the design took the button off
     // the HUD so nothing competes with the ball. It is safe to spend the top
     // of the screen on it because the paddle lives at the bottom and the
     // horde walks in from beyond the ceiling — a thumb is never up here

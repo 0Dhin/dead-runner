@@ -1,5 +1,5 @@
 // WHAT A ROW HAS DONE FOR YOU — the record the collection's item pages
-// show (docs/ui.md W13, 2026-09-17), and the counters any future feat on a
+// show (docs/screens/item-survivor.md, 2026-09-17), and the counters any future feat on a
 // ball or a shield can be written against, the way a contract is written
 // against the profile's (`ContractStat`): derived from play, never a new
 // thing to measure.

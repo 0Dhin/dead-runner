@@ -1,4 +1,4 @@
-// THE NIGHT — a place's levels, at one difficulty (docs/levels.md).
+// THE NIGHT — a place's levels, at one difficulty (docs/systems/night-and-board.md).
 //
 // What this file has to hold changed shape on 2026-09-18. It used to prove
 // things about a GENERATOR: that a seeded route came out seven deep whatever
@@ -135,7 +135,7 @@ describe('a campaign is a table', () => {
 
 describe('the night a campaign makes', () => {
   it('is the same night every time it is walked — that is the whole point', () => {
-    // D2 (docs/levels.md): a level you can learn is a level that is the same
+    // D2 (docs/systems/night-and-board.md): a level you can learn is a level that is the same
     // twice. There is no clock in it and no jitter, so this is a claim about
     // the function having no hidden input rather than about a seed.
     for (const { place, tier } of every()) {

@@ -327,7 +327,7 @@ export function idlePose(t: Pose, idle: number, breakOff = 0, kneeBase = 0.05): 
  * baked clips and measuring the joint angles they actually produce (the walks,
  * the zombie idle, the yell, the scratch, and the ordinary human walk and idle
  * on the same skeleton, for contrast). The clip data itself was not copied —
- * see `docs/lessons.md`. Three findings shape everything below, and the first
+ * see `docs/log/lessons.md`. Three findings shape everything below, and the first
  * one is the whole thing:
  *
  * 1. **The zombie read is the CHEST, not the arms.** Its idle folds the chest

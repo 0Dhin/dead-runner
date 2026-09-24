@@ -1,7 +1,7 @@
 /**
  * THE ECONOMY'S LADDER (2026-09-21).
  *
- * Scrap buys rows in the collection and never power (docs/night.md), so its
+ * Scrap buys rows in the collection and never power (docs/systems/economy-and-contracts.md), so its
  * only job is PACE: how many nights a row costs. A priced row sits on one
  * of three bands, stated as nights of ordinary play — about two, four and
  * eight — and a future row picks a band rather than a number, which is what

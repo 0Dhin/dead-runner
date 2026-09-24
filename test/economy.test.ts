@@ -1,4 +1,4 @@
-// THE ECONOMY'S SHAPE (2026-09-21, `docs/night.md`): a priced row sits on a
+// THE ECONOMY'S SHAPE (2026-09-21, `docs/systems/economy-and-contracts.md`): a priced row sits on a
 // band, a night pays for what was survived on every ending, the repeat
 // rate thins the night's own pay and nothing else, and the ledger a run
 // keeps adds up to what it banked. `npm run economy` measures what all of

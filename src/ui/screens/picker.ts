@@ -7,7 +7,7 @@
 // a row-and-sheet for the survivor and the shield, a stepper list for the
 // pack (twice, on the loadout and in the collection), and a tile sheet for
 // the board's ball — that chose the same kinds of thing four ways
-// (docs/ui.md W4, the user's call: "easier to select the balls to be in our
+// (docs/screens/picker.md, the user's call: "easier to select the balls to be in our
 // backpack and how selecting our items works … in a consistent way").
 //
 // Every slot on the loadout and on a survivor's page opens one of these;

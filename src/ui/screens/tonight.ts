@@ -1,4 +1,4 @@
-// W2 · TONIGHT — THE LEVEL SELECT, AS A DECK (2026-09-23; docs/ui.md).
+// W2 · TONIGHT — THE LEVEL SELECT, AS A DECK (2026-09-23; docs/screens/tonight.md).
 //
 // The between-night home. Its job is WHERE and HOW HARD, and since
 // 2026-09-23 the places are the page: a deck of tall cards, one per place,

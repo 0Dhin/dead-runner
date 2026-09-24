@@ -1,4 +1,4 @@
-// W7 Take one, and W8 The find — the two screens between boards (docs/ui.md,
+// W7 Take one, and W8 The find — the two screens between boards (docs/screens/draft.md,
 // plan §8 P5).
 //
 // W7 has NO FILLED BUTTON, and that is the design settling a fight for us:

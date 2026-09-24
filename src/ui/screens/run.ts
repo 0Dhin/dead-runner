@@ -1,5 +1,5 @@
 // The screens a run puts up around the board: the title, W9 the pause sheet,
-// and the two endings — W10 Overrun and W11 Dawn (docs/ui.md, plan §8 P5).
+// and the two endings — W10 Overrun and W11 Dawn (docs/screens/cleared.md, plan §8 P5).
 //
 // The design asks all three of these to sit on a CAPTURE of where they
 // happened. They sit on something better: the board itself, through a scrim.
@@ -572,7 +572,7 @@ function cleared(v: View, a: RunActions): Screen {
 
 /** The board stays visible through the material: the game is never gone. It
  *  is reached by tapping the top edge — the design took the pause button off
- *  the HUD, so nothing competes with the ball (docs/ui.md).
+ *  the HUD, so nothing competes with the ball (docs/screens/hud.md).
  *
  *  THREE WAYS ON (2026-09-17). Resume is the Filled one. LEAVE FOR NOW is
  *  Gray — the neutral role — and costs nothing: the board stops where it

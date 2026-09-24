@@ -11,7 +11,7 @@
 // A TABLE IS ANNOTATED, NEVER CAST: `const X: Record<Kind, XDef> = { … }`,
 // which is a CHECK — a missing field, a typo'd field and a missing ROW are
 // all compile errors. Neither `as` nor `satisfies` is the fix, and both are
-// tempting; docs/architecture.md has the measurements that settle it.
+// tempting; docs/decisions/2026-09-20-a-table-is-annotated-never-cast.md has the measurements that settle it.
 
 import { ARENA, BAND, BOARD, BREACH, SIM, SPAWN } from './config/board.ts';
 import { BALL, BALLS, BALL_FX } from './config/balls.ts';

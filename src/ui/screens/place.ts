@@ -1,5 +1,5 @@
 // W18 PLACES and W19 A PLACE — the collection's pages about WHERE a night is
-// walked, and the level sheet off a place's itinerary (docs/ui.md, rebuilt
+// walked, and the level sheet off a place's itinerary (docs/screens/place.md, rebuilt
 // 2026-09-20).
 //
 // A PLACE'S PAGE IS THE PLACE'S OWN REFERENCE. Tonight's card is where a
@@ -351,7 +351,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
 // ── the level sheet, off the itinerary ────────────────────────────────────
 
 /** the other road at this level's fork, as a row that opens its sheet —
- *  showing the other road is what makes a fork legible (docs/night.md) */
+ *  showing the other road is what makes a fork legible (docs/systems/night-and-board.md) */
 function otherLevel(c: Between, place: SceneKind, night: Night, node: NightNode): HTMLElement | null {
   const other = night.layers[node.depth].map((id) => night.nodes[id]).find((n) => n.id !== node.id);
   if (!other) return null;

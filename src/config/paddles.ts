@@ -29,7 +29,7 @@ export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate'
  * and falls back to when the fallen has their shield. The roguelike's one
  * downgrade, on purpose — the first shield is a relief, and a lost one is
  * a loss. Scrap buys progression in the story and never on a ranked board
- * (docs/brief.md, *The roguelike*).
+ * (docs/decisions/2026-09-24-scrap-buys-progression-never-on-a-ranked-board.md).
  *
  * Two bounds every row keeps, held by `test/paddles.test.ts`: `slide` is
  * above zero (a body held on it must always work its way off, or a board can
@@ -272,7 +272,8 @@ const stripe = (x: number, y: number, z: number, h: number): ShieldPart =>
 
 /** THE PADDLES, one row each (`PaddleDef`). The Cordon is the paddle the
  *  game shipped with, number for number, so a night on it replays as it
- *  always did; the other four are its sidegrades, each carrying one trade —
+ *  always did; the other nine are its sidegrades, each carrying one trade,
+ *  and `hands` the bare floor under all of them —
  *  and each an OBJECT of its own since 2026-09-22 (`ShieldBuild`). Every
  *  build is authored for THIS camera, which looks down on the back of the
  *  thing from behind the bearer: what says which row it is has to be on the

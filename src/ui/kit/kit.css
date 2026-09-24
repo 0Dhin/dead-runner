@@ -1,6 +1,6 @@
 /* The v3 kit. Every value here comes from a token — if a number or a colour
  * wants to be written twice, it belongs in tokens.css instead.
- * Measured off the 393-wide Figma frames; see docs/ui.md for the variants. */
+ * Measured off the 393-wide Figma frames; see docs/systems/shell-and-kit.md for the variants. */
 
 .k-btn, .k-row, .k-sec__action, .k-nav__back, .k-nav__action,
 .k-seg__item, .k-tabs__item, .k-tile, .k-switch, .k-shelf__arrow, .k-step__btn {
@@ -829,18 +829,6 @@ button.k-tile:active { opacity: 0.72; }
 .k-poster__hit:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .k-poster__hit:active { background: color-mix(in srgb, var(--label-primary) 6%, transparent); }
 
-/* ── tone helpers: the five meanings, applied to text ─────────────────
- * Last in the file on purpose. A component states its own default ink
- * (a tile's note is secondary); a tone is the caller saying this one line
- * MEANS something, and that has to win. */
-.k-tone--tint { color: var(--tint); }
-.k-tone--state { color: var(--state); }
-.k-tone--danger { color: var(--danger); }
-.k-tone--gold { color: var(--gold); }
-.k-tone--perk { color: var(--perk); }
-.k-tone--neutral { color: var(--label-secondary); }
-
-
 /* ── Slots (2026-09-24): a strip of what is carried — a plate each, a name
  *    under it, the empty ones a dashed ring. The character sheet's kit and
  *    the pack page's inventory are both this; it scrolls sideways when a
@@ -890,3 +878,14 @@ button.k-slot:active .k-slot__art { opacity: 0.7; }
 /* …as a poster's picture (the roster): the card fills the poster, under its scrim and type */
 .k-poster__art--live { display: block; border-radius: 0; }
 .k-poster__art--live .k-live { position: absolute; inset: 0; height: auto; border-radius: 0; }
+
+/* ── tone helpers: the five meanings, applied to text ─────────────────
+ * Last in the file on purpose. A component states its own default ink
+ * (a tile's note is secondary); a tone is the caller saying this one line
+ * MEANS something, and that has to win. */
+.k-tone--tint { color: var(--tint); }
+.k-tone--state { color: var(--state); }
+.k-tone--danger { color: var(--danger); }
+.k-tone--gold { color: var(--gold); }
+.k-tone--perk { color: var(--perk); }
+.k-tone--neutral { color: var(--label-secondary); }

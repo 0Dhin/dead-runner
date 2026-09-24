@@ -4,7 +4,7 @@
 // pips, and what you are carrying. Reads the sim once per frame and only
 // touches the DOM when a value changed; layout is not free on a phone.
 //
-// THE PADDLE IS THE HUD (docs/ui.md). Everything that changes DURING a rally
+// THE PADDLE IS THE HUD (docs/screens/hud.md). Everything that changes DURING a rally
 // — the shield, the blast charges, a drop state — is drawn on the paddle
 // (`render/paddle.ts`), where the eyes already are. What is left up here is
 // what you only check between rallies, and it DIMS while a ball is in flight

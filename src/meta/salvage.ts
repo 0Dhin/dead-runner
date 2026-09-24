@@ -1,5 +1,5 @@
 // READING WHAT CAME OFF A DISK. The profile and the saved run are both read
-// from `unknown` and never trusted (docs/architecture.md, "A save is never
+// from `unknown` and never trusted (docs/systems/profile-and-save.md, "A save is never
 // trusted"), and they check the same things: a count is a finite,
 // non-negative integer; a list of ids keeps its strings and drops the rest.
 // One set of checks, so the two saves cannot disagree about what a number is.

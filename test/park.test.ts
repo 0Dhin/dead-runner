@@ -46,7 +46,7 @@ describe('the park is a row', () => {
   });
 
   it('opens by beating the Street, keeps a shorter clock of its own, and is no longer coming', () => {
-    // the chain, not a feat (docs/levels.md): a place opens when the place
+    // the chain, not a feat (docs/decisions/2026-09-18-a-place-opens-by-beating-the-one-before.md): a place opens when the place
     // before it has been beaten on Easy, so the map is a ladder with a
     // visible next rung
     expect(CONFIG.unlocks.park?.after).toBe('street');
@@ -357,7 +357,7 @@ describe('the tide', () => {
     // `maxTotal` is the queue's own length (`scheduleHorde` throws past it),
     // so the number the generator caps a streamed board at and the number
     // the sim can hold have to be the same one — 200 until Hard began
-    // streaming every shape it is given (600 since, docs/levels.md)
+    // streaming every shape it is given (600 since, docs/systems/difficulty-and-dread.md)
     const full: EncounterDef = { ...cal(0), waves: [{ type: 'walker', count: CONFIG.board.maxTotal, at: 0, gap: 0.2, from: 0.1, to: 0.9 }] };
     expect(new Sim(1, full).total).toBe(CONFIG.board.maxTotal);
   });
@@ -526,7 +526,7 @@ describe('the Park\'s campaign', () => {
   });
 
   it('is the same boards every time it is walked', () => {
-    // D2 (docs/levels.md): a level a player can learn is a level that is the
+    // D2 (docs/decisions/2026-09-18-a-night-is-a-place-at-a-difficulty.md): a level a player can learn is a level that is the
     // same twice, so there is no jitter and no roll left in the route
     expect(nightFor('park', 'easy')).toEqual(night);
     const again = nightFor('park', 'easy');
@@ -585,7 +585,7 @@ describe('the sky\'s cast', () => {
   });
 
   it('every cast a special names is a variant that exists', () => {
-    // the weights went with the nightly draw (docs/levels.md), so the only
+    // the weights went with the nightly draw (docs/decisions/2026-09-18-a-special-round-is-a-row.md), so the only
     // way into a cast is a `specials` row — and a row naming a variant this
     // build has not got would light the board by nothing at all
     const v = CONFIG.sky.variants;

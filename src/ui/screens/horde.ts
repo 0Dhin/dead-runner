@@ -1,4 +1,4 @@
-// W14 THE HORDE — the bestiary — and W14b, a body's own page (docs/ui.md,
+// W14 THE HORDE — the bestiary — and W14b, a body's own page (docs/screens/horde.md,
 // reworked 2026-09-17 in the collection's shape).
 //
 // A PLACE TO LEARN. The roster leads: every kind of body as itself (`bodyArt`
@@ -77,7 +77,7 @@ export const hordePage: Page = (c, here) => {
     sectionHeader({ title: 'What walks in' }),
     // one grouped list, ordered as the table is: the mass first, the heavy
     // last. A hidden body not yet met is tertiary text with a hint — never
-    // a dashed box (docs/ui.md)
+    // a dashed box (docs/screens/horde.md)
     group(...ZOMBIE_TYPES.map((t) => {
       const def = ZOMBIES[t];
       if (def.hidden && !met(c, t)) {

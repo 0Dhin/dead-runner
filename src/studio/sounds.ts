@@ -35,7 +35,7 @@ export interface SoundReport {
   /** seconds from the start to the last sample above −60 dB of the peak */
   seconds: number;
   dc: number;
-  /** HOW MUCH OF IT IS STATIC: the spectral flatness over 300 Hz – 8 kHz
+  /** HOW MUCH OF IT IS STATIC: the spectral flatness over 300 Hz – 9.6 kHz
    *  (the band the ear is sharpest in), 0 for a tone and 1 for white
    *  noise, weighted by each frame's energy in the band. What every listen
    *  had named — the wind's whistle, the leaves, the lamps' square, the

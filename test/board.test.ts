@@ -1,5 +1,5 @@
 // The generator: one threat number spent into a board. The thing this has to
-// hold is the claim in docs/night.md — that a generated board is the same kind
+// hold is the claim in docs/systems/night-and-board.md — that a generated board is the same kind
 // of object as the three that were hand-authored, so the game's tuning still
 // means something. The calibration case below is that claim as arithmetic.
 
@@ -12,7 +12,7 @@ import { autoRun } from './helpers.ts';
 
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
 
-/** EVERY CAMPAIGN THERE IS — each place at each difficulty (docs/levels.md).
+/** EVERY CAMPAIGN THERE IS — each place at each difficulty (docs/systems/night-and-board.md).
  *  Since the route stopped being drawn from the date this is the whole space
  *  of boards the game can ask for, and it is small enough to walk rather
  *  than sample: six campaigns of ten levels apiece. */

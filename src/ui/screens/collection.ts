@@ -207,7 +207,7 @@ export const collection: Page = (c, here) => {
     dock,
     ...shop(c, here),
     // SHIELD is the player's word for the code's paddle row, everywhere on
-    // screen. Every shield and every ball is a SIDEGRADE (docs/night.md):
+    // screen. Every shield and every ball is a SIDEGRADE (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md):
     // what a shelf holds is a different skill to be tested, never a
     // stronger player
     sectionHeader({ title: `Shields · ${have.paddles} of ${of.paddles}`, action: { text: 'See all', onTap: () => openPage(c, here, shieldsPage) } }),

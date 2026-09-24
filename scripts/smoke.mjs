@@ -289,7 +289,7 @@ async function main() {
     s = await state();
     check(!s.paused && s.screen === null && s.tick > pausedTick, 'Resume continues the run');
 
-    // ── the top edge is the pause; there is no button (docs/ui.md) ──────
+    // ── the top edge is the pause; there is no button (docs/screens/pause.md) ──────
     const missing = await page.evaluate(() => document.getElementById('pause') === null);
     check(missing, 'the HUD has no pause button');
     await page.mouse.click(200, 20);
@@ -543,7 +543,7 @@ async function main() {
       }
       // A screen. Two of them have no primary to press, and both for a
       // reason: the map's action is a road, and the draft deliberately has no
-      // Filled button because there is no default choice (docs/ui.md).
+      // Filled button because there is no default choice (docs/screens/draft.md).
       //
       // Drafts are SKIPPED, deliberately: skipping banks scrap every time,
       // which makes "the night is folded into the profile" a fact of the

@@ -10,7 +10,7 @@ zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
 Vite. No framework.
 
 **Status: milestone M1, portrait, with the prim horde.** The prim zombies
-from the dead kit — 31 shaped boxes each since the character pass, a body
+from the dead kit — 32 shaped boxes each since the character pass, a body
 plan per kind and an outfit per body — each walking its own walk: they
 shamble in out of the dark beyond the top of the arena, gather into a loose mass partway down,
 peel off it one at a time, arc or march according to what they are, shoulder
@@ -44,8 +44,9 @@ nebulae, a ringed planet, the odd meteor — and ONE board that never ends, the 
 you are put down, the day's score the score, the survivor, ball and shield
 the day's kit, the same for everyone. The Street, the Park, the collection
 and the contracts are the full game, one purchase, not built yet
-(`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. See `plan.md` for the roadmap,
-`docs/brief.md` for the decisions.
+(`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. The docs are a vault: start at
+[`docs/Home.md`](docs/Home.md) — what each system IS, why it is that way,
+what each screen shows, how each harness measures, and the log of the passes.
 
 ## Play
 
@@ -301,7 +302,7 @@ the profile sealed like `?unlock`'s, so it writes nothing).
 ## Verify
 
 ```
-npm run check      # typecheck + tests + production build
+npm run check      # typecheck + tests + production build + the docs' checker
 npm test           # the headless sim suite (collision, paddle rebound, speed
                    #   cap, multi-ball, pierce/blast, double-hit, the horde,
                    #   the paddle blocking bodies, ball variants, breach,
@@ -309,7 +310,7 @@ npm test           # the headless sim suite (collision, paddle rebound, speed
                    #   set's lane rule (nothing dressed stands where the ball
                    #   flies or the horde walks)
 npm run shots      # real-GPU screenshots of pinned moments → ./shots, the same
-                   #   moment on five screen sizes among them, and it ASSERTS
+                   #   moment on six screen sizes among them, and it ASSERTS
                    #   as well as photographs: a run is only clean if the page
                    #   raised no error and every settled corpse is on the
                    #   floor rather than through it or standing in it
@@ -318,13 +319,22 @@ npm run studio     # the collection's art: every row photographed in the game's
                    #   contact sheet at shots/studio.png. Also measured — a shot
                    #   that is empty or that the frame crops fails the run
 node scripts/smoke.mjs   # real-time: touch tap/drag, keyboard, pause, result flow
-npm run levels -- --siege   # the endless board's climb, played by the reference
-                   #   over several seeds and held to its band: nothing lost
-                   #   for five waves, put down between wave 12 and 45
+npm run levels     # every level of every place at every difficulty, played by
+                   #   the reference and held to its band (--siege: the endless
+                   #   board's climb; --ball, --paddle, --human, --dread)
+npm run counters   # every ball against the Standard on the same boards, on the
+                   #   reference that can miss (--marks: a row's upgrades)
+npm run economy    # three kinds of player walk nine weeks: what a row costs in
+                   #   nights, and whether scrap keeps a job
+npm run engines    # node, Bun and JavaScriptCore replay the same runs to the
+                   #   same hashes — the standings' whole trust
+npm run sounds     # every sound rendered offline, measured, and photographed
+npm run docs:check # every note in docs/: links, sources, properties, caps
 ```
 
-The screenshot and smoke harnesses drive a headed Chromium (headless gets
-SwiftShader on this machine) through `window.__zb`: `__zb.step(n)`,
+The screenshot and smoke harnesses drive Chromium on the real GPU —
+`--headless` keeps it (the new headless runs on the RTX through ANGLE) and
+opens no window; run one harness at a time — through `window.__zb`: `__zb.step(n)`,
 `__zb.state()`, `__zb.perf()`, `__zb.replay()`. It is the DEV SERVER's
 alone — every harness runs `npx vite`, so the handle is behind
 `import.meta.env.DEV` and falls out of a deploy build entirely.
@@ -431,7 +441,7 @@ src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   per-body breach commits), drops, corpses, seeded PRNG, replay
 src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig), view (drops,
                   drops, floor marks), paddle + bearer (the shield-bearer the
-                  paddle is drawn as), body (the 31-box prim table), shapebox
+                  paddle is drawn as), body (the 32-bone prim table), shapebox
                   (the shaped box), gait (pose generators), puppet (posed bodies + corpses, two
                   draw calls), cel (the toon ramp), fx (debris + rings),
                   instanced (the one way an InstancedMesh is set up),
@@ -445,8 +455,12 @@ src/ui/art/       what it shot — the only binaries in the repo (`ASSETS.md`)
 src/input/        pointer/keyboard → SimInput
 src/app/          HUD, display niceties, error traps
 src/main.ts       boot + the accumulator loop
-test/             vitest, sim only
-scripts/          shots.mjs (stills), smoke.mjs (interaction),
-                  studio.mjs (the collection's art), kit.mjs, lift.mjs
-docs/             brief, architecture, lessons taken from ../dead
+test/             vitest: the sim, the meta, the audio's pure parts, the
+                  kit, the params, the tables' shapes
+scripts/          the instruments: shots.mjs (stills), smoke.mjs (real time),
+                  studio.mjs (the collection's art), levels.ts, counters.ts,
+                  economy.ts, engines.mjs, sounds.mjs, kit.mjs, lift.mjs,
+                  icons.mjs, logo.mjs, api-smoke.ts, docs.ts (the vault)
+docs/             the vault — Home.md, then systems/, decisions/, screens/,
+                  instruments/, measurements/, log/, canvases/
 ```
