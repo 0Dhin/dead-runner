@@ -39,9 +39,10 @@
 //   · A WAITING BALL IS DRAWN AT ITS TRUE DEPTH. `render.chromeLift` is
 //     what lets a ball in flight win the depth test over a corpse it passes
 //     over; at rest it pasted the ball over the shield's panel. So the lift
-//     ramps in over `ballFx.liftIn` after the serve, and the shield leans
-//     back while a ball waits so the ball is not behind it
-//     (`render.paddle.shield.wait` has the geometry).
+//     ramps in over `ballFx.liftIn` after the serve, and a waiting ball is
+//     held up in the bearer's hand (`render.paddle.shield.hold`), where
+//     this camera can see it — leaning the shield back was tried and
+//     changed nothing; the panel was never the occluder.
 //
 // Nothing here writes to the sim. `CONFIG.ball.r` is the hit shape and the
 // drawn sphere is that radius: the stretch, the squash and the roll are

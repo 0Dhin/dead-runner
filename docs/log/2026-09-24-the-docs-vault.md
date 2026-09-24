@@ -78,10 +78,19 @@ CODE COMMENTS were fixed in the code the same day.
   camera, formations, Rapier ragdolls, M1.5 spike, Car Park / Underpass /
   Rooftop, W20 Practice; the lessons' "a lint guard is owed" (the sim uses
   no `Math` trig at all).
-- **One bug, not a doc.** The *Full wall* contract said "every shield
+- **Three bugs, not docs.** The *Full wall* contract said "every shield
   there is" with `n: 5`, and the counter includes bare hands: it paid at
   four shields. It is 11 now (ten rows plus hands, the way *The full rack*
-  counts the Standard).
+  counts the Standard). The packs' portraits had no row in `ASSETS.md`
+  (three tracked binaries since the morning). Three `Math.hypot` calls sat
+  in per-frame paths (a stretched sprite, a corpse's stain, a ball's wake)
+  against the frame-hygiene rule; they are `sqrt` now.
+- **Stale code comments** — about forty across `config/`, `render/`,
+  `studio/`, the tests and the harnesses (the bone count, the atlas's
+  cells, a bolt's life, the shield's lean-back that never shipped, the
+  canisters' home, the studio's boxes and file type, the sky's history) —
+  were fixed the same day. The tone helpers were no longer last in
+  `kit.css`; they are again.
 
 ## Owed
 

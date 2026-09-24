@@ -197,7 +197,7 @@ export function leanPose(t: Pose, lean: number): void {
 }
 
 /**
- * THE SKID. Past what feet can do (`bearer.cadenceMax`) the bearer stops
+ * THE SKID. Past what feet can do (the row's `motion.stride.cadenceMax`) the bearer stops
  * pretending to step: the trailing leg goes out straight and pushes, the
  * leading one bends under the weight, and the body sinks — a hockey stop
  * with a shield. `leanN` is the sprung lean, −1..1, so it comes in with the

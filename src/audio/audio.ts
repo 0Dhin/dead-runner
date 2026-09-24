@@ -452,7 +452,7 @@ export function createAudio(tier: AudioTier): Audio {
       if (w && w.kind !== sim.ballKind) { dropWake(i, now); w = null; }
       if (!on) { w?.wake.rest(now); continue; }
       if (!w) { w = { kind: sim.ballKind, wake: createWake(g.env, voice.wake!, g.wakeBus, g.reverbIn, now, key) }; wakes[i] = w; }
-      const v = Math.hypot(b.vx, b.vy);
+      const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
       const speed = v / cap;
       const pan = clamp(((b.x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1);
       const depth = clamp((b.y - sim.paddle.y) / (CONFIG.arena.h - sim.paddle.y), 0, 1);

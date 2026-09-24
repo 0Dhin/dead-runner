@@ -4,7 +4,7 @@
 // depth test over a settled corpse the ball is passing over. But the same
 // step shows a ball THROUGH a live body it is touching, and since the
 // camera came down the two demands no longer leave a gap: a brute's corpse
-// needs 1.10, a runner's trunk at contact allows 0.10. So the lift is what
+// needs 1.14, a runner's trunk at contact allows 0.063 (2026-09-23). So the lift is what
 // the neighbourhood allows — the full step with nothing living within
 // `reach`, sliding down to `near` at contact, along the ray, so the change
 // is invisible except to the depth test.

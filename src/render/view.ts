@@ -548,7 +548,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const spread = 0.45 + 0.55 * smoothstep(age / 1.4);
       let dx = c.dx;
       let dy = c.dy;
-      const dl = Math.hypot(dx, dy);
+      const dl = Math.sqrt(dx * dx + dy * dy);
       if (dl < 1e-4) { dx = 0; dy = -1; } else { dx /= dl; dy /= dl; }
       dummy.position.set(wx(c.x + dx * 0.35 * spread), 0.0035, wz(c.y + dy * 0.35 * spread));
       dummy.rotation.set(0, Math.atan2(dy, dx), 0);

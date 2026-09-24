@@ -347,7 +347,8 @@ export class Puppets {
    *  slots are packed after the thrown parts' pool, so the mesh draws, casts
    *  and uploads what is there and not the pool's capacity. A block without
    *  a slot (−1) is dark. Freed, a slot takes the LAST slot's block, moved
-   *  whole (`release`). It was 6 120 instances every frame whatever was
+   *  whole (`release`). It was every block of the mesh (6 120 then, 6 312
+   *  now) every frame whatever was
    *  alive — a quarter of them on a busy street board. */
   private readonly slotOf = new Int16Array(LIVE + CORPSES).fill(-1);
   private readonly blockAt = new Int16Array(LIVE + CORPSES);

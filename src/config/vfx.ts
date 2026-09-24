@@ -225,7 +225,7 @@ const FROST = {
 
 // THE FOUR NEW ROWS' WEATHER (2026-09-21). Each keeps the law above —
 // motion is the read — with a signature none of the others has: the Arc is
-// INSTANT and JAGGED (a bolt lives a tenth of a second and is gone), the
+// INSTANT and JAGGED (a bolt lives a fifth of a second and is gone), the
 // Void is the one thing in the vocabulary that moves INWARD (motes fall
 // toward the ball; a well collapses to a point), the Comet GROWS (its tail
 // and its embers climb with the charge), the Rift is MIRRORED (a portal

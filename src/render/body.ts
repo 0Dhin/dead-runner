@@ -1,9 +1,10 @@
-// THE PRIM BODY — a 31-box humanoid, first ported from the dead kit's
+// THE PRIM BODY — a 32-bone humanoid, first ported from the dead kit's
 // `packages/body/src/view.ts` (the user's own game; approval to carry the
 // table over was given 2026-09-13) and RESHAPED for this camera on
 // 2026-09-23 — the character pass, after Breath of the Wild.
 //
-// The count is 31 and everything downstream indexes blocks by it, so read it
+// The count is 32 (the `back` bone, 2026-09-24) and everything downstream
+// indexes blocks by it, so read it
 // from BONE_COUNT rather than writing a number. The docs once said 31 while
 // it was 27 (until 2026-09-13), and a harness probe that trusted that read
 // straight across body boundaries.

@@ -1,7 +1,7 @@
-/** THE NIGHT'S SKY (2026-09-18): a CAST over the hour's light, the whole
- *  night's, drawn from the date (`meta/night.ts`) so everyone who opens the
- *  app that day sees the same moon — a blood moon is a thing to talk
- *  about, not a thing that happens to you. A row is per-channel multipliers
+/** THE NIGHT'S SKY (2026-09-18): a CAST over the hour's light — a SPECIAL's
+ *  own since the campaigns (`EncounterDef.sky`, `CONFIG.specials`): it was
+ *  drawn from the date for a whole night, and a level you can learn cannot
+ *  be a different colour each time you walk it. A row is per-channel multipliers
  *  on the hour's colours ([1, 1, 1] leaves a colour alone; over 1 lifts a
  *  channel), applied by how far on the LAMPS are, so a cast belongs to the
  *  dark hours and the morning is the morning. Red is the breach's language
@@ -51,7 +51,7 @@ export interface SkyDef {
    *  OWN AXIS (0 or 180), where the light travels along the canyon and the
    *  walls shade their own side of it instead of all of it. Only a key high
    *  enough to clear the far wall can afford to come across. The day's arc
-   *  still reads as an arc — 50 → 165 → 296 — it is simply a wider one. */
+   *  still reads as an arc — 40 → 165 → 300 — it is simply a wider one. */
   key: { color: number; intensity: number; elevation: number; azimuth: number };
   fill: { sky: number; ground: number; intensity: number };
   /** THE MURK IN THE STREET: the colour of the air the horde walks out of,
@@ -101,7 +101,7 @@ export interface SkyDef {
    *  `render/shadow.ts` states for the sprites. It was one number (0.86)
    *  for the whole day until 2026-09-16, and by day that was a slab: at
    *  noon the fill is bright and the world's shadows should be too, the
-   *  way BotW's are — light, blue, and soft. Night keeps 0.86, since the
+   *  way BotW's are — light, blue, and soft. Night keeps 0.9, since the
    *  dark is the reveal. The cel ramp's shade floor (`shade`) is a
    *  stylisation a cast shadow does not go through; a little deeper than
    *  the form shadow is right, too much reads as a hole in the road. */
@@ -156,7 +156,7 @@ const NIGHT_LOOK = {
 const SKY_FRAMES: SkyDef[] = [
   { hour: 0, ...NIGHT_LOOK },
   // the small hours hold — the same night, the moon a little lower and
-  // further round, and a touch more fill; the sky only starts to grey
+  // further round, and less fill; the sky only starts to grey
   // after four
   {
     hour: 4.2,

@@ -1,7 +1,7 @@
 // THE ART IS PART OF THE ROW LANDING (2026-09-18).
 //
 // A row's portrait is shot in the studio (`src/studio/`, `npm run studio`) and
-// read by key (`ui/art.ts`, `bodyArt`, `survivorArt`), so a row added to
+// read by key (`ui/art.ts`, `portrait`), so a row added to
 // `CONFIG.zombies` or `CONFIG.survivors` without a shoot is a hole in the
 // collection that nothing else would say a word about — the screen draws its
 // plate, the shelf keeps its count, and the only tell is an icon that is not

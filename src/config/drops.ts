@@ -120,7 +120,7 @@ export const DROP_FX = {
   /** …and how strong. Constant across the hours like the ball's */
   haloOpacity: 0.34,
   /** the light it lays on the road, as a multiple of the drop's radius —
-   *  the same soft additive sprite the ball's pool is, never an opaque
+   *  light IN the road the way the ball's pool is (`groundPool`), never an opaque
    *  disc, which read as a game token stuck to the street */
   pool: 2.6,
   poolOpacity: 0.5,

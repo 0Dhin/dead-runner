@@ -1,7 +1,7 @@
 /** THE STUDIO (`src/studio/`, `npm run studio`, 2026-09-18) — the camera the
  *  collection's art is shot with, and the one place in the game that makes a
  *  binary. Dev only: nothing under `src/studio/` is imported by the app, so
- *  a build never sees it; what ships is the PNGs it writes under
+ *  a build never sees it; what ships is the WebPs it writes under
  *  `src/ui/art/`, recorded in `ASSETS.md`.
  *
  *  Everything here exists to make two shoots THE SAME PICTURE — a row's
@@ -21,7 +21,7 @@ export interface StudioFrame {
   aim: number;
 }
 
-/** The two boxes, keyed by the family they frame. */
+/** The four boxes, keyed by the family they frame. */
 const FRAMES: Record<string, StudioFrame> = {
   body: { h: 2.54, floor: 0.27, aim: -0.16 },
   energy: { h: 1.73, floor: 0.40, aim: 0 },
@@ -138,7 +138,7 @@ export const STUDIO = {
   camera: { yaw: 34, pitch: 13, dist: 7.5 },
   /** WHICH BODY SLOT the subject stands in, and it is not 0. Every block
    *  takes its own `tone`, `warm` and `jitter` off its slot id so that a
-   *  crowd is not clones (`render/puppet.ts`) — slot 0 draws 14 % dark and
+   *  crowd is not clones (`render/puppet.ts`) — slot 0 draws 8 % dark and
    *  7 % short, which on an icon reads as a dimmer, smaller body than the
    *  row. 6 is the slot whose own tone and jitter both land within half a
    *  percent of 1 over the whole pool: the row as authored, rather than one

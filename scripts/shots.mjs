@@ -591,7 +591,7 @@ const CASES = [
   },
   // ── the ball: waiting on the shield, close up, at the two hours the
   //    design tests at. No autopilot, so nothing ever serves it: this is the
-  //    rest the shield leans back for (`render.paddle.shield.wait`) ──
+  //    rest the bearer holds the ball up in his hand for (`render.paddle.shield.hold`) ──
   ...[{ name: 'ball-rest-night', hour: 22 }, { name: 'ball-rest-noon', hour: 12 }].map((c) => ({
     name: c.name, q: 'seed=7&cal=0&play=1', size: { width: 1440, height: 900, dpr: 2 },
     run: async (p) => {
@@ -663,7 +663,7 @@ const CASES = [
     check: BALL_TEST,
   })),
   // ── THE FOUR OF 2026-09-21, each caught in its own moment: the Arc a
-  //    tick after a bolt landed (a bolt lives a tenth of a second), the
+  //    tick after a bolt landed (a bolt lives a fifth of a second), the
   //    Void with a crowd being drawn under it, the Comet on a charged
   //    contact, the Rift a few ticks after both mouths opened. Every one
   //    under the ball test at night, where the sprites carry the picture ──

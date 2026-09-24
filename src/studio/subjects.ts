@@ -109,7 +109,8 @@ function bodySubject(type: ZombieType): Subject {
  * on. A body walks TOWARD that end, so it is met face-on; the bearer stands
  * braced AGAINST it, so the very same lens takes his back — which is the only
  * side of a survivor a player has ever seen, and the side every row's identity
- * was authored onto (the Keeper's cap worn backward, her ponytail and number,
+ * was authored onto (the Keeper's cap worn backward, her ponytail, the number
+ * on her shorts,
  * the Relief's rams and calf plates, a machine's visor bar). A front
  * three-quarter would have been a riot shield with a helmet over it, the same
  * picture three times.
@@ -144,7 +145,7 @@ function survivorSubject(kind: SurvivorKind): Subject {
       // shield is `CONFIG.paddles`, a row of its own with art of its own —
       // and the same Cordon in all three pictures would have been the one
       // thing they had in common, across a frame too narrow to hold it
-      // (2.2 wide against 1.84; the first shots came back cropped, which is
+      // (2.2 wide against 1.9; the first shots came back cropped, which is
       // what the harness is for). The arms stay solved onto handles that are
       // no longer drawn, which from behind is a brace, and right.
       s.bare(true);

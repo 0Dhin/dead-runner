@@ -147,7 +147,7 @@ export const POOLS = {
    *  once. 32 until the Park (2026-09-18), 96 since the same evening:
    *  open ground brings the horde as a crowd, and a crowd is bodies on
    *  the board. The puppet mesh is sized from this — 96 live and 96 dead
-   *  is 192 bodies of 31 boxes in the same two draw calls, and the shadow
+   *  is 192 bodies of 32 boxes in the same two draw calls, and the shadow
    *  pass carries them too (from plain boxes, `Puppets`' casters). Posing them is CPU: the dev readout's render
    *  time on a phone is the test. */
   zombies: 96,
@@ -196,7 +196,7 @@ export const POOLS = {
 
 export const RENDER = {
   /** MOBILE. Two levers a phone feels and a picture does not — the game is
-   *  cheap where phones are strong (36 draw calls, 80 k triangles, all of
+   *  cheap where phones are strong (a few dozen draw calls, all of
    *  it instanced, lamps as attributes, the lightmap baked) and what costs
    *  on a phone is FILL and REFRESH. `npm run dev` on the LAN and the dev
    *  readout (`f`) is the test; nothing here can measure a battery. */
@@ -947,7 +947,7 @@ export const RENDER = {
    *  a survivor on the horde's own bone table, braced behind a riot shield
    *  whose front face is the sim's paddle box. THE PADDLE IS STILL THE HUD
    *  (docs/screens/hud.md): the shield pips are the shield's own top rim in
-   *  segments, the blast charges are canisters on the bearer's back, an
+   *  segments, the blast charges are canisters on the worn pack, an
    *  active's charges are the shield's side frames, a drop state is the
    *  hue the lit rim takes — and a bearer with no pips left sags. Colours
    *  that mean a STATE live here once; a row carries only its shield's
@@ -1000,7 +1000,7 @@ export const RENDER = {
        *  just beyond the box's front edge, and from this camera that spot
        *  is behind the shield AND behind the bearer's own chest, which is
        *  a unit nearer the camera than the ball — the lift that lets a
-       *  ball in flight win over a corpse (`chromeLift`, 0.7) is nowhere
+       *  ball in flight win over a corpse (`chromeLift`, 1.37 at most) is nowhere
        *  near enough, so at rest the ball was a glow leaking round the
        *  bearer's back. Two other answers were tried on paper and one on
        *  the GPU: balancing it on the rim (the rim and the helmet project

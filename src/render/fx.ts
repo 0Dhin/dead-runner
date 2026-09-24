@@ -114,7 +114,8 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
 
   /** A BOLT (`vfx.arc`): the ray cell laid end to end from sim (x0, y0) to
    *  (x1, y1) at height `h`, the line kinked at every joint — a flat jagged
-   *  shape alive a tenth of a second, which is what that game's shock is */
+   *  shape alive a fifth of a second (`vfx.arc.bolt.life` — a tenth was gone
+   *  before any still could see it), which is what that game's shock is */
   function bolt(x0: number, y0: number, x1: number, y1: number, h: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;

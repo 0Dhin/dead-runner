@@ -27,8 +27,8 @@
 //   · the SHIELD PIPS are the shield's own top rim, split into as many lit
 //     segments as the run may hold — a breach puts one out. The name was
 //     always going to land here: the thing that soaks a breach is the shield.
-//   · the BLAST CHARGES are canisters on the bearer's back, which the camera
-//     looks straight down onto, cream while held.
+//   · the BLAST CHARGES are canisters on the worn pack (`PackBuild.canister`),
+//     which the camera looks straight down onto, cream while held.
 //   · an ACTIVE's charges are the shield's two side frames, lit in the row's
 //     edge colour while a charge is held (the bar's end caps, as before).
 //   · a DROP STATE is the hue the lit rim takes — the same colour the ball's
@@ -932,13 +932,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     // A BARE BEARER — the shield's own boxes off, and nothing else touched.
     // It exists for the studio's portrait of the PERSON (`src/studio/`): the
-    // shield is 2.2 wide against a frame 1.84 across, so it cannot fit the
+    // shield is 2.2 wide against a frame 1.9 across, so it cannot fit the
     // box the horde is photographed in without shrinking every body in the
     // collection — and it is the same Cordon on all three rows, which is
     // noise in a picture whose whole job is telling three survivors apart.
     // The cel boxes are the LAST block, so the draw count says it; the lit
-    // parts are not contiguous (the canisters ride the bearer's back and the
-    // visor its head, and both stay), so the rim, its bridge and the caps
+    // parts are not contiguous (the canisters ride the pack and the
+    // visor the head, and both stay), so the rim, its bridge and the caps
     // are zeroed the way an unheld pip already is. Never on in the game.
     boxes.count = bare || packOnly ? I_SHIELD : N_CEL;
     if (bare || packOnly) {

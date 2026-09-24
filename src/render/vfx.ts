@@ -3,8 +3,8 @@
 // for anything that is light (flame, sparks, glints, flashes) and MATTER,
 // normal-blended, for anything that is stuff (smoke, dust, ichor mist, a
 // cold breath) — plus two flat pools of MARKS on the road (rime, additive;
-// scorch, a multiply) and a flat pool of LIGHTS rewritten every frame (the
-// warm pool a burning body lays on the road). Five draw calls for the whole
+// scorch, a multiply) and the SIGILS, a mark that turns. The moving lights on
+// the road are the road's own (`groundlight.ts`). Five draw calls for the whole
 // vocabulary, none in the depth pass, and a pool with nothing alive draws
 // nothing.
 //
@@ -37,7 +37,7 @@
 //   · A SIZE POP: born small, full size over the first tenth of its life,
 //     then the row's growth. The anticipation beat.
 //
-// THE ATLAS IS BAKED HERE, at boot, by `paint.ts` — ten cells, each a
+// THE ATLAS IS BAKED HERE, at boot, by `paint.ts` — eleven cells, each a
 // function of (u, v) and a seed, four channels each: R coverage, G core, B
 // erosion noise (blended with the coverage so edges go first), A unused.
 // Nothing binary ships (ASSETS.md). Colour is the puff's ramp, tinted per
@@ -513,7 +513,7 @@ class Pool {
         // across the camera's right and up, the quad's +y turned to them
         const sx = this.vx[i] * right.x + this.vy[i] * right.y + this.vz[i] * right.z;
         const sy = this.vx[i] * up.x + this.vy[i] * up.y + this.vz[i] * up.z;
-        const sp = Math.hypot(sx, sy);
+        const sp = Math.sqrt(sx * sx + sy * sy);
         if (sp > 1e-3) this.rot[i] = Math.atan2(sy, sx) - Math.PI / 2;
         long = size * (1 + this.stretch[i] * sp);
         wide = size / Math.sqrt(1 + this.stretch[i] * sp);

@@ -11,7 +11,8 @@
 // string nobody checks. (A picture under Vite's 4 kB inline limit comes back
 // as a data URL instead of a path. Nothing here cares, and neither does an
 // `<img>`, but it is worth knowing before wondering where the file went —
-// the smallest portrait today is 5.8 kB.)
+// the smallest portrait today is the Blade's 4.3 kB, a few hundred bytes
+// over it.)
 //
 // A MISSING FILE IS A HOLE, and the guard is a test (`test/studio.test.ts`)
 // rather than a runtime fallback: a portrait is part of a row landing, and a
