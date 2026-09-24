@@ -101,3 +101,17 @@
 
 /* THE PACK'S HERO (2026-09-24): no portrait yet — its slot count, large, on the plate */
 .it-pack__art { display: grid; place-items: center; width: 120px; height: 120px; border-radius: 24px; background: var(--bg-card); color: var(--tint); }
+
+/* THE LIVE HERO (2026-09-24, `render/hero.ts`): the survivor's plate is a
+ * canvas the app draws the rig into every frame, over the portrait, which
+ * shows until the first frame lands and whenever the stage cannot draw */
+.it-hero--live { height: 256px; }
+.it-live__wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.it-live { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg-card); }
+
+/* THE CHARACTER SHEET (2026-09-24): the record as three numerals in a
+ * strip, and the kit as slots (`k-slots`) under their own header */
+.it-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 var(--inset); }
+.it-stat-n { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 11px; border-radius: var(--radius-card); background: var(--bg-card); }
+.it-stat-n__value { color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.it-stat-n__label { color: var(--label-tertiary); }

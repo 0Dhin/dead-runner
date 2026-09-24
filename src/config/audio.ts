@@ -459,7 +459,7 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 
 export type SoundKey =
   | 'shieldCatch' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
-  | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands'
+  | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands' | 'holdHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
@@ -782,6 +782,18 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     ],
     gain: 0.7, voices: 3, priority: 6, coalesce: 0.03, send: 0.15, spatial: true,
     velocity: { gain: 0.6, pitch: 1 }, jitter: J,
+  },
+  /** …and held (2026-09-24, the hands are sticky): the slap of the catch
+   *  and the two hands closing on it — a second, softer clap a beat after */
+  holdHands: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1300, to: 650, glide: 0.03, q: 0.9, gain: 0.6, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 140, to: 85, glide: 0.05, attack: 0.002, gain: 0.3, decay: 0.08 },
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1100, to: 600, glide: 0.03, q: 1.1, gain: 0.35, decay: 0.04, delay: 0.07 },
+    ],
+    gain: 0.65, voices: 2, priority: 6, coalesce: 0.03, send: 0.15, spatial: true,
+    velocity: { gain: 0.5, pitch: 1 }, jitter: J,
   },
   wallHit: {
     bus: 'sfx',

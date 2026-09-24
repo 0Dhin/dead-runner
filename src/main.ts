@@ -24,6 +24,7 @@ import { createStandings, type Placed } from './app/standings.ts';
 import type { Ledger, SimInput } from './sim/types.ts';
 import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
+import { createHero } from './render/hero.ts';
 import { BONE_COUNT } from './render/body.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
@@ -839,6 +840,22 @@ function between(): Between {
       save(profile);
       chooseNight(place, 'hard', false);
     },
+    onHero(plate, survivor) {
+      // the board under the page wears the row the page is about, in its
+      // worn look, until the plate leaves the document (`frame`)
+      heroOn = { plate, survivor, card: '', seen: false, since: performance.now() };
+      view.wear(wornSurvivor(survivor));
+    },
+    onPackStep(kind, n, stack) {
+      // the Pack sheet's rule (`openPack`), from the collection: remembered
+      // for the next night, and tonight's while it has not begun
+      const pack = { ...packFor(profile), [kind]: n };
+      if (!run.siege && !begun && run.leg === 0) run.repack(pack);
+      profile = { ...profile, pack: { ...pack } };
+      save(profile);
+      audio.ui('equip');
+      shell.rebuild(stack(between()));
+    },
     takeReveal() { const k = reveal; reveal = null; return k; },
     onContinue: resume,
     onGiveUp: askGiveUp,
@@ -1217,6 +1234,15 @@ const pace = createPace(last);
 /** the pixel ratio, stepped with the frames drawn in play */
 const governor = createGovernor();
 
+// THE LIVE HERO (`render/hero.ts`, 2026-09-24): a survivor's page hands
+// over the canvas its plate is (`Between.onHero`), and every frame the rig
+// — wearing that row — is drawn into it in the same task, before the
+// frame's own render. `seen` is the plate having reached the document: a
+// page is built before it is mounted, so a plate that is not connected has
+// either not arrived yet or has gone, and only the second ends the hero
+const hero = createHero(stage);
+let heroOn: { plate: HTMLCanvasElement; survivor: SurvivorKind; card: string; seen: boolean; since: number } | null = null;
+
 function frame(now: number): void {
   // WHETHER TO DRAW AT ALL (`app/pace.ts`): the display's rate is capped to
   // `render.perf.fps` by skipping whole frames, because what a phone feels
@@ -1377,6 +1403,19 @@ function frame(now: number): void {
   // the start menu is its own art and covers the board completely, so the
   // street behind it is drawn for nobody. Everything above still ticks —
   // the scene has to be current the moment Play uncovers it.
+  // THE LIVE HERO: drawn into its plate first, in this task, so the copy
+  // reads a buffer the frame's own render has not yet painted over
+  if (heroOn) {
+    if (heroOn.plate.isConnected) {
+      if (!heroOn.seen) { heroOn.seen = true; heroOn.card = getComputedStyle(heroOn.plate).backgroundColor || 'rgb(0, 0, 0)'; }
+      view.hero(true);
+      hero.render(heroOn.plate, sim.paddle.x, sim.paddle.y, heroOn.card);
+      view.hero(false);
+    } else if (heroOn.seen || performance.now() - heroOn.since > 2000) {
+      heroOn = null;
+      view.wear(wornSurvivor(run.survivorKind));
+    }
+  }
   if (!screens.covered()) stage.renderer.render(stage.scene, stage.camera);
   perf.renderMs += (performance.now() - r0 - perf.renderMs) * 0.05;
   perf.drawCalls = stage.renderer.info.render.calls;

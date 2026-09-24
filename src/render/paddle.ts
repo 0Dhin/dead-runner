@@ -675,7 +675,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       wantLook = -Math.atan2(dx, Math.max(0.05, dy));
       wantPitch = b.attached ? -0.55 : -Math.atan2(1.1, Math.sqrt(d2));
       // a held ball is beside the helmet, in the hand: glance at it there
-      if (b.attached) { wantLook = -0.5 * heldSide; wantPitch = -0.2; }
+      if (b.attached) { wantLook = hands ? 0 : -0.5 * heldSide; wantPitch = hands ? -0.7 : -0.2; }
     }
     if (M.idle === 'scan' && !inFlight) {
       // THE SCAN: the mast steps through fixes across the street and back,
@@ -774,10 +774,23 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // …and while a ball waits, the near hand comes off its handle and cups
     // the ball from below, beside the helmet — the ball rig draws the ball
     // where `held` says
-    heldLocal.set(SH.hold.x * heldSide, SH.hold.y, SH.hold.z).applyMatrix4(mRoot);
-    heldWorld.copy(heldLocal).add(group.position);
-    heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
-    (heldSide > 0 ? handR : handL).lerp(heldHand, held * Math.max(set, recall));
+    if (hands) {
+      // BOTH HANDS ON IT (2026-09-24): bare hands HOLD what they catch (the
+      // row is sticky, the Net's rule) and bring it up over the head in both
+      // — the throw-in — where this camera sees it clear of the helmet
+      const k = held * Math.max(set, recall);
+      heldLocal.set(0, SH.hands.hold.y, SH.hands.hold.z).applyMatrix4(mRoot);
+      heldWorld.copy(heldLocal).add(group.position);
+      heldHand.copy(heldLocal).add(v.set(-(CONFIG.ball.r + 0.03), -0.06, 0.03));
+      handL.lerp(heldHand, k);
+      heldHand.copy(heldLocal).add(v.set(CONFIG.ball.r + 0.03, -0.06, 0.03));
+      handR.lerp(heldHand, k);
+    } else {
+      heldLocal.set(SH.hold.x * heldSide, SH.hold.y, SH.hold.z).applyMatrix4(mRoot);
+      heldWorld.copy(heldLocal).add(group.position);
+      heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
+      (heldSide > 0 ? handR : handL).lerp(heldHand, held * Math.max(set, recall));
+    }
     // …and through a dive the NEAR hand leaves its handle for the ball —
     // the glove where the glove met it, at the shield's front plane — then
     // for the ground under the shoulder, to push up on

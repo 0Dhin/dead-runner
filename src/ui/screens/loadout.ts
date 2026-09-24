@@ -36,7 +36,7 @@
 // mid-night is choosing the skill to be tested against a road, never a
 // change of strength (docs/night.md).
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
 import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
@@ -312,9 +312,36 @@ export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLEleme
  *  `stash.pack` of any mix. What is packed is RESERVED, not spent: a ball
  *  is spent by being played, and what is still in the pack at dawn comes
  *  home. What is still in it when the night is lost stays with the fallen. */
+/** how many a pack holds of everything but the Standard */
+export const packedCount = (pack: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
+
+/** THE STASH AS ROWS TO PACK FROM (2026-09-24): every ball row that is
+ *  yours, how many the stash holds, and a Stepper for how many go in — the
+ *  one drawing the loadout's Pack sheet and the pack's own page share, so
+ *  packing is one thing wherever it is done. `onStep` null draws the counts
+ *  with no stepper (a pack already on the road) */
+export function packRows(pack: Record<BallKind, number>, profile: Profile, size: number, onStep: ((kind: BallKind, n: number) => void) | null): HTMLElement {
+  const room = size - packedCount(pack);
+  const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
+  return mine.length
+    ? group(...mine.map((k) => {
+      const have = profile.stock[k];
+      return row({
+        kind: 'value',
+        title: CONFIG.balls[k].name,
+        subtitle: have > 0 ? `${num(have)} in the stash` : 'None in the stash',
+        icon: ballArt(k),
+        dim: have === 0,
+        detail: onStep
+          ? stepper({ value: pack[k], max: Math.min(have, pack[k] + room), label: `${CONFIG.balls[k].name} in the pack`, onStep: (n) => onStep(k, n) })
+          : `${num(pack[k])} packed`,
+      });
+    }))
+    : group(row({ kind: 'plain', title: 'Nothing to pack yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' }));
+}
+
 export function packSheet(pack: Record<BallKind, number>, profile: Profile, size: number, a: { onStep(kind: BallKind, n: number): void; onClose(): void }): Screen {
-  const packed = BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
-  const room = size - packed;
+  const packed = packedCount(pack);
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
   return {
     id: 'pack',
@@ -325,24 +352,18 @@ export function packSheet(pack: Record<BallKind, number>, profile: Profile, size
         el('h2', { class: 't-title-2', text: CONFIG.stash.packs[profile.packKind].name }),
         el('div', { class: 'ld-sheet__count t-subhead', text: `${packed} of ${size}` }),
       ),
-      mine.length
-        ? group(...mine.map((k) => {
-          const have = profile.stock[k];
-          return row({
-            kind: 'value',
-            title: CONFIG.balls[k].name,
-            subtitle: have > 0 ? `${num(have)} in the stash` : 'None in the stash',
-            icon: ballArt(k),
-            dim: have === 0,
-            detail: stepper({ value: pack[k], max: Math.min(have, pack[k] + room), label: `${CONFIG.balls[k].name} in the pack`, onStep: (n) => a.onStep(k, n) }),
-          });
-        }))
-        : group(row({ kind: 'plain', title: 'Nothing to pack yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
+      packRows(pack, profile, size, a.onStep),
       mine.length ? footnote('More balls are bought on their pages in the Collection.') : null,
       button({ text: 'Done', style: 'filled', role: 'primary', onTap: a.onClose }),
     ),
   };
 }
+
+/** THE PACK AS ITSELF (2026-09-24): the tier photographed in the studio,
+ *  alone, on the fallen's colour — the colour the stash is drawn in.
+ *  `big` is a page's hero; the default is a row's icon or a slot's */
+export const packArt = (kind: PackKind, big = false): HTMLElement =>
+  portraitPlate(portrait('packs', kind), CONFIG.render.colors.fallen, big ? 'ld-portrait--big' : '');
 
 /** A SURVIVOR AS THEMSELVES: the row PHOTOGRAPHED in the studio
  *  (`src/studio/`, `npm run studio`), braced and seen FROM BEHIND — which is

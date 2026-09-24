@@ -840,3 +840,35 @@ button.k-tile:active { opacity: 0.72; }
 .k-tone--perk { color: var(--perk); }
 .k-tone--neutral { color: var(--label-secondary); }
 
+
+/* ── Slots (2026-09-24): a strip of what is carried — a plate each, a name
+ *    under it, the empty ones a dashed ring. The character sheet's kit and
+ *    the pack page's inventory are both this; it scrolls sideways when a
+ *    pack holds more than the width does. ───────────────────────────── */
+.k-slots { display: flex; gap: 10px; padding: 2px var(--inset); overflow-x: auto; scrollbar-width: none; }
+.k-slots::-webkit-scrollbar { display: none; }
+.k-slot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.k-slot__art { position: relative; display: grid; place-items: center; width: 64px; height: 80px; border-radius: 14px; background: var(--bg-card2); overflow: hidden; }
+.k-slot__art .ld-portrait { width: 56px; height: 72px; }
+.k-slot__art .ld-hands { width: 40px; height: 40px; }
+.k-slot--empty .k-slot__art { background: none; box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
+.k-slot--empty .k-slot__art::before { content: ''; width: 18px; height: 1.5px; background: var(--label-quaternary); }
+.k-slot__name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-primary); }
+.k-slot--empty .k-slot__name { color: var(--label-tertiary); }
+.k-slot__note { margin-top: -4px; color: var(--label-tertiary); }
+.k-slot__mark { position: absolute; right: 4px; top: 4px; }
+button.k-slot:active .k-slot__art { opacity: 0.7; }

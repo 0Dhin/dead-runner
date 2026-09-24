@@ -10,7 +10,7 @@
 // reason: `between.ts` and `collection.ts` both need it, and when one of them
 // owned it the two imported each other in a circle.
 
-import { TIERS, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
+import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
 import { clearedFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
@@ -62,6 +62,17 @@ export interface Between {
   /** DREAD, stepped on Tonight's dock (2026-09-24): the rung Hard is asked
    *  for, remembered, and the night re-made quietly */
   onDread(place: SceneKind, n: number): void;
+  /** THE LIVE HERO (2026-09-24, `render/hero.ts`): a survivor's page hands
+   *  the app the canvas its plate is, and the app draws THAT row — in the
+   *  look it wears, with the pack and the shield equipped — into it every
+   *  frame for as long as the plate is on the page; the board under the
+   *  page wears the row too, and goes back to the run's when the page goes */
+  onHero(plate: HTMLCanvasElement, survivor: SurvivorKind): void;
+  /** THE PACK, packed from its own page (2026-09-24): a count for one ball
+   *  row, remembered on the profile and reserved for tonight's night while
+   *  it is not yet begun — the loadout's Pack sheet's rule, from the
+   *  collection; the stack is rebuilt so the page shows the count */
+  onPackStep(kind: BallKind, n: number, stack: (c: Between) => ScreenFactory[]): void;
   /** A PLACE JUST OPENED, to bring into the middle of Tonight's deck once —
    *  the one a night opened (`recordNight`'s `opened`), handed over the
    *  first time Tonight is drawn after it and never again */

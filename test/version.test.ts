@@ -31,6 +31,9 @@ const RECORDED: Record<number, number> = {
   3: 0x4160eb10,
   // bare hands (2026-09-24): a row with no pips, and the marks' three shield dials
   4: 0x3a120650,
+  // the hands are sticky (2026-09-24, later): a bare catch holds the ball
+  // and throws it again on a tap, the Net's rule
+  5: 0xa809d2e8,
 };
 
 function fingerprint(): number {

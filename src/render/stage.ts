@@ -419,7 +419,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     }
     key.shadow.radius = penumbra / texel;
   }
-  if (KS.on) scene.onBeforeRender = (_r, _s, view) => fitShadow(view);
+  // …for the GAME's camera alone: the live hero (`render/hero.ts`) renders
+  // the same scene through a lens of its own, and a box fitted to that lens
+  // would be the wrong box for the frame drawn right after it
+  if (KS.on) scene.onBeforeRender = (_r, _s, view) => { if (view === camera) fitShadow(view); };
   const fill = new HemisphereLight(0x6d86bd, 0x05060a, 0.7);
   scene.add(fill);
 

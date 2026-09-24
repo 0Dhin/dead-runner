@@ -950,8 +950,12 @@ export const RENDER = {
        *  `inset` in from its ends, `height` up its front (the ball's
        *  centre and a palm), `z` back from its front edge, palms out. A
        *  catch GATHERS them toward the ball by `gather` of the absorb, a
-       *  ball's width apart, which is the two-handed catch. */
-      hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7 },
+       *  ball's width apart, which is the two-handed catch. AND A CATCH IS
+       *  HELD (the row is sticky, 2026-09-24): the bearer brings the ball up
+       *  over his head in both hands — the throw-in — `hold` in the root
+       *  frame, above the helmet where this camera sees it clear of him,
+       *  and the throw blends from there like a shield row's serve. */
+      hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7, hold: { y: 1.62, z: -0.12 } },
     },
     /** THE BEARER. Height and build on the horde's table; the cloth is
      *  the SURVIVOR row's (`survivors[].palette`, jacket / trousers /
@@ -1010,6 +1014,12 @@ export const RENDER = {
    *  forty-strong crowd was a field of circles over the one part of the
    *  picture that most needs to be clear. */
   rings: { opacity: 0.28, near: 1.2, far: 4 },
+  /** THE LIVE HERO (`render/hero.ts`, 2026-09-24): the studio's body lens
+   *  on the bearer as equipped, drawn into a survivor's page. `zoom` widens
+   *  the frame over the studio's (a bare catch holds the ball over the
+   *  head, and the studio's frame cropped it), `lift` raises the aim so
+   *  the headroom is above him and not under his feet */
+  hero: { zoom: 1.3, lift: 0.22 },
   /** LIGHT ON THE GROUND (`render/groundlight.ts`, 2026-09-22): every light
    *  that lands on the road is summed INTO its irradiance and stepped by one
    *  rule. `max` moving lights at once (a loop on the ground's pixels,

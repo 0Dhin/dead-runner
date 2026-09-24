@@ -80,6 +80,9 @@ export interface View {
    *  covers the board, because under a list the street is scenery and the
    *  paddle is a teal bar with nothing to do. The bodies stay. */
   chrome(on: boolean): void;
+  /** THE LIVE HERO'S PASS (`render/hero.ts`, 2026-09-24): show the rig
+   *  and the balls for one render under a screen, and put them back */
+  hero(on: boolean): void;
 }
 
 export function createView(stage: Stage, sprites: Sprites): View {
@@ -666,6 +669,10 @@ export function createView(stage: Stage, sprites: Sprites): View {
       sprites.chrome(on);
       rings.visible = on;
       dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
+    },
+    hero(on) {
+      paddle.chrome(on || chromeOn);
+      balls.chrome(on || chromeOn);
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },

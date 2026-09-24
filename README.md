@@ -86,8 +86,10 @@ gestures on a sheet.
   up the night*, which asks first — and giving up is falling (below). The
   map's way out is *Tonight*, and it keeps the night too.
 - **You start with nothing but your hands.** No shield: the bearer catches
-  every ball two-handed on a target half a shield wide, and every body that
-  gets past him costs a life. The first shelter you reach hands you the
+  every ball two-handed on a target half a shield wide, HOLDS it over his
+  head, and throws it again when you tap — so every throw is aimed and the
+  price is the time the horde keeps walking — and every body that gets past
+  him costs a life. The first shelter you reach hands you the
   checkpoint's riot shield. Fall, and your fallen walks off with it on their
   back until you put them down — or buy another. Every shield and ball has
   two **marks** to buy on its page once you have cleared enough boards with

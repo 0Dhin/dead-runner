@@ -695,17 +695,25 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
   hands: {
     name: 'Bare hands',
     hook: 'Nothing but your hands.',
-    line: 'No shield. Every catch is two hands on the ball, and every body through is a life.',
+    line: 'No shield. A catch is two hands on the ball, held and thrown again, and every body through is a life.',
     // 1.1 MEASURED (2026-09-24, `scripts/levels.ts --paddle hands --human`):
     // at 0.9 the reference that can miss lost two of its three lives on the
     // Street's first board, before any shelter; at 1.1 — half the Cordon —
     // it clears the two boards a new player plays bare-handed with nothing
-    // lost, and every board after still costs it what a shield would not
-    w: 1.1, h: 0.34, maxAngle: 58 * DEG, gain: 0.2, slide: 1.6, contact: 0, sticky: false, weight: 0.8,
+    // lost, and every board after still costs it what a shield would not.
+    // STICKY (the same day, the user's call: "catching the ball similar to
+    // how the net does"): a pair of hands HOLDS what it catches and throws
+    // it again on a tap, the Net's rule — the catch costs time, not pace,
+    // and a throw is aimed. Re-measured with the hold on the same walk:
+    // 1.1 still clears the two bare boards with nothing lost (13 over the
+    // night, against 19 at 1.0 and 11 at 0.9 — the reference taps a held
+    // ball at once, so the hold is a thumb's gain the instrument cannot
+    // feel, and the width stays where the thumb was measured)
+    w: 1.1, h: 0.34, maxAngle: 58 * DEG, gain: 0.2, slide: 1.6, contact: 0, sticky: true, weight: 0.8,
     pips: 0,
     body: 0xd9b58f, edge: 0xf2d9bd,
     build: { height: 0.5, handles: { spread: 0.2, height: 0.5 }, rim: 'strip', caps: false, parts: [] },
-    voice: { catch: 'catchHands' },
+    voice: { catch: 'catchHands', hold: 'holdHands' },
     fx: { catch: 'dust' },
   },
 };

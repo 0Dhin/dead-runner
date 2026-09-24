@@ -20,14 +20,14 @@
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
 import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { buyBalls, buyLook, buyMark, buyPack, markPrice, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
+import { buyBalls, buyLook, buyMark, buyPack, markPrice, packFor, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { type Tone, button, chip, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
+import { type SlotOpts, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, dropArt, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type WayIn } from './loadout.ts';
+import { ballArt, dropArt, packArt, packRows, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type WayIn } from './loadout.ts';
 import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
@@ -40,6 +40,8 @@ export interface ItemOpts {
   name: string;
   line: string;
   art: Node;
+  /** THE LIVE HERO (2026-09-24): the plate is the rig drawn live, taller */
+  hero?: 'live';
   /** the row's own colour, for its bars */
   colour?: number;
   chip: { text: string; tone: Tone } | null;
@@ -63,7 +65,7 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
       scrim: 0.82,
     },
     body: el('div', { class: 'it', style: o.colour !== undefined ? `--row:${cssHex(o.colour)}` : '' },
-      el('div', 'it-hero', o.chip ? el('div', 'it-hero__chip', chip(o.chip.text, o.chip.tone)) : null, o.art),
+      el('div', `it-hero${o.hero === 'live' ? ' it-hero--live' : ''}`, o.chip ? el('div', 'it-hero__chip', chip(o.chip.text, o.chip.tone)) : null, o.art),
       el('h1', { class: 'it-name t-large-title', text: o.name }),
       el('div', { class: 'it-kind t-subhead', text: o.eyebrow }),
       el('p', { class: 'it-line t-body', text: o.line }),
@@ -250,33 +252,66 @@ function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', ro
  * under them. The one place the pack is chosen; the loadout's Pack sheet
  * only fills it.
  */
+/** the balls a pack holds, one entry each, in the table's order */
+function packedList(pack: Record<BallKind, number>): BallKind[] {
+  const out: BallKind[] = [];
+  for (const k of BALL_KINDS) for (let i = 0; i < (k === 'standard' ? 0 : pack[k]); i++) out.push(k);
+  return out;
+}
+
+/** THE PACK'S SLOTS (2026-09-24): as many as the pack holds, each the ball
+ *  packed in it (a way to its page) or empty */
+function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number): SlotOpts[] {
+  const packed = packedList(pack);
+  const out: SlotOpts[] = [];
+  for (let i = 0; i < size; i++) {
+    const k = packed[i];
+    out.push(k
+      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: () => openPage(c, here, ballPage(k)) }
+      : { art: null, name: 'Empty', empty: true });
+  }
+  return out;
+}
+
+/** whether the pack is tonight's, already on the road — packed, and not
+ *  repacked from here (the loadout's rule): a night waiting, a walk's
+ *  later leg, a siege */
+const packOnRoad = (c: Between): boolean => c.suspended !== null || c.run.leg > 0 || c.run.siege;
+
+/** THE PACK'S PAGE IS THE INVENTORY (2026-09-24): the tier worn, photographed;
+ *  its slots with what is packed; the stash as rows with a Stepper each, so
+ *  packing is done here as well as on the loadout's Pack sheet (one drawing,
+ *  `packRows`); and the tiers, each earned like a row. */
 export const packPage: Page = (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);
   const worn = open.includes(p.packKind) ? p.packKind : 'satchel';
   const def = CONFIG.stash.packs[worn];
+  const onRoad = packOnRoad(c);
+  const pack = onRoad ? c.run.carried : packFor(p);
+  const size = onRoad ? c.run.slots : packSlots(p);
   const tiers = PACK_KINDS.map((k) => {
     const t = CONFIG.stash.packs[k];
     const w = wayIn(t, p, open.includes(k), k === worn, false);
     const detail: Node | string = w.state === 'equipped' ? chip('Worn', 'state')
       : w.state === 'owned' ? button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearPack(p, k), stackOf(here)) })
-        : w.canBuy ? button({ text: `${num(t.cost!)} scrap`, label: scrap(t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, el('span'), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
+        : w.canBuy ? button({ text: `${num(t.cost!)} scrap`, label: scrap(t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, packArt(k), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
           : el('span', { class: 'it-look__short t-footnote', text: w.feat ? `${num(w.feat.at)} of ${num(w.feat.n)}` : w.note });
-    return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail });
+    return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail, icon: packArt(k) });
   });
-  const mine = BALL_KINDS.filter((k) => k !== 'standard' && unlockedBalls(p).includes(k));
   return itemScreen(c, {
-    id: 'pack', back: 'Collection', name: def.name, line: 'Every ball you carry into a night rides in it, and everything your fallen carries away.',
-    art: el('span', 'it-pack__art', el('span', { class: 'it-pack__n t-large-title', text: String(def.slots) })), colour: CONFIG.render.colors.fallen,
+    id: 'pack', back: 'Collection', name: def.name, line: def.line,
+    art: packArt(worn, true), colour: CONFIG.render.colors.fallen,
     chip: { text: `${def.slots} balls`, tone: 'tint' }, eyebrow: 'Pack · Worn',
     body: [
+      sectionHeader({ title: onRoad ? 'In the pack tonight' : 'In the pack' }),
+      slots(packSlotItems(c, here, pack, size)),
+      onRoad ? footnote('A pack on the road stays packed. The next night packs again.') : null,
+      sectionHeader({ title: 'The stash' }),
+      packRows(pack, p, size, onRoad ? null : (k, n) => c.onPackStep(k, n, stackOf(here))),
+      footnote('Every ball you carry into a night rides in it, and everything your fallen carries away. More are bought on their pages.'),
       sectionHeader({ title: 'Packs' }),
       group(...tiers),
-      sectionHeader({ title: 'The stash' }),
-      mine.length
-        ? group(...mine.map((k) => row({ kind: 'value', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k)) })))
-        : group(row({ kind: 'plain', title: 'Nothing yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
-      footnote('Balls are packed on the loadout, before a night.'),
     ],
     foot: null,
   });
@@ -641,17 +676,55 @@ export const perkPage = (id: string): Page => (c) => {
 
 // ── a survivor ────────────────────────────────────────────────────────────
 
+/** one numeral of the record strip */
+const stat = (value: string, label: string): HTMLElement =>
+  el('div', 'it-stat-n', el('div', { class: 'it-stat-n__value t-title-2', text: value }), el('div', { class: 'it-stat-n__label t-footnote', text: label }));
+
+/** THE RECORD AS A STRIP (2026-09-24): the three numbers a night is judged
+ *  by, large, and the rest as rows */
 function nightRecord(r: NightRecord): (Node | null)[] {
   return [
     sectionHeader({ title: 'With this survivor' }),
+    el('div', 'it-stats', stat(num(r.nights), 'Nights'), stat(num(r.dawns), 'Dawns'), stat(num(r.best), 'Best night')),
     group(
-      row({ kind: 'value', title: 'Nights', detail: `${num(r.nights)} · ${num(r.dawns)} to dawn` }),
       row({ kind: 'value', title: 'Boards', detail: num(r.boards) }),
       row({ kind: 'value', title: 'Put down', detail: num(r.kills) }),
-      row({ kind: 'value', title: 'Best night', detail: num(r.best) }),
     ),
     r.nights === 0 ? footnote('No nights yet.') : null,
   ];
+}
+
+/** THE LIVE HERO (2026-09-24, `render/hero.ts`): the plate is a canvas the
+ *  app draws the rig into every frame, wearing this row with what is
+ *  equipped — the portrait under it shows until the first frame lands, and
+ *  whenever the stage cannot draw */
+function livePlate(c: Between, kind: SurvivorKind): HTMLElement {
+  const plate = el('canvas', { class: 'it-live', 'aria-hidden': true });
+  c.onHero(plate, kind);
+  return el('div', 'it-live__wrap', survivorArt(kind, true), plate);
+}
+
+/** THE KIT STRIP (2026-09-24): what the bearer is standing in — the shield
+ *  equipped, its mark in the corner; the pack worn; and the pack's slots
+ *  with what is packed — each a way to its page. With a night waiting it is
+ *  that night's; otherwise what the next night takes. */
+function kitStrip(c: Between, here: Page[]): (Node | null)[] {
+  const p = c.profile;
+  const onRoad = packOnRoad(c);
+  const paddle = onRoad ? c.run.paddleKind : paddleFor(p);
+  const pack = onRoad ? c.run.carried : packFor(p);
+  const size = onRoad ? c.run.slots : packSlots(p);
+  const mark = (p.marks as Partial<Record<string, number>>)[paddle] ?? 0;
+  const items: SlotOpts[] = [
+    {
+      art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
+      ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
+      onTap: () => openPage(c, here, paddlePage(paddle)),
+    },
+    { art: packArt(p.packKind), name: CONFIG.stash.packs[p.packKind].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage) },
+    ...packSlotItems(c, here, pack, size),
+  ];
+  return [sectionHeader({ title: 'Standing in' }), slots(items)];
 }
 
 /** The Relief's page: the boards it will hold, which are the LEVELS cleared
@@ -689,9 +762,12 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   // "every other row" `never`, and the roster is exactly what a second row adds
   const others = (SURVIVOR_KINDS as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
-    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: survivorArt(kind, true), colour: standColour(kind),
+    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: livePlate(c, kind), hero: 'live', colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
+      // THE CHARACTER SHEET (2026-09-24): the kit first — it is what the
+      // hero above is wearing
+      ...kitStrip(c, here),
       sectionHeader({ title: 'What they bring' }),
       group(
         def.ability

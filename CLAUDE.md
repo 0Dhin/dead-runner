@@ -2050,10 +2050,20 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   `Fallen.paddle`; the fallen wears it on their back): `heldPaddles` is
   unlocked minus lost, `paddleFor` falls back to hands, a lost row's page
   says *With your fallen* or *Lost* and sells a REPLACEMENT at
-  `stash.replace` (0.4) of its band, and putting the fallen down takes it
-  back (`Run.recovered.paddle`, worn at once if bare). Hands are never
-  lost, never in the day's kit, never photographed (the shelf draws two
-  palms), and have no marks. A v3 save is handed the Cordon in `owned`.
+  `stash.replace` (0.25) of its band — or the next shelter hands the Cordon
+  over again — and putting the fallen down takes it back
+  (`Run.recovered.paddle`, worn at once if bare). Hands are never lost,
+  never in the day's kit, never photographed (the shelf draws two palms),
+  and have no marks. A v3 save is handed the Cordon in `owned`. **AND THE
+  HANDS ARE STICKY** (the same day, the user's call — "catching the ball
+  similar to how the net does"): a bare catch HOLDS the ball and throws it
+  again on a tap, the Net's rule in the sim (`sticky`), so a throw is aimed
+  and the price is time; the rig brings it up over the head in BOTH hands,
+  the throw-in (`render.paddle.shield.hands.hold`), where this camera sees
+  it clear of the helmet, and the throw blends from there. `SIM_VERSION` 5.
+  Re-measured on the walk: 1.1 still clears the two bare boards with
+  nothing lost, and the reference taps a held ball at once, so the hold is
+  a thumb's gain the instrument cannot feel — the width stays.
 - **THE BEARER CAN CATCH WITH HIS HANDS, AND A HAND IS A ROW WITH NO
   OBJECT** (`render/paddle.ts`, `render.paddle.shield.hands`, 2026-09-24).
   A shield row whose build has no parts draws nothing on the box — no rim,
@@ -2607,6 +2617,42 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   row the sim held at `finish` — a night can swap rows — and is what a future
   feat or upgrade on a row is written against. A change on a pushed page
   redraws the WHOLE STACK under it (`Shell.rebuild`, `stackOf(here)`).
+- **A SURVIVOR'S PAGE IS A CHARACTER SHEET, AND ITS PLATE IS THE LIVE
+  HERO** (`render/hero.ts`, `Between.onHero`, `View.hero`, `kit/slots.ts`,
+  2026-09-24, the user's call — "we want it as a live hero"). The plate is
+  a canvas the app draws the RIG into every frame: the row the page is
+  about in the look it wears, the pack on its back, the shield in its hands
+  and the waiting ball held up, breathing. This is the renderer-in-the-shell
+  the portraits exist to avoid, allowed for ONE plate on purpose: a
+  portrait cannot show what is EQUIPPED, and a character sheet is for
+  seeing your build on your character. HOW: the studio's own lens
+  (`CONFIG.studio.frame.body`, `.camera`) on a camera of its own that sees
+  ONE LAYER (`HERO_LAYER` 3 — the rig's meshes, the balls' and the scene's
+  lights, enabled once by name), rendered into a scissored corner of the
+  game's canvas and copied onto the page's 2D canvas IN THE SAME TASK,
+  before the frame's own render paints over it (the dissolve's trick: an
+  unpreserved drawing buffer is intact until the task ends). Under a pushed
+  page the street is not rendered at all (`screens.covered()`), so the pass
+  is the frame's whole cost — three draws at the menus' 30 fps. The key's
+  shadow FIT is the game camera's alone (`fitShadow` skips any other lens,
+  or the hero's frustum would have re-boxed the map for the frame after).
+  The chrome is hidden under a screen, so `View.hero(on)` shows the rig and
+  the balls for the pass and puts them back. The board under the page WEARS
+  THE PAGE'S ROW (`view.wear`) while the plate is in the document —
+  `seen`, since a page is built before it is mounted — and goes back to the
+  run's when it leaves; the plate is painted the card's own colour, read
+  off its computed style, so the hero stands on a portrait's plate, and the
+  portrait sits under the canvas for the frames before the first lands. THE
+  SHEET: a KIT STRIP first (*Standing in*: the shield with its mark in the
+  corner, the pack with its size, the pack's slots holding the packed balls'
+  portraits, empty ones dashed — each a way to its page), what they bring,
+  looks, the record as a strip of three numerals, contracts, the roster.
+  AND THE PACK'S PAGE IS THE INVENTORY: the tier photographed, *In the pack*
+  as slots, the stash as rows with a Stepper each (`packRows`, the one
+  drawing the loadout's Pack sheet shares, so packing is one thing;
+  `Between.onPackStep` is `openPack`'s rule from the collection — the
+  profile's pack, and tonight's while it has not begun), then the tiers with
+  their portraits. A pack on the road is shown packed and not repacked.
 - **A PLACE'S PAGE IS ITS ROUTE, DRAWN ONCE, AND A PLACE KEEPS ITS OWN
   RECORD** (`ui/screens/route.ts`, `level.ts`, `place.ts`,
   `ProfileStats.places`, 2026-09-20). The map's drawing is `routeField`
@@ -2896,8 +2942,9 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   rather than trusting the bundle to have loaded it, because it is linked
   from `index.html` and paints before any JS runs — the fatal screen's whole
   job is to be legible when the bundle did not.
-  `src/ui/kit/` is the components every screen is assembled from — seventeen,
-  with the Stepper of 2026-09-24 (the pack's count, a row's detail),
+  `src/ui/kit/` is the components every screen is assembled from — eighteen,
+  with the Stepper and the Slots of 2026-09-24 (the pack's count, a row's
+  detail; what is carried, as a strip of plates),
   with the Deck and the Poster of 2026-09-23 (`docs/ui.md`). No component and no screen names a colour of its own, a
   screen never paints its own chrome (it declares a nav bar, a tab bar, a
   sheet, and `ui/shell.ts` draws them), and a screen's own CSS is LAYOUT
