@@ -4245,9 +4245,10 @@ The Last Lodge's daily standings, in four places:
 ```text
 api/                 the Worker and its D1 database (`wrangler.api.jsonc`)
   worker.ts          the routes
-  players.ts         who is asking: made, named, reported, gone
+  players.ts         who is asking: made, named, reported, banned, gone
   lodge.ts           a run sent, replayed and ranked; a day read out
   http.ts env.ts     the plumbing, and what the Worker is given
+  crypto.ts          ids, keys, the draw, the one hash
   migrations/        the schema, applied by `npm run api:dev` / `api:deploy`
 src/meta/            the rules both ends share, headless and tested
   lodge.ts           the day's siege (`siegeOpts`), the window a day is
@@ -4290,6 +4291,30 @@ server, are the everyday cases. The number is bumped by hand, and
 survivor with the scripted player (`follow` in `test/helpers.ts`, the one
 `npm run engines` plays) and holds the fingerprint to the one recorded
 against the number — a tuning change counts.
+
+**What the database keeps** (`api/migrations/`; the second migration was
+laid before a single player had written anything, which is the cheapest a
+schema will ever be to change):
+
+```text
+players  id, key_hash, name, name_key (unique), named, hidden, banned,
+         created, seen — no email, no address, nothing a person is
+runs     EVERY run the server accepted: player, board, period, score, wave,
+         ticks, the state hash, the sim version that replayed it, the
+         platform that sent it, when — unique by (player, board, period,
+         hash), so a resend is one run
+bests    each player's best on a BOARD in a PERIOD — board 'lodge' and the
+         local day now; a place's all-time board or a season later is rows,
+         never a table — pointing at its run
+reports  a name reported, once per reporter
+```
+
+A board ranks off `bests` (indexed by board, period, score and when), and
+`runs` is the history everything else will be drawn from — the counts, the
+retention, a player's own record — which is the one thing that could never
+be recovered after the fact. A run sent again because the answer to it was
+lost is answered from the first, without a replay; two copies of one arriving
+at once meet the unique index and the second is answered the same way.
 
 **The day is the player's local date** (`dayIndex`), as every daily in the
 game is, so a date is "today" somewhere for about fifty hours; `openDays`
@@ -4335,9 +4360,23 @@ name in another case or spelling is not another, so it stays hidden.
 
 **The server's first line** is per-address and per-player limits
 (`ratelimits` in `wrangler.api.jsonc`: making a player, runs sent, days
-read; everything a player writes) before a replay is spent on anything,
-and a replay that cannot be asked to run for ever (`rebuild` refuses a
-tick a double cannot count past).
+read; everything a player writes — in namespaces this project alone uses,
+since a namespace's counters are the account's) before a replay is spent on
+anything, and a replay that cannot be asked to run for ever (`rebuild`
+refuses a tick a double cannot count past). A key never travels in the
+clear: a request the edge says came over plain http (`X-Forwarded-Proto`)
+is refused, not redirected. A body is read a chunk at a time and abandoned
+past 512 KB. The Worker has one address — no `workers.dev` twin, no preview
+URLs — keeps its logs (`observability`), and runs beside its database
+(Smart Placement), because a day read is several queries in a row.
+
+**Moderation** is SQL for now, run with `npx wrangler d1 execute
+dead-runner --remote -c wrangler.api.jsonc --command "…"`: a BAN is
+`UPDATE players SET banned = 1 WHERE id = '<id>'; DELETE FROM bests WHERE
+player = '<id>';` (every write of theirs refused, and off every board; their
+runs stay, as the record); a name is released by deleting its player. The
+reports are `SELECT player, COUNT(*) FROM reports GROUP BY player`. D1's Time
+Travel keeps thirty days of the database restorable to the minute.
 
 **The game's side**: off when the build names no server (`VITE_STANDINGS`
 unset), so the game ships before the server does and every harness
@@ -4369,9 +4408,16 @@ window, so a name with a space in it could not be typed.
   with it the player; a chosen name then stays held by nobody. Logins are
   the answer; the native builds should keep the key in the Keychain and the
   Keystore until then.
-- There is no way yet to act on reports beyond the automatic hide, and no
-  way to block a player (the App Store's guideline 1.2 asks for both).
-- A day read is not cached at the edge.
+- There is no way yet to act on reports beyond the automatic hide and the
+  SQL above, and no way for a player to block another (the App Store's
+  guideline 1.2 asks for both). A ban on a player with no login is only as
+  strong as making a new player is hard.
+- The run's LOG is replayed and dropped: without it no run can be watched
+  back, and none re-checked if a sim bug is ever found. Keeping it wants an
+  R2 bucket, which the account's wrangler token cannot make yet.
+- A day read is not cached at the edge, and a rank is a count of the rows
+  above it — both fine to many thousands a day, and the levers when a day
+  outgrows that (a cached public top, a rank kept in a Durable Object).
 
 `npm run api:smoke` walks every call against a local server;
 `test/lodge.test.ts`, `test/names.test.ts` and `test/version.test.ts` hold

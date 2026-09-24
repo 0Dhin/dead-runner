@@ -112,16 +112,16 @@ describe('a run is ranked only as far as it replays', () => {
 describe('a run on the wire', () => {
   it('travels as JSON and arrives as the run it was', () => {
     const { run } = sent(20);
-    const back = fromWire(JSON.parse(JSON.stringify(toWire(run))));
-    expect(back).toEqual({ sim: SIM_VERSION, run });
+    const back = fromWire(JSON.parse(JSON.stringify(toWire(run, 'web'))));
+    expect(back).toEqual({ sim: SIM_VERSION, platform: 'web', run });
     expect(verifyLodge(back!.run).ok).toBe(true);
   });
 
   it('anything else is not a run', () => {
     const { run } = sent(5);
-    const w = toWire(run);
+    const w = toWire(run, 'web');
     const { sim: _, ...unversioned } = w;
-    for (const bad of [null, 7, 'run', [], unversioned, { ...w, day: '20719' }, { ...w, ticks: 1.5 }, { ...w, ticks: 2 ** 53 }, { ...w, log: 7 }, { ...w, log: '%%%' }]) {
+    for (const bad of [null, 7, 'run', [], unversioned, { ...w, platform: 'toaster' }, { ...w, day: '20719' }, { ...w, ticks: 1.5 }, { ...w, ticks: 2 ** 53 }, { ...w, log: 7 }, { ...w, log: '%%%' }]) {
       expect(fromWire(bad), JSON.stringify(bad)).toBeNull();
     }
   });

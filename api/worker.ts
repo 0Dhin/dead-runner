@@ -18,7 +18,7 @@ import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
 import { address, corsFor, fail, ok, withCors } from './http.ts';
 import { send, standings } from './lodge.ts';
-import { join, leave, rename, report, who } from './players.ts';
+import { card, join, leave, rename, report, who } from './players.ts';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -34,6 +34,12 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(req: Request, env: Env): Promise<Response> {
+  // A KEY NEVER TRAVELS IN THE CLEAR: plain http is refused rather than
+  // redirected — by the time it arrived, whatever it carried already has.
+  // Asked of the header Cloudflare's edge sets on every request it passes
+  // on, not of the URL: `wrangler dev` rewrites a local request's URL to the
+  // production hostname over http, and a local request has no such header
+  if (req.headers.get('X-Forwarded-Proto') === 'http') return fail(403, 'https');
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
   const m = req.method;
   if (m === 'GET' && path === '/v1/health') return ok({ ok: true, sim: SIM_VERSION });
@@ -41,14 +47,17 @@ async function route(req: Request, env: Env): Promise<Response> {
   const day = /^\/v1\/lodge\/(\d{1,7})$/.exec(path);
   if (m === 'GET' && day) {
     if (!(await env.READ.limit({ key: address(req) })).success) return fail(429, 'limit');
-    return standings(env, Number(day[1]), await who(req, env));
+    const me = await who(req, env);
+    return standings(env, Number(day[1]), me ? card(me) : null);
   }
 
   // everything below is a player's own
   const me = await who(req, env);
   if (!me) return fail(401, 'auth');
-  if (m === 'GET' && path === '/v1/players/me') return ok({ ...me });
+  if (m === 'GET' && path === '/v1/players/me') return ok({ ...card(me) });
+  // a banned player may still leave, and nothing else
   if (m === 'DELETE' && path === '/v1/players/me') return leave(env, me);
+  if (me.banned) return fail(403, 'banned');
   if (!(await env.WRITE.limit({ key: me.id })).success) return fail(429, 'limit');
   if (m === 'PUT' && path === '/v1/players/me/name') return rename(req, env, me);
   if (m === 'POST' && path === '/v1/lodge/runs') {

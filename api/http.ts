@@ -9,17 +9,30 @@ const MAX_BODY = 512 << 10;
 
 export type Json = Record<string, unknown>;
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
+const NO_STORE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 export const ok = (data: Json, status = 200): Response => Response.json(data, { status, headers: NO_STORE });
 export const fail = (status: number, error: Refusal): Response => Response.json({ error }, { status, headers: NO_STORE });
 
-/** the JSON body, or null for anything that is not a small JSON object */
+/** the JSON body, or null for anything that is not a small JSON object —
+ *  read a chunk at a time and abandoned the moment it passes `MAX_BODY`, so a
+ *  body that declares no length (or lies about it) is never held whole */
 export async function body(req: Request): Promise<Json | null> {
-  if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY) return null;
-  const text = await req.text();
-  if (text.length > MAX_BODY) return null;
+  if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY || !req.body) return null;
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) { await reader.cancel(); return null; }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { bytes.set(p, at); at += p.byteLength; }
   try {
-    const v: unknown = JSON.parse(text);
+    const v: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null;
   } catch {
     return null;

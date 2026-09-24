@@ -23,7 +23,7 @@
 
 import type { LodgeRun } from '../meta/lodge.ts';
 import { NAME_WHY, type NameRefusal } from '../meta/names.ts';
-import { type DayStandings, type PlayerCard, type PlayerKey, type Standing, toWire, type LodgeWire } from '../meta/protocol.ts';
+import { type DayStandings, type LodgeWire, type Platform, type PlayerCard, type PlayerKey, type Standing, toWire } from '../meta/protocol.ts';
 import { clearPlayer, loadOutbox, loadPlayer, saveOutbox, savePlayer } from './save.ts';
 
 /** what sending a run came to, as the ending says it: placed, waiting to be
@@ -62,6 +62,8 @@ export interface Standings {
 
 /** how many runs may wait — the newest win */
 const OUTBOX = 6;
+/** what this build is, on every run it sends — a native build says its own */
+const PLATFORM: Platform = 'web';
 /** how long a call is given before the server counts as unreachable */
 const TIMEOUT = 10_000;
 
@@ -180,7 +182,7 @@ export function createStandings(base: string | null, sealed: boolean): Standings
     async send(run) {
       if (!writes) return { kind: 'refused' };
       try {
-        const w = toWire(run);
+        const w = toWire(run, PLATFORM);
         const placed = await post(w);
         if (placed) {
           // one run through says the server is there: send what waited

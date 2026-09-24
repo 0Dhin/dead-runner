@@ -2925,7 +2925,14 @@ Assets-only: no `main`, no bindings, nothing to run at the edge.
   migrations in `api/migrations/`), shipped by hand like the redirect. It
   needs the WORKERS PAID PLAN (the account has it — a deploy with
   `limits.cpu_ms` is refused on Free, which allows 10 ms a request, and a
-  replay is up to a few seconds). The game's production build names it in
+  replay is up to a few seconds). ONE ADDRESS (`workers_dev` and
+  `preview_urls` off), its logs kept, Smart Placement beside the database,
+  its rate-limit namespaces its own (70501–70504 — a namespace is the
+  account's, shared by any Worker naming the same number), plain http
+  refused. It KEEPS EVERY RUN (`runs`) and each player's best per BOARD and
+  PERIOD (`bests`: 'lodge' and the local day; a place's all-time board is
+  rows, never a table), players `seen` and `banned` — moderation is SQL,
+  `docs/architecture.md` has it. The game's production build names it in
   `.env.production`; the dev server and every harness do not read that file,
   so they have no standings unless `VITE_STANDINGS` is set by hand. ITS SIM
   MUST BE THE GAME'S: `/v1/health` answers the `SIM_VERSION` it replays on

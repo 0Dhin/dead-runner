@@ -23,6 +23,20 @@
   "main": "api/worker.ts",
   "compatibility_date": "2026-09-13",
 
+  // ONE ADDRESS: the hostname below, and not also a workers.dev one or a
+  // preview URL per version — every door is a door to guard
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // its logs kept, so an error in production can be found at all
+  "observability": { "enabled": true },
+
+  // RUN NEAR THE DATABASE: a day read is several queries one after another,
+  // and from a player far from D1's region each one crosses the world; Smart
+  // Placement runs the Worker beside the database instead of beside the
+  // player, so the long hop is made once
+  "placement": { "mode": "smart" },
+
   "d1_databases": [
     {
       "binding": "DB",
@@ -38,12 +52,14 @@
 
   // the cheap first line, before a replay is spent on anything: per IP on
   // making a player, on runs sent and on a day read; per player on
-  // everything a player writes
+  // everything a player writes. A namespace's counters are the ACCOUNT's,
+  // shared by every Worker that names the same number — so these are
+  // numbers no other project here would pick
   "ratelimits": [
-    { "name": "JOIN", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
-    { "name": "WRITE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
-    { "name": "RUNS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
-    { "name": "READ", "namespace_id": "1004", "simple": { "limit": 120, "period": 60 } }
+    { "name": "JOIN", "namespace_id": "70501", "simple": { "limit": 5, "period": 60 } },
+    { "name": "WRITE", "namespace_id": "70502", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RUNS", "namespace_id": "70503", "simple": { "limit": 30, "period": 60 } },
+    { "name": "READ", "namespace_id": "70504", "simple": { "limit": 120, "period": 60 } }
   ],
 
   "limits": { "cpu_ms": 30000 },

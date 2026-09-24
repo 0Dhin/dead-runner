@@ -13,11 +13,16 @@ import { SIM_VERSION } from '../sim/version.ts';
 import type { LodgeRun } from './lodge.ts';
 import type { NameRefusal } from './names.ts';
 
-/** a run as it travels: the log's bytes in base64, and the sim it was
- *  played on (`sim/version.ts`) — a run from another version will not
- *  replay here, and is refused as that rather than as a forgery */
+/** what sends a run: the web build, or one of the native apps */
+export const PLATFORMS = ['web', 'ios', 'android'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+/** a run as it travels: the log's bytes in base64, the sim it was played on
+ *  (`sim/version.ts`) — a run from another version will not replay here, and
+ *  is refused as that rather than as a forgery — and what sent it */
 export interface LodgeWire {
   sim: number;
+  platform: Platform;
   day: number;
   startedAt: number;
   ticks: number;
@@ -25,24 +30,25 @@ export interface LodgeWire {
   log: string;
 }
 
-export function toWire(r: LodgeRun): LodgeWire {
+export function toWire(r: LodgeRun, platform: Platform): LodgeWire {
   let s = '';
   // in pieces, because spreading forty thousand bytes into one call is past
   // what some engines allow a call's arguments
   for (let i = 0; i < r.log.length; i += 0x8000) s += String.fromCharCode(...r.log.subarray(i, i + 0x8000));
-  return { sim: SIM_VERSION, day: r.day, startedAt: r.startedAt, ticks: r.ticks, hash: r.hash >>> 0, log: btoa(s) };
+  return { sim: SIM_VERSION, platform, day: r.day, startedAt: r.startedAt, ticks: r.ticks, hash: r.hash >>> 0, log: btoa(s) };
 }
 
-/** a run off the wire and the sim it says it was played on, every field
- *  checked — or null */
-export function fromWire(raw: unknown): { sim: number; run: LodgeRun } | null {
+/** a run off the wire, the sim it says it was played on and what sent it,
+ *  every field checked — or null */
+export function fromWire(raw: unknown): { sim: number; platform: Platform; run: LodgeRun } | null {
   if (!raw || typeof raw !== 'object') return null;
   const w = raw as Record<string, unknown>;
   const whole = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
   if (!whole(w.sim) || !whole(w.day) || !whole(w.startedAt) || !whole(w.ticks) || !whole(w.hash) || typeof w.log !== 'string') return null;
+  if (!PLATFORMS.includes(w.platform as Platform)) return null;
   let log: Uint8Array;
   try { log = Uint8Array.from(atob(w.log), (c) => c.charCodeAt(0)); } catch { return null; }
-  return { sim: w.sim, run: { day: w.day, startedAt: w.startedAt, ticks: w.ticks, hash: w.hash >>> 0, log } };
+  return { sim: w.sim, platform: w.platform as Platform, run: { day: w.day, startedAt: w.startedAt, ticks: w.ticks, hash: w.hash >>> 0, log } };
 }
 
 /** a player as anyone may see them */
@@ -98,7 +104,7 @@ export interface Placement {
 
 /** why a request was refused — the `error` of every answer that is not 2xx */
 export type Refusal =
-  | 'auth' | 'limit' | 'bad' | 'notfound' | 'busy' | 'server'
+  | 'auth' | 'limit' | 'bad' | 'notfound' | 'busy' | 'server' | 'https' | 'banned'
   // a run: played on another sim, not a log, a day that is shut, a replay
   // that does not land, a score of nothing
   | 'version' | 'log' | 'day' | 'replay' | 'empty'

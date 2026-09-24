@@ -8,9 +8,11 @@
 // refused a forged run, a run from another sim, a run of nothing and a day
 // that is shut, read the day, report a name until it hides — by players with
 // runs of their own — keep it hidden through a "rename" to itself, rename out
-// of it, and be deleted with every run of theirs.
+// of it, be banned the way a moderator bans (`BAN` below), and be deleted
+// with every run of theirs. A run sent twice is one run.
 // CORS and the limit on making players are checked as the browser meets them.
 
+import { execFileSync } from 'node:child_process';
 import { CONFIG } from '../src/config.ts';
 import { checkName } from '../src/meta/names.ts';
 import { dayIndex } from '../src/meta/daily.ts';
@@ -22,6 +24,12 @@ import { Sim } from '../src/sim/sim.ts';
 import type { SimInput } from '../src/sim/types.ts';
 
 const API = process.env.API ?? 'http://localhost:8787';
+/** A BAN, as a moderator runs it (`docs/architecture.md`): the player flagged,
+ *  so every write of theirs is refused, and taken off every board */
+const BAN = (id: string): string => `UPDATE players SET banned = 1 WHERE id = '${id}'; DELETE FROM bests WHERE player = '${id}';`;
+const sql = (command: string): void => {
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'dead-runner', '--local', '-c', 'wrangler.api.jsonc', '--command', command], { stdio: 'ignore' });
+};
 let failed = 0;
 const check = (ok: boolean, what: string, detail: unknown = ''): void => {
   if (!ok) failed++;
@@ -51,7 +59,7 @@ function playToday(seconds: number, idle = false): { body: LodgeWire; score: num
     rec.record(sim.tick, input);
     sim.step(input);
   }
-  return { body: toWire({ day, startedAt: 0, ticks: sim.tick, hash: hashSim(sim), log: encodeFrames(rec.frames) }), score: sim.score };
+  return { body: toWire({ day, startedAt: 0, ticks: sim.tick, hash: hashSim(sim), log: encodeFrames(rec.frames) }, 'web'), score: sim.score };
 }
 
 const health = await call('GET', '/v1/health').catch(() => null);
@@ -88,6 +96,9 @@ const idle = playToday(5, true);
 const nothing = await call('POST', '/v1/lodge/runs', b, idle.body);
 check(idle.score === 0 && nothing.status === 422 && nothing.json?.error === 'empty', 'a run of nothing is no place on the day', nothing.json);
 
+const twice = await call('POST', '/v1/lodge/runs', a, run.body);
+check(twice.status === 200 && twice.json?.improved === false && twice.json?.best?.score === run.score && twice.json?.total === 1, 'a run sent twice is one run, answered from the first', twice.json);
+
 const shorter = playToday(20);
 const second = await call('POST', '/v1/lodge/runs', b, shorter.body);
 check(second.status === 200 && second.json?.best?.rank === 2 && second.json?.total === 2, 'a lower score stands below', second.json);
@@ -115,10 +126,16 @@ await call('PUT', '/v1/players/me/name', a, { name: 'Grey Heron 42' });
 check((await call('GET', `/v1/lodge/${run.body.day}`)).json?.top?.[0]?.name === 'Grey Heron 42', '…and a new name starts clean');
 check((await call('POST', '/v1/reports', a, { player: a.id })).status === 400, 'a player cannot report themselves');
 
+// ── a ban ──
+sql(BAN(c.id));
+const banned = await call('POST', '/v1/lodge/runs', c, run.body);
+check(banned.status === 403 && banned.json?.error === 'banned', 'a banned player\'s runs are refused', banned.json);
+check(!(await call('GET', `/v1/lodge/${run.body.day}`)).json?.top?.some((s: { id: string }) => s.id === c.id), '…and they are off the day');
+
 // ── deletion ──
 check((await call('DELETE', '/v1/players/me', b)).json?.deleted === true, 'a player can delete themselves');
 const after = await call('GET', `/v1/lodge/${run.body.day}`);
-check(after.json?.total === 3 && (await call('GET', '/v1/players/me', b)).status === 401, '…and every run of theirs goes with them', after.json);
+check(after.json?.total === 2 && (await call('GET', '/v1/players/me', b)).status === 401, '…and every run of theirs goes with them', after.json);
 
 // ── the browser ──
 const cors = await call('GET', '/v1/health', null, undefined, 'http://localhost:5173');
