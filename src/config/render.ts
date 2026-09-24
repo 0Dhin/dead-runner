@@ -1,4 +1,64 @@
+import type { PackKind } from './stash.ts';
 import { CORRIDOR, DEG } from './units.ts';
+
+/** THE PACK ON THE BEARER (2026-09-24, `CONFIG.stash.packs`): what the
+ *  stash rides in, drawn on his back by the rig (`render/paddle.ts`) as a
+ *  kit of boxes hung on a bone — the survivors' gear rule on an object
+ *  every survivor wears — one build a tier, so the tier is READ off the
+ *  bearer: a satchel low on one hip, the school bag where the pack has
+ *  always sat, a frame pack standing up past the shoulders. The blast
+ *  canisters ride the pack's own back face (`canister`), at a pitch the
+ *  pack's width allows. Offsets and sizes in the bone's frame at scale 1
+ *  (the bone table's units); a box may turn (`rot`, radians). */
+export interface PackBox {
+  offset: [number, number, number];
+  size: [number, number, number];
+  /** the pack's cloth (the default), its darker trim, or a paint of its own */
+  color?: 'trim' | number;
+  bevel?: number;
+  taper?: [number, number];
+  rot?: [number, number, number];
+}
+export interface PackBuild {
+  bone: string;
+  boxes: PackBox[];
+  /** the blast canisters: where the row of them is centred, and their pitch */
+  canister: { at: [number, number, number]; pitch: number };
+}
+const PACKS: Record<PackKind, PackBuild> = {
+  // a small bag on a strap, hung low behind the right hip: the bag, its
+  // flap, and the strap crossing the back up to the left shoulder
+  satchel: {
+    bone: 'belly',
+    boxes: [
+      { offset: [0.1, 0.07, 0.165], size: [0.21, 0.15, 0.09] },
+      { offset: [0.1, 0.13, 0.17], size: [0.22, 0.05, 0.1], color: 'trim', bevel: 0.01 },
+      { offset: [-0.03, 0.2, 0.125], size: [0.05, 0.36, 0.015], color: 'trim', rot: [0, 0, -0.62] },
+    ],
+    canister: { at: [0.1, 0.075, 0.215], pitch: 0.055 },
+  },
+  // the school bag, where every survivor's own pack sat: the bag, its lid
+  backpack: {
+    bone: 'chest',
+    boxes: [
+      { offset: [0, 0.12, 0.18], size: [0.31, 0.24, 0.12] },
+      { offset: [0, 0.255, 0.18], size: [0.3, 0.06, 0.13], color: 'trim', bevel: 0.02 },
+    ],
+    canister: { at: [0, 0.13, 0.245], pitch: 0.09 },
+  },
+  // the frame pack: the sack standing up past the shoulders, a roll on top,
+  // a pocket down each side
+  rucksack: {
+    bone: 'chest',
+    boxes: [
+      { offset: [0, 0.2, 0.2], size: [0.34, 0.42, 0.15], taper: [-0.06, 0] },
+      { offset: [0, 0.45, 0.19], size: [0.3, 0.1, 0.14], color: 0x4a4636, bevel: 0.04 },
+      { offset: [-0.195, 0.15, 0.19], size: [0.06, 0.2, 0.11], color: 'trim' },
+      { offset: [0.195, 0.15, 0.19], size: [0.06, 0.2, 0.11], color: 'trim' },
+    ],
+    canister: { at: [0, 0.17, 0.285], pitch: 0.09 },
+  },
+};
 
 /** the solids `render/sacred.ts` can draw (`render.beyond.solids`) */
 export type SolidKind = 'tetra' | 'cube' | 'octa' | 'dodeca' | 'icosa' | 'merkaba';
@@ -885,6 +945,13 @@ export const RENDER = {
       rest: { tilt: 0.35, standOff: 0.34 },
       /** fallen forward, on the overrun */
       down: { tilt: -1.15 },
+      /** BARE HANDS (2026-09-24, the `hands` row: a build with no parts).
+       *  No object is drawn — the hands bracket the sim's box instead,
+       *  `inset` in from its ends, `height` up its front (the ball's
+       *  centre and a palm), `z` back from its front edge, palms out. A
+       *  catch GATHERS them toward the ball by `gather` of the absorb, a
+       *  ball's width apart, which is the two-handed catch. */
+      hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7 },
     },
     /** THE BEARER. Height and build on the horde's table; the cloth is
      *  the SURVIVOR row's (`survivors[].palette`, jacket / trousers /
@@ -922,6 +989,12 @@ export const RENDER = {
        *  is in flight */
       scan: { steps: 7, arc: 0.7, every: 0.9 },
     },
+    /** THE PACK (`PACKS`, above): its cloth, muted so the helmet and the
+     *  canisters stay the read; its trim; and `back`, the offset up the
+     *  chest's back from which a survivor row's OWN gear box is the pack's
+     *  place and is left out — the Sentry's pack and bedroll, the Keeper's
+     *  pack, the Relief's rack all sat there, and the pack is the rig's now */
+    packs: { cloth: 0x4b4a3e, trim: 0x2b2d31, back: 0.15, tiers: PACKS },
     /** a catch flares the rim this much, decaying at `flashEase` */
     flash: 1.2,
     flashEase: 6,

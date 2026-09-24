@@ -430,14 +430,13 @@ export function solveArm(
 
 // ── the kit ───────────────────────────────────────────────────────────────
 //
-// THE KIT IS THE ROW'S (`SurvivorDef.gear`, 2026-09-18): the helmet, the
-// pack, a cap, a mast — boxes hung on named bones, resolved by the rig.
-// What stays here is the one thing every row shares because the HUD is
-// drawn against it: where the blast canisters sit.
+// THE KIT IS THE ROW'S (`SurvivorDef.gear`, 2026-09-18): the helmet, a
+// cap, a mast — boxes hung on named bones, resolved by the rig. THE PACK IS
+// THE RIG'S (`render.paddle.packs`, 2026-09-24), one build a tier of the
+// stash, and the blast canisters ride whichever pack is worn, where its
+// build says (`PackBuild.canister`). What stays here is the one thing every
+// pack shares because the HUD is drawn against it: what a canister IS.
 
-/** …and where on the chest the blast canisters sit, one per charge: across
- *  the pack's back, proud of it by half their depth */
-export const CANISTER: { offset: [number, number, number]; size: [number, number, number] } = {
-  offset: [0, 0.13, 0.225], size: [0.05, 0.15, 0.05],
-};
-export const CANISTER_PITCH = 0.09;
+/** a blast canister, one per charge: its box, in the bone's frame at
+ *  scale 1 (the pickup is the same object at 1:3, `render/view.ts`) */
+export const CANISTER: { size: [number, number, number] } = { size: [0.05, 0.15, 0.05] };

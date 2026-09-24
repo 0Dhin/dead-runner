@@ -9,7 +9,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry, RingGeometry, Vector3,
 } from 'three';
-import { CONFIG, type DropKind, type EncounterDef, type SurvivorDef, type SurvivorKind, type ZombieType } from '../config.ts';
+import { CONFIG, type DropKind, type EncounterDef, type PackKind, type PaddleKind, type SurvivorDef, type SurvivorKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
@@ -44,10 +44,16 @@ export interface View {
    *  its build, kit, cloth and motion, dressed onto the rig */
   wear(survivor: SurvivorDef): void;
   /** THE FALLEN ON THIS BOARD (2026-09-24): the survivor they were, for
-   *  the one marked body to wear, and the glow of what they carry — a ring
+   *  the one marked body to wear, the glow of what they carry — a ring
    *  and a pool of it on the road under them, so the pack is seen before it
-   *  is taken back. Null for a board with nobody of yours on it */
-  fallen(who: SurvivorKind | null, glow: number | null): void;
+   *  is taken back — and the SHIELD they were holding, slung on their back
+   *  in its own colours (`Puppets.fallen`). Null for a board with nobody of
+   *  yours on it; a shield of null (or the bare hands) slings nothing */
+  fallen(who: SurvivorKind | null, glow: number | null, shield?: PaddleKind | null): void;
+  /** THE PACK ON THE BEARER (2026-09-24, `CONFIG.stash.packs`): which of
+   *  the three he carries — drawn on his back, the canisters riding it
+   *  (`PaddleRig.pack`). The backpack until told otherwise */
+  pack(kind: PackKind): void;
   /** the shield's paint, or the row's own (`PaddleRig.paint`) */
   paint(body: number | null): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
@@ -664,8 +670,9 @@ export function createView(stage: Stage, sprites: Sprites): View {
     update, consume, reset,
     wear(def) { paddle.wear(def); },
     paint(body) { paddle.paint(body); },
-    fallen(who, glow) {
-      puppets.fallen(who);
+    pack(kind) { paddle.pack(kind); },
+    fallen(who, glow, shield = null) {
+      puppets.fallen(who, shield);
       fallenColor.set(glow ?? R.colors.fallen);
       fallenGain = who ? 1 : 0;
     },

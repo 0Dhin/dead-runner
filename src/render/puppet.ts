@@ -25,11 +25,11 @@ import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, Float32BufferAttribute, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, SURVIVOR_KINDS, type ClothPiece, type Outfit, type Paint, type SceneDef, type SurvivorKind, type ZombieDef, type ZombieType } from '../config.ts';
+import { CONFIG, SURVIVOR_KINDS, type BoneMorph, type ClothPiece, type Outfit, type PaddleKind, type Paint, type SceneDef, type SurvivorKind, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
+import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, mergeMorph, shapeInto, type Skeleton, type Slot } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
 import { bodyLight } from './bodylight.ts';
@@ -104,10 +104,30 @@ interface Look {
   weight: number;
   /** a head of hair whose colour is the BODY's (`CONFIG.hair`), not the look's */
   natural: boolean;
+  /** one of the fallen's (`buildLooks`' last rows): the slung shield's two
+   *  bones are sized on it, and `write` and `paint` know to ask whose */
+  fallen: boolean;
 }
 
 /** a hanging piece that says nothing: it hangs, and swings freely */
 const FREE: ClothPiece = { swing: 1, hang: true };
+/** …and one that rides its bone like a box of it */
+const RIGID: ClothPiece = { swing: 0, hang: false };
+
+/** THE FALLEN WEARS YOUR SHIELD (2026-09-24): slung on the back, a slab off
+ *  the collar in the row's body colour and a strip along its top in the rim's
+ *  (`Puppets.fallen`'s `shield`) — the `back` bone and the strap re-anchored
+ *  beside it, both RIGID on the chest so they never part. One size for every
+ *  row, because it is a token and not a measurement: wider than the
+ *  shoulders and proud of the head, so from this camera the strip shows
+ *  over the head and the slab either side of the body, which is what a
+ *  body forty pixels tall can carry. `SLUNG` is the two bones as a mask, the
+ *  dismemberment's shape: `write` hides them when no shield was lost. */
+const SLUNG_MORPH: Record<string, BoneMorph> = {
+  back: { size: [0.74, 0.92, 0.06], offset: [0, 0.19, 0.045] },
+  strap: { anchor: [0, 0.35, 0.5], pivot: [0, 0, 0.01], offset: [0, 0.65, 0.045], size: [0.8, 0.07, 0.12], bevel: 0.01 },
+};
+const SLUNG = (1 << B.back) | (1 << B.strap);
 
 /** a slot resolved: its colour, and whether it is bare skin */
 interface Worn { c: number; skin: boolean }
@@ -162,7 +182,7 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
         looks.push({
           type: t, sk, locals, base, lit: base.map((c) => c.clone()), kind,
           strap: o.cloth?.strap ?? FREE, tail: o.cloth?.tail ?? FREE,
-          weight: o.weight / o.top.length, natural: o.hair === 'natural',
+          weight: o.weight / o.top.length, natural: o.hair === 'natural', fallen: false,
         });
       }
     }
@@ -175,7 +195,9 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
   // body (`Zombie.fallen`), for whichever survivor fell.
   const walker = CONFIG.zombies.walker;
   const cut = walker.outfits[0];
-  const sk = kindSkeleton(walker, cut);
+  // …with the slung shield's bones sized (`SLUNG_MORPH`), whether or not a
+  // shield was lost: `write` hides them when none was
+  const sk = kindSkeleton(walker, { ...cut, morph: mergeMorph(cut.morph, SLUNG_MORPH) });
   const locals: Matrix4[] = [];
   for (let i = 0; i < N; i++) locals.push(boxMatrix(sk, i, new Matrix4()));
   for (const s of SURVIVOR_KINDS) {
@@ -189,7 +211,7 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
     fallen[s] = looks.length;
     looks.push({
       type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
-      strap: cut.cloth?.strap ?? FREE, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false,
+      strap: RIGID, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false, fallen: true,
     });
   }
   // `lookOf` is a byte a block, so the table has to fit one
@@ -301,6 +323,10 @@ export class Puppets {
   /** THE FALLEN's look, per survivor, and who fell on this board (2026-09-24) */
   private readonly fallenLook: Record<SurvivorKind, number>;
   private fallenAs: SurvivorKind | null = null;
+  /** the shield the fallen carries on their back, and its two colours */
+  private fallenShield: PaddleKind | null = null;
+  private readonly slungBody = new Color();
+  private readonly slungEdge = new Color();
   /** the look each block wears — rolled as a body walks on, carried to its
    *  corpse */
   private readonly lookOf = new Uint8Array(LIVE + CORPSES);
@@ -648,9 +674,18 @@ export class Puppets {
    *  the view relays. Presentation only, as the flinch is. */
   private readonly shocked = new Float32Array(LIVE);
 
-  /** WHO FELL, for the one marked body on this board to wear (`Zombie.fallen`) */
-  fallen(who: SurvivorKind | null): void {
+  /** WHO FELL, for the one marked body on this board to wear (`Zombie.fallen`)
+   *  — and WHAT THEY CARRIED: the shield row slung on their back
+   *  (`SLUNG_MORPH`), in its own colours. A row with no object (the bare
+   *  hands) is nothing to carry. */
+  fallen(who: SurvivorKind | null, shield: PaddleKind | null = null): void {
     this.fallenAs = who;
+    const row = shield === null ? null : CONFIG.paddles[shield];
+    this.fallenShield = row && row.build.parts.length > 0 ? shield : null;
+    if (row) {
+      this.slungBody.set(row.body);
+      this.slungEdge.set(row.edge);
+    }
   }
 
   shock(id: number, seconds: number): void {
@@ -1454,8 +1489,11 @@ export class Puppets {
     const at = this.base(block);
     const eyeAt = this.eyeBase(block);
     let eye = 0;
+    // the slung shield's bones are hidden like a lost limb, when there is
+    // no shield to sling
+    const hide = look.fallen && this.fallenShield === null ? lost | SLUNG : lost;
     for (let i = 0; i < N; i++) {
-      const gone = (lost & (1 << i)) !== 0;
+      const gone = (hide & (1 << i)) !== 0;
       if (gone) {
         if (sk.slot[i] === -2) this.eyes.setMatrixAt(eyeAt + eye++, this.zero.matrix);
         this.boxes.setMatrixAt(at + i, this.zero.matrix);
@@ -1500,6 +1538,9 @@ export class Puppets {
         this.color.r *= 1 + this.warm[block];
         this.color.b *= 1 - this.warm[block];
       }
+      // the slung shield in ITS row's colours, raw, as the bearer's own is —
+      // the one thing on a body the hour's tint never takes
+      if (look.fallen && this.fallenShield !== null && (i === B.back || i === B.strap)) this.color.copy(i === B.back ? this.slungBody : this.slungEdge);
       if (corpse) this.color.lerp(this.corpseTint, 0.35);
       this.color.multiplyScalar(dark);
       if (fade > 0) this.color.lerp(this.groundTint, fade * 0.62);

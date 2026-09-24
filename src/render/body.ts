@@ -33,6 +33,8 @@
 //   `tail` on the pelvis (a coat's tail, a gown's flap, a baton). Their
 //   table size is ZERO — a body that says nothing about them has none —
 //   and they are the bones secondary motion swings (`gait.ts` `clothSpring`).
+//   A fourth, `back` on the chest's back, is sized the same way and never
+//   swung: a slab slung on the shoulders (the fallen's shield).
 // · EVERY BOX IS SHAPED (`taper`, `bevel`): narrower at one end and bevelled
 //   on its edges in the vertex shader (`shapebox.ts`), so a thigh narrows to
 //   the knee and an edge catches the light. Still one unit geometry, still
@@ -171,6 +173,12 @@ export const BONES: Record<string, BoneDef> = {
   shinR: { geom: box(0.125, 0.4, 0.145), parent: 'thighR', pivot: [0, -0.43, 0], offset: [0, -0.2, 0], color: 'shin', bevel: 0.03, taper: [-0.15, -0.12] },
   footL: { geom: box(0.115, 0.08, 0.27), parent: 'shinL', pivot: [0, -0.43, 0.02], offset: [0, -0.035, -0.065], color: 'shoes', bevel: 0.028 },
   footR: { geom: box(0.115, 0.08, 0.27), parent: 'shinR', pivot: [0, -0.43, 0.02], offset: [0, -0.035, -0.065], color: 'shoes', bevel: 0.028 },
+  // A SLUNG THING ON THE BACK (2026-09-24): hung off the back of the collar
+  // for whoever sizes it — the fallen's shield (`Puppets.fallen`), slab and
+  // all — and RIGID, never swung, so a strip sized beside it on the strap
+  // stays where it was put. Zero in the table like the cloth bones. It is
+  // the thirty-second bone, the last the mask's word holds.
+  back: { geom: NONE, parent: 'chest', anchor: [0, 0.35, 0.5], pivot: [0, 0, 0.01], offset: [0, 0.2, 0.04], color: 'coat', bevel: 0.02 },
 };
 
 export const BONE_NAMES: string[] = Object.keys(BONES);
