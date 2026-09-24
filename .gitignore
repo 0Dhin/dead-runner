@@ -6,3 +6,7 @@ dist/
 shots/
 # wrangler dev's local state — the standings' local database among it
 .wrangler/
+# Obsidian's window state and caches — the vault's SETTINGS are versioned, its state is not
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
