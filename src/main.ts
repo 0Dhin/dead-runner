@@ -1088,8 +1088,9 @@ function betweenBoards(): void {
       onKeep(id) {
         if (!P.kept()) return;
         profile = keepFind(profile, id);
-        // a shield found by a bare bearer is the one remembered, too
-        if (run.paddleKind === id) profile = { ...profile, paddle: id as PaddleKind };
+        // a shield found by a bare bearer is the one remembered, too — and
+        // in hand again if it was the one lost
+        if (run.paddleKind === id) profile = { ...profile, paddle: id as PaddleKind, lost: profile.lost.filter((k) => k !== id) };
         save(profile);
         run.marks = profile.marks;
       },

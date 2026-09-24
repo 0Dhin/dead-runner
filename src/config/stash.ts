@@ -66,8 +66,11 @@ export interface StashDef {
    *  It paid a flat 30 scrap until balls were a thing spent */
   cache: number;
   /** WHAT A LOST SHIELD COSTS TO REPLACE: this share of its price (or of
-   *  the lowest band for a found or earned row) — about a night's pay for
-   *  the Cordon, so a fall is a setback and never a wall */
+   *  the lowest band for a found or earned row). MEASURED (`npm run
+   *  economy`, 2026-09-24): at 0.4 the nightly player bought shields back
+   *  eighteen times in nine weeks for 6,000 scrap — the whole shelf's
+   *  worth — and never finished the shelf; and the Cordon is never bought
+   *  back at all now, since a shelter hands a bare bearer one again */
   replace: number;
   /** balls handed over the day a row becomes yours, however it was earned —
    *  a row with none in the stash is a row nobody plays */
@@ -115,7 +118,7 @@ export const STASH: StashDef = {
     rift: 45,
   },
   lots: [1, 5],
-  replace: 0.4,
+  replace: 0.25,
   cache: 2,
   starter: 3,
   fallen: { keep: 0.5, hp: 3, at: 6, from: 0.35, to: 0.65, score: 250 },

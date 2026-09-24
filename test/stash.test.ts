@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, packSlots, read, recordNight, reliefHolds, spend, walkOn, walkTo, wearLook, type Profile } from '../src/meta/profile.ts';
+import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, buyMark, buyPack, heldPaddles, markPrice, packSlots, paddleFor, read, recordNight, reliefHolds, replacePrice, replaceShield, spend, unlockedPacks, walkOn, walkTo, wearLook, wearPack, type Profile } from '../src/meta/profile.ts';
+import { dailyKit } from '../src/meta/kit.ts';
 import { IDLE, autoRun, cal } from './helpers.ts';
 
 const S = CONFIG.stash;
@@ -444,5 +445,142 @@ describe('what the review found (2026-09-24)', () => {
     expect(fell.fallen!.place).toBe('park');
     expect(fell.fallen!.scrap).toBe(10 + 180);
     expect(fell.stock.frost).toBe(1);
+  });
+});
+
+describe('bare hands, and a shield lost (2026-09-24)', () => {
+  it('hands are a shield row with no pips: every body through is a life', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'hands' });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    expect(sim.paddleKind).toBe('hands');
+    expect(sim.maxShield).toBe(0);
+    expect(sim.shield).toBe(0);
+    expect(sim.paddle.w).toBeCloseTo(CONFIG.paddles.hands.w, 6);
+    // …and a Plate perk cannot give hands a pip: the row's cap comes first
+    run.perks.push('plate');
+    expect(new Sim(run.seed, run.board(), run.ledger()).maxShield).toBe(0);
+    // the Cordon takes the perk's fourth as it always did
+    expect(new Sim(run.seed, run.board(), { ...run.ledger(), paddle: 'cordon' }).maxShield).toBe(4);
+  });
+
+  it('a fresh profile begins bare-handed, and a shelter hands the bare bearer the Cordon', () => {
+    const p = fresh();
+    expect(paddleFor(p)).toBe('hands');
+    expect(heldPaddles(p)).toEqual(['hands']);
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'hands' });
+    run.node = run.night.nodes.find((n) => n.type === 'shelter')!;
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    run.finish(sim);
+    expect(run.owed).toBe('find');
+    expect(run.find(p.owned)).toBe('cordon');
+    run.keep('cordon');
+    expect(run.paddleKind).toBe('cordon');
+    expect(run.ledger().paddle).toBe('cordon');
+    // …and on a shield already, a shelter pays its pips as it always did
+    const held = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'cordon' });
+    held.node = held.night.nodes.find((n) => n.type === 'shelter')!;
+    held.shield = 1;
+    const s2 = new Sim(held.seed, held.board(), held.ledger());
+    autoRun(s2, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    held.finish(s2);
+    expect(held.owed).toBeNull();
+    expect(held.shield).toBeGreaterThan(1);
+  });
+
+  it('a fall loses the shield to the fallen; putting them down takes it back; a lost one is bought back', () => {
+    const p = { ...fresh(), owned: ['cordon'], paddle: 'cordon' as const, scrap: 500 };
+    expect(paddleFor(p)).toBe('cordon');
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'cordon' });
+    run.leave();
+    const out = recordNight(p, run).profile;
+    expect(out.lost).toEqual(['cordon']);
+    expect(out.fallen!.paddle).toBe('cordon');
+    expect(paddleFor(out)).toBe('hands');
+    expect(heldPaddles(out)).toEqual(['hands']);
+    // bought back for a share of the band, once, and only while lost
+    const price = replacePrice('cordon');
+    expect(price).toBe(Math.round(CONFIG.economy.bands[0] * S.replace));
+    // …and a shelter hands a bare bearer the Cordon again, owned or not
+    const bare = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'hands' });
+    expect(bare.find(['cordon', 'net', 'frost', 'comet', 'beacon'])).toBe('cordon');
+    const back = replaceShield(out, 'cordon');
+    expect(back.lost).toEqual([]);
+    expect(back.scrap).toBe(500 - price);
+    expect(replaceShield(back, 'cordon')).toBe(back);
+    expect(replaceShield({ ...out, scrap: 1 }, 'cordon')).toEqual({ ...out, scrap: 1 });
+    // …or taken back from the fallen, and worn at once by a bare bearer
+    const next = new Run({ place: 'street', tier: 'easy', seed: 3, pin: cal(0), paddle: 'hands', fallen: fallenIn(out, 'street') });
+    const sim = new Sim(next.seed, next.board(), next.ledger());
+    autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    expect(sim.stats.fallen).toBe(1);
+    next.finish(sim);
+    expect(next.recovered!.paddle).toBe('cordon');
+    expect(next.paddleKind).toBe('cordon');
+    next.outcome = 'dawn';
+    const home = recordNight(out, next).profile;
+    expect(home.lost).toEqual([]);
+    expect(home.fallen).toBeNull();
+  });
+
+  it('hands are never lost, never in the day’s kit, and a save from before them keeps the Cordon', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'hands' });
+    run.leave();
+    expect(recordNight(fresh(), run).profile.lost).toEqual([]);
+    for (let d = 20_000; d < 20_100; d++) expect(dailyKit(d).paddle).not.toBe('hands');
+    const old = read({ v: 3, owned: [], scrap: 10 });
+    expect(old.owned).toContain('cordon');
+    expect(paddleFor({ ...old, paddle: 'cordon' })).toBe('cordon');
+  });
+});
+
+describe('the marks and the pack (2026-09-24)', () => {
+  it('a mark is a share of the bag on boards played on its row, and no other', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'cordon', ball: 'frost', pack: pack({ frost: 2 }), marks: { frost: 2, cordon: 2 } });
+    const m = run.mods('frost');
+    expect(m.chill).toBeCloseTo(CONFIG.marks.frost[0].mods.chill! * CONFIG.marks.frost[1].mods.chill!, 6);
+    expect(m.paddle).toBeCloseTo(CONFIG.marks.cordon[0].mods.paddle!, 6);
+    expect(m.shield).toBe(CONFIG.marks.cordon[1].mods.shield);
+    // the Standard's board takes the shield's marks and none of the Frost's
+    const std = run.mods('standard');
+    expect(std.chill).toBe(1);
+    expect(std.paddle).toBeCloseTo(CONFIG.marks.cordon[0].mods.paddle!, 6);
+    // …and the sim reads them at the opening: a wider Cordon, a fourth pip
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    expect(sim.paddle.w).toBeCloseTo(CONFIG.paddles.cordon.w * CONFIG.marks.cordon[0].mods.paddle!, 6);
+    expect(sim.maxShield).toBe(4);
+  });
+
+  it('a mark is bought in order, once the row has cleared its boards, never on credit', () => {
+    const p = { ...fresh(), owned: ['ember'], granted: ['ember' as BallKind], scrap: 5000 };
+    expect(markPrice(p, 'ember')!.can).toBe(false);
+    expect(buyMark(p, 'ember')).toBe(p);
+    const played = { ...p, stats: { ...p.stats, balls: { ...p.stats.balls, ember: { ...p.stats.balls.ember, cleared: 6 } } } };
+    const one = buyMark(played, 'ember');
+    expect(one.marks.ember).toBe(1);
+    expect(one.scrap).toBe(5000 - CONFIG.marks.ember[0].cost);
+    // the next asks for more boards
+    expect(buyMark(one, 'ember')).toBe(one);
+    expect(buyMark({ ...one, scrap: 10, stats: { ...one.stats, balls: { ...one.stats.balls, ember: { ...one.stats.balls.ember, cleared: 99 } } } }, 'ember').marks.ember).toBe(1);
+    // hands have none
+    expect(markPrice(p, 'hands')).toBeNull();
+    // a save past the ladder's top is the top
+    expect(read({ v: 4, marks: { ember: 9, moon: 2 } }).marks).toEqual({ ember: 2 });
+  });
+
+  it('the pack worn says how many a night carries; the satchel to begin, the rest earned', () => {
+    const p = fresh();
+    expect(unlockedPacks(p)).toEqual(['satchel']);
+    expect(packSlots(p)).toBe(3);
+    expect(wearPack(p, 'rucksack')).toBe(p);
+    const bought = buyPack({ ...p, scrap: 2000 }, 'rucksack');
+    expect(bought.packKind).toBe('rucksack');
+    expect(packSlots(bought)).toBe(6);
+    expect(packSlots(wearPack(bought, 'satchel'))).toBe(3);
+    // a worn pack the save no longer earns falls back to the satchel
+    expect(packSlots(read({ v: 4, packKind: 'rucksack' }))).toBe(3);
+    // and the run keeps the slots it was packed with
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, slots: 6 });
+    expect(Run.restore(viaJson(run.save()))!.run.slots).toBe(6);
   });
 });

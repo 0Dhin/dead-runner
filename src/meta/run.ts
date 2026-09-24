@@ -539,10 +539,13 @@ export class Run {
       ...PADDLE_KINDS.filter((id) => CONFIG.paddles[id].find),
       ...BALL_KINDS.filter((id) => CONFIG.balls[id].find),
     ].filter((id) => !owned.includes(id));
+    // A BARE BEARER IS HANDED THE CHECKPOINT'S SHIELD (2026-09-24), owned
+    // or not: the Cordon is the find a first shelter exists to be, and the
+    // checkpoint always has another — so a fall is two boards bare-handed
+    // and never a spiral (measured: bought back at a price, the nightly
+    // player paid a shelf's worth in nine weeks and never finished it)
+    if (this.paddleKind === 'hands') return 'cordon';
     if (pool.length === 0) return null;
-    // A BARE BEARER IS HANDED THE CHECKPOINT'S SHIELD FIRST (2026-09-24):
-    // the Cordon is the find a first shelter exists to be
-    if (this.paddleKind === 'hands' && pool.includes('cordon')) return 'cordon';
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
     return pool[Math.floor(r.next() * pool.length)];
   }

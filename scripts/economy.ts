@@ -43,10 +43,10 @@
 //     first month.
 // Move a price, a pay or a contract and run this before believing it.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PackKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import {
-  ballsIn, beaten, buyBalls, buyLook, claim, packSlots, paddleFor, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
+  ballsIn, beaten, buyBalls, buyLook, buyPack, claim, packSlots, paddleFor, replaceShield, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
   recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile,
 } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
@@ -106,7 +106,10 @@ const worthABall = (n: NightNode): boolean =>
 const nightsFor = (cost: number): number => 2 ** (CONFIG.economy.bands.indexOf(cost) + 1);
 const pace = (who: Player, shelfNights: number): { from: number; to: number } => {
   const days = shelfNights / who.perDay;
-  return { from: Math.round(days * 0.7), to: Math.round(days * 1.35) };
+  // 1.6, from 1.35 (2026-09-24): scrap buys balls, looks and a lost shield
+  // back now, so a row takes longer than its band alone said — a shelf is
+  // no longer the whole of what scrap is for
+  return { from: Math.round(days * 0.7), to: Math.round(days * 1.6) };
 };
 
 // ── flags ─────────────────────────────────────────────────────────────────
@@ -123,9 +126,11 @@ const SEED = Number(flag('seed') ?? 1);
 // ── the shelf ─────────────────────────────────────────────────────────────
 
 /** every priced row, cheapest first — the order a player buys in */
-const SHELF: { id: BallKind | PaddleKind; cost: number; table: 'ball' | 'paddle' }[] = [
+const SHELF: { id: BallKind | PaddleKind | PackKind; cost: number; table: 'ball' | 'paddle' | 'pack' }[] = [
   ...BALL_KINDS.filter((k) => CONFIG.balls[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.balls[k].cost!, table: 'ball' as const })),
   ...PADDLE_KINDS.filter((k) => CONFIG.paddles[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.paddles[k].cost!, table: 'paddle' as const })),
+  // …and the pack with a price (2026-09-24): a row on the shelf like any
+  ...PACK_KINDS.filter((k) => CONFIG.stash.packs[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.stash.packs[k].cost!, table: 'pack' as const })),
 ].sort((a, b) => a.cost - b.cost);
 const SHELF_TOTAL = SHELF.reduce((s, r) => s + r.cost, 0);
 const SHELF_NIGHTS = SHELF.reduce((s, r) => s + nightsFor(r.cost), 0);
@@ -206,8 +211,9 @@ function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: P
       if (id) {
         run.keep(id);
         p = keepFind(p, id);
-        // a shield found bare-handed is the one carried from now on
-        if (run.paddleKind === id) p = { ...p, paddle: id as PaddleKind };
+        // a shield found bare-handed is the one carried from now on, and in
+        // hand again if it was the one lost
+        if (run.paddleKind === id) p = { ...p, paddle: id as PaddleKind, lost: p.lost.filter((k) => k !== id) };
       } else if (cache) run.takeCache(cache); else run.bank();
     }
     const roads = run.roads();
@@ -244,6 +250,9 @@ interface Tally {
   balls: number;
   onLooks: number;
   looks: number;
+  /** shields bought back after a fall, and what that cost */
+  onShields: number;
+  replaced: number;
   /** boards, and boards played on a stocked ball — after the first week */
   boards: number;
   onBall: number;
@@ -261,7 +270,7 @@ function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
   const t: Tally = {
     nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [],
-    onBalls: 0, balls: 0, onLooks: 0, looks: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
+    onBalls: 0, balls: 0, onLooks: 0, looks: 0, onShields: 0, replaced: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
   };
   const DAY0 = 20_000;
   // the full game: the instrument measures the paid ladder, never the free side
@@ -309,12 +318,21 @@ function walk(who: Player): Tally {
     // everything done is taken the day it is done
     for (const id of contractsReady(p)) { const was = p.scrap; p = claim(p, id); t.contracts += p.scrap - was; }
     for (const id of dailiesReady(p)) { const was = p.scrap; p = claimDaily(p, id); t.dailies += p.scrap - was; }
+    // THE SHIELD IN HAND IS BOUGHT BACK FIRST (2026-09-24), when it was
+    // lost and is not the Cordon: a player who fell plays bare-handed until
+    // a shelter hands them the Cordon again, and the one they actually play
+    // is worth its price to them; a row lost and not missed stays lost
+    for (const k of p.lost.filter((x) => x === p.paddle && x !== 'cordon')) {
+      const was = p.scrap;
+      p = replaceShield(p, k);
+      if (p.scrap < was) { t.onShields += was - p.scrap; t.replaced++; }
+    }
     // …the cheapest row not yet owned is bought the day it can be — a
     // shield equipped, since a row bought is a row played…
     for (;;) {
       const next = SHELF.find((r) => !p.owned.includes(r.id));
       if (!next || p.scrap < next.cost) break;
-      p = spend(p, next.cost, next.id);
+      p = next.table === 'pack' ? buyPack(p, next.id as PackKind) : spend(p, next.cost, next.id);
       if (next.table === 'paddle') p = { ...p, paddle: next.id as PaddleKind };
       t.bought.push({ id: next.id, day: d + 1 });
     }
@@ -363,7 +381,7 @@ function walk(who: Player): Tally {
 const num = (n: number): string => n.toLocaleString('en-US');
 const lookTotal = (): string => `${Object.keys(CONFIG.wardrobe.outfits).length + Object.keys(CONFIG.wardrobe.paints).length} (${num([...Object.values(CONFIG.wardrobe.outfits), ...Object.values(CONFIG.wardrobe.paints)].reduce((s, l) => s + l.price, 0))} scrap)`;
 const pct = (n: number, of: number): string => `${of > 0 ? Math.round((n / of) * 100) : 0} %`;
-const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: string }>)[id]?.name ?? (CONFIG.paddles as Record<string, { name: string }>)[id]?.name ?? id;
+const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: string }>)[id]?.name ?? (CONFIG.paddles as Record<string, { name: string }>)[id]?.name ?? (CONFIG.stash.packs as Record<string, { name: string }>)[id]?.name ?? id;
 
 console.log(`\nTHE SHELF · ${SHELF.map((r) => `${nameOf(r.id)} ${num(r.cost)}`).join(' · ')} · ${num(SHELF_TOTAL)} in all`);
 console.log(`a night pays ${CONFIG.night.pay.board} a board and ${CONFIG.night.pay.dawn} at dawn, × ${TIERS.map((t) => `${CONFIG.difficulty[t].name} ${CONFIG.difficulty[t].pay}`).join(' / ')}, ${CONFIG.night.pay.repeat} of that on a campaign beaten before`);
@@ -383,7 +401,7 @@ for (const who of PLAYERS) {
   console.log(`  share   nights ${pct(nightsIn, total)} · contracts ${pct(t.contracts, total)} · dailies ${pct(t.dailies, total)}`);
   console.log(`  rows    ${t.bought.map((b) => `${nameOf(b.id)} day ${b.day}`).join(' · ') || 'nothing'}${done ? ` → the shelf by day ${done}` : ' → the shelf not yet'}`);
   console.log(`  balls   ${num(t.balls)} bought for ${num(t.onBalls)} · on a ball ${pct(t.onBall, t.boards)} of boards past the first week · the fallen met and put down ${t.recovered} times, ${num(t.lost)} balls lost with one`);
-  console.log(`  looks   ${t.looks} bought for ${num(t.onLooks)} of ${lookTotal()}`);
+  console.log(`  looks   ${t.looks} bought for ${num(t.onLooks)} of ${lookTotal()} · shields bought back ${t.replaced} times for ${num(t.onShields)}`);
   console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay`);
   // the verdict
   const claims: [boolean, string][] = [];

@@ -364,7 +364,8 @@ describe('how a paddle is earned', () => {
     // …and a BARE bearer is handed the Cordon first, whatever the roll
     const bare = new Run({ place: 'street', tier: 'easy', seed: 4242, paddle: 'hands' });
     expect(bare.find([])).toBe('cordon');
-    expect(bare.find(['cordon'])).not.toBe('cordon');
+    // …owned or not: the checkpoint always has another
+    expect(bare.find(['cordon'])).toBe('cordon');
     expect(run.find(['cordon', 'net', 'frost', 'beacon'])).toBe('comet');
     expect(run.find(['cordon', 'net', 'frost', 'comet'])).toBe('beacon');
     expect(run.find(['cordon', 'net', 'frost', 'comet', 'beacon'])).toBeNull();

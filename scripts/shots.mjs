@@ -386,6 +386,17 @@ const CASES = [
     { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(2)'] },
     { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-group .k-row:nth-child(3)'] },
     { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
+    // BARE HANDS, THE MARKS AND THE PACK (2026-09-24): a fresh shelf leads
+    // with two palms, a shield's page carries its ladder, the pack has a
+    // page of its own, and a lost shield's page sells it back
+    { name: 'shelf-hands', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'shield-marks', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'], scroll: 900 },
+    { name: 'pack-page', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-group .k-row:nth-child(2)'] },
+    {
+      name: 'shield-lost', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'],
+      profile: { v: 4, full: true, scrap: 300, owned: ['cordon'], lost: ['cordon'], stats: { nights: 3 },
+        fallen: { place: 'street', depth: 1, balls: {}, scrap: 40, survivor: 'sentry', paddle: 'cordon' } },
+    },
     // …and TONIGHT WITH YOUR FALLEN on the Street: the card says where they
     // walk and what they carry, where its rule was
     {
@@ -406,6 +417,8 @@ const CASES = [
       await fromTitle(p); // Play
       await p.waitForTimeout(180);
       for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
+      // a case may scroll its page down to what it is photographing
+      if (c.scroll) { await p.evaluate((y) => document.querySelector('.sh-layer:last-child .sh-body')?.scrollBy(0, y), c.scroll); await p.waitForTimeout(200); }
     },
   })),
   // TONIGHT WITH THE MAP OPEN: the Park chosen, on Hard, every pip lit —

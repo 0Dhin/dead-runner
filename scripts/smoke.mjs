@@ -67,6 +67,14 @@ async function main() {
     // reloads below can prove a night comes back (main.ts, `kept`) — and
     // `place=street` because a fresh profile boots on the ILLUMINATI since
     // 2026-09-22, whose one board never clears; this stretch is a ROUTE's
+    // …ON A PLAYER WHO HAS THE CORDON (2026-09-24): every player begins
+    // bare-handed now, and the touch and mouse stretches below play the
+    // first board with scripted drags that cost a life on hands, which the
+    // whole-night claim later could not spare. The bare start has a stretch
+    // of its own, in a context of its own, at the end
+    await page.goto(`${server.url}/?place=street`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 4, full: true, owned: ['cordon'], paddle: 'cordon' })));
     await page.goto(`${server.url}/?seed=7&keep&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     let s = await state();
@@ -1211,6 +1219,88 @@ async function main() {
     saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
     check(saved.fallen?.place === 'street', 'a night left waiting has not banked the recovery yet — the stash moves only at bank', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
     await rctx.close();
+    }
+
+    // ── BARE HANDS (2026-09-24): a new player has no shield, the first
+    // shelter hands them the Cordon, a fall loses it to the fallen, and the
+    // shield's page sells it back. In a context of its own, like the loop
+    {
+    const hctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true });
+    const page = await hctx.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const state = () => page.evaluate(() => __zb.state());
+    const tap = (sel) => page.click(`.sh-layer:last-child ${sel}`);
+    await page.goto(`${server.url}/?place=street`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await page.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 4, full: true, scrap: 300, stats: { nights: 2 } })));
+    await page.goto(`${server.url}/?place=street&keep&seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    s = await state();
+    check(s.paddle === 'hands' && s.paddles.length === 1 && s.paddles[0] === 'hands', 'a player with no shield opens bare-handed', `paddle=${s.paddle} held=${JSON.stringify(s.paddles)}`);
+    await tap('[data-act="primary"]');
+    await page.waitForFunction(() => __zb.state().screen !== 'title', null, { timeout: 5000 });
+    await page.waitForTimeout(200);
+    await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Play' }).first().click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Into the night
+    await page.waitForTimeout(300);
+    await page.evaluate(() => __zb.hold(true));
+    const bare = await page.evaluate(() => ({ max: __zb.sim.maxShield, w: __zb.sim.paddle.w }));
+    check(bare.max === 0 && bare.w < 1.5, 'bare hands carry no pips, on a catch half a shield wide', JSON.stringify(bare));
+    // clear Start, then the Shelter — which hands over the Cordon as a find
+    for (let b = 0; b < 2; b++) {
+      await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
+      await page.evaluate(() => __zb.hold(false));
+      await page.waitForTimeout(1300);
+      await page.evaluate(() => __zb.hold(true));
+      if (b === 0) {
+        await tap('[data-act="primary"]'); // The road on → the map
+        await page.waitForTimeout(250);
+        await page.click('.rt-hit'); // the first road: the Shelter
+        await page.waitForTimeout(250);
+        await tap('[data-act="primary"]'); // Walk this road
+        await page.waitForTimeout(300);
+      }
+    }
+    await tap('[data-act="primary"]'); // Take stock → the find
+    await page.waitForTimeout(300);
+    s = await state();
+    const findText = await page.locator('.sh-layer:last-child').innerText();
+    check(s.screen === 'find' && /Cordon/.test(findText), 'the first shelter hands a bare bearer the Cordon', `screen=${s.screen} ${findText.slice(0, 60).replace(/\s+/g, ' ')}`);
+    await tap('[data-act="primary"]'); // Take it into the night
+    await page.waitForTimeout(300);
+    s = await state();
+    // the sim's own row changes at the next board's opening; the run's and
+    // the profile's change now
+    check(s.equipped === 'cordon' && s.owned.includes('cordon') && !s.lost.includes('cordon'), 'taken up at once, and remembered', `equipped=${s.equipped} owned=${s.owned.includes('cordon')}`);
+    // give the night up from the map: the Cordon goes to the fallen
+    await page.locator('.sh-layer:last-child .k-nav__back').click(); // Tonight
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-btn--destructive').click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]');
+    await page.waitForTimeout(300);
+    let prof = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
+    check(prof.lost?.includes('cordon') && prof.fallen?.paddle === 'cordon', 'a fall loses the shield to the fallen', JSON.stringify({ lost: prof.lost, fallen: prof.fallen?.paddle }));
+    // …and the shield's page sells it back
+    await page.goto(`${server.url}/?place=street&keep&seed=7`);
+    await page.waitForFunction(() => window.__zb !== undefined);
+    await tap('[data-act="primary"]');
+    await page.waitForFunction(() => __zb.state().screen !== 'title', null, { timeout: 5000 });
+    await page.waitForTimeout(200);
+    await page.click('.k-tabs__item:nth-child(2)');
+    await page.waitForTimeout(250);
+    await page.locator('.sh-layer:last-child .k-tile').filter({ hasText: 'The Cordon' }).first().click();
+    await page.waitForTimeout(300);
+    const pageText = await page.locator('.sh-layer:last-child').innerText();
+    check(/With your fallen/.test(pageText) && /Replace/.test(pageText), 'its page says it is with the fallen and offers a replacement', pageText.slice(0, 80).replace(/\s+/g, ' '));
+    await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Replace' }).first().click();
+    await page.waitForTimeout(250);
+    await tap('[data-act="primary"]'); // Buy for N
+    await page.waitForTimeout(300);
+    prof = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
+    check(!prof.lost?.includes('cordon') && prof.scrap < 300, 'replaced: in hand again, for scrap', JSON.stringify({ lost: prof.lost, scrap: prof.scrap }));
+    await hctx.close();
     }
 
     // a corrupt save must not brick the app — the one thing P6 exists for
