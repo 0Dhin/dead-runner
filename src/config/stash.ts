@@ -36,7 +36,11 @@ export interface StashDef {
   /** how many balls a night's pack carries, of any mix */
   pack: number;
   /** what one ball of each row costs in scrap. The Standard is never sold:
-   *  it is free, and it never runs out */
+   *  it is free, and it never runs out. MEASURED (`npm run economy`,
+   *  2026-09-24): at 20–30 a ball the nightly player still ended nine weeks
+   *  with 6,158 idle; at 40–55, with the wardrobe after the shelf, under a
+   *  night's pay — about three and a half boards' pay a ball, and a night
+   *  spends two or three */
   price: Record<BallKind, number>;
   /** the sizes a ball is sold in on its page */
   lots: number[];
@@ -75,15 +79,15 @@ export const STASH: StashDef = {
   pack: 4,
   price: {
     standard: 0,
-    ember: 25,
-    frost: 20,
-    bowling: 25,
-    lantern: 20,
-    wildfire: 30,
-    arc: 30,
-    void: 30,
-    comet: 25,
-    rift: 25,
+    ember: 50,
+    frost: 40,
+    bowling: 45,
+    lantern: 40,
+    wildfire: 55,
+    arc: 55,
+    void: 55,
+    comet: 45,
+    rift: 45,
   },
   lots: [1, 5],
   cache: 2,

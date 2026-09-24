@@ -134,6 +134,9 @@ export function unlockedProfile(): Profile {
     granted: BALL_KINDS.filter((k) => k !== 'standard'),
     pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'frost' || k === 'wildfire' ? 2 : 0])) as Profile['pack'],
     walks: { best: 31_000, longest: 2 },
+    // a few looks owned and one worn, so the wardrobe has every state to show
+    looks: ['sentryOlive', 'cordonBlack', 'doorRed'],
+    worn: { survivors: {}, paddles: { cordon: 'cordonBlack' } },
     // THE DAY'S THREE, drawn for today and counted from zero, so each is done
     // from boot — and a week's streak behind them, so the chip and the
     // bonus on the first Take are there to look at

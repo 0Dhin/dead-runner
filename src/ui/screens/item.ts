@@ -20,7 +20,7 @@
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
 import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { buyBalls, spend, unlockedBalls, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
+import { buyBalls, buyLook, spend, unlockedBalls, wearLook, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
@@ -181,6 +181,37 @@ function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () =
       button({ text: 'Not now', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
     ),
   };
+}
+
+/**
+ * THE LOOKS A ROW CAN WEAR (2026-09-24, `CONFIG.wardrobe`): the row as
+ * issued, and each outfit or paint there is for it — a swatch of its
+ * colours, and the one small button that buys it, wears it, or says it is
+ * worn. A look is only ever a look, so the page says nothing more about one.
+ */
+function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', row_: SurvivorKind | PaddleKind): (Node | null)[] {
+  const p = c.profile;
+  const looks = table === 'survivor'
+    ? Object.entries(CONFIG.wardrobe.outfits).filter(([, l]) => l.survivor === row_).map(([id, l]) => ({ id, name: l.name, price: l.price, swatch: [...l.palette] }))
+    : Object.entries(CONFIG.wardrobe.paints).filter(([, l]) => l.paddle === row_).map(([id, l]) => ({ id, name: l.name, price: l.price, swatch: [l.body, CONFIG.paddles[row_ as PaddleKind].edge] }));
+  if (!looks.length) return [];
+  const worn = table === 'survivor' ? p.worn.survivors[row_ as SurvivorKind] : p.worn.paddles[row_ as PaddleKind];
+  const issued = table === 'survivor' ? [...CONFIG.survivors[row_ as SurvivorKind].palette] : [CONFIG.paddles[row_ as PaddleKind].body, CONFIG.paddles[row_ as PaddleKind].edge];
+  const swatch = (cs: number[]): HTMLElement => el('span', 'it-swatch', ...cs.map((col) => el('i', { style: `background:${cssHex(col)}` })));
+  const act = (id: string | null, price: number): Node => {
+    if ((id ?? null) === (worn ?? null)) return chip('Worn', 'state');
+    if (id === null || p.looks.includes(id)) return button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearLook(p, id, row_), stackOf(here)) });
+    return p.scrap >= price
+      ? button({ text: `${num(price)} scrap`, label: scrap(price), style: 'tinted', small: true, onTap: () => c.onProfile(buyLook(p, id), stackOf(here)) })
+      : el('span', { class: 'it-look__short t-footnote', text: `${num(price - p.scrap)} short` });
+  };
+  return [
+    sectionHeader({ title: table === 'survivor' ? 'Outfits' : 'Paint' }),
+    group(
+      row({ kind: 'value', title: 'As issued', icon: swatch(issued), detail: act(null, 0) }),
+      ...looks.map((l) => row({ kind: 'value', title: l.name, icon: swatch(l.swatch), detail: act(l.id, l.price) })),
+    ),
+  ];
 }
 
 /** a hidden row's page: the question mark and the feat, nothing revealed */
@@ -405,6 +436,8 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
       trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase, 'the Cordon'),
       ...verbs(paddleVerbs(def)),
+      // THE WARDROBE (2026-09-24): its paints, once it is yours
+      ...(owned ? looksSection(c, here, 'paddle', kind) : []),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
       ...rowContracts(c, { paddle: kind }, stackOf(here)),
       ...wayRows(c, w),
@@ -547,6 +580,8 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
       // hold — the profile's record of what you have cleared by hand, one
       // row per place with its three bands
       ...(def.relief ? watchesStood(c) : []),
+      // THE WARDROBE (2026-09-24): their outfits, once they are yours
+      ...(owned ? looksSection(c, here, 'survivor', kind) : []),
       ...nightRecord(c.profile.stats.survivors[kind]),
       ...rowContracts(c, { survivor: kind }, stackOf(here)),
       // THE ROSTER, when there is one: every other survivor, locked rows

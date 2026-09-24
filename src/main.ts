@@ -4,10 +4,10 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
+import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type SurvivorDef, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballsIn, beaten, dreadOpen, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, heldByHand, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -559,9 +559,24 @@ function openBoard(uncover = true): void {
 
 /** dress the board the sim is on — the place, and the light the horde stands
  *  in — and name it if we have arrived somewhere new */
+/** A SURVIVOR IN THE LOOK THEY WEAR (`CONFIG.wardrobe`): the row, with the
+ *  outfit's palette — one object per (row, outfit), so the rig dresses
+ *  again only when the look changes */
+const wornDefs = new Map<string, SurvivorDef>();
+function wornSurvivor(k: SurvivorKind): SurvivorDef {
+  const id = profile.worn.survivors[k];
+  if (!id) return CONFIG.survivors[k];
+  const key = `${k}:${id}`;
+  let def = wornDefs.get(key);
+  if (!def) { def = { ...CONFIG.survivors[k], palette: paletteOf(profile, k) }; wornDefs.set(key, def); }
+  return def;
+}
+
 function setScene(): void {
-  // who stands behind the shield: the run's survivor wears their row
-  view.wear(CONFIG.survivors[run.survivorKind]);
+  // who stands behind the shield: the run's survivor wears their row — in
+  // the look they wear, and the shield in its paint (2026-09-24)
+  view.wear(wornSurvivor(run.survivorKind));
+  view.paint(profile.worn.paddles[run.paddleKind] ? paintOf(profile, run.paddleKind) : null);
   // …and who walks with the horde, when this is the fallen's board: they
   // wear their own survivor, and the cards name them and what they carry
   const f = run.fallenOn() ? run.fallen : null;
@@ -891,7 +906,8 @@ function loadoutScreen(mode: LoadoutMode): Screen {
       // wears at the scene and not at the sim. THE NIGHT BEGINS HERE, and is
       // written down from here on
       if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind || sim.survivorKind !== run.survivorKind) openSim(false);
-      view.wear(CONFIG.survivors[run.survivorKind]);
+      view.wear(wornSurvivor(run.survivorKind));
+      view.paint(profile.worn.paddles[run.paddleKind] ? paintOf(profile, run.paddleKind) : null);
       begun = true;
       persist();
       shell.clear();

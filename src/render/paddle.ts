@@ -135,6 +135,9 @@ export interface PaddleRig {
   /** WHO STANDS HERE: the survivor row (`CONFIG.survivors`) — its build,
    *  kit, cloth and motion. The hour relights the cloth on the next frame. */
   wear(def: SurvivorDef): void;
+  /** THE SHIELD'S PAINT (2026-09-24, `CONFIG.wardrobe`): its body in the
+   *  colour the player chose, or the row's own; the rim never moves */
+  paint(body: number | null): void;
   /** WHO IS DRIVING, for a row with a visor: the unit (lit) or the thumb
    *  (dim). Rows without one ignore it. */
   drive(unit: boolean): void;
@@ -373,6 +376,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   /** THE STUDIO'S: draw the bearer without the shield (`bare`, below), or
    *  the shield without the bearer (`alone`) */
   let bare = false;
+  /** the shield's body in the colour the player chose (`paint`), or the row's */
+  let painted: number | null = null;
   let alone = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
   const mSwing = new Matrix4();
@@ -838,7 +843,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     for (let j = 0; j < N_GEAR; j++) {
       const c = row.gear[j]?.color ?? 0;
-      boxes.setColorAt(N + j, color.set(c === 'row' ? shieldRow.body : c));
+      boxes.setColorAt(N + j, color.set(c === 'row' ? painted ?? shieldRow.body : c));
     }
     // the build's parts: the row's body, its rim colour, the dark structure
     // (the row's own if it has one), or a paint of the part's own
@@ -846,7 +851,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     ci = 0;
     li = 0;
     for (const part of build.parts) {
-      const c = part.colour === 'body' ? shieldRow.body : part.colour === 'edge' ? shieldRow.edge : part.colour === 'frame' ? frameC : part.colour;
+      const c = part.colour === 'body' ? painted ?? shieldRow.body : part.colour === 'edge' ? shieldRow.edge : part.colour === 'frame' ? frameC : part.colour;
       if (part.lit) lights.setColorAt(I_LITPART + li++, color.set(c).multiplyScalar(part.colour === 'edge' ? SH.rim.glow : 1));
       else boxes.setColorAt(I_SHIELD + ci++, color.set(c));
     }
@@ -983,6 +988,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     },
     chrome(on) { group.visible = on; },
     wear(def) { if (def !== row) dress(def); },
+    paint(body) { painted = body; },
     drive(unit) { driving = unit; },
     bare(on) { bare = on; },
     // turned about the paddle's own centre: the face that met the horde now

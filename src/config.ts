@@ -21,6 +21,7 @@ import { DROPS, DROP_FX } from './config/drops.ts';
 import { ECONOMY } from './config/economy.ts';
 import { STASH } from './config/stash.ts';
 import { DREAD } from './config/dread.ts';
+import { WARDROBE } from './config/wardrobe.ts';
 import { HAIR, HORDE, ZOMBIES } from './config/zombies.ts';
 import { INPUT } from './config/input.ts';
 import { PADDLE, PADDLES } from './config/paddles.ts';
@@ -58,6 +59,7 @@ export type {
 export type { EconomyDef } from './config/economy.ts';
 export type { StashDef } from './config/stash.ts';
 export type { DreadDef, DreadRung } from './config/dread.ts';
+export type { OutfitLook, PaintLook, WardrobeDef } from './config/wardrobe.ts';
 export { dreadOf } from './config/dread.ts';
 export type { PlaceShot, StudioFrame } from './config/studio.ts';
 export type { DebrisKind, PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
@@ -110,6 +112,7 @@ export const CONFIG = {
   economy: ECONOMY,
   stash: STASH,
   dread: DREAD,
+  wardrobe: WARDROBE,
   contracts: CONTRACTS,
   dailies: DAILIES,
   daily: DAILY,

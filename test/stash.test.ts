@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { buyBalls, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, read, recordNight, reliefHolds, spend, type Profile } from '../src/meta/profile.ts';
+import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, read, recordNight, reliefHolds, spend, wearLook, type Profile } from '../src/meta/profile.ts';
 import { IDLE, autoRun, cal } from './helpers.ts';
 
 const S = CONFIG.stash;
@@ -317,5 +317,38 @@ describe('the trader', () => {
     expect(back.traded).toBe(run.traded);
     expect(back.bought).toEqual([d]);
     expect(back.owed).toBe('trade');
+  });
+});
+
+describe('the wardrobe', () => {
+  it('a look is bought once, of a row that is yours, never on credit, and worn at once', () => {
+    const p = { ...fresh(), scrap: 1000 };
+    const bought = buyLook(p, 'cordonBlack');
+    expect(bought.looks).toEqual(['cordonBlack']);
+    expect(bought.scrap).toBe(1000 - CONFIG.wardrobe.paints.cordonBlack.price);
+    expect(paintOf(bought, 'cordon')).toBe(CONFIG.wardrobe.paints.cordonBlack.body);
+    expect(buyLook(bought, 'cordonBlack')).toBe(bought);
+    // a shield that is not yours, and too little scrap
+    expect(buyLook(p, 'doorRed')).toBe(p);
+    expect(buyLook({ ...p, scrap: 10 }, 'cordonSand').looks).toEqual([]);
+    // back to the row as issued
+    const plain = wearLook(bought, null, 'cordon');
+    expect(paintOf(plain, 'cordon')).toBe(CONFIG.paddles.cordon.body);
+    expect(paletteOf(plain, 'sentry')).toEqual(CONFIG.survivors.sentry.palette);
+  });
+
+  it('a look is only ever a look: the rim and every number the sim copies stay the row’s', () => {
+    for (const l of Object.values(CONFIG.wardrobe.paints)) {
+      expect(l.body).not.toBe(CONFIG.paddles[l.paddle].edge);
+      expect(CONFIG.paddles[l.paddle]).toBeDefined();
+    }
+    for (const l of Object.values(CONFIG.wardrobe.outfits)) expect(l.palette).toHaveLength(3);
+  });
+
+  it('a save wears only what it owns, on the row it is for', () => {
+    const p = read({ v: 4, looks: ['cordonBlack', 'moon'], worn: { paddles: { cordon: 'cordonBlack', ram: 'cordonBlack', net: 'netTar' }, survivors: { sentry: 'keeperAway' } } });
+    expect(p.looks).toEqual(['cordonBlack']);
+    expect(p.worn.paddles).toEqual({ cordon: 'cordonBlack' });
+    expect(p.worn.survivors).toEqual({});
   });
 });

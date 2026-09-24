@@ -48,6 +48,8 @@ export interface View {
    *  and a pool of it on the road under them, so the pack is seen before it
    *  is taken back. Null for a board with nobody of yours on it */
   fallen(who: SurvivorKind | null, glow: number | null): void;
+  /** the shield's paint, or the row's own (`PaddleRig.paint`) */
+  paint(body: number | null): void;
   /** who is driving, for a row with a visor: the unit, or the thumb */
   drive(unit: boolean): void;
   /** the studio's: the bearer without the shield (`PaddleRig.bare`) … */
@@ -661,6 +663,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },
+    paint(body) { paddle.paint(body); },
     fallen(who, glow) {
       puppets.fallen(who);
       fallenColor.set(glow ?? R.colors.fallen);

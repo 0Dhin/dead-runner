@@ -166,6 +166,11 @@ export interface Profile {
    *  player last chose, asked for again wherever it is open */
   dread: Partial<Record<SceneKind, number>>;
   dreadPick: number;
+  /** THE WARDROBE (2026-09-24, `CONFIG.wardrobe`): the looks bought — an
+   *  outfit for a survivor, a paint for a shield, by id — and which one each
+   *  row wears. A look is only ever a look: nothing the sim copies moves */
+  looks: string[];
+  worn: { survivors: Partial<Record<SurvivorKind, string>>; paddles: Partial<Record<PaddleKind, string>> };
   /** THE SIEGE TODAY (2026-09-22): the best score and the deepest wave on
    *  the endless board, on the day it was set — a siege is a daily contest,
    *  its kit and its waves the day's — and how many runs the day has had.
@@ -225,6 +230,8 @@ export function emptyProfile(): Profile {
     walks: { best: 0, longest: 0 },
     dread: {},
     dreadPick: 0,
+    looks: [],
+    worn: { survivors: {}, paddles: {} },
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -448,6 +455,10 @@ export function read(input: unknown): Profile {
     // shorter since, never a rung that is not there
     dread: dreadsOf(raw.dread),
     dreadPick: Math.min(count(raw.dreadPick), CONFIG.dread.rungs.length),
+    // looks this build has, and each worn only where it is owned and is
+    // that row's own
+    looks: ids(raw.looks).filter((id) => isRow(CONFIG.wardrobe.outfits, id) || isRow(CONFIG.wardrobe.paints, id)),
+    worn: wornOf(raw.worn, ids(raw.looks)),
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
     dawns: count(raw.dawns),
@@ -506,6 +517,61 @@ function siegeOf(raw: unknown): SiegeRecord {
   const d = isObj(raw) ? raw : {};
   return { day: count(d.day), best: count(d.best), wave: count(d.wave), runs: count(d.runs) };
 }
+
+/** which look each row wears: a look that is owned, and that row's own */
+function wornOf(raw: unknown, owned: string[]): Profile['worn'] {
+  const src = isObj(raw) ? raw : {};
+  const sv = isObj(src.survivors) ? src.survivors : {};
+  const pd = isObj(src.paddles) ? src.paddles : {};
+  const out: Profile['worn'] = { survivors: {}, paddles: {} };
+  for (const k of SURVIVOR_KINDS) {
+    const id = sv[k];
+    if (typeof id === 'string' && owned.includes(id) && isRow(CONFIG.wardrobe.outfits, id) && CONFIG.wardrobe.outfits[id].survivor === k) out.survivors[k] = id;
+  }
+  for (const k of PADDLE_KINDS) {
+    const id = pd[k];
+    if (typeof id === 'string' && owned.includes(id) && isRow(CONFIG.wardrobe.paints, id) && CONFIG.wardrobe.paints[id].paddle === k) out.paddles[k] = id;
+  }
+  return out;
+}
+
+/** A LOOK BOUGHT (2026-09-24): of a row that is yours, once, never on
+ *  credit — and worn at once, since a look bought is a look wanted */
+export function buyLook(p: Profile, id: string): Profile {
+  const outfit = isRow(CONFIG.wardrobe.outfits, id) ? CONFIG.wardrobe.outfits[id] : null;
+  const paint = isRow(CONFIG.wardrobe.paints, id) ? CONFIG.wardrobe.paints[id] : null;
+  const look = outfit ?? paint;
+  if (!look || p.looks.includes(id) || look.price > p.scrap) return p;
+  if (outfit && !unlockedSurvivors(p).includes(outfit.survivor)) return p;
+  if (paint && !unlockedPaddles(p).includes(paint.paddle)) return p;
+  return wearLook({ ...p, scrap: p.scrap - look.price, looks: [...p.looks, id] }, id);
+}
+
+/** …WORN: a look that is yours on the row it is for — or, with the row
+ *  named and no look, the row as issued */
+export function wearLook(p: Profile, id: string | null, row?: SurvivorKind | PaddleKind): Profile {
+  const worn = { survivors: { ...p.worn.survivors }, paddles: { ...p.worn.paddles } };
+  if (id === null) {
+    if (row && isRow(CONFIG.survivors, row)) delete worn.survivors[row];
+    else if (row && isRow(CONFIG.paddles, row)) delete worn.paddles[row];
+    return { ...p, worn };
+  }
+  if (!p.looks.includes(id)) return p;
+  if (isRow(CONFIG.wardrobe.outfits, id)) worn.survivors[CONFIG.wardrobe.outfits[id].survivor] = id;
+  else if (isRow(CONFIG.wardrobe.paints, id)) worn.paddles[CONFIG.wardrobe.paints[id].paddle] = id;
+  return { ...p, worn };
+}
+
+/** the palette a survivor wears, and the body a shield is painted —
+ *  the look worn, or the row as issued */
+export const paletteOf = (p: Profile, k: SurvivorKind): [number, number, number] => {
+  const id = p.worn.survivors[k];
+  return id ? CONFIG.wardrobe.outfits[id].palette : CONFIG.survivors[k].palette;
+};
+export const paintOf = (p: Profile, k: PaddleKind): number => {
+  const id = p.worn.paddles[k];
+  return id ? CONFIG.wardrobe.paints[id].body : CONFIG.paddles[k].body;
+};
 
 /** the rungs reached, per place, at today's places and today's ladder */
 function dreadsOf(raw: unknown): Partial<Record<SceneKind, number>> {

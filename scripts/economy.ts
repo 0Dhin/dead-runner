@@ -33,8 +33,10 @@
 //     a row (`CONFIG.economy`), summed over the shelf — in days, with a few
 //     days either side for a player's luck;
 //   - SCRAP KEEPS A JOB: after the first four weeks, the balance at the end
-//     is under ten nights' income — it was 8,630 and idle by day 63 before
-//     balls were a thing spent;
+//     is under fifteen nights' income — it was 8,630 and idle by day 63
+//     before balls were a thing spent, and 6,158 with balls at 20–30 and no
+//     wardrobe (measured 2026-09-24: balls 40–55 and the wardrobe are what
+//     took it under);
 //   - A BALL IS PLAYED WHERE IT IS WORTH ONE: a stocked ball on between a
 //     fifth and two thirds of the boards past the first week;
 //   - and the split: no source more than 60 % or less than 15 % of the
@@ -44,8 +46,8 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import {
-  ballsIn, beaten, buyBalls, claim, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
-  recordNight, spend, tierOpen, unlockedBalls, walkOn, walkTo, type Profile,
+  ballsIn, beaten, buyBalls, buyLook, claim, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
+  recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile,
 } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
@@ -146,6 +148,19 @@ function playBoard(sim: Sim, park: boolean): void {
 
 interface Night { run: Run; profile: Profile; boards: number; onBall: number }
 
+/** the scrap a player keeps back before buying a look */
+const LOOK_RESERVE = 300;
+
+/** every look of a row that is yours, cheapest first */
+function lookShelf(p: Profile): { id: string; price: number }[] {
+  const sv = unlockedSurvivors(p);
+  const pd = unlockedPaddles(p);
+  return [
+    ...Object.entries(CONFIG.wardrobe.outfits).filter(([, l]) => sv.includes(l.survivor)).map(([id, l]) => ({ id, price: l.price })),
+    ...Object.entries(CONFIG.wardrobe.paints).filter(([, l]) => pd.includes(l.paddle)).map(([id, l]) => ({ id, price: l.price })),
+  ].sort((a, b) => a.price - b.price);
+}
+
 /** the ball a player picks for a board: the one the pack holds most of,
  *  on a board worth one; else the Standard */
 function pickBall(run: Run): BallKind {
@@ -213,9 +228,11 @@ interface Tally {
   contracts: number;
   dailies: number;
   bought: { id: string; day: number }[];
-  /** scrap spent on balls, and how many */
+  /** scrap spent on balls, and how many — and on looks */
   onBalls: number;
   balls: number;
+  onLooks: number;
+  looks: number;
   /** boards, and boards played on a stocked ball — after the first week */
   boards: number;
   onBall: number;
@@ -233,7 +250,7 @@ function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
   const t: Tally = {
     nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [],
-    onBalls: 0, balls: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
+    onBalls: 0, balls: 0, onLooks: 0, looks: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
   };
   const DAY0 = 20_000;
   // the full game: the instrument measures the paid ladder, never the free side
@@ -311,6 +328,18 @@ function walk(who: Player): Tally {
       room -= n;
     }
     p = { ...p, pack: want };
+    // …AND PAST ALL THAT, A LOOK (2026-09-24, `CONFIG.wardrobe`): the
+    // cheapest one of a row that is theirs, when a reserve is left over —
+    // the sink with no bottom a nightly player keeps finding
+    // (only once the shelf is theirs: a player saves for the next row first)
+    for (;;) {
+      if (SHELF.some((r) => !p.owned.includes(r.id))) break;
+      const next = lookShelf(p).find((l) => !p.looks.includes(l.id));
+      if (!next || p.scrap < next.price + LOOK_RESERVE) break;
+      p = buyLook(p, next.id);
+      t.onLooks += next.price;
+      t.looks++;
+    }
     const nightsSoFar = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);
     t.byDay.push({ nights: nightsSoFar, contracts: t.contracts, dailies: t.dailies });
   }
@@ -321,6 +350,7 @@ function walk(who: Player): Tally {
 // ── the report ────────────────────────────────────────────────────────────
 
 const num = (n: number): string => n.toLocaleString('en-US');
+const lookTotal = (): string => `${Object.keys(CONFIG.wardrobe.outfits).length + Object.keys(CONFIG.wardrobe.paints).length} (${num([...Object.values(CONFIG.wardrobe.outfits), ...Object.values(CONFIG.wardrobe.paints)].reduce((s, l) => s + l.price, 0))} scrap)`;
 const pct = (n: number, of: number): string => `${of > 0 ? Math.round((n / of) * 100) : 0} %`;
 const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: string }>)[id]?.name ?? (CONFIG.paddles as Record<string, { name: string }>)[id]?.name ?? id;
 
@@ -342,12 +372,16 @@ for (const who of PLAYERS) {
   console.log(`  share   nights ${pct(nightsIn, total)} · contracts ${pct(t.contracts, total)} · dailies ${pct(t.dailies, total)}`);
   console.log(`  rows    ${t.bought.map((b) => `${nameOf(b.id)} day ${b.day}`).join(' · ') || 'nothing'}${done ? ` → the shelf by day ${done}` : ' → the shelf not yet'}`);
   console.log(`  balls   ${num(t.balls)} bought for ${num(t.onBalls)} · on a ball ${pct(t.onBall, t.boards)} of boards past the first week · the fallen met and put down ${t.recovered} times, ${num(t.lost)} balls lost with one`);
+  console.log(`  looks   ${t.looks} bought for ${num(t.onLooks)} of ${lookTotal()}`);
   console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay`);
   // the verdict
   const claims: [boolean, string][] = [];
   const window = pace(who, SHELF_NIGHTS);
   claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf (${SHELF.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
-  if (DAYS >= 28) claims.push([t.left < 10 * perNight, `scrap keeps a job: under ten nights' pay idle at the end (${(t.left / Math.max(1, perNight)).toFixed(1)})`]);
+  // fifteen, not ten: a player on two nights a day buys out the wardrobe in
+  // about seven weeks, and a catalog is only ever so long — the balls are
+  // the sink with no bottom, and they are what keeps this under the line
+  if (DAYS >= 28) claims.push([t.left < 15 * perNight, `scrap keeps a job: under fifteen nights' pay idle at the end (${(t.left / Math.max(1, perNight)).toFixed(1)})`]);
   const share = t.onBall / Math.max(1, t.boards);
   claims.push([share >= 0.2 && share <= 0.67, `a stocked ball on a fifth to two thirds of the boards past the first week (${pct(t.onBall, t.boards)})`]);
   const at = t.byDay[Math.min(27, t.byDay.length - 1)];
