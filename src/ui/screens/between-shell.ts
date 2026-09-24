@@ -170,6 +170,18 @@ export function equippedRows(c: Between): { paddle: PaddleKind; ball: BallKind; 
     : { paddle: c.run.paddleKind, ball: c.run.ballKind, survivor: c.run.survivorKind };
 }
 
+/** one of a header's tiles — Stats', Account's, a place's record, your place
+ *  on the standings: the label ABOVE the number, as Health draws its tiles,
+ *  and one secondary fact under it. Named for what it is, so it does not read
+ *  as the kit's Tile component, which is a different thing */
+export function statTile(label: string, value: string, sub: string): HTMLElement {
+  return el('div', 'bt-stat',
+    el('div', { class: 'bt-stat__l t-footnote', text: label }),
+    el('div', { class: 'bt-stat__n t-title-1', text: value }),
+    el('div', { class: 'bt-stat__s t-caption', text: sub }),
+  );
+}
+
 /** the row of pips a place wears: one per difficulty, lit where beaten.
  *  What the hour cards used to be, counting the thing that now repeats. */
 export function tierPips(p: Profile, place: SceneKind | null): HTMLElement {

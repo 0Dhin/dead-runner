@@ -14,6 +14,7 @@
 //   GET    /v1/health             { ok, sim } — the SIM_VERSION it replays on,
 //                                 which CI holds to the game it just shipped
 
+import { TOP, TOP_MAX } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
 import { address, corsFor, fail, ok, withCors } from './http.ts';
@@ -40,7 +41,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   // on, not of the URL: `wrangler dev` rewrites a local request's URL to the
   // production hostname over http, and a local request has no such header
   if (req.headers.get('X-Forwarded-Proto') === 'http') return fail(403, 'https');
-  const path = new URL(req.url).pathname.replace(/\/+$/, '');
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, '');
   const m = req.method;
   if (m === 'GET' && path === '/v1/health') return ok({ ok: true, sim: SIM_VERSION });
   if (m === 'POST' && path === '/v1/players') return join(req, env);
@@ -48,7 +50,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (m === 'GET' && day) {
     if (!(await env.READ.limit({ key: address(req) })).success) return fail(429, 'limit');
     const me = await who(req, env);
-    return standings(env, Number(day[1]), me ? card(me) : null);
+    // how far down the day to read: the top ten unless asked, never past a hundred
+    const top = Math.min(TOP_MAX, Math.max(1, Math.floor(Number(url.searchParams.get('top'))) || TOP));
+    return standings(env, Number(day[1]), me ? card(me) : null, top);
   }
 
   // everything below is a player's own

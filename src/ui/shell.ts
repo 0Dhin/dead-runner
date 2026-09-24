@@ -237,9 +237,20 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
     depth: () => stack.length,
     rebuild(makes) {
+      // A REBUILD KEEPS WHERE YOU WERE (2026-09-23): a switch thrown at the
+      // foot of a page redraws the stack under it, and the page jumping to
+      // its top under the thumb that threw it read as the switch misfiring.
+      // A layer drawn again as the SAME screen at the same depth gets its
+      // scroll back; anything else arrives at its top, as it always has
+      const was = stack.map((s) => ({ id: s.screen.id, top: s.layer.querySelector('.sh-body')?.scrollTop ?? 0 }));
       // unmount and mount in one synchronous block, so nothing paints between
       while (stack.length) unmount();
-      for (const make of makes) mount(make, null, true);
+      makes.forEach((make, i) => {
+        mount(make, null, true);
+        const now = stack[stack.length - 1];
+        const body = now.layer.querySelector('.sh-body');
+        if (body && was[i]?.id === now.screen.id && was[i].top > 0) body.scrollTop = was[i].top;
+      });
     },
   };
 }

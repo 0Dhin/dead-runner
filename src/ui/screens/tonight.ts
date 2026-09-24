@@ -107,6 +107,9 @@ function factOf(c: Between, place: SceneKind, tier: Tier): { fact: string; factT
     const day = c.standings.cached(dayIndex());
     if (day?.you) return { fact: `Best today ${num(day.you.score)} · #${num(day.you.rank)} of ${num(day.total)}`, factTone: day.you.rank <= 3 ? 'gold' : 'plain' };
     if (today && today.best > 0) return { fact: `Best today ${num(today.best)} · wave ${today.wave + 1}`, factTone: 'plain' };
+    // …and before you have played, the day itself: how many are on it and
+    // what tops it, which is the reason to play it
+    if (day && day.total > 0 && day.top.length) return { fact: `${num(day.total)} on today’s standings · top ${num(day.top[0].score)}`, factTone: 'plain' };
     return { fact: best > 0 ? `Best ever ${num(best)} · not yet played today` : 'Not yet played', factTone: 'plain' };
   }
   const t = CONFIG.difficulty[tier].name;
@@ -243,10 +246,11 @@ export function tonight(c: Between): Screen {
     ? [placeSlot(place)]
     : [...placeOrder().map(placeSlot), ...(CONFIG.night.coming.length ? [comingSlot()] : [])];
   const start = Math.max(0, slots.findIndex((s) => s.place === place));
-  // …and asked for, once the Lodge has been played today and the day is not
-  // already known (a run sent or a name changed drops it): the card rewrites
-  // its line when the server answers, never redrawing the page
-  if (c.standings.on && c.profile.siege.day === dayIndex() && c.profile.siege.best > 0 && !c.standings.cached(dayIndex())) {
+  // …and asked for whenever the day is not already known (a run sent or a
+  // name changed drops it) and the Lodge's card is one that can be chosen:
+  // the card rewrites its line when the server answers, never redrawing the page
+  const lodge = slots.some((s) => s.place && isSiege(s.place) && placeOpen(c.profile, s.place));
+  if (c.standings.on && lodge && !c.standings.cached(dayIndex())) {
     void c.standings.day(dayIndex()).then(() => {
       for (const s of slots) {
         const k = s.place;

@@ -40,6 +40,11 @@ export interface Settings {
   music: Level;
   shell: Level;
   musicInPlay: boolean;
+  /** THE LODGE'S RUNS GO TO THE STANDINGS (2026-09-23) — on until the player
+   *  says otherwise. Leaving the standings turns it off, or the next run
+   *  would silently make them a player again. Off, nothing is sent and
+   *  whatever waited to be is held back; the standings are still READ. */
+  standings: boolean;
 }
 
 export const DRAG_FEELS = Object.keys(CONFIG.input.drag) as DragFeel[];
@@ -58,6 +63,7 @@ export const defaultSettings = (): Settings => ({
   music: 'quiet',
   shell: 'normal',
   musicInPlay: false,
+  standings: true,
 });
 
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
@@ -84,5 +90,6 @@ export function readSettings(input: unknown): Settings {
     music: oneOf(raw.music, LEVELS, raw.sound === 'off' ? 'off' : d.music),
     shell: oneOf(raw.shell, LEVELS, raw.sound === 'off' ? 'off' : d.shell),
     musicInPlay: bool(raw.musicInPlay, d.musicInPlay),
+    standings: bool(raw.standings, d.standings),
   };
 }

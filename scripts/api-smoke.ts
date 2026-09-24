@@ -80,6 +80,8 @@ check((await call('PUT', '/v1/players/me/name', b, { name: 'pale.crow' })).statu
 check((await call('PUT', '/v1/players/me/name', a, { name: 'PALE CROW' })).status === 200, '…but not from its own player');
 const rude = await call('PUT', '/v1/players/me/name', b, { name: 'Sh1t Crow' });
 check(rude.status === 422 && rude.json?.error === 'word', 'a rude name is refused, and says why', rude.json);
+const kept = await call('PUT', '/v1/players/me/name', b, { name: 'Admin Crow' });
+check(kept.status === 422 && kept.json?.error === 'reserved', 'a name kept for the game says so, and is not called rude', kept.json);
 
 // ── runs ──
 const run = playToday(45);
@@ -109,6 +111,9 @@ const day = await call('GET', `/v1/lodge/${run.body.day}`, b);
 check(day.status === 200 && day.json?.total === 2 && day.json?.top?.[0]?.name === 'PALE CROW' && day.json?.you?.rank === 2 && day.json?.top?.[1]?.you === true,
   'the day reads in order, with you marked', day.json);
 check((await call('GET', `/v1/lodge/${run.body.day}`)).json?.you === undefined, 'without a key, the day and nobody in it');
+const one = await call('GET', `/v1/lodge/${run.body.day}?top=1`, b);
+check(one.json?.top?.length === 1 && one.json?.you?.rank === 2 && one.json?.around?.some((s: { you: boolean }) => s.you), 'a day read one deep still finds you below it', one.json);
+check((await call('GET', `/v1/lodge/${run.body.day}?top=100000`)).json?.top?.length === 2, 'a read past a hundred is held to it, not refused');
 
 // ── reports ──
 const c = await made();

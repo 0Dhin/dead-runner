@@ -9,7 +9,7 @@ import { LEVELS } from '../src/config.ts';
 
 describe('the settings', () => {
   it('defaults are the game as shipped: pause on leaving, shake, a normal hand, sixty a second, auto quality, the music quiet and between boards', () => {
-    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto', effects: 'normal', air: 'normal', music: 'quiet', shell: 'normal', musicInPlay: false });
+    expect(defaultSettings()).toEqual({ pauseOnLeave: true, shake: true, drag: 'normal', frameRate: 'sixty', quality: 'auto', effects: 'normal', air: 'normal', music: 'quiet', shell: 'normal', musicInPlay: false, standings: true });
     expect(CONFIG.input.drag[defaultSettings().drag]).toBe(1);
   });
 
@@ -19,9 +19,10 @@ describe('the settings', () => {
 
   it('salvages field by field: a bad value costs one switch', () => {
     const s = readSettings({ pauseOnLeave: false, shake: 'yes', drag: 'heavy', frameRate: 'fast', quality: 'phone', music: 'deafening', air: 'quiet' });
-    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone', effects: 'normal', air: 'quiet', music: 'quiet', shell: 'normal', musicInPlay: false });
+    expect(s).toEqual({ pauseOnLeave: false, shake: true, drag: 'heavy', frameRate: 'sixty', quality: 'phone', effects: 'normal', air: 'quiet', music: 'quiet', shell: 'normal', musicInPlay: false, standings: true });
     expect(readSettings({ effects: 'off', musicInPlay: true })).toMatchObject({ effects: 'off', musicInPlay: true });
     expect(readSettings(JSON.stringify({ shake: false })).shake).toBe(false);
+    expect(readSettings({ standings: false }).standings).toBe(false);
   });
 
   it('the choices are the tables\' own keys', () => {

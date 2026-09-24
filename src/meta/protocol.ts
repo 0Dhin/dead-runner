@@ -65,6 +65,11 @@ export interface PlayerKey extends PlayerCard {
   key: string;
 }
 
+/** HOW MUCH OF A DAY is read: the top a place's page shows, and the most
+ *  a request may ask for (`GET /v1/lodge/:day?top=`) — the whole-day page */
+export const TOP = 10;
+export const TOP_MAX = 100;
+
 /** one place on a day's standings */
 export interface Standing {
   rank: number;

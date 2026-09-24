@@ -115,9 +115,10 @@ let profile = load();
 // it changed. Everything downstream reads the profile and never the store.
 const store = webStore(P.free);
 /** THE STANDINGS (`app/standings.ts`, 2026-09-23): on when the build names a
- *  server (`VITE_STANDINGS`), and sealed — reading, never writing — in a
- *  session that is sealed off from the save */
-const standings = createStandings((import.meta.env.VITE_STANDINGS as string | undefined) || null, isSandboxed());
+ *  server (`VITE_STANDINGS`), sealed — reading, never writing — in a session
+ *  that is sealed off from the save, and posting only while the player's
+ *  setting says so (`Settings.standings`) */
+const standings = createStandings((import.meta.env.VITE_STANDINGS as string | undefined) || null, isSandboxed(), () => settings.standings);
 /** where the last Lodge run is landing on the day's standings: sent as the
  *  run ends (`bankNight`), read by its ending */
 let placing: Promise<Placed> | null = null;
@@ -313,7 +314,7 @@ function bankNight(): void {
   // After the night is banked and written down, and never able to undo that:
   // a standings that cannot take a run costs the run its place, nothing more.
   // Never a shaped run, whose board is not the day's
-  if (run.place === LODGE && !P.shaped() && run.score > 0 && standings.writes) {
+  if (run.place === LODGE && !P.shaped() && run.score > 0 && standings.writes && settings.standings) {
     try {
       const log = logOf(sim, opened, recorder.frames);
       placing = standings.send({ day: run.day, startedAt: log.startedAt, ticks: log.ticks, hash: log.hash, log: encodeFrames(log.frames) });

@@ -27,6 +27,9 @@ export interface RowOpts {
   /** …or a PLACE on a list (the standings): a number in the leading slot,
    *  gold for the top three */
   rank?: number | undefined;
+  /** …and the player's OWN place on it: the row lifted in the tint's soft
+   *  fill, so it is found at a glance in a column of names */
+  mine?: boolean | undefined;
   kind?: RowKind | undefined;
   /** Toggle rows only */
   on?: boolean | undefined;
@@ -61,7 +64,7 @@ export function row(o: RowOpts): HTMLElement {
   // rather than opens. `navigation` is what the chevron means.
   const tag = o.onTap ? 'button' : 'div';
   const node = el(tag, {
-    class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}`,
+    class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}${o.rank !== undefined ? ' k-row--ranked' : ''}${o.mine ? ' k-row--mine' : ''}`,
     ...(tag === 'button' ? { type: 'button', onclick: () => o.onTap!() } : {}),
   }) as HTMLElement;
   if (o.rank !== undefined) {
@@ -74,6 +77,12 @@ export function row(o: RowOpts): HTMLElement {
   }
   node.append(text, tail);
   return node;
+}
+
+/** PLACES SKIPPED on a ranked list — the top, then a gap, then yours: a
+ *  short row of an ellipsis rather than a whole row that says nothing */
+export function rowGap(): HTMLElement {
+  return el('div', { class: 'k-row k-row--gap t-footnote', 'aria-hidden': 'true', text: '⋯' });
 }
 
 /** the rounded group a list of rows sits in — `bg/card`, radius 12, no border

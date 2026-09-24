@@ -37,7 +37,7 @@ import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
-import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
+import { betweenPage, stackOf, statTile, tierPips, type Between, type Page } from './between-shell.ts';
 import { lodgeStandings } from './standings.ts';
 import { placeContracts } from './contracts.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
@@ -154,16 +154,6 @@ function bestTier(p: Between['profile'], place: SceneKind): Tier | null {
     if (n > at) { at = n; best = t; }
   }
   return best;
-}
-
-/** one of the record's four: the label ABOVE the number, as Health draws its
- *  tiles (W17's own tile, reused) */
-function statTile(label: string, value: string, sub: string): HTMLElement {
-  return el('div', 'bt-stat',
-    el('div', { class: 'bt-stat__l t-footnote', text: label }),
-    el('div', { class: 'bt-stat__n t-title-1', text: value }),
-    el('div', { class: 'bt-stat__s t-caption', text: sub }),
-  );
 }
 
 export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Screen {
@@ -295,6 +285,10 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     })),
     routeSlot,
     legendSlot,
+    // THE DAY'S STANDINGS (2026-09-23): a siege's page is where its day is
+    // read — the top of it, your place, your name (`screens/standings.ts`) —
+    // and it is what a returning player comes for, so it leads the record
+    ...(siege ? lodgeStandings(c, o.tab) : []),
     sectionHeader({ title: 'Your record here' }),
     el('div', 'bt-stats',
       siege
@@ -308,10 +302,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     ),
     // a save from before the record existed has nights it cannot place:
     // the page says so rather than claiming none were walked
-    rec.nights === 0 && p.stats.nights > 0 ? footnote('Nights here are counted from your next one.') : null,
-    // THE DAY'S STANDINGS (2026-09-23): a siege's page is where its day is
-    // read — the top of it, your place, your name (`screens/standings.ts`)
-    ...(siege ? lodgeStandings(c) : []),
+    rec.nights === 0 && p.stats.nights > 0 ? footnote(`${siege ? 'Runs' : 'Nights'} here are counted from your next one.`) : null,
     isSiege(place) ? null : sectionHeader({ title: 'How hard' }),
     isSiege(place) ? null : tiers,
     // THE CONTRACTS WRITTEN AGAINST THIS PLACE (2026-09-21): beat it at each

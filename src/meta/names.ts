@@ -93,7 +93,7 @@ const letters = (w: string): string => w
 
 export type NameCheck =
   | { ok: true; name: string }
-  | { ok: false; why: 'short' | 'long' | 'chars' | 'word' };
+  | { ok: false; why: 'short' | 'long' | 'chars' | 'word' | 'reserved' };
 
 /** every way a name can be refused — by the rules, or by someone having it */
 export type NameRefusal = Exclude<NameCheck, { ok: true }>['why'] | 'taken';
@@ -117,9 +117,11 @@ export function checkName(raw: string): NameCheck {
   const words = parts.map(letters).filter(Boolean);
   const flat = words.join('');
   if (ANYWHERE.some((w) => flat.includes(w))) return { ok: false, why: 'word' };
-  if (words.some((w) => WHOLE.includes(w) || RESERVED.includes(w))) return { ok: false, why: 'word' };
+  if (words.some((w) => WHOLE.includes(w))) return { ok: false, why: 'word' };
+  // a name kept for the game is SAID to be — "pick another" over a name
+  // that is nothing rude reads as the filter being wrong
   const bare = read.replace(/[^a-z]/g, '');
-  if (RESERVED.includes(bare) || RESERVED_START.some((r) => bare.startsWith(r))) return { ok: false, why: 'word' };
+  if (words.some((w) => RESERVED.includes(w)) || RESERVED.includes(bare) || RESERVED_START.some((r) => bare.startsWith(r))) return { ok: false, why: 'reserved' };
   return { ok: true, name };
 }
 
@@ -129,5 +131,6 @@ export const NAME_WHY: Record<NameRefusal, string> = {
   long: `At most ${NAME_MAX} characters.`,
   chars: 'Letters, numbers, spaces and . _ - \' only.',
   word: 'Pick another name.',
+  reserved: 'That name is kept for the game.',
   taken: 'Someone already has that name.',
 };

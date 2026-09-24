@@ -7,7 +7,7 @@ import './kit.css';
 
 export { button, type ButtonStyle, type ButtonOpts } from './button.ts';
 export { chip, type Tone } from './chip.ts';
-export { row, group, footnote, type RowKind, type RowOpts } from './row.ts';
+export { row, rowGap, group, footnote, type RowKind, type RowOpts } from './row.ts';
 export { field, type FieldOpts } from './field.ts';
 export { sectionHeader } from './section.ts';
 export { segmented } from './segmented.ts';

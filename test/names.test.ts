@@ -43,15 +43,16 @@ describe('the names on the standings', () => {
     expect(checkName('Al')).toEqual({ ok: false, why: 'short' });
     expect(checkName('A'.repeat(17))).toEqual({ ok: false, why: 'long' });
     for (const bad of ['-Crow', 'Crow!', 'Crów​', 'Кроу', '🙂 Crow', 'Crow٣']) expect(whyOf(bad), bad).toBe('chars');
-    for (const bad of ['Shit Crow', 'Sh1t', 's.h.i.t', 'Shït', 'Bad Ass', 'B4d A55', 'Admin', 'The Moderator', 'mod']) {
-      expect(whyOf(bad), bad).toBe('word');
-    }
+    for (const bad of ['Shit Crow', 'Sh1t', 's.h.i.t', 'Shït', 'Bad Ass', 'B4d A55']) expect(whyOf(bad), bad).toBe('word');
+    // a name that would pass for the game is told so, not called rude
+    for (const bad of ['Admin', 'The Moderator', 'mod', 'Zero Dhin']) expect(whyOf(bad), bad).toBe('reserved');
   });
 
   it('a look-alike is read as the letter it looks like — or refused, never let through', () => {
     // a dotless i, a fullwidth word, letters with no decomposition: each read
     // as the ASCII it looks like, and filtered as that
-    for (const bad of ['Shıt Crow', 'Admın', 'Ａｄｍｉｎ', 'Admin1', 'S.h.1.t']) expect(whyOf(bad), bad).toBe('word');
+    for (const bad of ['Shıt Crow', 'S.h.1.t']) expect(whyOf(bad), bad).toBe('word');
+    for (const bad of ['Admın', 'Ａｄｍｉｎ', 'Admin1']) expect(whyOf(bad), bad).toBe('reserved');
     // small capitals fold to nothing a filter can read
     expect(whyOf('ꜱʜɪᴛ')).toBe('chars');
     // …and a name is letters or digits, not punctuation around one

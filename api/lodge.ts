@@ -10,15 +10,13 @@
 // stands; an equal score ranks by who set it first.
 
 import { dayOpen, verifyLodge } from '../src/meta/lodge.ts';
-import { fromWire, type DayStandings, type PlayerCard, type Placement, type Standing } from '../src/meta/protocol.ts';
+import { TOP, fromWire, type DayStandings, type PlayerCard, type Placement, type Standing } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
 import { token } from './crypto.ts';
 import { body, fail, ok } from './http.ts';
 
 const BOARD = 'lodge';
-/** how many rows the top of a day's standings is */
-const TOP = 10;
 
 export async function send(req: Request, env: Env, me: PlayerCard): Promise<Response> {
   const got = fromWire(await body(req));
@@ -90,9 +88,9 @@ async function totalOf(env: Env, day: number): Promise<number> {
   return (await env.DB.prepare('SELECT COUNT(*) AS n FROM bests WHERE board = ?1 AND period = ?2').bind(BOARD, day).first<{ n: number }>())?.n ?? 0;
 }
 
-/** THE DAY READ OUT: the top, and — for a player with a key — their place
- *  and, below the top, their neighbours two either side */
-export async function standings(env: Env, day: number, me: PlayerCard | null): Promise<Response> {
+/** THE DAY READ OUT: the top `top`, and — for a player with a key — their
+ *  place and, below the top, their neighbours two either side */
+export async function standings(env: Env, day: number, me: PlayerCard | null, top = TOP): Promise<Response> {
   type Raw = { id: string; name: string; hidden: number; score: number; wave: number };
   const rows = async (offset: number, limit: number): Promise<Standing[]> => {
     const { results } = await env.DB.prepare(
@@ -104,15 +102,20 @@ export async function standings(env: Env, day: number, me: PlayerCard | null): P
       rank: offset + i + 1, id: r.id, name: r.hidden ? null : r.name, score: r.score, wave: r.wave, you: r.id === me?.id,
     }));
   };
-  const out: DayStandings = { day, total: await totalOf(env, day), top: await rows(0, TOP) };
+  // the three reads that do not wait on each other go together
+  const [total, head, mine] = await Promise.all([
+    totalOf(env, day),
+    rows(0, top),
+    me ? env.DB.prepare('SELECT score, wave, at FROM bests WHERE board = ?1 AND period = ?2 AND player = ?3')
+      .bind(BOARD, day, me.id).first<{ score: number; wave: number; at: number }>() : null,
+  ]);
+  const out: DayStandings = { day, total, top: head };
   if (me) {
     out.me = me;
-    const mine = await env.DB.prepare('SELECT score, wave, at FROM bests WHERE board = ?1 AND period = ?2 AND player = ?3')
-      .bind(BOARD, day, me.id).first<{ score: number; wave: number; at: number }>();
     if (mine) {
       const rank = await rankOf(env, day, mine.score, mine.at);
       out.you = { rank, score: mine.score, wave: mine.wave };
-      if (rank > TOP) out.around = await rows(rank - 3, 5);
+      if (rank > top) out.around = await rows(rank - 3, 5);
     }
   }
   return ok({ ...out });

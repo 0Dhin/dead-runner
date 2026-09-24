@@ -12,6 +12,8 @@
 .bt > .k-group,
 .bt > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
 .bt > .k-btn { margin: 6px var(--inset); width: auto; }
+/* a group straight after a footnote is a new thought, not the same list */
+.bt > .k-footnote + .k-group { margin-top: 14px; }
 
 /* ── W12's collector number (2026-09-17): yours over what there is, a
  * hairline of it, the difficulties beaten beside ─────────────────────── */
@@ -137,6 +139,9 @@
 .bt-stat__l { color: var(--label-secondary); }
 .bt-stat__n { margin: 0; color: var(--label-primary); }
 .bt-stat__s { color: var(--label-tertiary); }
+/* a tile that goes somewhere answers the finger as a row does */
+.bt-stat[role='button'] { cursor: pointer; }
+.bt-stat[role='button']:active { background: var(--bg-card2); }
 
 .bt-chart {
   margin: 0 var(--inset);

@@ -1,26 +1,44 @@
 // THE STANDINGS ON SCREEN (2026-09-23): the Last Lodge's day, your name on
-// it, and the three sheets it needs — choosing a name, reporting one, and
-// leaving the standings altogether. Drawn from the kit's rows (a place on the
-// list is a Row's `rank`), and every read is ASYNCHRONOUS: a section is drawn
-// at once with a line saying it is being read, and filled when the server
-// answers, so a page never waits on the network to appear.
+// it, and the sheets it needs — choosing a name, reporting one, and leaving
+// the standings altogether. Drawn from the kit's rows (a place on the list is
+// a Row's `rank`, yours its `mine`), and every read is ASYNCHRONOUS: a section
+// is drawn at once with a line saying it is being read, and filled when the
+// server answers, so a page never waits on the network to appear.
+//
+// TWO DEPTHS. The Lodge's own page carries a SUMMARY — the top five and
+// where you stand — because the page is also the climb, your record and the
+// place; the whole day (a hundred deep, today or yesterday, your place over
+// it) is a page of its own behind *See all*. Yesterday is there because a
+// day that has ended is the only one whose standings are final.
 //
 // "Standings", never "leaderboard" or "board": a board is what the player
 // plays (`CLAUDE.md`'s one word per thing).
 
 import { dayIndex } from '../../meta/daily.ts';
 import { NAME_MAX, NAME_WHY, checkName } from '../../meta/names.ts';
-import type { DayStandings, Standing } from '../../meta/protocol.ts';
+import { TOP_MAX, type DayStandings, type Standing } from '../../meta/protocol.ts';
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, field, footnote, group, row, sectionHeader } from '../kit/index.ts';
+import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import type { Between } from './between-shell.ts';
+import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { waveOf } from './run.ts';
 
-/** one place on the day */
+/** how many of the day the Lodge's page shows before *See all* */
+const SUMMARY = 5;
+
+/** what is left of the player's own day, as they would say it */
+export function untilMidnight(now = new Date()): string {
+  const end = new Date(now);
+  end.setHours(24, 0, 0, 0);
+  const min = Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 60_000));
+  const h = Math.floor(min / 60);
+  return h > 0 ? `${h} h ${min % 60} min` : `${min} min`;
+}
+
+/** one place on the day. A name can be reported — never your own, and never
+ *  one already hidden, which is drawn dim */
 function standingRow(c: Between, s: Standing, refresh: () => void): HTMLElement {
-  // a name can be reported, never your own and never one already hidden
   const tappable = !s.you && s.name !== null;
   return row({
     kind: 'value',
@@ -28,17 +46,72 @@ function standingRow(c: Between, s: Standing, refresh: () => void): HTMLElement 
     title: s.name ?? 'Name hidden',
     subtitle: waveOf(s.wave),
     detail: num(s.score),
+    mine: s.you,
+    dim: s.name === null,
     chip: s.you ? chip('You', 'tint') : undefined,
     onTap: tappable ? () => c.shell.push(() => reportSheet(c, s, refresh)) : undefined,
   });
 }
 
 /**
- * THE LODGE'S DAY, for its own page: the top of the standings, your
- * neighbours when you stand below it, and your name — or nothing at all
- * when there is no server to read (`Standings.on`).
+ * A DAY AS ROWS: the first `head` places, then — when you stand below them —
+ * a gap and your neighbours `span` either side, with the gap drawn only where
+ * places are really skipped. The top and the neighbours can overlap (you at
+ * eleven, the neighbours from nine), so a place is drawn once.
  */
-export function lodgeStandings(c: Between): (Node | null)[] {
+function dayRows(c: Between, d: DayStandings, head: number, span: number, refresh: () => void): HTMLElement[] {
+  const rows = d.top.slice(0, head).map((s) => standingRow(c, s, refresh));
+  const you = d.you;
+  if (!you || you.rank <= head) return rows;
+  const byRank = new Map([...d.top, ...(d.around ?? [])].map((s) => [s.rank, s]));
+  const near = [...byRank.values()]
+    .filter((s) => s.rank > head && Math.abs(s.rank - you.rank) <= span)
+    .sort((a, b) => a.rank - b.rank);
+  if (near.length && near[0].rank > head + 1) rows.push(rowGap());
+  for (const s of near) rows.push(standingRow(c, s, refresh));
+  return rows;
+}
+
+/** the line under a day: how many are on it, and when it ends */
+function dayLine(d: DayStandings, today: boolean): string {
+  const on = `${num(d.total)} on the standings`;
+  return today ? `${on}. A new day in ${untilMidnight()}.` : `${on}. Final.`;
+}
+
+/** a day that cannot be shown — unreachable, or nobody on it yet */
+function emptyRow(d: DayStandings | null, today: boolean): HTMLElement {
+  if (!d) return row({ kind: 'plain', title: 'The standings can’t be reached', subtitle: 'Your runs are kept and sent when they can be.' });
+  return today
+    ? row({ kind: 'plain', title: 'No runs yet today', subtitle: 'The first run of the day tops it.' })
+    : row({ kind: 'plain', title: 'Nobody ran that day' });
+}
+
+/** THE ROW THAT OPENS THE NAME SHEET — your name as its value, and one short
+ *  line only while there is something to do about it (a name given, or none
+ *  yet): a phone has no room beside a name for a sentence, and it wrapped.
+ *  Here, beside the Lodge's day, and on Account */
+export function nameRow(c: Between, after: () => void): HTMLElement {
+  const card = c.standings.card();
+  return row({
+    kind: c.standings.writes ? 'navigation' : 'value',
+    title: 'Your name',
+    subtitle: card?.named || !c.standings.writes ? undefined : card ? 'Choose your own' : 'Given on your first run',
+    detail: card?.name ?? '—',
+    dim: !c.standings.writes,
+    onTap: c.standings.writes ? () => c.shell.push(() => nameSheet(c, after)) : undefined,
+  });
+}
+
+/** the one line a page says when the player has turned posting off */
+const postingOff = (c: Between): HTMLElement | null =>
+  c.settings.standings ? null : footnote('Your runs are not posted. Settings › Account turns it back on.');
+
+/**
+ * THE LODGE'S DAY, on its own page: the top five, where you stand, how many
+ * are on it and when it ends, *See all* for the rest, and your name — or
+ * nothing at all when there is no server to read (`Standings.on`).
+ */
+export function lodgeStandings(c: Between, tab: TabId): (Node | null)[] {
   if (!c.standings.on) return [];
   const day = dayIndex();
   const slot = group(row({ kind: 'plain', title: 'Reading the standings…' }));
@@ -46,36 +119,15 @@ export function lodgeStandings(c: Between): (Node | null)[] {
   note.hidden = true;
   const you = group();
 
-  const drawYou = (): void => {
-    const card = c.standings.card();
-    fill(you, row({
-      kind: 'navigation',
-      title: 'Your name',
-      subtitle: card ? (card.named ? 'Beside your runs, for everyone' : 'Given to you until you choose one') : 'Choose one, or be given one on your first run',
-      detail: card?.name ?? '—',
-      onTap: () => c.shell.push(() => nameSheet(c, refresh)),
-    }));
-  };
-
   const draw = (d: DayStandings | null): void => {
-    drawYou();
-    if (!d) {
-      fill(slot, row({ kind: 'plain', title: 'The standings can’t be reached', subtitle: 'Your runs are kept and sent when they can be.' }));
+    fill(you, nameRow(c, refresh));
+    if (!d || d.total === 0) {
+      fill(slot, emptyRow(d, true));
       note.hidden = true;
       return;
     }
-    if (d.total === 0) {
-      fill(slot, row({ kind: 'plain', title: 'No runs yet today', subtitle: 'The first run of the day tops it.' }));
-      note.hidden = true;
-      return;
-    }
-    const rows: HTMLElement[] = d.top.map((s) => standingRow(c, s, refresh));
-    // your neighbours below the top — with a "…" only where places are skipped
-    const below = (d.around ?? []).filter((s) => s.rank > d.top.length);
-    if (below.length && below[0].rank > d.top.length + 1) rows.push(row({ kind: 'plain', title: '…' }));
-    for (const s of below) rows.push(standingRow(c, s, refresh));
-    fill(slot, ...rows);
-    note.textContent = `${num(d.total)} on the standings today. Your best run of the day counts.`;
+    fill(slot, ...dayRows(c, d, SUMMARY, 1, refresh));
+    note.textContent = dayLine(d, true);
     note.hidden = false;
   };
 
@@ -84,9 +136,88 @@ export function lodgeStandings(c: Between): (Node | null)[] {
     if (cached) draw(cached);
     void c.standings.day(day).then(draw);
   }
-  drawYou();
+  fill(you, nameRow(c, refresh));
   refresh();
-  return [sectionHeader({ title: 'Today’s standings' }), slot, note, you];
+  return [
+    sectionHeader({ title: 'Today’s standings', action: { text: 'See all', onTap: () => c.shell.push(() => standingsPage(c, tab, refresh)) } }),
+    slot,
+    note,
+    postingOff(c),
+    you,
+  ];
+}
+
+/**
+ * THE WHOLE DAY — today or yesterday, a hundred deep. Your place leads it as
+ * two tiles (where you stand, what put you there), the list marks your row,
+ * and a name on it can be reported. Reads the day on arrival and on every
+ * switch; a day already read is drawn at once and refreshed under it.
+ */
+export function standingsPage(c: Between, tab: TabId, after: () => void): Screen {
+  const today = dayIndex();
+  let day = today;
+  const head = el('div', 'bt-stats');
+  const list = group(row({ kind: 'plain', title: 'Reading the standings…' }));
+  const note = footnote('');
+  const name = group();
+
+  const draw = (d: DayStandings | null, which: number): void => {
+    if (which !== day) return; // a switch landed first
+    const isToday = which === today;
+    fill(name, nameRow(c, changed));
+    const mine = d?.you;
+    fill(head,
+      statTile('Your place', mine ? `#${num(mine.rank)}` : '—', mine ? `of ${num(d.total)} ${isToday ? 'today' : 'that day'}` : isToday ? 'Not on today’s yet' : 'Not on that day’s'),
+      statTile(isToday ? 'Your best today' : 'Your best', mine ? num(mine.score) : '—', mine ? waveOf(mine.wave) : isToday ? 'Your best run of the day counts' : 'No run that day'),
+    );
+    if (!d || d.total === 0) {
+      fill(list, emptyRow(d, isToday));
+      note.textContent = isToday ? 'Your best run of the day counts.' : '';
+      return;
+    }
+    fill(list, ...dayRows(c, d, d.top.length, 2, changed));
+    // YOUR PLACE TAKES YOU THERE: a hundred rows is a long way down to find
+    // one, so the tile that says where you stand is also the way to it
+    const place = head.firstElementChild as HTMLElement | null;
+    const yours = list.querySelector<HTMLElement>('.k-row--mine');
+    if (place && yours) {
+      const go = (): void => yours.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      place.setAttribute('role', 'button');
+      place.setAttribute('aria-label', `Your place, #${num(d.you!.rank)} — show it on the list`);
+      place.tabIndex = 0;
+      place.onclick = go;
+      place.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    }
+    note.textContent = `${dayLine(d, isToday)} Tap a name to report it.`;
+  };
+
+  function refresh(): void {
+    const which = day;
+    const cached = c.standings.cached(which);
+    if (cached && cached.top.length >= Math.min(cached.total, TOP_MAX)) draw(cached, which);
+    void c.standings.day(which, TOP_MAX).then((d) => draw(d, which));
+  }
+  /** a name reported or changed here: this page, and the summary under it */
+  function changed(): void {
+    refresh();
+    after();
+  }
+  refresh();
+
+  return betweenPage(c, { id: 'standings', title: 'Standings', back: 'The Last Lodge', tab },
+    el('div', 'bt-seg', segmented({
+      labels: ['Today', 'Yesterday'],
+      selected: 0,
+      onPick: (i) => { day = today - i; refresh(); },
+    })),
+    head,
+    postingOff(c),
+    sectionHeader({ title: 'The Last Lodge' }),
+    list,
+    note,
+    sectionHeader({ title: 'You' }),
+    name,
+  );
 }
 
 /**
@@ -144,27 +275,26 @@ export function nameSheet(c: Between, after: () => void): Screen {
     body: el('div', 'bt-sheet',
       el('div', 'bt-sheet__head',
         el('h2', { class: 'bt-sheet__title t-title-2', text: 'Your name' }),
-        el('div', { class: 'bt-sheet__line t-footnote', text: 'On the standings, beside your runs.' }),
+        el('div', { class: 'bt-sheet__line t-footnote', text: card?.named ? 'On the standings, beside your runs.' : `You are ${card?.name ?? 'given a name'} until you choose one.` }),
       ),
       group(node),
       said,
       save,
       button({ text: 'Cancel', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
-      card ? button({ text: 'Leave the standings', style: 'plain', onTap: () => c.shell.push(() => leaveSheet(c, after)) }) : null,
     ),
   };
 }
 
 /** REPORTING A NAME: one tap, said once — a name reported enough is hidden */
 function reportSheet(c: Between, s: Standing, after: () => void): Screen {
-  const line = el('div', { class: 'bt-sheet__line t-footnote', text: `#${num(s.rank)} today · ${waveOf(s.wave)} · ${num(s.score)}` });
+  const line = el('div', { class: 'bt-sheet__line t-footnote', text: `#${num(s.rank)} · ${waveOf(s.wave)} · ${num(s.score)}` });
   const go = button({
     text: 'Report this name', style: 'destructive', role: 'primary',
     onTap: async () => {
       go.disabled = true;
       const ok = await c.standings.report(s.id);
       go.textContent = ok ? 'Reported' : 'Could not report it';
-      line.textContent = ok ? 'Thank you.' : 'The standings can’t be reached. Try again in a moment.';
+      line.textContent = ok ? 'Thank you. A name reported enough is hidden.' : 'The standings can’t be reached. Try again in a moment.';
       if (!ok) go.disabled = false;
       else after();
     },
@@ -185,16 +315,16 @@ function reportSheet(c: Between, s: Standing, after: () => void): Screen {
 }
 
 /** LEAVING THE STANDINGS: the player and every run of theirs deleted from
- *  the server — asked first, in the start-over sheet's manners */
-function leaveSheet(c: Between, after: () => void): Screen {
+ *  the server — asked first, in the start-over sheet's manners. `done` is the
+ *  caller's, and turns posting off, or the next run would join again */
+export function leaveSheet(c: Between, done: () => void): Screen {
   const go = button({
     text: 'Leave the standings', style: 'destructive', role: 'primary',
     onTap: async () => {
       go.disabled = true;
       if (await c.standings.leave()) {
         c.shell.pop();
-        c.shell.pop();
-        after();
+        done();
       } else {
         go.textContent = 'Could not leave — try again';
         go.disabled = false;
@@ -211,7 +341,8 @@ function leaveSheet(c: Between, after: () => void): Screen {
         el('div', { class: 'bt-sheet__line t-footnote', text: c.standings.card()?.name ?? '' }),
       ),
       group(
-        row({ kind: 'value', title: 'Your name and your runs', subtitle: 'On every day’s standings', detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: 'Your name and your runs', subtitle: 'Off every day’s standings', detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: 'Posting your runs', subtitle: 'Until you turn it back on', detail: 'Off' }),
         row({ kind: 'value', title: 'Your progress', subtitle: 'Everything in the game itself', detail: 'Kept' }),
       ),
       go,

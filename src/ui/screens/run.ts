@@ -261,10 +261,12 @@ function placedRow(placing: Promise<Placed>): HTMLElement {
   const title = 'Your place today';
   const now = row({ kind: 'value', title, subtitle: 'Checking your run…', detail: '…' });
   void placing.then((p) => {
+    // how far the run moved you, when the day had said where you stood
+    const up = p.kind === 'placed' && p.improved && p.was !== null && p.was > p.rank ? p.was - p.rank : 0;
     now.replaceWith(p.kind === 'placed'
       ? row({
         kind: 'value', title,
-        subtitle: `of ${num(p.total)} · ${p.improved ? 'a new best today' : `your best today, ${num(p.best)}, stands`}`,
+        subtitle: `of ${num(p.total)} · ${up ? `up ${num(up)} ${up === 1 ? 'place' : 'places'}` : p.improved ? 'a new best today' : `your best today, ${num(p.best)}, stands`}`,
         detail: `#${num(p.rank)}`,
         detailTone: p.rank <= 3 ? 'gold' : undefined,
       })

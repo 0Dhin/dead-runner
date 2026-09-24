@@ -74,13 +74,24 @@ const TABS: { id: TabId; label: string; line: string; fill: string }[] = [
  *  view transition captures the lens where it was and where it lands and
  *  animates between the two, with the root's own cross-fade switched off
  *  (`kit.css`) so the pages swap as they always have. Where the browser has
- *  no view transitions, or motion is reduced, the lens simply lands. */
+ *  no view transitions, or motion is reduced, the lens simply lands.
+ *
+ *  A TRANSITION THAT IS SKIPPED STILL SWAPS THE PAGE, AND MUST NOT KILL THE
+ *  GAME (2026-09-23): a hidden document (the app going to the background
+ *  under the tap) skips it, the update still runs, and `ready` REJECTS —
+ *  which the error traps took for a crash and put up the fatal screen over
+ *  a working app. So a hidden page swaps without one, and the promises that
+ *  say how the ANIMATION went are answered — never `updateCallbackDone`,
+ *  which rejects only when the swap itself threw, and that is a real error. */
 function slide(update: () => void): void {
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!document.startViewTransition || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     update();
     return;
   }
-  document.startViewTransition(update);
+  const t = document.startViewTransition(update);
+  const quiet = (): void => {};
+  t.ready.catch(quiet);
+  t.finished.catch(quiet);
 }
 
 /** `dots` are the tabs with something WAITING on them — a contract done

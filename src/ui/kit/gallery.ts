@@ -6,7 +6,7 @@ import { portrait } from '../art.ts';
 import { el } from '../el.ts';
 import { icon } from '../icon.ts';
 import {
-  button, chip, row, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
+  button, chip, row, rowGap, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
   tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
@@ -65,8 +65,10 @@ const app = el('div', 'kit-page',
   bay('v3 / Row · rank',
     group(
       row({ kind: 'value', rank: 1, title: 'Grey Heron 42', subtitle: 'Wave 14', detail: '48,120' }),
-      row({ kind: 'value', rank: 3, title: 'Night Owl 7', subtitle: 'Wave 12', detail: '31,905', chip: chip('You', 'tint') }),
-      row({ kind: 'value', rank: 14, title: 'Quiet Warden 482', subtitle: 'Wave 9', detail: '12,340', onTap: () => {} }),
+      row({ kind: 'value', rank: 3, title: 'Night Owl 7', subtitle: 'Wave 12', detail: '31,905', onTap: () => {} }),
+      rowGap(),
+      row({ kind: 'value', rank: 14, title: 'Quiet Warden 482', subtitle: 'Wave 9', detail: '12,340', chip: chip('You', 'tint'), mine: true }),
+      row({ kind: 'value', rank: 15, title: 'Name hidden', subtitle: 'Wave 9', detail: '11,905', dim: true }),
     ),
   ),
 

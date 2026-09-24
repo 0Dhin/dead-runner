@@ -130,6 +130,19 @@ button.k-row:active { background: var(--bg-card2); }
   text-align: right;
 }
 .k-row__rank--top { color: var(--gold); }
+.k-row--ranked .k-row__detail { font-variant-numeric: tabular-nums; }
+/* your own place (`RowOpts.mine`): lifted, never outlined — v3 outlines nothing */
+.k-row--mine { background: var(--tint-soft); }
+/* the places between the top and yours (`rowGap`) */
+.k-row--gap {
+  min-height: 28px;
+  padding: 0 var(--inset);
+  justify-content: center;
+  color: var(--label-tertiary);
+  letter-spacing: 0.2em;
+}
+/* …a quiet space, not a row: no separator either side of it */
+.k-row--gap::before, .k-row--gap + .k-row::before { display: none; }
 
 /* ── Field ───────────────────────────────────────────────────────────── */
 .k-field {

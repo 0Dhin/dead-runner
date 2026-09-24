@@ -1949,7 +1949,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   was five headers, five footnotes and two rows on one scroller. A switch
   thrown on the pushed Game page rebuilds the STACK (`onSettings`'s second
   argument, `onProfile`'s rule on the other record); redrawing the tab
-  unwinds the page out from under the thumb that threw it. `?quality=`
+  unwinds the page out from under the thumb that threw it. AND A REBUILD
+  KEEPS EACH PAGE'S SCROLL (`Shell.rebuild`, 2026-09-23) where the same
+  screen is drawn again at the same depth — a switch at the foot of a page
+  jumped it to its top, which read as the switch misfiring. `?quality=`
   outranks the setting, for the harnesses. Proved in `scripts/smoke.mjs`: the pause turned off
   survives a reload and a blur, and throwing the switch writes the record.
 - **SCRAP'S ONLY JOB IS PACE, AND PACE IS MEASURED** (`CONFIG.economy`,
@@ -2276,7 +2279,11 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   view transition, since the bar is drawn afresh with every tab: the lens is
   named `k-tab-lens` (never on an `[inert]` layer, or two of one name cancel
   the transition), and the root's own cross-fade is off, so the PAGES still
-  swap with no animation, which is the shell's rule. Glyphs are this game's,
+  swap with no animation, which is the shell's rule. A HIDDEN DOCUMENT
+  SKIPS THE TRANSITION, and a skipped one's `ready` REJECTS — which the
+  error traps took for a crash and put the fatal screen over a working app
+  (found 2026-09-23, a tab tapped as the window went to the background); a
+  hidden page swaps without one, and `ready`/`finished` are answered. Glyphs are this game's,
   outline until chosen and filled once (a crescent moon with a star, the
   bearer's shield, a clipboard with a tick cut out of the fill, the
   sliders); labels 11 px at 60 % white — the old 32 % was below a label's
@@ -2780,6 +2787,10 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   build names no server (`VITE_STANDINGS`), so the harnesses see no network.
   "Standings" is the player's word — a BOARD is what they play. The Street's
   and the Park's all-time standings wait on a whole night being replayable.
+  POSTING IS A SETTING (`Settings.standings`) and LEAVING TURNS IT OFF, or
+  the next Lodge run would silently make the player again; Account carries
+  the name, the switch and the way out. The Lodge's page shows the top five
+  and you, *See all* the whole day (today or yesterday, a hundred deep).
 - **THE KIT IS THE DAY'S, AND IT IS THE RUN'S** (`meta/kit.ts`, 2026-09-22).
   `dailyKit(dayIndex())` draws a survivor, a ball and a shield on a stream
   salted off the day's seed (`KIT_SALT` — not the dailies in a hat), the

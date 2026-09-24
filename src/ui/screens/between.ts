@@ -24,9 +24,9 @@ import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './cont
 import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, survivorPage } from './item.ts';
 import { briefingSheet } from './start.ts';
-import { nameSheet } from './standings.ts';
+import { leaveSheet, nameRow } from './standings.ts';
 import { tonight } from './tonight.ts';
-import { betweenPage, openPage, stackOf, type Between, type Page } from './between-shell.ts';
+import { betweenPage, openPage, stackOf, statTile, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
 // W2 · Tonight is its own module since it became a deck (2026-09-23):
@@ -271,23 +271,40 @@ const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'A
     onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
   })),
   footnote('Your progress lives in this browser, and nowhere else.'),
-  // YOUR NAME ON THE STANDINGS (2026-09-23): not progress — Start over keeps
-  // it — so it sits apart from what the save holds, and it is where a name
-  // is changed or the standings left, off the Lodge as well as its page
-  ...(c.standings.on ? [
-    sectionHeader({ title: 'The standings' }),
-    group(row({
-      kind: 'navigation',
-      title: 'Your name',
-      subtitle: c.standings.card() ? 'Beside your runs on the Last Lodge' : 'Given to you on your first run there',
-      detail: c.standings.card()?.name ?? '—',
-      onTap: () => c.shell.push(() => nameSheet(c, () => c.shell.rebuild(stackOf(here)(c)))),
-    })),
-  ] : []),
+  // YOU ON THE STANDINGS (2026-09-23): not progress — Start over keeps it —
+  // so it sits apart from what the save holds. Where a name is changed, off
+  // the Lodge as well as its page; where posting is turned off and on; and
+  // where the standings are LEFT, which turns posting off with it, or the
+  // next run would make the player again. What they keep is said in a line,
+  // because a player deciding whether to be on them should know.
+  ...(c.standings.on ? standingsSection(c, here) : []),
   sectionHeader({ title: 'Start over' }),
   button({ text: 'Start over', style: 'destructive', onTap: () => c.shell.push(() => startOverSheet(c)) }),
   footnote('Everything above goes, and your settings stay.'),
 );
+
+function standingsSection(c: Between, here: Page[]): (Node | null)[] {
+  const card = c.standings.card();
+  const posting = (on: boolean): void => c.onSettings({ ...c.settings, standings: on }, stackOf(here));
+  const sealed = !c.standings.writes;
+  return [
+    sectionHeader({ title: 'The standings' }),
+    group(
+      nameRow(c, () => c.shell.rebuild(stackOf(here)(c))),
+      row({
+        kind: 'toggle',
+        title: 'Post my Lodge runs',
+        subtitle: 'Your best run each day goes on the standings.',
+        on: c.settings.standings,
+        onToggle: posting,
+      }),
+    ),
+    footnote(sealed ? 'Nothing is posted from this session.' : 'The standings keep your name and your Lodge runs, and nothing else about you.'),
+    card && !sealed
+      ? button({ text: 'Leave the standings', style: 'destructive', onTap: () => c.shell.push(() => leaveSheet(c, () => posting(false))) })
+      : null,
+  ];
+}
 
 /**
  * …AND IT ASKS FIRST. The one irreversible thing in the game, so it is the
@@ -329,17 +346,6 @@ function startOverSheet(c: Between): Screen {
  *  the same thing about the same clock without a second record to keep. */
 function playedBands(c: Between): boolean[] {
   return CONFIG.night.bands.map((b) => c.profile.deepest > b.from);
-}
-
-/** one of the header's four: the label ABOVE the number, as Health draws its
- *  tiles, and one secondary fact under it. Named for what it is, so it does
- *  not read as the kit's Tile component, which is a different thing */
-function statTile(label: string, value: string, sub: string): HTMLElement {
-  return el('div', 'bt-stat',
-    el('div', { class: 'bt-stat__l t-footnote', text: label }),
-    el('div', { class: 'bt-stat__n t-title-1', text: value }),
-    el('div', { class: 'bt-stat__s t-caption', text: sub }),
-  );
 }
 
 /**

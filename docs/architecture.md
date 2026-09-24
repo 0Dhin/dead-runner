@@ -4396,7 +4396,21 @@ and a screen never waits on it: the ending's *Your place today* reads
 *Checking your run…* until the replay answers, the Lodge's page draws
 *Reading the standings…* and fills, and Tonight's Lodge card rewrites its
 fact line in place (`Poster.update`) when the day arrives — the server's
-best beside the server's place, never the device's best beside it. The keys
+best beside the server's place, never the device's best beside it, and
+before you have played, how many are on the day and what tops it. The day
+is read at TWO DEPTHS: the Lodge's page shows the top five and your place
+(`GET /v1/lodge/:day`, ten deep), and *See all* opens the whole day, today
+or yesterday, a hundred deep (`?top=100`, `TOP_MAX`, clamped by the
+server), your place over it as two tiles that also take you to your row.
+The ending says how far a run MOVED you (`Placed.was`, the place the day
+last said you held). POSTING IS THE PLAYER'S (`Settings.standings`, on by
+default): off, no run is sent and none that waited goes, and the standings
+are still read; LEAVING turns it off, or the next Lodge run would silently
+make the player again. Account carries the name, the switch, a line saying
+what the standings keep (a name and Lodge runs, nothing else) and *Leave
+the standings*; a name kept for the game is refused as `reserved`, not as a
+rude word, because being called rude for "Admin" reads as the filter
+being wrong. The keys
 the game listens for (`input.ts`, the dev keys) ignore a key typed into a
 field (`app/dom.ts` `typing`) — Space and Enter were cancelled on the whole
 window, so a name with a space in it could not be typed.

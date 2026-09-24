@@ -17,7 +17,9 @@
 // dropped, because it will never be anything but refused (and one played on
 // another version of the sim says so: the player is told to update). A
 // SEALED session (`?unlock`, dev only) reads the standings and writes
-// nothing — no player, no run, no name. NO CALL WAITS FOREVER: a server that
+// nothing — no player, no run, no name. A player who has turned POSTING off
+// (`Settings.standings`, which leaving the standings does) sends no run and
+// lets none that waited go; the standings are still read. NO CALL WAITS FOREVER: a server that
 // does not answer inside `TIMEOUT` is one that cannot be reached, so an
 // ending never sits on "Checking your run…".
 
@@ -29,7 +31,7 @@ import { clearPlayer, loadOutbox, loadPlayer, saveOutbox, savePlayer } from './s
 /** what sending a run came to, as the ending says it: placed, waiting to be
  *  sent, played on an older version of the game, or refused */
 export type Placed =
-  | { kind: 'placed'; rank: number; total: number; best: number; improved: boolean }
+  | { kind: 'placed'; rank: number; total: number; best: number; improved: boolean; was: number | null }
   | { kind: 'waiting' }
   | { kind: 'stale' }
   | { kind: 'refused' };
@@ -45,11 +47,11 @@ export interface Standings {
   readonly writes: boolean;
   /** who this device is, as last known — null before it is anyone */
   card(): PlayerCard | null;
-  /** the day's standings (you in them, if you are anyone), or null when the
-   *  server cannot be reached */
-  day(day: number): Promise<DayStandings | null>;
+  /** the day's standings (you in them, if you are anyone) as deep as `top`
+   *  (the server's ten when unsaid), or null when the server cannot be reached */
+  day(day: number, top?: number): Promise<DayStandings | null>;
   /** the last read of a day, without asking again — dropped whenever
-   *  something that would change it is sent */
+   *  something that would change it is sent, and stale after `FRESH` */
   cached(day: number): DayStandings | null;
   send(run: LodgeRun): Promise<Placed>;
   rename(name: string): Promise<Renamed>;
@@ -66,14 +68,17 @@ const OUTBOX = 6;
 const PLATFORM: Platform = 'web';
 /** how long a call is given before the server counts as unreachable */
 const TIMEOUT = 10_000;
+/** how long a day read stays the answer — a Tonight card drawn in the
+ *  evening must not say the morning's count */
+const FRESH = 5 * 60_000;
 
 interface Answer { status: number; json: Record<string, unknown> }
 
-export function createStandings(base: string | null, sealed: boolean): Standings {
+export function createStandings(base: string | null, sealed: boolean, posting: () => boolean = () => true): Standings {
   const url = base ? base.replace(/\/+$/, '') : null;
   const writes = url !== null && !sealed;
   let me = readPlayer(loadPlayer());
-  const days = new Map<number, DayStandings>();
+  const days = new Map<number, { d: DayStandings; at: number }>();
 
   /** a call to the server — or null when it could not be reached at all.
    *  A 401 forgets the key it was sent with, and only that one: a player
@@ -122,8 +127,11 @@ export function createStandings(base: string | null, sealed: boolean): Standings
     if (r.json.error === 'version') return { kind: 'stale' };
     const best = r.json.best as { score?: unknown; rank?: unknown } | undefined;
     if (r.status !== 200 || typeof best?.rank !== 'number' || typeof best.score !== 'number') return { kind: 'refused' };
+    // where the day last said this player stood, so an ending can say how
+    // far the run moved them
+    const was = days.get(w.day)?.d.you?.rank ?? null;
     days.delete(w.day);
-    return { kind: 'placed', rank: best.rank, best: best.score, total: Number(r.json.total) || 0, improved: r.json.improved === true };
+    return { kind: 'placed', rank: best.rank, best: best.score, total: Number(r.json.total) || 0, improved: r.json.improved === true, was };
   }
 
   /** THE OUTBOX is read and written at the moment it changes, never across
@@ -137,7 +145,7 @@ export function createStandings(base: string | null, sealed: boolean): Standings
 
   let flushing: Promise<void> | null = null;
   function flush(): Promise<void> {
-    if (!writes) return Promise.resolve();
+    if (!writes || !posting()) return Promise.resolve();
     flushing ??= (async () => {
       const sent: LodgeWire[] = [];
       for (const w of outbox()) if ((await post(w)) !== false) sent.push(w);
@@ -156,10 +164,13 @@ export function createStandings(base: string | null, sealed: boolean): Standings
     on: url !== null,
     writes,
     card: () => (me ? { id: me.id, name: me.name, named: me.named } : null),
-    cached: (day) => days.get(day) ?? null,
+    cached: (day) => {
+      const hit = days.get(day);
+      return hit && Date.now() - hit.at < FRESH ? hit.d : null;
+    },
 
-    async day(day) {
-      const r = await call('GET', `/v1/lodge/${day}`);
+    async day(day, top) {
+      const r = await call('GET', `/v1/lodge/${day}${top ? `?top=${top}` : ''}`);
       if (!r || r.status !== 200) return null;
       const you = r.json.you as DayStandings['you'];
       const d: DayStandings = {
@@ -175,7 +186,7 @@ export function createStandings(base: string | null, sealed: boolean): Standings
         me = { ...me, name: card.name, named: card.named };
         savePlayer(me);
       }
-      days.set(day, d);
+      days.set(day, { d, at: Date.now() });
       return d;
     },
 
