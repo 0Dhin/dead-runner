@@ -99,8 +99,6 @@
 .it-swatch i { width: 9px; height: 26px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--label-soft); }
 .it-look__short { color: var(--label-tertiary); }
 
-/* THE PACK'S HERO (2026-09-24): no portrait yet — its slot count, large, on the plate */
-.it-pack__art { display: grid; place-items: center; width: 120px; height: 120px; border-radius: 24px; background: var(--bg-card); color: var(--tint); }
 
 /* THE LIVE HERO (2026-09-24, `render/hero.ts`): the survivor's plate is a
  * canvas the app draws the rig into every frame, over the portrait, which

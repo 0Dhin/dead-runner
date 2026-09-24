@@ -5013,3 +5013,31 @@ does not grow a pack already on the road. The rig draws the worn tier as a
 kit of boxes on the bearer's back (`render.paddle.packs`, one build a tier),
 and the blast canisters ride whichever pack is worn; a survivor row's own
 box on the chest's back was the pack's place and is gone from the table.
+
+**Bare hands hold the ball** (`paddles.hands.sticky`, 2026-09-24). A bare
+catch is the Net's rule in the sim — the ball sits where it was caught and a
+tap throws it at the speed it arrived with — so a throw is aimed and the
+price is the time the horde keeps walking. The rig brings a held ball up
+over the head in both hands (`render.paddle.shield.hands.hold`, the
+throw-in), where this camera sees it clear of the helmet; a shield row's
+held ball stays beside the helmet in one hand. `SIM_VERSION` 5: the
+fingerprint plays every shield row, hands included.
+
+**The live hero is the one renderer in the shell** (`render/hero.ts`,
+`Between.onHero`, `View.hero`, 2026-09-24). A survivor's page hands the app
+the canvas its plate is, and every frame the rig — wearing that row, with
+the pack and the shield equipped and the waiting ball held up — is rendered
+through the studio's body lens on a camera that sees one layer
+(`HERO_LAYER`: the rig, the balls, the lights) into a scissored corner of
+the game's canvas, and copied onto the page's canvas in the same task,
+before the frame's own render paints the corner over. Under a pushed page
+the scene is not otherwise rendered, so the pass is the frame's whole cost.
+Three rules keep it honest: the key's shadow fit runs for the game camera
+alone (a box fitted to the hero's frustum would be wrong for the next
+frame); the rig is shown for the pass and hidden again, since the chrome is
+off under a screen; and the plate is registered before the page is mounted,
+so the hero ends when a plate that HAS been in the document leaves it
+(`seen`), never on the frame before it arrives. The board under the page
+wears the page's row meanwhile and goes back to the run's after. A portrait
+sits under the canvas for the frames before the first lands, and for a
+stage that cannot draw.
