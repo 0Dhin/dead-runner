@@ -4983,3 +4983,33 @@ one; tougher (`stash.fallen.hp`); its ending said as a `fallen` event and
 kept in `Stats.fallen`, which `hashSim` folds with `Zombie.fallen`. Nothing
 else about the stash reaches the sim: a ball is still a row copied at the
 opening, and the pack is the meta's.
+
+**A mark is a share of the bag, and the sim never learns it exists**
+(`config/marks.ts`, `Profile.marks`, `Run.mods`). A row's two upgrades are
+`Partial<RunMods>` — the same dials a night's perks turn — folded into the
+bag for boards played on that row and no other, so `startBoard` reads one
+`RunMods` whatever wrote it. `run.marks` is copied off the profile by the
+app wherever the profile changes and is never saved with the run: a run
+save carries the ledger the board OPENED with, and a mark bought mid-night
+is the next board's, like a shield swapped. The measurement is
+`npm run counters -- --marks` — every row at every mark against ITSELF on
+the same boards, on the reference that can miss — and what it found decided
+the table: a ball's own verb registers when it is the verb that is turned
+(chill, burn, pull, `vs`, charge, a hop, and `drops`), `knock` registers on
+nothing, and a shield's width and pips barely register for a reference
+that cannot feel width — so a shield's ladder is held to the ceiling (under
+a third stronger at mark III) and to costing nothing, and a ball's to a
+floor as well. `test/marks.test.ts` holds every dial to the largest the
+instrument measured under the ceiling, in a second; a probe of two dozen
+human-played boards was tried and read the Rift 62 % stronger against the
+instrument's 13 %.
+
+**The pack is a row the bearer wears** (`CONFIG.stash.packs`,
+`Profile.packKind`, `Run.slots`, `View.pack`). Three tiers earned like any
+row (the satchel every player has, the backpack for boards survived, the
+rucksack for a price), a page in the collection under the survivor, and the
+run keeps the slot count it was packed with — a bigger pack bought mid-walk
+does not grow a pack already on the road. The rig draws the worn tier as a
+kit of boxes on the bearer's back (`render.paddle.packs`, one build a tier),
+and the blast canisters ride whichever pack is worn; a survivor row's own
+box on the chest's back was the pack's place and is gone from the table.
