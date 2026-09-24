@@ -40,7 +40,8 @@ export function kitPool(): { survivors: SurvivorKind[]; balls: BallKind[]; paddl
   return {
     survivors: SURVIVOR_KINDS.filter((k) => !CONFIG.survivors[k].hidden && !CONFIG.survivors[k].relief),
     balls: BALL_KINDS.filter((k) => !CONFIG.balls[k].hidden),
-    paddles: PADDLE_KINDS.filter((k) => !CONFIG.paddles[k].hidden),
+    // …and never bare hands, which are no shield (2026-09-24)
+    paddles: PADDLE_KINDS.filter((k) => !CONFIG.paddles[k].hidden && k !== 'hands'),
   };
 }
 

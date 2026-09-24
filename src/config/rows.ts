@@ -26,6 +26,7 @@ import { DIFFICULTY, NIGHT, SPECIALS } from './night.ts';
 import { DROPS } from './drops.ts';
 import { PADDLES } from './paddles.ts';
 import { SCENES } from './scenes.ts';
+import { STASH, type PackKind } from './stash.ts';
 import { SURVIVORS } from './survivors.ts';
 import { ZOMBIES } from './zombies.ts';
 import { MIX, SOUNDS, UI } from './audio.ts';
@@ -52,6 +53,8 @@ export const SURVIVOR_KINDS = Object.keys(SURVIVORS) as SurvivorKind[];
 export const ZOMBIE_TYPES = Object.keys(ZOMBIES) as ZombieType[];
 export const DROP_KINDS = Object.keys(DROPS.kinds) as DropKind[];
 export const SPECIAL_KINDS = Object.keys(SPECIALS) as SpecialKind[];
+/** smallest first: the satchel every player begins with, then up */
+export const PACK_KINDS = Object.keys(STASH.packs) as PackKind[];
 export const NODE_TYPES = Object.keys(NIGHT.types) as NodeType[];
 
 /** Perks and contracts are keyed by a free-form id rather than a union —

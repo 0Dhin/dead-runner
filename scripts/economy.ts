@@ -46,7 +46,7 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import {
-  ballsIn, beaten, buyBalls, buyLook, claim, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
+  ballsIn, beaten, buyBalls, buyLook, claim, packSlots, paddleFor, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
   recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile,
 } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
@@ -179,8 +179,9 @@ function pickBall(run: Run): BallKind {
  *  board, its drafts and finds answered, folded at the end */
 function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: Prng, walk?: WalkLeg): Night {
   const run = new Run({
-    place, tier, again: beaten(p, place, tier), paddle: p.paddle,
+    place, tier, again: beaten(p, place, tier), paddle: paddleFor(p),
     pack: packFor(p), fallen: fallenIn(p, place), ...(walk ? { walk } : {}),
+    slots: packSlots(p), marks: p.marks,
   });
   const willDawn = rng.next() < who.dawn[tier] * DAWN;
   // a lost night: the shield is parked from this board on, and the sim
@@ -202,7 +203,12 @@ function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: P
     } else if (run.owed === 'find') {
       const id = run.find(p.owned);
       const cache = id ? null : run.cache(unlockedBalls(p));
-      if (id) { run.keep(id); p = keepFind(p, id); } else if (cache) run.takeCache(cache); else run.bank();
+      if (id) {
+        run.keep(id);
+        p = keepFind(p, id);
+        // a shield found bare-handed is the one carried from now on
+        if (run.paddleKind === id) p = { ...p, paddle: id as PaddleKind };
+      } else if (cache) run.takeCache(cache); else run.bank();
     }
     const roads = run.roads();
     const hard = roads.find((r) => r.hard);
@@ -326,7 +332,7 @@ function walk(who: Player): Tally {
       t.balls++;
     }
     const want = noBalls();
-    let room = CONFIG.stash.pack;
+    let room = packSlots(p);
     for (const k of [...mine].sort((a, b) => p.stock[b] - p.stock[a])) {
       const n = Math.min(room, p.stock[k], 2);
       want[k] = n;
@@ -361,7 +367,7 @@ const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: s
 
 console.log(`\nTHE SHELF · ${SHELF.map((r) => `${nameOf(r.id)} ${num(r.cost)}`).join(' · ')} · ${num(SHELF_TOTAL)} in all`);
 console.log(`a night pays ${CONFIG.night.pay.board} a board and ${CONFIG.night.pay.dawn} at dawn, × ${TIERS.map((t) => `${CONFIG.difficulty[t].name} ${CONFIG.difficulty[t].pay}`).join(' / ')}, ${CONFIG.night.pay.repeat} of that on a campaign beaten before`);
-console.log(`a ball ${BALL_KINDS.filter((k) => k !== 'standard').map((k) => CONFIG.stash.price[k]).filter((v, i, a) => a.indexOf(v) === i).join('–')} scrap · a pack of ${CONFIG.stash.pack} · a fall banks ${Math.round(CONFIG.stash.fallen.keep * 100)} % and leaves the rest on the fallen`);
+console.log(`a ball ${BALL_KINDS.filter((k) => k !== 'standard').map((k) => CONFIG.stash.price[k]).filter((v, i, a) => a.indexOf(v) === i).join('–')} scrap · packs of ${PACK_KINDS.map((k) => CONFIG.stash.packs[k].slots).join('/')} · a fall banks ${Math.round(CONFIG.stash.fallen.keep * 100)} % and leaves the rest on the fallen`);
 console.log(`${DAYS} days · dawn rates × ${DAWN} · seed ${SEED}\n`);
 
 let allOk = true;

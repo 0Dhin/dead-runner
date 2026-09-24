@@ -34,7 +34,10 @@ describe('the paddle table', () => {
     const c = CONFIG.paddles.cordon;
     expect([c.w, c.h, c.gain, c.slide, c.contact, c.sticky]).toEqual([2.2, 0.34, 0.25, 1.1, 0, false]);
     expect(c.maxAngle).toBeCloseTo(62 * DEG, 9);
-    expect(c.unlock ?? c.cost ?? c.find).toBeUndefined(); // open from the start
+    // FOUND, since 2026-09-24: every player begins bare-handed, and the
+    // checkpoint's shield is the find a first shelter exists to be
+    expect(c.find).toBe(true);
+    expect(c.unlock ?? c.cost).toBeUndefined();
   });
 
   it('a bare Sim is on the Cordon, and its paddle IS the row', () => {
@@ -319,8 +322,9 @@ describe('the Ram’s pulse — the one verb', () => {
 
 describe('how a paddle is earned', () => {
   it('a fresh profile has the Cordon and nothing else', () => {
-    expect(unlockedPaddles(emptyProfile())).toEqual(['cordon']);
-    expect(paddleFor(emptyProfile())).toBe('cordon');
+    // BARE HANDS (2026-09-24): a fresh profile holds no shield at all
+    expect(unlockedPaddles(emptyProfile())).toEqual(['hands']);
+    expect(paddleFor(emptyProfile())).toBe('hands');
   });
 
   it('a feat row opens off the counter it names — derived, never incremented', () => {
@@ -341,24 +345,29 @@ describe('how a paddle is earned', () => {
 
   it('a save naming an unearned or unknown paddle opens on the Cordon', () => {
     const p = { ...emptyProfile(), paddle: 'blade' as const };
-    expect(paddleFor(p)).toBe('cordon');
+    expect(paddleFor(p)).toBe('hands');
     expect(paddleFor({ ...p, deepest: 5 })).toBe('blade');
-    expect(read({ paddle: 'excalibur' }).paddle).toBe('cordon');
-    expect(read({ paddle: 42 }).paddle).toBe('cordon');
+    expect(read({ paddle: 'excalibur' }).paddle).toBe('hands');
+    expect(read({ paddle: 42 }).paddle).toBe('hands');
     expect(read({ paddle: 'net' }).paddle).toBe('net');
   });
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
-    // the pool is every `find` row across the tables: the Net, the Frost,
-    // since 2026-09-21 the Comet, and since 2026-09-22 the Beacon
-    expect(['net', 'frost', 'comet', 'beacon']).toContain(run.find([]));
+    // the pool is every `find` row across the tables: the Cordon (since
+    // 2026-09-24), the Net, the Frost, since 2026-09-21 the Comet, and
+    // since 2026-09-22 the Beacon
+    expect(['cordon', 'net', 'frost', 'comet', 'beacon']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
-    expect(run.find(['frost', 'comet', 'beacon'])).toBe('net');
-    expect(run.find(['net', 'comet', 'beacon'])).toBe('frost');
-    expect(run.find(['net', 'frost', 'beacon'])).toBe('comet');
-    expect(run.find(['net', 'frost', 'comet'])).toBe('beacon');
-    expect(run.find(['net', 'frost', 'comet', 'beacon'])).toBeNull();
+    expect(run.find(['cordon', 'frost', 'comet', 'beacon'])).toBe('net');
+    expect(run.find(['cordon', 'net', 'comet', 'beacon'])).toBe('frost');
+    // …and a BARE bearer is handed the Cordon first, whatever the roll
+    const bare = new Run({ place: 'street', tier: 'easy', seed: 4242, paddle: 'hands' });
+    expect(bare.find([])).toBe('cordon');
+    expect(bare.find(['cordon'])).not.toBe('cordon');
+    expect(run.find(['cordon', 'net', 'frost', 'beacon'])).toBe('comet');
+    expect(run.find(['cordon', 'net', 'frost', 'comet'])).toBe('beacon');
+    expect(run.find(['cordon', 'net', 'frost', 'comet', 'beacon'])).toBeNull();
   });
 
   it('the run takes the paddle in and the ledger hands it to every board', () => {
@@ -373,6 +382,8 @@ describe('a shield is an object (2026-09-22)', () => {
   it('every row has a build, and no part stands in front of the face the ball meets', () => {
     for (const id of PADDLE_KINDS) {
       const b = CONFIG.paddles[id].build;
+      // bare hands are no object: an empty build, on purpose
+      if (id === 'hands') { expect(b.parts.length).toBe(0); continue; }
       expect(b.parts.length, `${id} has no parts`).toBeGreaterThan(0);
       expect(b.height).toBeGreaterThan(0.3);
       for (const p of b.parts) {

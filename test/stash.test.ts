@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, read, recordNight, reliefHolds, spend, walkOn, walkTo, wearLook, type Profile } from '../src/meta/profile.ts';
+import { buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, paletteOf, packSlots, read, recordNight, reliefHolds, spend, walkOn, walkTo, wearLook, type Profile } from '../src/meta/profile.ts';
 import { IDLE, autoRun, cal } from './helpers.ts';
 
 const S = CONFIG.stash;
@@ -70,8 +70,8 @@ describe('the stash', () => {
     const p = { ...fresh(), owned: ['ember', 'frost'], granted: ['ember', 'frost'] as BallKind[], stock: pack({ ember: 1, frost: 9 }) };
     const got = packFor(p, pack({ ember: 3, frost: 9 }));
     expect(got.ember).toBe(1);
-    expect(got.frost).toBe(S.pack - 1);
-    expect(got.ember + got.frost).toBe(S.pack);
+    expect(got.frost).toBe(packSlots(p) - 1);
+    expect(got.ember + got.frost).toBe(packSlots(p));
   });
 });
 
@@ -181,7 +181,7 @@ describe('the fallen', () => {
     expect(sim.stats.fallen).toBe(1);
     run.finish(sim);
     expect(run.fallenMet).toBe(true);
-    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 60 });
+    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 60, paddle: 'cordon' });
     // …and even a night that is then given up keeps it
     run.leave();
     const out = recordNight(p, run).profile;
@@ -226,8 +226,9 @@ describe('the fallen', () => {
     expect(read({ v: 4, fallen: { ...fallen, place: 'moon' } }).fallen).toBeNull();
     expect(read({ v: 4, fallen: { ...fallen, place: 'illuminati' } }).fallen).toBeNull();
     expect(read({ v: 4, fallen: { ...fallen, depth: 99 } }).fallen).toBeNull();
-    // someone with nothing on them is nobody to find
-    expect(read({ v: 4, fallen: { ...fallen, balls: {}, scrap: 0 } }).fallen).toBeNull();
+    // someone with nothing on them is nobody to find — a shield counts
+    expect(read({ v: 4, fallen: { ...fallen, balls: {}, scrap: 0, paddle: 'hands' } }).fallen).toBeNull();
+    expect(read({ v: 4, fallen: { ...fallen, balls: {}, scrap: 0 } }).fallen).not.toBeNull();
   });
 });
 
@@ -334,7 +335,7 @@ describe('the trader', () => {
 
 describe('the wardrobe', () => {
   it('a look is bought once, of a row that is yours, never on credit, and worn at once', () => {
-    const p = { ...fresh(), scrap: 1000 };
+    const p = { ...fresh(), scrap: 1000, owned: ['cordon'] };
     const bought = buyLook(p, 'cordonBlack');
     expect(bought.looks).toEqual(['cordonBlack']);
     expect(bought.scrap).toBe(1000 - CONFIG.wardrobe.paints.cordonBlack.price);
@@ -375,7 +376,7 @@ describe('what the review found (2026-09-24)', () => {
     autoRun(sim, 300, (s) => s.stats.fallen !== 0 || s.phase === 'cleared' || s.phase === 'over');
     expect(sim.stats.fallen).toBe(1);
     run.leave(sim);
-    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 50 });
+    expect(run.recovered).toEqual({ balls: fallen.balls, scrap: 50, paddle: 'cordon' });
     const out = recordNight(p, run).profile;
     expect(out.stock.frost).toBe(3);
     expect(out.stats.recovered).toBe(1);

@@ -22,6 +22,7 @@ import { ECONOMY } from './config/economy.ts';
 import { STASH } from './config/stash.ts';
 import { DREAD } from './config/dread.ts';
 import { WARDROBE } from './config/wardrobe.ts';
+import { MARKS } from './config/marks.ts';
 import { HAIR, HORDE, ZOMBIES } from './config/zombies.ts';
 import { INPUT } from './config/input.ts';
 import { PADDLE, PADDLES } from './config/paddles.ts';
@@ -57,9 +58,11 @@ export type {
   ContractDef, ContractGroup, ContractOf, ContractStat, DailyDef, PerkDef, PerkSlot, PerkTier, RunMods,
 } from './config/perks.ts';
 export type { EconomyDef } from './config/economy.ts';
-export type { StashDef } from './config/stash.ts';
+export type { PackDef, PackKind, StashDef } from './config/stash.ts';
 export type { DreadDef, DreadRung } from './config/dread.ts';
 export type { OutfitLook, PaintLook, WardrobeDef } from './config/wardrobe.ts';
+export type { MarkDef } from './config/marks.ts';
+export { marksOf } from './config/marks.ts';
 export { dreadOf } from './config/dread.ts';
 export type { PlaceShot, StudioFrame } from './config/studio.ts';
 export type { DebrisKind, PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
@@ -73,7 +76,7 @@ export type {
 // the key of every table, derived once — never `Object.keys(...) as K[]` at
 // a call site again (`config/rows.ts` says why)
 export {
-  BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PADDLE_KINDS, PERK_IDS,
+  BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PACK_KINDS, PADDLE_KINDS, PERK_IDS,
   LEVELS, PLACES, SOUND_KEYS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
@@ -113,6 +116,7 @@ export const CONFIG = {
   stash: STASH,
   dread: DREAD,
   wardrobe: WARDROBE,
+  marks: MARKS,
   contracts: CONTRACTS,
   dailies: DAILIES,
   daily: DAILY,

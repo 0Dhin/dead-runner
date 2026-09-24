@@ -21,7 +21,7 @@
 // of its input. That is what lets `test/profile.test.ts` throw a hundred
 // mangled saves at it without a browser.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, type BallKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, marksOf, type BallKind, type MarkDef, type PackKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { FallenOnRoad, Run, WalkLeg } from './run.ts';
 import { bandOf, isSiege, lengthOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
@@ -105,10 +105,18 @@ export interface Profile {
    *  what is open where a night is made rather than here */
   place: SceneKind;
   tier: Tier;
-  /** the paddle the loadout takes in, kept between nights. Salvaged to the
-   *  Cordon if the save names a row this build does not have — and checked
-   *  against what is unlocked when a night is made, not here */
+  /** the shield the loadout takes in, kept between nights. Salvaged to
+   *  bare hands if the save names a row this build does not have — and
+   *  checked against what is HELD when a night is made, not here */
   paddle: PaddleKind;
+  /** SHIELDS LOST (2026-09-24): rows unlocked and not in hand — on the
+   *  fallen, or gone with one — until they are taken back or REPLACED for
+   *  a price (`replaceShield`). A bearer with none plays bare-handed */
+  lost: PaddleKind[];
+  /** THE PACK WORN (`CONFIG.stash.packs`): how many balls a night carries */
+  packKind: PackKind;
+  /** THE MARKS (`CONFIG.marks`): how far up each row's ladder, by row id */
+  marks: Record<string, number>;
   /** …and the survivor, on the same terms; the Sentry is the fallback */
   survivor: SurvivorKind;
   /** THE COUNTERS ROWS ARE EARNED OFF. `deepest` is hours past dusk, so it
@@ -221,7 +229,12 @@ export function emptyProfile(): Profile {
     owned: [],
     place: homePlace(),
     tier: 'easy',
-    paddle: 'cordon',
+    // EVERY PLAYER BEGINS BARE-HANDED (2026-09-24): the checkpoint's shield
+    // is at the first shelter
+    paddle: 'hands',
+    lost: [],
+    packKind: 'satchel',
+    marks: {},
     survivor: 'sentry',
     stock: noBalls(),
     granted: [],
@@ -383,7 +396,10 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   // chosen from its pack), and every row already yours is handed its
   // starter balls by the derive pass (`grantStarters`) — so a player who
   // owned the Wildfire yesterday opens today with three of them.
-  3: (raw) => raw,
+  // …and a player from before hands (2026-09-24) HAD the Cordon: it was
+  // open from the start and is a find now, so it is written into `owned`
+  // or their next night would be bare-handed for no fault of theirs
+  3: (raw) => ({ ...raw, owned: [...ids(raw.owned), 'cordon'] }),
 };
 
 /**
@@ -442,7 +458,11 @@ export function read(input: unknown): Profile {
     owned: ids(raw.owned),
     place: isRow(CONFIG.scenes, raw.place) ? raw.place : homePlace(),
     tier: isRow(CONFIG.difficulty, raw.tier) ? raw.tier : 'easy',
-    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands',
+    lost: ids(raw.lost).filter((id): id is PaddleKind => isRow(CONFIG.paddles, id) && id !== 'hands'),
+    packKind: isRow(CONFIG.stash.packs, raw.packKind) ? raw.packKind : 'satchel',
+    // a mark past a row's ladder is its top, a row this build has not got is forgotten
+    marks: Object.fromEntries(Object.entries(counters(raw.marks)).filter(([id]) => marksOf(id).length > 0).map(([id, n]) => [id, Math.min(n, marksOf(id).length)])),
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
     // the stash and the pack at TODAY's rows, a poisoned count costing one
     // number; the Standard is never a count
@@ -606,14 +626,15 @@ function fallenOf(raw: unknown): Fallen | null {
   if (!isCount(raw.depth) || raw.depth >= lengthOf(raw.place)) return null;
   const balls = noStandard(rebuilt(noBalls(), raw.balls));
   const scrap = count(raw.scrap);
-  if (ballsIn(balls) === 0 && scrap === 0) return null;
+  const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands';
+  if (ballsIn(balls) === 0 && scrap === 0 && paddle === 'hands') return null;
   return {
     place: raw.place,
     depth: raw.depth,
     balls,
     scrap,
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
-    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+    paddle,
   };
 }
 
@@ -732,9 +753,12 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   // THE FALLEN MET TONIGHT: put down, and what they carried comes home —
   // safe from here, whatever happens to the night that found it; through
   // the line, and it is gone for good
+  out.lost = p.lost.slice();
   if (run.recovered) {
     out.scrap += run.recovered.scrap;
     for (const k of BALL_KINDS) if (k !== 'standard') out.stock[k] += run.recovered.balls[k] ?? 0;
+    // …and the shield they carried is in hand again
+    if (run.recovered.paddle) out.lost = out.lost.filter((k) => k !== run.recovered!.paddle);
     out.stats.recovered++;
     out.fallen = null;
   } else if (run.fallenMet && p.fallen) {
@@ -756,7 +780,11 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   if (early) {
     const balls = { ...run.carried, standard: 0 };
     const scrap = take.left;
-    if (ballsIn(balls) > 0 || scrap > 0) {
+    // …AND THE SHIELD (2026-09-24): a bearer who falls with one loses it to
+    // the fallen — bare hands until it is taken back or replaced
+    const shield = run.paddleKind !== 'hands' ? run.paddleKind : null;
+    if (shield && !out.lost.includes(shield)) out.lost = [...out.lost, shield];
+    if (ballsIn(balls) > 0 || scrap > 0 || shield) {
       if (out.fallen) out.stats.lost += ballsIn(out.fallen.balls);
       out.fallen = { place, depth: run.node.depth, balls, scrap, survivor: run.survivorKind, paddle: run.paddleKind };
     }
@@ -1020,7 +1048,7 @@ export function grantStarters(p: Profile): Profile {
   // …AND INTO THE PACK where there is room: a ball new to the player is a
   // ball they want to try, and one left in the stash until they find the
   // pack sheet is a ball nobody plays
-  let room = CONFIG.stash.pack - ballsIn(pack);
+  let room = packSlots(p) - ballsIn(pack);
   for (const k of due) {
     stock[k] += CONFIG.stash.starter;
     const n = Math.max(0, Math.min(room, CONFIG.stash.starter));
@@ -1079,7 +1107,7 @@ export function buyBalls(p: Profile, kind: BallKind, n: number): Profile {
  *  ran low since the last night packs what there is rather than refusing */
 export function packFor(p: Profile, want: Record<BallKind, number> = p.pack): Record<BallKind, number> {
   const out = noBalls();
-  let room = CONFIG.stash.pack;
+  let room = packSlots(p);
   for (const k of BALL_KINDS) {
     if (k === 'standard' || !unlockedBalls(p).includes(k)) continue;
     const n = Math.min(want[k] ?? 0, p.stock[k], room);
@@ -1256,7 +1284,53 @@ export const unlockedSurvivors = (p: Profile): SurvivorKind[] => unlockedIn(CONF
 
 /** the row a night opens with: the one the profile remembers, if it is
  *  still (or yet) earned — else the one the game shipped with */
-export const paddleFor = (p: Profile): PaddleKind => (unlockedPaddles(p).includes(p.paddle) ? p.paddle : 'cordon');
+/** THE SHIELDS IN HAND (2026-09-24): unlocked and not lost — and bare
+ *  hands, always, which are no shield and can never be lost */
+export const heldPaddles = (p: Profile): PaddleKind[] => unlockedPaddles(p).filter((k) => !p.lost.includes(k));
+/** the shield a night opens with: the one remembered, if it is in hand —
+ *  else bare hands, never another shield the player did not choose */
+export const paddleFor = (p: Profile): PaddleKind => (heldPaddles(p).includes(p.paddle) ? p.paddle : 'hands');
+
+/** WHAT A LOST SHIELD COSTS TO REPLACE (`stash.replace` of its band, or
+ *  of the lowest band for a row that was found or earned): a survivor on
+ *  Halloway Street finds another; it is scrap, not a feat, the second time */
+export const replacePrice = (k: PaddleKind): number =>
+  Math.round((CONFIG.paddles[k].cost ?? CONFIG.economy.bands[0]) * CONFIG.stash.replace);
+
+/** …bought: the row back in hand, never on credit, only if it was lost */
+export function replaceShield(p: Profile, k: PaddleKind): Profile {
+  if (!p.lost.includes(k) || replacePrice(k) > p.scrap) return p;
+  return { ...p, scrap: p.scrap - replacePrice(k), lost: p.lost.filter((x) => x !== k) };
+}
+
+/** THE PACKS THAT ARE OPEN (`CONFIG.stash.packs`, an earned table like any
+ *  row), and how many balls the one worn holds */
+export const unlockedPacks = (p: Profile): PackKind[] => unlockedIn(CONFIG.stash.packs, p);
+export const packSlots = (p: Profile): number => CONFIG.stash.packs[unlockedPacks(p).includes(p.packKind) ? p.packKind : 'satchel'].slots;
+/** a pack bought (`Earned.cost`), and worn at once */
+export function buyPack(p: Profile, k: PackKind): Profile {
+  const def = CONFIG.stash.packs[k];
+  if (def.cost === undefined || p.owned.includes(k) || def.cost > p.scrap) return p;
+  return { ...p, scrap: p.scrap - def.cost, owned: [...p.owned, k], packKind: k };
+}
+export const wearPack = (p: Profile, k: PackKind): Profile => (unlockedPacks(p).includes(k) ? { ...p, packKind: k } : p);
+
+/** A MARK BOUGHT (`CONFIG.marks`, 2026-09-24): the row's next one, once the
+ *  row has cleared the boards it asks and the scrap is there — never on
+ *  credit, never out of order */
+export function markPrice(p: Profile, row: string): { mark: MarkDef; at: number; boards: number; can: boolean } | null {
+  const at = p.marks[row] ?? 0;
+  const mark = marksOf(row)[at];
+  if (!mark) return null;
+  const rec = (p.stats.balls as Record<string, RowRecord>)[row] ?? (p.stats.paddles as Record<string, RowRecord>)[row];
+  const boards = rec?.cleared ?? 0;
+  return { mark, at, boards, can: boards >= mark.boards && p.scrap >= mark.cost };
+}
+export function buyMark(p: Profile, row: string): Profile {
+  const next = markPrice(p, row);
+  if (!next || !next.can) return p;
+  return { ...p, scrap: p.scrap - next.mark.cost, marks: { ...p.marks, [row]: next.at + 1 } };
+}
 export const survivorFor = (p: Profile): SurvivorKind => (unlockedSurvivors(p).includes(p.survivor) ? p.survivor : 'sentry');
 
 /** a find kept: the row enters the permanent pool. Idempotent, like `spend` */

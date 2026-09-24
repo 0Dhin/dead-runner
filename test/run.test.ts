@@ -445,7 +445,7 @@ describe('a saved night is never trusted', () => {
     for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
       const back = Run.restore(viaJson({ ...s, paddle: name, ball: name, survivor: name, perks: [name] } as unknown as SavedRun));
       expect(back, name).not.toBeNull();
-      expect(back!.run.paddleKind).toBe('cordon');
+      expect(back!.run.paddleKind).toBe('hands');
       expect(back!.run.ballKind).toBe('standard');
       expect(back!.run.survivorKind).toBe('sentry');
       expect(back!.run.perks).toEqual([]);
@@ -478,7 +478,7 @@ describe('a saved night is never trusted', () => {
     const s = good();
     const r = Run.restore(viaJson({ ...s, paddle: 'trident', ball: 'plasma', perks: ['brace', 'ghost-of-a-perk', 42] } as unknown as SavedRun));
     expect(r).not.toBeNull();
-    expect(r!.run.paddleKind).toBe('cordon');
+    expect(r!.run.paddleKind).toBe('hands');
     expect(r!.run.ballKind).toBe('standard');
     expect(r!.run.perks).toEqual(['brace']);
 

@@ -385,7 +385,11 @@ export class Sim {
     this.encounter = enc;
     this.lives = ledger ? ledger.lives : CONFIG.run.lives;
     this.score = ledger ? ledger.score : 0;
-    this.maxShield = m ? Math.round(m.shield) : CONFIG.breach.shield;
+    // …capped by the row's own pips (`PaddleDef.pips`, 2026-09-24): the
+    // rim is the shield's, and bare hands carry none — read first, since the
+    // row is what the shield is drawn on
+    const rowPips = CONFIG.paddles[ledger?.paddle ?? this.paddleKind].pips;
+    this.maxShield = Math.min(rowPips ?? Infinity, m ? Math.round(m.shield) : CONFIG.breach.shield);
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
     if (ledger?.ball) this.ballKind = ledger.ball;
     if (ledger?.paddle) this.paddleKind = ledger.paddle;
@@ -466,12 +470,14 @@ export class Sim {
     p.vx = 0;
     p.h = row.h;
     p.maxAngle = row.maxAngle;
-    p.gain = row.gain;
+    // …and a mark's dials on the shield (`RunMods.paddleGain`, `.contact`,
+    // `.charges`, 2026-09-24), read only by a row that has the verb
+    p.gain = row.gain * (m ? m.paddleGain : 1);
     p.slide = row.slide;
-    p.contact = row.contact;
+    p.contact = row.contact * (m ? m.contact : 1);
     p.sticky = row.sticky;
     const a = this.active;
-    a.max = row.active ? row.active.charges : 0;
+    a.max = row.active ? row.active.charges + (m ? Math.round(m.charges) : 0) : 0;
     a.charges = a.max;
     a.radius = row.active ? row.active.radius : 0;
     a.force = row.active ? row.active.force : 0;

@@ -16,7 +16,7 @@
 // attempt was now spent. The primary opens the loadout over Tonight and the
 // plain button under it is Home, which is the design's own pair.
 
-import { CONFIG, type BallKind, type FinaleCue, type SceneKind } from '../../config.ts';
+import { CONFIG, type BallKind, type FinaleCue, type PaddleKind, type SceneKind } from '../../config.ts';
 import type { Opened } from '../../meta/profile.ts';
 import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
@@ -318,12 +318,12 @@ function endingFoot(v: View, a: RunActions): HTMLElement {
  *  and lost nothing. */
 function recoveredRows(run: Run): HTMLElement[] {
   if (!run.recovered) return [];
-  return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap), detail: 'Back', detailTone: 'state' })];
+  return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle), detail: 'Back', detailTone: 'state' })];
 }
 
-/** a pack and some scrap, in a line: "Frost ×2 · 60 scrap" */
-function carriedLine(balls: Record<BallKind, number>, scrap: number): string {
-  return [packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'Nothing';
+/** a shield, a pack and some scrap, in a line: "The Cordon · Frost ×2 · 60 scrap" */
+function carriedLine(balls: Record<BallKind, number>, scrap: number, shield: PaddleKind | null = null): string {
+  return [shield && shield !== 'hands' ? CONFIG.paddles[shield].name : '', packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'Nothing';
 }
 
 // ── W10 · Overrun ─────────────────────────────────────────────────────────
@@ -373,7 +373,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
   }
   const take = run.takings();
   const recovered = recoveredRows(run);
-  const fallenHere = take.left > 0 || packLine(run.carried) !== '';
+  const fallenHere = take.left > 0 || packLine(run.carried) !== '' || run.paddleKind !== 'hands';
   return {
     id: 'over',
     // the street that overran you is the picture, and it is a night one
@@ -401,7 +401,7 @@ function overrun(v: View, best: number, a: RunActions): Screen {
           fallenHere ? group(row({
             kind: 'value',
             title: `${CONFIG.scenes[run.place].name} · board ${run.depth + 1}`,
-            subtitle: `Your ${bareName(CONFIG.survivors[run.survivorKind].name)} walks with them now, carrying ${carriedLine(run.carried, take.left)}. Reach this board again and put them down to take it back.`,
+            subtitle: `Your ${bareName(CONFIG.survivors[run.survivorKind].name)} walks with them now, carrying ${carriedLine(run.carried, take.left, run.paddleKind)}. Reach this board again and put them down to take it back.`,
             detail: 'Waiting',
             detailTone: 'tint',
           })) : null,
@@ -665,8 +665,8 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
         // …AND WHAT STAYS ON THE ROAD (2026-09-24): giving up is falling, or
         // it would be the way to keep a pack
-        packLine(run.carried) || run.takings(true).left > 0
-          ? row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left), detail: 'On the road', detailTone: 'tint' })
+        packLine(run.carried) || run.takings(true).left > 0 || run.paddleKind !== 'hands'
+          ? row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left, run.paddleKind), detail: 'On the road', detailTone: 'tint' })
           : null,
         row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),

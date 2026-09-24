@@ -19,8 +19,8 @@
 // A change made here — equipping, buying — redraws the whole stack under
 // it (`stackOf`), so backing out to the shelf and the hub shows now.
 
-import { CONFIG, DROP_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
-import { buyBalls, buyLook, spend, unlockedBalls, wearLook, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
+import { buyBalls, buyLook, buyMark, buyPack, markPrice, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces } from '../../meta/profile.ts';
 import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
@@ -81,6 +81,7 @@ function standing(w: WayIn, noun: string): { eyebrow: string; chip: ItemOpts['ch
     case 'equipped': return { eyebrow: `${noun} · Equipped`, chip: { text: 'Equipped', tone: 'state' } };
     case 'owned': return { eyebrow: `${noun} · Yours`, chip: { text: 'Yours', tone: 'neutral' } };
     case 'hidden': return { eyebrow: `${noun} · Not yet revealed`, chip: null };
+    case 'lost': return { eyebrow: `${noun} · ${w.note}`, chip: { text: w.note, tone: 'tint' } };
     // the WAY IN is the eyebrow of a locked row: the price, the road, or the
     // feat — the one fact about it worth reading before the line
     default: return { eyebrow: `${noun} · ${w.note}`, chip: { text: 'Locked', tone: 'neutral' } };
@@ -184,6 +185,34 @@ function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () =
 }
 
 /**
+ * THE MARKS A ROW CAN TAKE (2026-09-24, `CONFIG.marks`): two past the row
+ * as written, each a permanent share of the bag on boards played on this
+ * row — bought in order, once the row has cleared the boards it asks. A
+ * row says its next mark's price and how many boards are still to go,
+ * and every mark before it says Taken.
+ */
+function marksSection(c: Between, here: Page[], row_: string): (Node | null)[] {
+  const ladder = marksOf(row_);
+  if (!ladder.length) return [];
+  const p = c.profile;
+  const at = p.marks[row_] ?? 0;
+  const next = markPrice(p, row_);
+  return [
+    sectionHeader({ title: 'Marks' }),
+    group(...ladder.map((m, i) => {
+      const taken = i < at;
+      const isNext = i === at;
+      const detail: Node | string = taken ? chip('Taken', 'state')
+        : !isNext ? chip('After the last', 'neutral')
+          : next && next.can
+            ? button({ text: `${num(m.cost)} scrap`, label: scrap(m.cost), style: 'tinted', small: true, onTap: () => c.onProfile(buyMark(p, row_), stackOf(here)) })
+            : el('span', { class: 'it-look__short t-footnote', text: next && next.boards < m.boards ? `${num(m.boards - next.boards)} boards to go` : `${num(m.cost - p.scrap)} short` });
+      return row({ kind: 'value', title: `Mark ${['II', 'III'][i]} · ${m.name}`, subtitle: `${m.line}${!taken ? ` Clear ${m.boards} boards with it, ${num(m.cost)} scrap.` : ''}`, detail });
+    })),
+  ];
+}
+
+/**
  * THE LOOKS A ROW CAN WEAR (2026-09-24, `CONFIG.wardrobe`): the row as
  * issued, and each outfit or paint there is for it — a swatch of its
  * colours, and the one small button that buys it, wears it, or says it is
@@ -213,6 +242,45 @@ function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', ro
     ),
   ];
 }
+
+/**
+ * THE PACK'S PAGE (2026-09-24, `CONFIG.stash.packs`): what the bearer
+ * carries the night's balls in, worn on his back — three tiers, each
+ * earned like a row, the one worn saying so, and what the stash holds
+ * under them. The one place the pack is chosen; the loadout's Pack sheet
+ * only fills it.
+ */
+export const packPage: Page = (c, here) => {
+  const p = c.profile;
+  const open = unlockedPacks(p);
+  const worn = open.includes(p.packKind) ? p.packKind : 'satchel';
+  const def = CONFIG.stash.packs[worn];
+  const tiers = PACK_KINDS.map((k) => {
+    const t = CONFIG.stash.packs[k];
+    const w = wayIn(t, p, open.includes(k), k === worn, false);
+    const detail: Node | string = w.state === 'equipped' ? chip('Worn', 'state')
+      : w.state === 'owned' ? button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearPack(p, k), stackOf(here)) })
+        : w.canBuy ? button({ text: `${num(t.cost!)} scrap`, label: scrap(t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, el('span'), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
+          : el('span', { class: 'it-look__short t-footnote', text: w.feat ? `${num(w.feat.at)} of ${num(w.feat.n)}` : w.note });
+    return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail });
+  });
+  const mine = BALL_KINDS.filter((k) => k !== 'standard' && unlockedBalls(p).includes(k));
+  return itemScreen(c, {
+    id: 'pack', back: 'Collection', name: def.name, line: 'Every ball you carry into a night rides in it, and everything your fallen carries away.',
+    art: el('span', 'it-pack__art', el('span', { class: 'it-pack__n t-large-title', text: String(def.slots) })), colour: CONFIG.render.colors.fallen,
+    chip: { text: `${def.slots} balls`, tone: 'tint' }, eyebrow: 'Pack · Worn',
+    body: [
+      sectionHeader({ title: 'Packs' }),
+      group(...tiers),
+      sectionHeader({ title: 'The stash' }),
+      mine.length
+        ? group(...mine.map((k) => row({ kind: 'value', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k)) })))
+        : group(row({ kind: 'plain', title: 'Nothing yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
+      footnote('Balls are packed on the loadout, before a night.'),
+    ],
+    foot: null,
+  });
+};
 
 /** a hidden row's page: the question mark and the feat, nothing revealed */
 function hiddenPage(c: Between, id: string, back: string, noun: string, feat: NonNullable<WayIn['feat']>): Screen {
@@ -430,6 +498,8 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
       // the contracts written against this row, once it is yours
       ...rowContracts(c, { ball: kind }, stackOf(here)),
+      // THE MARKS (2026-09-24): its ladder, once it is yours
+      ...(owned ? marksSection(c, here, kind) : []),
       ...wayRows(c, w),
       // a night waiting with some of these packed: they are still the
       // stash's until it is banked, and the page says they are spoken for
@@ -469,7 +539,8 @@ function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
 export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
   const def = CONFIG.paddles[kind];
   const owned = unlockedPaddles(c.profile).includes(kind);
-  const w = wayIn(def, c.profile, owned, equippedRows(c).paddle === kind, true);
+  const lost = c.profile.lost.includes(kind) ? { price: replacePrice(kind), onFallen: c.profile.fallen?.paddle === kind } : undefined;
+  const w = wayIn(def, c.profile, owned, equippedRows(c).paddle === kind, true, lost);
   if (w.state === 'hidden') return hiddenPage(c, `shield-${kind}`, 'Shields', 'shield', w.feat!);
   const isBase = kind === 'cordon';
   const st = standing(w, 'Shield');
@@ -480,16 +551,27 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
       trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase, 'the Cordon'),
       ...verbs(paddleVerbs(def)),
+      // THE MARKS (2026-09-24): its ladder, once it is yours
+      ...(owned ? marksSection(c, here, kind) : []),
       // THE WARDROBE (2026-09-24): its paints, once it is yours
       ...(owned ? looksSection(c, here, 'paddle', kind) : []),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
       ...rowContracts(c, { paddle: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
-    footLine: wayLine(c, w),
-    foot: wayFoot(c, w, def, () => paddleArt(kind),
-      () => { if (!c.run.siege) c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
-      (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
+    footLine: w.state === 'lost' && !w.canBuy ? nearestPay(c, w.price! - c.profile.scrap) : wayLine(c, w),
+    // A LOST SHIELD IS REPLACED (2026-09-24): bought back for a share of
+    // its price, through the same sheet a row is bought on
+    foot: w.state === 'lost'
+      ? (w.canBuy
+        ? button({
+          text: `Replace · ${num(w.price!)} scrap`, label: el('span', null, 'Replace · ', scrap(w.price!)), style: 'filled', role: 'primary',
+          onTap: () => c.shell.push(() => buySheet(c, def.name, paddleArt(kind), w.price!, () => c.onProfile(replaceShield(c.profile, kind), stackOf(here)))),
+        })
+        : button({ text: `Replace · ${num(w.price!)} scrap`, label: el('span', null, 'Replace · ', scrap(w.price!)), style: 'gray', disabled: true }))
+      : wayFoot(c, w, def, () => paddleArt(kind),
+        () => { if (!c.run.siege) c.run.paddleKind = kind; c.onProfile({ ...c.profile, paddle: kind }, stackOf(here)); },
+        (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
 

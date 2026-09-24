@@ -31,10 +31,27 @@
  * right shape for one board.
  */
 import type { BallKind } from './balls.ts';
+import type { Earned } from './earned.ts';
+
+/** THE PACK IS AN OBJECT (2026-09-24): what the bearer carries the night's
+ *  balls in, worn on his back, and the one thing that says how many. Three
+ *  tiers, each earned like a row (`Earned`): the satchel every player
+ *  starts with, a backpack for surviving a few boards, a rucksack for a
+ *  price. It is the frame for everything carried and everything lost. */
+export type PackKind = 'satchel' | 'backpack' | 'rucksack';
+
+export interface PackDef extends Earned {
+  name: string;
+  hook: string;
+  line: string;
+  /** balls it holds, of any mix */
+  slots: number;
+}
 
 export interface StashDef {
-  /** how many balls a night's pack carries, of any mix */
-  pack: number;
+  /** the packs, smallest first — `PACK_KINDS` is its order, and the first
+   *  is every player's to begin with */
+  packs: Record<PackKind, PackDef>;
   /** what one ball of each row costs in scrap. The Standard is never sold:
    *  it is free, and it never runs out. MEASURED (`npm run economy`,
    *  2026-09-24): at 20–30 a ball the nightly player still ended nine weeks
@@ -48,6 +65,10 @@ export interface StashDef {
    *  that is yours, into the pack — at risk with it, home with it at dawn.
    *  It paid a flat 30 scrap until balls were a thing spent */
   cache: number;
+  /** WHAT A LOST SHIELD COSTS TO REPLACE: this share of its price (or of
+   *  the lowest band for a found or earned row) — about a night's pay for
+   *  the Cordon, so a fall is a setback and never a wall */
+  replace: number;
   /** balls handed over the day a row becomes yours, however it was earned —
    *  a row with none in the stash is a row nobody plays */
   starter: number;
@@ -76,7 +97,11 @@ export interface StashDef {
 }
 
 export const STASH: StashDef = {
-  pack: 4,
+  packs: {
+    satchel: { name: 'Satchel', hook: 'Room for three.', line: 'A courier’s bag. Three balls, and nothing else.', slots: 3 },
+    backpack: { name: 'Backpack', hook: 'Room for four.', line: 'A school bag with the straps pulled tight. Four balls.', slots: 4, unlock: { stat: 'boards', n: 12, line: 'Survive twelve boards' } },
+    rucksack: { name: 'Rucksack', hook: 'Room for six.', line: 'A hiker’s frame pack. Six balls, and a night’s worth of weight.', slots: 6, cost: 1000 },
+  },
   price: {
     standard: 0,
     ember: 50,
@@ -90,6 +115,7 @@ export const STASH: StashDef = {
     rift: 45,
   },
   lots: [1, 5],
+  replace: 0.4,
   cache: 2,
   starter: 3,
   fallen: { keep: 0.5, hp: 3, at: 6, from: 0.35, to: 0.65, score: 250 },

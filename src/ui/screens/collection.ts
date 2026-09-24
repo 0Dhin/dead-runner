@@ -27,11 +27,11 @@
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type PaddleKind } from '../../config.ts';
 import { hordePage } from './horde.ts';
 import { places } from './place.ts';
-import { beatable, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
+import { ballsIn, beatable, clearedFor, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { chip, footnote, group, row, sectionHeader, shelf, tile } from '../kit/index.ts';
 import { ballTiles, paddleTiles, perkGlyph, survivorArt, type PickActions } from './loadout.ts';
-import { PERK_NOTE, ballPage, dropsPage, paddlePage, perkPage, survivorPage } from './item.ts';
+import { PERK_NOTE, ballPage, dropsPage, packPage, paddlePage, perkPage, survivorPage } from './item.ts';
 import { betweenPage, equippedRows, openPage, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
@@ -100,6 +100,16 @@ export const collection: Page = (c, here) => {
       icon: survivorArt(p.survivor),
       chip: chip('Equipped', 'state'),
       onTap: () => openPage(c, here, survivorPage(p.survivor)),
+    }),
+    // THE PACK (2026-09-24): what the night's balls ride in, a row under
+    // the survivor who wears it
+    row({
+      kind: 'navigation',
+      title: CONFIG.stash.packs[p.packKind].name,
+      subtitle: `${CONFIG.stash.packs[p.packKind].slots} balls a night · ${ballsIn(p.stock)} in the stash`,
+      icon: el('span', 'ld-dot ld-dot--pack'),
+      chip: chip('Worn', 'state'),
+      onTap: () => openPage(c, here, packPage),
     })),
     // SHIELD is the player's word for the code's paddle row, everywhere on
     // screen. Every shield and every ball is a SIDEGRADE (docs/night.md):

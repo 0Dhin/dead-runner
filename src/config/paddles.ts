@@ -4,7 +4,7 @@ import { DEG } from './units.ts';
 
 /** Paddle variants — `paddles`, a row each. The Cordon is the one every night
  *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
-export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame' | 'beacon' | 'door' | 'mattress';
+export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame' | 'beacon' | 'door' | 'mattress' | 'hands';
 
 /**
  * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
@@ -18,11 +18,18 @@ export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate'
  * it tried (`Sim.startBoard`), the renderer reads its colours, and the meta
  * reads how it is earned. Adding a paddle is adding a row.
  *
- * EVERY ROW IS A SIDEGRADE, NEVER AN UPGRADE. Everyone walks the same seeded
- * night and scrap buys rows and never power (docs/night.md), so a paddle may
- * change the SKILL being tested and not the player's strength — the same law
- * a place follows. Strength stays in the perks, which multiply whatever row
- * is held (`RunMods.paddle` × `w`). Every row is a trade.
+ * EVERY SHIELD IS A SIDEGRADE OF THE CORDON, AND HANDS ARE THE FLOOR
+ * (2026-09-24). Every shield row is measured even with the Cordon, so a
+ * shield changes the SKILL being tested and not the player's strength —
+ * the same law a place follows; strength stays in the perks and the marks,
+ * which multiply whatever row is held (`RunMods.paddle` × `w`). Every
+ * shield is a trade. HANDS are not a shield: a bearer with no shield
+ * catches with two hands on a catch half as wide, with NO PIPS between
+ * the horde and his lives (`pips` 0), and it is where every player begins
+ * and falls back to when the fallen has their shield. The roguelike's one
+ * downgrade, on purpose — the first shield is a relief, and a lost one is
+ * a loss. Scrap buys progression in the story and never on a ranked board
+ * (docs/brief.md, *The roguelike*).
  *
  * Two bounds every row keeps, held by `test/paddles.test.ts`: `slide` is
  * above zero (a body held on it must always work its way off, or a board can
@@ -72,6 +79,10 @@ export interface PaddleDef extends Earned {
    *  offset rule, at the speed it arrived with. Tap already launches an
    *  attached ball, so it costs no new input */
   sticky: boolean;
+  /** THE PIPS a row carries at most (2026-09-24): the shield's rim is the
+   *  shield's, so HANDS carry none and every body through costs a life.
+   *  Absent, the sheet's (`breach.shield`), which a perk may raise */
+  pips?: number;
   /** WEIGHT (2026-09-22): how the bar ANSWERS THE THUMB, one number with
    *  three effects. 1 is the Cordon, which moves exactly as it always did.
    *  Above 1 a row is HEAVY: it caps a little lower (`PADDLE.maxSpeed`
@@ -295,6 +306,11 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     },
     voice: { catch: 'shieldCatch' },
     fx: { catch: 'ring' },
+    // FOUND AT THE FIRST SHELTER (2026-09-24): a bearer with no shield is
+    // handed the checkpoint's at the first shelter they reach, which is
+    // the Street's second board — so night one is played bare-handed up
+    // to it and never past it. Bought back like any lost shield after
+    find: true,
   },
   // THE ROAD-WORKS BARRIER: two planks in hazard stripes on the cordon's
   // own posts, and its pips are the amber lamps along its top — the same
@@ -667,5 +683,29 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     voice: { catch: 'catchMattress' },
     fx: { catch: 'dust' },
     unlock: { stat: 'nights', n: 8, line: 'Walk 8 nights' },
+  },
+  // HANDS (2026-09-24): no shield at all. The bearer catches the ball on a
+  // catch half the Cordon's, light and precise, and nothing stands
+  // between the horde and his lives — NO PIPS — which is what makes the
+  // Cordon at the first shelter a relief and a shield lost to the fallen a
+  // loss. The floor of the table, never a trade: every player starts here
+  // and comes back here. Open from the start, unbuyable, never lost. The
+  // build is EMPTY — the rig draws the bearer bare, arms out to the ball
+  // (`render/paddle.ts`) — and a catch is a slap of skin
+  hands: {
+    name: 'Bare hands',
+    hook: 'Nothing but your hands.',
+    line: 'No shield. Every catch is two hands on the ball, and every body through is a life.',
+    // 1.1 MEASURED (2026-09-24, `scripts/levels.ts --paddle hands --human`):
+    // at 0.9 the reference that can miss lost two of its three lives on the
+    // Street's first board, before any shelter; at 1.1 — half the Cordon —
+    // it clears the two boards a new player plays bare-handed with nothing
+    // lost, and every board after still costs it what a shield would not
+    w: 1.1, h: 0.34, maxAngle: 58 * DEG, gain: 0.2, slide: 1.6, contact: 0, sticky: false, weight: 0.8,
+    pips: 0,
+    body: 0xd9b58f, edge: 0xf2d9bd,
+    build: { height: 0.5, handles: { spread: 0.2, height: 0.5 }, rim: 'strip', caps: false, parts: [] },
+    voice: { catch: 'catchHands' },
+    fx: { catch: 'dust' },
   },
 };

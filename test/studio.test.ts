@@ -31,7 +31,8 @@ const POSTERS = import.meta.glob('../src/ui/art/places/*.webp', { eager: true, q
 const TABLES: { group: string; rows: string[]; files: Record<string, unknown> }[] = [
   { group: 'horde', rows: ZOMBIE_TYPES, files: HORDE },
   { group: 'survivors', rows: SURVIVOR_KINDS, files: SURVIVORS },
-  { group: 'shields', rows: PADDLE_KINDS, files: SHIELDS },
+  // bare hands are no object to photograph (2026-09-24)
+  { group: 'shields', rows: PADDLE_KINDS.filter((k) => k !== 'hands'), files: SHIELDS },
   { group: 'balls', rows: BALL_KINDS, files: BALLS },
   { group: 'drops', rows: DROP_KINDS, files: DROPS },
   // a PLACE's poster (2026-09-23): its card on Tonight's deck, shot in the

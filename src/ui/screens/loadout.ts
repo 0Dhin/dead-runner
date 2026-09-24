@@ -37,13 +37,13 @@
 // change of strength (docs/night.md).
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
-import { type Profile, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import type { Kit } from '../../meta/kit.ts';
-import { el } from '../el.ts';
+import { el, svg } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, stepper, tile } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
@@ -105,7 +105,17 @@ export type SurvivorActions = PickActions<SurvivorKind>;
  *  THE PLAYER'S WORD IS SHIELD: the code's `paddle` is the sim's box, and
  *  never reaches the screen. */
 export const paddleArt = (kind: PaddleKind, big = false): HTMLElement =>
-  portraitPlate(portrait('shields', kind), standColour(kind), big ? 'ld-portrait--big' : '');
+  (kind === 'hands' ? handsArt(big) : portraitPlate(portrait('shields', kind), standColour(kind), big ? 'ld-portrait--big' : ''));
+
+/** BARE HANDS ARE NO OBJECT (2026-09-24): nothing to photograph, so the
+ *  shelf draws two open palms on the same plate the shields stand on */
+function handsArt(big: boolean): HTMLElement {
+  const plate = portraitPlate(null, standColour('hands'), big ? 'ld-portrait--big' : '');
+  plate.append(svg(big ? 96 : 40,
+    '<path d="M6.2 13.4V7.2a1.1 1.1 0 0 1 2.2 0v4.6M8.4 11.8V5.6a1.1 1.1 0 0 1 2.2 0v6.2M10.6 11.8V6.4a1.1 1.1 0 0 1 2.2 0v5.4M12.8 11.8V7.6a1.1 1.1 0 0 1 2.2 0v6.2c0 3.6-2 6-4.9 6-2.4 0-3.9-1.3-4.6-3.2L4 11.9a1 1 0 0 1 1.8-.9l1 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    { class: 'ld-hands', style: `color:${cssHex(standColour('hands'))}` }));
+  return plate;
+}
 
 /** A DROP AS ITSELF: the row PHOTOGRAPHED, in the frame it shares with the
  *  balls — because the two tables make one claim together (`dropFx.halo` is
@@ -138,7 +148,7 @@ export function perkGlyph(slot: PerkSlot, big = false): HTMLElement {
  * about whether a row is yours, for sale, on the road, or behind a feat.
  */
 export interface WayIn {
-  state: 'equipped' | 'owned' | 'locked' | 'hidden';
+  state: 'equipped' | 'owned' | 'locked' | 'hidden' | 'lost';
   /** the tile's bottom line */
   note: string;
   noteTone?: 'state' | 'tint' | undefined;
@@ -151,11 +161,14 @@ export interface WayIn {
   price?: number | undefined;
 }
 
-export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: boolean, browse: boolean): WayIn {
+export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: boolean, browse: boolean, lost?: { price: number; onFallen: boolean }): WayIn {
   const feat = def.unlock && !owned
     ? { line: def.unlock.line, at: Math.min(def.unlock.n, statOf(profile, def.unlock.stat)), n: def.unlock.n }
     : undefined;
   if (def.hidden && !owned && feat) return { state: 'hidden', note: `${feat.at} of ${feat.n} so far`, canBuy: false, feat };
+  // A SHIELD LOST TO THE FALLEN (2026-09-24): yours, and not in hand — on
+  // the fallen, to be taken back, or gone with one and bought back
+  if (lost) return { state: 'lost', note: lost.onFallen ? 'With your fallen' : 'Lost', noteTone: undefined, canBuy: profile.scrap >= lost.price, price: lost.price };
   const canBuy = !owned && def.cost !== undefined && profile.scrap >= def.cost;
   // ONE WORD PER THING (2026-09-21): a row is Equipped — on the tile, the
   // chip, the page's button and its eyebrow — never "in your loadout",
@@ -186,10 +199,10 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
  */
 function earnedTile<K extends string>(
   id: K, def: Earned & { name: string; hook: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
-  art: HTMLElement, a: PickActions<K>, ownNote?: string,
+  art: HTMLElement, a: PickActions<K>, ownNote?: string, lost?: { price: number; onFallen: boolean },
 ): HTMLElement {
   const browse = !!a.onOpen;
-  const w = wayIn(def, profile, owned, equipped, browse);
+  const w = wayIn(def, profile, owned, equipped, browse, lost);
   // an owned row may say something of its own in place of "Yours": a ball
   // says how many there are (2026-09-24)
   if (ownNote !== undefined && w.state === 'owned') w.note = ownNote;
@@ -203,23 +216,28 @@ function earnedTile<K extends string>(
     name: def.name,
     // the HOOK, not the line: five words that never truncate on a shelf
     line: def.hook,
-    state: w.state,
-    note: w.price !== undefined ? scrap(w.price) : w.note,
+    // a lost row is drawn locked, and says why in its note
+    state: w.state === 'lost' ? 'locked' : w.state,
+    note: w.state !== 'lost' && w.price !== undefined ? scrap(w.price) : w.note,
     noteTone: w.noteTone,
     art,
     onTap: browse ? () => a.onOpen!(id)
-      : owned && !equipped ? () => a.onPick?.(id)
-        : w.canBuy ? () => a.onBuy?.(id, def.cost!)
-          : undefined,
+      : w.state === 'lost' ? undefined
+        : owned && !equipped ? () => a.onPick?.(id)
+          : w.canBuy ? () => a.onBuy?.(id, def.cost!)
+            : undefined,
   });
 }
 
 /** every paddle row as a tile */
 export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: PaddleActions): HTMLElement[] {
   const open = unlockedPaddles(profile);
-  return PADDLE_KINDS.map((id) => {
+  // bare hands lead the shelf: the floor every shield is measured from
+  const order: PaddleKind[] = ['hands', ...PADDLE_KINDS.filter((k) => k !== 'hands')];
+  return order.map((id) => {
     const def = CONFIG.paddles[id];
-    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a);
+    const lost = profile.lost.includes(id) ? { price: replacePrice(id), onFallen: profile.fallen?.paddle === id } : undefined;
+    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a, undefined, lost);
   });
 }
 
@@ -294,8 +312,7 @@ export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLEleme
  *  `stash.pack` of any mix. What is packed is RESERVED, not spent: a ball
  *  is spent by being played, and what is still in the pack at dawn comes
  *  home. What is still in it when the night is lost stays with the fallen. */
-export function packSheet(pack: Record<BallKind, number>, profile: Profile, a: { onStep(kind: BallKind, n: number): void; onClose(): void }): Screen {
-  const size = CONFIG.stash.pack;
+export function packSheet(pack: Record<BallKind, number>, profile: Profile, size: number, a: { onStep(kind: BallKind, n: number): void; onClose(): void }): Screen {
   const packed = BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
   const room = size - packed;
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
@@ -305,7 +322,7 @@ export function packSheet(pack: Record<BallKind, number>, profile: Profile, a: {
     onGround: a.onClose,
     body: el('div', 'ld-sheet',
       el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: 'Pack' }),
+        el('h2', { class: 't-title-2', text: CONFIG.stash.packs[profile.packKind].name }),
         el('div', { class: 'ld-sheet__count t-subhead', text: `${packed} of ${size}` }),
       ),
       mine.length
@@ -447,7 +464,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: a.onPack ? 'navigation' : 'value',
           title: 'Pack',
-          subtitle: road ? 'What is left of it' : `Up to ${CONFIG.stash.pack} balls`,
+          subtitle: road ? 'What is left of it' : `${CONFIG.stash.packs[profile.packKind].name} · up to ${run.slots} balls`,
           detail: packLine(run.carried) || 'Empty',
           dim: !a.onPack && !packLine(run.carried),
           icon: el('span', 'ld-dot ld-dot--pack'),

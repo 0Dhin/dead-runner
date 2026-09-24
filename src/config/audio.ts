@@ -459,7 +459,7 @@ export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, n
 
 export type SoundKey =
   | 'shieldCatch' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
-  | 'catchPanel' | 'catchOak' | 'catchMattress'
+  | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
@@ -768,6 +768,19 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
       { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 600, q: 1, gain: 0.15, decay: 0.04 },
     ],
     gain: 0.9, voices: 3, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
+    velocity: { gain: 0.6, pitch: 1 }, jitter: J,
+  },
+  /** BARE HANDS (2026-09-24): a ball caught on skin — a slap, a short
+   *  pink smack with a little body under it, no ring, no material. Quieter
+   *  than any shield, because there is nothing between the hands and the
+   *  ball to sound */
+  catchHands: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 1400, to: 700, glide: 0.03, q: 0.9, gain: 0.7, decay: 0.05 },
+      { kind: 'tone', wave: 'sine', freq: 150, to: 90, glide: 0.05, attack: 0.002, gain: 0.35, decay: 0.08 },
+    ],
+    gain: 0.7, voices: 3, priority: 6, coalesce: 0.03, send: 0.15, spatial: true,
     velocity: { gain: 0.6, pitch: 1 }, jitter: J,
   },
   wallHit: {

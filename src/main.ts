@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type SurvivorDef, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
 import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
+import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, packSlots, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles } from './meta/profile.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
@@ -279,6 +279,8 @@ function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg, dread?: number):
       // …or A LEG OF A WALK, which carries its pack and everything else in
       ...(walk ? { walk } : {}),
       dread: rung,
+      // the pack worn, and the marks held (2026-09-24)
+      slots: packSlots(profile), marks: profile.marks,
     };
   // …and the dev switches over either, for the harnesses. A run they shape
   // is never kept, and never sent to the standings
@@ -855,6 +857,8 @@ function between(): Between {
       if (next.scrap > profile.scrap) audio.ui('buy');
       profile = next;
       save(profile);
+      // a mark bought while a night waits is the next board's
+      run.marks = profile.marks;
       // a row equipped on a shelf is the waiting night's next board's
       persist();
       // a change made on a PUSHED page redraws the whole stack under it,
@@ -976,7 +980,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
  *  and is remembered for the next night; the sheet redraws in place, and
  *  closing it redraws the loadout under it */
 function openPack(redraw: () => void): void {
-  const sheet = (): Screen => packSheet(run.carried, profile, {
+  const sheet = (): Screen => packSheet(run.carried, profile, run.slots, {
     onStep(kind, n) {
       const pack = { ...run.carried, [kind]: n };
       run.repack(pack);
@@ -1081,7 +1085,14 @@ function betweenBoards(): void {
       // a shaped run banks nothing, and a find is banking (found in review:
       // `?node=1` wrote a found row — and now its starter balls — into the
       // player's own save)
-      onKeep(id) { if (!P.kept()) return; profile = keepFind(profile, id); save(profile); },
+      onKeep(id) {
+        if (!P.kept()) return;
+        profile = keepFind(profile, id);
+        // a shield found by a bare bearer is the one remembered, too
+        if (run.paddleKind === id) profile = { ...profile, paddle: id as PaddleKind };
+        save(profile);
+        run.marks = profile.marks;
+      },
     }));
   }
   // THE TRADER (2026-09-24): a stall over the board that earned it, bought
@@ -1541,7 +1552,7 @@ if (import.meta.env.DEV) {
         place: run.place, tier: run.tier, hard: run.node.hard, special: run.node.special ?? null,
         cleared: clearedFor(profile, run.place), opened: unlocked.slice(),
         held: (profile.held[run.place] ?? {})[run.tier] ?? 0, heldNow: run.held,
-        owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle,
+        owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: profile.paddle, lost: profile.lost.slice(), pack: profile.packKind, marks: { ...profile.marks },
         ballsOpen: unlockedBalls(profile), ballNext: run.ballKind, stock: { ...profile.stock }, carried: { ...run.carried },
         fallen: profile.fallen ? { place: profile.fallen.place, depth: profile.fallen.depth } : null, fallenHere: run.fallen?.depth ?? null,
         recovered: run.recovered !== null, leg: run.leg,

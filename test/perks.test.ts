@@ -38,6 +38,8 @@ describe('perks and the draft', () => {
       paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
       // a ball's own verb, as written (2026-09-24)
       burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
+      // …and the shield's, for the marks
+      contact: 1, charges: 0, paddleGain: 1,
     });
   });
 

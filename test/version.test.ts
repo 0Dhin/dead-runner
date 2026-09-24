@@ -29,6 +29,8 @@ const RECORDED: Record<number, number> = {
   // chain puts a runner down (`arc.vs`), and the ball table retuned into
   // counters on the reference that can miss
   3: 0x4160eb10,
+  // bare hands (2026-09-24): a row with no pips, and the marks' three shield dials
+  4: 0x3a120650,
 };
 
 function fingerprint(): number {

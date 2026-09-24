@@ -85,6 +85,15 @@ gestures on a sheet.
   on Tonight puts you back on the pause sheet over the same board; or *Give
   up the night*, which asks first — and giving up is falling (below). The
   map's way out is *Tonight*, and it keeps the night too.
+- **You start with nothing but your hands.** No shield: the bearer catches
+  every ball two-handed on a target half a shield wide, and every body that
+  gets past him costs a life. The first shelter you reach hands you the
+  checkpoint's riot shield. Fall, and your fallen walks off with it on their
+  back until you put them down — or buy another. Every shield and ball has
+  two **marks** to buy on its page once you have cleared enough boards with
+  it, each making what that row does stronger. Your **pack** is an object
+  too: a satchel of three to begin, a backpack of four, a rucksack of six,
+  worn on the bearer's back and chosen in the collection.
 - **Balls are spent, and a lost night leaves your fallen behind.** Every
   ball but the Standard is a count in your STASH: a ball comes with three
   when it becomes yours, and more are bought on its page in the collection.

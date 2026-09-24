@@ -147,7 +147,7 @@ function dreadLine(n: number): string {
 function fallenLine(c: Between, place: SceneKind): string | null {
   const f = c.profile.fallen;
   if (!f || f.place !== place) return null;
-  const what = [packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(' and ');
+  const what = [f.paddle !== 'hands' ? CONFIG.paddles[f.paddle].name : '', packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(', ');
   return `Your fallen ${bareName(CONFIG.survivors[f.survivor].name)} walks board ${f.depth + 1} with ${what}.`;
 }
 

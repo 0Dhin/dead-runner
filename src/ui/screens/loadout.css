@@ -144,3 +144,6 @@
  * sit on top of the button underneath them. `.sh-body` is the scroller;
  * everything in here keeps its own height. */
 .ld > * { flex: none; }
+
+/* bare hands on a shield's plate (2026-09-24): no portrait, two open palms */
+.ld-portrait .ld-hands { position: relative; display: block; margin: auto; }

@@ -21,7 +21,7 @@
 // game — the run-shaping params above it are read unconditionally and do
 // ship, harmless because a shaped run is nobody's daily, but present.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind } from '../config.ts';
 import { dayIndex } from '../meta/daily.ts';
 import { dailyDraw } from '../meta/dailies.ts';
 import { isSiege, levelsOf, nightFor } from '../meta/night.ts';
@@ -106,6 +106,7 @@ export function unlockedProfile(): Profile {
       ...PADDLE_KINDS,
       ...BALL_KINDS,
       ...SURVIVOR_KINDS,
+      ...PACK_KINDS,
     ],
     // the feats every earned row reads (`statOf`), clear of the largest any
     // of them asks: three dawns reveals the Lantern, one the Relief, 03:00
@@ -136,6 +137,10 @@ export function unlockedProfile(): Profile {
     walks: { best: 31_000, longest: 2 },
     // a few looks owned and one worn, so the wardrobe has every state to show
     looks: ['sentryOlive', 'cordonBlack', 'doorRed'],
+    // nothing lost, the biggest pack worn, and a few marks taken
+    lost: [],
+    packKind: 'rucksack',
+    marks: { cordon: 2, ember: 1, frost: 1 },
     worn: { survivors: {}, paddles: { cordon: 'cordonBlack' } },
     // THE DAY'S THREE, drawn for today and counted from zero, so each is done
     // from boot — and a week's streak behind them, so the chip and the

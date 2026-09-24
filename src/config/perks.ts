@@ -34,6 +34,12 @@ export interface RunMods {
   pull: number;
   charge: number;
   vs: number;
+  /** …AND THE SHIELD'S OWN (the marks, 2026-09-24): × the row's contact
+   *  damage (the Barrier), + an active's charges (the Ram), × the row's
+   *  gain per catch (the Blade). Read only by a row that has the verb */
+  contact: number;
+  charges: number;
+  paddleGain: number;
 }
 
 import type { BallKind } from './balls.ts';

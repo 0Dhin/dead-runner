@@ -385,6 +385,19 @@ costs the reference less than the Standard does on the same boards (the
 margins were Ember −28 %, Frost −34, Bowling −25, Lantern −15, Wildfire −70,
 Arc −43, Void −55, Comet −28). The full measurement stays the instrument's.
 
+## Bare hands — the first two boards (2026-09-24)
+
+Every player begins with no shield: a catch 1.1 wide (half the Cordon), no
+pips, a life for every body through. The Cordon is found at the first
+SHELTER, which on the Street is the second board, so a new player's first
+night is bare-handed for Start and the Shelter and never past them.
+Measured on the reference that can miss (`scripts/levels.ts --paddle hands
+--human`, Street Easy): at 0.9 wide it lost two of three lives on Start; at
+1.1 it clears both boards with nothing lost, and the boards after — which a
+player only meets bare-handed after a fall — cost 15 lives over the night
+against the Cordon's handful, which is the point. A fall loses the shield
+to the fallen; hands are what is left.
+
 ## Dread — the ladder past Hard (2026-09-24)
 
 A place beaten on Hard opens rung one of DREAD, and a dawn at a rung opens

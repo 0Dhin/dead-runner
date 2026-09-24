@@ -2016,6 +2016,56 @@ down, but present). What stays in a deploy build is the SINK's four null checks 
   under the button. Not taken: scrap for places or difficulties (a ladder,
   never a purchase), a second currency, selling a row back, money for scrap
   or balls (the purchase is the user's to design — undecided 2026-09-24).
+- **SCRAP BUYS PROGRESSION IN THE STORY, AND NEVER ON A RANKED BOARD** (the
+  law, restated 2026-09-24). It was "scrap never buys power", written for a
+  daily ranked route that no longer exists; the only ranked board is the
+  Lodge, played on the day's kit, so the story can have gear that is simply
+  better and the leaderboard is untouched. Three things are strength now,
+  on purpose: HANDS (below) are the floor every shield climbs from; the
+  MARKS are a row's own upgrades; the PACKS carry more. Every shield and
+  every ball is still measured a SIDEGRADE of the Cordon and the Standard,
+  because a shelf of trades is what makes a pack a plan — the strength is
+  in having one at all, and in its marks. Money for any of it is undecided.
+- **EVERY PLAYER BEGINS BARE-HANDED, AND A FALL LOSES THE SHIELD**
+  (`CONFIG.paddles.hands`, `PaddleDef.pips`, `Profile.lost`, 2026-09-24).
+  Hands are a shield row with an EMPTY build: a catch 1.1 wide (half the
+  Cordon, measured — at 0.9 the reference that can miss lost two lives on
+  the Street's first board), light, and NO PIPS (`pips` 0, a cap the sim
+  reads before the perks' `shield`), so every body through costs a life. The
+  Cordon is a FIND now, and a SHELTER HANDS A BARE BEARER A SHIELD: a
+  shelter's pips would land on nothing, so its pay becomes a find, `Run.find`
+  puts the Cordon first for a bare bearer, and `Run.keep` takes it up for
+  the rest of the night (the app remembers it) — the Street's second board
+  is a shelter, so night one is bare-handed up to it and never past it. A
+  NIGHT THAT ENDS EARLY LOSES THE SHIELD TO THE FALLEN (`Profile.lost`,
+  `Fallen.paddle`; the fallen wears it on their back): `heldPaddles` is
+  unlocked minus lost, `paddleFor` falls back to hands, a lost row's page
+  says *With your fallen* or *Lost* and sells a REPLACEMENT at
+  `stash.replace` (0.4) of its band, and putting the fallen down takes it
+  back (`Run.recovered.paddle`, worn at once if bare). Hands are never
+  lost, never in the day's kit, never photographed (the shelf draws two
+  palms), and have no marks. A v3 save is handed the Cordon in `owned`.
+- **THE MARKS ARE A ROW'S OWN UPGRADES** (`CONFIG.marks`, `Profile.marks`,
+  `markPrice`/`buyMark`, 2026-09-24): two past the row as written on every
+  ball and shield (hands none), each a permanent share of the run's bag
+  (`RunMods`, the perks' dials plus three of the shield's — `contact`,
+  `charges`, `paddleGain`) folded by `Run.mods` for boards played on that
+  row and no other, DEEPENING WHAT THE ROW IS FOR (the Frost's chill, the
+  Arc's hops, the Ram's charges) and never a flat stat. Bought in order,
+  once the row has cleared `boards` boards (the record per row) and for
+  `cost` scrap, so a row you play is the row that grows; `run.marks` is set
+  by the app wherever the profile changes and never saved with the run. On
+  the row's page as a ladder (*Taken*, a price, *n boards to go*). NOT YET
+  MEASURED on the counters instrument — a `--marks` flag is owed, and the
+  ceiling to hold (a row at mark III under a third stronger) is stated in
+  `config/marks.ts` and not yet held.
+- **THE PACK IS AN OBJECT THE BEARER WEARS** (`CONFIG.stash.packs`,
+  `Profile.packKind`, `packSlots`, 2026-09-24): three tiers, each earned
+  like a row — the satchel (3) every player begins with, the backpack (4)
+  for twelve boards survived, the rucksack (6) for a price — chosen on the
+  pack's own page in the collection (a row under the survivor), filled on
+  the loadout's Pack sheet, drawn on the bearer's back (`View.pack`), and
+  the run keeps the slots it was packed with (`Run.slots`).
 - **A BALL IS A THING SPENT, AND A LOST NIGHT LEAVES A FALLEN** (the
   roguelike, `CONFIG.stash`, `meta/profile.ts`, `meta/run.ts`,
   `test/stash.test.ts`, 2026-09-24). A ball row is UNLOCKED once, as it always

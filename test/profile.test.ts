@@ -815,7 +815,7 @@ describe('the survivor is a row (2026-09-17)', () => {
 
   it('a row name off the prototype chain falls back (found in review)', () => {
     const p = read(JSON.stringify({ v: 1, paddle: 'constructor', ball: 'toString', survivor: '__proto__', stats: { perks: { constructor: 3, brace: 1 } } }));
-    expect(p.paddle).toBe('cordon');
+    expect(p.paddle).toBe('hands');
     expect(p.survivor).toBe('sentry');
     expect(p.stats.perks).toEqual({ brace: 1 });
   });

@@ -30,6 +30,7 @@ import { boardFor } from './board.ts';
 import { isSiege, nightFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
+import { marksOf } from '../config/marks.ts';
 import { clamp } from '../math.ts';
 
 /** How a night ends. It is still `running` right up until Dawn is cleared —
@@ -119,6 +120,9 @@ export interface RunOpts {
    *  asked for — only ever on Hard, and never past what is open (the app
    *  decides, off the profile) */
   dread?: number;
+  /** the pack's slots (`packSlots`), and the marks held (`Profile.marks`) */
+  slots?: number;
+  marks?: Record<string, number>;
   /** THE LOCAL DAY THIS RUN BEGAN ON (`dayIndex`, 2026-09-22): a siege's
    *  kit is the day's and its best is kept per day, so a run that crosses
    *  midnight stays the day's it started on. 0 on a route, which has no
@@ -182,6 +186,12 @@ export class Run {
   readonly pin: EncounterDef | null;
   /** the dev switch's ball (`RunOpts.pinBall`), or none */
   readonly pinBall: BallKind | null;
+  /** THE MARKS THE PLAYER HAS (`Profile.marks`, 2026-09-24), by row — set
+   *  by the app wherever the profile changes, never saved with the run: a
+   *  mark bought while a night waits is the next board's, like a shield */
+  marks: Record<string, number> = {};
+  /** …and the pack's slots (`CONFIG.stash.packs`), fixed when it was packed */
+  slots = 3;
 
   /** where the player is standing */
   node: NightNode;
@@ -251,7 +261,7 @@ export class Run {
    *  happens to the rest of the night */
   readonly fallen: FallenOnRoad | null = null;
   fallenMet = false;
-  recovered: { balls: Record<BallKind, number>; scrap: number } | null = null;
+  recovered: { balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind | null } | null = null;
   /** THE WALK (2026-09-24): which leg of one this night is (0 is a night on
    *  its own), the score it opened at — the night's records keep only its
    *  own — and the scrap earlier legs carried in */
@@ -277,6 +287,8 @@ export class Run {
     this.seed = (o.seed ?? this.night.seed) >>> 0;
     this.pin = o.pin ?? null;
     this.pinBall = o.pinBall ?? null;
+    if (o.slots) this.slots = o.slots;
+    if (o.marks) this.marks = { ...o.marks };
     const depth = clamp(o.at ?? 0, 0, this.night.layers.length - 1);
     this.node = this.night.nodes[this.night.layers[depth][0]];
     this.again = o.again === true;
@@ -307,6 +319,11 @@ export class Run {
     if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
   }
 
+  /** the pips the shield in hand can carry (`PaddleDef.pips`): none bare-handed */
+  pips(): number {
+    return Math.min(CONFIG.breach.shield, CONFIG.paddles[this.paddleKind].pips ?? CONFIG.breach.shield);
+  }
+
   /** CAN THE NEXT BOARD BE PLAYED ON THIS BALL: the Standard always, any
    *  other while the pack still holds one */
   canPlay(kind: BallKind): boolean {
@@ -320,7 +337,13 @@ export class Run {
    *  is what the walk carried in */
   repack(pack: Record<BallKind, number>): void {
     if (this.path.length > 0 || this.leg > 0 || this.siege) return;
-    for (const k of BALL_KINDS) this.reserved[k] = this.carried[k] = k === 'standard' ? 0 : pack[k] ?? 0;
+    // never over the pack's own slots, whatever a sheet asked for
+    let room = this.slots;
+    for (const k of BALL_KINDS) {
+      const n = k === 'standard' ? 0 : Math.min(room, pack[k] ?? 0);
+      this.reserved[k] = this.carried[k] = n;
+      room -= n;
+    }
     if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
   }
 
@@ -416,15 +439,26 @@ export class Run {
    */
   mods(ball?: BallKind): RunMods {
     const out = noMods();
+    // THE MARKS FIRST (`CONFIG.marks`, 2026-09-24): the ball's and the
+    // shield's own upgrades, permanent, for the boards played on them — the
+    // same dials a night's perks turn, folded by the same rules below
+    const bags: Partial<RunMods>[] = [];
+    for (const row of [ball, this.paddleKind]) {
+      if (!row) continue;
+      const n = Math.min(this.marks[row] ?? 0, marksOf(row).length);
+      for (let i = 0; i < n; i++) bags.push(marksOf(row)[i].mods);
+    }
     for (const id of this.perks) {
       const def = CONFIG.perks[id];
-      const m = def?.mods;
-      if (!m) continue;
+      if (!def?.mods) continue;
       // A PERK FOR ONE BALL works only on a board played on that ball
       // (`PerkDef.ball`, 2026-09-24) — two rows share a verb now (the Ember
       // and the Bowling ball both name a kind they hit), so the sim's "only
       // a row with the verb reads it" is not enough on its own
       if (def.ball && def.ball !== ball) continue;
+      bags.push(def.mods);
+    }
+    for (const m of bags) {
       if (m.paddle) out.paddle *= m.paddle;
       if (m.shield) out.shield = Math.max(out.shield, m.shield);
       if (m.blast) out.blast += m.blast;
@@ -438,6 +472,9 @@ export class Run {
       if (m.pull) out.pull *= m.pull;
       if (m.charge) out.charge *= m.charge;
       if (m.vs) out.vs *= m.vs;
+      if (m.contact) out.contact *= m.contact;
+      if (m.charges) out.charges += m.charges;
+      if (m.paddleGain) out.paddleGain *= m.paddleGain;
     }
     return out;
   }
@@ -503,6 +540,9 @@ export class Run {
       ...BALL_KINDS.filter((id) => CONFIG.balls[id].find),
     ].filter((id) => !owned.includes(id));
     if (pool.length === 0) return null;
+    // A BARE BEARER IS HANDED THE CHECKPOINT'S SHIELD FIRST (2026-09-24):
+    // the Cordon is the find a first shelter exists to be
+    if (this.paddleKind === 'hands' && pool.includes('cordon')) return 'cordon';
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
     return pool[Math.floor(r.next() * pool.length)];
   }
@@ -559,7 +599,7 @@ export class Run {
    *  with nothing already carried */
   canBuy(w: Ware, i: number): boolean {
     if (this.owed !== 'trade' || this.bought.includes(i) || w.price > this.scrap) return false;
-    if (w.kind === 'pips') return this.shield < CONFIG.breach.shield;
+    if (w.kind === 'pips') return this.shield < this.pips();
     if (w.kind === 'drop') return this.carry === null;
     return true;
   }
@@ -572,7 +612,7 @@ export class Run {
     this.traded += w.price;
     this.bought.push(i);
     if (w.kind === 'balls') this.carried[w.ball] += w.n;
-    else if (w.kind === 'pips') this.shield = Math.min(CONFIG.breach.shield, this.shield + w.n);
+    else if (w.kind === 'pips') this.shield = Math.min(this.pips(), this.shield + w.n);
     else this.carry = w.drop;
     return true;
   }
@@ -654,7 +694,11 @@ export class Run {
   private meetFallen(sim: Sim, over: boolean): void {
     if (!this.fallenOn() || !over) return;
     this.fallenMet = true;
-    if (sim.stats.fallen === 1 && this.fallen) this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap };
+    if (sim.stats.fallen === 1 && this.fallen) {
+      this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap, paddle: this.fallen.paddle !== 'hands' ? this.fallen.paddle : null };
+      // …and a bearer with no shield takes the recovered one up at once
+      if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
+    }
   }
 
   /** a board's ball, off the pack: once, by the thumb, and only a stocked one */
@@ -702,7 +746,11 @@ export class Run {
     const pays = CONFIG.night.types[this.node.type].pays;
     // a shelter's pips land whoever held the board — the shield still has
     // to hold — but a draft or a find is the thumb's to earn
-    if (pays === 'shield') this.shield = Math.min(CONFIG.breach.shield, this.shield + CONFIG.night.pay.shield);
+    // A SHELTER HANDS A BARE BEARER A SHIELD (2026-09-24): with nothing in
+    // hand its pips would land on nothing, so it is a FIND instead, and
+    // `find` puts the checkpoint's Cordon first
+    if (pays === 'shield' && this.paddleKind === 'hands') this.owed = 'find';
+    else if (pays === 'shield') this.shield = Math.min(this.pips(), this.shield + CONFIG.night.pay.shield);
     // …and so does a TRADER's stall: it sells for scrap already earned,
     // and is the road's, not a reward the thumb has to earn
     else if (pays === 'trade' || (pays !== 'none' && !struck)) this.owed = pays;
@@ -790,6 +838,9 @@ export class Run {
   /** Take what the node offered — a perk into the night, an item into the
    *  permanent pool (P6's profile is what will remember the second). */
   keep(id: string): void {
+    // a shield found by a bare bearer is taken up at once, for the rest of
+    // the night — and the profile's remembered choice follows (the app)
+    if (this.owed === 'find' && this.paddleKind === 'hands' && isRow(CONFIG.paddles, id)) this.paddleKind = id;
     const def = this.owed === 'perk' ? CONFIG.perks[id] : undefined;
     if (def) {
       this.perks.push(id);
@@ -910,6 +961,7 @@ export class Run {
       carriedScrap: this.carriedScrap,
       traded: this.traded,
       bought: this.bought.slice(),
+      slots: this.slots,
       settled: this.boardOver,
       board: this.boardOver ? null : board,
     };
@@ -942,7 +994,7 @@ export class Run {
     // `meta/siege.ts` keeps by another road
     if (isSiege(place)) return null;
     const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
-    const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon';
+    const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands';
     const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';
     // THE PACK AND THE FALLEN (2026-09-24): counts through and through, or
     // the night is refused — a pack with a number in it that was never a
@@ -1032,6 +1084,7 @@ export class Run {
     run.carriedScrap = raw.carriedScrap;
     // the trader's ledger: an addition since v4 began, so absent is none
     run.traded = countOrZero(raw.traded) ?? 0;
+    run.slots = Math.max(1, countOrZero(raw.slots) ?? 4) || 4;
     if (Array.isArray(raw.bought)) for (const i of raw.bought) if (isCount(i) && i < 8 && !run.bought.includes(i)) run.bought.push(i);
     // the ball the next board was picked on, if the pack still holds one —
     // the constructor could not know, the pack arriving after it
@@ -1109,6 +1162,8 @@ export interface SavedRun {
   /** scrap spent at traders, and the wares bought at this node's stall */
   traded: number;
   bought: number[];
+  /** the pack's slots when it was packed */
+  slots: number;
   /** between boards (true) or with a board open (false, and `board` says where it stands) */
   settled: boolean;
   board: BoardLog | null;
@@ -1127,6 +1182,7 @@ function countOrZero(v: unknown): number | undefined {
 export const noMods = (): RunMods => ({
   paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
   burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
+  contact: 1, charges: 0, paddleGain: 1,
 });
 
 /** a pack at today's rows, counts only — the Standard is never one */
@@ -1153,14 +1209,15 @@ function readFallen(raw: unknown): FallenOnRoad | undefined {
     balls,
     scrap: raw.scrap,
     survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
-    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
+    paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands',
   };
 }
 
-function readRecovered(raw: unknown): { balls: Record<BallKind, number>; scrap: number } | undefined {
+function readRecovered(raw: unknown): { balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind | null } | undefined {
   if (!isObj(raw) || !isCount(raw.scrap)) return undefined;
   const balls = readPack(raw.balls);
-  return balls ? { balls, scrap: raw.scrap } : undefined;
+  const paddle = isRow(CONFIG.paddles, raw.paddle) && raw.paddle !== 'hands' ? raw.paddle : null;
+  return balls ? { balls, scrap: raw.scrap, paddle } : undefined;
 }
 
 /** a record table read back: a row or a field added since the save starts

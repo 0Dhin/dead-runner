@@ -290,7 +290,8 @@ function shieldSubject(kind: PaddleKind): Subject {
 export const SUBJECTS: Subject[] = [
   ...ZOMBIE_TYPES.map(bodySubject),
   ...SURVIVOR_KINDS.map(survivorSubject),
-  ...PADDLE_KINDS.map(shieldSubject),
+  // bare hands are no object to photograph (2026-09-24); the shelf draws a glyph
+  ...PADDLE_KINDS.filter((k) => k !== 'hands').map(shieldSubject),
   ...BALL_KINDS.map(ballSubject),
   ...DROP_KINDS.map(dropSubject),
 ];
