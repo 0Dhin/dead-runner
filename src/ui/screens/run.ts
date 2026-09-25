@@ -10,7 +10,7 @@ import type { Sim } from '../../sim/sim.ts';
 import type { Placed } from '../../app/standings.ts';
 import { el } from '../el.ts';
 import { bareName, hhmm, num } from '../format.ts';
-import { button, footnote, group, row, scrap, sectionHeader } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader, sheetBody } from '../kit/index.ts';
 import { incomeLine } from './income.ts';
 import { packLine } from './loadout.ts';
 import type { Screen, Shell } from '../shell.ts';
@@ -497,17 +497,19 @@ function paused(v: View, a: RunActions): Screen {
   const siege = run.siege;
   return {
     id: 'pause',
-    chrome: { sheet: true, scrim: 0.35 },
-    body: el('div', 'run__sheet',
-      el('div', 'run__sheet-head',
-        el('h2', { class: 'run__title t-title-2', text: 'Paused' }),
-        el('div', {
-          class: 'run__line t-footnote',
-          text: siege
-            ? `${whichNight(run)} · ${waveOf(Math.max(0, sim.waveOn))}`
-            : `${whichNight(run)} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}`,
-        }),
-      ),
+    chrome: {
+      // put away, it resumes; never by a tap on the board behind, where a
+      // thumb reaching for the shield would
+      sheet: {
+        title: 'Paused',
+        line: siege
+          ? `${whichNight(run)} · ${waveOf(Math.max(0, sim.waveOn))}`
+          : `${whichNight(run)} · board ${run.depth + 1} of ${run.length} · ${hhmm(sim.encounter.hour)}`,
+        control: 'none', ground: false, onClose: () => a.onResume(),
+      },
+      scrim: 0.35,
+    },
+    body: sheetBody(
       group(
         row({ kind: 'value', title: 'Score', detail: num(sim.score) }),
         row({ kind: 'value', title: 'Lives', detail: String(sim.lives) }),
@@ -533,13 +535,11 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
   if (run.siege) {
     return {
       id: 'giveup',
-      chrome: { sheet: true, scrim: 0.4 },
-      onGround: () => shell.pop(),
-      body: el('div', 'run__sheet',
-        el('div', 'run__sheet-head',
-          el('h2', { class: 'run__title t-title-2', text: `${END_RUN}?` }),
-          el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · ${waveOf(standing?.wave ?? run.wave)}` }),
-        ),
+      chrome: {
+        sheet: { title: `${END_RUN}?`, line: `${whichNight(run)} · ${waveOf(standing?.wave ?? run.wave)}`, control: 'none', onClose: () => shell.pop() },
+        scrim: 0.4,
+      },
+      body: sheetBody(
         group(
           row({ kind: 'value', title: 'Score', subtitle: 'Banked as it stands', detail: num(standing?.score ?? run.score) }),
           row({ kind: 'value', title: 'The run', subtitle: 'Ends here', detail: 'Over', detailTone: 'danger' }),
@@ -551,13 +551,11 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
   }
   return {
     id: 'giveup',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => shell.pop(),
-    body: el('div', 'run__sheet',
-      el('div', 'run__sheet-head',
-        el('h2', { class: 'run__title t-title-2', text: 'Give up the night?' }),
-        el('div', { class: 'run__line t-footnote', text: `${whichNight(run)} · board ${run.depth + 1} of ${run.length}` }),
-      ),
+    chrome: {
+      sheet: { title: 'Give up the night?', line: `${whichNight(run)} · board ${run.depth + 1} of ${run.length}`, control: 'none', onClose: () => shell.pop() },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(
         // the boards survived paid as they cleared; half stays with the fallen
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),

@@ -9,12 +9,12 @@ import { dayIndex } from '../../meta/daily.ts';
 import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
+import { button, chip, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { lodgeStandings } from './standings.ts';
 import { placeContracts } from './contracts.ts';
-import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
+import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
 import { IN_FULL_GAME } from './fullgame.ts';
 import { waveOf } from './run.ts';
 import { routeField } from './route.ts';
@@ -260,10 +260,11 @@ function levelSheet(c: Between, place: SceneKind, night: Night, node: NightNode)
   const ended = p.stats.places[place].overruns[node.id] ?? 0;
   return {
     id: 'level',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: levelSheetBody(node,
-      levelHead(node, `Board ${node.depth + 1} of ${night.layers.length} · ${hhmm(node.hour)} · ${CONFIG.difficulty[night.tier].name}`),
+    chrome: {
+      sheet: levelChrome(node, `Board ${node.depth + 1} of ${night.layers.length} · ${hhmm(node.hour)} · ${CONFIG.difficulty[night.tier].name}`, () => c.shell.pop()),
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(...levelRows(node, night.seed)),
       sectionHeader({ title: 'Your record' }),
       group(
@@ -273,9 +274,6 @@ function levelSheet(c: Between, place: SceneKind, night: Night, node: NightNode)
       ),
       otherLevel(c, place, night, node) ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       otherLevel(c, place, night, node),
-      el('div', 'lv-foot',
-        button({ text: `Back to ${CONFIG.scenes[place].name}`, style: 'plain', role: 'secondary', onTap: () => c.shell.pop() }),
-      ),
     ),
   };
 }

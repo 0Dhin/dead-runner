@@ -9,6 +9,7 @@ import { boardFor } from '../../meta/board.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { el } from '../el.ts';
 import { chip, mapNode, row, type Tone } from '../kit/index.ts';
+import type { SheetChrome } from '../shell.ts';
 import './level.css';
 
 /** what a node pays: the one chip a row is allowed, and the line saying what
@@ -92,19 +93,12 @@ export function levelChip(node: NightNode): HTMLElement | null {
   return node.hard ? chip('Hard road', 'danger') : pay ? chip(pay.text, pay.tone) : null;
 }
 
-/** the head of a level's sheet: the node as the map draws it, its name, where */
-export function levelHead(node: NightNode, where: string): HTMLElement {
-  return el('div', 'lv-head',
-    mapNode(node.type, 'ahead'),
-    el('div', 'lv-head__name',
-      el('h2', { class: 't-title-2', text: CONFIG.night.types[node.type].label }),
-      el('div', { class: 'lv-head__where t-footnote', text: where }),
-    ),
-    levelChip(node),
-  );
-}
-
-/** the sheet's body, tinted toward the danger on the hard road */
-export function levelSheetBody(node: NightNode, ...parts: (Node | null)[]): HTMLElement {
-  return el('div', `lv${node.hard ? ' lv--hard' : ''}`, ...parts);
+/** a level's sheet: headed by the node as the map draws it, its name, where,
+ *  and its chip, the hard road's head underlined toward the danger */
+export function levelChrome(node: NightNode, where: string, onClose: () => void): SheetChrome {
+  return {
+    title: CONFIG.night.types[node.type].label, line: where,
+    art: mapNode(node.type, 'ahead'), trail: levelChip(node),
+    tone: node.hard ? 'danger' : undefined, onClose,
+  };
 }

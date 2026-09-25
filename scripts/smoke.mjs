@@ -648,6 +648,12 @@ async function main() {
     // straight back to the board's pause sheet; Leave for now is the way to
     // the tabs with it still waiting
     await fromTitle(); // Continue → the pause sheet
+    // the pause is put away by Resume, a drag or Escape, never by a thumb
+    // landing on the board behind it
+    await page.mouse.click(200, 90);
+    await page.waitForTimeout(300);
+    s = await state();
+    check(s.screen === 'pause' && s.paused, 'a tap on the board behind the pause leaves it paused', `screen=${s.screen} paused=${s.paused}`);
     await tap('[data-act="secondary"]'); // Leave for now → Tonight
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // the Camp
@@ -668,6 +674,47 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-ram' && !s.owned.includes('ram') && s.banked === 500, 'Not now keeps the scrap and the page', `screen=${s.screen} scrap=${s.banked}`);
+    // ── a sheet is put away every way it says, in real time: a drag past its
+    //    line (a short one springs back), Escape, a tap outside. It leaves the
+    //    way it came, and nothing of it is left once it has ──
+    const dragSheet = async (px) => {
+      const b = await page.locator('.sh-layer:last-child .k-sheet__head').boundingBox();
+      const x = b.x + b.width / 2;
+      const y = b.y + 30;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await page.mouse.move(x, y + (px * i) / 10); await page.waitForTimeout(16); }
+      // held still, so the release is read by where it is, not by a flick
+      await page.waitForTimeout(140);
+      await page.mouse.up();
+    };
+    const gone = () => page.evaluate(() => document.querySelectorAll('.sh-gone').length);
+    await tap('[data-act="primary"]'); // Buy → the sheet
+    await page.waitForTimeout(400);
+    await dragSheet(40);
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.screen === 'buy', 'a short drag on a sheet springs it back', `screen=${s.screen}`);
+    await dragSheet(420);
+    const going = await gone();
+    await page.waitForTimeout(450);
+    s = await state();
+    const left = await gone();
+    check(s.screen === 'shield-ram' && going === 1 && left === 0 && s.banked === 500,
+      'a sheet dragged past its line goes the way it came, spends nothing, and leaves nothing behind',
+      `screen=${s.screen} going=${going} after=${left} scrap=${s.banked}`);
+    await tap('[data-act="primary"]'); // Buy → the sheet
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.screen === 'shield-ram' && s.banked === 500, 'Escape puts a sheet away', `screen=${s.screen} scrap=${s.banked}`);
+    await tap('[data-act="primary"]'); // Buy → the sheet
+    await page.waitForTimeout(400);
+    await page.mouse.click(200, 12); // above it
+    await page.waitForTimeout(400);
+    s = await state();
+    check(s.screen === 'shield-ram' && s.banked === 500, 'a tap outside a sheet puts it away', `screen=${s.screen} scrap=${s.banked}`);
     await tap('[data-act="primary"]'); // Buy → the sheet again
     await page.waitForTimeout(250);
     await tap('[data-act="primary"]'); // Buy for ⬡ 500

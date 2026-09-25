@@ -10,7 +10,7 @@ import { el } from '../el.ts';
 import { icon } from '../icon.ts';
 import {
   button, chip, row, rowGap, group, footnote, field, sectionHeader, segmented, tabBar, navBar,
-  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype, stepper, slots,
+  tile, shelf, deck, poster, mapNode, toggle, statusBar, homeIndicator, logotype, stepper, slots, sheetHead,
   type ButtonStyle, type Tone, type TileState, type NodeType,
 } from './index.ts';
 
@@ -114,6 +114,14 @@ const app = el('div', 'kit-page',
   bay('v3 / Nav bar',
     navBar({ kind: 'large', title: 'Camp', back: { text: 'Home', onTap: () => {} } }),
     navBar({ kind: 'inline', title: 'Loadout', back: { text: 'Home', onTap: () => {} }, action: { text: 'Done', onTap: () => {} } }),
+  ),
+
+  // the head a sheet is drawn with, in its three controls and its danger tone
+  bay('v3 / Sheet head',
+    el('div', 'sheet-bay', sheetHead({ title: 'Choose a shield', control: 'close' }, () => {}, 'kit-sheet-1')),
+    el('div', 'sheet-bay', sheetHead({ title: 'Rucksack', trail: '4 of 6', control: 'done' }, () => {}, 'kit-sheet-2')),
+    el('div', 'sheet-bay', sheetHead({ title: 'Give up the night?', line: 'Night 3 · board 2 of 6', control: 'none' }, () => {}, 'kit-sheet-3')),
+    el('div', 'sheet-bay', sheetHead({ title: 'Brutes', line: 'Halloway Street · 00:00', art: mapNode('brutes', 'ahead'), trail: chip('Hard road', 'danger'), tone: 'danger' }, () => {}, 'kit-sheet-4')),
   ),
 
   bay('v3 / Tile', el('div', 'tiles', ...TILES.map((state) => tile({

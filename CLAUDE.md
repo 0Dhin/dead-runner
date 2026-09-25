@@ -119,7 +119,8 @@ the reason.
 **The shell** — [shell-and-kit](docs/systems/shell-and-kit.md), [screens](docs/screens/)
 - The shell is a kit and a colour lives once; a screen's own CSS is layout.
 - Visible chrome is tappable chrome; a covered layer goes inert; chrome
-  outranks content and says so; a replacement is not an arrival.
+  outranks content and says so; a replacement is not an arrival; every
+  sheet is put away the same ways and goes the way it came.
 - The HUD is the board's chrome, so the shell takes it away; the counting
   is the tray's; every transient card is a rail.
 - Tonight is a deck and a card at rest is the choice; the Camp is three

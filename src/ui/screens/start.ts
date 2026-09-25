@@ -7,7 +7,7 @@
 
 import { dailySeed } from '../../meta/daily.ts';
 import { el } from '../el.ts';
-import { button, group, logotype, row } from '../kit/index.ts';
+import { button, group, logotype, row, sheetBody } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { murk } from './murk.ts';
 import './start.css';
@@ -90,9 +90,8 @@ export function startScreen(o: StartOpts): Screen {
 export function briefingSheet(shell: Shell): Screen {
   return {
     id: 'briefing',
-    chrome: { sheet: true, scrim: 0.5 },
-    body: el('div', 'start__sheet',
-      el('h2', { class: 'start__sheet-title t-title-2', text: 'How to play' }),
+    chrome: { sheet: { title: 'How to play', control: 'none', onClose: () => shell.pop() }, scrim: 0.5 },
+    body: sheetBody(
       gestureRows(),
       button({ text: 'Got it', style: 'filled', role: 'primary', onTap: () => shell.pop() }),
     ),

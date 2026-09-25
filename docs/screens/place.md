@@ -2,8 +2,8 @@
 kind: screen
 title: A place — W19, and its level sheet
 status: current
-updated: 2026-09-24
-verified: c88276f51a
+updated: 2026-09-25
+verified: d05bb2da62
 figma: W19
 source:
   - src/ui/screens/place.ts#placePage
@@ -31,8 +31,10 @@ what you have done on them. Reached from a tap on the card in the middle of
 - **Play** (Filled; disabled while shut or a night waits).
 
 **What a tap does.** A level → THE LEVEL SHEET, W6's shape built from the
-same `level.ts` rows as [the board preview](board-preview.md), with the
-level's record and no *Walk this road* (the road is walked from the map).
+same `level.ts` rows and head (`levelChrome`) as [the board
+preview](board-preview.md), with the level's record and no *Walk this road*
+(the road is walked from the map); its × is the way back
+([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 *Play* → [the loadout](loadout.md) at the difficulty shown.
 
 **Kit.** Segmented, Row, Group, Section header, Footnote, Button, the stat

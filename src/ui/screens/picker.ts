@@ -10,7 +10,7 @@ import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, footnote, slots, tile, type SlotOpts } from '../kit/index.ts';
+import { footnote, sheetBody, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, packTiles, packedCount, packedList, paddleTiles, survivorTiles, type BallActions, type PaddleActions, type SurvivorActions } from './loadout.ts';
 
@@ -24,8 +24,8 @@ interface PickerOpts {
   tiles: HTMLElement[];
   /** one line under the tiles, only where it changes what the player does next */
   note?: string | undefined;
-  /** a button under it all — Done, where a pick does not close the sheet */
-  foot?: Node | null | undefined;
+  /** a pick that does not close the sheet (the pack's) is finished by Done */
+  edits?: boolean;
   onClose(): void;
 }
 
@@ -33,17 +33,13 @@ interface PickerOpts {
 function pickerSheet(o: PickerOpts): Screen {
   return {
     id: o.id,
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: o.onClose,
-    body: el('div', 'ld-sheet',
-      el('div', 'ld-sheet__head',
-        el('h2', { class: 't-title-2', text: o.title }),
-        o.count ? el('div', { class: 'ld-sheet__count t-subhead', text: o.count }) : null,
-      ),
-      o.slots ?? null,
+    chrome: {
+      sheet: { title: o.title, trail: o.count, pinned: o.slots, control: o.edits ? 'done' : 'close', onClose: o.onClose },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       el('div', 'ld-tiles', ...o.tiles),
       o.note ? footnote(o.note) : null,
-      o.foot ?? null,
     ),
   };
 }
@@ -100,7 +96,7 @@ export function packPicker(pack: Record<BallKind, number>, profile: Profile, siz
     note: mine.length
       ? 'Tap a ball to pack it, and a packed one to take it out. More are bought at the Camp.'
       : 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.',
-    foot: button({ text: 'Done', style: 'filled', role: 'primary', onTap: a.onClose }),
+    edits: true,
     onClose: a.onClose,
   });
 }

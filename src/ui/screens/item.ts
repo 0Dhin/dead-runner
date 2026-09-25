@@ -11,7 +11,7 @@ import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, slots } from '../kit/index.ts';
+import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, sheetBody, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, liveHero, packArt, packedList, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type PickActions, type WayIn } from './loadout.ts';
 import { choosePaddle, packPicker } from './picker.ts';
@@ -142,16 +142,14 @@ export function buySheet(c: Between, name: string, art: Node, cost: number, onBu
   const after = c.profile.scrap - cost;
   return {
     id: 'buy',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'it-buy',
-      el('div', 'it-buy__head',
-        el('div', 'it-buy__art', art),
-        el('div', 'it-buy__text',
-          el('h2', { class: 'it-buy__name t-title-2', text: name }),
-          el('div', { class: 'it-buy__line t-footnote', text: 'Yours for good once bought.' }),
-        ),
-      ),
+    chrome: {
+      sheet: {
+        title: name, line: 'Yours for good once bought.', art: el('div', 'it-buy__art', art),
+        control: 'none', onClose: () => c.shell.pop(),
+      },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(
         row({ kind: 'value', title: 'Price', detail: scrap(cost) }),
         row({ kind: 'value', title: 'You have', detail: scrap(c.profile.scrap) }),

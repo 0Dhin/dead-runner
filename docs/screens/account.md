@@ -2,8 +2,8 @@
 kind: screen
 title: Account — W21b
 status: current
-updated: 2026-09-24
-verified: e90cd454b9
+updated: 2026-09-25
+verified: 1f9db2191d
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage

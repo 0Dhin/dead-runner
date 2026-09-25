@@ -14,6 +14,7 @@ export { stepper, type StepperOpts } from './stepper.ts';
 export { slots, type SlotOpts } from './slots.ts';
 export { tabBar, type TabId } from './tabbar.ts';
 export { navBar, type NavOpts } from './navbar.ts';
+export { sheetHead, sheetBody, type SheetHead } from './sheet.ts';
 export { tile, type TileState, type TileOpts } from './tile.ts';
 export { shelf } from './shelf.ts';
 export { deck, type Deck, type DeckOpts } from './deck.ts';

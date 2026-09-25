@@ -10,7 +10,7 @@ import { podium } from '../../meta/podium.ts';
 import { TOP_MAX, type DayStandings, type Standing } from '../../meta/protocol.ts';
 import { el, fill } from '../el.ts';
 import { num } from '../format.ts';
-import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, type PosterFoot, type TabId } from '../kit/index.ts';
+import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, sheetBody, type PosterFoot, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { waveOf } from './run.ts';
@@ -313,13 +313,15 @@ export function nameSheet(c: Between, after: () => void): Screen {
   requestAnimationFrame(() => input.focus());
   return {
     id: 'name',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'bt-sheet',
-      el('div', 'bt-sheet__head',
-        el('h2', { class: 'bt-sheet__title t-title-2', text: 'Your name' }),
-        el('div', { class: 'bt-sheet__line t-footnote', text: card?.named ? 'On the standings, beside your runs.' : `You are ${card?.name ?? 'given a name'} until you choose one.` }),
-      ),
+    chrome: {
+      sheet: {
+        title: 'Your name',
+        line: card?.named ? 'On the standings, beside your runs.' : `You are ${card?.name ?? 'given a name'} until you choose one.`,
+        control: 'none', onClose: () => c.shell.pop(),
+      },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(node),
       said,
       save,
@@ -330,7 +332,7 @@ export function nameSheet(c: Between, after: () => void): Screen {
 
 /** reporting a name: one tap, said once; a name reported enough is hidden */
 function reportSheet(c: Between, s: Standing, after: () => void): Screen {
-  const line = el('div', { class: 'bt-sheet__line t-footnote', text: `#${num(s.rank)} · ${waveOf(s.wave)} · ${num(s.score)}` });
+  const line = el('span', { text: `#${num(s.rank)} · ${waveOf(s.wave)} · ${num(s.score)}` });
   const go = button({
     text: 'Report this name', style: 'destructive', role: 'primary',
     onTap: async () => {
@@ -344,13 +346,8 @@ function reportSheet(c: Between, s: Standing, after: () => void): Screen {
   });
   return {
     id: 'report',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'bt-sheet',
-      el('div', 'bt-sheet__head',
-        el('h2', { class: 'bt-sheet__title t-title-2', text: s.name ?? 'Name hidden' }),
-        line,
-      ),
+    chrome: { sheet: { title: s.name ?? 'Name hidden', line, control: 'none', onClose: () => c.shell.pop() }, scrim: 0.4 },
+    body: sheetBody(
       go,
       button({ text: 'Done', style: 'gray', role: 'secondary', onTap: () => c.shell.pop() }),
     ),
@@ -376,13 +373,11 @@ export function leaveSheet(c: Between, done: () => void): Screen {
   });
   return {
     id: 'leave',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'bt-sheet',
-      el('div', 'bt-sheet__head',
-        el('h2', { class: 'bt-sheet__title t-title-2', text: 'Leave the standings?' }),
-        el('div', { class: 'bt-sheet__line t-footnote', text: c.standings.card()?.name ?? '' }),
-      ),
+    chrome: {
+      sheet: { title: 'Leave the standings?', line: c.standings.card()?.name ?? undefined, control: 'none', onClose: () => c.shell.pop() },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(
         row({ kind: 'value', title: 'Your name and your runs', subtitle: 'Off every day’s standings', detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Posting your runs', subtitle: 'Until you turn it back on', detail: 'Off' }),

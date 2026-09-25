@@ -75,17 +75,8 @@
 .it-lots { display: flex; gap: 10px; }
 
 /* ── the buy sheet ─────────────────────────────────────────────────────── */
-.it-buy {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0 var(--inset);
-}
-.it-buy__head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
-.it-buy__art { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: var(--radius-card); background: var(--bg-card2); }
-.it-buy__text { min-width: 0; }
-.it-buy__name { margin: 0; color: var(--label-primary); }
-.it-buy__line { margin-top: 2px; color: var(--label-secondary); }
+/* the buy sheet's picture of what is bought, beside its title */
+.it-buy__art { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: var(--radius-card); background: var(--bg-card2); }
 
 /* a look's colours as a row's icon */
 .it-swatch { display: inline-flex; gap: 2px; }

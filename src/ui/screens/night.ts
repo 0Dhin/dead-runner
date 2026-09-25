@@ -10,9 +10,9 @@ import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { bareName, cssHex, hhmm, num } from '../format.ts';
-import { button, chip, group, row, type NodeState } from '../kit/index.ts';
+import { button, chip, group, row, sheetBody, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
-import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
+import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
 import { fitRoute, routeField, type RoadState, type RouteSpot } from './route.ts';
 import { packLine } from './loadout.ts';
 import './night.css';
@@ -209,10 +209,8 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
 
   return {
     id: 'preview',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => shell.pop(),
-    body: levelSheetBody(node,
-      levelHead(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`),
+    chrome: { sheet: levelChrome(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`, () => shell.pop()), scrim: 0.4 },
+    body: sheetBody(
       // the fallen first, when they are down this road: it is the reason
       run.fallenOn(node) ? group(fallenRow(run)) : null,
       group(
@@ -230,10 +228,7 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
       a.onBall ? group(ballRow(run, node, a)) : null,
       other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,
-      el('div', 'lv-foot',
-        button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),
-        button({ text: 'Back to the map', style: 'plain', role: 'secondary', onTap: () => shell.pop() }),
-      ),
+      button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),
     ),
   };
 }

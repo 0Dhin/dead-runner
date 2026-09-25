@@ -371,6 +371,95 @@ button.k-row:active { background: var(--bg-card2); }
   transform: rotate(45deg);
 }
 
+/* ── Sheet — its pinned head and its one body layout (`sheet.ts`) ─────────
+ * The head stays put while the body scrolls under it, and is where a drag
+ * takes the sheet: the grabber is a control (a tap puts it away), so the
+ * whole head refuses the browser's own panning. */
+.k-sheet__head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.k-sheet__head--danger { box-shadow: inset 0 calc(-1 * var(--hairline)) color-mix(in srgb, var(--danger) 26%, transparent); }
+/* the bar is drawn, the hit area is a thumb's */
+.k-sheet__grab {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: none;
+  align-self: center;
+  width: 64px;
+  height: 20px;
+  padding: 0;
+  cursor: inherit;
+}
+.k-sheet__grab::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: var(--radius-pill);
+  background: var(--label-quaternary);
+}
+.k-sheet__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 var(--inset) 10px;
+}
+.k-sheet__art {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-sheet__titles { flex: 1; min-width: 0; }
+.k-sheet__title { margin: 0; color: var(--label-primary); }
+.k-sheet__line { margin-top: 2px; color: var(--label-secondary); }
+.k-sheet__trail { flex: none; color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.k-sheet__x {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  /* a thumb's target round a 30 px mark */
+  margin: -7px;
+  padding: 0;
+  border: 7px solid transparent;
+  background: var(--bg-fill);
+  background-clip: padding-box;
+  border-radius: var(--radius-pill);
+  box-sizing: content-box;
+  color: var(--label-secondary);
+  cursor: pointer;
+}
+.k-sheet__x svg { width: 12px; height: 12px; }
+.k-sheet__x:active, .k-sheet__grab:active { opacity: 0.5; }
+.k-sheet__done { flex: none; cursor: pointer; }
+.k-sheet__pinned { padding-bottom: 10px; touch-action: pan-x; }
+.k-sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 20px;
+}
+.k-sheet__body > .k-group,
+.k-sheet__body > .k-btn { margin-inline: var(--inset); }
+/* the facts stand a little apart from the buttons that act on them */
+.k-sheet__body > .k-group:has(+ .k-btn) { margin-bottom: 6px; }
+.k-sheet__body > .k-btn { width: auto; }
+.k-sheet__body > .k-footnote { margin: -4px var(--inset) 0; text-align: center; }
+
 /* ── Tile ────────────────────────────────────────────────────────────── */
 .k-tile {
   display: block;

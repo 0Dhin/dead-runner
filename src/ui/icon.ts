@@ -5,7 +5,7 @@
 
 /** A glyph's outline in a 16×16 box. Filled, not stroked: a 1px stroke at
  *  13px renders at 0.8 device pixels on a 1× screen and disappears. */
-export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap' | 'menu' | 'lock';
+export type IconName = 'heart' | 'shield' | 'canister' | 'lance' | 'cluster' | 'unit' | 'shove' | 'scrap' | 'menu' | 'lock' | 'close';
 
 const PATHS: Record<IconName, string> = {
   // the menu glyph, the label for the top-edge pause; bars 2 tall so a 1×
@@ -31,6 +31,8 @@ const PATHS: Record<IconName, string> = {
   scrap: 'M8 1 14.06 4.5v7L8 15 1.94 11.5v-7zm0 4.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
   // a place not yet open: a padlock, the shackle one closed U
   lock: 'M4.6 7V5.4a3.4 3.4 0 0 1 6.8 0V7H9.8V5.4a1.8 1.8 0 0 0-3.6 0V7zM3.4 7h9.2a.9.9 0 0 1 .9.9v6.2a.9.9 0 0 1-.9.9H3.4a.9.9 0 0 1-.9-.9V7.9a.9.9 0 0 1 .9-.9z',
+  // a sheet's close: two bars crossed, 1.6 thick so a 1× screen draws them whole
+  close: 'M3.6 2.5 8 6.9l4.4-4.4 1.1 1.1L9.1 8l4.4 4.4-1.1 1.1L8 9.1l-4.4 4.4-1.1-1.1L6.9 8 2.5 3.6z',
 };
 
 /** One glyph, `aria-hidden`: the words for these live on the collection's pages. */

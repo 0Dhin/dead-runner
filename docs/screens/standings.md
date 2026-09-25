@@ -2,8 +2,8 @@
 kind: screen
 title: The standings — W16
 status: current
-updated: 2026-09-24
-verified: 05a777efb7
+updated: 2026-09-25
+verified: 5d4c5c214e
 figma: W16
 source:
   - src/ui/screens/standings.ts#standingsPage

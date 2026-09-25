@@ -2,8 +2,8 @@
 kind: screen
 title: How to play — the briefing sheet
 status: current
-updated: 2026-09-24
-verified: ffcc004b9b
+updated: 2026-09-25
+verified: f47bfc3bc0
 figma: S2 (the gestures list)
 source:
   - src/ui/screens/start.ts#briefingSheet
@@ -19,9 +19,10 @@ A sheet (`briefingSheet`) from the title's *How to play* and from
 - Four plain rows: *Drag* (the shield follows your thumb), *Tap* (serve),
   *Survive* (until the sky goes grey), *Pack* (balls are spent by playing
   them; fall, and yours walk on with the horde).
-- **Got it** (Filled) → pop.
+- **Got it** (Filled) → pop: its one control, the way back named at its
+  foot, so its head has none ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 
-**Kit.** Row, Group, Button.
+**Kit.** Sheet head, Row, Group, Button.
 
 **Rules.** the title carries one line, not a list
 ([the title is the doorway](../decisions/2026-09-23-the-title-is-the-doorway.md)) ·

@@ -2,8 +2,8 @@
 kind: screen
 title: The board preview — W6
 status: current
-updated: 2026-09-24
-verified: 7a6d5c2b25
+updated: 2026-09-25
+verified: da572d97eb
 figma: W6
 source:
   - src/ui/screens/night.ts#nodePreview
@@ -18,9 +18,10 @@ horde named is the horde met; the rows are `level.ts`'s, shared with
 [the place's level sheet](place.md), so two screens never disagree about
 what a Nest is.
 
-**Top to bottom** (tinted toward danger on a hard road).
-- The head: the node as the map draws it, its label, the place and hour,
-  and ONE chip — *Hard road* outranks what it pays.
+**Top to bottom** (the head underlined toward danger on a hard road).
+- The head, pinned (`levelChrome`, shared with the place's): the node as
+  the map draws it, its label, the place and hour, ONE chip — *Hard road*
+  outranks what it pays — and the ×.
 - *Your fallen Keeper*, when they walk this road: what they carry.
 - The level's rows: *The hard road* (*Far more of them, for 1.5× the score
   and 30 scrap on clearing it*); the special in its own words; *Threat* as
@@ -30,13 +31,14 @@ what a Nest is.
 - The **Ball** row: the pick and the pack, *Good here: Frost* when a packed
   ball suits the board and the pick does not.
 - *The other road* as a navigation row.
-- **Walk this road** (Filled) and *Back to the map*.
+- **Walk this road** (Filled). The head's × is the way back to the map.
 
 **What a tap does.** *Walk this road* opens the board. The Ball row →
 [the picker](picker.md), the preview rebuilt with the pick. The other road
-→ this sheet for it. The ground → back to the map.
+→ this sheet for it. The ×, a drag, a tap outside, Escape or back → the
+map ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 
-**Kit.** Node, Row, Chip, Group, Button.
+**Kit.** Sheet head, Node, Row, Chip, Group, Button.
 
 **Rules.** a hazard and a special are said before they are walked into
 ([night and board](../systems/night-and-board.md)) · a sheet is felt over

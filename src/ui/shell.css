@@ -7,17 +7,26 @@
   /* with nothing on the stack the board takes every touch */
   pointer-events: none;
 }
-.sh-layer {
+.sh-layer, .sh-gone {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  pointer-events: auto;
   /* A layer contains its own paint order: without this the tab bar's
      z-index resolves in `.sh-root` and paints over the layers pushed on top. */
   isolation: isolate;
 }
+.sh-layer { pointer-events: auto; }
+/* a layer on its way out plays its exit above the stack and outside it
+ * (`depart` in shell.ts): it takes no touch and no selector finds it */
+.sh-exits {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+.sh-gone { pointer-events: none; }
 /* a page over another screen sits on the base, never on what it covers
  * (`announce()` in shell.ts). A sheet never does. */
 .sh-layer--over { background: var(--bg-base); }
@@ -58,25 +67,22 @@
   flex: 1;
   padding-top: env(safe-area-inset-top, 0px);
 }
-/* a sheet is felt over what is behind rather than blacking it out */
+/* a sheet is felt over what is behind rather than blacking it out, and never
+ * reaches the top: what it rose over still shows above it */
 .sh-panel--sheet {
+  max-height: calc(100% - env(safe-area-inset-top, 0px) - 28px);
   border-radius: 20px 20px 0 0;
   background: var(--bg-material);
   backdrop-filter: blur(40px);
   -webkit-backdrop-filter: blur(40px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/* it takes focus as it arrives (a reader starts in it); the ring is its controls' */
+.sh-panel--sheet:focus { outline: none; }
+/* a sheet's list scrolls in the sheet and never hands its scroll to the page behind */
+.sh-panel--sheet > .sh-body { overscroll-behavior: contain; }
 /* a sheet risen over a tab bar clears it (`shell.ts` sets the class) */
 .sh-layer--overtabs .sh-panel--sheet { padding-bottom: calc(var(--tabbar-clear) + 12px); }
-.sh-grabber {
-  flex: none;
-  width: 36px;
-  height: 5px;
-  margin: 6px auto 0;
-  border-radius: var(--radius-pill);
-  background: var(--label-quaternary);
-}
-
 .sh-body {
   /* a column, so a screen can take the whole height with `flex: 1` */
   display: flex;

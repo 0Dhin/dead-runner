@@ -10,7 +10,7 @@ import { dropArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { button, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
+import { button, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { camp } from './camp.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
@@ -256,13 +256,8 @@ function startOverSheet(c: Between): Screen {
   const had = `${num(p.stats.nights)} ${p.stats.nights === 1 ? 'night' : 'nights'} · ${num(p.scrap)} scrap`;
   return {
     id: 'startover',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'bt-sheet',
-      el('div', 'bt-sheet__head',
-        el('h2', { class: 'bt-sheet__title t-title-2', text: 'Start over?' }),
-        el('div', { class: 'bt-sheet__line t-footnote', text: had }),
-      ),
+    chrome: { sheet: { title: 'Start over?', line: had, control: 'none', onClose: () => c.shell.pop() }, scrim: 0.4 },
+    body: sheetBody(
       group(
         row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, your survivors and gear, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Your settings', subtitle: 'The feel, the frame, the picture', detail: 'Kept' }),

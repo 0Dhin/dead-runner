@@ -2,8 +2,8 @@
 kind: screen
 title: A ball's page — W13
 status: current
-updated: 2026-09-24
-verified: 21a8cb10d4
+updated: 2026-09-25
+verified: 2b5b8dd526
 figma: W13
 source:
   - src/ui/screens/item.ts#ballPage

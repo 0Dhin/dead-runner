@@ -3,7 +3,7 @@ kind: screen
 title: A survivor's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-25
-verified: f9c58b209c
+verified: 5e14b8681f
 figma: W13, W23
 source:
   - src/ui/screens/item.ts#survivorPage

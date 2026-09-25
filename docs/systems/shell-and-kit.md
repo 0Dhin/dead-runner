@@ -2,11 +2,13 @@
 kind: system
 title: The shell, the kit and the HUD
 status: current
-updated: 2026-09-24
-verified: 2903071c99
+updated: 2026-09-25
+verified: a72a297e71
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
+  - src/ui/sheet-drag.ts
+  - src/ui/kit/sheet.ts
   - src/ui/kit/index.ts
   - src/ui/kit/tabbar.ts
   - src/ui/tokens.css
@@ -31,7 +33,8 @@ bar, a tab bar, a sheet or a scrim and the shell draws them.
 src/ui/tokens.css   every colour, size, weight and the type ramp (1:1 with Figma "UI v3")
 src/ui/el.ts        el / set / fill / svg — the whole view machinery
 src/ui/kit/         the components, one file each; kit.css their styles, tone helpers last
-src/ui/shell.ts     the stack: push / replace / pop / clear / rebuild
+src/ui/shell.ts     the stack: push / replace / pop / clear / rebuild, and every sheet's ways away
+src/ui/sheet-drag.ts a sheet dragged: the finger followed, the release judged (`letGo`)
 src/ui/icon.ts      the drawn glyphs
 src/ui/art.ts       the portraits, by row key
 src/styles.css      the HUD, the dissolve, the fatal screen; @imports tokens.css
@@ -42,22 +45,46 @@ kit.html            the kit page, dev only (`npm run kit`)
 
 ## The stack
 
-A `Screen` is `{ id, chrome?, body, back?, onGround?, release? }`; `Chrome`
-is `nav`, `tabs`, `sheet`, `scrim` (stated against the board) and `opaque`
-(the renderer rests, `Shell.covered()`). Nothing in `shell.ts` knows what a
+A `Screen` is `{ id, chrome?, body, back?, release? }`; `Chrome` is `nav`,
+`tabs`, `sheet`, `scrim` (stated against the board) and `opaque` (the
+renderer rests, `Shell.covered()`). Nothing in `shell.ts` knows what a
 board or a night is.
 
 - **How a screen arrives** (`enterOf`): a sheet RISES, a page over another
   SLIDES in, a page over the bare board FADES — none under reduced motion.
-  A REPLACEMENT arrives with none of them, because a fade takes the scrim
-  with it and flashes the street; `leaving` remembers the screen that just
-  left until the next microtask, so clear-then-mount in one turn is a
-  replacement too ([decision](../decisions/2026-09-15-the-shell-is-a-stack.md)).
+  THE SAME SCREEN REDRAWN arrives with none of them and keeps its scroll
+  (`replace`, `rebuild`), and so does a page replacing a page, because a
+  fade takes the scrim with it and flashes the street; `leaving` remembers
+  the screen that just left until the next microtask, so clear-then-mount
+  in one turn is a replacement too
+  ([decision](../decisions/2026-09-15-the-shell-is-a-stack.md)).
+- **How a screen leaves** (`depart`): the way it came, from wherever it is
+  — a sheet falls from where a drag left it, a page slides off, a faded
+  one fades — in a container above the stack and outside it (`.sh-exits`,
+  the layer `.sh-gone` and inert), so `.sh-layer:last-child` is always the
+  live top. `clear()` sends the top the way it came and uncovers the rest
+  at once. A layer mounted in the same turn at the depth one just left is
+  its replacement: the one leaving goes at once. A replacement and a
+  rebuild leave at once.
+- **A sheet** is declared (`Chrome.sheet`, a `SheetChrome`): its head (a
+  title, a line, art, a trail, what is pinned, `tone`) and ONE control —
+  × on a sheet that chooses or tells, Done on one that edits, none where
+  its foot names the way back — and `onClose`, what putting it away means.
+  The shell draws the head pinned over the scroller and puts it away six
+  ways, all `onClose`: a DRAG down from the head or from the top of its
+  list (`sheet-drag.ts`: 1:1 down, a give up, past 0.3 of its height or a
+  flick it goes, else it springs back), the grabber, the control, a tap
+  OUTSIDE it (its ground, never the sheet itself; not on the pause,
+  `ground: false`), ESCAPE (heard first and kept, so the board's own
+  Escape does not undo it), and the system's BACK (each sheet on the stack
+  owns a history entry, given back when it goes another way). It takes
+  focus as it arrives and gives it back as it goes, is a `dialog` named by
+  its title, and stops short of the top of the screen
+  ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 - **After every push and pop** (`announce`): the top id goes onto
   `html[data-screen]`; every layer below the top is `inert`; a SHEET over a
   tabbed layer clears the bar; a PAGE above the bottom layer gets the base
   black behind it, a sheet never ([decision](../decisions/2026-09-15-the-shell-is-a-stack.md)).
-- **"Tap anywhere"** is the whole LAYER (`onGround`), never the scrim.
 - **`rebuild(makes)`** remakes the whole stack in one synchronous block and
   gives a layer drawn again as the same screen at the same depth its scroll
   back ([decision](../decisions/2026-09-15-the-shell-is-a-stack.md)).
@@ -90,6 +117,7 @@ the Figma has the sizes.
 | Slots | a strip of plates, an empty one a dashed ring, a mark chip |
 | Tab bar | the floating glass capsule (below) |
 | Nav bar | Large or Inline, a back chevron, an action or a `detail`; under a large title an `accessory` pinned with it (the Camp's Segmented) |
+| Sheet | the head a sheet is drawn with (`sheetHead`: grabber, title and line, art, trail, the one control, what is pinned) and the one layout of its content (`sheetBody`) |
 | Tile | Owned · Equipped · Locked · Hidden · New, art first |
 | Shelf | tiles in a snapped row, with drag, arrows and wheel for a mouse |
 | Deck | big cards, one in the middle, one card a gesture, `onSettle` at rest |
@@ -166,7 +194,10 @@ every slot ([picker](../screens/picker.md),
   visible chrome is tappable chrome ([decision](../decisions/2026-09-17-visible-chrome-is-tappable-chrome.md));
   chrome outranks content, and says so ([decision](../decisions/2026-09-17-visible-chrome-is-tappable-chrome.md)).
 - A replacement is not an arrival — held by `scripts/smoke.mjs`, since the
-  stills hold the frame clock.
+  stills hold the frame clock; nor is the same screen redrawn.
+- Every sheet is put away the same ways and goes the way it came: the
+  release rule by `test/sheet.test.ts`, the feel in real time by
+  `scripts/smoke.mjs` ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 - The kit is the one part of the app whose correctness is its picture:
   `npm run kit` ([kit, logo, icons](../instruments/kit-logo-icons.md)) and
   `npm run shots` ([shots](../instruments/shots.md)).
@@ -176,6 +207,7 @@ every slot ([picker](../screens/picker.md),
 - Decisions: [one word per thing, the game never explains its own design](../decisions/2026-09-21-one-word-per-thing.md)
 - Screens: [the screen notes](../screens/)
 - Log: [the shell](../log/2026-09-15-the-shell.md) ·
+  [the sheets](../log/2026-09-25-the-sheets.md) ·
   [the tray and the rail](../log/2026-09-20-the-tray-the-rail-and-the-hud.md) ·
   [the copy pass](../log/2026-09-21-the-copy-pass-and-the-settings-router.md) ·
   [the tab bar](../log/2026-09-23-the-floating-tab-bar.md)

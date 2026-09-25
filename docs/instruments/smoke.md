@@ -2,8 +2,8 @@
 kind: instrument
 title: smoke — the whole app in real time, pressing what a player presses
 status: current
-updated: 2026-09-24
-verified: 27a08176da
+updated: 2026-09-25
+verified: 4fce4f1155
 command: node scripts/smoke.mjs
 source:
   - scripts/smoke.mjs
@@ -35,6 +35,10 @@ run must be written down.
   score's cues playing on a live board;
 - the map, the preview, a draft, a find; a night left mid-board and come
   back to tick for tick; one night at a time; a whole night to dawn;
+- a sheet put away every way it says, in real time: a short drag springs
+  back, one past its line goes the way it came and leaves nothing behind,
+  Escape and a tap outside put it away, and the pause ignores a tap on the
+  board behind it ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md));
 - the profile outliving the tab; buying asks first; giving up spends the
   ball in play and leaves a fallen; the Relief driving and the thumb
   outranking it; starting over keeping the settings; `?unlock` and `?free`
@@ -42,5 +46,6 @@ run must be written down.
   and bare hands on the first board.
 
 **What it cannot feel.** The picture ([shots](shots.md)), a sound heard, a
-thumb's feel, a phone's battery — `npm run dev` on the LAN and the `f`
+thumb's feel — it drags a sheet with a mouse, never a finger down its list
+— a phone's battery — `npm run dev` on the LAN and the `f`
 readout on the device. It proves time passes, not that the pace is right.

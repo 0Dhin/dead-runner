@@ -287,22 +287,6 @@
  * held together on the left */
 .bt-sec__lead { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 
-/* ── Account's one sheet: Start over ───────────────────────────────────── */
-
-/* the give-up sheet's layout: the two are in different layers and neither
- * imports the other's CSS */
-.bt-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
-}
-.bt-sheet__head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
-.bt-sheet__title { margin: 0; color: var(--label-primary); }
-.bt-sheet__line { color: var(--label-secondary); }
-.bt-sheet .k-group { margin-bottom: 6px; }
-.bt-sheet .k-footnote { margin: -4px 0 0; text-align: center; }
-
 /* ── the gate on a locked tab (`fullgame.ts`) ─────────────────────────── */
 
 .bt-gate {

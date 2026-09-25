@@ -23,15 +23,6 @@
 .run__stars-on { color: var(--gold); }
 .run__stars-off { color: var(--label-quaternary); }
 
-.run__sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px var(--inset) calc(20px + env(safe-area-inset-bottom, 0px));
-}
-.run__sheet-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
-.run__sheet .k-group { margin-bottom: 6px; }
-.run__sheet .k-footnote { margin: -4px 0 0; text-align: center; }
 
 /* ── W10 Overrun and W11 Dawn, on the live board: the lists scroll, the one
  * Filled action is pinned where a thumb is ────────────────────────────── */

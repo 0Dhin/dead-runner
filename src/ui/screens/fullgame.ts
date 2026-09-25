@@ -8,7 +8,7 @@ import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS,
 import { freePlace } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, footnote, group, row, scrap, sectionHeader, shelf } from '../kit/index.ts';
+import { button, footnote, group, row, scrap, sectionHeader, sheetBody, shelf } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballTiles, paddleTiles, survivorTiles } from './loadout.ts';
 import { betweenPage, type Between, type Page } from './between-shell.ts';
@@ -30,13 +30,11 @@ export function unlockSheet(c: Between): Screen {
   const price = c.store.price;
   return {
     id: 'unlock',
-    chrome: { sheet: true, scrim: 0.4 },
-    onGround: () => c.shell.pop(),
-    body: el('div', 'bt-sheet',
-      el('div', 'bt-sheet__head',
-        el('h2', { class: 'bt-sheet__title t-title-2', text: 'The full game' }),
-        el('div', { class: 'bt-sheet__line t-footnote', text: 'One purchase. Everything below, for good.' }),
-      ),
+    chrome: {
+      sheet: { title: 'The full game', line: 'One purchase. Everything below, for good.', control: 'none', onClose: () => c.shell.pop() },
+      scrim: 0.4,
+    },
+    body: sheetBody(
       group(
         row({ kind: 'plain', title: 'The places', subtitle: `${paidPlaces()}, each at ${TIERS.length} difficulties.` }),
         row({ kind: 'plain', title: 'The Camp', subtitle: `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors to earn, find and equip.` }),

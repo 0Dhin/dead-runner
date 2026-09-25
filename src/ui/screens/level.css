@@ -1,38 +1,10 @@
 /* A level's sheet — W6 the node preview and the place page's level sheet —
  * one layout (`level.ts`). */
 
-.lv {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 8px 0 0;
-}
-.lv > .k-group { margin: 0 var(--inset); }
-.lv > .k-sec { padding-top: 0; }
-.lv-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px var(--inset) 8px;
-}
-
-.lv-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 var(--inset);
-}
-.lv-head__name { flex: 1; min-width: 0; }
-.lv-head__name h2 { margin: 0; color: var(--label-primary); }
-.lv-head__where { color: var(--label-secondary); }
-
 .lv-other {
   color: var(--label-tertiary);
   padding: 4px var(--inset) 0;
 }
-
-/* the hard road's sheet is tinted a shade toward the danger */
-.lv--hard .lv-head { border-bottom: 1px solid color-mix(in srgb, var(--danger) 26%, transparent); }
 
 /* ── threat, as five pips ──────────────────────────────────────────────── */
 

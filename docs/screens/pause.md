@@ -2,8 +2,8 @@
 kind: screen
 title: Paused — W9
 status: current
-updated: 2026-09-24
-verified: 46269031ac
+updated: 2026-09-25
+verified: fd894252e8
 figma: W9
 source:
   - src/ui/screens/run.ts#paused
@@ -25,14 +25,17 @@ hidden tab, a blur with *Pause when you leave* on, a lost WebGL context.
 - **Leave for now** (Gray) — not on a siege.
 - **Give up the night** (Destructive), or **End the run** on a siege.
 
-**What a tap does.** Resume → the board uncovered. Leave for now →
+**What a tap does.** Resume → the board uncovered, and so does putting the
+sheet away any other way — a drag, Escape, the system's back — but never a
+tap on the board behind it, where a thumb reaching for the shield would
+land ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)). Leave for now →
 `suspend()`: the run is written down and Tonight shows its one card over
 *Continue*. Give up → THE CONFIRM sheet, the one in the game: what banks
 (half the night's scrap), what the fallen keeps, what is gone, a
-Destructive *Give up the night* and a Gray *Keep it*. Confirmed →
+Destructive *Give up the night* and a Gray *Keep it*; put away, it keeps it. Confirmed →
 `giveUp()` and [the overrun](overrun.md) says *You walked away*.
 
-**Kit.** Row, Group, Button, Footnote.
+**Kit.** Sheet head, Row, Group, Button, Footnote.
 
 **Rules.** [a destructive button must buy something](../decisions/2026-09-17-what-costs-something-asks-first.md) ·
 [no pause button](../decisions/2026-09-15-no-pause-button.md) · giving up is
