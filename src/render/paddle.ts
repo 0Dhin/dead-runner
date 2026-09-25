@@ -261,7 +261,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const [jacket, trousers, gloves] = def.palette;
     const slots: Record<Slot, number> = {
       skin: def.skin ?? jacket, top: jacket, arm: jacket, bottom: trousers, shin: trousers,
-      sleeve: gloves, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
+      sleeve: def.gauntlets ? gloves : jacket, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
     };
     SLOTS.forEach((slot, i) => base[i].set(slots[slot]));
     for (let i = 0; i < N; i++) {

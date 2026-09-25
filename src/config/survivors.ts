@@ -18,8 +18,11 @@ export interface SurvivorDef extends Earned {
   /** who they are, in the player's words — at most two sentences */
   line: string;
   /** jacket, trousers, gloves: the bearer's three palette slots (torso and
-   *  arms; pelvis, thighs and shins; forearms and hands), lit by the hour */
+   *  arms; pelvis, thighs and shins; the hands), lit by the hour */
   palette: [number, number, number];
+  /** the gloves run to the elbow (a keeper's cuffs, a machine's plates);
+   *  without, the jacket's sleeves run to the wrist, as the fallen's do */
+  gauntlets?: true;
   /** the face and the nape; absent, the jacket's colour (a balaclava, a plate) */
   skin?: number;
   /** its line is a slot row's subtitle: one sentence, the page says the rest */
@@ -107,7 +110,8 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     name: 'The Sentry',
     hook: 'Nothing but nerve.',
     line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
-    palette: [0x3a4553, 0x262a31, 0x5c5145],
+    // black tactical gloves at the ends of the jacket's sleeves
+    palette: [0x3a4553, 0x262a31, 0x1d2025],
     // pale; this camera sees his hair, not his face
     skin: 0xe2bfa2,
     build: { height: 1.72, girth: 1.05, bevel: 0.75 },
@@ -168,8 +172,9 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     hook: 'Dives for the ball.',
     line: 'Sunday-league goalkeeper, still in her gloves. What gets past the shield’s edge, she dives for, and pays for.',
     ability: { name: 'The dive', line: 'A ball slipping past the shield’s edge is caught, and she is down for half a second after.' },
-    // the gloves' cream is held under the ball's brightness
+    // the gloves' cream is held under the ball's brightness; a keeper's run to the elbow
     palette: [0x5d3f8c, 0x1e1e24, 0xb3ab9c],
+    gauntlets: true,
     skin: 0x9a7a62,
     build: { height: 1.84, girth: 1.0 },
     eyes: 0x2e1d14,
@@ -253,7 +258,9 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     hook: 'Holds boards you have cleared.',
     line: 'A unit that stands the watch you have already stood. It plays any board you have cleared yourself, and hands you the shield the moment you touch the screen.',
     ability: { name: 'Takes the watch', line: 'Plays any board you have cleared yourself, at that difficulty. A board it holds counts for nothing.' },
+    // plated from the elbow down
     palette: [0x4a5160, 0x2c3138, 0x8a9099],
+    gauntlets: true,
     build: { height: 1.74, girth: 1.04, bevel: 0.15 },
     eyes: 0x0b0d10,
     visor: { lit: 0xcfe6ff, dim: 0x2a3540 },

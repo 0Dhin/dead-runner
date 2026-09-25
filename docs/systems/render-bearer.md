@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-25
-verified: cab17560fb
+verified: a4a3e79cd1
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -76,7 +76,9 @@ and takes a light of its own at night.
   side through the per-instance glow term at the hour's night, costing no
   light, gone by day ([decision](../decisions/2026-09-22-night-is-a-colour.md)).
 - **Survivors on the rig** ([survivors](survivors.md)): a row brings its
-  build, palette, skin, `gear` on named bones, a per-bone `morph`, `cloth`,
+  build, palette (jacket, trousers, gloves: the sleeves run to the wrist
+  unless the gloves run to the elbow, `gauntlets`), skin, `gear` on named
+  bones, a per-bone `morph`, `cloth`,
   the `visor`, and a MOTION table. The camera sees him from behind and
   above, so identity lives on the head, the shoulders, the arms and the legs
   — the Keeper's ponytail and her number on her shorts, the Relief's
