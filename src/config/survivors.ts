@@ -27,7 +27,7 @@ export interface SurvivorDef extends Earned {
   /** height in arena units (the rig is 1.75 at scale 1), a width multiplier
    *  on its boxes, and a multiplier on every bevel (1 a person; a machine is crisp) */
   build: { height: number; girth: number; bevel?: number };
-  /** the eyes' paint */
+  /** the eyes' paint: a face's irises, or the table's eyes on a row that keeps them */
   eyes: number;
   /** a lit bar over the eyes: lit while the unit holds the watch, dim while
    *  the thumb does. The one emissive thing on a body. */
@@ -57,11 +57,19 @@ export interface SurvivorGear {
   bone: string;
   offset: [number, number, number];
   size: [number, number, number];
-  color: number | 'row';
+  /** `'skin'` is the row's skin, lit as skin (a nose, an ear); `'eyes'` the
+   *  row's eye paint (an iris) */
+  color: number | 'row' | 'skin' | 'eyes';
   /** the shaped box (`render/shapebox.ts`): bevel in metres at scale 1
    *  (default `render.character.gearBevel`) and taper */
   bevel?: number;
   taper?: [number, number];
+  /** turned about its own centre, radians (x, y, z), as a pack's box is */
+  rot?: [number, number, number];
+  /** a face part the rig moves (`render.paddle.bearer.face`): an eye shuts
+   *  on a blink, an iris shuts with it and looks across the eye on its side,
+   *  a brow lifts and knits */
+  face?: 'eye' | 'iris' | 'brow';
 }
 
 /** How a body moves, as a table: a base pose takes `stance`, and each event
@@ -100,15 +108,33 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     hook: 'Nothing but nerve.',
     line: 'The one left on the cordon when the rest pulled out. No trick and no edge: the shield, the ball, and nerve.',
     palette: [0x3a4553, 0x262a31, 0x5c5145],
-    // pale, held under the ball test by the helmet and neck guard over most of the head
+    // pale; this camera sees his hair, not his face
     skin: 0xe2bfa2,
     build: { height: 1.72, girth: 1.05, bevel: 0.75 },
-    eyes: 0x0d1014,
+    eyes: 0x1e2833,
     gear: [
-      // the helmet, in the shield's colour
-      { bone: 'head', offset: [0, 0.215, 0.005], size: [0.305, 0.14, 0.32], color: 'row', bevel: 0.06 },
-      // its neck guard, dark cloth: in the shield's colour it failed the noon ball test
-      { bone: 'head', offset: [0, 0.105, 0.162], size: [0.27, 0.11, 0.03], color: 0x232a33, bevel: 0.012, taper: [-0.12, 0] },
+      // a crew cut. The cap is the head grown by the hair's depth, rounded as the
+      // head is, its front flush with the face: its lower bevel dives into the
+      // forehead, and that line is the hairline, with no ledge to read as a hat.
+      // The sides (to the tops of the ears) and the back (to the nape) are flush
+      // with the cap and rise inside it, so no seam shows; short sideburns
+      { bone: 'head', offset: [0, 0.2213, 0.006], size: [0.298, 0.1105, 0.306], color: 0x2f261f, bevel: 0.064, taper: [-0.04, 0] },
+      { bone: 'head', offset: [0, 0.18, 0.042], size: [0.294, 0.1, 0.234], color: 0x2f261f, bevel: 0.016, taper: [-0.042, 0] },
+      { bone: 'head', offset: [0, 0.13, 0.0945], size: [0.294, 0.2, 0.129], color: 0x2f261f, bevel: 0.027, taper: [-0.084, 0] },
+      { bone: 'head', offset: [-0.128, 0.135, -0.082], size: [0.02, 0.05, 0.026], color: 0x2f261f, bevel: 0.006 },
+      { bone: 'head', offset: [0.128, 0.135, -0.082], size: [0.02, 0.05, 0.026], color: 0x2f261f, bevel: 0.006 },
+      // the face on the head's front plane: heavy brows set straight, eyes that
+      // look, a broad nose, one set mouth; the ears on its sides, under the hair
+      { bone: 'head', offset: [-0.054, 0.15, -0.151], size: [0.066, 0.02, 0.014], color: 0x2f261f, bevel: 0.005, rot: [0, 0, -0.08], face: 'brow' },
+      { bone: 'head', offset: [0.054, 0.15, -0.151], size: [0.066, 0.02, 0.014], color: 0x2f261f, bevel: 0.005, rot: [0, 0, 0.08], face: 'brow' },
+      { bone: 'head', offset: [-0.052, 0.117, -0.1475], size: [0.054, 0.032, 0.006], color: 0xe6e0d4, bevel: 0.003, face: 'eye' },
+      { bone: 'head', offset: [0.052, 0.117, -0.1475], size: [0.054, 0.032, 0.006], color: 0xe6e0d4, bevel: 0.003, face: 'eye' },
+      { bone: 'head', offset: [-0.052, 0.117, -0.1495], size: [0.03, 0.032, 0.006], color: 'eyes', bevel: 0.003, face: 'iris' },
+      { bone: 'head', offset: [0.052, 0.117, -0.1495], size: [0.03, 0.032, 0.006], color: 'eyes', bevel: 0.003, face: 'iris' },
+      { bone: 'head', offset: [0, 0.078, -0.159], size: [0.046, 0.058, 0.03], color: 'skin', bevel: 0.01, taper: [0.3, 0.4] },
+      { bone: 'head', offset: [0, 0.024, -0.1475], size: [0.068, 0.012, 0.006], color: 0x8c5e4c, bevel: 0.003 },
+      { bone: 'head', offset: [-0.132, 0.1, 0], size: [0.024, 0.06, 0.045], color: 'skin', bevel: 0.008 },
+      { bone: 'head', offset: [0.132, 0.1, 0], size: [0.024, 0.06, 0.045], color: 'skin', bevel: 0.008 },
       // the pauldrons
       { bone: 'shoulderL', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
       { bone: 'shoulderR', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 0x2b323c },
@@ -116,6 +142,13 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'pelvis', offset: [0, 0.07, 0.118], size: [0.35, 0.045, 0.012], color: 0x8a9298, bevel: 0.004 },
     ],
     morph: {
+      // a face of his own: the horde's is the fallen's
+      eyeL: { hide: true }, eyeR: { hide: true }, maw: { hide: true }, brow: { hide: true },
+      // the head runs down to a square chin in one box: a jaw of its own left a
+      // crease across the face that read as a second mouth
+      // …its front a flat plane (no taper in depth), so the face sits on it true
+      head: { size: [0.27, 0.305, 0.29], offset: [0, 0.11, 0], taper: [-0.14, 0] },
+      jaw: { hide: true },
       chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
       belly: { size: [0.34, 0.19, 0.24] },
       // the radio at the right ribs, and the baton at the left hip
@@ -139,14 +172,33 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
     palette: [0x5d3f8c, 0x1e1e24, 0xb3ab9c],
     skin: 0x9a7a62,
     build: { height: 1.84, girth: 1.0 },
-    eyes: 0x14100e,
+    eyes: 0x2e1d14,
     gear: [
-      // a cap worn backward, in the shield's colour: from up here the peak
-      // can only be seen facing the camera
-      { bone: 'head', offset: [0, 0.235, 0.01], size: [0.285, 0.075, 0.305], color: 'row', bevel: 0.03 },
-      { bone: 'head', offset: [0, 0.21, 0.205], size: [0.2, 0.025, 0.12], color: 'row', bevel: 0.01 },
-      // the hair's mass under the cap (the ponytail is the `hair` bone)
-      { bone: 'head', offset: [0, 0.15, 0.16], size: [0.16, 0.07, 0.09], color: 0x3a2418, bevel: 0.03 },
+      // her hair, built as the Sentry's is and pulled back: a cap the head's shape
+      // grown by the hair's depth, flush with her face so its lower bevel is the
+      // hairline; the sides to the tops of the ears and the back to the nape, flush
+      // with it and rising inside it; ears. The tie on her ponytail (the `hair`
+      // bone) is the kit's one accent
+      { bone: 'head', offset: [0, 0.2168, 0.006], size: [0.293, 0.1195, 0.301], color: 0x33201a, bevel: 0.05, taper: [-0.063, 0] },
+      { bone: 'head', offset: [0, 0.1775, 0.0433], size: [0.291, 0.095, 0.2265], color: 0x33201a, bevel: 0.014, taper: [-0.089, 0] },
+      { bone: 'head', offset: [0, 0.1125, 0.0933], size: [0.291, 0.225, 0.1265], color: 0x33201a, bevel: 0.025, taper: [-0.169, 0] },
+      { bone: 'head', offset: [-0.125, 0.1, 0], size: [0.022, 0.056, 0.042], color: 'skin', bevel: 0.008 },
+      { bone: 'head', offset: [0.125, 0.1, 0], size: [0.022, 0.056, 0.042], color: 'skin', bevel: 0.008 },
+      // a loose strand before each ear, leaning with the cheek, sunk into it along
+      // its length and rising into the cap
+      { bone: 'head', offset: [-0.126, 0.1, -0.1], size: [0.024, 0.22, 0.036], color: 0x33201a, bevel: 0.008, rot: [0, 0, 0.09] },
+      { bone: 'head', offset: [0.126, 0.1, -0.1], size: [0.024, 0.22, 0.036], color: 0x33201a, bevel: 0.008, rot: [0, 0, -0.09] },
+      { bone: 'hair', offset: [0, -0.015, 0.015], size: [0.09, 0.028, 0.09], color: 'row', bevel: 0.008 },
+      // the face on the head's front plane: arched brows, eyes that look, a small
+      // nose, one mouth
+      { bone: 'head', offset: [-0.05, 0.152, -0.1475], size: [0.052, 0.013, 0.012], color: 0x24160f, bevel: 0.004, rot: [0, 0, 0.1], face: 'brow' },
+      { bone: 'head', offset: [0.05, 0.152, -0.1475], size: [0.052, 0.013, 0.012], color: 0x24160f, bevel: 0.004, rot: [0, 0, -0.1], face: 'brow' },
+      { bone: 'head', offset: [-0.049, 0.115, -0.145], size: [0.05, 0.034, 0.006], color: 0xe4ddd0, bevel: 0.003, face: 'eye' },
+      { bone: 'head', offset: [0.049, 0.115, -0.145], size: [0.05, 0.034, 0.006], color: 0xe4ddd0, bevel: 0.003, face: 'eye' },
+      { bone: 'head', offset: [-0.049, 0.115, -0.147], size: [0.029, 0.034, 0.006], color: 'eyes', bevel: 0.003, face: 'iris' },
+      { bone: 'head', offset: [0.049, 0.115, -0.147], size: [0.029, 0.034, 0.006], color: 'eyes', bevel: 0.003, face: 'iris' },
+      { bone: 'head', offset: [0, 0.08, -0.1545], size: [0.036, 0.05, 0.026], color: 'skin', bevel: 0.009, taper: [0.35, 0.45] },
+      { bone: 'head', offset: [0, 0.026, -0.145], size: [0.052, 0.013, 0.006], color: 0x5e3528, bevel: 0.004 },
       // the collar
       { bone: 'chest', offset: [0, 0.245, 0], size: [0.17, 0.04, 0.17], color: 0x7a5cad },
       // the 1 on her shorts — a bar, its flag, its foot — where no pack reaches
@@ -162,6 +214,13 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'shinR', offset: [0, -0.15, 0], size: [0.126, 0.025, 0.146], color: 0xe6e2d8 },
     ],
     morph: {
+      // a face of her own: the horde's is the fallen's
+      eyeL: { hide: true }, eyeR: { hide: true }, maw: { hide: true }, brow: { hide: true },
+      // the head runs down to a narrower chin in one box, and a neck the colour
+      // of her skin
+      head: { size: [0.265, 0.295, 0.285], offset: [0, 0.115, 0], taper: [-0.2, 0], bevel: 0.04 },
+      jaw: { hide: true },
+      neck: { color: 0x8a6c56 },
       chest: { size: [0.41, 0.25, 0.235], taper: [-0.24, -0.1] },
       belly: { size: [0.27, 0.19, 0.22] },
       shoulderL: { size: [0.17, 0.13, 0.16] }, shoulderR: { size: [0.17, 0.13, 0.16] },
@@ -174,8 +233,8 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       fingersR: { size: [0.14, 0.1, 0.075], offset: [0, -0.05, 0], pivot: [0, -0.13, 0.004] },
       thumbL: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [-0.075, -0.055, -0.01] },
       thumbR: { size: [0.045, 0.08, 0.05], offset: [0, -0.04, 0], pivot: [0.075, -0.055, -0.01] },
-      // the ponytail, tied under the cap's back and hanging down the nape
-      hair: { size: [0.07, 0.25, 0.07], anchor: [0, 0.15, 0.5], pivot: [0, 0, 0.025], offset: [0, -0.115, 0.012], taper: [-0.5, -0.4], color: 0x4a2e1e, bevel: 0.026 },
+      // the ponytail, tied high at the back of her head and hanging past the nape
+      hair: { size: [0.085, 0.27, 0.085], anchor: [0, 0.39, 0.5], pivot: [0, 0, 0.03], offset: [0, -0.12, 0.015], taper: [-0.45, -0.35], color: 0x33201a, bevel: 0.028 },
     },
     cloth: { hair: { swing: 1, hang: true } },
     motion: {
@@ -203,6 +262,15 @@ export const SURVIVORS: Record<SurvivorKind, SurvivorDef> = {
       { bone: 'head', offset: [0, 0.245, 0], size: [0.08, 0.05, 0.21], color: 'row' },
       // a hood over the back bar
       { bone: 'head', offset: [0, 0.155, 0.11], size: [0.2, 0.025, 0.05], color: 0x1f2329 },
+      // the face plate: a brow over the visor, a grille for a jaw, a hub for each ear
+      { bone: 'head', offset: [0, 0.162, -0.112], size: [0.2, 0.022, 0.03], color: 0x3a404b, bevel: 0.004 },
+      { bone: 'head', offset: [0, 0.046, -0.108], size: [0.12, 0.05, 0.012], color: 0x1f2329, bevel: 0.004 },
+      { bone: 'head', offset: [0, 0.055, -0.115], size: [0.1, 0.008, 0.006], color: 0x5a6270, bevel: 0.002 },
+      { bone: 'head', offset: [0, 0.037, -0.115], size: [0.1, 0.008, 0.006], color: 0x5a6270, bevel: 0.002 },
+      { bone: 'head', offset: [-0.113, 0.12, 0], size: [0.02, 0.07, 0.07], color: 0x1f2329, bevel: 0.006 },
+      { bone: 'head', offset: [0.113, 0.12, 0], size: [0.02, 0.07, 0.07], color: 0x1f2329, bevel: 0.006 },
+      { bone: 'head', offset: [-0.126, 0.12, 0], size: [0.01, 0.03, 0.03], color: 0x7d6a3a, bevel: 0.003 },
+      { bone: 'head', offset: [0.126, 0.12, 0], size: [0.01, 0.03, 0.03], color: 0x7d6a3a, bevel: 0.003 },
       // the antenna's tip, on the antenna (the `strap` bone, which whips)
       { bone: 'strap', offset: [0, 0.41, 0], size: [0.05, 0.03, 0.05], color: 0x7d6a3a },
       // a hydraulic spine down the waist's back

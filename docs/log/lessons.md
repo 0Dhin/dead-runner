@@ -63,6 +63,9 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   reference that can miss ([decision](../decisions/2026-09-24-a-reference-that-can-miss.md)).
 - **A small probe swings a row by half its cost** (09-24): a test holds
   what the instrument found, not a re-measurement.
+- **Look at a head from the side and from behind** (09-25): from the front,
+  the survivors' faces passed a look while the sides of their heads were
+  bald, and their hair and straps floated on bare skin.
 
 ## The deploy
 

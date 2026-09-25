@@ -25,80 +25,81 @@ export interface PackBuild {
   /** the blast canisters: the row's centre and pitch, in the build's bone's frame */
   canister: { at: [number, number, number]; pitch: number };
 }
-/** the metal on a pack: a buckle's brass, a frame's alloy, a zip's pull */
+/** the metal on a pack, one piece of it a pack: a clasp's brass, a zip's pull,
+ *  a frame's alloy */
 const BRASS = 0x8a7a4a;
-const ALLOY = 0x8e9298;
 const ZIP = 0x9a9a92;
-/** the bedroll's olive, strapped under the rucksack */
+const ALLOY = 0x8e9298;
+/** a pack's panels (a flap, a pocket, a lid): its own cloth a shade down, so
+ *  the straps are the only dark */
+const PANEL = 0x3a392f;
+/** the bedroll's olive, strapped under the frame pack */
 const BEDROLL = 0x4a4636;
+/** the harness both back packs share: a strap over each shoulder, lying on
+ *  the chest front and crossing its top, and a sternum strap across them.
+ *  Laid out on the table's chest; the rig moves every box to the wearer's
+ *  (`onWearer`) */
+const HARNESS: PackBox[] = [
+  { offset: [-0.1, 0.271, 0], size: [0.06, 0.024, 0.262], color: 'trim', bevel: 0.01 },
+  { offset: [0.1, 0.271, 0], size: [0.06, 0.024, 0.262], color: 'trim', bevel: 0.01 },
+  { offset: [-0.095, 0.14, -0.1275], size: [0.06, 0.26, 0.014], color: 'trim', bevel: 0.006, rot: [0, 0, 0.08] },
+  { offset: [0.095, 0.14, -0.1275], size: [0.06, 0.26, 0.014], color: 'trim', bevel: 0.006, rot: [0, 0, -0.08] },
+  { offset: [0, 0.165, -0.132], size: [0.15, 0.018, 0.01], color: 'trim', bevel: 0.004 },
+];
 const PACKS: Record<PackKind, PackBuild> = {
-  // a messenger bag behind the right hip, its strap crossing the back to the
-  // left shoulder in two pieces: waist and chest are two bones, and one bar
-  // across both clips as the chest breathes
+  // a messenger bag behind the right hip: the body, a flap over its top and
+  // outward face with one brass clasp, and the strap, one straight run on the
+  // chest from inside the bag over the left shoulder and across the front
   satchel: {
     bone: 'belly',
     boxes: [
-      { offset: [0.1, 0.07, 0.165], size: [0.22, 0.16, 0.09], taper: [-0.1, -0.15], bevel: 0.02 },
-      { offset: [0.1, 0.115, 0.17], size: [0.235, 0.085, 0.11], color: 'trim', bevel: 0.012 },
-      { offset: [0.05, 0.08, 0.226], size: [0.03, 0.05, 0.01], color: BRASS, bevel: 0.003 },
-      { offset: [0.15, 0.08, 0.226], size: [0.03, 0.05, 0.01], color: BRASS, bevel: 0.003 },
-      { offset: [0.1, 0.03, 0.213], size: [0.15, 0.065, 0.012], color: 'trim', bevel: 0.006 },
-      { offset: [0.215, 0.05, 0.165], size: [0.025, 0.1, 0.06], color: 'trim', bevel: 0.008 },
-      // the strap: to the waist's top, then on the chest to the left shoulder
-      { offset: [0.06, 0.18, 0.135], size: [0.07, 0.17, 0.016], color: 'trim', rot: [0, 0, 0.82], bevel: 0.005 },
-      { bone: 'chest', offset: [-0.1, 0.15, 0.15], size: [0.07, 0.31, 0.016], color: 'trim', rot: [0, 0, 0.78], bevel: 0.005 },
+      { offset: [0.1, 0.07, 0.165], size: [0.22, 0.16, 0.085], taper: [-0.04, -0.08], bevel: 0.022 },
+      { offset: [0.1, 0.154, 0.169], size: [0.228, 0.012, 0.095], color: PANEL, bevel: 0.006 },
+      { offset: [0.1, 0.095, 0.2115], size: [0.228, 0.12, 0.012], color: PANEL, bevel: 0.006 },
+      { offset: [0.1, 0.04, 0.219], size: [0.036, 0.022, 0.008], color: BRASS, bevel: 0.003 },
+      { bone: 'chest', offset: [-0.035, 0.1025, 0.124], size: [0.056, 0.41, 0.014], color: 'trim', rot: [0, 0, 0.656], bevel: 0.005 },
+      { bone: 'chest', offset: [-0.155, 0.271, 0], size: [0.056, 0.024, 0.262], color: 'trim', bevel: 0.008 },
+      { bone: 'chest', offset: [0.005, 0.1325, -0.129], size: [0.056, 0.423, 0.014], color: 'trim', rot: [0, 0, 0.894], bevel: 0.005 },
     ],
-    canister: { at: [0.1, 0.1, 0.235], pitch: 0.055 },
+    canister: { at: [0.1, 0.1, 0.228], pitch: 0.055 },
   },
-  // the school bag, square on the back, its two straps over the shoulder
-  // tops inside the shoulder caps, where this camera sees them
+  // a daypack, square on the back and soft-cornered: a zipped pocket low on
+  // its face with one pull, a grab loop on top, the harness
   backpack: {
     bone: 'chest',
     boxes: [
-      { offset: [0, 0.11, 0.185], size: [0.32, 0.26, 0.13], taper: [-0.06, -0.04], bevel: 0.03 },
-      { offset: [0, 0.25, 0.18], size: [0.3, 0.05, 0.13], color: 'trim', bevel: 0.02 },
-      { offset: [0, 0.29, 0.18], size: [0.1, 0.02, 0.03], color: 'trim', bevel: 0.008 },
-      { offset: [0, 0.06, 0.255], size: [0.24, 0.13, 0.03], color: 'trim', bevel: 0.015 },
-      { offset: [0, 0.128, 0.272], size: [0.22, 0.01, 0.006], color: ZIP, bevel: 0.002 },
-      // each strap in two, over the shoulder and down the chest: a bar cannot bend
-      { offset: [-0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
-      { offset: [0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
-      { offset: [-0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
-      { offset: [0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
+      { offset: [0, 0.12, 0.19], size: [0.3, 0.27, 0.13], taper: [-0.08, -0.1], bevel: 0.045 },
+      { offset: [0, 0.05, 0.259], size: [0.22, 0.12, 0.02], color: PANEL, bevel: 0.016 },
+      { offset: [0.07, 0.106, 0.271], size: [0.018, 0.028, 0.008], color: ZIP, bevel: 0.003 },
+      { offset: [0, 0.263, 0.2], size: [0.08, 0.018, 0.022], color: 'trim', bevel: 0.008 },
+      ...HARNESS,
     ],
-    canister: { at: [0, 0.19, 0.26], pitch: 0.09 },
+    canister: { at: [0, 0.19, 0.262], pitch: 0.09 },
   },
-  // the frame pack: a tall sack, a roll top under a lid, alloy rails joined
-  // over the top (what a frame pack is read by), the bedroll under it, the
-  // shoulder straps and a hip belt
+  // the frame pack: a tall sack under a lid, the alloy frame read by its rails
+  // up the sides and the bar over the lid, the bedroll strapped under it, the
+  // harness and a hip belt round the waist with its buckle at the front
   rucksack: {
     bone: 'chest',
     boxes: [
-      { offset: [0, 0.16, 0.2], size: [0.34, 0.44, 0.17], taper: [-0.06, -0.05], bevel: 0.03 },
-      { offset: [0, 0.4, 0.195], size: [0.32, 0.07, 0.16], color: 'trim', bevel: 0.035 },
-      { offset: [0, 0.445, 0.215], size: [0.34, 0.04, 0.15], bevel: 0.02 },
-      { offset: [-0.23, 0.2, 0.2], size: [0.025, 0.57, 0.025], color: ALLOY, bevel: 0.006 },
-      { offset: [0.23, 0.2, 0.2], size: [0.025, 0.57, 0.025], color: ALLOY, bevel: 0.006 },
-      { offset: [0, 0.475, 0.2], size: [0.48, 0.022, 0.022], color: ALLOY, bevel: 0.006 },
-      { offset: [-0.19, 0.06, 0.19], size: [0.05, 0.2, 0.12], color: 'trim', bevel: 0.012 },
-      { offset: [0.19, 0.06, 0.19], size: [0.05, 0.2, 0.12], color: 'trim', bevel: 0.012 },
-      { offset: [-0.1, 0.33, 0.29], size: [0.035, 0.14, 0.012], color: 'trim', bevel: 0.004 },
-      { offset: [0.1, 0.33, 0.29], size: [0.035, 0.14, 0.012], color: 'trim', bevel: 0.004 },
-      { offset: [0, -0.11, 0.2], size: [0.4, 0.09, 0.11], color: BEDROLL, bevel: 0.04 },
-      { offset: [-0.11, -0.11, 0.2], size: [0.03, 0.1, 0.12], color: 'trim', bevel: 0.004 },
-      { offset: [0.11, -0.11, 0.2], size: [0.03, 0.1, 0.12], color: 'trim', bevel: 0.004 },
-      // the shoulder straps, the school bag's (above)
-      { offset: [-0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
-      { offset: [0.11, 0.275, 0.06], size: [0.075, 0.03, 0.14], color: 'trim', bevel: 0.01 },
-      { offset: [-0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
-      { offset: [0.11, 0.2, -0.12], size: [0.075, 0.22, 0.025], color: 'trim', rot: [0.69, 0, 0], bevel: 0.008 },
-      // the hip belt: a pad at each hip and a strip behind — a box round the
-      // waist reads as a slab from above
-      { bone: 'belly', offset: [-0.175, 0.05, 0.02], size: [0.03, 0.07, 0.2], color: 'trim', bevel: 0.012 },
-      { bone: 'belly', offset: [0.175, 0.05, 0.02], size: [0.03, 0.07, 0.2], color: 'trim', bevel: 0.012 },
-      { bone: 'belly', offset: [0, 0.05, 0.115], size: [0.34, 0.045, 0.02], color: 'trim', bevel: 0.008 },
+      { offset: [0, 0.16, 0.2], size: [0.32, 0.42, 0.16], taper: [-0.06, -0.08], bevel: 0.04 },
+      { offset: [0, 0.39, 0.205], size: [0.33, 0.07, 0.17], color: PANEL, bevel: 0.035 },
+      { offset: [-0.172, 0.2, 0.13], size: [0.022, 0.52, 0.022], color: ALLOY, bevel: 0.006 },
+      { offset: [0.172, 0.2, 0.13], size: [0.022, 0.52, 0.022], color: ALLOY, bevel: 0.006 },
+      { offset: [0, 0.46, 0.13], size: [0.366, 0.022, 0.022], color: ALLOY, bevel: 0.006 },
+      { offset: [0, -0.1, 0.2], size: [0.36, 0.09, 0.1], color: BEDROLL, bevel: 0.042 },
+      { offset: [-0.1, -0.1, 0.2], size: [0.022, 0.096, 0.106], color: 'trim', bevel: 0.004 },
+      { offset: [0.1, -0.1, 0.2], size: [0.022, 0.096, 0.106], color: 'trim', bevel: 0.004 },
+      ...HARNESS,
+      // the hip belt: four thin sides, since a box round the waist reads as a
+      // slab from above
+      { bone: 'belly', offset: [-0.162, 0.05, 0], size: [0.02, 0.05, 0.232], color: 'trim', bevel: 0.006 },
+      { bone: 'belly', offset: [0.162, 0.05, 0], size: [0.02, 0.05, 0.232], color: 'trim', bevel: 0.006 },
+      { bone: 'belly', offset: [0, 0.05, 0.116], size: [0.334, 0.05, 0.016], color: 'trim', bevel: 0.006 },
+      { bone: 'belly', offset: [0, 0.05, -0.116], size: [0.334, 0.05, 0.016], color: 'trim', bevel: 0.006 },
+      { bone: 'belly', offset: [0, 0.05, -0.125], size: [0.04, 0.034, 0.01], color: ALLOY, bevel: 0.003 },
     ],
-    canister: { at: [0, 0.1, 0.29], pitch: 0.09 },
+    canister: { at: [0, 0.1, 0.287], pitch: 0.09 },
   },
 };
 
@@ -404,7 +405,7 @@ export const RENDER = {
   /** The character light (`cel.ts` `CEL_CHARACTER`), the horde's and the
    *  bearer's alone: a `rim` of the key on edges that face it, a saturating
    *  `terminator` warmed on skin, and a `ramp` darker at the feet than the
-   *  head (world height). It only darkens: a helmet over 1 out-shouts the
+   *  head (world height). It only darkens: a head over 1 out-shouts the
    *  ball at noon. */
   character: {
     rim: { gain: 0.55, power: 3, tint: 0.45 },
@@ -437,13 +438,13 @@ export const RENDER = {
       /** the back rib, the handles, and the side frames on a row with no active */
       frame: 0x1f2329,
       /** the glowing top strip, a segment a pip, under the ball's core; the
-       *  segments sit either side of `headGap`, which the helmet covers */
+       *  segments sit either side of `headGap`, which the head covers */
       rim: { height: 0.045, depth: 0.075, glow: 0.8, gap: 0.06, headGap: 0.62, off: 0x1a2326 },
       /** …or a lamp a segment, on a build whose rim is `lamps` */
       lamp: { w: 0.11, h: 0.08, d: 0.09 },
       /** the side frames: an active's charges, in the rim's colour while held */
       cap: { w: 0.07, dark: 0x0c0e12 },
-      /** a waiting ball is held in the free hand by the helmet, since where the
+      /** a waiting ball is held in the free hand by the head, since where the
        *  sim seats it is hidden behind the bearer from this camera. Its centre
        *  in his root frame, x mirrored to the holding side; the serve blends
        *  it to the sim's ball over `ballFx.serveBlend`. */
@@ -455,13 +456,13 @@ export const RENDER = {
       /** bare hands (a build with no parts): palms bracketing the box, `inset`
        *  from its ends, `height` up and `z` back; a catch gathers them
        *  `gather` of the absorb. A held ball goes over the head in both hands
-       *  (`hold`), where this camera sees it: just clear of the helmet, and low
+       *  (`hold`), where this camera sees it: just clear of the head, and low
        *  enough for the palms to meet it with the elbows still bent — any
        *  higher and the arms run out before the ball does. */
       hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7, hold: { y: 1.16, z: -0.12 } },
     },
     /** the bearer: the horde's bones in the survivor row's cloth, lit by the
-     *  hour like the horde; the helmet takes the row's shield colour */
+     *  hour like the horde; gear coloured `'row'` takes the shield's colour */
     bearer: {
       /** how far behind the box's centre the pelvis stands while braced, so
        *  the hands reach the shield with the elbows just short of straight */
@@ -482,6 +483,17 @@ export const RENDER = {
       dive: { stretch: 0.09, land: 0.3, hold: 0.42, up: 0.8, shift: 0.5, bounceHz: 2.1 },
       /** the Relief's scan: `steps` fixes across ±`arc`, one every `every` s, at rest */
       scan: { steps: 7, arc: 0.7, every: 0.9 },
+      /** a face's parts (`SurvivorGear.face`). A blink every `every` s (a
+       *  spread, never on a beat), `time` s shut to `shut` of the eye's
+       *  height, one in `double` a blink twice. The irises lead the head by
+       *  `lead` of what it has still to turn, a full eye's travel at `range`
+       *  radians; on show they are on the lens. A brow lifts `lift` metres at
+       *  scale 1 and knits `knit` radians. */
+      face: {
+        blink: { every: [2.2, 5.4] as [number, number], time: 0.14, shut: 0.88, double: 0.2 },
+        lead: 2.5, range: 0.8,
+        brow: { lift: 0.014, knit: 0.22 },
+      },
     },
     /** the pack's cloth (muted) and trim; `back` is the z on the chest's back
      *  past which a survivor's own gear is hidden — the back is the pack's */
@@ -508,7 +520,7 @@ export const RENDER = {
      *  forward, units), or bare hands cradle it at `both`; every `toss.every`
      *  seconds it goes up `toss.h` and comes down over `toss.time`, the hand
      *  following `toss.follow` of the way. The head turns `look` (radians) to
-     *  the lens. */
+     *  the lens, and tips up `look.toss` at the top of a toss. */
     show: {
       /** the shield stood on its end at his right (x out from his root, z
        *  forward), its face turned `turn` further to the lens and its top
@@ -517,7 +529,7 @@ export const RENDER = {
       hold: { x: 0.36, y: 0.4, z: 0.22 },
       both: { y: 0.3, z: 0.3 },
       toss: { h: 0.34, every: 3.6, time: 0.62, follow: 0.3 },
-      look: { yaw: 0.32, pitch: 0.06 },
+      look: { yaw: 0.32, pitch: 0.06, toss: 0.16 },
     },
   },
   /** Light on the ground (`render/groundlight.ts`): every light on the road is

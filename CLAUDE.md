@@ -102,7 +102,8 @@ the reason.
 - Bodies are boxes in two draw calls; dismemberment is masks and a pool;
   the floor has a budget.
 - The paddle is a shield-bearer and the shield is an object; the back is
-  the pack's; the fallen wears your shield.
+  the pack's, fitted to whoever wears it; a survivor wears their own face
+  and no hat, and the fallen wears your shield and the horde's face.
 - The chrome hides under a screen; the live hero is the one renderer in
   the shell, and it faces the lens in the studio's light.
 - The phone is the budget: nothing is built or thrown away mid-play, and a

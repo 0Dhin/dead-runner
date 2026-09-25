@@ -2,8 +2,8 @@
 kind: system
 title: Bodies — the puppets
 status: current
-updated: 2026-09-24
-verified: 0d7c74d0c2
+updated: 2026-09-25
+verified: a79b3bd8b4
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -30,7 +30,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   until something sizes them, and the rigid `back`. THE TABLE IS AT ITS
   MASK WORD'S LIMIT: a thirty-third bone is a second mask word first. A
   bone may be ANCHORED (`BoneDef.anchor`) to a point of its parent's box,
-  so a plan that resizes the head carries the face along. `SLOTS` are the
+  so a plan that resizes the head carries the face along. `onBox` moves a
+  point laid out round the table's box onto a reshaped one (the packs' fit,
+  [the bearer](render-bearer.md)). `SLOTS` are the
   named colours a look fills. `compileSkeleton` reads the root's height off
   the legs and scales the stride with them.
 - **The meshes** (`render/puppet.ts`): `bodies` under the cel material with

@@ -141,6 +141,22 @@ export function boxMatrix(sk: Skeleton, i: number, out: Matrix4): Matrix4 {
   return out.setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
 }
 
+/** A point stated round the table's box on `bone`, at scale 1, moved onto this
+ *  skeleton's box: its offset from the box's centre stretched by the skeleton's
+ *  size over the table's, so what is laid out on the table's chest (a pack's
+ *  harness) lies on a deep chest and a slim one alike. A bone with no size of
+ *  its own keeps the table's offset at the skeleton's scale. */
+export function onBox(sk: Skeleton, bone: number, at: readonly number[], out: V3): V3 {
+  const d = BONES[BONE_NAMES[bone]];
+  for (let a = 0; a < 3; a++) {
+    const size0 = d.geom[a];
+    out[a] = size0 > 0
+      ? sk.offset[bone * 3 + a] + (at[a] - d.offset[a]) * sk.size[bone * 3 + a] / size0
+      : at[a] * sk.scale;
+  }
+  return out;
+}
+
 /** hip to knee to ankle: the chain the root's height and the stride are read off */
 const LEG_BASE = -BONES.shinL.pivot[1] - BONES.footL.pivot[1];
 

@@ -11,7 +11,7 @@ import {
 import { CONFIG, type PaddleKind, type PackKind, type SurvivorDef, type SurvivorMotion } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
-import { B, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
+import { B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, onBox, shapeInto, type Skeleton, type Slot, type V3 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
   CANISTER, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
@@ -75,6 +75,12 @@ const I_VISOR = I_BRIDGE + 1;
 const I_LITPART = I_VISOR + 2;
 const N_LIGHT = I_LITPART + N_LITPART;
 
+/** a face part's role (`SurvivorGear.face`), 0 for gear that keeps still */
+const FACE = { eye: 1, iris: 2, brow: 3 } as const;
+const FC = CONFIG.render.paddle.bearer.face;
+/** the lens's yaw off the display pose's facing, which the irises make up */
+const LENS_YAW = CONFIG.studio.camera.yaw * Math.PI / 180;
+
 /** the bones a row may swing, in the order the rig's springs hold them */
 const CLOTH_BONES = ['hair', 'strap', 'tail'] as const;
 const CLOTH = CONFIG.render.cloth.bearer;
@@ -132,6 +138,9 @@ function hold(t: number, a: number, on: number, b: number): number {
   return smoothstep(t / a) * (1 - smoothstep((t - a - on) / b));
 }
 
+/** a spread in [0, 1) off a count, so blinks never fall on a beat and a shot repeats */
+const scatter = (n: number): number => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
 /** explosive: fast off the mark, easing into place — a dive's stretch */
 const easeOut = (u: number): number => { const k = clamp(u, 0, 1); return 1 - (1 - k) * (1 - k) * (1 - k); };
 
@@ -181,6 +190,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const gearLocal: Matrix4[] = [];
   const gearBone: number[] = [];
   for (let j = 0; j < N_GEAR; j++) { gearLocal.push(new Matrix4()); gearBone.push(0); }
+  // a face part is recomposed every frame from its rest: where, how big, how turned,
+  // its role (`FACE`), and for an iris how far it may travel across its eye
+  const gearPos: Vector3[] = [];
+  const gearSize: Vector3[] = [];
+  const gearRot: Quaternion[] = [];
+  for (let j = 0; j < N_GEAR; j++) { gearPos.push(new Vector3()); gearSize.push(new Vector3()); gearRot.push(new Quaternion()); }
+  const gearRole = new Uint8Array(N_GEAR);
+  const gearSide = new Int8Array(N_GEAR);
+  const gearTravel = new Float32Array(N_GEAR);
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
   const base = SLOTS.map(() => new Color());
@@ -211,11 +229,31 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
+      gearRole[j] = 0;
       // a row's own box on the chest's back is left out: the pack stands there
       if (!d || B[d.bone] === undefined || (d.bone === 'chest' && d.offset[2] >= PK.back)) { gearLocal[j].makeScale(0, 0, 0); gearBone[j] = 0; continue; }
       gearBone[j] = B[d.bone];
-      gearLocal[j].makeScale(d.size[0] * g, d.size[1] * s, d.size[2] * g);
-      gearLocal[j].setPosition(d.offset[0] * g, d.offset[1] * s, d.offset[2] * g);
+      gearPos[j].set(d.offset[0] * g, d.offset[1] * s, d.offset[2] * g);
+      gearSize[j].set(d.size[0] * g, d.size[1] * s, d.size[2] * g);
+      if (d.rot) gearRot[j].setFromEuler(ePack.set(d.rot[0], d.rot[1], d.rot[2]));
+      else gearRot[j].identity();
+      gearLocal[j].compose(gearPos[j], gearRot[j], gearSize[j]);
+      gearRole[j] = d.face ? FACE[d.face] : 0;
+      gearSide[j] = d.offset[0] < 0 ? -1 : 1;
+    }
+    // an iris travels across the eye it sits on: its side's, on its bone, nearest in
+    // height (a lash line shuts with the eye but is not what the iris crosses)
+    for (let j = 0; j < N_GEAR; j++) {
+      gearTravel[j] = 0;
+      if (gearRole[j] !== FACE.iris) continue;
+      let near = Infinity;
+      for (let k = 0; k < N_GEAR; k++) {
+        if (gearRole[k] !== FACE.eye || gearSide[k] !== gearSide[j] || gearBone[k] !== gearBone[j]) continue;
+        const dy = Math.abs(gearPos[k].y - gearPos[j].y);
+        if (dy >= near) continue;
+        near = dy;
+        gearTravel[j] = Math.max(0, (gearSize[k].x - gearSize[j].x) / 2);
+      }
     }
     // the horde's slot names on a jacket, trousers and gloves — annotated, so a new
     // slot is one a survivor has to say
@@ -241,7 +279,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       sa[k] = d.taper?.[0] ?? 0;
       sa[k + 1] = d.taper?.[1] ?? 0;
       sa[k + 2] = (d.bevel ?? CONFIG.render.character.gearBevel) * s * bevelK;
-      sa[k + 3] = 1;
+      sa[k + 3] = d.color === 'skin' && def.skin !== undefined ? 2 : 1;
     }
     shapeAttr.needsUpdate = true;
     fitPack();
@@ -265,8 +303,16 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const qPack = new Quaternion();
   const vPack = new Vector3();
   const sPack = new Vector3();
+  /** the canisters' row on the wearer, and its pitch stretched with his width */
+  const canAt = new Vector3();
+  let canPitch = 0;
+  const fit: V3 = [0, 0, 0];
+  /** a point on the table's torso, on the wearer's (`onBox`) */
+  const onWearer = (bone: number, at: readonly number[], out: Vector3): Vector3 => out.fromArray(onBox(sk, bone, at, fit));
   function fitPack(): void {
     packBone = B[pack.bone] ?? B.chest;
+    onWearer(packBone, pack.canister.at, canAt);
+    canPitch = pack.canister.pitch * sk.size[packBone * 3] / BONES[pack.bone].geom[0];
     const bevelK = row.build.bevel ?? 1;
     const sa = f32(shapeAttr);
     for (let k = 0; k < N_PACK; k++) {
@@ -274,7 +320,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const at = (I_PACK + k) * 4;
       packBoneOf[k] = b?.bone !== undefined ? (B[b.bone] ?? packBone) : packBone;
       if (!b) { packLocal[k].makeScale(0, 0, 0); sa[at] = sa[at + 1] = sa[at + 2] = sa[at + 3] = 0; continue; }
-      vPack.set(b.offset[0] * g, b.offset[1] * s, b.offset[2] * g);
+      onWearer(packBoneOf[k], b.offset, vPack);
       sPack.set(b.size[0] * g, b.size[1] * s, b.size[2] * g);
       if (b.rot) packLocal[k].compose(vPack, qPack.setFromEuler(ePack.set(b.rot[0], b.rot[1], b.rot[2])), sPack);
       else { packLocal[k].makeScale(sPack.x, sPack.y, sPack.z); packLocal[k].setPosition(vPack); }
@@ -367,6 +413,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const sPart = new Vector3();
   const ePart = new Euler();
   let blinkT = 99;
+  /** the face: the next blink's countdown, how many there have been (the spread's
+   *  seed), and seconds since the last began */
+  let blinkIn: number = FC.blink.every[0];
+  let blinks = 0;
+  let blinkAge = 99;
+  const vFace = new Vector3();
+  const sFace = new Vector3();
+  const qFace = new Quaternion();
   const heldLocal = new Vector3();
   const heldHand = new Vector3();
   const heldWorld = new Vector3();
@@ -450,7 +504,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const build = shieldRow.build;
     const H = build.height;
     const kw = w / shieldRow.w;
-    // bare hands: no object, the arms solved to the box's ends, the helmet in the jacket
+    // bare hands: no object, the arms solved to the box's ends, the kit's accent in the jacket
     const hands = build.parts.length === 0;
     const px = lerp(p.px, p.x, alpha);
     group.position.set(wx(px), 0, wz(p.y));
@@ -512,7 +566,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     restBlend = (1 - set) * (1 - down);
     // a row with no pips has nothing to wear down
     worn += ((sim.maxShield > 0 ? 1 - sim.shield / sim.maxShield : 0) - worn) * approach(2, dt);
-    // a waiting ball is held up beside the helmet, and the serve throws it from there
+    // a waiting ball is held up beside the head, and the serve throws it from there
     const waiting = sim.attachedBall();
     if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
     recall += ((sim.phase === 'cleared' ? 1 : 0) - recall) * approach(8, dt);
@@ -618,11 +672,28 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         wantPitch = -0.35 * Math.atan2(1.1, Math.sqrt(d2));
       }
     }
-    look += (clamp(wantLook, -0.9, 0.9) * (1 - glance) - look) * approach(M.look, dt);
+    const lookTo = clamp(wantLook, -0.9, 0.9) * (1 - glance);
+    look += (lookTo - look) * approach(M.look, dt);
     pitch += (clamp(wantPitch, -0.75, 0.1) * (1 - down) - pitch) * approach(M.look, dt);
+    // on show the ball goes up now and then from the free hand, and the head follows it
+    const tossU = (time % SHOW.toss.every) / SHOW.toss.time;
+    const tossK = show && tossU < 1 ? 4 * tossU * (1 - tossU) : 0;
     // on show the head is the lens's: turned, the camera is on his left
-    if (show) { look = SHOW.look.yaw; pitch = SHOW.look.pitch; }
+    if (show) { look = SHOW.look.yaw; pitch = SHOW.look.pitch + SHOW.look.toss * tossK; }
     lookPose(t, look * (1 - kDown), pitch * (1 - kDown));
+
+    // ── the face: a blink now and then, the irises ahead of the head (on show, on
+    //    the lens), the brows up at a ball going up or a breach, knit while braced ──
+    blinkIn -= dt;
+    blinkAge += dt;
+    if (blinkIn <= 0) {
+      blinks++;
+      blinkAge = 0;
+      blinkIn = scatter(blinks) < FC.blink.double ? FC.blink.time * 1.8 : lerp(FC.blink.every[0], FC.blink.every[1], scatter(blinks + 101));
+    }
+    const shut = blinkAge < FC.blink.time ? Math.sin((blinkAge / FC.blink.time) * Math.PI) * FC.blink.shut : 0;
+    const gaze = clamp((show ? LENS_YAW - look : FC.lead * (lookTo - look)) / FC.range, -1, 1);
+    const brow = show ? tossK : clamp(glance - 0.5 * set * (1 - moving), -1, 1);
 
     const ease = snap ? 1 : approach(M.ease, dt);
     for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * ease;
@@ -689,8 +760,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (show) {
       // on show the ball rides the free hand, the left (the lens's side), or both
       // bare hands at the chest; every so often it is tossed, the hand following
-      const u = (time % SHOW.toss.every) / SHOW.toss.time;
-      const toss = u < 1 ? 4 * u * (1 - u) * SHOW.toss.h : 0;
+      const toss = tossK * SHOW.toss.h;
       const follow = toss * SHOW.toss.follow;
       const r = CONFIG.ball.r;
       if (hands) {
@@ -704,7 +774,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       }
       heldLocal.y += toss;
     } else if (hands) {
-      // bare hands hold what they catch up over the head in both, clear of the helmet
+      // bare hands hold what they catch up over the head in both, clear of it
       const k = held * Math.max(set, recall);
       heldLocal.set(0, SH.hands.hold.y, SH.hands.hold.z).applyMatrix4(mRoot);
       heldHand.copy(heldLocal).add(v.set(-(CONFIG.ball.r + 0.03), -0.06, 0.03));
@@ -739,7 +809,25 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       boxes.setMatrixAt(i, mDraw);
     }
     for (let j = 0; j < N_GEAR; j++) {
-      mDraw.multiplyMatrices(world[gearBone[j]], gearLocal[j]);
+      const role = gearRole[j];
+      if (role === 0) {
+        mDraw.multiplyMatrices(world[gearBone[j]], gearLocal[j]);
+      } else {
+        // a face part off its rest: shut by the blink, an iris across its eye, a brow
+        // raised or knit with its inner end down
+        vFace.copy(gearPos[j]);
+        sFace.copy(gearSize[j]);
+        qFace.copy(gearRot[j]);
+        if (role !== FACE.brow) sFace.y *= 1 - shut;
+        // the lens's side is his −x, the way a positive look turns
+        if (role === FACE.iris) vFace.x -= gaze * gearTravel[j];
+        if (role === FACE.brow) {
+          vFace.y += brow * FC.brow.lift * s;
+          qFace.premultiply(q2.setFromAxisAngle(FWD, gearSide[j] * FC.brow.knit * Math.max(0, -brow)));
+        }
+        mTmp.compose(vFace, qFace, sFace);
+        mDraw.multiplyMatrices(world[gearBone[j]], mTmp);
+      }
       boxes.setMatrixAt(N + j, mDraw);
     }
     for (let k = 0; k < N_PACK; k++) {
@@ -761,10 +849,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (alone) {
       for (let i = 0; i < I_SHIELD; i++) boxes.setMatrixAt(i, zeroM);
     }
-    // the pack alone: body, gear and the shield's parts off
+    // the pack alone: body, gear and the shield's parts off, and what lies on his
+    // front with them (the harness down his chest), or it hangs in the air
     if (packOnly) {
       for (let i = 0; i < I_PACK; i++) boxes.setMatrixAt(i, zeroM);
       for (let i = I_SHIELD; i < N_CEL; i++) boxes.setMatrixAt(i, zeroM);
+      for (let k = 0; k < pack.boxes.length; k++) if (pack.boxes[k].offset[2] < 0) boxes.setMatrixAt(I_PACK + k, zeroM);
     }
     boxes.instanceMatrix.needsUpdate = true;
 
@@ -790,11 +880,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (lamps || hands) lights.setMatrixAt(I_BRIDGE, zeroM);
     else shieldPart(I_BRIDGE, lights, vPart.set(0, rimY, SH.thick / 2), sPart.set(SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth));
     // the canisters ride the pack's outward face, and need a pack
-    const can = pack.canister;
     for (let i = 0; i < N_NOTCH; i++) {
       if (alone || packOnly || pack === NO_PACK) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
       mDraw.makeScale(CANISTER.size[0] * g, CANISTER.size[1] * s, CANISTER.size[2] * g);
-      mDraw.setPosition((can.at[0] + (i - (N_NOTCH - 1) / 2) * can.pitch) * g, can.at[1] * s, can.at[2] * g);
+      mDraw.setPosition(canAt.x + (i - (N_NOTCH - 1) / 2) * canPitch, canAt.y, canAt.z);
       mDraw.premultiply(world[packBone]);
       lights.setMatrixAt(I_CAN + i, mDraw);
     }
@@ -843,7 +932,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         // the kit's one accent is the shield's; bare-handed, the jacket's
         if (hands) color.copy(palette[SLOT.top]);
         else color.set(painted ?? shieldRow.body);
-      } else color.set(c);
+      } else if (c === 'skin') color.copy(palette[SLOT.skin]);
+      else if (c === 'eyes') color.set(row.eyes);
+      else color.set(c);
       boxes.setColorAt(N + j, color);
     }
     for (let k = 0; k < N_PACK; k++) {
@@ -956,6 +1047,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     reset() {
       flash = breachFlash = 0;
       catchT = bashT = glanceT = slumpT = serveT = shoveT = diveT = blinkT = 99;
+      // the first blink is a spread away, never on the board's first frame
+      blinkIn = FC.blink.every[0];
+      blinks = 0;
+      blinkAge = 99;
       catchMag = catchU = glanceMag = 0;
       lean = leanVel = vx = 0;
       held = 0;

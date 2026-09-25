@@ -3,11 +3,12 @@
 // (a reshaped kind still stands on the road with every bone it names), the
 // outfits (every look is a complete set of colours and cloth), and the
 // cloth's spring (it settles, overshoots, and a hitch cannot kick it out of
-// true). The picture is `npm run studio`'s and `npm run shots`'.
+// true), and the packs (fitted to whoever wears one). The picture is
+// `npm run studio`'s and `npm run shots`'.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
-import { B, BONES, BONE_COUNT, SLOT, SLOTS, compileSkeleton, kindSkeleton } from '../src/render/body.ts';
+import { B, BONES, BONE_COUNT, SLOT, SLOTS, compileSkeleton, kindSkeleton, onBox, type V3 } from '../src/render/body.ts';
 import { clothSpring, makePose, swingPiece } from '../src/render/gait.ts';
 import { composeBones } from './bones.ts';
 import { shapedBoxGeometry } from '../src/render/shapebox.ts';
@@ -269,5 +270,35 @@ describe('the cloth spring', () => {
     clothSpring(st, 0, 0, 0, 0);
     clothSpring(st, 0, 0, 0, -1);
     expect(Array.from(st)).toEqual([0.2, 1, -0.1, -1].map((x) => Math.fround(x)));
+  });
+});
+
+describe('the packs', () => {
+  it('fit whoever wears one: the harness lies on the front of every survivor\'s chest, a deep one or a slim one', () => {
+    const at: V3 = [0, 0, 0];
+    for (const kind of SURVIVOR_KINDS) {
+      const row = CONFIG.survivors[kind];
+      const sk = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
+      const g = sk.scale * row.build.girth;
+      const front = sk.offset[B.chest * 3 + 2] - sk.size[B.chest * 3 + 2] / 2;
+      for (const tier of ['backpack', 'rucksack'] as const) {
+        for (const box of CONFIG.render.paddle.packs.tiers[tier].boxes) {
+          if ((box.bone ?? 'chest') !== 'chest' || box.offset[2] >= 0) continue;
+          onBox(sk, B.chest, box.offset, at);
+          // its back face on the chest's front, sunk no more than a strap's depth
+          const back = at[2] + (box.size[2] * g) / 2;
+          expect(Math.abs(back - front), `${kind} · ${tier}: a strap off the chest by ${(back - front).toFixed(3)}`).toBeLessThan(0.01);
+        }
+      }
+    }
+  });
+
+  it('the fit is the table\'s own layout on the table\'s body', () => {
+    const sk = compileSkeleton();
+    const at: V3 = [0, 0, 0];
+    onBox(sk, B.chest, [0.1, 0.2, 0.3], at);
+    expect(at[0]).toBeCloseTo(0.1);
+    expect(at[1]).toBeCloseTo(0.2);
+    expect(at[2]).toBeCloseTo(0.3);
   });
 });

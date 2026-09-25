@@ -37,7 +37,7 @@ export interface PaddleDef extends Earned {
    *  `PADDLE.lag` × (weight − 1) s to full pace on a reversal. Light: no lag,
    *  a higher cap, the touch drag carrying further. At most `PADDLE.heaviest`. */
   weight: number;
-  /** the shield's colour, and the bearer's helmet. Cel-lit, never emissive. */
+  /** the shield's colour, and the bearer's one accent (gear coloured `'row'`). Cel-lit, never emissive. */
   body: number;
   /** the rim, the one emissive strip: no two rows share one (`test/paddles.test.ts`) */
   edge: number;

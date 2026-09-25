@@ -2,7 +2,7 @@
 kind: measurement
 title: The ball test — the rig against the ball
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 instrument: shots
 source:
   - scripts/shots.mjs
@@ -30,6 +30,9 @@ A case FAILS where the rig reaches the ball.
 | the Rift, noon, `chromeLift.near` 0.05 | 0.92 behind a body | — | FAIL → `near` stays 0.08, 2026-09-23 |
 | the character ramp before the tone map | 0.96 | 0.94 (the Rift) | rejected → after the curve, 2026-09-23 |
 | the ramp's `high` at 1.05 | helmets 1.00 / 0.99 | 0.98 | rejected → `high` 1, 2026-09-23 |
+| the Sentry's helmet all in the shield's colour, the Net at noon | 0.94 | 0.96 | pass, 2026-09-25 |
+| the survivors bare-headed, the Net at noon | 0.91 | 0.96 | pass, 2026-09-25 |
 
-The last full run recorded was 163 of 165 cases with the noon Ember and Void
-the two left; a fresh full run is owed.
+The last full run, 2026-09-25, was 174 of 177: the noon Ember (rig 0.93, ball
+0.87) and Void (0.93, 0.92) failed here, as they do on the tree before the
+survivors' faces; the third was `temple-siege`'s grounded check.

@@ -2,8 +2,8 @@
 kind: system
 title: The survivors
 status: current
-updated: 2026-09-24
-verified: 439473b110
+updated: 2026-09-25
+verified: f34b1575c3
 source:
   - src/config/survivors.ts#SURVIVORS
   - src/sim/sim.ts#Sim.moveBall

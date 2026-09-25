@@ -2,8 +2,8 @@
 kind: system
 title: The bearer — the paddle rig
 status: current
-updated: 2026-09-24
-verified: 37b124b687
+updated: 2026-09-25
+verified: db049f90ae
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -46,14 +46,14 @@ and takes a light of its own at night.
   The body is the row's or a wardrobe paint; the rim is never painted; gear
   coloured `'row'` takes the shield's body as the kit's one accent.
 - **The HUD on the bearer** ([hud](../screens/hud.md)): the SHIELD PIPS
-  are the rim's lit segments in two spans either side of the helmet
-  (`rim.headGap`), so no pip is behind the head; their colour is pulled
+  are the rim's lit segments in two spans either side of the head
+  (`rim.headGap`), so no pip is behind it; their colour is pulled
   toward the drop state's glow. BLAST CHARGES are canisters on the worn pack;
   an ACTIVE's charges are the caps. The counts are the tray's.
 - **The held ball** (`shield.hold`): drawn in the near hand beside the
-  helmet, because the sim's waiting ball sits behind the shield AND the
+  head, because the sim's waiting ball sits behind the shield AND the
   bearer's chest from this camera; on HANDS in both hands over the head, the
-  throw-in, just clear of the helmet and low enough that the palms meet it
+  throw-in, just clear of the head and low enough that the palms meet it
   (`hands.hold`: the arm solve stops short of straight, so a ball held
   higher floats over the hands). The serve blends from the hand onto the
   sim's ball ([decision](../decisions/2026-09-15-chrome-rides-the-ray.md)).
@@ -61,10 +61,17 @@ and takes a light of its own at night.
   are solved to the box's ends, palms out
   ([decision](../decisions/2026-09-24-hands-are-the-floor.md)).
 - **The packs** (`render.paddle.packs`, `PackBuild`): the stash's three
-  tiers as objects hung on bones — a messenger bag, a school bag, a frame
-  pack — any box on a bone of its own (`PackBox.bone`), the canisters riding
+  tiers as objects hung on bones — a messenger bag, a daypack, a frame pack
+  — any box on a bone of its own (`PackBox.bone`), the canisters riding
   whichever is worn. So THE BACK IS THE PACK'S, and a survivor's identity is
-  off it ([decision](../decisions/2026-09-24-the-pack-is-the-rigs.md)).
+  off it ([decision](../decisions/2026-09-24-the-pack-is-the-rigs.md)). A
+  pack is laid out round the table's torso and FITTED to the wearer's
+  (`onWearer`): each box's offset from its bone's box is stretched by the
+  wearer's size over the table's, so a strap lies on a deep chest and a
+  slim one alike. A pack is a few boxes in its cloth, its panels a shade
+  down (`PANEL`), the straps the only dark, one piece of metal; the two
+  back packs share one harness (`HARNESS`). Shot alone, a pack drops what
+  lies on his front, which would hang in the air.
 - **The hero light** (`render.paddle.hero`): a pale light from the camera's
   side through the per-instance glow term at the hour's night, costing no
   light, gone by day ([decision](../decisions/2026-09-22-night-is-a-colour.md)).
@@ -72,14 +79,35 @@ and takes a light of its own at night.
   build, palette, skin, `gear` on named bones, a per-bone `morph`, `cloth`,
   the `visor`, and a MOTION table. The camera sees him from behind and
   above, so identity lives on the head, the shoulders, the arms and the legs
-  — the Keeper's cap backward and her number on her shorts, the Relief's
-  rams on the backs of its legs, the Sentry's duty belt.
+  — the Keeper's ponytail and her number on her shorts, the Relief's
+  rams on the backs of its legs, the Sentry's duty belt. A gear box may be
+  turned (`rot`), and coloured `'skin'` (lit as skin) or `'eyes'`.
+- **The face** ([decision](../decisions/2026-09-25-a-survivor-wears-a-face-of-their-own.md),
+  [no hat](../decisions/2026-09-25-a-survivor-wears-no-hat.md)):
+  a person's face is gear on the head — brows, an eye as a white and an
+  iris, a nose, one mouth, ears, hair — and the horde's (its eyes, maw,
+  brow and jaw) is hidden, because it is the fallen's. A person wears no
+  hat: the head is the model. It runs down to the chin in ONE box with a
+  flat front (no taper in depth), so the face sits on a true plane; a jaw of
+  its own left a crease that read as a second mouth. HAIR is the head grown
+  by the hair's depth — a cap rounded as the head is and flush with the
+  face, so its lower bevel dives into the forehead and that line is the
+  hairline, then sides and a back flush with the cap and rising inside it.
+  What meets OVERLAPS, never abuts, or the taper and the bevels open a gap.
+  `SurvivorGear.face` names
+  the parts the rig moves (`render.paddle.bearer.face`): an EYE shuts on a
+  blink, spread over a few seconds and sometimes twice; an IRIS shuts with
+  it and looks across the eye it sits on (its side's, nearest in height),
+  leading the head, and on show it is on the lens; a BROW lifts at a toss
+  or a breach and knits while braced. The Relief has no face: its visor
+  is the table's eyes.
 - **The display pose** (`showcase`, `render.hero.show`): while a hero plate
   is up, the rig is TURNED to face the lens and stands at ease
   (`showPose`: the weight on one leg, the arms loose) whatever the board is
   doing; the shield stands on its end at his right, its face to the lens,
   his hand on its near edge; a waiting ball rides the free hand at the chest
-  — both hands on bare hands — and is tossed now and then. It is lit by the
+  — both hands on bare hands — and is tossed now and then, the head tipping
+  up after it. It is lit by the
   studio's row (`studioSky`), the pose snapped rather than eased across the
   change, and the held point turns with the rig. The survivors' portraits
   are shot in it ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
@@ -97,12 +125,20 @@ and takes a light of its own at night.
   ([ball test](../measurements/ball-test.md)).
 - A row's motion is the survivor's table, never literals in the rig.
 - The bone table is the horde's; a bone the rig needs, every body pays for.
+  A face is gear, so it costs the horde nothing.
+- A person hides the horde's face, and every iris sits on an eye it can
+  look across (`test/survivors.test.ts`).
+- A pack's harness lies on the front of every wearer's chest
+  (`test/character.test.ts`).
 
 ## See also
 
 - Decisions: [the hero's plate](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md) ·
-  [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)
+  [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md) ·
+  [a face of their own](../decisions/2026-09-25-a-survivor-wears-a-face-of-their-own.md) ·
+  [no hat](../decisions/2026-09-25-a-survivor-wears-no-hat.md)
 - Measurements: [shields](../measurements/shields.md)
 - Log: [the camera pass](../log/2026-09-16-camera-pass.md) ·
   [the character pass](../log/2026-09-23-character-pass.md) ·
-  [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md)
+  [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md) ·
+  [the survivors' faces](../log/2026-09-25-the-survivors-faces.md)

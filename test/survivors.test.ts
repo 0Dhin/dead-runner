@@ -73,6 +73,27 @@ describe('the survivor table', () => {
     expect(CONFIG.survivors.relief.visor).toBeDefined();
   });
 
+  it('a person wears a face of their own, never the horde’s, and every iris sits on an eye it can look across', () => {
+    for (const id of SURVIVOR_KINDS) {
+      const row = CONFIG.survivors[id];
+      const face = row.gear.filter((g) => g.face);
+      if (face.length === 0) continue;
+      // the horde's face is the fallen's, and its jaw a crease that read as a second mouth
+      for (const bone of ['eyeL', 'eyeR', 'maw', 'brow', 'jaw']) expect(row.morph?.[bone]?.hide, `${id}: the horde's ${bone}`).toBe(true);
+      const irises = face.filter((g) => g.face === 'iris');
+      expect(irises.length, `${id}: two irises`).toBe(2);
+      for (const iris of irises) {
+        const eye = face.find((g) => g.face === 'eye' && g.bone === iris.bone
+          && Math.sign(g.offset[0]) === Math.sign(iris.offset[0])
+          && Math.abs(g.offset[1] - iris.offset[1]) < g.size[1] / 2);
+        expect(eye, `${id}: an eye under the iris at x ${iris.offset[0]}`).toBeDefined();
+        expect(eye!.size[0], `${id}: room to look`).toBeGreaterThan(iris.size[0]);
+      }
+    }
+    expect(CONFIG.survivors.sentry.gear.some((g) => g.face)).toBe(true);
+    expect(CONFIG.survivors.keeper.gear.some((g) => g.face)).toBe(true);
+  });
+
   it('the ledger carries the row, and the sim copies its verb without naming it', () => {
     const k = as('keeper');
     const d = CONFIG.survivors.keeper.dive!;
