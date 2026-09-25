@@ -1,6 +1,6 @@
 ---
 kind: decision
-title: No pause button — the top edge is the gesture
+title: No pause button in the lane — the top edge pauses, and a menu glyph stands where the hour was
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-15
@@ -9,26 +9,20 @@ superseded-by:
 source:
   - src/config/input.ts
   - src/app/hud.ts
-  - src/main.ts
 ---
 
-# No pause button — the top edge is the gesture
+# No pause button in the lane — the top edge pauses, and a menu glyph stands where the hour was
 
-**Decision.** The pause button came off the HUD; tapping the top edge of
-the screen (`CONFIG.input.topEdge`, 56 px — the ball's ceiling is further
-down than that on every phone in `npm run shots`) pauses, as does `P`.
+**Decision.** The top edge (`input.topEdge`) and `P` pause; the hour left the
+margin, and a three-bar glyph stands where it was, a real button doing what
+the edge does. Lives in [the HUD](../screens/hud.md).
 
-**Why.** The Figma's HUD page: nothing may compete with the ball, and a
-button in the corner of the lane is a target the thumb crosses.
+**Why.** Nothing may compete with the ball, and a button in the lane is a target
+the thumb crosses. But tappable chrome nobody can see is the visible-chrome rule
+broken the other way. Nothing in play acts on the hour — the sky says it, the
+board's card names it, the map says how far the night has gone — and a number
+is on screen only where the player acts on it.
 
-**Amended 2026-09-22.** Tappable chrome nobody could see was the
-visible-chrome rule broken the other way round, so a three-bar MENU GLYPH
-sits top right where the hour was — a real button (a keyboard and a screen
-reader get something to land on) that does exactly what the edge does, and
-the one thing in the HUD that takes the pointer. The edge still works
-([the hour is off](2026-09-22-the-hour-is-off-and-the-corner-glyph-says-where-the-pause-is.md)).
-
-**Consequences.** `togglePause` in `main.ts` is the one door, and it is
-also what a hidden tab, a blur under *Pause when you leave* and a lost
-WebGL context call. Lives in [the HUD](../screens/hud.md) and
-[the pause sheet](../screens/pause.md).
+**Not taken.**
+- A visible timer or countdown (a board ends when the horde is down, not on a clock).
+- The hour as a rail card (the opening card has it).

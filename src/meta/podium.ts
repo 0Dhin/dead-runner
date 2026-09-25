@@ -1,9 +1,6 @@
-// THE LODGE'S DAY IN THREE PLACES (2026-09-24) — what Tonight's Lodge card
-// shows of the standings, chosen for the player looking at it rather than
-// for the day: before you are on it, the top three; on it, the leader, the
-// place just above you and you — the one to pass is what brings a player
-// back, and a top ten mostly says how far off it is. Headless, so the choice
-// is tested; the words are the screen's (`ui/screens/standings.ts`).
+// The Lodge's day in three places, for Tonight's card: before you are on it
+// the top three; on it, the leader, the one to pass and you. The words are
+// the screen's (`ui/screens/standings.ts`).
 
 import type { DayStandings, Standing } from './protocol.ts';
 

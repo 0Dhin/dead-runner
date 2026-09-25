@@ -13,29 +13,22 @@ source:
 
 # A row has a weight; the cap is over the root and the lag stays
 
-**Decision.** `PaddleDef.weight` is ONE number for how the bar answers the
-thumb. At 1 it is the Cordon's rule. Over 1 it is HEAVY: a top speed of
-`maxSpeed` over the ROOT of the weight, and `lag` × (weight − 1) seconds
-to full pace on every reversal, braking at the same rate early so it
-never overshoots the thumb. Under 1 it is LIGHT: no lag, a higher cap, and
-the touch drag carrying it further than the thumb. Never over `heaviest`.
+**Decision.** `PaddleDef.weight` is one number for how the bar answers the
+thumb: heavy is a top speed over its root and a lag on reversal that brakes
+early, light is no lag and a longer drag, never over `heaviest`. Lives in
+[shields](../systems/shields.md).
 
-**Why.** The skill a heavy row tests is anticipation and a light one
-precision. THE CAP IS WHAT COSTS BALLS AND THE LAG IS WHAT A THUMB FEELS:
-on the Door at 1.4 a cap of `maxSpeed` over the weight cost the reference
-seven lives on its own and 80 ms of lag five, because a bar that cannot
-cross the lane in time loses balls whatever its manners — so the cap went
-to the root and the lag stayed. The braking rule is discrete (v²/2a plus
-half a tick of v); the continuous one overshot the thumb by a tenth, and a
-bar that overshoots is imprecise where a bar a beat behind is a character.
+**Why.** A heavy row tests anticipation and a light one precision. The cap is
+what costs balls and the lag is what a thumb feels: on the Door at 1.4 a cap
+over the weight cost the reference seven lives alone and 80 ms of lag five, so
+the cap went to the root. The braking is discrete (v²/2a plus half a tick of
+v); the continuous rule overshot by a tenth.
 
-**Not taken.** [Spring overshoot](2026-09-22-spring-overshoot-not-taken.md);
-[weight on the ball's pace](2026-09-22-weight-on-the-balls-pace-not-taken.md);
-[weight as a perk](2026-09-22-weight-as-a-perk-not-taken.md); a row at
-`heaviest` (the Door came down from 1.4 to 1.3 because its lag and its
-english compound).
+**Not taken.**
+- Spring overshoot on a heavy bar (a catch lands where the thumb did not put it; the lean carries the swing in the picture).
+- Weight on the ball's pace (the ball row's job).
+- Weight as a perk (a lighter bar is a better bar, and weight is the row's character).
+- A row at `heaviest` (the Door came down to 1.3: its lag and its english compound).
 
-**Consequences.** `paddle.vx` is carried across ticks and is in the hash;
-`main.ts` folds the gain over the weight into the drag feel (a mouse feels
-weight through the sim alone); the bearer leans harder on a heavy row.
-Lives in [shields](../systems/shields.md).
+**Consequences.** `paddle.vx` is carried and hashed; `main.ts` folds the gain
+over the weight into the touch drag.

@@ -1,57 +1,35 @@
 ---
 kind: decision
-title: A row's art is a capture, and the studio is the camera
+title: A row's art is a photograph in the game's own renderer, one frame per family, each sitter shot as the player knows it
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-18
-supersedes:
+supersedes: 2026-09-18-shields-not-photographed.md
 superseded-by:
 source:
-  - src/ui/art.ts
-  - src/ui/screens/loadout.ts
-  - src/ui/screens/horde.ts
   - src/studio/studio.ts
+  - src/studio/subjects.ts
 ---
 
-# A row's art is a capture, and the studio is the camera
+# A row's art is a photograph in the game's own renderer, one frame per family, each sitter shot as the player knows it
 
-**Decision.** A ROW — a body, a survivor, a ball, a drop, and since
-2026-09-22 a shield and since 2026-09-24 a pack — is PHOTOGRAPHED in the
-game's own renderer by `npm run studio` and the picture ships
-(`src/ui/art/`, WebP with alpha, read by key through one glob in
-`ui/art.ts`), drawn on a plate the UI paints from tokens
-(`portraitPlate`, `standColour`). One frame per FAMILY, never fitted per
-row, so scale is information — the brute stands at 85 % of its frame and
-the walker at 63 %, which is the claim its page makes in words. The perks
-are NOT photographed: `perkGlyph` is a footprint, three glyphs for fifteen
-rows, and a perk writes six floats.
+**Decision.** A row is photographed by `npm run studio` in the game's own
+renderer and ships as WebP with alpha, one frame per family: a survivor from
+behind with no shield or pack, a shield turned to the lens, a pack unturned. A
+perk is a glyph. Lives in [studio and art](../systems/studio-and-art.md).
 
-**Why.** The rule that an art slot is the live board
-([decision](2026-09-15-an-art-slot-is-the-live-board.md)) is about a
-PLACE: the street is live and a still of it is strictly less. A row is the
-other case — a body is not on screen while you read about it, and drawing
-one live into a 30 px icon would put a renderer in the shell. The test is
-whether the drawing LIES about the row: six CSS boxes could not say which
-of three bodies you were looking at, four of five ball tiles were one orb
-in four hues (the rows differ in finish and glow), a survivor's identity is
-on her back, and a shield became an object CSS could not draw in
-perspective. The drops' CSS had the silhouette right and went second, so
-that photographed balls beside drawn drops would not break the claim the
-two tables make together (a pickup glows, the ball shines).
+**Why.** A row is not on screen while you read about it, and CSS lied: six
+boxes could not say which body, four ball tiles were one orb in four hues, a
+shield of seventeen boxes in perspective is a second renderer. Scale is
+information: the brute fills 85 % of its frame, the walker 63 %. A player
+knows a survivor's back, and a shelf wants a shield's face. WebP keeps alpha
+LOSSLESS, so the edge is bit-exact at a seventh of PNG's bytes.
 
-**Not taken.** A fallback silhouette for a missing file (a hole would ship
-quietly; `test/studio.test.ts` is the guard). One frame for everything
-(nobody needs to see that a ball is a tenth of a brute). The shields
-while they were a panel and a rim (CSS was honest then).
+**Not taken.**
+- A purpose-built portrait rig (drift); one frame for everything (a ball would be a dot).
+- A fallback silhouette for a missing file (a hole would ship quietly).
+- PNG; quality 1 (not lossless, and bigger); a front three-quarter survivor.
+- An icon per perk; a numeral for a pack's tier.
 
-**Consequences.** A new row is a new portrait for the price of the
-command; the portraits are the one thing in `ASSETS.md`, procedural one
-step removed. The one place the rule is broken on purpose is the live hero
-([decision](2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md)).
-This is the SHELL's half — what a screen draws as a capture and why not
-CSS; how the studio takes the picture, the frame per family and the lens
-are the studio's own decisions ([a row is photographed](2026-09-17-a-row-is-photographed.md),
-[perks are a glyph](2026-09-18-perks-are-a-glyph.md),
-[shields photographed alone](2026-09-22-shields-photographed-alone.md),
-[packs photographed alone](2026-09-24-packs-photographed-alone.md)) and
-[studio and art](../systems/studio-and-art.md).
+**Consequences.** A frame moving re-shoots its family; a new row is a new
+portrait for the price of the command.

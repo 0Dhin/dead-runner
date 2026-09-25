@@ -1,40 +1,26 @@
-// THE ROUTE, DRAWN ONCE — the field the map (W5) lays a night out in, and
-// the itinerary a place's page (W19) draws its levels as (2026-09-20).
-//
-// Everything here is placed by arithmetic rather than measured off the DOM:
-// the route's shape is known before a pixel exists — layers of one or two —
-// so the roads can be an SVG under the nodes without waiting for a layout
-// pass to tell it where anything went. The two halves of the drawing are
-// stated in ONE coordinate system: a node's x is a percentage of the field,
-// which is also the roads' viewBox, and the SVG stretches rather than fits,
-// or they agree at exactly one screen width (they did, and it was 393).
-//
-// The map and the page want the same drawing with different STATE — where
-// you stand and the roads you can take on the map, the levels you have held
-// by hand on the page — so the state is handed in as three small functions
-// and the geometry is written here and nowhere else. A road has to stop at
-// the edge of the circle it runs to, and it cannot do that without knowing
-// how big the circle is; drawing the two from separate arithmetic is how they
-// drift apart.
+// The route, drawn once: the field the map (W5) lays a night out in, and the
+// itinerary a place's page (W19) draws (docs/screens/map.md). Placed by
+// arithmetic, not measured off the DOM. The nodes and the roads' SVG share
+// ONE coordinate system — a node's x is a percentage of the field, which is
+// the roads' viewBox, and the SVG stretches — or they agree at one width only.
+// Callers hand in the state; the geometry lives here, so a road always stops
+// at the edge of the circle it runs to.
 
 import { el } from '../el.ts';
 import { mapNode, type NodeState } from '../kit/index.ts';
 import type { Night, NightNode } from '../../meta/night.ts';
 import './route.css';
 
-/** The field the nodes are placed in — the full content width at 393, which
- *  is also the roads' viewBox width. Only ever a RATIO: the field takes
- *  whatever width it is given and the drawing stretches with it. */
+/** the field the nodes are placed in, and the roads' viewBox width. Only ever
+ *  a ratio: the drawing stretches to its width. */
 export const FIELD = 361;
 
 /** the Node component's radius, and the air a road leaves around one */
 const NODE_R = 26;
 const GAP = 5;
 
-/** A forked layer puts its two roads here, as a fraction of the field. Wide
- *  rather than narrow, and that is a legibility choice: the shallower the
- *  fan, the closer a road runs to the label under the node it left, and at
- *  0.31/0.69 the two roads out of Start ran through the word "Start". */
+/** a forked layer's two roads, as a fraction of the field — wide, or the
+ *  roads out of Start run through its label */
 const LANES = [0.27, 0.73];
 
 /** how a node is drawn: how big, which state, and whether it stands up out
@@ -46,9 +32,8 @@ export interface RouteSpot { scale: number; state: NodeState; live: boolean }
 export type RoadState = 'on' | 'live' | '';
 
 export interface RouteOpts {
-  /** the pitch between layers, and the room above the first layer and below
-   *  the last — what a node and its caption need to be CONTAINED, not merely
-   *  the circles */
+  /** the pitch between layers, and the room at the ends: what a node and its
+   *  caption need to be contained, not just the circles */
   row: number;
   top: number;
   bottom?: number;
@@ -56,9 +41,8 @@ export interface RouteOpts {
   road(from: NightNode, to: NightNode): RoadState;
   /** the caption a node carries, if any */
   label(node: NightNode): string | undefined;
-  /** a node whose caption sits ABOVE it rather than below (the map: where
-   *  you stand at a fork, two roads leave downward and a caption between
-   *  them sits in the V they make) */
+  /** a node whose caption sits above it (the map, where you stand at a fork:
+   *  below would sit in the V of the two roads) */
   over?(node: NightNode): boolean;
   /** a tap on the node, for one that can be tapped */
   tap?(node: NightNode): (() => void) | undefined;
@@ -83,10 +67,8 @@ const at = (node: NightNode, wide: boolean, o: RouteOpts): { x: number; y: numbe
 /** …the same x, as the percentage a DOM node is positioned by */
 const pct = (x: number): string => `${((x / FIELD) * 100).toFixed(3)}%`;
 
-/** Every node of a layer leads to every node of the next, so the roads are
- *  the layers zipped together. Each one stops at the EDGE of the circles it
- *  joins rather than running centre to centre, which is what a line under
- *  every node and through every label looked like. */
+/** Every node of a layer leads to every node of the next; each road stops at
+ *  the edge of the circles it joins. */
 function roads(night: Night, spots: Map<number, { x: number; y: number; scale: number }>, height: number, o: RouteOpts): SVGSVGElement {
   const lines: string[] = [];
   night.layers.forEach((layer, d) => {
@@ -101,8 +83,7 @@ function roads(night: Night, spots: Map<number, { x: number; y: number; scale: n
         const ra = NODE_R * a.scale + GAP;
         const rb = NODE_R * b.scale + GAP;
         const state = o.road(night.nodes[fromId], night.nodes[toId]);
-        // the road INTO the hard road is dashed, which is the line saying
-        // what the ring at its end says
+        // the road into the hard road is dashed
         const cls = [state, night.nodes[toId].hard ? 'hard' : ''].filter(Boolean).join(' ');
         lines.push(`<line x1="${(a.x + ux * ra).toFixed(1)}" y1="${(a.y + uy * ra).toFixed(1)}" x2="${(b.x - ux * rb).toFixed(1)}" y2="${(b.y - uy * rb).toFixed(1)}" class="${cls}"/>`);
       }
@@ -111,23 +92,17 @@ function roads(night: Night, spots: Map<number, { x: number; y: number; scale: n
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('class', 'rt-roads');
   s.setAttribute('viewBox', `0 0 ${FIELD} ${height}`);
-  // STRETCH, do not fit. The default centres the viewBox in the box it is
-  // given, which is what put the roads beside the nodes at every width but
-  // one. The field's height is already stated in these units, so only x ever
-  // stretches, and the app's own max width keeps that within a few percent.
+  // stretch, do not fit: the default centres the viewBox and put the roads
+  // beside the nodes at every width but one
   s.setAttribute('preserveAspectRatio', 'none');
   s.setAttribute('aria-hidden', 'true');
   s.innerHTML = lines.join('');
   return s;
 }
 
-/**
- * The night as a drawing: the roads as an SVG under the nodes, every node a
- * kit Node placed by percentage and pixel, its caption out of flow so the
- * centring means what it says (the kit's wrapper is the node plus its
- * caption, and centring THAT drew a labelled node 15 px above the point its
- * roads run to).
- */
+/** The night as a drawing: the roads as an SVG under kit Nodes placed by
+ *  percentage, each caption out of flow so the centring is the circle's (the
+ *  kit's wrapper is circle and caption). */
 export function routeField(night: Night, o: RouteOpts): Route {
   const height = o.top + (night.layers.length - 1) * o.row + (o.bottom ?? o.top);
   const spots = new Map<number, { x: number; y: number; scale: number }>();
@@ -151,9 +126,7 @@ export function routeField(night: Night, o: RouteOpts): Route {
         + `${node.hard ? ' rt-at--hard' : ''}${node.special ? ' rt-at--special' : ''}`,
       style: `left: ${pct(p.x)}; top: ${p.y}px; --s: ${spot.scale.toFixed(3)}`,
     }, mapNode(node.type, spot.state, label));
-    // a SPECIAL wears a mark of its own on the node — the picture is about to
-    // change and the preview will say how, but a player scanning the route
-    // has to see that one of these levels is not like the others
+    // a special wears a mark of its own on the node
     if (node.special) dot.append(el('span', { class: 'rt-mark', 'aria-hidden': true }));
     const tap = o.tap?.(node);
     if (tap) {
@@ -168,30 +141,10 @@ export function routeField(night: Night, o: RouteOpts): Route {
   return { field, height, y: (depth) => o.top + depth * o.row };
 }
 
-/**
- * THE ROUTE FITS THE ROOM IT IS GIVEN, and shrinks rather than re-pitching.
- *
- * The field states its own height — the layers at the one authored pitch —
- * and a screen with less than that scales the WHOLE drawing: nodes, roads
- * and the air between them together, so nothing has to learn a second set of
- * numbers and a road still stops at the edge of the circle it runs to. The
- * alternative was a second pitch for a deep night, which is a magic number
- * per depth and still wrong on a short phone.
- *
- * It is the Park that needed it (eight layers, 644 px on the map). On a
- * 375 × 667 phone the stage has about 450, and a flex item's automatic
- * minimum is its own content — so the field simply refused to shrink and
- * pushed the Loadout row and the hint clean off the bottom of the screen,
- * with Start written through the sky clock. The stage's `min-height: 0` is
- * the other half: without it the stage is stretched by the field and there
- * is nothing to measure against.
- *
- * MEASURED rather than stated, because what is left is the clock's and the
- * foot's and both of those are type. It is one of the few places in the app
- * that reads a layout back (Tonight's deck is another, to centre a card),
- * and for the same reason: the number is not knowable before the browser
- * has laid the page out.
- */
+/** The route fits the room it is given by scaling the whole drawing, never by
+ *  re-pitching. Measured, since what is left is the clock's and the foot's
+ *  type; the stage's `min-height: 0` is the other half, or the field stretches
+ *  the stage and there is nothing to measure against. */
 export function fitRoute(stage: HTMLElement, field: HTMLElement, height: number): void {
   const measure = (): void => {
     const room = stage.clientHeight;
@@ -201,14 +154,8 @@ export function fitRoute(stage: HTMLElement, field: HTMLElement, height: number)
   measure();
 }
 
-/**
- * A PLACE'S SILHOUETTE — its route as a glyph, for a row's leading slot and
- * Tonight's place cards. No two places may share a length or a shape
- * (`test/night.test.ts`), which makes the shape a place's identity mark:
- * the same drawing as the field at a twelfth of the size, nodes as dots,
- * the hard road in the danger colour, Dawn in gold. It is the field's own
- * arithmetic on the same lanes, so the glyph cannot disagree with the map.
- */
+/** A place's silhouette: its route as a glyph, on the field's own arithmetic.
+ *  No two places share one (`test/night.test.ts`). */
 export function routeMark(night: Night): SVGSVGElement {
   const W = 24;
   const H = 30;

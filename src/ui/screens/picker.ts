@@ -1,17 +1,8 @@
-// THE PICKER (2026-09-24) — one sheet for every choice the player makes
-// about what they carry: a survivor, a shield, the pack, the ball for a
-// board. A sheet of the rows as TILES (their portraits, the kit's states,
-// the way in written under a locked one), a title, a count where one is
-// due, and for the pack the SLOTS across the top so what is packed is seen
-// as it is packed. Tapping a picture picks it. It replaced four grammars —
-// a row-and-sheet for the survivor and the shield, a stepper list for the
-// pack (twice, on the loadout and in the collection), and a tile sheet for
-// the board's ball — that chose the same kinds of thing four ways
-// (docs/screens/picker.md, the user's call: "easier to select the balls to be in our
-// backpack and how selecting our items works … in a consistent way").
-//
-// Every slot on the loadout and on a survivor's page opens one of these;
-// the collection's pages keep their one button for the deep path.
+// W4 The picker — one sheet for every choice about what is carried: a
+// survivor, a shield, the pack, a board's ball (docs/screens/picker.md). The
+// rows as tiles, a title, a count where due, and for the pack its slots
+// across the top. Tapping a picture picks it. Every slot on the loadout and a
+// survivor's page opens one of these.
 
 import { CONFIG, type BallKind, type SurvivorKind } from '../../config.ts';
 import { type Profile, packKindFor, unlockedBalls } from '../../meta/profile.ts';
@@ -38,8 +29,7 @@ interface PickerOpts {
   onClose(): void;
 }
 
-/** the sheet every picker is: the tiles two across, and nothing said that
- *  a tile does not already say (2026-09-21) */
+/** the sheet every picker is: the tiles two across, nothing a tile does not say */
 function pickerSheet(o: PickerOpts): Screen {
   return {
     id: o.id,
@@ -64,9 +54,8 @@ export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { on
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
   pickerSheet({ id: 'survivor', title: 'Choose a survivor', tiles: survivorTiles(profile, run.survivorKind, a), onClose: a.onClose });
 
-/** the ball for ONE board, off what is packed — `node` the board it is
- *  picked for, so a ball right for it says so; none on the road's loadout,
- *  where the next road is not chosen yet */
+/** the ball for one board, off what is packed; `node` lets a ball right for it
+ *  say so (none on the road's loadout, where the next road is not chosen) */
 export const chooseBallFor = (node?: NightNode) => (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
   pickerSheet({ id: 'ball', title: node ? `Ball for the ${CONFIG.night.types[node.type].label}` : 'Ball for the next board', tiles: packTiles(run, a, node), onClose: a.onClose });
 
@@ -78,11 +67,8 @@ export interface PackPickerActions {
   good?: ((kind: BallKind) => boolean) | undefined;
 }
 
-/** THE PACK PICKER: the pack's slots across the top, filled in the table's
- *  order and each tapped OUT; every ball row that is yours as a tile
- *  below, tapped IN while there is room and stock. It replaced a list of
- *  steppers, which counted a thing the player wanted to SEE. `size` is the
- *  pack's slots, `pack` what is in it. */
+/** The pack picker: the slots across the top, each tapped out; every ball row
+ *  that is yours below, tapped in while there is room and stock. */
 export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: SurvivorKind = profile.survivor): Screen {
   const packed = packedCount(pack);
   const room = size - packed;

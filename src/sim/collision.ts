@@ -1,13 +1,11 @@
-// Swept (continuous) collision for a circle moving along a straight segment
-// in one tick. Every function writes into a caller-owned `Hit` and allocates
-// nothing — this is the hottest path in the sim.
+// Swept collision for a circle moving along a straight segment in one tick.
+// Every function writes into a caller-owned `Hit` and allocates nothing — the
+// hottest path in the sim.
 //
-// Convention: the sweep is p + d·t for t in [0, 1]. A hit's normal points
-// OUT of the surface, toward the side the ball arrives from. "Start inside"
-// is never a hit: a circle already overlapping a surface either entered it
-// on an earlier tick (and was handled then) or is being deliberately let
-// through (pierce), and reporting t = 0 would make the ball re-hit the same
-// body every tick — the double-hit class of bug the tests pin.
+// The sweep is p + d·t for t in [0, 1]; a hit's normal points out of the
+// surface, toward the arriving ball. Starting inside is never a hit: that
+// overlap was handled on an earlier tick or is deliberate (pierce), and t = 0
+// would re-hit the same body every tick.
 
 export interface Hit {
   t: number;
@@ -94,14 +92,12 @@ export function sweepCircleAABB(
   return found;
 }
 
-/** Circle swept against the INSIDE of the arena: walls at x = 0, x = W and
- *  y = H; the bottom is open (that's where balls are lost).
+/** Circle swept against the inside of the arena: walls at x = 0, x = W and
+ *  y = H; the bottom is open.
  *
- *  A wall may carry ONE GAP (`WallGapDef`, the board's broken cordon):
- *  `gapWall` is 0 for the left wall, 1 for the right, −1 for none, and a
- *  crossing whose contact point lies a ball's radius inside [gapFrom,
- *  gapTo] reports no hit — the ball sails out and is lost. A crossing at
- *  the gap's lip still bounces, so the edges are walls, not soft. */
+ *  One wall may carry a gap (`gapWall` 0 left, 1 right, −1 none): a crossing a
+ *  ball's radius inside [gapFrom, gapTo] reports no hit and the ball is lost;
+ *  one at the lip still bounces. */
 export function sweepCircleWalls(
   px: number, py: number, dx: number, dy: number, r: number,
   W: number, H: number, out: Hit,
@@ -133,8 +129,8 @@ export function sweepCircleWalls(
   return found;
 }
 
-/** Does the circle overlap the box right now? Used for the one case sweeps
- *  can't express: the paddle sliding sideways INTO a resting ball. */
+/** Does the circle overlap the box right now? For the one case sweeps cannot
+ *  express: the paddle sliding sideways into a resting ball. */
 export function circleOverlapsAABB(
   px: number, py: number, r: number,
   x0: number, y0: number, x1: number, y1: number,

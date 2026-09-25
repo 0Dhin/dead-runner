@@ -1,8 +1,6 @@
 // FK for the render tests, mirroring `Puppets.compose`: a skeleton and a
-// pose into one world matrix per bone, root at the origin. A claim about
-// where a bone IS — a part's flight frame, a tie hanging plumb — can only be
-// made against really composed bones. Render-side, so it may import three;
-// the sim's tests never reach for it.
+// pose into one world matrix per bone, root at the origin. Render-side, so
+// it may import three; the sim's tests never reach for it.
 
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { BONE_COUNT, type Skeleton } from '../src/render/body.ts';

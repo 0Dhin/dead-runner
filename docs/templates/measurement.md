@@ -10,5 +10,9 @@ source:
 
 # 
 
-The table as last measured, the command above it, the date it was run.
+```
+the command that made it
+```
+
+The date it was run and on what, then the table. At most a line of reading.
 Replace this note when it is re-run; never append a second table.

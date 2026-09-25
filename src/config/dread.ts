@@ -1,18 +1,8 @@
 /**
- * DREAD (2026-09-24) — the ladder past Hard, the roguelike's Heat.
- *
- * A place beaten on Hard opens its first rung of Dread, and a dawn reached at
- * a rung opens the next: a ladder with no top the player is made to climb,
- * only one they choose to. Each rung is CUMULATIVE — Dread 3 is the first
- * three rungs at once — and each is ONE NUMBER OF THE HORDE, the specials'
- * rule applied to a ladder (docs/systems/difficulty-and-dread.md: a difficulty is zombies, never a
- * wider shield, a faster ball or another life). The sim never learns a rung
- * exists: it reads the waves the rung bought, as it reads a difficulty's.
- *
- * What a rung PAYS is the reason to climb it: every rung adds `pay` to the
- * night's own pay rate and `score` to every point the board scores, so a
- * place's best is set on its highest rungs. The Relief never holds a board
- * with Dread on it — it has held that level on Hard, never on this.
+ * Dread, the ladder past Hard. A place beaten on Hard opens rung one and a
+ * dawn at a rung opens the next. Rungs are cumulative, and each is one
+ * number of the horde; the sim reads the waves a rung bought and never
+ * learns it exists. See docs/systems/difficulty-and-dread.md.
  */
 
 export interface DreadRung {
@@ -38,15 +28,8 @@ export interface DreadDef {
 }
 
 export const DREAD: DreadDef = {
-  // MEASURED (2026-09-24, `npm run levels -- --dread all --seeds 6`, the
-  // perfect reference — the bands' own): over both places the ladder costs
-  // more at every rung (1498 · 1633 · 1706 · 1839 · 1844 · 1911, cost =
-  // 5 × lives + through over 114 nights a rung), and the top still clears
-  // half of what Hard itself clears in each place (the Street 36 of Hard's
-  // 42, the Park 22 of its 36). The first table (×1.2, ×0.85, +0.8, +0.6
-  // and ×1.1, ×0.85 and ×1.15) climbed too but walled the Park's top at 16;
-  // one seed is never enough to read a rung — the crowd's own noise is
-  // eight lives either way, and a rung is a few percent
+  // each rung costs more and the top still clears half of what Hard does —
+  // measured over several seeds, see docs/measurements/dread.md
   rungs: [
     { name: 'Restless', line: 'More of them on every board.', budget: 1.12 },
     { name: 'Hungry', line: 'They come on faster.', pace: 0.92 },

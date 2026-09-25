@@ -38,14 +38,9 @@ describe('multi-ball', () => {
     expect(sim.attachedBall()).not.toBeNull();
   });
 
-  // THE POOL IS SLOTS, NOT A LIST (2026-09-20). Reported from play: multi
-  // works for a while and then stops. `multiBall` snapshotted its sources as
-  // `for (let i = 0; i < aliveBalls(); i++) balls[i]` — a COUNT used as an
-  // index bound — and the live balls are not packed at the front: a ball is
-  // served into the first FREE slot and lost from wherever it was. Lose the
-  // low slots and the survivor sits above the bound, so the split walks dead
-  // slots and spawns nothing. It self-heals on a fresh serve, which is why it
-  // reads as intermittent rather than broken.
+  // The pool is slots, not a list: a ball is served into the first free slot
+  // and lost from wherever it was, so the live balls are not packed at the
+  // front and a count of them is no index bound.
   it('splits the ball wherever it sits in the pool, not just the low slots', () => {
     const sim = new Sim(5);
     placeBall(sim, 4.5, 5, 2, 8);

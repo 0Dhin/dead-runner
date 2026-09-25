@@ -1,41 +1,29 @@
 ---
 kind: decision
-title: A pool is a skirt and a core, amber all the way in, and round
+title: A pool is a skirt and a core under its head, and every light on the ground is stepped by one rule
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-16
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/render/set/light.ts
-  - src/config/scenes.ts
+  - src/render/groundlight.ts
 ---
 
-# A pool is a skirt and a core, amber all the way in, and round
+# A pool is a skirt and a core under its head, and every light on the ground is stepped by one rule
 
-**Decision.** A lamp's pool is a peaked SKIRT to the hood's edge
-(`(1 − d/reach)^1.5`) with a tight gaussian CORE under the head in a
-colour of its own — the sodium pulled toward a HOTTER sodium
-(`core.hot`, `core.mix`), never toward white — round, reaching
-`poolRadius` so the dark between lamps stays dark, the road's grain
-FLATTENED where the light is full.
+**Decision.** A lamp's pool is a peaked skirt and a tight hot-sodium core,
+round, under its head. The moving lights and the breach band are summed into
+the road's own irradiance and stepped once by `groundBand`, smooth under the
+first step. Lives in [light](../systems/render-light.md).
 
-**Why.** Orange-white multiplied into a blue-grey road is pink-grey, which
-is what bleach looks like on asphalt, and with the grain showing through
-it was "the stained white area under the street lights". A lit patch
-with the dark road's mottle reads as a mark on the surface; glare on lit
-asphalt flattens. A peak with a core is the first shape that read as a
-SOURCE; a stretch along the lane read as a smear.
+**Why.** Orange-white multiplied into a blue-grey road is pink-grey, bleach on
+asphalt. A peak with a core was the first shape that read as a source. The
+moving lights were additive quads laid ON the road, flat discs that stacked into
+lenses — "solid circles"; in the road a pool shows its surface and two merge.
 
-**Not taken**, in order: the physical `h²/(h²+d²)` (a plateau — it
-barely falls across a 3-unit hood 4.2 up); one taper over the whole reach
-(a disc with a soft edge); a squared skirt (dark a unit out); a dome
-(discs again) — "four brown discs at predawn". A core pulled toward white
-(bleach). A pool stretched down the lane (`poolStretch`, unset on the
-street lamp).
-
-**Consequences.** The lightmap carries skirt and core by group in its
-four channels; a thing in the pool takes the two as one number
-normalised under the head; the skirt is stepped by the ground's one rule
-since 2026-09-22 and the core stays smooth ([decision](2026-09-22-ground-light-stepped-by-one-rule.md)).
-Lives in [light](../systems/render-light.md).
+**Not taken.**
+- A plateau, a one-taper disc, a squared skirt, a dome; a core toward white; a pool stretched down the lane.
+- Stepping the lamp's core (five rings); banding the painted backlight (a bullseye).
+- Sliding a pool to where its head is drawn (under perspective it put a far pool fourteen units off).

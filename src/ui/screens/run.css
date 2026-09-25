@@ -1,5 +1,4 @@
-/* LAYOUT only. Every colour, size and weight here is a token or a kit class;
- * a screen that wants a new LOOK wants a new kit variant instead. */
+/* The screens around the board. Layout only. */
 
 .run {
   display: flex;
@@ -34,11 +33,8 @@
 .run__sheet .k-group { margin-bottom: 6px; }
 .run__sheet .k-footnote { margin: -4px 0 0; text-align: center; }
 
-/* ── W10 Overrun and W11 Dawn ──────────────────────────────────────────────
- * Both sit on the LIVE board through a scrim: the street that overran you,
- * and the morning you reached. The lists scroll; the foot does not — the one
- * Filled action is pinned where a thumb is, on every ending and at every
- * length of list. */
+/* ── W10 Overrun and W11 Dawn, on the live board: the lists scroll, the one
+ * Filled action is pinned where a thumb is ────────────────────────────── */
 
 .run--result {
   flex-direction: column;
@@ -56,9 +52,8 @@
 }
 .run__scroll::-webkit-scrollbar { width: 0; height: 0; }
 
-/* `margin: auto` rather than `justify-content: center`: a short result sits
- * in the middle of the screen and a long one still scrolls from its top,
- * which centring a flex container does not give you. */
+/* `margin: auto`, not centring: a short result sits in the middle and a long
+ * one still scrolls from its top */
 .run__result {
   display: flex;
   flex-direction: column;
@@ -83,18 +78,14 @@
 .run__eyebrow { color: var(--label-tertiary); }
 .run__score { margin: 2px 0 0; color: var(--label-primary); }
 
-/* RED, EXACTLY TWICE, and only on a loss: the title here, and the header of
- * the list of what it cost, which asks the kit for it (`sectionHeader`'s
- * danger tone). Walking away keeps the same layout and spends none. */
+/* red, exactly twice, only on a loss: the title, and the header of what it
+ * cost (`sectionHeader`'s danger). Walking away spends none. */
 .run__result--lost .run__title { color: var(--danger); }
 
 .run__stars--big { font-size: 17px; letter-spacing: 0.04em; margin-top: 2px; }
 
-/* ── THE CEREMONY (2026-09-17) ─────────────────────────────────────────────
- * The tally is played, not printed: `run.ts`'s `ceremony` reveals `.run__cue`
- * elements at their cues, rolls the score, and lights the stars one by one.
- * All of it is transitions on transform and opacity — nothing lays out
- * twice — and reduced motion lands the finished card outright. */
+/* ── the ceremony (`run.ts`): cues revealed on transform and opacity only;
+ * reduced motion lands the finished card ─────────────────────────────── */
 
 .run__cue { opacity: 0; transform: translateY(8px); }
 .run__cue.is-in {
@@ -129,8 +120,7 @@
 .run__stars--perfect { text-shadow: 0 0 14px color-mix(in srgb, var(--gold) 55%, transparent); }
 
 .run__verdict { margin: 0; color: var(--label-primary); letter-spacing: 0.02em; }
-/* a contract finished on this board: the tint, because it is a thing to go
- * and take */
+/* a contract finished on this board, in the tint: a thing to go and take */
 .run__contract { margin: 0; color: var(--tint); }
 
 @media (prefers-reduced-motion: reduce) {

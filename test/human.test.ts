@@ -1,7 +1,6 @@
-// THE REFERENCE THAT CAN MISS (`sim/human.ts`, 2026-09-24). It is an
-// instrument's player, not the game's, so what is held here is what makes
-// it one: it is the same player twice, it is a worse player than the
-// autopilot, and what makes it worse is the thing the autopilot is blind to.
+// The reference that can miss (`sim/human.ts`), an instrument's player:
+// the same player twice, a worse player than the autopilot, and worse for
+// the thing the autopilot is blind to.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';

@@ -1,8 +1,6 @@
-// v3 / Stepper (2026-09-24) — a count with a less and a more, 104 × 32: the
-// pack's. It is a ROW'S DETAIL, never a row of its own, so the row still says
-// what is being counted and the stepper only how many. Each end greys out
-// where it cannot go, and says why in nothing but that — a pack that is full
-// has every more greyed, and the header above it already says four of four.
+// v3 / Stepper — a count with a less and a more, 104 × 32 (Dread's). A row's
+// detail, never a row: the row says what is counted. Each end greys out where
+// it cannot go.
 
 import { el } from '../el.ts';
 
@@ -11,7 +9,7 @@ export interface StepperOpts {
   /** the least and the most it may be stepped to */
   min?: number;
   max: number;
-  /** what is being counted, for a screen reader: "Wildfire in the pack" */
+  /** what is being counted, for a screen reader */
   label: string;
   onStep(next: number): void;
 }

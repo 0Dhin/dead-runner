@@ -49,10 +49,10 @@ async function main() {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     const state = () => page.evaluate(() => __zb.state());
     // The stack keeps covered screens in the DOM on purpose, so a selector
-    // that is not scoped to the TOP layer finds the button underneath — two
+    // that is not scoped to the top layer finds the button underneath — two
     // screens in a row with a primary called "Into the night" is all it takes.
     const tap = (sel) => page.click(`.sh-layer:last-child ${sel}`);
-    // THE TITLE'S PLAY WAITS ON THE HORDE (2026-09-23): the eyes flare and
+    // the title's Play waits on the horde: the eyes flare and
     // the crowd lunges for a beat before the screen goes, so a tap on the
     // title is waited out by what it lands on, not by a fixed pause
     const fromTitle = async () => {
@@ -63,15 +63,12 @@ async function main() {
     const paddleX = () => page.evaluate(() => __zb.sim.paddle.x);
 
     // ── title → play by tapping the screen ─────────────────────────────
-    // `keep` writes this seeded night down the way the daily is, so the
-    // reloads below can prove a night comes back (main.ts, `kept`) — and
-    // `place=street` because a fresh profile boots on the ILLUMINATI since
-    // 2026-09-22, whose one board never clears; this stretch is a ROUTE's
-    // …ON A PLAYER WHO HAS THE CORDON (2026-09-24): every player begins
-    // bare-handed now, and the touch and mouse stretches below play the
-    // first board with scripted drags that cost a life on hands, which the
-    // whole-night claim later could not spare. The bare start has a stretch
-    // of its own, in a context of its own, at the end
+    // `keep` writes this seeded night down, so the reloads below can prove a
+    // night comes back (main.ts, `kept`); `place=street` because a fresh
+    // profile boots on the Lodge, whose one board never clears. On a player
+    // who has the Cordon: the scripted drags below would cost a bare-handed
+    // player a life the whole-night claim cannot spare. The bare start has a
+    // stretch of its own, at the end.
     await page.goto(`${server.url}/?place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 4, full: true, owned: ['cordon'], paddle: 'cordon' })));
@@ -85,15 +82,13 @@ async function main() {
     // Play opens Tonight (W2) — the between-night home, and the only place in
     // the game with a tab bar. The board is dressed underneath it all along.
     check(s.running && s.screen === 'tonight', 'the start menu\'s one action opens Tonight', `phase=${s.phase} screen=${s.screen}`);
-    // A BOARD UNDER A SCREEN DOES NOT TICK. Play opens the board and then puts
-    // Tonight over it, and `ready` is not a waiting phase — `step` spawns the
-    // waves and walks the horde in regardless. Left ungated, the night's first
-    // board ran for as long as the player spent in the menus: thirty-five
-    // seconds of reading and it opened with every body already walking, a
-    // minute and the shield was gone. Only a REAL-TIME harness can see it —
-    // `npm run shots` holds the frame clock, which is why this lives here.
+    // A board under a screen does not tick. Play opens the board and then
+    // puts Tonight over it, and `ready` is not a waiting phase — `step` walks
+    // the horde in regardless, so ungated, time in the menus is time on the
+    // board. Only a real-time harness can see it; `npm run shots` holds the
+    // frame clock.
     const idleFrom = s.tick;
-    // ── THE MUSIC is whatever is in src/audio/music/ (2026-09-21): with
+    // ── the music is whatever is in src/audio/music/: with
     // tracks there, one plays on Tonight within a moment of the unlock (the
     // Play tap was it); with none, the player is idle and says so. Either
     // is right; a track that is there and silent is not.
@@ -106,9 +101,9 @@ async function main() {
         check(au.music !== null, `a track plays between boards (${au.tracks} in the folder)`, `music=${au.music} state=${au.state}`);
       } else check(au.music === null, 'no tracks in the folder, and the player is idle');
     }
-    // ── TONIGHT IS A DECK, AND A CARD AT REST IS THE CHOICE (2026-09-23) ──
+    // ── Tonight is a deck, and a card at rest is the choice ──
     // The place asked for is the card in the middle on arrival; swiping to
-    // another re-dresses the board behind the page WITHOUT redrawing the
+    // another re-dresses the board behind the page without redrawing the
     // page — the same layer, the same scroll — and the dock under it follows.
     // Time passing (a smooth snap settling) is this harness's to prove.
     {
@@ -133,7 +128,7 @@ async function main() {
       check(s.place === 'street' && (await centre()) === 'Halloway Street', 'and back again', `${s.place}`);
       await page.evaluate(() => { document.querySelector('.sh-layer:last-child .sh-body').scrollTop = 0; });
     }
-    // ── the four tabs, and the screens off the collection (plan §8 P7) ──
+    // ── the four tabs, and the screens off the collection ──
     for (const id of ['collection', 'contracts', 'settings', 'tonight']) {
       await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'settings'].indexOf(id) + 1})`);
       await page.waitForTimeout(160);
@@ -142,8 +137,8 @@ async function main() {
     }
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(160);
-    // by the ROW's title: a tile is a button too, and the Net's line has
-    // "the horde" in it (2026-09-17)
+    // by the row's title: a tile is a button too, and the Net's line has
+    // "the horde" in it
     const rowTitled = (title) => page.locator(`.sh-layer:last-child .k-row:has(.k-row__title:text-is("${title}"))`);
     for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Drops', 'drops']]) {
       await rowTitled(label).click();
@@ -151,7 +146,7 @@ async function main() {
       s = await state();
       check(s.screen === id, `the collection opens ${label}`, `screen=${s.screen}`);
       if (id === 'horde') {
-        // W14b: a body's own page off the roster, and back (2026-09-17)
+        // W14b: a body's own page off the roster, and back
         await rowTitled('Runner').click();
         await page.waitForTimeout(220);
         s = await state();
@@ -164,7 +159,7 @@ async function main() {
       await tap('.k-nav__back');
       await page.waitForTimeout(160);
     }
-    // ── Settings is the fourth tab, and a HUB of pages (W21, 2026-09-21) ──
+    // ── Settings is the fourth tab, and a hub of pages (W21) ──
     await page.click('.k-tabs__item:nth-child(4)');
     await page.waitForTimeout(200);
     const hubRows = await page.locator('.sh-layer:last-child .k-row--navigation').count();
@@ -182,18 +177,18 @@ async function main() {
     await page.click('.k-tabs__item:nth-child(1)'); // back to Tonight
     await page.waitForTimeout(200);
 
-    // ── the menu dolly (`render.camera.menu`): under Tonight's hero window
-    // the camera slides down-lane so the card frames the mid-lane, and it
-    // eases home for play — a real-time camera move, so it is proved here
+    // ── the menu dolly (`render.camera.menu`): under Tonight the camera
+    // slides down-lane, and it eases home for play — a real-time camera
+    // move, so it is proved here
     await page.waitForTimeout(1200);
     const zTonight = await page.evaluate(() => __zb.camera.position.z);
 
-    await tap('[data-act="primary"]'); // the hero card: Into the night
+    await tap('[data-act="primary"]'); // Play
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'loadout', 'Tonight leads to the loadout', `screen=${s.screen}`);
     // Read here rather than after the reveal: this is the last moment before
-    // the board is uncovered, so EVERY tick since Play was spent under a
+    // the board is uncovered, so every tick since Play was spent under a
     // screen and the window contains no legitimate play at all.
     check(s.tick === idleFrom && s.alive === 0,
       'the board does not play itself while the menus are up',
@@ -211,11 +206,11 @@ async function main() {
     check(ticksPerSec > 100 && ticksPerSec < 140, 'sim steps ~120 ticks per real second', `${ticksPerSec}`);
 
     // …and by now the menu dolly has eased home: the board is framed for
-    // play, a couple of units nearer than Tonight's window held it
+    // play, a couple of units nearer than Tonight held it
     const zBoard = await page.evaluate(() => __zb.camera.position.z);
     check(zTonight - zBoard > 2, 'the menu dolly frames the street for Tonight and eases home for play', `z ${zTonight.toFixed(2)} → ${zBoard.toFixed(2)}`);
 
-    // ── THE MARGIN DIMS WHILE A BALL IS IN FLIGHT, and only then ──
+    // ── the margin dims while a ball is in flight, and only then ──
     // A fade is time passing, so only a real-time harness can see it: the
     // stills hold the clock. Before the serve the margin is up; after it,
     // 30 %; and the instant no ball is in flight it comes back.
@@ -237,7 +232,7 @@ async function main() {
     await page.waitForTimeout(200);
     s = await state();
     check(s.phase === 'playing' && s.balls === 1, 'a tap launches the ball', `phase=${s.phase} balls=${s.balls}`);
-    // ── THE SOUND (2026-09-21): unlocked by the first gesture, the air on ──
+    // ── the sound: unlocked by the first gesture, the air on ──
     // A context may only start inside a gesture and iOS hands it back
     // suspended whenever it likes, so "it is running" is a real-time claim
     // and this harness's to make. `__zb.audio()` is the engine's own word.
@@ -247,7 +242,7 @@ async function main() {
     check(au.bed && au.scene === 'street', 'and the street\'s air is on under the board', `bed=${au.bed} scene=${au.scene}`);
     const onRoad = au.air;
     check(Math.abs(onRoad - 0.5) < 0.001, 'the air plays at `mix.air` on the road', `air=${onRoad}`);
-    // THE MUSIC WAITS FOR BETWEEN BOARDS by default (`Settings.musicInPlay`
+    // the music waits for between boards by default (`Settings.musicInPlay`
     // false): on a live board nothing plays whatever is in the folder. That
     // it plays at all is checked on Tonight, above, where it is wanted.
     check(au.music === null, `the music keeps off the road by default (${au.tracks} in the folder)`, `music=${au.music}`);
@@ -256,7 +251,7 @@ async function main() {
     await page.waitForTimeout(250); // the 120 ms fade, and then some
     const dimmed = await marginOpacity();
     check(Math.abs(dimmed - 0.3) < 0.03, 'the margin dims to 30 % once the ball is in flight', `${dimmed}`);
-    // drop the ball below the floor: the SIM loses it (a life, a respawn),
+    // drop the ball below the floor: the sim loses it (a life, a respawn),
     // and the margin has to come back up with the fresh serve. Not by
     // flipping `alive` — a ball the sim never saw lost is never served again
     await page.evaluate(() => { for (const b of __zb.sim.balls) if (b.alive) b.y = b.py = -2; });
@@ -279,9 +274,9 @@ async function main() {
     await page.waitForTimeout(400);
     s = await state();
     check(s.tick === pausedTick, 'the sim does not advance while paused');
-    // THE AIR IS THE BOARD'S (2026-09-21): under a screen it stands down to
-    // a trace, because between boards the player's own track owns that
-    // channel and the air is tonal now. A level, so only real time says it.
+    // the air is the board's: under a screen it stands down to a trace,
+    // because between boards the player's own track owns that channel. A
+    // level, so only real time says it.
     const underScreen = (await audio()).air;
     check(underScreen < onRoad / 3, 'and the air stands down under a screen', `${onRoad} → ${underScreen}`);
     await tap('[data-act="primary"]'); // Resume
@@ -300,7 +295,7 @@ async function main() {
     await page.waitForTimeout(80);
     s = await state();
     check(!s.paused, 'Escape resumes');
-    // ── …and the corner glyph is that gesture made visible (2026-09-22) ──
+    // ── …and the corner glyph is that gesture made visible ──
     await page.click('.hud__menu');
     await page.waitForTimeout(80);
     s = await state();
@@ -310,14 +305,11 @@ async function main() {
     s = await state();
     check(!s.paused, 'Escape resumes after the glyph');
 
-    // ── a LOST WEBGL CONTEXT pauses the board (2026-09-20) ──────────────
-    // The GPU takes the context back when the OS is short of memory or
-    // another tab wants it — routine on a phone. three heals the picture by
-    // itself, but for the seconds in between the canvas draws nothing, and
-    // an ungated loop would go on walking the horde into a breach line the
-    // player cannot see. Only a real browser can say this: the stills
-    // harness holds the frame clock, so nothing ticks there either way.
-    // the extension has to be grabbed BEFORE the loss and kept: while the
+    // ── a lost WebGL context pauses the board ───────────────────────────
+    // three heals the picture by itself, but in between the canvas draws
+    // nothing, and an ungated loop would walk the horde into a breach line
+    // the player cannot see. Only a real browser can say this.
+    // The extension has to be grabbed before the loss and kept: while the
     // context is gone `getContext` answers null, so it cannot be re-fetched
     const loseContext = (restore) => page.evaluate((back) => {
       const w = window;
@@ -385,11 +377,11 @@ async function main() {
     }
     check(s.screen === 'cleared', 'the autopilot clears the night’s first board and the cleared screen shows', `phase=${s.phase} screen=${s.screen} in ${((Date.now() - started) / 1000).toFixed(0)}s`);
     check(s.corpses === s.kills && s.kills > 0, 'every kill is still on the floor at the result screen', `corpses=${s.corpses} kills=${s.kills}`);
-    // THE SCORE (2026-09-22) plays on a live board — its first cue five to
+    // the score plays on a live board — its first cue five to
     // ten seconds into play — and nothing new under a screen
     const cuesAtEnd = (await audio()).score;
     check(cuesAtEnd.cues > 0, 'the score played a cue on the road', `cues=${cuesAtEnd.cues} (${cuesBefore} three seconds in) bars=${cuesAtEnd.bars}`);
-    // ── the ceremony lands (2026-09-17): the rolled score reaches the sim's
+    // ── the ceremony lands: the rolled score reaches the sim's
     // own total, the stars light, the verdict answers. Wall-clock animation,
     // so it is this harness's to prove, not a still's.
     await page.waitForTimeout(2900);
@@ -402,14 +394,14 @@ async function main() {
     }));
     check(Number(tally.score.replace(/\D/g, '')) === s.score, 'the cleared ceremony rolls the score to the sim’s total', `card="${tally.score}" sim=${s.score}`);
     check(tally.lit > 0 && tally.verdict.length > 0, 'the stars light and the verdict lands', `lit=${tally.lit} verdict="${tally.verdict}"`);
-    // ── the stretch of the night that is not a board (plan §8 P5) ──
+    // ── the stretch of the night that is not a board ──
     // a cleared board leads to what the node owed, then to the map, and the
     // map is the only place a road is chosen
     await tap('[data-act="primary"]'); // Take stock / The road on
     await page.waitForTimeout(200);
     s = await state();
     if (s.screen === 'draft') {
-      // THE CARD IS THE ACTION (2026-09-21): a tap anywhere on a card takes
+      // the card is the action: a tap anywhere on a card takes
       // it — no Take button to find — and the run walks on after the beat
       const perksBefore = s.perks.length;
       const picked = await page.evaluate(() => document.querySelector('.dr-card')?.getAttribute('data-perk'));
@@ -425,13 +417,13 @@ async function main() {
       await page.waitForTimeout(200);
       s = await state();
       // a find hands over a paddle the player does not own, or pays scrap
-      // for one they do. Either way it PAYS (a skipped draft's pay is the
+      // for one they do. Either way it pays (a skipped draft's pay is the
       // walk's to prove, below, where every draft is skipped)
       check(s.scrap > before || s.owned.length > ownedBefore, 'a find pays before the map', `scrap ${before} → ${s.scrap}, owned ${ownedBefore} → ${s.owned.length}`);
     }
     check(s.screen === 'map', 'the map is what a cleared board leads to', `screen=${s.screen}`);
 
-    // ── LEFT ON THE MAP (2026-09-17): between boards the night is a ledger,
+    // ── left on the map: between boards the night is a ledger,
     // and the loadout is a row on the map — what is chosen there is the next
     // board's. The map's way out leaves the night waiting on Tonight, and a
     // reload brings it back to the map.
@@ -451,7 +443,7 @@ async function main() {
     await page.waitForFunction(() => window.__zb !== undefined);
     s = await state();
     check(s.screen === 'title' && s.suspended && s.settled && s.survived === 1, 'a night left on the map survives a reload', `screen=${s.screen} survived=${s.survived}`);
-    // the title's Continue goes straight back into the night (2026-09-23)
+    // the title's Continue goes straight back into the night
     await fromTitle(); // Continue
     s = await state();
     check(s.screen === 'map' && s.node === 0, 'and the title\'s Continue comes back to the map', `screen=${s.screen} node=${s.node}`);
@@ -466,12 +458,10 @@ async function main() {
     s = await state();
     check(s.node === 1 && (s.phase === 'ready' || s.phase === 'playing') && s.screen === null, 'walking the road opens the night’s second board', `node=${s.node}/${s.nodes} board=${s.encounter} phase=${s.phase}`);
 
-    // ── A NIGHT CAN BE LEFT MID-BOARD AND COME BACK TO (2026-09-17) ────
+    // ── a night can be left mid-board and come back to ──────────────────
     // Leave for now from the pause sheet: the board stops where it is, the
-    // tabs open over it and nothing ticks, and a RELOAD rebuilds the board
-    // from its input log tick for tick (`sim/replay.ts`, `rebuild`). Real
-    // time and a real reload, so it is this harness's to prove and not a
-    // test's; the stills hold the clock and never reload.
+    // tabs open over it and nothing ticks, and a reload rebuilds the board
+    // from its input log tick for tick (`sim/replay.ts`, `rebuild`).
     await page.evaluate(() => __zb.setAuto(true));
     await page.waitForTimeout(1500);
     await page.evaluate(() => __zb.setAuto(false));
@@ -495,10 +485,9 @@ async function main() {
     await page.waitForTimeout(300);
     s = await state();
     check(s.tick === leftAt, 'a board left for now does not tick under the tabs', `${s.tick - leftAt} ticks`);
-    // ONE NIGHT AT A TIME (2026-09-18): another would take the board and the
-    // run, so Tonight's picker is shown and DISABLED while one waits, with
-    // the reason under it. Shown, never hidden — the same rule the locked
-    // difficulties follow.
+    // one night at a time: another would take the board and the run, so
+    // Tonight's picker is shown and disabled while one waits, with the
+    // reason under it
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(220);
     const pickerOff = await page.locator('.sh-layer:last-child .k-seg__item').first().isDisabled();
@@ -523,7 +512,7 @@ async function main() {
     s = await state();
     check(!s.paused && s.screen === null && s.tick > leftAt && s.node === 1, 'Resume carries on where the night left off', `tick ${leftAt} → ${s.tick}`);
 
-    // ── P5's exit: a whole night, start to dawn, through the real screens ──
+    // ── a whole night, start to dawn, through the real screens ──
     // The board is played by the autopilot at sim speed; every screen between
     // boards is reached by pressing what is actually in front of you, so this
     // walks the same road a player walks.
@@ -545,19 +534,18 @@ async function main() {
       // reason: the map's action is a road, and the draft deliberately has no
       // Filled button because there is no default choice (docs/screens/draft.md).
       //
-      // Drafts are SKIPPED, deliberately: skipping banks scrap every time,
+      // Drafts are skipped, deliberately: skipping banks scrap every time,
       // which makes "the night is folded into the profile" a fact of the
-      // walk rather than of which rows this seed's drafts happen to offer —
-      // taking the first card left banked at 0 the day the tier weights
-      // reshuffled the pool (2026-09-16). Taking is covered above, at the
-      // first owed screen, and in test/perks.test.ts.
+      // walk rather than of which rows this seed's drafts happen to offer.
+      // Taking is covered above, at the first owed screen, and in
+      // test/perks.test.ts.
       if (s.screen === 'map') await tap('.rt-hit');
       else if (s.screen === 'draft') await tap('.dr__foot .k-btn');
       else await tap('[data-act="primary"]');
       await page.waitForTimeout(260);
     }
     // the first board was played by the checks above, so this walk finished
-    // the remaining six — what has to be true is that all seven were survived
+    // the rest — what has to be true is that every one was survived
     check(
       s.screen === 'dawn' && s.survived === s.nodes && s.node === s.nodes - 1,
       'a whole night is playable start to dawn',
@@ -576,14 +564,14 @@ async function main() {
     // the frame rate is measured while the street is still drawn — after the
     // reloads below there is only a title screen, which draws nothing. The
     // dawn screen is up over it here, and under a screen the loop draws at
-    // most `perf.menuFps` (2026-09-23), so the bar is five sixths of the
+    // most `perf.menuFps`, so the bar is five sixths of the
     // cap that applies and not of the play cap
     const perf = await page.evaluate(() => ({ ...__zb.perf(), under: __zb.state().screen !== null, caps: __zb.CONFIG.render.perf }));
     const cap = perf.under ? perf.caps.menuFps : perf.caps.fps;
     check(perf.fps > cap * 5 / 6, 'frame rate on this machine', JSON.stringify({ ...perf, caps: undefined, cap }));
     check(errors.length === 0 && !s.err, 'no page errors while a night was played', errors.join(' | '));
 
-    // ── the profile outlives the tab (plan §8 P6) ──────────────────────
+    // ── the profile outlives the tab ───────────────────────────────────
     const banked = s.banked;
     const nights = s.nights;
     check(banked > 0 && nights === 1, 'the night is folded into the profile', `scrap=${banked} nights=${nights} best=${s.best}`);
@@ -601,17 +589,16 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(2)'); // Collection
     await page.waitForTimeout(200);
-    // ── THE COLLECTION'S PAGES (2026-09-17): a tile opens the row's page,
+    // ── the collection's pages: a tile opens the row's page,
     // and the page's one button equips. The hub under it redraws, so the
     // shelf shows the change when the player backs out.
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).click();
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield on the shelf opens its page', `screen=${s.screen}`);
-    // ONLY WHAT DIFFERS (2026-09-21): the Blade moves four of the Cordon's
-    // numbers — width, the angle off the edge, the gain per catch, and its
-    // WEIGHT since 2026-09-22 — and the page draws those and one line for
-    // the rest
+    // only what differs: the Blade moves four of the Cordon's numbers —
+    // width, the angle off the edge, the gain per catch and its weight — and
+    // the page draws those and one line for the rest
     const bars = await page.locator('.sh-layer:last-child .it-stat').count();
     check(bars === 4, 'the page shows the rows that differ from the Cordon as paired bars, and only those', `${bars} stats`);
     await tap('[data-act="primary"]'); // Equip
@@ -627,10 +614,10 @@ async function main() {
     check(s.screen === 'collection' && bladeNote === 'Equipped', 'the hub beneath was redrawn with the change', `screen=${s.screen} note="${bladeNote}"`);
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(200);
-    await tap('[data-act="primary"]'); // Into the night → loadout
+    await tap('[data-act="primary"]'); // Play → loadout
     await page.waitForTimeout(250);
-    // the strip's second slot is the shield's (the loadout is the character
-    // sheet since 2026-09-24: survivor, shield, pack, the pack's slots)
+    // the strip's second slot is the shield's (survivor, shield, pack, the
+    // pack's slots)
     const slot = await page.locator('.sh-layer:last-child .k-slots .k-slot:nth-child(2)').innerText();
     check(slot.includes('The Blade'), 'the loadout\'s shield slot names it', slot.replace(/\s+/g, ' '));
     await tap('[data-act="primary"]'); // Into the night
@@ -662,7 +649,7 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'shield-ram', 'a priced shield opens its page', `screen=${s.screen}`);
-    // BUYING ASKS FIRST (2026-09-21): Buy opens the sheet and spends nothing;
+    // buying asks first: Buy opens the sheet and spends nothing;
     // Not now keeps the scrap; the sheet's own Buy is what spends
     await tap('[data-act="primary"]'); // Buy · ⬡ 500 → the sheet
     await page.waitForTimeout(250);
@@ -686,9 +673,9 @@ async function main() {
     await tap('.k-nav__back');
     await page.waitForTimeout(200);
 
-    // ── GIVE UP THE NIGHT, from Tonight, behind its confirm (2026-09-17) ──
+    // ── give up the night, from Tonight, behind its confirm ──
     // The night begun on the Blade above is still waiting under these tabs;
-    // the Ram just equipped is the NEXT board's, and the board under way
+    // the Ram just equipped is the next board's, and the board under way
     // keeps the row it opened with. Giving up asks first, Keep it keeps it,
     // and the confirm ends the night as walking away — and leaves nothing
     // on the disk to come back to.
@@ -715,20 +702,14 @@ async function main() {
     s = await state();
     check(s.screen === 'title' && !s.suspended && !s.running, 'and nothing is left to come back to', `suspended=${s.suspended} running=${s.running}`);
 
-    // ── THE PICKER CHOOSES A CAMPAIGN, AND THE BOARD FOLLOWS (2026-09-18).
-    // Choosing a place re-dresses the board behind the page — Play opens it
-    // at once — and since the deck (2026-09-23) does it without a redraw.
-    // Both states are a correct-looking still; only the transition can be
-    // wrong, which is why it is proved here.
-    // A NEW PLAYER'S LADDER, and it has to be checked on a NEW PLAYER'S
-    // SAVE. This run has reached a dawn by now, which legitimately opens the
-    // Park and Medium — asserting them shut here failed for the right
-    // reason, and the fix is to ask the question of a profile that has not
-    // played rather than to weaken the claim.
-    // A FIRST TAP IS A BALL (2026-09-23): a player who has never finished a
-    // night, on a plain boot, goes from the title straight into the first
-    // board of the Street on Easy — no Tonight, no loadout. Asked of an
-    // UNSHAPED boot, since a URL that shapes the run lands on Tonight
+    // ── the picker chooses a campaign, and the board follows: choosing a
+    // place re-dresses the board behind the page, without a redraw. Both
+    // states are a correct-looking still; only the transition can be wrong.
+    // A new player's ladder has to be checked on a new player's save: this
+    // run has reached a dawn by now, which opens the Park and Medium.
+    // A first tap is a ball: a player who has never finished a night, on a
+    // plain boot, goes from the title straight into the Street's first board
+    // on Easy. Asked of an unshaped boot, since a shaped URL lands on Tonight
     await page.evaluate(() => localStorage.clear());
     await page.goto(`${server.url}/`);
     await page.waitForFunction(() => window.__zb !== undefined);
@@ -751,7 +732,7 @@ async function main() {
     // the Street is second and the Park third
     const parkCard = page.locator('.sh-layer:last-child .k-deck__card:nth-child(3)');
     check(await parkCard.evaluate((el) => el.classList.contains('is-shut')), 'the Park is shut until the Street is beaten');
-    // the ladder is a ROUTE's: a siege has one difficulty and no picker.
+    // the ladder is a route's: a siege has one difficulty and no picker.
     // A tap on a neighbour brings it to the middle, which chooses it
     await page.click('.sh-layer:last-child .k-deck__card:nth-child(2)'); // the Street, a neighbour of the Lodge
     await page.waitForTimeout(1100);
@@ -759,20 +740,15 @@ async function main() {
     check(s.place === 'street' && s.tier === 'easy', 'the Street is open from the start, on Easy', `${s.place}/${s.tier}`);
     const mediumOff = await page.locator('.sh-layer:last-child .k-seg__item').nth(1).isDisabled();
     check(mediumOff, 'Medium is shut until Easy is beaten');
-    // …and the one that IS open is the one they can press
+    // …and the one that is open is the one they can press
     const easyOn = await page.locator('.sh-layer:last-child .k-seg__item').first().isEnabled();
     check(easyOn, 'Easy is open from the start');
 
-    // ── AND THEN THEY BEAT IT, AND THE LADDER OPENS (2026-09-18). This is
-    // the core loop of the whole game and nothing else proves it end to
-    // end: the unit tests prove what `recordNight` ANSWERS, and the stills
-    // prove what the Dawn screen DRAWS, but only a real browser can show
-    // that the answer reaches the disk and that the next boot reads it
-    // back. `?node=6` opens on the last board, so one cleared board is a
-    // dawn — and a dawn on a fresh save opens two things at once. `?keep` is
-    // needed with it: a SHAPED run banks nothing (`bankNight`), which is what
-    // stops `?node=6` on the live site being a one-board unlock, and `?keep`
-    // is the switch that says write this one down anyway.
+    // ── and then they beat it, and the ladder opens: only a real browser
+    // shows that `recordNight`'s answer reaches the disk and the next boot
+    // reads it back. `?node=6` opens on the last board, so one cleared board
+    // is a dawn, which on a fresh save opens two things at once. A shaped
+    // run banks nothing (`bankNight`), so `?keep` says write it down anyway.
     await page.goto(`${server.url}/?node=6&play=1&keep&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.evaluate(() => __zb.hold(true));
@@ -791,7 +767,7 @@ async function main() {
     await page.waitForTimeout(500);
     await fromTitle(); // Play → Tonight
     await page.waitForTimeout(400);
-    // by its DOT: the Street may already be in the middle here, and a tap on
+    // by its dot: the Street may already be in the middle here, and a tap on
     // the card in the middle opens the place's page rather than choosing it
     await page.click('.sh-layer:last-child .k-deck__dot:nth-child(2)'); // the Street, whose ladder this is
     await page.waitForTimeout(1100);
@@ -813,15 +789,10 @@ async function main() {
     await page.waitForTimeout(1100);
     s = await state();
     check(s.place === 'park' && s.screen === 'tonight', 'choosing a place remakes the night behind the page', `${s.place} screen=${s.screen}`);
-    // …AND IT DOES NOT FLASH THE STREET (2026-09-20). Picking re-dresses the
-    // board, which CLEARS the shell before putting Tonight back — so the
-    // arriving layer had no idea it was a replacement and fell through to
-    // the fade, and the fade carries the ground the scrim is painted on. The
-    // board came up to full brightness for its 0.18 s and went back down.
-    // A replacement carries no enter class at all; only an arrival over the
-    // bare board does. This is a stills-blind fault by construction — the
-    // shots harness holds the frame clock and photographs the settled
-    // screen — so it is proved here or nowhere.
+    // …and it does not flash the street: a replacement carries no enter
+    // class, since a fade carries the ground the scrim is painted on and
+    // would bring the board up to full brightness for its 0.18 s. Only an
+    // arrival over the bare board fades. Stills-blind by construction.
     const enter = await page.evaluate(() =>
       [...document.querySelectorAll('.sh-layer')].map((l) => [...l.classList].filter((c) => c.startsWith('sh-layer--'))).flat());
     check(!enter.includes('sh-layer--fade'), 'and it does not fade the scrim up over the live board', `classes ${enter.join(' ') || 'none'}`);
@@ -832,23 +803,18 @@ async function main() {
     s = await state();
     check(s.tier === 'hard' && s.place === 'park', 'and choosing a difficulty remakes it again', `${s.place}/${s.tier}`);
     // the board behind it is the one the tier bought: Hard streams, so the
-    // first level of the Park holds far more than its Easy one does. STATED
-    // AGAINST EASY, not against a number — it was `> 120`, which is a fact
-    // about one tuning rather than about the picker, and it went red the
-    // day the tiers were retuned (2026-09-19) while the thing it is meant
-    // to prove was still true.
+    // first level of the Park holds far more than its Easy one does — stated
+    // against Easy, not a number, which would be a fact about one tuning
     check(s.left > easyLeft * 3, 'the board behind the card is the difficulty that was chosen', `${easyLeft} on Easy → ${s.left} on Hard`);
 
     // The disk is already clean for the corrupt-save boot below: this
     // stretch cleared it and then ran on `?seed=` and `?unlock`, both of
-    // which are SHAPED, so nothing since has been written down. The old
-    // practice section that used to end here left a run open and had to
-    // give it up; there is no practice and no run to end now.
+    // which are shaped, so nothing since has been written down.
 
-    // ── THE RELIEF DRIVES, in real time (2026-09-18). `?survivor=relief&held`
-    // is a Relief that holds every board: the shield plays itself with
-    // nobody touching the screen — a serve with no tap is the proof — and
-    // THE THUMB OUTRANKS IT: a drag takes the shield, lifting it hands it
+    // ── the Relief drives, in real time. `?survivor=relief&held` is a
+    // Relief that holds every board: the shield plays itself with nobody
+    // touching the screen — a serve with no tap is the proof — and the
+    // thumb outranks it: a drag takes the shield, lifting it hands it
     // back after the grace. Only a real-time harness can see any of this.
     await page.goto(`${server.url}/?seed=7&survivor=relief&held&play&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
@@ -864,7 +830,7 @@ async function main() {
     await page.waitForTimeout(1500);
     s = await state();
     check(s.driving, 'and lifting the thumb hands it back', `driving=${s.driving}`);
-    // A MOUSE steers by hovering, so its hand is on while it is over the
+    // A mouse steers by hovering, so its hand is on while it is over the
     // board and moving: a click takes the shield, a parked mouse hands it
     // back after the grace, moving it takes it again, and taking it off
     // the board hands it back at once
@@ -915,7 +881,7 @@ async function main() {
     await page.waitForTimeout(250);
     await page.click('.k-tabs__item:nth-child(4)'); // Settings
     await page.waitForTimeout(200);
-    // …on the GAME page off it, since 2026-09-21
+    // …on the Game page off it
     await page.locator('.sh-layer:last-child .k-row', { hasText: 'Game' }).first().click();
     await page.waitForTimeout(220);
     const switches = await page.locator('.sh-layer:last-child .k-switch').count();
@@ -925,15 +891,15 @@ async function main() {
     await page.waitForTimeout(200);
     const pauseAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.settings') ?? '{}').pauseOnLeave);
     check(pauseBefore === false && pauseAfter === true, 'throwing a switch writes the record', `${pauseBefore} → ${pauseAfter}`);
-    // …AND THE PAGE STAYS UNDER THE THUMB. Redrawing the tab would unwind
-    // this page out from under it (`onSettings`'s stack, 2026-09-21)
+    // …and the page stays under the thumb: redrawing the tab would unwind
+    // this page out from under it (`onSettings`'s stack)
     s = await state();
     check(s.screen === 'settings-game', 'and the page it was thrown on stays', `screen=${s.screen}`);
     await page.evaluate(() => localStorage.removeItem('zb.settings'));
 
-    // ── STARTING OVER (2026-09-21): Settings → Account → Start over ──────
+    // ── starting over: Settings → Account → Start over ───────────────────
     // "As if we are a new user" is a claim about the whole app and the whole
-    // disk — the profile, the night, the LEGACY best key that `load()` folds
+    // disk — the profile, the night, the legacy best key that `load()` folds
     // in when there is no profile, and every number the app derives from
     // them — so it is proved here and not in a unit test. A seeded profile
     // gives the reset something to take.
@@ -954,7 +920,7 @@ async function main() {
     await page.waitForTimeout(220);
     s = await state();
     check(s.screen === 'account', 'Settings opens the account page', `screen=${s.screen}`);
-    // IT ASKS FIRST, and the way out keeps everything
+    // it asks first, and the way out keeps everything
     await page.locator('.sh-layer:last-child .k-btn--destructive').first().click();
     await page.waitForTimeout(250);
     s = await state();
@@ -992,25 +958,18 @@ async function main() {
     await page.goto(`${server.url}/?seed=7&keep`);
     await page.waitForFunction(() => window.__zb !== undefined);
 
-    // ── ?unlock MUST NOT BE ABLE TO TOUCH THE PLAYER'S SAVE (2026-09-18) ──
-    // The switch exists so the collection, the prices, the hidden rows and the
-    // contracts can be looked at without playing for them (`app/unlock.ts`),
-    // and the whole of its safety is that `app/save.ts` is the only door to
-    // storage. That is a claim about a WHOLE SESSION of destructive things,
-    // which is this harness's to prove and not a unit test's.
+    // ── ?unlock must not be able to touch the player's save ──
+    // Its whole safety is that `app/save.ts` is the only door to storage — a
+    // claim about a whole session of destructive things.
     //
-    // THE RECORDS ARE SEEDED AT DOCUMENT START, not from a live page. A page
-    // with the game running on it legitimately clears an unreadable `zb.run`
-    // on its way out (`persist()` → `clearRun()`, since `begun` is false), so
-    // seeding from one and then navigating had the fixture eaten before the
-    // unlocked session began — which read as a leak and was the harness's own
-    // doing. An init script puts them on the disk before any app code runs,
-    // which is the real shape of it anyway: they were already there.
+    // The records are seeded at document start by an init script, not from a
+    // live page: a page with the game running legitimately clears an
+    // unreadable `zb.run` on its way out (`persist()` → `clearRun()`), which
+    // would eat the fixture before the unlocked session began.
     //
-    // An UNREADABLE run is the fixture on purpose. It is exactly the thing a
-    // normal boot deletes, so a sandbox that leaves it alone is a sandbox
-    // whose guard is demonstrably on the `clearRun` path and not just the
-    // `saveRun` one.
+    // An unreadable run is the fixture on purpose: a normal boot deletes it,
+    // so a sandbox that leaves it alone has its guard on the `clearRun` path
+    // and not just the `saveRun` one.
     const KEPT = {
       'zb.profile': JSON.stringify({
         v: 4, scrap: 77, owned: ['frost'], paddle: 'cordon', ball: 'frost', survivor: 'sentry',
@@ -1027,7 +986,7 @@ async function main() {
     };
     const records = () => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), Object.keys(KEPT));
     await ctx.addInitScript((kept) => {
-      // ONCE, and the flag is what makes it once: an init script stays armed
+      // once, and the flag is what makes it once: an init script stays armed
       // for the whole context, so every later navigation in this harness —
       // the corrupt-save case below included — has to see what the app left
       // rather than a fresh fixture. The flag is never cleared.
@@ -1048,7 +1007,7 @@ async function main() {
     // now do the damage: claim, buy, equip, throw a switch, begin a night
     await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
-    // THE DOT AND THE TAKE (2026-09-21): a contract done and not taken marks
+    // the dot and the take: a contract done and not taken marks
     // the tab, and taking it pays — the one interaction the hub is for
     const dots = await page.locator('.sh-layer:last-child .k-tabs__dot').count();
     check(dots === 1, 'a contract waiting to be taken puts a dot on the Contracts tab', `${dots} dots`);
@@ -1073,14 +1032,14 @@ async function main() {
     await page.waitForTimeout(250);
     await page.locator('.sh-layer:last-child .k-switch').first().click();
     await page.waitForTimeout(250);
-    // SCOPED TO THE TOP LAYER: a tab tapped from a PUSHED page unwinds the
+    // scoped to the top layer: a tab tapped from a pushed page unwinds the
     // stack (the app's rule), but the covered page keeps its own bar in the
     // DOM — an unscoped selector finds that one first, and it is inert
     await page.locator('.sh-layer:last-child .k-tabs__item:nth-child(1)').click(); // Tonight
     await page.waitForTimeout(250);
     await tap('[data-act="primary"]'); // the loadout
     await page.waitForTimeout(300);
-    // Into the night: the run BEGINS here, which is the moment `persist()`
+    // Into the night: the run begins here, which is the moment `persist()`
     // writes it down — the write this switch has to be unable to make
     await tap('[data-act="primary"]');
     await page.waitForTimeout(1200);
@@ -1101,8 +1060,8 @@ async function main() {
     check(s.banked === 77 && s.owned.join() === 'frost', 'and a normal boot still finds the player\'s own profile', `scrap=${s.banked} owned=${s.owned.join()}`);
     await page.evaluate(() => { localStorage.removeItem('zb.run'); localStorage.removeItem('zb.settings'); });
 
-    // ── THE FREE GAME (2026-09-22): `?free` boots the free side and WRITES
-    // NOTHING — the player's own profile, read once and sealed, the way
+    // ── the free game: `?free` boots the free side and writes nothing —
+    // the player's own profile, read once and sealed, the way
     // `?unlock` seals its unlocked one. The disk says full (the web
     // store's answer, written by the boot above) and must still say so
     const fullBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}').full);
@@ -1120,7 +1079,7 @@ async function main() {
     const fullAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}').full);
     check(fullAfter === true, '…and the disk still says full: a dev switch writes nothing', `full=${fullAfter}`);
 
-    // ── THE SIEGE NOTE (2026-09-22, `meta/siege.ts`): a siege the tab
+    // ── the siege note (`meta/siege.ts`): a siege the tab
     // closed on is a run that ended where it stood, banked at the next
     // boot and its note cleared. Only a whole app across a reload can say so
     await page.goto(`${server.url}/?place=illuminati&play=1&keep`);
@@ -1141,7 +1100,7 @@ async function main() {
     check(folded.note === null && !!folded.siege && folded.siege.best >= (note?.score ?? 1) && folded.siege.runs >= 1,
       'the next boot banks it as a run that ended where it stood, and clears the note', JSON.stringify(folded));
 
-    // ── THE ROGUELIKE (2026-09-24): a ball packed, spent by being played, a
+    // ── the roguelike: a ball packed, spent by being played, a
     // night given up — which is falling — and the fallen met the next night
     // and put down. The stash is settled only when a night is banked, the
     // debit is the board the sim actually played, and a fallen is one more
@@ -1222,7 +1181,7 @@ async function main() {
     await rctx.close();
     }
 
-    // ── BARE HANDS (2026-09-24): a new player has no shield, the first
+    // ── bare hands: a new player has no shield, the first
     // shelter hands them the Cordon, a fall loses it to the fallen, and the
     // shield's page sells it back. In a context of its own, like the loop
     {
@@ -1304,7 +1263,7 @@ async function main() {
     await hctx.close();
     }
 
-    // a corrupt save must not brick the app — the one thing P6 exists for
+    // a corrupt save must not brick the app
     await page.evaluate(() => localStorage.setItem('zb.profile', '{"scrap": 9e9, "owned'));
     await page.reload();
     await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 10_000 });

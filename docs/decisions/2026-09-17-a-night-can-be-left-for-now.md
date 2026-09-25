@@ -1,42 +1,34 @@
 ---
 kind: decision
-title: A night can be left for now, and comes back exactly
+title: The ledger has one owner at a time, and a night can be left for now and comes back exactly
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-17
+supersedes:
+superseded-by:
 source:
   - src/meta/run.ts
   - src/sim/replay.ts
-  - src/app/save.ts
 ---
 
-# A night can be left for now, and comes back exactly
+# The ledger has one owner at a time, and a night can be left for now and comes back exactly
 
-**Decision.** Two exits, never one: *Leave for now* keeps the night — the
-board stops under the tabs, the run is written to `zb.run`, Tonight
-offers *Continue* — and *Give up the night* ends it behind the one
-confirm. Between boards the save is the ledger; mid-board it is the
-ledger the board OPENED with plus the input log and `hashSim`, rebuilt on
-reload and refused — the board restarting as it opened — when the hash
-does not agree. ONE run at a time. A saved run is versioned and dropped,
-never migrated, across a version.
+**Decision.** Lives, score and pips are the run's between boards and the sim's
+during one (`Run.ledger()` hands a board over, `Run.finish(sim)` takes it back).
+*Leave for now* writes the night down; *Give up* ends it behind one confirm.
+Mid-board the save is the opening ledger, the input log and the hash, rebuilt
+on reload. Lives in [the run](../systems/run.md).
 
-**Why.** A phone game is left constantly — a message, a call, Safari
-reloading the tab — and a board restarted on every return reads as the
-game cheating. The sim was already deterministic from (seed, input log),
-so exact resume cost a log and a hash rather than a snapshot; nothing in
-the sim became serialisable. A run lives a day or two, so a refused
-version costs one unfinished night.
+**Why.** One owner is one number, and it gives a shelter a job. A phone game is
+left constantly, and a board restarted on every return reads as cheating. The
+sim was already deterministic from (seed, log), so exact resume cost a log and
+a hash, not a snapshot. A run lives a day or two, so a refused version costs a
+night.
 
-**Not taken.** Stashing a night to practise beside it (two runs in flight
-is the kind of state that leaks; Practice went the next day anyway);
-settling an ended board at boot (it would bank a finished night with its
-dawn never seen — Continue uncovers it instead); salvaging a run field by
-field ([a save is never trusted](2026-09-15-a-save-is-never-trusted.md)).
+**Not taken.**
+- A `'won'` phase or a `Sim.next()` (the sim has no idea a night exists).
+- A night stashed beside another to practise (two runs in flight leak state).
+- Settling an ended board at boot; salvaging a run field by field.
 
-**Consequences.** The recorder became per-board; the board's OWN opening
-ledger is saved, not `run.ledger()`, because a shield swapped mid-night
-is the next board's; giving up became FALLING on 2026-09-24
-([a night that ends early leaves a fallen](2026-09-24-a-night-that-ends-early-leaves-a-fallen.md));
-a siege is never saved this way ([a siege is a sitting](2026-09-22-a-siege-is-a-sitting.md)).
-The real-time half is `scripts/smoke.mjs`'s. Lives in [the run](../systems/run.md).
+**Consequences.** The run's copy is stale while a board is open, so
+`Run.settled` says which owner is current.

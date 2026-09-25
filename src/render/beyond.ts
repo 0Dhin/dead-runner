@@ -1,31 +1,9 @@
-// BEYOND THE PLATFORM (the Last Lodge, 2026-09-22, `SceneDef.beyond`,
-// `render.beyond`). ONE IDEA: THE LODGE IS THE LAST PLACE THE SIMULATION
-// STILL RENDERS, and past the rail the world comes apart — told as a
-// gradient from the lane outward, mirrored about the lane, in the lodge's
-// marble for what is rendered and one cyan for what is not:
-//
-//   · THE SHELF — the floor going on past the rail as a lower terrace of
-//     Penrose's rhombs (`render/penrose.ts`; the tiling is exactly mirror-
-//     symmetric about the lane's axis, so the two sides are one floor):
-//     solid near the lip, then sinking and flickering, then only its cyan
-//     edges, then nothing. A tile's state is decided in the shader from its
-//     RENDER DISTANCE against three thresholds, so the frontier moves by a
-//     uniform: a SCAN running out from the lane along one ribbon pushes it
-//     back where it passes, and the SIEGE's pressure (`pressure`) draws it
-//     in. The edges are drawn in the fragment off the tile's own
-//     parameters, a pixel and a half wide at any distance.
-//   · THE COLONNADE — a row of columns each side standing in the dissolving
-//     floor, solid marble up to where each one's render stops and
-//     WIREFRAME above it (flutes and rings in the fragment), a Platonic
-//     solid in cyan lines for a capital, the five in Plato's order.
-//   · THE CODE UNDER IT — Metatron's Cube flat and faint under the
-//     platform, and the grid far below, rippled where a body goes into it.
-//   · THE SENTINELS — two of Penrose's impossible triangles past the porch,
-//     one each side like the pillars they echo, mirrored, rolling slowly.
-//
-// Seven draws, none lit by a GPU light and none in the depth pass, and
-// nothing here reads the sim: the pressure is handed in. Things up the lane
-// go with the deep haze by the game's own law (`hazeLaw`), per fragment.
+// Beyond the platform (the Last Lodge): the lodge is the last place the simulation
+// still renders, and past the rail the world comes apart, mirrored about the lane —
+// marble for what is rendered, one cyan for what is not. A shelf of Penrose's
+// rhombs whose frontier a scan and the siege move, a colonnade whose render stops
+// part way up, Metatron's Cube and a grid below, two impossible triangles by the
+// porch. No GPU light, nothing in the depth pass. See docs/systems/render-set.md.
 
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, FrontSide, Group,
@@ -43,25 +21,24 @@ type BeyondDef = typeof CONFIG.render.beyond;
 
 export interface Beyond {
   group: Group;
-  /** turn, scan and dissolve, per frame; `span` is the hour's haze stretch */
   update(dt: number, camera: Camera, span: number): void;
-  /** how hard the siege is pressing, 0..1: the rendered world shrinks */
+  /** how hard the siege presses, 0..1: the rendered world shrinks */
   pressure(k: number): void;
-  /** a body reclaimed at world (x, y, z): a ring on the grid where it meets
-   *  it IN THE PICTURE — along the ray from the eye through it, since the
-   *  grid straight under a fall is off the bottom of every frame */
+  /** a body reclaimed: a ring where the grid meets it in the picture, along the ray
+   *  from the eye (the grid under a fall is off every frame) */
   ripple(x: number, y: number, z: number): void;
 }
 
 /** at most this many line objects (each a matrix and a gain) */
 const OBJECTS = 16;
 const RIPPLES = 4;
-/** scan slots: a scan lights three neighbouring rungs, two may overlap */
+/** scan slots: a scan lights three neighbouring rungs, and two may overlap */
 const SCANS = 6;
 const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
 
-/** the deep haze per fragment, off a lane y (world z's mirror) */
+/** the deep haze per fragment, off a lane y. Never name a uniform `uHaze` here:
+ *  `fog.ts` binds the shared haze over any material that has one */
 const HAZE_GLSL = /* glsl */ `
   uniform vec4 uHazeLaw;
   float hazeOf(float laneY) {
@@ -72,12 +49,9 @@ const HAZE_GLSL = /* glsl */ `
 `;
 const LANE_ORIGIN = glsl(H / 2);
 
-// ── the glowing lines: the capitals and Metatron's Cube ─────────────────
-// A segment is a quad stood across the view: its two ends projected, the
-// quad widened along the side square to both the segment and the ray to the
-// eye (eye × dir — dir × eye winds every quad clockwise and the whole mesh
-// is culled), lengthened by half its width so a solid's corners meet as a
-// knot of light. A narrow core inside a soft halo, additive.
+// ── the glowing lines ──
+// A segment is a quad stood across the view, widened along eye × dir (dir × eye
+// winds it clockwise and culls it) and lengthened so corners meet as a knot of light.
 const LINE_VERT = /* glsl */ `
   attribute vec3 aA;
   attribute vec3 aB;
@@ -308,17 +282,10 @@ const GRID_FRAG = /* glsl */ `
   }
 `;
 
-// ── Penrose's triangle ───────────────────────────────────────────────────
-// Three beams in an OPEN chain — along x, then y, then z — whose two free
-// ends lie on one line along the local (1, 1, 1). Turn that diagonal onto
-// the camera's own axis and draw the beams at ONE depth (every point scaled
-// to the depth of the triangle's centre: an orthographic view along the
-// camera's axis), and the two ends meet in the picture. Where they meet, the
-// nearer beam (C) would cover the farther (A); a solid corner has it the
-// other way, so a fragment of C with A behind it along the ray is thrown
-// away and A shows. The roll about the axis is free: it turns in the picture
-// and never stops being impossible. A MIRRORED one is flipped about its own
-// centre in view space, which reverses its winding: it culls front faces.
+// ── Penrose's triangle ──
+// Three beams in an open chain whose free ends lie on the local (1, 1, 1): turned
+// onto the camera's axis and drawn at one depth, the ends meet in the picture, and
+// a fragment of C with A behind it is discarded. A mirrored one culls front faces.
 const TRI_VERT = /* glsl */ `
   attribute float aBeam;
   uniform vec3 uCentre;
@@ -370,7 +337,7 @@ const TRI_FRAG = /* glsl */ `
   }
 `;
 
-/** a hash of a point, the same for a point and its mirror across the lane */
+/** a hash the same for a point and its mirror across the lane */
 function mirrorHash(ax: number, y: number): number {
   const h = Math.sin(Math.round(ax * 1000) * 12.9898 + Math.round(y * 1000) * 78.233) * 43758.5453;
   return h - Math.floor(h);
@@ -407,8 +374,7 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
     const last = i === C.count - 1;
     for (let s = 0; s < 2; s++) {
       cols.push({ x: colX[s], y, clip });
-      // the last pair's capital is the triangle, below; the rest turn,
-      // mirrored — the right one the other way
+      // the last pair's capital is the triangle; the rest turn, mirrored
       if (!last) addObj(colX[s], y, C.top + C.capital.lift, s === 0 ? C.capital.rate : -C.capital.rate, (s === 0 ? 1 : -1) * i * 0.7, C.capital.gain, solid(C.kinds[i % C.kinds.length], C.capital.r), o.line.width);
     }
   }
@@ -464,21 +430,17 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
     const y = midY + rh.cy;
     const d = ax - W / 2 - S.lip;
     if (d < -0.25 || d > S.width || y < S.from || y > S.to) continue;
-    // how far out it RENDERS: its distance, a ragged coastline along the
-    // lane, and a tile's own luck — all mirror-invariant, so the two
-    // shelves come apart as one
+    // how far out it renders: distance, a ragged coast and luck, all mirror-invariant
     const r = d + (mirrorHash(ax, rh.cy) - 0.5) * 2 * S.jitter + Math.sin(y * 0.33 + 1.3) * 0.55;
     const base = pos.length / 3;
     for (let k = 0; k < 4; k++) {
-      // the tiling's x is across the lane from its middle, its y up it
       pos.push(rh.v[k][0], S.h, wz(midY + rh.v[k][1]));
       uvs.push(corner[k][0], corner[k][1]);
       info.push(r, rh.thick ? 0 : 1, mirrorHash(ax + 7, rh.cy), 0);
       rib.push(rh.ribbon[0], rh.ribbon[1]);
       along.push(rh.along[0], rh.along[1]);
     }
-    // wound to face up: world z runs DOWN the lane, so a turn that is
-    // anticlockwise in the tiling's own (x, y) is clockwise from above
+    // wound to face up: world z runs down the lane, so the tiling's winding flips
     const [a, b, c] = rh.v;
     const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (cross > 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -493,10 +455,8 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
   shelfGeo.setIndex(idx);
   const scans = Array.from({ length: SCANS }, () => new Vector4(-1, 0, 0, 0));
   const scanEnd = new Array<number>(SCANS).fill(0);
-  // the scans run ACROSS the lane: ribbons whose shared edges run along it
-  // (direction 2, at 90°), each a straight rung from one shelf to the other
-  // — sorted up the lane, so a scan can light three that lie side by side:
-  // one rung is a single row of tiles, and a single row was not seen
+  // the scans run across the lane on direction-2 ribbons, straight rungs sorted up
+  // the lane so a scan can light three side by side (one row of tiles is not seen)
   const rungY = new Map<number, number>();
   for (const rh of rhombs) {
     for (let k = 0; k < 2; k++) rungY.set(rh.ribbon[k], rh.cy);
@@ -591,13 +551,9 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
   const T = o.sentinels;
   const L = T.length;
   const w = T.width;
-  // beam A runs x from the open end to its far corner, B runs y off it and
-  // stops where C begins, C rises in z from that corner and ends in the one
-  // that closes the triangle. Each reaches a hair into the one before it —
-  // flush faces meeting edge to edge left a dashed crack of sky along every
-  // joint — and no beam runs on UNDER the next: the one-depth drawing bends
-  // a face a little, and a hidden face against a visible one poked through
-  // it as a hairline
+  // A runs x, B runs y off it, C rises in z to close the triangle. Each reaches `E`
+  // into the one before (flush faces left a crack of sky) and none runs on under the
+  // next (a hidden face poked through as a hairline).
   const E = 0.004;
   const beams: [number, number, number, number, number, number][] = [
     [0, 0, 0, L, w, w],
@@ -622,7 +578,7 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
   triGeo.setAttribute('position', new BufferAttribute(new Float32Array(tpos), 3));
   triGeo.setAttribute('normal', new BufferAttribute(new Float32Array(tnor), 3));
   triGeo.setAttribute('aBeam', new BufferAttribute(new Float32Array(tbeam), 1));
-  // the picture's centre: the mean of its three corners
+  // the picture's centre: the mean of the three corners
   const hw = w / 2;
   const centre = new Vector3((hw + (L - hw) * 2) / 3, (hw * 2 + (L - hw)) / 3, hw);
   const sentinels = [0, 1].map((m) => {
@@ -630,9 +586,7 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
       uniforms: {
         uCentre: { value: centre },
         uMirror: { value: m },
-        // a hair NARROWER than A: a ray that only grazes A's edge keeps C's
-        // fragment, whose face is A's tone there, so the seam closes — a
-        // hair wider, the grazing rays missed both and left a line of sky
+        // a hair narrower than A, so a ray grazing A's edge keeps C's fragment in A's tone
         uA0: { value: new Vector3(E, E, E) },
         uA1: { value: new Vector3(L - E, w - E, w - E) },
         uTone0: { value: new Color(T.tones[0]) },
@@ -659,7 +613,6 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
   const qa = new Quaternion();
   const up = new Vector3(0, 1, 0);
   const one = new Vector3(1, 1, 1);
-  /** where the eye was last frame, for a ripple's ray */
   const eye = new Vector3(0, 30, 30);
 
   return {
@@ -670,8 +623,7 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
       hazeLaw(span, law);
       keyView.copy(key).transformDirection(camera.matrixWorldInverse);
       press += (pressWant - press) * approach(0.5, dt);
-      // the lines: every capital turning about the vertical, Metatron's
-      // Cube with them, each gone with the haze up the lane
+      // every capital turns, each gone with the haze
       for (let i = 0; i < objs.length; i++) {
         const ob = objs[i];
         ob.angle += ob.rate * dt;
@@ -679,7 +631,6 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
         objMats[i].compose(ob.at, qa, one);
         objGains[i] = ob.gain * (1 - hazeAt(ob.y, span));
       }
-      // the shelf's frontier, drawn in by the siege
       const inward = S.press * press;
       front.set(S.solid - inward, S.wire - inward, S.gone - inward, S.flicker);
       shelfMat.uniforms.uTime.value = time;
@@ -697,15 +648,14 @@ export function createBeyond(o: BeyondDef, wx: (x: number) => number, wz: (y: nu
           let i = 0;
           while (i < SCANS && scans[i].z > 0) i++;
           if (i >= SCANS) break;
-          // from the lane's edge outward, both shelves at once, the middle
-          // rung a step ahead of its neighbours
+          // out from the lane's edge, the middle rung a step ahead
           scans[i].set(rungs[at + r].id, W / 2 - Math.abs(r) * 0.6, S.scan.gain, 0);
           scanEnd[i] = W / 2 + S.lip + S.width + S.scan.tail * 3;
         }
       }
       colMat.uniforms.uDrop.value = C.press * press;
       gridMat.uniforms.uTime.value = time;
-      // the sentinels: the diagonal on the camera's own axis, rolling
+      // the diagonal on the camera's axis, rolling
       roll += T.roll * dt;
       view.set(0, 0, 1).applyQuaternion(camera.quaternion);
       q1.setFromUnitVectors(diag, view);

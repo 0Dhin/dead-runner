@@ -1,8 +1,6 @@
-// HOW A BODY COMES TO REST. `corpsePose` draws a sprawl and varies it;
-// `flattenCorpse` presses the result into the ground plane. The pose itself
-// is a picture and only `npm run shots` can judge it — what IS testable, and
-// what went wrong, is the BOUND: how far off the road the press may leave a
-// limb.
+// How a body comes to rest: `corpsePose` draws a sprawl, `flattenCorpse`
+// presses it into the ground plane. The pose is `npm run shots`' to judge;
+// what is held here is the bound on how far off the road a limb may stay.
 import { describe, expect, it } from 'vitest';
 import { B, BONE_COUNT, BONE_NAMES, PARENT } from '../src/render/body.ts';
 import { corpsePose, flattenCorpse, gaitSigOf, makePose } from '../src/render/gait.ts';
@@ -19,14 +17,9 @@ function chainRise(t: Float32Array): Float32Array {
 
 describe('a corpse pressed flat', () => {
   it('never lets a whole LIMB rise more than the cap, however the joints stack', () => {
-    // The bug: the press clamped each joint on its own, and X accumulates
-    // down a chain — an upper arm at 0.35, a forearm at 0.8 and a finger at
-    // 0.35 are each inside `CORPSE_RISE` and sum to 1.5 radians of raised
-    // arm. Measured over 87 settled corpses on ten boards, the worst reached
-    // 56 % of its body's standing height: propped on one elbow.
-    //
-    // 2000 signatures is every sprawl row against the whole spread of the
-    // per-body variation, which is the space a real board draws from.
+    // X accumulates down a chain, so joints each inside `CORPSE_RISE` can
+    // still sum to a raised arm; the press has to clamp the chain. 2000
+    // signatures cover every sprawl row against the per-body variation.
     let worst = 0;
     let worstAt = '';
     const t = makePose();
@@ -45,10 +38,8 @@ describe('a corpse pressed flat', () => {
   });
 
   it('still lets a limb off the road at all — a corpse is not a plank', () => {
-    // The other failure, and the reason the cap is 0.45 and not 0. A body
-    // pressed perfectly flat reads as a plank; `CORPSE_DIG` exists for the
-    // same reason at the other end. Some body, somewhere in the space, must
-    // still be lifting an arm.
+    // Why the cap is 0.45 and not 0: a body pressed perfectly flat reads as
+    // a plank, so some body in the space must still be lifting an arm.
     let best = 0;
     const t = makePose();
     for (let id = 0; id < 2000; id++) {

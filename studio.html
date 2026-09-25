@@ -5,20 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Zombie Breakout — the studio</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- THE STUDIO. Dev only: Vite builds index.html alone, so nothing here
-         reaches a deploy — the same standing as kit.html. `npm run dev` then
-         /studio.html to look at the art; `npm run studio` to write it.
-
-         The sheet shows every sitter at the three sizes the app uses it at —
-         a row's icon, a tile's art and a page's hero — on the card the
-         collection draws, because "does it read at 26 px" is the only
-         question a portrait has to answer and a big picture cannot answer it. -->
+    <!-- The studio (docs/instruments/studio.md). Dev only: Vite builds
+         index.html alone. Every sitter at the three sizes the app uses, on
+         the collection's card — "does it read at 26 px" is the question. -->
     <style>
       html, body { margin: 0; background: var(--bg-base, #08090c); color: var(--label-primary, #f5f5f7); }
-      /* A GRID, not a column (2026-09-18). The sheet grows with the table,
-         and `npm run studio` captures it by growing the viewport to the page
-         rather than asking Chromium to stitch it beyond one. Columns keep it
-         about one screen tall however many sitters there are. */
+      /* a grid, not a column: the harness grows the viewport to the page,
+         and columns keep the sheet about a screen tall */
       .st-page { width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
       .st-head { color: var(--label-secondary); margin: 0 0 18px; }
       .st-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -40,9 +33,8 @@
          darkened by a premultiply lands as a grey halo here and nowhere else */
       .st-white { padding: 8px; border-radius: 8px; background: #fff; }
       .st-err { color: var(--danger, #ff3b3b); white-space: pre-wrap; }
-      /* THE PLACES (2026-09-23): each poster on the card it is shown on, at
-         the size a 393 phone draws it and at the SE's squat one, because a
-         poster is judged by what its card crops it to */
+      /* each place's poster on its card, at a 393 phone's size and an SE's:
+         a poster is judged by what its card crops it to */
       .st-places { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 24px; }
       .st-place { display: flex; flex-direction: column; gap: 8px; }
       .st-place__cards { display: flex; align-items: flex-start; gap: 12px; }

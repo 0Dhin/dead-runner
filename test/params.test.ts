@@ -1,11 +1,6 @@
-// The URL switches (`app/params.ts`) and, chiefly, WHICH OF THEM SHAPE A RUN.
-//
-// This is the one piece of policy in the boot path with a shipped bug in its
-// history: until 2026-09-18 `?node=6` on the live site plus one cleared board
-// was a dawn, and a dawn opens the next difficulty, the next place, three
-// contracts and every `deepest` feat. The guard against a repeat used to be a
-// hand-written fifteen-term `||` a hundred lines below the parsing, in a
-// module no test could import. It is derived now, and this is what says so.
+// The URL switches (`app/params.ts`) and which of them shape a run. A shaped
+// run banks nothing, and these switches ship, so a shaping switch that
+// slipped the list would let a link bank an unearned dawn.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';

@@ -1,15 +1,8 @@
-// THE BETWEEN-NIGHT SCREENS — W2 Tonight, W15 Contracts, W21 Settings and
-// W17 Stats (a page off Settings since 2026-09-17), and the tab bar the four
-// tabs hang off (docs/systems/shell-and-kit.md, plan §8 P7).
-//
-// These are the only screens in the game that carry a tab bar. There is none
-// inside a run: nothing may compete with the ball. Each is a PAGE with a
-// large title and a back chevron's worth of hierarchy above it, which is the
-// Apple habit v3 leans on hardest — type carries it, and nothing here is
-// outlined.
-//
-// The four tabs are one screen each and they all read the same context, so
-// the router at the bottom is the only thing that knows there are four.
+// The between-night tabs: W15 Contracts, W21 Settings and its pages (Game,
+// Sound, Account, W17 Stats), and the router the tab bar hangs off
+// (docs/screens/settings.md). Tonight is `tonight.ts`, the collection
+// `collection.ts`. Only these screens carry a tab bar: nothing may compete
+// with the ball in a run.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
 import { beatable, contractDone, contractShown, contractsReady, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
@@ -29,27 +22,13 @@ import { tonight } from './tonight.ts';
 import { betweenPage, openPage, stackOf, statTile, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
-// W2 · Tonight is its own module since it became a deck (2026-09-23):
-// `tonight.ts`.
-
 // ── W15 · Contracts ───────────────────────────────────────────────────────
-//
-// THE OVERHAUL (2026-09-21). One list of five became a hub: TODAY (the
-// three dailies and the streak), READY TO TAKE (every standing contract
-// done and unpaid, lifted to the top because it is a thing to do), then
-// the open contracts BY GROUP — the night, the horde, a section per open
-// place, your kit, the collection — each showing the next step of its
-// chains and nothing further; then ROWS TO EARN, the feats of every locked
-// row, as tasks with no pay, opening the row's page; and the paid ones
-// behind one row, because a done list is a record and not a to-do.
+// Today (the dailies and the streak), ready to take, the open contracts by
+// group (the next step of each chain), rows to earn, and the paid ones
+// behind one row.
 
-/**
- * ROWS TO EARN: every feat row of every earned table still locked, as a
- * task with no pay — the feat IS the way in, and this is where the whole
- * list is read at once rather than one shelf at a time. A hidden row keeps
- * its name back, as the shelf's question mark does; the page it opens is
- * the same page the tile opens.
- */
+/** rows to earn: every feat of every locked row, as a task with no pay. A
+ *  hidden row keeps its name back; each opens the row's page. */
 function featRows(c: Between, here: Page[]): (Node | null)[] {
   const p = c.profile;
   const rows: HTMLElement[] = [];
@@ -105,23 +84,9 @@ export const contractsPage: Page = (c, here) => {
   );
 };
 
-// ── W21 · Settings — A HUB OF PAGES ──────────────────────────────────────
-//
-// The fourth tab. It was a hub with the game's five switches sitting on top
-// of it — five section headers, five footnotes and two navigation rows on
-// one scroller, which is a settings page nobody can scan (2026-09-21). It
-// is a ROUTER now, the way the collection's hub is: four rows, two groups,
-// and every control lives on the page it belongs to.
-//
-//   The game   Game · How to play
-//   You        Account · Stats
-//
-// That split is the honest one — two pages about the GAME and two about the
-// PLAYER — and it is what gives Account somewhere to grow: a reset lives
-// there now, and whatever an account turns out to mean later goes beside it
-// rather than on the tab.
+// ── W21 · Settings: a router — The game (Game, How to play) and You
+// (Account, Stats); every control lives on the page it belongs to ─────────
 
-/** a segmented choice inside a group, one per line of a setting */
 function choice<T extends string>(labels: string[], of: readonly T[], value: T, pick: (v: T) => void): HTMLElement {
   return el('div', 'bt-seg', segmented({ labels, selected: Math.max(0, of.indexOf(value)), onPick: (i) => pick(of[i]) }));
 }
@@ -160,14 +125,9 @@ export const settingsPage: Page = (c, here) => betweenPage(c, { id: 'settings', 
   ),
 );
 
-/**
- * THE GAME'S SWITCHES (2026-09-18, a page of their own since 2026-09-21),
- * every one a real one: the loop, the stage or the input reads it live the
- * moment it is thrown, and `meta/settings.ts` is the record. A switch
- * thrown here rebuilds the stack rather than the tab (`onSettings`'s
- * second argument) — redrawing the tab would unwind this page out from
- * under the thumb that threw it.
- */
+/** The game's switches, every one read live (`meta/settings.ts` is the
+ *  record). A switch here rebuilds the stack rather than the tab, or the page
+ *  would unwind from under the thumb that threw it. */
 const gamePage: Page = (c, here) => {
   const s = c.settings;
   const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch }, stackOf(here));
@@ -197,14 +157,8 @@ const gamePage: Page = (c, here) => {
   );
 };
 
-/**
- * THE SOUND (W21c, 2026-09-21): a level per bus, each a Segmented — Off ·
- * Quiet · Normal · Loud, the gains behind the names in `CONFIG.audio.mix`
- * — and the one choice about the music that is not a level: whether it
- * plays under a live board (quieter, ducked under a breach) or waits for
- * between boards, because the sound of the board is information and the
- * music sits under it. The track playing is named, when there is one.
- */
+/** W21c Sound: a level per bus (the gains in `CONFIG.audio.mix`), and whether
+ *  the music plays under a live board or waits for between boards. */
 const soundPage: Page = (c, here) => {
   const s = c.settings;
   const set = (patch: Partial<Settings>): void => c.onSettings({ ...s, ...patch }, stackOf(here));
@@ -233,16 +187,10 @@ const soundPage: Page = (c, here) => {
   );
 };
 
-// ── Account, off Settings ─────────────────────────────────────────────────
-//
-// WHAT YOU HAVE, WHERE IT LIVES, AND HOW TO PUT IT DOWN (2026-09-21). There
-// is no account to sign in to and there may never be one; what the word
-// means here is the save — so the page leads with what the save HOLDS, which
-// is also the list a reset is asking you to give up, and ends with the one
-// irreversible button in the game.
+// ── Account, off Settings: what the save holds, and the one irreversible
+// button in the game ─────────────────────────────────────────────────────
 
-/** the four tiles: what the save holds, counted in things rather than
- *  scores — Stats is where a score is read, and this is what a reset takes */
+/** what the save holds, counted in things: what a reset takes */
 function accountTiles(c: Between): HTMLElement {
   const p = c.profile;
   const have = unlockedBalls(p).length + unlockedPaddles(p).length + unlockedSurvivors(p).length;
@@ -259,9 +207,7 @@ function accountTiles(c: Between): HTMLElement {
 const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
   sectionHeader({ title: 'What you have' }),
   accountTiles(c),
-  // THE FULL GAME (2026-09-22): whether this player has it, said where the
-  // save is read out — and, when they have not, the way to the sheet. It
-  // is also where a reinstalled phone will find Restore, on the sheet.
+  // the full game: whether this player has it, and the way to the sheet
   group(row({
     kind: c.profile.full ? 'value' : 'navigation',
     title: 'The full game',
@@ -271,12 +217,8 @@ const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'A
     onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
   })),
   footnote('Your progress lives in this browser, and nowhere else.'),
-  // YOU ON THE STANDINGS (2026-09-23): not progress — Start over keeps it —
-  // so it sits apart from what the save holds. Where a name is changed, off
-  // the Lodge as well as its page; where posting is turned off and on; and
-  // where the standings are LEFT, which turns posting off with it, or the
-  // next run would make the player again. What they keep is said in a line,
-  // because a player deciding whether to be on them should know.
+  // You on the standings: not progress (Start over keeps it). Leaving turns
+  // posting off with it, or the next run would make the player again.
   ...(c.standings.on ? standingsSection(c, here) : []),
   sectionHeader({ title: 'Start over' }),
   button({ text: 'Start over', style: 'destructive', onTap: () => c.shell.push(() => startOverSheet(c)) }),
@@ -306,13 +248,8 @@ function standingsSection(c: Between, here: Page[]): (Node | null)[] {
   ];
 }
 
-/**
- * …AND IT ASKS FIRST. The one irreversible thing in the game, so it is the
- * give-up sheet's shape and its manners: what goes and what stays as two
- * rows, red on the half that is lost, the Destructive button naming the act
- * rather than agreeing ("Start over", never "Yes"), and a Gray way out that
- * is also the ground and the swipe.
- */
+/** …and it asks first: what goes and what stays, red on the half that is lost,
+ *  the Destructive button naming the act ("Start over", never "Yes"). */
 function startOverSheet(c: Between): Screen {
   const p = c.profile;
   const had = `${num(p.stats.nights)} ${p.stats.nights === 1 ? 'night' : 'nights'} · ${num(p.scrap)} scrap`;
@@ -328,7 +265,7 @@ function startOverSheet(c: Between): Screen {
       group(
         row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, the collection, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Your settings', subtitle: 'The feel, the frame, the picture', detail: 'Kept' }),
-        // a purchase is not progress: it stays, and the sheet says so
+        // a purchase is not progress: it stays
         p.full ? row({ kind: 'value', title: 'The full game', subtitle: 'Bought once, kept for good', detail: 'Kept' }) : null,
       ),
       button({ text: 'Start over', style: 'destructive', role: 'primary', onTap: () => { c.shell.pop(); c.onReset(); } }),
@@ -340,22 +277,14 @@ function startOverSheet(c: Between): Screen {
 
 // ── W17 · Stats, off Settings ─────────────────────────────────────────────
 
-/** WHICH HOURS OF THE NIGHT YOU HAVE REACHED, for the dial: every band up to
- *  the deepest hour stood in. It used to be the union of every place's hour
- *  cards; those went with the seeded route (2026-09-18), and `deepest` says
- *  the same thing about the same clock without a second record to keep. */
+/** which hours of the night you have reached, for the dial: every band up to
+ *  the deepest hour stood in */
 function playedBands(c: Between): boolean[] {
   return CONFIG.night.bands.map((b) => c.profile.deepest > b.from);
 }
 
-/**
- * THE HORDE LEDGER — the stats page's centrepiece. The lifetime count, then
- * one proportional bar split by kind in each kind's own ring colour, then a
- * legend row per kind with the same body glyph the collection draws. A
- * number is a fact; the BAR is the story — most players will find they have
- * put down a wall of walkers and a handful of brutes, which is the horde's
- * own mix read back at them.
- */
+/** The horde ledger: the lifetime count, one bar split by kind in each kind's
+ *  ring colour, and a legend row per kind. */
 function hordeLedger(c: Between): HTMLElement {
   const p = c.profile.stats;
   const split = ZOMBIE_TYPES.reduce((n, t) => n + p.killsBy[t], 0);
@@ -372,8 +301,7 @@ function hordeLedger(c: Between): HTMLElement {
       const n = p.killsBy[t];
       const share = split > 0 ? ` · ${Math.round((n / split) * 100)} %` : '';
       return el('div', 'bt-horde__row',
-        // the same colour the BAR wears — the ring colour is the kind's UI
-        // identity, and a legend that disagrees with its own bar reads off
+        // the bar's colour: a legend that disagrees with its bar reads off
         el('span', { class: 'bt-body', style: `--tone: ${cssHex(R[t])}` }),
         el('span', { class: 'bt-horde__t t-body', text: t[0].toUpperCase() + t.slice(1) + 's' }),
         el('span', { class: 'bt-horde__c t-subhead', text: num(n) + share }),
@@ -385,8 +313,7 @@ function hordeLedger(c: Between): HTMLElement {
   );
 }
 
-/** the drops CAUGHT, each drawn as itself (`dropArt`) — a catch is a save,
- *  and the same silhouette that fell in the street says which */
+/** the drops caught, each drawn as itself (`dropArt`) */
 function dropLedger(c: Between): HTMLElement {
   return el('div', 'bt-drops', ...DROP_KINDS.map((k) => el('div', 'bt-drops__cell',
     dropArt(k),
@@ -395,11 +322,7 @@ function dropLedger(c: Between): HTMLElement {
   )));
 }
 
-/**
- * YOUR NIGHTS — the last twenty scored, oldest to newest, the best lit
- * amber. A run of bars is the shape of a player getting better, and no
- * single number says that.
- */
+/** your last twenty nights, oldest to newest, the best lit amber */
 function nightSpark(recent: number[], best: number): HTMLElement | null {
   if (recent.length < 2) return null;
   const most = Math.max(1, ...recent);
@@ -412,13 +335,8 @@ function nightSpark(recent: number[], best: number): HTMLElement | null {
   );
 }
 
-/**
- * THE NIGHT DIAL — the run's ten hours as an arc, dusk on the left, morning
- * on the right, each band's stretch lit once you have played it, and the
- * deepest hour you have reached sitting in the middle like a watch face.
- * It replaced a three-row list that said the same thing without once
- * looking like a night.
- */
+/** the night dial: the hours as an arc, dusk left, each band lit once
+ *  played, the deepest hour in the middle */
 function nightDial(c: Between): HTMLElement {
   const played = playedBands(c);
   const bands = CONFIG.night.bands;
@@ -460,10 +378,7 @@ function nightDial(c: Between): HTMLElement {
   );
 }
 
-/** THE ONE CHART THAT TEACHES: where the night takes you. A player who reads
- *  nothing else on this screen should come away knowing which hour is killing
- *  them, so it is overruns per band and not a line of everything. Until there
- *  is one it is a sentence, not a box of empty axes. */
+/** overruns per band: which hour is killing you. A sentence until there is one. */
 function overrunChart(c: Between): HTMLElement {
   const bars = c.profile.stats.overruns;
   const most = Math.max(1, ...bars);
@@ -481,7 +396,6 @@ function overrunChart(c: Between): HTMLElement {
   );
 }
 
-/** lifetime board time as the clock would say it */
 function boardTime(ticks: number): string {
   const min = Math.floor(ticks / CONFIG.sim.hz / 60);
   if (min < 1) return 'Under a minute';
@@ -503,7 +417,7 @@ export function stats(c: Between): Screen {
       statTile('Perfect boards', num(p.stats.perfect), 'Not one through.'),
     ),
     nightSpark(p.stats.recent, p.stats.best),
-    // THE LOOP (2026-09-24): what the pack cost and what came back
+    // what the pack cost and what came back
     sectionHeader({ title: 'The pack' }),
     group(
       row({ kind: 'value', title: 'Balls played', detail: num(p.stats.spent) }),
@@ -528,8 +442,7 @@ export function stats(c: Between): Screen {
   );
 }
 
-/** hours past dusk as the clock reads it — the same as `format.deepest`
- *  without the dash, because the tile says "Nowhere yet" in words */
+/** hours past dusk as the clock reads it (`format.deepest` without the dash) */
 function deepestHour(pastDusk: number): string {
   const h = (CONFIG.night.from + pastDusk) % 24;
   return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -538,9 +451,8 @@ function deepestHour(pastDusk: number): string {
 // ── the tab bar's four ────────────────────────────────────────────────────
 
 export function tabScreen(id: TabId, c: Between): Screen {
-  // TWO OF THE FOUR ARE THE FULL GAME'S (2026-09-22): on the free side the
-  // tab stays — visible chrome is tappable chrome — and opens a page that
-  // says what is behind it (`fullgame.ts`)
+  // two tabs are the full game's: on the free side each opens a page that says
+  // what is behind it (visible chrome is tappable chrome)
   if (id === 'collection') return c.profile.full ? collection(c, [collection]) : lockedCollection(c, [lockedCollection]);
   if (id === 'contracts') return c.profile.full ? contractsPage(c, [contractsPage]) : lockedContracts(c, [lockedContracts]);
   if (id === 'settings') return settingsPage(c, [settingsPage]);

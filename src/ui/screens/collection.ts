@@ -1,19 +1,8 @@
-// W10 THE COLLECTION IS A ROSTER (2026-09-24, the user's call — "greatly
-// improve how we show our survivor and how we can equip things … being
-// able to have our different characters holding different items").
-//
-// THE SURVIVORS AS A DECK, the one in the middle drawn LIVE in their own
-// kit (`render/hero.ts`, `Profile.kits`): the card that comes to rest is the
-// survivor — swiping picks, with no page and no button, exactly as a card
-// at rest on Tonight is the place — and the DOCK under it is that
-// survivor's kit strip (the shield, the pack, the pack's slots; every slot a
-// picker, `picker.ts`) over Play, so the fast path is a swipe, a tap or two
-// and the button. A shut survivor is looked at, never chosen: the dock says
-// the way in. Then THE SHOP, which is what the shelves could not say — what
-// is for sale now, what to restock, what is still to earn — and the
-// shelves, the catalogue, every row with a page. It was a Survivor row, a
-// Pack row and three shelves whose tiles said the state, the way in and the
-// count on one line each.
+// W12 The collection — a roster (docs/screens/collection.md). The survivors
+// as a deck, the one in the middle drawn live in their own kit; the card at
+// rest is the survivor (swiping picks, no button). The dock is their kit
+// strip, every slot a picker, over Play. Then the shop (for sale, restock,
+// still to earn) and the shelves, where every tile opens its row's page.
 
 import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PERK_IDS, PLACES, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type Earned, type PackKind, type PaddleKind, type SurvivorKind } from '../../config.ts';
 import { hordePage } from './horde.ts';
@@ -45,8 +34,7 @@ function perkTiles(a: PickActions<string>): HTMLElement[] {
   });
 }
 
-/** every shelf here is a BROWSER: a tile opens its page, where equipping
- *  and buying live behind the page's one button */
+/** every shelf here browses: a tile opens its page */
 const browse = <K extends string>(page: (kind: K) => Page) => (c: Between, here: Page[]): PickActions<K> => ({ onOpen: (kind) => openPage(c, here, page(kind)) });
 
 // ── the roster ────────────────────────────────────────────────────────────
@@ -79,7 +67,7 @@ function rosterCard(c: Between, here: Page[], k: SurvivorKind): RosterCard {
     line: hidden ? `${w.feat!.line} to reveal.` : def.hook,
     fact, factTone: tone,
     shut: !unlocked,
-    // a tap on the card in the middle opens the survivor's own page (W13)
+    // a tap on the card in the middle opens the survivor's page
     onTap: hidden ? undefined : () => openPage(c, here, survivorPage(k)),
     label: hidden ? 'Unknown survivor' : `${def.name}'s page`,
   });
@@ -111,9 +99,8 @@ function clearPlate(plate: HTMLCanvasElement | null): void {
 
 interface Ware { name: string; hook: string; cost: number; art: () => HTMLElement; buy: () => void }
 
-/** a priced row that is not yet yours, as a shop row: bought from here, the
- *  sheet asking first (`buySheet`) — or its price in quiet ink until the
- *  scrap is there */
+/** a priced row not yet yours: bought here through `buySheet`, its price in
+ *  quiet ink until the scrap is there */
 function wareRow(c: Between, w: Ware): HTMLElement {
   const can = c.profile.scrap >= w.cost;
   return row({
@@ -124,15 +111,12 @@ function wareRow(c: Between, w: Ware): HTMLElement {
   });
 }
 
-/** THE SHOP: what is for sale now (cheapest first), what to restock, what
- *  is still to earn — one section that answers "where do I buy things",
- *  which three shelves of tiles with a note each could not */
+/** the shop: for sale (cheapest first), restock, still to earn */
 function shop(c: Between, here: Page[]): (Node | null)[] {
   const p = c.profile;
   const after = stackOf(here);
   const sale: Ware[] = [];
   const earn: { name: string; way: WayIn; art: HTMLElement | null }[] = [];
-  // `noun` is the player's word for the table, for a row still hidden
   const consider = (noun: string, def: Earned & { name: string; hook: string }, owned: boolean, art: () => HTMLElement, buy: () => void): void => {
     const w = wayIn(def, p, owned, false, true);
     if (w.state === 'locked' && w.price !== undefined) sale.push({ name: def.name, hook: def.hook, cost: w.price, art, buy });
@@ -143,7 +127,7 @@ function shop(c: Between, here: Page[]): (Node | null)[] {
   for (const k of PACK_KINDS) consider('pack', CONFIG.stash.packs[k], unlockedPacks(p).includes(k), () => packArt(k), () => c.onProfile(buyPack(c.profile, k as PackKind), after));
   for (const k of SURVIVOR_KINDS) consider('survivor', CONFIG.survivors[k], unlockedSurvivors(p).includes(k), () => survivorArt(k), () => c.onProfile(spend(c.profile, CONFIG.survivors[k].cost!, k), after));
   sale.sort((a, b) => a.cost - b.cost);
-  // RESTOCK: every ball row that is yours, its count, and a lot bought in one tap
+  // restock: every ball row that is yours, a lot bought in one tap
   const mine = unlockedBalls(p).filter((k) => k !== 'standard');
   const lot = CONFIG.stash.lots[CONFIG.stash.lots.length - 1];
   return [
@@ -179,15 +163,14 @@ export const collection: Page = (c, here) => {
   const have = { paddles: unlockedPaddles(p).length, balls: unlockedBalls(p).length, survivors: unlockedSurvivors(p).length };
   const cards = cardCount(c);
 
-  // THE ROSTER: every survivor a card, the equipped one in the middle
   const roster = SURVIVOR_KINDS.map((k) => rosterCard(c, here, k));
   const start = Math.max(0, SURVIVOR_KINDS.indexOf(p.survivor));
   const dock = el('div', 'cl-dock');
   let heroAt = -1;
   const settle = (i: number): void => {
     const r = roster[i];
-    // A CARD AT REST IS THE SURVIVOR, if they are yours: taken up with their
-    // kit and no redraw (`Between.onSurvivor`); the hero moves to the card
+    // a card at rest is the survivor, if yours: taken up with their kit, no
+    // redraw
     if (r.way.state === 'owned') c.onSurvivor(r.kind);
     if (heroAt !== i) { clearPlate(roster[heroAt]?.plate ?? null); heroAt = i; }
     if (r.plate) c.onHero(r.plate, r.kind);
@@ -206,10 +189,7 @@ export const collection: Page = (c, here) => {
     el('div', 'cl-roster', d.el),
     dock,
     ...shop(c, here),
-    // SHIELD is the player's word for the code's paddle row, everywhere on
-    // screen. Every shield and every ball is a SIDEGRADE (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md):
-    // what a shelf holds is a different skill to be tested, never a
-    // stronger player
+    // shield is the player's word for the code's paddle, everywhere on screen
     sectionHeader({ title: `Shields · ${have.paddles} of ${of.paddles}`, action: { text: 'See all', onTap: () => openPage(c, here, shieldsPage) } }),
     shelf(paddleTiles(p, equippedRows(c).paddle, browse<PaddleKind>(paddlePage)(c, here))),
     sectionHeader({ title: `Balls · ${have.balls} of ${of.balls}`, action: { text: 'See all', onTap: () => openPage(c, here, ballsPage) } }),
@@ -229,7 +209,6 @@ export const collection: Page = (c, here) => {
         onTap: () => openPage(c, here, hordePage),
       }),
       row({ kind: 'navigation', title: 'Drops', subtitle: 'What a kill leaves behind', onTap: () => openPage(c, here, dropsPage) }),
-      // the count that was the page's header (2026-09-17), a fact now
       row({ kind: 'plain', title: 'Collected', subtitle: `${num(have.paddles + have.balls + have.survivors)} of ${num(of.paddles + of.balls + of.survivors)} rows` }),
     ),
   );

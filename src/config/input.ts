@@ -8,21 +8,14 @@ export const INPUT = {
   /** a press shorter than this with less movement than tapSlop is a tap */
   tapMs: 220,
   tapSlop: 12,
-  /** CSS px down the top of the screen that PAUSE instead of steering. The
-   *  design has no pause button (docs/screens/pause.md); the top edge is the gesture.
-   *  Deep enough to hit with a thumb reaching, shallow enough that it is
-   *  above everything the game is drawn in — the ball's ceiling is further
-   *  down than this on every phone in `npm run shots`. */
+  /** CSS px down the top of the screen that pause instead of steering — the
+   *  top edge is the pause gesture (docs/screens/pause.md). Keep it above the
+   *  ball's ceiling on every phone. */
   topEdge: 56,
-  /** THE THUMB OUTRANKS THE RELIEF: a touch, a drag or a key takes the
-   *  shield off the unit for as long as it lasts and this long after,
-   *  then the unit resumes (`main.ts`). A MOUSE steers by hovering, so
-   *  its hand is "on" while it is over the board and has moved within
-   *  this long: park it, or take it off the board, and the unit has the
-   *  shield back. Long enough to steer through a moment, short enough
-   *  that lifting the thumb hands it back. */
+  /** seconds the Relief waits after the hand lets go before taking the
+   *  shield back (`main.ts`). A touch or a key holds it while down; a mouse
+   *  steers by hovering, so it holds while over the board and moved within this. */
   reliefGrace: 1.0,
-  /** …and the unit waits this long before serving a board it holds, so
-   *  the card saying it has the watch is read before the ball is up */
+  /** …and before serving a board it holds, so the card is read first */
   reliefServe: 0.8,
 };

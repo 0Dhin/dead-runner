@@ -1,23 +1,18 @@
-/* The eye field. Every animated property is `translate`, `scale` or
- * `opacity`, plus one `filter` on one element for the moment they notice
- * you — nothing here can make a phone lay the page out again. One of the
- * three screens that ARE art, so it mixes its own blacks. */
+/* The eye field: only `translate`, `scale`, `opacity` and one `filter` are
+ * animated, so nothing lays the page out again. One of the screens that are
+ * art, so it mixes its own blacks. */
 
-/* THE ROOM is everything above the title's own block (`--foot`, which the
- * start menu's text stands in, measured with its padding): the field fills
- * it on any screen, where it used to stop at a fixed 40 % of an 852 frame
- * and leave an SE's crowd under its logo and a tall phone's half black. */
+/* the room is everything above the title's block (`--foot`); the field fills it */
 .murk {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  /* measured: the title's block with its foot padding is 400 on a phone,
-     420 with a waiting night's eyebrow over it */
+  /* measured: the title's block with its foot padding, a waiting night's
+     eyebrow included */
   --foot: calc(420px + env(safe-area-inset-bottom, 0px));
 }
 
-/* the air: the murk's own colour at the top, into pure black at the foot of
- * the room. Four stops, because a two-stop ramp puts a seam where it lands. */
+/* the air, murk into black; four stops, since two put a seam where they land */
 .murk__air {
   position: absolute;
   inset: 0;
@@ -30,9 +25,8 @@
   );
 }
 
-/* the scrim darkens the room's foot into the title, so the nearest eyes —
- * and the crowd as it closes in — sink into black behind the words rather
- * than standing over them */
+/* the room's foot darkens into the title, so the nearest eyes sink behind the
+ * words rather than standing over them */
 .murk__scrim {
   position: absolute;
   inset: 0;
@@ -53,24 +47,18 @@
   filter: blur(26px);
   opacity: 0.26;
 }
-/* far enough off frame that what reaches the picture is the EDGE of a pool.
-   A pool whose centre is on screen reads as a stain, not as a lamp. */
+/* far enough off frame that only a pool's edge shows: a centre on screen is a stain */
 .murk__lamp--a { left: -34%; top: 2%; }
 .murk__lamp--b { right: -36%; top: 16%; opacity: 0.18; }
 
-/* A LAMP FLICKERS, twice in a 21 s cycle, each a stutter rather than a
- * flash — on, nearly off, on, gone — and the bodies behind the eyes are
- * revealed on exactly the same clock (`murk-reveal`, below): for a beat you
- * see how many there are. The first comes about five seconds in, once the
- * field has faded up. */
+/* a lamp flickers twice in a 21 s cycle, a stutter, and the bodies are
+ * revealed on the same clock (`murk-reveal`) */
 .murk__flash {
   position: absolute;
   inset: 0;
   opacity: 0;
-  /* the two lamps catching, and the fog they light low in the room: the
-     bodies stand IN FRONT of this layer, so the light is what they are
-     silhouetted against — a crowd seen by its outline, as a flicker shows
-     one */
+  /* the lamps and the fog they light: the bodies stand in front of this, a
+     crowd seen by its outline */
   background:
     radial-gradient(70% 50% at 0% 12%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 72%),
     radial-gradient(60% 45% at 100% 24%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 72%),
@@ -87,8 +75,8 @@
   87.2% { opacity: 0.65; }
 }
 
-/* the field, and the moment it NOTICES you: every eye flares (one filter on
- * the one element) and the crowd lunges from the vanishing point */
+/* the field, and the moment it notices you: every eye flares (one filter) and
+ * the crowd lunges */
 .murk__field {
   position: absolute;
   inset: 0;
@@ -102,8 +90,7 @@
   transition: scale 0.42s cubic-bezier(0.55, 0, 0.8, 0.3), filter 0.16s ease-out;
 }
 
-/* THEY CLOSE IN WHILE YOU WAIT: each layer comes forward from the vanishing
- * point over most of a minute, the near ones most, and stays there */
+/* each layer comes forward over most of a minute, the near ones most */
 .murk__layer {
   position: absolute;
   inset: 0;
@@ -125,8 +112,8 @@
   top: calc((100% - var(--foot)) * var(--yn));
   translate: -50% -50%;
 }
-/* the drift and the fade-up ride on a child, so the pair's own centring
- * translate is not something an animation has to keep restating */
+/* the drift and the fade ride a child, so the pair's centring translate is
+ * never restated by an animation */
 .murk__drift {
   position: relative;
   animation:
@@ -139,10 +126,8 @@
   to { translate: var(--dx) 0; }
 }
 
-/* THEY WATCH YOU: the pair turns toward the hand — `--px`/`--py` on the
- * field, where the hand is as a fraction of the frame, against where the
- * pair stands — by its layer's `--gz` pixels at most. The room is about
- * three fifths of the frame, which is what the 0.6 is. */
+/* the pair turns toward the hand (`--px`/`--py`) by its layer's `--gz` px at
+ * most; the room is about three fifths of the frame, hence the 0.6 */
 .murk__eyes {
   position: relative;
   display: flex;
@@ -159,13 +144,13 @@
   height: var(--e);
   border-radius: 50%;
   background: var(--eye);
-  /* two soft shadows, which is what "glowing in the dark" actually looks like */
+  /* two soft shadows: what "glowing in the dark" looks like */
   box-shadow:
     0 0 calc(var(--e) * 2.2) calc(var(--e) * 0.5) color-mix(in srgb, var(--eye) 55%, transparent),
     0 0 calc(var(--e) * 5) calc(var(--e) * 1.4) color-mix(in srgb, var(--eye) 26%, transparent);
   animation: murk-blink 8s var(--blink) infinite;
 }
-/* far: one shadow, and dimmer — too far to resolve */
+/* far: one shadow, dimmer */
 .murk__pair--far .murk__eye {
   box-shadow: 0 0 calc(var(--e) * 2.6) calc(var(--e) * 0.6) color-mix(in srgb, var(--eye) 28%, transparent);
   opacity: 0.72;
@@ -182,9 +167,8 @@
   border-radius: 1px;
   animation: none;
 }
-/* a 42 % pale pupil on the largest near eye: a highlight, never a second
- * hue — and it is the one pupil there is, so it LOOKS, a pixel toward the
- * hand */
+/* the one pale pupil, a highlight, on the largest near eye; it looks a pixel
+ * toward the hand */
 .murk__eye--hot::after {
   content: '';
   position: absolute;

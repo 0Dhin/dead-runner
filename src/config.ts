@@ -1,17 +1,11 @@
-// Central tuning surface for the whole game. Nothing in sim/ or render/ owns a
-// magic number; if you find yourself typing one, it belongs here.
+// Every tunable number in the game, as a barrel over `src/config/` (one module
+// per family: a table and the interface its rows are checked against), so no
+// consumer learns where a table lives. A number typed inline belongs here.
 //
-// This file is the BARREL and nothing else: every consumer imports `CONFIG`
-// and its types from here, so the tables can be split by domain without any
-// of them learning where a neighbour lives. The domains are `src/config/`,
-// one module per family — a table, and the interface its rows are checked
-// against, together. `units.ts` is what they are all stated in; `rows.ts` is
-// the key of every table, derived once.
-//
-// A TABLE IS ANNOTATED, NEVER CAST: `const X: Record<Kind, XDef> = { … }`,
-// which is a CHECK — a missing field, a typo'd field and a missing ROW are
-// all compile errors. Neither `as` nor `satisfies` is the fix, and both are
-// tempting; docs/decisions/2026-09-20-a-table-is-annotated-never-cast.md has the measurements that settle it.
+// A table is annotated, never cast: `const X: Record<Kind, XDef> = { … }` is a
+// check. `as` is silent on a missing field or row; `satisfies` keeps each
+// row's literal type, so an optional field vanishes from rows that lack it.
+// `satisfies` is right only for a plain map of numbers.
 
 import { ARENA, BAND, BOARD, BREACH, SIM, SPAWN } from './config/board.ts';
 import { BALL, BALLS, BALL_FX } from './config/balls.ts';
@@ -64,7 +58,7 @@ export type { OutfitLook, PaintLook, WardrobeDef } from './config/wardrobe.ts';
 export type { MarkDef } from './config/marks.ts';
 export { marksOf } from './config/marks.ts';
 export { dreadOf } from './config/dread.ts';
-export type { PlaceShot, StudioFrame } from './config/studio.ts';
+export type { PlaceShot, StudioFamily, StudioFrame } from './config/studio.ts';
 export type { DebrisKind, PuffDef, SpritePool, WakeKind } from './config/vfx.ts';
 export type { SolidKind } from './config/render.ts';
 export type {
@@ -73,16 +67,12 @@ export type {
   VoiceLayer, Vowel, WakeDef, Wave,
 } from './config/audio.ts';
 
-// the key of every table, derived once — never `Object.keys(...) as K[]` at
-// a call site again (`config/rows.ts` says why)
+// the key of every table — never `Object.keys(...) as K[]` at a call site
 export {
   BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PACK_KINDS, PADDLE_KINDS, PERK_IDS,
   LEVELS, PLACES, SOUND_KEYS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
-/** Every tunable number in the game, in the order the domains were written.
- *  The keys are the tables' own names; the modules behind them are where the
- *  reasoning lives. */
 export const CONFIG = {
   sim: SIM,
   arena: ARENA,

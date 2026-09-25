@@ -1,11 +1,8 @@
-// The profile (plan §8 P6). Its exit condition is the whole of the first
-// describe: a corrupt or older save never bricks the app, and the migration
-// off the pre-profile `zb.best` is proved rather than assumed.
-//
-// `read` takes `unknown`, so these are the inputs a real disk produces —
-// truncated writes, hand edits, a rollback from a newer build, and the
-// values that survive `typeof v === 'number'` and then poison every sum they
-// reach.
+// The profile: a corrupt or older save never bricks the app, and the
+// migration off the pre-profile `zb.best` is proved. `read` takes `unknown`,
+// so these are the inputs a real disk produces — truncated writes, hand
+// edits, a rollback from a newer build, and values that pass
+// `typeof v === 'number'` and then poison every sum they reach.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
@@ -115,23 +112,19 @@ describe('a save is never trusted', () => {
   });
 
   it('THE v1 SAVE — hour cards and a daily — keeps its dawns as a beaten Street', () => {
-    // the migration that had to strand nobody (2026-09-18). A v1 dawn could
-    // only be reached down Halloway Street, on the only difficulty there
-    // was, so a player who ever saw morning has beaten Street Easy — which
-    // is exactly the claim the chain needs to let them into the Park and
-    // into Medium. Everything else about the old route is dropped rather
-    // than guessed at.
+    // a v1 dawn could only be reached down Halloway Street on Easy, so a
+    // player who ever saw morning has beaten Street Easy — the claim the
+    // chain needs to let them into the Park and Medium. Everything else
+    // about the old route is dropped rather than guessed at.
     const veteran = read({ v: 1, full: true, dawns: 4, scrap: 700, cards: { street: 7 }, held: { street: 7 }, stats: { best: 12_000 }, daily: { day: 20260915, score: 12_000 } });
     expect(veteran.cleared.street).toBe(1);
     expect(beaten(veteran, 'street', 'easy')).toBe(true);
-    // …AND THE BEST THEY SET DOING IT. In v1 there was one place and one
-    // difficulty, so a lifetime best IS a Halloway Street Easy best. Without
-    // it the hero card read "Easy · Beaten" over "Not yet beaten", which is
-    // the screen calling itself a liar (found in review, 2026-09-18).
+    // …and the best they set doing it: in v1 a lifetime best is a Street
+    // Easy best, or the screen says "Beaten" over "Not yet beaten"
     expect(bestOf(veteran, 'street', 'easy')).toBe(12_000);
     expect(beaten(veteran, 'street', 'medium')).toBe(false);
     expect(unlockedPlaces(veteran).filter((k) => !CONFIG.economy.free.includes(k))).toEqual(['street', 'park']);
-    // the old watches were kept by HOUR BAND and the new ones by level:
+    // the old watches were kept by hour band and the new ones by level:
     // there is nothing to migrate them to, so the Relief re-earns them
     expect(veteran.held.street).toBeUndefined();
     // …and what was never about the route survives untouched
@@ -175,13 +168,9 @@ describe('a save is never trusted', () => {
   });
 
   it('A CORRUPT VERSION MUST NOT RUN A DESTRUCTIVE MIGRATION over a current save', () => {
-    // The version was read with `count(…, 0)`, which salvages anything that
-    // is not a finite non-negative number to ZERO — and v1 → v2 replaces
-    // `cleared` and empties `held`. So a save whose `v` was `"2"`, `null`,
-    // `true` or `-1` came back with the Park gone, every difficulty past
-    // Easy gone, every watch the Relief had earned gone, and the lifetime
-    // best zeroed: one corrupt field costing three collections, which is the
-    // exact thing this file exists to prevent (found in review, 2026-09-18).
+    // The version is not salvaged: read as a count, a `v` of `"2"`, `null`,
+    // `true` or `-1` would be zero, and v1 → v2 replaces `cleared` and
+    // empties `held` — one corrupt field costing three collections.
     const whole = {
       cleared: { street: 7, park: 3 },
       held: { street: { easy: 1023 } },
@@ -203,9 +192,8 @@ describe('a save is never trusted', () => {
 
   it('A LADDER IS A PREFIX: a mask with a hole in it is filled, never left gapped', () => {
     // You cannot beat Hard without Medium, so a `cleared` with Hard set and
-    // Medium clear is not a state the game can reach — only one a hand edit
-    // can leave. Read back as-is it made a picker offering Hard with Medium
-    // greyed out underneath, which is the screen contradicting itself.
+    // Medium clear is only a hand edit's; read back as-is, the picker would
+    // offer Hard with Medium greyed out underneath.
     for (const [raw, want] of [[1, 1], [2, 3], [3, 3], [4, 7], [5, 7], [6, 7], [7, 7]] as const) {
       const p = read({ v: SAVE_VERSION, cleared: { street: raw } });
       expect(p.cleared.street, `mask ${raw}`).toBe(want);
@@ -216,9 +204,8 @@ describe('a save is never trusted', () => {
   });
 
   it('the watches a night folds in can never come back as a negative', () => {
-    // a bitwise OR yields a SIGNED 32-bit int, so a `held` with bit 31 set
-    // stores a negative — and the next read salvages that to zero, silently
-    // wiping every watch the place had (found in review, 2026-09-18)
+    // a bitwise OR yields a signed 32-bit int, so a `held` with bit 31 set
+    // stores a negative, which the next read salvages to zero
     const run = new Run({ place: 'street', tier: 'easy' });
     run.outcome = 'dawn';
     (run as unknown as { held: number }).held = 0xffff_ffff;
@@ -286,10 +273,8 @@ describe('what a night does to it', () => {
   });
 
   it('BEATING a place is what a dawn records, and only the difficulty walked', () => {
-    // what the hour cards used to be. A card said where you had BEEN; this
-    // says what you have BEATEN, which is the thing a campaign makes
-    // countable — and it is per difficulty, so clearing Easy claims nothing
-    // about Hard (docs/systems/difficulty-and-dread.md).
+    // `cleared` says what you have beaten, per difficulty, so clearing Easy
+    // claims nothing about Hard
     const { p } = night(7);
     expect(clearedFor(p, 'street')).toEqual([true, false, false]);
     expect(clearedFor(fresh(), 'street')).toEqual([false, false, false]);
@@ -304,14 +289,13 @@ describe('what a night does to it', () => {
   });
 
   it('A NIGHT ALREADY BEATEN PAYS LESS SCRAP, which is what stops the easiest place being a farm', () => {
-    // without the daily's one-attempt rule there is nothing else holding
-    // this line: Street Easy could be walked all day. Score, finds and perks
-    // are untouched — it is the currency that thins out (`pay.repeat`).
+    // the repeat rate is what stops Street Easy being walked all day for
+    // scrap; score, finds and perks are untouched (`pay.repeat`)
     const first = night(7);
     expect(first.p.scrap).toBe(first.run.scrap);
     // the app makes the second night `again` (`newNight`, off `beaten`);
-    // the RUN applies the rate to its own base pay at the ending, so what
-    // the ending screen says is what the profile receives (2026-09-21)
+    // the run applies the rate to its own base pay at the ending, so what
+    // the ending screen says is what the profile receives
     const again = night(7, first.p, true);
     const paid = again.p.scrap - first.p.scrap;
     expect(paid).toBe(again.run.scrap);
@@ -349,7 +333,7 @@ describe('what a night does to it', () => {
     expect(p.dawns).toBe(0);
     expect(p.stats.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.overruns[bandOf(pastDusk(run.node.hour))]).toBe(1);
-    // …and on the LEVEL it happened on, in the place's own record (2026-09-20)
+    // …and on the level it happened on, in the place's own record
     expect(p.stats.places.street.overruns[run.node.id]).toBe(1);
     expect(p.stats.places.street.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.places.street.nights).toBe(1);
@@ -539,8 +523,8 @@ describe('what it opens', () => {
 
   it('A PLACE OPENS BY BEATING THE ONE BEFORE IT, on Easy and nothing less', () => {
     // the chain (`CONFIG.unlocks`), which is the whole of the map's ladder.
-    // Beating the Street on Easy opens TWO things at once — the Park, and
-    // the Street's own Medium — and that is the user's own sentence.
+    // Beating the Street on Easy opens two things at once: the Park, and the
+    // Street's own Medium.
     const fresh0 = fresh();
     const atStart = PLACES.filter((k) => !CONFIG.unlocks[k]);
     expect(unlockedPlaces(fresh0)).toEqual(atStart);
@@ -567,13 +551,9 @@ describe('what it opens', () => {
   });
 
   it('THE CHAIN REACHES EVERY PLACE, and names only places that exist', () => {
-    // A place opens by beating the one before it, so the chain is the only
-    // way into the map — and a row whose `after` is a typo, or a pair that
-    // point at each other, makes a place nothing can ever open. Neither
-    // crashes and neither shows up anywhere else: the place is simply
-    // locked for ever, which is the kind of bug that ships. Walk the chain
-    // from the places that are open at the start and require it to cover
-    // every scene.
+    // A row whose `after` is a typo, or a pair that point at each other,
+    // makes a place nothing can open — silently. Walk the chain from the
+    // places open at the start and require it to cover every scene.
     for (const [place, by] of Object.entries(CONFIG.unlocks)) {
       expect(PLACES, `${place} opens after a place that does not exist`).toContain(by!.after);
       expect(by!.after, `${place} opens after itself`).not.toBe(place);
@@ -655,12 +635,7 @@ describe('what it opens', () => {
   });
 });
 
-// THE DAILY IS GONE (2026-09-18). It was one scored attempt a day against a
-// route drawn from the date, and a route drawn from the date cannot also be a
-// set of levels you can set out to beat (docs/decisions/2026-09-18-a-night-is-a-place-at-a-difficulty.md). What replaced
-// its tests is the chain above: what a dawn opens, and what a repeat pays.
-
-describe('scrap buys rows, never power', () => {
+describe('buying a row', () => {
   it('a purchase costs what it costs, and only once', () => {
     let p: Profile = { ...fresh(), scrap: 100 };
     p = spend(p, 60, 'ember');
@@ -830,7 +805,7 @@ describe('the survivor is a row (2026-09-17)', () => {
   });
 });
 
-// THE FREE GAME AND THE FULL ONE (2026-09-22). One purchase opens the
+// The free game and the full one. One purchase opens the
 // places past the free ones, the collection, the contracts and the dailies;
 // `Profile.full` is the cached answer and these are the four gates.
 

@@ -14,36 +14,17 @@
   flex-direction: column;
   justify-content: flex-end;
   pointer-events: auto;
-  /* A LAYER CONTAINS ITS OWN PAINT ORDER. `.k-tabs` states `z-index: 1` so
-     content scrolls under the bar (kit.css) — but a layer is `position:
-     absolute; z-index: auto` and a panel `position: relative; z-index:
-     auto`, so neither made a stacking context and that 1 resolved all the
-     way up in `.sh-root`. The bar therefore painted above every SIBLING
-     layer, including the ones pushed on top of it: the loadout pushed over
-     Tonight had Tonight's tab bar drawn across "Into the night" on any
-     screen short enough for the button to reach the foot (measured at
-     375 × 667, 2026-09-18). The layer beneath is inert, so hit-testing
-     still reached the button — a paint bug, not a z-order one, the same
-     signature as the one the bar's z-index was added to fix. Isolating
-     keeps the rank where it means something (inside the panel) and stops
-     it escaping the screen that declared it. */
+  /* A layer contains its own paint order: without this the tab bar's
+     z-index resolves in `.sh-root` and paints over the layers pushed on top. */
   isolation: isolate;
 }
-/* a page over another screen sits on the base rather than on what it
- * covers: see `announce()` in shell.ts for why. A sheet never does. */
+/* a page over another screen sits on the base, never on what it covers
+ * (`announce()` in shell.ts). A sheet never does. */
 .sh-layer--over { background: var(--bg-base); }
 
-/* ── how a screen arrives ──────────────────────────────────────────────
- * A sheet rises, a pushed page slides in from the right, a replaced page
- * fades — and a tab replaced by a tab does none of them, so it carries no
- * class at all (`enterOf` in shell.ts says why).
- *
- * A FADE ONLY EVER ARRIVES OVER THE BARE BOARD (2026-09-20), so it can take
- * the whole layer, scrim and all: the street dims in as the card lands,
- * which is the arrival. A screen REPLACING another carries no class, because
- * opacity from zero is the one thing that uncovers a board the player never
- * stopped covering — which is what the flash was.
- * Transform and opacity only, and none of it under Reduce Motion. */
+/* ── how a screen arrives (`enterOf` in shell.ts) ────────────────────────
+ * A fade only ever arrives over the bare board, so it may take the whole
+ * layer, scrim and all. A replacement carries no class. */
 @keyframes sh-fade { from { opacity: 0; } }
 @keyframes sh-rise { from { translate: 0 100%; } }
 @keyframes sh-push { from { translate: 28px 0; opacity: 0; } }
@@ -67,11 +48,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* …but never wider than a phone. Every screen in this kit is measured at
-     393 and none of them is a desktop layout; a centred column over the
-     diorama is the honest way to show a phone design on a big screen
-     (`--app-max` in tokens.css). The SCRIM behind it stays full-bleed,
-     because what it is dimming is the whole board. */
+  /* …never wider than a phone; the scrim behind stays full-bleed */
   max-width: var(--app-max);
   margin-inline: auto;
   max-height: 100%;
@@ -101,26 +78,18 @@
 }
 
 .sh-body {
-  /* a column, so a screen that wants the whole height can say `flex: 1` and
-     get it — a plain block would size to its content and sit at the top */
+  /* a column, so a screen can take the whole height with `flex: 1` */
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  /* CONTENT CANNOT CLIMB OUT OF ITS SCROLLER. The body is one stacking
-     context, so a screen that stacks things inside it — a badge over a
-     tile, a halo behind a card — settles that among its own, and can
-     never come out above the nav bar or the tab bar it scrolls under
-     (`.k-tabs` states its own z-index for the other half of this). */
+  /* Content cannot climb out of its scroller over the nav or tab bar. */
   isolation: isolate;
-  /* a phone has overlay scrollbars; a desktop Chromium takes the width out of
-     the layout, and every screen in this kit is measured at 393 */
+  /* every screen is measured at 393; a desktop scrollbar would take width */
   scrollbar-width: none;
 }
 .sh-body::-webkit-scrollbar { width: 0; height: 0; }
-/* content scrolls UNDER the tab bar: it floats over the page (`.k-tabs` is
- * absolute since 2026-09-23), so the body runs to the panel's foot and a
- * page pads its own by `--tabbar-clear` — a row disappearing beneath the
- * glass is the cue that there is more */
+/* content scrolls under the floating tab bar; a page pads its own foot by
+ * `--tabbar-clear` */

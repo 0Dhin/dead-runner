@@ -1,10 +1,7 @@
-// Uniform spatial grid over the arena for candidate zombie hits. With ≤ 32
-// bodies a brute-force scan would be fine today; the grid exists so the cost
-// of a ball step is a function of what's NEAR the sweep, not of the horde
-// size, which is the property later encounters and multi-ball rely on.
-//
-// Fixed-capacity cells, integer-typed storage, a stamp array for de-duping
-// queries: zero allocation after construction.
+// Uniform spatial grid over the arena for candidate zombie hits, so a ball
+// step costs what is near the sweep, not the size of the horde. Fixed-capacity
+// cells and a stamp array for de-duping queries: no allocation after
+// construction.
 
 export class Grid {
   readonly cols: number;
@@ -53,8 +50,8 @@ export class Grid {
           this.cells[c * this.cap + n] = id;
           this.counts[c] = n + 1;
         }
-        // an overfull cell silently drops — bounded by design; 16 bodies in
-        // one 1-unit cell can't happen with the radii in config
+        // an overfull cell silently drops; `perCell` bodies in one cell
+        // cannot happen with the radii in config
       }
     }
   }

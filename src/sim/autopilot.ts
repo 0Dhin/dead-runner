@@ -1,8 +1,8 @@
-// A paddle that plays itself. Tests use it to prove encounters are clearable
-// and to drive long deterministic runs; the screenshot harness uses it to
-// photograph the game mid-fight. It's deliberately good: it predicts where
-// the ball lands (folding wall bounces) and picks the catch offset that sends
-// the ball at the nearest live zombie. Not sim code — it may use any math.
+// The reference player: tests prove encounters clearable with it, and the
+// instruments and harnesses play on it. It predicts where the ball lands and
+// aims the catch at the most advanced body it can reach. It makes inputs and
+// is never replayed, so it may use `Math`. A test must never ask it to play
+// badly; park the paddle instead.
 
 import type { Sim } from './sim.ts';
 import type { Ball, SimInput } from './types.ts';
@@ -38,14 +38,9 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     const t = (b.y - top - b.r) / -b.vy;
     if (t < bestT) { bestT = t; best = b; }
   }
-  // IT TAPS THE ACTIVE (2026-09-22). A row with charges (`PaddleDef.active`,
-  // the Ram) spends one when a body is about to lean on the bar: inside
-  // the pulse's reach of the bar's top edge, close, and not already
-  // staggered — the stagger is the pulse's own mark, so one body never
-  // costs two charges. The tap goes to `launch` first, so with a ball
-  // waiting it serves instead, which is what a thumb would do too. Before
-  // this the Ram measured as a narrower, flatter Cordon, because nobody
-  // ever pressed its one button.
+  // A row with charges (the Ram) spends one on a body about to lean on the
+  // bar and not already staggered (the pulse's own mark, so one body never
+  // costs two charges). With a ball waiting the tap serves instead.
   if (sim.active.max > 0 && sim.active.charges > 0 && !out.launch) {
     const reach = sim.active.radius * 0.6;
     for (let i = 0; i < sim.zombieCount; i++) {
@@ -60,13 +55,9 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     return out;
   }
 
-  // where it lands, with side-wall bounces folded in — or, on a row whose
-  // walls are a DOOR (`BallDef.rift`, 2026-09-21), with the wrap folded
-  // in instead: the ball that leaves through one side comes back through
-  // the other at the same heading, so its x is a plain modulo of the span
-  // and never a reflection. The boarded stretch of a gap still rebounds it
-  // and this does not know that, the way it does not know a body will be
-  // in the way; it is a prediction, and the catch corrects it.
+  // where it lands, side-wall bounces folded in — or, on a rift row, the wrap
+  // (a plain modulo, never a reflection). A prediction: it ignores bodies and
+  // a gap's planks, and the catch corrects it.
   const lo = best.r;
   const span = sim.W - 2 * best.r;
   const period = 2 * span;
@@ -81,30 +72,15 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
 
   if (!aim) { out.target = x; return out; }
 
-  // IT DEFENDS THE LINE. The target used to be whichever body was nearest
-  // the landing point, which is myopic in exactly the way a human is not: a
-  // body two rows back is worth nothing next to one about to cross. So the
-  // pick is the MOST ADVANCED body the catch can actually be aimed at —
-  // within `maxAngle` of the landing point — and only if none is reachable
-  // does it fall back to the nearest. Every life the autopilot lost on a
-  // night was a breach and not a dropped ball (measured, 2026-09-16), so
-  // this is the whole of the difference between it and a player.
-  //
-  // AND IT KNOWS THE WALL IS OPEN (2026-09-18, the Park's drop): a catch
-  // aimed at a body whose line leaves through the open stretch of wall
-  // before it gets there is a ball thrown away, so that body is out of
-  // reach whatever the angle says. Every life it lost on the terrace before
-  // this was a ball over the edge (measured: three in seventy seconds).
+  // It defends the line: the target is the most advanced body the catch can
+  // be aimed at (within `maxAngle`, and not through an open wall), falling
+  // back to the nearest only if none is reachable.
   let zx = sim.W / 2;
   let zy = sim.H;
   let bestD = Infinity;
   let lowY = Infinity;
-  // …AND IT KNOWS THE MIDDLE IS OPEN (`PaddleDef.hole`, 2026-09-22): on a
-  // row with a gap the catch can never be nearer the centre than the gap
-  // plus the ball, so no return is steeper than that offset's angle — a
-  // body inside that cone cannot be aimed at, and aiming at it anyway
-  // bent every catch off the body it wanted. It is out of reach the way
-  // a body past the open wall is
+  // On a row with a hole no catch is nearer the centre than the hole plus the
+  // ball, so a body inside that cone of return angles is out of reach
   const half = p.w / 2;
   const cone = p.hole > 0 ? ((p.hole / 2 + best.r + 0.04) / half) * p.maxAngle : 0;
   for (let i = 0; i < sim.zombieCount; i++) {
@@ -126,19 +102,14 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   let u = ang / p.maxAngle;
   if (u > 0.9) u = 0.9;
   else if (u < -0.9) u = -0.9;
-  // IT KNOWS THE MIDDLE IS OPEN (`PaddleDef.hole`, 2026-09-22): a catch
-  // aimed into the gap is a ball thrown away, so the offset is pushed out
-  // onto the nearer panel — which bends the aim, and that is the row's
-  // cost paid by the reference as by anyone
+  // a catch aimed into the hole is a ball lost, so the offset goes out onto
+  // the nearer panel
   if (p.hole > 0) {
     const gap = cone / p.maxAngle;
     if (Math.abs(u) < gap) u = u < 0 ? -gap : gap;
-    // …AND THE WALL: a bar asked to stand past the lane's edge is clamped
-    // inside it, and a clamped bar put the ball straight back in the gap —
-    // every ball the reference lost on the row was this (probed: ten of
-    // ten, all AT WALL). So the bar goes to the wall and the ball lands as
-    // far along the panel as the wall leaves it, on the side the wall
-    // allows, whatever side the aim wanted
+    // a bar asked past the lane's edge is clamped, which would put the ball
+    // back in the hole: so land it as far along the panel as the wall allows,
+    // on the side the wall allows
     const t = x - u * half;
     if (t > sim.W - half) u = Math.min(0.9, Math.max(gap, (x - (sim.W - half)) / half));
     else if (t < half) u = Math.max(-0.9, Math.min(-gap, (x - half) / half));

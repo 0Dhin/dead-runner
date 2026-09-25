@@ -1,7 +1,6 @@
-// THE CALIBRATION BOARDS. These three were the run until the night arrived
-// (plan §8 P4); now they are the fixed cases the generator is tuned against
-// and the screenshot harness photographs, so they stay under test as boards
-// in their own right. What a GENERATED board has to be is `board.test.ts`.
+// The calibration boards: the fixed cases the generator is tuned against and
+// the shots harness photographs. What a generated board has to be is
+// `board.test.ts`.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';

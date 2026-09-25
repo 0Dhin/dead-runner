@@ -15,7 +15,7 @@ export const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 export const HZ = CONFIG.sim.hz;
 export const ticks = (seconds: number): number => Math.round(seconds * HZ);
 
-/** THE REFERENCE, RECORDED AS THE APP RECORDS: `seconds` of the autopilot on
+/** The reference, recorded as the app records: `seconds` of the autopilot on
  *  `sim` (or until it is over), every input logged the tick it was played —
  *  a run a server could be sent */
 export function recordReference(sim: Sim, seconds: number): Frame[] {
@@ -31,9 +31,9 @@ export function recordReference(sim: Sim, seconds: number): Frame[] {
 }
 
 /**
- * A SCRIPTED PLAYER built of comparisons and arithmetic alone — the
+ * A scripted player built of comparisons and arithmetic alone — the
  * reference autopilot uses `Math.atan2` and friends, and a player whose
- * INPUTS could differ between engines would prove nothing about the sim. It
+ * inputs could differ between engines would prove nothing about the sim. It
  * follows the lowest ball coming down, off-centre by a wobble that walks
  * across the bar so the returns sweep every angle; every fourth spell of
  * ~4 s it drives with the KEYS instead; it serves what waits and, now and
@@ -60,7 +60,7 @@ export function follow(sim: Sim, input: SimInput): void {
 /** the day `scriptedLodge` plays: any fixed day will do */
 export const SCRIPTED_DAY = 20719;
 
-/** THE LODGE ON A FIXED DAY, on the rows given, played by `follow` for
+/** The Lodge on a fixed day, on the rows given, played by `follow` for
  *  `seconds` (or until it is over) — what `npm run engines` plays on every
  *  engine and `test/version.test.ts` fingerprints the sim with */
 export function scriptedLodge(

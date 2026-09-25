@@ -5,23 +5,21 @@
  *     npm run icons            # writes public/ and shots/icons.png
  *     npm run icons -- --dry   # draw and report, write nothing
  *
- * THE MARK IS THE HORDE'S EYES. The start menu's eye field (`ui/screens/
- * murk.ts`) is the only real art in the shell, and a pair of red eyes in the
- * dark is the one thing in this game that survives being drawn at sixteen
- * pixels — a shield, a ball and a lane all turn to mush there, which is what
- * the first favicon proved (a teal bar, a white ball, a red line and two
- * green circles, none of them legible in a tab).
+ * The mark is the horde's eyes, from the start menu's eye field (`ui/screens/
+ * murk.ts`): a pair of red eyes in the dark is the one thing in this game
+ * that survives being drawn at sixteen pixels, where a shield, a ball and a
+ * lane all turn to mush.
  *
  * It follows the field's own rules, so the icon and the menu are one object:
- *   · ONE RED ONLY (`--eye`). The pale pupil is a HIGHLIGHT — the field's
+ *   · One red only (`--eye`). The pale pupil is a highlight — the field's
  *     `--eye 30% + white` — and never a second hue.
- *   · A near eye carries TWO soft shadows, which is what glowing in the dark
+ *   · A near eye carries two soft shadows, which is what glowing in the dark
  *     actually looks like. Here they are radial gradients rather than CSS
  *     blur: a filter is the one SVG feature a favicon rasteriser is likely
  *     to get wrong, and a gradient cannot be got wrong.
  *   · The air is the murk's own ramp, `--murk` into black.
  *
- * Every file below is GENERATED from the one SVG this file writes, which is
+ * Every file below is generated from the one SVG this file writes, which is
  * what keeps `public/favicon.svg` and the PNGs beside it from drifting apart
  * — and is the provenance `ASSETS.md` asks for: nothing is copied in, the
  * command that made them is in the repo, and re-running it is the check.
@@ -49,7 +47,7 @@ const MURK = '#0a1120';
  *  (`.murk__eyes`). The field's hot pupil is 42 % of the eye (`inset: 29%`)
  *  and this one is 32 %, which is the single place the icon departs from the
  *  art and does it on purpose: in the menu an eye is 4–6 px and a 42 % pupil
- *  is a GLINT, at 256 px it is a disc, and a big centred disc inside a ring
+ *  is a glint, at 256 px it is a disc, and a big centred disc inside a ring
  *  stops reading as an eye and starts reading as a target. */
 const GAP = 1.15;
 const PUPIL_SCALE = 0.32;
@@ -110,7 +108,7 @@ const defs = (w, h) => `<defs>
   <rect width="${w}" height="${h}" fill="url(#air)"/>`;
 
 /**
- * THE MARK, square and full bleed. No rounded corners on purpose: iOS masks
+ * The mark, square and full bleed. No rounded corners on purpose: iOS masks
  * its own squircle over an apple-touch-icon and Android masks a maskable
  * one, so a corner drawn here is a corner drawn twice.
  *
@@ -128,7 +126,7 @@ function markSvg(size = 512) {
 }
 
 /**
- * THE SOCIAL CARD: the menu's own crowd, receding. No wordmark on it —
+ * The social card: the menu's own crowd, receding. No wordmark on it —
  * the app ships no font binary (`--font-ui` is a system stack), so text
  * drawn here would be whatever font the renderer happened to find, and a
  * link preview already prints `og:title` beside the picture.
@@ -143,7 +141,7 @@ function cardSvg(w = 1200, h = 630) {
     { n: 7, e: [13, 17], band: [0.33, 0.55], alpha: [0.8, 0.95], bloom: 0.8 },
     { n: 3, e: [24, 30], band: [0.52, 0.72], alpha: [1, 1], bloom: 1 },
   ];
-  // the hot pair is PLACED first and claims its space: it is the thing the
+  // the hot pair is placed first and claims its space: it is the thing the
   // eye lands on, and a card has one of those. Everything else is rolled
   // around it and must keep clear — a pair standing inside another pair
   // reads as four single eyes, which is soup rather than a crowd.
@@ -218,7 +216,7 @@ async function main() {
   // …and the rasters, for everything that cannot
   put(`${PUBLIC}/favicon.ico`, ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, buf: await png(svg, size) })))));
 
-  // iOS: PNG only (it ignores an SVG here), 180 square, and FLATTENED —
+  // iOS: PNG only (it ignores an SVG here), 180 square, and flattened —
   // an alpha channel on a touch icon renders black on some iOS versions
   put(`${PUBLIC}/apple-touch-icon.png`, await sharp(Buffer.from(svg)).resize(180, 180).flatten({ background: '#000000' }).png({ compressionLevel: 9 }).toBuffer());
 

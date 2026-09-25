@@ -1,4 +1,4 @@
-// THE SOUND (2026-09-21): the table `audio/` reads blind, and the two pure
+// The sound: the table `audio/` reads blind, and the two pure
 // halves of the engine — what is baked and what is planned. The DOM half
 // (`audio/audio.ts`, `synth.ts`, `beds.ts`) is `npm run sounds`' to render
 // and `scripts/smoke.mjs`' to unlock; nothing here needs an AudioContext.
@@ -147,8 +147,8 @@ describe('the sound table', () => {
     // the murmur is the horde: it rides what is queued, everywhere
     for (const p of PLACES) expect(AMBIENCE[p].layers.find((l) => l.kind === 'murmur')?.by).toBe('queued');
     // and the dawn has its own air where a place has one: a sky of its own
-    // with the clock pinned (the temple, 2026-09-22) never reaches dawn and
-    // owes it no birds
+    // with the clock pinned (the temple) never reaches dawn and owes it no
+    // birds
     for (const p of PLACES) {
       if (!CONFIG.scenes[p].sky) expect(AMBIENCE[p].layers.some((l) => l.by === 'dawn')).toBe(true);
     }
@@ -165,8 +165,7 @@ describe('the sound table', () => {
         // `wind` is the only bed kind built on a held noise (`beds.ts`):
         // a gust may not lift it past twice
         if (l.kind === 'wind') expect(l.gust, `${p}'s breath`).toBeLessThanOrEqual(1);
-        // nothing that was a hiss, and nothing that was held under every
-        // second of a board (the seventh pass), is in the table
+        // no hiss, and nothing held under every second of a board
         expect(['hiss', 'rustle', 'buzz', 'drone', 'hum', 'insects', 'shimmer', 'phrase']).not.toContain(l.kind);
       }
       // every place has the gust's note and the score
@@ -179,10 +178,9 @@ describe('the sound table', () => {
   });
 
   it('the air is the board\'s: between boards it stands down for the player\'s own music', () => {
-    // the air became MUSIC in the sixth pass, and between boards the
-    // player's track is playing in a key of its own — two tonal beds in
-    // two keys is the one thing that cannot be mixed, so the air steps
-    // aside there as the music steps aside on the road
+    // between boards the player's track plays in a key of its own, and two
+    // tonal beds in two keys cannot be mixed, so the air steps aside there
+    // as the music steps aside on the road
     expect(MIX.menus).toBeLessThanOrEqual(0.15);
     expect(MIX.menus).toBeLessThan(MIX.music.inPlay);
     expect(MIX.air).toBeGreaterThan(MIX.menus * 3);
@@ -310,7 +308,7 @@ describe('the planner', () => {
   });
 
   it('resolves the three by their own tables: a held catch, a caught drop, a ball down the steps', () => {
-    // a catch is the SHIELD ROW's material (`PaddleDef.voice`, 2026-09-22):
+    // a catch is the shield row's material (`PaddleDef.voice`):
     // a held one names the row's hold, and a row with none falls back to
     // its catch — the Cordon never holds, so it never asks
     expect(seeded().consume({ ...sim([ev('paddle', 4, 2, 0, 0)]), paddleKind: 'net' }, 0)[0].name).toBe('holdNet');
@@ -680,7 +678,7 @@ describe('the eighth pass: the balls, heard well (2026-09-22)', () => {
       expect(w.tail, b).toBeLessThan(1);
       if (w.layers.some((l) => l.kind === 'tone')) expect(w.rest, `${b} holds a tone`).toBeLessThanOrEqual(0.2);
     }
-    // the two the listen named tick in flight rather than hold a tone
+    // the Frost and the Arc tick in flight rather than hold a tone
     expect(BALL_VOICES.frost.wake!.glints).toBeDefined();
     expect(BALL_VOICES.frost.wake!.rest).toBe(0);
     expect(BALL_VOICES.arc.wake!.pops).toBeDefined();
@@ -793,7 +791,7 @@ describe('the ninth pass: the endings (2026-09-22)', () => {
     expect(F.gain).toBeLessThanOrEqual(1);
     expect(F.hush.music).toBeLessThan(1);
     expect(F.hush.air).toBeLessThan(1);
-    // the old ceremony's rows are gone: the shell's chime keeps the find and a contract done
+    // the endings are the finale's; the shell's chime keeps the find and a contract done
     for (const k of ['tick', 'land', 'star', 'perfect', 'verdict', 'dawn']) expect(UI_KEYS as readonly string[]).not.toContain(k);
   });
 });

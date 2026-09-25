@@ -1,51 +1,32 @@
 ---
 kind: decision
-title: A survivor's page is a character sheet, and its plate is the live hero
+title: A survivor's page is a character sheet, and its plate is the live hero — the one renderer in the shell
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-24
 supersedes:
 superseded-by:
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
   - src/render/hero.ts
-  - src/main.ts
+  - src/ui/screens/item.ts
 ---
 
-# A survivor's page is a character sheet, and its plate is the live hero
+# A survivor's page is a character sheet, and its plate is the live hero — the one renderer in the shell
 
-**Decision.** A survivor's page (and the loadout, and the roster's card in
-the middle) has for its plate not a portrait but THE RIG DRAWN LIVE into a
-canvas every frame — the row in the look it wears, the pack on its back,
-the shield in its hands, the waiting ball held up, breathing — with the
-portrait under the canvas until the first frame lands. Under it a KIT
-STRIP (*Standing in*: the shield with its mark, the pack with its size,
-the pack's slots — each a picker or a way to its page), what they bring,
-looks, the record as three numerals, contracts, the roster. The pack's
-page is the INVENTORY.
+**Decision.** A survivor's page, the loadout and the roster's middle card draw
+THE RIG LIVE into their plate — look, pack, shield, the waiting ball —
+rendered into a corner of the game's canvas and copied in the same task. Lives
+in [a survivor's page](../screens/item-survivor.md).
 
-**Why.** The user's call: "we want it as a live hero". This is the
-renderer-in-the-shell the portraits exist to avoid
-([a row's art is a capture](2026-09-18-a-rows-art-is-a-capture.md)),
-allowed for ONE plate on purpose: a portrait cannot show what is
-EQUIPPED, since the equipment is the player's, and a character sheet is
-for seeing your build on your character.
+**Why.** The user's call: "we want it as a live hero". A portrait cannot show
+what is EQUIPPED — the equipment is the player's, so there is no finite set to
+shoot — and a character sheet is for seeing your build on your character. It is
+the renderer-in-the-shell the portraits avoid, so it is one plate, and under a
+pushed page the street is not drawn at all.
 
-**How** (`render/hero.ts`). The studio's own lens on a camera of its own
-that sees ONE layer (`HERO_LAYER`), rendered into a scissored corner of
-the game's canvas and copied onto the page's 2D canvas in the same task,
-before the frame's own render paints over it (the dissolve's trick); under
-a pushed page the street is not rendered at all, so the pass is the
-frame's whole cost. The key's shadow fit is the game camera's alone. The
-board under the page WEARS the page's row while the plate is in the
-document and goes back to the run's when it leaves.
+**Not taken.**
+- A portrait per row and kit; a second canvas and renderer (a second context on a phone).
+- Re-fitting the shadow box to the hero's lens (wrong for the frame drawn after).
 
-**Not taken.** A portrait per (row × kit) — the equipment is the
-player's, so there is no finite set to shoot. A second renderer for the
-shell.
-
-**Consequences.** `Between.onHero(plate, survivor)` is the one door; the
-plate is painted the card's own colour, read off its computed style, so
-the hero stands on a portrait's plate. Lives in [a survivor's page](../screens/item-survivor.md),
-[the loadout](../screens/loadout.md) and [the pack](../screens/item-pack.md).
+**Consequences.** The board under the page wears the page's row while the
+plate is in the document.

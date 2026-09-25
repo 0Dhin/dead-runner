@@ -1,13 +1,7 @@
-// THE SOUND SHEET (`sounds.html`) — dev only. Every row rendered OFFLINE on
-// the game's own synth (`audio/synth.ts`, an OfflineAudioContext, a seeded
-// stream so a render is the same twice), measured, drawn, and playable.
-// `npm run sounds` reads the same renders back off `window.__sounds`.
-//
-// What a tile shows: the waveform over the spectrogram (a 512-point STFT,
-// log magnitude), and the numbers the harness holds a row to — the peak
-// (no clipping), the RMS (not silent), how long it is to −60 dB (not a
-// runaway), and its DC (an oscillator that never crossed zero). What a
-// tile cannot show is whether it sounds right: that is the button.
+// The sound sheet (`sounds.html`), dev only: every row rendered offline on the
+// game's own synth with a seeded stream, measured (peak, RMS, length to
+// −60 dB, DC, static), drawn and playable. `npm run sounds` reads the renders
+// off `window.__sounds`. See docs/instruments/sounds.md.
 
 import { BALL_KINDS, CONFIG, PLACES, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES, type SoundLayer, type SceneKind, type SoundDef, type WakeDef } from '../config.ts';
 import { createWake } from '../audio/wake.ts';
@@ -35,11 +29,7 @@ export interface SoundReport {
   /** seconds from the start to the last sample above −60 dB of the peak */
   seconds: number;
   dc: number;
-  /** HOW MUCH OF IT IS STATIC: the spectral flatness over 300 Hz – 9.6 kHz
-   *  (the band the ear is sharpest in), 0 for a tone and 1 for white
-   *  noise, weighted by each frame's energy in the band. What every listen
-   *  had named — the wind's whistle, the leaves, the lamps' square, the
-   *  first wakes — measures high here; a chord, a hum, a chime low. */
+  /** how much of it is static, 0 a tone to 1 white noise (`flatness`) */
   flat: number;
   /** 16-bit stereo WAV, base64 */
   wav: string;
@@ -74,11 +64,8 @@ const oneShot = (id: string, label: string, group: Sitter['group'], def: SoundDe
   },
 });
 
-/** the wake as the engine builds it, steered from a crawl to over the cap
- *  and back across the lane, so the crackle's rate and the whistle's pitch
- *  are heard doing what speed does to them — and STRUCK every `every`
- *  seconds, so the tile is a rally's flourishes and rests and not a drone
- *  the game no longer plays */
+/** a wake steered from a crawl to over the cap and across the lane, struck
+ *  every `every` seconds so the tile is a rally's flourishes */
 function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): Sitter {
   const every = 0.9;
   return {
@@ -94,7 +81,7 @@ function wakeSitter(id: string, label: string, def: WakeDef, seconds: number): S
   };
 }
 
-/** THE ARC'S CHAIN AS THE PLANNER SENDS IT: three hops, a scale step and
+/** the Arc's chain as the planner sends it: three hops, a degree and
  *  `mix.arcStep` apart */
 function arcChainSitter(): Sitter {
   const d = SOUNDS.arc;
@@ -109,10 +96,8 @@ function arcChainSitter(): Sitter {
   };
 }
 
-/** a bed layer AT ITS IN-GAME LEVEL (`mix.air` × the row's gain, its `by`
- *  at full): the first sheet rendered every layer at 1 and was heard as a
- *  wall of static that the game never plays — the sheet has to be the mix.
- *  The score's first cue lands five to ten seconds in, so its tile is long. */
+/** a bed layer at its in-game level (`mix.air` × its gain): the sheet has to
+ *  be the mix. The score's first cue is seconds in, so its tile is long. */
 function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
   return {
     id: `bed:${place}:${kind}`, label: `${place} · ${kind}`, group: 'bed', seconds,
@@ -121,15 +106,11 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
       const send = env.ctx.createGain();
       send.gain.value = 0;
       const bed = createBed(env, { layers }, out, send);
-      // lamps on and off both heard, the horde queued, the threat up, and a
-      // GUST in the middle shaped as the scenery's are — a swell over a
-      // second and a half, not a step — so the whistle is heard emerging
+      // lamps on then off, and a gust swelling in the middle as the scenery's do
       const gustAt = (u: number): number => (u > 0.35 && u < 0.75 ? Math.sin(((u - 0.35) / 0.4) * Math.PI) : 0);
       for (let tt = 0; tt < seconds; tt += 0.05) {
         const u = tt / seconds;
-        // the lamps stay on through a score's tile: its key is the night's,
-        // and a mode change mid-motif is not what the tile is for
-        // …and the birds are heard in the morning they belong to
+        // the score stays in the night key; the birds are heard in the morning
         const lamps = kind === 'birds' ? 0 : kind === 'score' || u < 0.5 ? 1 : 0;
         bed.update({ lamps, queued: 1, threat: 0.7, gust: gustAt(u), crowd: 16, key: KEY, playing: true }, t + tt, CONFIG.audio.mix.air);
       }
@@ -138,8 +119,7 @@ function bedSitter(place: SceneKind, kind: string, seconds: number): Sitter {
   };
 }
 
-/** one line of the score on its own instrument, at the level the score
- *  plays it (`mix.air` × the layer's gain × the instrument's) */
+/** one line of the score at the level the score plays it */
 function scoreSitter(id: string, label: string, seconds: number, play: (env: SynthEnv, out: AudioNode, t: number) => void): Sitter {
   const level = CONFIG.audio.mix.air * (AMBIENCE.street.layers.find((l) => l.kind === 'score')?.gain ?? 0);
   return {
@@ -153,9 +133,7 @@ function scoreSitter(id: string, label: string, seconds: number, play: (env: Syn
   };
 }
 
-/** AN ENDING AS THE CEREMONY CUES IT (`FINALE`, `ui/screens/run.ts`): the
- *  count, the stars and the verdict at the cleared card's own beats, the
- *  loss, the dawn — on the ui bus's level, which is where they play */
+/** an ending as the ceremony cues it, at the finale's own level */
 function finaleSitter(id: string, label: string, seconds: number, cues: (play: (cue: Parameters<ReturnType<typeof createFinale>['play']>[0], n: number, at: number, dawn?: boolean) => void) => void): Sitter {
   return {
     id, label, group: 'finale', seconds,
@@ -211,8 +189,6 @@ function sitters(): Sitter[] {
     if (v.wake) out.push(wakeSitter(`wake:${b}`, `${b} in flight`, v.wake, 2.7));
   }
   for (const p of PLACES) for (const l of AMBIENCE[p].layers) out.push(bedSitter(p, l.kind, l.kind === 'score' ? 22 : l.kind === 'murmur' || l.kind === 'birds' ? 6 : 3));
-  // the score's lines, each on its instrument: every motif at night and at
-  // dawn, every theremin phrase, and a bar of the pizzicato each way
   const DAWN = keyFor('street', 0);
   for (const mode of ['night', 'dawn'] as const) {
     S.box.motifs[mode].forEach((m, i) => out.push(scoreSitter(`score:box:${mode}:${i + 1}`, `box · ${mode} ${i + 1}`, eighths(m) * S.beat + 2.4, (env, o, t) => { playBox(env, o, t, mode === 'dawn' ? DAWN : KEY, m, S.box.gain); })));
@@ -263,29 +239,23 @@ async function render(s: Sitter): Promise<{ buffer: AudioBuffer; report: SoundRe
   let last = 0;
   for (let i = n - 1; i >= 0; i--) if (Math.abs((L[i] + R[i]) * 0.5) > floor) { last = i; break; }
   const db = (x: number): number => (x > 0 ? 20 * Math.log10(x) : -120);
-  // the RMS is the sound's own, over the span it is there, not the render's
+  // the RMS over the span the sound is there, not the render's
   return {
     buffer,
     report: { id: s.id, peakDb: db(peak), rmsDb: db(Math.sqrt(sum / Math.max(1, last))), seconds: last / RATE, dc: dc / n, flat: flatness(L, R), wav: wav(L, R) },
   };
 }
 
-/** HOW MUCH OF A ROW IS STATIC. Per 8192-point Hann frame, the spectral
- *  flatness (the geometric mean of the power over its arithmetic mean: ~0
- *  for a tone, 1 for white noise) is taken INSIDE EACH OCTAVE from 300 Hz
- *  to 9.6 kHz — the band the ear is sharpest in, an octave at a time so a
- *  slope is not read as a peak — and each octave's flatness is weighted by
- *  that octave's share of the row's WHOLE energy from 40 Hz up. So a rumble
- *  under the chest says ~0 however noisy it is, a chord or a chime says
- *  ~0, and a held hiss says what fraction of the sound it is. The first
- *  cut took one flatness over the whole band, and a brown noise's tilt
- *  read as 0.00 while the ear called it static. */
+/** How much of a row is static: spectral flatness (geometric over arithmetic
+ *  mean of power) inside each octave from 300 Hz to 9.6 kHz, each weighted by
+ *  that octave's share of the row's whole energy from 40 Hz up — so a rumble
+ *  reads ~0 and a held hiss reads its share. An octave at a time, or a slope
+ *  reads as a peak. */
 const STATIC_FROM = 300;
 const STATIC_TO = 9600;
 const STATIC_FLOOR = 40;
 function flatness(L: Float32Array, R: Float32Array): number {
-  // 8192 points: a mainlobe of ±12 Hz, so a low throat's harmonics resolve
-  // into lines — at 2048 the murmur's comb read 0.40, denser than the lobe
+  // 8192 points, so a low throat's harmonics resolve rather than read as noise
   const N = 8192;
   const hop = 4096;
   const n = L.length;
@@ -318,7 +288,7 @@ function flatness(L: Float32Array, R: Float32Array): number {
   return total > 0 ? noisy / total : 0;
 }
 
-/** a 16-bit stereo WAV, base64 — for the harness to write beside the sheet */
+/** a 16-bit stereo WAV, base64, for the harness to write */
 function wav(L: Float32Array, R: Float32Array): string {
   const n = L.length;
   const bytes = new ArrayBuffer(44 + n * 4);

@@ -1,37 +1,28 @@
 ---
 kind: decision
-title: The set answers the ball, and every answer is presentation
+title: The set answers the ball, and every answer but the alarm is presentation
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-22
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/render/set/react.ts
-  - src/render/set/props.ts
   - src/render/set/dress.ts
 ---
 
-# The set answers the ball, and every answer is presentation
+# The set answers the ball, and every answer but the alarm is presentation
 
-**Decision.** The dresser records the pieces that answer and the scenery
-which instance each box became; `react.ts` reads the step's events and
-the balls' light and answers with a spring, a throw, a light, a blink, a
-rustle, a pulse, a flush and a voice; a wall is what stands there, so the
-planner plays its material (`PROP_VOICES`). The wreck's alarm — the one
-answer that changes play — is the sim's.
+**Decision.** The dresser records what answers a hit and `react.ts` answers —
+a spring, a throw, a light, a flush of rats or crows, a voice of what stands
+there. The wreck's alarm, which draws bodies to the car, is the one answer
+that is the sim's. Lives in [the set](../systems/render-set.md).
 
-**Why.** A ball that rattled a car and got a grey chip and a concrete
-knock was hitting a set, not a street. A reaction is a tenth of a
-second, costs nothing while nothing answers, and a spring rewriting
-thirty boxes for a second is what the pieces on the wind pay every
-frame. Everything that could touch a rebound or a body's mind stays in
-the sim, where the alarm was measured a trade and not a gift.
+**Why.** A ball that rattled a car and got a grey chip and a concrete knock was
+hitting a set, not a street. A reaction is a tenth of a second and costs nothing
+while nothing answers. Anything that touches a rebound or a body's mind stays
+in the sim, where the alarm measured a trade, not a gift (210 boards).
 
-**Not taken.** A gas canister, sprinklers, a tipping brazier, breakable
-luggage, the world answering the rally (not built). `fx.ts` throwing
-grey chips off everything (gone).
-
-**Consequences.** A reaction is proved with a cropped frame sequence,
-never a still; crows perch on the barricade and go up at a ball's light.
-Lives in [the set](../systems/render-set.md).
+**Not taken.**
+- A gas canister, sprinklers, a tipping brazier, breakable luggage, the world answering the rally.
+- `fx.ts` throwing grey chips off everything.

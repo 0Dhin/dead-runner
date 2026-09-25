@@ -1,7 +1,5 @@
-// v3 / Segmented — 361 × 32, up to three segments. Tonight's difficulty
-// picker is the one that matters: a difficulty you have not opened yet is
-// SHOWN and disabled, never hidden, because a ladder you cannot see is not
-// a ladder. Settings' three choices use it too.
+// v3 / Segmented — 361 × 32, up to three segments. A difficulty not yet open
+// is shown and disabled, never hidden: a ladder you cannot see is not a ladder.
 
 import { el } from '../el.ts';
 

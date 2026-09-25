@@ -1,4 +1,4 @@
-// THE DAILY KIT (2026-09-22): the siege's three rows, chosen by the day.
+// The daily kit: the siege's three rows, chosen by the day.
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS } from '../src/config.ts';

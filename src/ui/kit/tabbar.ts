@@ -1,34 +1,9 @@
-// v3 / Tab bar — a capsule of glass that FLOATS over the page (2026-09-23).
-//
-// The three doors on Home became four tabs, so Collection and Contracts are
-// one tap from every between-night screen. There is NO tab bar inside a run:
-// nothing may compete with the ball.
-//
-// IT FLOATS. It was a full-width slab across the foot of the screen — the
-// stock bar, and the flattest thing in the app once Tonight became a deck of
-// photographs. A capsule inset from the edges and lifted over the home
-// indicator's strip (`--tabbar-lift`) is where the platform itself went, and
-// it suits this game in particular: every tab's ground is the live street
-// under a scrim, and a capsule lets it show at the sides where a slab hid
-// it. Content still scrolls UNDER it, and a short dark fade behind it (the
-// `.k-tabs` band, full bleed and never hit-tested) keeps text passing under
-// the capsule from reading in the gap below it.
-//
-// THE CHOSEN TAB SITS IN A LENS — a soft pill of lighter glass behind its
-// glyph and label — and a glyph is drawn in OUTLINE until it is chosen and
-// FILLED once it is, the platform's own convention. Colour alone said which
-// tab you were on, at 32 % white for the others, which is also below the
-// contrast a label needs. Between two tabs the lens SLIDES (a view
-// transition, below), while the pages themselves swap without animation — a
-// tab is a place you are already in, and the shell's rule stands.
-//
-// THE GLYPHS ARE THIS GAME'S: a crescent moon with a star in its bite for
-// Tonight (a plain dot, before); the bearer's shield for the Collection (the
-// app grid, before — the one object every player knows); a clipboard with a
-// tick for the Contracts (three left-aligned bars, which read as "align
-// text"); and the sliders for Settings, which already said what they were.
-// Drawn at 24 in a 24 box: outlines at 1.8, filled shapes whole, the tick
-// cut OUT of the filled clipboard (`evenodd`) so the fill still says tick.
+// v3 / Tab bar — a capsule of glass floating over the page
+// (docs/systems/shell-and-kit.md). Never inside a run: nothing may compete
+// with the ball. Content scrolls under it; the full-bleed `.k-tabs` band is a
+// dark fade that is never hit-tested. The chosen tab sits in a lens that
+// slides between tabs, its glyph filled (the others outlined), while the
+// pages swap with no animation. Glyphs at 24 in a 24 box, outlines at 1.8.
 
 import { el, svg } from '../el.ts';
 
@@ -69,20 +44,14 @@ const TABS: { id: TabId; label: string; line: string; fill: string }[] = [
   },
 ];
 
-/** THE LENS SLIDES, the page does not. The bar is drawn afresh with every
- *  tab (each screen declares its own), so there is no element to move; a
- *  view transition captures the lens where it was and where it lands and
- *  animates between the two, with the root's own cross-fade switched off
- *  (`kit.css`) so the pages swap as they always have. Where the browser has
- *  no view transitions, or motion is reduced, the lens simply lands.
+/** The lens slides, the page does not: the bar is drawn afresh with every tab,
+ *  so a view transition animates the lens between its two places, with the
+ *  root's cross-fade off (`kit.css`).
  *
- *  A TRANSITION THAT IS SKIPPED STILL SWAPS THE PAGE, AND MUST NOT KILL THE
- *  GAME (2026-09-23): a hidden document (the app going to the background
- *  under the tap) skips it, the update still runs, and `ready` REJECTS —
- *  which the error traps took for a crash and put up the fatal screen over
- *  a working app. So a hidden page swaps without one, and the promises that
- *  say how the ANIMATION went are answered — never `updateCallbackDone`,
- *  which rejects only when the swap itself threw, and that is a real error. */
+ *  A skipped transition must not kill the game: on a hidden document `ready`
+ *  rejects, which the error traps took for a crash. So a hidden page swaps
+ *  without one, and `ready`/`finished` are answered — never
+ *  `updateCallbackDone`, which rejects only when the swap itself threw. */
 function slide(update: () => void): void {
   if (!document.startViewTransition || document.visibilityState !== 'visible' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     update();
@@ -94,9 +63,7 @@ function slide(update: () => void): void {
   t.finished.catch(quiet);
 }
 
-/** `dots` are the tabs with something WAITING on them — a contract done
- *  and not yet taken (2026-09-21). One dot in the tint at the glyph's
- *  shoulder, no number: the tab is the count. */
+/** `dots`: tabs with a contract done and not yet taken — one dot, no number */
 export function tabBar(active: TabId, onPick: (id: TabId) => void, dots: TabId[] = []): HTMLElement {
   return el('nav', { class: 'k-tabs', 'aria-label': 'Main' },
     el('div', { class: 'k-tabs__bar', role: 'tablist' },
@@ -107,8 +74,8 @@ export function tabBar(active: TabId, onPick: (id: TabId) => void, dots: TabId[]
           type: 'button',
           role: 'tab',
           'aria-selected': String(on),
-          // the tab you are on still answers: from a page pushed over it, a
-          // tap is the way back to its top (`showTab` unwinds the stack)
+          // the tab you are on still answers: from a pushed page, it unwinds
+          // to the top (`showTab`)
           onclick: () => (on ? onPick(t.id) : slide(() => onPick(t.id))),
         },
           on ? el('span', { class: 'k-tabs__lens', 'aria-hidden': true }) : null,

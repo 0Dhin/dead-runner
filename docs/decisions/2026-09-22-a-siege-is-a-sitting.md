@@ -1,40 +1,32 @@
 ---
 kind: decision
-title: A siege is a sitting, never a night
+title: A siege is a sitting on the day's board with the day's kit, fed at a rate
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-22
+supersedes:
+superseded-by:
 source:
-  - src/meta/run.ts
   - src/meta/siege.ts
-  - src/main.ts
+  - src/meta/board.ts
 ---
 
-# A siege is a sitting, never a night
+# A siege is a sitting on the day's board with the day's kit, fed at a rate
 
-**Decision.** A siege is never written to `zb.run` and `Run.restore`
-refuses a siege place; *Leave for now* is giving up, and `Run.leave(sim)`
-FOLDS the open board before the pay because one board is the whole run.
-What survives the app closing mid-wave is a NOTE (`meta/siege.ts`,
-`zb.siege`): the score, the wave and the tally as they stand, written
-whenever the player might not come back and folded at the next boot as a
-run that ended where it stood. The record is `Profile.siege` for the day
-and `bests` for ever; no perks, no draft, no dawn, one difficulty.
-
-**Why.** A board that never ends has an hour-long log the replay refuses
-past an hour anyway, and nothing about it is worth coming back to: the
-board and the kit are the day's, and tomorrow's are tomorrow's. The only
-way a siege ends is by losing, so the score as it stands is already a
-fair ending — and a closed tab must be a score, never a lost one. Ended
-by hand without the fold it banked ZERO for a day while the note the
-phone wrote was right all along (found in review, held by a test).
-
-**Not taken.** Saving a siege as a night (an hour of inputs for nothing);
-settling the note as a loss with no pay (a run the phone killed is a run
-the player walked away from, and its waves are paid).
-
-**Consequences.** `persist` writes the note and clears the run key on a
-siege; `recordNight` skips the bands, the deepest hour and the overrun
-chart for it; `tierOpen` answers Easy alone and `beatable()` leaves it
-out; `walkTo` never leads to or from it and no fallen is left there.
+**Decision.** A siege is never saved as a night; a tab closed mid-wave leaves
+a note settled at the next boot. Its waves are seeded from the day and its kit
+is the day's draw, the same for everyone. A wave is a budget and a RATE in
+bodies a second, spread over its shape and chained from the last entry.
 Lives in [lodge-and-siege](../systems/lodge-and-siege.md).
+
+**Why.** A siege only ends by losing, so the score as it stands is a fair
+ending, and a closed tab must be a score. A fair contest is one board and one
+kit for everyone, and a rota is how a free player meets every row. An endless
+board must own its density: the rate says how hard a wave presses, and it is
+the dial that ends a run — held to `SIEGE_BAND` ([siege](../measurements/siege.md)).
+
+**Not taken.**
+- A siege saved as a night; the note settled as a loss; the player's own rows on a ranked board.
+- The campaign's fixed seed or a seed per run (nothing to rank against).
+- A feed counting only what was queued (five waves at once, a wall at wave 10).
+- A shape's own density deciding the arrival (a flood at wave nine); no deluge shape (seeds standing at 48).

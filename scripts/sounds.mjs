@@ -3,29 +3,22 @@
  * Render every sound offline, measure it, write it down, photograph the sheet.
  *
  * `sounds.html` renders every row of `CONFIG.audio` on the game's own synth
- * through an OfflineAudioContext — the same code that plays on a board, a
- * seeded stream so a render is the same twice — and reports what it measured.
- * This holds each row to a band and writes the WAVs beside a contact sheet,
- * so a change to a row can be LOOKED at (the spectrogram) and LISTENED to
- * (the file) before it is felt on a board. It is the studio for sound.
+ * through an OfflineAudioContext (a seeded stream, so a render is the same
+ * twice). This holds each row to a band and writes the WAVs beside a contact
+ * sheet, so a change can be looked at and listened to before a board.
  *
  *     npm run sounds                       # every row → shots/sounds/*.wav, shots/sounds.png
  *     npm run sounds -- --only sound:shieldCatch,kill:brute
  *     npm run sounds -- --dry              # measure and report, write nothing
  *
- * THE BANDS: a row must not clip (peak under −0.5 dBFS), must be audible
+ * The bands: a row must not clip (peak under −0.5 dBFS), must be audible
  * (peak over −40, RMS over −60), must end (under six seconds), and must
  * carry no DC. A wake or a bed is quieter by design and is held to being
- * there at all — AND TO NOT BEING STATIC (2026-09-21): `static` is the
- * sheet's per-octave spectral flatness over 300 Hz – 9.6 kHz weighted by
- * each octave's share of the row's energy (0 a tone, 1 white noise), and a
- * held sound — a bed layer, a wake — must read under `STATIC_MAX`. The
- * rows every listen had named measured 0.5 (the wind's whistle, the
- * leaves), 0.34 (the murmur), 0.1 (the old wind in a gust); a chord, a
- * hum, a chime, a crackle of pops all read under 0.1. A one-shot is not
- * held to it: a groan has breath and a shatter is a burst. Nothing here
- * says a row sounds right: that is a pair of ears on `npm run dev` and
- * /sounds.html.
+ * there, and to not being static: `static` is per-octave spectral flatness
+ * over 300 Hz – 9.6 kHz weighted by each octave's energy (0 a tone, 1 white
+ * noise), and a held sound must read under `STATIC_MAX`. A one-shot is not
+ * held to it. Nothing here says a row sounds right: that is a pair of ears
+ * on /sounds.html under `npm run dev`.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -1,33 +1,7 @@
-// W18 PLACES and W19 A PLACE — the collection's pages about WHERE a night is
-// walked, and the level sheet off a place's itinerary (docs/screens/place.md, rebuilt
-// 2026-09-20).
-//
-// A PLACE'S PAGE IS THE PLACE'S OWN REFERENCE. Tonight's card is where a
-// place is chosen and the map is where a night is walked; this is where a
-// place is STUDIED — its levels, at each difficulty, and what you have done
-// on them — which is why it is reachable from both the collection and
-// Tonight's card (a tap on the card in the middle of the deck), and takes
-// its back label from whichever it was opened from.
-//
-// THE ROUTE IS THE HERO, drawn as an ITINERARY: the same drawing the map
-// makes (`route.ts`), with no "here" on it — every level full, the hours
-// down one side, the type under each node, the hard road ringed red, a
-// special's mark, Dawn in gold — and the player's own record laid over it:
-// a level held by hand at the difficulty shown wears the tint ring (the
-// map's "road walked", meaning the same thing on a smaller scale), and a
-// level that has ENDED nights carries a red count beside its layer. A live
-// window onto the place was considered and not taken: the board under the
-// tabs is dressed for the CHOSEN run, so the Park's page over a Street run
-// would show the street. The place's PHOTOGRAPH is its card's on Tonight
-// (2026-09-23, `npm run studio`); this page's picture is the route, which
-// is the thing a card cannot show.
-//
-// EVERY NUMBER IS OFF THE TABLE OR THE PROFILE: `nightFor` for the levels,
-// `boardFor` for what walks in, `Profile.held`/`bests`/`cleared` for the
-// three that were always per place, and `stats.places` (2026-09-20) for the
-// nights themselves — a record per place in the shape the balls and shields
-// have, so a place's page is as free for the next place as a body's is for
-// the next body.
+// W18 Places and W19 a place, where a place is studied (from the collection
+// or Tonight's card), and the level sheet off its itinerary
+// (docs/screens/place.md). The route is drawn as an itinerary (`route.ts`),
+// with the player's record laid over it (`stats.places`).
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
 import { beaten, bestOf, chosenTier, entitled, heldFor, placeOrder, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
@@ -47,14 +21,11 @@ import { routeField, routeMark } from './route.ts';
 import './between.css';
 import './place.css';
 
-/** a place's silhouette — its route as a glyph. The shape is the campaign's
- *  and the same at every difficulty, so Easy's night draws it */
+/** a place's silhouette, its route as a glyph (the same at every difficulty) */
 export const placeMark = (place: SceneKind): SVGSVGElement => routeMark(nightFor(place, 'easy'));
 
-/** what opens a locked place, in the player's words (`CONFIG.unlocks`) — the
- *  same line the coming places carry, derived rather than written twice.
- *  A place the purchase opens says so first (2026-09-22): the chain is a
- *  thing to beat, the full game a thing to have. */
+/** what opens a locked place, in the player's words (`CONFIG.unlocks`); a
+ *  place the purchase opens says so first */
 function featOf(p: Profile, place: SceneKind): string {
   if (!entitled(p, place)) return IN_FULL_GAME;
   const by = CONFIG.unlocks[place];
@@ -69,9 +40,8 @@ function nextAfter(place: SceneKind): string | null {
   return CONFIG.night.coming.find((c) => c.after === CONFIG.scenes[place].name)?.name ?? null;
 }
 
-/** THE SHAPE OF A NIGHT THERE, in one line — Tonight's place cards and
- *  this page's head say the same: so many boards between these hours, or
- *  the one board that never ends */
+/** the shape of a night there, in one line: so many boards between these
+ *  hours, or the one board that never ends */
 export function nightLine(place: SceneKind): string {
   if (isSiege(place)) return 'Endless · one board, for as long as you last';
   const { from, span } = clockOf(place);
@@ -88,12 +58,9 @@ export function places(c: Between, here: Page[] = []): Screen {
     c.shell.push(() => placePage(c, k, o));
   };
   return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
-    // a LIST, not a grid: a place is a paragraph and a set of pips, and a tile
-    // would have nowhere to put the one rule. Every place is on it — the
-    // three still to come are locked rows with the feat that opens them,
-    // which is what the list is FOR: it says what there is to reach. Each
-    // built one leads with its SILHOUETTE (2026-09-20): no two places may
-    // share a shape, so the shape is the place's mark.
+    // a list, not a grid: a place is a paragraph and its pips. Every place is
+    // on it, those to come as locked rows; each built one leads with its
+    // silhouette, which no two places share
     group(
       ...placeOrder().map((k) => {
         const unlocked = open.includes(k);
@@ -111,8 +78,7 @@ export function places(c: Between, here: Page[] = []): Screen {
         kind: 'plain',
         title: p.name,
         subtitle: `Beat ${p.after} to open`,
-        // a place not built has no route to draw: an empty slot keeps the
-        // text column where the built rows put it
+        // an empty slot keeps the text column where the built rows put it
         icon: el('span', 'pl-mark--none'),
         detail: tierPips(c.profile, null),
         dim: true,
@@ -128,24 +94,20 @@ export interface PlacePageOpts {
   back: string;
   /** …and the tab it keeps live beneath */
   tab: TabId;
-  /** opened from Tonight's card: the one button goes into the night rather
-   *  than back to the card that opened it */
+  /** opened from Tonight's card: the one button goes into the night */
   from?: 'tonight';
-  /** THE TRAIL to this page, tab first (`stackOf`), so a contract taken on
-   *  it redraws everything under it — the caller knows the trail, the page
-   *  does not */
+  /** the trail to this page, tab first (`stackOf`), so a contract taken here
+   *  redraws everything under it */
   stack?: ((c: Between) => ScreenFactory[]) | undefined;
 }
 
-/** the horde a place brings, in words off its row — the crowd against the
- *  street's measure, never a number the sim reads */
+/** the horde a place brings, in words: the crowd against the street's */
 function hordeWords(place: SceneKind): string {
   const h = CONFIG.scenes[place].horde;
   if (!h) return `Up to ${CONFIG.board.maxBodies} at once.`;
   return `A crowd: ${h.budget}× the street’s, up to ${h.cap} at once, over longer rounds.`;
 }
 
-/** the difficulty with the best on it, for the tile's second line */
 function bestTier(p: Between['profile'], place: SceneKind): Tier | null {
   let best: Tier | null = null;
   let at = 0;
@@ -161,29 +123,18 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
   const def = CONFIG.scenes[place];
   const open = unlockedPlaces(p).includes(place);
   const rec = p.stats.places[place];
-  // THE DIFFICULTY SHOWN. Tonight's run when this is the place it is set
-  // to, else the one the profile remembers for it — and only ever an open
-  // one, because the picker will not offer a shut one
+  // the difficulty shown: Tonight's run's if it is set here, else the one
+  // remembered, and only ever an open one
   let tier: Tier = c.run.place === place && tierOpen(p, place, c.run.tier) ? c.run.tier : chosenTier(p, place);
 
-  /**
-   * THE ITINERARY: the route at the difficulty shown, every level tappable,
-   * the hours down the left and the nights that ended down the right.
-   * Rebuilt whole when the difficulty changes — it is the one part of the
-   * page that reads the tier — and rebuilt IN PLACE (`fill`) rather than by
-   * replacing the screen, so the page does not jump to its top under the
-   * thumb that tapped the picker.
-   */
+  /** The itinerary at the difficulty shown, rebuilt in place (`fill`) when
+   *  the difficulty changes, so the page does not jump under the thumb. */
   const itinerary = (): HTMLElement => {
     const night = nightFor(place, tier);
     const held = (p.held[place] ?? {})[tier] ?? 0;
     const route = routeField(night, {
-      // 72 rather than the map's 84 and nodes at 0.8: this drawing scrolls
-      // with a page rather than fitting a stage, and every node carries a
-      // caption, so the pitch is what a 42 px node, an 11 px clearance and a
-      // 13 px caption need with 6 px between layers; the room at the ends
-      // is the same arithmetic — a node's half above, a node's half and its
-      // caption below
+      // 72 and nodes at 0.8: this scrolls with the page, and every node's
+      // caption needs its room (the ends by the same arithmetic)
       row: 72,
       top: 34,
       bottom: 56,
@@ -216,12 +167,9 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     return `Tap a board to see what walks in. ${ring}${any ? ' A red count is nights that ended there.' : ''}`;
   };
 
-  // A SIEGE HAS NO ITINERARY (2026-09-22): one node at one hour is not a
-  // route to draw, and a level sheet off its wave 0 would say nothing true
-  // about the climb — so the page says the climb instead, off the law
+  // a siege has no itinerary: the page says the climb instead
   const siege = isSiege(place);
-  // the day's record is TODAY's only while the day is: yesterday's best is
-  // not "best today" the morning after (`Profile.siege.day`)
+  // the day's record is today's only while the day is
   const today = siege && p.siege.day === dayIndex() ? p.siege : null;
   const climb = (): HTMLElement => {
     const L = CONFIG.night.siege;
@@ -241,10 +189,8 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     legendSlot.textContent = legend();
   };
 
-  // THE THREE DIFFICULTIES, which is what a place's progress is: the same
-  // levels, asked harder. Each says what it asks, the best you have on it,
-  // how many of its levels you have held by hand, and a shut one says what
-  // opens it — shown and dim, never hidden
+  // the three difficulties: what each asks, the best on it, how many levels
+  // held by hand, and what opens a shut one (dim, never hidden)
   const tiers = group(...TIERS.map((t) => {
     const isOpen = tierOpen(p, place, t);
     const best = bestOf(p, place, t);
@@ -268,15 +214,11 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
 
   return betweenPage(c, { id: 'place', title: def.name, back: o.back, tab: o.tab },
     el('div', 'pl-head',
-      // ONE WORD FOR A THING: a night is so many BOARDS deep, and the map's
-      // nodes are boards too. "11 levels" beside "8 boards" was two words
-      // for one thing on one line (2026-09-21)
+      // one word: a night is so many boards deep
       el('div', { class: 'pl-head__where t-section', text: nightLine(place) }),
       el('p', { class: 'pl-head__rule t-body', text: def.rule }),
     ),
-    // the picker rides above the drawing it changes: a control and the thing
-    // it changes on screen together, Tonight's rule applied here — and a
-    // siege has one difficulty and no ladder, so no picker
+    // the picker rides above the drawing it changes; a siege has none
     isSiege(place) ? null : el('div', 'pl-pick', segmented({
       labels: TIERS.map((t) => CONFIG.difficulty[t].name),
       selected: Math.max(0, TIERS.indexOf(tier)),
@@ -285,9 +227,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     })),
     routeSlot,
     legendSlot,
-    // THE DAY'S STANDINGS (2026-09-23): a siege's page is where its day is
-    // read — the top of it, your place, your name (`screens/standings.ts`) —
-    // and it is what a returning player comes for, so it leads the record
+    // a siege's page is where its day is read, so the standings lead
     ...(siege ? lodgeStandings(c, o.tab) : []),
     sectionHeader({ title: 'Your record here' }),
     el('div', 'bt-stats',
@@ -300,14 +240,11 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
         : statTile('Boards', num(rec.boards), rec.nights ? `${(rec.boards / rec.nights).toFixed(1)} a night` : 'None yet'),
       statTile('Put down', num(rec.kills), `${num(rec.breaches)} got through`),
     ),
-    // a save from before the record existed has nights it cannot place:
-    // the page says so rather than claiming none were walked
+    // a save from before the record has nights it cannot place: say so
     rec.nights === 0 && p.stats.nights > 0 ? footnote(`${siege ? 'Runs' : 'Nights'} here are counted from your next one.`) : null,
     isSiege(place) ? null : sectionHeader({ title: 'How hard' }),
     isSiege(place) ? null : tiers,
-    // THE CONTRACTS WRITTEN AGAINST THIS PLACE (2026-09-21): beat it at each
-    // difficulty, hold every board, the nights and the kills here — shown
-    // as the place opens, done ones first
+    // the contracts written against this place, done ones first
     ...placeContracts(c, place, o.stack),
     sectionHeader({ title: 'The place' }),
     group(
@@ -325,8 +262,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
           subtitle: `Easy opens Medium here${next ? ` and ${next}` : ''}. Medium opens Hard.${next ? '' : ' Nothing stands past it yet.'}`,
         }),
     ),
-    // a night under way holds the board and the run; starting another would
-    // take both. Shown and disabled, never hidden, so the player learns why
+    // a night under way holds the board and the run: shown and disabled
     c.suspended ? footnote('Finish or give up the night under way first.') : null,
     button({
       text: o.from === 'tonight' ? 'Play' : 'Play here',
@@ -334,9 +270,8 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
       disabled: !open || c.suspended !== null,
       onTap: () => {
         if (o.from === 'tonight') {
-          // from the card: into the night at the difficulty shown. A change
-          // remakes the run and lands on Tonight (`onPick`); no change and
-          // this page simply steps aside for the loadout
+          // from the card: a change remakes the run and lands on Tonight
+          // (`onPick`); no change, and this page steps aside for the loadout
           if (same) c.shell.pop(); else c.onPick(place, tier);
           c.onPlay();
         } else {
@@ -350,8 +285,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
 
 // ── the level sheet, off the itinerary ────────────────────────────────────
 
-/** the other road at this level's fork, as a row that opens its sheet —
- *  showing the other road is what makes a fork legible (docs/systems/night-and-board.md) */
+/** the other road at this level's fork, as a row that opens its sheet */
 function otherLevel(c: Between, place: SceneKind, night: Night, node: NightNode): HTMLElement | null {
   const other = night.layers[node.depth].map((id) => night.nodes[id]).find((n) => n.id !== node.id);
   if (!other) return null;
@@ -366,12 +300,8 @@ function otherLevel(c: Between, place: SceneKind, night: Night, node: NightNode)
   }));
 }
 
-/**
- * A LEVEL, as a sheet: W6's shape with the page's own rows — what the level
- * is (`level.ts`), then YOUR RECORD on it: which difficulties you have held
- * it by hand on, and how many nights it has ended. No *Walk this road*: this
- * is a reference, and the road is walked from the map.
- */
+/** A level, as a sheet: W6's shape (`level.ts`), then your record on it. No
+ *  *Walk this road*: this is a reference, and the road is walked from the map. */
 function levelSheet(c: Between, place: SceneKind, night: Night, node: NightNode): Screen {
   const p = c.profile;
   const heldOn = TIERS.filter((t) => ((((p.held[place] ?? {})[t] ?? 0) >> node.id) & 1) !== 0).map((t) => CONFIG.difficulty[t].name);
@@ -385,8 +315,7 @@ function levelSheet(c: Between, place: SceneKind, night: Night, node: NightNode)
       group(...levelRows(node, night.seed)),
       sectionHeader({ title: 'Your record' }),
       group(
-        // CLEARED, and nothing about thumbs: a board the Relief held is not
-        // cleared, and the survivor's own page says so where it matters
+        // a board the Relief held is not cleared
         row({ kind: 'value', title: 'Cleared', detail: heldOn.length ? heldOn.join(' · ') : 'Not yet' }),
         row({ kind: 'value', title: 'Nights ended here', detail: ended > 0 ? num(ended) : 'None' }),
       ),

@@ -1,7 +1,6 @@
-// SACRED GEOMETRY, as edges (the Last Lodge's void, 2026-09-22): the five
-// Platonic solids, the star tetrahedron, and Metatron's Cube — pure numbers,
-// no three, so `test/beyond.test.ts` can count them. `render/beyond.ts` draws
-// every one of them as glowing lines.
+// Sacred geometry as edges, for the Last Lodge's void: the Platonic solids, the
+// star tetrahedron and Metatron's Cube. Pure numbers with no three, so
+// `test/beyond.test.ts` can count them; `beyond.ts` draws them as lines.
 
 import type { SolidKind } from '../config.ts';
 
@@ -32,8 +31,8 @@ function corners(kind: Exclude<SolidKind, 'merkaba'>): V3[] {
   }
 }
 
-/** a solid's EDGES: every pair of corners at the shortest distance there is
- *  between two of them — which, for a Platonic solid, is exactly its edges */
+/** a solid's edges: every pair of corners at the shortest distance there is
+ *  between two of them — for a Platonic solid, exactly its edges */
 function edgesOf(points: V3[], r: number): Segment[] {
   const R = Math.hypot(...points[0]);
   const p = points.map((v) => v.map((c) => (c / R) * r) as V3);
@@ -48,8 +47,8 @@ function edgesOf(points: V3[], r: number): Segment[] {
 
 const dist = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** the edges of a solid of circumradius `r` about the origin. The MERKABA is
- *  the star tetrahedron: a tetrahedron and its mirror through the centre */
+/** the edges of a solid of circumradius `r` about the origin; the merkaba is a
+ *  tetrahedron and its mirror through the centre */
 export function solid(kind: SolidKind, r: number): Segment[] {
   if (kind !== 'merkaba') return edgesOf(corners(kind), r);
   const up = edgesOf(corners('tetra'), r);
@@ -58,11 +57,9 @@ export function solid(kind: SolidKind, r: number): Segment[] {
 
 const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
-/** METATRON'S CUBE, flat in the x–z plane about the origin: the thirteen
- *  circles of the Fruit of Life (a centre, a ring of six at `2r`, a ring of
- *  six at `4r`, each circle of radius `r`, touching) with a line between
- *  every pair of their centres — seventy-eight — and a circle round the
- *  whole. A circle is `sides` straight segments. */
+/** Metatron's Cube, flat in the x–z plane: the thirteen touching circles of the
+ *  Fruit of Life (radius `r`, rings at 2r and 4r), a line between every pair of
+ *  their centres, and a circle round the whole. A circle is `sides` segments. */
 export function metatron(r: number, sides: number): { lines: Segment[]; circles: Segment[] } {
   const centres: V3[] = [[0, 0, 0]];
   for (const ring of [2, 4]) {

@@ -1,8 +1,7 @@
-// THE RALLY AND THE THROW (2026-09-22): two counters the sim keeps for the
-// picture and the music and never reads itself — clean catches in a row,
-// and bodies put down since the last catch. They live in the sim so that
-// the HUD's count and the notes' climb are one number, and they are replay
-// state because they are state.
+// The rally and the throw: two counters the sim keeps for the picture and
+// the music and never reads itself — clean catches in a row, and bodies put
+// down since the last catch. In the sim so the HUD's count and the notes'
+// climb are one number, and replay state because they are state.
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Sim } from '../src/sim/sim.ts';

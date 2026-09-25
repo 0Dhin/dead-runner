@@ -1,9 +1,7 @@
-// THE SURVIVOR TABLE (docs/systems/survivors.md, 2026-09-18). A
-// survivor is a row the rig dresses, the sim reads once at a board's
-// opening, and the meta earns; every row is a sidegrade. Two rows carry the
-// two mechanisms a survivor may have — the Keeper's DIVE, a sim verb, and
-// the Relief's WATCH, which is input and a rule about what a board banks —
-// and these pin both, so a third survivor is a row and nothing else.
+// The survivor table (docs/systems/survivors.md): a row the rig dresses, the
+// sim reads once at a board's opening, and the meta earns. These pin the two
+// mechanisms a survivor may have — the Keeper's dive, a sim verb, and the
+// Relief's watch, which is input and a rule about what a board banks.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PLACES, SURVIVOR_KINDS, type SurvivorKind } from '../src/config.ts';
@@ -202,9 +200,7 @@ const clearedSim = (survivor: SurvivorKind = 'relief'): Sim => ({
 
 describe('the Relief', () => {
   it('holds a level at a difficulty cleared by hand, and no other', () => {
-    // the unit is the LEVEL since the campaigns landed (docs/systems/night-and-board.md): an
-    // hour band was the right one while a place's boards were never the same
-    // twice, and a level is the thing that repeats now
+    // the unit is the level, the thing that repeats
     const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
     const p: Profile = { ...emptyProfile(), held: {} };
     expect(reliefHolds(p, run)).toBe(false);
@@ -264,8 +260,7 @@ describe('the Relief', () => {
     const { profile } = recordNight(emptyProfile(), run);
     expect(profile.held[run.place]?.[run.tier]).toBe(1 << run.node.id);
     // the Relief's page counts them against how many levels the place has —
-    // more than its seven boards, since a fork is two of them and a night
-    // walks one
+    // more than a night walks, since a fork is two of them
     const row = heldFor(profile, run.place).find((h) => h.tier === run.tier)!;
     expect(row.at).toBe(1);
     expect(row.of).toBe(levelsOf(run.place));
@@ -278,14 +273,11 @@ describe('the Relief', () => {
     expect(p.held).toEqual({ street: { easy: 5 } });
     expect(read({ v: SAVE_VERSION, held: 'garbage' }).held).toEqual({});
     expect(read({ v: SAVE_VERSION, held: { street: { easy: -1 } } }).held).toEqual({});
-    // a v1 save kept its watches by HOUR BAND, which names no level here, so
-    // the migration drops them and the Relief re-earns them a level at a time
+    // a v1 save kept its watches by hour band, which names no level, so the
+    // migration drops them and the Relief re-earns them a level at a time
     expect(read({ v: 1, held: { street: 5 } }).held).toEqual({});
-    // …AND A v2 ONE KEPT THEM BY NODE ID, against campaigns that were seven
-    // layers each (2026-09-20). The Street is six now and the Park eight, so
-    // every id in an old mask names a different level — the Street's ten
-    // bits would come back as eight, all set, and the Relief would offer to
-    // hold boards nobody has held. Dropped for the same reason v1's were.
+    // …and a v2 one by node id against campaigns since reshaped, so every id
+    // in an old mask names a different level: dropped the same way
     expect(read({ v: 2, held: { street: { easy: 0x3ff } } }).held).toEqual({});
     // and a night left for now keeps them
     const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });

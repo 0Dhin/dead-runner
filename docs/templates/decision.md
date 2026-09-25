@@ -12,10 +12,11 @@ source:
 
 # 
 
-**Decision.** One sentence: what was decided.
+**Decision.** Two to four lines: what was decided. Lives in [the system](../systems/).
 
-**Why.** The problem, what was measured, what the alternative cost.
+**Why.** Two to six lines: the reason, and the one number that settled it.
 
-**Not taken.** The other ways, and the one line each was ruled out on.
+**Not taken.**
+- Each other way, and the line it was ruled out on.
 
-**Consequences.** What this obliges elsewhere; the system note it lives in.
+**Consequences.** Only if essential: what this obliges that the system note does not say.

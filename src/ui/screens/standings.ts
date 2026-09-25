@@ -1,18 +1,8 @@
-// THE STANDINGS ON SCREEN (2026-09-23): the Last Lodge's day, your name on
-// it, and the sheets it needs — choosing a name, reporting one, and leaving
-// the standings altogether. Drawn from the kit's rows (a place on the list is
-// a Row's `rank`, yours its `mine`), and every read is ASYNCHRONOUS: a section
-// is drawn at once with a line saying it is being read, and filled when the
-// server answers, so a page never waits on the network to appear.
-//
-// TWO DEPTHS. The Lodge's own page carries a SUMMARY — the top five and
-// where you stand — because the page is also the climb, your record and the
-// place; the whole day (a hundred deep, today or yesterday, your place over
-// it) is a page of its own behind *See all*. Yesterday is there because a
-// day that has ended is the only one whose standings are final.
-//
-// "Standings", never "leaderboard" or "board": a board is what the player
-// plays (`CLAUDE.md`'s one word per thing).
+// W16 The standings on screen: the Last Lodge's day, your name on it, and the
+// sheets for choosing a name, reporting one and leaving (docs/screens/standings.md).
+// Every read is asynchronous: a section draws at once and fills when the
+// server answers. The Lodge's page carries a summary; the whole day is behind
+// *See all*. "Standings", never "board": a board is what the player plays.
 
 import { dayIndex } from '../../meta/daily.ts';
 import { NAME_MAX, NAME_WHY, checkName } from '../../meta/names.ts';
@@ -28,9 +18,8 @@ import { waveOf } from './run.ts';
 /** how many of the day the Lodge's page shows before *See all* */
 const SUMMARY = 5;
 
-/** what is left of the player's own day, as they would say it — `short`
- *  drops the minutes while there are hours enough not to need them, for a
- *  line on a card that has one line to say it in */
+/** what is left of the player's own day; `short` drops the minutes while
+ *  there are hours enough */
 export function untilMidnight(now = new Date(), short = false): string {
   const end = new Date(now);
   end.setHours(24, 0, 0, 0);
@@ -40,8 +29,8 @@ export function untilMidnight(now = new Date(), short = false): string {
   return h > 0 ? `${h} h ${min % 60} min` : `${min} min`;
 }
 
-/** one place on the day. A name can be reported — never your own, and never
- *  one already hidden, which is drawn dim */
+/** one place on the day; a name can be reported (never your own, never one
+ *  already hidden) */
 function standingRow(c: Between, s: Standing, refresh: () => void): HTMLElement {
   const tappable = !s.you && s.name !== null;
   return row({
@@ -57,12 +46,9 @@ function standingRow(c: Between, s: Standing, refresh: () => void): HTMLElement 
   });
 }
 
-/**
- * A DAY AS ROWS: the first `head` places, then — when you stand below them —
- * a gap and your neighbours `span` either side, with the gap drawn only where
- * places are really skipped. The top and the neighbours can overlap (you at
- * eleven, the neighbours from nine), so a place is drawn once.
- */
+/** A day as rows: the first `head` places, then when you stand below them a
+ *  gap and your neighbours `span` either side. The two can overlap, so a place
+ *  is drawn once. */
 function dayRows(c: Between, d: DayStandings, head: number, span: number, refresh: () => void): HTMLElement[] {
   const rows = d.top.slice(0, head).map((s) => standingRow(c, s, refresh));
   const you = d.you;
@@ -90,10 +76,8 @@ function emptyRow(d: DayStandings | null, today: boolean): HTMLElement {
     : row({ kind: 'plain', title: 'Nobody ran that day' });
 }
 
-/** THE ROW THAT OPENS THE NAME SHEET — your name as its value, and one short
- *  line only while there is something to do about it (a name given, or none
- *  yet): a phone has no room beside a name for a sentence, and it wrapped.
- *  Here, beside the Lodge's day, and on Account */
+/** the row that opens the name sheet: the name as its value, and one short
+ *  line only while there is something to do (a phone has no room for more) */
 export function nameRow(c: Between, after: () => void): HTMLElement {
   const card = c.standings.card();
   return row({
@@ -110,11 +94,8 @@ export function nameRow(c: Between, after: () => void): HTMLElement {
 const postingOff = (c: Between): HTMLElement | null =>
   c.settings.standings ? null : footnote('Your runs are not posted. Settings › Account turns it back on.');
 
-/**
- * THE LODGE'S DAY, on its own page: the top five, where you stand, how many
- * are on it and when it ends, *See all* for the rest, and your name — or
- * nothing at all when there is no server to read (`Standings.on`).
- */
+/** The Lodge's day on its own page: the top five, where you stand, *See all*,
+ *  your name — or nothing without a server (`Standings.on`). */
 export function lodgeStandings(c: Between, tab: TabId): (Node | null)[] {
   if (!c.standings.on) return [];
   const day = dayIndex();
@@ -151,17 +132,10 @@ export function lodgeStandings(c: Between, tab: TabId): (Node | null)[] {
   ];
 }
 
-/**
- * THE LODGE'S CARD ON TONIGHT (2026-09-24), once the player has run it and
- * the day has been read: three places on the day (`meta/podium.ts`) where the
- * card's sentence was, and one line under them — the NEWS first (places lost
- * since your run: what the day did while you were away), then the one to
- * pass or the lead; and before you are on today's, yesterday's result, or how
- * many are on it and how long it has left. Your own row says "You": your name
- * is on the Lodge's page, and on a card this small the row has to be found at
- * a glance. Null when nothing has been read to say it from, and the card
- * says what it always said.
- */
+/** The Lodge's card on Tonight once the player has run it: three places on the
+ *  day (`meta/podium.ts`) and one line — the news first (places lost since your
+ *  run), then the one to pass or the lead; before you are on today's,
+ *  yesterday's result. Your own row says "You". Null when nothing has been read. */
 export function lodgeFace(c: Between): PosterFoot | null {
   if (!c.standings.on) return null;
   const day = dayIndex();
@@ -196,17 +170,9 @@ export function lodgeFace(c: Between): PosterFoot | null {
   return { ...foot, fact: gap > 0 ? `${num(gap)} behind ${who}` : `Level with ${who}`, factTone: tone };
 }
 
-/**
- * YESTERDAY, UNDER TONIGHT'S DOCK while the Lodge is the card in the middle
- * (2026-09-24): the day just ended, final — its top three, and your place in
- * it when you were lower. It stands where the dailies do under every other
- * card, because half of the daily pool (a dawn, a nest, boards survived, a
- * board with none through) is nothing the Lodge can move; the dailies are
- * still counted there, and are a tab away. A day's winners are on every
- * player's Tonight for the whole of the next day, which is a reason to win
- * one. Yesterday is final, so it is read once and not again while it is
- * fresh — a report is the one thing that re-reads it.
- */
+/** Yesterday, under Tonight's dock while the Lodge is in the middle, where the
+ *  dailies stand for every other card (half the pool is nothing a siege moves).
+ *  Final, so read once while fresh; a report re-reads it. */
 export function yesterdaySection(c: Between, tab: TabId): (Node | null)[] {
   const day = dayIndex() - 1;
   const slot = group(row({ kind: 'plain', title: 'Reading the standings…' }));
@@ -235,12 +201,8 @@ export function yesterdaySection(c: Between, tab: TabId): (Node | null)[] {
   ];
 }
 
-/**
- * THE WHOLE DAY — today or yesterday, a hundred deep. Your place leads it as
- * two tiles (where you stand, what put you there), the list marks your row,
- * and a name on it can be reported. Reads the day on arrival and on every
- * switch; a day already read is drawn at once and refreshed under it.
- */
+/** The whole day, today or yesterday, a hundred deep: your place as two tiles
+ *  (the first of them the way to your row), the list marking your row. */
 export function standingsPage(c: Between, tab: TabId, after: () => void, o: { yesterday?: boolean; back?: string } = {}): Screen {
   const today = dayIndex();
   let day = o.yesterday ? today - 1 : today;
@@ -264,8 +226,7 @@ export function standingsPage(c: Between, tab: TabId, after: () => void, o: { ye
       return;
     }
     fill(list, ...dayRows(c, d, d.top.length, 2, changed));
-    // YOUR PLACE TAKES YOU THERE: a hundred rows is a long way down to find
-    // one, so the tile that says where you stand is also the way to it
+    // the tile that says where you stand is also the way to your row
     const place = head.firstElementChild as HTMLElement | null;
     const yours = list.querySelector<HTMLElement>('.k-row--mine');
     if (place && yours) {
@@ -308,11 +269,8 @@ export function standingsPage(c: Between, tab: TabId, after: () => void, o: { ye
   );
 }
 
-/**
- * CHOOSING A NAME. Checked as it is typed, against the same rules the server
- * holds it to (`meta/names.ts`), so the field says why before the button is
- * pressed; the server still decides whether it is taken.
- */
+/** Choosing a name, checked as it is typed against the server's own rules
+ *  (`meta/names.ts`); the server still decides whether it is taken. */
 export function nameSheet(c: Between, after: () => void): Screen {
   const card = c.standings.card();
   const said = footnote('');
@@ -325,8 +283,7 @@ export function nameSheet(c: Between, after: () => void): Screen {
     value: card?.named ? card.name : '',
     placeholder: card?.name ?? 'Your name',
     label: 'Your name',
-    // a little past the limit, so a name too long is TOLD so rather than
-    // silently stopped at the sixteenth character
+    // past the limit, so a name too long is told so rather than stopped
     maxLength: NAME_MAX + 8,
     onInput: () => judge(),
     onDone: () => void submit(),
@@ -352,9 +309,7 @@ export function nameSheet(c: Between, after: () => void): Screen {
     save.disabled = false;
   };
   judge();
-  // the field has the focus when the sheet arrives, so a keyboard can type at
-  // once — on iOS the on-screen keyboard still waits for a tap on the field,
-  // since only a gesture may raise it
+  // focus on arrival; iOS still waits for a tap to raise its keyboard
   requestAnimationFrame(() => input.focus());
   return {
     id: 'name',
@@ -373,7 +328,7 @@ export function nameSheet(c: Between, after: () => void): Screen {
   };
 }
 
-/** REPORTING A NAME: one tap, said once — a name reported enough is hidden */
+/** reporting a name: one tap, said once; a name reported enough is hidden */
 function reportSheet(c: Between, s: Standing, after: () => void): Screen {
   const line = el('div', { class: 'bt-sheet__line t-footnote', text: `#${num(s.rank)} · ${waveOf(s.wave)} · ${num(s.score)}` });
   const go = button({
@@ -402,9 +357,9 @@ function reportSheet(c: Between, s: Standing, after: () => void): Screen {
   };
 }
 
-/** LEAVING THE STANDINGS: the player and every run of theirs deleted from
- *  the server — asked first, in the start-over sheet's manners. `done` is the
- *  caller's, and turns posting off, or the next run would join again */
+/** leaving the standings: the player and every run of theirs deleted, asked
+ *  first. `done` is the caller's and turns posting off, or the next run would
+ *  join again. */
 export function leaveSheet(c: Between, done: () => void): Screen {
   const go = button({
     text: 'Leave the standings', style: 'destructive', role: 'primary',

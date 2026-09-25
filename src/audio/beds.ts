@@ -1,53 +1,35 @@
-// THE AIR: a place's continuous layers, built once when the board is
-// dressed and steered every frame (`CONFIG.audio.ambience`, `BED`). Each is
-// one synth with a gain the world sets — how far on the lamps are, how much
-// horde is still to come, the gust — smoothed, never stepped.
-//
-// THE AIR IS MOSTLY SILENCE (the seventh pass, 2026-09-22). What is held is
-// the BREATH under the chest; what comes and goes is the GUST's note (an
-// Aeolian tone, the way wind over a wire sings), the far crowd's MOANS, the
-// FEET at the line, the dawn's BIRDS, and the SCORE (`audio/score.ts`): a
-// music box now and then, a theremin answering, a pizzicato when the crowd
-// is thick. A pad, the lamps' hum, crickets, a shimmer of leaves and a field
-// piano were held under every second of a board until then, and were the
-// "background music" the listen called unpleasant.
-//
-// THE WIND IS ONE SIGNAL. The gust here is the scenery's own (`scenery.ts`,
-// two incommensurate sines floored), so the wind you hear is the wind the
-// litter, the steam and the flaps move to: Breath of the Wild's grass and
-// its wind sound are one system, and this is that. THE HORDE IS HEARD
-// BEFORE IT IS SEEN: the murmur beyond the ceiling rides what is queued and
-// not yet on the board, and it is the SAME moan a body makes at the line,
-// heard far — one voice for the horde, never a second one for the crowd.
+// The air: a place's layers, built once when the board is dressed and
+// steered every frame by the world (lamps, what is queued, the gust),
+// smoothed, never stepped. Mostly silence: the only held layer is the
+// breath, and nothing held may be static or tonal over the murmur. The gust
+// is the scenery's own, so the wind heard is the wind the litter moves to.
+// See docs/systems/audio-score-and-air.md.
 
 import { CONFIG, type AmbienceDef, type BedLayer, type Key } from '../config.ts';
 import { clamp } from '../math.ts';
 import { step } from './key.ts';
 import { createScore, registerRoot, type ScoreTally } from './score.ts';
-import { glide, modulate, playLayers, semitones, startAt, sustain, type SynthEnv } from './synth.ts';
+import { glide, modulate, playLayers, semitones, startAt, stopAt, sustain, type SynthEnv } from './synth.ts';
 
 export interface BedWorld {
-  /** how far on the lamps are, 0..1 — the dark hours */
+  /** how far on the lamps are, 0..1 */
   lamps: number;
   /** the horde not yet on the board, 0..1 */
   queued: number;
   /** how close the nearest body is to the line, 0..1 */
   threat: number;
   gust: number;
-  /** bodies alive on the board — the score's pizzicato comes in on a crowd */
+  /** bodies alive on the board */
   crowd: number;
-  /** what the board is in: every tuned layer sits on it */
   key: Key | null;
-  /** the board is being played AND no track of the player's is: the
-   *  score's gate, because the game's own music may not play in one key
-   *  over a track in another */
+  /** a board is played and no track of the player's is: the score's gate,
+   *  so two keys never play at once */
   playing: boolean;
 }
 
 export interface Bed {
   update(w: BedWorld, t: number, master: number): void;
   stop(at: number): void;
-  /** what the score has played on this bed */
   readonly score: ScoreTally;
 }
 
@@ -70,7 +52,6 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
   const tally: ScoreTally = { cues: 0, bars: 0 };
   const layers: Layer[] = def.layers.map((l) => build(l, t0));
 
-  /** a gain into the bus and, quieter, into the room */
   function head(sendLevel: number): GainNode {
     const g = ctx.createGain();
     g.gain.value = 0;
@@ -83,7 +64,6 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
     return g;
   }
 
-  /** a panner into `to` */
   function panner(pan: number, to: AudioNode): StereoPannerNode {
     const p = ctx.createStereoPanner();
     p.pan.value = pan;
@@ -91,7 +71,6 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
     return p;
   }
 
-  /** a sine LFO at `hz`, `depth` deep, into every param given */
   function lfo(t: number, hz: number, depth: number, ...params: AudioParam[]): OscillatorNode {
     const o = ctx.createOscillator();
     o.type = 'sine';
@@ -104,8 +83,7 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
     return o;
   }
 
-  /** a key that changed under a layer: the layer's own copy is refreshed
-   *  and the caller told to slide its tones */
+  /** refreshes the layer's key; true if its tones should slide */
   function keyChanged(w: BedWorld, k: { key: Key }): boolean {
     if (!w.key) return false;
     if (Math.abs(w.key.root - k.key.root) < 0.01 && w.key.scale === k.key.scale) return false;
@@ -116,10 +94,8 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
   function build(l: BedLayer, t: number): Layer {
     switch (l.kind) {
       case 'wind': {
-        // THE BREATH: two brown noises under the chest, one each side,
-        // breathing out of step — a mono wind is a fan; the space between
-        // the two is what reads as air. A gust opens it a little, never
-        // into a hiss: the gust's voice is the whistle's.
+        // two brown noises, one each side, out of step (mono reads as a fan);
+        // a gust opens them a little, never into a hiss
         const g = head(0.2);
         const sides = [-1, 1].map((side, i) => {
           const pan = panner(side * B.wind.spread, g);
@@ -135,18 +111,15 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
             }
             glide(g.gain, level * (0.85 + 0.15 * Math.sin(TAU * 0.11 * tt + 1)), tt, 0.5);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const sd of sides) sd.src.src.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const sd of sides) stopAt(sd.src.src, at + 1.5); },
         };
       }
       case 'whistle': {
-        // THE WIND SINGS: an Aeolian tone on a note of the key, an octave
-        // under it on the other side, swelling in late in the gust and
-        // rising a little as it peaks. The next note is picked while it is
-        // silent, a step or two along the scale, so the gusts wander.
+        // the gust's voice: a sine on a note of the key with its octave under
+        // it, swelling late; the next note is picked while it is silent
         const W = B.whistle;
         const g = head(0.35);
         const st = { key: DEFAULT_KEY, degree: between(env.rng, W.degrees), up: false };
-        // the under-voice is quieter: its own gain sits between it and its side
         const ug = ctx.createGain();
         ug.gain.value = W.under;
         ug.connect(panner(-W.spread, g));
@@ -168,7 +141,6 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
           tick(w, tt, level) {
             const up = w.gust > 0.04;
             if (st.up && !up) {
-              // the gust is over: the next one plays the next note
               let d = Math.round((env.rng() * 2 - 1) * W.walk);
               if (d === 0) d = env.rng() < 0.5 ? -1 : 1;
               st.degree = clamp(st.degree + d, W.degrees[0], W.degrees[1] - 1);
@@ -180,15 +152,12 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
             glide(g.gain, lv, tt, 0.25);
             glide(rg.gain, lv * W.rough, tt, 0.25);
           },
-          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const v of voices) v.osc.stop(at + 1.5); vib.stop(at + 1.5); rough.stop(at + 1.5); },
+          stop: (at) => { glide(g.gain, 0, at, 0.3); for (const v of voices) stopAt(v.osc, at + 1.5); stopAt(vib, at + 1.5); stopAt(rough, at + 1.5); },
         };
       }
       case 'murmur': {
-        // THE HORDE BEYOND THE CEILING: the moans a body makes at the line,
-        // one at a time, far — a little lower, lowpassed, mostly in the
-        // room, from anywhere across the lane — at a rate that rides what
-        // is still to come. The bank is `SOUNDS.moan`'s, so the crowd and
-        // the body at the line are one voice.
+        // the horde beyond the ceiling: `SOUNDS.moan`'s bank heard far, one
+        // at a time, at a rate that rides what is queued — one voice for the horde
         const M = B.murmur;
         const bank = CONFIG.audio.sounds.moan.variants ?? [];
         const g = head(M.send);
@@ -214,8 +183,6 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         };
       }
       case 'shuffle': {
-        // feet dragging toward the line: steps at an uneven rate, louder and
-        // closer as the threat rises, from either side of the lane
         let next = t + 0.3;
         return {
           def: l,
@@ -237,9 +204,7 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         };
       }
       case 'birds': {
-        // no sustained voice: a CALL now and then, from its own place across
-        // the lane, two or three notes of the key a step apart, each rising
-        // a little — sparser the less the lamps are out
+        // an occasional call of two or three notes of the key, never held
         let next = t + 1.5;
         return {
           def: l,
@@ -265,9 +230,8 @@ export function createBed(env: SynthEnv, def: AmbienceDef, out: AudioNode, send:
         };
       }
       case 'score': {
-        // THE SCORE (`audio/score.ts`): the conductor writes into this
-        // layer's own gain, so a screen coming over the board takes the
-        // music down with the rest of the air
+        // the score plays into this layer's gain, so a screen takes it down
+        // with the rest of the air
         const g = head(B.score.send);
         const sc = createScore(env, g, t, tally);
         return {

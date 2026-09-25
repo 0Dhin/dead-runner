@@ -1,54 +1,10 @@
-// THE SPRITES (2026-09-20): every soft thing in the street that is not a
-// box. Two pooled InstancedMeshes of camera-facing quads — ENERGY, additive,
-// for anything that is light (flame, sparks, glints, flashes) and MATTER,
-// normal-blended, for anything that is stuff (smoke, dust, ichor mist, a
-// cold breath) — plus two flat pools of MARKS on the road (rime, additive;
-// scorch, a multiply) and the SIGILS, a mark that turns. The moving lights on
-// the road are the road's own (`groundlight.ts`). Five draw calls for the whole
-// vocabulary, none in the depth pass, and a pool with nothing alive draws
-// nothing.
-//
-// CPU-STEPPED, IN TYPED ARRAYS, the way `fx.ts`'s debris is: a few hundred
-// particles a frame is nothing beside posing 192 bodies, and what a phone
-// feels is FILL — so the numbers to watch are in `CONFIG.vfx`, the sprite
-// sizes and the pools. A GPU-integrated particle (write a spawn record,
-// let the shader compute the rest) was the other way and was not taken: it
-// is cheaper on the one thing that is not the cost, and it cannot do what
-// this game's effects like to do, which is react mid-life.
-//
-// DRAWN THE WAY BREATH OF THE WILD DRAWS THEM (the second pass, the same
-// day). The first pass was soft radial gradients that faded out, and at a
-// phone's size a lick read as a glow blob and smoke as fog. What that game
-// does instead, and what this does now:
-//
-//   · FLAT TONES WITH A HARD EDGE. A cell carries a COVERAGE and a CORE mask,
-//     and the fragment posterises the core into bands — a dark rim, the
-//     tint, a core lifted toward white — so a flame is three flat tones like
-//     the cel-shaded bodies beside it, not a gradient.
-//   · EROSION, NOT FADING. A cell carries a NOISE channel, and a threshold
-//     that rises with age eats the sprite away from its thin edges inward;
-//     the silhouette stays crisp until it is gone. Alpha still fades where a
-//     row asks it to, but the disappearing is the erosion's.
-//   · STRETCH ALONG MOTION. A puff with `stretch` turns its long axis to its
-//     own velocity as the camera sees it and lengthens with speed: a spark is
-//     a streak, a lick leans into its rise, dust elongates and relaxes as
-//     the drag kills it. Nothing is a uniform circle: every quad also draws
-//     an ASPECT of its own.
-//   · A SIZE POP: born small, full size over the first tenth of its life,
-//     then the row's growth. The anticipation beat.
-//
-// THE ATLAS IS BAKED HERE, at boot, by `paint.ts` — eleven cells, each a
-// function of (u, v) and a seed, four channels each: R coverage, G core, B
-// erosion noise (blended with the coverage so edges go first), A unused.
-// Nothing binary ships (ASSETS.md). Colour is the puff's ramp, tinted per
-// instance; the cell says only WHERE the core is.
-//
-// A PUFF IS A ROW (`PuffDef`, `config/vfx.ts`), and this module knows no
-// effect by name: `puff(def, …)` fires one, `mark(kind, …)` lays one,
-// `light(…)` is a pool for this frame only. Who fires what is the emitters'
-// business — the ball rig for a wake, the view for a burning or chilled
-// body, `fx.ts` for events. Presentation only: nothing here reads the sim or
-// writes to it, and the randomness is `Math.random`, as the debris's is.
+// The sprites: every soft thing that is not a box. Two pools of camera-facing
+// quads — energy (additive: flame, sparks, flashes) and matter (smoke, dust,
+// mist) — plus flat marks on the road (rime, scorch) and the turning sigils.
+// CPU-stepped in typed arrays; what a phone feels is fill, so the levers are sizes
+// and pools (`CONFIG.vfx`). Flat tones, a hard edge, gone by erosion, stretched
+// along their motion. A puff is a row (`PuffDef`); nothing here reads the sim.
+// See docs/systems/render-ball-and-vfx.md.
 
 import {
   AdditiveBlending, Color, type ColorRepresentation, DynamicDrawUsage, InstancedBufferAttribute, type InstancedMesh, Matrix4,
@@ -69,32 +25,20 @@ const A = V.atlas;
 export type MarkKind = 'rime' | 'scorch';
 
 export interface Sprites {
-  /** fire `n` of a puff at world (x, y, z). `dx, dz` is the direction across
-   *  the road they are thrown in (unit; omit for every direction), `spread`
-   *  the arc either side of it in radians */
+  /** fire `n` of a puff at world (x, y, z), thrown along (dx, dz) (omit for every
+   *  way) within `spread` radians either side */
   puff(def: PuffDef, x: number, y: number, z: number, n?: number, dx?: number, dz?: number, spread?: number): void;
-  /** fire `n` of a puff on a RING of `radius` round world (x, y, z), each
-   *  moving at the row's speed toward the centre (`inward`) or away from
-   *  it — the Void's motes fall in, a well collapses (2026-09-21) */
+  /** fire `n` of a puff on a ring round (x, y, z), moving in (`inward`) or out */
   ring(def: PuffDef, x: number, y: number, z: number, n: number, radius: number, inward: boolean): void;
-  /** a STREAK: one of a puff laid from world (x0, y0, z0) to (x1, y1, z1),
-   *  turned to the segment as the camera sees it and as long as it — the
-   *  Arc's bolt is a chain of these */
+  /** a streak: one puff laid from one world point to another, as long as the segment */
   streak(def: PuffDef, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void;
-  /** THE SIGIL, for this frame: a flat mark of `size` units across at
-   *  world (x, z), turned `angle`, in `colour` at `gain` — rewritten every
-   *  frame like `light`, which is how it follows the Void */
+  /** the sigil for this frame at world (x, z), `size` across, turned `angle` */
   sigil(x: number, z: number, size: number, colour: number, gain: number, angle: number): void;
-  /** …and a WELL: a sigil that stays `life` seconds where a body was
-   *  unmade, turning, contracting to nothing */
+  /** …and a well: a sigil that stays `life` seconds where a body was unmade, contracting */
   well(x: number, z: number, size: number, life: number, colour: number, gain: number): void;
-  /** lay a mark on the road at world (x, z): `size` in units, `life` in
-   *  seconds, `strength` its gain (a rime's brightness, a scorch's dark),
-   *  `colour` a rime's hue */
+  /** a mark on the road: `size` units, `life` s, `strength` its gain, `colour` a rime's hue */
   mark(kind: MarkKind, x: number, z: number, size: number, life: number, strength?: number, colour?: number): void;
-  /** a pool of light on the ground at world (x, z) FOR THIS FRAME, `size`
-   *  units out — rewritten every frame by whoever is lit, and lit IN the
-   *  road (`render/groundlight.ts`'s `groundPool`) */
+  /** a pool of light on the ground at world (x, z) for this frame, lit in the road */
   light(x: number, z: number, size: number, colour: ColorRepresentation, gain: number, spare?: number): void;
   update(dt: number): void;
   reset(): void;
@@ -102,17 +46,15 @@ export interface Sprites {
   chrome(on: boolean): void;
 }
 
-// ── the atlas ─────────────────────────────────────────────────────────────
-// Each painter takes (u, v) in −1..1, v UP, and writes: coverage, core,
-// (the noise is added after), all 0..1.
+// ── the atlas ──
+// Each painter takes (u, v) in −1..1, v up, and writes coverage and core, 0..1.
 
 const smooth = (edge0: number, edge1: number, x: number): number => {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 };
 
-/** cheap smooth noise in 0..1, seeded: three sines at incommensurate
- *  frequencies, which is all an erosion threshold needs to look torn */
+/** seeded smooth noise from three sines, all an erosion threshold needs to look torn */
 function noise(u: number, v: number, seed: number): number {
   const a = Math.sin(u * 5.3 + seed * 1.7) * Math.sin(v * 4.1 + seed * 0.9);
   const b = Math.sin(u * 11.7 + v * 3.3 + seed * 2.3) * 0.5;
@@ -120,8 +62,7 @@ function noise(u: number, v: number, seed: number): number {
   return clamp(0.5 + (a + b + c) * 0.42, 0, 1);
 }
 
-/** a flame lick: a round body low, a tapering tip that wanders with the
- *  seed; the core sits in the lower middle of the tongue */
+/** a flame lick: a round body low, a wandering tapered tip */
 function lick(u: number, v: number, seed: number, out: Float32Array): void {
   const body = Math.hypot(u / 0.6, (v + 0.32) / 0.6);
   const t = clamp((v + 0.32) / 1.27, 0, 1);
@@ -133,8 +74,7 @@ function lick(u: number, v: number, seed: number, out: Float32Array): void {
   out[1] = clamp((0.72 - d) / 0.72, 0, 1) * (1 - 0.5 * t);
 }
 
-/** a soot puff: five lobes, so its edge is mottled rather than round; lit
- *  from above, so the top band is the light side and the bottom the shade */
+/** a soot puff: five lobes for a mottled edge, lit from above */
 function soot(u: number, v: number, seed: number, out: Float32Array): void {
   const blob = (cx: number, cy: number, r: number): number => {
     const d = Math.hypot(u - cx, v - cy) / r;
@@ -183,7 +123,6 @@ function shard(u: number, v: number, seed: number, out: Float32Array): void {
   const r = lerp(rad(i0), rad(i1), seg - Math.floor(seg));
   const d = Math.hypot(u, v);
   out[0] = clamp((r - d) / 0.05, 0, 1);
-  // the upper-left facet is the lit one; the rim band is the shade
   const lit = (v - u) > 0.15 ? 1 : 0.5;
   out[1] = d > r - 0.16 ? 0.1 : lit;
 }
@@ -197,8 +136,7 @@ function star(u: number, v: number, seed: number, out: Float32Array): void {
   out[1] = clamp((0.5 - d) / 0.3, 0, 1);
 }
 
-/** a ray: a streak across the cell, tapering at both ends, its core along
- *  the middle — stretched along its own velocity when fired */
+/** a ray: a streak tapering at both ends, stretched along its velocity when fired */
 function ray(u: number, v: number, _seed: number, out: Float32Array): void {
   const along = 1 - Math.abs(u);
   const w = 0.16 + 0.22 * Math.pow(Math.max(0, along), 0.8);
@@ -207,8 +145,7 @@ function ray(u: number, v: number, _seed: number, out: Float32Array): void {
   out[1] = clamp(1 - across / 0.5, 0, 1);
 }
 
-/** a pixel: a hard square with a crisp edge, bright in the middle and a
- *  dimmer rim — a square reads as DIGITAL where every other cell is round */
+/** a pixel: a hard square, which reads as digital where every other cell is round */
 function pixel(u: number, v: number, _seed: number, out: Float32Array): void {
   const d = Math.max(Math.abs(u), Math.abs(v));
   out[0] = clamp((0.62 - d) / 0.04, 0, 1);
@@ -216,12 +153,8 @@ function pixel(u: number, v: number, _seed: number, out: Float32Array): void {
 }
 
 /**
- * THE SIGIL (2026-09-21): rings, sixteen radial ticks between the outer
- * two, a triangle with a circle at each vertex, a centre dot — coverage in
- * the alpha, white, tinted per instance. Sheikah rune circles rather than
- * pentagrams; the design is geometry, not a symbol. Its own texture and not
- * an atlas cell, because a ring with ticks is nothing at 64 px and the mark
- * on the road is drawn a unit wide.
+ * the sigil: rings, ticks, a triangle with a circle at each vertex, a centre dot.
+ * Its own texture, since it is drawn a unit wide.
  */
 function sigilAt(u: number, v: number): number {
   const d = Math.hypot(u, v);
@@ -232,8 +165,7 @@ function sigilAt(u: number, v: number): number {
   const seg = (Math.atan2(v, u) / (Math.PI * 2)) * 16;
   if (d > 0.845 && d < 0.925) a = Math.max(a, line(seg - Math.round(seg), 0.09));
   a = Math.max(a, line(d - 0.6, 0.022));
-  // the triangle: three edges a quarter out from the centre, with normals
-  // at 90°, 210° and 330° — the vertices sit half out, sixty degrees on
+  // the triangle: edges a quarter out, normals at 90°, 210° and 330°
   let outside = 0;
   let edge = 0;
   for (let k = 0; k < 3; k++) {
@@ -269,16 +201,14 @@ function bakeAtlas(): ReturnType<typeof rgbaTexture> {
     else if (cell === A.star) star(u, v, 0.4, out);
     else if (cell === A.ray) ray(u, v, seed, out);
     else if (cell === A.pixel) pixel(u, v, seed, out);
-    // the erosion noise, blended with the coverage so the thin edges go
-    // first and the middle last — mostly noise, so a sprite TEARS rather
-    // than shrinking from its rim (measured: at 0.55/0.45 the smoke stayed
-    // a round bubble to the end)
+    // the erosion noise, mostly noise with a little coverage, so a sprite tears from
+    // its thin edges rather than shrinking from its rim
     out[2] = 0.72 * noise(u, v, seed) + 0.28 * out[0];
     out[3] = 1;
   });
 }
 
-// ── the material ──────────────────────────────────────────────────────────
+// ── the material ──
 const VERT = /* glsl */ `
 attribute float aCell;
 attribute float aAlpha;
@@ -345,24 +275,23 @@ function spriteMaterial(map: ReturnType<typeof bakeAtlas>, blending: Blending, b
     transparent: true,
     depthWrite: false,
     blending,
-    // NEVER FOGGED: everything here is in play
+    // never fogged: everything here is in play
     fog: false,
   });
 }
 
-// ── a pool ────────────────────────────────────────────────────────────────
+// ── a pool ──
 class Pool {
   readonly mesh: InstancedMesh;
-  /** whether the board's chrome is up — an empty pool is hidden whatever */
+  /** whether the chrome is up; an empty pool is hidden whatever */
   shown = true;
   private readonly cellAttr: InstancedBufferAttribute;
-  /** the per-sprite attributes sent with the matrices (`showFront`) */
   private readonly extra: readonly InstancedBufferAttribute[];
   private readonly alphaAttr: InstancedBufferAttribute;
   private readonly erodeAttr: InstancedBufferAttribute;
   private readonly n: number;
   private head = 0;
-  // state of arrays: the pose path allocates nothing
+  // state in arrays: the step allocates nothing
   private readonly x: Float32Array;
   private readonly y: Float32Array;
   private readonly z: Float32Array;
@@ -382,14 +311,12 @@ class Pool {
   private readonly pop: Float32Array;
   private readonly e0: Float32Array;
   private readonly e1: Float32Array;
-  /** the three-stop ramp, nine floats a particle */
   private readonly ramp: Float32Array;
   private readonly a0: Float32Array;
   private readonly a1: Float32Array;
   private readonly fadeIn: Float32Array;
   private readonly cell: Float32Array;
-  /** a STREAK's own length in units, 0 for a puff that is sized by its
-   *  row — a streak keeps its rotation and never spins */
+  /** a streak's own length (0 for a puff sized by its row); a streak never spins */
   private readonly len: Float32Array;
 
   constructor(stage: Stage, map: ReturnType<typeof bakeAtlas>, blending: Blending, n: number, name: string, order: number, bands: number, shade: number, lift: number) {
@@ -424,8 +351,7 @@ class Pool {
     this.len = f();
   }
 
-  /** the slot the last `spawn` took, so a caller can set what a row does
-   *  not carry — a streak's length and turn */
+  /** a streak's length and turn, on the slot the last `spawn` took */
   streakLast(len: number, rot: number): void {
     this.len[this.head] = len;
     this.rot[this.head] = rot;
@@ -443,7 +369,7 @@ class Pool {
     const s = def.size[0] + Math.random() * (def.size[1] - def.size[0]);
     this.s0[i] = s;
     this.s1[i] = s * def.grow;
-    // nothing is a uniform circle: an aspect of its own, either way
+    // nothing is a uniform circle
     this.aspect[i] = def.grid ? 1 : Math.pow(V.aspect, Math.random() * 2 - 1);
     this.rot[i] = def.grid ? 0 : Math.random() * Math.PI * 2;
     this.spin[i] = def.grid ? 0 : (Math.random() - 0.5) * 2 * def.spin;
@@ -481,10 +407,9 @@ class Pool {
       this.x[i] += this.vx[i] * dt;
       this.y[i] += this.vy[i] * dt;
       this.z[i] += this.vz[i] * dt;
-      // the size: a pop in over the first `pop` of its life, then the row's growth
+      // a pop in over the first `pop` of its life, then the row's growth
       const popK = this.pop[i] > 0 ? Math.min(1, u / this.pop[i]) : 1;
       const size = (this.s0[i] + (this.s1[i] - this.s0[i]) * u) * (0.35 + 0.65 * popK * (2 - popK));
-      // the ramp: birth → half → death
       const r = i * 9;
       let t: number;
       let o: number;
@@ -496,21 +421,16 @@ class Pool {
       );
       const fi = this.fadeIn[i];
       const alpha = (this.a0[i] + (this.a1[i] - this.a0[i]) * u) * (fi > 0 ? Math.min(1, u / fi) : 1);
-      // the erosion threshold, from the row's `erode` window of its life
       const erode = clamp((u - this.e0[i]) / Math.max(1e-3, this.e1[i] - this.e0[i]), 0, 1);
       let long = size * this.aspect[i];
       let wide = size / this.aspect[i];
       if (this.len[i] > 0) {
-        // a streak: as long as the segment it was laid along, as wide as
-        // its row says, turned once at birth. The RAY cell runs along the
-        // quad's own x, so the length goes on x and the turn is the
-        // segment's own angle — where a stretched puff turns its y to its
-        // motion and lengthens that
+        // a streak: the ray cell runs along the quad's x, so the length goes on x —
+        // where a stretched puff turns its y to its motion
         wide = this.len[i];
         long = size;
       } else if (this.stretch[i] > 0) {
-        // along its own motion as the camera sees it: the velocity's parts
-        // across the camera's right and up, the quad's +y turned to them
+        // along its motion as the camera sees it
         const sx = this.vx[i] * right.x + this.vy[i] * right.y + this.vz[i] * right.z;
         const sy = this.vx[i] * up.x + this.vy[i] * up.y + this.vz[i] * up.z;
         const sp = Math.sqrt(sx * sx + sy * sy);
@@ -540,10 +460,9 @@ class Pool {
   }
 }
 
-// ── the marks on the road ─────────────────────────────────────────────────
+// ── the marks on the road ──
 class Marks {
   readonly mesh: InstancedMesh;
-  /** whether the board's chrome is up — an empty pool is hidden whatever */
   shown = true;
   private readonly n: number;
   private head = 0;
@@ -561,9 +480,7 @@ class Marks {
     this.n = n;
     const geo = new PlaneGeometry(2, 2);
     geo.rotateX(-Math.PI / 2);
-    // a rime is LIGHT on the road, the drops' pool sprite in the frost's
-    // hue; a scorch is a multiply, the blood's own material in soot —
-    // darkness in the instance colour's red, as every shadow here is
+    // a rime is light on the road; a scorch a multiply, darkness in the instance red
     const mat = additive
       ? new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false })
       : shadowMaterial(glowTexture(), geo, 1, 0x0c0906);
@@ -591,7 +508,6 @@ class Marks {
       this.life[i] -= dt;
       if (this.life[i] <= 0) continue;
       const u = 1 - this.life[i] / this.max[i];
-      // in over its first tenth, then an ease-out to nothing
       const fade = Math.min(1, u / 0.1) * (1 - u * u);
       pos.set(this.x[i], additive ? 0.007 : 0.0045, this.z[i]);
       m.compose(pos, q, scale.set(this.size[i], 1, this.size[i]));
@@ -611,14 +527,11 @@ class Marks {
   }
 }
 
-// ── the sigils ────────────────────────────────────────────────────────────
-// One flat additive pool of the baked sigil, turned about the road's
-// normal: the Void's own mark under it (immediate, rewritten every frame the
-// way `light` is) and the WELLS it leaves where it unmakes a body (timed,
-// contracting). Both in one mesh, the immediate ones first.
+// ── the sigils ──
+// The Void's own mark (rewritten every frame) and the wells it leaves (timed),
+// the immediate ones first.
 class Sigils {
   readonly mesh: InstancedMesh;
-  /** whether the board's chrome is up — an empty pool is hidden whatever */
   shown = true;
   private readonly n: number;
   private head = 0;
@@ -648,7 +561,6 @@ class Sigils {
     this.r = f(); this.g = f(); this.b = f();
   }
 
-  /** for this frame */
   place(x: number, z: number, size: number, c: Color, gain: number, angle: number, m: Matrix4, pos: Vector3, scale: Vector3, q: Quaternion, up: Vector3): void {
     if (this.now >= this.n) return;
     pos.set(x, 0.0075, z);
@@ -675,8 +587,7 @@ class Sigils {
       this.life[i] -= dt;
       if (this.life[i] <= 0) continue;
       const u = 1 - this.life[i] / this.max[i];
-      // it CONTRACTS as it turns, quickening — a well closing — and is
-      // full from the first frame
+      // it contracts as it turns, full from the first frame
       const s = this.size[i] * (1 - u * u) * 0.5;
       this.rot[i] += V.void.sigil.spin[1] * 2 * dt;
       pos.set(this.x[i], 0.0075, this.z[i]);
@@ -699,20 +610,15 @@ class Sigils {
 }
 
 export interface SpritesOpts {
-  /** THE BOARD'S POOL owns the ground's moving lights: its `update` hands
-   *  the frame's pools to the road (`render/groundlight.ts`), under its own
-   *  chrome. The set's weather and the studio's do not — the list is the
-   *  frame's, and it is handed over once. */
+  /** the board's pool alone hands the frame's ground lights to the road, once a
+   *  frame, under its own chrome; the set's weather and the studio's do not */
   ground?: boolean;
 }
 
 export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
   const map = bakeAtlas();
   const sigils = new Sigils(stage, bakeSigil(), V.pools.sigils, 'vfxSigils');
-  // matter first, energy over it: a flame ADDS onto the smoke behind it,
-  // which is what fire in front of its own smoke looks like; both after
-  // every other transparent thing in the set. Three tones for light (rim,
-  // tint, a core to white), two for stuff (shade, lit)
+  // matter first, energy over it (a flame adds onto its own smoke), after the set's transparents
   const pools: Record<SpritePool, Pool> = {
     matter: new Pool(stage, map, NormalBlending, V.pools.matter, 'vfxMatter', LAYER.furniture + 1, V.tones.matter.bands, V.tones.matter.shade, V.tones.matter.lift),
     energy: new Pool(stage, map, AdditiveBlending, V.pools.energy, 'vfxEnergy', LAYER.furniture + 2, V.tones.energy.bands, V.tones.energy.shade, V.tones.energy.lift),
@@ -721,9 +627,7 @@ export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
     rime: new Marks(stage, true, V.pools.marks, 'vfxRime'),
     scorch: new Marks(stage, false, V.pools.marks, 'vfxScorch'),
   };
-  // the lights are not a mesh any more: a pool on the ground is the road's
-  // own light (`render/groundlight.ts`), and this pool only says when a
-  // frame's list is done — if it is the one that owns the ground
+  // this pool only says when a frame's list of ground lights is done
   let chromeOn = true;
 
   const eye = stage.camera.position;
@@ -768,7 +672,6 @@ export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
       pos.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       toEye.copy(eye).sub(pos).normalize().multiplyScalar(def.lift);
       pool.spawn(def, pos.x + toEye.x, pos.y + toEye.y, pos.z + toEye.z, 0, 0, 0, c);
-      // the segment as the camera sees it, the way a stretched puff turns
       const sx = dx * right.x + dy * right.y + dz * right.z;
       const sy = dx * up.x + dy * up.y + dz * up.z;
       pool.streakLast(Math.hypot(dx, dy, dz), Math.atan2(sy, sx));
@@ -784,8 +687,7 @@ export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
       const count = Math.min(n, V.maxPerCall);
       const aimed = !Number.isNaN(dx) && !Number.isNaN(dz);
       const base = aimed ? Math.atan2(dz, dx) : 0;
-      // the step toward the eye, once per call: the particles of one puff
-      // are within a unit of each other and the ray hardly turns
+      // the step toward the eye, once per call: one puff's particles are close together
       pos.set(x, y, z);
       toEye.copy(eye).sub(pos).normalize().multiplyScalar(def.lift);
       for (let k = 0; k < count; k++) {
@@ -817,8 +719,6 @@ export function createSprites(stage: Stage, opts: SpritesOpts = {}): Sprites {
       marks.rime.update(dt, m, pos, scale, flat, c, true);
       marks.scorch.update(dt, m, pos, scale, flat, c, false);
       sigils.update(dt, m, pos, scale, q, Y, c);
-      // every pool on the ground was written since the last frame: hand the
-      // list to the road and start again
       if (opts.ground) publishGround(chromeOn);
     },
     reset() {

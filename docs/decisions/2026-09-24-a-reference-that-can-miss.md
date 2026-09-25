@@ -1,43 +1,30 @@
 ---
 kind: decision
-title: A second reference that can miss, for pace, width and the dark
+title: A second reference that can miss prices the balls, and for it pace is strength
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-24
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/sim/human.ts
-  - test/human.test.ts
   - scripts/counters.ts
 ---
 
-# A second reference that can miss
+# A second reference that can miss prices the balls, and for it pace is strength
 
-**Decision.** `sim/human.ts` is a second reference player: the
-autopilot's catches with a 0.2 s reaction to a bounce, a landing
-misjudged by speed and distance, a 24 u/s thumb, a little aim, and the
-dark — calibrated so the Street reaches dawn about three nights in four
-on Easy. [counters](../instruments/counters.md) plays on it by default,
-and `levels -- --human` plays the table on it (read its totals; the bands
-are the autopilot's).
+**Decision.** `sim/human.ts` is the autopilot under a person's limits — a
+reaction time, a misjudged landing, a slower thumb, the dark — calibrated so
+the Street reaches dawn three nights in four on Easy. `npm run counters`
+prices every ball on it. Lives in [balls](../systems/balls.md).
 
-**Why.** THE AUTOPILOT NEVER PAYS FOR PACE. The Ember at four damage to
-everything read as parity on [the perfect reference](2026-09-16-the-reference-never-misses.md)
-for a week and measured 65 % strong here — because a faster ball is more
-contacts a second to a player who never misses, and a price to one who
-does. Width, pace and the dark are the three things half the ball rows
-are priced in, and the first reference is blind to all three. Being the
-RIGHT BALL FOR A KIND OF BOARD is the claim the stash rests on, and it
-can only be measured on a player who can lose a ball.
+**Why.** The autopilot never pays for pace: the Ember at four damage to
+everything read as parity for a week and measured 65 % strong here. Width,
+pace and the dark are what half the rows are priced in, and the autopilot is
+blind to all three. Being the right ball for a kind of board is the claim the
+stash rests on, and only a player who can lose a ball can measure it.
 
-**Not taken.** Making the autopilot miss (it is the tier bands' player,
-and its stability is what makes them bands); a human-played probe as the
-test (two dozen boards swung a row by half its cost).
-
-**Consequences.** `test/human.test.ts` holds what makes it an instrument:
-the same player twice, a worse player than the autopilot, and worse in
-exactly the thing the autopilot is blind to. Parity for a ball row is
-within about 15 % of the Standard on this reference; a shield's marks
-still measure nothing here (it rarely spends a pip and cannot feel a
-wider bar), which a thumb does.
+**Not taken.**
+- Making the autopilot miss (its stability is what makes the tier bands bands).
+- A human-played probe (two dozen boards read the Rift 62 % strong against the instrument's 13 %).
+- Pricing pace by slowing a row; forcing a "worse on" onto every row.

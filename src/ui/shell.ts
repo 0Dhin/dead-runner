@@ -1,11 +1,6 @@
-// The screen stack. Everything the player sees that is not the board goes
-// through here, and a screen never paints its own chrome: it DECLARES a nav
-// bar, a tab bar, a sheet, and the shell draws them (docs/systems/shell-and-kit.md).
-//
-// A stack rather than a single slot, because the v3 flow is a stack: the map
-// presents a node preview over itself, the loadout presents a ball picker,
-// and both dismiss back to what was underneath. Nothing here knows what a
-// board, a night or a run is — that is `screens/`.
+// The screen stack. A screen never paints its own chrome: it declares a nav
+// bar, a tab bar or a sheet and the shell draws them. Nothing here knows what
+// a board, a night or a run is (docs/systems/shell-and-kit.md).
 
 import './shell.css';
 import { el } from './el.ts';
@@ -15,15 +10,11 @@ export interface Chrome {
   nav?: NavOpts;
   tabs?: { active: TabId; onPick(id: TabId): void; dots?: TabId[] | undefined };
   /** a sheet: translucent material over what is behind, bottom-anchored.
-   *  Without it the screen is a page and covers everything. */
+   *  Without it the screen is a page. */
   sheet?: boolean;
-  /** how black the ground behind goes, 0..1. The board must stay visible
-   *  through it — the game is never gone. */
+  /** how black the ground behind goes, 0..1 — stated against the board. */
   scrim?: number;
-  /** this screen covers the board completely, so the renderer may rest. The
-   *  start menu is its own art (the murk), not a scrim over the diorama, and
-   *  drawing a street nobody can see is the kind of thing a phone's battery
-   *  notices. */
+  /** this screen covers the board completely, so the renderer may rest. */
   opaque?: boolean;
 }
 
@@ -32,8 +23,7 @@ export interface Screen {
   id: string;
   chrome?: Chrome;
   body: Node;
-  /** full-bleed behind the panel: the start menu's murk, and later the
-   *  captures W10 and W11 put their results on top of */
+  /** full-bleed behind the panel (the start menu's murk) */
   back?: Node;
   /** a tap on the ground behind the content, for a screen that wants one */
   onGround?(): void;
@@ -56,52 +46,27 @@ export interface Shell {
   covered(): boolean;
   /** how many screens are stacked — 1 is a tab, more is pushed over one */
   depth(): number;
-  /** REDRAW THE WHOLE STACK with new state, in place and without motion: the
-   *  same screens, bottom to top, remade. What a change of state from a
-   *  pushed page needs — equipping a shield on its page has to redraw the
-   *  shelf and the hub beneath it, or backing out shows yesterday. */
+  /** redraw the whole stack with new state, in place and without motion —
+   *  a change on a pushed page must redraw what is beneath it too. */
   rebuild(makes: ScreenFactory[]): void;
 }
 
 /** how a screen arrives, or null for a swap with no animation at all */
 type Enter = 'fade' | 'push' | 'rise' | null;
 
-/**
- * HOW IT ARRIVES. A sheet rises; a page pushed over another slides in from
- * the right; a page arriving over the board fades. Apple's feel is
- * mostly motion, and these are all the shell has.
- *
- * A SCREEN THAT REPLACES ANOTHER arrives with none of them. The fade is on
- * the whole LAYER, and the layer carries the ground the scrim is painted on —
- * so fading one in fades its scrim in with it, and the board behind comes up
- * to full brightness for the length of the animation and then goes back down.
- * That is a flash of the street on every tap of the tab bar, on every redraw
- * after a contract is claimed, and (2026-09-20) on both of Tonight's pickers
- * and every way out of an ending. It is NOT a gap: `replace` unmounts and
- * mounts in one synchronous block, so nothing paints between the two. A
- * native tab bar does not animate between tabs either — a tab is a place you
- * are already in (2026-09-15).
- */
+/** A sheet rises, a page pushed over another slides in, a page over the board fades. */
 function enterOf(screen: Screen, prev: Screen | null, over: boolean): Enter {
   if (screen.chrome?.sheet) return 'rise';
   if (over) return 'push';
-  // A REPLACEMENT IS NOT AN ARRIVAL (2026-09-20). These animations exist for
-  // a screen coming over the BOARD; where one screen is exchanged for
-  // another the board was never uncovered, and animating the new one in is
-  // the only thing that uncovers it. Opacity from zero lets the street
-  // through at full brightness for the length of the fade (and while
-  // Tonight's hero was a window cut through the page, 2026-09-17 to -23,
-  // fading the panel alone could not have saved it: its scrim was inside
-  // the card). It was written for the tab bar first
-  // ("a tab is a place you are already in, and a native tab bar does not
-  // animate between tabs either"); the rule was always the wider one.
+  // A replacement is not an arrival: the fade is on the layer that carries the
+  // scrim, so fading one screen in for another flashes the street at full
+  // brightness.
   if (prev) return null;
   return 'fade';
 }
 
-/** what the app hears of the stack: a screen ARRIVING (how — a sheet
- *  rising, a page sliding in, a screen fading over the board) and one
- *  popped off. A replacement and a rebuild arrive silently, as they draw. */
+/** A screen arriving (and how) and one popped off. A replacement and a
+ *  rebuild arrive silently. */
 export interface ShellHooks {
   enter?(how: 'fade' | 'push' | 'rise'): void;
   leave?(): void;
@@ -111,32 +76,15 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
   const root = el('div', { class: 'sh-root', id: 'shell' });
   host.append(root);
   const stack: { screen: Screen; layer: HTMLElement }[] = [];
-  /**
-   * THE SCREEN THAT JUST LEFT, for as long as "just" means this turn.
-   *
-   * `replace` hands the outgoing screen to the incoming one, which is how
-   * "a tab replaced by a tab does not animate" knows it is a move along the
-   * bar. A caller that CLEARS and then mounts does exactly the same thing in
-   * two steps, and the second step had no idea it was a replacement — so it
-   * fell through to the fade, and the fade took the scrim with it and
-   * flashed the street. That is every path that re-dresses the board under a
-   * screen it is about to put back: a place chosen from its own page (the
-   * board is remade for it and Tonight drawn afresh), the endings' *Home*
-   * and *Another go*, and *Play* into a fresh night. Tonight's own deck
-   * re-dresses the board without touching the stack at all (`onChoose`).
-   *
-   * Cleared on the next MICROTASK, which is the end of the turn and before
-   * anything paints: whatever a handler does synchronously is one arrival,
-   * and a mount any later is a real gap that should animate like one.
-   */
+  /** The screen that just left, until the end of this turn (a microtask). A
+   *  caller that clears and then mounts is a replacement too, and must not
+   *  fade (see `enterOf`). */
   let leaving: Screen | null = null;
 
   function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): HTMLElement {
     const c = screen.chrome ?? {};
     const body = el('div', 'sh-body', screen.body);
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
-      // a sheet carries a grabber: it is the one piece of chrome that says
-      // "this sits over something, and it goes away"
       c.sheet ? el('div', { class: 'sh-grabber', 'aria-hidden': true }) : null,
       c.nav ? navBar(c.nav) : null,
       body,
@@ -149,9 +97,7 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
     const enter = still ? null : enterOf(screen, prev, over);
     if (enter) hooks.enter?.(enter);
     const layer = el('div', { class: `sh-layer${enter ? ` sh-layer--${enter}` : ''}`, 'data-screen': screen.id }, ground, screen.back ?? null, panel);
-    // "tap anywhere" is the whole LAYER, not the scrim behind the content: a
-    // page panel covers the scrim entirely, so a handler on it never fires.
-    // A control handles its own tap; everything else is the ground.
+    // "tap anywhere" is the whole layer: a page panel covers the scrim entirely.
     if (screen.onGround) {
       layer.addEventListener('click', (e) => {
         if ((e.target as Element).closest('button, a, input, [role="switch"]')) return;
@@ -161,38 +107,21 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
     return layer;
   }
 
-  /**
-   * After every push and pop: who is on top, and everybody else standing down.
-   *
-   * The id goes where CSS can see it, because the in-play HUD is the BOARD's
-   * chrome rather than a screen's — it is the one thing outside the stack that
-   * has to know the stack is occupied, and a screen must not have to remember
-   * to hide it.
-   *
-   * And every layer below the top goes INERT. A stack keeps what is underneath
-   * in the DOM on purpose, so the map is still there behind its own sheet —
-   * but a button under another screen is still focusable, still in the
-   * accessibility tree, and still the first thing a selector finds. Two
-   * screens in a row with a primary action called the same thing is all it
-   * takes; the loadout over Tonight was exactly that.
-   */
+  /** After every push and pop. The top's id goes on the document, where CSS
+   *  hides the board's HUD. Every layer below the top goes inert: it stays in
+   *  the DOM, and a button under another screen is otherwise still focusable
+   *  and still the first thing a selector finds. */
   function announce(): void {
     const top = stack.length ? stack[stack.length - 1] : null;
     if (top) document.documentElement.dataset.screen = top.screen.id;
     else delete document.documentElement.dataset.screen;
     stack.forEach((s, i) => {
       s.layer.inert = i < stack.length - 1;
-      // a SHEET over a tabbed page ends its content above the bar beneath —
-      // the material shows the bar through itself, and a button sitting on
-      // a bar it cannot reach read as blocked (2026-09-17)
+      // a sheet over a tabbed page ends its content above the bar beneath
       s.layer.classList.toggle('sh-layer--overtabs',
         !!s.screen.chrome?.sheet && stack.slice(0, i).some((b) => !!b.screen.chrome?.tabs));
-      // A screen's scrim is stated against THE BOARD — the game is never gone.
-      // A PAGE over another screen would show that screen's text through the
-      // gaps between its groups, which reads as a rendering fault rather than
-      // as depth, so a page above the bottom gets the base black behind it. A
-      // SHEET is the opposite case: it is felt over what is beneath, and the
-      // node preview's whole point is the map still visible above it.
+      // A scrim is stated against the board, so a page above the bottom gets
+      // the base black behind it; a sheet stays see-through over what is beneath.
       s.layer.classList.toggle('sh-layer--over', i > 0 && !s.screen.chrome?.sheet);
     });
   }
@@ -208,8 +137,7 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
   function unmount(): void {
     const top = stack.pop();
     if (!top) return;
-    // the FIRST to go is the one that was on screen — `clear()` pops from the
-    // top down, and it is the top the player was looking at
+    // the first to go is the one the player was looking at
     if (!leaving) {
       leaving = top.screen;
       queueMicrotask(() => { leaving = null; });
@@ -222,7 +150,6 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
   return {
     push: mount,
     replace(make) {
-      // what is going holds the answer to how what comes next arrives
       const prev = stack.length ? stack[stack.length - 1].screen : null;
       if (prev) unmount();
       mount(make, prev);
@@ -237,11 +164,8 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
     covered: () => stack.some((s) => s.screen.chrome?.opaque === true),
     depth: () => stack.length,
     rebuild(makes) {
-      // A REBUILD KEEPS WHERE YOU WERE (2026-09-23): a switch thrown at the
-      // foot of a page redraws the stack under it, and the page jumping to
-      // its top under the thumb that threw it read as the switch misfiring.
-      // A layer drawn again as the SAME screen at the same depth gets its
-      // scroll back; anything else arrives at its top, as it always has
+      // A layer drawn again as the same screen at the same depth keeps its
+      // scroll, or a switch at a page's foot jumps it to the top.
       const was = stack.map((s) => ({ id: s.screen.id, top: s.layer.querySelector('.sh-body')?.scrollTop ?? 0 }));
       // unmount and mount in one synchronous block, so nothing paints between
       while (stack.length) unmount();

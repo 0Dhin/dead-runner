@@ -1,41 +1,33 @@
 ---
 kind: decision
-title: A table is annotated, never cast
+title: A table is annotated, never cast, and every script is typechecked
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-20
 supersedes:
 superseded-by:
 source:
-  - src/config.ts
   - src/config/rows.ts
-  - src/config/paddles.ts
+  - tsconfig.scripts.json
 ---
 
-# A table is annotated, never cast
+# A table is annotated, never cast, and every script is typechecked
 
-**Decision.** Every family in `CONFIG` is `const X: Record<Kind, XDef> =
-{ … }`. Never `as Record<K, V>`, and `satisfies` only for a plain map of
-numbers with no optional field. A table nested in a bigger const is lifted
-to its own const and referenced. The key of every table is derived once
-in `config/rows.ts`.
+**Decision.** Every `CONFIG` family is annotated `Record<Kind, XDef>`, never
+cast, and `satisfies` is only for a plain map of numbers; every table's keys
+are derived once. `npm run check` typechecks three projects: the game, the
+scripts, the API. Lives in [the sim](../systems/sim.md).
 
-**Why.** A cast is comparability, not assignability: it catches an extra
-or typo'd property and is SILENT on a missing required field and on a
-whole missing row. Measured on `CONFIG.paddles`: `slide` dropped from a
-row and the `net` row deleted outright both passed `npm run check` — and
-`slide` is the field that keeps a board from deadlocking. An annotation
-widens and checks at once.
+**Why.** A cast is comparability: silent on a missing field and a missing row.
+Measured on `CONFIG.paddles`, dropping `slide` from a row — the field that
+keeps a board from deadlocking — and deleting the `net` row both passed.
+`scripts/levels.ts` imports the game's tables and had drifted outside every
+project; a sim module that touches `window` must fail before it reaches a
+Worker.
 
-**Not taken.** `satisfies` on a row table: it keeps each row's literal
-type, so `p.active`, `s.relief`, `scene.lane`, `b.chill` stop existing on
-the rows that lack them — measured, 227 errors across 39 files. Keys read
-back at call sites with `Object.keys(...) as K[]` (fifty-one copies of
-one fact, and a second private tier list had already grown).
+**Not taken.**
+- `satisfies` on a row table: it keeps each row's literal type, and optional fields vanish (227 errors across 39 files).
+- `Object.keys(...) as K[]` at call sites (fifty-one copies, and a second tier list had grown).
+- One project with node's globals everywhere (the sim could read a clock).
 
-**Consequences.** `PLACES`, `TIERS`, `BALL_KINDS`, `PADDLE_KINDS`,
-`SURVIVOR_KINDS`, `ZOMBIE_TYPES`, `DROP_KINDS`, `SPECIAL_KINDS`,
-`PACK_KINDS`, `NODE_TYPES`, `PERK_IDS`, `CONTRACT_IDS` are stated against
-the TABLE, so a row in the type and missing from the table cannot hide;
-`config/` never imports `meta/`. Lives in [the sim](../systems/sim.md)'s
-tables and every table note.
+**Consequences.** `config/` never imports `meta/`.

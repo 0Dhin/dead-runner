@@ -22,7 +22,8 @@ points here for everything else.
 | how to **measure** something, and what each harness claims | [instruments](instruments/) |
 | the **numbers** as last measured, and the command that made them | [measurements](measurements/) |
 | what happened, **when** | [log](log/) — a note per pass, dated |
-| the **pictures** | [canvases](canvases/) — the module map (generated), the night's loop, the screen flow |
+| the **game at a glance** | [game.canvas](canvases/game.canvas) — the night, the places, the survivors, the horde, every shield and ball with its portrait, scrap in and out, what opens what |
+| the **pictures** of the code | [modules.canvas](canvases/modules.canvas) — the layers and what each folder reads · [screen-flow.canvas](canvases/screen-flow.canvas) — the screens and how you get between them |
 | every note as a **table** | [Notes.base](Notes.base) — all notes, systems by date, decisions and the rejected ones, the log; the checker's stale report is `node scripts/docs.ts --stale` |
 
 ## How a note is written
@@ -48,7 +49,9 @@ Five rules keep the vault true and small:
    produced it, and is *replaced* when re-measured, never appended.
 3. **A decision is superseded, never edited.** A change of mind is a new
    ADR with `supersedes:`, and the old one gets `status: superseded` and
-   `superseded-by:`. "Not taken" is an ADR with `status: rejected`.
+   `superseded-by:`. "Not taken" is a line in the decision that chose; a
+   rejection earns its own note (`status: rejected`) only when it was a real
+   fork with its own reasons.
 4. **Link, don't repeat.** A fact has one home; every other note links to
    it with a relative Markdown link (`[the sim](../systems/sim.md)` — never
    a wikilink, so GitHub and the tools resolve it too).
@@ -56,10 +59,13 @@ Five rules keep the vault true and small:
    stays under ~400. If a note needs a table of contents, it is two notes.
 
 The checker fails a dead link, a `source` path that no longer exists, a
-missing property and a note over its cap; it *reports* (never fails) notes
-whose `source` files changed after `updated` — stale is a list, not a
-feeling. The module canvas is generated from the import graph
-(`npm run docs:canvas`), so it cannot go stale.
+missing property, a note over its cap, a code comment citing a note that is
+gone, and a generated canvas whose words no longer match the code; it
+*reports* (never fails) notes whose `source` files changed after `updated`
+— stale is a list, not a feeling. `game.canvas` and `modules.canvas` are
+drawn from the tables and the imports (`npm run docs:canvas`); move their
+cards freely, but change them by changing the code. The screen flow is
+drawn by hand.
 
 ## Maps
 

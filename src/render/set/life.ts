@@ -1,27 +1,10 @@
-// THE STREET BREATHES — the set's ambient life (2026-09-17): rats that
-// scurry the far pavement, a flight of bats across the far lane, steam off
-// the grates. Presentation only and GAMEPLAY-BLIND: nothing here collides
-// or writes anything back, and nothing may borrow a drop's motion signature
-// (fast spin, stillness, heartbeat — `CONFIG.drops`); a scamper, a flap and
-// a slow rise are none of those. The ONE thing life reads from play is the
-// balls' own light (`SceneLight.glows`) — a rat bolts from a ball that
-// lands near it, which is reading, never influencing. A scene says HOW MUCH
-// life it has (`SceneDef.life`); the motion's numbers are `CONFIG.set.life`.
-//
-// THE STREET ANSWERS (2026-09-22): the same life, put up by the ball.
-// CROWS perch along the barricade's top and go when a ball comes near or
-// strikes the wall beside them, and fly back in later; a shaken tree puts up
-// the crows in it (`flushCrows`); a dumpster struck puts out its rats
-// (`flushRats`), which dash for the gutter; a grate a ball rolls past gouts
-// steam. Still reading, never influencing — the scenery's reactions
-// (`set/react.ts`) are what call the two flushes, off the sim's events.
-//
-// Costs, counted: one InstancedMesh of boxes (three per rat — body, head,
-// tail — three per bat — two wings and a knot — four per crow; cel
-// material, casting the key's shadow so a noon rat is grounded) and one of
-// soft quads for the steam — two draws. Decisions roll a Prng seeded per board (`enc.seed`,
-// the dresser's), so a seed's street breathes the same way every run and a
-// pinned still is the same picture twice.
+// The set's ambient life: rats, bats, crows, steam. Gameplay-blind — nothing
+// collides or writes back, and nothing borrows a drop's motion signature
+// (fast spin, stillness, heartbeat). The one thing read from play is the
+// balls' light (`SceneLight.glows`): a rat bolts, a crow goes up, a grate
+// gouts steam. `react.ts` calls the flushes. Two draws: one box mesh (cel,
+// casting the key's shadow) and the steam quads. Decisions roll a Prng off
+// the board's seed, so a pinned still repeats.
 
 import { AdditiveBlending, BoxGeometry, Color, Matrix4, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { CONFIG, type SceneDef } from '../../config.ts';
@@ -41,8 +24,7 @@ const MAX_RATS = 6;
 const MAX_BATS = 5;
 const MAX_CROWS = 6;
 const MAX_FLEE = 3;
-/** box instances: body + head + tail per rat, two wings + a knot per bat,
- *  a body, a head and two wings per crow, and the fleeing rats' three */
+/** box slots: three per rat, three per bat, four per crow, three per fleeing rat */
 const BAT0 = MAX_RATS * 3;
 const CROW0 = BAT0 + MAX_BATS * 3;
 const FLEE0 = CROW0 + MAX_CROWS * 4;
@@ -50,10 +32,8 @@ const CAP = FLEE0 + MAX_FLEE * 3;
 const N_STEAM = 6;
 
 export interface Life {
-  /** stand this board's life — called from `Scenery.show`, on the dresser's
-   *  seed; `perches` are where a crow may sit, as x, y, height triples */
+  /** stand this board's life; `perches` are x, y, height triples */
   show(scene: SceneDef, seed: number, perches: readonly number[]): void;
-  /** `gust` is the scenery's wind envelope: the steam leans with it */
   update(dt: number, light: SceneLight, gust: number): void;
   /** something struck near (x, y): every perched crow within `reach` goes */
   startle(x: number, y: number, reach: number): void;
@@ -69,9 +49,9 @@ const enum CrowMode { Away, Perched, Leaving, Arriving }
 export function createLife(stage: Stage): Life {
   const { scene, wx, wz } = stage;
   const geo = new BoxGeometry(1, 1, 1);
-  const lampA = lampAttribute(geo, CAP); // written per frame for the rats; zero on wings
-  glowAttribute(geo, CAP); // zero: the ball lights bodies, not the vermin
-  foliageAttribute(geo, CAP); // zero: a rat is no leaf, and the attribute has to exist (see cel.ts)
+  const lampA = lampAttribute(geo, CAP); // per frame for the rats; zero on wings
+  glowAttribute(geo, CAP); // zero
+  foliageAttribute(geo, CAP); // zero, but the attribute must exist (cel.ts)
   const boxes = instanced(scene, geo, makeCelMaterial(), CAP);
   boxes.castShadow = boxes.receiveShadow = true;
   const steam = instanced(
@@ -108,9 +88,8 @@ export function createLife(stage: Stage): Life {
     from: new Float32Array(MAX_RATS), to: new Float32Array(MAX_RATS),
     t: new Float32Array(MAX_RATS), span: new Float32Array(MAX_RATS),
     home: new Float32Array(MAX_RATS), phase: new Float32Array(MAX_RATS),
-    /** fear cooldown: a bolted rat does not re-bolt every frame */
     calm: new Float32Array(MAX_RATS),
-    /** 1 while this dash is a BOLT — faster, further, no hitches */
+    /** 1 while this dash is a bolt: faster, further, no hitches */
     afraid: new Uint8Array(MAX_RATS),
   };
 
@@ -136,7 +115,6 @@ export function createLife(stage: Stage): Life {
     n: 0, t: 0, next: 0, dir: 1, speed: 6,
     y: new Float32Array(MAX_BATS), h: new Float32Array(MAX_BATS),
     off: new Float32Array(MAX_BATS), phase: new Float32Array(MAX_BATS),
-    /** each bat's own weave: amplitude and frequency of its lateral swing */
     amp: new Float32Array(MAX_BATS), freq: new Float32Array(MAX_BATS),
   };
 
@@ -152,14 +130,12 @@ export function createLife(stage: Stage): Life {
     fx: new Float32Array(MAX_CROWS), fy: new Float32Array(MAX_CROWS), fh: new Float32Array(MAX_CROWS),
     tx: new Float32Array(MAX_CROWS), ty: new Float32Array(MAX_CROWS), th: new Float32Array(MAX_CROWS),
     t: new Float32Array(MAX_CROWS), span: new Float32Array(MAX_CROWS),
-    /** the perch it sits on or is flying to (−1: none), and when it comes back */
+    /** the perch it sits on or flies to (−1: none), and when it comes back */
     perch: new Int8Array(MAX_CROWS), back: new Float32Array(MAX_CROWS),
     yaw: new Float32Array(MAX_CROWS), phase: new Float32Array(MAX_CROWS),
   };
-  /** where a crow may sit: x, y, height — the barricade's top, far half */
   let perch: readonly number[] = [];
 
-  /** a free perch, or −1 */
   function freePerch(): number {
     const n = perch.length / 3;
     if (n === 0) return -1;
@@ -173,15 +149,13 @@ export function createLife(stage: Stage): Life {
     return -1;
   }
 
-  /** put crow `i` up, away from (ax, ay) — off over its own flank, or,
-   *  `across`, over the lane (a crow put out of a tree on a lawn the
-   *  camera barely shows has to cross the frame to be seen going) */
+  /** put crow `i` up away from (ax, ay), off over its flank, or `across` the
+   *  lane (a crow from an off-screen tree has to cross the frame to be seen) */
   function leave(i: number, ax: number, ay: number, across = false): void {
     let dx = crow.x[i] - ax;
     let dy = crow.y[i] - ay;
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d < 1e-3) { dx = crow.x[i] < W / 2 ? -1 : 1; dy = 0.4; } else { dx /= d; dy /= d; }
-    // out over the flank and up the lane, whichever way it was scared
     dx += across ? 0 : crow.x[i] < W / 2 ? -0.6 : 0.6;
     dy += 0.5;
     const m = Math.sqrt(dx * dx + dy * dy);
@@ -210,9 +184,8 @@ export function createLife(stage: Stage): Life {
     rat.n = Math.min(MAX_RATS, def.life.rats);
     for (let i = 0; i < rat.n; i++) {
       const left = r.next() < 0.5;
-      // the INNER PAVEMENT EDGE of the FAR HALF, both measured: the gutter
-      // is where the barricade stands (a gutter rat played to sandbags),
-      // and the phone's converging frame keeps no near pavement at all
+      // the inner pavement edge of the far half: the gutter is the
+      // barricade's, and a phone's frame shows no near pavement
       const out = def.ground.gutter + r.range(0.2, 0.6);
       rat.home[i] = left ? -out : W + out;
       rat.x[i] = rat.home[i];
@@ -233,7 +206,6 @@ export function createLife(stage: Stage): Life {
       vent.speed[k] = r.range(L.steam.speed[0], L.steam.speed[1]);
       vent.stir[k] = 0;
     }
-    // the crows start on their perches, one a perch
     perch = perches;
     crow.n = Math.min(MAX_CROWS, def.life.crows, perches.length / 3);
     for (let i = 0; i < crow.n; i++) {
@@ -258,7 +230,6 @@ export function createLife(stage: Stage): Life {
     steam.instanceMatrix.needsUpdate = true;
   }
 
-  /** one part: a scaled box hung at an offset inside the frame at (v, yaw) */
   const pSize = new Vector3();
   const pOff = new Vector3();
   function part(slot: number, yaw: number, size: Vector3, off: Vector3): void {
@@ -271,7 +242,6 @@ export function createLife(stage: Stage): Life {
     boxes.setColorAt(slot, color);
   }
 
-  /** a rat's three boxes at (x, y) on the flank's ground, `running` 0..1 */
   function drawRat(at: number, x: number, y: number, ground: number, yaw: number, running: number, sit: number, stride: number, light: SceneLight, la: Float32Array, ld: Float32Array): void {
     const s = L.rats.size;
     const bob = Math.abs(Math.sin(stride)) * 0.025 * running;
@@ -297,8 +267,6 @@ export function createLife(stage: Stage): Life {
     for (let b = 0; b < n; b++) boxes.setMatrixAt(at + b, zero.matrix);
   }
 
-  /** a crow's four boxes: a body, a head forward and up, and two wings —
-   *  folded along its sides while it sits, beating like a bat's in flight */
   function drawCrow(at: number, i: number, flying: number, light: SceneLight, la: Float32Array, ld: Float32Array): void {
     color.set(C.color);
     const theta = time * C.flap + crow.phase[i];
@@ -312,7 +280,6 @@ export function createLife(stage: Stage): Life {
     for (let side = -1; side <= 1; side += 2) {
       const slot = at + (side > 0 ? 3 : 2);
       if (flying < 0.05) {
-        // folded: a dark blade down each side
         part(slot, crow.yaw[i], pSize.set(0.03, C.body[1] * 0.8, C.body[2] * 0.9), pOff.set(side * C.body[0] * 0.55, 0, 0.02));
         continue;
       }
@@ -349,7 +316,6 @@ export function createLife(stage: Stage): Life {
       crow.x[i] = x + (r.next() - 0.5) * 1.2;
       crow.y[i] = y + (r.next() - 0.5) * 1.2;
       crow.h[i] = h + (r.next() - 0.5) * 0.8;
-      // out of the crown and ACROSS the lane, up it
       leave(i, x + (x < W / 2 ? -4 : 4), y - 3, true);
       n--;
     }
@@ -381,9 +347,7 @@ export function createLife(stage: Stage): Life {
     for (let i = 0; i < rat.n; i++) {
       rat.t[i] += dt;
       rat.calm[i] = Math.max(0, rat.calm[i] - dt);
-      // THE BALL IS A PREDATOR'S EYE: a glow landing near a rat BOLTS it —
-      // read from the light the ball already throws (`SceneLight.glows`),
-      // never from the sim, and it changes nothing but the rat
+      // a ball's light near a rat bolts it (read off the glows, never the sim)
       if (rat.calm[i] <= 0) {
         const g = light.glows;
         for (let k = 0; k < g.n; k++) {
@@ -405,8 +369,7 @@ export function createLife(stage: Stage): Life {
       let running = 0;
       if (rat.mode[i] === RatMode.Run) {
         const u = Math.min(1, rat.t[i] / rat.span[i]);
-        // the dart-stop-dart: a calm dash hitches twice mid-run; a bolt
-        // never does — fear runs flat out
+        // a calm dash hitches twice mid-run; a bolt runs flat out
         const hitch = rat.afraid[i] ? 0 : Math.sin(u * Math.PI * 3) * 0.045;
         const uu = clamp(u - hitch, 0, 1);
         rat.y[i] = rat.from[i] + (rat.to[i] - rat.from[i]) * uu;
@@ -417,14 +380,12 @@ export function createLife(stage: Stage): Life {
       const stride = rat.y[i] * 10 + rat.phase[i];
       const toward = rat.to[i] > rat.from[i] ? 1 : -1;
       const yaw = rat.mode[i] === RatMode.Run ? (toward > 0 ? Math.PI : 0) + wob * 2 : rat.phase[i];
-      // at rest it SITS UP — haunches down, head high; running it stretches
+      // at rest it sits up; running it stretches
       const sit = rat.mode[i] === RatMode.Wait ? 1 : 1 - running;
-      // the flank's own height: a rat in the park's sunken garden runs a
-      // unit lower than one on the street's kerb (`groundHeightAt`)
       drawRat(i * 3, rat.x[i], rat.y[i], groundHeightAt(here, rat.home[i]), yaw, running, sit, stride, light, la, ld);
     }
 
-    // ── the rats put out of something: flat out for the nearer gutter ──
+    // ── rats put out of something, flat out for the nearer gutter ──────
     for (let i = 0; i < MAX_FLEE; i++) {
       const at = FLEE0 + i * 3;
       if (!flee.on[i]) { hide(at, 3); continue; }
@@ -445,7 +406,6 @@ export function createLife(stage: Stage): Life {
         hide(at, 4);
         crow.back[i] -= dt;
         if (crow.back[i] <= 0) {
-          // back in, to a free perch, from out over the flank and up
           const p = freePerch();
           if (p < 0) { crow.back[i] = r.range(C.back[0], C.back[1]) * 0.5; continue; }
           const px = perch[p * 3];
@@ -461,7 +421,7 @@ export function createLife(stage: Stage): Life {
         continue;
       }
       if (mode === CrowMode.Perched) {
-        // THE BALL IS STILL A PREDATOR'S EYE: its light near a crow puts it up
+        // a ball's light near a crow puts it up
         const g = light.glows;
         for (let k = 0; k < g.n; k++) {
           const ddx = g.x[k] - crow.x[i];
@@ -473,8 +433,7 @@ export function createLife(stage: Stage): Life {
       if (crow.mode[i] === CrowMode.Leaving || crow.mode[i] === CrowMode.Arriving) {
         crow.t[i] += dt;
         const u = Math.min(1, crow.t[i] / crow.span[i]);
-        // a burst off the perch (it accelerates away) and a glide in (it
-        // slows to land) — the same curve, run the two ways
+        // accelerates away leaving, slows to land arriving
         const e = crow.mode[i] === CrowMode.Leaving ? u * u * (0.6 + 0.4 * u) : 1 - (1 - u) * (1 - u);
         const nx = crow.fx[i] + (crow.tx[i] - crow.fx[i]) * e;
         const ny = crow.fy[i] + (crow.ty[i] - crow.fy[i]) * e;
@@ -489,7 +448,6 @@ export function createLife(stage: Stage): Life {
           crow.yaw[i] = r.next() * Math.PI * 2;
         }
       } else if (Math.sin(time * 0.7 + crow.phase[i]) > 0.985) {
-        // perched, it looks about now and then
         crow.yaw[i] += (r.next() - 0.5) * 1.6;
       }
       drawCrow(at, i, flying, light, la, ld);
@@ -497,10 +455,7 @@ export function createLife(stage: Stage): Life {
 
     // ── bats ────────────────────────────────────────────────────────────
     bat.t += dt;
-    // bats fly the DARK hours only — the lamps' own gain is the gate, so a
-    // flight can cross a night or a dawn board and never a noon practice
-    // …and only where the place HAS bats (`SceneDef.life.bats`): the flag
-    // was never read, and bats flew over the Last Lodge's void (2026-09-24)
+    // bats fly only where the place has them, and only while the lamps are on
     if (here.life.bats && bat.n === 0 && bat.t >= bat.next && sky.lamps > 0.3) {
       bat.n = Math.round(r.range(L.bats.count[0], L.bats.count[1]));
       bat.t = 0;
@@ -530,15 +485,13 @@ export function createLife(stage: Stage): Life {
         }
         done = false;
         const sProg = lead / span;
-        // the WEAVE: each bat swings across its own line and BANKS into the
-        // turn — the swing's derivative is the roll
+        // each bat weaves and banks into the turn (the roll is the swing's derivative)
         const wPh = sProg * Math.PI * 2 * bat.freq[b] + bat.phase[b];
         const weave = Math.sin(wPh);
         const weaveD = Math.cos(wPh);
         const x = bat.dir > 0 ? -4 + lead : W + 4 - lead;
         const y = bat.y[b] + weave * bat.amp[b];
-        // the FLAP is asymmetric — a quick downstroke, a slow recover — and
-        // the body RIDES the beat: lifted on it, sagging between
+        // a quick downstroke and a slow recover, the body riding the beat
         const theta = time * L.bats.flap + bat.phase[b];
         const beat = Math.sin(theta) + 0.35 * Math.sin(2 * theta);
         const h = bat.h[b] - beat * 0.08 + Math.sin(time * 1.7 + bat.phase[b]) * 0.2;
@@ -573,10 +526,8 @@ export function createLife(stage: Stage): Life {
     }
 
     // ── steam ───────────────────────────────────────────────────────────
-    // three puffs a vent, leaning down-wind as they rise — harder in a gust
-    // — billboarded about Y, taking the haze by hand like every additive
+    // three puffs a vent, leaning down-wind, billboarded about Y, haze by hand
     for (let k = 0; k < vent.n; k++) {
-      // STIRRED: a ball rolling past the grate gouts steam
       const g = light.glows;
       for (let j = 0; j < g.n; j++) {
         const ddx = g.x[j] - vent.x[k];

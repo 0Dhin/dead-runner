@@ -1,13 +1,9 @@
-// THE LAST LODGE'S DAY (2026-09-23): a run sent, replayed and ranked, and a
-// day's standings read out. Its board is 'lodge' and its period the player's
-// local day (`api/migrations/0002`: every run kept in `runs`, each player's
-// best in `bests`).
+// The Last Lodge's day: a run sent, replayed and ranked, and a day's standings
+// read out. Board 'lodge', period the player's local day.
 //
-// A SCORE IS NEVER TAKEN ON TRUST. The run arrives as its input log
-// (`meta/protocol.ts`), `verifyLodge` replays it on the game's own sim — which
-// computes alike on every engine (`sim/exact.ts`, `npm run engines`) — and the
-// score the REPLAY reached is the one ranked. A player's best run of the day
-// stands; an equal score ranks by who set it first.
+// A score is never taken on trust: the run arrives as its input log,
+// `verifyLodge` replays it on the game's own sim, and the replay's score is the
+// one ranked. A player's best of the day stands; a tie ranks by who set it first.
 
 import { dayOpen, verifyLodge } from '../src/meta/lodge.ts';
 import { TOP, fromWire, type DayStandings, type PlayerCard, type Placement, type Standing } from '../src/meta/protocol.ts';
@@ -21,14 +17,14 @@ const BOARD = 'lodge';
 export async function send(req: Request, env: Env, me: PlayerCard): Promise<Response> {
   const got = fromWire(await body(req));
   if (!got) return fail(400, 'bad');
-  // a run played on another sim will not replay on this one: said as that,
-  // so the game can say to update rather than that the run did not check
+  // said as 'version' so the game can ask for an update rather than call the
+  // run bad
   if (got.sim !== SIM_VERSION) return fail(409, 'version');
   const { run, platform } = got;
   if (!dayOpen(run.day, Date.now())) return fail(409, 'day');
 
-  // A RUN SENT AGAIN is the same run — the device resends one whose answer
-  // it never heard — and is answered from the first, without a replay
+  // a resend (the device never heard the answer) is answered from the first,
+  // without a replay
   const sent = await env.DB.prepare('SELECT 1 FROM runs WHERE player = ?1 AND board = ?2 AND period = ?3 AND hash = ?4')
     .bind(me.id, BOARD, run.day, run.hash >>> 0).first();
   if (!sent) {
@@ -38,10 +34,9 @@ export async function send(req: Request, env: Env, me: PlayerCard): Promise<Resp
     if (v.score <= 0) return fail(422, 'empty');
     const id = token(12);
     const at = Date.now();
-    // ONE TRANSACTION: the run kept, the day's best raised if it beat it (a
-    // better score replaces the row, a worse one leaves it — SQLite reads
-    // every SET against the OLD row, so `score` may be assigned last and
-    // still be compared first), and the player seen
+    // one transaction: the run kept, the best raised if beaten, the player
+    // seen. SQLite reads every SET against the old row, so `score` may be
+    // assigned last and still be compared first
     try {
       await env.DB.batch([
         env.DB.prepare('INSERT INTO runs (id, player, board, period, score, wave, ticks, hash, sim, platform, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
@@ -88,8 +83,8 @@ async function totalOf(env: Env, day: number): Promise<number> {
   return (await env.DB.prepare('SELECT COUNT(*) AS n FROM bests WHERE board = ?1 AND period = ?2').bind(BOARD, day).first<{ n: number }>())?.n ?? 0;
 }
 
-/** THE DAY READ OUT: the top `top`, and — for a player with a key — their
- *  place and, below the top, their neighbours two either side */
+/** the top `top`, and for a player with a key their place and, below the
+ *  top, their neighbours two either side */
 export async function standings(env: Env, day: number, me: PlayerCard | null, top = TOP): Promise<Response> {
   type Raw = { id: string; name: string; hidden: number; score: number; wave: number };
   const rows = async (offset: number, limit: number): Promise<Standing[]> => {
@@ -102,7 +97,6 @@ export async function standings(env: Env, day: number, me: PlayerCard | null, to
       rank: offset + i + 1, id: r.id, name: r.hidden ? null : r.name, score: r.score, wave: r.wave, you: r.id === me?.id,
     }));
   };
-  // the three reads that do not wait on each other go together
   const [total, head, mine] = await Promise.all([
     totalOf(env, day),
     rows(0, top),

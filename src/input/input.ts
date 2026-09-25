@@ -1,11 +1,8 @@
-// Controls → SimInput. One-thumb drag anywhere on the canvas moves the paddle
-// RELATIVELY (the paddle tracks the finger's motion, never jumps under it,
-// so the thumb can rest in the band and never covers the horde). A mouse
-// gets absolute tracking because it can't cover anything — but only once it
-// has been clicked, and a touch switches it off again: a laptop with a
-// touchscreen (or a test rig with a stray cursor) must not have the two
-// fighting over the paddle. A short press is a tap: launch. Keyboard:
-// arrows/A-D, space to launch, P/Esc to pause.
+// Controls → SimInput. A one-thumb drag anywhere moves the paddle relatively
+// (it tracks the finger's motion and never jumps under it, so the thumb never
+// covers the horde). A mouse tracks absolutely, but only once clicked, and a
+// touch switches it off, so the two never fight. A short press is a launch.
+// Keys: arrows/A-D, space to launch, P/Esc to pause.
 
 import { CONFIG } from '../config.ts';
 import type { SimInput } from '../sim/types.ts';
@@ -15,11 +12,9 @@ import { typing } from '../app/dom.ts';
 export interface Input {
   /** fill `out` with the input in force right now; `launch` is one-shot */
   poll(out: SimInput): void;
-  /** THE HAND IS ON THE SHIELD — what outranks the Relief (`main.ts`): a
-   *  finger down or a key held, or either within `input.reliefGrace` of
-   *  lifting; and a MOUSE that steers (clicked in), while it is over the
-   *  board and has moved within the grace — park it or take it off the
-   *  board and the hand is off. `now` is `performance.now()`. */
+  /** the hand is on the shield, which outranks the Relief: a finger down or a
+   *  key held, or either within `input.reliefGrace` of lifting; or a clicked-in
+   *  mouse over the board that moved within the grace. */
   driving(now: number): boolean;
   reset(): void;
 }
@@ -45,12 +40,8 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
 
   canvas.addEventListener('pointerdown', (e) => {
     if (pointerId !== -1) return; // one thumb; a second finger is ignored
-    // THE TOP EDGE IS THE PAUSE (docs/screens/pause.md): the design took the button off
-    // the HUD so nothing competes with the ball. It is safe to spend the top
-    // of the screen on it because the paddle lives at the bottom and the
-    // horde walks in from beyond the ceiling — a thumb is never up here
-    // mid-rally, and a drag that starts here would be a drag from the worst
-    // possible place to start one.
+    // the top edge is the pause (docs/screens/pause.md): a thumb is never up
+    // here mid-rally
     if (e.clientY - canvas.getBoundingClientRect().top < CONFIG.input.topEdge) {
       onPause();
       return;

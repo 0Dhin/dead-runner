@@ -1,13 +1,7 @@
-// THE KEY: what makes a contact a NOTE (2026-09-21, the musical pass).
-// A place has a root (`MUSIC.roots`, the Street in D and the Park in F) and
-// the hour has a scale — minor pentatonic while the lamps are on, major
-// once they are off, so the dawn is heard as a change of mode and not only
-// of light. Pentatonic on purpose: five notes that never clash, so a tide
-// of contacts landing on top of each other is a chord and never a wrong
-// note. THE LANE IS A KEYBOARD: `zones` steps across x, a scale degree
-// each, so a ball crossing the lane plays a run and a catch on the left is
-// lower than one on the right — the player writes the melody with the
-// paddle without knowing it. Pure, no DOM: `test/audio.test.ts` holds it.
+// The key a contact is tuned to: a root per place (`MUSIC.roots`) and a scale
+// per hour, minor pentatonic under the lamps and major once they are off.
+// Pentatonic so contacts landing together make a chord, never a wrong note.
+// The lane is a keyboard: `zones` scale degrees across x. Pure.
 
 import { MUSIC } from '../config/audio.ts';
 import type { Key, SceneKind } from '../config.ts';

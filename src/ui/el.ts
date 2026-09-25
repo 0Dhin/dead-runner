@@ -1,7 +1,6 @@
-// The whole view layer's machinery. There is no framework here on purpose:
-// a screen builds its nodes once and updates them through handles it kept,
-// the way `app/hud.ts` already does, so nothing diffs a tree every frame
-// while the game is drawing a horde.
+// The view layer's machinery, with no framework on purpose: a screen builds
+// its nodes once and updates them through handles it kept, so nothing diffs
+// a tree every frame while the game draws a horde.
 
 export type Kid = Node | string | number | false | null | undefined;
 
@@ -39,15 +38,13 @@ export function add(node: Element, kids: Kid[]): void {
   }
 }
 
-/** Replace a node's children. Screens rebuild a list this way; nothing else
- *  in the app should be touching innerHTML. */
+/** replace a node's children; nothing else in the app touches innerHTML */
 export function fill(node: Element, ...kids: Kid[]): void {
   node.replaceChildren();
   add(node, kids);
 }
 
-/** An inline SVG glyph. The kit draws its own icons — an icon font or a
- *  sprite sheet would be a binary, and `ASSETS.md` is the gate. */
+/** an inline SVG glyph (an icon font would be a binary, and `ASSETS.md` is the gate) */
 export function svg(size: number, path: string, attrs: Attrs = {}): SVGSVGElement {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24');

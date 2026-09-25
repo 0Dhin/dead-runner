@@ -1,5 +1,4 @@
-/* LAYOUT only. The start menu's own inset is wider than a grouped list's —
- * the title is the content here, and it wants the edge. */
+/* The start menu. Layout only; its inset is wider, the title wanting the edge. */
 
 .start {
   display: flex;
@@ -7,9 +6,8 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 10px;
-  /* the action lands on the thumb line: in BOTH Figma start frames the
-     primary button sits at 74 % of the height and the content stacks up from
-     it, which is also what keeps it reachable on a taller phone */
+  /* the button sits at 74 % of the height, as in both Figma start frames,
+     reachable on a taller phone */
   padding: 0 var(--inset-wide) calc(110px + env(safe-area-inset-bottom, 0px));
 }
 .start__where { color: var(--tint); }
@@ -37,7 +35,7 @@
   position: absolute;
   inset: 0 0 2px;
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--danger) 26%, transparent));
-  /* the line BREATHES, as the board's own does with the crowd's pressure */
+  /* the line breathes, as the board's own does with the crowd's pressure */
   animation: start-breathe 4.8s ease-in-out infinite alternate;
   transition: opacity 0.3s ease-out;
 }

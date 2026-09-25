@@ -1,26 +1,10 @@
-// THE MUSIC: the player's own tracks, found by the build, played in order
-// on a loop with a crossfade between them, through the graph like everything
-// else (its own bus, ducked under a breach, a blast and a life; quieter on
-// the road than between boards — `mix.music`).
-//
-// ONE GLOB, the portraits' pattern (`ui/art.ts`): `src/audio/music/
-// track-N.mp3`, sorted by N. Vite hashes each file into `/assets/` and hands
-// this module the URLs; nothing else knows where the files are, and a new
-// track is a new file. Eager, but `?url` — the strings are resolved at
-// build and a file is fetched only when it is about to play.
-//
-// TWO DECKS, STREAMED. A track is an `<audio>` element behind a
-// MediaElementAudioSourceNode — never `decodeAudioData`, which would hold a
-// five-minute track as fifty megabytes of floats on a phone. Two elements
-// alternate: as one nears its end the other starts on the next track and
-// the two cross over `mix.music.fade`. A deck's gain is only the crossfade
-// (0..1); the level is the bus's.
-//
-// THE BLESSING. A media element may only start inside a gesture, and on iOS
-// that is per ELEMENT: one that has been played once by a tap may be played
-// again by a timer. So the engine's unlock (`audio.ts`, the first gesture)
-// plays both decks on a generated instant of silence and pauses them, and
-// from then on the crossfade is free to start whatever it likes.
+// The player's own tracks (`music/track-N.mp3`, sorted by N, found by one
+// glob), looped with a crossfade. Two `<audio>` decks streamed through
+// MediaElementAudioSourceNodes — never `decodeAudioData`, which would hold a
+// track as tens of megabytes of floats on a phone. A deck's gain is only the
+// crossfade; the level is the bus's. iOS lets a media element start only
+// inside a gesture, per element, so `bless` plays both decks on silence once.
+// Every track needs a row in ASSETS.md.
 
 import { CONFIG } from '../config.ts';
 
@@ -38,8 +22,7 @@ function numberOf(name: string): number {
   return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
 }
 
-/** a WAV of one silent frame, generated — the blessing needs a source and
- *  nothing binary ships for it */
+/** a generated WAV of one silent frame, the blessing's source */
 const SILENCE = ((): string => {
   const b = new ArrayBuffer(48);
   const v = new DataView(b);
@@ -90,18 +73,15 @@ export function createMusic(ctx: AudioContext, out: AudioNode): MusicPlayer {
   let current = -1;
   /** the next track to start */
   let next = 0;
-  /** A CROSSFADE IS A SPAN OF TIME, not a wait for `ended`: an MP3's
-   *  duration is an estimate, and the fade-out pauses the old deck a hair
-   *  before its true end, so `ended` may never fire — the first cut waited
-   *  on it and stalled after one crossover (measured, 2026-09-21). */
+  /** a crossfade is a span of time, never a wait for `ended`: an MP3's
+   *  duration is an estimate and `ended` may never fire */
   let crossUntil = -1;
   let suspended = false;
   let playing = false;
 
   for (const d of decks) {
     d.el.addEventListener('ended', () => {
-      // the deck on air finished with no crossfade in flight (a track
-      // shorter than the fade): the next update starts the next track
+      // a track shorter than the fade ended: the next update starts another
       if (decks[current] === d && ctx.currentTime >= crossUntil) { d.track = -1; playing = false; }
     });
     d.el.addEventListener('error', () => {
@@ -117,7 +97,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): MusicPlayer {
     if (!track) return;
     d.track = trackIndex;
     d.gen++;
-    // primed already (below) or not: a src set to itself reloads the file
+    // a src set to itself reloads the file
     if (!d.el.src.endsWith(track.url)) d.el.src = track.url;
     d.el.currentTime = 0;
     d.gain.gain.cancelScheduledValues(t);
@@ -125,8 +105,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): MusicPlayer {
     d.gain.gain.linearRampToValueAtTime(1, t + fadeIn);
     void d.el.play().catch(() => { /* not blessed yet: the next update tries again */ });
     next = (trackIndex + 1) % TRACKS.length;
-    // PRIME the other deck with what comes next, so the crossfade starts on
-    // a buffered file rather than a fetch — a phone on the road has no time
+    // prime the other deck so the crossfade starts on a buffered file
     const other = decks[1 - deckIndex];
     const coming = TRACKS[next];
     if (coming && other.track < 0 && !other.el.src.endsWith(coming.url)) { other.el.src = coming.url; other.el.load(); }

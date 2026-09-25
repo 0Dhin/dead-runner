@@ -12,10 +12,8 @@ import { autoRun } from './helpers.ts';
 
 const SEEDS = [1, 2, 7, 42, 99, 500, 12345, 31337];
 
-/** EVERY CAMPAIGN THERE IS — each place at each difficulty (docs/systems/night-and-board.md).
- *  Since the route stopped being drawn from the date this is the whole space
- *  of boards the game can ask for, and it is small enough to walk rather
- *  than sample: six campaigns of ten levels apiece. */
+/** every route campaign, each place at each difficulty: the whole space of
+ *  boards the game can ask for, small enough to walk rather than sample */
 const CAMPAIGNS: Night[] = PLACES
   // a siege is fed, not generated whole: `test/siege.test.ts` holds it
   .filter((place) => !isSiege(place))
@@ -35,7 +33,7 @@ describe('the board generator', () => {
       for (const node of night.nodes) expect(boardFor(night.seed, node)).toEqual(boardFor(night.seed, node));
     }
     // …and the same level at another difficulty is not, or a tier would be
-    // the seven boards you already know with a bigger number written on them
+    // the boards you already know with a bigger number written on them
     const easy = nightFor('street', 'easy');
     const hard = nightFor('street', 'hard');
     expect(boardFor(hard.seed, hard.nodes[3])).not.toEqual(boardFor(easy.seed, easy.nodes[3]));
@@ -172,14 +170,9 @@ describe('the board generator', () => {
   });
 
   it('the autopilot clears a generated board at every threat a night uses', () => {
-    // the generator's own version of the clear-time test the three authored
-    // boards have always had — an unclearable board is a night that cannot end.
-    //
-    // HAZARDS STRIPPED, deliberately: this test holds the HORDE tuning, and
-    // a broken cordon eats balls whoever is holding the paddle — losing a
-    // gap board is its design, not a tuning failure. Hazard clearability
-    // has its own tests (`test/hazard.test.ts`), which ask a hazard board
-    // to END, not to be won.
+    // an unclearable board is a night that cannot end. Hazards are stripped:
+    // this holds the horde tuning, and losing a gap board is its design;
+    // `test/hazard.test.ts` asks a hazard board to end, not to be won.
     for (const t of [1, 2.5, 4, 5.5, 7, 8.5]) {
       const board = { ...boardFor(777, ask(t)), blocks: undefined, bars: undefined, gap: undefined };
       const sim = new Sim(777, board);

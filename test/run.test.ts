@@ -1,5 +1,5 @@
-// The run: the ledger, the roads, and P4's last exit condition — the
-// autopilot plays a whole night, start to dawn, in a test.
+// The run: the ledger, the roads, and the autopilot playing a whole night,
+// start to dawn.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type NodeType } from '../src/config.ts';
@@ -47,13 +47,9 @@ function playNight(seed: number, road: (run: Run) => number = (r) => r.node.road
 }
 
 describe('a run through a night', () => {
-  // EVERY NIGHT ENDS, AND NEARLY EVERY ONE AT DAWN (2026-09-23). A run is
-  // chaotic, so any change to the sim — the engine-identical maths, a tuning
-  // pass — reshuffles which night lands on an edge board: the reference
-  // reaches dawn on 59 or 60 nights of 60 either way, and a list of eight
-  // that all had to be dawns flipped on the maths alone (night 99). The
-  // claim is the shape of the night and that the reference can walk it,
-  // never which one of eight it happens to lose.
+  // Every night ends, and nearly every one at dawn. A run is chaotic, so any
+  // change to the sim reshuffles which night lands on an edge board: the
+  // claim is that the reference can walk the night, never which one it loses.
   it('the autopilot plays a whole night and reaches dawn', () => {
     let dawns = 0;
     for (const seed of SEEDS) {
@@ -71,7 +67,7 @@ describe('a run through a night', () => {
   });
 
   it('…by whichever road it takes', () => {
-    // the far road at every fork is a different seven boards and must also end
+    // the far road at every fork is a different night and must also end
     const { run } = playNight(31337, (r) => r.node.roads[r.node.roads.length - 1]);
     expect(run.outcome).toBe('dawn');
     expect(run.path.map((n) => n.lane).some((l) => l === 1)).toBe(true);
@@ -101,7 +97,7 @@ describe('a run through a night', () => {
   });
 
   it('a shelter gives pips back; nothing else does', () => {
-    // pips carry across boards now, so a shelter is the only way one returns
+    // pips carry across boards, so a shelter is the only way one returns
     for (const [type, expected] of [['shelter', 3], ['horde', 1], ['cache', 1]] as const) {
       const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
       run.node = nodeOf(type);
@@ -219,7 +215,7 @@ describe('a run through a night', () => {
   });
 });
 
-// ── a night left for now, and come back to (2026-09-17) ───────────────────
+// ── a night left for now, and come back to ────────────────────────────────
 
 import { RUN_SAVE_VERSION, type SavedRun } from '../src/meta/run.ts';
 import { Recorder, logOf } from '../src/sim/replay.ts';
@@ -375,12 +371,10 @@ describe('a night left for now', () => {
 
 describe('a saved night is never trusted', () => {
   it('THE WATCHES ARE MASKED to the night\'s own nodes', () => {
-    // A bitwise OR yields a SIGNED 32-bit int, so an unbounded `held` with
-    // bit 31 set folds into the profile as a NEGATIVE — and the next read
-    // salvages a negative count to zero, silently wiping every watch that
-    // place had genuinely earned. A hand-edited `zb.run` could do it, and
-    // bits above the night's node count mean nothing anyway (found in
-    // review, 2026-09-18).
+    // A bitwise OR yields a signed 32-bit int, so an unbounded `held` with
+    // bit 31 set folds into the profile as a negative, which the next read
+    // salvages to zero — wiping every watch that place had earned. Bits above
+    // the night's node count mean nothing anyway.
     const base = new Run({ place: 'street', tier: 'easy' });
     // a run standing on the board it has just cleared, which is the shape a
     // night is written down in between boards
@@ -413,10 +407,9 @@ describe('a saved night is never trusted', () => {
       { path: [0, 5] }, { path: [3] }, { path: 'road' }, { stars: [1] }, { stars: [1, 4] },
       { settled: 'yes' }, { owed: 'gold' }, { carry: 'rocket' }, { seed: -1 }, { seed: 2 ** 40 },
       { totals: null }, { totals: { kills: NaN } },
-      // WHERE AND HOW HARD are the two the campaign cannot be found without:
-      // a night naming a place or a difficulty this build has not got has no
-      // route to fall back on, so it is refused rather than salvaged into
-      // somebody else's seven boards
+      // where and how hard are the two the campaign cannot be found without:
+      // a night naming a place or a difficulty this build has not got is
+      // refused rather than salvaged into somebody else's night
       { place: 'moon' }, { place: undefined }, { place: 'constructor' },
       { tier: 'nightmare' }, { tier: undefined }, { tier: 0 },
     ];

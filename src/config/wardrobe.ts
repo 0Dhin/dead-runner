@@ -1,18 +1,7 @@
 /**
- * THE WARDROBE (2026-09-24) — what scrap buys once the shelf is bought, and
- * the one thing it buys that is only ever a look.
- *
- * A survivor's OUTFIT is their three palette slots in other colours (the
- * jacket, the trousers, the gloves: `SurvivorDef.palette`); a shield's PAINT
- * is its body in another colour (`PaddleDef.body`). Nothing else moves: the
- * rim stays the row's own (no two rows share one — `test/paddles.test.ts`),
- * the build, the size, every number the sim copies. So a look never buys a
- * thing a player could play better with, and it is the sink scrap needs
- * past the shelf — `npm run economy` measured 8,630 idle by day 63 before
- * the stash, and still thousands with it.
- *
- * Muted, like everything worn on Halloway Street, so the kind of body still
- * reads first; a look is bought on its row's page and worn from there.
+ * The wardrobe: looks only. An outfit recolours a survivor's three palette
+ * slots, a paint a shield's body; the rim, the build and every number the
+ * sim copies stay the row's. The sink scrap needs once the shelf is bought.
  */
 import type { PaddleKind } from './paddles.ts';
 import type { SurvivorKind } from './survivors.ts';

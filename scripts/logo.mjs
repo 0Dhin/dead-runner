@@ -1,15 +1,11 @@
 #!/usr/bin/env node
 /**
- * Draw the WORDMARK — ZOMBIE over BREAKOUT, in Inter Black — as paths.
+ * Draw the wordmark — ZOMBIE over BREAKOUT, in Inter Black — as paths.
  *
- * The logotype was typed text in the platform's font stack, which made it a
- * different mark on every device: SF Pro Black on an iPhone, Roboto Black on
- * Android, Segoe UI Black on Windows, and on a Linux machine without any of
- * them Liberation Sans Bold — an Arial clone at 700, asked for 900
- * (measured through the DevTools protocol, 2026-09-23). A logo has to be one
- * picture everywhere, so it is outlines now: Inter Black, the face the Figma
- * screens were drawn in (as SF Pro's stand-in), whose OFL licence allows its
- * glyphs to be used as artwork — SF Pro's does not, off Apple's platforms.
+ * A logo has to be one picture everywhere, and typed in the platform's font
+ * stack it is a different mark on every device. So it is outlines: Inter
+ * Black, the face the Figma screens were drawn in, whose OFL licence allows
+ * its glyphs to be used as artwork (SF Pro's does not, off Apple's platforms).
  *
  * The font is a build input and never ships: this reads it from the
  * `@fontsource/inter` package, lays the two words out at the logotype's own
@@ -31,12 +27,12 @@ const DRY = process.argv.includes('--dry');
 const FONT = 'node_modules/@fontsource/inter/files/inter-latin-900-normal.woff';
 const OUT = 'src/ui/kit/wordmark.ts';
 
-/** THE SETTING, in em. The tracking is the typed logotype's (−0.03em); the
+/** The setting, in em. The tracking is the typed logotype's (−0.03em); the
  *  leading is a little under its line-height of 0.84, because text has to
  *  leave room for descenders and capitals never have any. */
 const TRACK = -0.03;
 const LEADING = 0.8;
-/** THE EYES in the O's counter: each eye's diameter and the gap between them
+/** The eyes in the O's counter: each eye's diameter and the gap between them
  *  as a share of the counter's inner width, seated on the counter's centre —
  *  the pair spans about two thirds of it, which reads as a pair at 40 px and
  *  still leaves the O an O. */
@@ -93,7 +89,7 @@ const height = Math.ceil(bottom);
 /** path data to whole font units: 2048 to the em is finer than any screen */
 const data = (paths) => paths.map((p) => p.toPathData(0)).join('');
 
-// THE O's counter: the inner contour of ZOMBIE's O, and the eyes centred in it
+// the O's counter: the inner contour of ZOMBIE's O, and the eyes centred in it
 const oIndex = [...'ZOMBIE'].indexOf('O');
 const counter = contours(zombie.parts[oIndex].commands)
   .sort((a, b) => (a.x2 - a.x1) - (b.x2 - b.x1))[0];

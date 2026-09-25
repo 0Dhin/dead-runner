@@ -1,30 +1,18 @@
-/* The v3 kit's variables, 1:1 with the Figma collection "UI v3" (docs/systems/shell-and-kit.md).
- * This is the ONLY place any of these values is written: no component and no
- * screen may name a colour, a size or a weight of its own. Names match the
- * Figma tokens so a change there maps to a line here. */
+/* The v3 kit's variables, 1:1 with the Figma collection "UI v3", named as
+ * there. The only place any colour, size or weight is written
+ * (docs/systems/shell-and-kit.md). */
 
 :root {
-  /* ── surfaces ─────────────────────────────────────────────────────────
-   * Depth comes from fill, never from lines: a pure-black base, cards two
-   * steps lighter, a third step for controls inside cards. No outlined
-   * cards anywhere in v3. */
+  /* ── surfaces: depth from fill, never from outlines ── */
   --bg-base: #000000;
   --bg-card: #15171e;
   --bg-card2: #23252e;
   --bg-fill: #ffffff14;
-  /* sheets, the tab bar, the pause overlay — with a backdrop blur, so the
-   * scene stays visible underneath and the game never feels closed */
+  /* sheets, the tab bar, the pause overlay — over a backdrop blur */
   --bg-material: #15171ee0;
-  /* the same material with the translucency spent: what a bar falls back to
-   * where `backdrop-filter` does not run (hardware acceleration off, reduced
-   * transparency, a browser without it). Frosted glass with no blur behind it
-   * is not frosted glass, it is 12 % of the text showing through. */
+  /* the material where `backdrop-filter` does not run */
   --bg-material-opaque: #15171e;
-  /* GLASS: the floating tab bar's material (2026-09-23) — the sheet's
-   * material a step clearer, since it is small and blurs what is behind it
-   * harder; a light top edge where the glass catches the light, a hairline
-   * rim so it holds its shape over black, and a shadow under it, because a
-   * thing that floats has to be seen to */
+  /* the floating tab bar's glass: a lit top edge, a hairline rim, a shadow */
   --bg-glass: #1c1f28b8;
   --glass-edge: #ffffff1f;
   --glass-rim: #ffffff12;
@@ -41,24 +29,15 @@
   --label-soft: #f5f5f729;
   --label-on-tint: #000000;
 
-  /* ── the accents. ONE of them is a control; the rest are meanings. ───
-   * Amber is the tint on everything the finger can go to. Apple's default
-   * tint is blue — blue is the sky here, so it can never be a control. */
+  /* ── accents: amber is the only control tint (blue is the sky) ── */
   --tint: #ffa040;
   --tint-soft: #ffa04029;
   --state: #35e0c8;        /* in-game state: the paddle, a thing equipped */
   --state-soft: #35e0c829;
   --danger: #ff453a;       /* loss, abandon, the hour that killed you */
   --danger-soft: #ff453a29;
-  /* ── the BOARD's own chrome ───────────────────────────────────────────
-   * The margin, the tray, the rail and the fatal screen are drawn over the
-   * street rather than over a card, so they carry their own ink: a touch
-   * cooler than `--label-*` because it is read against a blue-grey road at
-   * night, and shadowed rather than filled because there is no surface
-   * behind it. They live HERE and not in `styles.css` for the reason every
-   * other colour does — one home, or the cascade decides (2026-09-20: two
-   * `--danger`s were defined, `#ff3b3b` here and `#ff453a` there, and which
-   * one painted was down to stylesheet order). */
+  /* ── the board's own chrome (margin, tray, rail, fatal screen): read
+   * against the street, so cooler ink and shadowed rather than filled ── */
   --ink: #eaf1fa;
   --ink-dim: #8791a3;
   /* the hairline of progress, and the pause hint: label-primary, spent */
@@ -85,78 +64,48 @@
    * One red only: the pale pupil is a highlight, never a second hue. */
   --eye: #ff2a2a;
 
-  /* THE DROPS, and these are the game's own — the same three values
-   * `CONFIG.render.colors` paints them in the diorama. A drop named on a
-   * screen and a drop falling down the street have to be the same colour or
-   * the screen is teaching the wrong thing.
-   *
-   * Nothing in the kit reads them since 2026-09-18, when a drop stopped being
-   * three CSS shapes and became a PHOTOGRAPH: the colour is in the picture,
-   * and the stand under it comes off `CONFIG.render.colors` through
-   * `standColour`, so there is one source rather than two that have to agree.
-   * They stay because this file is 1:1 with the Figma collection, and because
-   * a screen that ever needs to say "pierce" in ink should say it in this. */
+  /* the drops, the same values as `CONFIG.render.colors`; kept for the
+   * Figma's 1:1, the screens show drops as photographs */
   --drop-multi: #4fd1ff;
   --drop-pierce: #c07cff;
   --drop-blast: #ff9a3c;
-  /* the murk's air at the top of the start menu, and the colour a body is
-   * behind it — LIGHTER than the void, which is what fog does to a
-   * silhouette */
+  /* the start menu's murk: lighter than the void, as fog is on a silhouette */
   --murk: #0a1120;
   --silhouette: #0f1523;
 
   /* ── metrics ──────────────────────────────────────────────────────── */
-  /* THE APP IS NEVER WIDER THAN THE WIDEST PHONE. Mobile is the target and
-   * the kit is measured at 393, so on a tablet or a desktop the chrome is a
-   * centred column at this width rather than a 393-wide design stretched
-   * across 1440 — which is what stranded the score and the hearts a thousand
-   * pixels apart from a board that is 390 wide in the middle of the screen.
-   * 430 is the largest common phone, so no phone is ever letterboxed by our
-   * own cap; anything bigger gets that layout, centred. The BOARD is not
-   * capped — the diorama fills the width and the lane stays in the middle,
-   * which is the one thing about a wide screen that already worked. */
+  /* The app is never wider than the widest phone (430); the board is not
+   * capped. */
   --app-max: 430px;
 
   --inset: 16px;           /* content inset, and a row's own padding */
   --inset-wide: 20px;      /* …and the start menu's, where the title is the content */
   --radius-card: 12px;
-  /* a card that is a PICTURE (the Poster, 2026-09-23): big enough that the
-   * card radius reads as a sharp corner on it */
+  /* a card that is a picture (the Poster) */
   --radius-poster: 18px;
   --radius-ctl: 10px;
   --radius-pill: 999px;
   --hairline: 1px;
   --row-h: 63px;
   --nav-h: 44px;           /* the inline nav bar, and the top row of a large one */
-  /* THE TAB BAR FLOATS (2026-09-23): a capsule of glass over the page, not
-   * a slab across its foot. `--tabbar-h` is the capsule itself; `-w` its
-   * widest (four tabs of 84); `-lift` its gap above the screen's foot — it
-   * sits over the home indicator's strip the way the system's own does,
-   * and never nearer the edge than 12 on a phone that has no strip; and
-   * `-clear` is everything from the capsule's top edge down, which is what
-   * a page pads its foot by and a sheet clears. */
+  /* the floating tab bar: `-h` the capsule, `-w` its widest, `-lift` its
+   * gap above the foot (never under 12), `-clear` what a page pads its foot
+   * by and a sheet clears */
   --tabbar-h: 58px;
   --tabbar-w: 336px;
   --tabbar-lift: max(12px, calc(env(safe-area-inset-bottom, 0px) - 12px));
   --tabbar-clear: calc(var(--tabbar-h) + var(--tabbar-lift));
 
-  /* Inter stands in for SF Pro in the Figma file. We ship no font binary
-   * (ASSETS.md is the gate), and on the target device -apple-system IS
-   * SF Pro, which is what the design asked for. THE LOGOTYPE IS NOT TEXT
-   * (2026-09-23): a mark cannot be a different face on every device, so it
-   * is Inter Black's outlines, drawn (`npm run logo`, `kit/logotype.ts`). */
+  /* Inter stands in for SF Pro in the Figma; no font ships (the logotype is
+   * drawn outlines, `kit/logotype.ts`). */
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, Roboto, 'Segoe UI', sans-serif;
 }
 
-/* The UI layer carries its own reset: the kit page and any screen must render
- * correctly without the game's styles.css, or a component is only right in
- * one of the two places it is used. */
+/* The kit carries its own reset, so a component renders right without the
+ * game's styles.css. */
 *, *::before, *::after { box-sizing: border-box; }
 
-/* ── the type ramp — Inter/SF Pro at Apple's scale ────────────────────
- * One ramp, title case everywhere. Tracked capitals survive only as
- * grouped-list section headers. The ramp stops at Regular: Apple leans on
- * Light and Thin and over a dark diorama they vanish. */
+/* ── the type ramp — Apple's scale, title case, nothing under Regular ── */
 .t-large-title { font: 700 34px/41px var(--font-ui); letter-spacing: -1px; }
 .t-title-1     { font: 700 28px/34px var(--font-ui); letter-spacing: -0.6px; }
 .t-title-2     { font: 700 22px/28px var(--font-ui); letter-spacing: -0.4px; }

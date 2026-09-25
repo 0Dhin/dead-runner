@@ -1,6 +1,6 @@
 ---
 kind: decision
-title: The shell is a kit, and a colour lives once
+title: The shell is a kit, a colour lives once, and the app is never wider than the widest phone
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-15
@@ -9,42 +9,26 @@ superseded-by:
 source:
   - src/ui/tokens.css
   - src/ui/kit/index.ts
-  - src/ui/kit/kit.css
-  - src/styles.css
 ---
 
-# The shell is a kit, and a colour lives once
+# The shell is a kit, a colour lives once, and the app is never wider than the widest phone
 
-**Decision.** Every screen is an instance of one small kit (`src/ui/kit/`)
-bound to one set of tokens (`src/ui/tokens.css`, 1:1 with the Figma "UI
-v3" collection); no component and no screen names a colour, a size or a
-weight of its own, and a screen's own CSS is layout only — a new LOOK is a
-new kit variant, never a new div.
+**Decision.** Every screen is built from one kit bound to one set of tokens
+(the Figma's UI v3); no screen names a colour, a size or a weight, and its CSS
+is layout only. The app is capped at 430 and centred; the board is not. Lives
+in [the shell and the kit](../systems/shell-and-kit.md).
 
-**Why.** A change to a token has to reach every screen, and a component
-that drifts drifts on twenty screens at once; the only way twenty screens
-stay one dialect is if none of them can say a colour. The board's chrome
-was the last holdout: `styles.css` opened with a `:root` of its own, and one
-of its three colours was a second `--danger` (`#ff3b3b` against the tokens'
-`#ff453a`) on the same selector, with six stylesheets reading it and nothing
-but sheet order deciding which painted (2026-09-20). It is one definition
-now, `styles.css` holds no literal, and it `@import`s the token file because
-it is linked from `index.html` and paints before any JS — the fatal
-screen's whole job is to be legible when the bundle did not.
+**Why.** Twenty screens stay one dialect only if none can say a colour: the
+board's own stylesheet carried a second `--danger` on the same selector, and
+sheet order decided which painted. It imports the tokens because it paints
+before any JS, so the fatal screen is legible when the bundle is not. Every
+screen is drawn at 393; stretched, the score sat a thousand pixels from a board
+390 wide.
 
-Three things follow. The tone helpers are LAST in `kit.css`, because a
-component states its own default ink and a tone is the caller saying this
-line MEANS something, which has to win. The UI layer carries its own reset,
-so the kit page renders without `styles.css`. The kit draws its own icons as
-inline SVG — an icon font or a sprite sheet is a binary, and `ASSETS.md` is
-the gate.
+**Not taken.**
+- A framework (nothing may diff a tree while the renderer poses a horde).
+- A light theme; Apple's blue tint (blue is the sky; amber is the one interactive colour).
+- An icon font or sprite sheet (a binary).
 
-**Not taken.** A framework (nothing may diff a tree while the renderer
-poses a horde — `el()` and kept handles instead). A light theme (the game
-is a night). Apple's blue tint (blue is the sky here, so it can never be a
-control; lamp amber is the one interactive colour).
-
-**Consequences.** `npm run kit` photographs the kit page at 393 and the kit
-is the one part of the app whose correctness is its picture. The three
-screens that ARE art — the eye field, the map's route, the find's halo —
-are the exceptions, named. Lives in [the shell and the kit](../systems/shell-and-kit.md).
+**Consequences.** `npm run kit` photographs the kit at 393; the eye field, the
+map and the find's halo are the named exceptions.

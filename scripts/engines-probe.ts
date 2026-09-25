@@ -1,16 +1,11 @@
-// THE ENGINE PROBE — the half of `npm run engines` that runs INSIDE each
-// engine (2026-09-23, the standings' first step). No node, no DOM: it is run
-// as TypeScript by node (V8) and by Bun (JavaScriptCore), and bundled by Bun
-// for WebKit's own `jsc` shell, and every engine must print the same lines.
-// `scripts/engines.mjs` runs it and compares.
-//
-// It plays the Last Lodge on every ball, shield and survivor row with the
-// SCRIPTED player (`follow` in `test/helpers.ts` — built of comparisons and
-// arithmetic, where the reference autopilot uses `Math.atan2`), and prints
-// each run's state hash every twenty-five seconds of play, so a divergence
-// says roughly when. The last lines digest `Math`'s own sin, cos, hypot and
-// pow against `sim/exact.ts`'s over the same inputs: the first may differ
-// between engines (that is why the second exists), the second may not.
+// The half of `npm run engines` that runs inside each engine: no node, no
+// DOM, run as TypeScript by node and Bun and bundled by Bun for WebKit's
+// `jsc`; `scripts/engines.mjs` compares what each prints. It plays the Last
+// Lodge on every ball, shield and survivor row with the scripted player
+// (`follow`, arithmetic only), printing each run's state hash every 25 s of
+// play so a divergence says roughly when. The last lines digest `Math`'s own
+// sin, cos, hypot and pow against `sim/exact.ts`'s: the first may differ
+// between engines, the second may not.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallKind, type PaddleKind, type SurvivorKind } from '../src/config.ts';
 import { dcos, dhypot, dsin, powi } from '../src/sim/exact.ts';

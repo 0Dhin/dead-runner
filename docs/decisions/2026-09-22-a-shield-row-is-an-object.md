@@ -1,37 +1,34 @@
 ---
 kind: decision
-title: A shield row is an object — a build, a material, a catch, a portrait
+title: A shield row is an object — a build, a material, a catch — and no row takes pace off the ball
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-22
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/config/paddles.ts
   - src/render/paddle.ts
 ---
 
-# A shield row is an object — a build, a material, a catch, a portrait
+# A shield row is an object — a build, a material, a catch — and no row takes pace off the ball
 
-**Decision.** A row carries a BUILD (`PaddleDef.build`: a kit of boxes in
-the shield's own frame, every x riding the live width), its catch's
-material (`voice`), what a catch throws (`fx`), a rim of pips as a strip
-or a row of lamps, caps or none — ten found objects, and hands as the
-empty build. No two rows share a rim colour.
+**Decision.** A row carries a BUILD (boxes riding the live width), a catch
+material and what a catch throws — ten found objects, no two rims one colour.
+A verb is one number the sim copies; the Mattress's is a `ceiling` on the
+ball's cap, never a slower ball. Lives in [shields](../systems/shields.md).
 
-**Why.** Five rows shipped as one riot shield in five paints, and from a
-camera that sees a shield's BACK and its top, five backs with the same
-dark cross were one shield; three rims read white at night and two rows
-shared one. An object is what a survivor on Halloway Street would have
-picked up, and it is photographed alone in the studio.
+**Why.** Five rows shipped as one riot shield in five paints, and from a camera
+that sees a shield's back, five backs with one dark cross were one shield. A
+ball that LOSES pace cannot be paid for: a negative gain measured 106 lives and
+474 through against the Cordon's 35 and 180, and gain 0 still 60 and 302,
+because a shield's worth to the crowd is contacts a second.
 
-**Not taken.** A dozer row that pushes leaning bodies (a third
-stand-in-the-way row). A dish with a curved rule (unreadable from
-above). A mirror (removes aim). A real two-panel bar (the Frame for a
-fifth of the code). A `stand` build putting the bearer behind one pane
-of the Frame (tried the same afternoon and taken out; he carries it by
-the rails, in the middle, and the opening shows past his shoulders).
-
-**Consequences.** The sim's box is untouched; the verbs a row's numbers
-carry are the sim's ([shields](../systems/shields.md)); the rim colour is
-held unique by test. Lives in [the bearer](../systems/render-bearer.md).
+**Not taken.**
+- A dozer that pushes leaning bodies (a third stand-in-the-way row).
+- A dish with a curved return rule (unreadable from above).
+- A mirror (removes aim, which is the game).
+- A real two-panel bar (the Frame for a fifth of the code).
+- The bearer behind one pane of the Frame (he carries it by the rails; the opening widened to 0.85 instead).
+- Pricing the Frame with a number: every angle and gap measured worse or no better — its cost is structural, paid by a width the reference cannot feel.
+- A shield that slows the ball (above).

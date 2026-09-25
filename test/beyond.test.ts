@@ -1,5 +1,5 @@
-// BEYOND THE PLATFORM (the Last Lodge, 2026-09-22): the void's furniture is
-// geometry, and geometry can be held to what it claims — the five solids
+// Beyond the Last Lodge's platform: the void's furniture is geometry, held
+// to what it claims — the five solids
 // have their edges, Metatron's Cube its seventy-eight lines, and the floors
 // adrift are a real Penrose tiling with real ribbons, not a pattern that
 // looks like one.

@@ -1,6 +1,5 @@
-/* A level's sheet — W6 the node preview off the map, and the place page's
- * level sheet — one layout (`level.ts`). Layout only; every colour is a
- * token. */
+/* A level's sheet — W6 the node preview and the place page's level sheet —
+ * one layout (`level.ts`). */
 
 .lv {
   display: flex;
@@ -32,9 +31,7 @@
   padding: 4px var(--inset) 0;
 }
 
-/* …and the preview of the hard road leads with the danger, so the sheet
-   itself is tinted a shade toward it rather than opening the same as any
-   other road */
+/* the hard road's sheet is tinted a shade toward the danger */
 .lv--hard .lv-head { border-bottom: 1px solid color-mix(in srgb, var(--danger) 26%, transparent); }
 
 /* ── threat, as five pips ──────────────────────────────────────────────── */

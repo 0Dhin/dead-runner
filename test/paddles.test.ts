@@ -1,8 +1,6 @@
-// THE PADDLE TABLE (docs/systems/shields.md). A paddle is a row the sim
-// reads once at a board's opening; every row is a sidegrade; and two bounds
-// hold across the whole table, because the deadlock they guard against was
-// real once. These pin the wiring an unlockable paddle relies on, so a new
-// paddle is a row and nothing else.
+// The paddle table (docs/systems/shields.md): a row the sim reads once at a
+// board's opening, with two bounds held across the whole table against a
+// deadlock. These pin the wiring an unlockable paddle relies on.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PADDLE_KINDS, type PaddleKind } from '../src/config.ts';
@@ -22,7 +20,7 @@ const on = (kind: PaddleKind, seed = 1): Sim => new Sim(seed, cal(0), { lives: 3
 describe('the paddle table', () => {
   it('every row has a hook of five words or fewer and a line of at most two sentences', () => {
     // the hook is what a tile and a slot say under the name, and it must
-    // never truncate; the line is the page's (2026-09-21)
+    // never truncate; the line is the page's
     for (const [id, row] of Object.entries(CONFIG.paddles)) {
       expect(row.hook.split(' ').length, `${id}.hook`).toBeLessThanOrEqual(5);
       expect(row.hook.length, `${id}.hook`).toBeGreaterThan(0);
@@ -34,8 +32,8 @@ describe('the paddle table', () => {
     const c = CONFIG.paddles.cordon;
     expect([c.w, c.h, c.gain, c.slide, c.contact, c.sticky]).toEqual([2.2, 0.34, 0.25, 1.1, 0, false]);
     expect(c.maxAngle).toBeCloseTo(62 * DEG, 9);
-    // FOUND, since 2026-09-24: every player begins bare-handed, and the
-    // checkpoint's shield is the find a first shelter exists to be
+    // found: every player begins bare-handed, and the checkpoint's shield is
+    // the find a first shelter hands over
     expect(c.find).toBe(true);
     expect(c.unlock ?? c.cost).toBeUndefined();
   });
@@ -322,7 +320,7 @@ describe('the Ram’s pulse — the one verb', () => {
 
 describe('how a paddle is earned', () => {
   it('a fresh profile has the Cordon and nothing else', () => {
-    // BARE HANDS (2026-09-24): a fresh profile holds no shield at all
+    // bare hands: a fresh profile holds no shield at all
     expect(unlockedPaddles(emptyProfile())).toEqual(['hands']);
     expect(paddleFor(emptyProfile())).toBe('hands');
   });
@@ -355,9 +353,7 @@ describe('how a paddle is earned', () => {
 
   it('a find hands over what is not yet owned, stable for the node, and nothing once it is', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 4242 });
-    // the pool is every `find` row across the tables: the Cordon (since
-    // 2026-09-24), the Net, the Frost, since 2026-09-21 the Comet, and
-    // since 2026-09-22 the Beacon
+    // the pool is every `find` row across the tables
     expect(['cordon', 'net', 'frost', 'comet', 'beacon']).toContain(run.find([]));
     expect(run.find([])).toBe(run.find([]));
     expect(run.find(['cordon', 'frost', 'comet', 'beacon'])).toBe('net');

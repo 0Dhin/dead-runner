@@ -1,10 +1,8 @@
-// THE DAILIES (2026-09-21, `meta/dailies.ts`): three a day, drawn by the
-// date, counted from where the counters stood at the draw, gone at midnight
-// — and the streak, which is days kept in a row.
-//
-// Every claim here is about a PURE function of a profile and a clock: the
-// app calls `rolloverDaily` at boot and before every tab draw, and nothing
-// else about the calendar is code.
+// The dailies (`meta/dailies.ts`): three a day, drawn by the date, counted
+// from where the counters stood at the draw, gone at midnight — and the
+// streak, days kept in a row. Every claim is about a pure function of a
+// profile and a clock; the app calls `rolloverDaily` at boot and before
+// every tab draw.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, DAILY_IDS } from '../src/config.ts';
@@ -25,8 +23,8 @@ function dayWith(id: string, from = 20_000): number {
   throw new Error(`${id} is never drawn`);
 }
 
-// a FULL player's: the dailies are the full game's (2026-09-22), and on the
-// free side nothing is ever ready to take
+// a full player's: the dailies are the full game's, and on the free side
+// nothing is ever ready to take
 const withKills = (kills: number): Profile => ({ ...emptyProfile(), full: true, stats: { ...emptyProfile().stats, kills } });
 
 describe('the draw', () => {

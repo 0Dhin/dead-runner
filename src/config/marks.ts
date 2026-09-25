@@ -1,43 +1,11 @@
 /**
- * THE MARKS (2026-09-24) — a row's own upgrades, the roguelike's RPG layer.
- *
- * Every ball and every shield has two marks past the row as written —
- * Cordon II, Ember III on its page — and each one DEEPENS WHAT THE ROW IS
- * FOR rather than adding a flat number: the Frost's chill lasts longer, the
- * Arc jumps one more body, the Ram carries another charge. A mark is a
- * permanent share of the run's bag (`RunMods`, the same dials a night's
- * perks turn for one night), folded in for every board played on that row
- * and on no other (`Run.mods`); the sim reads the bag at a board's opening
- * and never learns a mark exists.
- *
- * A MARK IS EARNED BY USE AND PAID IN SCRAP: it is bought only once the row
- * has cleared `boards` boards (the record per row, `ProfileStats.balls` and
- * `.paddles`), so scrap alone never marks a ball nobody throws, and a row
- * you play is the row that grows. This is strength — scrap buys progression
- * in the story, never on a ranked board (docs/decisions/2026-09-24-scrap-buys-progression-never-on-a-ranked-board.md);
- * the Lodge's kit carries no marks. Hands have no marks: they are no row.
- *
- * MEASURED (`npm run counters -- --marks --seeds 6`: every row at every mark
- * against ITSELF as written, on the same 342 boards, on the reference that
- * can miss; `test/marks.test.ts` holds every dial to the largest the
- * instrument saw under the ceiling). THE CEILING is every row's — a row at
- * its last mark stays under a third stronger — and every ladder here is
- * under it. THE FLOOR IS A BALL'S: mark III is felt, beyond two standard
- * errors and at least 8 % cheaper, and every ball's verb registered when
- * it was the verb that was turned — the Standard −9/−18 %, the Ember
- * −6/−12, the Frost −12/−14, the Bowling −13/−13, the Lantern −10/−12, the
- * Wildfire −22/−20, the Arc −12/−11, the Void −13/−24, the Comet −14/−12,
- * the Rift −10/−13 (mark II / mark III). What did NOT register, and is not
- * a mark: knock on any ball (the Bowling at ×2.1 read 0 %; the Ember at
- * ×2 −8 %; the Mattress at ×1.2 +8 %), and the Ember's `vs` (a brute is
- * already down in one). A SHIELD'S MARKS ARE THE THUMB'S: the reference
- * cannot feel width (CLAUDE.md has said so since the Blade) — ×1.32 read
- * −9 % on the Blade and −12 % on the Door — and rarely spends a pip (a
- * fourth and fifth on the Frame, −3 %); the Ram's charges (four more, −2 %)
- * and the Blade's gain (×1.5, 0 %) it never runs out of. So a shield's
- * ladder is a tenth of width and a pip, held to the ceiling and to costing
- * nothing, and what it is worth is a player's to feel — except the Cordon
- * (−10/−11 %) and the Barrier (−9/−14 %), which registered.
+ * The marks: two upgrades past every ball and shield row as written, each a
+ * permanent share of the run's bag (`RunMods`) folded in for boards played
+ * on that row alone (`Run.mods`). A mark deepens what the row is for, never a
+ * flat stat, and is bought only after `boards` clears on the row; the
+ * Lodge's kit carries none, since a mark is strength. `knock`
+ * registered on no ball, so no mark turns it. Every dial is held under the
+ * measured ceiling by `test/marks.test.ts` — see docs/measurements/marks.md.
  */
 import type { BallKind } from './balls.ts';
 import type { PaddleKind } from './paddles.ts';

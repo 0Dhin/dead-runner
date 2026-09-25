@@ -1,6 +1,5 @@
-// THE SETTINGS RECORD (2026-09-18): read like the profile — `unknown` in, a
-// valid record out, one field at a time — so a corrupt or older save costs
-// one switch and never the rest.
+// The settings record, read like the profile — `unknown` in, a valid record
+// out, one field at a time — so a corrupt or older save costs one switch.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';

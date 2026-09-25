@@ -1,37 +1,32 @@
 ---
 kind: decision
-title: A difficulty is zombies
+title: A difficulty is zombies — hp is the difficulty, pace the length — and Dread is the ladder past Hard
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-18
+supersedes:
+superseded-by:
 source:
   - src/config/night.ts
-  - src/meta/board.ts
+  - src/config/dread.ts
 ---
 
-# A difficulty is zombies
+# A difficulty is zombies — hp is the difficulty, pace the length — and Dread is the ladder past Hard
 
-**Decision.** A difficulty is three rows of numbers on the HORDE — a
-threat offset, a budget multiplier, a cap on the crowd at once, whether
-the board streams, a multiplier on every arrival gap, and a pay rate —
-never a wider shield, a faster ball or another life. Easy is the identity.
+**Decision.** A difficulty is numbers on the HORDE — threat, budget, a cap,
+streaming, arrival pace, pay — never on the player's side. A walker takes two
+hits and a brute four, both a quarter slower. A place beaten on Hard opens
+five cumulative rungs of DREAD, each one number of the horde and paying more.
+Lives in [difficulty-and-dread](../systems/difficulty-and-dread.md).
 
-**Why.** Difficulty is the board's, as threat is: the same place is played
-at three tiers and it is the BOARD that changes, so the sim never learns
-the tier's name and every number the calibration boards were tuned
-against still means what it meant. The live pool is 96 and posing them is
-CPU, so "a crazy amount of zombies" can only mean more in TOTAL arriving
-closer together — Hard streams up to `board.maxTotal`.
+**Why.** The sim never learns a tier or a rung, so every calibration number
+still means what it meant. Posing is CPU, so "a crazy amount of zombies" means
+more in total arriving closer together. The dials pull apart: hp made Street
+Hard lose three levels, while a slower body breaches less. Dread is a ladder no
+one is made to climb, so a place's best is set high on it.
 
-**Not taken.** A difficulty on the player's side (a shield, a ball, a
-life: strength, and the calibration would stop meaning anything); the
-cap as a dial (measured 2026-09-19: moving the Park's between 56 and 90
-barely moved a tier's verdict, where its budget and pace moved it every
-time).
-
-**Consequences.** Every tier is held to a band by `npm run levels`
-([levels-bands](../measurements/levels-bands.md)); the budgets came down
-when the horde's hp went up (a budget is WORK, not head count: ×1.8 and
-×4.5 → ×1.4 and ×2.0 on 2026-09-19, Medium to ×1.3 on 2026-09-24); a
-harder night pays more, a reason to climb and never an advantage. Lives
-in [difficulty-and-dread](../systems/difficulty-and-dread.md).
+**Not taken.**
+- A difficulty or a rung on the player's side (strength; the calibration stops meaning anything).
+- The cap as the dial (moving the Park's between 56 and 90 barely moved a verdict).
+- Runners slowed with the rest; a far crowd of silhouettes beside the board (the pool went to 96).
+- Dread's first table, which walled the Park's top at 16 of 66: the last rung must stay a road.

@@ -1,6 +1,5 @@
-/* The v3 kit. Every value here comes from a token — if a number or a colour
- * wants to be written twice, it belongs in tokens.css instead.
- * Measured off the 393-wide Figma frames; see docs/systems/shell-and-kit.md for the variants. */
+/* The v3 kit, measured off the 393-wide Figma frames. Every value is a
+ * token (tokens.css); docs/systems/shell-and-kit.md has the variants. */
 
 .k-btn, .k-row, .k-sec__action, .k-nav__back, .k-nav__action,
 .k-seg__item, .k-tabs__item, .k-tile, .k-switch, .k-shelf__arrow, .k-step__btn {
@@ -94,9 +93,7 @@
   background: var(--separator);
 }
 .k-row--dim { opacity: 0.7; }
-/* A ROW ANSWERS THE FINGER. iOS lifts a pressed row a step; a row that does
- * nothing under the thumb is the first tell that this is a web page. Only a
- * row that IS a button — a `div` row has nothing to answer for. */
+/* a row that is a button answers the finger */
 button.k-row:active { background: var(--bg-card2); }
 .k-row__icon { display: flex; width: 28px; justify-content: center; color: var(--tint); }
 .k-row__text { flex: 1; min-width: 0; }
@@ -105,7 +102,6 @@ button.k-row:active { background: var(--bg-card2); }
 .k-row__tail { display: flex; align-items: center; gap: 8px; }
 .k-row__detail { color: var(--label-secondary); }
 .k-row--dim .k-row__detail { color: var(--label-tertiary); }
-/* the chevron says it opens */
 .k-row__chevron {
   width: 7px;
   height: 7px;
@@ -120,9 +116,7 @@ button.k-row:active { background: var(--bg-card2); }
   color: var(--label-secondary);
 }
 
-/* A RANK in the leading slot (`RowOpts.rank`, the standings, 2026-09-23):
- * secondary ink, never the tint — teal is state, and a place on a list is
- * not one — and tabular figures, so a column of them lines up */
+/* a rank: secondary ink (teal is state) and tabular figures */
 .k-row__rank {
   min-width: 28px;
   color: var(--label-secondary);
@@ -131,7 +125,7 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-row__rank--top { color: var(--gold); }
 .k-row--ranked .k-row__detail { font-variant-numeric: tabular-nums; }
-/* your own place (`RowOpts.mine`): lifted, never outlined — v3 outlines nothing */
+/* your own place: lifted, never outlined */
 .k-row--mine { background: var(--tint-soft); }
 /* the places between the top and yours (`rowGap`) */
 .k-row--gap {
@@ -141,7 +135,6 @@ button.k-row:active { background: var(--bg-card2); }
   color: var(--label-tertiary);
   letter-spacing: 0.2em;
 }
-/* …a quiet space, not a row: no separator either side of it */
 .k-row--gap::before, .k-row--gap + .k-row::before { display: none; }
 
 /* ── Field ───────────────────────────────────────────────────────────── */
@@ -200,7 +193,7 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-seg__item:disabled { color: var(--label-quaternary); cursor: default; }
 
-/* ── Stepper — the pack's count, a row's detail (2026-09-24) ─────────── */
+/* ── Stepper ─────────────────────────────────────────────────────────── */
 .k-step {
   display: flex;
   align-items: center;
@@ -225,18 +218,12 @@ button.k-row:active { background: var(--bg-card2); }
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Tab bar — a capsule of glass floating over the page (2026-09-23) ────
- * CHROME OUTRANKS CONTENT, AND SAYS SO (2026-09-16). Content is slid under
- * the bar on purpose, so its place in the paint order is STATED here
- * (`z-index: 1`), never inherited from an effect: for two days nothing but
- * `backdrop-filter` incidentally making a stacking context held it up, and
- * where the filter did not run the scrolling text painted over the tabs.
- *
- * TWO BOXES. `.k-tabs` is a full-bleed BAND at the foot, pinned to the
- * panel and never hit-tested — a dark fade, so text passing under the
- * capsule does not read in the gap beneath it — and `.k-tabs__bar` is the
- * capsule inside it, the one thing that takes a tap. A page pads its foot
- * by `--tabbar-clear` and a sheet over the bar clears the same. */
+/* ── Tab bar — a capsule of glass floating over the page ────────────────
+ * Chrome outranks content: content scrolls under the bar, so its paint
+ * order is stated (`z-index: 1`), never left to `backdrop-filter`'s
+ * stacking context. `.k-tabs` is a full-bleed band that is never
+ * hit-tested (a dark fade under the capsule); `.k-tabs__bar` is the
+ * capsule, the one thing that takes a tap. */
 .k-tabs {
   position: absolute;
   left: 50%;
@@ -272,9 +259,8 @@ button.k-row:active { background: var(--bg-card2); }
     0 12px 32px var(--glass-shadow);
   pointer-events: auto;
 }
-/* …and where the blur cannot run, the glass spends its translucency
- * instead: a bar you can read text through is not a bar. Same rule when
- * the reader has asked for less transparency. */
+/* …and where the blur cannot run (or less transparency is asked for), the
+ * glass goes opaque */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .k-tabs__bar { background: var(--bg-material-opaque); }
 }
@@ -302,10 +288,8 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-tabs__item.is-active { color: var(--tint); }
 .k-tabs__item:focus-visible { outline-offset: -2px; }
-/* the chosen tab's LENS, and the one thing that moves between tabs: named
- * for a view transition (`tabbar.ts`), on the top layer only — a covered
- * layer keeps its bar in the DOM, and two lenses of one name would cancel
- * the transition outright */
+/* the chosen tab's lens, the one thing that moves between tabs. Named for a
+ * view transition on the top layer only: two of one name cancel it. */
 .k-tabs__lens {
   position: absolute;
   inset: 0;
@@ -318,9 +302,7 @@ button.k-row:active { background: var(--bg-card2); }
 .k-tabs__glyph { display: block; transition: transform 0.18s ease; }
 .k-tabs__item:active .k-tabs__glyph { transform: scale(0.86); }
 .k-tabs__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* something waiting on a tab: a dot at the glyph's shoulder, in the tint
- * because the tint is the colour of a thing you can go and take, ringed in
- * the bar's own colour so it never runs into the glyph */
+/* something waiting on a tab, ringed in the bar's colour */
 .k-tabs__dot {
   position: absolute;
   top: 7px;
@@ -331,10 +313,8 @@ button.k-row:active { background: var(--bg-card2); }
   background: var(--tint);
   box-shadow: 0 0 0 2px var(--bg-material-opaque);
 }
-/* THE PAGES SWAP AS THEY ALWAYS HAVE: a view transition cross-fades the
- * whole document by default, and a tab is a place you are already in, so
- * the root's two pictures are switched with no animation and only the lens
- * travels. The lens eases in the same curve as a sheet rising. */
+/* the pages swap with no animation (a tab is a place you are already in);
+ * only the lens travels */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
 ::view-transition-group(k-tab-lens) {
@@ -343,8 +323,7 @@ button.k-row:active { background: var(--bg-card2); }
 }
 
 /* ── Scrap: the glyph and the number as one word ────────────────────── */
-/* inline, not inline-flex: the number has to share its neighbours' BASELINE
- * ("· 500 more", "Buy for") and a flex box centres it a hair above them */
+/* inline, not inline-flex: the number shares its neighbours' baseline */
 .k-scrap {
   display: inline;
   white-space: nowrap;
@@ -445,10 +424,8 @@ button.k-tile:active { opacity: 0.72; }
 .k-shelf.is-dragging .k-tile { pointer-events: none; }
 /* a step narrower than the grid's 172, so the third tile peeks at 393 */
 .k-shelf__row > .k-tile { width: 156px; scroll-snap-align: start; }
-/* THE ARROWS: a mouse has no flick, so a shelf pages on a pair that appear
- * on hover, at the edges, over the peeking tile — and never on a touch
- * screen, where the thumb is the affordance. Hidden at either end and when
- * everything already fits. */
+/* the arrows: a mouse has no flick. On hover only, never on a touch screen;
+ * hidden at either end and when everything fits. */
 .k-shelf__arrow {
   position: absolute;
   top: 38px; /* centred on the 100-tall art */
@@ -474,8 +451,7 @@ button.k-tile:active { opacity: 0.72; }
   .k-shelf.is-end .k-shelf__arrow--next,
   .k-shelf.is-fit .k-shelf__arrow { opacity: 0; pointer-events: none; }
 }
-/* on a shelf a tile IDENTIFIES and its page explains: the line is clamped
- * to two, the note to one, so a row of tiles stays a row */
+/* on a shelf a tile identifies and its page explains: two lines, one note */
 .k-shelf .k-tile__line {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -500,10 +476,7 @@ button.k-tile:active { opacity: 0.72; }
 .k-node--ahead { opacity: 0.55; }
 .k-node--taken { box-shadow: inset 0 0 0 1.5px var(--tint); }
 
-/* WHERE YOU ARE IS THE ONE SOLID THING ON THE MAP. It was a tinted ring on a
- * dark node, which is what `taken` is too — so at a glance the road behind
- * you and the node under you were the same mark, and a map may not be
- * ambiguous about that. Filled, with the glyph knocked out of it. */
+/* where you are is the one solid thing on the map (`taken` is a ring) */
 .k-node--here {
   background: var(--tint);
   color: var(--bg-base);
@@ -547,18 +520,10 @@ button.k-tile:active { opacity: 0.72; }
 .k-home { display: flex; align-items: center; justify-content: center; height: 34px; }
 .k-home__bar { width: 134px; height: 5px; border-radius: 3px; background: var(--label-primary); }
 
-/* ── Logotype — Inter Black's outlines, drawn (2026-09-23) ─────────────
- * A DRAWING, NOT TEXT: typed in the platform's stack the mark was SF Pro
- * Black on an iPhone and an Arial clone at 700 on a Linux desktop, so it is
- * outlines now (`npm run logo` → `wordmark.ts`, drawn by `logotype.ts`).
- *
- * IT IS SIZED TO ITS COLUMN, NEVER TO A PX (2026-09-20, kept): `--logo` is
- * a CAP — the em the mark is set at where there is room, which lets a 430
- * phone read it bigger — and `max-width` shrinks it to the column where
- * there is not. The typed mark needed a `15.5vw` rule because BREAKOUT ran
- * 341 px into a 335 px column at 375; a drawing scales, so the column is
- * the rule. `--wm` is the mark's width in em, off the generator.
- * `LOGO_FITS` in `scripts/shots.mjs` still holds it at 320 to 430. */
+/* ── Logotype — Inter Black's outlines, drawn (`logotype.ts`) ────────────
+ * Sized to its column, never to a px: `--logo` is a cap on the em and
+ * `max-width` shrinks it to the column. `--wm` is the mark's width in em.
+ * `LOGO_FITS` in `scripts/shots.mjs` holds it at 320 to 430. */
 .k-logo { line-height: 0; }
 .k-logo__mark {
   display: block;
@@ -569,10 +534,7 @@ button.k-tile:active { opacity: 0.72; }
 }
 .k-logo__a { fill: var(--label-primary); }
 .k-logo__b { fill: var(--tint); }
-/* THE O IS WATCHING (`logotype`'s `eyes`): the horde's eyes in the O's
- * counter, in the eye field's own red — the glow is an SVG filter, in the
- * drawing's units (`logotype.ts`) — blinking on a clock of their own, a
- * little slower than the field's */
+/* the horde's eyes in the O's counter (`logotype`'s `eyes`) */
 .k-logo__eyes { fill: var(--eye); }
 .k-logo__eyes circle {
   transform-box: fill-box;
@@ -587,13 +549,9 @@ button.k-tile:active { opacity: 0.72; }
   .k-logo__eyes circle { animation: none; }
 }
 
-/* ── Deck — big cards, one in the middle (2026-09-23) ────────────────────
- * Tonight's place picker. The row is padded by the PEEK on both sides and a
- * card is the row's whole inner width, so the card in the middle has its
- * neighbours showing `peek − gap` at either edge — the tell that there is
- * more, the way the shelf's third tile peeks. Mandatory snap to the centre
- * with `scroll-snap-stop`, so a flick moves one card and never skates past
- * the one you wanted. */
+/* ── Deck — big cards, one in the middle ─────────────────────────────────
+ * The row is padded by the peek so the neighbours show at either edge;
+ * mandatory snap with `scroll-snap-stop`, one card a flick. */
 .k-deck {
   position: relative;
   --deck-peek: 40px;
@@ -612,15 +570,12 @@ button.k-tile:active { opacity: 0.72; }
 .k-deck__row::-webkit-scrollbar { display: none; }
 .k-deck__card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .k-deck.is-still .k-deck__row { overflow-x: hidden; }
-/* a card with no button of its own takes the keyboard itself (`deck.ts`),
- * and wears the same ring a card's button does (`.k-poster__hit`) */
+/* a card with no button of its own takes the keyboard itself (`deck.ts`) */
 .k-deck__card:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .k-deck.is-dragging .k-deck__row { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .k-deck.is-dragging .k-deck__card { pointer-events: none; }
-/* THE NEIGHBOURS STEP BACK, on the compositor: every card scales and dims
- * over its own view timeline across the row, full at the middle. Nothing
- * runs per scroll frame, and where the browser has no scroll-driven
- * animation the cards simply stay full size. */
+/* the neighbours step back on a scroll-driven animation, on the compositor;
+ * without one the cards stay full size */
 @supports (animation-timeline: view()) {
   .k-deck__card {
     animation: k-deck-step linear both;
@@ -632,9 +587,7 @@ button.k-tile:active { opacity: 0.72; }
   50% { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .k-deck__card { animation: none; } }
-/* the dots: where you are among the cards, and a way to any of them. The
- * one in the middle is a pill rather than a brighter dot, so it reads at a
- * glance and in greyscale */
+/* the dots: the one in the middle is a pill, so it reads in greyscale */
 .k-deck__dots { display: flex; justify-content: center; padding: 6px 0 0; }
 .k-deck__dot {
   display: grid;
@@ -656,8 +609,7 @@ button.k-tile:active { opacity: 0.72; }
 }
 .k-deck__dot[aria-current]::before { width: 16px; background: var(--label-primary); }
 .k-deck__dot:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; border-radius: var(--radius-ctl); }
-/* the arrows: a mouse has no flick, so the deck pages on a pair that appear
- * on hover over the peeking edges — never on a touch screen */
+/* the arrows: on hover over the peeking edges, never on a touch screen */
 .k-deck__arrow {
   position: absolute;
   top: calc(50% - 30px);
@@ -684,12 +636,10 @@ button.k-tile:active { opacity: 0.72; }
   .k-deck.is-end .k-deck__arrow--next { opacity: 0; pointer-events: none; }
 }
 
-/* ── Poster — a place with its picture (2026-09-23) ──────────────────────
- * The photograph fills the card; the type sits where the picture is dark —
- * the far end of the street at the top, the road at the foot — over two
- * short scrims, and the middle, where the crowd is, is left clear. Its
- * HEIGHT is the screen's to say (`--poster-h`): the picture is 3 : 4 and
- * crops to whatever the card is, holding the crowd and the bearer. */
+/* ── Poster — a place with its picture ──────────────────────────────────
+ * The type sits where the picture is dark (the far street at the top, the
+ * road at the foot); the middle, where the crowd is, stays clear. Its height
+ * is the screen's (`--poster-h`); the 3 : 4 picture crops to it. */
 .k-poster {
   position: relative;
   display: flex;
@@ -758,10 +708,8 @@ button.k-tile:active { opacity: 0.72; }
   line-clamp: 3;
   overflow: hidden;
 }
-/* THE STANDINGS AT THE FOOT (2026-09-24, `PosterOpts.ranks`): a few places
- * on glass — the chip's ground, for the chip's reason: a picture has a lamp
- * somewhere under every line. Your own is lifted as a list lifts it
- * (`.k-row--mine`); places skipped are a dotted rule, not a row */
+/* the standings at the foot (`PosterOpts.ranks`), on glass: a picture has a
+ * lamp somewhere under every line */
 .k-poster__ranks {
   margin: 0 -8px;
   padding: 4px 0;
@@ -799,8 +747,7 @@ button.k-tile:active { opacity: 0.72; }
 .k-poster__fact--tint { color: var(--tint); }
 .k-poster__fact--gold { color: var(--gold); }
 .k-poster__middle { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; }
-/* a chip on a picture brings its own ground: the kit's 8 % fill is nothing
- * over a lamp, the lesson Tonight's Segmented learned on 2026-09-20 */
+/* a chip on a picture brings its own ground: 8 % fill is nothing over a lamp */
 .k-poster .k-chip {
   background: var(--bg-material);
   backdrop-filter: blur(12px);
@@ -809,12 +756,10 @@ button.k-tile:active { opacity: 0.72; }
 @media (prefers-reduced-transparency: reduce) {
   .k-poster .k-chip { background: var(--bg-material-opaque); }
 }
-/* SHUT: the place is shown as itself, dark and drained — the ladder you can
- * see is the reason to climb it */
+/* shut: the place shown as itself, dark and drained */
 .k-poster.is-shut .k-poster__art { filter: grayscale(0.8) brightness(0.42); }
 .k-poster.is-shut .k-poster__title { color: var(--label-secondary); }
-/* EMPTY: a place not built has no picture, so it gets the murk the start
- * menu is drawn in */
+/* empty: a place not built gets the start menu's murk */
 .k-poster.is-empty { background: linear-gradient(180deg, var(--murk), var(--bg-card) 70%); }
 .k-poster.is-empty .k-poster__scrim { display: none; }
 .k-poster__hit {
@@ -829,10 +774,7 @@ button.k-tile:active { opacity: 0.72; }
 .k-poster__hit:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .k-poster__hit:active { background: color-mix(in srgb, var(--label-primary) 6%, transparent); }
 
-/* ── Slots (2026-09-24): a strip of what is carried — a plate each, a name
- *    under it, the empty ones a dashed ring. The character sheet's kit and
- *    the pack page's inventory are both this; it scrolls sideways when a
- *    pack holds more than the width does. ───────────────────────────── */
+/* ── Slots: what is carried, a plate each, the empty ones dashed ───────── */
 .k-slots { display: flex; gap: 10px; padding: 2px var(--inset); overflow-x: auto; scrollbar-width: none; }
 .k-slots::-webkit-scrollbar { display: none; }
 .k-slot {
@@ -861,9 +803,8 @@ button.k-tile:active { opacity: 0.72; }
 .k-slot__mark { position: absolute; right: 4px; top: 4px; }
 button.k-slot:active .k-slot__art { opacity: 0.7; }
 
-/* ── The live hero (2026-09-24, `render/hero.ts`): a card the app draws the
- *    rig into every frame, over the portrait that shows until the first
- *    frame lands. The character sheet's plate and the loadout's. ─────── */
+/* ── The live hero (`render/hero.ts`): the rig drawn into a card every
+ *    frame, over the portrait that shows until the first frame lands ──── */
 .k-live {
   position: relative;
   display: flex;
@@ -879,10 +820,8 @@ button.k-slot:active .k-slot__art { opacity: 0.7; }
 .k-poster__art--live { display: block; border-radius: 0; }
 .k-poster__art--live .k-live { position: absolute; inset: 0; height: auto; border-radius: 0; }
 
-/* ── tone helpers: the five meanings, applied to text ─────────────────
- * Last in the file on purpose. A component states its own default ink
- * (a tile's note is secondary); a tone is the caller saying this one line
- * MEANS something, and that has to win. */
+/* ── tone helpers — last in the file, so a caller's tone beats a
+ * component's default ink ── */
 .k-tone--tint { color: var(--tint); }
 .k-tone--state { color: var(--state); }
 .k-tone--danger { color: var(--danger); }

@@ -1,12 +1,8 @@
-// THE SIEGE — a board that never ends (2026-09-22).
-//
-// The engine under the free place: the sim's queue as a RING, fed a wave
-// at a time by a pure function of (seed, wave), never cleared, replaying
-// hash for hash; the run that ends only by losing; the note that survives
-// a killed app; the day's record on the profile. Every claim here is about
-// the engine and none about a place, so the board is played on the
-// street's set with a synthetic node — the place comes later and changes
-// none of it.
+// The siege, a board that never ends: the sim's queue as a ring, fed a wave
+// at a time by a pure function of (seed, wave), never cleared, replaying hash
+// for hash; the run that ends only by losing; the note that survives a killed
+// app; the day's record. Every claim is about the engine, so the board is
+// played on the street's set with a synthetic node.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type SceneKind, type Tier } from '../src/config.ts';
@@ -42,9 +38,9 @@ function play(sim: Sim, seconds: number): void {
   }
 }
 
-/** THE STREET AS A SIEGE, for the run and the profile's claims: the table
+/** the Street as a siege, for the run and the profile's claims: the table
  *  is a plain object, so a test may make a place a siege for its own span
- *  and put it back — the way a ball row is swept (`CLAUDE.md`) */
+ *  and put it back */
 function asSiege<T>(fn: () => T): T {
   const was = CONFIG.campaigns.street;
   CONFIG.campaigns.street = { kind: 'siege' };
@@ -79,7 +75,7 @@ describe('the waves', () => {
     }
     // …and at the wave the cap saturates, and past it: a wave that could not
     // sit beside `feedAt` pending would never be fed, and the board would
-    // run dry (found in review)
+    // run dry
     const saturates = Math.ceil((CAP - L.wave.cap) / L.wave.grow);
     for (const k of [saturates, saturates + 1, saturates * 2]) {
       const bodies = siegeWave(7, n, k).reduce((s, w) => s + w.count, 0);

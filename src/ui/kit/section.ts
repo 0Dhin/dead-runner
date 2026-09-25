@@ -6,8 +6,7 @@ import { el } from '../el.ts';
 
 export interface SectionOpts {
   title: string;
-  /** a header may carry a MEANING, and there is one that does: the list of
-   *  what a loss cost. `danger` is the second and last red W10 is allowed. */
+  /** `danger`: the list of what a loss cost, W10's second and last red */
   tone?: 'danger' | undefined;
   action?: { text: string; onTap: () => void };
 }

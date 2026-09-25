@@ -1,24 +1,16 @@
-/* W2 · Tonight, as a deck (2026-09-23). LAYOUT only — the cards are the
- * kit's Poster, the row is the kit's Deck, and every colour is a token. */
+/* W2 Tonight. Layout only: the cards are the kit's Poster, the row its Deck. */
 
 .tn { display: flex; flex-direction: column; }
 
-/* THE CARD IS WHAT IS LEFT OF THE SCREEN once everything that has to be on
- * it is: the large title's bar (93), the tab bar that floats over the foot
- * and the home indicator's strip, the deck's dots, the dock (a control, a
- * sentence and Play — 152 with its padding) and a glimpse of Today under
- * it, so the page says it goes on. Measured since the bar floats
- * (2026-09-23, `--tabbar-clear`): 477 tall on a 393 × 852 with no home
- * indicator (467 with one), 300 on an SE, capped at 560 on a 430 × 932
- * where more would only be taller sky. A FLOOR too, so a card never shrinks below a picture — a screen
- * shorter than that scrolls, and Play is still one flick away. `svh`, or a
- * phone's collapsing browser chrome makes the card breathe as you scroll. */
+/* The card is what is left of the screen once the title bar, the floating
+ * tab bar, the dots, the dock and a glimpse of Today are placed, capped where
+ * more would be taller sky and floored so a short screen scrolls. `svh`, or
+ * collapsing browser chrome makes the card breathe as you scroll. */
 .tn .k-poster {
   --poster-h: clamp(300px, calc(100svh - 93px - var(--tabbar-clear) - 212px), 560px);
 }
 
-/* THE DOCK: three rows of fixed height, so every card's button lands where
- * Play does and the page under it never moves as the deck is swiped */
+/* the dock: rows of fixed height, so Play never moves as the deck is swiped */
 .tn-dock {
   display: flex;
   flex-direction: column;
@@ -27,14 +19,13 @@
 }
 .tn-dock__ctl { display: flex; flex-direction: column; justify-content: center; min-height: 32px; }
 .tn-dock__note { margin: 0; min-height: 36px; color: var(--label-secondary); }
-/* DREAD in the note's row (2026-09-24): its words left, the stepper right */
+/* Dread in the note's row: its words left, the stepper right */
 .tn-dock__note--dread { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tn-dread__text { display: flex; flex-direction: column; min-width: 0; }
 .tn-dread__name { color: var(--danger); }
 .tn-dock__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
 
-/* TODAY'S KIT on a siege's card, one row the Segmented's height: three
- * cells, a portrait and a name each */
+/* today's kit on a siege's card, one row the Segmented's height */
 .tn-kit {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1,7 +1,7 @@
-// The bestiary lives on the row (`ZombieDef`, 2026-09-17): the horde's page
-// reads a body's words and what works against it straight off `CONFIG.zombies`,
-// so a row that is not complete is a page that is not — and a counter naming
-// a row another table no longer has is a row the page would silently drop.
+// The bestiary lives on the row (`ZombieDef`): the horde's page reads a
+// body's words and counters straight off `CONFIG.zombies`, so an incomplete
+// row is an incomplete page, and a counter naming a row another table no
+// longer has would be silently dropped.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, ZOMBIE_TYPES, type ZombieDef, type ZombieType } from '../src/config.ts';

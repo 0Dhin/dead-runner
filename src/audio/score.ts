@@ -1,46 +1,21 @@
-// THE SCORE (the seventh pass, 2026-09-22): the only music a board plays
-// of its own, and mostly it plays nothing. `BED.score` has the numbers and
-// the tunes; this is the three instruments and the one who decides when.
-//
-// Breath of the Wild's field is SILENCE with a few notes in it, and
-// Goosebumps and Are You Afraid of the Dark? are a MUSIC BOX, a THEREMIN
-// and a creeping PIZZICATO — the three sounds of a children's ghost story,
-// and the three a synth can play honestly, because the originals were half
-// electronic already. So a CUE lands on the bar every half-minute or so —
-// a written motif on the box, a phrase on the theremin, or the one
-// answering the other — and when the crowd on the board is thick a low
-// pizzicato walks under it a bar at a time, louder as the threat rises.
-// That is the board's combat music, entering as a system and leaving the
-// same way, never a track.
-//
-// It replaced a PAD (a held chord of beating triangles), the lamps' HUM,
-// the CRICKETS, the leaves' SHIMMER and a FIELD PIANO that was a random
-// walk on the scale: four sustained tonal beds under every second of a
-// board, and a walk has no tune. The listen called it "not pleasant".
-//
-// THE LINES ARE THE KEY'S. A place's root (`MUSIC.roots`) is folded into
-// each instrument's REGISTER, so the Temple in A plays the same tunes where
-// they sit rather than an octave low; a line is minor under the lamps and
-// the dawn set is major, when the theremin stops. The pitches are exact
-// semitones over that root, never quantized to the pentatonic the contacts
-// land on — a lullaby needs its sixth and its raised seventh — and they
-// sit far enough under and over the contacts, and far enough apart in
-// time, that nothing is heard against them for long.
+// The score: the only music a board plays of its own, and mostly silence.
+// A cue lands on the bar every so often (a motif on the music box, a phrase
+// on the theremin, or one answering the other), and a low pizzicato walks
+// under a thick crowd for a phrase, then rests. Lines are exact semitones
+// over the place's root folded into each register, never quantized to the
+// contacts' pentatonic. `BED.score` has the numbers and the tunes.
+// See docs/systems/audio-score-and-air.md.
 
 import { CONFIG, type Key, type Motif, type SoundLayer } from '../config.ts';
-import { playLayers, semitones, startAt, type SynthEnv } from './synth.ts';
+import { playLayers, semitones, startAt, stopAt, type SynthEnv } from './synth.ts';
 
 const S = CONFIG.audio.bed.score;
 const MATERIALS = CONFIG.audio.materials;
 
-/** what the score reads of the world, every frame */
 export interface ScoreWorld {
   key: Key | null;
-  /** the board is played and no track of the player's is */
   playing: boolean;
-  /** bodies alive on the board */
   crowd: number;
-  /** how close the nearest body is to the line, 0..1 */
   threat: number;
 }
 
@@ -49,9 +24,7 @@ export interface Score {
   stop(at: number): void;
 }
 
-/** what the score has played since it was built — cues and pizzicato bars.
- *  That it plays on a live board and not over a screen is a real-time
- *  claim, so `scripts/smoke.mjs` reads it off `__zb.audio()`. */
+/** cues and pizzicato bars played; `scripts/smoke.mjs` reads it */
 export interface ScoreTally { cues: number; bars: number }
 
 /** the key's root folded into a register, [lo, hi) Hz */
@@ -62,19 +35,15 @@ export function registerRoot(key: Key, [lo, hi]: readonly [number, number]): num
   return f;
 }
 
-/** how many eighths a line lasts */
 export const eighths = (m: Motif): number => m.reduce((n, [, e]) => n + e, 0);
 
 const TINE: readonly SoundLayer[] = [{ kind: 'modal', material: 'tine', excite: 0.002, gain: 1, decay: MATERIALS.tine.modes[0].decay }];
 const PLUCK: readonly SoundLayer[] = [{ kind: 'modal', material: 'pluck', excite: 0.004, gain: 1, decay: MATERIALS.pluck.modes[0].decay }];
 const BELL: readonly SoundLayer[] = [{ kind: 'modal', material: 'chime', excite: 0.004, gain: 1, decay: MATERIALS.chime.modes[0].decay }];
 
-/** the semitones that move a material authored at `base` Hz to `hz` */
 const pitchTo = (hz: number, base: number): number => 12 * Math.log2(hz / base);
 
-// THE INSTRUMENTS AS SINGLE NOTES (the finale's too, `audio/finale.ts`): a
-// note at an exact frequency, `decay` scaling how long it rings (under 1 is
-// damped — a muted pluck)
+// single notes at an exact frequency; `decay` under 1 damps (a muted pluck)
 export const tineAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
   void playLayers(env, TINE, t, out, { pitch: pitchTo(hz, MATERIALS.tine.modes[0].f), decay, gain });
 export const pluckAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
@@ -82,25 +51,19 @@ export const pluckAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, ga
 export const bellAt = (env: SynthEnv, out: AudioNode, t: number, hz: number, gain: number, decay = 1): void =>
   void playLayers(env, BELL, t, out, { pitch: pitchTo(hz, MATERIALS.chime.modes[0].f), decay, gain });
 
-/** A MOTIF ON THE BOX, from `t`; returns when its last note is struck */
+/** a motif on the box from `t`; returns when its last note is struck */
 export function playBox(env: SynthEnv, out: AudioNode, t: number, key: Key, motif: Motif, gain: number, beat = S.beat): number {
   const root = registerRoot(key, S.box.register);
   let at = t;
   for (const [n, e] of motif) {
-    // a comb is plucked evenly; the pins are not all the same, so the
-    // levels are, a little, not
     if (n !== null) tineAt(env, out, at, root * semitones(n), gain * (0.85 + env.rng() * 0.15));
     at += e * beat;
   }
   return at;
 }
 
-/** A PHRASE ON THE THEREMIN: one voice for the whole line — a sine with a
- *  triangle under it for the reed, sliding between notes (a theremin
- *  cannot do otherwise), the first scooped up into, the vibrato arriving
- *  late on every note, a swell on each re-articulation, and a long release.
- *  A rest lets the voice go and the next note comes in fresh. Returns when
- *  the line ends. */
+/** a phrase on the theremin: one voice sliding between notes, the vibrato
+ *  arriving late on each; a rest lets the voice go. Returns when it ends. */
 export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key, phrase: Motif, gain: number, beat = S.beat): number {
   const T = S.theremin;
   const ctx = env.ctx;
@@ -165,14 +128,14 @@ export function playTheremin(env: SynthEnv, out: AudioNode, t: number, key: Key,
   const end = at + T.release + 0.1;
   for (const o of [sine, reed, vib]) {
     startAt(o, t);
-    o.stop(end);
+    stopAt(o, end);
   }
   // the last source to end frees the subgraph
   vib.onended = () => { for (const n of [sine, reed, rg, vib, vg, amp, lp]) n.disconnect(); };
   return at;
 }
 
-/** A BAR OF PIZZICATO: four quarter notes from `t`, the downbeat leaning */
+/** a bar of pizzicato: four quarter notes, the downbeat leaning */
 export function playPizz(env: SynthEnv, out: AudioNode, t: number, key: Key, pattern: readonly number[], gain: number): void {
   const root = registerRoot(key, S.pizz.register);
   pattern.forEach((n, k) => pluckAt(env, out, t + k * 2 * S.beat, root * semitones(n), gain * (k === 0 ? 1 : 0.78)));
@@ -181,10 +144,8 @@ export function playPizz(env: SynthEnv, out: AudioNode, t: number, key: Key, pat
 type CueKind = keyof typeof S.cues;
 const range = (rng: () => number, [lo, hi]: readonly [number, number]): number => lo + rng() * (hi - lo);
 
-/** THE CONDUCTOR: a score for one place's air, writing into `out` (the
- *  layer's own gain, which the bed steers). Everything lands on the BAR of
- *  a grid started when the score was, so a cue and the pizzicato under it
- *  agree about where the beat is. */
+/** the conductor: everything lands on the bar of one grid started with the
+ *  score, so a cue and the pizzicato under it agree on the beat */
 export function createScore(env: SynthEnv, out: AudioNode, t0: number, tally: ScoreTally): Score {
   const ctx = env.ctx;
   const bar = S.beat * 8;
@@ -208,7 +169,6 @@ export function createScore(env: SynthEnv, out: AudioNode, t0: number, tally: Sc
     p.connect(out);
     return p;
   };
-  /** one of `n`, never the one before it */
   const fresh = (n: number, last: number): number => {
     if (last < 0 || n <= 1) return Math.floor(env.rng() * n);
     const k = Math.floor(env.rng() * (n - 1));
@@ -226,16 +186,14 @@ export function createScore(env: SynthEnv, out: AudioNode, t0: number, tally: Sc
     tick(w, tt) {
       if (stopped) return;
       if (!w.playing || !w.key) {
-        // nothing is scheduled over a screen: the next board opens with
-        // its own quiet before the first cue
+        // nothing plays over a screen; the next board opens quiet
         next = Math.max(next, tt + range(env.rng, S.first));
         pizzLeft = 0;
         return;
       }
       const key = w.key;
       const mode = key.scale === CONFIG.audio.music.dawn ? 'dawn' : 'night';
-      // THE PIZZICATO: a phrase on a thick crowd, cut short if it thins,
-      // and a rest after it whatever the crowd does
+      // a phrase on a thick crowd, cut short if it thins, then a rest
       const P = S.pizz;
       if (pizzLeft === 0 && w.crowd >= P.on && tt >= pizzRest) {
         pizzLeft = P.bars;
@@ -254,7 +212,6 @@ export function createScore(env: SynthEnv, out: AudioNode, t0: number, tally: Sc
         }
         if (pizzLeft === 0) pizzRest = pizzAt + Math.round(range(env.rng, P.rest)) * bar;
       }
-      // THE CUE
       if (tt < next - LOOK || tt < busy) return;
       const at = onBar(next);
       const kind: CueKind = mode === 'dawn' ? 'box' : pick();

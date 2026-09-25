@@ -13,40 +13,26 @@ source:
 
 # engines — one sim on V8 and JavaScriptCore
 
-**What it measures.** The leaderboard's whole trust is a server (a
-Worker, V8) replaying a phone's run (an iPhone, JavaScriptCore) to the
-same hash ([standings](../systems/standings.md)), and the engines' own
-`Math.sin`, `cos` and `hypot` DIFFER — which is why [the
-sim](../systems/sim.md) computes with `sim/exact.ts` (`+ − × ÷` and
-`sqrt`, which IEEE 754 rounds exactly everywhere). The probe
-(`engines-probe.ts`, no node and no DOM in it) plays the Last Lodge on
-every ball, shield and survivor row with the SCRIPTED player (`follow` in
-`test/helpers.ts` — comparisons and arithmetic, where the autopilot uses
-`Math.atan2`) and prints each run's state hash every twenty-five seconds
-of play, so a divergence says roughly when. `engines.mjs` runs it on
-
-- `node` — V8, the TypeScript run directly; the Worker's engine;
-- `bun` — JavaScriptCore, the TypeScript run directly (`BUN`, a `bun` on
-  the PATH, or fetched once by `npx bun@1` into npx's own cache);
-- `jsc` — WebKit's own shell, on the bundle Bun builds (`JSC`, a `jsc` on
-  the PATH, WebKitGTK's or macOS's framework copy);
-
-and compares the lines. About five seconds.
+**What it measures.** The standings' trust is a server (a Worker, V8)
+replaying a phone's run (an iPhone, JavaScriptCore) to the same hash, and
+the engines' own `Math.sin`, `cos` and `hypot` differ — which is why
+[the sim](../systems/sim.md) computes with `sim/exact.ts`. The probe
+(`engines-probe.ts`, no node and no DOM) plays the Lodge on every ball,
+shield and survivor row with the SCRIPTED player (`follow` in
+`test/helpers.ts`, arithmetic where the autopilot uses `Math.atan2`) and
+prints each run's hash every twenty-five seconds of play, so a divergence
+says roughly when. It runs on `node` (V8), `bun` (JavaScriptCore; `BUN`, a
+`bun` on the PATH, or fetched once by `npx bun@1`) and `jsc` (WebKit's own
+shell; `JSC` or one on the PATH), and compares. About five seconds.
 
 **How to run it.** `npm run engines`, whenever the sim changes how it
-computes anything. Env: `BUN`, `JSC` to name the binaries.
+computes anything.
 
-**What it claims.** Every engine plays every run to the same hash. It
-FAILS if any line of play differs between engines, or if no
-JavaScriptCore ran at all (nothing was compared). The `Math` line — each
-engine's own sin, cos, hypot and pow over the same inputs, beside
-`exact.ts`'s — is printed per engine and not compared: the first may
-differ, the second may not.
+**What it claims.** Every engine plays every run to the same hash; it FAILS
+on any difference, or if no JavaScriptCore ran. Each engine's own `Math`
+line is printed beside `exact.ts`'s and not compared.
 
-**What it cannot feel.** An iPhone's own maths library — only a device
-can — and the sim needs none of it. Whether the SIM VERSION moved: a
-tuning change that plays differently is `test/version.test.ts`'s to
-catch (the fingerprint), and [the deploy](../systems/deploy.md) holds the
-server to the game's number. Playwright's WebKit is not the shell used
-because [it will not start on this
-box](../decisions/2026-09-23-playwrights-webkit-for-the-engine-check.md).
+**What it cannot feel.** An iPhone's own maths library, which the sim needs
+none of. Whether the play moved — that is `test/version.test.ts`'s
+fingerprint. Playwright's WebKit is not the shell used because
+[it will not start on this box](../decisions/2026-09-13-the-sim-never-imports-three.md).

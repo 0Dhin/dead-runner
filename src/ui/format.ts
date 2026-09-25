@@ -1,7 +1,5 @@
-// How numbers and the clock are written on screen. One place, because a
-// score with a comma on one screen and without it on the next is the kind of
-// thing nobody reports and everybody notices — and the same goes for an hour
-// band written "22:00 – 02:00" here and "22:00-02:00" one screen along.
+// How numbers and the clock are written on screen, in one place so a score
+// or an hour band is never written two ways.
 
 
 /** 8420 → "8,420" */
@@ -19,7 +17,6 @@ export function hhmm(hour: number): string {
 /** a config colour (0xRRGGBB) as CSS — the one place the pad lives */
 export const cssHex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
-/** A NAME WITHOUT ITS ARTICLE (2026-09-24): "The Keeper" is a row's name,
- *  and "your fallen The Keeper" is not English — so where a name follows a
- *  word of its own, the article goes */
+/** a name without its article, where it follows a word of its own ("your
+ *  fallen Keeper") */
 export const bareName = (name: string): string => name.replace(/^The /, '');

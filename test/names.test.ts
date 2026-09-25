@@ -9,8 +9,7 @@ const whyOf = (name: string): string | null => { const c = checkName(name); retu
 
 describe('the names on the standings', () => {
   it('every name the game can generate is a name the rules would take, and fits', () => {
-    // all of them: the words and the numbers drawn by what `rand` answers.
-    // "Lone Scout 717" was refused until a number stopped being read as
+    // every word and number `rand` can draw; a number must not be read as
     // letters ("717" is "tit" with the stand-ins undone)
     const refused: string[] = [];
     let seen = 0;

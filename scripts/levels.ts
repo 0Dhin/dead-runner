@@ -1,74 +1,39 @@
-// `npm run levels` — EVERY LEVEL OF EVERY PLACE AT EVERY DIFFICULTY, printed.
+// `npm run levels` — every level of every place at every difficulty, printed
+// (docs/instruments/levels.md). It prints what each level holds, plays every
+// one with the reference player, and says PASS or FAIL against its tier's band:
 //
-// The tuning instrument for docs/instruments/levels.md. Three numbers decide how hard a
-// night is (`CONFIG.difficulty`) and they are placeholders until something
-// measures them, so this walks all thirty-odd levels, prints what each one
-// actually holds, plays every one with the reference player, and says PASS or
-// FAIL against the band each tier has to land in:
+//   Easy    the reference clears every level, none costing more than a life.
+//   Medium  it clears every safe level and ends every level inside 400 s; a
+//           hard road it may lose.
+//   Hard    it clears the first level, ends every level inside 600 s, is hurt
+//           (at least half the levels at depth 3 and deeper cost it a life or
+//           let one through) and still clears half of them.
 //
-//   Easy    the reference clears every level, and no level costs it more
-//           than one life.
-//   Medium  it clears every SAFE level, and ENDS every level inside 400 s —
-//           nothing may stalemate. A HARD ROAD it may lose: that road is
-//           meant to be the one you think twice about.
-//   Hard    it clears the first level (a tier is not a wall at its door),
-//           ends every level inside 600 s, IS HURT — at least half the
-//           levels at depth 3 and deeper cost it a life or let one through
-//           — and still CLEARS half of them, which is the ceiling on the
-//           other side of that claim.
-//
-// That last claim went through a draft that did not work, and the reason is
-// worth keeping. It first asked the reference to LOSE half the deep levels,
-// and Halloway Street on Hard came back 0 of 6 — the reference never misses
-// a ball, so a board that beats it is a board no person could clear either,
-// and tuning toward that number would have produced an unplayable tier. What
-// separates a hard board from an easy one for a PLAYER is pressure on the
-// line, and the reference feels that the same way anyone does: it takes
-// breaches and it loses lives. So the instrument is damage, not defeat.
-//
-// What no test can tell you either way is the difference between "very very
-// difficult" and "impossible", so the gate for shipping Hard is a person
-// beating Halloway Street on it. This only says whether the reference player
-// is being asked something sane.
-//
-// TypeScript, run by node directly (it strips types since 23), so it imports
-// the game's own tables and sim rather than a copy of them. Headless: it
-// touches `src/meta` and `src/sim` only, never a renderer.
+// The instrument for Hard is damage, not defeat: the reference never misses a
+// ball, so a board that beats it beats everyone. The gate for shipping Hard
+// is a person beating Halloway Street on it; this says whether the reference
+// is being asked something sane. What it cannot feel is width and pace — see
+// `--human`. Node runs it as TypeScript, so it imports the game's own tables;
+// headless, `src/meta` and `src/sim` only.
 //
 //   node scripts/levels.ts                 every place, every tier
 //   node scripts/levels.ts --place park    one place
 //   node scripts/levels.ts --tier hard     one tier
 //   node scripts/levels.ts --no-play       the tables only, no autopilot
-//   node scripts/levels.ts --ball wildfire the reference on a BALL ROW — the
-//                                          sidegrade instrument: its bands
-//                                          against the Standard's
-//   node scripts/levels.ts --paddle blade  …and on a SHIELD ROW (2026-09-22),
-//                                          the same instrument on the other
-//                                          table: its TOTALS against the
-//                                          Cordon's
-//   node scripts/levels.ts --siege         THE SIEGE (2026-09-22): the board
-//                                          that never ends, played on each
-//                                          place's set from `--seeds` day
-//                                          seeds, until the reference is put
-//                                          down. The claim is a BAND on the
-//                                          wave it reaches — the climb has
-//                                          to beat it, and not at once
+//   node scripts/levels.ts --ball wildfire on a ball row, against the Standard
+//   node scripts/levels.ts --paddle blade  on a shield row, against the Cordon
+//   node scripts/levels.ts --human         the reference that can miss
+//   node scripts/levels.ts --siege         the endless board on each place's
+//                                          set, from `--seeds` day seeds, held
+//                                          to a band on the wave it reaches
 //   node scripts/levels.ts --siege --place street --seeds 5 --patience 1200
-//   node scripts/levels.ts --dread 3       DREAD (2026-09-24): Hard at that
-//                                          rung of the ladder past it — the
-//                                          bands are Hard's, so read the
-//                                          totals; `--dread all` walks every
-//                                          rung and prints THE LADDER, whose
-//                                          claim is that each rung costs the
-//                                          reference more than the one under
-//                                          it and the top is still cleared
-//                                          on half its levels
+//   node scripts/levels.ts --dread 3       Hard at that rung (read the totals);
+//                                          `--dread all` prints the ladder
 //
-// READ THE TOTALS, NOT THE BANDS, for a row: the last line sums the lives
-// lost and the bodies through over every level played. The instrument's
-// noise is about eight lives either way (a small change reseeds the crowd
-// and lands a different edge board), so a row is parity inside a BAND
-// around the baseline's totals and never at a number.
+// Read a row by the totals, not the bands: the last line sums lives lost and
+// bodies through over every level. The noise is about eight lives either way
+// (a small change reseeds the crowd), so parity is a band around the
+// baseline's totals, never a number.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardCost, boardFor, bodyCount, siegeBoard, streams } from '../src/meta/board.ts';
@@ -87,25 +52,20 @@ const flag = (name: string): string | null => {
 const onlyPlace = flag('place') as SceneKind | null;
 const onlyTier = flag('tier') as Tier | null;
 const play = !args.includes('--no-play');
-/** THE BALL ROW the reference plays (2026-09-20). Every row is a sidegrade
- *  by law, and this is the instrument that says so: a row whose bands come
- *  out easier than the Standard's at every tier is strength, not skill. */
+/** the ball row the reference plays: a row whose totals come out easier
+ *  than the Standard's is strength, not skill */
 const ball = (flag('ball') ?? 'standard') as BallKind;
 if (!BALL_KINDS.includes(ball)) throw new Error(`no ball row called "${ball}" — one of ${BALL_KINDS.join(', ')}`);
-/** THE SHIELD ROW it holds (2026-09-22), the balls' law on the paddles'
- *  table. The reference knows every verb a row has — it serves a held ball
- *  at once, taps an active when a body is about to lean on the bar
- *  (`autopilot.ts`) — so what a row measures is its numbers, and a row
- *  whose totals come out easier than the Cordon's is strength. */
+/** the shield row it holds. The reference knows every verb a row has (it
+ *  serves a held ball at once, taps an active), so a row measures its
+ *  numbers, and totals easier than the Cordon's are strength. */
 const paddle = (flag('paddle') ?? 'cordon') as PaddleKind;
-/** THE REFERENCE THAT CAN MISS (2026-09-24, `sim/human.ts`): `--human` plays
- *  every board with a person's limits — a reaction, a misjudged landing, a
- *  thumb's pace — in place of the autopilot, which never misses. The bands
- *  below are stated for the autopilot; read `--human` by its totals, which
- *  are what pace and the dark cost a player. */
+/** `--human` plays every board on the reference that can miss
+ *  (`sim/human.ts`): a reaction, a misjudged landing, a thumb's pace. The
+ *  bands are stated for the autopilot; read `--human` by its totals. */
 const human = args.includes('--human');
-/** DREAD (2026-09-24, `CONFIG.dread`): the rungs past Hard the walk is
- *  played at — a number, or `all` for the ladder, one rung after another */
+/** the Dread rungs past Hard the walk is played at (`CONFIG.dread`): a
+ *  number, or `all` for the ladder, one rung after another */
 const dreadArg = flag('dread');
 const dreadAll = dreadArg === 'all';
 const dread = dreadAll || dreadArg === null ? 0 : Math.max(0, Math.min(CONFIG.dread.rungs.length, Number(dreadArg) || 0));
@@ -118,14 +78,13 @@ const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddl
 /** how long the reference is given before a level is called a stalemate */
 const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
 
-/** THE SIEGE (2026-09-22): `--siege` plays the endless board instead of the
- *  levels — on every place asked for, siege or not, since the engine is
- *  the place's set and nothing else. `--seeds` day seeds, `--patience`
- *  seconds before a run is called unending. */
+/** `--siege` plays the endless board instead of the levels, on every place
+ *  asked for (the engine is the place's set and nothing else). `--seeds`
+ *  day seeds, `--patience` seconds before a run is called unending. */
 const siegeMode = args.includes('--siege');
 const SEEDS = Math.max(1, Number(flag('seeds') ?? 3) || 3);
 const SIEGE_PATIENCE = Math.max(60, Number(flag('patience') ?? 900) || 900);
-/** THE BAND the climb has to land in: the first waves cost nothing, and the
+/** the band the climb has to land in: the first waves cost nothing, and the
  *  reference is put down inside this many — a climb that never beats it is
  *  no climb, and one that beats it at once is a wall */
 const SIEGE_BAND = { untouched: 5, atLeast: 12, atMost: 45 };
@@ -142,7 +101,7 @@ interface Played {
   /** 'cleared' · 'over' · 'timeout', and how many seconds it took */
   phase: string;
   seconds: number;
-  /** …and WHAT IT COST the reference: lives spent, and bodies past the line.
+  /** …and what it cost the reference: lives spent, and bodies past the line.
    *  The difficulty signal, because the reference does not miss balls */
   lives: number;
   through: number;
@@ -216,9 +175,8 @@ function verdict(tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
     ok = claim(bruised.length === 0, `no level costs it more than one life${bruised.length ? ` — ${bruised.map((r) => `${label(r.node)} cost ${r.lives}`).join(', ')}` : ''}`) && ok;
   }
   if (tier === 'medium') {
-    // A HARD ROAD MAY BEAT IT. That road exists to be the one you think
-    // twice about, so holding it to the same bar as the road beside it
-    // would tune the fork flat — which is the whole thing the fork is for.
+    // a hard road may beat it: held to the same bar as the road beside it,
+    // the fork would be tuned flat
     const safe = rows.filter((r) => !r.node.hard);
     const lost = safe.filter((r) => !cleared(r));
     ok = claim(lost.length === 0, `it clears every SAFE level${lost.length ? ` — lost ${lost.map((r) => label(r.node)).join(', ')}` : ''}`) && ok;
@@ -230,14 +188,9 @@ function verdict(tier: Tier, rows: Played[]): { ok: boolean; lines: string[] } {
     const deep = rows.filter((r) => r.node.depth >= 3);
     const hurt = deep.filter((r) => r.lives > 0 || r.through > 0).length;
     ok = claim(hurt * 2 >= deep.length, `the deep levels HURT it — ${hurt} of ${deep.length} cost a life or let one through`) && ok;
-    // …AND A CEILING, added 2026-09-19 with the hits pass. The claim above
-    // is one-sided on purpose — the instrument for Hard is damage, not
-    // defeat — but one-sided is exactly how a retune walks past the top of
-    // the range without anything saying so: raising the horde's hp took
-    // this tier from clearing every level to losing eight of ten, every
-    // band still green. The reference does not miss balls, so a level it
-    // cannot clear is a level nobody clears, and a tier of those is not a
-    // hard tier, it is a shut door. Half is the line.
+    // …and a ceiling, or a retune walks past the top of the range with every
+    // band green: a level the reference cannot clear is a level nobody
+    // clears, and a tier of those is a shut door. Half is the line.
     const won = rows.filter(cleared).length;
     ok = claim(won * 2 >= rows.length, `it still CLEARS half of them — ${won} of ${rows.length}`) && ok;
   }
@@ -349,14 +302,12 @@ if (siegeMode) {
   console.log(allOk ? '\n\x1b[32mThe climb is inside its band.\x1b[0m' : '\n\x1b[31mThe climb is outside its band — see the FAIL lines above.\x1b[0m');
   process.exitCode = allOk ? 0 : 1;
 } else if (dreadAll) {
-  // THE LADDER: Hard at every rung, per place — the claim is monotonic
+  // the ladder: Hard at every rung, per place — the claim is monotonic
   // cost and a top that is still cleared on half its levels
   console.log(`\x1b[2m  Dread, rung by rung, on Hard, over ${SEEDS} campaign seeds (--seeds): lives the reference lost and bodies through over every night, and the levels it cleared\x1b[0m`);
-  // THE CLAIM IS JUDGED OVER BOTH PLACES TOGETHER: a place has ONE real
-  // seed, and a rung of a few percent on it is inside the crowd's own noise
-  // (measured 2026-09-24: eight lives either way, as every tuning pass has
-  // said) — summed over the two the steps read, and the top is held per
-  // place, since a wall in one place is a wall
+  // the steps are judged over both places together, since a rung of a few
+  // percent is inside the crowd's noise on one; the top is held per place,
+  // since a wall in one place is a wall
   const combined: number[] = [];
   for (const place of places.filter((p) => !isSiege(p))) {
     console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · Hard${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}\x1b[0m`);
@@ -365,7 +316,7 @@ if (siegeMode) {
     let floor = 0;
     let ok = true;
     for (let rung = 0; rung <= CONFIG.dread.rungs.length; rung++) {
-      // OVER `--seeds` CAMPAIGN SEEDS, not the one real one: a rung's step
+      // over `--seeds` campaign seeds, not the one real one: a rung's step
       // is a few percent and one seed's crowd swings eight lives either way
       const night = nightFor(place, 'hard', rung);
       const rows: Pick<Played, 'phase' | 'lives' | 'through'>[] = [];
@@ -379,10 +330,9 @@ if (siegeMode) {
       const won = rows.filter((r) => r.phase === 'cleared').length;
       combined[rung] = (combined[rung] ?? 0) + cost;
       const up = cost > last;
-      // THE TOP IS A ROAD, NOT A WALL: it still clears at least half of what
-      // Hard itself clears here — against the place's own floor, because the
-      // Park's Hard is at 36 of 66 before any rung, and a flat half would
-      // call the ladder a wall on a place whose Hard already is one
+      // the top is a road, not a wall: it still clears at least half of what
+      // Hard itself clears here — the place's own floor, since a flat half
+      // would call the ladder a wall where Hard already clears only half
       if (rung === 0) floor = won;
       const half = won * 2 >= floor;
       const claim = rung === 0 ? '' : `${up ? 'more than the rung under it' : 'not more than the rung under it here'}${rung === CONFIG.dread.rungs.length ? `, ${half ? `and the top still clears half of what Hard does (${won} of ${floor})` : `AND THE TOP IS A WALL (${won} of Hard's ${floor})`}` : ''}`;
@@ -415,7 +365,7 @@ for (const place of places.filter((p) => !isSiege(p))) {
   }
 }
 if (play) {
-  // THE TOTALS are what a sidegrade row is read by (the header has why);
+  // the totals are what a sidegrade row is read by (the header has why);
   // the bands above are the difficulty tuning's
   console.log(`\n\x1b[1mTOTALS\x1b[0m over ${levels} levels: ${lives} lives lost · ${through} bodies through`
     + `${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);

@@ -1,13 +1,7 @@
-// `npm run engines` — DOES EVERY ENGINE PLAY THE SAME GAME? (2026-09-23)
-//
-// The leaderboard trusts a score only once a server has replayed the run's
-// input log and landed on the state the player's device did. The player may
-// be on an iPhone (JavaScriptCore, in Safari and in an iOS app's web view)
-// and the server is a Cloudflare Worker (V8), so the sim has to compute bit
-// for bit alike in both — which is what `src/sim/exact.ts` is for, and what
-// this proves: `scripts/engines-probe.ts` plays the Last Lodge on every ball,
-// shield and survivor row with a scripted player and prints state hashes, and
-// this runs it on
+// `npm run engines` — does every engine play the same game? A score is
+// trusted once a server (a Worker, V8) has replayed the run a phone
+// (JavaScriptCore on an iPhone) played, so the sim has to compute bit for bit
+// alike in both (`src/sim/exact.ts`). This runs `scripts/engines-probe.ts` on
 //
 //   node   V8, the TypeScript run directly — the Worker's engine
 //   bun    JavaScriptCore, the TypeScript run directly (`BUN`, a `bun` on the
@@ -16,13 +10,12 @@
 //          a `jsc` on the PATH, WebKitGTK's, or macOS's framework copy)
 //
 // and fails if any line of play differs, or if no JavaScriptCore ran at all.
-// The `Math` line is printed per engine and not compared: it is the engines'
-// own sin, cos and hypot, which DO differ between V8 and JavaScriptCore —
-// the reason the sim stopped using them.
+// The `Math` line is printed per engine and not compared: the engines' own
+// sin, cos and hypot differ, which is why the sim does not use them.
 //
-// Run it whenever the sim changes how it computes anything. It says nothing
-// about an iPhone's own maths library (only a device can), and needs none of
-// it: the sim uses + − × ÷ and sqrt, which IEEE 754 rounds exactly everywhere.
+// Run it whenever the sim changes how it computes anything. It cannot see an
+// iPhone's own maths library, and need not: the sim uses + − × ÷ and sqrt,
+// which IEEE 754 rounds exactly everywhere.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';

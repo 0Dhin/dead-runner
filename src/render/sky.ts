@@ -1,12 +1,6 @@
-// THE LIGHT OF THE HOUR — blends `CONFIG.sky.frames` into one state for
-// wherever the clock is. Imports no three, on purpose: colours are hex
-// numbers blended channel by channel, and that is what lets
-// `test/sky.test.ts` hold the whole day to its frames without a GPU.
-//
-// Every field here is written straight into a live light, a fog, the cel
-// ramp or a uniform by `scenery.ts`, once a frame. Nothing is rebuilt when
-// the hour moves — which is the whole reason the day is a table of numbers
-// and not a table of scenes.
+// The light of the hour: `CONFIG.sky.frames` blended for wherever the clock is.
+// No three, so `test/sky.test.ts` holds the day without a GPU. `scenery.ts` writes
+// every field into lights and uniforms each frame; nothing is rebuilt.
 
 import { CONFIG, type SkyDef, type SkyVariant, type SkyVariantKind } from '../config.ts';
 import { smoothstep } from '../math.ts';
@@ -14,16 +8,9 @@ import { scaleHex } from './paint.ts';
 
 const DEG = Math.PI / 180;
 
-/**
- * THE DIRECTION TOWARD THE KEY, from the hour's elevation and azimuth in
- * degrees — the one `Stage.aimKey` puts the light at and the one the ball's
- * shading is lit from, so a sphere's terminator agrees with every shadow.
- * The floor is the shadow map's, and it clamps the LIGHT rather than just
- * its camera: a shadow cast from a different angle than the one the shading
- * is lit from disagrees with its own terminator, which reads worse than a
- * slightly higher sun (`keyShadow.minElevation` has the argument; the
- * shipped frames are authored clear of it). Writes x, y, z into `out`.
- */
+/** The direction toward the key from elevation and azimuth in degrees, into `out`.
+ *  The floor clamps the light itself, not just its shadow camera, so a shadow never
+ *  disagrees with its terminator. */
 export function keyDirection(elevation: number, azimuth: number, out: { x: number; y: number; z: number }): void {
   const KS = CONFIG.render.keyShadow;
   const el = Math.max(KS.on ? KS.minElevation : 0, elevation) * DEG;
@@ -46,12 +33,8 @@ export interface SkyState {
   fogSpan: number;
   shade: number;
   lamps: number;
-  /** HOW NIGHT IT IS, 0..1: the hour's `lamps` before a board scales them
-   *  (the blackout). What a light that is not a lamp — a ball, a fire, a lit
-   *  shield — shows by: in a blackout the lamps go out and the dark does not
-   *  get lighter, so the ball's light is exactly as strong as any night's,
-   *  which is the special's whole line (2026-09-22; it read the scaled
-   *  lamps until then, and a blackout ball lit the road at an eighth). */
+  /** how night it is: the hour's `lamps` before a board scales them, which every
+   *  light that is not a lamp shows by, so a blackout's ball is as bright as any night's */
   night: number;
   mist: number;
   shadow: number;
@@ -73,8 +56,8 @@ export function createSkyState(): SkyState {
 
 const FRAMES = CONFIG.sky.frames;
 
-/** the clock folded into one day — without adding 24 to a value already in
- *  it, which puts 5.4 at 5.399999999999999 and one frame early */
+/** the clock folded into one day, without adding 24 to a value already in it (5.4
+ *  would become 5.399999999999999, a frame early) */
 export function wrapHour(h: number): number {
   const r = h % 24;
   return r < 0 ? r + 24 : r;
@@ -96,14 +79,8 @@ export function mixAngle(a: number, b: number, t: number): number {
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/**
- * The state at `hour`. The two frames either side are found by walking the
- * table (it is nine rows; a search would be slower), and the blend between
- * them is EASED, so the day rests on each authored look for a moment rather
- * than passing straight through it — the frames are the pictures, and the
- * bits between are only how one becomes the next. A PLACE may bring frames
- * of its own (`SceneDef.sky`, 2026-09-22): a table of one is a pinned sky.
- */
+/** The state at `hour`: the frames either side, eased so the day rests on each
+ *  authored look. A place may bring its own frames; one frame pins the sky. */
 export function skyAt(hour: number, out: SkyState, frames: readonly SkyDef[] = FRAMES): void {
   const h = wrapHour(hour);
   let i = frames.length - 1;
@@ -121,13 +98,8 @@ export function skyAt(hour: number, out: SkyState, frames: readonly SkyDef[] = F
   blend(a, b, t, out);
 }
 
-/**
- * THE NIGHT'S CAST (`CONFIG.sky.variants`) over the hour's state, in place:
- * every colour pulled toward its scaled self by `gain` × how far on the
- * lamps are — so the cast is the dark hours' and the morning is untouched,
- * whatever the night was. `clear` is every channel at 1 and costs the same
- * as any other, which keeps the path one path.
- */
+/** A special's cast over the hour's state, in place, by `gain` × how far on the
+ *  lamps are: it belongs to the dark hours and leaves the morning untouched. */
 export function castSky(kind: SkyVariantKind | undefined, out: SkyState, gain = 1): void {
   const v: SkyVariant = CONFIG.sky.variants[kind ?? 'clear'];
   const k = gain * out.lamps;

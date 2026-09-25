@@ -1,6 +1,6 @@
 ---
 kind: decision
-title: The HUD is the board's chrome, so the shell takes it away
+title: The HUD is the board's chrome, so the shell takes it away, and an unseen board does not run
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-15
@@ -8,30 +8,26 @@ supersedes:
 superseded-by:
 source:
   - src/ui/shell.ts
-  - src/styles.css
-  - src/app/hud.ts
+  - src/main.ts
 ---
 
-# The HUD is the board's chrome, so the shell takes it away
+# The HUD is the board's chrome, so the shell takes it away, and an unseen board does not run
 
-**Decision.** The shell writes the top screen's id onto the document
-(`html[data-screen]`), and ONE rule in `styles.css` hides the HUD whenever
-it is set: `html[data-screen] .hud { opacity: 0; pointer-events: none }`.
+**Decision.** The shell writes the top screen onto the document and one CSS
+rule hides the HUD; the board's world-space chrome hides under any screen but
+the pause sheet. A board under a screen does not tick, and a lost WebGL context
+pauses a running board whatever the settings say. Lives in [the shell and the
+kit](../systems/shell-and-kit.md).
 
-**Why.** Every screen was drawing over a live score, lives and shield. A
-screen must not have to remember to hide them, and none of them can be
-trusted to: the HUD is the one thing outside the stack that has to know
-the stack is occupied, so the stack says so where CSS can see it.
+**Why.** A screen must not have to remember to hide the score. Ungated, the
+first board ran under Tonight for as long as the player read: thirty-five
+seconds and it opened with every body walking. three heals a lost picture but
+cannot know this is a game, and the picture coming back is not permission to
+resume a rally.
 
-**Not taken.** Each screen hiding the HUD (twenty places to forget). The
-HUD as a screen on the stack (it is the board's, not a screen's).
+**Not taken.**
+- Each screen hiding the HUD (twenty places to forget); the HUD as a screen on the stack.
+- Trusting three's recovery alone (the sim kept ticking); resuming on the restore.
 
-**Consequences.** The same rule extends to the board's chrome IN WORLD
-SPACE — the paddle, the balls, the rings, the drops, the breach line —
-which `main.ts` hides under any screen but the pause sheet (`View.chrome`,
-`Stage.chrome`); and to the board itself, which does not TICK under a
-screen (`live` asks `screens.current() === null`), a correctness rule
-proved only by the real-time harness ([smoke](../instruments/smoke.md)).
-The pause sheet is the one exception: a paused game shows its state.
-Lives in [the shell and the kit](../systems/shell-and-kit.md) and
-[the run](../systems/run.md).
+**Consequences.** Both are proved only in real time by the
+[smoke](../instruments/smoke.md).

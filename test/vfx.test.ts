@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type PuffDef } from '../src/config.ts';
 
-// THE PARTICLE TABLE (`CONFIG.vfx`, 2026-09-20). A puff is a row the sprite
-// pool reads blind (`render/vfx.ts`), so the bounds a row has to keep are
-// held here rather than discovered as a blank quad in a still: a cell it
-// names has to exist in the atlas, a life has to be positive, an erosion
-// window has to lie inside its life, a ramp has to be three colours. The
-// walk finds every puff wherever the table nests it, so a new effect is a
-// row and nothing else.
+// The particle table (`CONFIG.vfx`). The sprite pool reads a puff blind
+// (`render/vfx.ts`), so its bounds are held here rather than found as a blank
+// quad in a still. The walk finds every puff wherever the table nests it.
 
 const A = CONFIG.vfx.atlas;
 const CELLS = A.cols * A.rows;
@@ -91,8 +87,7 @@ describe('the particle table', () => {
 
   it('every ball row that trails weather names a family the table has', () => {
     // a wake is a key of the table itself, so a row cannot name weather
-    // nobody wrote (six families since 2026-09-21: fire, frost, arc, void,
-    // comet, rift), and every family a row trails says how densely
+    // nobody wrote, and every family a row trails says how densely
     for (const row of Object.values(CONFIG.balls)) {
       if (row.wake) {
         const family = (CONFIG.vfx as Record<string, unknown>)[row.wake] as { wake?: { rest: number } } | undefined;

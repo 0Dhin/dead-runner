@@ -1,19 +1,11 @@
--- THE STANDINGS AS THEY WILL GROW (2026-09-23, applied before a single
--- player had written anything — the cheapest moment there will ever be).
+-- Every accepted run is kept, not only a best: it is the history a board is
+-- drawn from, and a resend is one run (`runs_log`).
 --
--- A RUN IS KEPT, not only a best: every run the server accepted, what it
--- scored, how long it ran, the sim that checked it and what sent it. That is
--- the history a board is drawn from and the one thing that could never be
--- recovered later; it also answers a resend — a run the device sent twice,
--- because the answer to the first was lost, is ONE run (`runs_log`).
+-- A best is a board's and a period's (the Lodge's local day now), so a new
+-- board is rows, never a table.
 --
--- A BEST IS A BOARD'S AND A PERIOD'S: the Lodge's day now (`board` 'lodge',
--- `period` the local day), a place's all-time board or a season later — so a
--- new board is rows, never a table, and never a migration of live data.
---
--- A PLAYER IS SEEN (the last run or name they sent, for knowing who plays and
--- for one day releasing a name held by nobody) and can be BANNED (their
--- runs refused; a ban also deletes their bests, so no board has to ask).
+-- `seen` is the last run or name a player sent. `banned` refuses their runs;
+-- a ban also deletes their bests, so no board has to ask.
 
 DROP TABLE lodge;
 

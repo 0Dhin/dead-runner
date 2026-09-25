@@ -1,4 +1,4 @@
-// Upload what is used (`render/instanced.ts`, 2026-09-23). three sends an
+// Upload what is used (`render/instanced.ts`). three sends an
 // attribute's WHOLE array on `needsUpdate` unless it holds update ranges, so
 // the range each helper leaves behind IS the upload — and a range added after
 // a whole write in the same frame would have sent only the range. These hold

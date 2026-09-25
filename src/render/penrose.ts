@@ -1,16 +1,8 @@
-// PENROSE'S RHOMBS (the Last Lodge's void, 2026-09-22): a patch of the P3
-// tiling — thick and thin rhombs, never repeating — and the RIBBONS it is
-// made of, pure numbers with no three so `test/beyond.test.ts` can hold it.
-//
-// Built the way Jeff Preshing's "Penrose Tiling Explained" builds it: a
-// wheel of ten Robinson triangles, each subdivided `levels` times by the
-// golden ratio, and every pair of triangles sharing a base is one rhomb
-// (a triangle whose partner fell outside the wheel is dropped). Every edge
-// of the tiling runs in one of FIVE directions, and a RIBBON (de Bruijn's
-// worm) is the chain of rhombs that share edges of one direction, joined
-// through those edges — each rhomb sits on exactly two ribbons, one per
-// pair of its parallel sides. Lit one at a time, a ribbon is a line of
-// light snaking across a floor that never repeats: the hidden pentagrid.
+// Penrose's rhombs for the Last Lodge: a patch of the P3 tiling and its ribbons,
+// pure numbers so `test/beyond.test.ts` can hold them. As in Preshing's "Penrose
+// Tiling Explained": ten Robinson triangles subdivided `levels` times, each pair on
+// a base one rhomb. A ribbon (de Bruijn's worm) is the chain of rhombs joined
+// through edges of one of the five directions; each rhomb sits on two.
 
 export interface Rhomb {
   thick: boolean;
@@ -61,8 +53,7 @@ const pairKey = (a: C, b: C): string => {
   return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
 };
 
-/** which of the five directions an edge runs in: every edge of this wheel
- *  is at an odd multiple of 18°, taken modulo a half turn */
+/** every edge of this wheel is at an odd multiple of 18°, modulo a half turn */
 function dirOf(a: C, b: C): number {
   let t = Math.atan2(b[1] - a[1], b[0] - a[0]);
   if (t < 0) t += Math.PI;
@@ -70,7 +61,6 @@ function dirOf(a: C, b: C): number {
   return ((Math.round((t - Math.PI / 10) / (Math.PI / 5)) % 5) + 5) % 5;
 }
 
-/** the P3 tiling of a disc of `radius`, subdivided `levels` times */
 export function penrose(levels: number, radius: number): { rhombs: Rhomb[]; ribbons: Ribbon[] } {
   let tris: Tri[] = [];
   for (let i = 0; i < 10; i++) {
@@ -106,7 +96,7 @@ export function penrose(levels: number, radius: number): { rhombs: Rhomb[]; ribb
     });
   }
 
-  // THE RIBBONS: a union–find per direction, joined through shared edges
+  // the ribbons: a union–find per direction, joined through shared edges
   const parent = new Int32Array(rhombs.length * 5);
   for (let i = 0; i < parent.length; i++) parent[i] = i;
   const find = (i: number): number => {

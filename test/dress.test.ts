@@ -111,14 +111,9 @@ describe('the set', () => {
     });
 
     it('goes out with the lamps, because it IS the lamps\' shadow', () => {
-      // THE BUG THIS PINS. The key got a real depth map, so a sprite is the
-      // lamps' shadow and nothing else — but for one commit its darkness was
-      // the sum of the lamps' PROXIMITY, which has nothing to do with whether
-      // any of them is switched on. Every body on a daylight board therefore
-      // drew two shadows: the real one from the map, and a sprite thrown by
-      // lamps that had been off since dawn.
-      //
-      // `SkyDef.lamps` runs 1 at night to 0 by morning, and that is the gain.
+      // A sprite is the lamps' shadow alone, so it takes the hour's lamp gain
+      // (`SkyDef.lamps`, 1 at night to 0 by morning); proximity alone would
+      // give every body on a daylight board a second shadow.
       shadowAt(c, c.x[0] + 1.5, c.y[0], 1.6, 1, out);
       const lit = out.alpha;
       expect(lit).toBeGreaterThan(0);
@@ -129,9 +124,8 @@ describe('the set', () => {
     });
 
     it('never asks a sprite to carry the key', () => {
-      // The key is not in `set/light.ts` at all — no direction, no stretch,
-      // no weight — and this is the structural claim, not a tuning one: one
-      // light, one shadow system. The key's is `render.keyShadow`.
+      // The key is not in `set/light.ts` at all: one light, one shadow system,
+      // and the key's is `render.keyShadow`.
       expect('kx' in c, 'the casters carry no key direction').toBe(false);
       expect('kStretch' in c, 'nor its stretch').toBe(false);
       expect('keyWeight' in SH, 'nor a weight for it').toBe(false);
@@ -164,10 +158,8 @@ describe('the set', () => {
     });
 
     it('lets a taller thing throw a longer one, at every light', () => {
-      // The limit used to be one flat `maxLength` and it was reached at every
-      // low-sun hour, so a runner, a walker and a brute all threw the same
-      // 4.6 units and the one thing a cast shadow says in a top-down game —
-      // how big the thing is — was thrown away. See `set.shadow.maxPerHeight`.
+      // The length is per unit of caster height (`set.shadow.maxPerHeight`),
+      // because how big a thing is is what a cast shadow says from above.
       const at = (h: number): number => {
         shadowAt(c, c.x[0] + 2.2, c.y[0], h, ON, out);
         return out.len;
@@ -177,8 +169,8 @@ describe('the set', () => {
       const brute = at(CONFIG.zombies.brute.height);
       expect(walker).toBeGreaterThan(runner);
       expect(brute).toBeGreaterThan(walker);
-      // …and none of the three is up against the ceiling, which is what
-      // collapsed them onto each other before
+      // …and none of the three is up against the ceiling, or they collapse
+      // onto one length
       expect(brute).toBeLessThan(SH.maxLength - 1e-6);
     });
 
@@ -192,11 +184,8 @@ describe('the set', () => {
     });
 
     it('re-throws a prop\'s sprite when the LAMPS dim, and never touches a stain', () => {
-      // The trigger moved. It used to be the key: the sprites were the only
-      // shadow in the game, so the hour swinging the sun re-threw every one.
-      // Now the key has a depth map and a sprite is the lamps' shadow, so
-      // what a prop has to follow is the lamps going out at dawn — same code
-      // path, correct event (`set.shadow.rethrow`).
+      // A prop's baked sprite follows the lamps going out at dawn
+      // (`set.shadow.rethrow`), not the key.
       const e = createDressing();
       dress(scene, 101, e);
       // the dresser bakes at full, so this is the night street

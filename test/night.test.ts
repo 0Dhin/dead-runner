@@ -1,25 +1,15 @@
-// THE NIGHT — a place's levels, at one difficulty (docs/systems/night-and-board.md).
-//
-// What this file has to hold changed shape on 2026-09-18. It used to prove
-// things about a GENERATOR: that a seeded route came out seven deep whatever
-// the seed, that three layers forked, that no two forked layers were
-// adjacent. Those were claims about code. They are claims about a TABLE now —
-// `CONFIG.campaigns` — and the useful thing to prove about a table is that
-// every row of it obeys the laws the drawing and the model need, because a
-// row is the thing somebody will add without reading this file.
-//
-// So: the shape laws are walked over every campaign; the hard road's claims
-// are new; and the whole space of nights is now small enough to walk
-// exhaustively — two places times three difficulties — where it used to be
-// sampled with a bag of seeds.
+// The night: a place's levels at one difficulty (docs/systems/night-and-board.md).
+// The campaigns are a table (`CONFIG.campaigns`), so every row is held to the
+// laws the drawing and the model need — a row is what somebody will add
+// without reading this file — and the whole space of nights is walked.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, NODE_TYPES, PLACES, TIERS, type RouteDef, type SceneKind, type Tier } from '../src/config.ts';
 import { campaignSeed, clockOf, isSiege, lengthOf, levelsOf, nightFor, pastDusk, type Night } from '../src/meta/night.ts';
 
-/** THE ROUTES — every place whose campaign is a table of levels. A SIEGE
- *  (2026-09-22) is the other kind, one board that never ends, and the shape
- *  laws below are the routes' alone; the siege has its own describe. */
+/** the routes — every place whose campaign is a table of levels. A siege is
+ *  the other kind, one board that never ends; the shape laws below are the
+ *  routes' alone and the siege has its own describe. */
 const ROUTES: SceneKind[] = PLACES.filter((place) => !isSiege(place));
 const SIEGES: SceneKind[] = PLACES.filter((place) => isSiege(place));
 const routeOf = (place: SceneKind): RouteDef => {
@@ -46,10 +36,8 @@ describe('a campaign is a table', () => {
   });
 
   it('NO TWO PLACES ARE THE SAME SHAPE, or the same length', () => {
-    // the user's ask (2026-09-20): the Street and the Park were both seven
-    // deep with forks at 1, 3 and 5, and two tables with one silhouette read
-    // as one night with the paint changed. A place's length and where its
-    // forks fall are its own, and the next place added has to find a third.
+    // two tables with one silhouette read as one night with the paint
+    // changed: a place's length and where its forks fall are its own
     const shape = (place: SceneKind): string => routeOf(place).layers.map((l) => (l.hard ? '2' : '1')).join('');
     for (let i = 0; i < ROUTES.length; i++) {
       for (let j = i + 1; j < ROUTES.length; j++) {
@@ -70,12 +58,9 @@ describe('a campaign is a table', () => {
   });
 
   it('A FORK IS A DIAMOND: the wide layers are every other one, and never adjacent', () => {
-    // the law that stopped being generated and became a claim about a table.
-    // A wide layer leading to a wide layer is all-to-all — four roads that
-    // CROSS — and no amount of curve-fitting fixes it, because the crossing
-    // is in the graph. Alternating the widths removes it at the source, and
-    // now the only thing standing between a new campaign and a crossed map
-    // is this test.
+    // a wide layer leading to a wide layer is all-to-all — four roads that
+    // cross, in the graph and not the drawing. Alternating the widths removes
+    // it, and this test is all that stands between a new campaign and it.
     for (const place of ROUTES) {
       const wide = routeOf(place).layers.map((l) => !!l.hard);
       for (let d = 1; d < wide.length; d++) {
@@ -86,9 +71,8 @@ describe('a campaign is a table', () => {
   });
 
   it('a fork asks two DIFFERENT kinds of thing, or it is not a decision', () => {
-    // pressure against pay. A fork of two hordes is a tap, not a choice, and
-    // the node types already say what each may be offered against — so a
-    // hand-written campaign is held to the rule the generator used to keep.
+    // pressure against pay: a fork of two hordes is a tap, not a choice, and
+    // the node types say what each may be offered against
     for (const place of ROUTES) {
       for (const [d, layer] of routeOf(place).layers.entries()) {
         if (!layer.hard) continue;
@@ -135,9 +119,8 @@ describe('a campaign is a table', () => {
 
 describe('the night a campaign makes', () => {
   it('is the same night every time it is walked — that is the whole point', () => {
-    // D2 (docs/systems/night-and-board.md): a level you can learn is a level that is the same
-    // twice. There is no clock in it and no jitter, so this is a claim about
-    // the function having no hidden input rather than about a seed.
+    // a level you can learn is the same twice: no clock and no jitter, so
+    // this is a claim that the function has no hidden input
     for (const { place, tier } of every()) {
       const a = nightFor(place, tier);
       const b = nightFor(place, tier);
@@ -178,8 +161,7 @@ describe('the night a campaign makes', () => {
   });
 
   it('every node of it is in the place it names, at the difficulty it was asked for', () => {
-    // a night is ONE place now — this is what replaced the place band, and
-    // what lets the map's nav bar name the night rather than its gutter
+    // a night is one place, which lets the map's nav bar name the night
     for (const { place, tier, night } of every()) {
       expect(night.place).toBe(place);
       expect(night.tier).toBe(tier);
@@ -220,9 +202,8 @@ describe('the hard road is a big deal', () => {
   });
 
   it('asks considerably more than the road beside it', () => {
-    // the user's ask, as arithmetic: at a fork one route is meant to be
-    // CONSIDERABLY harder. The hard road's own bias is on top of its node
-    // type's, so even a Nest against a Cache comes out clear of it.
+    // at a fork one road is considerably harder: its own bias is on top of
+    // its node type's, so even a Nest against a Cache comes out clear of it
     for (const { place, tier, night } of every()) {
       for (const layer of night.layers) {
         if (layer.length < 2) continue;
@@ -315,9 +296,8 @@ describe('the node types the campaigns draw on', () => {
   });
 });
 
-// A SIEGE IS THE OTHER KIND OF CAMPAIGN (2026-09-22): one board that never
-// ends. None of the shape laws above apply to it — it is the table's
-// exception, and this is what the exception is held to.
+// A siege is the other kind of campaign: one board that never ends. None of
+// the shape laws above apply; this is what the exception is held to.
 
 describe('a siege is one node and no roads', () => {
   it('is a single node of its own type, at a pinned hour, with nothing after it', () => {

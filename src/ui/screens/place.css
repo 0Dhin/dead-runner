@@ -1,5 +1,4 @@
-/* W19 A place, and W18's rows. LAYOUT only — every colour is a token, and
- * the drawing in the middle is `route.css`'s. */
+/* W19 a place and W18's rows. Layout only; the drawing is `route.css`'s. */
 
 .pl-head { margin: 0 var(--inset) 4px; }
 .pl-head__where { color: var(--tint); }
@@ -8,11 +7,8 @@
 /* the picker, above the drawing it changes */
 .pl-pick { margin: 12px var(--inset) 10px; }
 
-/* ── THE ITINERARY: hours down the left, the route in the middle, the nights
- * that ended down the right. The three columns share one height — the
- * drawing's own (`--rt-h`) — and the side columns place their captions at
- * the same y the drawing places its layers, so a caption sits on its layer
- * whatever width the field happens to have. */
+/* ── the itinerary: hours left, route middle, nights ended right, sharing
+ * the drawing's height (`--rt-h`) so every caption sits on its layer ─── */
 .pl-route-slot { display: contents; }
 .pl-route {
   display: flex;
@@ -38,8 +34,7 @@
 }
 .pl-route__hours { text-align: right; padding-right: 4px; color: var(--label-tertiary); font-variant-numeric: tabular-nums; }
 .pl-route__hours span { right: 4px; }
-/* the nights that ended on a layer — W17's chart's colour, meaning the same
-   thing: where the night ends for you */
+/* the nights that ended on a layer, in W17's chart's colour */
 .pl-route__ended { text-align: left; padding-left: 4px; color: var(--danger); }
 .pl-route__ended span { left: 4px; }
 

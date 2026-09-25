@@ -1,15 +1,13 @@
-// WHERE A NIGHT'S SCRAP CAME FROM, in a line (2026-09-21) — the endings'
-// "Scrap banked" subtitle and the give-up sheet's. Read off the run's own
-// ledger (`Run.income`), with each count recovered from the rate it paid
-// at, so a number here is never a second tally that could disagree with
-// the first.
+// Where a night's scrap came from, in a line (the endings' and the give-up
+// sheet's), read off the run's own ledger (`Run.income`) so it can never be a
+// second tally that disagrees.
 
 import { CONFIG } from '../../config.ts';
 import type { Run } from '../../meta/run.ts';
 import { num } from '../format.ts';
 
-/** `leaving` says it for a give-up that has not happened yet: the boards
- *  have paid as they cleared (2026-09-24), so only the dawn is left out */
+/** `leaving`: said for a give-up not yet made; the boards paid as they
+ *  cleared, so only the dawn is left out */
 export function incomeLine(run: Run, leaving = false): string {
   const P = CONFIG.night.pay;
   const inc = run.income;
@@ -19,7 +17,7 @@ export function incomeLine(run: Run, leaving = false): string {
   const few = (k: number, one: string, many: string): string => (k === 1 ? one : `${k} ${many}`);
   if (boardsPay > 0) parts.push(`${num(boardsPay)} for ${few(n, 'a board', 'boards')}`);
   if (!leaving && inc.dawn > 0) parts.push(`${num(inc.dawn)} at dawn`);
-  // a siege pays by the wave (2026-09-22): the waves it reached
+  // a siege pays by the wave
   if (inc.waves > 0) parts.push(`${num(inc.waves)} for ${few(run.wave, 'a wave', 'waves')}`);
   if (inc.hardRoad > 0) parts.push(`${num(inc.hardRoad)} on ${few(Math.round(inc.hardRoad / CONFIG.night.hardRoad.scrap), 'a hard road', 'hard roads')}`);
   if (inc.skips > 0) parts.push(`${num(inc.skips)} for ${few(Math.round(inc.skips / P.skip), 'a skipped draft', 'skipped drafts')}`);

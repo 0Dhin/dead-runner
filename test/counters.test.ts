@@ -1,11 +1,8 @@
-// THE RIGHT BALL FOR THE BOARD (2026-09-24) — `BallDef.good`, read against a
-// board by `goodOn`, is a claim `npm run counters` measures on the reference
-// that can miss. This holds the claim on a fast probe: on the boards
-// `goodOn` marks for a ball, the ball costs the reference less than the
-// Standard does on the SAME boards. The full measurement — every kind, many
-// seeds, the worse-on half — is the instrument's (`scripts/counters.ts`),
-// and it is where a row is tuned; this is what fails the day a row's `good`
-// stops being true.
+// The right ball for the board: on the boards `goodOn` marks for a ball, the
+// ball costs the reference that can miss less than the Standard does on the
+// same boards. A fast probe of the claim `npm run counters` measures in full
+// (and where a row is tuned); this fails the day a row's `good` stops being
+// true.
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, type BallKind, type SceneKind, type Tier } from '../src/config.ts';

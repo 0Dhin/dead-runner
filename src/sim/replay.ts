@@ -1,16 +1,12 @@
-// A run is (seed, input log). Record the log sparsely — only ticks where the
-// input changed — and a fresh Sim fed the same log reproduces the run tick
-// for tick. `hashSim` folds every field that matters into one number so a
-// divergence anywhere is a one-line assertion.
+// A run is (seed, input log). The log is sparse — only ticks where the input
+// changed — and a fresh Sim fed it reproduces the run tick for tick. `hashSim`
+// folds every field that matters into one number; new replay state must be
+// folded in here.
 //
-// THAT IS ALSO HOW A BOARD IN PROGRESS SURVIVES A RELOAD (2026-09-17). A
-// night the player leaves for now is written to disk between boards as a
-// ledger, and mid-board as that ledger plus this log (`BoardLog`): what the
-// board opened with, every input since, and a hash of where it got to.
-// `rebuild` plays the log into a fresh Sim and refuses the result if the
-// hash disagrees — a build that changed the sim under a saved night turns a
-// silently wrong board into an honest restart. Nothing in the sim is
-// snapshotted, so nothing in the sim has to stay serialisable.
+// A board in progress survives a reload the same way (`BoardLog`): `rebuild`
+// replays the log and refuses the result if the hash disagrees, so a changed
+// sim under a saved night is an honest restart. Nothing in the sim is
+// snapshotted.
 
 import { CONFIG, type EncounterDef } from '../config.ts';
 import { Sim } from './sim.ts';
@@ -31,9 +27,8 @@ export class Recorder {
   private lastLaunch = false;
   private any = false;
 
-  /** A recorder that CONTINUES a log: the frames it is handed are the
-   *  board's so far, and the next `record` compares against their tail —
-   *  so a night rebuilt from its log keeps one log, not two halves. */
+  /** Continues a log: the next `record` compares against the tail of the
+   *  frames handed in, so a rebuilt board keeps one log. */
   constructor(frames: Frame[] = []) {
     this.frames = frames.slice();
     const tail = this.frames[this.frames.length - 1];
@@ -97,13 +92,7 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
 }
 
 /**
- * A LOG IN BYTES (2026-09-23, the standings' first step). A run is sent
- * to be checked as its input log, and a drag changes the input every frame
- * or two — twelve minutes of a siege is forty thousand frames, a couple of
- * megabytes as JSON. In bytes each frame is one byte of flags with the
- * ticks since the last frame folded in, and, when a pointer is down, the
- * target's move from the last one on the drag's grid (`snapTarget`) as a
- * zigzag varint — two bytes a frame for a drag, one for a key.
+ * A log as bytes, about two a frame for a drag and one for a key:
  *
  *   byte 0             the format (`LOG_FORMAT`)
  *   then per frame     flags: launch (bit 0), move + 1 (bits 1–2),
@@ -111,11 +100,10 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
  *                      (bits 4–7, 0 meaning a varint follows)
  *                      [varint ticks]  [zigzag varint target steps]
  *
- * A log decodes to exactly the frames that were played, and `decodeFrames`
- * answers null for anything that is not one — the server reads bytes from
- * anyone. The recorder logs at most one frame a tick, so a log's ticks
- * STRICTLY increase, which both ends hold it to: a decoded log is never
- * longer than the run it claims, whatever bytes it was.
+ * `decodeFrames` answers null for anything that is not a log — the server
+ * reads bytes from anyone. Ticks strictly increase (one frame a tick at
+ * most), which both ends enforce, so a decoded log is never longer than the
+ * run it claims.
  */
 export const LOG_FORMAT = 1;
 
@@ -186,11 +174,9 @@ export function decodeFrames(bytes: Uint8Array): Frame[] | null {
 }
 
 /**
- * A BOARD IN PROGRESS, as the save keeps it: the tick it opened at (the
- * sim's clock runs on across a night, and a night's board time is measured
- * off it), the ledger it opened with — the run's paddle may have been
- * swapped on a shelf since, and the board must come back on the row it was
- * playing — every input since, and the tick and hash of where it stands.
+ * A board in progress, as the save keeps it: the tick it opened at (the
+ * sim's clock runs on across a night), the ledger it opened with (the run's
+ * rows may have changed since), every input, and the tick and hash reached.
  */
 export interface BoardLog {
   startedAt: number;
@@ -209,20 +195,15 @@ export function logOf(sim: Sim, opened: Ledger, frames: readonly Frame[]): Board
 }
 
 /**
- * The board a log describes, rebuilt: a fresh Sim opened at the same tick on
- * the same ledger, the log played into it, and the hash checked. `null` when
- * the result is not the state the log claims — the build changed the sim
- * under a saved night, or the log was tampered with — so the caller restarts
- * the board as it opened rather than resuming something that never happened.
+ * The board a log describes, rebuilt and hash-checked; `null` when the result
+ * is not the state the log claims (a changed sim, or a tampered log).
  *
- * The clock is set BEFORE the board is opened, because `startBoard`
- * schedules the horde off the tick it is called at; opening at zero and
- * winding forward would walk every body in late.
+ * The clock is set before the board opens, because `startBoard` schedules the
+ * horde off the tick it is called at.
  */
 export function rebuild(seed: number, board: EncounterDef, log: BoardLog): Sim | null {
-  // whole ticks a double can count: past 2⁵³ a `tick++` no longer moves the
-  // clock, and a log claiming to end out there would replay for ever — which
-  // a server reading logs from anyone must never be asked to do
+  // past 2⁵³ a `tick++` no longer moves the clock and the replay would never
+  // end — a server reading logs from anyone must refuse that
   if (!Number.isSafeInteger(log.startedAt) || !Number.isSafeInteger(log.ticks) || log.startedAt < 0) return null;
   if (log.ticks < log.startedAt || log.ticks - log.startedAt > MAX_BOARD_TICKS) return null;
   const sim = new Sim(seed, board, log.ledger);
@@ -230,9 +211,8 @@ export function rebuild(seed: number, board: EncounterDef, log: BoardLog): Sim |
   sim.startBoard(board, log.ledger);
   const player = new Player(log.frames);
   const input: SimInput = { move: 0, target: NaN, launch: false };
-  // a finished board still ticks under `step`, and the frame loop can step a
-  // board a tick or two past its ending inside one frame, so the log's clock
-  // is simply run out — the hash is what says whether this is the board
+  // the frame loop can step a finished board a tick or two past its end, so
+  // the log's clock is run out and the hash decides
   while (sim.tick < log.ticks) sim.step(player.inputAt(sim.tick, input));
   return hashSim(sim) === log.hash ? sim : null;
 }
@@ -257,8 +237,7 @@ export function hashSim(sim: Sim): number {
   mix(sim.lives);
   mix(sim.shield);
   mix(PHASES.indexOf(sim.phase));
-  // the board itself, not an index into a table of three: a generated board
-  // is identified by the seed the night gave it
+  // a generated board is identified by its seed
   mix(sim.encounter.seed);
   mix(sim.rng.state());
   f(sim.paddle.x);
@@ -270,8 +249,7 @@ export function hashSim(sim: Sim): number {
     mix(b.attached ? 1 : 0);
     f(b.x); f(b.y); f(b.vx); f(b.vy); f(b.charge);
   }
-  // a streaming board's queue: how many have walked on, and how many will
-  // — and a siege's waves, fed and arriving
+  // a streaming board's queue, and a siege's waves
   mix(sim.total);
   mix(sim.queued());
   mix(sim.wave);
@@ -301,10 +279,10 @@ export function hashSim(sim: Sim): number {
   mix(sim.mods.blast);
   mix(sim.dropReadyAt);
   mix(sim.diveUntil);
-  // THE CAR ALARM (2026-09-22): whether the wreck is wailing, and when it may again
+  // the wreck's alarm
   mix(sim.alarmUntil);
   mix(sim.alarmReady);
-  // THE FALLEN (2026-09-24): whether they have been put down or got through
+  // the fallen: put down or through
   mix(sim.stats.fallen);
   return h >>> 0;
 }

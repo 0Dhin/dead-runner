@@ -1,21 +1,20 @@
+/**
+ * The horde's rows: the bestiary's words, the sim's numbers, and the look.
+ * The kind is the body (plan, skin, eyes) and the person is the cloth, muted
+ * so the kind reads first. See docs/systems/horde.md.
+ */
 export type ZombieType = 'walker' | 'runner' | 'brute';
 
-/** A BODY'S SHAPE BY BONE NAME (`render/body.ts`): a box size, a box
- *  offset, a pivot, a taper, a bevel, an anchor, a colour of its own, or hidden — each
- *  in metres at scale 1. A zombie's body PLAN is one (`ZombieDef.plan`), an
- *  outfit's cloth another (`Outfit.morph`), a survivor's build a third
- *  (`SurvivorDef.morph`). */
+/** A body's shape by bone name (`render/body.ts`), metres at scale 1. */
 export interface BoneMorph {
   size?: [number, number, number];
   offset?: [number, number, number];
   pivot?: [number, number, number];
   taper?: [number, number];
   bevel?: number;
-  /** where an anchored bone's pivot is stated from (`render/body.ts`
-   *  `BoneDef.anchor`); its `pivot` is then the nudge from there */
+  /** where an anchored bone's pivot is stated from; `pivot` then nudges it */
   anchor?: [number, number, number];
-  /** a bone's own colour — a SURVIVOR's (`render/paddle.ts` relights it);
-   *  the horde colours every bone through its look's slots */
+  /** a survivor bone's own colour; the horde colours through its look's slots */
   color?: number;
   hide?: true;
 }
@@ -23,55 +22,35 @@ export interface BoneMorph {
 /** a cloth colour, or the colour of something the body already has */
 export type Paint = number | 'top' | 'skin';
 
-/** HOW ONE HANGING PIECE MOVES (`gait.ts` `swingPiece`): how freely it
- *  swings on its spring, and whether it HANGS plumb or stands on its base.
- *  A tie is { 1, true }, an apron { 0.5, true }, an antenna { 1, false },
- *  and a vest's band — wrapped round the chest, not hanging — { 0, false },
- *  riding its parent like a box of it. The horde's outfits and the
- *  survivors say it the same way. */
+/** How one hanging piece moves (`swingPiece`): how freely it swings, and
+ *  whether it hangs plumb. A band round the chest is { 0, false }. */
 export interface ClothPiece { swing: number; hang: boolean }
 
-/**
- * WHAT A BODY WAS WEARING WHEN IT TURNED (2026-09-23, the character pass).
- * Halloway Street was an evacuation corridor, so the horde is the people who
- * did not make it out: office shirts and ties, hoodies, hospital gowns,
- * pyjamas, a cook's apron, a lab coat — and on the brutes, the cordon that
- * failed. BotW's rule for a family of monsters, turned round: the KIND is
- * the body (its plan, its skin, its eyes) and the PERSON is the cloth, muted
- * so the kind still reads first. A row is the slot colours
- * (`render/body.ts` `SLOTS`) and the shapes of the three cloth bones.
- * Every colour in `top` is a colourway, and a look of its own.
- */
+/** What a body was wearing: slot colours (`SLOTS`) and the cloth bones — a
+ *  hood or hat is `hair`, a tie or apron `strap`, a coat's tail `tail`. Each
+ *  colour in `top` is a colourway. */
 export interface Outfit {
-  /** what it is — for these notes, never the player */
+  /** for these notes, never the player */
   name: string;
-  /** how often, against the kind's other outfits */
   weight: number;
   top: number[];
   bottom: Paint;
   /** the lower leg: the trousers (`'bottom'`), bare, or a colour — socks */
   shin: Paint | 'bottom';
-  /** the forearm: a long sleeve or a bare arm */
   sleeve: 'top' | 'skin';
-  /** the shoulder and upper arm: the top's (a shirt, a tee) or bare (a
-   *  vest) — the top's unless it says */
+  /** the upper arm; the top's unless it says */
   arm?: 'top' | 'skin';
   shoes: Paint;
-  /** hair, a hood, a hat — or `'natural'`: a head of hair, its colour one
-   *  of `HAIR` rolled per body, so a crowd in one outfit is not one barber */
+  /** `'natural'` is a colour of `HAIR` rolled per body */
   hair?: Paint | 'natural';
   accent?: Paint;
   coat?: Paint;
-  /** the cloth bones (`hair`, `strap`, `tail`) and anything else it reshapes */
   morph?: Record<string, BoneMorph>;
-  /** how each hanging piece moves (`ClothPiece`); a sized strap or tail
-   *  that says nothing hangs and swings freely, a tie's way */
+  /** a sized strap or tail that says nothing hangs and swings freely */
   cloth?: Partial<Record<'strap' | 'tail', ClothPiece>>;
 }
 
-/** WHAT WORKS AGAINST A BODY: a row of another table and why, in the
- *  player's words. The horde's page draws these as rows that open the
- *  row named, so the bestiary teaches by pointing at the collection. */
+/** a row that works against a body, and why, linked from the horde's page */
 export interface Counter {
   kind: 'ball' | 'paddle' | 'drop' | 'perk';
   id: string;
@@ -79,117 +58,68 @@ export interface Counter {
 }
 
 export interface ZombieDef {
-  // ── the bestiary (W14, 2026-09-17): what the collection says of it. The
-  // words live on the row so a new body is a row and its page is free ──
+  // ── the bestiary's words ──
   name: string;
-  /** its place in the crowd, three or four words: "the mass of the horde" */
   role: string;
-  /** how it behaves, as the player sees it — not how the sim decides it */
   line: string;
-  /** how to spot it: build, colour, eyes, gait */
   tell: string;
-  /** how to hold the line against it */
   counter: string;
-  /** the rows that work against it, each opening its own page */
   counters: Counter[];
-  /** an unknown body until one is put down: a question mark and a hint on
-   *  the horde's page, never a dashed box */
+  /** a question mark on the horde's page until one is put down */
   hidden?: boolean;
   // ── the sim's numbers ──
-  /** collision radius — the ONE hit shape the ball ever sees (plan §2) */
+  /** collision radius — the one hit shape the ball ever sees */
   r: number;
   hp: number;
-  /** forward walking pace, arena units/s. Its own speed, not a formation's. */
+  /** forward walking pace, units/s */
   speed: number;
-  /** hard cap on lateral drift, units/s — the bound that keeps it a fair target */
+  /** hard cap on lateral drift, units/s — what keeps it a fair target */
   drift: number;
-  /** 0..1 — how much of its time this type spends standing rather than walking */
+  /** 0..1 — share of its time spent standing */
   idleFrac: number;
-  /** seconds between re-decisions (pause or walk, and where to drift next) */
+  /** seconds between re-decisions */
   decideMin: number;
   decideMax: number;
   /** how far either side of its entry lane it may wander */
   spread: number;
-  /** 0..1 — how much a new drift target is pulled toward the paddle. Small:
-   *  intent, not pathfinding (plan §2 guardrail). */
+  /** 0..1 — how much a new drift target is pulled toward the paddle */
   track: number;
-  /** How heavily it leans on anything it walks into. A separation is split
-   *  between the pair by the INVERSE of this, so a brute barely notices a
-   *  walker and the walker is shoved out of its way. */
+  /** a separation is split by the inverse of this, so a brute barely notices a walker */
   mass: number;
-  /** A sideways drive carried while advancing, units/s, sign per body and
-   *  flipped now and then — it arcs in rather than marching straight down.
-   *  Bounded by `drift` like everything else lateral. */
+  /** sideways drive while advancing, units/s, so it arcs in. Bounded by
+   *  `drift`: cut one and cut the other with it. */
   orbit: number;
-  /** chance, per decision, that the arc reverses */
   orbitFlip: number;
-  /** Where this type stops advancing and MILLS: a body draws its own hold
-   *  line in this band, walks to it, and joins the crowd there. The band is
-   *  narrow on purpose — wide, and the "crowd" is just bodies scattered down
-   *  the alley; narrow, and a real mass forms that separation then spreads
-   *  sideways. Brutes draw near the line and are the vanguard; walkers hang
-   *  back in the mass. */
+  /** the band a body draws its hold line in; kept narrow, or no mass forms */
   holdNear: number;
   holdFar: number;
-  /** chance, per decision while holding, that it gives up holding and presses
-   *  on toward the line by itself */
+  /** chance per decision while holding that it presses on */
   pressChance: number;
-  /** …and the seconds after which it presses whether it rolled one or not.
-   *  The guarantee that a board cannot stall. */
+  /** …and the seconds after which it presses regardless, so a board cannot stall */
   holdSeconds: number;
-  /** ±fraction of `speed` a given body of this type may be off by */
   paceVary: number;
   /** seconds a non-lethal hit freezes it */
   stagger: number;
-  /** velocity, units/s, the hit shoves it at (decays — see horde.knockDecay) */
+  /** units/s the hit shoves it at (decays at `HORDE.knockDecay`) */
   knock: number;
   score: number;
-  /** presentation: body height in arena units (the prim rig is 1.75 at scale 1) */
+  // ── presentation ──
+  /** height in arena units (the rig is 1.75 at scale 1), and a width multiplier */
   height: number;
-  /** presentation: width multiplier on the rig's boxes */
   girth: number;
-  /** presentation: the kind's SKIN — the head, the brow, the jaw, bare legs
-   *  — and its HANDS, a step lighter: the hands, and a bare forearm. The
-   *  colour a kind is read by, which is why the cloth over it is muted */
+  /** the skin a kind is read by, and its hands a step lighter */
   skin: number;
   hands: number;
-  /** presentation: eye glow */
   eyes: number;
-  /** presentation: THE BODY PLAN (2026-09-23) — the bones reshaped by name
-   *  (`render/body.ts`). The kinds were one mannequin at three sizes; BotW's
-   *  families are three bodies, and this is where a kind says which */
+  /** bones reshaped by name; the root stands on the legs and the stride scales with them */
   plan: Record<string, BoneMorph>;
-  /** presentation: what the bodies of this kind were wearing. The first
-   *  outfit's first colourway is the kind's SIGNATURE — the portrait's */
+  /** the first outfit's first colourway is the kind's signature, the portrait's */
   outfits: Outfit[];
 }
 
-// ── THE BODY PLANS (2026-09-23, the character pass) ──────────────────────
-//
-// BotW's families are told apart by BODY before colour — a Bokoblin, a
-// Moblin and a Lizalfos are three silhouettes — and until this pass the
-// horde's three kinds were one mannequin at three sizes. Each plan reshapes
-// the table's bones by name (metres at scale 1; the row's `height` and
-// `girth` scale them after), and says the kind in the one thing forty
-// pixels can carry: the outline.
-//
-//   The walker   a big hung head with a slack jaw, a sunken chest over a
-//                paunch, and ARMS TOO LONG — the hanging hands reach the
-//                knee — on thin legs. The shambler, read from its arms.
-//   The runner   long legs under a short trunk, a V of a chest over a
-//                narrow waist, a small head craned forward on a long neck.
-//                Built to cover ground.
-//   The brute    a gorilla: traps and shoulders that swallow the neck, a
-//                small head sunk low and forward under a heavy brow,
-//                forearms that WIDEN to the wrist, fists like blocks, and
-//                short thick legs. The knuckles hang near the knees.
-//
-// The legs are the one change with a consequence past the picture: the root
-// stands on them (`Skeleton.root`) and the stride scales with them
-// (`Skeleton.leg`), so a short-legged brute neither floats nor slides. The
-// FACE is not restated here: it is anchored to the head's front
-// (`BoneDef.anchor`), so a plan that resizes the head carries it along.
+// ── the body plans; the face is anchored to the head, so a plan never restates it
 
+// a big hung head, a paunch, hands that reach the knee, thin legs
 const WALKER_PLAN: Record<string, BoneMorph> = {
   head: { size: [0.3, 0.29, 0.31], offset: [0, 0.14, 0], taper: [-0.12, -0.05], bevel: 0.055 },
   brow: { size: [0.26, 0.05, 0.065] },
@@ -213,6 +143,7 @@ const WALKER_PLAN: Record<string, BoneMorph> = {
   shinR: { size: [0.105, 0.4, 0.125] },
 };
 
+// long legs under a short trunk, a V of a chest, a small head craned forward
 const RUNNER_PLAN: Record<string, BoneMorph> = {
   pelvis: { size: [0.29, 0.15, 0.2] },
   belly: { size: [0.25, 0.17, 0.19], pivot: [0, 0.13, 0], offset: [0, 0.085, 0] },
@@ -237,6 +168,7 @@ const RUNNER_PLAN: Record<string, BoneMorph> = {
   footR: { pivot: [0, -0.5, 0.02] },
 };
 
+// a gorilla: traps to the ears, forearms wider at the wrist, short thick legs
 const BRUTE_PLAN: Record<string, BoneMorph> = {
   pelvis: { size: [0.34, 0.17, 0.25] },
   belly: { size: [0.36, 0.2, 0.28], bevel: 0.05 },
@@ -245,12 +177,11 @@ const BRUTE_PLAN: Record<string, BoneMorph> = {
   head: { size: [0.25, 0.245, 0.27], pivot: [0, 0.045, -0.05], offset: [0, 0.12, 0], taper: [-0.08, -0.04], bevel: 0.045 },
   brow: { size: [0.25, 0.065, 0.075] },
   jaw: { size: [0.23, 0.085, 0.18] },
-  // the traps: the shoulders rise to the ears
   shoulderL: { size: [0.22, 0.16, 0.22], pivot: [-0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
   shoulderR: { size: [0.22, 0.16, 0.22], pivot: [0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
   armL: { size: [0.14, 0.34, 0.15], pivot: [-0.275, 0.25, 0], offset: [0, -0.17, 0] },
   armR: { size: [0.14, 0.34, 0.15], pivot: [0.275, 0.25, 0], offset: [0, -0.17, 0] },
-  // Popeye's: WIDER at the wrist, which is a positive taper on a hanging limb
+  // wider at the wrist: a positive taper on a hanging limb
   foreArmL: { size: [0.16, 0.3, 0.17], pivot: [0, -0.34, 0], offset: [0, -0.15, 0], taper: [0.28, 0.22] },
   foreArmR: { size: [0.16, 0.3, 0.17], pivot: [0, -0.34, 0], offset: [0, -0.15, 0], taper: [0.28, 0.22] },
   handL: { size: [0.14, 0.13, 0.095], pivot: [0, -0.3, 0], offset: [0, -0.065, 0], bevel: 0.03 },
@@ -267,26 +198,12 @@ const BRUTE_PLAN: Record<string, BoneMorph> = {
   footR: { size: [0.15, 0.1, 0.3], pivot: [0, -0.36, 0.02], offset: [0, -0.04, -0.07] },
 };
 
-// ── WHAT THEY WERE WEARING ────────────────────────────────────────────────
-//
-// Muted and mostly dark, so the kind's skin, its eyes and its outline stay
-// the loudest things about it; no red anywhere (red is the breach line's and
-// the eyes'). A hood, a cap, a helmet is `hair`; a tie, an apron, a vest's
-// band is `strap`; a coat's tail or a gown's open back is `tail`.
+// ── the outfits: muted, and no red (red is the breach line's and the eyes')
 
-/** THE HEADS OF HAIR a body is rolled one of (`Outfit.hair` 'natural'):
- *  lifted a step off black on purpose — from forty units up the top of a
- *  head is the most of it anybody sees, and a crowd of near-black crowns
- *  read as a crowd in top hats (2026-09-23) */
+/** hair colours, lifted off black: near-black crowns read from above as top hats */
 export const HAIR: number[] = [0x4a3a2c, 0x6a5038, 0x8a847a, 0x8c7a54, 0x6e4430, 0x35302c, 0xa39d92];
 
-/** hair on the crown, RECEDING, for a head of `head` size (a plan's own):
- *  a patch over the back of the top, half sunk in and rounded, its back
- *  edge flush with the back of the skull and the forehead left bare. From
- *  this camera the top of a head is as tall on screen as the face, so a
- *  full head of hair hid the kind's skin — a crowd of hats — and a dead
- *  head's hair is thinning anyway (2026-09-23). Stated from the hair bone's
- *  anchor, the middle of the top of the head. */
+/** receding hair on the crown of a `head`-sized head: a full head hides the kind's skin */
 const CROWN = (head: readonly number[], h = 0.06, grow = 0.01): BoneMorph => {
   const d = (head[2] + grow) * 0.62;
   return {
@@ -295,7 +212,6 @@ const CROWN = (head: readonly number[], h = 0.06, grow = 0.01): BoneMorph => {
     taper: [0.2, 0.16], bevel: 0.03,
   };
 };
-/** the heads the crowns sit on */
 const WALKER_HEAD = WALKER_PLAN.head.size!;
 const RUNNER_HEAD = RUNNER_PLAN.head.size!;
 
@@ -336,11 +252,10 @@ const WALKER_OUTFITS: Outfit[] = [
 ];
 
 const RUNNER_OUTFITS: Outfit[] = [
-  // THE SIGNATURE: the hood up — the fast one's outline, and the face in it
+  // the signature: the hood up over the back and top of the head, the face open
   {
     name: 'hood up', weight: 2, top: [0x6a6d74, 0x3a3c42, 0x4a3f36], bottom: 0x383b44, shin: 'bottom', sleeve: 'top', shoes: 0x2a2a2a,
     hair: 'top',
-    // the hood up: the back and the top of the head, the face left open
     morph: { hair: { size: [0.27, 0.22, 0.28], anchor: [0, 0.08, 0.13], bevel: 0.06 } },
   },
   {
@@ -363,13 +278,12 @@ const RUNNER_OUTFITS: Outfit[] = [
 ];
 
 const BRUTE_OUTFITS: Outfit[] = [
-  // THE SIGNATURE: a doorman's vest over bare grey arms and a bald head —
-  // the grey the kind is known by, on show
+  // the signature: a doorman's vest over bare grey arms and a bald head
   {
     name: 'door', weight: 2, top: [0x222328, 0x2f2a26], bottom: 0x1e1f24, shin: 'bottom', sleeve: 'skin', arm: 'skin', shoes: 0x151517,
   },
   {
-    // THE CORDON THAT FELL: the Sentry's own riot line, turned
+    // the cordon that fell: the Sentry's own riot line, turned
     name: 'riot', weight: 3, top: [0x252c3a], bottom: 0x232833, shin: 'bottom', sleeve: 'top', shoes: 0x1a1c20,
     hair: 0x1b1f27, accent: 0x2f3746,
     morph: {
@@ -396,38 +310,10 @@ const BRUTE_OUTFITS: Outfit[] = [
   },
 ];
 
-/** What a body does between decisions, shared by every type.
- *  The skins are the dead kit's zombie / tiny / tank rot palettes'
- *  leading colours: sallow green, rust-brown, charcoal.
- *
- *  PACE, 2026-09-13: `speed` is down 15 % on every type and
- *  `breach.commitSpeed` with it — forward travel is the only thing that
- *  reaches the line, so it is the only dial that buys the player time.
- *  `drift` and `orbit` came down 10 %, and together: `orbit` is measured
- *  against the `drift` cap, so cutting the cap alone lets a runner's arc
- *  saturate it and clamps its steering out entirely. 25 % was tried first
- *  and broke the crowd — the hold bands sit at fixed depths, so pace and
- *  whether a mass forms at all are the same dial.
- *
- *  HITS AND PACE, 2026-09-19 — the two dials pull opposite ways, and it
- *  is worth knowing which is which. HP IS THE DIFFICULTY: taking the
- *  walker to 2 and the brute to 4 took street Hard from clearing all ten
- *  levels at 0.3 lives to losing three of them at 1.0 (measured with the
- *  reference player over every level of both places). PACE IS THE LENGTH,
- *  AND IT GIVES DIFFICULTY BACK: the breach line is where lives go, so a
- *  slower body arrives later and breaches less — at −40 % the same boards
- *  ran 62 → 73 s and every one of those three losses turned back into a
- *  clear. So the walker and the brute are down 25 % here, which is the
- *  most that leaves the board's opening alone (first contact 6–16 s →
- *  7–18 s; the horde walks in from `spawn.at` above the ceiling and that
- *  wait is dead air), and the RUNNER is untouched: a slow mass with fast
- *  things in it is the read, and the runner is what the lives are spent
- *  on now. `drift` and `orbit` came down with the pace for 2026-09-13's
- *  reason — a walker whose sideways travel keeps its old cap against a
- *  slower forward one is a walker sliding left and right, which is the
- *  read that cut was made to kill. */
+/** HP is the difficulty and pace the length: a slower body breaches less.
+ *  The hold bands sit at fixed depths, so pace also decides whether a mass forms. */
 export const ZOMBIES: Record<ZombieType, ZombieDef> = {
-  // The shambler. Slow, stops often, barely tracks — the horde's body.
+  // the shambler: slow, stops often, barely tracks — the horde's body
   walker: {
     name: 'Walker',
     role: 'The mass of the horde',
@@ -445,7 +331,7 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     height: 1.6, girth: 1, skin: 0x7c8a5a, hands: 0x93a56f, eyes: 0xff2a2a,
     plan: WALKER_PLAN, outfits: WALKER_OUTFITS,
   },
-  // The runner. Rarely stops, cuts across lanes, and actually comes for you.
+  // rarely stops, comes in on a curve, and actually comes for you
   runner: {
     name: 'Runner',
     role: 'The fast one',
@@ -453,18 +339,17 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     tell: 'Lighter and quicker than the rest, with amber eyes. It cuts across the lane and rarely stands still.',
     counter: 'It gives up waiting early and curves in. Catch it wide and early; a near miss startles it, which buys a moment.',
     counters: [
-      { kind: 'ball', id: 'frost', why: 'Half pace for two seconds is a runner caught.' },
+      { kind: 'ball', id: 'frost', why: 'What it puts down shatters and chills the runners round it.' },
       { kind: 'paddle', id: 'blade', why: 'A fast ball for a fast body.' },
       { kind: 'paddle', id: 'net', why: 'Hold the ball, and serve it to where the runner is going to be.' },
     ],
     r: 0.32, hp: 1, speed: 1.23, drift: 1.17, idleFrac: 0.1, decideMin: 0.9, decideMax: 2.2,
     spread: 2.6, track: 0.42, paceVary: 0.22, stagger: 0.3, knock: 3.0, score: 80,
-    // light, and it comes in on a curve rather than straight down the alley
     mass: 0.7, orbit: 0.9, orbitFlip: 0.55, holdNear: 4.0, holdFar: 7.0, pressChance: 0.55, holdSeconds: 5,
     height: 1.35, girth: 0.85, skin: 0x8b7355, hands: 0xb8956a, eyes: 0xffb02a,
     plan: RUNNER_PLAN, outfits: RUNNER_OUTFITS,
   },
-  // The brute. Never stops, never swerves, and everything queues behind it.
+  // never stops, never swerves, goes to the front; the crowd queues behind it
   brute: {
     name: 'Brute',
     role: 'The heavy',
@@ -479,31 +364,25 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     ],
     r: 0.6, hp: 4, speed: 0.33, drift: 0.15, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
     spread: 0.9, track: 0, paceVary: 0.1, stagger: 0.6, knock: 1.1, score: 200,
-    // heavy, straight, and it goes to the front — the crowd parts around it
     mass: 3.4, orbit: 0, orbitFlip: 0, holdNear: 3.4, holdFar: 5.2, pressChance: 0.8, holdSeconds: 3,
-    // the kit's charcoal, lifted a step: its moonlit yard had more fill than this black stage
     height: 2.05, girth: 1.4, skin: 0x5c5d63, hands: 0x7c7d84, eyes: 0xff5a2a,
     plan: BRUTE_PLAN, outfits: BRUTE_OUTFITS,
   },
 };
 
+/** What a body does between decisions, shared by every kind. */
 export const HORDE = {
-  /** 1/s at which a body's forward speed eases toward what it wants */
+  /** 1/s a body's forward speed eases toward what it wants */
   speedEase: 2.6,
-  /** …and its lateral speed. Slower, so a change of mind reads as a turn. */
+  /** …and its lateral speed; slower, so a change of mind reads as a turn */
   latEase: 3.4,
   /** how hard it steers at its drift target (1/s, before the drift cap) */
   steer: 1.6,
-  /** A standing body still shuffles sideways, but only at this fraction of
-   *  its drift. It used to be 0.35, which put most of a paused walker's
-   *  motion into sliding sideways with no forward travel at all — the
-   *  "they just walk left and right" read, in its last hiding place. */
+  /** a standing body's sideways shuffle, as a fraction of its drift */
   idleDrift: 0.22,
-  /** a body that has given up holding walks this much faster — it has
-   *  decided, and the change of pace is what says so */
+  /** a body that has given up holding walks this much faster */
   pressBoost: 1.18,
-  /** How close the ball has to pass for a body to notice and shrink from
-   *  it. Presentation and a small cower only: it never changes the ball. */
+  /** how close the ball passes for a body to cower; it never changes the ball */
   nearRadius: 0.8,
   nearCooldown: 0.55,
   /** …and the sideways velocity that cower is worth, units/s */
@@ -512,9 +391,6 @@ export const HORDE = {
   knockDecay: 3.5,
   /** …and the cap on accumulated shove velocity, units/s */
   knockMax: 4.5,
-  /** 1/s at which overlapping bodies push apart. Bodies are solid to each
-   *  other and to nothing else: the ball's rebound never sees this (plan §3).
-   *  It is what turns 24 separate walkers into a crowd — and what makes the
-   *  slow brute a wall the walkers behind it queue up against. */
+  /** 1/s overlapping bodies push apart; the ball's rebound never sees it */
   separate: 11,
 };

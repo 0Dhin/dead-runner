@@ -1,14 +1,6 @@
-// DEV CONTROLS — keys for LOOKING at the game rather than playing it: any
-// board, at any hour of the day, without editing a table or retyping a URL.
-//
-// Dev server only. `import.meta.env.DEV` is a compile-time constant, so the
-// guard around `installDev` folds to `if (false)` in a deploy build and this
-// module falls out of the bundle with it — nothing here ships, and nothing
-// here needs to be written as though a player might find it.
-//
-// It has no UI of its own. What it did, it says through the HUD's own toast,
-// which is why `npm run shots` is unaffected: the screen is untouched until a
-// key is pressed, and the harness presses none of these.
+// Dev keys for looking at the game: any board, at any hour. Dev server only —
+// the one call site folds out of a deploy build, and this module with it. It
+// speaks only through the HUD's toast, so `npm run shots` is unaffected.
 
 import { typing } from './dom.ts';
 
@@ -17,8 +9,7 @@ export interface Dev {
    *  given depth instead */
   board(): number;
   open(i: number): void;
-  /** how many boards tonight's night is — the place's own, since
-   *  2026-09-20, so the keys wrap at six on the Street and eight in the Park */
+  /** how many boards tonight's night is (the place's own) */
   length(): number;
   /** wind the clock, in hours; the board keeps playing */
   wind(hours: number): void;
@@ -38,9 +29,7 @@ const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six) 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
   console.info(`%c zombie breakout %c ${HELP} `, 'background:#35e0c8;color:#000;font-weight:bold', '');
-  // THE READOUT: what a frame costs, on the device it is running on — the
-  // one measurement `render.perf` cannot make for itself. Dev DOM, styled
-  // inline because it ships in no build and belongs to no screen.
+  // the frame-cost readout: dev DOM, styled inline, in no build
   const readout = document.createElement('pre');
   readout.style.cssText = 'position:fixed;left:8px;bottom:8px;margin:0;padding:4px 6px;font:11px/1.3 monospace;color:#35e0c8;background:rgba(0,0,0,.55);border-radius:4px;pointer-events:none;z-index:99';
   readout.hidden = true;

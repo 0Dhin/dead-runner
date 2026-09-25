@@ -1,13 +1,7 @@
-// `?unlock` HAS TO ACTUALLY UNLOCK EVERYTHING (2026-09-18).
-//
-// The profile it builds (`app/unlock.ts`) clears gates by NUMBER — so many
-// dawns, so many kills — and a row added later with a steeper feat would slip
-// past it silently: the switch would still boot, the shelf would still draw,
-// and the one row you wanted to look at would be the one still locked. This is
-// the word for that.
-//
-// It asks through the app's own lookups (`unlockedIn`, `contractDone`), which
-// is what the screens ask, rather than reading the fields back.
+// `?unlock` has to unlock everything. The profile it builds (`app/unlock.ts`)
+// clears gates by number, so a row added later with a steeper feat would stay
+// locked without a word. Asked through the app's own lookups (`unlockedIn`,
+// `contractDone`), which is what the screens ask.
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../src/config.ts';

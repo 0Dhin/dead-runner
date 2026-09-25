@@ -1,11 +1,6 @@
-// v3 / Row and the grouped list it lives in — Kind = Navigation · Value ·
-// Toggle · Plain, 361 × 63 (× 81 with a subtitle).
-//
-// Apple's grouped inset list, which is most of this app: a 17 pt title, a
-// secondary detail on the right, a chevron on anything that opens, separators
-// inset to the TEXT column, a section header above and a footnote below that
-// explains. A locked row keeps its place at 70 % with the detail in
-// tertiary — visible, not shouting.
+// v3 / Row and the grouped inset list — Navigation · Value · Toggle · Plain,
+// 361 × 63 (× 81 with a subtitle). Separators inset to the text column; a
+// locked row keeps its place at 70 %.
 
 import { el } from '../el.ts';
 import type { Tone } from './chip.ts';
@@ -16,19 +11,15 @@ export type RowKind = 'navigation' | 'value' | 'toggle' | 'plain';
 export interface RowOpts {
   title: string;
   subtitle?: string | undefined;
-  /** the right-hand value. On a Navigation row it sits before the chevron.
-   *  A Node rather than a string when the value is drawn — a meter, a row of
-   *  pips — which is the same courtesy `icon` already extends to the leading
-   *  slot, not a new variant. */
+  /** the right-hand value, before the chevron on a Navigation row; a Node
+   *  when the value is drawn (a meter, pips) */
   detail?: string | Node | undefined;
   detailTone?: Tone | undefined;
   /** the leading slot: a glyph, a dot, a thumbnail */
   icon?: Node | undefined;
-  /** …or a PLACE on a list (the standings): a number in the leading slot,
-   *  gold for the top three */
+  /** …or a place on a list (the standings): a number, gold for the top three */
   rank?: number | undefined;
-  /** …and the player's OWN place on it: the row lifted in the tint's soft
-   *  fill, so it is found at a glance in a column of names */
+  /** …and the player's own place on it, lifted in the tint's soft fill */
   mine?: boolean | undefined;
   kind?: RowKind | undefined;
   /** Toggle rows only */
@@ -58,10 +49,8 @@ export function row(o: RowOpts): HTMLElement {
   if (kind === 'toggle') tail.append(toggle(o.on ?? false, o.onToggle));
   if (kind === 'navigation') tail.append(el('span', { class: 'k-row__chevron', 'aria-hidden': true }));
 
-  // A whole row is the tap target on iOS, so ANY row with an action is a
-  // button — being tappable and having a chevron are two different things,
-  // and tying them together put a chevron on every picker that selects
-  // rather than opens. `navigation` is what the chevron means.
+  // any row with an action is a button (the whole row is the target); the
+  // chevron is `navigation`'s alone, since a picker selects rather than opens
   const tag = o.onTap ? 'button' : 'div';
   const node = el(tag, {
     class: `k-row k-row--${kind}${o.dim ? ' k-row--dim' : ''}${o.rank !== undefined ? ' k-row--ranked' : ''}${o.mine ? ' k-row--mine' : ''}`,
@@ -79,14 +68,12 @@ export function row(o: RowOpts): HTMLElement {
   return node;
 }
 
-/** PLACES SKIPPED on a ranked list — the top, then a gap, then yours: a
- *  short row of an ellipsis rather than a whole row that says nothing */
+/** places skipped on a ranked list: a short ellipsis row */
 export function rowGap(): HTMLElement {
   return el('div', { class: 'k-row k-row--gap t-footnote', 'aria-hidden': 'true', text: '⋯' });
 }
 
-/** the rounded group a list of rows sits in — `bg/card`, radius 12, no border
- *  (v3 has no outlined cards anywhere) */
+/** the rounded group a list of rows sits in, never outlined */
 export function group(...rows: (Node | null | false)[]): HTMLDivElement {
   const g = el('div', 'k-group');
   for (const r of rows) if (r) g.append(r);

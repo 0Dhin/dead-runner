@@ -80,8 +80,8 @@ const app = el('div', 'kit-page',
     group(field({ value: 'Night Owl 7', label: 'Your name' }).node),
   ),
 
-  // what is carried, as slots (2026-09-24): a shield with its mark, a pack,
-  // a packed ball, an empty slot — a tap on one opens its picker
+  // what is carried, as slots: a shield with its mark, a pack, a packed ball,
+  // an empty slot
   bay('v3 / Slots',
     slots([
       { art: plate('shields', 'cordon'), name: 'The Cordon', note: 'Shield', mark: { text: 'II', tone: 'tint' }, onTap: () => {} },
@@ -93,8 +93,8 @@ const app = el('div', 'kit-page',
 
   bay('v3 / Stepper',
     group(
-      row({ kind: 'value', title: 'Frost', subtitle: '4 in the stash', detail: stepper({ value: 2, max: 4, label: 'Frost in the pack', onStep: () => {} }) }),
-      row({ kind: 'value', title: 'Ember', subtitle: 'None in the stash', dim: true, detail: stepper({ value: 0, max: 0, label: 'Ember in the pack', onStep: () => {} }) }),
+      row({ kind: 'value', title: 'Dread', subtitle: 'Hungry · they come on faster', detail: stepper({ value: 2, max: 5, label: 'Dread', onStep: () => {} }) }),
+      row({ kind: 'value', title: 'Dread', subtitle: 'Not open yet', dim: true, detail: stepper({ value: 0, max: 0, label: 'Dread', onStep: () => {} }) }),
     ),
   ),
 
@@ -133,9 +133,8 @@ const app = el('div', 'kit-page',
     noteTone: NOTE_TONE[state],
   })))),
 
-  // THE DECK AND THE POSTER (2026-09-23): Tonight's places, one in the
-  // middle — a place open, the Lodge with its day's standings at the foot
-  // (2026-09-24), one shut behind the chain, and one not built
+  // Tonight's places: one open, the Lodge with its standings at the foot, one
+  // shut behind the chain, one not built
   bay('v3 / Deck + Poster', el('div', 'deck-bay', deck({
     label: 'Places',
     names: ['Open', 'Standings', 'Shut', 'Empty'],

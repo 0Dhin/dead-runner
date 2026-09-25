@@ -1,5 +1,4 @@
-/* W3 Loadout. Layout only — every colour is a token and every control is a
- * kit component. */
+/* W3 Loadout, and the rows' shared art. Layout only. */
 
 .ld {
   display: flex;
@@ -8,19 +7,15 @@
   padding: 0 0 calc(var(--inset) + env(safe-area-inset-bottom, 0px));
 }
 
-/* THE CHARACTER SHEET (2026-09-24): the live hero at the top, inset like
- * a card; the slots strip pads itself */
+/* the live hero, inset like a card; the slots strip pads itself */
 .ld > .k-live { margin: 4px var(--inset) 8px; }
 
-/* the kit's Large button is `width: 100%`, so an inset is a margin AND a
- * width — margins alone push it 32 px past the screen */
+/* the kit's Large button is `width: 100%`, so an inset is a margin and a width */
 .ld > .k-btn { margin: 18px var(--inset) 0; width: auto; }
-/* a group takes its inset from the screen that places it (`.k-sec` and
- * `.k-footnote` carry their own), so a group is 361 inside 393 */
+/* a group takes its inset from the screen that places it */
 .ld > .k-group { margin: 0 var(--inset); }
 
-/* a slot's leading dot, in the colour of what lives in that slot: the ball is
- * the game's own cream, the shield its row's colour, a perk its violet */
+/* a slot's leading dot, in the colour of what lives in it */
 .ld-dot {
   display: block;
   width: 18px;
@@ -30,13 +25,11 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
-/* a perk's violet is a MEANING and lives in a token; a ball's colour belongs
- * to its row in `CONFIG.balls` and a shield's to its row in `CONFIG.paddles`,
- * and both are set inline from the row */
+/* a perk's violet is a token; a ball's and a shield's colour are set inline
+ * from the row */
 .ld-dot--perk { --tone: var(--perk); }
-/* the pack is the night's own kit, in the tint (2026-09-24) */
 
-/* ── W4, for the shield: the sheet, and a shield drawn as itself ─────── */
+/* ── the picker's sheet ──────────────────────────────────────────────── */
 
 .ld-sheet {
   display: flex;
@@ -46,13 +39,11 @@
 }
 .ld-sheet__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 var(--inset); }
 .ld-sheet__head h2 { margin: 0; color: var(--label-primary); }
-/* the pack's count, beside its title (2026-09-24) */
 .ld-sheet__count { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
 .ld-sheet > .k-btn { width: auto; margin: 4px var(--inset) 0; }
 .ld-sheet > .k-group { margin: 0 var(--inset); }
 .ld-sheet > .k-footnote { padding: 0 var(--inset); }
-/* the tiles, two across — 172 wide each, which is what a 393 panel holds
-   with the inset either side and one gutter between */
+/* the tiles, two across: 172 each fits a 393 panel with one gutter */
 .ld-tiles {
   display: grid;
   grid-template-columns: repeat(2, 172px);
@@ -63,23 +54,11 @@
 .ld-sheet > .k-footnote { margin: 0; }
 
 
-/* A PORTRAIT (2026-09-18): the row photographed in the studio
- * (`src/studio/`, `npm run studio`) and dropped in as an image. The file is
- * the BODY ALONE on alpha, shot in ONE shared world frame for the whole
- * table — so a brute reads a head taller than a walker, every file is the
- * same size, and the only colours the image carries are the row's own rot
- * palette. Everything else is here, in tokens: the plate, the stand, and the
- * two sizes one master serves. What it replaced was six CSS boxes standing
- * in for the rig, which is fair for a shield (a panel and a rim) and a lie
- * for a posed body with lit eyes.
- *
- * THE STAND is the row's own colour (`standColour`) — a body's hit ring, the
- * same one its bar on the stats page wears; a survivor's jacket, the same one
- * its page is accented in — sat at the frame's own floor. A gradient and not a blur, so it
- * holds its shape from a 30 px icon to a 148 px hero.
- *
- * The boxes are 3:4, which is the master's aspect: an `object-fit: contain`
- * mismatch would letterbox the image and slide the feet off the stand. */
+/* A portrait: the row photographed alone on alpha, in one frame for its
+ * whole table, over a plate and a stand in the row's own colour
+ * (`standColour`) drawn here. A gradient, not a blur, so it holds from a
+ * 30 px icon to a 148 px hero. 3:4 is the master's aspect: anything else
+ * letterboxes it and slides the feet off the stand. */
 .ld-portrait {
   position: relative;
   display: block;
@@ -88,9 +67,7 @@
   height: 40px;
   --ring: transparent;
 }
-/* the long-press callout and text selection are already off document-wide
- * (`styles.css`); this is the desktop half — a picture in a row is decoration
- * and may not be dragged out of it */
+/* the desktop half of no-callout: a picture in a row may not be dragged out */
 .ld-portrait__shot {
   display: block;
   width: 100%;
@@ -109,18 +86,11 @@
 }
 /* a page's hero: one master serves every size */
 .ld-portrait--big { width: 111px; height: 148px; }
-/* …and a TILE's art slot is 100 tall (`.k-tile__art`), so a portrait stands
- * in it at the size between — a shelf of survivors is pictures, not pins.
- * Stated here rather than passed as a third class: which size a portrait
- * takes is a property of where it is standing, and every tile is the same
- * slot. */
+/* …and a tile's 100-tall art slot takes the size between */
 .k-tile__art .ld-portrait { width: 66px; height: 88px; }
 .k-tile--locked .ld-portrait { opacity: 0.35; }
 
-/* a perk's FOOTPRINT — the surface you watch it work on. The colours are
- * meanings already in force: the shield's teal, the ball's white, the perk
- * violet for the night's ledger. A fixed box, the shape scaled inside it,
- * so the glyph sits in a row and in a tile's art alike. */
+/* a perk's footprint glyph, in a fixed box so it sits in a row and a tile alike */
 .ld-perk { display: block; flex: none; width: 16px; height: 16px; }
 .ld-perk--big { width: 44px; height: 44px; }
 .ld-perk--shield {
@@ -142,12 +112,9 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--perk) 45%, transparent);
 }
 
-/* A flex column SHRINKS its children by default, so a page taller than the
- * screen compresses into itself instead of scrolling — and compressed rows
- * sit on top of the button underneath them. `.sh-body` is the scroller;
- * everything in here keeps its own height. */
+/* A flex column shrinks its children by default, so a tall page would
+ * compress rather than scroll; `.sh-body` is the scroller. */
 .ld > * { flex: none; }
 
-/* bare hands on a shield's plate (2026-09-24): no portrait, two open palms,
- * centred where the shot would sit */
+/* bare hands on a shield's plate: two open palms, centred */
 .ld-portrait .ld-hands { position: absolute; inset: 0; margin: auto; }

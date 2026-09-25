@@ -1,42 +1,26 @@
-// THE PIXEL RATIO FOLLOWS THE FRAMES (`render.perf.adapt`, 2026-09-23).
+// The pixel ratio follows the frames drawn in play (`render.perf.adapt`;
+// docs/systems/performance.md). A phone feels fill, and the ratio moves all of
+// it, but the screen says nothing about the GPU behind it — so it steps down
+// after `settle` s under `low` of the cap and back up after `hold` s at `high`.
 //
-// What a phone feels is FILL, and the device pixel ratio is the one lever
-// that moves all of it. Measured on a frozen busy street frame (the
-// performance pass): 1.5 in place of 2 took a third off the GPU's time and 1
-// took half — more than any single part of the scene costs. A tier chosen at
-// boot cannot use that, because the screen says nothing about the GPU behind
-// it: every phone would pay the lower ratio for the sake of the slowest.
+// - A miss has to be the GPU's: a frame whose own work is most of its budget
+//   was missed by the CPU, and counts as neither.
+// - A step up undone inside its hold doubles the next hold (to `holdMax`), so
+//   a phone at the edge does not flip between two ratios.
+// - The first `quiet` seconds back from a screen, a pause or a step are not
+//   judged: the first dt carries the gap and the canvas was reallocated.
 //
-// So the ratio is a GOVERNOR over frames drawn IN PLAY. It steps down one
-// step when the drawn rate has sat under `low` of the cap for `settle`
-// seconds, and back up after `hold` seconds at or over `high`. Three rules
-// keep it honest:
-//
-// - A MISS HAS TO BE THE GPU'S. A frame whose own work (the sim's steps,
-//   the posing, the draw calls) is most of its budget was missed by the CPU,
-//   and fewer pixels cannot help it — so those frames count as neither.
-// - A STEP UP UNDONE IS REMEMBERED. A phone right at the edge of the higher
-//   ratio would otherwise flip between two every `hold` seconds; each step up
-//   that is undone inside its own hold doubles the next hold, to `holdMax`.
-// - THE FIRST FRAMES BACK ARE NOT JUDGED. After a screen, a pause or a boot
-//   the first frame's dt carries the gap and the first uploads land; `quiet`
-//   seconds pass before anything counts. A STEP IS A FRESH START for the same
-//   reason: the canvas is reallocated at the new ratio, and the rate smoothed
-//   at the old one would otherwise count against the new.
-//
-// Pure and headless like `pace.ts`: the loop hands it each frame in play and
-// says when play stopped, and it answers the ratio to draw at.
+// Pure and headless like `pace.ts`.
 
 import { CONFIG } from '../config.ts';
 
 type Adapt = typeof CONFIG.render.perf.adapt;
 
 export interface Governor {
-  /** a frame drawn IN PLAY: its dt in seconds and its own work in ms.
-   *  Answers the pixel ratio to draw at, which changes rarely. */
+  /** a frame drawn in play: its dt in s and its own work in ms. Answers the
+   *  pixel ratio to draw at. */
   frame(dt: number, workMs: number): number;
-  /** a frame NOT in play (a screen is up, the board is paused): the window
-   *  forgets what it saw, the ratio and the backoff stay */
+  /** a frame not in play: the window forgets, the ratio and backoff stay */
   idle(): void;
   /** the ratio it is drawing at now */
   readonly ratio: number;
@@ -53,7 +37,7 @@ export function createGovernor(A: Adapt = CONFIG.render.perf.adapt, fps: number 
   let over = 0;
   let quiet = 0;
   let hold = A.hold;
-  /** seconds since the last step UP, to know when one was undone */
+  /** seconds since the last step up, to know when one was undone */
   let sinceUp = Infinity;
   /** start judging afresh: after play stopped, and after every step */
   const forget = (): void => {

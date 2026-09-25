@@ -1,37 +1,32 @@
 ---
 kind: decision
-title: The tone map is Neutral, never filmic
+title: The set is painted — a Neutral tone map, a shade with a hue, and no post pass
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-14
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/render/stage.ts
-  - src/config/render.ts
+  - src/render/cel.ts
 ---
 
-# The tone map is Neutral, never filmic
+# The set is painted — a Neutral tone map, a shade with a hue, and no post pass
 
-**Decision.** `renderer.toneMapping` is three's `NeutralToneMapping` at
-`render.exposure`; no ACES, no grading.
+**Decision.** Three's Neutral tone map; a toon shade pulled toward the hour's
+shadow hue, with painted contact darkening; one draw of the scene, with no
+bloom, SSAO, grading, outlines or heat haze. Lives in
+[light](../systems/render-light.md).
 
-**Why.** The set is painted, not rendered, and a filmic curve desaturates
-toward grey — the opposite of a painted look. The cel material came from
-the sibling kit without the tone map that goes with it, and under ACES
-every warm hour came out brown: a 0xffb474 sunrise key at 3.6 read as
-mud, the sodium pools with it, the horde's rot greens grey against them,
-and the road's darks — where ACES has its steepest toe — lost their
-shadow separation. It was not free the other way: ACES had been hiding
-two things simply too bright (the backlight's radius, the lamps' ground
-gain) and both came down with it.
+**Why.** A filmic curve desaturates toward grey, the opposite of a painted
+look: under ACES every warm hour came out brown. Warm light and cool shadow is
+what makes a painted world read as lit. A post pass is another full screen read
+and written, the first thing a phone feels.
 
-**Not taken.** ACES (brown). A custom curve (the Neutral one is the
-painted look's: it does not desaturate and it does not hide).
+**Not taken.**
+- ACES (brown, and it hid two lights that were simply too bright); a custom curve.
+- A grey lift of the shade (flat); the lamp and glow terms through the hued ramp (a blue lamp).
+- Bloom on the balls, SSAO, outlines, heat haze (post, all of them).
 
-**Consequences.** Nothing may rely on the curve to hide an over-bright
-light; the [ball test](../measurements/ball-test.md) reads the drawing
-buffer after it. The character light is painted over the finished pixel
-and never before the curve, whose shoulder undid it
-([light](../systems/render-light.md)). Lives in [the stage and the
-camera](../systems/render-stage-and-camera.md).
+**Consequences.** Nothing may rely on the curve to hide an over-bright light;
+the [ball test](../measurements/ball-test.md) reads after it.

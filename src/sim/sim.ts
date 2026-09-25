@@ -1,28 +1,13 @@
 // The game. Headless, fixed-step, allocation-free after construction, and
-// deterministic from (seed, input log). Three.js never gets a say in
-// anything here; render/ reads these fields and draws them (plan §3).
+// deterministic from (seed, input log). Never imports three; render/ reads
+// these fields and nothing writes back. No `Math` trig — `exact.ts`. New
+// replay state is folded into `hashSim`; a change in how it plays bumps
+// `SIM_VERSION`.
 //
-// THE HORDE MOVES AS INDIVIDUALS. There is no formation and no advance beat:
-// every body walks in from beyond the ball's ceiling, carries its own speed,
-// picks its own places to drift toward, stops and starts on its own clock, and
-// commits to the breach line on its own. Bodies are solid to each other and to
-// nothing else, so a crowd queues and parts without ever touching the ball's
-// rebound. What the plan called "scheduled advance beats" is now a per-body
-// commit with its own telegraph — the pressure is the same, the picture is not.
-//
-// A body's life on the board has four parts, and each one is a different
-// silhouette on screen:
-//
-//   WALK IN     out of the dark past the ceiling, at its own pace
-//   HOLD        it reaches its own hold line and mills there — this is what
-//               makes a CROWD rather than a queue of arrivals
-//   PRESS       it gives up holding (its own roll, or a clock that guarantees
-//               the board cannot stall) and comes on faster
-//   COMMIT      within reach of the line it gathers, telegraphs, and drives
-//
-// Brutes draw their hold line near the front and are heavy, so they arrive
-// first and the crowd is shoved aside around them. Runners arc in rather than
-// marching straight. And any body the ball nearly hits flinches away from it.
+// The horde moves as individuals, with no formation. A body WALKS IN at its
+// own pace, HOLDS at its own line in the crowd, PRESSES on (its own roll, or
+// a clock that keeps the board from stalling) and COMMITS within reach of the
+// line. See docs/systems/sim.md.
 
 import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type WaveDef, type ZombieType, type SurvivorKind } from '../config.ts';
 import { clamp } from '../math.ts';
@@ -47,40 +32,35 @@ const TYPE_INDEX: Record<ZombieType, number> = { walker: 0, runner: 1, brute: 2 
 const FALL_OUT = 1.8;
 
 export interface Modifiers {
-  /** ticks of pierce still WAITING for something to spend themselves on. A
-   *  window is granted ARMED and opens at the first body the ball touches —
-   *  see `grantPierce`. */
+  /** ticks of pierce armed and waiting: a window opens at the first body the
+   *  ball touches (`grantPierce`) */
   pierceArmed: number;
-  /** …and the tick it runs out, once it has opened. 0 is "not running". */
+  /** the tick an open window runs out; 0 is not running */
   pierceUntil: number;
   blast: number;
 }
 
-/** THIS BOARD's tally, cleared every time one opens. The night's totals are
- *  the run's to keep (`meta/run.ts`), which is why nothing here accumulates
- *  across boards any more. */
+/** This board's tally, cleared every time one opens; the night's totals are
+ *  the run's (`Run.totals`). */
 export interface Stats {
   kills: number;
-  /** …and who they were (P6's stats page splits the horde ledger by kind) */
   killsBy: Record<ZombieType, number>;
   hits: number;
   breaches: number;
   ballsLost: number;
   livesLost: number;
-  /** drops CAUGHT, by kind — a catch is a save, and the stats page says so */
+  /** drops caught, by kind */
   drops: Record<DropKind, number>;
   /** the tick the board opened at, so elapsed is a subtraction */
   startedAt: number;
-  /** saves off the shield's edge (`SurvivorDef.dive`) — the Keeper's tally */
+  /** saves off the shield's edge (`SurvivorDef.dive`) */
   dives: number;
-  /** bodies that went OVER THE EDGE (an open gap, the Park's drop): counted
-   *  in `kills` too, since they are put down, and here on their own */
+  /** bodies over the edge; counted in `kills` too */
   falls: number;
-  /** balls lost DOWN THE STEPS — through a gap that was open from the
-   *  first tick — which cost the rally and not a life, so not `ballsLost` */
+  /** balls lost through a gap open from the first tick: they cost the rally,
+   *  not a life, so they are not in `ballsLost` */
   overEdge: number;
-  /** THE FALLEN's ending on this board (2026-09-24): 0 not met, 1 put down
-   *  (the pack recovered), 2 through the line (the pack gone) */
+  /** the fallen on this board: 0 not met, 1 put down, 2 through the line */
   fallen: number;
 }
 
@@ -96,123 +76,93 @@ export class Sim {
   score = 0;
   lives = CONFIG.run.lives;
   shield = CONFIG.breach.shield;
-  /** WHAT THE RUN'S PERKS ADD UP TO, applied at `startBoard` and nowhere else.
-   *  Five floats with no names attached: the sim cannot tell a wider paddle
-   *  from a lucky roll of the dice, which is the point (`RunMods`). */
+  /** the perks' numbers (`RunMods`), applied at `startBoard` and nowhere else */
   maxShield = CONFIG.breach.shield;
   dropChance = CONFIG.drops.chance;
-  /** THE FLOOR BETWEEN DROPS (`CONFIG.drops.floor`): the tick a kill's roll
-   *  may next put something in the air. Replay state — `hashSim` folds it —
-   *  because a drop refused is a board that plays out differently. */
+  /** the tick a kill's roll may next drop something (`CONFIG.drops.floor`);
+   *  replay state */
   dropReadyAt = 0;
   private readonly dropFloorTicks = Math.round(CONFIG.drops.floor * CONFIG.sim.hz);
-  /** the board being played. The RUN chooses it (`meta/run.ts`); the sim only
-   *  plays the one it is handed, and `CONFIG.run.calibration[0]` is the
-   *  default so a test or a harness can make a Sim without a night. */
+  /** the board being played; the run chooses it. The calibration default lets
+   *  a test make a Sim without a night */
   encounter: EncounterDef = CONFIG.run.calibration[0];
   /** stars earned by clearing it */
   stars = 0;
-  /** THE HARD ROAD'S PAY (`EncounterDef.scoreMult`, 2026-09-18): every point
-   *  this board scores, times this. Copied at `startBoard` like every other
-   *  number a board brings, so the sim spends it without ever learning that
-   *  a road was hard — the same way it spends a hazard. */
+  /** every point this board scores is times this (`EncounterDef.scoreMult`) */
   scoreMult = 1;
   /** 0..1 — how close the nearest body is to breaching. Drives the line's
    *  glow and the lamp; 1 the moment anything commits. */
   threat = 0;
-  /** THE RALLY (2026-09-22): clean catches in a row. A lost ball, a lost
-   *  life or a fresh board resets it. Nothing in the sim reads it — the HUD
-   *  counts it up and the music climbs on it (`SCORE.rally`) — and it lives
-   *  here rather than in two presentation counters so that both say the
-   *  same number; replay state, folded by `hashSim`. */
+  /** the rally: clean catches in a row, reset by a lost ball, a lost life or
+   *  a fresh board. Here so the HUD and the music read one number (and the
+   *  Gate's width reads it); replay state */
   streak = 0;
-  /** …and ONE THROW'S WORK: bodies put down since the last catch or serve,
-   *  which is what a multi-kill is (`SCORE.combo`). Fire, an arc and a
-   *  blast count — they are the throw's doing. */
+  /** bodies put down since the last catch or serve — a multi-kill
+   *  (`SCORE.combo`); fire, an arc and a blast count */
   flightKills = 0;
 
   rng = new Prng(0);
 
-  /** What `serve` hands the player. The loadout sets it (`Ledger.ball`). */
+  /** what `serve` hands out (`Ledger.ball`) */
   ballKind: BallKind = 'standard';
-  /** THE BALL'S ROW, copied once by `startBoard` the way the paddle's is:
-   *  from here on a rebound, a hit and a catch read seven numbers and never
-   *  look a row up (`CONFIG.balls`). Every ball on a board is the same row —
-   *  `serve` hands out `ballKind` and a split inherits its parent — so the
-   *  board has one set of numbers, not one per ball. */
+  /** The ball row's numbers, copied once by `startBoard`; nothing below looks a
+   *  row up. Every ball on a board is the same row, so there is one set. A
+   *  zero or false field is a row without that verb, and its pass is skipped. */
   readonly ball = {
     speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap,
     knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
     chillTicks: 0, chillPace: 1, chillBurst: 0, plough: false,
-    // THE HIT BY KIND (`BallDef.vs`) — filled by `startBoard`, so a
-    // contact reads a number and never a row
+    // the hit by kind (`BallDef.vs`)
     vs: { walker: 1, runner: 1, brute: 1 } as Record<ZombieType, number>,
-    // BURN (`BallDef.burn`), as ticks and rates: 0 `burnTicks` is a row
-    // without it, and `burn()` is skipped whole
     burnTicks: 0, burnDps: 0, burnReach: 0, burnEvery: 0, burnChance: 0, burnDecay: 0, burnMin: 0, burnCap: 0, burnPanic: 1,
-    // THE FOUR OF 2026-09-21 (`BallDef.arc/pull/charge/rift`): 0 hops, 0
-    // reach, 0 per and false are rows without them, and each verb's pass
-    // is skipped whole on that
     arcHops: 0, arcReach: 0, arcDamage: 0, arcJolt: 1,
-    // a hop's hit BY KIND (`BallDef.arc.vs`): the row's `damage` on every
-    // kind it does not name
+    // a hop's hit by kind (`BallDef.arc.vs`), the arc's `damage` where unnamed
     arcVs: { walker: 0, runner: 0, brute: 0 } as Record<ZombieType, number>,
     pullReach: 0, pullRate: 0,
     chargePer: 0, chargeMax: 0,
     rift: false,
   };
-  /** …and which paddle row the board is played on. The row's numbers are
-   *  copied onto `paddle` at the opening; nothing below ever reads the row
-   *  by name again (`CONFIG.paddles`). */
+  /** the shield row, copied onto `paddle` at the opening */
   paddleKind: PaddleKind = 'cordon';
-  /** …and who holds it. The row's one verb is copied onto `survivor` at
-   *  the opening (`CONFIG.survivors`); who DRIVES is input, never here. */
+  /** who holds it; the row's verb is copied onto `survivor`. Who drives is
+   *  input, never here */
   survivorKind: SurvivorKind = 'sentry';
-  /** THE SURVIVOR'S VERB, if the row has one (`SurvivorDef.dive`): how far
-   *  past an end of the box a ball may be saved, how fast the shield must be
-   *  moving toward it, and the ticks the bearer is down after. `reach` 0 is
-   *  a row without one. Written by `startBoard`. */
+  /** the dive (`SurvivorDef.dive`): how far past an end of the box a ball may
+   *  be saved, how fast the shield must move toward it, and the ticks down
+   *  after. `reach` 0 is a row without one */
   readonly survivor = { reach: 0, speed: 0, downTicks: 0 };
-  /** DOWN: the tick the bearer is on the ground until after a dive — the
-   *  paddle frozen and blocking nothing. −1 standing. */
+  /** the tick the bearer is down until after a dive — the paddle frozen and
+   *  blocking nothing; −1 standing */
   diveUntil = -1;
 
-  /** The paddle: where it is, and THIS BOARD's copy of its row — size, the
-   *  offset rule's reach and gain, how fast a held body slides off it, what
-   *  leaning on it costs, and whether a catch holds the ball. Written once
-   *  by `startBoard`, so a rebound never looks a row up. */
+  /** The paddle: where it is, and this board's copy of its row, written once
+   *  by `startBoard`. */
   readonly paddle = {
     x: CONFIG.arena.w / 2, px: CONFIG.arena.w / 2, y: CONFIG.paddle.y, vx: 0,
     w: CONFIG.paddles.cordon.w, h: CONFIG.paddles.cordon.h,
     maxAngle: CONFIG.paddles.cordon.maxAngle, gain: CONFIG.paddles.cordon.gain,
     slide: CONFIG.paddles.cordon.slide, contact: CONFIG.paddles.cordon.contact, sticky: CONFIG.paddles.cordon.sticky,
-    // the full width a gate opens to, and how it opens (`PaddleDef.unfold`:
-    // `unfoldAt` 0 is a bar that never moves); the open middle of a frame
-    // (`PaddleDef.hole`, 0 is a whole bar)
+    // the full width a gate opens to and how (`unfoldAt` 0 never moves);
+    // the open middle of a frame (`hole` 0 is a whole bar)
     w0: CONFIG.paddles.cordon.w, unfoldFrom: 1, unfoldAt: 0, unfoldRate: 0, hole: 0,
     // the horde's pull toward it (`lure`), a moving catch's bend
     // (`english`), and the fraction of the ball's top speed a catch never
     // sends it over (`ceiling`)
     lure: 0, englishPer: 0, englishMax: 0, ceiling: 1,
-    // HOW IT ANSWERS THE THUMB (`PaddleDef.weight`): its top speed, and the
-    // seconds it takes to reach it — 0 is the Cordon's rule, no lag at all
+    // `PaddleDef.weight`: top speed, and seconds to reach it (0: no lag)
     top: CONFIG.paddle.maxSpeed, lag: 0,
   };
-  /** THE PADDLE'S ACTIVE, if its row has one (`PaddleDef.active`): the
-   *  charges a tap spends while a ball is in flight, and the clock they come
-   *  back on. `max` 0 is a row without one. Written by `startBoard`. */
+  /** the row's active (`PaddleDef.active`): charges a tap spends while a
+   *  ball is in flight, and their recharge. `max` 0 is a row without one */
   readonly active = { max: 0, charges: 0, radius: 0, force: 0, staggerTicks: 0, rechargeTicks: 0, nextAt: -1 };
   readonly balls: Ball[] = [];
   readonly zombies: Zombie[] = [];
   /** slots 0..zombieCount−1 belong to this encounter (pending or alive) */
   zombieCount = 0;
-  /** THE WHOLE BOARD: how many bodies it schedules in all. Up to the pool
-   *  they are slots; past it they are THE QUEUE (2026-09-18, the tide): a
-   *  streaming shape may schedule up to `board.maxTotal`, and a slot whose
-   *  body has died or breached is re-armed with the next in line — so the
-   *  live pool is a cap on how many are on the board at once, never on how
-   *  many a board can bring. `order` is every scheduled body by the tick it
-   *  walks on; `qHead` is the next one waiting. */
+  /** How many bodies the board schedules in all. Past the live pool they
+   *  queue, and a freed slot is re-armed with the next in line: the pool caps
+   *  the crowd, never the board. `order` is every entry by the tick it walks
+   *  on; `qHead` the next one waiting. */
   total = 0;
   private readonly qType = new Uint8Array(CONFIG.board.maxTotal);
   private readonly qN = new Int32Array(CONFIG.board.maxTotal);
@@ -220,32 +170,25 @@ export class Sim {
   private readonly qLo = new Float32Array(CONFIG.board.maxTotal);
   private readonly qHi = new Float32Array(CONFIG.board.maxTotal);
   private readonly qU = new Float32Array(CONFIG.board.maxTotal);
-  /** which WAVE each entry belongs to (the siege's; 0 on any other board) */
+  /** each entry's siege wave (0 on any other board) */
   private readonly qWave = new Int32Array(CONFIG.board.maxTotal);
-  /** the entry that is THE FALLEN (`WaveDef.fallen`), 1, or not, 0 */
+  /** 1 for the entry that is the fallen (`WaveDef.fallen`) */
   private readonly qFallen = new Uint8Array(CONFIG.board.maxTotal);
   private readonly order = new Int32Array(CONFIG.board.maxTotal);
   /** scratch for sorting one appended wave by the tick it walks on */
   private readonly qSort = new Int32Array(CONFIG.board.maxTotal);
   private qHead = 0;
   private qSeed = 0;
-  /** A BOARD THAT NEVER ENDS (2026-09-22, the siege). THE QUEUE IS A RING:
-   *  `total` and `qHead` count for ever and every array above is indexed
-   *  modulo `board.maxTotal`, so the board is fed a WAVE at a time by
-   *  `feed` (`EncounterDef.feed`, pure over the wave's index) whenever
-   *  fewer than `siege.feedAt` are waiting, and is never cleared — the only
-   *  ending is the last life. `wave` is the last wave fed; `waveOn` the
-   *  wave whose bodies are walking on, which is when the wave is SAID
-   *  (`wave` event), the shield relit at a rest, and the score's multiplier
-   *  climbed. Both are in the hash. */
+  /** A siege: the queue is a ring (`total` and `qHead` count for ever, the
+   *  arrays above are indexed modulo `board.maxTotal`), fed a wave at a time
+   *  by `feed` whenever fewer than `siege.feedAt` wait, and never cleared.
+   *  `wave` is the last wave fed; `waveOn` the one walking on, which is when
+   *  it is announced, the shield relit at a rest and the multiplier climbed. */
   private feed: ((wave: number) => WaveDef[]) | null = null;
   wave = 0;
   waveOn = -1;
   /** the tick the last body appended walks on: a fed wave's clock starts
-   *  THERE rather than now, so waves chain end to end at the rate they
-   *  were solved for and never stack (measured: a feed asked for when
-   *  twenty were still to come stacked six small waves into thirty
-   *  seconds, and the crowd filled the pool before a tenth was down) */
+   *  there, not now, so waves chain end to end and never stack */
   private lastEnter = 0;
   /** the board's own multiplier (`EncounterDef.scoreMult`), which a siege's
    *  climb multiplies again wave by wave */
@@ -259,18 +202,14 @@ export class Sim {
     drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, falls: 0, overEdge: 0, fallen: 0,
   };
 
-  /** THE BOARD'S HAZARDS (`EncounterDef.blocks/bars/gap`), copied once by
-   *  `startBoard` into fixed slots like everything else. Blocks are circles
-   *  the ball rebounds off and the horde flows around; bars are boxes with
-   *  the paddle's slide rule; the gap is the one stretch of wall the ball
-   *  leaves through and is lost. They are ARCADE-OWNED hitboxes — the rule
-   *  that corpses and effects never change a rebound is untouched. */
+  /** The board's hazards, copied into fixed slots by `startBoard`: blocks
+   *  are circles the ball rebounds off and the horde flows around, bars are
+   *  boxes with the paddle's slide rule, the gap a stretch of wall the ball
+   *  leaves through. */
   readonly hzBlocks = Array.from({ length: CONFIG.board.hazard.maxBlocks }, () => ({ x: 0, y: 0, r: 0, alarm: false }));
   hzBlockN = 0;
-  /** THE CAR ALARM (`board.hazard.alarm`, 2026-09-22): where it sounds
-   *  from (the middle of the circles that carry it), whether the board has
-   *  one, the tick it stops at and the tick it may go again. Replay state,
-   *  folded by `hashSim`. */
+  /** the wreck's alarm (`board.hazard.alarm`): where it sounds from, whether
+   *  the board has one, when it stops and when it may go again */
   alarmX = 0;
   alarmY = 0;
   hasAlarm = false;
@@ -282,19 +221,15 @@ export class Sim {
   gapWall = -1;
   gapFrom = 0;
   gapTo = 0;
-  /** THE CORDON FAILS, IT DOES NOT START FAILED (2026-09-16): a gap opens
-   *  BOARDED — `hazard.gapHits` planks' worth of wall — and every ball hit
-   *  inside the span knocks one down (`gapCrack`, then `gapBreak`). While
-   *  any hp stands the wall is solid; at 0 the stretch is open and the
-   *  ball leaves through it. The renderer draws the planks off this. */
+  /** planks left on the gap: it opens boarded (`hazard.gapHits`), each ball
+   *  hit inside the span knocks one down, and at 0 the ball leaves through it.
+   *  The renderer draws the planks off this */
   gapHp = 0;
-  /** the gap was OPEN from the first tick — a place's drop, not a cordon
-   *  that failed: a ball through it costs the rally, not a life */
+  /** the gap was open from the first tick (a place's drop): a ball through
+   *  it costs the rally, not a life */
   gapFree = false;
-  /** THE TRIP (`EncounterDef.trip`): the stretch a body goes over while
-   *  the ball rebounds — on the gap's side, or on the side(s) the trip
-   *  names (`wall`, 2026-09-22: the temple's edges are the void on BOTH
-   *  sides, and it has no gap). 0..0 is none. */
+  /** the trip (`EncounterDef.trip`): the stretch a body goes over while the
+   *  ball rebounds, on the gap's side or the side(s) it names. 0..0 is none */
   tripFrom = 0;
   tripTo = 0;
   private tripL = false;
@@ -306,19 +241,16 @@ export class Sim {
   private respawnAt = -1;
   private readonly grid: Grid;
   private readonly cand = new Int32Array(CONFIG.pools.zombies);
-  /** which slots a multi-ball is splitting, taken before it spawns anything
-   *  (`multiBall`). Preallocated like every other scratch here: the sim does
-   *  not allocate after construction. */
+  /** which slots a multi-ball is splitting, taken before it spawns anything */
   private readonly splitSrc = new Int32Array(CONFIG.ball.maxBalls);
   private readonly hitThisStep = new Int32Array(CONFIG.sim.maxContactsPerStep);
   private hitCount = 0;
-  /** the bodies one ARC has landed on, so a chain never doubles back —
+  /** the bodies one arc has landed on, so a chain never doubles back —
    *  sized to the longest chain any row could ask for */
   private readonly arcChain = new Int32Array(16);
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
-  /** The paddle as a box, recomputed once per tick after it moves. Three things
-   *  need it — the ball's sweep, the horde's blocking, the drop catch — and
-   *  they must all see the SAME box in a tick, not three re-derivations. */
+  /** The paddle as a box, recomputed once a tick after it moves, so the
+   *  ball's sweep, the horde's blocking and the drop catch see the same box. */
   private readonly box = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private readonly maxZombieR: number;
 
@@ -329,10 +261,8 @@ export class Sim {
   private readonly pierceGuardTicks = Math.round(0.15 * CONFIG.sim.hz);
   private readonly commitTicks = Math.round(CONFIG.breach.commitWindup * CONFIG.sim.hz);
   private readonly graceTicks = Math.round(CONFIG.spawn.grace * CONFIG.sim.hz);
-  /** a freed slot waits this long before its next body may walk on — so the
-   *  corpse the slot just left has been drawn once before the block is a
-   *  new body (`render/puppet.ts` carries the live pose across on the
-   *  corpse's first frame) */
+  /** a freed slot waits this long before its next body may walk on, so the
+   *  corpse it left is drawn once first (the puppets carry the pose across) */
   private readonly rearmTicks = Math.round(0.1 * CONFIG.sim.hz);
   private readonly nearCooldownTicks = Math.round(CONFIG.horde.nearCooldown * CONFIG.sim.hz);
   private readonly alarmTicks = Math.round(CONFIG.board.hazard.alarm.seconds * CONFIG.sim.hz);
@@ -372,22 +302,15 @@ export class Sim {
   // ── the board's lifecycle ──────────────────────────────────────────────
 
   /**
-   * Open a board. `ledger` is what the run carries into it — lives, the score
-   * so far and the shield still standing; without one the board opens on a
-   * fresh sheet, which is what a test or the screenshot harness wants.
-   *
-   * There is no `next()` here any more and no index into a table of three:
-   * which board follows which is the NIGHT's business (`meta/night.ts`), and
-   * the sim plays whichever one it is handed.
+   * Open a board on what the run carries in; without a ledger it opens on a
+   * fresh sheet. Which board follows which is the night's business.
    */
   startBoard(enc: EncounterDef, ledger?: Ledger): void {
     const m = ledger?.mods;
     this.encounter = enc;
     this.lives = ledger ? ledger.lives : CONFIG.run.lives;
     this.score = ledger ? ledger.score : 0;
-    // …capped by the row's own pips (`PaddleDef.pips`, 2026-09-24): the
-    // rim is the shield's, and bare hands carry none — read first, since the
-    // row is what the shield is drawn on
+    // capped by the row's own pips (`PaddleDef.pips`: bare hands carry none)
     const rowPips = CONFIG.paddles[ledger?.paddle ?? this.paddleKind].pips;
     this.maxShield = Math.min(rowPips ?? Infinity, m ? Math.round(m.shield) : CONFIG.breach.shield);
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
@@ -400,17 +323,15 @@ export class Sim {
     this.survivor.speed = sv ? sv.speed : 0;
     this.survivor.downTicks = sv ? Math.round(sv.down * CONFIG.sim.hz) : 0;
     this.diveUntil = -1;
-    // the ball's row, copied: seven numbers, and the two verbs as a tick
-    // count and a flag (`BallDef`)
+    // the ball's row, copied
     const br = CONFIG.balls[this.ballKind];
     const bl = this.ball;
     bl.speed = br.speed;
     bl.cap = br.cap;
-    // a perk's knock multiplies the ROW's, the way a width does the paddle's
+    // a perk's knock multiplies the row's
     bl.knock = br.knock * (m ? m.knock : 1);
     bl.gain = br.gain;
-    // …and a perk for this row's own verb multiplies it (`RunMods.burn` and
-    // the rest, 2026-09-24): read only by a row that has the verb
+    // a perk for a row's own verb multiplies it, only on a row that has it
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * (m ? m.chill : 1) * CONFIG.sim.hz) : 0;
     bl.chillPace = br.chill ? br.chill.pace : 1;
     bl.chillBurst = br.chill?.burst ?? 0;
@@ -430,8 +351,7 @@ export class Sim {
     bl.burnMin = bn ? Math.round(bn.min * CONFIG.sim.hz) : 0;
     bl.burnCap = bn ? bn.cap : 0;
     bl.burnPanic = bn ? bn.panic : 1;
-    // the four of 2026-09-21, each as numbers the pass reads and a zero
-    // that skips it
+    // arc, pull, charge, rift: a zero skips the verb's pass
     bl.arcHops = br.arc ? Math.min(br.arc.hops + (m ? m.arc : 0), this.arcChain.length - 1) : 0;
     bl.arcReach = br.arc ? br.arc.reach : 0;
     bl.arcDamage = br.arc ? br.arc.damage : 0;
@@ -444,8 +364,7 @@ export class Sim {
     bl.chargePer = br.charge ? br.charge.per : 0;
     bl.chargeMax = br.charge ? br.charge.max * (m ? m.charge : 1) : 0;
     bl.rift = br.rift === true;
-    // the row, copied: from here on the paddle is six numbers and a flag,
-    // and a perk's width multiplies the row's rather than a constant
+    // the shield row, copied; a perk's width multiplies the row's
     const row = CONFIG.paddles[this.paddleKind];
     const p = this.paddle;
     p.w0 = row.w * (m ? m.paddle : 1);
@@ -459,19 +378,15 @@ export class Sim {
     p.englishPer = row.english ? row.english.per : 0;
     p.englishMax = row.english ? row.english.max : 0;
     p.ceiling = row.ceiling ?? 1;
-    // THE CAP IS MILD AND THE LAG IS THE CHARACTER (measured, 2026-09-22):
-    // on the Door at 1.4 a cap of `maxSpeed` over the weight cost the
-    // reference seven lives on its own and the lag five, because a bar that
-    // cannot cross the lane in time loses balls whatever its manners — and
-    // the lag is the thing a thumb feels on every reversal. So the cap is
-    // over the ROOT of the weight (34 a second at 1.4, 48 at 0.7)
+    // the cap is over the root of the weight, because a bar that cannot cross
+    // the lane in time loses balls; the lag is what the thumb feels. Measured
+    // — see docs/measurements/shields.md
     p.top = CONFIG.paddle.maxSpeed / Math.sqrt(row.weight);
     p.lag = CONFIG.paddle.lag * Math.max(0, row.weight - 1);
     p.vx = 0;
     p.h = row.h;
     p.maxAngle = row.maxAngle;
-    // …and a mark's dials on the shield (`RunMods.paddleGain`, `.contact`,
-    // `.charges`, 2026-09-24), read only by a row that has the verb
+    // a mark's dials on the shield, read only by a row that has the verb
     p.gain = row.gain * (m ? m.paddleGain : 1);
     p.slide = row.slide;
     p.contact = row.contact * (m ? m.contact : 1);
@@ -491,8 +406,7 @@ export class Sim {
     // keeps two encounters of one run from sharing a sequence
     this.rng = new Prng((this.seed + Math.imul(enc.seed, 0x9e3779b1)) >>> 0);
 
-    // the board's hazards, copied into fixed slots. A row past the caps is
-    // authoring error and dropped here rather than crashing a night.
+    // the hazards; a row past the caps is dropped rather than crashing a night
     this.hzBlockN = 0;
     let ax = 0;
     let ay = 0;
@@ -521,11 +435,10 @@ export class Sim {
     this.gapWall = enc.gap ? (enc.gap.wall === 'left' ? 0 : 1) : -1;
     this.gapFrom = enc.gap?.from ?? 0;
     this.gapTo = enc.gap?.to ?? 0;
-    // a gap that is OPEN (a place's drop) starts with no planks at all
+    // an open gap (a place's drop) has no planks
     this.gapHp = enc.gap && !enc.gap.open ? CONFIG.board.hazard.gapHits : 0;
     this.gapFree = !!enc.gap?.open;
-    // a trip names its side, or takes the gap's; a trip with neither is no
-    // trip at all
+    // a trip names its side or takes the gap's; with neither it is no trip
     const wall = enc.trip?.wall ?? (enc.gap ? enc.gap.wall : undefined);
     this.tripL = !!enc.trip && (wall === 'left' || wall === 'both');
     this.tripR = !!enc.trip && (wall === 'right' || wall === 'both');
@@ -560,10 +473,8 @@ export class Sim {
 
     this.phase = 'ready';
     this.serve();
-    // a drop carried out of a find FALLS rather than being applied: applying a
-    // multi-ball at serve would launch the attached ball before the player had
-    // touched the screen. It enters over the paddle, so it is caught by
-    // standing still — which is what carrying it earned.
+    // a carried drop falls over the paddle rather than being applied (a
+    // multi-ball at serve would launch before the player touched the screen)
     if (ledger?.carry) this.dropAt(ledger.carry, this.paddle.x, CONFIG.band.top + 2);
   }
 
@@ -599,15 +510,11 @@ export class Sim {
   }
 
   /**
-   * Every body of these waves, as entries on the queue: what it is, when it
-   * walks on (from NOW — a wave's `at` is its own clock), and where across
-   * its band. An entry's index in the order it was scheduled (`qN`) is what
-   * its own stream is seeded by, so a board that fits the pool is exactly
-   * the board it was before the queue existed, and a fed wave's bodies are
-   * new bodies with streams of their own. The wave is sorted by the tick it
-   * walks on, stably — two waves of one push interleave, and the slots go
-   * to whoever is due first — and appended behind what is waiting. False,
-   * and nothing written, when the ring has no room for the whole wave.
+   * Every body of these waves as entries on the queue: its type, when it walks
+   * on, and where across its band. An entry's stream is seeded by its schedule
+   * index (`qN`), so a board that fits the pool plays the same whatever the
+   * queue does. Sorted stably by entry tick and appended behind what waits.
+   * False, with nothing written, when the ring has no room for the whole wave.
    */
   private append(waves: readonly WaveDef[], wave: number): boolean {
     const CAP = CONFIG.board.maxTotal;
@@ -645,9 +552,7 @@ export class Sim {
     return true;
   }
 
-  /** IS THIS A BOARD THAT NEVER ENDS — fed wave after wave, and never
-   *  cleared. What the HUD hides its hairline on and the run reads its
-   *  ending by. */
+  /** a board fed wave after wave and never cleared (a siege) */
   get endless(): boolean {
     return this.feed !== null;
   }
@@ -657,14 +562,10 @@ export class Sim {
     return this.lastEnter;
   }
 
-  /** THE NEXT WAVE, when what is still to WALK ON runs low — the bodies
-   *  pending in their slots as well as the ones queued behind them, since a
-   *  board with a slot for every pooled body arms a whole queue at once and
-   *  the queue alone said nothing (measured: five waves armed at the first
-   *  tick, ninety-five on the board by forty seconds). Asked of the feed by
-   *  index, appended behind what is waiting, and skipped for now if the
-   *  ring has no room — it is asked again next tick. Deterministic,
-   *  because the count is the sim's own state and the feed is pure. */
+  /** The next wave, when what is still to walk on runs low. Pending slots
+   *  count as well as the queue: a fed board arms a whole queue into its
+   *  slots at once, so the queue alone reads empty. Skipped if the ring is
+   *  full, and asked again next tick. */
   private feedNext(): void {
     if (!this.feed) return;
     let coming = this.queued();
@@ -673,9 +574,8 @@ export class Sim {
     if (this.append(this.feed(this.wave + 1), this.wave + 1)) this.wave++;
   }
 
-  /** A WAVE'S FIRST BODY WALKS ON: the wave is said, the score's
-   *  multiplier climbs, and every `rest.every`th wave relights the shield
-   *  — the Shelter's job, done by the wave index. */
+  /** A wave's first body walks on: the wave is announced, the multiplier
+   *  climbs, and every `rest.every`th wave relights the shield. */
   private onWave(k: number): void {
     const L = CONFIG.night.siege;
     this.waveOn = k;
@@ -687,10 +587,8 @@ export class Sim {
     this.emit('wave', 0, 0, 0, 0, 0, k);
   }
 
-  /** Put entry `e` into slot `z`, pending, to walk on at `enterTick`. Its
-   *  stream is seeded by its wave index, so the same body of the same wave
-   *  of the same board always makes the same decisions — whichever slot it
-   *  ends up in. */
+  /** Put entry `e` into slot `z`, pending. Its stream is seeded by its
+   *  schedule index, so a body decides the same whichever slot it lands in. */
   private arm(z: Zombie, e: number, enterTick: number): void {
     const S = CONFIG.spawn;
     z.wave = this.qWave[e];
@@ -704,7 +602,7 @@ export class Sim {
     z.type = type;
     z.def = def;
     z.r = def.r;
-    // THE FALLEN IS TOUGHER (`stash.fallen.hp`): a bearer, not a stranger
+    // the fallen is tougher (`stash.fallen.hp`)
     z.fallen = this.qFallen[e] === 1;
     z.hp = z.fallen ? Math.round(def.hp * CONFIG.stash.fallen.hp) : def.hp;
     const lane = this.qLo[e] + (this.qHi[e] - this.qLo[e]) * this.qU[e] + r.range(-S.laneJitter, S.laneJitter);
@@ -743,20 +641,12 @@ export class Sim {
   }
 
   /**
-   * Sit a ball on the paddle — the ONE place that decides where an attached
-   * ball is, because three of them disagreeing by a float is what made the
-   * launch teleport.
+   * Sit a ball on the paddle — the one place that decides where an attached
+   * ball is.
    *
-   * THE CLEARANCE IS LOAD-BEARING. Without `NUDGE` the ball rests exactly
-   * tangent to the paddle's top, and `circleOverlapsAABB` tests
-   * `ex² + ey² < r²` — at exact tangency that is `r² < r²`, which is false
-   * in arithmetic and a coin toss in doubles. When it came up true, the
-   * push-out in `moveBall` fired on the first tick after the ball detached,
-   * found the ball's vertical overlap to be zero but the ball travelling
-   * UPWARD, and so fell through to its horizontal branch — which flung the
-   * ball to the paddle's edge, a full half-width sideways, on the launch
-   * tick. Measured from a standing start at the centre of the arena: 1.27
-   * units, or three and a half ball diameters, in one tick.
+   * `NUDGE` is load-bearing: at exact tangency `circleOverlapsAABB` is a coin
+   * toss in doubles, and when it came up true the push-out in `moveBall` flung
+   * the ball a half-width sideways on the launch tick.
    */
   private stickToPaddle(b: Ball): void {
     b.x = this.paddle.x + b.hold * (this.paddle.w / 2);
@@ -796,8 +686,7 @@ export class Sim {
     return n;
   }
 
-  /** …plus the ones still walking in, and the ones queued behind them.
-   *  This is what "N left" means. */
+  /** plus the ones still walking in and the ones queued: "N left" */
   remaining(): number {
     let n = this.queued();
     for (let i = 0; i < this.zombieCount; i++) {
@@ -818,9 +707,8 @@ export class Sim {
     return null;
   }
 
-  /** A ball is IN FLIGHT: alive and off the paddle. What the HUD's margin
-   *  dims on — between rallies it comes back up, and a sticky paddle's held
-   *  ball counts as between rallies too, because it is. */
+  /** alive and off the paddle (a sticky paddle's held ball is not in
+   *  flight); the HUD's margin dims on it */
   inFlight(): boolean {
     for (const b of this.balls) if (b.alive && !b.attached) return true;
     return false;
@@ -831,27 +719,10 @@ export class Sim {
   }
 
   /**
-   * Grant a pierce window — ARMED, not started. It opens at the first body
-   * the ball touches (`openPierce`).
-   *
-   * A window granted at a board's OPENING used to start counting there, and
-   * the horde walks in from beyond the ceiling: measured over the three
-   * calibration boards at four seeds, first contact is 8.4 to 14.8 seconds
-   * after the board opens, with the ball served at 0.01 (and the lane's
-   * length does not move it: a body spawns `spawn.at` above the ceiling
-   * whatever `arena.h` is, and crosses it at the same 5.3–11.4 s on the 20
-   * and the 24 lane, measured 2026-09-16). So Lance's six
-   * seconds had always run out before a hit was possible — on every board,
-   * which made the perk worth nothing at all rather than merely short. The
-   * same was true of a pierce drop CARRIED between boards, since a carry
-   * falls over the paddle at the opening too.
-   *
-   * Blast never had the bug because a charge waits by nature; this is the one
-   * timed modifier learning the same manners (2026-09-15).
-   *
-   * Mid-fight nothing changes: the next contact is the very next thing that
-   * happens. And a window granted while one is RUNNING extends it, which is
-   * what stacking two pierce drops has always done.
+   * Grant a pierce window, armed rather than started: it opens at the first
+   * body the ball touches (`openPierce`). First contact comes many seconds
+   * after a board opens, so a window counting from the opening would expire
+   * unused. A window granted while one runs extends it.
    */
   private grantPierce(ticks: number): void {
     if (ticks <= 0) return;
@@ -859,9 +730,8 @@ export class Sim {
     else this.mods.pierceArmed += ticks;
   }
 
-  /** Open an armed window. Runs on contact and BEFORE the rebound is decided,
-   *  because the body that opens the window has to be the first one it pays
-   *  for — otherwise the perk reads as arriving a bounce late. */
+  /** Open an armed window. Runs on contact before the rebound is decided, so
+   *  the body that opens it is the first one it pays for. */
   private openPierce(): void {
     if (this.mods.pierceArmed === 0) return;
     this.mods.pierceUntil = this.tick + this.mods.pierceArmed;
@@ -877,13 +747,9 @@ export class Sim {
       this.tick++;
       return;
     }
-    // THE GATE (`PaddleDef.unfold`, 2026-09-22): the bar's width follows
-    // the rally — `unfoldFrom` of its full width with no clean catches,
-    // full at `unfoldAt` of them — and moves at `unfoldRate`, so a lost
-    // ball folds it over a few ticks and never in one. `syncBox` reads the
-    // width every tick; a body inside the box as it grows is shoved clear
-    // by the paddle's own keep-clear rule (`blockAtPaddle`); replay state,
-    // folded by `hashSim`
+    // the Gate (`PaddleDef.unfold`): width follows the rally, moving at
+    // `unfoldRate` so a lost ball folds it over ticks, never in one; a body
+    // inside the box as it grows is shoved clear by `blockAtPaddle`
     const pd = this.paddle;
     if (pd.unfoldAt > 0) {
       const k = Math.min(1, this.streak / pd.unfoldAt);
@@ -892,8 +758,8 @@ export class Sim {
       pd.w += clamp(target - pd.w, -step, step);
     }
     this.updatePaddle(input);
-    // a tap serves a waiting ball; with none waiting it spends the paddle's
-    // active, if the row has one. The same gesture, and never both at once
+    // a tap serves a waiting ball; with none waiting it spends the active.
+    // Never both at once
     if (input.launch && !this.launch()) this.pulse();
     if (this.respawnAt >= 0 && this.tick >= this.respawnAt) {
       this.respawnAt = -1;
@@ -928,12 +794,10 @@ export class Sim {
 
   private updatePaddle(input: SimInput): void {
     const p = this.paddle;
-    // DOWN AFTER A DIVE: the bearer is on the ground and the shield goes
-    // nowhere, whatever the thumb does — the price of the save
+    // down after a dive: the shield goes nowhere, the price of the save
     if (this.tick < this.diveUntil) { p.vx = 0; this.syncBox(); return; }
     let target = p.x;
-    // the drag on its grid (`exact.ts`): what the recorder logs is what the
-    // sim was given, so a log of small whole numbers replays exactly
+    // the drag on its grid, so what the recorder logs is what the sim took
     if (!Number.isNaN(input.target)) target = snapTarget(input.target);
     else if (input.move !== 0) target = p.x + input.move * CONFIG.paddle.keySpeed * this.dt;
     const half = p.w / 2;
@@ -943,17 +807,12 @@ export class Sim {
     // the pace it wants: onto the target this tick, under the row's top
     let want = clamp(d / this.dt, -p.top, p.top);
     if (p.lag > 0) {
-      // A HEAVY ROW (`PaddleDef.weight`): it gets up to pace at a rate,
-      // not at once — and it BRAKES at the same rate, early, wanting no
-      // more pace than it can shed before the target (v² = 2 a s), so it
-      // eases onto the thumb and never past it. A bar that overshoots is
-      // imprecise, and a bar a beat behind is a character
+      // a heavy row accelerates and brakes at one rate, braking early enough
+      // never to overshoot the thumb
       const a = p.top / p.lag;
       const dv = a * this.dt;
-      // …in TICKS: a bar shedding `dv` a tick from v covers v²/2a plus half
-      // a tick of v before it stops, so the pace it may still carry at a
-      // distance is the root of that, not of 2ad alone — the continuous
-      // rule overshot the thumb by a tenth of a unit
+      // the discrete stopping distance, v²/2a plus half a tick of v; the
+      // continuous rule (2ad alone) overshoots
       const stop = Math.sqrt(dv * dv / 4 + 2 * a * Math.abs(d)) - dv / 2;
       if (Math.abs(want) > stop) want = Math.sign(want) * stop;
       p.vx = clamp(want, p.vx - dv, p.vx + dv);
@@ -980,9 +839,8 @@ export class Sim {
     for (const b of this.balls) {
       if (!b.alive || !b.attached) continue;
       if (b.holdSpeed > 0) {
-        // A HELD ball leaves by the offset rule from where it sits, at the
-        // speed it arrived with — the sticky paddle's whole trade is time,
-        // so the catch neither slows the ball nor re-rolls its direction
+        // a held ball leaves by the offset rule from where it sits, at the
+        // speed it arrived with: a sticky catch trades time, never pace
         const a = b.hold * this.paddle.maxAngle;
         b.vx = b.holdSpeed * dsin(a);
         b.vy = b.holdSpeed * dcos(a);
@@ -991,12 +849,8 @@ export class Sim {
         b.vx = this.ball.speed * dsin(a);
         b.vy = this.ball.speed * dcos(a);
       }
-      // Onto the paddle FIRST. `launch` runs from `step` before
-      // `updateBalls`, so a ball that detaches here never gets this tick's
-      // glue — it would leave from where the paddle was last tick, up to
-      // `paddle.maxSpeed / hz` behind it (a third of a unit at full drag).
-      // Small, but it is the difference between the ball leaving the paddle
-      // and the ball leaving a point beside it.
+      // onto the paddle first: `launch` runs before `updateBalls`, so a ball
+      // detaching here would leave from where the paddle was last tick
       this.stickToPaddle(b);
       b.attached = false;
       b.hold = 0;
@@ -1009,12 +863,9 @@ export class Sim {
   }
 
   /**
-   * THE PADDLE'S ONE VERB. Every live body within reach of the bar is shoved
-   * back up the lane and staggered, through the same decaying channel a hit's
-   * knockback uses, so it is bounded by `knockMax` like everything else and
-   * cannot become a launcher. No damage and no score: it buys time, which is
-   * what a paddle is for. Reach is measured from the nearest point of the
-   * bar's top edge, not its centre, so a wide bar reaches its own width.
+   * The active: every live body within reach of the bar's top edge is shoved
+   * up the lane and staggered through a hit's knockback channel, so it is
+   * bounded by `knockMax`. No damage and no score.
    */
   private pulse(): void {
     const a = this.active;
@@ -1053,9 +904,8 @@ export class Sim {
     const CAP = CONFIG.board.maxTotal;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
-      // a slot whose body is gone takes the next in the queue: due at its
-      // own scheduled tick, or a breath from now if that has passed — the
-      // pool is a cap on the crowd, never on the board
+      // a freed slot takes the next in the queue, at its scheduled tick or a
+      // breath from now if that has passed
       if (!z.alive && !z.pending && this.qHead < this.total) {
         const e = this.order[this.qHead % CAP];
         this.qHead++;
@@ -1073,20 +923,17 @@ export class Sim {
   }
 
   /**
-   * What a body does next: stand or walk, and where to drift while it does.
-   * Its own generator, its own clock — two bodies of the same type standing
-   * side by side re-decide at different moments and go different places.
+   * What a body does next: stand or walk, and where to drift. Its own
+   * generator and clock, so two bodies side by side never decide together.
    */
   private decide(z: Zombie): void {
     const def = z.def;
     const r = z.rng;
     z.paused = r.next() < def.idleFrac;
     z.nextDecide = this.tick + Math.round(r.range(def.decideMin, def.decideMax) * CONFIG.sim.hz);
-    // somewhere near its own lane, pulled a little toward the paddle. `track`
-    // is small by design: intent, not pathfinding (plan §2).
+    // near its own lane, pulled a little toward the paddle: intent, not
+    // pathfinding. The Beacon's `lure` adds to the type's `track`
     const wander = z.lane + r.range(-def.spread, def.spread);
-    // …and THE BEACON's lure (`PaddleDef.lure`) on top of the type's own
-    // track: a light the whole crowd walks toward
     const tx = wander + (this.paddle.x - wander) * Math.min(1, def.track + this.paddle.lure) * r.next();
     z.tx = clamp(tx, z.r, this.W - z.r);
     if (def.orbitFlip > 0 && r.next() < def.orbitFlip) z.orbitSign = -z.orbitSign;
@@ -1106,31 +953,25 @@ export class Sim {
       if (!z.alive) continue;
       const def = z.def;
       const stunned = this.tick < z.staggerUntil;
-      // CHILLED: the row's pace on everything it wants to do forward — the
-      // walk, the press and the run at the line alike, so a chilled body
-      // that has committed still crosses slowly rather than lunging
+      // chilled: the row's pace on everything forward, a committed run too
       const chill = this.tick < z.chillUntil ? this.ball.chillPace : 1;
-      // ALIGHT: it PANICS — the row's pace on everything forward, the way
-      // the chill is, and it never stands still or holds while it burns.
-      // A body chilled AND alight takes both, which is the two rows'
-      // numbers multiplied and nothing more.
+      // alight: it panics — the panic pace forward, and it never stands or
+      // holds. Chilled and alight multiply
       const alight = this.tick < z.burnUntil;
       const pace = alight ? this.ball.burnPanic * chill : chill;
 
       if (!stunned && this.tick >= z.nextDecide) this.decide(z);
       if (alight) { z.paused = false; z.pressing = true; }
 
-      // HOLD: it has reached its own place in the crowd. The clock starts
-      // here, and it is the guarantee the board cannot stall — a body that
-      // never rolls its way out of the mass is pushed out of it by time.
+      // hold: it has reached its place in the crowd. The clock that starts
+      // here guarantees the board cannot stall
       if (!z.pressing && z.holdUntil < 0 && z.y <= z.holdY) {
         z.holdUntil = this.tick + Math.round(def.holdSeconds * CONFIG.sim.hz);
       }
       if (!z.pressing && z.holdUntil >= 0 && this.tick >= z.holdUntil) z.pressing = true;
       const holding = !z.pressing && z.holdUntil >= 0;
 
-      // COMMIT: close enough to the line to go for it. The per-body telegraph
-      // that replaced the formation beat — it gathers, then drives across.
+      // commit: close enough to the line to gather, then drive across
       if (z.commitAt < 0 && z.y - B.y < B.commitAt) {
         z.commitAt = this.tick;
         z.paused = false;
@@ -1175,14 +1016,9 @@ export class Sim {
   }
 
   /**
-   * Bodies are solid to each other. The overlap is resolved along the line
-   * between them, a fraction of it per tick so a crowd settles rather than
-   * pops, and SPLIT BY MASS — each body takes the share the other's weight
-   * gives it. That one ratio is what makes a brute a moving wall: it takes
-   * 23 % of a collision with a walker and the walker takes 77 %, so the crowd
-   * visibly parts around it instead of everyone budging politely.
-   *
-   * Pairs are visited in id order, which is what keeps it deterministic even
+   * Bodies are solid to each other: an overlap is resolved a fraction a tick
+   * (so a crowd settles rather than pops) and split by mass, which is what
+   * makes a brute a moving wall. Pairs in id order keep it deterministic
    * though it reads positions it has already moved.
    */
   private separate(): void {
@@ -1224,59 +1060,24 @@ export class Sim {
   }
 
   /**
-   * THE BOARD'S HAZARDS ARE SOLID TO THE HORDE, the way the paddle is — and
-   * one-way, the way the paddle is: a hazard never yields.
+   * A body out of a box — the one rule the paddle and a hazard bar share:
+   * the broad reject, the nearest-face escape for a centre inside, and the
+   * push out from the nearest point for a centre outside. False when the body
+   * was not touching.
    *
-   * A BLOCK is a circle: the push is radial, a fraction of the overlap per
-   * tick like `separate`, and the body takes all of it. Crowd pressure plus
-   * each body's own wandering drift is what streams a rank around a wreck —
-   * there is no pathfinding and no formation, exactly as the invariant
-   * demands.
-   *
-   * A BAR is a box, and a box across a body's line of walk is the deadlock
-   * shape, so it carries the paddle's own slide rule: a body held on it
-   * slides toward the end WITH ROOM (`hazard.barSlide`) — a bar may touch
-   * one wall, so the open end always exists, and the layouts test holds
-   * that. Bodies above a bar walking down would otherwise balance on it
-   * for as long as the board runs.
-   */
-  /**
-   * A BODY OUT OF A BOX — the one rule the paddle and a hazard bar share.
-   *
-   * CLAUDE.md has said they are the same rule since the bars were built ("a
-   * BAR is a box with the paddle's slide rule"), and for two builds it was
-   * said twice in two copies that had already drifted apart. This is it
-   * once: the broad reject, the nearest-face escape for a centre swept
-   * INSIDE, and the push out along the line from the nearest point on the
-   * box for a centre outside it — which rounds the corners the way the
-   * ball's own sweep does. What the caller keeps is what actually differs:
-   * where the body slides to afterwards, and what the box charges for the
-   * contact.
-   *
-   * Returns FALSE when the body was never touching, so a caller can skip
-   * the rest of its work for this body — which is what the two `continue`s
-   * in the copies were doing.
-   *
-   * `keepClear` is the PADDLE's, and it is the one behavioural difference
-   * between them: the paddle is player-controlled, so a body it shoves must
-   * never be parked where it does not fit — against a wall, or inside
-   * something else — or the board can deadlock. It goes along the lane
-   * instead (`offPaddleAlongLane`). A bar does not move, so nothing it
-   * pushes is being pushed anywhere new; it clamps and resolves again next
-   * tick, which is measured to empty a board (`test/hazard.test.ts`).
+   * `keepClear` is the paddle's: it moves, so a body it shoves must never be
+   * parked where it does not fit, or the board can deadlock
+   * (`offPaddleAlongLane`). A bar does not move, and clamping is enough.
    */
   private outOfBox(z: Zombie, box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }, keepClear: boolean): boolean {
-    // the box whole, not its four sides: this runs per body per tick and is
-    // too big to inline, so four loose doubles were four boxed numbers a
-    // call (2026-09-22, the allocation audit — every hash unchanged)
+    // the box whole, not four doubles: this is too big to inline, and four
+    // loose doubles would be four boxed numbers a call
     const { x0, y0, x1, y1 } = box;
     // broad reject before the arithmetic: most of the horde is nowhere near
     if (z.y - z.r > y1 || z.y + z.r < y0 || z.x - z.r > x1 || z.x + z.r < x0) return false;
 
     if (z.x > x0 && z.x < x1 && z.y > y0 && z.y < y1) {
-      // centre INSIDE the box — no direction to push along, so leave by the
-      // nearest face. Happens when the paddle is swept over a standing body,
-      // or when the crowd sweeps one onto a bar.
+      // centre inside: no direction to push along, so leave by the nearest face
       const left = z.x - x0 + z.r;
       const right = x1 - z.x + z.r;
       const down = z.y - y0 + z.r;
@@ -1314,6 +1115,12 @@ export class Sim {
     return true;
   }
 
+  /**
+   * The hazards are solid to the horde and never yield. A block pushes
+   * radially and crowd pressure streams a rank around it. A bar carries the
+   * paddle's slide rule toward the end with room (a bar touches at most one
+   * wall, so that end exists) — or bodies balance on it for ever.
+   */
   private blockAtHazards(): void {
     if (this.hzBlockN === 0 && this.hzBarN === 0) return;
     const rate = Math.min(1, CONFIG.horde.separate * this.dt);
@@ -1339,20 +1146,11 @@ export class Sim {
       for (let k = 0; k < this.hzBarN; k++) {
         const bar = this.hzBars[k];
         if (!this.outOfBox(z, bar, false)) continue;
-        // …and slide toward the end with room, never into a wall — AND
-        // move the body's own walk past that end: target AND home lane.
-        // The slide alone stalemated — a body whose drift lay on the far
-        // side walked into the corner at exactly the rate the slide pushed
-        // it out, and stood there for as long as the board ran (measured:
-        // two walkers at the corner after 120 s). Retargeting `tx` alone
-        // was not enough either, because the next decide samples around
-        // `lane` and sent it straight back (measured again: one walker,
-        // shuttling). Moving the lane is a permanent mind-change, which is
-        // what rubble in the road IS to a walker — and it keeps the fix in
-        // character: its own walk carries it round, never a force.
-        // a hand past the resolved-contact boundary on purpose: the push
-        // above parks a held body at EXACTLY bar.y1 + z.r, and a strict
-        // bound left that body outside the very branch that frees it
+        // slide toward the end with room, and move both `tx` and `lane` past
+        // it: the slide alone stalemates against a body's own drift, and `tx`
+        // alone is undone by the next decide, which samples around `lane`.
+        // The 0.1 margin is on purpose: the push parks a held body at exactly
+        // bar.y1 + z.r, which a strict bound would leave outside this branch
         if (z.y > bar.y0 - z.r - 0.1 && z.y < bar.y1 + z.r + 0.1) {
           let dir = z.x < (bar.x0 + bar.x1) / 2 ? -1 : 1;
           if (dir < 0 && bar.x0 < 2 * z.r) dir = 1;
@@ -1366,32 +1164,15 @@ export class Sim {
   }
 
   /**
-   * THE PADDLE IS SOLID TO THE HORDE. Blocking bodies with it is the point of
-   * the thing (decided 2026-09-13, replacing plan §2's rule that no ordinary
-   * zombie ever reaches the paddle at all).
+   * The paddle is solid to the horde, and the push is one-way: the paddle
+   * never yields. Runs after `separate` (which can shove a body through it)
+   * and before `breachCheck` (so a held body cannot also breach).
    *
-   * It runs after `separate`, because separation is perfectly capable of
-   * shoving one body through the paddle while resolving it against another;
-   * this is the last word on where a body may be. And it runs before
-   * `breachCheck`, so a body held on the paddle this tick cannot also breach.
-   *
-   * The push is ONE-WAY. The paddle is player-controlled and never yields —
-   * a body that gets in its way is shoved aside, which is what makes sweeping
-   * the paddle sideways feel like a shield rather than a negotiation. A body
-   * in contact also loses its forward speed, so it leans on the paddle instead
-   * of grinding through it.
-   *
-   * And it is where a paddle that HURTS hooks in (`PaddleDef.contact`): this
-   * is the one place that knows a body is touching the paddle. The damage is
-   * owed per second and SPENT a whole point at a time through the same path a
-   * ball hit takes — stagger, shove, score, event — never per tick, which
-   * would flinch and score a body a hundred and twenty times a second. The
-   * shove sends it back up the lane, so a brute reads as being repelled once
-   * per point rather than ground down.
+   * A paddle that hurts (`PaddleDef.contact`) spends its damage here, a whole
+   * point at a time through `damage()`, never per tick.
    */
   private blockAtPaddle(): void {
-    // …and a bearer on the ground behind it blocks nobody: the line is OPEN
-    // for the dive's `down`, which is what makes the save a decision
+    // a bearer down after a dive blocks nobody: the price of the save
     if (this.tick < this.diveUntil) return;
     const p = this.paddle;
     const { x0, x1 } = this.box;
@@ -1399,17 +1180,10 @@ export class Sim {
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
-      // the paddle KEEPS CLEAR: it is the one box that moves, so a body it
-      // shoves is never parked where it does not fit (`outOfBox`)
       if (!this.outOfBox(z, this.box, true)) continue;
-      // …and slide along it, so a body always works its way round rather than
-      // balancing there for ever (see `PaddleDef.slide`).
-      //
-      // TOWARD THE END THAT HAS ROOM, not simply the nearer one. With the
-      // paddle jammed into a corner its edge meets the wall, and a body at
-      // that wall slid into the corner and stayed pinned there — alive and
-      // stuck after a minute, which is the deadlock this whole mechanism
-      // exists to prevent. It needs a body's width of floor to get by.
+      // slide along it (`PaddleDef.slide`, never zero) toward the end with
+      // room, not the nearer one: with the paddle in a corner the nearer end
+      // is the wall, and a body pinned there deadlocks the board
       if (z.y > p.y) {
         let dir = z.x < p.x ? -1 : 1;
         if (dir < 0 && x0 < 2 * z.r) dir = 1;
@@ -1427,13 +1201,13 @@ export class Sim {
     }
   }
 
-  /** is the wall OPEN at this y — a gap with no planks left, or a drop */
+  /** is the wall open at this y — a gap with no planks left, or a drop */
   private wallOpen(y: number): boolean {
     return this.gapWall >= 0 && this.gapHp === 0 && y > this.gapFrom && y < this.gapTo;
   }
 
-  /** …and is a SIDE open to a BODY at this y — the gap on that side, or
-   *  the trip along it. 0 the left wall, 1 the right. */
+  /** is a side (0 left, 1 right) open to a body at this y: the gap on that
+   *  side, or the trip along it */
   private bodyOpen(side: number, y: number): boolean {
     if (this.gapWall === side && this.wallOpen(y)) return true;
     return (side === 0 ? this.tripL : this.tripR) && y > this.tripFrom && y < this.tripTo;
@@ -1441,11 +1215,8 @@ export class Sim {
 
   private clampX(z: Zombie): void {
     if (z.x < z.r) {
-      // THE DROP (2026-09-18): where the edge is open to it a body is not
-      // held at the wall — it can hang over the lip, and its CENTRE
-      // crossing the edge is a fall. Its own walk never takes it there
-      // (`decide` targets stay inside the lane); a shove or the crowd
-      // behind it does.
+      // where the edge is open a body may hang over the lip, and its centre
+      // crossing it is a fall. Only a shove or the crowd takes it there
       if (this.bodyOpen(0, z.y)) { if (z.x < 0) this.fall(z, -1); return; }
       z.x = z.r; if (z.vx < 0) z.vx = 0;
     } else if (z.x > this.W - z.r) {
@@ -1454,10 +1225,8 @@ export class Sim {
     }
   }
 
-  /** Over the edge: out of the fight, no corpse on the road — it lies past
-   *  the wall on whatever is below (`Corpse.fell`), and pays half its score
-   *  (`hazard.fallScore`), because a shove is a skill and the crowd pushing
-   *  its own over is not. Counted with the kills: it was put down. */
+  /** Over the edge: put down, its corpse past the wall (`Corpse.fell`),
+   *  paying `hazard.fallScore` of its score. */
   private fall(z: Zombie, side: number): void {
     z.alive = false;
     // over the edge is down: the fallen's pack comes back all the same
@@ -1483,38 +1252,22 @@ export class Sim {
     this.emit('fall', side < 0 ? 0 : this.W, z.y, side, 0, z.id);
   }
 
-  /** Would this x SURVIVE `clampX`, or would the wall put the body back where
-   *  it was? A SIDEWAYS PUSH-OUT MAY NOT FIT, and then it is not a push-out at
-   *  all (2026-09-19): the paddle slides until its end meets a wall, so a body
-   *  pinned in that corner was pushed to `x0 - r`, OUTSIDE the arena, and
-   *  clamped straight back inside the bar — drawn through it, and stuck there
-   *  until it died. Latent since the paddle became solid and surfaced by the
-   *  horde's hp going up, a body that used to die on contact now living long
-   *  enough to be pinned.
+  /** Would this x survive `clampX`? A sideways push-out past a wall would be
+   *  clamped straight back inside the paddle, pinning the body there.
    *
-   *  It is the exact inverse of `clampX`'s two branches, deliberately, rather
-   *  than a plain `[r, W - r]` test: where a wall is OPEN the clamp does not
-   *  clamp — the body goes over the lip and falls (the Park's terrace) — and
-   *  there the push-out is honest and the shield shoving a body off the edge
-   *  is that place's own rule. Today the Park's open span starts at 3.6 and
-   *  the block cannot reach past 2.97, so the two never meet; stating it this
-   *  way means they cannot disagree if one of them ever moves. */
+   *  It is the exact inverse of `clampX`'s branches, not a plain `[r, W - r]`
+   *  test: where a wall is open the body may go over the lip, and shoving it
+   *  off is that place's rule. */
   private fitsX(x: number, z: Zombie): boolean {
     if (x < z.r - 1e-6) return this.bodyOpen(0, z.y);
     if (x > this.W - z.r + 1e-6) return this.bodyOpen(1, z.y);
     return true;
   }
 
-  /** …and when it does not fit, the body leaves by a face that EXISTS: up the
-   *  lane for one in front of the bar, down for one already past it — which
-   *  then breaches on its own terms rather than being teleported back in
-   *  front of the shield, and is why the down case does not kill `vy`.
-   *
-   *  It picks by WHICH SIDE of the bar the body is on, where the
-   *  inside-the-box branch picks the NEAREST face; they mostly agree and are
-   *  deliberately not merged, because for a body the paddle has swept over
-   *  the nearest face is the honest answer and here there is no near face
-   *  left to take. */
+  /** When it does not fit, the body leaves by a face that exists: up the lane
+   *  if in front of the bar, down if past it (then it breaches on its own
+   *  terms, which is why that case keeps `vy`). Chosen by side, not nearest
+   *  face, on purpose. */
   private offPaddleAlongLane(z: Zombie): void {
     if (z.y > this.paddle.y) { z.y = this.box.y1 + z.r; if (z.vy > 0) z.vy = 0; }
     else z.y = this.box.y0 - z.r;
@@ -1530,7 +1283,7 @@ export class Sim {
   private breach(z: Zombie): void {
     z.alive = false;
     z.breached = true;
-    // THE FALLEN GOT THROUGH, and what they carried went with them
+    // the fallen got through, and the pack with them
     if (z.fallen) {
       this.stats.fallen = 2;
       this.emit('fallen', z.x, z.y, 0, -1, z.id, 2);
@@ -1587,32 +1340,23 @@ export class Sim {
         continue;
       }
       this.moveBall(b);
-      // lost below the paddle — or out through the broken cordon, which is
-      // the same loss by another door
+      // lost below the paddle, or out through a gap
       if (b.y < CONFIG.ball.loseY || b.x < -b.r || b.x > this.W + b.r) this.loseBall(b);
     }
   }
 
   /** a ball overlapping the paddle's box (or one panel of it): out along
-   *  the shallowest axis. True if the catch HELD it — a sticky row's — and
-   *  the ball is on the paddle now, so the pass is over for it. */
+   *  the shallowest axis. True if a sticky catch now holds it */
   private ejectFromPaddle(b: Ball, px0: number, py0: number, px1: number, py1: number): boolean {
     if (!circleOverlapsAABB(b.x, b.y, b.r, px0, py0, px1, py1)) return false;
     const dl = b.x - (px0 - b.r);
     const dr = px1 + b.r - b.x;
     const dt = py1 + b.r - b.y;
-    // WHICH AXIS and WHETHER TO BOUNCE are two questions, and conflating
-    // them is what turned a zero-depth overlap at the paddle's top into a
-    // sideways ejection: `b.vy < 0` used to sit in this condition, so a
-    // ball resting on the surface and travelling UP failed it and fell
-    // through to the horizontal branch — which is the correct exit only
-    // when a side really is the nearest one out. The top being nearest is
-    // a fact about geometry; being hit by the paddle is a fact about
-    // direction.
+    // which axis (geometry) and whether to bounce (direction) are separate
+    // questions: a `vy` test here would eject a ball resting on top sideways
     if (dt <= dl && dt <= dr) {
       b.y = py1 + b.r + NUDGE;
-      // only a ball coming DOWN onto the paddle has been struck by it; one
-      // already going up is resting on it and wants clearing, not serving
+      // only a ball coming down has been struck; one going up is resting
       if (b.vy < 0) this.paddleBounce(b);
       return b.attached; // a sticky catch: it is on the paddle now
     } else if (dl < dr) {
@@ -1629,17 +1373,15 @@ export class Sim {
     const p = this.paddle;
     const { x0: px0, x1: px1, y0: py0, y1: py1 } = this.box;
 
-    // the paddle slid INTO a ball at its height — the one thing a sweep from
-    // the ball's side can't see. Push out along the shallowest axis — and
-    // with a HOLE in the bar (`PaddleDef.hole`), each panel is a box of its
-    // own, so a ball in the gap is ejected from the panel it clipped and
-    // never lifted over a top it was never under
+    // the paddle slid into a ball at its height, which a sweep cannot see.
+    // With a hole (`PaddleDef.hole`) each panel is its own box, so a ball in
+    // the gap is ejected from the panel it clipped
     if (p.hole > 0) {
       if (this.ejectFromPaddle(b, px0, py0, p.x - p.hole / 2, py1) || this.ejectFromPaddle(b, p.x + p.hole / 2, py0, px1, py1)) return;
     } else if (this.ejectFromPaddle(b, px0, py0, px1, py1)) return;
 
-    // a split can bear a child beside a hazard, and a sweep cannot see a
-    // ball that STARTS inside one: push it out first, the paddle's own rule
+    // a split can bear a child inside a hazard, which a sweep cannot see:
+    // push it out first
     for (let k = 0; k < this.hzBlockN; k++) {
       const h = this.hzBlocks[k];
       const dx = b.x - h.x;
@@ -1679,15 +1421,13 @@ export class Sim {
       /** which hazard: a block's index, or the block count plus a bar's */
       let hk = -1;
 
-      // the boarded stretch is still a WALL until its planks are gone
+      // the boarded stretch is still a wall until its planks are gone
       const openWall = this.gapHp > 0 ? -1 : this.gapWall;
       if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, openWall, this.gapFrom, this.gapTo)) {
         bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
       }
-      // THE FRAME (`PaddleDef.hole`, 2026-09-22): the middle of the bar is
-      // OPEN to the ball — swept as the two panels either side of it, so a
-      // ball into the gap meets nothing and one clipping a panel's inner
-      // edge is turned by it. Bodies still lean on the whole bar: none fits
+      // the Frame (`PaddleDef.hole`): swept as two panels, so the middle is
+      // open to the ball; bodies still lean on the whole bar
       if (b.vy < 0 && b.y > p.y) {
         if (p.hole > 0) {
           const hl = p.x - p.hole / 2;
@@ -1698,8 +1438,7 @@ export class Sim {
           bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
         }
       }
-      // the board's hazards: solid, arcade-owned, and they rebound like the
-      // wall they are — a handful per board at most, so no grid
+      // the hazards rebound like a wall; a handful at most, so no grid
       for (let k = 0; k < this.hzBlockN; k++) {
         const h = this.hzBlocks[k];
         if (sweepPointCircle(b.x, b.y, mx, my, h.x, h.y, b.r + h.r, hit) && hit.t < bestT) {
@@ -1736,33 +1475,24 @@ export class Sim {
 
       b.x += mx * bestT;
       b.y += my * bestT;
-      // the charge is distance FLOWN (`BallDef.charge`): every unit of the
-      // path counts, whatever ends the leg
+      // the charge is distance flown, whatever ends the leg
       b.charge += dhypot(mx, my) * bestT;
       remaining *= 1 - bestT;
 
       if (kind === 4) {
-        // A HAZARD: it rebounds like the wall it is, and says which one it
-        // was, so the set can answer for it — a car rocks, a dumpster bongs
-        // — and a wreck with an alarm sets it off
+        // a hazard rebounds and says which one it was, for the set to answer;
+        // a wreck with an alarm sets it off
         this.reflect(b, nx, ny);
         this.emit('hazard', b.x, b.y, nx, ny, b.id, hk);
         if (hk < this.hzBlockN && this.hzBlocks[hk].alarm) this.soundAlarm();
       } else if (kind === 1) {
-        // a hit on the boarded stretch knocks a plank down. The wall that
-        // was struck is the normal's to say: nx > 0 is the left one.
+        // a hit on the boarded stretch knocks a plank down (nx > 0: left wall)
         const boarded = this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
           && b.y > this.gapFrom && b.y < this.gapTo;
-        // THE RIFT (`BallDef.rift`, 2026-09-21): a SIDE wall is a door. The
-        // ball leaves through it and comes back in through the other at the
-        // same height and heading — `vx` untouched, so it is moving AWAY
-        // from the wall it appears at and the next leg cannot re-enter. The
-        // boarded stretch is still a wall (planks are a thing in the wall,
-        // not the wall), the ceiling still returns it, and an OPEN stretch
-        // never reached this branch: the sweep reports no wall there and the
-        // ball is lost through it as on any row. `px` is moved with it so
-        // the renderer's interpolation does not sweep the ball across the
-        // lane for a frame.
+        // the Rift (`BallDef.rift`): a side wall is a door. Out through one,
+        // in through the other at the same height and heading (`vx` kept, so
+        // the next leg cannot re-enter). Planks and the ceiling still return
+        // it. `px` moves too, or the renderer sweeps it across the lane
         if (this.ball.rift && Math.abs(nx) > 0.5 && !boarded) {
           this.emit('rift', b.x, b.y, nx, 0, b.id, 0);
           b.x = nx > 0 ? this.W - b.r - NUDGE : b.r + NUDGE;
@@ -1790,32 +1520,21 @@ export class Sim {
         const hx = b.x - nx * b.r;
         const hy = b.y - ny * b.r;
         this.zombieContact(b, z, hx, hy, nx, ny);
-        // a body SPENDS the charge, whatever the contact did
+        // a body spends the charge, whatever the contact did
         b.charge = 0;
-        // ASK AGAIN rather than reuse `piercing` from the top of this pass:
-        // an armed window opens on this very contact (`openPierce`), and it
-        // has to pay for the body that opened it.
-        //
-        // PLOUGH (`BallDef.plough`): a row that carries on through a body it
-        // put down. A kill is the one case — a body it merely hurt still
-        // returns it, which is what keeps a heavy ball a ball and not a
-        // pierce that never ends.
+        // ask `piercing()` again: an armed window opens on this very contact
+        // and must pay for it. A plough row carries on through a body it
+        // put down; one it only hurt still returns it
         if (!this.piercing() && !(this.ball.plough && !z.alive)) this.reflect(b, nx, ny);
         // piercing: keep going; the body is now "start inside" for this ball
       }
     }
 
-    // THE DIVE (`SurvivorDef.dive`, the Keeper). The ball's centre crossed
-    // the shield's top plane this tick past an end of the box by no more
-    // than `reach`, with the shield moving TOWARD it at `speed` or more, and
-    // the bearer is standing: it is saved — caught at the edge by the
-    // offset rule (`paddleBounce` clamps `u` to ±1, so a save leaves at the
-    // full angle; a sticky row holds it like any catch) — and the bearer
-    // goes down for `downTicks`, the paddle frozen (`updatePaddle`) and
-    // blocking no body (`blockAtPaddle`). The sweep above never saw the box,
-    // or it would have rebounded already: this is a ball that was lost.
-    // Reaching the edge's plane is read off `py`, the tick's opening
-    // position, so a ball put back on the plane here cannot dive twice.
+    // The dive (`SurvivorDef.dive`): a ball crossing the shield's top plane
+    // past an end by at most `reach`, the shield moving toward it at `speed`
+    // or more, is caught at the edge at the full angle, and the bearer goes
+    // down for `downTicks`. The crossing reads `py` (the tick's opening
+    // position), so a ball put back on the plane cannot dive twice.
     const sv = this.survivor;
     if (sv.reach > 0 && this.tick >= this.diveUntil && b.vy < 0 && !b.attached) {
       const plane = py1 + b.r;
@@ -1835,9 +1554,8 @@ export class Sim {
       }
     }
 
-    // belt and braces against drift: the ball never leaves the walls —
-    // except through the one stretch the board says is open, where leaving
-    // is the point
+    // against drift: the ball never leaves the walls except through an
+    // open stretch
     const inGap = this.wallOpen(b.y);
     if (b.x < b.r) { if (!(inGap && this.gapWall === 0)) b.x = b.r; }
     else if (b.x > this.W - b.r) { if (!(inGap && this.gapWall === 1)) b.x = this.W - b.r; }
@@ -1845,16 +1563,9 @@ export class Sim {
   }
 
   /**
-   * A ball that goes past close enough makes a body shrink from it.
-   *
-   * Presentation first — it is the difference between a horde that is being
-   * shot at and a horde of props — but it carries a real cower too: a small
-   * sideways kick away from the ball, through the same decaying channel a hit
-   * uses, so it is bounded by `knockMax` like everything else and cannot
-   * become a dodge. The ball never learns about any of it.
-   *
-   * One grid query per live ball per tick, and a per-body cooldown, so a
-   * multi-ball storm cannot flood the event pool.
+   * A ball passing close makes a body shrink from it: a small kick through
+   * the hit's knockback channel (bounded by `knockMax`, so never a dodge),
+   * with a per-body cooldown so a multi-ball storm cannot flood the events.
    */
   private startle(): void {
     const R = CONFIG.horde.nearRadius;
@@ -1889,15 +1600,10 @@ export class Sim {
   }
 
   /**
-   * The anti-stall floor: |vy| is at least `minVertical` of the speed, and the
-   * speed itself is untouched. Without it a ball can end up crossing the arena
-   * almost horizontally, which is unhittable and unloseable at once.
-   *
-   * Every path that can SET a velocity has to go through here, not just the
-   * rebound — the multi-ball split rotates its children off the parent by up
-   * to `multiSplit` each, and a parent already leaving the paddle at the full
-   * 62° put its outermost child at 84° from vertical, i.e. 0.10 of its speed
-   * upward. That ball crawled along under the horde until the encounter ended.
+   * The anti-stall floor: |vy| is at least `minVertical` of the speed, the
+   * speed untouched — or a near-horizontal ball is unhittable and unloseable.
+   * Every path that sets a velocity goes through here, the multi-ball split
+   * included.
    */
   private minVertical(b: Ball): void {
     const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
@@ -1921,9 +1627,8 @@ export class Sim {
     this.minVertical(b);
   }
 
-  /** The rule that makes it breakout: where on the paddle you catch the ball
-   *  is where it goes. Offset −1..1 → angle from vertical, and a little more
-   *  speed each catch, capped. */
+  /** Where on the paddle you catch the ball is where it goes: offset −1..1
+   *  to an angle from vertical, and a little more speed each catch, capped. */
   private paddleBounce(b: Ball): void {
     const p = this.paddle;
     // a clean catch: the rally grows, and the next throw starts its count
@@ -1933,22 +1638,18 @@ export class Sim {
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
     let a = u * p.maxAngle;
-    // THE DOOR (`PaddleDef.english`, 2026-09-22): a catch on the move bends
-    // the return the way the bar was moving, by the bar's own speed, to the
-    // row's most — and never over the horizontal, whatever the two add to
+    // the Door (`PaddleDef.english`): a catch on the move bends the return by
+    // the bar's speed, never past `maxReturn`
     if (p.englishMax > 0) {
       a = clamp(a + clamp(p.vx * p.englishPer, -p.englishMax, p.englishMax), -CONFIG.paddle.maxReturn, CONFIG.paddle.maxReturn);
     }
-    // the paddle's gain, at the ball row's pace, under the ball row's cap —
-    // or under THE MATTRESS's share of it (`PaddleDef.ceiling`)
+    // the paddle's gain, under the ball row's cap times the row's `ceiling`
     let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain * this.ball.gain;
     const cap = this.ball.cap * p.ceiling;
     if (speed > cap) speed = cap;
     if (p.sticky) {
-      // HELD, not returned: the ball sits where it was caught (kept clear of
-      // the very end, where half of it would hang off) and waits for a tap.
-      // The rebound it would have had is remembered, so `launch` serves it
-      // by the same rule at the same speed — the catch costs time, not pace
+      // held where it was caught (clear of the very end) until a tap; the
+      // speed is kept, so `launch` serves it by the same rule
       b.hold = clamp(u, -0.85, 0.85);
       b.holdSpeed = speed;
       b.vx = b.vy = 0;
@@ -1964,16 +1665,10 @@ export class Sim {
 
   private loseBall(b: Ball): void {
     b.alive = false;
-    // any ball lost breaks the rally — a split's third ball included, which
-    // is the music's rule (`MUSIC.streak`) and now the counter's
+    // any ball lost breaks the rally, a split's included
     this.streak = 0;
-    // DOWN THE STEPS (2026-09-18): out through a gap that was open from the
-    // first tick — a place's drop — the ball is gone and the rally with it,
-    // and a fresh one is served after the respawn as ever, but NO LIFE is
-    // spent. Measured: every ball the reference lost there was a ricochet
-    // coming down that nobody could have played, one a board, and a life a
-    // board is a night-ender. The event says which (`value` 1), so the
-    // ring at the hole is not the breach's red.
+    // out through a gap open from the first tick (a place's drop): the rally
+    // is lost but no life. `value` 1 says so, for the ring at the hole
     const down = this.gapFree && this.wallOpen(b.y) && (this.gapWall === 0 ? b.x < b.r : b.x > this.W - b.r);
     this.emit('ballLost', b.x, b.y, 0, 0, b.id, down ? 1 : 0);
     if (this.aliveBalls() > 0) return;
@@ -2012,16 +1707,12 @@ export class Sim {
       }
       return;
     }
-    // the hit travels the way the ball was going: into the body — with the
-    // row's damage and shove, and its chill or its fire if it has one. The
-    // ball's own ignition always lands, cap or no cap: the cap is on the
-    // SPREAD, and this contact was earned
+    // the row's damage and shove, into the body, and its chill or fire. The
+    // ball's own ignition always lands: the burn cap is on the spread
     if (this.ball.chillTicks > 0) z.chillUntil = this.tick + this.ball.chillTicks;
     if (this.ball.burnTicks > 0) this.ignite(z, 0);
-    // THE CHARGE (`BallDef.charge`): whole points over the row's hit for
-    // the distance flown since the last body, capped. The caller zeroes
-    // the ball's charge after this returns — the contact that spends it
-    // has to read it first
+    // the charge: whole points over the hit for the distance flown, capped.
+    // The caller zeroes it after this returns
     let amount = this.ball.vs[z.type];
     if (this.ball.chargePer > 0) {
       const bonus = Math.min(this.ball.chargeMax, Math.floor(b.charge / this.ball.chargePer));
@@ -2031,18 +1722,11 @@ export class Sim {
       }
     }
     this.damage(z, amount, -nx, -ny, this.ball.knock);
-    // THE ARC (`BallDef.arc`): a body the ball PUT DOWN releases the charge,
-    // and it jumps on from where it stood. A body only hurt holds it —
-    // measured on every touch first, and a chain per contact in a crowd is
-    // a multi-kill per contact: four times the Standard however short the
-    // reach, strength and not skill
+    // the arc: only a body the ball put down releases the chain (a chain on
+    // every touch measured as strength)
     if (this.ball.arcHops > 0 && !z.alive) this.arc(z);
-    // THE SHATTER (`BallDef.chill.burst`, 2026-09-24): a body the ball PUT
-    // DOWN breaks into ice, and every body within reach of it is chilled
-    // as if the ball had touched it. A runner is never chilled by the hit
-    // that kills it — it has one point to lose — so a chill that only
-    // lands on what survives could never slow the pack it ran with; this
-    // is what lets a cold ball meet a Nest
+    // the shatter (`BallDef.chill.burst`): a body put down chills every body
+    // within reach — the hit that kills a runner can never chill it
     if (this.ball.chillBurst > 0 && !z.alive) this.shatter(z);
   }
 
@@ -2064,25 +1748,14 @@ export class Sim {
   // ── the arc (`BallDef.arc`) ─────────────────────────────────────────────
 
   /**
-   * A KILL THAT JUMPS. From the body the ball put down, the charge leaps to
-   * the NEAREST live body within `arcReach` of the last one's hull that the
-   * chain has not landed on yet, `arcHops` times, each landing its KIND's
-   * damage (`arcVs`, `arc.vs` over `arc.damage` — the Arc's is a runner's
-   * one point and nothing to the rest, 2026-09-24) through the same
-   * `damage()` door a hit uses — so it staggers, scores,
-   * can put a body down (a kill that rolls a drop like any of the ball's)
-   * and can tip one over an edge. The shove it gives is AWAY FROM THE BODY
-   * IT CAME FROM, at `arcJolt` × the body's own knock: the clump that fed
-   * the chain is thrown apart by it, so the next arc into the same crowd
-   * finds fewer neighbours. That is the verb's cost, in the verb.
+   * A kill that jumps: from the body the ball put down to the nearest live
+   * body within `arcReach` of the last one's hull not yet in the chain,
+   * `arcHops` times, each landing its kind's damage (`arcVs`) through
+   * `damage()` — so it scores, can kill, and can tip a body over an edge —
+   * and jolting it across the lane at `arcJolt`.
    *
-   * Nearest and not random, deliberately: a chain that visibly picks the
-   * next body over reads as lightning, a chain that skips one does not, and
-   * nothing here spends a stream, so a Standard board and an Arc board
-   * share every other roll. Slot order breaks a tie. A body the chain put
-   * down keeps its position, so the chain carries on from where it stood.
-   * The grid is the one built for the balls' sweep; `cand` is free by the
-   * time a contact is resolved.
+   * Nearest, not random: it reads as lightning and spends no stream. Slot
+   * order breaks a tie. `cand` is free by the time a contact is resolved.
    */
   private arc(from: Zombie): void {
     const bl = this.ball;
@@ -2103,16 +1776,10 @@ export class Sim {
       }
       if (best === null) break;
       this.arcChain[n++] = best.id;
-      // THE JOLT IS ACROSS THE LANE, never along it: the side of the last
-      // body this one is on, and a tie goes by slot. A shove along the line
-      // between them buys distance whenever the chain runs up the lane —
-      // measured: three bodies shoved back per kill was the Juggernaut perk
-      // for free, and the reference lost two lives against the Standard's
-      // thirty-five with the hops doing nothing else. Across, it SCATTERS:
-      // the rank is thrown apart and nobody is further from the line.
+      // the jolt is across the lane, never along it: a shove up the lane
+      // buys distance from the line, which measured as strength
       const side = best.x > src.x + 1e-6 ? 1 : best.x < src.x - 1e-6 ? -1 : (best.id & 1) === 0 ? 1 : -1;
-      // FROM the last body BY the whole delta: the renderer draws the bolt
-      // between the two, and the hop count is the value
+      // from the last body by the whole delta, for the bolt; value is the hop
       this.emit('arc', src.x, src.y, best.x - src.x, best.y - src.y, best.id, hop);
       this.damage(best, bl.arcVs[best.type], side, 0, bl.arcJolt, 2);
       src = best;
@@ -2127,20 +1794,11 @@ export class Sim {
   // ── the pull (`BallDef.pull`) ───────────────────────────────────────────
 
   /**
-   * THE HORDE IS DRAWN TO THE BALL. Every tick, for every ball in flight,
-   * every live body within `pullReach` of the ball (hull to centre) moves
-   * toward it — at `pullRate` units a second at the hull and nothing at the
-   * edge of reach, so it reads as a well and not a leash — and its drift
-   * target goes to the ball's line, the bar's rule: a mind changed, not
-   * just a position. It runs between the horde's own walk and its
-   * separation, so a crowd drawn together still settles rather than
-   * overlapping, and before the blocking, so nothing is drawn INTO the
-   * shield or a bar. No stream is spent and nothing is emitted; the
-   * renderer sees a body being drawn because it can see the ball.
-   *
-   * What this costs is written in the row: the ball comes home. A crowd
-   * gathered under a rally follows the rally down the lane, and a rally
-   * dropped is that crowd arriving together.
+   * The horde is drawn to a ball in flight: every live body within
+   * `pullReach` (hull to centre) moves toward it, `pullRate` a second at the
+   * hull falling to nothing at the edge, and its drift target goes to the
+   * ball's line. Runs between the walk and the separation, and before the
+   * blocking, so nothing is drawn into the shield or a bar. Spends no stream.
    */
   private pull(): void {
     const bl = this.ball;
@@ -2158,18 +1816,9 @@ export class Sim {
         if (d < 1e-5) continue;
         const gap = Math.max(0, d - z.r);
         if (gap > bl.pullReach) continue;
-        // IT DRAWS A BODY TO THE BALL'S SURFACE AND NO FURTHER (2026-09-21).
-        // `sweepPointCircle` refuses a hit it STARTS inside, which is right
-        // for every other caller — and the pull is the only thing in the sim
-        // that moves a body ONTO a ball rather than the ball onto a body. So
-        // a rate strong enough to close the gap between two ticks parks the
-        // body AROUND the ball, every sweep from then on begins inside it,
-        // and the ball flies out the far side having hit nothing. Measured
-        // when the rate went to 3: a gathered walker that the ball passed
-        // clean through, overlapping by 0.41 and no `kill` event. Stopping
-        // at contact leaves `c` at zero rather than under it, so the ball's
-        // own sweep takes the hit on the next tick, which is the whole point
-        // of gathering a crowd onto it.
+        // to the ball's surface and no further: `sweepPointCircle` refuses a
+        // hit it starts inside, so a body pulled around the ball would never
+        // be hit. Stopping at contact leaves the hit to the ball's own sweep
         const room = Math.max(0, d - (b.r + z.r) - 1e-4);
         const step = Math.min(bl.pullRate * (1 - gap / bl.pullReach) * this.dt, room);
         dx /= d;
@@ -2184,9 +1833,8 @@ export class Sim {
 
   // ── the car alarm (`board.hazard.alarm`) ────────────────────────────────
 
-  /** THE WRECK WAILS: a ball on a circle that carries an alarm sets it
-   *  going, unless it has gone within its cooldown — so a rally rattling
-   *  along the car is one alarm and not a stutter of them */
+  /** a ball on a circle that carries an alarm sets it going, unless it went
+   *  within its cooldown */
   private soundAlarm(): void {
     if (this.tick < this.alarmReady) return;
     this.alarmUntil = this.tick + this.alarmTicks;
@@ -2195,15 +1843,9 @@ export class Sim {
   }
 
   /**
-   * THE CROWD TURNS TO THE NOISE. While the alarm wails, every live body
-   * within `reach` of it (hull to the car's middle) that has not committed
-   * to the line is drawn toward it — `rate` at the car, nothing at the edge
-   * of the reach, the pull's own well — until it stands `stand` from the
-   * car's middle, where the car's own circles take over (`blockAtHazards`
-   * runs after this and keeps it out of them), and its drift target goes
-   * to the car's line: a mind changed, not a shove. It runs where the
-   * ball's pull runs, between the walk and the separation, so a gathered
-   * crowd settles rather than overlapping. No stream is spent.
+   * While the alarm wails, every uncommitted body within `reach` is drawn
+   * toward the car — the pull's well, stopping `stand` from its middle — and
+   * its drift target goes to the car's line. Spends no stream.
    */
   private alarmPull(): void {
     if (this.tick >= this.alarmUntil) return;
@@ -2232,12 +1874,10 @@ export class Sim {
 
   // ── fire (`BallDef.burn`) ───────────────────────────────────────────────
 
-  /** Set a body alight at generation `gen` — 0 from the ball, one more for
-   *  every body the fire crossed. Each generation burns `burnDecay` × as
-   *  long, and one that would burn under `burnMin` never catches: that is
-   *  the whole of what ends a chain. A body already alight is topped up to
-   *  the longer of the two fires and keeps the lower generation. Returns
-   *  whether a fire was lit. */
+  /** Set a body alight at generation `gen` (0 from the ball). Each
+   *  generation burns `burnDecay` × as long, and one under `burnMin` never
+   *  catches — which is what ends a chain. A body already alight takes the
+   *  longer fire and the lower generation. Returns whether a fire was lit. */
   private ignite(z: Zombie, gen: number): boolean {
     const bl = this.ball;
     const ticks = Math.round(bl.burnTicks * powi(bl.burnDecay, gen));
@@ -2260,17 +1900,10 @@ export class Sim {
   }
 
   /**
-   * THE FIRE'S TICK. Every burning body takes `burnDps` a second, carried
-   * as a fraction and spent a whole point at a time (`scorch`) — hp is an
-   * integer everywhere else and a fraction would be a second kind of
-   * damage. Then, on its own clock, it tries to pass the fire to every
-   * neighbour within `burnReach` of its hull, each with `burnChance` off
-   * the BURNING body's own stream — so a spread roll shifts nobody else's
-   * decisions — and never past `burnCap` alight at once. Slot order, so it
-   * is deterministic though it reads bodies it has already lit.
-   *
-   * Runs after the balls: a body lit by a contact this tick starts burning
-   * next tick, and a body the fire puts down is gone before the next sweep.
+   * The fire's tick. A burning body takes `burnDps` a second, spent a whole
+   * point at a time (hp is an integer), and on its own clock tries to pass
+   * the fire to every neighbour within `burnReach`, rolling on the burning
+   * body's own stream, never past `burnCap` alight. Runs after the balls.
    */
   private burn(): void {
     const bl = this.ball;
@@ -2311,11 +1944,9 @@ export class Sim {
     }
   }
 
-  /** A point of fire damage. No shove and no stagger — the fire does not
-   *  stop a body, it drives it — and a distinct event, so the renderer chars
-   *  the body rather than taking an arm off it: an arm comes off with a
-   *  BLOW, and there was none. A body the fire puts down falls the way it
-   *  was walking, and drops nothing. */
+  /** A point of fire damage: no shove, no stagger, and its own event (the
+   *  renderer chars the body; an arm comes off only with a blow). A body the
+   *  fire puts down falls the way it was walking. */
   private scorch(z: Zombie): void {
     z.hp -= 1;
     if (z.hp > 0) {
@@ -2329,10 +1960,8 @@ export class Sim {
     this.kill(z, dx, dy, 1);
   }
 
-  /** `knock` scales the shove and the stagger both — a chilling row's longer
-   *  stagger and a heavy row's harder shove come through the one dial.
-   *  `by` is what did it, for the kill's event: 0 the ball (a blast and a
-   *  shield that hurts count as the ball's), 2 an arc. */
+  /** `knock` scales the shove. `by` is what did it, for the kill's event: 0
+   *  the ball (a blast and a shield that hurts count as the ball's), 2 an arc */
   private damage(z: Zombie, amount: number, dx: number, dy: number, knock = 1, by = 0): void {
     z.hp -= amount;
     if (z.hp <= 0) {
@@ -2340,21 +1969,15 @@ export class Sim {
       return;
     }
     const chilled = this.tick < z.chillUntil;
-    // A JOLT IS A SHOVE, NOT A STOP (the arc, `by` 2): a hop lands its
-    // point and throws the body, and the body keeps walking. Measured with
-    // the stagger on every hop: three bodies frozen per contact locked the
-    // front rank in place and the reference lost ONE life over both places
-    // at every difficulty against the Standard's thirty-five — strength,
-    // not skill. The stagger is the ball's own contact's.
+    // an arc's jolt is a shove, not a stop: staggering every hop measured
+    // as strength
     if (by !== 2) z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz * (chilled ? 1.5 : 1));
     const max = CONFIG.horde.knockMax;
     z.kx = clamp(z.kx + dx * z.def.knock * knock, -max, max);
     z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
     this.award(CONFIG.score.hit);
     this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
-    // AT THE EDGE, A STAGGER IS A FALL (`hazard.tripReach`): a body within
-    // reach of an open edge, shoved toward it, goes over — the shove alone
-    // would move it half a unit and take almost nobody
+    // at an open edge a shove toward it within `tripReach` is a fall
     {
       const reach = CONFIG.board.hazard.tripReach;
       if (z.x < reach && dx < -0.3 && this.bodyOpen(0, z.y)) this.fall(z, -1);
@@ -2362,8 +1985,8 @@ export class Sim {
     }
   }
 
-  /** `by`: 0 the ball, 1 the fire, 2 an arc (`SimEvent`). On a row that
-   *  PULLS every kill is the Void's and the corpse is `taken`, said as 3. */
+  /** `by`: 0 the ball, 1 the fire, 2 an arc. On a pull row every kill is the
+   *  Void's, said as 3 */
   private kill(z: Zombie, dx: number, dy: number, by = 0): void {
     z.alive = false;
     if (z.fallen) this.fallenDown(z);
@@ -2376,11 +1999,7 @@ export class Sim {
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
     c.fell = false;
-    // alight when it went down — the fire's kill, or the ball's on a body
-    // that was burning: the corpse chars and keeps burning as picture
     c.burned = byFire || this.tick < z.burnUntil;
-    // UNMADE (`BallDef.pull`): the road takes it at once, and there is no
-    // fan and no stain to lay — a body the Void puts down was never a body
     c.taken = this.ball.pullReach > 0;
     c.type = z.type;
     c.id = z.id;
@@ -2391,14 +2010,12 @@ export class Sim {
     c.tick = this.tick;
     c.gen++;
     this.emit('kill', z.x, z.y, dx, dy, z.id, c.taken ? 3 : by);
-    // THE FIRE CONSUMED IT: a body the fire puts down drops nothing, which
-    // is the economy's lever on a verb that kills without the ball
-    // touching — and the ball's own kill still rolls, burning or not
+    // a fire kill drops nothing: the economy's lever on a verb that kills
+    // without the ball touching
     if (!byFire) this.rollDrop(z.x, z.y);
   }
 
-  /** THE FALLEN PUT DOWN (2026-09-24): the pack is recovered — said once,
-   *  and paid its points on top of the walker's own */
+  /** the fallen put down: the pack recovered, and its points on top */
   private fallenDown(z: Zombie): void {
     this.stats.fallen = 1;
     this.award(CONFIG.stash.fallen.score);
@@ -2408,11 +2025,8 @@ export class Sim {
   // ── drops & modifiers ───────────────────────────────────────────────────
 
   private rollDrop(x: number, y: number): void {
-    // THE FLOOR, and it is checked BEFORE the roll: a kill inside the window
-    // must not spend a number, or the sequence a board plays would depend on
-    // how many drops were refused and the same seed would diverge from the
-    // same input log. It gates the roll alone — a find carried out of the
-    // last board still falls at the opening (`dropAt`).
+    // the floor is checked before the roll, so a refused drop spends no
+    // number. It gates the roll alone; a carried find still falls (`dropAt`)
     if (this.tick < this.dropReadyAt) return;
     if (this.rng.next() >= this.dropChance) return;
     this.dropReadyAt = this.tick + this.dropFloorTicks;
@@ -2425,8 +2039,7 @@ export class Sim {
     this.dropAt(kind, x, y);
   }
 
-  /** Put a drop in the air. The one way anything falls — a kill's roll and a
-   *  drop carried out of a find both come through here. */
+  /** Put a drop in the air: a kill's roll and a carried find both. */
   private dropAt(kind: DropKind, x: number, y: number): void {
     for (const d of this.drops) {
       if (d.alive) continue;
@@ -2439,7 +2052,7 @@ export class Sim {
       this.emit('drop', d.x, d.y, 0, 0, d.id, DROP_KINDS.indexOf(kind));
       return;
     }
-    // all 8 slots falling at once — drop it; bounded pool, not a queue
+    // every slot falling at once: drop it; a bounded pool, not a queue
   }
 
   private updateDrops(): void {
@@ -2468,21 +2081,9 @@ export class Sim {
     }
   }
 
-  /** THE POOL IS SLOTS, NOT A LIST, and the sources have to be taken before
-   *  the first one is spawned — a ball made by this split must never be split
-   *  by it, or one drop would fill the pool on its own.
-   *
-   *  It read `for (let i = 0; i < aliveBalls(); i++) balls[i]` until
-   *  2026-09-20, which is a COUNT used as an INDEX BOUND. Live balls are not
-   *  packed at the front: `serve` and `freeBall` take the first FREE slot and
-   *  a ball is lost from wherever it happened to be, so after a split whose
-   *  low balls go down first the survivor sits above that bound — and the
-   *  split then walked dead slots and spawned NOTHING. Reported from play as
-   *  "multi works for a while and then stops": it comes back the moment a
-   *  fresh serve puts a ball in slot 0 again, which is what made it look
-   *  intermittent rather than broken. Its milder half is worse to spot — with
-   *  slot 0 dead and 1 and 2 alive the bound covered one of the two, so the
-   *  drop paid half. */
+  /** The sources are taken before the first ball is spawned, so a ball made
+   *  by this split is never split by it. The pool is slots, not a list: live
+   *  balls are not packed at the front, so walk every slot. */
   private multiBall(): void {
     // a ball still on the paddle goes up first, so the split has a direction
     if (this.attachedBall()) this.launch();
@@ -2498,8 +2099,7 @@ export class Sim {
       const src = this.balls[this.splitSrc[j]];
       for (let k = 1; k <= CONFIG.drops.multiCount; k++) {
         const nb = this.freeBall();
-        // the pool is the cap on a split, and stopping at it is not a reason
-        // to skip the phase below — those already spawned are in flight
+        // the pool caps a split; those already spawned still set the phase
         if (!nb) { full = true; break; }
         const a = (k % 2 === 0 ? -1 : 1) * split * Math.ceil(k / 2);
         const c = dcos(a);
@@ -2530,9 +2130,8 @@ export class Sim {
     }
   }
 
-  /** POINTS, THROUGH ONE DOOR. Every score in the sim comes through here so
-   *  the hard road's multiplier cannot be forgotten at a fifth site, and so
-   *  the score stays a whole number wherever it is read. */
+  /** Every score in the sim comes through here, so the multiplier is never
+   *  forgotten and the score stays a whole number. */
   private award(points: number): void {
     this.score += Math.round(points * this.scoreMult);
   }
@@ -2541,8 +2140,7 @@ export class Sim {
 
   private resolveOutcome(): void {
     if (this.phase !== 'ready' && this.phase !== 'playing') return;
-    // a fed board is never cleared: the queue is only ever empty for a
-    // tick, and the next wave is already asked for
+    // a fed board is never cleared
     if (this.feed) return;
     if (this.remaining() > 0) return;
     this.stars = this.stats.livesLost === 0 ? (this.stats.breaches === 0 ? 3 : 2) : 1;

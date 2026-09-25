@@ -1,21 +1,9 @@
-// THE ART IS PART OF THE ROW LANDING (2026-09-18).
-//
-// A row's portrait is shot in the studio (`src/studio/`, `npm run studio`) and
-// read by key (`ui/art.ts`, `portrait`), so a row added to
-// `CONFIG.zombies` or `CONFIG.survivors` without a shoot is a hole in the
-// collection that nothing else would say a word about — the screen draws its
-// plate, the shelf keeps its count, and the only tell is an icon that is not
-// there. This is that word.
-//
-// It goes through the app's OWN lookup rather than reading the directory, so
-// what is proved is the thing the screen does: that `portrait(group, id)`
-// resolves. The second test globs each folder directly, which makes the pair a
-// cross-check — a lookup whose pattern stopped matching the files on disk fails
-// the first, and a picture left behind by a renamed row fails the second.
-//
-// ONE TABLE PER FOLDER, and the folder is the group the screen asks for: the
-// horde under `horde/`, the survivors under `survivors/`. A family added to
-// `studio/subjects.ts` adds a row here and nothing else.
+// Every row has its portrait (`npm run studio`), and every portrait a row.
+// A row added without a shoot is a silent hole in the collection. The first
+// test goes through the app's own lookup (`portrait(group, id)`), the second
+// globs each folder, so a lookup that stopped matching the files fails one
+// and a picture left behind by a renamed row fails the other. One table per
+// folder; a family added to `studio/subjects.ts` adds a row here.
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, DROP_KINDS, PACK_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
@@ -32,14 +20,12 @@ const POSTERS = import.meta.glob('../src/ui/art/places/*.webp', { eager: true, q
 const TABLES: { group: string; rows: string[]; files: Record<string, unknown> }[] = [
   { group: 'horde', rows: ZOMBIE_TYPES, files: HORDE },
   { group: 'survivors', rows: SURVIVOR_KINDS, files: SURVIVORS },
-  // the PACKS (2026-09-24): objects the bearer wears, shot alone like a shield
   { group: 'packs', rows: PACK_KINDS, files: PACKS },
-  // bare hands are no object to photograph (2026-09-24)
+  // bare hands are no object to photograph
   { group: 'shields', rows: PADDLE_KINDS.filter((k) => k !== 'hands'), files: SHIELDS },
   { group: 'balls', rows: BALL_KINDS, files: BALLS },
   { group: 'drops', rows: DROP_KINDS, files: DROPS },
-  // a PLACE's poster (2026-09-23): its card on Tonight's deck, shot in the
-  // real game rather than the studio's room, and a hole all the same
+  // a place's poster: shot in the real game, not the studio, a hole all the same
   { group: 'places', rows: PLACES, files: POSTERS },
 ];
 

@@ -13,70 +13,47 @@ source:
   - src/meta/profile.ts
 ---
 
-# The Lodge — a siege that never ends, the day's kit, and the free/full seam
+# The Lodge — a siege, the day's kit, and the free/full seam (2026-09-22)
 
-The Illuminati — *The Last Lodge* to the player — was built as the free
-game, and a free game whose whole purpose is a high score wanted one
-board that goes on for ever and gets harder for ever. Five commits on
-`dev` the same day; the temple's picture is the set's log.
+The Last Lodge was built as the free game, and a free game whose purpose is
+a high score wanted one board that goes on for ever and gets harder for
+ever. `38fea37` (the seam), `47aca43` (the siege), `b1c90df` (the kit),
+`72a64b6` (the place), `9af48a8` (the review); the temple's picture is
+[its own log](2026-09-22-lodge-void.md).
 
-**A third kind of campaign.** `CampaignDef` became `RouteDef | SiegeDef`,
-a siege `{ kind: 'siege' }` and nothing more; `nightFor` answered a night
-of one node (`siegeNode`), and everything that walks a route already
-answered sensibly for a tree of one. The board was FED: `siegeBoard`
-carried wave 0 and `feed(k)`, a pure function of (seed, k) answering the
-k-th wave (`siegeWave`: the threat climbing `base + step · k`, a shape
-from the same table a level uses, the deluge written for the top, a cap
-growing a wave, a surge every fifth). The sim's queue became a ring over
-`board.maxTotal`, waves chained in time from `lastEnter`, `spawnDue` fed
-the next under `feedAt`, a fed board never resolved, `onWave` climbed the
-multiplier and relit the pips every fifth wave, and `hashSim` folded it
-all so a fed board replays.
+- **A third kind of campaign**: `CampaignDef` became `RouteDef |
+  SiegeDef`, and everything that walks a route already answered sensibly
+  for a tree of one. The board is FED a wave at a time; the sim's queue
+  became a ring and `hashSim` folds it all, so a fed board replays.
+- **The pace was solved from a rate**
+  ([decision](../decisions/2026-09-22-a-siege-is-a-sitting.md))
+  after three walls on `npm run levels -- --siege`: a feed that counted only
+  the queue (a wall at wave 10), waves stacked from the board's clock (the
+  same wall later), and a shape's density deciding the arrival (a flood at
+  wave nine put three seeds of five down inside ninety seconds)
+  ([siege](../measurements/siege.md)).
+- **The kit was the day's** ([decision](../decisions/2026-09-22-a-siege-is-a-sitting.md)),
+  and **a siege was a sitting** ([decision](../decisions/2026-09-22-a-siege-is-a-sitting.md)):
+  never saved as a run, a note written on every wave and folded at the
+  next boot.
+- **Two things found in review.** The board's seed was the campaign's —
+  one board for ever — while three comments said the day's
+  ([decision](../decisions/2026-09-22-a-siege-is-a-sitting.md)); and a
+  siege ended by hand banked ZERO for a day, because the run's copy of the
+  ledger is stale while a board is open, while the phone's note had been
+  right all along. `Run.leave(sim)` folds the open board first.
+- **The free game and the full one**
+  ([decision](../decisions/2026-09-22-the-game-is-free-with-one-purchase.md)):
+  `Profile.full` the cached receipt, `app/store.ts` the adapter, four gates.
+  `?free` wrote `full: false` to the disk for a day before it sealed the
+  profile the way `?unlock` does. Not built: the purchase, a leaderboard,
+  contracts for the free place.
+- **The screens took the siege**: the unlock sheet and the gate cards
+  over the real shelves ([full game](../screens/full-game.md)); Tonight's
+  card with *Endless* and the day's kit; the pause sheet's *End the run*;
+  the overrun read against the day; the rail's *Wave n*.
+- **The harnesses learned `place=street`**: a fresh profile boots on the
+  Lodge, whose one board never clears.
 
-**The pace was solved from a rate** ([decision](../decisions/2026-09-22-the-pace-is-solved-from-a-rate.md))
-after three walls measured on `npm run levels -- --siege`: a feed that
-counted only the queue (a wall at wave 10), waves stacked from the
-board's clock (the same wall, later), and a shape's own density deciding
-the arrival (a flood at wave nine put three of five seeds down inside
-ninety seconds). `SIEGE_BAND` — nothing lost for five waves, wave 12 every
-time, never 45 — read 22–32 on the street's set while it was tuned and
-24–29 (mean 26.3) on the temple's ([siege](../measurements/siege.md)).
-
-**The kit was the day's** ([decision](../decisions/2026-09-22-the-kit-is-the-days.md)):
-`dailyKit(dayIndex)` on a stream salted off the day's seed, hidden rows
-and the Relief kept out, handed to the run and never to what is owned.
-
-**A siege was a sitting** ([decision](../decisions/2026-09-22-a-siege-is-a-sitting.md)):
-never `zb.run`, `restore` refusing it, leaving it giving it up, and a
-NOTE (`meta/siege.ts`, `zb.siege`) written on every wave and folded at
-the next boot as a run that ended where it stood. `Profile.siege` kept
-the day's best, wave and runs; `bests` the all-time; `recordNight`
-skipped the bands, the deepest hour and the overrun chart; `night.pay.wave`
-paid four a wave reached.
-
-**Two things found in review.** The board's seed was the campaign's — one
-board for ever — while three comments said it was the day's; `newNight`
-seeds a siege from `daySeed` now ([decision](../decisions/2026-09-22-the-board-is-the-days.md)).
-And ending a siege by hand banked a score of ZERO for a day, because the
-run's copy of the ledger is stale while a board is open: `Run.leave(sim)`
-FOLDS the open board first (`Run.fold`, the tally `finish` takes), while
-the note the phone wrote had been right all along — a test holds both.
-
-**The free game and the full one** ([decision](../decisions/2026-09-22-the-game-is-free-with-one-purchase.md)):
-`CONFIG.economy.free` named the Lodge the free place and `homePlace()`
-where a new player lands; `Profile.full` became the cached receipt, set
-at boot by `grant` off `app/store.ts` (`webStore`: full on the web, free
-under the dev `?free`); four gates — `placeOpen` (entitled, then the
-chain), `tierOpen` (Easy alone on a siege), `contractShown`,
-`dailiesReady` — and `placeAllowed`, so a night is made against the
-entitlement rather than the picker, since `?place=park` ships. `?free`
-wrote `full: false` to the disk for a day before it sealed the profile
-the way `?unlock` does. Not built, on purpose: the purchase, a
-leaderboard, contracts for the free place.
-
-**And the smoke harness learned `place=street`**: a fresh profile boots
-on the Lodge, whose one board never clears, so every route stretch and
-every shots case that shoots a route has to ask for the Street.
-
-What it became: [lodge-and-siege](../systems/lodge-and-siege.md),
+Systems: [lodge-and-siege](../systems/lodge-and-siege.md),
 [economy-and-contracts](../systems/economy-and-contracts.md).

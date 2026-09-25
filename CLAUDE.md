@@ -15,8 +15,11 @@ and the argument is a [decision](docs/decisions/).
   build and `docs:check`; must pass before a change is done.
 - `npm run docs:check` fails a dead link, a `source:` path that is gone, a
   missing property or a note over its cap, and reports stale notes
-  (`node scripts/docs.ts --stale` is the report alone); `npm run docs:canvas`
-  regenerates the module map from the import graph.
+  (`node scripts/docs.ts --stale` is the report alone). `npm run docs:canvas`
+  redraws the two generated canvases — the game at a glance
+  (`docs/canvases/game.canvas`, from the tables and the portraits) and the
+  module map (from the imports) — and the check fails when either no longer
+  says what the code says. Run it when a table or a folder's imports change.
 - **Instruments** — each has a note in [docs/instruments](docs/instruments/)
   saying what it claims and what it cannot feel:
   - `npm run shots` / `node scripts/smoke.mjs` — a real browser on the real

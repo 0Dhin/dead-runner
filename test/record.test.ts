@@ -1,11 +1,7 @@
-// The per-row records (`meta/record.ts`) — the tallies a future feat or
-// upgrade on a ball, a shield or a survivor will be written against.
-//
-// The whole file is five small generic helpers, which is exactly why it went
-// two builds without a test: nothing in it looks like it could be wrong. The
-// one that can is `addRecord`, because NOT EVERY FIELD IS A TALLY — a
-// survivor's `best` is the highest score ever walked as them, and a sum of
-// bests is a number that means nothing and only ever goes up.
+// The per-row records (`meta/record.ts`): the tallies a feat or mark on a
+// ball, a shield or a survivor is written against. The trap is `addRecord`,
+// because not every field is a tally: a `best` is the highest score, and a
+// sum of bests means nothing.
 
 import { describe, expect, it } from 'vitest';
 import {

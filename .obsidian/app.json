@@ -4,5 +4,14 @@
   "attachmentFolderPath": "docs/attachments",
   "showUnsupportedFiles": false,
   "readableLineLength": true,
-  "strictLineBreaks": false
+  "strictLineBreaks": false,
+  "userIgnoreFilters": [
+    "node_modules/",
+    "dist/",
+    "shots/",
+    "public/",
+    "src/audio/music/",
+    ".claude/",
+    ".wrangler/"
+  ]
 }

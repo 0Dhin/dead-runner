@@ -1,11 +1,6 @@
-// The frame pacing (`app/pace.ts`) — the rule that keeps a 120 Hz phone from
-// doing twice the GPU work for nothing.
-//
-// Three lines of arithmetic with four ways to be subtly wrong, and every one
-// of them shows up as a frame rate rather than an error: too eager and a
-// 90 Hz display judders at 45, too shy and the cap does nothing. The table
-// `render.perf` is authored against is the one in the header there, so it is
-// the one checked here.
+// The frame pacing (`app/pace.ts`): keeps a 120 Hz phone from doing twice the
+// GPU work for nothing. Every way it can be wrong shows as a frame rate, not
+// an error. The table checked is the one in that module's header.
 
 import { describe, expect, it } from 'vitest';
 import { createPace } from '../src/app/pace.ts';
@@ -66,10 +61,8 @@ describe('a skipped frame is skipped WHOLE', () => {
 });
 
 describe('the decision does not wobble with the measurement', () => {
-  // the regression this module was extracted for: a 90 Hz panel sits exactly
-  // on the old 1.5x threshold, so any jitter at all flipped `every` between
-  // 1 and 2 frame by frame and the display drew ~69 fps in an alternating
-  // stutter. Measured at ±0.02 ms, which is less than any real display has.
+  // a 90 Hz panel sits exactly at 1.5× the cap, where a rounding rule flips
+  // `every` between 1 and 2 on any jitter and stutters at ~69 fps
   for (const jitter of [0, 0.02, 0.2, 1]) {
     it(`a 90 Hz display with ±${jitter} ms of jitter still draws 90`, () => {
       const pace = createPace(0, 60);
@@ -84,7 +77,7 @@ describe('the decision does not wobble with the measurement', () => {
   }
 
   it('never draws BELOW the cap — flooring is what guarantees that', () => {
-    // 150 Hz rounded to every-3 and drew 50, under a cap of 60
+    // rounding would put 150 Hz at every-3: 50, under a cap of 60
     for (const hz of [61, 90, 100, 119, 150, 165, 200]) {
       const { drawn, seconds } = run(hz, hz * 3);
       expect(drawn / seconds, `${hz} Hz`).toBeGreaterThan(CAP - 2);

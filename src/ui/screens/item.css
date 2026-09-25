@@ -1,6 +1,5 @@
-/* W13 An item, and the pages cut from its shape (a shield, a perk, a
- * survivor). LAYOUT only — every colour is a token or the row's own,
- * handed in as `--row` by the screen; nothing here names one. */
+/* W13 an item's page. Layout only: every colour is a token or the row's own
+ * (`--row`, set by the screen). */
 
 .it {
   display: flex;
@@ -12,8 +11,7 @@
 .it > .k-group,
 .it > .k-footnote { margin-left: var(--inset); margin-right: var(--inset); }
 
-/* the hero: the row as itself, large, on a card, with its state in the
- * corner — the product page's opening beat */
+/* the hero: the row as itself, large, its state in the corner */
 .it-hero {
   position: relative;
   display: flex;
@@ -30,15 +28,12 @@
 .it-unknown { color: var(--label-tertiary); }
 
 .it-name { margin: 0 var(--inset); color: var(--label-primary); }
-/* the kind-and-state line, in the tint: the one line on the page that says
- * where this row stands with you */
+/* the one line that says where this row stands with you */
 .it-kind { margin: 2px var(--inset) 0; color: var(--tint); }
 .it-line { margin: 8px var(--inset) 6px; color: var(--label-secondary); }
 
-/* ── the trade: paired bars against the baseline ─────────────────────────
- * The row's bar above in its own colour, the baseline's below in quiet
- * grey; the delta on the right. No good or bad: every row is a sidegrade,
- * and colouring a delta green or red would say otherwise. */
+/* ── the trade: the row's bar in its colour over the baseline's in grey, the
+ * delta on the right, never green or red ─────────────────────────────── */
 .it-stat { position: relative; padding: 12px var(--inset) 13px; }
 .it-stat + .it-stat::before {
   content: '';
@@ -73,15 +68,13 @@
 }
 .it-feat__bar i { display: block; height: 100%; background: var(--tint); }
 
-/* ── the one action, under the name where the App Store keeps it: in view
- * before a scroll, and never painted over the trade. It was pinned above
- * the tab bar for a moment and drew itself across the rows beneath. ───── */
+/* ── the one action, under the name: in view before a scroll, never over
+ * the trade ────────────────────────────────────────────────────────────── */
 .it-foot { margin: 6px var(--inset) 10px; }
-/* a ball's lots, side by side (2026-09-24) */
+/* a ball's lots, side by side */
 .it-lots { display: flex; gap: 10px; }
 
-/* ── the buy sheet (2026-09-21): the row, the price, the balance either
- *    side of it, and the one button that spends ─────────────────────── */
+/* ── the buy sheet ─────────────────────────────────────────────────────── */
 .it-buy {
   display: flex;
   flex-direction: column;
@@ -94,19 +87,17 @@
 .it-buy__name { margin: 0; color: var(--label-primary); }
 .it-buy__line { margin-top: 2px; color: var(--label-secondary); }
 
-/* THE WARDROBE (2026-09-24): a look's colours as a row's icon */
+/* a look's colours as a row's icon */
 .it-swatch { display: inline-flex; gap: 2px; }
 .it-swatch i { width: 9px; height: 26px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--label-soft); }
 .it-look__short { color: var(--label-tertiary); }
 
 
-/* THE LIVE HERO (2026-09-24): the survivor's plate is the kit's live card
- * (`k-live`), filling the hero */
+/* the survivor's plate is the live card (`k-live`), filling the hero */
 .it-hero--live { height: 256px; }
 .it-hero--live .k-live { position: absolute; inset: 0; height: auto; border-radius: 0; }
 
-/* THE CHARACTER SHEET (2026-09-24): the record as three numerals in a
- * strip, and the kit as slots (`k-slots`) under their own header */
+/* the record as three numerals in a strip */
 .it-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 var(--inset); }
 .it-stat-n { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 11px; border-radius: var(--radius-card); background: var(--bg-card); }
 .it-stat-n__value { color: var(--label-primary); font-variant-numeric: tabular-nums; }

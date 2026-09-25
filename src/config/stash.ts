@@ -1,43 +1,16 @@
 /**
- * THE STASH, THE PACK AND THE FALLEN (2026-09-24) — the game as a roguelike.
- *
- * A ball row is UNLOCKED once, as it always was (a feat, a price, a find);
- * what is spent is the ball itself. Every unlocked row but the Standard is
- * a COUNT in the stash, bought with scrap a ball at a time, and a night
- * carries a few of them in its PACK. Each board is played on the Standard,
- * which is free and never runs out, or on a ball from the pack, which is
- * spent by being played — the player picks, on the board's preview, knowing
- * what walks in. The rows are situational on purpose (`npm run counters`):
- * a ball is the right tool for some boards and the wrong one for others, so
- * a pack is a plan and spending it is a decision.
- *
- * AND A NIGHT CAN BE LOST, AND WHAT IT CARRIED WITH IT. A night that ends
- * before dawn — overrun, or given up — leaves its bearer on the board where
- * they fell, and they rise with the horde: THE FALLEN, carrying every ball
- * still in the pack and a share of what the night had earned. Walk that
- * place again, reach that board, and put them down, and it all comes back.
- * Fall again first and it is gone for good: there is one fallen at a time.
- *
- * AND A DAWN CAN BE WALKED ON FROM (the Walk): the next place along the
- * chain, the same difficulty, the perks, the lives and the pack carried —
- * and everything the walk has earned carried with it, banked only when the
- * player chooses to go home, and on the fallen if they do not get there.
- *
- * Scrap buys BALLS now as well as rows, which is what gives it a job for as
- * long as the game is played (the shelf was bought out in about twenty
- * nights and the balance then sat there — `npm run economy` measured 8,630
- * idle by day 63). It still never buys power: the Standard is free, every
- * row is a sidegrade across the boards, and what a stocked ball buys is the
- * right shape for one board.
+ * The stash, the pack, the fallen and the walk. A ball row is unlocked once;
+ * then every row but the Standard is a count in the stash, bought a ball at
+ * a time, and a night carries a few in its pack — each board played on the
+ * free Standard or spends one. A night that ends early leaves the fallen on
+ * the road with the pack and part of its scrap; one fallen at a time. See
+ * docs/systems/stash-and-fallen.md.
  */
 import type { BallKind } from './balls.ts';
 import type { Earned } from './earned.ts';
 
-/** THE PACK IS AN OBJECT (2026-09-24): what the bearer carries the night's
- *  balls in, worn on his back, and the one thing that says how many. Three
- *  tiers, each earned like a row (`Earned`): the satchel every player
- *  starts with, a backpack for surviving a few boards, a rucksack for a
- *  price. It is the frame for everything carried and everything lost. */
+/** what the bearer carries the night's balls in, worn on his back; each
+ *  tier earned like a row */
 export type PackKind = 'satchel' | 'backpack' | 'rucksack';
 
 export interface PackDef extends Earned {
@@ -52,33 +25,25 @@ export interface StashDef {
   /** the packs, smallest first — `PACK_KINDS` is its order, and the first
    *  is every player's to begin with */
   packs: Record<PackKind, PackDef>;
-  /** what one ball of each row costs in scrap. The Standard is never sold:
-   *  it is free, and it never runs out. MEASURED (`npm run economy`,
-   *  2026-09-24): at 20–30 a ball the nightly player still ended nine weeks
-   *  with 6,158 idle; at 40–55, with the wardrobe after the shelf, under a
-   *  night's pay — about three and a half boards' pay a ball, and a night
-   *  spends two or three */
+  /** scrap a ball, about three and a half boards' pay; the Standard is free
+   *  and never runs out (measured — see docs/measurements/economy.md) */
   price: Record<BallKind, number>;
   /** the sizes a ball is sold in on its page */
   lots: number[];
-  /** A FIND WITH NOTHING LEFT TO FIND hands over this many balls of a row
-   *  that is yours, into the pack — at risk with it, home with it at dawn.
-   *  It paid a flat 30 scrap until balls were a thing spent */
+  /** balls of a row that is yours a find with nothing left to find puts in
+   *  the pack — at risk with it, home with it at dawn */
   cache: number;
-  /** WHAT A LOST SHIELD COSTS TO REPLACE: this share of its price (or of
-   *  the lowest band for a found or earned row). MEASURED (`npm run
-   *  economy`, 2026-09-24): at 0.4 the nightly player bought shields back
-   *  eighteen times in nine weeks for 6,000 scrap — the whole shelf's
-   *  worth — and never finished the shelf; and the Cordon is never bought
-   *  back at all now, since a shelter hands a bare bearer one again */
+  /** a lost shield's replacement: this share of its price (or of the lowest
+   *  band for a found or earned row). Kept low: at 0.4 replacing shields
+   *  cost a shelf's worth (docs/measurements/economy.md) */
   replace: number;
   /** balls handed over the day a row becomes yours, however it was earned —
    *  a row with none in the stash is a row nobody plays */
   starter: number;
-  /** THE FALLEN: what a night that ends early leaves on the road */
+  /** what a night that ends early leaves on the road */
   fallen: {
-    /** the share of the night's own scrap that is BANKED when it ends early;
-     *  the rest stays on the fallen. Half, so a lost night always pays */
+    /** the share of the night's own scrap banked when it ends early; the
+     *  rest stays on the fallen */
     keep: number;
     /** how much tougher the fallen is than a walker: × its hp */
     hp: number;
@@ -90,12 +55,10 @@ export interface StashDef {
     /** the points it is worth, on top of the walker's own */
     score: number;
   };
-  /** THE TRADER (`NodeType` 'trader'): what the one at the end of a trader
-   *  board sells, for the night's own scrap — balls for the pack at the
-   *  stash's price times `markup`, a few pips back, and a drop to carry */
+  /** the trader's stall, for the night's own scrap: `balls` for the pack at
+   *  the stash's price × `markup`, `pips` back, and a `drop` to carry */
   trade: { balls: number; markup: number; pips: { n: number; price: number }; drop: number };
-  /** THE WALK: each leg past the first pays its night's base this much more
-   *  (`1 + bonus × leg`) — the pay for carrying everything a night longer */
+  /** each leg of a walk past the first pays its night's base × (1 + bonus × leg) */
   walk: { bonus: number };
 }
 
@@ -122,9 +85,7 @@ export const STASH: StashDef = {
   cache: 2,
   starter: 3,
   fallen: { keep: 0.5, hp: 3, at: 6, from: 0.35, to: 0.65, score: 250 },
-  // one ball at the stash's own price, pips 30, a drop 25 (2026-09-24): at
-  // two balls and a fifth over, the stall's cheapest ball was 96 against a
-  // Street night's 80-odd by its fourth board, and nothing was ever bought
+  // priced to what a night has earned by its trader board, or nothing sells
   trade: { balls: 1, markup: 1, pips: { n: 2, price: 30 }, drop: 25 },
   walk: { bonus: 0.5 },
 };

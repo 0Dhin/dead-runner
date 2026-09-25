@@ -1,23 +1,10 @@
-// THE SCENERY — the place a board is played in, and the hour it is played
-// at. Everything here is built once at boot at CONFIG.pools sizes, and a
-// scene swap REWRITES it: matrices and colours into the same meshes, a
-// different texture onto the same ground, a lightmap baked into the same
-// bytes. Nothing is created or disposed between boards, so there is nothing
-// to hitch on.
-//
-// A scene changes the set, never the game. The arena, the camera, the
-// paddle, the ball, the sill and the breach line are the same in every one
-// of them; those live in stage.ts and view.ts, and this file does not know
-// they exist.
-//
-// THE HOUR is applied here too, every frame: `render/sky.ts` blends the
-// day's frames into numbers and this writes them into the stage's key, fill
-// and fog, the cel ramp's floor, and the lamps' gains. The lamps themselves
-// are not GPU lights (see `light.ts`): their light on the ground is a
-// texture the road multiplies itself by, baked when the board is dressed,
-// and their light on things is a float per instance. The hour dims both
-// with two uniforms. There is no GPU point light in the scene at all: the
-// breach's red was the last, and is painted since 2026-09-22 (`stage.ts`).
+// The scenery: the place a board is played in and the hour it is played at.
+// Built once at boot at CONFIG.pools sizes; a scene swap rewrites the same
+// meshes, textures and lightmap bytes, so nothing is created or disposed
+// between boards. A scene changes the set, never the game. The hour is
+// applied here every frame (key, fill, fog, cel floor, lamp gains); the lamps
+// are a baked lightmap and a float per instance, never GPU lights.
+// See docs/systems/render-set.md.
 
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture,
@@ -50,45 +37,31 @@ const P = CONFIG.pools;
 const S = CONFIG.set;
 const SH = CONFIG.set.shadow;
 const LENGTH = FAR - NEAR;
-/** the flapping pieces' turn, composed every frame into scratch — the
- *  fresh-array forms made three arrays a flap a frame */
+/** scratch for the flapping pieces' turn, so a frame allocates nothing */
 const Z_AXIS: readonly [number, number, number] = [0, 0, 1];
 const flapQ: Quat = [0, 0, 0, 1];
 const flapTurn: Quat = [0, 0, 0, 1];
 
 export interface Scenery {
-  /** Dress the set for this board and set its clock — called when a board
-   *  starts, never per frame. Returns the light the horde stands in, which
-   *  this keeps current every frame (`view.show`). */
+  /** dress the set for a board and set its clock; returns the light the horde
+   *  stands in, kept current every frame */
   show(enc: EncounterDef): SceneLight;
-  /** per frame: the clock, the sky, the lights that stutter and blink, the litter */
   update(dt: number): void;
-  /** THE BALLS LIGHT THE SET (`set.glow`): per frame, AFTER the ball rig
-   *  has written this frame's lights (`SceneLight.glows`) — the boxes in a
-   *  ball's reach take its light, and last frame's are put out */
+  /** the boxes in a ball's reach take its light; per frame, after the ball
+   *  rig has written `SceneLight.glows` */
   glow(): void;
-  /** what the ear reads of the scene: how far on the lamps are (after the
-   *  board's own scale) and the gust — the same signal the litter rides */
+  /** the lamps (after the board's scale) and the gust, 0..1, for the ear */
   air(): { lamps: number; gust: number };
-  /** read the clock, and set it — for a still, or a look, at a chosen hour */
   hour(): number;
   clock(hour: number): void;
-  /** THE DAWN SWEEP (`render.ceremony.dawn`): wind the clock forward to
-   *  `to` over `seconds` of real time, eased — the day breaking live
-   *  behind the ending's screen. Setting the clock cancels it. */
+  /** wind the clock forward to `to` over `seconds`, eased (the dawn ending);
+   *  setting the clock cancels it */
   sweep(to: number, seconds: number): void;
-  /** THE NIGHT'S CAST, pinned (`?sky=`): a look at any sky over any board.
-   *  `null` hands the choice back to the board (`EncounterDef.sky`). */
+  /** pin a sky cast (`?sky=`); `null` hands it back to the board */
   cast(kind: SkyVariantKind | null): void;
-  /** THE SET ANSWERS THE BALL (`set/react.ts`, 2026-09-22): one sim step's
-   *  events — a hazard struck, a wall, the wreck's alarm, a blast — read,
-   *  never written back */
   consume(sim: ReactSim): void;
-  /** what the board's hazard `i` is, and what stands in the lane's line at
-   *  (x, y): the ear's question, `PROP_VOICES` the answer */
   hazardProp(i: number): PropKind | null;
   wallAt(x: number, y: number): PropKind | null;
-  /** how the set speaks (a lamp's crackle, a flare) — the app hands it the ear */
   onSay(say: Say): void;
 }
 
@@ -98,8 +71,7 @@ const hash1 = (n: number): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
-/** A sodium lamp on its way out: mostly on, with dropouts and dips rolled on
- *  a fixed clock, and a faint hum in between. */
+/** a dying sodium lamp: mostly on, with dropouts and dips on a fixed clock */
 function stutter(t: number, phase: number): number {
   const slot = Math.floor(t * S.flickerHz + phase);
   const r = hash1(slot);
@@ -108,48 +80,33 @@ function stutter(t: number, phase: number): number {
   return 0.94 + 0.06 * Math.sin(t * 37 + phase);
 }
 
-/** a dead signal's flash: on for a beat, off for longer */
 const blink = (t: number): number => ((t % S.blinkPeriod) < S.blinkPeriod * S.blinkDuty ? 1 : 0);
 
-/** A fire: a slow wander rather than a lamp's dropouts, never out. Three
- *  sines are the SHAPE, the way the cel ramp's bands are — only how far it
- *  wanders is a number anyone should be turning. */
+/** a fire: a slow wander, never out; only `fireDepth` is a tuning knob */
 function fire(t: number, phase: number): number {
   const w = (Math.sin(t * 2.1 + phase) + 0.6 * Math.sin(t * 5.3 + phase * 1.7) + 0.35 * Math.sin(t * 11.7 + phase * 0.6)) / 1.95;
   return 1 - S.fireDepth * (0.5 - 0.5 * w);
 }
 
-/**
- * The lightmap's uniforms, shared by the road and the pavements: the
- * texture, the two group colours (the hour and the flicker folded in), and
- * the rectangle that turns a world position back into a texel — so the
- * ground needs no second UV set, and anything else flat could sample it.
- */
+/** the lightmap's uniforms, shared by road and pavements; a world rectangle
+ *  maps position to texel, so the ground needs no second UV set */
 const LAMP = {
   uLampMap: { value: null as DataTexture | null },
   uLampSteady: { value: new Color(0, 0, 0) },
   uLampFlicker: { value: new Color(0, 0, 0) },
-  /** the CORE's colour, by group: the sodium pulled toward white */
   uCoreSteady: { value: new Color(0, 0, 0) },
   uCoreFlicker: { value: new Color(0, 0, 0) },
-  /** how far the grain flattens at full light; the hour scales it with the lamps */
   uLampFlat: { value: 0 },
   uLampOrigin: { value: new Vector2() },
   uLampInvSize: { value: new Vector2() },
   uMacroMap: { value: null as DataTexture | null },
-  /** THE POLISH (`ground.polish`): how much of the key a polished floor
-   *  gives back, and how tight the highlight — zero on asphalt and grass */
+  /** `ground.polish`: strength and power of the key's highlight (0 on asphalt) */
   uPolish: { value: new Vector2(0, 60) },
 };
 
-/**
- * A POLISHED FLOOR (2026-09-22, the temple's marble): three's Lambert light
- * with the key's highlight added — the half-vector's term, through the same
- * `directLight` three has already shadowed, so the sheen is the moon caught
- * in the stone and is never in a shadow. Lambert has no specular channel in
- * its output, so it rides the diffuse sum. A place without polish pays a
- * multiply by zero.
- */
+/** Three's Lambert light with the key's half-vector highlight added through
+ *  the already-shadowed `directLight`, riding the diffuse sum (Lambert has no
+ *  specular output). Without polish it is a multiply by zero. */
 const POLISHED_LAMBERT = (() => {
   const src = ShaderChunk.lights_lambert_pars_fragment;
   const at = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
@@ -159,21 +116,13 @@ const POLISHED_LAMBERT = (() => {
 	reflectedLight.directDiffuse += directLight.color * ( dotNL * uPolish.x * pow( saturate( dot( geometryNormal, polishH ) ), uPolish.y ) );`);
 })();
 
-/**
- * Teach a Lambert material the lightmap. Three's own `lightMap` is close —
- * it is added to the irradiance exactly like this — but it wants a second
- * UV set and one colour per texel, and this wants a world rectangle and two
- * groups a uniform apiece. Added to `irradiance` and not to the output, so
- * the road's own colour and grain multiply it: a pool sits IN the road,
- * where the old additive sprite sat on it and flattened the surface.
- */
+/** Teach a Lambert material the lightmap (three's `lightMap` wants a second
+ *  UV set). Added to `irradiance`, not the output, so the road's colour and
+ *  grain multiply it and a pool sits in the road. */
 function lampLit(m: MeshLambertMaterial, macro = false): void {
   m.onBeforeCompile = (shader) => {
-    // …and the fog's haze, for the reason `render/cel.ts` states at its own
-    // hook: an own `onBeforeCompile` shadows the prototype's, which is where
-    // that uniform is otherwise bound.
+    // an own `onBeforeCompile` shadows the prototype's, which binds the haze
     bindHaze(shader);
-    // and every other light on the ground (`render/groundlight.ts`)
     Object.assign(shader.uniforms, LAMP, GROUND);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uLampOrigin;\nuniform vec2 uLampInvSize;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;')
@@ -181,24 +130,12 @@ function lampLit(m: MeshLambertMaterial, macro = false): void {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', POLISHED_LAMBERT)
       .replace('#include <common>', '#include <common>\nuniform sampler2D uLampMap;\nuniform vec3 uLampSteady;\nuniform vec3 uLampFlicker;\nuniform vec3 uCoreSteady;\nuniform vec3 uCoreFlicker;\nuniform float uLampFlat;\nvarying vec2 vLampUv;\nvarying vec2 vGroundXZ;' + (macro ? '\nuniform sampler2D uMacroMap;' : '') + GROUND_GLSL)
-      // THE GRAIN FLATTENS UNDER THE LIGHT (`set.lamp.flatten`): the map is
-      // a modulation about the material's own colour, so mixing back toward
-      // `diffuse` by how lit the texel is takes the speckle out where glare
-      // would. A lit patch with the dark road's mottle reads as a stain.
-      // THE ROAD MACRO (2026-09-17): the composed whole-street layer, times
-      // the grain tile — composition the tile could never carry, sampled at
-      // the lamp map's own UV. The glare flatten applies to BOTH (a lit
-      // patch keeps neither speckle nor wear — glare is glare). The
-      // pavement keeps the plain single-sample path.
-      //
-      // THE LIGHT IS STEPPED HERE (`render/groundlight.ts`'s `groundBand`):
-      // the skirt channels (rg) of the lamps, and the moving lights and the
-      // breach line summed at this pixel — every step's threshold nudged by
-      // the surface's own grain, taken once the macro has had its say, so a
-      // pool's edge follows the asphalt's wear and cracks. The lamps' cores
-      // (ba) stay the smooth hot spot. On the lightmap's normalised shapes,
-      // BEFORE the hour and the flicker multiply in, so a stuttering lamp
-      // dims its rings and never moves them.
+      // The road's macro layer times the grain tile, at the lamp map's UV;
+      // the grain (and the macro) flatten toward `diffuse` under full light,
+      // or a lit patch reads as a stain. The lamps' skirts and the moving
+      // lights are stepped here by `groundBand`, the threshold nudged by the
+      // grain; the cores stay smooth. Stepped before the hour and flicker
+      // multiply in, so a stuttering lamp dims its rings and never moves them.
       .replace('#include <map_fragment>', `#include <map_fragment>${macro ? '\nvec4 macroT = texture2D(uMacroMap, vLampUv);\ndiffuseColor.rgb *= macroT.rgb * 1.6667;' : ''}
 float groundGrain = (dot(diffuseColor.rgb, vec3(1.0)) / max(dot(diffuse, vec3(1.0)), 1e-3) - 1.0) * uGroundBands.z + groundWander(vGroundXZ);
 vec4 lampTexel = texture2D(uLampMap, vLampUv);
@@ -206,36 +143,24 @@ lampTexel.rg = vec2(groundBand(lampTexel.r, groundGrain), groundBand(lampTexel.g
 vec3 groundLit = groundLight(vGroundXZ, groundGrain);
 float lampLit = clamp(dot(lampTexel, vec4(1.0)), 0.0, 1.0);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);`)
-      // the skirt in rg and the core in ba, each by group (`bakeLampMap`),
-      // and the light that moves
+      // skirt in rg, core in ba, by group (`bakeLampMap`), plus the moving lights
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance += uLampSteady * lampTexel.r + uLampFlicker * lampTexel.g + uCoreSteady * lampTexel.b + uCoreFlicker * lampTexel.a + groundLit;');
   };
 }
 
-/**
- * A CEL-LIT INSTANCE SET: one geometry's mesh, the light and foliage
- * attributes every cel geometry owes, and the lamp light on each instance
- * by group — sampled once at dress time, re-scaled by the hour every frame.
- *
- * The set has TWO of these and would have had one, but a round thing wants
- * to BE round (`PropBox.round`, 2026-09-18) and a cylinder is a different
- * geometry, which is a different draw. Nothing else about them differs: same
- * cel material, same lamp field, same shadow, same pass. So the difference
- * is one struct and one extra draw call for every round thing in the set,
- * rather than a second code path.
- */
+/** A cel-lit instance set: one geometry's mesh and its attributes, and the
+ *  lamp light per instance, sampled at dress time and scaled by the hour.
+ *  Two of them, boxes and cylinders, sharing one code path. */
 interface Batch {
   mesh: InstancedMesh;
   lamp: LightAttributes;
-  /** the balls' light on each instance (`Scenery.glow`), zero until one comes near */
+  /** the balls' light on each instance (`Scenery.glow`) */
   glow: LightAttributes;
   leaf: FoliageAttributes;
-  /** the lamp light on each instance, by group */
   s: Float32Array;
   f: Float32Array;
-  /** where each instance stands (sim x, y and its middle's height) and
-   *  how far its footprint reaches from there — what a ball's light is
-   *  measured against */
+  /** where each instance stands (sim x, y, middle height) and its footprint's
+   *  reach, for a ball's light */
   px: Float32Array;
   py: Float32Array;
   ph: Float32Array;
@@ -244,13 +169,10 @@ interface Batch {
   lit: Int32Array;
   nLit: number;
   n: number;
-  /** WHAT A FRAME TOUCHED (`instanced.ts` `Dirty`): the matrices (a tarp, a
-   *  prop springing from a blow) and the balls' light, each sent as one
-   *  range a frame rather than the whole mesh */
+  /** what a frame touched, each uploaded as one range (`Dirty`) */
   moved: Dirty;
   glowed: Dirty;
-  /** the instances whose lamp light FLICKERS (`f` non-zero), first and
-   *  last: a stutter re-sends only these, the hour everything */
+  /** first and last instance on a flickering lamp: a stutter re-sends only these */
   flo: number;
   fhi: number;
 }
@@ -261,10 +183,8 @@ export function createScenery(stage: Stage): Scenery {
   const color = new Color();
   const D = createDressing();
   const life = createLife(stage);
-  // THE SET'S OWN WEATHER (2026-09-22): a sprite pool of its own — the
-  // board's pools are chrome and hide under a screen, and a torchère
-  // burns on under Tonight's window. Empty on a place with no fire, and
-  // an empty pool draws nothing.
+  // a sprite pool of the set's own: the board's hide under a screen, and a
+  // torchère burns on under Tonight
   const weather = createSprites(stage);
   const fireAcc = new Float32Array(CONFIG.pools.practicals);
   const fireN = new Int32Array(CONFIG.pools.practicals);
@@ -277,7 +197,7 @@ export function createScenery(stage: Stage): Scenery {
   let hour = 0;
   let gustNow = 0;
   const GUST_MAX = (2 - 1.35) * 2.4;
-  // the dawn sweep's envelope; −1 when the clock runs at its own rate
+  // the dawn sweep; `sweepT` −1 when the clock runs at its own rate
   let sweepFrom = 0;
   let sweepTo = 0;
   let sweepLen = 1;
@@ -289,10 +209,7 @@ export function createScenery(stage: Stage): Scenery {
   let wroteFlick = -1;
 
   // ── ground: one road plane, one pavement plane each side ──────────────
-  // Lambert, not Standard: a matte road wants nothing the PBR path adds, and
-  // it is the one material that covers the whole screen. Textures are made
-  // once per scene kind, at boot — the grain, and the bytes the lamps are
-  // baked into per board.
+  // Lambert: the one material covering the whole screen wants nothing PBR adds
   const aniso = stage.renderer.capabilities.getMaxAnisotropy();
   const TPU = S.lamp.texelsPerUnit;
   const textures = {} as Record<SceneKind, { road: DataTexture; pavement: DataTexture; macro: DataTexture; lamps: DataTexture; x0: number; w: number; h: number }>;
@@ -305,8 +222,7 @@ export function createScenery(stage: Stage): Scenery {
     lamps.minFilter = lamps.magFilter = LinearFilter;
     lamps.wrapS = lamps.wrapT = ClampToEdgeWrapping;
     lamps.generateMipmaps = false;
-    // the macro shares the lamp map's rect exactly, so the shader reuses
-    // `vLampUv` and the second fetch replaces the old anti-tile's
+    // the macro shares the lamp map's rect exactly, so the shader reuses `vLampUv`
     textures[kind] = {
       road: grainTexture(g.roadGrain, 3, aniso),
       pavement: grainTexture(g.pavementGrain, 11, aniso),
@@ -320,8 +236,7 @@ export function createScenery(stage: Stage): Scenery {
   const road = new Mesh(roadGeo, roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, wz((NEAR + FAR) / 2));
-  // The ground RECEIVES the key's shadow and casts none — it is a plane, and
-  // a plane in its own depth pass is only a chance to self-shadow.
+  // the ground receives the key's shadow and casts none
   road.receiveShadow = true;
   scene.add(road);
   const paveMat = new MeshLambertMaterial();
@@ -337,25 +252,16 @@ export function createScenery(stage: Stage): Scenery {
   }
 
   // ── the boxes: cel-lit, and the ones that glow ────────────────────────
-  // The props' geometry carries the lamp float (see `cel.ts`); the lit
-  // boxes are unlit and carry their light in their colour.
-  // Every box the dresser stands is a caster and a catcher. One InstancedMesh
-  // is one extra draw in the depth pass however many props are in it, which is
-  // the whole reason the key can afford a map here (`render.keyShadow`).
-  // THE JUNCTION CASTS NOTHING (`render.keyShadow.farCast`): the moon comes
-  // from up the lane, and the fronts across its far end would lay the whole
-  // street in shadow — `render/shadowmap.ts` has the account
+  // Every box casts and catches; one InstancedMesh is one depth draw. The
+  // junction casts nothing (`keyShadow.farCast`): a moon from up the lane
+  // would lay the whole street in its shadow.
   const farDepth = depthCutAt(wz(H + CONFIG.render.corridor + CONFIG.render.keyShadow.farCast));
   const makeBatch = (geometry: BufferGeometry, cap: number): Batch => {
     const lamp = lampAttribute(geometry, cap);
-    // the balls' light: zero until a ball comes near (`glow` below)
     const glow = glowAttribute(geometry, cap);
-    // the crowns the leaf boxes are lit by, and their sway — written once a
-    // board with the matrices, read by the vertex shader every frame
     const leaf = foliageAttribute(geometry, cap);
     const mesh = instanced(scene, geometry, makeCelMaterial(), cap);
     mesh.castShadow = mesh.receiveShadow = true;
-    // …except what stands past the corridor's end (`keyShadow.farCast`)
     mesh.customDepthMaterial = farDepth;
     mesh.count = 0;
     const f = (): Float32Array => new Float32Array(cap);
@@ -365,32 +271,24 @@ export function createScenery(stage: Stage): Scenery {
     };
   };
   const boxes = makeBatch(new BoxGeometry(1, 1, 1), P.props);
-  // A UNIT CYLINDER: diameter 1 across x and z and height 1, so a `size`
-  // scales it exactly as it scales the unit cube beside it and an uneven
-  // one is an elliptical column. This is the whole cost of round things —
-  // one geometry, one mesh, one draw, for every circle in the set.
+  // a unit cylinder, so a `size` scales it as it scales the unit cube
   const round = makeBatch(new CylinderGeometry(0.5, 0.5, 1, S.roundSides), P.round);
   const batches = [boxes, round];
   const lit = instanced(scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), P.lit);
   lit.count = 0;
-  /** the lit boxes' matrices a frame touched (a struck lamp swings) */
   const litMoved = new Dirty([lit.instanceMatrix]);
-  /** each lit box's lens factor: 1, or its lamp's stutter — and which
-   *  dressed box it is, so the hour can recolour it without a search */
+  /** each lit box's lens factor, and which dressed box it is */
   const lensK = new Float32Array(P.lit);
   const litBox = new Int16Array(P.lit);
-  // THE SET ANSWERS (`set/react.ts`, 2026-09-22): what a reaction writes —
-  // a colour added to a lens (an indicator blinking), a multiplier on a
-  // glow (a lamp stuttering, a torchère flaring) — and which instance each
-  // dressed box was written to, so a spring can move a car's boxes
+  // what `react.ts` writes (a lens colour added, a glow multiplied), and
+  // which instance each dressed box became, so a spring can move it
   const lensAdd = new Float32Array(P.lit * 3);
   const glowMul = new Float32Array(P.practicals).fill(1);
   const slotOf = new Int32Array(P.props + P.lit + P.round);
   let say: Say = () => {};
-  /** the barricade's top, where a crow may sit: x, y, height */
+  /** where a crow may sit on the barricade: x, y, height */
   const perches: number[] = [];
-  /** THE MOVERS: boxes the wind poses every frame. Their instance in the
-   *  props mesh, their rest pose, and the hinge a flapping one swings on. */
+  /** boxes the wind poses every frame: instance, rest pose, hinge */
   const M = {
     n: 0,
     inst: new Int16Array(64), box: new Int16Array(64),
@@ -404,23 +302,18 @@ export function createScenery(stage: Stage): Scenery {
   const HOT = new Color(S.lamp.core.hot);
   const mistLamp = new Color();
 
-  // ── on the ground: soft dark stains, and the painted light pools ──────
+  // ── on the ground: stains and shadows, and the painted light pools ─────
   const flatQuad = new PlaneGeometry(2, 2);
   flatQuad.rotateX(-Math.PI / 2);
   const sprite = glowTexture();
-  // the hour's shadow colour, and each one its own darkness through the red
-  // channel of its instance colour — see `shadowMaterial`
+  // each decal's darkness rides its instance colour's red (`shadowMaterial`)
   const decals = instanced(scene, flatQuad, shadowMaterial(sprite, flatQuad), P.decals);
   decals.renderOrder = LAYER.shadow;
-  // Additive and unfogged: a light source is the one thing that should show
-  // through the mist. Only PAINTED light — a glow the dresser gave no real lamp —
-  // draws a pool sprite now; a real lamp's pool is in the lightmap.
+  // additive and unfogged; only painted light draws a pool sprite, since a
+  // real lamp's pool is in the lightmap
   const pools = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
   pools.renderOrder = LAYER.pool;
-  // …and a HALO in the air at the source itself, real or painted. A pool on
-  // its own reads as a patch of road; what says "this thing is emitting" is
-  // light around the thing. The camera never rotates, so facing it is one
-  // quaternion.
+  // a halo at every source; the camera never rotates, so facing it is one quaternion
   const halos = instanced(scene, glowQuad(), new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.practicals);
   halos.renderOrder = LAYER.pool;
   const faceCamera = stage.camera.quaternion.clone();
@@ -428,12 +321,7 @@ export function createScenery(stage: Stage): Scenery {
   const glowPhase = new Float32Array(P.practicals);
 
   // ── mist: ground mist through the far stretch of the lane ────────────
-  // `mist`, not `haze`: since the fog grew a second colour, HAZE means the
-  // distance haze at the top of the lane (`SkyDef.haze`) and this is the
-  // other end of the street. `SkyDef.mist` was already this one's colour.
-  // Flat, additive, unfogged: from the pitched camera a wide soft quad on the
-  // ground reads as mist lying in the road, lit by whatever is lighting the
-  // road — the lamps while they are on, the sky once they are not.
+  // `mist`, not `haze` (that is `SkyDef.haze`); lit by the lamps, then the sky
   const mist = instanced(scene, flatQuad, new MeshBasicMaterial({ map: sprite, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), P.mist);
   mist.renderOrder = LAYER.mist;
   mist.count = 0;
@@ -456,13 +344,11 @@ export function createScenery(stage: Stage): Scenery {
 
   // ── litter: scraps the wind carries up the street ─────────────────────
   const litterGeo = new BoxGeometry(1, 1, 1);
-  lampAttribute(litterGeo, P.litter); // zero: a scrap is too small to read as lit
+  lampAttribute(litterGeo, P.litter); // zero: too small to read as lit
   glowAttribute(litterGeo, P.litter);
-  foliageAttribute(litterGeo, P.litter); // zero: a scrap is no leaf
+  foliageAttribute(litterGeo, P.litter);
   const litter = instanced(scene, litterGeo, makeCelMaterial(), P.litter);
-  // scraps blowing down the street catch the light but throw nothing: a
-  // shadow off a sheet of paper is a texel of noise, and it is one more mesh
-  // in the depth pass for it
+  // scraps catch shadows but throw none: one more depth mesh for a texel of noise
   litter.receiveShadow = true;
   litter.count = 0;
   const L = {
@@ -475,17 +361,14 @@ export function createScenery(stage: Stage): Scenery {
   let litterSpeedHi = 0;
   let pavementWidth = 0;
   let gutter = 0;
-  /** the scene on the set, for the one question the flanks answer per x */
   let here: SceneDef = CONFIG.scenes.street;
-  /** the night's sky over this board, and the dev switch that pins one */
   let skyKind: SkyVariantKind | undefined;
   let castPin: SkyVariantKind | null = null;
-  /** the board's lamp gain as a fraction of the hour's (`SpecialDef.lamps`) */
+  /** the board's lamp gain as a fraction of the hour's (a special's) */
   let lampScale = 1;
   const floorAt = (x: number): number => groundHeightAt(here, x);
 
   function spawnScrap(i: number, r: Prng, fresh: boolean): void {
-    // most of it blows down the road; some is up on the pavement
     const onRoad = r.next() < 0.7;
     L.home[i] = onRoad ? r.range(0.4, W - 0.4) : r.next() < 0.5 ? r.range(-gutter - pavementWidth + 0.5, -gutter - 0.4) : r.range(W + gutter + 0.4, W + gutter + pavementWidth - 0.5);
     L.x[i] = L.home[i];
@@ -501,7 +384,7 @@ export function createScenery(stage: Stage): Scenery {
     L.d[i] = r.range(0.1, 0.2);
   }
 
-  /** the decals in [from, to) — all of them on a swap, the shadows on a re-throw */
+  /** the decals in [from, to): all on a swap, the shadows on a re-throw */
   function writeDecals(from: number, to: number): void {
     for (let k = from; k < to; k++) {
       dummy.position.set(wx(D.dx[k]), D.dh[k], wz(D.dy[k]));
@@ -518,23 +401,18 @@ export function createScenery(stage: Stage): Scenery {
   function show(enc: EncounterDef): SceneLight {
     const sc = CONFIG.scenes[enc.scene];
     const G = sc.ground;
-    // the board's hazards ride in with the encounter: the same rows the sim
-    // collides with, stood up as props
     here = sc;
-    // how low the ground goes here, which the key's fitted box reaches down to
+    // how low the key's fitted shadow box must reach
     stage.shadowFloor(G.drop ? -G.drop.depth : 0);
     skyKind = enc.sky;
-    // A SPECIAL'S PICTURE (`CONFIG.specials`, 2026-09-18): the board may dim
-    // the lamps to a fraction of the hour's and close the murk early. Both
-    // are the ENCOUNTER's, not the place's — a special is a level, and the
-    // place beneath it is unchanged — and both are read back every frame by
-    // `applySky`, so the clock still runs under them.
+    // a special may dim the lamps and close the murk early: the encounter's,
+    // not the place's, and applied every frame so the clock runs under them
     lampScale = enc.lamps ?? 1;
     setMurk(enc.fog ?? null);
     dress(sc, enc.seed, D, { blocks: enc.blocks, bars: enc.bars, gap: enc.gap, trip: enc.trip });
     weather.reset();
     fireAcc.fill(0);
-    // a crow sits on the top of a piece of the line, in the far half
+    // crows perch on the line's pieces in the far band
     perches.length = 0;
     const band = CONFIG.set.life.crows.band;
     for (let k = 0; k < D.pieces.n; k++) {
@@ -561,20 +439,16 @@ export function createScenery(stage: Stage): Scenery {
     pavementWidth = G.pavementWidth;
     gutter = G.gutter;
     paveL.scale.x = paveR.scale.x = G.pavementWidth;
-    // each flank sits where the place says: a pavement, a garden nine
-    // tenths of a unit down (`ground.drop`) — or NOTHING (`drop.void`,
-    // the temple), where no plane is drawn and the sky shows past the edge
+    // a flank sits at its ground height, or is not drawn at all (`drop.void`)
     paveL.position.set(wx(-G.gutter - G.pavementWidth / 2), floorAt(-G.gutter - 1), paveL.position.z);
     paveR.position.set(wx(W + G.gutter + G.pavementWidth / 2), floorAt(W + G.gutter + 1), paveR.position.z);
     paveL.visible = paveR.visible = !G.drop?.void;
     stage.stars(!!sc.stars);
     stage.beyond(!!sc.beyond);
 
-    // boxes, and the round things beside them: one write, two meshes
     M.n = 0;
     let nl = 0;
     boxes.n = round.n = 0;
-    // a new dressing: whatever a ball lit on the last one is out
     for (const b of batches) {
       f32(b.glow.light).fill(0);
       b.glowed.markAll();
@@ -605,23 +479,20 @@ export function createScenery(stage: Stage): Scenery {
       b.py[k] = D.y[i];
       b.ph[k] = D.h[i];
       b.pr[k] = 0.4 * Math.max(D.sx[i], D.sz[i]);
-      // where its lamp light comes from, once: sim axes to world
+      // sim axes to world
       const pd = f32(b.lamp.dir);
       pd[k * 3] = D.lampDx[i]; pd[k * 3 + 1] = D.lampDh[i]; pd[k * 3 + 2] = -D.lampDy[i];
-      // the crown it is lit by (sim axes to world) and its sway; a still
-      // crown for anyone who asked for less motion
+      // no sway under reduced motion
       const cr = f32(b.leaf.crown);
       cr[k * 4] = wx(D.crownX[i]); cr[k * 4 + 1] = D.crownH[i]; cr[k * 4 + 2] = wz(D.crownY[i]); cr[k * 4 + 3] = D.crownA[i];
       const lf = f32(b.leaf.leaf);
       lf[k * 3] = D.leafK[i]; lf[k * 3 + 1] = D.leafPhase[i]; lf[k * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
-      // a mover is a BOX: nothing round hangs on the wind, and the pose
-      // below writes into the box mesh by instance
+      // movers are boxes only: the pose writes into the box mesh by instance
       if (b === boxes && D.flap[i] && M.n < 64) {
         const m = M.n++;
         M.inst[m] = k;
         M.box[m] = i;
         M.q[m][0] = D.qx[i]; M.q[m][1] = D.qy[i]; M.q[m][2] = D.qz[i]; M.q[m][3] = D.qw[i];
-        // a flapping box hangs from its top edge
         qRotate(M.q[m], 0, D.sy[i] / 2, 0, mv);
         M.hx[m] = wx(D.x[i]) + mv[0];
         M.hy[m] = D.h[i] + mv[1];
@@ -631,7 +502,6 @@ export function createScenery(stage: Stage): Scenery {
     for (const b of batches) {
       b.mesh.count = b.n;
       b.moved.markAll();
-      // the flickering stretch, for the stutter to re-send alone
       b.flo = 0;
       b.fhi = -1;
       for (let i = 0; i < b.n; i++) if (b.f[i] !== 0) { if (b.fhi < 0) b.flo = i; b.fhi = i; }
@@ -644,20 +514,16 @@ export function createScenery(stage: Stage): Scenery {
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
     react.show(enc);
 
-    // the props' shadows (thrown for the night key; the first sky pass below
-    // throws them again for the hour) and the stains
+    // shadows (re-thrown for the hour by the sky pass below) and stains
     writeDecals(0, D.dn);
     decals.count = D.dn;
 
-    // light: the real lamps into the lightmap; a painted glow gets a pool
-    // sprite; every source gets a halo
     casters(D, FLICKERS, live.casters);
     bakeLampMap(live.casters, tex.x0, NEAR, tex.w, tex.h, TPU, tex.lamps.image.data as Uint8Array);
     tex.lamps.needsUpdate = true;
     LAMP.uLampMap.value = tex.lamps;
     LAMP.uMacroMap.value = tex.macro;
-    // texel (0, 0) is sim (x0, NEAR); world x = sim x − W/2 and world z =
-    // H/2 − sim y, so v runs against z
+    // texel (0, 0) is sim (x0, NEAR); world z = H/2 − sim y, so v runs against z
     LAMP.uLampOrigin.value.set(tex.x0 - W / 2, H / 2 - NEAR);
     LAMP.uLampInvSize.value.set(TPU / tex.w, -TPU / tex.h);
     lampTint.set(sc.lamp.color).multiplyScalar(sc.lamp.gain);
@@ -679,7 +545,7 @@ export function createScenery(stage: Stage): Scenery {
     pools.count = halos.count = D.gn;
     pools.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
 
-    // litter, from the dresser's seed so a board's first frame is the same too
+    // litter off the dresser's seed, so a board's first frame repeats
     if (sc.litter) {
       litterSpeedLo = sc.litter.speed[0];
       litterSpeedHi = sc.litter.speed[1];
@@ -696,7 +562,6 @@ export function createScenery(stage: Stage): Scenery {
     litter.count = L.n;
     writeLitter();
 
-    // ground mist, seeded from the same stream; its colour is the hour's
     if (sc.mist) {
       const r = new Prng(D.fxSeed ^ 0x6b43);
       Z.n = Math.min(sc.mist.count, P.mist);
@@ -720,8 +585,6 @@ export function createScenery(stage: Stage): Scenery {
     mist.count = Z.n;
     writeMist();
 
-    // the clock, and everything it lights — written now so the first frame
-    // is right, and every frame after
     hour = enc.hour;
     sweepT = -1;
     thrownLamps = NaN;
@@ -741,39 +604,21 @@ export function createScenery(stage: Stage): Scenery {
     if (L.n) litter.instanceMatrix.needsUpdate = true;
   }
 
-  /**
-   * The hour, into everything it touches. The stage's lights and fog and
-   * the cel floor are uniforms and cost nothing to rewrite. The props'
-   * shadows are baked decals thrown by the LAMPS, so they are thrown again
-   * only once the lamps have dimmed enough to see (`shadow.rethrow`); the
-   * horde's are aimed live off the same `casters`, every frame. The key is
-   * in neither: it has a depth map (`render.keyShadow`).
-   */
+  /** The hour into everything it touches: uniforms, cheap to rewrite, and the
+   *  props' lamp shadows, re-thrown only when the lamps have dimmed enough
+   *  to see (`shadow.rethrow`). */
   function applySky(): void {
-    // a place with a sky of its own reads its frames, not the day's
     skyAt(hour, sky, here.sky?.frames);
-    // THE BLACKOUT, before anything reads the hour: the lamps are scaled
-    // first so the CAST is gated by the dimmed value too — a cast belongs to
-    // how far on the lamps are, and a sky that stayed at full strength over
-    // a street with no lamps lit would be the one thing on screen that had
-    // not noticed. It is also what makes the ground's pools, the sprite
-    // shadows, the mist and the balls' glow fade all agree, since every one
-    // of them reads `sky.lamps`.
+    // the blackout scales the lamps before anything reads them, so the cast,
+    // the pools, the shadows, the mist and the balls' glow all agree
     if (lampScale !== 1) {
-      // …AND THE MOON GOES IN WITH THEM (2026-09-22). The moon carries the
-      // night since the night pass lifted it into the main light, so lamps
-      // alone going out left a moonlit street and a special whose line —
-      // "the ball is the only light you have" — was false. The key and the
-      // fill dim by the root of the lamps' scale, as far as it is night:
-      // not to black, which is a screen nobody can play, but to the dark
-      // the street was before the night pass, which is what the blackout
-      // was tuned in.
+      // the moon carries the night, so the key and fill dim too, by the root
+      // of the lamps' scale as far as it is night — never to black
       const k = 1 + (Math.sqrt(lampScale) - 1) * sky.lamps;
       sky.keyIntensity *= k;
       sky.fillIntensity *= k;
       sky.lamps *= lampScale;
     }
-    // the board's cast over the hour, before anything reads it
     castSky(castPin ?? skyKind, sky);
     stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);
     stage.fill.color.set(sky.fillSky);
@@ -782,13 +627,10 @@ export function createScenery(stage: Stage): Scenery {
     stage.atmosphere(sky.fog, sky.haze, sky.fogSpan);
     setCelShade(sky.shade);
     setShadowTint(color.set(sky.shadow));
-    // the same hour's hue, into the cel ramp's dark end and the grounding —
-    // warm light, cool shadow, everywhere at once (`cel.ts`, 2026-09-17)
+    // the hour's shadow hue into the cel ramp's dark end: warm light, cool shadow
     setShadeHue(color.set(sky.shadow));
     setGrounding(S.grounding.k, S.grounding.h);
     setRim(color.set(sky.fillSky).multiplyScalar(S.rim.gain), S.rim.power);
-    // a character keeps its own hue through the moon, as far as it is night
-    // (`render.character.hue`)
     setCharacterHue(CONFIG.render.character.hue.keep * sky.night);
     if (Math.abs(sky.lamps - thrownLamps) > SH.rethrow || Number.isNaN(thrownLamps)) {
       thrownLamps = sky.lamps;
@@ -807,29 +649,21 @@ export function createScenery(stage: Stage): Scenery {
 
   function update(dt: number): void {
     time += dt;
-    // THE GUST (2026-09-17): the wind is a slow constant plus BURSTS — two
-    // incommensurate sines summed and floored, so every twenty seconds or
-    // so everything on the wind kicks together for a moment and then dies
-    // back. Pure functions of `time`: deterministic under a stepped clock,
-    // nothing to seed.
+    // the gust: two incommensurate sines floored, so everything on the wind
+    // kicks together now and then; deterministic under a stepped clock
     const gust = Math.max(0, Math.sin(time * 0.23) + Math.sin(time * 0.101 + 1.7) - 1.35) * 2.4;
     gustNow = gust;
-    // the foliage sways on the same wind, in the vertex shader: one uniform
     setWind(time * S.foliage.swayHz, gust);
     if (sweepT >= 0) {
-      // the sweep replaces the clock's own rate while it runs, then hands
-      // the clock back at the hour it landed on
       sweepT = Math.min(1, sweepT + dt / sweepLen);
       hour = sweepFrom + (sweepTo - sweepFrom) * smoothstep(sweepT);
       if (sweepT >= 1) sweepT = -1;
     } else {
-      // …and a clock of its own: 0 pins the hour (the siege has no dawn)
+      // a place's own rate; 0 pins the hour (the siege has no dawn)
       hour += dt * (here.sky?.rate ?? CONFIG.sky.rate);
     }
     applySky();
 
-    // on the wind: a gust is a slow swell under a quicker flutter, and each
-    // piece has its own phase so nothing moves in step
     if (!reduceMotion) {
       for (let m = 0; m < M.n; m++) {
         const i = M.box[m];
@@ -837,7 +671,6 @@ export function createScenery(stage: Stage): Scenery {
         const swell = (0.55 + 0.45 * Math.sin(time * 0.43 + ph * 0.7)) * (1 + gust);
         const w = Math.sin(time * 2.1 + ph) * swell + 0.3 * Math.sin(time * 5.7 + ph * 1.3) * swell;
         // swing about the top edge: the centre hangs sy/2 below the hinge
-        // along the swung box's own −y
         const sq = qMulTo(flapQ, M.q[m], qAxisAngleTo(flapTurn, Z_AXIS, D.flap[i] * w));
         qRotate(sq, 0, -D.sy[i] / 2, 0, mv);
         dummy.position.set(M.hx[m] + mv[0], M.hy[m] + mv[1], M.hz[m] + mv[2]);
@@ -849,23 +682,18 @@ export function createScenery(stage: Stage): Scenery {
       }
     }
 
-    // the set's answers to the ball: springs, blinks, flares (last frame's
-    // balls, as the rats read them — the rig writes this frame's after)
+    // the set's answers read last frame's balls; the rig writes this frame's after
     react.update(dt, live.glows);
-    // …and what the wind and the blows moved goes up, as one range each
     boxes.moved.flush();
     litMoved.flush();
 
-    // ── the lamps: how far on the hour has them, and the stutter of the
-    //    ones on their way out — into the lightmap's two colours, the
-    //    things standing in them, the halos, and the lenses ──
+    // ── the lamps: the hour's level and the stutter, into the lightmap,
+    //    the things in it, the halos and the lenses ──
     const on = sky.lamps;
-    // a place whose lamps are FIRES breathes; the street's dying sodium stutters
     const flick = reduceMotion ? 1 : here.lamp.fire ? fire(time, 0) : stutter(time, 0);
     const ground = S.lamp.ground * on;
     LAMP.uLampSteady.value.copy(lampTint).multiplyScalar(ground);
     LAMP.uLampFlicker.value.copy(lampTint).multiplyScalar(ground * flick);
-    // the core: the same lamp pulled toward its hot amber, at its own gain
     coreTint.copy(lampTint).lerp(HOT, S.lamp.core.mix).multiplyScalar(ground * S.lamp.core.gain);
     LAMP.uCoreSteady.value.copy(coreTint);
     LAMP.uCoreFlicker.value.copy(coreTint).multiplyScalar(flick);
@@ -875,8 +703,7 @@ export function createScenery(stage: Stage): Scenery {
     live.flicker = on * flick;
 
     if (on !== wroteOn || flick !== wroteFlick) {
-      // the HOUR moves every instance's lamp light; a STUTTER alone moves
-      // only the ones on a flickering lamp — a stretch a fraction of the set
+      // the hour moves every instance; a stutter alone only the flickering stretch
       const whole = on !== wroteOn;
       wroteOn = on;
       wroteFlick = flick;
@@ -889,13 +716,11 @@ export function createScenery(stage: Stage): Scenery {
         if (whole) { b.lamp.light.clearUpdateRanges(); b.lamp.light.needsUpdate = true; }
         else uploadSpan(b.lamp.light, lo, hi);
       }
-      // every lens and lit window takes the hour; a lamp's lens takes its
-      // stutter as well, below
       lensK.fill(on, 0, lit.count);
     }
 
-    // the sources: a real lamp's halo and lens follow the group; a painted
-    // glow keeps its own clock, and a fire does not go out at dawn
+    // a real lamp's halo and lens follow its group; a painted glow keeps its
+    // own clock; a fire does not go out at dawn
     for (let g = 0; g < D.gn; g++) {
       const mode = D.gmode[g];
       const real = D.glight[g] >= 0;
@@ -904,16 +729,10 @@ export function createScenery(stage: Stage): Scenery {
       else if (mode === GLOW_FIRE) k = (S.fireByDay + (1 - S.fireByDay) * on) * (reduceMotion ? 1 : fire(time, glowPhase[g]));
       else if (mode === GLOW_STEADY || reduceMotion) k = on;
       else k = on * (mode === GLOW_FLICKER ? stutter(time, glowPhase[g]) : blink(time + glowPhase[g] * 0.01));
-      // …and whatever the ball has done to it: a stutter, a flare, a race
       k *= glowMul[g];
       if (!real) pools.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.poolGain * k));
-      // a halo is drawn unfogged (a source shows through haze), but it still
-      // goes WITH DISTANCE: the deep haze dims it by hand, the way the fog
-      // would if an additive sprite could take the fog chunk (`hazeAt`).
-      // Since the camera came down the far lamps are on screen, and a head
-      // at the corridor's end burning at full was a lamp floating in the sky
-      // — except a FIRE, which is the far anchor: something burning past
-      // the street, whose glow is the one thing meant to come through
+      // an unfogged halo still dims with the deep haze by hand (`hazeAt`),
+      // except a fire, the far anchor meant to show through
       halos.setColorAt(g, color.setHex(D.gcolor[g]).multiplyScalar(S.haloGain * k * (mode === GLOW_FIRE ? 1 : 1 - hazeAt(D.gy[g], sky.fogSpan))));
       const lens = D.glens[g];
       if (lens >= 0) lensK[lens] = k;
@@ -921,10 +740,8 @@ export function createScenery(stage: Stage): Scenery {
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
     if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
 
-    // THE TORCHÈRES BURN (`SET.torch`): a real fire spawns the fire rows
-    // from the set's own pool, per second with the fraction carried between
-    // frames, so the flame is the same at any frame rate — the painted fire
-    // beyond the street's junction is not real and spawns nothing
+    // a real fire spawns flames per second, the fraction carried between
+    // frames so it is the same at any frame rate (`SET.torch`)
     if (!reduceMotion) {
       const T = S.torch;
       const V = CONFIG.vfx.fire;
@@ -946,7 +763,6 @@ export function createScenery(stage: Stage): Scenery {
     weather.update(dt);
     for (let n = 0; n < lit.count; n++) {
       color.setHex(D.color[litBox[n]]).multiplyScalar(Math.max(S.lensOff, lensK[n]));
-      // an indicator blinking (`react.ts`): its amber added to its glass
       color.r += lensAdd[n * 3];
       color.g += lensAdd[n * 3 + 1];
       color.b += lensAdd[n * 3 + 2];
@@ -954,8 +770,7 @@ export function createScenery(stage: Stage): Scenery {
     }
     if (lit.instanceColor) lit.instanceColor.needsUpdate = true;
 
-    // litter: carried up the street, swaying about its line, now and then
-    // lifted by a gust; past the far end it comes round again at the near
+    // litter blows up the street, hops in a gust, and comes round again
     for (let i = 0; i < L.n; i++) {
       L.y[i] += L.speed[i] * (1 + gust) * dt;
       L.x[i] = L.home[i] + Math.sin(time * L.sway[i] + L.phase[i]) * 0.6;
@@ -971,38 +786,21 @@ export function createScenery(stage: Stage): Scenery {
     }
     writeLitter();
 
-    // the mist creeps up the lane and comes round, lit by the lamps while
-    // they are on and by the sky once they are not
     for (let i = 0; i < Z.n; i++) {
       Z.y[i] += Z.speed[i] * dt;
       if (Z.y[i] > Z.to) Z.y[i] = Z.from;
-      // …and dissolves into the deep haze with distance, by hand, because
-      // an additive quad cannot take the fog chunk (`hazeAt`): a bank of
-      // mist lying on a road the haze has already taken was a brighter
-      // patch with a hard far edge, the corridor's end drawn in mist
+      // an additive quad cannot take the fog chunk, so the haze is applied by hand
       mist.setColorAt(i, color.set(sky.mist).lerp(mistLamp, on).multiplyScalar(S.mistGain * Z.jitter[i] * (1 - hazeAt(Z.y[i], sky.fogSpan))));
     }
     if (Z.n && mist.instanceColor) mist.instanceColor.needsUpdate = true;
     writeMist();
 
-    // …and the street's own life (`set/life.ts`): the rats, the bats, the
-    // steam — reading the same light everything else does, and the wind
     life.update(dt, live, gust);
   }
 
-  /**
-   * THE BALLS LIGHT THE SET (2026-09-22). A ball lit the bodies it passed
-   * and the road under it, and the barricade it was rattling along stayed
-   * dark: the one light in the street the furniture ignored. Now every box
-   * of the set within a ball's reach takes the ball's light the way a body
-   * does — the same per-instance term, shaded by the face through the cel
-   * ramp, so the side of a barrier toward the ball lights and the far side
-   * keeps its shade — measured from the box's footprint rather than its
-   * centre, so a long barricade piece lights when the ball reaches its end.
-   * Only the boxes a ball is near are written, the ones it lit last frame
-   * are put out, and nothing is uploaded while no ball is near anything.
-   * A few thousand distance checks a frame, on typed arrays.
-   */
+  /** Every set box within a ball's reach takes its light as a body does,
+   *  measured from the box's footprint so a long piece lights at its end.
+   *  Only boxes near a ball are written; last frame's are put out. */
   function glow(): void {
     const g = live.glows;
     for (let bi = 0; bi < batches.length; bi++) {
@@ -1041,14 +839,13 @@ export function createScenery(stage: Stage): Scenery {
         const j = k * 3;
         on[j] = r; on[j + 1] = gg; on[j + 2] = bl;
         const m = Math.sqrt(vx * vx + vy * vy + vh * vh) || 1;
-        // sim axes to world: x is x, up is up, up the lane is −z
+        // sim to world: up the lane is −z
         dir[j] = vx / m; dir[j + 1] = vh / m; dir[j + 2] = -vy / m;
         b.lit[b.nLit++] = k;
         b.glowed.mark(k);
       }
       b.glowed.flush();
     }
-    // …and the set's own answering lights on the road, after the balls'
     react.lights();
   }
 
@@ -1057,9 +854,7 @@ export function createScenery(stage: Stage): Scenery {
     update,
     glow,
     hour: () => wrapHour(hour),
-    // the gust as a FRACTION of its own peak (the sum of two unit sines
-    // floored at 1.35 and scaled 2.4 tops out at 1.56), so a listener can
-    // treat it as 0..1 — the park's wind was sized to 1 and gusted to 1.56
+    // the gust over its own peak (1.56), so a listener reads 0..1
     air: () => ({ lamps: sky.lamps, gust: gustNow / GUST_MAX }),
     clock(h) {
       hour = h;
@@ -1067,8 +862,7 @@ export function createScenery(stage: Stage): Scenery {
       applySky();
     },
     sweep(to, seconds) {
-      // only ever forward: a run ends before morning, and a sweep asked to
-      // run the day backwards is a bug upstream, not a picture to draw
+      // forward only: a backward sweep is a bug upstream
       if (to <= hour) return;
       sweepFrom = hour;
       sweepTo = to;

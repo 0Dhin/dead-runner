@@ -1,15 +1,8 @@
-// Dismemberment's table, held headless. The flight is render-side and the
-// GPU harness looks at it; what a test can hold is the anatomy: a detached
-// part must be a CLOSED subtree of the bone table — a part that leaves a
-// child behind hangs a hand in the air where the wrist was — and the split
-// between what the living give up and what only a kill takes is a rule
-// (`PARTS[..].live`), not a habit.
-//
-// The arms come off AT THE SHOULDER (2026-09-19). Two facts of the bone
-// table hold that up and neither is obvious from the rows, so both are
-// asserted here: the shoulder cap is a SIBLING of the arm and not its
-// parent, so it stays behind as the stump; and an arm chain reaches the
-// hand, so nothing of the limb is left hanging off the chest.
+// Dismemberment's table, held headless. A detached part must be a closed
+// subtree of the bone table (one that leaves a child behind hangs a hand in
+// the air), and what the living give up versus what only a kill takes is a
+// rule (`PARTS[..].live`). The arms come off at the shoulder: the cap is a
+// sibling of the arm, not its parent, so it stays as the stump.
 
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { composeBones } from './bones.ts';
@@ -139,16 +132,11 @@ describe('the detachable parts', () => {
     expect(PARTS.filter((p) => p.live).length).toBeGreaterThanOrEqual(2);
   });
 
-  // HOW A THROWN ARM LIES (2026-09-19). `Parts.flatten` has three rules and
-  // the order is the whole of it: a chain with a clearly THIN axis puts that
-  // axis down, a chain with a clearly LONG one and no thin one lies with its
-  // length horizontal, and anything else puts its most-downward face down.
-  // An arm needs the first and a forearm never did, because the elbow is bent
-  // in every pose a LIVING body is in — the chain is an L with no single
-  // length, and an L settled by the face-down rule stands on its elbow or its
-  // hand. That is a fact about the gait and the bone table, not about
-  // `parts.ts`, so it is held here: move `Posture.elbow` or the arm's
-  // proportions far enough and the rule the settle relies on stops firing.
+  // How a thrown arm lies: `Parts.flatten`'s thin-axis rule. The elbow is
+  // bent in every living pose, so the chain is an L with no single length,
+  // and the face-down rule would stand it on its elbow. A fact about the gait
+  // and the bone table: move `Posture.elbow` or the arm's proportions far
+  // enough and the rule stops firing.
   it('an arm off a LIVING body is an L — a thin axis and no length', () => {
     const seen: string[] = [];
     for (const t of TYPES) {

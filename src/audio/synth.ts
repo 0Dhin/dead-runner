@@ -1,23 +1,9 @@
-// THE VOICES: a row's layers turned into a Web Audio subgraph at a time, and
-// nothing else. Five shapes (`SoundLayer`): a tone with a pitch envelope, a
-// noise through a filter with its own envelope, a MATERIAL struck (a burst
-// exciting a bank of resonators — the thing that makes a shield a shield
-// and a wall a wall), a THROAT (a sawtooth through three formants, wandering
-// and trembling), and a handful of pings. Everything is scheduled on the
-// context's clock, so a batch of sim steps lands sample-accurately in the
-// order it happened; every node disconnects itself when its source ends.
-//
-// AN ENVELOPE IS EXPONENTIAL. `setTargetAtTime` with a time constant of
-// `decay / 6.9` reaches −60 dB at `decay`; a linear ramp is the tell of a
-// synthesized sound and is used only for an attack.
-//
-// A MODE IS A FILTER OR A SINE, by its ring. A second-order bandpass rings
-// for 0.455 · Q / f seconds to −60 dB, so a short mode (a knock, a tok) is
-// a bandpass with its Q derived from the decay the row states and the burst
-// gives it grit; a long one (steel, ice, the chime) would want a Q in the
-// hundreds, which is not a filter any more, so it is a sine with the decay
-// as its envelope. Additive above a bar, subtractive below it — the row
-// never knows which.
+// A row's layers realized as a Web Audio subgraph: a tone, a filtered
+// noise, a struck material (a burst exciting resonators), a throat (a saw
+// through three formants) and pings. Scheduled on the context's clock; every
+// node disconnects when its source ends. Envelopes are exponential (a time
+// constant of `decay / 6.9` reaches −60 dB at `decay`); linear ramps are for
+// attacks only. Start and stop every source through `startAt`/`stopAt`.
 
 import { CONFIG, type Key, type SoundLayer, type MaterialKind, type ModalLayer, type NoiseColor, type PingsLayer, type VoiceLayer } from '../config.ts';
 import { quantize, step } from './key.ts';
@@ -27,8 +13,7 @@ export interface SynthEnv {
   noise: Record<NoiseColor, AudioBuffer>;
   /** slow noise for modulating things (`bake.wobble`, at `mix.wobbleHz`) */
   slow: AudioBuffer;
-  /** uniform in [0, 1): the live game's is `Math.random`, the sheet's a
-   *  seeded stream so a render is the same twice */
+  /** uniform in [0, 1): `Math.random` live, seeded on the sheet */
   rng: () => number;
 }
 
@@ -39,20 +24,16 @@ export interface Played {
   stop(at: number): void;
 }
 
-/** how much of a sound the batch shares: semitones (a TUNED layer ignores
- *  these and takes `tune` instead), multipliers on every layer's decay and
- *  gain, and the KEY with the scale degree across the lane a tuned layer
- *  lands on (`audio/key.ts`) */
+/** what a batch shares: semitones (a tuned layer takes `tune`, the key and
+ *  the lane's degree instead), and multipliers on decay and gain */
 export interface Shape {
   pitch: number; decay: number; gain: number; tune?: number; degree?: number; key?: Key | null;
-  /** ROUND-ROBIN (`mix.contact.vary`): every layer after the first takes its
-   *  own level within ± this of the row's, so no two hits are one blend */
+  /** every layer after the first takes its level within ± this */
   vary?: number;
 }
 
-/** a tuned layer's semitones: onto the key's nearest note from where the
- *  row states it, then a scale step per zone across the lane, then what the
- *  caller asked for explicitly */
+/** a tuned layer's semitones: the key's nearest note, then the lane's degree,
+ *  then the explicit `tune` */
 function tunedPitch(base: number, l: SoundLayer, shape: Shape): number {
   const own = l.pitch ?? 0;
   if (!l.tuned || !shape.key) return shape.pitch + own;
@@ -60,7 +41,7 @@ function tunedPitch(base: number, l: SoundLayer, shape: Shape): number {
 }
 
 const SEMI = (n: number): number => Math.pow(2, n / 12);
-/** the Q that rings for `decay` seconds at `f`; past `MAX_Q` a sine takes over */
+/** a bandpass rings 0.455·Q/f s to −60 dB; past `MAX_Q` a mode is a sine */
 const MAX_Q = 40;
 const qFor = (decay: number, f: number): number => 0.455 * decay * f;
 
@@ -125,14 +106,12 @@ export function playLayers(env: SynthEnv, layers: readonly SoundLayer[], t0: num
   }
   return {
     until,
-    stop(at) { for (const s of sources) { try { s.stop(at); } catch { /* already stopping */ } } },
+    stop(at) { for (const s of sources) stopAt(s, at); },
   };
 }
 
-/** A SOURCE STARTED SAFELY (2026-09-22). `start` THROWS on a time or an
- *  offset that is negative or not finite, and a throw in the sound engine
- *  once reached the frame loop and stopped the game. Every source in the
- *  engine starts through this: a bad time is now, a bad offset is 0. */
+/** `start` throws on a negative or non-finite time or offset; here a bad
+ *  time is now and a bad offset is 0. Every source starts through this. */
 export function startAt(src: AudioScheduledSourceNode, t: number, offset?: number): void {
   const now = src.context.currentTime;
   const when = Number.isFinite(t) ? Math.max(now, t) : now;
@@ -140,17 +119,14 @@ export function startAt(src: AudioScheduledSourceNode, t: number, offset?: numbe
   else (src as AudioBufferSourceNode).start(when, Number.isFinite(offset) ? Math.max(0, offset) : 0);
 }
 
-/** …and stopped safely, for the same reason */
+/** `stop`, made safe the same way */
 export function stopAt(src: AudioScheduledSourceNode, t: number): void {
   const now = src.context.currentTime;
   try { src.stop(Number.isFinite(t) ? Math.max(now, t) : now); } catch { /* already stopped */ }
 }
 
-/** SLOW NOISE ONTO A PARAM: the baked wobble played at `hz`, scaled by
- *  `depth`, added to whatever the param is doing. A roughness, a flutter,
- *  a stutter, a roar's unevenness — none of them a filter any more (a
- *  biquad at 8–14 Hz leaks hiss into the thing it modulates; this cannot).
- *  `until` Infinity leaves it running for the caller to stop. */
+/** the baked wobble played at `hz`, scaled by `depth`, added to a param;
+ *  never a low biquad, which leaks hiss. `until` Infinity: the caller stops it. */
 export function modulate(env: SynthEnv, t: number, until: number, hz: number, depth: number, param: AudioParam): AudioBufferSourceNode {
   const ctx = env.ctx;
   const src = ctx.createBufferSource();
@@ -165,7 +141,6 @@ export function modulate(env: SynthEnv, t: number, until: number, hz: number, de
   return src;
 }
 
-/** a gain that rises over `attack` and falls exponentially to −60 dB at `decay` */
 function envelope(ctx: BaseAudioContext, t: number, attack: number, peak: number, decay: number): GainNode {
   const g = ctx.createGain();
   const p = g.gain;
@@ -176,11 +151,10 @@ function envelope(ctx: BaseAudioContext, t: number, attack: number, peak: number
   return g;
 }
 
-/** a noise source is started by `noiseSource` (it needs its offset); everything else here */
+/** stop and free a source; a noise one is already started by `noiseSource` */
 function run(src: AudioScheduledSourceNode, t: number, end: number, sources: AudioScheduledSourceNode[], started = false): void {
   if (!started) startAt(src, t);
   stopAt(src, end + 0.03);
-  // free the subgraph: everything downstream of a source is its own
   src.onended = () => src.disconnect();
   sources.push(src);
 }
@@ -190,8 +164,7 @@ function noiseSource(env: SynthEnv, color: NoiseColor, t: number): AudioBufferSo
   const buf = env.noise[color];
   src.buffer = buf;
   src.loop = true;
-  // a random way into the buffer so two noises a frame apart are not the
-  // same bytes — the ear hears that as a machine
+  // a random offset, or two noises a frame apart are the same bytes
   src.loopStart = 0;
   src.loopEnd = buf.duration;
   const offset = env.rng() * (buf.duration - 0.05);
@@ -199,14 +172,13 @@ function noiseSource(env: SynthEnv, color: NoiseColor, t: number): AudioBufferSo
   return src;
 }
 
-/** the material struck once: a burst through its excitation filter feeding
- *  every mode short enough to be a filter, and heard directly at the
- *  material's `click`; returns when the last mode has rung down */
+/** a material struck once: a burst feeding every mode short enough to be a
+ *  bandpass (longer ones are sines), heard directly at `click`; returns when
+ *  the last mode has rung down */
 function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): number {
   const m = CONFIG.audio.materials[l.material as MaterialKind];
   const ctx = env.ctx;
-  // the burst is built only if something hears it: a SINE material's modes
-  // are not excited by it, and one without a click has no use for it
+  // built only if a bandpass mode or a click hears it
   let bg: GainNode | null = null;
   const burst = (): GainNode => {
     if (bg) return bg;
@@ -217,8 +189,6 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
     ex.Q.value = m.excite.q ?? 1;
     bg = envelope(ctx, t, 0, 1, l.excite);
     src.connect(ex).connect(bg);
-    // the burst itself is the strike's transient, heard through the modes
-    // only: a bandpass at 0.5 Q passes enough of it to read as the contact
     stopAt(src, t + l.excite * 4 + 0.02);
     src.onended = () => src.disconnect();
     sources.push(src);
@@ -257,24 +227,11 @@ function strike(env: SynthEnv, l: ModalLayer, t: number, pitch: number, gain: nu
   return last;
 }
 
-/** A THROAT. A sawtooth follows a LINE from `freq` to `to` — arched `arch`
- *  semitones a third of the way in and wandering `wobble` at the points
- *  between, because a moan is recognised by its contour — TILTED by a
- *  lowpass before it reaches the vowel's three formants, which GLIDE to
- *  `vowelTo` over the sound (a mouth that moves is a voice; a held vowel
- *  is a filtered buzz). FRY is the saw's level swung by a sine an octave
- *  under it, so every other period is quieter — the period doubling of a
- *  creaking throat. The BREATH is noise into the SAME formants — a whisper
- *  of the same vowel, never a hiss beside it; the TREMOR is mostly pitch
- *  (cents of vibrato at `tremor` Hz) with a little amplitude; the
- *  ROUGHNESS is baked slow noise on the level and, a little, on the pitch,
- *  and a GROWL is the same slow noise played fast. Every modulation acts
- *  on a stage of its own BEFORE the envelope, so it is a share of the
- *  sound and dies with it (it rode the envelope's own param, and swung the
- *  tail round zero). The first throat had raw white noise for breath and a
- *  14 Hz biquad for roughness, and carried static for it (the fourth pass,
- *  2026-09-21); the seventh gave it the line, the moving mouth and the fry
- *  (2026-09-22). */
+/** A throat: a saw along an arched pitch line, tilted by a lowpass, through
+ *  three formants gliding to `vowelTo`. Fry swings the saw's level with a
+ *  sine an octave under it. The breath goes into the same formants, so it
+ *  is a whisper of the vowel and never a hiss beside it. Every modulation
+ *  sits on a stage before the envelope, so it dies with the sound. */
 function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: number, attack: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
   const ctx = env.ctx;
   const M = CONFIG.audio.mix;
@@ -285,8 +242,7 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
   const f1 = (l.to ?? l.freq) * SEMI(pitch);
   const arch = l.arch ?? 0;
   const fry = l.fry ?? 0;
-  // THE LINE: the points a moan passes through, the arch a bump that peaks
-  // at 0.35 and is gone by 0.7, the wander only between the ends
+  // the arch peaks at 0.35 and is gone by 0.7; the ends do not wander
   const line: number[] = [];
   for (let i = 0; i < LINE.length; i++) {
     const u = LINE[i];
@@ -302,8 +258,6 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     o.frequency.setValueAtTime(line[0] * k, t);
     for (let i = 1; i < LINE.length; i++) o.frequency.exponentialRampToValueAtTime(line[i] * k, t + len * LINE[i]);
   }
-  // the source: the saw tilted and creaking, and the breath beside it, into
-  // one bus the formants all read — so the breath is the vowel whispered
   const tilt = ctx.createBiquadFilter();
   tilt.type = 'lowpass';
   tilt.frequency.value = l.tilt ?? M.tilt;
@@ -329,7 +283,6 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     n.connect(bg).connect(source);
     run(n, t, t + len, sources, true);
   }
-  // the mouth: three formants, moving from one vowel to the other
   const sum = ctx.createGain();
   const weights = [1, 0.5, 0.25];
   const moved = t + len * 0.85;
@@ -348,12 +301,10 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
     g.gain.value = weights[i];
     source.connect(bq).connect(g).connect(sum);
   }
-  // the modulations, on their own stage ahead of the envelope
   const mod = ctx.createGain();
   mod.gain.value = 1;
   const env0 = envelope(ctx, t, attack, gain, decay);
   sum.connect(mod).connect(env0).connect(out);
-  // the tremor: vibrato in cents on the oscillators, a little tremolo on the level
   const lfo = ctx.createOscillator();
   lfo.type = 'sine';
   lfo.frequency.value = l.tremor;
@@ -364,26 +315,21 @@ function throat(env: SynthEnv, l: VoiceLayer, t: number, pitch: number, gain: nu
   tg.gain.value = M.tremolo;
   lfo.connect(tg).connect(mod.gain);
   run(lfo, t, t + len, sources);
-  // the roughness: slow noise on the level, and a little on the pitch
   const rough = modulate(env, t, t + len, 11, M.voiceRough, mod.gain);
   const rp = ctx.createGain();
   rp.gain.value = 18;
   rough.connect(rp).connect(osc.detune);
   sources.push(rough);
-  // the sub rides the same detune, or the two drift out of phase and the
-  // creak becomes a slow beat
+  // the sub rides the same detune, or the creak drifts into a slow beat
   if (sub) { vg.connect(sub.detune); rp.connect(sub.detune); }
   if (l.growl) sources.push(modulate(env, t, t + len, M.growlHz, l.growl, mod.gain));
   run(osc, t, t + len, sources);
 }
 
-/** where a throat's line is stated, as fractions of its length */
 const LINE = [0, 0.15, 0.35, 0.6, 0.85, 1];
 
-/** n short tones over `spread` seconds, random within the band (log-uniform,
- *  so a shatter is not top-heavy) or ordered up or down — and IN KEY when
- *  the layer is tuned: the tones are then the scale's notes inside the band,
- *  so a shatter is an arpeggio and a sparkle is a chord */
+/** n short tones over `spread` seconds, log-uniform in the band or ordered;
+ *  a tuned layer picks the scale's notes inside the band */
 function pings(env: SynthEnv, l: PingsLayer, t: number, key: Key | null, tune: number, gain: number, decay: number, out: AudioNode, sources: AudioScheduledSourceNode[]): void {
   const ctx = env.ctx;
   const lo = Math.log(l.lo);
@@ -411,8 +357,7 @@ function pings(env: SynthEnv, l: PingsLayer, t: number, key: Key | null, tune: n
   }
 }
 
-/** a sustained tone or noise for a WAKE or a BED — no envelope of its own;
- *  the caller owns the gain it feeds */
+/** a sustained tone or noise for a wake or a bed; the caller owns the gain */
 export function sustain(env: SynthEnv, kind: 'noise' | 'tone', t: number, out: AudioNode, o: { color?: NoiseColor | undefined; filter?: BiquadFilterType | undefined; freq: number; q?: number | undefined; wave?: OscillatorType | undefined }): { src: AudioScheduledSourceNode; filter: BiquadFilterNode | null; osc: OscillatorNode | null } {
   const ctx = env.ctx;
   if (kind === 'noise') {
@@ -432,7 +377,6 @@ export function sustain(env: SynthEnv, kind: 'noise' | 'tone', t: number, out: A
   return { src: osc, filter: null, osc };
 }
 
-/** the level's smoothing: a target a few hundredths away, never a jump */
 export function glide(p: AudioParam, v: number, t: number, tau = 0.05): void {
   p.setTargetAtTime(v, t, tau);
 }

@@ -1,6 +1,6 @@
-// ILLUMINATI (2026-09-22): the free place, the siege, and the void either
-// side of the floor. The park's tests are the shape: the set dressed and
-// walked, the one rule measured, the place's own tables held.
+// The Last Lodge (`illuminati`): the free place, the siege, and the void
+// either side of the floor — the set dressed and walked, the one rule
+// measured, the place's own tables held.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, PLACES } from '../src/config.ts';
@@ -138,9 +138,8 @@ describe('the set', () => {
     expect(groundHeightAt(TEMPLE, -3)).toBeLessThan(-1);
     expect(groundHeightAt(TEMPLE, W + 3)).toBeLessThan(-1);
     expect(groundHeightAt(TEMPLE, W / 2)).toBe(0);
-    // the islands and fragments the dresser stood out there went on
-    // 2026-09-22: the void's furniture is `render/beyond.ts`, which a place
-    // asks for, and the board's seed no longer scatters columns across it
+    // the void's furniture is `render/beyond.ts`, which a place asks for;
+    // the board's seed scatters nothing across it
     expect(TEMPLE.beyond).toBe(true);
     let adrift = 0;
     for (let i = 0; i < d.n; i++) {

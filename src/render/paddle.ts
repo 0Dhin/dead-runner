@@ -1,56 +1,9 @@
-// THE PADDLE IS A SHIELD-BEARER. What the sim calls a paddle — a box `w` wide
-// at `paddle.y` that the ball rebounds off and the horde leans on — is drawn
-// as a survivor braced behind a riot shield that IS that box's front face.
-// The bearer is a prim body on the horde's own bone table (`body.ts`), posed
-// by `bearer.ts` and drawn in one cel draw call with the shield; the lit
-// parts (the rim, the canisters, the caps, a machine's visor) are a second,
-// unlit one.
-//
-// WHO THE BEARER IS is a row (`CONFIG.survivors`, 2026-09-18): the rig is
-// built at the widest row's capacity and DRESSED by `wear` — the row's
-// build compiles the skeleton, its morph reshapes bones (the Keeper's
-// gloves, the Relief's piston legs), its gear hangs boxes on named bones
-// (a helmet, a cap, a crest, rams and plates), its palette and its own bone
-// colours are relit by the hour, and its motion table picks every envelope
-// below: a keeper bounces on her toes and dives; a machine shuffles on a
-// short quick stride, does not breathe, snaps its head at a breach and
-// scans the street between serves. THE DIVE is
-// the one event with a choreography of its own (`bearer.dive`): the root
-// thrown toward the ball and rolled to the ground, the near arm solved to
-// the catch point, the shield sagging one-handed, then the push-up and the
-// scramble back. THE VISOR (`SurvivorDef.visor`) is the Relief's one
-// readout: lit while the unit drives, dim while the thumb does, dark on an
-// overrun, a blink on a lost ball.
-//
-// THE PADDLE IS STILL THE HUD (docs/screens/hud.md), and the readouts moved with it:
-//
-//   · the SHIELD PIPS are the shield's own top rim, split into as many lit
-//     segments as the run may hold — a breach puts one out. The name was
-//     always going to land here: the thing that soaks a breach is the shield.
-//   · the BLAST CHARGES are canisters on the worn pack (`PackBuild.canister`),
-//     which the camera looks straight down onto, cream while held.
-//   · an ACTIVE's charges are the shield's two side frames, lit in the row's
-//     edge colour while a charge is held (the bar's end caps, as before).
-//   · a DROP STATE is the hue the lit rim takes — the same colour the ball's
-//     glow takes, so the two readouts agree.
-//   · and the BODY carries the shield's state too: a bearer with no pips
-//     left sags behind a shield held low (`bracePose`'s `worn`).
-//
-// A row (`CONFIG.paddles`) brings the shield's colour, the rim's, the box's
-// proportions — and, since 2026-09-22, its BUILD: the object it is, as a kit
-// of boxes in the shield's own frame (`PaddleDef.build`, laid out every
-// frame below at the live width), with the pips as a strip or a row of
-// lamps, the caps the object's full height or none at all, and a part that
-// is lit going into the lights draw. Never a different kind of effect, the
-// rule the balls keep. The shield's body is the cel material under the
-// hour's light, never emissive; the bearer's palette is lit by the hour the
-// way the horde's is. The BALL TEST (`npm run shots`) reads the brightest
-// pixel of the whole rig, to the tallest build's height, against the
-// ball's, at 22:00 and at noon, for every shield row and every survivor.
-//
-// Nothing here writes to the sim. The bearer's feet are wherever the
-// paddle is: at a walking pace it side-steps on a distance-driven phase, and
-// past what feet can do it skids, and the lean says so.
+// The paddle is a shield-bearer: the sim's box drawn as a survivor braced behind a
+// shield whose face is the box's front edge, posed by `bearer.ts`, in one cel draw
+// with the shield and the lit parts (rim, canisters, caps, visor) in an unlit
+// second. The survivor is a row dressed by `wear` onto a rig built at the widest
+// row's capacity; the shield is its row's build, laid out each frame at the live
+// width; and the rig is the HUD's pips and charges. See docs/systems/render-bearer.md.
 
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
@@ -84,33 +37,25 @@ const HERO_DIR = (() => {
 const BR = P.bearer;
 const N = BONE_COUNT;
 const ROWS = Object.values(CONFIG.survivors);
-/** the kit's capacity: the widest row's gear — a row with less leaves the
- *  rest zeroed, so the draw count never changes with who is wearing it */
+/** the kit's capacity: the widest row's gear, the rest zeroed, so the draw count
+ *  never changes with who wears it */
 const N_GEAR = Math.max(...ROWS.map((r) => r.gear.length));
-// THE SHIELD IS A BUILD (`PaddleDef.build`, 2026-09-22): a kit of boxes in
-// the shield's own frame, the gear rule on the object — so the cel draw is
-// the body's bones, its gear, then the biggest build's worth of parts, and
-// a row with fewer leaves the rest zeroed. A part marked `lit` goes in the
-// lights draw instead, after everything the rig already lights.
+// the shield's build: its boxes after the body's bones and gear, at the biggest
+// build's capacity; a part marked `lit` goes in the lights draw
 const SHIELDS = Object.values(CONFIG.paddles);
 const N_PART = Math.max(...SHIELDS.map((r) => r.build.parts.filter((p) => !p.lit).length));
 const N_LITPART = Math.max(0, ...SHIELDS.map((r) => r.build.parts.filter((p) => p.lit).length));
-// THE PACK (`render.paddle.packs`, 2026-09-24): the biggest tier's worth of
-// boxes, hung on a bone the way the gear is, BEFORE the shield's parts —
-// the bare bearer (`bare`, the studio's) keeps his pack the way he keeps
-// his kit, and the count cut at `I_SHIELD` says so
+// the pack: the biggest tier's boxes, laid before the shield's parts so the bare
+// bearer's count cut at `I_SHIELD` keeps it
 const PK = P.packs;
 type PackBuild = (typeof PK.tiers)[PackKind];
 const N_PACK = Math.max(...Object.values(PK.tiers).map((t) => t.boxes.length));
-/** no pack at all (`pack(null)`): nothing to draw, and the canisters, which
- *  ride a pack, are not drawn either */
+/** no pack (`pack(null)`): nothing drawn, and no canisters, which ride a pack */
 const NO_PACK: PackBuild = { bone: 'chest', boxes: [], canister: PK.tiers.backpack.canister };
 const I_PACK = N + N_GEAR;
 const I_SHIELD = I_PACK + N_PACK;
 const N_CEL = I_SHIELD + N_PART;
-// the lit draw: the rim's segments, the canisters, the caps, the rim's
-// bridge behind the head, a machine's visor over its two eye boxes, and
-// the build's own lit parts
+// the lit draw: rim segments, canisters, caps, the rim's bridge, a visor, the build's lit parts
 const N_SEG = CONFIG.breach.shieldMax;
 const N_NOTCH = CONFIG.drops.blastMax;
 const I_CAN = N_SEG;
@@ -131,59 +76,35 @@ const RIGHT = new Vector3(1, 0, 0);
 const FWD = new Vector3(0, 0, 1);
 
 export interface PaddleRig {
-  /** per frame. `stateColor` is the drop state the ball's glow is showing,
-   *  or null — the rim takes the same one */
+  /** per frame; `stateColor` is the drop state the ball's glow shows (the rim takes it too) */
   update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null): void;
   /** once per sim step: catches, bashes, breaches, losses and dives become motion */
   consume(sim: Sim): void;
-  /** WHERE A WAITING BALL IS DRAWN: the world point in the bearer's hand,
-   *  and how far the hand has it (0 in flight, 1 held). The ball rig blends
-   *  its drawn position to this, because the sim's own spot is behind the
-   *  bearer from this camera (`render.paddle.shield.hold`). */
+  /** where a waiting ball is drawn (the bearer's hand) and how far the hand has it,
+   *  0 in flight to 1 held: the sim's own spot is behind him from this camera */
   held(out: Vector3): number;
   reset(): void;
   chrome(on: boolean): void;
-  /** WHO STANDS HERE: the survivor row (`CONFIG.survivors`) — its build,
-   *  kit, cloth and motion. The hour relights the cloth on the next frame. */
   wear(def: SurvivorDef): void;
-  /** THE SHIELD'S PAINT (2026-09-24, `CONFIG.wardrobe`): its body in the
-   *  colour the player chose, or the row's own; the rim never moves */
+  /** the shield's paint (`CONFIG.wardrobe`), or the row's own; the rim never changes */
   paint(body: number | null): void;
-  /** THE SHIELD DRAWN, if not the sim's (2026-09-24): the live hero shows a
-   *  survivor's OWN shield, which is not the board's while another row is
-   *  out — the row's own width, no perks; null draws the sim's */
+  /** the shield drawn, if not the sim's: the live hero's, at its row's width, no perks */
   shield(kind: PaddleKind | null): void;
-  /** WHO IS DRIVING, for a row with a visor: the unit (lit) or the thumb
-   *  (dim). Rows without one ignore it. */
+  /** who is driving, for a row with a visor: the unit (lit) or the thumb (dim) */
   drive(unit: boolean): void;
-  /** THE STUDIO'S, and nothing in the game turns it on: draw the bearer
-   *  WITHOUT the shield — the person a survivor row is, rather than the
-   *  same Cordon three times. See `update` for why a portrait needs it. */
+  /** the studio's: the bearer without the shield. Never on in the game. */
   bare(on: boolean): void;
-  /** THE STUDIO'S OTHER HALF (2026-09-22): the shield WITHOUT the bearer,
-   *  and turned to face the lens — a shield row is the object, and the
-   *  lens stands where the horde does, so the portrait is the face the
-   *  horde sees. Never on in the game. */
+  /** the studio's: the shield without the bearer, turned to face the lens. Never on in the game. */
   alone(on: boolean): void;
-  /** the harness's way to see an event without the sim producing one: a
-   *  dive to `side` (±1), from a standing brace */
+  /** the harness's way to see a dive to `side` (±1) without the sim producing one */
   demo(what: 'dive', side: number): void;
-  /** THE PACK ON HIS BACK (2026-09-24, `render.paddle.packs`): which tier
-   *  of `CONFIG.stash.packs` is drawn, the canisters riding it — or NONE,
-   *  which is the studio's (a survivor's portrait is the person; the pack
-   *  has a portrait of its own), and takes the canisters with it, since
-   *  they ride the pack */
+  /** the pack on his back; null (the studio's) draws none, and so no canisters */
   pack(kind: PackKind | null): void;
-  /** THE STUDIO'S THIRD MODE (2026-09-24): the PACK without the bearer —
-   *  its boxes alone, on the bones the posed rig would hang them from, no
-   *  body, no gear, no shield, no canisters, no shadow. Unturned: the lens
-   *  stands where the game's camera does and already sees a pack's back.
-   *  Never on in the game. */
+  /** the studio's: the pack alone on the bones a posed rig hangs it from. Never on in the game. */
   packOnly(on: boolean): void;
 }
 
-/** a sharp attack then a damped ring-down, so a recoil comes back through
- *  neutral and settles — the shield bounces off the body it hit */
+/** a sharp attack then a damped ring-down, so a recoil comes back through neutral */
 function ring(t: number, attack: number, decay: number, hz: number): number {
   if (t < 0) return 0;
   if (t < attack) return t / attack;
@@ -206,9 +127,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   scene.add(group);
 
   // ── the meshes ──
-  // THE SHAPED BOX (`shapebox.ts`, 2026-09-23): the body's bones and its gear
-  // taper and bevel per instance and take the character light; the shield's
-  // own parts are shape 0 — an object, square-edged and lit like the street
+  // The body's bones and gear are shaped boxes under the character light; the
+  // shield's parts are shape 0, an object lit like the street.
   const geo = shapedBoxGeometry();
   const lampAttr = lampAttribute(geo, N_CEL);
   const glowAttr = glowAttribute(geo, N_CEL);
@@ -221,10 +141,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   group.add(boxes);
   const lights = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }), N_LIGHT);
   lights.frustumCulled = false;
-  // NAMED because the studio states a shot BY MESH NAME (`studio/studio.ts`),
-  // and a survivor's portrait needs both of this rig's meshes: the body and
-  // the shield are `paddle`, but the lit rim, the canisters, the caps and a
-  // machine's VISOR are here — and the visor is the Relief's whole tell
+  // named: a survivor's portrait needs this mesh (the visor is the Relief's tell)
   lights.name = 'paddleLights';
   group.add(lights);
   const color = new Color();
@@ -239,8 +156,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   shadow.renderOrder = LAYER.shadow;
   group.add(shadow);
 
-  // ── the body: WHOEVER IS WEARING IT. The first row dresses the rig until
-  //    `wear` says otherwise, so a harness with no night still has a bearer ──
+  // ── the body: the first row dresses the rig until `wear` says otherwise ──
   let row: SurvivorDef = ROWS[0];
   let M: SurvivorMotion = row.motion;
   let sk: Skeleton = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
@@ -253,19 +169,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   for (let j = 0; j < N_GEAR; j++) { gearLocal.push(new Matrix4()); gearBone.push(0); }
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
-  /** the slot colours (`body.ts` `SLOTS`) as the row states them, and as
-   *  the hour lights them: jacket, trousers and gloves mapped onto the
-   *  horde's names, the skin the row's own */
   const base = SLOTS.map(() => new Color());
   const palette = base.map((c) => c.clone());
-  /** the cloth springs (`gait.ts` `swingPiece`), four numbers a bone, and
-   *  each bone's whether the row swings it, how freely and whether it hangs */
+  /** the cloth springs, four numbers a bone, and how the row swings and hangs each */
   const cloth = new Float32Array(CLOTH_BONES.length * 4);
   const clothOn = new Uint8Array(CLOTH_BONES.length);
   const clothSwing = new Float32Array(CLOTH_BONES.length);
   const clothHang = new Uint8Array(CLOTH_BONES.length);
-  /** a bone with a colour of its own (`morph.color`): a face, a sock —
-   *  relit with the palette, never a raw paint */
+  /** a bone with a colour of its own (`morph.color`), relit with the palette */
   const boneBase: (Color | null)[] = [];
   const boneLit: Color[] = [];
   for (let i = 0; i < N; i++) { boneBase.push(null); boneLit.push(new Color()); }
@@ -275,7 +186,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const ballGlow: Glow = { r: 0, g: 0, b: 0, dx: 0, dy: 0, dh: 1 };
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
-  /** dress the rig in a row: skeleton, kit, cloth, motion */
   function dress(def: SurvivorDef): void {
     row = def;
     M = def.motion;
@@ -287,16 +197,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
-      // THE PACK'S PLACE: a row's own box on the chest's back (the Sentry's
-      // pack and bedroll, the Keeper's pack, the Relief's rack) is left
-      // out, because the pack is the rig's now (`packs`) and stands there
+      // a row's own box on the chest's back is left out: the pack stands there
       if (!d || B[d.bone] === undefined || (d.bone === 'chest' && d.offset[2] >= PK.back)) { gearLocal[j].makeScale(0, 0, 0); gearBone[j] = 0; continue; }
       gearBone[j] = B[d.bone];
       gearLocal[j].makeScale(d.size[0] * g, d.size[1] * s, d.size[2] * g);
       gearLocal[j].setPosition(d.offset[0] * g, d.offset[1] * s, d.offset[2] * g);
     }
-    // the horde's slot names on a survivor's jacket, trousers and gloves —
-    // annotated, so a slot added to `SLOTS` is a slot a survivor has to say
+    // the horde's slot names on a jacket, trousers and gloves — annotated, so a new
+    // slot is one a survivor has to say
     const [jacket, trousers, gloves] = def.palette;
     const slots: Record<Slot, number> = {
       skin: def.skin ?? jacket, top: jacket, arm: jacket, bottom: trousers, shin: trousers,
@@ -307,9 +215,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const c = def.morph?.[BONE_NAMES[i]]?.color;
       boneBase[i] = c === undefined ? null : new Color(c);
     }
-    // THE SHAPE: the bones off the compiled skeleton (skin where the row has
-    // a skin and the bone shows it), the gear soft-edged, the shield's parts
-    // an object
+    // the shape: the bones off the skeleton, the gear soft-edged, the shield's parts an object
     const bevelK = def.build.bevel ?? 1;
     const sa = f32(shapeAttr);
     sa.fill(0);
@@ -334,11 +240,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     cloth.fill(0);
     litTint = -1; // relit from the new base on the next frame
   }
-  // ── THE PACK: one build a tier (`render.paddle.packs`), its boxes laid
-  //    out in their bones' frames at the row's scale, soft-edged like the
-  //    gear. A box may name a bone of its own (a strap over the shoulders,
-  //    a belt round the waist); the rest hang on the build's, and so do the
-  //    canisters ──
+  // ── the pack: one build a tier, its boxes in their bones' frames at the row's
+  //    scale; a box may name its own bone (a strap, a belt) ──
   let pack: PackBuild = PK.tiers.backpack;
   let packBone = B.chest;
   const packBoneOf: number[] = new Array<number>(N_PACK).fill(B.chest);
@@ -370,7 +273,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   }
   dress(row);
 
-  // scratch
   const pA = makePose();
   const pB = makePose();
   const pC = makePose();
@@ -418,34 +320,26 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let serveT = 99;
   let shoveT = 99;
   let restBlend = 0;
-  /** 1 while a ball waits on the box: the free hand holds it up (`SH.hold`),
-   *  on the side a Net catch landed on, the right for a serve */
+  /** 1 while a ball waits: the free hand holds it up, on the side a sticky catch
+   *  landed, the right for a serve */
   let held = 0;
   let heldSide = 1;
-  /** THE RECALL (`render.ceremony`): a cleared board calls the ball home —
-   *  the free hand comes up to take it while the bearer stands down, and
-   *  the ball rig glides the ball onto it (`ball.ts`). Rest normally gates
-   *  the hold pose off (`held * set`), so the recall carries its own gate. */
+  /** the recall: a cleared board calls the ball home to the free hand; it carries
+   *  its own gate, since rest gates the hold off (`held * set`) */
   let recall = 0;
   /** the keeper's bob on her toes, and the machine's stepped scan */
   let bouncePhase = 0;
   let scanT = 0;
   let scanIdx = 0;
-  /** THE DIVE: seconds since the save, which end it went past, and where
-   *  the glove met the ball, in the group's frame */
+  /** the dive: seconds since the save, its side, and where the glove met the ball */
   let diveT = 99;
   let diveSide = 1;
   let diveX = 0;
-  /** the visor: whether the unit is driving, and a blink on a lost ball */
   let driving = false;
-  /** THE STUDIO'S: draw the bearer without the shield (`bare`, below), or
-   *  the shield without the bearer (`alone`) */
   let bare = false;
-  /** the shield's body in the colour the player chose (`paint`), or the row's */
   let painted: number | null = null;
   let shieldOverride: PaddleKind | null = null;
   let alone = false;
-  /** …or the pack without either (`packOnly`) */
   let packOnly = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
   const mSwing = new Matrix4();
@@ -460,14 +354,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const heldHand = new Vector3();
   const heldWorld = new Vector3();
 
-  /** the bearer's palette in the hour's light — the horde's rule, so the
-   *  two are the same world (`Puppets.light`) */
   function relight(light: SceneLight): void {
     const sky = light.sky;
     if (sky.bodyTint === litTint && sky.bodyGain === litGain) return;
     litTint = sky.bodyTint;
     litGain = sky.bodyGain;
-    // the horde's own light (`bodylight.ts`) — the bearer is in the same world
     const c = bodyLight(sky, color);
     for (let i = 0; i < palette.length; i++) palette[i].copy(base[i]).multiply(c);
     for (let i = 0; i < N; i++) { const b = boneBase[i]; if (b) boneLit[i].copy(b).multiply(c); }
@@ -477,7 +368,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   function compose(root: Matrix4, wL: number, wR: number): void {
     for (let i = 0; i < N; i++) {
       if (i === B.armL || i === B.armR) {
-        // the target, in the chest's frame — where the shoulder pivot lives
         mInv.copy(world[B.chest]).invert();
         if (i === B.armL) {
           v.copy(handL).applyMatrix4(mInv);
@@ -511,19 +401,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     mesh.setMatrixAt(index, mDraw);
   }
 
-  /** SECONDARY MOTION (`gait.ts` `swingPiece`): a ponytail, a radio, a
-   *  baton, an antenna on springs driven by how the bearer moves — they
-   *  trail a side-step and whip past when it stops (the drawn velocity,
-   *  `vx`, and its change), jump on a catch and ride the step's bob. A
-   *  piece that hangs rests plumb; one that stands on its base only whips. */
+  /** secondary motion: a ponytail, a radio, a baton on springs that trail a
+   *  side-step, whip past a stop, jump on a catch; a hanging piece rests plumb */
   let clothVx = 0;
   function swingCloth(dt: number, kick: number, bob: number): void {
     if (dt <= 0) return;
-    // the side-to-side drive: trailing the motion, harder on a change of it
     const accel = (vx - clothVx) / Math.max(dt, 1e-3);
     clothVx = vx;
-    // the bearer faces up the lane, so his right is the world's +x, and a
-    // piece trailing a move to the right swings to his LEFT: −z
+    // his right is the world's +x, so a piece trailing a move right swings to his left: −z
     const side = clamp(-vx * CLOTH.speed - accel * CLOTH.accel, -CLOTH.side, CLOTH.side);
     const fore = clamp(-Math.max(0, kick) * CLOTH.kick + bob * CLOTH.bob, -CLOTH.fore, CLOTH.fore);
     for (let k = 0; k < CLOTH_BONES.length; k++) {
@@ -539,27 +424,21 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const p = sim.paddle;
     const w = shieldOverride ? shieldRow.w : p.w;
     const h = p.h;
-    // the row's build, its height, and the live width over the row's own
-    // (a perk, a gate opening): every x in the build rides it
+    // every x in the build rides the live width over the row's own (a perk, a gate opening)
     const build = shieldRow.build;
     const H = build.height;
     const kw = w / shieldRow.w;
-    // BARE HANDS (2026-09-24): a row with no object in its build is caught
-    // by the hands — nothing drawn on the box, no rim, no bridge, no caps,
-    // the arms solved to its ends (`SH.hands`), the helmet in the row's own
-    // jacket rather than a shield's colour
+    // bare hands: no object, the arms solved to the box's ends, the helmet in the jacket
     const hands = build.parts.length === 0;
     const px = lerp(p.px, p.x, alpha);
     group.position.set(wx(px), 0, wz(p.y));
 
-    // the lamps' light on the whole rig, sampled where it stands
+    // the lamps', the balls' and his own light on the whole rig
     lampAt(light.casters, px, p.y, lamp);
     f32(lampAttr.light).fill(lamp.steady * light.steady + lamp.flicker * light.flicker);
-    // …and a ball's, when one is passing or waiting on the box
     glowAt(light.glows, px, p.y, 0.7, ballGlow);
-    // …and HIS OWN (`render.paddle.hero`), from behind and above, as far as
-    // it is night — joined to the balls' term, the direction weighted by
-    // how much of each there is
+    // …his own (`render.paddle.hero`), from behind and above as far as it is night,
+    // joined to the balls' term
     const heroK = P.hero.gain * light.sky.night;
     const ballK = ballGlow.r + ballGlow.g + ballGlow.b;
     const heroW = (HERO.r + HERO.g + HERO.b) * heroK;
@@ -588,32 +467,25 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (dt > 0) vx += ((px - lastX) / dt - vx) * approach(14, dt);
     lastX = px;
     const speed = Math.abs(vx);
-    // …harder on a heavy row (`PaddleDef.weight`): it moves slower and
-    // leans more for it, which is what makes a beat of lag read as the
-    // object and not the app
+    // harder on a heavy row, so a beat of lag reads as the object and not the app
     const leanTarget = clamp(vx * BR.leanPerSpeed * shieldRow.weight, -BR.leanMax, BR.leanMax);
-    // under-damped on purpose: a stop rocks back through neutral, which is
-    // what a body does when its feet catch up with it — and what a heavy
-    // base does on its tracks
+    // under-damped on purpose: a stop rocks back through neutral
     leanVel += (BR.leanOmega * BR.leanOmega * (leanTarget - lean) - 2 * BR.leanZeta * BR.leanOmega * leanVel) * dt;
     lean += leanVel * dt;
     const leanN = lean / BR.leanMax;
     moving += (smoothstep(Math.min(1, speed / 0.35)) - moving) * approach(10, dt);
-    // the step widens with pace; the phase rides distance, capped where
-    // feet give out — past that the bearer skids and the lean is the read.
-    // The stride is the row's: a servo's is short and quick
+    // the phase rides distance, capped where feet give out (past that he skids)
     const amp = M.stride.step + M.stride.gain * Math.min(1, speed / 2.5);
     phase += Math.min((speed / (2 * amp * s)) * Math.PI * 2, M.stride.cadenceMax * Math.PI * 2) * dt;
 
-    // ── what state the board is in decides the stance ──
+    // ── the board's state decides the stance ──
     const playing = sim.phase === 'ready' || sim.phase === 'playing';
     set += ((playing ? 1 : 0) - set) * approach(3, dt);
     down += ((sim.phase === 'over' ? 1 : 0) - down) * approach(2.5, dt);
     restBlend = (1 - set) * (1 - down);
-    // (a row with no pips has nothing to wear down — he never sags for it)
+    // a row with no pips has nothing to wear down
     worn += ((sim.maxShield > 0 ? 1 - sim.shield / sim.maxShield : 0) - worn) * approach(2, dt);
-    // A BALL WAITING: the free hand holds it up beside the helmet (`SH.hold`
-    // has the geometry), and the serve throws it from there
+    // a waiting ball is held up beside the helmet, and the serve throws it from there
     const waiting = sim.attachedBall();
     if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
     recall += ((sim.phase === 'cleared' ? 1 : 0) - recall) * approach(8, dt);
@@ -623,22 +495,18 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
     const kick = ring(catchT, M.ring[0], M.ring[1], M.ring[2]) * catchMag * M.absorb;
     const bash = bashT < 0.12 ? smoothstep(bashT / 0.12) : 1 - smoothstep((bashT - 0.12) / 0.45);
-    // a glance comes round and goes; a snap is there in forty milliseconds
-    // and holds its fix
+    // a glance comes round and goes; a snap arrives in 40 ms and holds its fix
     const glance = (M.breach === 'snap' ? hold(glanceT, 0.04, 0.7, 0.15) : hold(glanceT, 0.14, 0.45, 0.45)) * glanceMag;
     const slump = M.loss === 'slump' ? hold(slumpT, 0.2, 0.5, 0.6) : 0;
     const serve = ring(serveT, 0.05, 9, 14) * 0.35;
     const shove = ring(shoveT, 0.06, 8, 12) * 0.5;
     flash *= 1 - approach(P.flashEase, dt);
     breachFlash *= 1 - approach(5, dt);
-    // the idle break: a re-grip every so often, only while braced and still
     const bt = time % BR.regripEvery;
     const regrip = M.idle === 'grip' && bt < 0.7 ? Math.sin((bt / 0.7) * Math.PI) * set * (1 - moving) : 0;
 
-    // ── THE DIVE's clock (`bearer.dive`): the stretch to the ball, the
-    //    landing, the lie, the push-up and the scramble back. `kOut` is the
-    //    stretch, `kDown` the body to the ground, `kArm` the glove at the
-    //    ball, `kPush` the hand on the ground under the shoulder ──
+    // ── the dive's clock: `kOut` the stretch, `kDown` to the ground, `kArm` the
+    //    glove at the ball, `kPush` the hand pushing up ──
     const D = BR.dive;
     let kOut = 0; let kDown = 0; let kArm = 0; let kPush = 0;
     if (diveT < D.up) {
@@ -667,7 +535,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     drop += (dropC - drop) * down;
     const bob = sideStep(t, phase, amp, vx < 0 ? -1 : 1, moving * set * (1 - dive));
     drop += skidPose(t, leanN * (1 - dive)) * set;
-    // the ready bounce: on the toes while set and still, never mid-dive
     if (M.bounce > 0) {
       bouncePhase += Math.PI * 2 * D.bounceHz * dt;
       drop += bouncePose(t, bouncePhase, M.bounce, set * (1 - moving) * (1 - dive) * (1 - restBlend));
@@ -681,9 +548,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     regripPose(t, regrip);
     divePose(t, diveSide, kOut, kDown);
 
-    // THE HEAD WATCHES THE BALL. The nearest one in flight; a held one on the
-    // shield; with none, the nearest body — and with nothing at all, a scan:
-    // a person's slow drift, or a sensor's stepped sweep of the street
+    // the head watches the nearest ball in flight, a held one, else the nearest body;
+    // with nothing, a drift or a sensor's scan
     const by = p.y - BR.standOff;
     let wantLook = 0.3 * Math.sin(time * 0.4);
     let wantPitch = 0;
@@ -699,13 +565,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       best = d2;
       wantLook = -Math.atan2(dx, Math.max(0.05, dy));
       wantPitch = b.attached ? -0.55 : -Math.atan2(1.1, Math.sqrt(d2));
-      // a held ball is beside the helmet, in the hand: glance at it there
       if (b.attached) { wantLook = hands ? 0 : -0.5 * heldSide; wantPitch = hands ? -0.7 : -0.2; }
     }
     if (M.idle === 'scan' && !inFlight) {
-      // THE SCAN: the mast steps through fixes across the street and back,
-      // one every `scan.every` seconds — a sensor sweeping, not a head
-      // wandering. It holds a served ball the moment there is one.
+      // the scan steps across the street and back every `scan.every` s
       const SC = BR.scan;
       scanT += dt;
       if (scanT >= SC.every) { scanT -= SC.every; scanIdx = (scanIdx + 1) % (2 * SC.steps - 2); }
@@ -734,10 +597,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * approach(M.ease, dt);
     swingCloth(dt, kick, bob);
 
-    // ── the root: on the road behind the shield, turned a little into a
-    //    fast strafe, dipping with the absorb and the bash — and THROWN by
-    //    the dive: toward the ball by `shift`, down to the ground, rolled
-    //    onto its side and twisted a little chest-down ──
+    // ── the root: behind the shield, turned into a fast strafe, dipping with the
+    //    absorb and bash, and thrown down and over by the dive ──
     const standOff = BR.standOff + (SH.rest.standOff - BR.standOff) * restBlend;
     const rootYUp = sk.root + (bob - drop) * s - Math.max(0, kick) * 0.05 - bash * 0.04;
     const rootY = lerp(rootYUp, 0.24 * s, kDown);
@@ -750,11 +611,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     mRoot.compose(v.set(rootX, rootY, rootZ), q, vScale.set(1, 1, 1));
 
-    // ── the shield: its base at the box's front edge, its top leaning back
-    //    toward the bearer; kicked back by a catch (the hit end most),
-    //    driven forward by a bash, dipped at the leading end by the lean —
-    //    and SAGGING one-handed through a dive: the released end dips and
-    //    swings back toward the body ──
+    // ── the shield: base at the box's front edge, top leaning back; kicked by a
+    //    catch, driven by a bash, dipped by the lean, sagging through a dive ──
     const tilt = (SH.tilt + kick * 0.2 - bash * 0.12) * set + SH.rest.tilt * restBlend + SH.down.tilt * down;
     const yawS = -0.15 * catchU * kick * set - diveSide * 0.1 * kOut;
     const roll = -0.1 * leanN * set - diveSide * 0.18 * kOut;
@@ -762,10 +620,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const posZ = -h / 2 + (Math.max(-0.35, kick) * SH.kick - (bash + shove * 0.4 + serve * 0.3) * SH.bash) * set;
     q.setFromAxisAngle(UP, yawS).multiply(q2.setFromAxisAngle(RIGHT, tilt)).multiply(q2.setFromAxisAngle(FWD, roll));
     mShield.compose(v.set(0, lift, posZ), q, vScale.set(1, 1, 1));
-    // A DOOR SWINGS (`ShieldBuild.swing`): about its hinge, the free edge
-    // trailing the move on the bearer's own sprung lean, so it rocks back
-    // through neutral as he stops. The sim's box does not turn; `max` is
-    // small enough that the free end never drifts a ball off the face
+    // a door swings about its hinge on the sprung lean; the sim's box does not turn,
+    // and `max` keeps the free end from drifting a ball off the face
     if (build.swing) {
       const hx = build.swing.hinge * kw;
       mSwing.makeTranslation(hx, 0, 0)
@@ -774,15 +630,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mShield.multiply(mSwing);
     }
 
-    // where the hands go: the handles on the shield's back — the BUILD's
-    // (a door is held lower than a riot shield) — and at rest, the right
-    // hand on its top
+    // the hands: the build's handles on the shield's back; at rest the right on its top
     const hb = SH.thick + 0.06;
     if (hands) {
-      // …OR THE BOX'S ENDS, palms out, a little in from them and riding the
-      // live width; a catch gathers both toward where the ball struck, a
-      // ball's width apart, by the absorb — the two-handed catch. The frame
-      // is still the shield's, so the kick and the bash move the hands
+      // …or, bare, the box's ends, gathered toward the ball by the absorb, in the shield's frame
       const HN = SH.hands;
       const spread = w / 2 - HN.inset;
       const gather = clamp(kick, 0, 1) * HN.gather;
@@ -796,13 +647,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       rest.set(build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
       handR.lerp(rest, restBlend);
     }
-    // …and while a ball waits, the near hand comes off its handle and cups
-    // the ball from below, beside the helmet — the ball rig draws the ball
-    // where `held` says
     if (hands) {
-      // BOTH HANDS ON IT (2026-09-24): bare hands HOLD what they catch (the
-      // row is sticky, the Net's rule) and bring it up over the head in both
-      // — the throw-in — where this camera sees it clear of the helmet
+      // bare hands hold what they catch up over the head in both, clear of the helmet
       const k = held * Math.max(set, recall);
       heldLocal.set(0, SH.hands.hold.y, SH.hands.hold.z).applyMatrix4(mRoot);
       heldWorld.copy(heldLocal).add(group.position);
@@ -816,9 +662,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
       (heldSide > 0 ? handR : handL).lerp(heldHand, held * Math.max(set, recall));
     }
-    // …and through a dive the NEAR hand leaves its handle for the ball —
-    // the glove where the glove met it, at the shield's front plane — then
-    // for the ground under the shoulder, to push up on
+    // …and through a dive the near hand goes for the ball, then the ground
     if (kArm > 0 || kPush > 0) {
       const near = diveSide > 0 ? handR : handL;
       reachPt.set(diveX, CONFIG.ball.r + 0.05, -h / 2 - 0.02);
@@ -826,12 +670,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       near.lerp(reachPt, kArm);
       near.lerp(pushPt, kPush);
     }
-    // the right arm keeps its solve at rest for the hand on the shield's
-    // top; with no shield both arms take the rest pose, and the right
-    // comes up for the recall alone
+    // at rest the right arm keeps its solve for the shield's top; bare, only for the recall
     compose(mRoot, set * (1 - down), (hands ? Math.max(set, recall) : 1) * (1 - down));
 
-    // ── write the cel draw: the body, its gear, the shield's parts ──
+    // ── the cel draw: the body, its gear, the pack, the shield's parts ──
     for (let i = 0; i < N; i++) {
       mDraw.multiplyMatrices(world[i], boxLocal[i]);
       boxes.setMatrixAt(i, mDraw);
@@ -844,10 +686,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mDraw.multiplyMatrices(world[packBoneOf[k]], packLocal[k]);
       boxes.setMatrixAt(I_PACK + k, mDraw);
     }
-    // THE BUILD'S PARTS, each stated at the row's own width: every x rides
-    // the live width over the row's (a perk widens the whole object, and
-    // keeps its proportions), and a part that spans is drawn as the live
-    // width less its margin. The rest of the capacity is zeroed.
+    // a spanning part is the live width less its margin
     const capW = SH.cap.w;
     let ci = 0;
     let li = 0;
@@ -858,28 +697,21 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     for (; ci < N_PART; ci++) boxes.setMatrixAt(I_SHIELD + ci, zeroM);
     for (; li < N_LITPART; li++) lights.setMatrixAt(I_LITPART + li, zeroM);
-    // THE SHIELD ALONE (the studio's): the body, its gear, its canisters
-    // and its visor off; the shield's own parts and lights stay
+    // the shield alone: body, gear, canisters and visor off
     if (alone) {
       for (let i = 0; i < I_SHIELD; i++) boxes.setMatrixAt(i, zeroM);
     }
-    // THE PACK ALONE (the studio's): the body and its gear off, the pack's
-    // boxes kept where the posed bones hang them, the shield's parts off
+    // the pack alone: body, gear and the shield's parts off
     if (packOnly) {
       for (let i = 0; i < I_PACK; i++) boxes.setMatrixAt(i, zeroM);
       for (let i = I_SHIELD; i < N_CEL; i++) boxes.setMatrixAt(i, zeroM);
     }
     boxes.instanceMatrix.needsUpdate = true;
 
-    // ── and the lit draw ──
-    // the rim, in as many segments as the run may hold pips — IN TWO SPANS,
-    // either side of the stretch the bearer's own head and shoulders cover
-    // from this camera (`rim.headGap`), because a pip behind the helmet is a
-    // pip nobody can count. Odd pips go left, even go right, filled from the
-    // outside in, so every loss is on show. Laid out every frame because the
-    // width is the board's and the count the run's.
-    // …AND THE PIPS ARE THE BUILD'S: a strip along the top, or a row of
-    // LAMPS, one a segment, sitting on it (`ShieldBuild.rim`)
+    // ── the lit draw ──
+    // The rim in as many segments as the run may hold pips, in two spans either side
+    // of what the head covers from this camera (`rim.headGap`), odd left and even
+    // right from the outside in, so every loss is on show.
     const n = hands ? 0 : Math.max(1, sim.maxShield);
     const usable = w - 2 * capW - 2 * SH.rim.gap;
     const span = Math.max(0.1, (usable - SH.rim.headGap) / 2);
@@ -897,8 +729,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     if (lamps || hands) lights.setMatrixAt(I_BRIDGE, zeroM);
     else shieldPart(I_BRIDGE, lights, vPart.set(0, rimY, SH.thick / 2), sPart.set(SH.rim.headGap - SH.rim.gap, SH.rim.height, SH.rim.depth));
-    // the canisters ride the PACK's outward face, at its pitch — and with
-    // no pack there is nothing for them to ride
+    // the canisters ride the pack's outward face, and need a pack
     const can = pack.canister;
     for (let i = 0; i < N_NOTCH; i++) {
       if (alone || packOnly || pack === NO_PACK) { lights.setMatrixAt(I_CAN + i, zeroM); continue; }
@@ -907,8 +738,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mDraw.premultiply(world[packBone]);
       lights.setMatrixAt(I_CAN + i, mDraw);
     }
-    // the caps stand the object's full height: a door's window pillars, a
-    // barrier's posts — and light for an active's charges
+    // the caps stand the object's full height, and light for an active's charges
     if (build.caps) {
       shieldPart(I_CAP, lights, vPart.set(-(w / 2 - capW / 2), H / 2, SH.thick / 2), sPart.set(capW, H + 0.01, SH.thick + 0.01));
       shieldPart(I_CAP + 1, lights, vPart.set(w / 2 - capW / 2, H / 2, SH.thick / 2), sPart.set(capW, H + 0.01, SH.thick + 0.01));
@@ -916,9 +746,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       lights.setMatrixAt(I_CAP, zeroM);
       lights.setMatrixAt(I_CAP + 1, zeroM);
     }
-    // THE VISOR: a lit box over each eye box, a shade bigger so it stands
-    // proud of whichever face the eye is on, on a row that has one; zeroed
-    // on one that does not
     for (let i = 0; i < 2; i++) {
       const eye = i === 0 ? B.eyeL : B.eyeR;
       if (row.visor && !alone && !packOnly) {
@@ -930,16 +757,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         lights.setMatrixAt(I_VISOR + i, mDraw.makeScale(0, 0, 0));
       }
     }
-    // A BARE BEARER — the shield's own boxes off, and nothing else touched.
-    // It exists for the studio's portrait of the PERSON (`src/studio/`): the
-    // shield is 2.2 wide against a frame 1.9 across, so it cannot fit the
-    // box the horde is photographed in without shrinking every body in the
-    // collection — and it is the same Cordon on all three rows, which is
-    // noise in a picture whose whole job is telling three survivors apart.
-    // The cel boxes are the LAST block, so the draw count says it; the lit
-    // parts are not contiguous (the canisters ride the pack and the
-    // visor the head, and both stay), so the rim, its bridge and the caps
-    // are zeroed the way an unheld pip already is. Never on in the game.
+    // a bare bearer: the cel boxes are the last block, so the count drops the shield;
+    // the lit parts are not contiguous (canisters, visor stay): rim, bridge and caps are zeroed
     boxes.count = bare || packOnly ? I_SHIELD : N_CEL;
     if (bare || packOnly) {
       for (let i = 0; i < N_SEG; i++) lights.setMatrixAt(i, zeroM);
@@ -950,7 +769,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     lights.instanceMatrix.needsUpdate = true;
 
-    // ── colours ──
     for (let i = 0; i < N; i++) {
       const slot = sk.slot[i];
       if (slot === -2) color.set(row.eyes);
@@ -962,7 +780,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let j = 0; j < N_GEAR; j++) {
       const c = row.gear[j]?.color ?? 0;
       if (c === 'row') {
-        // the kit's one accent is the shield's; with none, the jacket's
+        // the kit's one accent is the shield's; bare-handed, the jacket's
         if (hands) color.copy(palette[SLOT.top]);
         else color.set(painted ?? shieldRow.body);
       } else color.set(c);
@@ -972,8 +790,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const c = pack.boxes[k]?.color;
       boxes.setColorAt(I_PACK + k, color.set(c === undefined ? PK.cloth : c === 'trim' ? PK.trim : c));
     }
-    // the build's parts: the row's body, its rim colour, the dark structure
-    // (the row's own if it has one), or a paint of the part's own
+    // the build's parts: body, rim, the dark structure, or a paint of their own
     const frameC = build.frame ?? SH.frame;
     ci = 0;
     li = 0;
@@ -984,9 +801,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
 
-    // the rim: the row's colour pulled toward the drop state, flared by a
-    // catch, breathing while a ball waits on it — on the segments still
-    // standing; a spent one stays, dark. A breach flashes the lot white.
+    // the rim: toward the drop state, flared by a catch, breathing while a ball
+    // waits; a spent pip dark, a breach flashing them all
     color.set(shieldRow.edge);
     if (stateColor !== null) color.lerp(tmp.set(stateColor), P.stateMix);
     let glow = SH.rim.glow * (1 + P.flash * flash);
@@ -997,8 +813,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       if (breachFlash > 0) color.lerp(tmp.set(0xffffff), breachFlash * 0.8);
       lights.setColorAt(i, color);
     }
-    // …and the bridge between the spans: the strip is one strip, so it takes
-    // the lit colour, at a fraction, while any pip stands
+    // …and the bridge, the same strip, dimmer, while any pip stands
     lights.setColorAt(I_BRIDGE, sim.shield > 0 ? color.copy(lit).multiplyScalar(0.45) : color.set(SH.rim.off));
     for (let i = 0; i < N_NOTCH; i++) lights.setColorAt(I_CAN + i, color.set(i < sim.mods.blast ? BR.canister.lit : BR.canister.dark));
     for (let i = 0; i < 2; i++) {
@@ -1006,9 +821,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       else color.set(frameC);
       lights.setColorAt(I_CAP + i, color);
     }
-    // the visor says who is in control: lit for the unit, dim for the
-    // thumb, dark on an overrun — and a blink when a ball is lost, the
-    // machine's one flinch
+    // the visor: lit for the unit, dim for the thumb, dark on an overrun, a blink on a lost ball
     if (row.visor) {
       const blink = blinkT < 0.14 ? 1 : 0;
       if (sim.phase === 'over' || blink) color.set(0x000000);
@@ -1018,7 +831,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
 
-    // ── the lamps' shadow at its feet, the horde's own maths ──
     shadowAt(light.casters, px, by, row.build.height, light.sky.lamps, cast);
     const r = 0.36;
     const half = (cast.len + r) / 2;
@@ -1035,12 +847,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const e = sim.events[i];
       switch (e.kind) {
         case 'paddle': {
-          // the absorb scales with the ball's pace; the hit end leads. A
-          // dive's own catch is the dive's: it has a body of its own
+          // the absorb scales with the ball's pace; a dive's own catch is the dive's
           if (diveT < 0.05) break;
           const v = Math.hypot(e.nx, e.ny);
-          // …scaled by how much the OBJECT gives (`ShieldBuild.give`): a
-          // mattress sinks under the ball, a rail barely moves
+          // …scaled by how much the object gives (`ShieldBuild.give`)
           catchMag = (v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8) * (CONFIG.paddles[sim.paddleKind].build.give ?? 1);
           catchU = e.value;
           catchT = 0;
@@ -1066,8 +876,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           break;
         case 'lifeLost': slumpT = 0; blinkT = 0; break;
         case 'hit':
-          // a body hurt by leaning on the bar: the damage travels straight
-          // up the lane from the bar, and only that path sends it that way
+          // a body hurt leaning on the bar is the only damage sent straight up the lane from it
           if (e.nx === 0 && e.ny === 1 && Math.abs(e.x - p.x) < p.w / 2 + 0.7 && e.y < p.y + 1.2) shoveT = 0;
           break;
         default: break;
@@ -1082,18 +891,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       out.copy(heldWorld);
       return held;
     },
-    /** A BOARD OPENS ON A BEARER STANDING NEUTRAL, which means the SMOOTHED
-     *  state goes as well as the event timers — everything below is either a
-     *  clock or a value eased toward a target every frame, and each one was
-     *  carrying the last board's ending into the next board's first frames.
-     *  `worn` is the one a player could have seen: it tracks a shield with no
-     *  pips left, so a fresh board after a spent one opened with the bearer
-     *  sagging until it eased back up.
-     *
-     *  The STUDIO is what found it. `bouncePhase` is the Keeper's bounce and
-     *  nothing cleared it, so her portrait drifted by half a percent of its
-     *  pixels with every sitter shot before her — invisible in a rally, and a
-     *  file that changed on every run of `npm run studio`. */
+    /** a board opens on a bearer standing neutral: the smoothed state goes with the
+     *  timers, or the last board's ending (a sag, the Keeper's bounce) carries over */
     reset() {
       flash = breachFlash = 0;
       catchT = bashT = glanceT = slumpT = serveT = shoveT = diveT = blinkT = 99;
@@ -1107,8 +906,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       time = 0;
       phase = bouncePhase = 0;
       moving = down = worn = look = pitch = restBlend = 0;
-      // the cloth hangs still on a fresh board, and its drive forgets the
-      // last board's pace, or the first frame is a whip out of nowhere
+      // the cloth hangs still and forgets the last board's pace, or the first frame whips
       cloth.fill(0);
       clothVx = 0;
       set = 1;
@@ -1119,8 +917,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     shield(kind) { shieldOverride = kind; },
     drive(unit) { driving = unit; },
     bare(on) { bare = on; },
-    // turned about the paddle's own centre: the face that met the horde now
-    // meets the lens, which stands at the near end like the game's camera
+    // turned about the paddle's centre: the face that met the horde meets the lens
     alone(on) { alone = on; group.rotation.y = on ? Math.PI : 0; },
     pack(kind) {
       const next = kind === null ? NO_PACK : PK.tiers[kind];

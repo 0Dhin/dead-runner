@@ -1,32 +1,10 @@
-// THE REFERENCE THAT CAN MISS (2026-09-24). `autopilot.ts` never misses a
-// ball: it reads the ball's exact state every tick and puts the bar where
-// the catch it wants lands, at the paddle's full speed. That is what the
-// tests want — a board it cannot clear is a board nobody can — and it is
-// blind to exactly the things a PERSON pays for: pace, width, a late
-// bounce, a board too dark to read. The Ember measured as a third of the
-// Standard's damage on it (11 lives to 37), because its whole price was
-// pace and pace cost the reference nothing.
-//
-// So this plays the same catches with a person's limits, each one a number
-// in `HUMAN`:
-//
-//   REACTION   after the ball it is tracking changes course (a body, a wall,
-//              a split) it keeps the old plan for `reaction` seconds — it
-//              has not seen the bounce yet.
-//   PREDICTION it re-plans every `replan` seconds, and each plan misjudges
-//              the landing by a fresh error whose spread grows with the
-//              ball's speed and with how far off the landing still is, so
-//              it converges as the ball comes down — and a fast ball comes
-//              down with less time to converge in.
-//   THE THUMB  the bar is asked to follow a target that moves no faster
-//              than `thumb` units a second.
-//   AIM        the catch it chooses is off by a little, always.
-//   THE DARK   on a board whose lamps are down or whose murk is close
-//              (a special), every error is larger — less so with a ball
-//              that throws more light (`BallDef.light`).
-//
-// Not sim code (it makes inputs; the log holds what it made), so it may use
-// `Math`. Seeded, so an instrument run is the same twice.
+// The reference that can miss: the autopilot's catches under a person's
+// limits, because the autopilot never pays for pace, width, a late bounce or
+// the dark. Each limit is a number in `HUMAN`: a reaction after every change of
+// course, a landing misjudged by speed and distance (converging as the ball
+// comes down), a thumb of bounded speed, a little aim error, and all of it
+// worse on a dark board unless the ball throws light. Makes inputs only, so it
+// may use `Math`; seeded, so an instrument run is the same twice.
 
 import { autopilot } from './autopilot.ts';
 import { Prng } from './prng.ts';
@@ -47,27 +25,19 @@ export interface HumanSpec {
   perSpeed: number;
   /** the fastest the thumb moves the bar's target, units a second */
   thumb: number;
-  /** THE AIM: the catch chosen for a course is off by this much, in units
-   *  along the bar — drawn once a course, never re-judged — plus `darkAim`
-   *  × the board's darkness over the ball's light: in the dark it is the
-   *  BODIES that are hard to make out, and a ball that lights the road
-   *  shows them */
+  /** the catch's aim error, in units along the bar, drawn once a course;
+   *  plus `darkAim` × the board's darkness over the ball's light (in the dark
+   *  the bodies are what is hard to make out) */
   aim: number;
   darkAim: number;
-  /** extra error on a DARK board (a special's lamps or murk): the spread is
-   *  × (1 + dark × darkness / the ball's light), and a bounce is seen half
-   *  that much later — in the dark the ball is found late, not only misread */
+  /** extra error on a dark board: the spread is × (1 + dark × darkness / the
+   *  ball's light), and a bounce is seen half that much later */
   dark: number;
 }
 
-/** A GOOD PLAYER, measured (2026-09-24, whole nights on the Standard and
- *  the Cordon, ten a place and tier): Halloway Street on Easy reaches dawn
- *  eight nights in ten for a quarter of a life a board, Medium two in ten,
- *  Hard never — 0.14, 0.25 and 0.84 balls lost a board where the autopilot
- *  loses none. REACTION IS THE TERM PACE PAYS IN: with it alone a ball
- *  30 % faster cost the Standard half again as many balls on Easy and twice
- *  as many on Medium; the landing error is kept small, because a large one
- *  costs balls at any pace and teaches nothing about any row. */
+/** A good player, calibrated — see docs/measurements/levels-bands.md.
+ *  Reaction is the term pace pays in; the landing error stays small, because a
+ *  large one costs balls at any pace and says nothing about any row. */
 export const HUMAN: HumanSpec = {
   reaction: 0.2,
   replan: 0.1,
@@ -103,7 +73,7 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
   let vy = 0;
   /** the tick the tracked ball's current course was first seen */
   let seenAt = -Infinity;
-  /** the tick of the last plan, and the plan: where the bar should be */
+  /** the tick of the last plan, and the plan (where the bar should be) */
   let plannedAt = -Infinity;
   let plan = NaN;
   let error = 0;
@@ -148,7 +118,7 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
       tracked = -1;
       want = Number.isFinite(ideal.target) ? ideal.target : p.x;
     } else {
-      // A NEW COURSE — another ball, or this one turned — is not seen yet
+      // a new course (another ball, or this one turned) is not seen yet
       const turned = best.id !== tracked || Math.abs(best.vx - vx) + Math.abs(best.vy - vy) > 0.05;
       if (turned) {
         tracked = best.id;
@@ -169,7 +139,7 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
       // all yet, it waits where it is
       want = Number.isFinite(plan) ? plan : p.x;
     }
-    // THE THUMB: the target moves toward the plan no faster than a thumb
+    // the target moves toward the plan no faster than a thumb
     const step = spec.thumb / hz;
     if (!Number.isFinite(thumb)) thumb = p.x;
     const d = want - thumb;

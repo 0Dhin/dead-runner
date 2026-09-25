@@ -1,10 +1,6 @@
-// v3 / Node — 52 × 52, Type = Start · Horde · Brutes · Cache · Shelter ·
-// Nest · Dawn. The run map's circles.
-//
-// A type is a row here, exactly as a zombie or a ball is a row in CONFIG: a
-// new kind of board on the map is a new entry in this table, never a new
-// drawing path. The STATE is separate from the type — the road taken is the
-// tint, which is the map's only colour.
+// v3 / Node — 52 × 52, the run map's circles. A type is a row of this table,
+// never a drawing path; the state is separate (the road taken is the tint,
+// the map's only colour).
 
 import { el, svg } from '../el.ts';
 
@@ -20,12 +16,8 @@ const NODES: Record<NodeType, { tone: string; glyph: string }> = {
   shelter: { tone: 'state', glyph: '<rect x="10.4" y="5" width="3.2" height="14" rx="1.6" fill="currentColor"/><rect x="5" y="10.4" width="14" height="3.2" rx="1.6" fill="currentColor"/>' },
   nest: { tone: 'danger', glyph: '<circle cx="12" cy="12" r="6.4" stroke="currentColor" stroke-width="2.4" fill="none"/>' },
   dawn: { tone: 'gold', glyph: '<circle cx="12" cy="13.5" r="5" fill="currentColor"/><rect x="3" y="18.4" width="18" height="2" rx="1" fill="currentColor" opacity="0.65"/>' },
-  // THE SIEGE (2026-09-22): the one node of a board that never ends — the
-  // eye in the triangle, since the place it stands for is the temple's
-  // a ring: the board that comes round on itself. It was an eye in a
-  // triangle until the inlays came off the temple's floor (2026-09-22)
-  // THE TRADER (2026-09-24): the scrap's own hex nut, in the tint scrap
-  // wears everywhere — the board where it is spent
+  // the trader is scrap's hex nut, in scrap's tint; the siege a ring, the
+  // board that comes round on itself
   trader: { tone: 'tint', glyph: '<path d="M12 3.2 19.6 7.6v8.8L12 20.8 4.4 16.4V7.6Z" fill="currentColor"/><circle cx="12" cy="12" r="3.2" fill="var(--bg-card)"/>' },
   siege: { tone: 'label-primary', glyph: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/>' },
 };

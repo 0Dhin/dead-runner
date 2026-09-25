@@ -1,50 +1,30 @@
-// v3 / Deck — a row of big cards, one centred at a time (2026-09-23).
-//
-// Tonight's place picker. A SHELF browses: tiles start-aligned, a flick
-// goes as far as it goes, and nothing is chosen by where the row stops. A
-// DECK chooses: one card fills the middle with its neighbours peeking in at
-// either edge, a flick moves exactly one card (`scroll-snap-stop`), and the
-// card that comes to rest in the middle is the answer (`onSettle`). That is
-// why it is its own component and not a shelf variant — the whole point of
-// the row changed.
-//
-// WHERE IT COMES TO REST, NOT WHERE IT IS PASSING. A swipe reports once,
-// when the scroll has settled (`scrollend`, or a short quiet where the
-// browser has no such event), so a card flicked past is never chosen on
-// the way. A tap on a card that is not in the middle brings it there
-// instead of pressing it — the card's own action is for the card you are
-// looking at — and so does a dot, an arrow, an arrow key, or focus. And
-// focus follows it back: however a card came to the middle, a keyboard's
-// focus inside the deck moves onto it, so the focus ring is never left on
-// a neighbour that slid off to the edge.
-//
-// THE NEIGHBOURS STEP BACK on the compositor: each card scales and dims
-// over its own view timeline (`kit.css`), so nothing here runs per scroll
-// frame. Where scroll-driven animation is not supported the cards simply
-// stay full size, which is the deck working and not the deck broken.
+// v3 / Deck — a row of big cards, one centred at a time (Tonight's, the
+// roster's). A shelf browses; a deck chooses: a flick moves one card, and the
+// card that comes to rest in the middle is the answer (`onSettle`), reported
+// once the scroll has settled, never on the way past. A tap on a neighbour,
+// a dot, an arrow key or focus brings it in rather than pressing it, and
+// keyboard focus follows the card in the middle. The neighbours step back on
+// the compositor (`kit.css`).
 
 import { clamp } from '../../math.ts';
 import { el, svg } from '../el.ts';
 
 const CHEVRON = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
-/** how long the row must be quiet before a scroll counts as settled, where
- *  the browser has no `scrollend` — a smooth snap takes 250–350 ms and
- *  fires scroll events all the way, so this is a gap, not a duration */
+/** how long the row must be quiet before a scroll counts as settled where
+ *  there is no `scrollend` (a gap between events, not a duration) */
 const QUIET = 140;
 
 export interface DeckOpts {
   cards: HTMLElement[];
   /** one per card: what the dots and the arrows call it */
   names: string[];
-  /** the card in the middle when the deck first appears — placed there,
-   *  never scrolled to */
+  /** the card in the middle when the deck first appears: placed, never scrolled */
   start: number;
   /** what the list is, for a screen reader */
   label: string;
   /** a card came to rest in the middle */
   onSettle?: (i: number) => void;
-  /** ONE CARD AND NO MOTION: the deck holds still, with no dots and no
-   *  arrows — a night under way, which cannot be swapped for another */
+  /** one card and no motion: no dots, no arrows (a night under way) */
   still?: boolean;
 }
 
@@ -58,8 +38,7 @@ export function deck(o: DeckOpts): Deck {
   const row = el('div', { class: 'k-deck__row', role: 'list', 'aria-label': o.label });
   for (const card of o.cards) {
     card.classList.add('k-deck__card');
-    // a card with no action of its own is still somewhere a keyboard can
-    // stand, or the arrow keys would stop dead in front of it
+    // a card with no button still takes the keyboard, or the arrow keys stop
     if (!card.querySelector('button')) card.tabIndex = -1;
     row.append(card);
   }
@@ -114,13 +93,9 @@ export function deck(o: DeckOpts): Deck {
     if (o.still) return;
     row.scrollTo({ left: target(clamp(i, 0, n - 1)), behavior: reduced() ? 'auto' : 'smooth' });
   }
-  // ONE CARD A GESTURE. `scroll-snap-stop` says so, and a hard enough flick
-  // still carried the row two cards in Chromium (measured: a 300 px fling in
-  // 40 ms went from the Street to the card past the Park). So the card a
-  // finger landed on is remembered, and a gesture that comes to rest more
-  // than one card from it is walked back to the neighbour it was reaching
-  // for — before anything is reported, so the card skated past is never
-  // chosen on the way.
+  // One card a gesture: a hard flick still carries Chromium two cards past
+  // `scroll-snap-stop`, so the card a finger landed on is remembered and a
+  // landing further off is walked back before anything is reported.
   let grab = -1;
   const settle = (): void => {
     const i = nearest();
@@ -132,11 +107,8 @@ export function deck(o: DeckOpts): Deck {
     }
     grab = -1;
     mark(i);
-    // FOCUS FOLLOWS THE CARD IN THE MIDDLE. A wheel, a trackpad or a dot
-    // moving the deck under a focused card left the focus ring on the
-    // neighbour it slid off to: a sliver of orange at the deck's edge
-    // (2026-09-23). A ring that was not showing stays hidden, since focus
-    // moved by script keeps the last focus's visibility.
+    // focus follows the card in the middle; a ring that was not showing stays
+    // hidden (script-moved focus keeps the last focus's visibility)
     const held = focusedCard();
     if (held >= 0 && held !== i) focusable(i).focus({ preventScroll: true });
     if (i !== reported) {
@@ -145,11 +117,8 @@ export function deck(o: DeckOpts): Deck {
     }
   };
 
-  // PLACED, NOT SCROLLED, on the first layout: the deck arrives with its
-  // card already in the middle. A ResizeObserver rather than a frame after
-  // mounting, because the screen is built before it is in the document and
-  // nothing has a width until it is. It re-centres on a real resize too — a
-  // phone turned, a window dragged — since every offset just moved.
+  // Placed, not scrolled, on the first layout — a ResizeObserver, since the
+  // screen is built before it has a width — and re-centred on a real resize.
   let width = 0;
   new ResizeObserver(() => {
     if (row.clientWidth === 0 || row.clientWidth === width) return;
@@ -182,8 +151,7 @@ export function deck(o: DeckOpts): Deck {
     e.stopImmediatePropagation();
     e.preventDefault();
   }, true);
-  // A TAP ON A NEIGHBOUR BRINGS IT IN rather than pressing it: caught on the
-  // way down, before the card's own button hears it
+  // a tap on a neighbour brings it in, caught before the card's button hears it
   row.addEventListener('click', (e) => {
     const card = (e.target as Element).closest('.k-deck__card');
     const i = card ? o.cards.indexOf(card as HTMLElement) : -1;
@@ -192,8 +160,7 @@ export function deck(o: DeckOpts): Deck {
     e.preventDefault();
     go(i);
   }, true);
-  // …and so does focus, and the arrow keys: selection follows focus, the
-  // way a tab list's does
+  // …and so do focus and the arrow keys, as in a tab list
   row.addEventListener('focusin', () => {
     const i = focusedCard();
     if (i >= 0 && i !== current) go(i);
@@ -206,9 +173,8 @@ export function deck(o: DeckOpts): Deck {
     focusable(to).focus({ preventScroll: true });
   });
 
-  // DRAG, for a mouse, as the shelf does: snap off while the hand is on it,
-  // and a release settles on the nearest card. A short, still press is a
-  // click and reaches the card; the click after a claimed drag is swallowed.
+  // A mouse drags: snap off while the hand is on it, a release settles on the
+  // nearest card; a still press is a click, and a claimed drag's is swallowed.
   const SLOP = 6;
   let dragging = false;
   let claimed = false;

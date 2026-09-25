@@ -1,27 +1,19 @@
-/* W5 The Night. The route's drawing itself is `route.css` and the preview's
- * layout is `level.css` (both shared with the place's page since
- * 2026-09-20); what is here is the map's own: the veil, the sky clock, the
- * stage the route is centred in, and the foot. Everything comes from tokens. */
+/* W5 The Night: the veil, the sky clock, the stage the route is centred in,
+ * and the foot. The drawing is `route.css`; the preview is `level.css`. */
 
 .ng {
   display: flex;
   flex: 1;
-  /* THE MAP IS A SCREEN THAT FITS, NEVER ONE THAT SCROLLS: a route you have
-     to scroll is a route you cannot see at once, which is the whole of what
-     this drawing is for. `min-height: 0` is what makes that true — a flex
-     item's automatic minimum is its content, so a route taller than the
-     phone grew this instead and took the scroller with it. */
+  /* the map fits, it never scrolls: `min-height: 0`, or a route taller than
+     the phone grows this instead */
   min-height: 0;
   flex-direction: column;
   gap: 10px;
   padding: 0 var(--inset) calc(var(--inset) + env(safe-area-inset-bottom, 0px));
 }
 
-/* THE VEIL. A flat scrim put the street's corpses and lamps straight through
- * the middle of the route, where the nodes are; the diorama has to stay
- * present without reading through the map. So the ground is light and this
- * darkens the middle — the clock at the top and the foot below keep some of
- * the street, and the route itself sits on something close to the base. */
+/* the veil: the ground is light and this darkens the middle, where the
+ * nodes are, so the street stays present without reading through the map */
 .ng-veil {
   position: absolute;
   inset: 0;
@@ -35,12 +27,8 @@
   );
 }
 
-/* the route takes the room that is left and sits in the middle of it; the
- * hint and the button then sit under it rather than at the screen's foot.
- * `min-height: 0` is what lets it be LESS than the field it holds — a flex
- * item's automatic minimum is its own content, so without it a route taller
- * than the screen stretched the stage and squeezed the clock and the foot
- * off the bottom instead (`fitRoute` in route.ts). */
+/* the route takes the room left and sits in its middle; `min-height: 0` lets
+ * it be less than the field it holds (`fitRoute` in route.ts) */
 .ng-stage { flex: 1; min-height: 0; display: flex; align-items: center; }
 .ng-stage > .rt-field { flex: 1; max-height: none; }
 

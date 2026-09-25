@@ -1,17 +1,8 @@
-// v3 / Scrap — an AMOUNT of the currency, drawn once (2026-09-21).
-//
-// The glyph is the hex nut in `ui/icon.ts` and the number is `num`'s; the
-// two are one inline span so every price, pay and balance on every screen
-// is the same object at the type size it sits in. The word "scrap" stays
-// in prose — a sentence says "40 scrap on clearing it" — and a VALUE wears
-// the glyph: a tile's price, a button's price, a contract's pay, the nav
-// bar's balance, the endings' ledger. Colour is the context's
-// (`currentColor`), never a token of its own: the tint where it can be
-// tapped, the label colour where it is read.
-//
-// A balance that CHANGED rolls to its new value (`from`): the ceremony's
-// tally at the nav bar, so a claim or a buy is felt at the number and not
-// only at the button. Reduced motion lands it at once.
+// v3 / Scrap — an amount of the currency: the hex nut and `num`'s number as
+// one inline span, so every value is the same object at its type size. Prose
+// keeps the word "scrap"; a value wears the glyph. Colour is the context's
+// (`currentColor`). A balance that changed rolls to its new value (`from`);
+// reduced motion lands it at once.
 
 import { el } from '../el.ts';
 import { num } from '../format.ts';
@@ -37,8 +28,7 @@ export function scrap(n: number, o: ScrapOpts = {}): HTMLSpanElement {
 
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** the number on two gears, as the ceremony rolls a score: fast toward the
- *  target, floored so a small change still moves */
+/** the number on two gears, floored so a small change still moves */
 function roll(text: HTMLElement, from: number, to: number): void {
   let shown = from;
   let last = performance.now();

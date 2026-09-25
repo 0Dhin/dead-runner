@@ -1,9 +1,7 @@
-// PLAYERS (2026-09-23): made silently on the game's first need, named, and
-// able to leave. A player is a public id and a secret key the device keeps,
-// sent as `Authorization: Bearer id.key` and stored only as its SHA-256. No
-// password and no email: a login attached later (Game Center, Google, Apple,
-// Steam, Discord) will be a proof checked here and tied to the SAME player,
-// never a second one.
+// Players: made silently on the game's first need, named, and able to leave.
+// A player is a public id and a secret key the device keeps, sent as
+// `Authorization: Bearer id.key` and stored only as its SHA-256. A login
+// attached later must tie to the same player, never make a second one.
 
 import { checkName, generatedName, nameKey } from '../src/meta/names.ts';
 import type { NameAnswer, PlayerCard, PlayerKey } from '../src/meta/protocol.ts';
@@ -57,12 +55,10 @@ export async function rename(req: Request, env: Env, me: PlayerCard): Promise<Re
   if (!b || typeof b.name !== 'string') return fail(400, 'bad');
   const c = checkName(b.name);
   if (!c.ok) return fail(422, c.why);
-  // A NEW NAME starts clean — whatever was reported was the old one — but
-  // the SAME name in another case or spelling is the same name, and stays
-  // hidden if it was: otherwise a reported name is un-hidden by "renaming"
-  // it to itself. SQLite reads every SET against the OLD row, so `hidden`
-  // compares the key being replaced. A row never conflicts with itself, so
-  // an ignored update is someone else's name
+  // A new name starts clean, but the same name in another case or spelling
+  // stays hidden, or a reported name could be un-hidden by renaming it to
+  // itself. SQLite reads every SET against the old row, so `hidden` compares
+  // the key being replaced. An ignored update is someone else's name
   const key = nameKey(c.name);
   const was = await env.DB.prepare('SELECT name_key FROM players WHERE id = ?1').bind(me.id).first<{ name_key: string }>();
   const r = await env.DB.prepare('UPDATE OR IGNORE players SET name = ?2, named = 1, hidden = CASE WHEN name_key = ?3 THEN hidden ELSE 0 END, name_key = ?3, seen = ?4 WHERE id = ?1')
@@ -78,8 +74,8 @@ export async function leave(env: Env, me: PlayerCard): Promise<Response> {
   return ok({ deleted: true });
 }
 
-/** A NAME REPORTED — counted only from a player with a run on the standings,
- *  so three accounts made a minute ago cannot hide anyone's name */
+/** a name reported — counted only from a player with a run on the standings,
+ *  so three fresh accounts cannot hide anyone's name */
 export async function report(req: Request, env: Env, me: PlayerCard): Promise<Response> {
   const b = await body(req);
   if (!b || typeof b.player !== 'string' || b.player === me.id) return fail(400, 'bad');

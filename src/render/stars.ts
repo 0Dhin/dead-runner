@@ -1,30 +1,8 @@
-// THE VOID (2026-09-22): the sky of a place in space, as points.
-//
-// A textured quad on the sky was tried first and measured as a grey smear
-// (a texel stretched over six hundred units at a grazing angle is a
-// smudge), then a floor of points below the set (bunched at the horizon,
-// nothing under the eye). What is here is a SHELL round the set — the eye
-// inside it, the same density in every direction the set does not cover —
-// and everything on it is a POINT at a constant pixel size, because a star
-// is a point of light or it is nothing:
-//
-//   · the faint many, most of them gathered into a BAND across the sky (a
-//     galaxy seen edge-on) and the rest spread everywhere
-//   · the bright few, drawn through the soft sprite so each has a halo
-//   · a NEBULA — large, very faint, soft points in a few deep colours,
-//     clumped along the band, which overlap into cloud without a single
-//     quad ever being stretched
-//   · a RINGED PLANET, a sprite of a baked disc, low in the void
-//   · METEORS now and then: a head and a line, falling and gone
-//
-// Additive and unfogged, depth-tested so the platform occludes them, and
-// the whole sky wheels about the vertical slowly enough to be felt and
-// never seen. LAID OUT FROM THE CAMERA (`place`): the frame is thirteen
-// degrees across on a phone and thirty on a wide window, so the planet,
-// the band and a meteor's birth are stated as points of the FRAME and
-// unprojected, or they are off screen at once (measured: a planet put at
-// a direction projected to three frames off the left edge). Nothing here
-// reads the sim. Every number is `render.stars`.
+// The void's sky, as points on a shell round the set: the faint many gathered in
+// a band, the bright few with halos, a nebula of big faint points, a ringed planet
+// and the odd meteor, depth-tested so the platform occludes it. Laid out from the
+// camera (`place`): a phone's frame is 13° across, so the planet, the band and a
+// meteor's birth are points of the frame unprojected, never directions.
 
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Line, LineBasicMaterial, Points, PointsMaterial, Sprite, SpriteMaterial, Vector3, type Camera, type DataTexture } from 'three';
 import { CONFIG } from '../config.ts';
@@ -35,20 +13,13 @@ type StarsDef = typeof CONFIG.render.stars;
 
 export interface Stars {
   group: Group;
-  /** build the sky for this camera — once, the first time it is shown */
+  /** build the sky for this camera, once */
   place(camera: Camera): void;
-  /** the wheel and the meteors, per frame */
   update(dt: number, camera: Camera): void;
 }
 
-/** THE PLANET, painted once — AS THE SIMULATION HAS NOT DRAWN IT YET
- *  (2026-09-22, the Last Lodge's one idea: the lodge is the last place the
- *  world still renders). A globe's graticule in the code's cyan — parallels
- *  and meridians on a sphere tilted toward the viewer, brighter at the limb
- *  where they crowd — over a faint dark body that still hides the stars
- *  behind it, and its ring a dotted ellipse, the far half behind the disc.
- *  It was a lit, banded disc with a painted ring: the one thing in the sky
- *  that had been finished. */
+/** the planet, as the simulation has not drawn it yet: a cyan graticule on a
+ *  leaned sphere over a dark body, and a dotted ring half behind it */
 function planetTexture(gain: number, wire: number): DataTexture {
   const N = 256;
   const c = (N - 1) / 2;
@@ -70,7 +41,6 @@ function planetTexture(gain: number, wire: number): DataTexture {
     const ru = u * cs + v * sn;
     const rv = -u * sn + v * cs;
     const e = Math.hypot(ru / 0.96, rv / 0.3);
-    // the ring: dots round an ellipse
     const ang = Math.atan2(rv / 0.3, ru / 0.96);
     const dot = 0.5 + 0.5 * Math.cos(ang * 64);
     const ringA = Math.max(0, 1 - Math.abs(e - 1) / 0.022) * (dot > 0.55 ? 1 : 0) * 0.8;
@@ -82,13 +52,11 @@ function planetTexture(gain: number, wire: number): DataTexture {
       const nx = Math.min(1, u / R);
       const ny = Math.min(1, v / R);
       const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-      // the sphere's own frame, its pole leaned toward the viewer
       const py = ny * cl + nz * sl;
       const pz = -ny * sl + nz * cl;
       const lat = Math.asin(Math.max(-1, Math.min(1, py)));
       const lon = Math.atan2(nx, pz);
-      // a line's width in radians grows toward the limb, where the sphere
-      // turns away and a fixed width on the texture is a wider angle
+      // a line's width in radians grows toward the limb, where the sphere turns away
       const wAng = 0.035 / Math.max(0.25, nz);
       const dLat = Math.abs(((lat + step / 2) % step + step) % step - step / 2);
       const dLon = Math.abs(((lon + step / 2) % step + step) % step - step / 2) * Math.cos(lat);
@@ -143,14 +111,13 @@ export function createStars(o: StarsDef): Stars {
     pts.frustumCulled = false;
     return pts;
   };
-  /** white leaning blue or amber, by `warmth` */
   const starTint = (gain: number): [number, number, number] => {
     const warm = (rnd() * 2 - 1) * o.warmth;
     const k = gain * (0.45 + rnd() * 0.55);
     return [k * (1 + warm * 0.8), k, k * (1 - warm * 1.2)];
   };
 
-  // ── the meteors: one at a time, a line with a head ──
+  // ── the meteors: one at a time ──
   const mpos = new Float32Array(6);
   const mgeo = new BufferGeometry();
   mgeo.setAttribute('position', new BufferAttribute(mpos, 3));
@@ -182,7 +149,6 @@ export function createStars(o: StarsDef): Stars {
       const n = new Vector3().crossVectors(d1, d2).normalize();
       const a = d1.clone();
       const b = new Vector3().crossVectors(n, a).normalize();
-      /** a direction on the shell: uniform, or gathered toward the band */
       const direction = (out: Vector3, inBand: boolean): Vector3 => {
         for (;;) {
           const y = rnd() * 2 - 1;
@@ -195,18 +161,14 @@ export function createStars(o: StarsDef): Stars {
         }
       };
 
-      // ── the nebula, drawn first so the stars sit over it: a knot is a
-      //    place along the band and ONE colour, so a cloud is a hue; they
-      //    are spread round the whole band from the frame's first point,
-      //    so the clouds run through what is seen ──
+      // the nebula first, under the stars: each knot a place on the band and one hue
       const knots: { theta: number; rgb: [number, number, number] }[] = [];
       for (let k = 0; k < o.nebula.knots; k++) {
         const hex = o.nebula.palette[k % o.nebula.palette.length];
         knots.push({ theta: (k / o.nebula.knots) * Math.PI * 2 + rnd() * 0.4, rgb: [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255] });
       }
       let knot = knots[0];
-      // one size per point is not what a PointsMaterial offers, so the
-      // nebula is several clouds at sizes drawn between the row's two
+      // a PointsMaterial has one size, so the nebula is several clouds
       for (let i = 0; i < o.nebula.layers; i++) {
         const size = o.nebula.size[0] + ((i + 0.5) / o.nebula.layers) * (o.nebula.size[1] - o.nebula.size[0]);
         const layer = cloud(Math.round(o.nebula.count / o.nebula.layers), size, true, (out) => {
@@ -215,8 +177,7 @@ export function createStars(o: StarsDef): Stars {
           const s = gauss() * o.nebula.across;
           out.copy(a).multiplyScalar(Math.cos(theta)).addScaledVector(b, Math.sin(theta)).addScaledVector(n, s).normalize();
         }, () => {
-          // the knot's hue, a little warmer or cooler per point, fainter
-          // for the big layers so the overlap sums to the same cloud
+          // fainter for the big layers, so the overlap sums to the same cloud
           const k = o.nebula.gain * (0.6 + rnd() * 0.8) * (o.nebula.size[0] / size);
           const w = 1 + (rnd() - 0.5) * 0.3;
           return [knot.rgb[0] * k * w, knot.rgb[1] * k, knot.rgb[2] * k * (2 - w)];
@@ -225,14 +186,12 @@ export function createStars(o: StarsDef): Stars {
         group.add(layer);
       }
 
-      // ── the stars: the band's share gathered, the rest everywhere ──
       for (const c of o.clouds) {
         const pts = cloud(c.count, c.size, c.halo, (out) => direction(out, rnd() < c.band), () => starTint(c.gain));
         pts.renderOrder = -2;
         group.add(pts);
       }
 
-      // ── the planet, at its point of the frame ──
       const planet = new Sprite(new SpriteMaterial({ map: planetTexture(o.planet.gain, o.planet.wire), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       unproject(camera, o.planet.ndc[0], o.planet.ndc[1], planet.position).multiplyScalar(o.radius * 0.97);
       planet.scale.set(o.planet.size, o.planet.size, 1);
@@ -244,7 +203,6 @@ export function createStars(o: StarsDef): Stars {
       if (life > 0) {
         life -= dt;
         const t = 1 - Math.max(0, life) / o.meteor.life;
-        // the head runs on; the tail is the stretch behind it, longest midway
         tmp.copy(from).addScaledVector(along, t * o.meteor.length * 1.6);
         hpos[0] = tmp.x; hpos[1] = tmp.y; hpos[2] = tmp.z;
         mpos[0] = tmp.x; mpos[1] = tmp.y; mpos[2] = tmp.z;
@@ -265,7 +223,6 @@ export function createStars(o: StarsDef): Stars {
       const sx = (Math.random() < 0.5 ? -1 : 1) * (M.x[0] + Math.random() * (M.x[1] - M.x[0]));
       const sy = M.y[0] + Math.random() * (M.y[1] - M.y[0]);
       unproject(camera, sx, sy, from);
-      // a tangent, mostly downward — a meteor falls
       tmp.set(Math.random() - 0.5, -1, Math.random() - 0.5);
       along.copy(tmp).addScaledVector(from, -from.dot(tmp)).normalize();
       from.multiplyScalar(o.radius * 0.94);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE CHROME LIFT'S TWO BOUNDS, measured (`render.chromeLift`, `render/lift.ts`).
+ * The chrome lift's two bounds, measured (`render.chromeLift`, `render/lift.ts`).
  *
  * The ball is drawn a step along the ray to the eye so it wins the depth
  * test over a settled corpse; the same step shows it through a live body it
@@ -9,16 +9,17 @@
  * from the LIVE camera, on the three calibration boards at two seeds, every
  * three seconds of a board.
  *
- *   · a CORPSE DEMANDS the far exit of its boxes along the ray, worst case
+ *   · a corpse demands the far exit of its boxes along the ray, worst case
  *     over ground positions around it — the lift a ball on the road behind
  *     it needs to draw in front;
- *   · a LIVE BODY ALLOWS the nearest entry into its trunk (boxes within
+ *   · a live body allows the nearest entry into its trunk (boxes within
  *     0.28 of its axis, so a swung arm does not count) along the ray from a
  *     ball at contact range behind it — the lift at which the ball starts
  *     to show through.
  *
  * Centre-based: the sphere's own radius is not added on either side. These
- * are the CAMERA'S numbers — run it again when `render.camera.pitch` moves.
+ * are the camera's numbers: run it again when `render.camera.pitch` moves or
+ * a body plan changes.
  *
  *     npm run lift
  *     npm run lift -- --headless        # the same GPU, and no window
@@ -30,7 +31,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const BALL_R = 0.17;
 // the arena's size comes from the page, never from here
-let W = 9, H = 20;
+let W = 9, H = 24;
 const wx = (x) => x - W / 2, wz = (y) => H / 2 - y;
 
 // ray vs unit cube under an instance matrix: returns [tIn, tOut] in world units, or null

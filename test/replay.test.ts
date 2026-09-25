@@ -65,7 +65,7 @@ describe('deterministic replay', () => {
   });
 });
 
-// ── a board in progress, written down and rebuilt (2026-09-17) ────────────
+// ── a board in progress, written down and rebuilt ─────────────────────────
 
 
 /** play an open board for `n` ticks on the autopilot, recording */
@@ -171,8 +171,8 @@ function siege(seconds: number): { sim: Sim; frames: Frame[]; board: EncounterDe
   return { sim, frames: recordReference(sim, seconds), board };
 }
 
-// A LOG IN BYTES (`encodeFrames`, `decodeFrames`, 2026-09-23): how a run
-// travels to the standings, decoded to exactly the frames played
+// a log in bytes (`encodeFrames`, `decodeFrames`): how a run travels to the
+// standings, decoded to exactly the frames played
 describe('a log in bytes', () => {
   it('decodes to exactly the frames that were played, and replays to the same hash', () => {
     const { sim, frames, board } = siege(90);

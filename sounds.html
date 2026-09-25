@@ -5,16 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Zombie Breakout — the sounds</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- THE SOUND SHEET. Dev only, the studio's standing: Vite builds
-         index.html alone, so nothing here reaches a deploy. `npm run dev`
-         then /sounds.html to LISTEN to every row on the game's own engine;
-         `npm run sounds` to render every row offline, measure it, write the
-         WAVs and photograph the sheet.
-
-         A tile is one row: its waveform over its spectrogram, the numbers
-         the harness holds it to, and a button that plays it live. The only
-         test of a sound is hearing it; the sheet is where a change is
-         listened to before it is felt on a board. -->
+    <!-- The sound sheet (docs/instruments/sounds.md). Dev only: Vite builds
+         index.html alone. A tile is one row: its waveform over its
+         spectrogram, its numbers, and a button that plays it live. -->
     <style>
       html, body { margin: 0; background: #08090c; color: #f5f5f7; font: 12px/1.4 system-ui, sans-serif; }
       .sn-head { padding: 12px 16px; color: #8e8e93; display: flex; gap: 16px; align-items: baseline; }

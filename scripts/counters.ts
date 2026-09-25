@@ -1,29 +1,22 @@
-// `npm run counters` — THE RIGHT BALL FOR THE BOARD, measured (2026-09-24).
+// `npm run counters` — the right ball for the board, measured
+// (docs/instruments/counters.md). It plays every route level of every place
+// at every difficulty, over several campaign seeds, once on each ball row,
+// and compares each ball with the Standard on the same board (the board's
+// luck cancels in the pair), grouped by what the preview shows: the node
+// type, the body mix, the crowd's size, the lane, the place's drop, the
+// special.
 //
-// The stash is only worth having if a ball is the right tool for some board
-// and the wrong one for another — and a board says what it is before it is
-// walked (W6: what walks in, the lane, the special). So this plays every
-// route level of every place at every difficulty, over several campaign
-// seeds, once on each ball row, and compares each ball with the Standard ON
-// THE SAME BOARD — the board's own luck cancels in the pair — grouped by
-// what the preview SHOWS: the node type, the body mix, the size of the
-// crowd, what stands in the lane, the place's drop, the special.
-//
-// cost = 5 × lives lost + bodies through + 15 for a board not cleared, per
-// board; a negative delta is the ball doing BETTER. The board's own loss
-// is priced because it is the end of a NIGHT: without it a ball that went
-// down fast, three balls dropped with few bodies through, measured CHEAPER
-// than one that held on and let the crowd in (found on the Lantern in the
-// dark, 2026-09-24 — every Standard board there lost, and the metric said
-// the Lantern was worse). The claim every ball row is held to
-// (docs/instruments/counters.md):
+// cost = 5 × lives lost + bodies through + 15 for a board not cleared; a
+// negative delta is the ball doing better. The lost board is priced because
+// it ends the night, or a ball that went down fast would read cheaper than
+// one that held on. The claim every ball row is held to:
 //
 //   overall   within about 15 % of the Standard's mean cost
 //   better    at least 25 % less cost on some kind of board, beyond two
 //             standard errors
 //   worse     …and clearly more on some other
 //
-// PLAYED BY THE REFERENCE THAT CAN MISS (`sim/human.ts`), because the one
+// Played by the reference that can miss (`sim/human.ts`), because the one
 // that cannot is blind to pace, width and the dark — the three things half
 // the rows are priced in. `--perfect` plays the autopilot instead.
 //
@@ -38,26 +31,23 @@
 //   node scripts/counters.ts --set '{"difficulty.medium.budget":1.3}'
 //                                               any CONFIG number, by path
 //   node scripts/counters.ts --ball ember --patch '{"ember":{"speed":11}}'
-//                                               a SWEEP: the rows patched
+//                                               a sweep: the rows patched
 //                                               before a board is played, in
 //                                               every worker — no edit to the
 //                                               table to try a number
-//   node scripts/counters.ts --marks            THE MARKS (2026-09-24): every
-//                                               ball (on the Cordon) and every
-//                                               shield (on the Standard) at
-//                                               mark II and mark III against
-//                                               ITSELF as written, on the same
+//   node scripts/counters.ts --marks            every ball (on the Cordon) and
+//                                               every shield (on the Standard)
+//                                               at mark II and III against
+//                                               itself as written, on the same
 //                                               boards — `--row frost,ram`
 //                                               narrows it
 //
-// THE MARKS' CLAIM (`config/marks.ts`): THE CEILING is every row's — no
-// mark leaves a row over a third cheaper than as written — and THE FLOOR
-// is a ball's: mark III is a clear step, at least 8 % cheaper beyond two
-// standard errors, mark II at least 5 %. A shield's marks are held to the
-// ceiling and to costing nothing: this reference cannot feel width and
-// rarely spends a pip (measured 2026-09-24 — ×1.32 of width read −9 % on
-// the Blade, a fifth pip −3 % on the Frame), and a thumb feels both.
-// `test/marks.test.ts` holds every dial to the largest measured under it.
+// The marks' claim (`config/marks.ts`): the ceiling is every row's — no mark
+// leaves a row over a third cheaper than as written — and the floor is a
+// ball's: mark III at least 8 % cheaper beyond two standard errors, mark II
+// at least 5 %. A shield's marks are held to the ceiling and to costing
+// nothing, since this reference barely feels width or a pip and a thumb
+// feels both. `test/marks.test.ts` holds every dial to the largest measured.
 //
 // Headless, like `levels.ts`: `src/meta` and `src/sim` only, and the boards
 // are played across worker threads, one job a (place, tier, seed).
@@ -80,7 +70,7 @@ const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
  *  `{"frost":{"chill":{"aura":0.6}}}` keeps the chill's other fields) */
 type Patch = Partial<Record<BallKind, Record<string, unknown>>>;
 
-/** ONE ARM of a measurement: a ball on a shield, at a mark of each — the
+/** one arm of a measurement: a ball on a shield, at a mark of each — the
  *  default run is every ball on the Cordon at mark 0, keyed by the ball's
  *  name; `--marks` is every row at every mark, keyed `row@n` */
 interface Arm { key: string; ball: BallKind; paddle: PaddleKind; marks: Record<string, number> }
@@ -135,7 +125,7 @@ interface BoardRow {
 function play(job: Job): BoardRow[] {
   const night = nightFor(job.place, job.tier);
   const seed = (night.seed ^ Math.imul(job.seed + 1, 0x9e3779b1)) >>> 0;
-  // the bag a mark writes is the RUN's to fold (`Run.mods`), so one run
+  // the bag a mark writes is the run's to fold (`Run.mods`), so one run
   // stands in for the ledger's marks on every arm — its night is any night
   const bag = new Run({ place: job.place, tier: job.tier });
   const out: BoardRow[] = [];
@@ -190,8 +180,8 @@ if (!isMainThread) {
   const patch = JSON.parse(flag('patch') ?? '{}') as Patch;
   const spec: HumanSpec = { ...HUMAN, ...(JSON.parse(flag('human') ?? '{}') as Partial<HumanSpec>) };
   const set = JSON.parse(flag('set') ?? '{}') as Record<string, unknown>;
-  // THE MARKS MODE: every row at marks 0, II and III — a ball on the Cordon,
-  // a shield under the Standard — so a row is measured against ITSELF
+  // the marks mode: every row at marks 0, II and III — a ball on the Cordon,
+  // a shield under the Standard — so a row is measured against itself
   const marksMode = args.includes('--marks');
   const rowsAsked = flag('row')?.split(',') ?? null;
   const markRows: { row: string; ball: BallKind; paddle: PaddleKind }[] = marksMode
@@ -235,14 +225,12 @@ if (!isMainThread) {
     if (h.includes('dropped') || h.includes('narrow')) return 'litter';
     return h ? 'other' : 'a clear lane';
   };
-  // THE MIX AS THE PREVIEW SAYS IT ("24 walkers · 11 runners · 3 brutes"):
+  // the mix as the preview says it ("24 walkers · 11 runners · 3 brutes"):
   // a third or more runners is a runners' board, four or more brutes a
-  // brutes' board — a board may be both — and neither is a walkers' crowd
-  // A DARK BOARD IS THE DARK AND NOTHING ELSE (2026-09-24): the Street's
-  // Blackout is its Brutes hard road, so every dark board was also a small
-  // Brutes board, and a ball's light — which the reference feels only in
-  // the dark — moved its "small" and its "brutes" by thirty points a side.
-  // The dark is counted on its own, and the kinds are counted on lit boards.
+  // brutes' board — a board may be both — and neither is a walkers' crowd.
+  // A dark board is the dark and nothing else, and the kinds are counted on
+  // lit boards: the Street's Blackout is its Brutes hard road, and a ball's
+  // light would otherwise move its "brutes" by what the dark is worth.
   const cats = (r: BoardRow): string[] => {
     if (r.special === 'blackout' || r.special === 'fog') return ['the dark', `road ${r.hard ? 'hard' : 'safe'}`];
     const runners = r.runner >= 0.3;

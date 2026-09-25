@@ -1,8 +1,6 @@
-// THE STANDINGS' SERVER (2026-09-23): a Worker and a D1 database
-// (`wrangler.api.jsonc`, `api/migrations/`) — the one backend for the web and
-// the apps. This file is the routes; `players.ts` is who is asking, `lodge.ts`
-// the Last Lodge's day, `http.ts` the plumbing, and `src/meta/protocol.ts`
-// what every request and answer looks like.
+// The standings' server: a Worker and a D1 database, the one backend for the
+// web and the apps. This file is the routes; `src/meta/protocol.ts` is every
+// request and answer. See docs/systems/standings.md.
 //
 //   POST   /v1/players            make a player                  → PlayerKey
 //   GET    /v1/players/me         who am I                       → PlayerCard
@@ -35,11 +33,9 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(req: Request, env: Env): Promise<Response> {
-  // A KEY NEVER TRAVELS IN THE CLEAR: plain http is refused rather than
-  // redirected — by the time it arrived, whatever it carried already has.
-  // Asked of the header Cloudflare's edge sets on every request it passes
-  // on, not of the URL: `wrangler dev` rewrites a local request's URL to the
-  // production hostname over http, and a local request has no such header
+  // Plain http is refused, not redirected: a key it carried is already out.
+  // Read off the edge's header, not the URL — `wrangler dev` rewrites a local
+  // request's URL to the production host over http, and sets no such header
   if (req.headers.get('X-Forwarded-Proto') === 'http') return fail(403, 'https');
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');

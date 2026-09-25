@@ -1,5 +1,5 @@
-/* W7 Take one and W8 The find. Layout only, with the one exception the
- * design allows: the find's halo, which is art (docs/screens/find.md). */
+/* W7 Take one, W8 The find, W8b the trader. Layout only, but for the find's
+ * halo, which is art (docs/screens/find.md). */
 
 .dr {
   display: flex;
@@ -8,8 +8,8 @@
   min-height: 0;
 }
 
-/* the content sits in the middle of what the foot leaves, and scrolls if a
- * phone is too short for it; the foot never moves */
+/* the content sits in what the foot leaves and scrolls if it must; the foot
+ * never moves */
 .dr__scroll {
   flex: 1;
   min-height: 0;
@@ -36,11 +36,8 @@
 
 .dr__cards { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 4px; }
 
-/* a card is a group by another name: `bg/card`, radius 12, and no border —
- * v3 has no outlined cards anywhere. THE CARD IS THE BUTTON (2026-09-21):
- * a button element with the group's look, the whole of it the target, left
- * aligned like the group it replaces; it presses in under the thumb and,
- * once taken, lifts while the others fall back. */
+/* the card is a group with a button's behaviour: the whole of it the target,
+ * pressing in under the thumb, lifting once taken as the others fall back */
 .dr-card {
   display: flex;
   flex-direction: column;
@@ -66,16 +63,14 @@
 .dr-card.is-passed { opacity: 0.3; transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .dr-card { transition: none; } }
 
-/* the head: the footprint glyph, the name, and a tier's chip — no action in
- * it any more; the card is the action */
+/* the head: the footprint glyph, the name, a tier's chip */
 .dr-card__head { display: flex; align-items: center; gap: 12px; }
 .dr-card__name { margin: 0; flex: 1; min-width: 0; color: var(--label-primary); }
 .dr-card__line { margin: 0; color: var(--label-secondary); }
 
 /* ── W8 ────────────────────────────────────────────────────────────────── */
 
-/* the item a find hands over: the paddle drawn as itself, its name, and the
- * one chip that says what kind of thing it is */
+/* the item a find hands over: drawn as itself, its name, one chip */
 .dr-item {
   display: flex;
   flex-direction: column;
@@ -88,9 +83,7 @@
 .dr--find .dr__scroll { gap: 8px; }
 .dr__pick { color: var(--label-tertiary); text-align: center; padding-top: 12px; }
 
-/* what the picked drop is, under the picker: drawn as itself (`dropArt`,
- * the same silhouette the street shows), and the one line that says what it
- * does */
+/* what the picked drop is, drawn as itself, and one line on what it does */
 .dr-drop__card {
   display: flex;
   align-items: center;
@@ -102,16 +95,12 @@
 }
 
 .dr-drop__art { flex: none; display: block; }
-/* the card that teaches the shape before the board does, so the portrait
-   stands between a row's icon and a tile's — the one screen where which
-   drop you are carrying is a decision rather than a label */
+/* the portrait between a row's icon and a tile's */
 .dr-drop__art .ld-portrait { width: 45px; height: 60px; }
 
 .dr-drop__line { margin: 0; color: var(--label-secondary); }
 
-/* THE HALO — two soft rings, no effects. The one permanent moment in a run is
- * the one moment with a flourish, and a flourish that does not move is worth
- * more here than one that does. */
+/* the halo: two soft rings, no effects, still */
 .dr-halo {
   position: absolute;
   inset: 0;
@@ -120,10 +109,8 @@
   pointer-events: none;
 }
 
-/* A RING, not a disc. Drawn as a radial gradient that fades to nothing
- * rather than a flat circle: at these opacities a filled circle still has a
- * crisp edge, and a halo with an edge is a sun. The two stops are the two
- * values the design names, and they are the whole effect. */
+/* a ring, not a disc: a gradient that fades to nothing, since a halo with an
+ * edge is a sun */
 .dr-halo i {
   position: absolute;
   border-radius: 50%;
@@ -142,7 +129,7 @@
   background: radial-gradient(circle, color-mix(in srgb, var(--tint) 14%, transparent) 0%, transparent 68%);
 }
 
-/* ── the trader (2026-09-24): the stall, a row a ware ─────────────────── */
+/* ── W8b the trader: the stall, a row a ware ─────────────────────────── */
 .dr-wares { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 361px; margin-top: 10px; }
 .dr-ware {
   display: flex;
@@ -160,6 +147,6 @@
 .dr-ware__line { color: var(--label-secondary); }
 .dr-ware__why { flex: none; color: var(--label-tertiary); }
 .dr-ware > .k-btn { flex: none; width: auto; }
-/* two pips, lit, the shield's own state teal */
+/* two pips, lit, in the shield's teal */
 .dr-ware__pips { display: flex; gap: 4px; }
 .dr-ware__pips i { width: 10px; height: 18px; border-radius: 3px; background: var(--state); box-shadow: 0 0 8px var(--state-soft, transparent); }

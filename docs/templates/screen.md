@@ -10,7 +10,13 @@ source:
 
 # 
 
-What the screen shows, top to bottom, and what each thing does when
-tapped. The kit components it is assembled from. The rules it follows
-(link the decisions). What it replaced, in one line, with a link to the
-log note.
+One paragraph: what the screen IS and where it is reached from.
+
+**Top to bottom.** What it shows, in order.
+
+**What a tap does.** Each control, and where it leads.
+
+**Kit.** The components it is assembled from.
+
+**Rules.** Links to the decisions and system notes it follows — never
+restated here. No history: what it replaced is the log's.

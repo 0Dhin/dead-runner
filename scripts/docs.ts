@@ -23,6 +23,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { overviewCanvas } from './overview.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs');
@@ -148,6 +149,25 @@ function check(): number {
     if (n > cap) fails.push(`${name}: ${n} lines, over its cap of ${cap}`);
     for (const l of links({ file, body })) if (!existsSync(l.target)) fails.push(`${name}: dead link [${l.text}](${relative(ROOT, l.target)})`);
   }
+  // the generated canvases say what the code and the tables say
+  for (const [rel, make] of CANVASES) {
+    const file = join(ROOT, rel);
+    let stale = !existsSync(file);
+    if (!stale) { try { stale = content(readFileSync(file, 'utf8')) !== content(make()); } catch { stale = true; } }
+    if (stale) fails.push(`${rel}: out of date with the code — run \`npm run docs:canvas\``);
+  }
+  // the code's own citations: a comment that names a note names one that exists
+  const cited = new Map<string, string>();
+  const code = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) { if (name !== 'node_modules' && name !== 'art' && name !== 'music') code(p); continue; }
+      if (!/\.(ts|mjs|js|css|html)$/.test(name)) continue;
+      for (const m of readFileSync(p, 'utf8').matchAll(/docs\/[a-z0-9/_.-]+\.md/g)) if (!cited.has(m[0])) cited.set(m[0], relative(ROOT, p));
+    }
+  };
+  for (const d of ['src', 'scripts', 'test', 'api']) if (existsSync(join(ROOT, d))) code(join(ROOT, d));
+  for (const [note, by] of cited) if (!existsSync(join(ROOT, note))) fails.push(`${by}: cites ${note}, which does not exist`);
   for (const f of fails) console.log(`\x1b[31mFAIL\x1b[0m  ${f}`);
   if (stale.length) {
     console.log(`\n\x1b[2m${stale.length} of ${notes} notes have sources committed after their \`updated\` — read them, then set the date:\x1b[0m`);
@@ -175,19 +195,23 @@ const MODULES: { dir: string; note?: string; row: number }[] = [
   { dir: 'src/ui', note: 'docs/systems/shell-and-kit.md', row: 3 },
   { dir: 'src/ui/screens', note: 'docs/screens', row: 3 },
   { dir: 'src/app', note: 'docs/systems/params-and-dev.md', row: 4 },
-  { dir: 'src', note: 'docs/Home.md', row: 4 },
+  { dir: 'src/input', note: 'docs/systems/sim.md', row: 4 },
   { dir: 'api', note: 'docs/systems/standings.md', row: 4 },
 ];
 
+/** files that live in `src/` itself, by the layer they belong to */
+const LOOSE: Record<string, string> = { 'src/config.ts': 'src/config', 'src/math.ts': 'src/config', 'src/main.ts': 'src/app' };
+
 function moduleOf(file: string): string {
-  const rel = relative(ROOT, file).split(sep).join('/');
+  const rel = relative(ROOT, file).split(sep).join('/').replace(/(\.ts)?$/, '.ts');
+  if (LOOSE[rel]) return LOOSE[rel];
   const dir = dirname(rel);
   // the deepest named folder wins, so src/ui/kit is not src/ui
   const named = MODULES.map((m) => m.dir).filter((d) => dir === d || dir.startsWith(`${d}/`)).sort((a, b) => b.length - a.length);
   return named[0] ?? dir;
 }
 
-function canvas(): void {
+function moduleCanvas(): string {
   const files = [...walkTs(join(ROOT, 'src')), ...walkTs(join(ROOT, 'api'))];
   const edges = new Map<string, number>();
   const sizes = new Map<string, number>();
@@ -200,13 +224,14 @@ function canvas(): void {
     while ((m = re.exec(text))) {
       const target = resolve(dirname(file), m[1] ?? m[2]);
       const to = moduleOf(target);
-      if (to === from) continue;
+      // everything reads the tables; the config card says so instead
+      if (to === from || to === 'src/config') continue;
       const key = `${from}→${to}`;
       edges.set(key, (edges.get(key) ?? 0) + 1);
     }
   }
-  const W = 260;
-  const H = 110;
+  const W = 300;
+  const H = 150;
   const rows = new Map<number, string[]>();
   const known = new Set<string>();
   for (const m of MODULES) { known.add(m.dir); if (sizes.has(m.dir)) rows.set(m.row, [...(rows.get(m.row) ?? []), m.dir]); }
@@ -220,20 +245,46 @@ function canvas(): void {
       pos.set(dir, { x, y });
       const note = MODULES.find((m) => m.dir === dir)?.note;
       const link = note ? `\n\n[${note.replace('docs/', '')}](../../${note})` : '';
-      nodes.push({ id: dir, type: 'text', x, y, width: W, height: H, text: `**${dir}/** · ${sizes.get(dir)} files${link}` });
+      const reads = [...edges.keys()].filter((k) => k.startsWith(`${dir}→`)).map((k) => k.split('→')[1].replace(/^src\//, '')).sort();
+      const says = dir === 'src/config' ? 'the tables, and `math.ts` — read by every module' : reads.length ? `reads ${reads.join(', ')}` : 'reads only the tables';
+      nodes.push({ id: dir, type: 'text', x, y, width: W, height: H, text: `**${dir}/**\n${says}${link}` });
     });
   }
   const out = {
     nodes,
-    edges: [...edges.entries()].filter(([k]) => k.split('→').every((d) => pos.has(d))).map(([key, n]) => {
+    // the layers read downward (a row reads the rows above it) and a row's
+    // folders read each other; only an import that reaches UP a layer is drawn
+    edges: [...edges.keys()].filter((k) => k.split('→').every((d) => pos.has(d))).filter((k) => {
+      const [from, to] = k.split('→');
+      return pos.get(to)!.y > pos.get(from)!.y;
+    }).sort().map((key) => {
       const [from, to] = key.split('→');
-      const down = pos.get(to)!.y >= pos.get(from)!.y;
-      return { id: key, fromNode: from, toNode: to, fromSide: down ? 'bottom' : 'top', toSide: down ? 'top' : 'bottom', label: n > 1 ? String(n) : undefined };
+      return { id: key, fromNode: from, toNode: to, fromSide: 'bottom', toSide: 'top', color: '1', label: 'reads up' };
     }),
   };
-  const file = join(DOCS, 'canvases', 'modules.canvas');
-  writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
-  console.log(`wrote ${relative(ROOT, file)}: ${nodes.length} modules, ${out.edges.length} edges`);
+  return `${JSON.stringify(out, null, 2)}\n`;
+}
+
+/** the generated canvases, by the file each is written to */
+const CANVASES: [string, () => string][] = [
+  ['docs/canvases/modules.canvas', moduleCanvas],
+  ['docs/canvases/game.canvas', overviewCanvas],
+];
+
+function canvas(): void {
+  for (const [rel, make] of CANVASES) {
+    writeFileSync(join(ROOT, rel), make());
+    console.log(`wrote ${rel}`);
+  }
+}
+
+/** a canvas's words and wiring, without its geometry: moving a card in
+ *  Obsidian is not a change, a card whose text no longer matches is */
+function content(json: string): string {
+  const d = JSON.parse(json) as { nodes?: Record<string, unknown>[]; edges?: Record<string, unknown>[] };
+  const nodes = (d.nodes ?? []).map((n) => [n.id, n.type, n.text ?? '', n.file ?? '', n.label ?? ''].join('\u0001')).sort();
+  const links = (d.edges ?? []).map((e) => [e.fromNode, e.toNode, e.label ?? ''].join('\u0001')).sort();
+  return JSON.stringify([nodes, links]);
 }
 
 function walkTs(dir: string, out: string[] = []): string[] {

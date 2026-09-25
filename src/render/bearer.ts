@@ -1,35 +1,9 @@
-// THE SHIELD-BEARER'S POSES — a living human on the same 31-box table the
-// horde walks on (`body.ts`), and the pose generators only a bearer needs:
-// a braced stance behind a shield, a side-step that never crosses its feet,
-// the absorb of a catch, the bash, the glance back at a breach, a keeper's
-// bounce and her dive, a machine's snap — and a two-bone arm solve so both
-// hands are ON the shield whatever the body is doing. Render domain —
-// Math.sin is fine here.
-//
-// WHICH BODY is a row (`SurvivorDef.motion`, 2026-09-18): the base poses
-// take the row's stance and breathing, the events pick their envelope off
-// the row in `paddle.ts`. The generators here know nothing about who they
-// are posing — a keeper's set and a machine's rigid base are the same
-// `bracePose` with different numbers.
-//
-// The same rule as `gait.ts`: a BASE generator (`bracePose`, `restPose`,
-// `downPose`) clears the array and writes a complete pose; an OVERLAY adds.
-// Sign conventions are the table's: on a hanging limb +x swings it forward
-// and +z rolls it toward the body's right; on an upright bone +x tips it
-// BACK, +z tips its top to the body's left, +y turns it to the left.
-//
-// ── WHAT WAS LEARNED FROM THE DEAD KIT, and applied here ─────────────────
-//
-// Its weapon-hold notes (`docs/weapon-hold.md`) say the things a held object
-// needs that a measurement cannot give: CONTACT (the hand on the thing, not
-// near it — so the arms are solved to the shield every frame rather than
-// posed and hoped), NO TWINNING (two elbows at the same height read as
-// procedural — so each arm has its own pole and the hit side leads), and a
-// SILHOUETTE that survives being reduced to rectangles (so the stance is
-// low and WIDE, the one shape a box-person reads as braced from above). Its
-// two-bone solve (`rig/ik.ts`) is the shape of `solveArm`: a closed-form
-// elbow with a pole vector, because on a hold the elbow is most of what the
-// pose says, and a solve that picks its own elbow says nothing.
+// The shield-bearer's poses on the horde's own bone table, and a two-bone arm
+// solve so both hands stay on the shield. The row's numbers come in
+// (`SurvivorDef.motion`). As in `gait.ts`, a base generator clears and an overlay
+// adds. Signs: on a hanging limb +x swings it forward, +z rolls it to the body's
+// right; on an upright bone +x tips it back, +z tips its top left, +y turns it left.
+// See docs/systems/render-bearer.md.
 
 import { Euler, Matrix4, Vector3 } from 'three';
 import type { SurvivorMotion } from '../config.ts';
@@ -37,18 +11,16 @@ import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
 
-/** the table's leg, for working out how far a bent stance drops the hips */
+/** the table's leg lengths, for how far a bent stance drops the hips */
 const THIGH = 0.43;
 const SHIN = 0.4;
 const LEG = 0.83;
 const FOOT_LEVEL = 0.75;
 
-/** how far the pelvis sits below standing for a leg bent thigh-forward `t`
- *  and knee-back `k`, splayed `w` (metres at scale 1) */
+/** how far the pelvis drops for a leg bent thigh `t`, knee `k`, splayed `w` (metres at scale 1) */
 const dropOf = (t: number, k: number, w: number): number =>
   THIGH * (1 - Math.cos(t)) + SHIN * (1 - Math.cos(k - t)) + LEG * (1 - Math.cos(w));
 
-/** the legs, as one line: thighs forward and splayed, knees back, feet level */
 function legs(t: Pose, thigh: number, knee: number, wide: number): void {
   set(t, B.thighL, thigh, 0, -wide);
   set(t, B.thighR, thigh, 0, wide);
@@ -58,7 +30,6 @@ function legs(t: Pose, thigh: number, knee: number, wide: number): void {
   setX(t, B.footR, (knee - thigh) * FOOT_LEVEL);
 }
 
-/** a closed fist on a handle */
 function grip(t: Pose, curl: number): void {
   setX(t, B.handL, 0.3 * curl);
   setX(t, B.handR, 0.3 * curl);
@@ -67,17 +38,9 @@ function grip(t: Pose, curl: number): void {
   setX(t, B.thumbR, 0.15 + 0.3 * curl);
 }
 
-/**
- * THE BRACE — the riot-line stance. Low and wide, knees well bent, the
- * trunk folded a little over the shield with the head cranked up to see
- * over it. `worn` is how much of the shield is gone (0 at full pips, 1 at
- * none): a bearer with nothing left sags — folds further, holds its head
- * lower — which is the one readout drawn on the BODY rather than on the
- * kit. The stance is the ROW's (`motion.stance`): a keeper's set is wider
- * and less deep, a machine's base does not bend at all; and a machine
- * does not breathe. A BASE generator. Returns the pelvis drop (metres at
- * scale 1).
- */
+/** The brace: the riot-line stance, low and wide, the head up over the shield.
+ *  `worn` (0 full pips, 1 none) sags it, the one readout on the body. A base
+ *  generator; returns the pelvis drop (metres at scale 1). */
 export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotion): number {
   t.fill(0);
   const { thigh, knee, wide } = m.stance;
@@ -88,8 +51,7 @@ export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotio
   setX(t, B.chest, -0.2 - 0.12 * worn + 0.014 * breathe);
   setX(t, B.neck, 0.16);
   setX(t, B.head, 0.24 - 0.1 * worn);
-  // the arms' FK fallback: forward and down, roughly where the solve puts
-  // them, so the blend into the hold has nowhere silly to pass through
+  // the arms' FK fallback, near where the solve puts them, so the blend passes nowhere silly
   set(t, B.armL, 0.95, 0, -0.3);
   set(t, B.armR, 0.95, 0, 0.3);
   setX(t, B.foreArmL, 0.25);
@@ -98,13 +60,8 @@ export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotio
   return dropOf(thigh, knee, wide);
 }
 
-/**
- * AT REST — the board is cleared. Standing, weight shifting from hip to
- * hip on a slow clock, the shield grounded and leaned against the body
- * with one hand on its rim (the rig solves that hand; the other hangs).
- * A machine stands dead level (`motion.sway` 0) and does not breathe. A
- * BASE generator. Returns the pelvis drop.
- */
+/** at rest (cleared): standing, the shield grounded with a hand on its rim. A base
+ *  generator; returns the pelvis drop. */
 export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
   t.fill(0);
   const thigh = 0.05;
@@ -126,12 +83,7 @@ export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
   return dropOf(thigh, knee, wide);
 }
 
-/**
- * OVERRUN — the night's last board went. Sunk onto bent knees, the trunk
- * folded, the head hanging, the arms slack; the shield lies fallen in
- * front. A machine powers down the same way, and does not breathe doing
- * it. A BASE generator. Returns the pelvis drop.
- */
+/** overrun: sunk on its knees, head hanging. A base generator; returns the pelvis drop. */
 export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
   t.fill(0);
   const thigh = 0.75;
@@ -152,21 +104,14 @@ export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
   return dropOf(thigh, knee, wide);
 }
 
-/**
- * THE SIDE-STEP. A shield wall never crosses its feet: the lead foot steps
- * OUT toward the travel and the trail foot CLOSES, so relative to the hips
- * both feet spread and gather together — what tells the two apart is which
- * one is in the air. `amp` is the step's width (metres at scale 1), `dir`
- * ±1 the travel, `w` how much of this is wanted (0 standing, 1 walking).
- * The phase rides distance, so a foot on the ground does not slide (the
- * rig caps the cadence; past that the bearer skids, and says so with the
- * lean). An OVERLAY. Returns the hip bob (metres at scale 1).
- */
+/** The side-step: a shield wall never crosses its feet — the lead steps out, the
+ *  trail closes. `amp` the step's width (metres at scale 1), `dir` ±1, `w` 0..1 how
+ *  much. The phase rides distance, so a planted foot never slides. An overlay;
+ *  returns the hip bob. */
 export function sideStep(t: Pose, phase: number, amp: number, dir: number, w: number): number {
   if (w <= 0) return 0;
   const sp = Math.sin(phase);
-  // each foot's offset from the hips is (amp/4)·(1 − cos p); as an angle at
-  // the hip that is over the length of the leg
+  // each foot's offset from the hips is (amp/4)·(1 − cos p), an angle over the leg's length
   const spread = (amp * (1 - Math.cos(phase)) * 0.25) / LEG * w;
   addZ(t, B.thighL, -spread);
   addZ(t, B.thighR, spread);
@@ -179,16 +124,13 @@ export function sideStep(t: Pose, phase: number, amp: number, dir: number, w: nu
   addX(t, B.thighL, 0.4 * liftL);
   addX(t, B.shinL, -0.75 * liftL);
   addX(t, B.footL, 0.26 * liftL);
-  // the hips rock over whichever foot is planted, the shoulders counter
   addZ(t, B.pelvis, 0.05 * sp * dir * w);
   addZ(t, B.chest, -0.03 * sp * dir * w);
   return -0.015 * Math.abs(sp) * w;
 }
 
-/** Momentum: the whole trunk leans INTO the travel and rocks back on a
- *  stop (the rig feeds a sprung lean, so the rock-back is in the number).
- *  The head counters to stay level. `lean` in radians, + toward its right.
- *  An OVERLAY. */
+/** momentum: the trunk leans into the travel on the rig's sprung lean, the head
+ *  counters; `lean` in radians, + toward its right. An overlay. */
 export function leanPose(t: Pose, lean: number): void {
   addZ(t, B.pelvis, -0.1 * lean);
   addZ(t, B.belly, -0.4 * lean);
@@ -196,13 +138,8 @@ export function leanPose(t: Pose, lean: number): void {
   addZ(t, B.head, 0.55 * lean);
 }
 
-/**
- * THE SKID. Past what feet can do (the row's `motion.stride.cadenceMax`) the bearer stops
- * pretending to step: the trailing leg goes out straight and pushes, the
- * leading one bends under the weight, and the body sinks — a hockey stop
- * with a shield. `leanN` is the sprung lean, −1..1, so it comes in with the
- * momentum and goes out with it. An OVERLAY. Returns an extra pelvis drop.
- */
+/** the skid, past `motion.stride.cadenceMax`: the trailing leg straight and pushing,
+ *  the body sinking; `leanN` −1..1. An overlay; returns an extra drop. */
 export function skidPose(t: Pose, leanN: number): number {
   const k = Math.abs(leanN);
   const ks = k < 0.45 ? 0 : (k - 0.45) / 0.55;
@@ -223,9 +160,7 @@ export function skidPose(t: Pose, leanN: number): number {
   return 0.05 * w;
 }
 
-/** The absorb of a catch: knees give, the trunk folds onto the shield, the
- *  head ducks a hair, the weight goes onto the foot under the hit end and
- *  that shoulder rides back. `side` is which end took it (±1). An OVERLAY. */
+/** the absorb of a catch, the weight onto the hit end (`side` ±1). An overlay. */
 export function catchPose(t: Pose, k: number, side: number): void {
   if (k <= 0) return;
   addX(t, B.belly, -0.1 * k);
@@ -239,8 +174,7 @@ export function catchPose(t: Pose, k: number, side: number): void {
   addY(t, B.chest, 0.1 * side * k);
 }
 
-/** The bash (the Ram's active): a drive off the back foot, everything
- *  thrown into the shield, the head kept up on the crowd. An OVERLAY. */
+/** the bash (the Ram's active), off the back foot. An overlay. */
 export function bashPose(t: Pose, k: number): void {
   if (k <= 0) return;
   addX(t, B.belly, -0.15 * k);
@@ -251,10 +185,7 @@ export function bashPose(t: Pose, k: number): void {
   addXPair(t, B.footL, B.footR, 0.075 * k);
 }
 
-/** A breach: something got past, BEHIND the bearer. It jerks, and looks
- *  over the shoulder on that side — the "what was that" beat the dead kit's
- *  threat glance plays after a hit. `side` ±1 is which side it went by. An
- *  OVERLAY. */
+/** a breach behind: a look over that shoulder (`side` ±1). An overlay. */
 export function glancePose(t: Pose, side: number, k: number): void {
   if (k <= 0) return;
   addY(t, B.neck, -0.45 * side * k);
@@ -265,8 +196,7 @@ export function glancePose(t: Pose, side: number, k: number): void {
   addX(t, B.head, 0.05 * k);
 }
 
-/** A ball lost, a life lost: the shoulders drop and the head goes down for
- *  a moment. An OVERLAY. */
+/** a ball or a life lost: shoulders drop, head down. An overlay. */
 export function slumpPose(t: Pose, k: number): void {
   if (k <= 0) return;
   addX(t, B.belly, -0.08 * k);
@@ -277,9 +207,7 @@ export function slumpPose(t: Pose, k: number): void {
   addXPair(t, B.shinL, B.shinR, -0.1 * k);
 }
 
-/** The idle break: a re-grip — the shoulders hitch, the shield is
- *  hoisted a hair and settled (the rig lifts it), the head comes up. An
- *  OVERLAY. */
+/** the idle re-grip (the rig lifts the shield). An overlay. */
 export function regripPose(t: Pose, k: number): void {
   if (k <= 0) return;
   addX(t, B.belly, 0.03 * k);
@@ -287,18 +215,12 @@ export function regripPose(t: Pose, k: number): void {
   addX(t, B.head, 0.07 * k);
 }
 
-/**
- * THE READY BOUNCE — a keeper's set position is never still: up on the
- * toes and down, the heels off the ground on the up-beat, the knees giving
- * a hair. `phase` is the bob's clock, `amp` its height (metres at scale 1),
- * `w` how much is wanted. An OVERLAY. Returns the pelvis rise (negative
- * drop).
- */
+/** the ready bounce, a keeper's set: `phase` the bob's clock, `amp` its height, `w`
+ *  how much. An overlay; returns the pelvis rise. */
 export function bouncePose(t: Pose, phase: number, amp: number, w: number): number {
   if (w <= 0 || amp <= 0) return 0;
   const k = (0.5 - 0.5 * Math.cos(phase)) * w;
-  // the heels lift: the toe stays down, so the foot pitches toe-down at
-  // the ankle (−x on a foot), the knee straightens a little with it
+  // the heels lift, so the foot pitches toe-down (−x on a foot)
   addXPair(t, B.footL, B.footR, -0.35 * k);
   addXPair(t, B.shinL, B.shinR, 0.12 * k);
   addXPair(t, B.thighL, B.thighR, -0.06 * k);
@@ -306,37 +228,28 @@ export function bouncePose(t: Pose, phase: number, amp: number, w: number): numb
   return -amp * k;
 }
 
-/**
- * THE DIVE — the body's half of the Keeper's save (the rig moves the root
- * and solves the near arm to the ball). `side` ±1 is which end of the
- * shield the ball went past; `out` is the stretch (0 braced, 1 fully
- * extended toward the ball); `down` is how far she has gone to the ground
- * (1 lying on her side). The far leg DRIVES: it goes straight and back and
- * trails away, toe pointed; the near leg tucks. The shoulders turn to the
- * ball and the trunk bends toward it. On the ground the head tips along
- * the body toward the ball and lifts to watch it go — the one thing a
- * keeper never stops doing. An OVERLAY.
- */
+/** The dive, the body's half of the Keeper's save (the rig moves the root and the
+ *  near arm). `side` ±1 the end the ball went past, `out` 0..1 the stretch, `down`
+ *  0..1 to the ground. An overlay. */
 export function divePose(t: Pose, side: number, out: number, down: number): void {
   if (out <= 0 && down <= 0) return;
   const far = side > 0 ? 'L' : 'R';
   const near = side > 0 ? 'R' : 'L';
-  // the far leg: driven straight and back, trailing away from the ball
+  // the far leg drives, straight and back
   addX(t, B[`thigh${far}`], -0.45 * out);
   addX(t, B[`shin${far}`], 1.15 * out);
   addX(t, B[`foot${far}`], -0.3 * out);
   addZ(t, B[`thigh${far}`], -side * 0.28 * out);
-  // the near leg: tucked, the knee drawn up
+  // the near leg tucks
   addX(t, B[`thigh${near}`], 0.55 * out);
   addX(t, B[`shin${near}`], -0.25 * out);
   addZ(t, B[`thigh${near}`], side * 0.1 * out);
-  // the trunk: shoulders round to the ball, a bend toward it
+  // the shoulders round to the ball
   addY(t, B.chest, -side * 0.55 * out);
   addZ(t, B.belly, -side * 0.22 * out);
   addZ(t, B.chest, -side * 0.18 * out);
   addX(t, B.belly, 0.1 * out);
-  // on the ground: the head along the body toward the ball, lifted to
-  // watch it, the near shoulder low
+  // on the ground the head lifts to watch it go
   addZ(t, B.neck, -side * 0.3 * down);
   addZ(t, B.head, -side * 0.35 * down);
   addX(t, B.neck, 0.12 * down);
@@ -344,8 +257,7 @@ export function divePose(t: Pose, side: number, out: number, down: number): void
   addZ(t, B.pelvis, side * 0.12 * down);
 }
 
-/** A machine's breach: no flinch, no shoulder — the head SNAPS round to
- *  the side it went past and holds the fix. `side` ±1. An OVERLAY. */
+/** a machine's breach: the head snaps round and holds (`side` ±1). An overlay. */
 export function snapPose(t: Pose, side: number, k: number): void {
   if (k <= 0) return;
   addY(t, B.neck, -0.35 * side * k);
@@ -353,7 +265,7 @@ export function snapPose(t: Pose, side: number, k: number): void {
   addX(t, B.head, -0.06 * k);
 }
 
-// ── the arm solve ─────────────────────────────────────────────────────────
+// ── the arm solve ──
 
 const vD = new Vector3();
 const vP = new Vector3();
@@ -366,20 +278,10 @@ const vZ = new Vector3();
 const mBasis = new Matrix4();
 const eul = new Euler();
 
-/**
- * Put a hand on a point. Closed-form two-bone IK in the CHEST's frame: the
- * shoulder pivot comes off the skeleton, the target is where the wrist
- * pivot should be, `pole` is the direction the ELBOW should go (out and
- * down for a hold — the elbow is most of what a hold says, and a solve that
- * picks its own elbow says nothing, per the dead kit's weapon-hold notes).
- *
- * The upper arm's whole rotation is built as a basis — its −Y down the
- * segment, its −Z the direction the elbow bends — and read back as the
- * table's YXZ eulers, so the puppet's own compose reproduces it exactly;
- * the forearm is then a pure X hinge. Written at weight `w` over whatever
- * the pose already holds, so a hold can be taken up and let go over a few
- * frames rather than switched.
- */
+/** Put a hand on a point: closed-form two-bone IK in the chest's frame. `pole` is
+ *  where the elbow goes, the caller's choice, since the elbow is most of what a hold
+ *  says. The upper arm is a basis (−Y down the segment, −Z the bend) read back as
+ *  YXZ eulers; the forearm is an X hinge. Blended in at weight `w`. */
 export function solveArm(
   a: Pose, sk: Skeleton, arm: number, fore: number, hand: number,
   tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number,
@@ -392,25 +294,21 @@ export function solveArm(
   const L2 = -sk.pivot[hand * 3 + 1];
   vD.set(tx - sx, ty - sy, tz - sz);
   let d = vD.length();
-  // never fully straight — a locked elbow is ugly and a singularity — and
-  // never on top of the shoulder
+  // never fully straight (ugly, and a singularity) and never on the shoulder
   const maxD = L1 + L2 - 0.012 * sk.scale;
   if (d > maxD) { vD.multiplyScalar(maxD / d); d = maxD; }
   if (d < 0.05) { vD.set(0, -0.05, 0); d = 0.05; }
   vD.divideScalar(d);
   const alpha = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
   const bend = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
-  // the pole, made perpendicular to the shoulder→target line
   vP.set(px, py, pz);
   vP.addScaledVector(vD, -vP.dot(vD));
   if (vP.lengthSq() < 1e-6) vP.set(0, -1, 0).addScaledVector(vD, vD.y);
   if (vP.lengthSq() < 1e-6) vP.set(1, 0, 0).addScaledVector(vD, -vD.x);
   vP.normalize();
-  // the upper arm: swung off the line toward the pole by the shoulder angle
   vU.copy(vD).multiplyScalar(Math.cos(alpha)).addScaledVector(vP, Math.sin(alpha));
-  // the forearm: from the elbow on to the target
   vF.copy(vD).multiplyScalar(d).addScaledVector(vU, -L1).normalize();
-  // …and the direction the elbow bends in: the forearm's part off the arm
+  // …and the way the elbow bends: the forearm's part off the arm
   vB.copy(vF).addScaledVector(vU, -vF.dot(vU));
   if (vB.lengthSq() < 1e-8) vB.copy(vP).negate();
   vB.normalize();
@@ -428,15 +326,8 @@ export function solveArm(
   a[fore * 3 + 2] *= 1 - w;
 }
 
-// ── the kit ───────────────────────────────────────────────────────────────
-//
-// THE KIT IS THE ROW'S (`SurvivorDef.gear`, 2026-09-18): the helmet, a
-// cap, a mast — boxes hung on named bones, resolved by the rig. THE PACK IS
-// THE RIG'S (`render.paddle.packs`, 2026-09-24), one build a tier of the
-// stash, and the blast canisters ride whichever pack is worn, where its
-// build says (`PackBuild.canister`). What stays here is the one thing every
-// pack shares because the HUD is drawn against it: what a canister IS.
+// ── the kit ──
+// What a canister is stays here, because the HUD is drawn against it.
 
-/** a blast canister, one per charge: its box, in the bone's frame at
- *  scale 1 (the pickup is the same object at 1:3, `render/view.ts`) */
+/** a blast canister, one per charge, in the bone's frame at scale 1 (the pickup is it at 1:3) */
 export const CANISTER: { size: [number, number, number] } = { size: [0.05, 0.15, 0.05] };

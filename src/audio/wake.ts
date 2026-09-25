@@ -1,32 +1,18 @@
-// A WAKE: what a ball sounds like in flight (`BallVoice.wake`). One per live
-// ball, built when it is first in the air and steered every frame: the
-// level follows speed against the cap, the pan and the depth follow the
-// ball, tuned tones sit on the key and slide when it changes, and CRACKLE is
-// scheduled — short bursts at an uneven rate, more of them the faster it
-// flies — because a crackle is pops and a held noise is static. Used by the
-// engine (`audio.ts`) and rendered by the sheet (`studio/sounds.ts`) through
-// the same code, so what is measured is what plays.
-//
-// A FLOURISH, NOT A DRONE (the eighth pass, 2026-09-22): "the arc ball and
-// the frost ball sound good but it is too constant". The body of a wake —
-// its tones and its roar — swells after every contact (`since`, seconds
-// since the last) and falls back to `rest` of itself over `tail`, so a
-// held tone is a ring-out after a hit and then quiet. What ticks — the
-// pops, the glints — is heard all the way through, thicker just after a
-// hit. And the whole wake sits under a level the engine sets per frame
-// (`mul`): quieter up the lane, fuller coming at the shield, the nearest
-// ball in full and the rest behind it, stepping back as a rally runs long.
+// A ball's sound in flight, one per live ball, steered every frame. Nothing
+// held may be static: a crackle is scheduled pops, never a held noise. The
+// body swells after each contact and falls back to `rest` over `tail`, so it
+// is a flourish, not a drone; the pops and glints tick throughout. The engine
+// and the sound sheet share this code, so what is measured is what plays.
 
 import { CONFIG, type Key, type WakeDef } from '../config.ts';
 import { clamp } from '../math.ts';
 import { quantize } from './key.ts';
-import { glide, modulate, playLayers, semitones, startAt, sustain, type SynthEnv } from './synth.ts';
+import { glide, modulate, playLayers, semitones, startAt, stopAt, sustain, type SynthEnv } from './synth.ts';
 
 export interface Wake {
   /** steer it: speed as a fraction of the cap, place, the key, the time,
    *  seconds since its last contact, and the level the engine wants it at */
   update(speed: number, pan: number, depth: number, key: Key | null, t: number, since?: number, mul?: number): void;
-  /** let it go: a short fade, then the sources stop */
   stop(at: number): void;
   /** silence it and leave it built — the ball is caught, not gone */
   rest(t: number): void;
@@ -35,20 +21,12 @@ export interface Wake {
 const SP = CONFIG.audio.mix.spatial;
 const WK = CONFIG.audio.mix.wake;
 const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
-/** the most pops or glints one frame may schedule — a frame is a few tens
- *  of milliseconds, and a loop that could run away must not */
+/** the most pops or glints one frame may schedule */
 const MAX_TICKS = 12;
 
-/**
- * THE FLOURISH, as numbers (pure, `test/audio.test.ts`): `since` seconds
- * after a contact, how much of the body is sounding and how thick the
- * ticking is, both in bounds whatever `since` is. A contact is stamped a
- * few milliseconds AHEAD of the clock (it is scheduled `mix.lookahead`
- * out), so `since` is NEGATIVE for a frame after every hit — and the first
- * cut read that as a negative envelope, a negative rate of pops, and a
- * loop that counted backwards in time until a start at a negative time
- * threw and took the game with it (2026-09-22, on the Arc and the Frost).
- */
+/** how much of the body sounds and how thick the ticking is, `since` s after
+ *  a contact. Clamped: a contact is stamped `mix.lookahead` ahead of the
+ *  clock, so `since` is negative for a frame after every hit. */
 export function flourish(since: number, rest: number, tail: number): { fresh: number; body: number; thick: number } {
   const s = Number.isFinite(since) ? Math.max(0, since) : Infinity;
   const fresh = clamp(s < WK.attack ? s / WK.attack : Math.exp(-(s - WK.attack) / tail), 0, 1);
@@ -58,8 +36,7 @@ export function flourish(since: number, rest: number, tail: number): { fresh: nu
 
 export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: AudioNode | null, t: number, key: Key | null): Wake {
   const ctx = env.ctx;
-  // the BODY (tones, roar) under the flourish; the SPARKS (pops, glints)
-  // beside it; both into the level the engine sets, then placed
+  // the body (tones, roar) takes the flourish; the sparks (pops, glints) do not
   const gain = ctx.createGain();
   gain.gain.value = 0;
   const spark = ctx.createGain();
@@ -97,7 +74,6 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
       sources.push(s.src);
       if (l.detune) {
         const d = sustain(env, 'tone', t, lg, { wave: l.wave, freq: f + l.detune });
-        // the pair moves with its partner: the same base, the same tuning, a hair above
         tones.push({ osc: d.osc!, base: l.freq + l.detune, tuned: !!l.tuned });
         sources.push(d.src);
       }
@@ -105,12 +81,10 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
   }
   let mod: GainNode | null = null;
   if (def.flicker) {
-    // slow noise on the gain: a roar's unevenness (baked, never a filter)
+    // a roar's unevenness; its depth is the level, set each frame
     mod = ctx.createGain();
     mod.gain.value = 0;
     sources.push(modulate(env, t, Infinity, 9, 1, mod.gain as unknown as AudioParam));
-    // `modulate` scales by depth into the param; here the depth is the
-    // level, set each frame, so the wobble feeds a gain that feeds the gain
     mod.connect(gain.gain);
   } else if (def.lfo) {
     mod = ctx.createGain();
@@ -124,7 +98,6 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
   let nextPop = t;
   let nextGlint = t;
   let level = 0;
-  /** the key's notes inside the glints' band, refreshed with the key */
   const glintNotes: number[] = [];
   const noteBand = (): void => {
     glintNotes.length = 0;
@@ -143,8 +116,6 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
     update(speed, panAt, depth, k, tt, since = 0, mul = 1) {
       const sp = clamp(speed, 0.2, 1.5);
       level = def.gain * Math.pow(sp, def.bySpeed);
-      // THE FLOURISH: in over `attack`, so the hit is heard clean first, and
-      // back to the rest over the row's tail
       const f = flourish(since, def.rest, def.tail);
       const body = f.body;
       glide(gain.gain, level * body, tt, 0.04);
@@ -152,7 +123,7 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
       glide(bus.gain, mul, tt, 0.08);
       glide(pan.pan, panAt, tt, 0.06);
       glide(lp.frequency, lerp(SP.nearCut, SP.farCut, depth), tt, 0.08);
-      // the key changed under it (a new place, the dawn): tuned tones slide
+      // a new key: tuned tones slide
       if (k && (k.root !== keyRoot || k.scale !== keyScale)) {
         key = k;
         keyRoot = k.root;
@@ -164,9 +135,7 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
         for (const tn of tones) glide(tn.osc.frequency, (tn.tuned ? tunedHz(tn.base) : tn.base) * semitones(def.pitchBySpeed * (sp - 0.5)), tt, 0.06);
       }
       if (mod) glide(mod.gain, level * body * (def.flicker ?? 0.4), tt, 0.1);
-      // how thick the ticking is: sparse in the rest, a burst after a hit
       const thick = Math.max(0.3, sp) * f.thick;
-      // CRACKLE: bursts scheduled up to now, more of them the faster it flies
       const pops = def.pops;
       if (pops) {
         if (!(nextPop >= tt - 0.5)) nextPop = tt;
@@ -176,7 +145,6 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
           nextPop += (1 / (pops.rate * thick)) * (0.3 + env.rng() * 1.4);
         }
       }
-      // GLINTS: the ice ticking in flight, a note of the key each
       const gl = def.glints;
       if (gl && glintNotes.length) {
         if (!(nextGlint >= tt - 0.5)) nextGlint = tt;
@@ -191,7 +159,7 @@ export function createWake(env: SynthEnv, def: WakeDef, out: AudioNode, send: Au
     stop(at) {
       glide(gain.gain, 0, at, 0.05);
       glide(spark.gain, 0, at, 0.05);
-      for (const s of sources) { try { s.stop(at + 0.4); } catch { /* stopped */ } }
+      for (const s of sources) stopAt(s, at + 0.4);
     },
   };
 }

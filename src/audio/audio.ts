@@ -1,30 +1,9 @@
-// THE SOUND ENGINE: one AudioContext, its buses and its room, and the four
-// things that play through them — the sim's events (`plan.ts` decides,
-// this realizes), each ball's wake, the bearer's feet, and the place's air
-// (`beds.ts`). Presentation, like `render/`: it reads the sim and never
-// writes back, never imports three, and rolls its variation off
-// `Math.random` the way `fx.ts`'s debris does. Every number is
-// `CONFIG.audio`'s.
-//
-// THE GRAPH. Three buses — effects, air, shell — into a master, into a
-// limiter, into the speaker; the effects bus through a soft clip first, for
-// weight. One convolver is the ROOM, fed by a send every voice puts a share
-// into; its impulse response is `bake.ts`'s for the place, swapped when the
-// place changes. A DUCK before the air and before the wakes is how the
-// world steps back for a breach, a life, a blast.
-//
-// A VOICE IS BUDGETED the way the floor is (`render.corpseKeep`): a row may
-// have `voices` of itself at once and the oldest is stolen; the whole thing
-// has a cap by tier, and past it the lowest priority goes — a wall tap
-// never costs a kill. Stealing is a 10 ms fade, never a cut.
-//
-// THE UNLOCK. A context may only start inside a gesture, so the first tap,
-// click or key anywhere on the page builds the graph and resumes it, and
-// the listeners come off once it runs. iOS also INTERRUPTS a running
-// context (a call, the mute switch) and hands it back suspended, so a
-// state change that was not this module's own re-arms them. Nothing here
-// is proved by a still: the unlock, the pause and the air under the
-// screens are `scripts/smoke.mjs`'s.
+// The sound engine: one AudioContext, its buses and room, playing the sim's
+// events (`plan.ts` decides, this realizes), the wakes, the feet and the air.
+// Presentation: reads the sim, never writes back, never imports three.
+// Voices are budgeted per row and per tier; a steal is a 10 ms fade, never a
+// cut. A context resumes only inside a gesture, and iOS can suspend it at
+// any time, so a foreign state change re-arms the unlock. See docs/systems/audio.md.
 
 import {
   CONFIG, type AudioBus, type BallKind, type FinaleCue, type Key, type SceneKind, type SoundKey, type SurvivorKind, type UiKey,
@@ -48,10 +27,8 @@ export interface AudioWorld {
   /** how far on the lamps are, 0..1 */
   lamps: number;
   gust: number;
-  /** how present the street is: 1 on a board, `mix.menus` under a screen
-   *  over it, 0 where it is not seen at all (the title) */
+  /** 1 on a board, `mix.menus` under a screen, 0 under the title */
   air: number;
-  /** the board is ticking */
   live: boolean;
   survivor: SurvivorKind;
   /** the music plays under a live board too (`Settings.musicInPlay`) */
@@ -64,9 +41,7 @@ export interface AudioStats {
   voices: number;
   wakes: number;
   bed: boolean;
-  /** the master the air is being steered at — `mix.air` on the road, a
-   *  trace under a screen, 0 under the title. The air standing down
-   *  between boards is a real-time claim, so `scripts/smoke.mjs` reads it. */
+  /** the level the air is steered at; `scripts/smoke.mjs` reads it */
   air: number;
   levels: Record<AudioBus, number>;
   music: string | null;
@@ -74,7 +49,6 @@ export interface AudioStats {
   tracks: number;
   scene: SceneKind | null;
   key: { root: number; scale: number[] } | null;
-  /** what the place's score has played (`audio/score.ts`) */
   score: { cues: number; bars: number };
 }
 
@@ -83,7 +57,6 @@ export interface Audio {
   frame(): void;
   /** once per sim step, after it: this step's events, scheduled in order */
   consume(sim: Sim): void;
-  /** once per frame: the wakes, the feet, the air */
   update(sim: Sim, dt: number, w: AudioWorld): void;
   /** `pitch` in semitones, `degree` a step of the lane's keyboard — the tally's climb */
   ui(key: UiKey, pitch?: number, degree?: number): void;
@@ -92,24 +65,19 @@ export interface Audio {
   reset(): void;
   /** each bus's gain — the settings' levels resolved through `mix.levels` */
   setLevels(levels: Record<AudioBus, number>): void;
-  /** the track playing, by name */
   music(): string | null;
-  /** on to the next track */
   skip(): void;
   /** the page is hidden — nothing plays, nothing is scheduled */
   hidden(on: boolean): void;
   stats(): AudioStats;
-  /** the dev key: step through every row and play it centred; the name */
+  /** dev: play the next row centred and return its name */
   audition(dir: number): string;
-  /** what the board is in, for anything the app plays itself */
   key(): Key | null;
-  /** WHAT THE BALL STRUCK (2026-09-22): the set's answer, handed in once
-   *  by the app — a wall's piece and a hazard's prop, for their materials */
+  /** what a wall or hazard contact struck, for its material */
   surfaces(s: Surfaces): void;
-  /** the SET says a row at (x, y) in the lane — a lamp's crackle, a crow */
+  /** a row the set says at (x, y) in the lane */
   say(key: SoundKey, x: number, y: number): void;
-  /** THE ENDINGS (`audio/finale.ts`): a cue of a board's end — `begin`
-   *  steps the air back for `n` seconds; the rest are the ceremony's */
+  /** a board's ending cue (`finale.ts`); `begin` steps the air back for `n` s */
   finale(cue: FinaleCue, n?: number): void;
 }
 
@@ -122,14 +90,12 @@ interface Graph {
   duckAir: GainNode;
   duckWake: GainNode;
   duckMusic: GainNode;
-  /** the music's own gain under the level: `mix.music.gain`, and the
-   *  road's share of it — the duck is a node of its own so the two never
-   *  fight over one param */
+  /** the music's gain and the road's share of it; the duck is a separate
+   *  node so the two never fight over one param */
   musicIn: GainNode;
   reverbIn: GainNode;
   convolver: ConvolverNode;
   music: MusicPlayer;
-  /** the endings, into the shell's bus and the room */
   finale: Finale;
 }
 
@@ -160,15 +126,13 @@ export function createAudio(tier: AudioTier): Audio {
   const planner: Planner = createPlanner(Math.random);
   const active: Active[] = [];
   const wakes: (BallWake | null)[] = [];
-  /** when each ball slot last struck something, on the context's clock —
-   *  what a wake's flourish counts from */
+  /** when each ball slot last struck something (context clock) */
   const kickAt = new Float64Array(CONFIG.ball.maxBalls).fill(-Infinity);
   const rooms = new Map<SceneKind, AudioBuffer>();
   let walked = 0;
   let lastX = NaN;
   let auditionAt = -1;
   let airAt = 0;
-  /** what the board is in (`audio/key.ts`): the place's root, the hour's scale */
   let key: Key | null = null;
   let surfaces: Surfaces | null = null;
 
@@ -205,8 +169,7 @@ export function createAudio(tier: AudioTier): Audio {
     const duckAir = bus();
     buses.ambience.connect(duckAir).connect(master);
     buses.ui.connect(master);
-    // the music: its own bus, ducked, into the master — through the limiter
-    // with everything else, so a loud track cannot ride over a breach
+    // through the limiter, so a loud track cannot ride over a breach
     const duckMusic = bus();
     const musicIn = bus();
     musicIn.gain.value = MIX.music.gain;
@@ -233,13 +196,11 @@ export function createAudio(tier: AudioTier): Audio {
       if (ctx.state === 'running') { unlocked = true; disarm(); if (scene && !bed) dress(g, scene, wet); }
       else if (!isHidden && anyOn()) arm();
     });
-    // the room's return is the only thing built after the scene is known
     roomReturn = wet;
     return g;
   }
   let roomReturn: GainNode | null = null;
 
-  /** a place's ROOM, baked once and kept: the impulse its reverb is */
   function room(g: Graph, s: SceneKind): AudioBuffer {
     let ir = rooms.get(s);
     if (!ir) {
@@ -275,7 +236,7 @@ export function createAudio(tier: AudioTier): Audio {
   function unlock(): void {
     if (!supported) return;
     graph ??= build();
-    // inside the gesture: the decks are blessed here or never
+    // iOS blesses a media element only inside a gesture
     graph.music.bless();
     if (!isHidden && anyOn() && graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => { /* not yet */ });
   }
@@ -297,15 +258,9 @@ export function createAudio(tier: AudioTier): Audio {
     else if (want && graph.ctx.state !== 'running') { void graph.ctx.resume().catch(() => {}); arm(); }
   }
   arm();
-  // THE GRAPH IS BUILT WHILE NOTHING IS HAPPENING (2026-09-22). It was built
-  // inside the first gesture — the three noises, the slow wobble, the
-  // context, the buses — and a place's room the moment the context ran:
-  // hundreds of milliseconds of baking on the frame the player pressed Play,
-  // measured on a throttled CPU as a single long task. An AudioContext may
-  // be MADE without a gesture; it only starts suspended, and resuming it is
-  // all the gesture has to do (`unlock`, which still blesses the music decks
-  // inside it, where iOS insists). So the build and every place's room are
-  // baked in idle time at boot, one piece per idle slot.
+  // The graph and every room are baked in idle time at boot: built inside
+  // the first gesture they were a long task on the Play tap. A context may be
+  // made without a gesture; the gesture only resumes it.
   const idle = (fn: () => void): void => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2000 });
     else setTimeout(fn, 250);
@@ -352,8 +307,7 @@ export function createAudio(tier: AudioTier): Audio {
     const out = ctx.createGain();
     out.gain.value = cue.gain * (cue.def.spatial ? lerp(1, SP.farGain, cue.depth) : 1);
     let node: AudioNode = out;
-    // one lowpass for both what darkens a sound: distance up the lane, and
-    // a SOFT hit (`mix.contact`, the cue's `bright`) — the darker of the two
+    // one lowpass for distance and a soft hit's `bright`, the darker wins
     let cut = cue.bright ?? Infinity;
     if (cue.def.spatial) {
       const pan = ctx.createStereoPanner();
@@ -379,8 +333,7 @@ export function createAudio(tier: AudioTier): Audio {
     if (cue.duck) duck(g, t);
   }
 
-  /** THE AIR STEPS BACK for an ending: the player's music and the street's
-   *  air held down for `seconds`, then let go */
+  /** an ending holds the music and the air down for `seconds` */
   function hush(g: Graph, t: number, seconds: number): void {
     const H = FINALE.hush;
     for (const [node, to] of [[g.duckMusic, H.music], [g.duckAir, H.air]] as const) {
@@ -406,8 +359,8 @@ export function createAudio(tier: AudioTier): Audio {
     wakes[i] = null;
   }
 
-  /** A BALL STRUCK SOMETHING: its wake flourishes. A wall, the shield or a
-   *  hazard says which ball; a body does not, so it is the ball nearest it */
+  /** a contact makes its ball's wake flourish; a body hit names no ball, so
+   *  the nearest one takes it */
   function kick(sim: Sim, t: number): void {
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
@@ -437,13 +390,12 @@ export function createAudio(tier: AudioTier): Audio {
     const voice = BALL_VOICES[sim.ballKind];
     const cap = CONFIG.balls[sim.ballKind].cap;
     const WK = MIX.wake;
-    // THE NEAREST THE SHIELD is the one heard in full; the rest behind it
+    // only the ball nearest the shield is heard in full
     let near = -1;
     for (let i = 0; i < sim.balls.length; i++) {
       const b = sim.balls[i];
       if (b.alive && !b.attached && (near < 0 || b.y < sim.balls[near].y)) near = i;
     }
-    // …and a long rally steps the wakes back for the notes to carry it
     const fatigue = lerp(1, WK.fatigue.floor, clamp(sim.streak / WK.fatigue.at, 0, 1));
     for (let i = 0; i < sim.balls.length; i++) {
       const b = sim.balls[i];
@@ -504,8 +456,6 @@ export function createAudio(tier: AudioTier): Audio {
       if (!graph || graph.ctx.state !== 'running') return;
       updateWakes(graph, sim, w.live);
       updateFeet(graph, sim, w);
-      // the music: wanted whenever its bus is up, unless the board is live
-      // and the player keeps it for between boards; quieter on the road
       const musicOn = levels.music > 0 && (!w.live || w.musicInPlay);
       graph.music.update(musicOn, graph.ctx.currentTime);
       glide(graph.musicIn.gain, MIX.music.gain * (w.live ? MIX.music.inPlay : 1), graph.ctx.currentTime, 0.8);
@@ -523,9 +473,7 @@ export function createAudio(tier: AudioTier): Audio {
       play(graph, cue, graph.ctx.currentTime + MIX.lookahead, graph.buses.ui);
     },
     place(s) {
-      // the same place again keeps its bed: rebuilding the air for the board
-      // after a board on the same street was a few dozen milliseconds of
-      // nodes on the tap that opens it, for the same sound
+      // the same place keeps its bed: rebuilding it stalled the tap that opens a board
       if (s === scene && bed) return;
       scene = s;
       if (graph && roomReturn && graph.ctx.state === 'running') dress(graph, s, roomReturn);
@@ -559,7 +507,7 @@ export function createAudio(tier: AudioTier): Audio {
       if (!graph || graph.ctx.state !== 'running') return;
       const t = graph.ctx.currentTime + MIX.lookahead;
       if (cue === 'begin') hush(graph, t, n);
-      // the morning is heard in MAJOR, whatever the sweep's lamps say yet
+      // dawn is major whatever the sweep's lamps say yet
       const k = key ?? keyFor(scene ?? 'street', 1);
       graph.finale.play(cue, n, cue === 'dawn' ? { root: k.root, scale: MUSIC.dawn } : k, t);
     },
@@ -592,14 +540,8 @@ export function createAudio(tier: AudioTier): Audio {
   });
 }
 
-/**
- * A SOUND NEVER STOPS THE GAME (2026-09-22). A throw inside the engine — a
- * source started at a bad time, once — ran up through the frame loop and
- * put up the fatal screen mid-board. Every entry point of the facade is
- * wrapped: a failure is skipped, said once in the console, and the board
- * plays on in whatever sound is left. Presentation may fail; it may not
- * take the game with it.
- */
+/** A sound never stops the game: every entry point is wrapped, a throw is
+ *  skipped and said once in the console, and the board plays on. */
 function guarded(a: Audio): Audio {
   let said = false;
   const out: Record<string, unknown> = {};

@@ -1,6 +1,6 @@
 ---
 kind: decision
-title: The shell is a stack, not a slot
+title: The shell is a stack — covered layers inert, a scrim stated against the board, a replacement never animated
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-15
@@ -11,33 +11,25 @@ source:
   - src/ui/shell.css
 ---
 
-# The shell is a stack, not a slot
+# The shell is a stack — covered layers inert, a scrim stated against the board, a replacement never animated
 
-**Decision.** Screens are pushed, replaced and popped on a stack; a screen
-is `{ id, chrome, body }` that DECLARES a nav bar, a tab bar, a sheet or a
-scrim and never paints its own; the shell draws the chrome, keeps what is
-underneath in the DOM, and knows nothing of a board, a night or a run.
+**Decision.** Screens are pushed, replaced and popped, each declaring its
+chrome for the shell to draw. Covered layers are `inert`; a page over a page
+gets black behind it, a sheet never; a replacement is unanimated; a rebuild
+keeps scroll. Lives in [the shell](../systems/shell-and-kit.md).
 
-**Why.** The v3 flow is a stack: the map presents a node preview over
-itself, the loadout presents a picker, and both dismiss to what was
-underneath — a sheet's whole point is the screen still visible above it. A
-screen that painted its own chrome would be a screen that could paint it
-differently, and the tab bar, the nav bar and the grabber have to be the
-same object on every screen.
+**Why.** A sheet's point is the screen still visible above it, so what is
+under stays in the DOM — and a covered button is still focusable (a harness
+pressed the covered *Into the night*). Over another page a scrim shows its
+text through the gaps. The fade runs on the whole layer, scrim included, so
+fading in a replacement flashed the street to full brightness for 180 ms on
+every re-dress. A switch at a page's foot jumped it to its top.
 
-Three arrivals and nothing else: a sheet rises, a pushed page slides in, a
-page over the bare board fades — transform and opacity only, none under
-Reduce Motion, no exit animations. "Tap anywhere" is the whole layer, since
-a page panel covers the scrim entirely. A screen may hand the shell a
-`back` — a full-bleed layer behind the panel — which the title's eye
-field, the map's veil and the find's halo use.
+**Not taken.**
+- A single slot; exit animations; a screen owning its chrome.
+- Removing covered layers from the DOM; a scrim chosen per layer by the screen.
+- Fading the panel alone; patching a changed control in place.
 
-**Not taken.** A single slot (the map could not sit behind its own sheet).
-Exit animations. A screen owning its chrome.
-
-**Consequences.** `Shell.top()` is what the frame loop's "is the board
-covered" keys off; `clear()` uncovers the board; `depth()` exists so a tab
-can unwind a pushed page; `rebuild()` remakes the whole stack for a change
-made on top of it. Every later rule about layers — inert, the scrim's
-ground, the paint order, a replacement not arriving — is a rule about this
-stack. Lives in [the shell and the kit](../systems/shell-and-kit.md).
+**Consequences.** The shell remembers the screen that just left until the next
+microtask, so clear-then-mount is a replacement too; `scripts/smoke.mjs` holds
+the flash.

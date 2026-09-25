@@ -1,40 +1,35 @@
 ---
 kind: decision
-title: The old hostname is a second Worker that only redirects
+title: The old hostname is a second Worker that only redirects, shipped by hand and asserted by CI
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-21
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - wrangler.redirect.jsonc
   - redirect/worker.js
-  - wrangler.jsonc
 ---
 
-# The old hostname is a second Worker
+# The old hostname is a second Worker that only redirects, shipped by hand and asserted by CI
 
-**Decision.** `runner.dhin.dev`, the site's hostname until 2026-09-21,
-belongs to `dead-runner-redirect` (`wrangler.redirect.jsonc`,
-`redirect/worker.js`): ten lines that 301 every request to
-`breakout.dhin.dev` with the path and the QUERY carried over, no assets,
-no bindings, shipped by hand with `npm run deploy:redirect`.
+**Decision.** `runner.dhin.dev` is a ten-line Worker that 301s to
+`breakout.dhin.dev` with the path and query, shipped by hand and asserted by
+CI; a hostname's next claimer deploys right after it leaves a config. Lives in
+[deploy](../systems/deploy.md).
 
-**Why.** Links, bookmarks and whatever Google indexed point at the old
-name, so it has to answer. The query has to survive because the game
-reads its options off it: a shared `?place=park&tier=hard` link that
-arrived without its query would land on a different night than it named.
-A Worker custom domain makes its own DNS record and certificate on
-deploy, which keeps the whole redirect reproducible from one command on
-an account whose token cannot write DNS.
+**Why.** Old links must answer, and the game reads its options off the query,
+so a shared `?place=park&tier=hard` must arrive intact. A Worker custom domain
+makes its own DNS record and certificate, so the redirect is reproducible from
+one command on a token that cannot write DNS. Dropping a custom domain from a
+config DELETED its DNS record on the next deploy (measured), and for about a
+minute after a handover the edge can answer 500 — so the check retries.
 
-**Not taken.** [A second custom domain on the site's
-Worker](2026-09-21-a-second-custom-domain-on-the-site.md); [a Cloudflare
-redirect rule](2026-09-21-a-cloudflare-redirect-rule.md); [shipping the
-redirect from the pipeline](2026-09-21-the-redirect-in-the-pipeline.md);
-a TypeScript Worker (neither tsconfig covers a Worker, and ten lines with
-no imports do not earn a third project).
+**Not taken.**
+- A second custom domain on the site's Worker: the same site twice, and the canonical tag, sitemap and robots can name only one.
+- A Cloudflare Redirect Rule: a proxied record and a rule, both dashboard work on a `zone (read)` token, neither in the repo.
+- Shipping it from the pipeline: an unchanged Worker redeployed on every push is noise.
+- A TypeScript Worker: ten lines with no imports do not earn a project.
 
-**Consequences.** CI asserts the redirect still answers 301 with the
-query intact, because nothing else ever looks at it; the player's save
-did not move with the site and cannot ([deploy](../systems/deploy.md)).
+**Consequences.** The player's save did not move with the site and cannot
+(`localStorage` is per origin).

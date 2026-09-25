@@ -1,41 +1,17 @@
-// The eye field: the start menu's background, and the only real art in the
-// shell. A crowd receding into fog, made of nothing but pairs of red eyes
-// and the blurred bodies behind the nearer ones — the horde as it is in the
-// dark, which is the whole joke of the title: you cannot see them, and they
-// can see you. Static geometry, animated by `translate`, `scale`, `opacity`
-// and one `filter` on one element, so it costs a phone nothing and never
+// The eye field: the start menu's background (docs/screens/title.md). A crowd
+// receding into fog, nothing but pairs of red eyes and the blurred bodies
+// behind the nearer ones. Seeded by the date, so everyone sees today's crowd.
+// Animated by `translate`, `scale`, `opacity` and one `filter`, so it never
 // lays the page out again.
 //
-// SEEDED BY THE DATE (`meta/daily.ts`): everyone opens the app to the same
-// crowd today.
-//
-// The rules, from the spec panel in Figma, kept:
-//  · DEPTH IS LAYERS — four since 2026-09-23. Horizon eyes are specks with
-//    one soft shadow and no body, too far to resolve; they are what make the
-//    murk deep rather than decorated. Near ones are three times the size,
-//    carry two shadows and a body, and one gets a pale pupil so it reads hot.
-//  · ONE PAIR IS CLOSED — a slit instead of two dots. That single detail is
-//    what makes every other pair read as an eye.
-//  · ONE RED ONLY (`--eye`, the game's own eye colour). The pupil is a
-//    highlight, never a second hue: amber belongs to the lamps and the UI.
-//  · A body is LIGHTER than the void behind it, which is what fog does.
-//  · It moves, and never in step, because one shared sine is the tell.
-//
-// AND IT IS ALIVE (2026-09-23). It was a field that drifted two pixels and
-// blinked — beautiful up close, wallpaper at a glance, all of it in the top
-// 40 % and too small to read on a phone. Now:
-//  · IT FILLS THE ROOM above the title on any screen (`--foot`), and a wider
-//    screen is a wider crowd rather than the same 24 pairs spread thin.
-//  · THEY WATCH YOU. Every pair nearer than the horizon turns toward the
-//    finger or the cursor (`--px`, `--py` on the field, one write a frame),
-//    nearer ones further; with no hand on the screen they look down at the
-//    line, where you are.
-//  · THEY CLOSE IN WHILE YOU WAIT: each layer comes slowly forward from the
-//    vanishing point, the near ones most, and stays there.
-//  · A LAMP FLICKERS, twice in a cycle, and for a beat you see how many
-//    bodies stand behind the eyes.
-//  · PRESSING PLAY, THEY NOTICE: every eye flares and the crowd lunges
-//    (`notice`), and then the screen goes.
+//  · Depth is layers; horizon eyes are specks with no body.
+//  · One pair is closed: that one detail makes every other pair read as eyes.
+//  · One red only (`--eye`); the pale pupil is a highlight, never a hue.
+//  · A body is lighter than the void behind it, as fog makes it.
+//  · Nothing moves in step: one shared sine is the tell.
+//  · It fills the room above the title (`--foot`); the eyes follow the hand
+//    (`--px`, `--py`, one write a frame), each layer closes in while you
+//    wait, a lamp flickers, and Play makes them notice (`notice`).
 // Reduced motion keeps the field and drops all of it but the fade-in.
 
 import { Prng } from '../../sim/prng.ts';
@@ -62,8 +38,7 @@ interface Layer {
   gaze: number;
 }
 
-// Two fields, two rows — a thinner crowd is not a scaled copy of a full one,
-// it is a crowd standing further off.
+// a thinner crowd is a crowd standing further off, not a scaled copy
 const FIELDS: Record<'full' | 'thin', Layer[]> = {
   full: [
     { name: 'horizon', per: 16, cap: 44, eye: [1.3, 1.7], band: [0.06, 0.3], body: null, drift: 1.5, enter: 0, gaze: 0 },
@@ -71,8 +46,7 @@ const FIELDS: Record<'full' | 'thin', Layer[]> = {
     { name: 'mid', per: 6, cap: 16, eye: [3, 3.8], band: [0.44, 0.72], body: { w: [30, 38], alpha: [0.3, 0.4] }, drift: 2.6, enter: 320, gaze: 6 },
     { name: 'near', per: 3.5, cap: 8, eye: [5.4, 7], band: [0.72, 0.95], body: { w: [56, 66], alpha: [0.5, 0.6] }, drift: 3, enter: 480, gaze: 10 },
   ],
-  // NIGHT ONE: the horde is further off and nothing has noticed you yet —
-  // no near layer and no hot pupil. The narrative doing the work.
+  // night one: further off, no near layer, no hot pupil
   thin: [
     { name: 'horizon', per: 16, cap: 44, eye: [1.3, 1.7], band: [0.04, 0.34], body: null, drift: 1.5, enter: 0, gaze: 0 },
     { name: 'far', per: 8, cap: 20, eye: [1.9, 2.3], band: [0.26, 0.56], body: { w: [14, 18], alpha: [0.14, 0.2] }, drift: 2, enter: 160, gaze: 1.5 },
@@ -95,7 +69,7 @@ export interface MurkOpts {
 
 export interface Murk {
   el: HTMLElement;
-  /** THEY NOTICE: every eye flares and the crowd lunges. Once. */
+  /** they notice: every eye flares and the crowd lunges, once */
   notice(): void;
   /** let go of the window: the screen is leaving */
   stop(): void;
@@ -135,8 +109,7 @@ export function murk(o: MurkOpts): Murk {
           `--e:${e.toFixed(2)}px`,
           `--gz:${L.gaze}`,
           `--dx:${(L.drift * rng.range(0.6, 1)).toFixed(1)}px`,
-          // 6–14 s each, and a negative delay so no two start together:
-          // a field that begins in step never stops looking in step
+          // 6–14 s each, a negative delay so no two start together
           `--dur:${rng.range(6, 14).toFixed(1)}s`,
           `--delay:${(-rng.range(0, 14)).toFixed(1)}s`,
           `--blink:${(-rng.range(0, 8)).toFixed(1)}s`,
@@ -148,15 +121,12 @@ export function murk(o: MurkOpts): Murk {
     }
     field.append(layer);
   });
-  // "a 42 %-size pale pupil on the largest so it reads hot rather than white".
-  // Night one has none: nothing has noticed you yet.
+  // the hot pupil on the largest eye; night one has none
   if (hottest && !o.thin) for (const eye of (hottest as HTMLElement).children) eye.classList.add('murk__eye--hot');
 
   const root = el('div', 'murk',
     el('div', 'murk__air'),
-    // two pools bleeding in from off frame, which is what ties the screen to
-    // Halloway Street rather than to a black panel — and the flicker is
-    // theirs, the same two lamps catching for a beat
+    // two lamps bleeding in from off frame; the flicker is theirs
     el('div', 'murk__lamp murk__lamp--a'),
     el('div', 'murk__lamp murk__lamp--b'),
     el('div', 'murk__flash'),
@@ -165,8 +135,8 @@ export function murk(o: MurkOpts): Murk {
   );
 
   // ── the gaze ─────────────────────────────────────────────────────────────
-  // One write a frame to two custom properties on the field; every pair
-  // works out its own turn in CSS from where it stands (`--xn`, `--yn`).
+  // one write a frame to two custom properties; every pair works out its own
+  // turn in CSS from where it stands (`--xn`, `--yn`)
   let want = { ...REST };
   let frame = 0;
   let settle = 0;

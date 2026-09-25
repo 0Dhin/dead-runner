@@ -1,23 +1,9 @@
-// W13 AN ITEM — a ball's, a shield's, a perk's or a survivor's own page —
-// and W22 Drops, the reference beside them (docs/screens/collection.md, 2026-09-17).
-//
-// THE PRODUCT-PAGE RHYTHM the design drew for Ember, cut for every table:
-// the row as itself on a card with its state in the corner; the name; one
-// tinted line saying where it stands with you; its line; then WHAT CHANGES
-// against the baseline as paired bars — the row's bar in its own colour
-// over the baseline's in grey, the delta beside; what it DOES, as rows;
-// your RECORD with it (`meta/record.ts`); the way in, if it is not yet
-// yours; and ONE action pinned at the foot — take it in, buy it, or nothing
-// to do. A hidden row is a question mark with the feat under it, and
-// nothing else: a page that names it has revealed it.
-//
-// NO GOOD, NO BAD. Every ball and shield is a sidegrade by law
-// (docs/decisions/2026-09-15-every-row-is-a-sidegrade.md), so a delta is a number in quiet ink and never green or
-// red — a page that coloured Ember's +2 hit good and its pace a cost would
-// be arguing with the game.
-//
-// A change made here — equipping, buying — redraws the whole stack under
-// it (`stackOf`), so backing out to the shelf and the hub shows now.
+// W13 an item's own page — a ball's, a shield's, a perk's, a survivor's, the
+// pack's — and W22 Drops (docs/screens/collection.md). The row as itself, its
+// name and line, then what changes against the baseline as paired bars, what
+// it does, your record with it, and one action in view. Every row is a
+// sidegrade, so a delta is quiet ink, never green or red. A change here
+// redraws the whole stack under it (`stackOf`).
 
 import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier, type SurvivorKind } from '../../config.ts';
 import { buyBalls, buyLook, buyMark, buyPack, markPrice, packFor, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, unlockedSurvivors, heldFor, unlockedPlaces, withKit, packKindFor } from '../../meta/profile.ts';
@@ -33,7 +19,6 @@ import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page }
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
 
-// ── the page shape ────────────────────────────────────────────────────────
 
 export interface ItemOpts {
   id: string;
@@ -41,17 +26,16 @@ export interface ItemOpts {
   name: string;
   line: string;
   art: Node;
-  /** THE LIVE HERO (2026-09-24): the plate is the rig drawn live, taller */
+  /** the plate is the rig drawn live, taller */
   hero?: 'live';
-  /** the row's own colour, for its bars */
   colour?: number;
   chip: { text: string; tone: Tone } | null;
   /** the tinted line: kind, and where it stands with you */
   eyebrow: string;
   body: (Node | null)[];
   foot: Node | null;
-  /** one line under the foot: where the scrap a price still needs would
-   *  come from (`nearestPay`) */
+  /** one line under the foot: where the scrap a price still needs would come
+   *  from (`nearestPay`) */
   footLine?: string | undefined;
 }
 
@@ -59,8 +43,8 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
   return {
     id: o.id,
     chrome: {
-      // an inline title — the large one is the name, in the page — and the
-      // tab bar kept live: visible chrome is tappable chrome
+      // an inline title (the large one is the name, in the page), and the tab
+      // bar kept live: visible chrome is tappable chrome
       nav: { kind: 'inline', title: o.name, back: { text: o.back, onTap: () => c.shell.pop() } },
       tabs: { active: 'collection', onPick: c.onTab, dots: tabDots(c) },
       scrim: 0.82,
@@ -85,13 +69,11 @@ function standing(w: WayIn, noun: string): { eyebrow: string; chip: ItemOpts['ch
     case 'owned': return { eyebrow: `${noun} · Yours`, chip: { text: 'Yours', tone: 'neutral' } };
     case 'hidden': return { eyebrow: `${noun} · Not yet revealed`, chip: null };
     case 'lost': return { eyebrow: `${noun} · ${w.note}`, chip: { text: w.note, tone: 'tint' } };
-    // the WAY IN is the eyebrow of a locked row: the price, the road, or the
-    // feat — the one fact about it worth reading before the line
+    // a locked row's eyebrow is the way in: the price, the road, or the feat
     default: return { eyebrow: `${noun} · ${w.note}`, chip: { text: 'Locked', tone: 'neutral' } };
   }
 }
 
-/** the feat still to do, and how far along it is */
 export function featRow(feat: NonNullable<WayIn['feat']>): HTMLElement {
   return el('div', 'it-feat',
     el('div', 'it-feat__head',
@@ -102,9 +84,8 @@ export function featRow(feat: NonNullable<WayIn['feat']>): HTMLElement {
   );
 }
 
-/** THE WAY IN as rows: a feat and its progress, and — under a waiting
- *  night — when a change takes effect: the next board for a ball or a
- *  shield, the next night for a survivor, since a night is walked as one */
+/** the way in as rows: a feat and its progress, and under a waiting night
+ *  when a change takes effect (a survivor's, the next night) */
 function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node | null)[] {
   return [
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? sectionHeader({ title: 'The way in' }) : null,
@@ -116,13 +97,12 @@ function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node
   ];
 }
 
-/** a price the player cannot meet says where the rest would come from,
- *  right under the button that says it */
+/** a price the player cannot meet says where the rest would come from */
 const wayLine = (c: Between, w: WayIn): string | undefined =>
   (w.state === 'locked' && w.price !== undefined && !w.canBuy ? nearestPay(c, w.price - c.profile.scrap) : undefined);
 
 /** …and as the one button: take it in, buy it, or the reason there is
- *  nothing to press — Gray and disabled, never hidden */
+ *  nothing to press (Gray and disabled, never hidden) */
 function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () => Node, equip: () => void, buy: (cost: number) => void): Node | null {
   switch (w.state) {
     case 'equipped': return button({ text: 'Equipped', style: 'gray', disabled: true });
@@ -131,9 +111,7 @@ function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () =
     default:
       if (def.cost !== undefined) {
         const cost = def.cost;
-        // BUYING ASKS FIRST (2026-09-21): the button opens the sheet, and
-        // the sheet is where the scrap is spent — with the balance before
-        // and after in front of the thumb
+        // buying asks first: the sheet is where the scrap is spent
         return w.canBuy
           ? button({
             text: `Buy · ${num(cost)} scrap`, label: el('span', null, 'Buy · ', scrap(cost)),
@@ -151,13 +129,8 @@ function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () =
   }
 }
 
-/**
- * THE BUY SHEET: the row, its price, the balance before and after, and the
- * one Filled button that spends. A tap on the page's Buy lands here rather
- * than spending, because a price is a decision and a phone thumb slips —
- * the same reason the give-up sheet exists. Not now is Gray; the ground
- * dismisses it too.
- */
+/** The buy sheet: the row, its price, the balance before and after, and the
+ *  one Filled button that spends — a price is a decision and a thumb slips. */
 export function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () => void): Screen {
   const after = c.profile.scrap - cost;
   return {
@@ -187,13 +160,8 @@ export function buySheet(c: Between, name: string, art: Node, cost: number, onBu
   };
 }
 
-/**
- * THE MARKS A ROW CAN TAKE (2026-09-24, `CONFIG.marks`): two past the row
- * as written, each a permanent share of the bag on boards played on this
- * row — bought in order, once the row has cleared the boards it asks. A
- * row says its next mark's price and how many boards are still to go,
- * and every mark before it says Taken.
- */
+/** The marks a row can take (`CONFIG.marks`): bought in order, once the row has
+ *  cleared the boards each asks. Each says its price or boards to go, or Taken. */
 function marksSection(c: Between, here: Page[], row_: string): (Node | null)[] {
   const ladder = marksOf(row_);
   if (!ladder.length) return [];
@@ -215,12 +183,8 @@ function marksSection(c: Between, here: Page[], row_: string): (Node | null)[] {
   ];
 }
 
-/**
- * THE LOOKS A ROW CAN WEAR (2026-09-24, `CONFIG.wardrobe`): the row as
- * issued, and each outfit or paint there is for it — a swatch of its
- * colours, and the one small button that buys it, wears it, or says it is
- * worn. A look is only ever a look, so the page says nothing more about one.
- */
+/** the looks a row can wear (`CONFIG.wardrobe`): a swatch each, and the one
+ *  small button that buys, wears, or says it is worn */
 function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', row_: SurvivorKind | PaddleKind): (Node | null)[] {
   const p = c.profile;
   const looks = table === 'survivor'
@@ -246,22 +210,12 @@ function looksSection(c: Between, here: Page[], table: 'survivor' | 'paddle', ro
   ];
 }
 
-/**
- * THE PACK'S PAGE (2026-09-24, `CONFIG.stash.packs`): what the bearer
- * carries the night's balls in, worn on his back — three tiers, each
- * earned like a row, the one worn saying so, and what the stash holds
- * under them. The one place the pack is chosen; the loadout's Pack sheet
- * only fills it.
- */
-/** WHOSE KIT IS ON THE ROAD (2026-09-24, the roster): a night under way —
- *  waiting, or a walk's later leg — is walked with the survivor it went out
- *  as, and THEIR kit is the run's until it ends; every other survivor's is
- *  free to change. A siege takes the day's kit and touches nobody's. */
+/** whose kit is on the road: a night under way (waiting, or a walk's later
+ *  leg) is walked with the survivor it went out as, and their kit is the
+ *  run's until it ends. A siege touches nobody's. */
 const kitInUse = (c: Between, who: SurvivorKind): boolean => !c.run.siege && who === c.run.survivorKind && (c.suspended !== null || c.run.leg > 0);
 
-/** THE PACK PICKER FROM A PAGE (2026-09-24, `picker.ts`): a tap packs or
- *  unpacks one and the sheet redraws in place; closing it redraws the
- *  page under it, so the slots show what was packed */
+/** the pack picker from a page; closing it redraws the page under it */
 function openPackPicker(c: Between, here: Page[], who: SurvivorKind): void {
   const sheet = (): Screen => packPicker(packFor(c.profile, undefined, who), c.profile, packSlots(c.profile, who), {
     onChange(next) { c.onPackSet(next, who); c.shell.replace(sheet); },
@@ -270,9 +224,8 @@ function openPackPicker(c: Between, here: Page[], who: SurvivorKind): void {
   c.shell.push(sheet);
 }
 
-/** A SHIELD OR A SURVIVOR PICKED FROM A PAGE'S SLOT: the page's own
- *  Equip, through the picker — tonight's while a night is not under way,
- *  and every night's after. A priced row is bought on its page. */
+/** a shield or a survivor picked from a page's slot: tonight's while a night
+ *  is not under way, and every night's after */
 function equipActions<K extends PaddleKind | SurvivorKind>(c: Between, here: Page[], table: 'paddle' | 'survivor', who: SurvivorKind): PickActions<K> & { onClose(): void } {
   return {
     onPick(kind) {
@@ -284,16 +237,15 @@ function equipActions<K extends PaddleKind | SurvivorKind>(c: Between, here: Pag
   };
 }
 
-/** A SHIELD EQUIPPED ON A SURVIVOR (their kit); tonight's too, while that
- *  survivor is the run's and the night is not yet under way */
+/** a shield equipped on a survivor (their kit); tonight's too while they are
+ *  the run's and the night is not under way */
 function equipPaddle(c: Between, here: Page[], kind: PaddleKind, who: SurvivorKind): void {
   if (who === c.run.survivorKind && !kitInUse(c, who) && !c.run.siege) c.run.paddleKind = kind;
   c.onProfile(withKit(c.profile, { paddle: kind }, who), stackOf(here));
 }
 
-/** THE PACK'S SLOTS (2026-09-24): as many as the pack holds, each the ball
- *  packed in it or empty — every one opens the pack picker, since a slot
- *  is where packing is done; on the road a packed ball opens its page */
+/** the pack's slots, each the ball packed in it or empty — every one opens
+ *  the pack picker; on the road a packed ball opens its page */
 function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number, who: SurvivorKind): SlotOpts[] {
   const packed = packedList(pack);
   const onRoad = kitInUse(c, who);
@@ -307,10 +259,8 @@ function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>,
   return out;
 }
 
-/** THE PACK'S PAGE IS THE INVENTORY (2026-09-24): the tier worn, photographed;
- *  its slots with what is packed, each a way into the pack picker; the
- *  stash as rows that lead to the balls' pages; and the tiers, each earned
- *  like a row. */
+/** The pack's page is the inventory: the tier worn, its slots, the stash as
+ *  rows leading to the balls' pages, and the tiers. */
 const packPage: Page = (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);
@@ -350,7 +300,6 @@ const packPage: Page = (c, here) => {
   });
 };
 
-/** a hidden row's page: the question mark and the feat, nothing revealed */
 function hiddenPage(c: Between, id: string, back: string, noun: string, feat: NonNullable<WayIn['feat']>): Screen {
   return itemScreen(c, {
     id, back,
@@ -371,14 +320,12 @@ export interface Stat<D> { key: keyof D; label: string; fmt: 'abs' | 'mult' | 'd
 const DEG = 180 / Math.PI;
 const tidy = (n: number): string => String(+n.toFixed(2));
 
-/** a value on its own — the baseline's page */
 function said(v: number, fmt: Stat<unknown>['fmt']): string {
   if (fmt === 'deg') return `${Math.round(v * DEG)}°`;
   if (fmt === 'mult') return v === 1 ? 'the baseline' : `×${tidy(v)}`;
   return v === 0 ? 'none' : tidy(v);
 }
 
-/** …and against the baseline */
 function delta(v: number, b: number, fmt: Stat<unknown>['fmt']): string {
   if (v === b) return 'same';
   if (v === 0) return 'none';
@@ -387,11 +334,8 @@ function delta(v: number, b: number, fmt: Stat<unknown>['fmt']): string {
   return `${v > b ? '+' : '−'}${tidy(Math.abs(v - b))}`;
 }
 
-/** ONLY WHAT DIFFERS (2026-09-21). Ember's page drew seven bars and four
- *  of them said "same"; the trade is the rows that move, and one line under
- *  them says the rest is the baseline's. The baseline's own page shows
- *  every number, because there it is the reference. `baseName` is the
- *  player's word for that row. */
+/** Only what differs, and one line for the rest; the baseline's own page
+ *  shows every number. `baseName` is the player's word for that row. */
 export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<D>[], isBase: boolean, baseName = ''): HTMLElement {
   const shown = isBase ? stats : stats.filter((s) => def[s.key] !== base[s.key]);
   const rest = stats.length - shown.length;
@@ -418,7 +362,6 @@ export function trade<D>(table: Record<string, D>, def: D, base: D, stats: Stat<
   );
 }
 
-/** what a row DOES beyond its numbers: its verbs, as rows */
 function verbs(items: { title: string; subtitle: string }[]): (Node | null)[] {
   if (!items.length) return [];
   return [sectionHeader({ title: 'What it does' }), group(...items.map((v) => row({ kind: 'plain', ...v })))];
@@ -443,8 +386,7 @@ function rowRecord(r: RowRecord, lost: string, noun: string): (Node | null)[] {
 
 // ── W13 · a ball ──────────────────────────────────────────────────────────
 
-// the numbers a player ACTS on, in words they use. The light a row throws
-// is a picture and went (2026-09-21)
+// the numbers a player acts on, in words they use
 const BALL_STATS: Stat<BallDef>[] = [
   { key: 'damage', label: 'Hit', fmt: 'abs' },
   { key: 'speed', label: 'Serve speed', fmt: 'abs' },
@@ -454,11 +396,9 @@ const BALL_STATS: Stat<BallDef>[] = [
   { key: 'drops', label: 'Drops', fmt: 'mult' },
 ];
 
-/** small numbers in words, the way the rest of the copy says them */
 const WORDS: Record<number, string> = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
 const word = (n: number): string => WORDS[n] ?? String(n);
 
-/** a fraction of a body's pace, the way somebody would say it */
 function pacePart(p: number): string {
   if (Math.abs(p - 0.5) < 0.03) return 'half its pace';
   if (Math.abs(p - 1 / 3) < 0.03) return 'a third of its pace';
@@ -466,8 +406,7 @@ function pacePart(p: number): string {
   return `${Math.round(p * 100)} % of its pace`;
 }
 
-/** THE BOARDS A BALL IS RIGHT FOR (`BallDef.good`, 2026-09-24), in the
- *  player's words — the same kinds the preview marks a ball against */
+/** the boards a ball is right for (`BallDef.good`), in the player's words */
 const GOOD_WORDS: Record<BallGood, string> = {
   brutes: 'Brutes', runners: 'Runners', crowd: 'A big crowd', sparse: 'A thin crowd', dark: 'The dark', hazard: 'A wreck in the lane',
 };
@@ -479,8 +418,7 @@ function goodRow(def: BallDef): Node | null {
 
 function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   const out: { title: string; subtitle: string }[] = [];
-  // A HIT BY KIND (`vs`): the Ember's brute in one, the Bowling's walker —
-  // the trade's Hit bar is the row's damage to everything else
+  // a hit by kind (`vs`); the trade's Hit bar is the damage to everything else
   for (const t of ZOMBIE_TYPES) {
     const n = def.vs?.[t];
     if (n === undefined || n === def.damage) continue;
@@ -524,10 +462,9 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   return out;
 }
 
-/** THE STASH'S FOOT (2026-09-24): a ball that is yours is BOUGHT a few at a
- *  time, and the page says how many there are — the Standard is free and
- *  never runs out. No sheet first: a ball is small change and the count
- *  that moves under the button is the confirmation */
+/** A ball that is yours is bought a few at a time, and the page says how many
+ *  (the Standard never runs out). No sheet first: the count that moves under
+ *  the button is the confirmation. */
 function stockFoot(c: Between, kind: BallKind, here: Page[]): Node {
   if (kind === 'standard') return button({ text: 'Never runs out', style: 'gray', disabled: true });
   const price = CONFIG.stash.price[kind];
@@ -552,7 +489,7 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
   if (w.state === 'hidden') return hiddenPage(c, `ball-${kind}`, 'Balls', 'ball', w.feat!);
   const isBase = kind === 'standard';
   const st = standing(w, 'Ball');
-  // a ball that is yours says how many there are, where "Yours" was
+  // a ball that is yours says how many there are
   if (owned) st.eyebrow = `Ball · ${stashNote(c.profile, kind)}`;
   const reserved = c.run.siege || c.run.done ? 0 : c.run.carried[kind];
   return itemScreen(c, {
@@ -564,18 +501,15 @@ export const ballPage = (kind: BallKind): Page => (c, here) => {
       goodRow(def),
       ...verbs(ballVerbs(def)),
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
-      // the contracts written against this row, once it is yours
       ...rowContracts(c, { ball: kind }, stackOf(here)),
-      // THE MARKS (2026-09-24): its ladder, once it is yours
       ...(owned ? marksSection(c, here, kind) : []),
       ...wayRows(c, w),
-      // a night waiting with some of these packed: they are still the
-      // stash's until it is banked, and the page says they are spoken for
+      // a night waiting with some packed: still the stash's until it is banked
       c.suspended && reserved > 0 ? footnote(`${reserved} of them packed for the night waiting.`) : null,
     ],
     footLine: wayLine(c, w),
-    // yours: bought a lot at a time; not yet: the way in (never "Equip" — a
-    // ball is packed, not equipped, so the equip branch is unreachable here)
+    // yours: bought a lot at a time; not yet: the way in (a ball is packed,
+    // never equipped)
     foot: owned ? stockFoot(c, kind, here) : wayFoot(c, w, def, () => ballArt(kind), () => {}, (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
@@ -619,17 +553,14 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
       trade(CONFIG.paddles, def, CONFIG.paddles.cordon, PADDLE_STATS, isBase, 'the Cordon'),
       ...verbs(paddleVerbs(def)),
-      // THE MARKS (2026-09-24): its ladder, once it is yours
       ...(owned ? marksSection(c, here, kind) : []),
-      // THE WARDROBE (2026-09-24): its paints, once it is yours
       ...(owned ? looksSection(c, here, 'paddle', kind) : []),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
       ...rowContracts(c, { paddle: kind }, stackOf(here)),
       ...wayRows(c, w),
     ],
     footLine: w.state === 'lost' && !w.canBuy ? nearestPay(c, w.price! - c.profile.scrap) : wayLine(c, w),
-    // A LOST SHIELD IS REPLACED (2026-09-24): bought back for a share of
-    // its price, through the same sheet a row is bought on
+    // a lost shield is bought back for a share of its price, through the buy sheet
     foot: w.state === 'lost'
       ? (w.canBuy
         ? button({
@@ -645,22 +576,18 @@ export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
 
 // ── a perk ────────────────────────────────────────────────────────────────
 
-/** a tier on a shelf is its ODDS said plainly — how often the road offers
- *  it — because "Common" as a label teaches nothing and "almost never" is
- *  what a player actually wants to know about a prized row. The tones are
- *  the draft card's: violet for scarce, gold for prized. */
+/** a tier on a shelf is its odds said plainly; the tones are the draft
+ *  card's (violet scarce, gold prized) */
 export const PERK_NOTE: Record<PerkTier, { text: string; tone?: Tone }> = {
   common: { text: 'Offered often' },
   scarce: { text: 'Offered rarely', tone: 'perk' },
   prized: { text: 'Almost never offered', tone: 'gold' },
 };
 
-/** the footprint, as a word for the eyebrow — the glyph beside it is the
- *  same fact drawn */
+/** the footprint as a word for the eyebrow, beside its glyph */
 const SLOT_WORD: Record<string, string> = { shield: 'Shield', ball: 'Ball', night: 'Night' };
 
-/** what a perk writes, in the player's words — each float of `RunMods`
- *  has one line here, and a row that adds a float adds one */
+/** what a perk writes, in the player's words: one line per `RunMods` float */
 function perkRows(id: string): HTMLElement[] {
   const def = CONFIG.perks[id];
   const m = def.mods ?? {};
@@ -671,7 +598,7 @@ function perkRows(id: string): HTMLElement[] {
   if (m.pierce !== undefined) out.push(row({ kind: 'value', title: 'Pierce, from the first body', detail: `${m.pierce} s` }));
   if (m.drops !== undefined) out.push(row({ kind: 'value', title: 'Kills that drop something', detail: `×${tidy(m.drops)}` }));
   if (m.knock !== undefined) out.push(row({ kind: 'value', title: 'Shove on every hit', detail: `×${tidy(m.knock)}` }));
-  // a ball's own verb (2026-09-24): said as what that ball does, stronger
+  // a ball's own verb, said as what that ball does, stronger
   if (m.burn !== undefined) out.push(row({ kind: 'value', title: 'How long and how far the fire burns', detail: `×${tidy(m.burn)}` }));
   if (m.chill !== undefined) out.push(row({ kind: 'value', title: 'How long a body stays slow', detail: `×${tidy(m.chill)}` }));
   if (m.arc !== undefined) out.push(row({ kind: 'value', title: 'Bodies the charge jumps', detail: `+${m.arc}` }));
@@ -692,9 +619,6 @@ export const perkPage = (id: string): Page => (c) => {
   return itemScreen(c, {
     id: `perk-${id}`, back: 'Perks', name: def.name, line: def.line, art: perkGlyph(def.slot, true),
     chip: def.tier === 'common' ? null : { text: def.tier === 'scarce' ? 'Scarce' : 'Prized', tone: note.tone ?? 'neutral' },
-    // how often the road offers it, and where it shows — the odds as a
-    // percentage and a section explaining the footprint both went
-    // (2026-09-21): the glyph is the footprint, drawn
     eyebrow: `Perk · ${note.text} · ${SLOT_WORD[def.slot]}`,
     body: [
       sectionHeader({ title: 'What it changes' }),
@@ -709,12 +633,10 @@ export const perkPage = (id: string): Page => (c) => {
 
 // ── a survivor ────────────────────────────────────────────────────────────
 
-/** one numeral of the record strip */
 const stat = (value: string, label: string): HTMLElement =>
   el('div', 'it-stat-n', el('div', { class: 'it-stat-n__value t-title-2', text: value }), el('div', { class: 'it-stat-n__label t-footnote', text: label }));
 
-/** THE RECORD AS A STRIP (2026-09-24): the three numbers a night is judged
- *  by, large, and the rest as rows */
+/** the record as a strip: the three numbers a night is judged by, then rows */
 function nightRecord(r: NightRecord): (Node | null)[] {
   return [
     sectionHeader({ title: 'With this survivor' }),
@@ -727,10 +649,8 @@ function nightRecord(r: NightRecord): (Node | null)[] {
   ];
 }
 
-/** THE KIT STRIP (2026-09-24): what the bearer is standing in — the shield
- *  equipped, its mark in the corner; the pack worn; and the pack's slots
- *  with what is packed — each a way to its page. With a night waiting it is
- *  that night's; otherwise what the next night takes. */
+/** The kit strip: the shield (its mark in the corner), the pack and its
+ *  slots. With a night waiting it is that night's; otherwise the next's. */
 export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLElement {
   const p = c.profile;
   const onRoad = kitInUse(c, who);
@@ -738,8 +658,7 @@ export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLEleme
   const pack = onRoad ? c.run.carried : packFor(p, undefined, who);
   const size = onRoad ? c.run.slots : packSlots(p, who);
   const mark = p.marks[paddle] ?? 0;
-  // every slot opens its picker (the loadout's rule, `picker.ts`); on the
-  // road, where nothing is chosen, a slot opens the row's page instead
+  // every slot opens its picker; on the road, the row's page instead
   const items: SlotOpts[] = [
     {
       art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
@@ -752,12 +671,8 @@ export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLEleme
   return slots(items);
 }
 
-/** The Relief's page: the boards it will hold, which are the LEVELS cleared
- *  by hand — per place, per difficulty (2026-09-18). It used to be an hour
- *  band, which was the right unit while a place's boards were never the same
- *  twice; with a campaign the level itself repeats, so "you have held this
- *  one before" can mean exactly that, and Hard's version of a level you
- *  cleared on Easy is honestly a board you have not held. */
+/** The Relief's page: the levels cleared by hand, per place and difficulty —
+ *  Hard's version of a level cleared on Easy is a board not held. */
 function watchesStood(c: Between): (Node | null)[] {
   const places = unlockedPlaces(c.profile);
   return [
@@ -783,15 +698,13 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
   const w = wayIn(def, c.profile, owned, c.profile.survivor === kind, true);
   if (w.state === 'hidden') return hiddenPage(c, `survivor-${kind}`, 'Collection', 'survivor', w.feat!);
   const st = standing(w, 'Survivor');
-  // typed through string: with one row in the table the literal type makes
-  // "every other row" `never`, and the roster is exactly what a second row adds
+  // typed through string: with one row in the table "every other row" is `never`
   const others = (SURVIVOR_KINDS as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
     id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: liveHero(c.onHero, kind), hero: 'live', colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
-      // THE CHARACTER SHEET (2026-09-24): the kit first — it is what the
-      // hero above is wearing
+      // the kit first: it is what the hero above is wearing
       sectionHeader({ title: 'Standing in' }),
       kitStrip(c, here, kind),
       sectionHeader({ title: 'What they bring' }),
@@ -799,22 +712,15 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
         def.ability
           ? row({ kind: 'plain', title: def.ability.name, subtitle: def.ability.line })
           : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield, the ball, and nerve.' }),
-        // the dive's one price, in the player's words. How far past the edge
-        // it reaches is in arena units, which mean nothing to a player, and
-        // the line already says "past the edge"
+        // the dive's one price (its reach is in arena units, which mean nothing)
         def.dive ? row({ kind: 'value', title: 'Down after a save', detail: `${def.dive.down.toFixed(1)} s` }) : null,
       ),
-      // THE WATCHES STOOD: which places, in which hours, the Relief may
-      // hold — the profile's record of what you have cleared by hand, one
-      // row per place with its three bands
+      // the watches stood: what the Relief may hold
       ...(def.relief ? watchesStood(c) : []),
-      // THE WARDROBE (2026-09-24): their outfits, once they are yours
       ...(owned ? looksSection(c, here, 'survivor', kind) : []),
       ...nightRecord(c.profile.stats.survivors[kind]),
       ...rowContracts(c, { survivor: kind }, stackOf(here)),
-      // THE ROSTER, when there is one: every other survivor, locked rows
-      // with the way in, the same list the places keep — it says what there
-      // is to reach. With one row it says the roster is coming, and no more
+      // every other survivor, locked ones with the way in
       others.length ? sectionHeader({ title: 'Others' }) : null,
       others.length
         ? group(...others.map((k) => {
@@ -823,9 +729,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
           return row({
             kind: 'navigation', title: ow.state === 'hidden' ? 'Unknown survivor' : o.name,
             subtitle: ow.state === 'hidden' ? `${ow.feat!.line} to reveal.` : o.hook, detail: ow.note, dim: ow.state === 'locked' || ow.state === 'hidden',
-            // the row as itself, the way the horde's roster does it — and
-            // nothing for one still HIDDEN, whose whole point is that you
-            // have not seen it yet
+            // nothing for one still hidden: you have not seen it yet
             icon: ow.state === 'hidden' ? undefined : survivorArt(k),
             onTap: () => openPage(c, here, survivorPage(k)),
           });
@@ -836,9 +740,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
     footLine: wayLine(c, w),
     foot: wayFoot(c, w, def, () => survivorArt(kind),
       () => {
-        // a night under way is walked as one survivor: the change is the
-        // next night's, and the profile is what carries it there
-        // a siege's survivor is the day's kit: the profile's is the next campaign's
+        // a night under way keeps its survivor: the change is the next night's
         c.onSurvivor(kind, stackOf(here));
       },
       (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
@@ -847,19 +749,14 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
 
 // ── W22 · Drops ───────────────────────────────────────────────────────────
 
-/** the three drops as a reference, each drawn as itself, with how many of
- *  each you have caught — the same silhouettes the street shows and the
- *  find's picker draws (`dropArt`) */
+/** the three drops, drawn as themselves, with how many caught */
 export const dropsPage: Page = (c) => {
   return betweenPage(c, { id: 'drops', title: 'Drops', back: 'Collection', tab: 'collection' },
     group(...DROP_KINDS.map((k) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });
     })),
-    // the odds, and what raises them — said as a fraction, because "28 in
-    // a hundred" is a tuning number and "one in four" is a fact about play.
-    // How a drop shows on the ball and the bearer was a section here, and
-    // it was the renderer explaining itself (2026-09-21)
+    // the odds as a fraction: "one in four" is a fact about play
     footnote(`About one kill in ${word(Math.round(1 / CONFIG.drops.chance))} drops one. A Lantern or a perk raises the odds.`),
   );
 };

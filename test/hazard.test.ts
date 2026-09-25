@@ -1,9 +1,7 @@
-// THE BOARD'S HAZARDS (plan: the street levels pass, 2026-09-16). What has
-// to hold: a hazard is the BOARD's, never the scene's; the ball rebounds off
-// blocks and bars and leaves only through the gap; the horde flows around
-// everything and can never be wedged; and no layout may seal the lane or
-// stand where the paddle works. The layouts table is held to its own
-// guardrails here so a new row cannot quietly break a board.
+// The board's hazards, never the scene's: the ball rebounds off blocks and
+// bars and leaves only through the gap, the horde flows around everything
+// and is never wedged, and no layout may seal the lane or stand where the
+// paddle works — held over the layouts table so a new row cannot break it.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type EncounterDef } from '../src/config.ts';
@@ -80,17 +78,10 @@ describe('the layouts table', () => {
   });
 
   it('a mid-lane prop stays LOW, so the ball can never vanish behind it', () => {
-    // measured, not reasoned: the 1.42 dumpster hid the ball completely at
-    // its closest reachable point (`__zb.sample` read 0.11). The real
-    // guardrail is the GPU (`hazard-sight` in the shots harness); this is
-    // the headless tripwire that catches a tall row before it gets there.
-    // The car is the one exception, measured clean because its circles
-    // stand proud of its nose.
-    // 1.1, not 0.75: the tipped dumpster's air-side wheels topped out at
-    // 1.07 and the MEASURED sight cases passed it — this tripwire only
-    // exists to stop another 1.42 reaching the harness at all. (The
-    // dumpster stands upright and low at 0.69 since 2026-09-20; the bound
-    // stays where the measurement put it.)
+    // The real guard is the GPU (`hazard-sight` in the shots harness); this
+    // is the headless tripwire that stops a tall row reaching it. 1.1 is the
+    // tallest the sight cases measured clean; the car is exempt, its circles
+    // standing proud of its nose.
     for (const l of CONFIG.board.layouts) {
       for (const b of l.blocks ?? []) {
         if (!b.prop || b.prop === 'car') continue;
@@ -174,7 +165,7 @@ describe('the ball and the hazards', () => {
     const b = placeBall(sim, 4.5, 7.5, 0, 8);
     // events are per-step, so the contact's chips have to be counted as
     // they happen rather than read off the last tick
-    // …and a hazard says it is one (2026-09-22): its own event, naming it
+    // …and a hazard says it is one: its own event, naming it
     let struck = 0;
     for (let i = 0; i < ticks(0.4); i++) {
       stepN(sim, 1);

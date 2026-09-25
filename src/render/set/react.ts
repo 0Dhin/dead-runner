@@ -1,35 +1,10 @@
-// THE SET ANSWERS THE BALL (2026-09-22). A car the ball struck rocked on
-// nothing and said nothing; neither did a dumpster, a lamp, a tree or a
-// temple's rail. Now every piece the dresser stood with a `PropReact`
-// answers — and all of it is PRESENTATION, the life module's law applied
-// to the furniture: it reads the sim's events and the balls' light, and
-// never writes back. The one piece of this that PLAYS is the wreck's alarm,
-// and that is the sim's (`board.hazard.alarm`); what is here is the car's
-// lights blinking while it wails.
-//
-// What answers, and how (the rows are `PropReact`, on the props):
-//   · the SPRING — a struck piece tips away from the blow and hops, ringing
-//     down (a car on its springs, a dumpster on its wheels, a pile of cases
-//     jumping, plywood shivering, iron railings buzzing);
-//   · the THROW — glass, cloth, paper, leaves, sparks, chips, grit
-//     (`vfx.debris`), from the set's own sprite pool;
-//   · the LIGHT — a lamp beside the blow STUTTERS, a torchère a ball passes
-//     FLARES, the warning lamps by a barrier RACE, a car's indicators BLINK
-//     (two blinks on a blow, all the while its alarm wails, with amber on
-//     the road under each corner and white ahead of it), and the temple's
-//     marble takes a ring of light where the rail was struck;
-//   · the LIFE — crows put up off the barricade and out of a shaken tree,
-//     rats out of a dumpster (`set/life.ts`);
-//   · a VOICE, through the ear (`say`), for what the sim does not already
-//     sound: a lamp's crackle, a flare's whoomph. The contact's own sound —
-//     what the ball struck — is the planner's (`PROP_VOICES`), and it asks
-//     this module what that was (`hazardProp`, `wallAt`).
-//
-// Costs: nothing while nothing answers. A spring rewrites its own boxes'
-// matrices (a car is some thirty) for the second it rings; a blink, a
-// flare and a pulse are a few floats and a ground light or two; the throws
-// are a handful of sprites. The props mesh is re-uploaded whole while a
-// spring rings — it already is, every frame, for the pieces on the wind.
+// The set answers the ball: every dressed piece with a `PropReact` springs,
+// throws debris, lights up, flushes life or says something. Presentation
+// only — it reads the sim's events and the balls' light and never writes
+// back; the wreck's alarm is the sim's, and this only blinks the car. The
+// contact's own sound is the planner's, which asks this module what was
+// struck (`hazardProp`, `wallAt`). Costs nothing while nothing answers.
+// A reaction lasts a tenth of a second: prove it with a frame sequence, not a still.
 
 import { Color, Matrix4, type InstancedMesh } from 'three';
 import { CONFIG, type EncounterDef, type PropKind, type SoundKey } from '../../config.ts';
@@ -37,7 +12,7 @@ import { clamp, qAxisAngleTo, qMulTo, qRotate, type Quat } from '../../math.ts';
 import type { SimEvent } from '../../sim/types.ts';
 import { groundPool } from '../groundlight.ts';
 import type { Sprites } from '../vfx.ts';
-import type { Dressing } from './dress.ts';
+import { HAZARD_WARN, PIECE_CAP, type Dressing } from './dress.ts';
 import type { Glows } from './light.ts';
 import type { Life } from './life.ts';
 import { INDICATOR, PROPS, type PropReact } from './props.ts';
@@ -45,13 +20,9 @@ import { INDICATOR, PROPS, type PropReact } from './props.ts';
 const W = CONFIG.arena.w;
 /** the most answers ringing at once — past this a new one takes the oldest */
 const MAX_ANSWERS = 16;
-/** a lens's slot in the scenery's `lit` mesh is stated as −1 − n; anything
- *  else not a box (a cylinder) is this, and is never moved */
+/** the slot of a cylinder, which is never moved (a lens is −1 − n) */
 export const NO_SLOT = 0x7fffffff;
-/** the warning lamps a barrier's `race` wakes (`dress.ts`'s `HAZARD_WARN`) */
-const WARN = 0xffa53c;
 
-/** what a reaction needs of the scenery, which owns every mesh it touches */
 export interface ReactHost {
   D: Dressing;
   /** each dressed box's instance: ≥ 0 in the props mesh, −1 − n the nth
@@ -59,14 +30,13 @@ export interface ReactHost {
   slot: Int32Array;
   boxes: InstancedMesh;
   lit: InstancedMesh;
-  /** a box's or a lens's matrix was written: the scenery sends what a frame
-   *  touched as one range (`instanced.ts` `Dirty`), never the whole mesh */
+  /** a matrix was written; the scenery uploads the frame's range (`Dirty`) */
   markBox(i: number): void;
   markLit(i: number): void;
-  /** the leaf attribute of the props mesh: [blend, phase, amp] a box */
+  /** the props mesh's leaf attribute, [blend, phase, amp] a box */
   leaf: Float32Array;
   markLeaf(): void;
-  /** added to each lens's colour this frame, rgb a lens */
+  /** rgb added to each lens this frame */
   lensAdd: Float32Array;
   /** multiplied into each glow's level this frame */
   glowMul: Float32Array;
@@ -76,7 +46,6 @@ export interface ReactHost {
   wz(y: number): number;
 }
 
-/** what the events are read off: the sim's pooled events and its balls */
 export interface ReactSim {
   events: readonly SimEvent[];
   eventCount: number;
@@ -87,18 +56,13 @@ export interface ReactSim {
 export type Say = (key: SoundKey, x: number, y: number) => void;
 
 export interface React {
-  /** a new dressing: nothing is ringing, and the board's hazards are these */
   show(enc: EncounterDef): void;
-  /** one sim step's events */
   consume(sim: ReactSim): void;
-  /** the frame: springs, lights, and a ball passing the pieces that answer
-   *  one (`near`); `glows` is where the balls are */
+  /** the frame: springs, lights, and the `near` pieces a ball passes */
   update(dt: number, glows: Glows): void;
-  /** the frame's ground lights — after the ball rig has written its own */
+  /** the frame's ground lights, after the ball rig has written its own */
   lights(): void;
-  /** what the board's hazard `i` is (its blocks, then its bars) */
   hazardProp(i: number): PropKind | null;
-  /** what stands in the lane's line at (x, y) — the thing a wall hit struck */
   wallAt(x: number, y: number): PropKind | null;
 }
 
@@ -106,30 +70,22 @@ export function createReact(host: ReactHost, say: Say): React {
   const { D, slot } = host;
   const P = D.pieces;
   let time = 0;
-  /** per piece: when its light, flush and voice may answer again, and the
-   *  last time it threw anything */
-  const restUntil = new Float32Array(256);
-  const threwAt = new Float32Array(256);
-  /** per piece: an alarm blinking until (−1 none) and a chirp until */
-  const alarmUntil = new Float32Array(256);
-  const chirpUntil = new Float32Array(256);
-  /** per glow: what its light is doing and until when */
+  const restUntil = new Float32Array(PIECE_CAP);
+  const threwAt = new Float32Array(PIECE_CAP);
+  const alarmUntil = new Float32Array(PIECE_CAP);
+  const chirpUntil = new Float32Array(PIECE_CAP);
   const lightMode = new Uint8Array(CONFIG.pools.practicals);
   const lightAt = new Float32Array(CONFIG.pools.practicals);
   const lightUntil = new Float32Array(CONFIG.pools.practicals);
-  /** per piece: a crown shaking until, and how hard */
-  const rustleUntil = new Float32Array(256);
-  const rustleK = new Float32Array(256);
-  /** the board's hazards, as the dresser stood them: which piece each is */
+  const rustleUntil = new Float32Array(PIECE_CAP);
+  const rustleK = new Float32Array(PIECE_CAP);
   const hazardPiece = new Int16Array(CONFIG.board.hazard.maxBlocks + CONFIG.board.hazard.maxBars);
 
-  // THE SPRINGS: a ring of answers, each a piece, an axis, an amplitude
   const A = {
     n: 0,
     piece: new Int16Array(MAX_ANSWERS), t: new Float32Array(MAX_ANSWERS), amp: new Float32Array(MAX_ANSWERS),
     ax: new Float32Array(MAX_ANSWERS), az: new Float32Array(MAX_ANSWERS),
   };
-  // THE PULSES: a light on the floor, growing as it fades
   const MAX_PULSES = 6;
   const U = {
     n: 0,
@@ -155,8 +111,7 @@ export function createReact(host: ReactHost, say: Say): React {
     chirpUntil.fill(-1);
     rustleUntil.fill(-1);
     lightUntil.fill(-1);
-    // each hazard's piece: its own, or — a long prop's extra circle — the
-    // nearest of the board's drawn hazards
+    // a long prop's extra circle takes the nearest drawn hazard's piece
     const blocks = enc.blocks ?? [];
     hazardPiece.fill(-1);
     for (let k = 0; k < P.n; k++) if (P.hz[k] >= 0 && hazardPiece[P.hz[k]] < 0) hazardPiece[P.hz[k]] = k;
@@ -175,7 +130,6 @@ export function createReact(host: ReactHost, say: Say): React {
     }
   }
 
-  /** the piece of hazard `i` nearest (x, y): a bar is several jerseys */
   function pieceOfHazard(i: number, x: number, y: number): number {
     let best = hazardPiece[i] ?? -1;
     if (best < 0) return -1;
@@ -190,7 +144,6 @@ export function createReact(host: ReactHost, say: Say): React {
     return best;
   }
 
-  /** the line's piece on the side (x) of the lane covering y */
   function lineAt(x: number, y: number): number {
     const side = x < W / 2 ? 0 : 1;
     for (let k = 0; k < P.n; k++) {
@@ -200,12 +153,10 @@ export function createReact(host: ReactHost, say: Say): React {
     return -1;
   }
 
-  /** a piece answers: `x, y` where, `(nx, ny)` the blow's normal off it
-   *  (0, 0 for no direction), `force` 0..1 */
+  /** a piece answers a blow at (x, y) with normal (nx, ny) (0, 0: none), `force` 0..1 */
   function answer(k: number, x: number, y: number, nx: number, ny: number, force: number): void {
     const R = reactOf(k);
     if (!R) return;
-    // THE SPRING, every blow
     if (R.shake) {
       let a = -1;
       for (let i = 0; i < A.n; i++) if (A.piece[i] === k) { a = i; break; }
@@ -213,13 +164,11 @@ export function createReact(host: ReactHost, say: Say): React {
         if (A.n < MAX_ANSWERS) a = A.n++;
         else { let old = 0; for (let i = 1; i < A.n; i++) if (A.t[i] > A.t[old]) old = i; a = old; }
       }
-      // tipped AWAY from the blow: the push is into the piece, −normal in
-      // sim, and the axis is up × that push in world (sim y is world −z)
+      // tipped away from the blow: axis = up × (−normal), in world (sim y is world −z)
       let px = -nx;
       let pz = ny;
       if (px === 0 && pz === 0) { const t = Math.random() * Math.PI * 2; px = Math.cos(t); pz = Math.sin(t); }
       const m = Math.sqrt(px * px + pz * pz) || 1;
-      // a piece struck while it still rings keeps the harder of the two
       const ringing = A.piece[a] === k && a < A.n ? A.amp[a] * Math.exp(-R.shake.decay * A.t[a]) : 0;
       A.piece[a] = k;
       A.t[a] = 0;
@@ -227,27 +176,24 @@ export function createReact(host: ReactHost, say: Say): React {
       A.ax[a] = pz / m;
       A.az[a] = -px / m;
     }
-    // THE THROW, every blow, at most a few a second from one piece
+    // throws are rate-limited per piece
     const T = R.throws;
     if (T && time - threwAt[k] > 0.08 && force >= (T.hard ?? 0)) {
       threwAt[k] = time;
       const row = CONFIG.vfx.debris[T.row];
       const g = P.glow[k];
-      // a lamp's sparks come off its head; anything else off where it was struck
       const fx = g >= 0 && R.on === 'wall' ? D.gx[g] : x;
       const fy = g >= 0 && R.on === 'wall' ? D.gy[g] : y;
       const fh = g >= 0 && R.on === 'wall' ? D.gh[g] : P.h[k] + T.h;
       const n = Math.max(1, Math.round(T.n * (0.6 + 0.6 * force)));
       for (let i = 0; i < n; i++) host.weather.puff(row, host.wx(fx), fh, host.wz(fy));
     }
-    // THE BLINK: two on a blow
     if (R.blink) chirpUntil[k] = Math.max(chirpUntil[k], time + R.blink.chirp);
-    // THE PULSE: a ring of light on the floor where it was struck
     if (R.pulse) {
       const i = U.n < MAX_PULSES ? U.n++ : 0;
       U.x[i] = x; U.y[i] = y; U.t[i] = 0; U.piece[i] = k;
     }
-    // …and what has to rest between answers
+    // light, flush and voice rest between answers
     if (time < restUntil[k]) return;
     restUntil[k] = time + R.rest;
     if (R.light && P.glow[k] >= 0) light(P.glow[k], R.light);
@@ -267,16 +213,14 @@ export function createReact(host: ReactHost, say: Say): React {
     lightAt[g] = time;
     lightUntil[g] = time + (mode === 'stutter' ? 0.8 : mode === 'flare' ? 0.9 : 1.6);
   }
-  /** every warning lamp within reach of a struck barrier races */
   function race(x: number, y: number): void {
     for (let g = 0; g < D.gn; g++) {
-      if (D.gcolor[g] !== WARN) continue;
+      if (D.gcolor[g] !== HAZARD_WARN) continue;
       const dx = D.gx[g] - x;
       const dy = D.gy[g] - y;
       if (dx * dx + dy * dy < 25) light(g, 'race');
     }
   }
-  /** a torchère gutters and flares: the fire's own rows, a burst of them */
   function flare(g: number): void {
     const V = CONFIG.vfx.fire;
     const x = host.wx(D.gx[g]);
@@ -299,14 +243,12 @@ export function createReact(host: ReactHost, say: Say): React {
           break;
         }
         case 'wall': {
-          // only a SIDE wall has a line beside it; the ceiling is the
-          // horde's door
+          // only a side wall has a line beside it
           if (Math.abs(e.nx) < 0.5) break;
           const b = sim.balls[e.id];
           const force = b ? clamp(Math.sqrt(b.vx * b.vx + b.vy * b.vy) / CONFIG.balls[sim.ballKind].cap, 0, 1) : 0.6;
           const k = lineAt(e.x, e.y);
           if (k >= 0 && reactOf(k)?.on === 'hit') answer(k, e.x, e.y, e.nx, e.ny, force);
-          // …and what stands beside the blow answers the wall
           for (let j = 0; j < P.n; j++) {
             const R = reactOf(j);
             if (!R || R.on !== 'wall') continue;
@@ -319,7 +261,7 @@ export function createReact(host: ReactHost, say: Say): React {
           break;
         }
         case 'alarm': {
-          // THE WRECK WAILS (the sim's): its lights blink for as long
+          // the sim's alarm: the wreck's lights blink for as long
           let best = -1;
           let bestD = 9;
           for (let k = 0; k < P.n; k++) {
@@ -342,8 +284,8 @@ export function createReact(host: ReactHost, say: Say): React {
     }
   }
 
-  /** a piece's boxes posed by a spring: tipped `angle` about the world
-   *  axis (ax, 0, az) through its foot, and lifted `lift` */
+  /** a piece tipped `angle` about the world axis (ax, 0, az) through its foot,
+   *  and lifted `lift` */
   function pose(k: number, angle: number, ax: number, az: number, lift: number): void {
     axis[0] = ax; axis[1] = 0; axis[2] = az;
     qAxisAngleTo(qs, axis, angle);
@@ -353,7 +295,6 @@ export function createReact(host: ReactHost, say: Say): React {
     for (let i = P.from[k]; i < P.to[k]; i++) {
       const s = slot[i];
       if (s === NO_SLOT || D.flap[i]) continue;
-      // the rest pose, turned about the foot
       qRotate(qs, host.wx(D.x[i]) - px, D.h[i] - py, host.wz(D.y[i]) - pz, v);
       q[0] = D.qx[i]; q[1] = D.qy[i]; q[2] = D.qz[i]; q[3] = D.qw[i];
       qMulTo(qr, qs, q);
@@ -365,7 +306,6 @@ export function createReact(host: ReactHost, say: Say): React {
 
   function update(dt: number, glows: Glows): void {
     time += dt;
-    // a ball passing the pieces that answer one
     for (let k = 0; k < P.n; k++) {
       const R = reactOf(k);
       if (!R || R.on !== 'near' || time < restUntil[k]) continue;
@@ -376,14 +316,12 @@ export function createReact(host: ReactHost, say: Say): React {
         if (dx * dx + dy * dy < reach * reach) { answer(k, glows.x[i], glows.y[i], 0, 0, 0.6); break; }
       }
     }
-    // THE SPRINGS
     for (let a = A.n - 1; a >= 0; a--) {
       A.t[a] += dt;
       const k = A.piece[a];
       const S = reactOf(k)?.shake;
       const env = S ? A.amp[a] * Math.exp(-S.decay * A.t[a]) : 0;
       if (!S || env < 0.01) {
-        // rung down: back to rest exactly, and the slot freed
         pose(k, 0, 1, 0, 0);
         A.n--;
         A.piece[a] = A.piece[A.n]; A.t[a] = A.t[A.n]; A.amp[a] = A.amp[A.n]; A.ax[a] = A.ax[A.n]; A.az[a] = A.az[A.n];
@@ -392,8 +330,6 @@ export function createReact(host: ReactHost, say: Say): React {
       const sw = Math.sin(Math.PI * 2 * S.hz * A.t[a]) * env;
       pose(k, S.tip * sw, A.ax[a], A.az[a], S.hop * Math.max(0, sw));
     }
-    // THE LIGHTS: every glow at its own level unless something is doing
-    // something to it
     host.glowMul.fill(1, 0, D.gn);
     for (let g = 0; g < D.gn; g++) {
       if (time >= lightUntil[g]) continue;
@@ -404,7 +340,6 @@ export function createReact(host: ReactHost, say: Say): React {
         : mode === FLARE ? 1 + 1.4 * Math.exp(-4 * t)
           : (Math.floor(t * 7) & 1) === 0 ? 1.7 : 0.1;
     }
-    // THE RUSTLE: a crown's sway kicked, dying away
     let rustled = false;
     for (let k = 0; k < P.n; k++) {
       if (rustleUntil[k] < 0) continue;
@@ -420,7 +355,6 @@ export function createReact(host: ReactHost, say: Say): React {
       rustled = true;
     }
     if (rustled) host.markLeaf();
-    // THE BLINKS: the indicators' lenses
     host.lensAdd.fill(0);
     for (let k = 0; k < P.n; k++) {
       const on = blinking(k);
@@ -435,7 +369,6 @@ export function createReact(host: ReactHost, say: Say): React {
         host.lensAdd[n * 3 + 2] = col.b;
       }
     }
-    // THE PULSES age
     for (let i = U.n - 1; i >= 0; i--) {
       U.t[i] += dt;
       const R = reactOf(U.piece[i])?.pulse;
@@ -446,8 +379,7 @@ export function createReact(host: ReactHost, say: Say): React {
     }
   }
 
-  /** how lit a piece's indicators are now, 0..1: a square blink at the
-   *  row's rate while it wails or chirps */
+  /** a piece's indicators now, 0 or 1, while it wails or chirps */
   function blinking(k: number): number {
     const R = reactOf(k)?.blink;
     if (!R) return 0;
@@ -457,15 +389,13 @@ export function createReact(host: ReactHost, say: Say): React {
   }
 
   function lights(): void {
-    // the indicators' light on the road: amber under each corner, and the
-    // headlights' white thrown ahead while the alarm wails
     for (let k = 0; k < P.n; k++) {
       const on = blinking(k);
       if (on <= 0) continue;
       const R = reactOf(k)!.blink!;
       const c = Math.cos(P.yaw[k]);
       const sn = Math.sin(P.yaw[k]);
-      // prop space (x across, z toward the camera = sim −y), yawed
+      // prop space (z toward the camera = sim −y), yawed
       for (const [cx, cz] of R.corners) {
         const x = P.x[k] + cx * c + cz * sn;
         const y = P.y[k] - (-cx * sn + cz * c);
@@ -478,13 +408,11 @@ export function createReact(host: ReactHost, say: Say): React {
         groundPool(host.wx(x), host.wz(y), 1.9, 0xe8ecff, 0.45, 4);
       }
     }
-    // a flaring torchère lights the floor a moment
     for (let g = 0; g < D.gn; g++) {
       if (time >= lightUntil[g] || lightMode[g] !== FLARE) continue;
       const t = time - lightAt[g];
       groundPool(host.wx(D.gpx[g]), host.wz(D.gpy[g]), 2.2, D.gcolor[g], 0.5 * Math.exp(-4 * t), 4);
     }
-    // the marble's ring: growing as it fades
     for (let i = 0; i < U.n; i++) {
       const R = reactOf(U.piece[i])?.pulse;
       if (!R) continue;
@@ -509,9 +437,7 @@ export function createReact(host: ReactHost, say: Say): React {
   };
 }
 
-/** a matrix composed from a position, a quaternion and a scale, into one
- *  scratch — three's own `compose` wants a Vector3 and a Quaternion, and a
- *  spring writes thirty boxes a frame */
+/** compose into one scratch matrix without three's Vector3/Quaternion */
 const M = {
   m: new Matrix4(),
   compose(x: number, y: number, z: number, qq: Quat, sx: number, sy: number, sz: number): void {

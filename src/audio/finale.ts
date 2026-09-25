@@ -1,25 +1,7 @@
-// THE ENDINGS (the ninth pass, 2026-09-22): what the end of a board plays,
-// on the score's own instruments (`audio/score.ts`) — so a board ends in the
-// voice it was played in. `FINALE` is the composition; this is who plays it
-// and when, cue by cue, as the ceremony (`ui/screens/run.ts`) and the app
-// call for it:
-//
-//   · the COUNT: a music-box note each time the rolling score reaches a new
-//     step of the key — a run climbing with the number — a bell where a
-//     roll lands, and the TOTAL locking in: a low pluck, a sub, the triad
-//     struck in bells;
-//   · the STARS: the key's own triad climbing, fuller at every star — the
-//     third the octave, the whole chord, a low bloom and a sparkle — and a
-//     star not earned its note muted, so a one-star board is felt;
-//   · the VERDICT as the cadence: down in minor for one star, up to a major
-//     chord for two, the theremin rising over bells for three;
-//   · the LOSS: the music box winding down under the theremin's wail;
-//   · the DAWN: the box's dawn line in major over a warm swell, the chord,
-//     the birds.
-//
-// Every note is an exact frequency off the key's root folded into its
-// instrument's register — the score's rule, never the contacts'
-// quantizing — so the endings are in the key of the board they end.
+// The endings, played on the score's instruments cue by cue as the ceremony
+// calls for them (`FINALE` is the composition). Every note is an exact
+// interval off the key's root folded into its instrument's register, never
+// quantized. See docs/systems/audio-score-and-air.md.
 
 import { CONFIG, type FinaleCue, type Key } from '../config.ts';
 import { clamp } from '../math.ts';
@@ -54,8 +36,7 @@ export function createFinale(env: SynthEnv, out: AudioNode): Finale {
     playLayers(env, [{ kind: 'tone', wave: 'sine', freq: hz, ...(to !== undefined ? { to, glide: decay * 0.6 } : {}), attack: 0.004, gain, decay }], t, out, { pitch: 0, decay: 1, gain: 1 });
   };
 
-  /** a warm chord that rises and goes — the dawn's, the only held thing
-   *  here, and it is gone in four seconds */
+  /** the dawn's warm chord: rises and is gone in a few seconds */
   function swell(t: number, hzs: readonly number[]): void {
     const W = F.dawn.swell;
     const g = ctx.createGain();
@@ -125,7 +106,7 @@ export function createFinale(env: SynthEnv, out: AudioNode): Finale {
           else bellAt(env, out, t, box * semitones(notes[i] - 12), T.bell);
           break;
         }
-        // THE THIRD STAR: the octave, the whole chord, the bloom, the sparkle
+        // the third star: the octave, the whole chord, a bloom, a sparkle
         tineAt(env, out, t, box * 2, T.gain);
         [0, third, fifth, 12].forEach((st, k) => bellAt(env, out, t + k * 0.02, box * semitones(st), T.bell));
         pluckAt(env, out, t, low, T.bloom);
@@ -166,12 +147,10 @@ export function createFinale(env: SynthEnv, out: AudioNode): Finale {
       case 'dawn': {
         const D = F.dawn;
         const end = playBox(env, out, t, key, D.motif, D.gain, D.beat);
-        // the swell under it, in the theremin's register, the major triad
         const mid = registerRoot(key, S.theremin.register);
         swell(t, [mid, mid * semitones(4), mid * semitones(7)]);
         const land = end - D.motif[D.motif.length - 1][1] * D.beat;
         [0, 4, 7, 12].forEach((st, k) => bellAt(env, out, land + k * 0.025, box * semitones(st), D.chord));
-        // …and the birds: two quick chirps a call, on the key's notes up high
         for (const at of D.birds) {
           const f = box * 4 * semitones(step(key, Math.floor(env.rng() * 5)));
           sine(t + at, f, D.bird, 0.09, f * 1.3);

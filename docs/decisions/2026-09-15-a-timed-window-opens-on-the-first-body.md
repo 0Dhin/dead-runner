@@ -13,23 +13,18 @@ source:
 
 # A timed window opens on the first body, not when the board does
 
-**Decision.** A pierce window is granted ARMED (`Sim.grantPierce`) and
-opens at the first body the ball touches (`openPierce`), before that
-contact's rebound is decided, so the body that opens it is the first one
-it pays for. A window granted while one is running extends it.
+**Decision.** A pierce window is granted ARMED and opens at the first body the
+ball touches, which is the first it pays for. Lives in [the
+sim](../systems/sim.md).
 
-**Why.** Measured over the three calibration boards at four seeds with the
-ball served at 0.01 s: first contact is 8.4–14.8 s after a board opens,
-because the horde walks in from beyond the ceiling. Lance's six seconds
-and a carried pierce drop's eight therefore expired before a hit was
-possible on every board — worth nothing, not merely short. Blast never had
-the bug: a charge waits by nature.
+**Why.** The horde walks in from beyond the ceiling, so first contact is
+8.4–14.8 s after a board opens (three calibration boards, four seeds). Lance's
+six seconds and a carried drop's eight expired before a hit was possible on
+every board. A blast charge never had the bug because a charge waits.
 
-**Not taken.** A longer window (still dead time, and a perk whose copy
-would lie); starting the clock at the serve (the same problem one step
-later).
+**Not taken.**
+- A longer window (still dead time); starting the clock at the serve (the same fault later).
 
-**Consequences.** `moveBall` re-asks `piercing()` after the contact rather
-than reusing the value from the top of the pass; `mods.pierceArmed` and
-`pierceUntil` are both in the hash; the shape is the one any future timed
-modifier copies. Lives in [the sim](../systems/sim.md).
+**Consequences.** `moveBall` re-asks `piercing()` after the contact; the armed
+flag and the deadline are in the hash; any future timed modifier copies this
+shape.

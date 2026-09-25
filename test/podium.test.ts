@@ -1,4 +1,4 @@
-// THE LODGE'S DAY IN THREE PLACES (2026-09-24): what Tonight's card shows.
+// The Lodge's day in three places: what Tonight's card shows.
 
 import { describe, expect, it } from 'vitest';
 import { podium } from '../src/meta/podium.ts';

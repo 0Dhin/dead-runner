@@ -1,11 +1,9 @@
 /* The route's drawing (`route.ts`): the map's field and the place page's
- * itinerary. Everything it draws comes from tokens: the tint is the road
- * taken (and, on the page, a level held by hand) and red is the hard road,
- * and each means one thing. */
+ * itinerary. The tint is the road taken, red the hard road; each means one
+ * thing. */
 
-/* `--rt-h` is the height the drawing states for itself and `--rt-k` what it
- * is scaled by to fit a stage (`fitRoute`) — 1 wherever there is room.
- * Scaled about its own CENTRE, because the map's stage centres it. */
+/* `--rt-h` is the drawing's own height, `--rt-k` its scale to fit a stage
+ * (`fitRoute`), about its centre since the map's stage centres it */
 .rt-field {
   position: relative;
   width: 100%;
@@ -26,31 +24,22 @@
   stroke-width: 1.5;
 }
 
-/* the road walked. The map's one colour, and it means one thing */
+/* the road walked */
 .rt-roads line.on { stroke: var(--tint); stroke-width: 2.5; }
 
-/* …and the roads out of where you stand. They are the decision on the map,
- * so they are the brightest neutral there is rather than one step up from
- * the rest — at fourteen lines that step was too fine to see, and at twelve
- * with no crossings it can afford to be plain */
+/* …and the roads out of where you stand: the brightest neutral there is */
 .rt-roads line.live { stroke: var(--label-primary); stroke-width: 2; }
 
-/* `--s` is how far off it is: full where you stand and on the roads out of
- * it, receding either way (`SCALE` in night.ts). The transform is the only
- * thing that changes, so nothing here can make a phone lay the page out
- * again — the same rule the eye field follows. */
+/* `--s` is how far off a node is (`SCALE` in night.ts); only the transform
+ * changes, so nothing lays the page out again */
 .rt-at {
   position: absolute;
   translate: -50% -50%;
   scale: var(--s, 1);
 }
 
-/* THE LABEL IS OUT OF FLOW, and that is a correctness fix rather than a
- * layout preference. `.rt-at` is centred on the node's point with
- * `translate: -50% -50%`, which centres the WRAPPER — and the kit's wrapper
- * is the node plus its caption, so a labelled node was drawn about 15 px
- * above the point its roads run to. Taking the caption out of the flow makes
- * the wrapper exactly the node, so the centring means what it says. */
+/* The label is out of flow: the kit's wrapper is node plus caption, and
+ * centring that drew a labelled node 15 px above the point its roads run to. */
 .rt-at .k-node-wrap { position: relative; display: block; }
 
 .rt-at .k-node__label {
@@ -58,33 +47,25 @@
   left: 50%;
   top: 100%;
   translate: -50% 0;
-  /* clear of the node's halo: where you stand has a 5 px ring of tint-soft,
-     and the kit's own 6 px is stated against a node with nothing around it */
+  /* clear of the halo where you stand */
   margin-top: 11px;
   white-space: nowrap;
-  /* the label does NOT shrink with its node: a receding node is depth, a
-     shrinking caption is just small type */
+  /* the label does not shrink with its node: shrinking type is just small */
   scale: calc(1 / var(--s, 1));
 }
 
-/* a node you are standing on that FANS carries its label above: two roads
- * leave downward and a caption sits in the V they make (see night.ts) */
+/* where you stand at a fork, the label goes above, out of the V of the roads */
 .rt-at--over .k-node__label {
   top: auto;
   bottom: 100%;
   margin: 0 0 11px;
 }
 
-/* the thing the whole map is pointed at. Gold is rating and trophies, which
- * is what reaching it is */
+/* Dawn, in gold: what reaching it is */
 .rt-at--dawn .k-node { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent); }
 
-/* A road you can take LIFTS off the field — full opacity where everything
- * ahead of it is dimmed, and a hairline of plain white.
- *
- * Not amber: the tint is the map's only colour and it means the road taken.
- * A tint halo here was tried and the reachable node read as a second "you are
- * here", which is the one thing a map may not be ambiguous about. */
+/* a road you can take lifts off the field in plain white — never the tint,
+ * which would read as a second "you are here" */
 .rt-at--live .k-node {
   opacity: 1;
   background: var(--bg-card2);
@@ -92,8 +73,8 @@
 }
 .rt-at--live .k-node__label { color: var(--label-primary); }
 
-/* the whole 52 × 52 is the tap target, laid over the node rather than wrapped
- * around it — a label under a node must not extend what the finger hits */
+/* the whole 52 × 52 is the tap target, laid over the node: a label under it
+ * must not extend what the finger hits */
 .rt-hit {
   position: absolute;
   inset: 0 0 auto;
@@ -105,13 +86,8 @@
 }
 .rt-hit:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
-/* ── THE HARD ROAD (2026-09-18) ────────────────────────────────────────────
-   The map's second colour, and its only red. A fork has to read as a
-   decision from across the screen, so the hard node wears a ring in the
-   game's danger colour, its label is drawn in it, and the road INTO it is
-   dashed — three cues for one fact, because this is the one tap on the map
-   that can end a night. The tint still means the road taken and nothing
-   else; these never use it. */
+/* ── the hard road: a ring, a label and a dashed road in the danger colour,
+   the one tap on the map that can end a night ─────────────────────────── */
 .rt-at--hard .k-node {
   box-shadow: 0 0 0 2px var(--danger), 0 0 12px color-mix(in srgb, var(--danger) 45%, transparent);
 }
@@ -120,9 +96,7 @@
 .rt-roads line.hard:not(.on):not(.live) { stroke: color-mix(in srgb, var(--danger) 40%, transparent); }
 .rt-roads line.hard.live { stroke: var(--danger); }
 
-/* A SPECIAL ROUND wears a mark of its own — the picture is about to change,
-   and a player scanning the route has to see that one of these is not like
-   the others. The preview says which; this only says "look". */
+/* a special wears a mark of its own: the preview says which, this says "look" */
 .rt-mark {
   position: absolute;
   top: -2px;
@@ -135,16 +109,9 @@
   pointer-events: none;
 }
 
-/* ── THE PAGE'S ITINERARY (2026-09-20): every level drawn, nothing "here".
-   A level not yet held by hand stands FULL with a hairline ring rather than
-   at the map's 55 %: on the map dimness is distance, and on the page it was
-   a whole drawing greyed out — and the node's fill is one shade off the
-   card it sits on, so without a ring a fresh player's Street was five
-   glyphs floating on nothing (measured, 2026-09-20). A level held by hand
-   at the difficulty shown wears the TINT ring, which is the map's "road
-   taken" meaning the same thing on a smaller scale — a road you have
-   walked. The hard road keeps its red and Dawn its gold halo: both are
-   stated with the hairline rather than over it. ────────────────────────── */
+/* ── the page's itinerary: every level drawn, nothing "here". A level not
+   yet held stands full with a hairline ring (dimness is distance on the map
+   only); one held at the difficulty shown wears the tint ring. ────────── */
 .rt--page .k-node--ahead { opacity: 1; }
 .rt--page .rt-at--ahead:not(.rt-at--hard):not(.rt-at--dawn) .k-node { box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
 .rt--page .rt-at--ahead.rt-at--dawn .k-node {

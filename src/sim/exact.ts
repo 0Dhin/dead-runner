@@ -1,25 +1,11 @@
-// NUMBERS EVERY ENGINE AGREES ON (2026-09-23, the leaderboard's first step).
-//
-// A run is (seed, input log), and a leaderboard trusts a score only once a
-// server has replayed the log and landed on the same state the phone did.
-// That needs every engine to compute the sim bit for bit alike — and
-// ECMAScript leaves `Math.sin`, `cos`, `hypot` and `pow` "implementation-
-// approximated": V8 (Chrome, Android, Cloudflare's Workers) and
-// JavaScriptCore (every browser on an iPhone, and an iOS app's web view)
-// may answer a last bit apart. The sim is chaotic, so one bit at a serve is
-// a different rebound a thousand ticks on and a different score by the end.
-//
-// So the sim computes these with + − × ÷ and `Math.sqrt` alone, which IEEE
-// 754 rounds exactly and every engine does in hardware; `Math.round`,
-// `floor`, `abs`, `min`, `max` and `imul` are exact by definition. The
-// polynomials are fdlibm's kernels (the ones V8's own sin and cos use), good
-// to a unit or two in the last place on the reduced range — accuracy is not
-// the point, sameness is. `test/exact.test.ts` holds them to `Math`'s answers
-// to 1e-15, and `npm run engines` plays the Lodge on every ball and shield
-// row in V8 and in JavaScriptCore and compares the hashes.
-//
-// The autopilot keeps `Math`'s functions: it makes INPUTS, and the recorder
-// logs what it made, so a replay never runs it.
+// Numbers every engine agrees on. A server replays a phone's run, and
+// ECMAScript lets `Math.sin`, `cos`, `hypot` and `pow` differ in the last bit
+// between V8 and JavaScriptCore — which the chaotic sim turns into a different
+// score. So the sim uses these, built of + − × ÷ and `Math.sqrt` alone (exactly
+// rounded everywhere); `round`, `floor`, `abs`, `min`, `max`, `imul` are exact
+// already. Kernels are fdlibm's: sameness is the point, not accuracy.
+// `npm run engines` proves it. The autopilot may use `Math`: it makes inputs,
+// and a replay never runs it.
 
 import { clamp } from '../math.ts';
 
@@ -93,14 +79,10 @@ export function powi(b: number, n: number): number {
   return r;
 }
 
-/** THE DRAG, SNAPPED (2026-09-23). A pointer's target is a raw double in
- *  arena x, and the log keeps every change of it — so the sim takes it on a
- *  grid of `TARGET_STEPS` a unit (about a sixth of a CSS pixel on a phone), the
- *  recorder logs the snapped value, and a log stores small whole numbers
- *  that replay to exactly what the sim was given. NaN (no pointer) stays
- *  NaN, and a target is first held inside `TARGET_REACH` of the arena's
- *  edge — the sim clamps it to the arena anyway, so nothing moves, and a
- *  log can never be asked to write an infinity. */
+/** The drag target on a grid of `TARGET_STEPS` a unit, so a log stores small
+ *  whole numbers that replay exactly. NaN (no pointer) stays NaN; the clamp to
+ *  `TARGET_REACH` only keeps an infinity out of the log (the sim clamps to the
+ *  arena anyway). */
 export const TARGET_STEPS = 256;
 const TARGET_REACH = 64;
 export function snapTarget(t: number): number {

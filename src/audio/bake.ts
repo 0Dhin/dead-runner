@@ -1,16 +1,12 @@
-// WHAT THE SOUND BAKES AT BOOT — noise, and each place's room — as plain
-// arrays, the way `render/paint.ts` bakes the atlas: nothing binary ships,
-// and everything here is a function of a seed so the offline sheet renders
-// the same bytes twice and a test can hold the shape (`test/audio.test.ts`).
-// No DOM in this file: `audio/audio.ts` wraps these in AudioBuffers.
+// What the sound bakes at boot (noise, each place's room) as plain arrays.
+// Pure and seeded, so the offline sheet renders the same bytes twice; no DOM
+// here — `audio.ts` wraps these in AudioBuffers.
 
 import { Prng } from '../sim/prng.ts';
 import type { NoiseColor, RoomDef } from '../config.ts';
 
-/** a few seconds of coloured noise, peak-normalised. Pink is Paul Kellet's
- *  seven-pole approximation (the one every synth uses, ±0.05 dB over the
- *  band that matters); brown is a leaky integral of white, which is what
- *  wind and a rumble are made of. */
+/** coloured noise, peak-normalised. Pink is Paul Kellet's seven-pole
+ *  approximation; brown is a leaky integral of white. */
 export function noise(color: NoiseColor, n: number, seed: number): Float32Array<ArrayBuffer> {
   const r = new Prng(seed);
   const out = new Float32Array(n);
@@ -36,12 +32,9 @@ export function noise(color: NoiseColor, n: number, seed: number): Float32Array<
   return normalise(out, 0.95);
 }
 
-/** A ROOM'S IMPULSE RESPONSE: a cluster of early reflections — the taps a
- *  canyon of facades hands back in the first few hundredths — then a tail
- *  of noise decaying to −60 dB at `tail.seconds`, darkening as it goes (a
- *  one-pole lowpass whose reach falls from open to `bright`), the two
- *  channels decorrelated by `width` so the room has a breadth the sources
- *  do not. Stereo, peak-normalised: the return's level is the row's `wet`. */
+/** a room's impulse response: early reflections, then a noise tail falling
+ *  to −60 dB at `tail.seconds` and darkening toward `bright`, the channels
+ *  decorrelated by `width`. Peak-normalised; the return's level is `wet`. */
 export function impulse(room: RoomDef, seconds: number, rate: number, seed: number): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
   const r = new Prng(seed);
   const n = Math.max(1, Math.round(seconds * rate));
@@ -80,13 +73,9 @@ export function impulse(room: RoomDef, seconds: number, rate: number, seed: numb
   return [L, R];
 }
 
-/** SLOW NOISE, for modulating things: random values `hz` times a second,
- *  cosine-interpolated between them, in −1..1. A roughness on a throat, the
- *  unevenness of a roar, a lamp's stutter, leaves fluttering — every one of
- *  these used to be brown noise through a biquad at 8–14 Hz, which at that
- *  cutoff leaks hiss into whatever it modulates. This has no filter and no
- *  hiss: it is the shape wanted, baked. Played through `playbackRate` for
- *  any other speed. */
+/** slow noise for modulation: random values `hz` times a second,
+ *  cosine-interpolated, in −1..1. No filter, so no hiss leaks into what it
+ *  modulates. Played through `playbackRate` for other speeds. */
 export function wobble(n: number, hz: number, rate: number, seed: number): Float32Array<ArrayBuffer> {
   const r = new Prng(seed);
   const out = new Float32Array(n);
@@ -103,8 +92,7 @@ export function wobble(n: number, hz: number, rate: number, seed: number): Float
   return out;
 }
 
-/** the effects bus's soft clip: a tanh-shaped curve, `drive` deciding how
- *  early it bends. At 0 it is a straight line. */
+/** a tanh soft clip; `drive` 0 is a straight line */
 export function softClip(drive: number, n = 1024): Float32Array<ArrayBuffer> {
   const out = new Float32Array(n);
   const k = 1 + drive * 4;

@@ -1,12 +1,9 @@
-// THE CHARACTER PASS (2026-09-23, after Breath of the Wild). The bodies are
-// still boxes in two draw calls, and what changed is testable in four
-// places: the SHAPED BOX's geometry (a box that bevels and tapers in the
-// vertex shader has to be a box when it does neither), the BODY PLANS (a
-// kind reshaped by name still stands on the road and still has every bone
-// it names), the OUTFITS (every look the puppets build is a complete set of
-// colours and cloth), and the CLOTH's spring (it settles, it overshoots,
-// and a hitch in the frame cannot kick it out of true). The picture itself
-// is `npm run studio` and `npm run shots`, and only those can judge it.
+// The characters, held in four places: the shaped box (a box that bevels and
+// tapers in the vertex shader is a box when it does neither), the body plans
+// (a reshaped kind still stands on the road with every bone it names), the
+// outfits (every look is a complete set of colours and cloth), and the
+// cloth's spring (it settles, overshoots, and a hitch cannot kick it out of
+// true). The picture is `npm run studio`'s and `npm run shots`'.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
@@ -214,8 +211,8 @@ describe('the survivors\' cloth', () => {
 
 describe('the cloth spring', () => {
   it('a piece that hangs hangs PLUMB under a folded trunk — straight down in the world', () => {
-    // the sign the first cut had backwards: rotations add down the chain,
-    // so the child takes the NEGATIVE of the fold above it (`plumbOf`)
+    // rotations add down the chain, so the child takes the negative of the
+    // fold above it (`plumbOf`)
     const sk = compileSkeleton();
     const a = makePose();
     a[B.pelvis * 3] = -0.1;

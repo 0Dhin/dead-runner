@@ -1,46 +1,31 @@
-// THE ECONOMY INSTRUMENT (2026-09-21; the roguelike's since 2026-09-24): how
-// many DAYS a row costs, and whether scrap KEEPS A JOB once the shelf is
-// bought.
+// `npm run economy` — how many days a row costs, and whether scrap keeps a
+// job once the shelf is bought (docs/instruments/economy.md). Three kinds of
+// player walk the game for a stretch of days, every night played for real:
+// the reference on the real sim, a night made by `Run` and folded by
+// `recordNight` as the app does, the dailies rolled over, every contract
+// taken the day it is done. Each buys the cheapest row the day they can,
+// keeps a stash of balls stocked, packs four a night and plays one on every
+// board worth one. It prints the day each row was bought, where the scrap
+// came from and where it went.
 //
-// `npm run levels` answers "is this board fair"; this answers "is this
-// price fair" — and neither is answered by arithmetic. Three kinds of
-// player walk the game for a stretch of days, every night played FOR REAL
-// (the reference player on the real sim, a night made by `Run` exactly as
-// `main.ts` makes one — its pack from the stash, its fallen if one waits in
-// that place — folded by `recordNight` exactly as the app folds it, the
-// dailies rolled over by `rolloverDaily`, every contract taken the day it is
-// done). Each buys the cheapest row the day they can, and with what is left
-// keeps a stash of balls stocked, packs four a night, and plays one on every
-// board worth one. What comes out is the day each row was bought, where the
-// scrap came from, and where it WENT — rows, balls, and the fallen.
-//
-// THE PLAYER IS THE MODEL, not the sim. The reference clears every board,
-// so what a board yields (kills, drops, hits) is measured; what a PLAYER
-// does with a night is assumed and stated: how often they reach dawn on
-// each difficulty, how often they take the hard road, how often they skip
-// a draft, how often they walk on from a dawn, which boards they spend a
-// ball on. `--dawn 0.8` scales the first; the rest are the table below. A
-// lost night parks the shield from a chosen board on, which is a real loss
-// on the real sim — and leaves a real fallen, whom the next night in that
-// place meets and the reference puts down (or not).
+// The player is the model, not the sim: what a board yields is measured,
+// what a player does with a night (dawn rates, the hard road, skips, walks,
+// which boards get a ball) is assumed and stated in the table below. A lost
+// night parks the shield from a chosen board on and leaves a real fallen.
 //
 //   npm run economy                     nine weeks, three players
 //   npm run economy -- --days 28        four weeks
 //   npm run economy -- --dawn 0.8       players who reach dawn more often
 //
-// It ends with a verdict, `levels`-style:
-//   - THE SHELF'S PACE: the bands' claim — about two, four and eight nights
-//     a row (`CONFIG.economy`), summed over the shelf — in days, with a few
-//     days either side for a player's luck;
-//   - SCRAP KEEPS A JOB: after the first four weeks, the balance at the end
-//     is under fifteen nights' income — it was 8,630 and idle by day 63
-//     before balls were a thing spent, and 6,158 with balls at 20–30 and no
-//     wardrobe (measured 2026-09-24: balls 40–55 and the wardrobe are what
-//     took it under);
-//   - A BALL IS PLAYED WHERE IT IS WORTH ONE: a stocked ball on between a
-//     fifth and two thirds of the boards past the first week;
-//   - and the split: no source more than 60 % or less than 15 % of the
-//     first month.
+// The verdict, `levels`-style:
+//   - the shelf's pace: the bands' nights a row (`CONFIG.economy`), summed
+//     over the shelf under the top band, in days, with a window for luck;
+//   - scrap keeps a job: after four weeks, the balance at the end is under
+//     fifteen nights' pay;
+//   - a stocked ball on between a fifth and two thirds of the boards past
+//     the first week;
+//   - the split: no source more than 60 % or less than 15 % of the first
+//     month.
 // Move a price, a pay or a contract and run this before believing it.
 
 import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PackKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
@@ -92,22 +77,20 @@ const PLAYERS: Player[] = [
   },
 ];
 
-/** WHICH BOARDS A PLAYER SPENDS A BALL ON: the ones that ask something —
+/** which boards a player spends a ball on: the ones that ask something —
  *  a hard road, a special, a Nest, Brutes, Dawn. A Shelter and a Start are
  *  the Standard's. The model's; a person may spend more freely. */
 const worthABall = (n: NightNode): boolean =>
   n.hard || n.special !== undefined || n.type === 'nest' || n.type === 'brutes' || n.type === 'dawn';
 
-/** THE PACE IS THE SHELF'S, NOT WRITTEN DOWN (2026-09-22): a band is a
- *  claim in nights — two, four, eight — so the shelf's nights are the sum
- *  of its rows' bands, and a player's window is those nights at their own
- *  rate, with a few days either side for luck. */
+/** a band is a claim in nights — two, four, eight — so the shelf's nights
+ *  are the sum of its rows' bands, and a player's window is those nights at
+ *  their own rate, with room either side for luck */
 const nightsFor = (cost: number): number => 2 ** (CONFIG.economy.bands.indexOf(cost) + 1);
 const pace = (who: Player, shelfNights: number): { from: number; to: number } => {
   const days = shelfNights / who.perDay;
-  // 1.6, from 1.35 (2026-09-24): scrap buys balls, looks and a lost shield
-  // back now, so a row takes longer than its band alone said — a shelf is
-  // no longer the whole of what scrap is for
+  // wide on the late side: scrap also buys balls, looks and a lost shield
+  // back, so a row takes longer than its band alone says
   return { from: Math.round(days * 0.7), to: Math.round(days * 1.6) };
 };
 
@@ -128,15 +111,13 @@ const SEED = Number(flag('seed') ?? 1);
 const SHELF: { id: BallKind | PaddleKind | PackKind; cost: number; table: 'ball' | 'paddle' | 'pack' }[] = [
   ...BALL_KINDS.filter((k) => CONFIG.balls[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.balls[k].cost!, table: 'ball' as const })),
   ...PADDLE_KINDS.filter((k) => CONFIG.paddles[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.paddles[k].cost!, table: 'paddle' as const })),
-  // …and the pack with a price (2026-09-24): a row on the shelf like any
+  // …and the pack with a price: a row on the shelf like any
   ...PACK_KINDS.filter((k) => CONFIG.stash.packs[k].cost !== undefined).map((k) => ({ id: k, cost: CONFIG.stash.packs[k].cost!, table: 'pack' as const })),
 ].sort((a, b) => a.cost - b.cost);
 const SHELF_TOTAL = SHELF.reduce((s, r) => s + r.cost, 0);
-/** THE PACE IS CLAIMED OF THE SHELF UNDER THE TOP BAND (2026-09-24): the
- *  2,000 row was always the long game, and with balls, looks, a lost
- *  shield and the pack to buy it is the last thing bought by a long way —
- *  a claim that includes it says nothing about the rows a player actually
- *  reaches for */
+/** the pace is claimed of the shelf under the top band: the top row is the
+ *  long game and the last thing bought by a long way, so a claim that
+ *  includes it says nothing about the rows a player reaches for */
 const TOP = CONFIG.economy.bands[CONFIG.economy.bands.length - 1];
 const PACED = SHELF.filter((r) => r.cost < TOP);
 const SHELF_NIGHTS = PACED.reduce((s, r) => s + nightsFor(r.cost), 0);
@@ -145,7 +126,7 @@ const SHELF_NIGHTS = PACED.reduce((s, r) => s + nightsFor(r.cost), 0);
 
 const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 /** the longest a board is allowed to run, in seconds — the sim's own
- *  patience, generous, so a slow siege still ends */
+ *  patience, generous, so a slow board still ends */
 const PATIENCE = 420;
 
 function playBoard(sim: Sim, park: boolean): void {
@@ -176,7 +157,7 @@ function lookShelf(p: Profile): { id: string; price: number }[] {
 /** the ball a player picks for a board: the one the pack holds most of,
  *  on a board worth one; else the Standard */
 function pickBall(run: Run): BallKind {
-  // the one the preview says is GOOD HERE, if the pack holds it (`goodOn`)
+  // the one the preview says is *Good here*, if the pack holds it (`goodOn`)
   const board = run.board();
   const good = BALL_KINDS.find((k) => k !== 'standard' && run.carried[k] > 0 && goodOn(k, run.node, board));
   if (good) return good;
@@ -310,7 +291,7 @@ function walk(who: Player): Tally {
         t.lost += p.stats.lost - lostBefore;
         for (const s of SCRAP_SOURCES) t.income[s] += night.run.income[s];
         if (d >= 7) { t.boards += night.boards; t.onBall += night.onBall; }
-        // …AND A DAWN MAY WALK ON, carrying it all into the next place
+        // …and a dawn may walk on, carrying it all into the next place
         const to = walkTo(p, night.run);
         if (!to || rng.next() >= who.walk) break;
         const w = walkOn(p, night.run);
@@ -324,8 +305,8 @@ function walk(who: Player): Tally {
     // everything done is taken the day it is done
     for (const id of contractsReady(p)) { const was = p.scrap; p = claim(p, id); t.contracts += p.scrap - was; }
     for (const id of dailiesReady(p)) { const was = p.scrap; p = claimDaily(p, id); t.dailies += p.scrap - was; }
-    // THE SHIELD IN HAND IS BOUGHT BACK FIRST (2026-09-24), when it was
-    // lost and is not the Cordon: a player who fell plays bare-handed until
+    // the shield in hand is bought back first, when it was lost and is not
+    // the Cordon: a player who fell plays bare-handed until
     // a shelter hands them the Cordon again, and the one they actually play
     // is worth its price to them; a row lost and not missed stays lost
     for (const k of p.lost.filter((x) => x === kitOf(p).paddle && x !== 'cordon')) {
@@ -363,10 +344,9 @@ function walk(who: Player): Tally {
       room -= n;
     }
     p = withKit(p, { pack: want });
-    // …AND PAST ALL THAT, A LOOK (2026-09-24, `CONFIG.wardrobe`): the
-    // cheapest one of a row that is theirs, when a reserve is left over —
-    // the sink with no bottom a nightly player keeps finding
-    // (only once the shelf is theirs: a player saves for the next row first)
+    // …and past all that, a look (`CONFIG.wardrobe`): the cheapest one of a
+    // row that is theirs, when a reserve is left over — only once the shelf
+    // is theirs, since a player saves for the next row first
     for (;;) {
       if (SHELF.some((r) => !p.owned.includes(r.id))) break;
       const next = lookShelf(p).find((l) => !p.looks.includes(l.id));

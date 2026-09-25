@@ -1,4 +1,4 @@
-// THE ECONOMY'S SHAPE (2026-09-21, `docs/systems/economy-and-contracts.md`): a priced row sits on a
+// The economy's shape (`docs/systems/economy-and-contracts.md`): a priced row sits on a
 // band, a night pays for what was survived on every ending, the repeat
 // rate thins the night's own pay and nothing else, and the ledger a run
 // keeps adds up to what it banked. `npm run economy` measures what all of
@@ -40,8 +40,8 @@ describe('the price ladder', () => {
 
   it('the standing contracts pay about the shelf, not several of it', () => {
     // the first month's split is roughly thirds (nights, contracts,
-    // dailies) — a contract lump many times the shelf made a night's own
-    // scrap meaningless, which is what the 2026-09-21 pass undid
+    // dailies); a contract lump many times the shelf makes a night's own
+    // scrap meaningless
     const shelf = [...Object.values(CONFIG.balls), ...Object.values(CONFIG.paddles), ...Object.values(CONFIG.survivors)]
       .reduce((s, r) => s + (r.cost ?? 0), 0);
     const contracts = CONTRACT_IDS.reduce((s, id) => s + CONFIG.contracts[id].pay, 0);

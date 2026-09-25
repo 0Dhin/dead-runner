@@ -1,10 +1,5 @@
-// v3 / Tile — 172 × 204, State = Owned · Equipped · Locked · Hidden · New.
-// The collection's grid, App Store style: art first, then what it changes,
-// then the price or the hint.
-//
-// The art area takes a CAPTURE — in production each is the ball rendered on
-// the road at night, which is the difference between a shop and a collection.
-// The disc is the Figma's own stand-in and goes when `shots/` can make them.
+// v3 / Tile — 172 × 204, State = Owned · Equipped · Locked · Hidden · New:
+// art first (a portrait), then what it changes, then the price or the hint.
 
 import { el, svg } from '../el.ts';
 import { chip, type Tone } from './chip.ts';
@@ -19,11 +14,11 @@ export interface TileOpts {
   /** the bottom line: "Tap to equip", "Equipped", "400 scrap" */
   note?: string | Node | undefined;
   noteTone?: Tone | undefined;
-  /** the item's own colour, for the stand-in disc */
+  /** the item's own colour, for the stand-in disc where there is no art */
   colour?: string | undefined;
   art?: Node | undefined;
-  /** the corner chip's words where the state's own would be wrong — a ball
-   *  picked for the next board is never "Equipped" (2026-09-24) */
+  /** the corner chip's words where the state's own would be wrong (a ball
+   *  picked for the next board is never "Equipped") */
   badge?: string | undefined;
   onTap?: (() => void) | undefined;
 }

@@ -1,7 +1,5 @@
-// Seeded PRNG for everything the sim decides at random (launch angle, drop
-// rolls, sway phase). mulberry32: tiny, fast, good enough statistically for
-// game choices, and — the property that matters here — exactly reproducible
-// from a 32-bit seed, so a seed + input log IS a replay (plan §3).
+// Seeded PRNG for everything the sim decides at random. mulberry32: exactly
+// reproducible from a 32-bit seed, so a seed plus an input log is a replay.
 
 export class Prng {
   private s: number;

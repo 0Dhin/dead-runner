@@ -1,16 +1,9 @@
-// THE MARKS' CEILING (2026-09-24, `config/marks.ts`) — a row at its last
-// mark stays under a third stronger than the row as written. The
-// MEASUREMENT is the instrument's (`npm run counters -- --marks`: every row
-// at every mark against itself, 342 boards over six seeds on the reference
-// that can miss); what this holds is what the instrument found — the
-// largest every dial folded to at mark III while a row still measured under
-// the ceiling — so it fails the day a mark's number is turned up past what
-// was measured, without playing a board. A probe of two dozen human-played
-// boards was tried here first and read the Rift 62 % stronger against the
-// instrument's 13 %: a dozen boards swing a row by half its cost.
-// And THE DREAD LADDER (`config/dread.ts`) climbs: every rung folds at
-// least as heavy as the one under it in every dial, it is Hard's alone, and
-// its top still opens on a board the autopilot clears.
+// The marks' ceiling (`config/marks.ts`): a row at its last mark stays under
+// a third stronger than as written. `npm run counters -- --marks` measures
+// it; this holds every dial to the largest the instrument saw under the
+// ceiling, without playing a board (a dozen played boards swing a row by half
+// its cost). And the Dread ladder (`config/dread.ts`) climbs: every rung at
+// least as heavy as the one under it, Hard's alone, its top still clearable.
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, dreadOf, marksOf, type BallKind, type PaddleKind, type RunMods, type SceneKind } from '../src/config.ts';
@@ -29,15 +22,9 @@ function bagOf(row: string, n: number, ball: BallKind, paddle: PaddleKind): RunM
   return run.mods(ball);
 }
 
-/** WHAT THE INSTRUMENT MEASURED UNDER THE CEILING (2026-09-24): the largest
- *  a dial folded to at mark III on any row that still read under a third
- *  cheaper — drops ×3.2 on the Ember (−12 %), knock ×2.1 on the Bowling
- *  (0 %), chill ×2.2 (−21 %) and burn ×2 (−17 %) on the dials' probe, three
- *  more hops on the Arc (−7 %), pull ×1.82 on the Void (−24 %), charge ×3
- *  on the Comet (−12 %), vs ×3 on the Bowling (−13 %), contact ×6 on the
- *  Barrier (−14 %), four more shoves on the Ram (−2 %), width ×1.32 on the
- *  Blade (−9 %), a fifth pip (−3 %), gain ×2 on the Blade (−15 %). A mark
- *  past these is a mark the instrument has not seen. */
+/** the largest a dial folded to at mark III on any row the instrument still
+ *  measured under the ceiling (docs/measurements/marks.md); a mark past
+ *  these is one it has not seen */
 const CAP: Partial<Record<keyof RunMods, number>> = {
   drops: 3.2, knock: 2.1, chill: 2.2, burn: 2, arc: 3, pull: 1.9, charge: 3, vs: 3,
   contact: 6, charges: 4, paddle: 1.35, shield: 5, paddleGain: 2,

@@ -1,35 +1,7 @@
-// LIGHT ON THE GROUND (2026-09-22) — everything that lights the road from
-// where it is, summed INTO the road's own irradiance: the lamps (baked into
-// the lightmap, `set/light.ts`), and here the lights that MOVE — a ball's
-// pool, a pickup's, a burning body's, a lit shield's — and the breach line.
-//
-// WHY IN THE ROAD AND NOT ON IT. The moving pools were additive sprites
-// drawn over the road: a flat disc of colour with the asphalt's grain, its
-// cracks and its wear all painted out under it, and two of them meeting
-// stacked into a brighter lens. The lamps learned the other way on
-// 2026-09-14 — a pool sits IN the road, multiplied by its own colour and
-// grain — and every light on the ground takes that rule now: the road
-// shader (`set/scenery.ts`'s `lampLit`) sums this list per pixel, so a pool
-// lights the surface under it, a sprite shadow and a stain still fall over
-// it, and two pools that meet MERGE into one shape (their falloffs are
-// joined before they are stepped, the union and never the stack).
-//
-// ONE RULE FOR THE STEPS: `groundBand` is the only band function in the game.
-// A falloff is stepped onto `levels` flat tones, `hard` of the way from the
-// smooth value, each step's edge eased over a pixel and a half of the screen
-// (`fwidth`) — and UNDER THE FIRST STEP THE FALLOFF STAYS SMOOTH, so a
-// pool's outer reach melts into the road and only its inner shapes are
-// crisp. That tail is what the first banded pools lacked: stepped all the
-// way out they ended in a hard circle, a disc laid on the street. And each
-// step's threshold is nudged by the surface's own grain (`edge`), so the
-// edge of a pool follows the asphalt the way light catching a rough surface
-// does, and is never a compass line.
-//
-// COST: the moving lights are a loop of at most `max` on the ground's
-// pixels only, broken at the live count (one ball, a pickup or two is the
-// common frame), where they used to be three instanced meshes of additive
-// quads — overdraw, and three draw calls, gone. The breach line is one
-// term. Presentation only: nothing here reads the sim or writes to it.
+// Light on the ground: what moves (a ball's pool, a pickup's, a fire's, a lit
+// shield's) and the breach line, summed into the road's irradiance by the ground
+// shader beside the lamps' lightmap — in the road, not on it, so stains and
+// shadows fall over a pool and two pools merge. `groundBand` is the only band function.
 
 import { type ColorRepresentation, Color, Vector2, Vector3, Vector4 } from 'three';
 import { CONFIG } from '../config.ts';
@@ -42,28 +14,21 @@ const H = CONFIG.arena.h;
 /** the uniforms every ground material shares by reference (`lampLit`) */
 export const GROUND = {
   uGroundN: { value: 0 },
-  /** world x, world z, radius — per moving light */
+  /** world x, world z, radius, per moving light */
   uGroundPos: { value: Array.from({ length: G.max }, () => new Vector3()) },
-  /** linear colour × gain × `render.groundLight.gain` — per moving light */
+  /** linear colour × gain × `render.groundLight.gain` */
   uGroundCol: { value: Array.from({ length: G.max }, () => new Vector3()) },
-  /** the steps: levels, hard, how far the grain moves an edge */
   uGroundBands: { value: new Vector3(G.bands, G.hard, G.edge.grain) },
-  /** how far the slow wander moves an edge, and the hot core's gain */
   uGroundShape: { value: new Vector2(G.edge.wander, G.core) },
-  /** THE BREACH LINE (`render.breachLight`): world z of the line, its reach
-   *  up the lane, how far it falls onto the apron, its mid-lane weight */
+  /** the breach line: its world z, reach up the lane, fall onto the apron, mid-lane weight */
   uBreach: { value: new Vector4(H / 2 - CONFIG.breach.y, BL.reach, BL.below, BL.centre) },
-  /** …its half-width across (the lane and a little of the gutters), and
-   *  its colour × this frame's strength, zero while the line is out */
+  /** …its half-width, and its colour × this frame's strength */
   uBreachHalf: { value: W / 2 + 0.6 },
   uBreachCol: { value: new Vector3() },
 };
 
-/** The GLSL the ground materials take: the uniforms, the one band function,
- *  and the moving lights plus the breach line summed at a world (x, z).
- *  The road's glare flatten (`set.lamp.flatten`) reads the LAMPS alone: a
- *  moving pool is the one light on the street that shows the asphalt it
- *  lands on, and that is most of what it gained by moving into the road. */
+/** the ground materials' GLSL. The glare flatten reads the lamps alone, so a moving
+ *  pool still shows the asphalt it lands on. */
 export const GROUND_GLSL = /* glsl */`
 uniform int uGroundN;
 uniform vec3 uGroundPos[ ${G.max} ];
@@ -123,20 +88,15 @@ vec3 groundLight( vec2 p, float grain ) {
 }
 `;
 
-// ── the moving lights, for this frame ──────────────────────────────────────
+// ── the moving lights, for this frame ──
 
 const scratch = new Color();
 let staged = 0;
 const stagedPos = Array.from({ length: G.max }, () => new Vector3());
 const stagedCol = Array.from({ length: G.max }, () => new Vector3());
 
-/** A pool of light on the ground at world (x, z) FOR THIS FRAME, `radius`
- *  units out, in `colour` at `gain` (the additive brightness it was drawn at
- *  as a sprite; `render.groundLight.gain` turns that into irradiance). Past
- *  `max` a light is dropped, and a light that is only weather leaves
- *  `spare` slots for whatever is written after it: the balls write first,
- *  a burning crowd leaves room for the pickups drawn after it, so what is
- *  lost to a full list is only ever fire. */
+/** a pool of light for this frame at world (x, z). Past `max` a light is dropped;
+ *  weather leaves `spare` slots, so the balls (first) and pickups never lose to fire. */
 export function groundPool(x: number, z: number, radius: number, colour: ColorRepresentation, gain: number, spare = 0): void {
   if (staged >= G.max - spare || gain <= 0 || radius <= 0) return;
   scratch.set(colour);
@@ -146,8 +106,7 @@ export function groundPool(x: number, z: number, radius: number, colour: ColorRe
   staged++;
 }
 
-/** Hand this frame's pools to the ground and start the next frame's list.
- *  `on` false (the board's chrome under a screen) lights none of them. */
+/** hand this frame's pools to the ground; `on` false (under a screen) lights none */
 export function publishGround(on: boolean): void {
   const n = on ? staged : 0;
   for (let i = 0; i < n; i++) {
@@ -158,8 +117,6 @@ export function publishGround(on: boolean): void {
   staged = 0;
 }
 
-/** The breach line's light this frame, as a linear colour × strength — 0
- *  while the line is out. The stage writes it once a frame. */
 export function breachGround(colour: Color, strength: number): void {
   GROUND.uBreachCol.value.set(colour.r, colour.g, colour.b).multiplyScalar(strength * G.gain);
 }

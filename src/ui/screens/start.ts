@@ -1,31 +1,9 @@
-// The start menu — S1 and S2, which are one screen with two amounts of
-// earned state (docs/screens/title.md).
-//
-// S1 is what a returning player sees: the horde is already watching, the
-// title sits where the murk turns to black, and there is one action. S2 is
-// night one — the horde is further off, nothing has noticed you yet, and the
-// line under the title says how to play.
-//
-// WHAT IT IS FOR, since Tonight became the home (2026-09-23): the doorway.
-// The brand, the horde in the dark, and one way in — and its tap is also
-// the gesture a browser wants before it will play a sound or go fullscreen,
-// which is why it is not simply skipped. So it carries no more than that:
-// the eyebrow is where a WAITING night stands and nothing else (a place is
-// Tonight's to choose), the lifetime best went (bests are a place's and a
-// difficulty's now, and a number that is neither says nothing), and the
-// three gestures went to *How to play* — a first launch reads one line.
-//
-// A FIRST TAP IS A BALL. A player who has never finished a night goes
-// straight into the first board of the first campaign (`main.ts`); every
-// other Play opens Tonight, and *Continue* goes straight back into the
-// night that is waiting. Pressing it, THE HORDE NOTICES YOU (`murk.notice`)
-// and the screen goes a beat later — the fullscreen request is made in the
-// tap itself (`onPress`), because a request made after it is refused.
-//
-// S3 — the diegetic version where the paddle itself serves and there is no
-// button at all — is deliberately not built. It is the most characterful and
-// the only one that can leave a player on a screen with nothing to press;
-// it goes in when a playtest asks for it.
+// The start menu — S1 and S2, one screen with two amounts of earned state
+// (docs/screens/title.md). The doorway: the logotype, the horde in the dark,
+// one way in — and its tap is the gesture a browser wants before sound or
+// fullscreen, which is why it is not skipped. A newcomer's Play is a ball
+// (`main.ts`). Pressing it the horde notices (`murk.notice`) and the screen
+// goes a beat later; fullscreen is asked in the tap itself (`onPress`).
 
 import { dailySeed } from '../../meta/daily.ts';
 import { el } from '../el.ts';
@@ -34,9 +12,7 @@ import type { Screen, Shell } from '../shell.ts';
 import { murk } from './murk.ts';
 import './start.css';
 
-/** the three gestures, on the briefing sheet (*How to play*). The first
- *  launch listed them under the title until 2026-09-23; it says them in one
- *  line now and keeps the list a tap away */
+/** the three gestures, on *How to play* */
 const GESTURES = [
   { title: 'Drag', line: 'Anywhere on the screen. The shield follows your thumb.' },
   { title: 'Tap', line: 'Serve the ball off the shield.' },
@@ -53,8 +29,7 @@ function gestureRows(): HTMLElement {
   })));
 }
 
-/** the red line the board itself draws, at the foot of the screen: the menu
- *  is already the arena */
+/** the red line the board draws, at the foot: the menu is already the arena */
 function breachLine(): HTMLElement {
   return el('div', 'start__breach', el('div', 'start__bloom'), el('div', 'start__line'));
 }
@@ -69,8 +44,8 @@ export interface StartOpts {
   /** a night left for now is waiting under this screen: where it stands,
    *  and the one action is going back into it */
   resume: string | null;
-  /** the tap itself, SYNCHRONOUSLY — a fullscreen request made a beat later
-   *  has lost the gesture it needs */
+  /** the tap itself, synchronously: fullscreen asked a beat later has lost
+   *  the gesture */
   onPress(): void;
   onPlay(): void;
   onHowToPlay(): void;
@@ -102,9 +77,7 @@ export function startScreen(o: StartOpts): Screen {
     release: () => field.stop(),
     body: el('div', 'start',
       o.resume ? el('div', { class: 'start__where t-section', text: o.resume }) : null,
-      // a CAP, not a size: the mark fills the column and only reaches 68 on a
-      // phone wide enough for it (`.k-logo`). It was pinned at 62, which is
-      // what overflowed the inset below 393
+      // a cap, not a size: the mark fills the column (`.k-logo`)
       logotype(68, { eyes: true }),
       el('p', { class: 'start__tag t-body', text: line }),
       button({ text: o.resume ? 'Continue' : 'Play', style: 'filled', role: 'primary', onTap: play }),

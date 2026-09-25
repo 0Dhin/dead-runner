@@ -1,9 +1,7 @@
 // v3 / Status bar and Home indicator — 393 × 54 and the 34 below it.
 //
-// MOCK ONLY. On a real phone both of these are the OS's, and the shell
-// reserves `env(safe-area-inset-*)` for them instead of drawing anything.
-// They exist so the kit page and a screenshot can be held against the Figma
-// frames, which include them.
+// Mock only: on a phone both are the OS's (`env(safe-area-inset-*)`). They
+// exist so the kit page can be held against the Figma frames.
 
 import { el, svg } from '../el.ts';
 

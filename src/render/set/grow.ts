@@ -1,27 +1,10 @@
-// GROWN TREES (2026-09-18) — the dead kit's tree (`content/scenery/tree/
-// view.ts` there), in boxes. Branches by SPACE COLONISATION: attraction
-// points fill the crown's volume, a trunk climbs to it, then every node with
-// attractors in reach grows a segment toward their mean and consumes what it
-// reaches (Runions et al., the algorithm under most believable procedural
-// trees) — so limbs spread to fill the crown without crossing, and no two
-// archetypes are alike. Radii by MURRAY'S PIPE MODEL from the twigs down: a
-// limb is as thick as what it carries, so the trunk is thick because the
-// crown is wide and not because a number said so. A tropism leans growth
-// up; a jitter keeps limbs off ruler-straight.
-//
-// What the kit draws as tubes and a few hundred leaf cards, this draws as
-// the set's own boxes — one per limb, collapsed from the node chain, and a
-// dozen LEAF boxes at the twigs' ends — because a fully dressed set is one
-// draw call of unit cubes and stays one. The budget is stated per kind and
-// spent thickest-first. What it buys over the hand-placed tree it replaced:
-// a bare tree that reads from above as a spread of branches rather than as
-// antennae, an oak whose limbs actually reach into its crown, and four of
-// each instead of one. The crown's own read is not here — it is `cel.ts`'s
-// crown normal, which the leaf boxes carry (`PropBox.leaf`, `PropDef.crown`).
-//
-// Grown ONCE, at load, per kind and seed, and shared by every placement;
-// the dresser picks an archetype and a scale. Unit space is a tree of
-// height 1, multiplied out at the end.
+// Grown trees, in the set's boxes. Branches by space colonisation (Runions
+// et al.): attractors fill the crown, and every node with attractors in reach
+// grows toward their mean and consumes what it reaches, so limbs fill the
+// crown without crossing. Radii by Murray's pipe model from the twigs down.
+// One box per limb chain, spent thickest-first to a budget, and leaf boxes
+// that take their light from the crown (`PropBox.leaf`). Grown once at load
+// per kind and seed, in a unit space of height 1.
 
 import { Prng } from '../../sim/prng.ts';
 import { clamp } from '../../math.ts';
@@ -30,15 +13,14 @@ import type { CrownDef, PropBox } from './props.ts';
 
 export type TreeKind = 'oak' | 'bare' | 'bush';
 
-/** A kind's recipe: the unit tree's shape, how it grows, what it may spend. */
+/** a kind's recipe, in fractions of height */
 export interface TreeRecipe {
   /** units tall at scale 1 */
   height: number;
   /** the trunk's clear run before branching, as a fraction of height */
   trunk: number;
-  /** stems from the ground: one, or a bush's three */
   stems: number;
-  /** the crown the attractors fill: centre height and radii, fractions of height */
+  /** the crown the attractors fill: centre height and radii */
   crown: { cy: number; rx: number; ry: number };
   attractors: number;
   tropism: number;
@@ -47,32 +29,19 @@ export interface TreeRecipe {
   leaves: number;
   /** a leaf box's width as a fraction of the crown's half-width, lo..hi */
   leaf: [number, number];
-  /** a flared foot: two root boxes at the base */
   flare: boolean;
 }
 
 export const RECIPES: Record<TreeKind, TreeRecipe> = {
-  // the park's oak: a wide low crown on a short clear trunk. Twelve limbs is
-  // what shows under a crown from this camera — the rest is leaves
-  // THE LEAF BOXES ARE THE GRAIN OF THE TREE (2026-09-18): at [0.5, 0.68]
-  // of the crown's half-width a leaf was 1.4–1.9 units across — nearly the
-  // crown's own radius — so an oak was five enormous cubes and read in
-  // daylight as a stack of crates. Finer and more of them: the count is the
-  // silhouette, and the crown's area wants about (rx / leaf)² of them.
+  // Leaf boxes are the tree's grain: too big and a crown reads as crates.
+  // Covering a crown takes about (rx / leaf)² of them.
   oak: { height: 6.8, trunk: 0.34, stems: 1, crown: { cy: 0.66, rx: 0.4, ry: 0.3 }, attractors: 80, tropism: 0.1, budget: 12, leaves: 22, leaf: [0.3, 0.42], flare: true },
-  // the bare tree is ALL limbs, so it spends twice the wood and no leaves
   bare: { height: 6.4, trunk: 0.3, stems: 1, crown: { cy: 0.66, rx: 0.38, ry: 0.32 }, attractors: 80, tropism: 0.02, budget: 24, leaves: 0, leaf: [0, 0], flare: true },
-  // a bush: three stems from the ground into one low crown, few boxes
-  // A BUSH IS A MASS, NOT A SPRINKLE: ten leaves at 0.38–0.52 of a crown
-  // 1.27 wide never touched each other, so a bush read from above as a
-  // handful of cubes dropped on the grass. Covering a crown's silhouette
-  // takes about (rx / leaf)² of them, and a bush is small enough that a
-  // proportionally BIGGER leaf still has grain at this distance.
+  // a bush is small enough that a proportionally bigger leaf still has grain
   bush: { height: 2.3, trunk: 0.06, stems: 3, crown: { cy: 0.5, rx: 0.45, ry: 0.4 }, attractors: 40, tropism: 0.05, budget: 6, leaves: 14, leaf: [0.55, 0.72], flare: false },
 };
 
-/** Segment length, kill and influence radii — the kit's own proportions,
- *  coarser: a box per chain here, not a tube per step there. */
+/** segment length, kill and influence radii, in unit height */
 const STEP = 0.07;
 const KILL = STEP * 2.2;
 const REACH = STEP * 5.5;
@@ -81,13 +50,10 @@ const ITER = 60;
 const R_TIP = 0.007;
 const PIPE = 2.4;
 const R_MAX = 0.036;
-/** a chain of nodes is cut into boxes this long at most, or where it bends
- *  past this — a straight box across a bent chain misses its own nodes */
+/** a chain is cut into boxes this long at most, or where it bends past this */
 const MAX_SEG = 0.22;
 const BEND = 0.55;
-/** leaf boxes keep this far apart, as a fraction of the crown's half-width.
- *  0.45 until the leaves got finer (2026-09-18) — at the old spacing a
- *  smaller leaf box simply left holes in the crown instead of filling it. */
+/** leaf boxes keep this far apart, as a fraction of the crown's half-width */
 const LEAF_SEP = 0.3;
 const TAU = Math.PI * 2;
 
@@ -127,7 +93,6 @@ function grow(R: TreeRecipe, rng: Prng): Node[] {
     if (parent >= 0) nodes[parent].kids.push(nodes.length - 1);
     return nodes.length - 1;
   };
-  // the stems: a trunk, or a bush's three leaning out from the ground
   for (let s = 0; s < R.stems; s++) {
     const ang = (s / R.stems) * TAU + rng.next();
     const bx = R.stems > 1 ? Math.cos(ang) * 0.08 : 0;
@@ -178,7 +143,6 @@ function grow(R: TreeRecipe, rng: Prng): Node[] {
       dx = n.x + (dx / l) * STEP;
       dy = n.y + (dy / l) * STEP;
       dz = n.z + (dz / l) * STEP;
-      // not on top of a node that is already there
       let crowded = false;
       for (let j = 0; j < nodes.length; j++) {
         const m = nodes[j];
@@ -204,8 +168,8 @@ function grow(R: TreeRecipe, rng: Prng): Node[] {
     }
     if (!grew) break;
   }
-  // radii, twigs down: a child is always added after its parent, so a walk
-  // from the end has every child's radius before its parent sums them
+  // a child is always added after its parent, so walking from the end sums
+  // every child's radius before its parent needs it
   const acc = new Float64Array(nodes.length);
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i];
@@ -215,9 +179,8 @@ function grow(R: TreeRecipe, rng: Prng): Node[] {
   return nodes;
 }
 
-/** one limb: a straight run from node `a` to node `b`, `r0` thick where it
- *  leaves its joint (the pipe's number, what the budget sorts by) and `r`
- *  thick on average (what is drawn) */
+/** one limb from node `a` to `b`: `r0` at its joint (what the budget sorts
+ *  by) and `r` on average (what is drawn) */
 interface Seg {
   a: number;
   b: number;
@@ -225,9 +188,7 @@ interface Seg {
   r: number;
 }
 
-/** The node chains, collapsed: a box runs from a joint along single-child
- *  nodes until the chain forks, ends, reaches `MAX_SEG`, or bends past
- *  `BEND`; a cut chain carries on as a new box from where it was cut. */
+/** node chains collapsed into boxes, cut at a fork, an end, `MAX_SEG` or `BEND` */
 function segments(nodes: Node[]): Seg[] {
   const out: Seg[] = [];
   const d0: V3 = [0, 0, 0];
@@ -280,12 +241,8 @@ function segments(nodes: Node[]): Seg[] {
   return out;
 }
 
-/**
- * A direction as the yaw and roll `dress.ts`'s `boxQuat` turns a box's own
- * +y to: roll about z first (down from vertical), then yaw about up. The
- * one piece of maths a grown limb needs to be a `PropBox`; `test/grow.test.ts`
- * holds it against the quaternion composition itself.
- */
+/** the yaw and roll `dress.ts`'s `boxQuat` needs to turn a box's +y along a
+ *  direction (`test/grow.test.ts` holds it) */
 export function dirToYawRoll(dx: number, dy: number, dz: number): [number, number] {
   const l = Math.hypot(dx, dy, dz) || 1;
   const roll = Math.acos(clamp(dy / l, -1, 1));
@@ -298,16 +255,14 @@ export interface GrownTree {
   crown: CrownDef;
 }
 
-/** Grow one archetype of `kind` from `seed`, as the prop table's boxes and
- *  the crown its leaves are lit by. Bark boxes first, then leaves. */
+/** one archetype of `kind` from `seed`: bark boxes, then leaves, and its crown */
 export function growTree(kind: TreeKind, seed: number, bark: number, barkLight: number): GrownTree {
   const R = RECIPES[kind];
   const rng = new Prng(seed);
   const h = R.height;
   const nodes = grow(R, rng);
-  // thickest first, and the lower of two alike, so what the budget keeps is
-  // always a connected tree: the pipe model makes a parent at least as thick
-  // as any child
+  // thickest first keeps the budget a connected tree: a parent is at least
+  // as thick as any child
   const segs = segments(nodes)
     .sort((p, q) => q.r0 - p.r0 || nodes[p.a].y - nodes[q.a].y)
     .slice(0, R.budget);
@@ -328,8 +283,7 @@ export function growTree(kind: TreeKind, seed: number, bark: number, barkLight: 
     const len = Math.hypot(dx, dy, dz) || 1e-3;
     const [yaw, roll] = dirToYawRoll(dx, dy, dz);
     const r = Math.max(0.004, s.r);
-    // a joint overrun at both ends so limbs meet without a gap — except at
-    // the ground, where a trunk stands on its foot
+    // overrun both ends so limbs meet, except at the ground
     const over0 = a.parent < 0 ? 0 : r * 0.7;
     const over1 = r * 0.7;
     const l = len + over0 + over1;
@@ -345,9 +299,7 @@ export function growTree(kind: TreeKind, seed: number, bark: number, barkLight: 
   }
   const c = R.crown;
   if (R.leaves > 0) {
-    // leaf boxes at the twigs' ends, outermost first — the silhouette — then
-    // the crown's own shell fills what the twigs left, the apex first: a
-    // crown is a volume and the boxes have to cover it
+    // leaves at the twigs' ends, outermost first, then the crown's shell
     const sep = LEAF_SEP * c.rx;
     const spots: V3[] = [];
     const tryPlace = (x: number, y: number, z: number): void => {
@@ -356,8 +308,7 @@ export function growTree(kind: TreeKind, seed: number, bark: number, barkLight: 
       spots.push([x, y, z]);
     };
     const ends = new Set(segs.map((s) => s.a));
-    // INSIDE the crown, strictly: a leaf box is the crown's reach, and the
-    // dresser stands a tree by its crown's reach against the lane's edge
+    // strictly inside the crown: the dresser keeps the crown off the lane
     const tips = segs
       .filter((s) => !ends.has(s.b))
       .map((s) => nodes[s.b])

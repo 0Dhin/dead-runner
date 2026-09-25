@@ -1,8 +1,6 @@
-// SLOTS (2026-09-24): what a character is standing in — the shield, the
-// pack, the balls packed — as a strip of slots, each a plate with a name
-// under it and the empty ones a dashed ring. The character sheet's kit
-// (W13) and the pack page's inventory are both this. A slot with an `onTap`
-// is a button to the row's page; one without is a fact.
+// v3 / Slots — what a character stands in (the shield, the pack, the balls
+// packed) as a strip of plates, the empty ones a dashed ring. A slot with an
+// `onTap` is a button; one without is a fact.
 
 import { el } from '../el.ts';
 import { chip, type Tone } from './chip.ts';

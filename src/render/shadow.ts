@@ -1,23 +1,7 @@
-// WHAT A LAMP'S CAST SHADOW IS MADE OF — the sibling of glow.ts, and made
-// the same way and for the same reason: the render budget forbids a
-// shadow-map pass per lamp (plan §3, and eight lamps is eight passes), so a
-// lamp's shadow is a sprite on a quad, stretched away from it by the maths
-// in `set/light.ts`.
-//
-// THE KEY IS NOT DRAWN HERE. It is the one light that got a real depth map
-// (`render.keyShadow`, 2026-09-14), so everything in this file is a lamp's,
-// and every sprite goes out when the lamps do.
-//
-// Three pieces. A SILHOUETTE, because a stretched blob reads as a smear and a
-// stretched person reads as a person — at this camera a walker's shadow is
-// around 150 px long, which is plenty to tell the difference. A way to give
-// each instance its OWN darkness, because a body walking under a lamp has to
-// deepen its shadow, and three has per-instance colour but no per-instance
-// alpha. And a COLOUR: a shadow here is not black laid over the road, it is
-// the road MULTIPLIED by the sky's shadow colour — blue by day, indigo at
-// night — because black shadows are what makes a painted world look like a
-// render. The colour is the hour's (`SkyDef.shadow`), one uniform for every
-// shadow in the game.
+// A lamp's cast shadow: a sprite stretched away from the lamp by `set/light.ts`
+// (a map per lamp is over budget; the key has the one real map). A silhouette, a
+// darkness per instance, and a colour: the road multiplied by the hour's shadow
+// hue, never black. Every sprite goes out with the lamps.
 
 import {
   BufferAttribute, type BufferGeometry, Color, type DataTexture, type Material, MeshBasicMaterial, MultiplyBlending,
@@ -26,9 +10,7 @@ import {
 import { lerp, smoothstep } from '../math.ts';
 import { alphaTexture } from './paint.ts';
 
-/** Half-width of the shadow at each point along it, feet (0) to head (1).
- *  Legs, then the spread of the torso and arms, then the neck and the head:
- *  the four steps that make a box-person's shadow read as one. */
+/** half-width along the shadow, feet (0) to head (1): legs, torso, neck, head */
 const PROFILE: [number, number][] = [
   [0.00, 0.30],
   [0.10, 0.40],
@@ -54,24 +36,8 @@ function widthAt(t: number): number {
 const SIZE = 64;
 
 /**
- * The sprite, laid out ALONG the shadow: u runs feet → head, v across. Two
- * things make it look like light rather than a decal — the edge softens with
- * distance from the caster, because a real penumbra widens, and the whole
- * thing fades toward the far end for the same reason. Crisp where it touches
- * the feet is what sells the contact.
- *
- * BOTH CURVES WERE RE-DIALLED (2026-09-14) once these stopped being the
- * key's shadows and became the lamps' alone (`set/light.ts`). The penumbra
- * used to reach 0.52 half-widths by the far end, which is wider than the
- * features `PROFILE` carries — so past about halfway the legs, the torso
- * and the head were all gone and a long shadow read as a smear. That was
- * tolerable when the key threw 4.6-unit shadows across the whole street and
- * is not what a lamp 4.2 up throws; a lamp's penumbra is real but modest.
- *
- * And the darkness falls on an EASED curve rather than a straight line, so
- * it stays dark and flat where it touches the feet, drops away through the
- * middle, and flattens again in the tail. A linear fade has no contact in
- * it — every part of the shadow is on its way somewhere.
+ * the sprite, laid along the shadow: the edge softens and the darkness fades away
+ * from the caster, crisp at the feet, narrower than `PROFILE`'s features
  */
 export function shadowSprite(): DataTexture {
   // x runs ALONG the shadow (feet to tip) and y ACROSS it
@@ -90,39 +56,19 @@ export function setShadowTint(c: Color): void {
   SHADOW_TINT.value.copy(c);
 }
 
-/**
- * A shadow material: the ground times `mix(white, tint, darkness)`, where
- * the darkness is the sprite's alpha (if any) times the material's opacity
- * times, for an instanced geometry, that instance's own value.
- *
- * MULTIPLY, not a black quad over the road. A black quad at 60 % lands on a
- * dark road and a lamp pool alike as "60 % toward black", which reads as a
- * decal; a multiply darkens the pool by the same fraction it darkens the
- * road, which reads as less light. Tone mapping is OFF on it — ACES would
- * push a multiplier of 1 down to 0.8 and dim everything under the quad's
- * corners — and the colour-space encode at the end is correct as it stands,
- * since the framebuffer blends in sRGB and (a·b)^γ = a^γ·b^γ.
- *
- * PER-INSTANCE DARKNESS rides in through the instance colour's red channel,
- * and the geometry needs a WHITE `color` attribute for that to work.
- * `vertexColors: true` defines USE_COLOR, and three's `color_vertex` reads
- * `vColor.rgb *= color` — the geometry's attribute — BEFORE it applies the
- * instance colour. With no such attribute GL feeds the shader (0, 0, 0),
- * every darkness comes out zero, and the shadows are silently invisible:
- * in the scene, compiling, drawing nothing. Passing the geometry here is
- * what makes that impossible to get half right.
- */
+/** The ground times `mix(white, tint, darkness)`: a multiply, so it darkens a lamp
+ *  pool by the same fraction as the road; tone mapping off, or 1 is not 1.
+ *  Per-instance darkness rides the instance colour's red and needs a white `color`
+ *  attribute — three multiplies the geometry's colour first, and with none every
+ *  shadow is silently invisible — so passing the geometry adds it. */
 export function shadowMaterial(map: Texture | null, instanced: BufferGeometry | null, opacity = 1, tint?: number): Material {
-  // blood is a shadow that keeps its own colour whatever the hour
+  // blood keeps its own colour whatever the hour
   const tintUniform = tint === undefined ? SHADOW_TINT : { value: new Color(tint) };
   const m = new MeshBasicMaterial({
     map, color: 0xffffff, transparent: true, opacity, depthWrite: false, blending: MultiplyBlending, vertexColors: !!instanced, toneMapped: false,
-    // three's multiply path wants this flag; it only multiplies rgb by the
-    // output alpha, which is 1 here, so it changes nothing but the warning
+    // three's multiply path wants this; with an alpha of 1 it changes nothing
     premultipliedAlpha: true,
-    // NO FOG: the ground under a shadow has already taken it. Fog on a
-    // multiplier mixes the whole quad toward the fog colour — transparent
-    // corners included — and every shadow in the corridor drew its rectangle.
+    // no fog: the ground under it is fogged already, and fogging a multiplier draws the quad
     fog: false,
   });
   if (instanced) {

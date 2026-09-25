@@ -1,20 +1,8 @@
-// THE FULL GAME — the locked pages and the unlock sheet (2026-09-22).
-//
-// The game is free to play with one purchase (`config/economy.ts`,
-// `Profile.full`, `app/store.ts`). On the free side two of the four tabs are
-// locked, and a locked tab is not a dead one: visible chrome is tappable
-// chrome, so Collection and Contracts open a PAGE that says what is behind
-// them — the real shelves, drawn from the tables, every tile locked and
-// every tap landing on the sheet — with one Filled button. The sheet is the
-// purchase's whole surface: what the full game holds, that what you have
-// earned comes with you, and the price and button asked from the store —
-// on the web, where there is nothing to buy, a note that the stores are
-// coming and nothing to press.
-//
-// NOTHING HERE SELLS. The rows say what there is; the numbers are the
-// tables' own; and the one sentence about scrap is a fact the player
-// would otherwise have no way to learn, since the balance is off the nav
-// bar on the free side.
+// W24 The full game — the locked tabs and the unlock sheet
+// (docs/screens/full-game.md). A locked tab is not a dead one: Collection and
+// Contracts open a page with the real shelves, every tile landing on the
+// sheet. Nothing here sells: the rows say what there is, the numbers are the
+// tables' own. On the web there is nothing to buy, and the sheet says so.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../../config.ts';
 import { freePlace } from '../../meta/profile.ts';
@@ -35,13 +23,9 @@ const paidPlaces = (): string => {
 /** what a locked place, tier or page says, everywhere it says it */
 export const IN_FULL_GAME = 'In the full game';
 
-/**
- * THE UNLOCK SHEET. One purchase, said in three rows and a line; the
- * button is the store's to name and to price, and where the store has
- * nothing to sell (the web) the sheet says so and offers nothing but the
- * way out. Restore is offered wherever a purchase can be made, because a
- * reinstalled phone is the commonest reason to see this sheet twice.
- */
+/** The unlock sheet: one purchase in three rows and a line, the button the
+ *  store's to name and price. Restore wherever a purchase can be made (a
+ *  reinstalled phone is the commonest reason to see this twice). */
 export function unlockSheet(c: Between): Screen {
   const price = c.store.price;
   return {
@@ -75,10 +59,8 @@ export function unlockSheet(c: Between): Screen {
   };
 }
 
-/** THE GATE: the card at the top of a locked page — what is behind it in a
- *  sentence, the scrap banked toward it if any, and the page's one button.
- *  The button opens the sheet, and says "About" rather than "Unlock" where
- *  there is nothing to unlock with. */
+/** the gate at the top of a locked page: what is behind it, the scrap banked
+ *  toward it, and one button — "About" where there is nothing to unlock with */
 function gateCard(c: Between, title: string, line: string): HTMLElement {
   return el('div', 'bt-gate',
     el('div', { class: 'bt-gate__eyebrow t-section', text: 'The full game' }),
@@ -95,13 +77,8 @@ function gateCard(c: Between, title: string, line: string): HTMLElement {
   );
 }
 
-/**
- * THE COLLECTION, LOCKED: the gate, and then the real shelves — every row
- * of every table as its own tile, each with its way in written under it,
- * exactly as the hub draws them — so a free player learns what a shield is
- * before they own a second one. Every tile opens the sheet. Nothing is
- * Equipped here: the free game plays the day's kit, not a chosen row.
- */
+/** The collection, locked: the gate and the real shelves, every tile opening
+ *  the sheet. Nothing is Equipped: the free game plays the day's kit. */
 export const lockedCollection: Page = (c) => {
   const p = c.profile;
   const peek = { onOpen: () => c.shell.push(() => unlockSheet(c)) };
@@ -118,11 +95,8 @@ export const lockedCollection: Page = (c) => {
   );
 };
 
-/**
- * THE CONTRACTS, LOCKED: the gate, and the first step of a few chains as
- * plain rows — what a contract asks and what it pays — so the tab says
- * what it is for rather than showing an empty list.
- */
+/** The contracts, locked: the gate and the first step of a few chains, so the
+ *  tab says what it is for. */
 export const lockedContracts: Page = (c) => {
   const heads = CONTRACT_IDS.filter((id) => !CONFIG.contracts[id].after).slice(0, 5);
   return betweenPage(c, { id: 'contracts', title: 'Contracts' },

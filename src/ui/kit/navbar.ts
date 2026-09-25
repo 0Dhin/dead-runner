@@ -1,8 +1,7 @@
 // v3 / Nav bar — Kind = Large (393 × 95) · Inline (393 × 44).
 //
-// Every BETWEEN-NIGHT screen opens with a large title and a back chevron
-// naming where you came from. Night screens use inline titles; the map's
-// names the way out and carries the hour.
+// A between-night screen opens with a large title and a back chevron naming
+// where you came from; night screens use inline titles.
 
 import { el } from '../el.ts';
 
@@ -11,8 +10,8 @@ export interface NavOpts {
   kind?: 'large' | 'inline';
   back?: { text: string; onTap: () => void };
   action?: { text: string; label?: Node | undefined; onTap: () => void };
-  /** a trailing fact rather than an action — the hour on the map. Secondary
-   *  ink, because the tint is only ever something the finger can go to. */
+  /** a trailing fact rather than an action, in secondary ink (the tint is only
+   *  for what the finger can go to) */
   detail?: string | Node;
 }
 

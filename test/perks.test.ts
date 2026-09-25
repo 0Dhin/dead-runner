@@ -1,6 +1,5 @@
-// The draft's mechanism (plan §8 P5). What has to hold is the claim in
-// `CONFIG.perks`: a perk is a row that writes five floats, and the sim
-// applies them without ever learning a perk's name.
+// The draft's mechanism: a perk is a row that writes a bag of numbers, and
+// the sim applies them without ever learning a perk's name.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
@@ -36,7 +35,7 @@ describe('perks and the draft', () => {
   it('nothing held is the bag the game was tuned at', () => {
     expect(noPerks().mods()).toEqual({
       paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
-      // a ball's own verb, as written (2026-09-24)
+      // a ball's own verb, as written
       burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
       // …and the shield's, for the marks
       contact: 1, charges: 0, paddleGain: 1,
@@ -139,9 +138,8 @@ describe('perks and the draft', () => {
     run.keep('lance');
     const sim = new Sim(1, cal(0), run.ledger());
 
-    // the whole of the bug: first contact on a calibration board is 8 to 15
-    // seconds after it opens, and the window used to start at the opening —
-    // so six seconds of pierce had always expired before a hit was possible
+    // first contact on a calibration board is 8 to 15 s after it opens, so a
+    // window started at the opening would expire before a hit was possible
     stepN(sim, ticks(15));
     expect(sim.mods.pierceArmed).toBe(ticks(6));
     expect(sim.piercing()).toBe(false);

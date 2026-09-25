@@ -1,12 +1,8 @@
 /**
- * WHAT A RUN CARRIES INTO A BOARD, as a bag of numbers.
- *
- * The sim applies this at `startBoard` and has no idea a perk exists: it
- * reads a bag of numbers, the way it reads any other tuning. That is what keeps
- * "the sim never knows about the meta" true while a draft is changing how the
- * board plays — a perk is a row that writes into this bag, never a branch in
- * the sim. Growing the pool means growing THIS vocabulary a float at a time,
- * never adding a branch: each new float is a dial on something already drawn.
+ * The perks, the contracts and the dailies. `RunMods` is what a run carries
+ * into a board: the sim applies it at `startBoard` and never learns a perk
+ * exists, so a new perk is a row writing these numbers — and a new dial is a
+ * new field here, never a branch in the sim.
  */
 export interface RunMods {
   /** multiplier on the paddle's width */
@@ -21,22 +17,18 @@ export interface RunMods {
   drops: number;
   /** multiplier on the ball's knock — how hard a hit shoves a body back */
   knock: number;
-  /** THE BALL'S OWN VERB, stronger (2026-09-24) — each read only by a row
-   *  that HAS the verb, so a perk for the Wildfire does nothing on a board
-   *  played on the Standard: × the burn's seconds and reach, × the chill's
-   *  seconds, + the arc's hops, × the pull's rate, × the charge's ceiling,
-   *  × a row's hit by kind (`BallDef.vs`). 1 (or 0 hops) is the row as
-   *  written. The draft deals these only while the pack holds that ball
-   *  (`PerkDef.ball`), which is what makes a pack a build */
+  /** a ball's own verb, stronger, read only by a row that has it: × the
+   *  burn's seconds and reach, × the chill's seconds, + the arc's hops, ×
+   *  the pull's rate, × the charge's ceiling, × a hit by kind (`BallDef.vs`).
+   *  1 (or 0 hops) is the row as written. */
   burn: number;
   chill: number;
   arc: number;
   pull: number;
   charge: number;
   vs: number;
-  /** …AND THE SHIELD'S OWN (the marks, 2026-09-24): × the row's contact
-   *  damage (the Barrier), + an active's charges (the Ram), × the row's
-   *  gain per catch (the Blade). Read only by a row that has the verb */
+  /** a shield's own, read only by a row that has it: × contact damage, +
+   *  an active's charges, × gain per catch */
   contact: number;
   charges: number;
   paddleGain: number;
@@ -50,24 +42,18 @@ import type { PaddleKind } from './paddles.ts';
 import type { SurvivorKind } from './survivors.ts';
 import type { ZombieType } from './zombies.ts';
 
-/** The counters a contract may be written against. Every one of them is a
- *  number the profile keeps anyway — a contract never introduces something
- *  new to measure, which is what stops the table growing code. Most can be
- *  QUALIFIED by a `ContractOf`: kills of one kind, boards on one ball,
- *  dawns in one place (`statOf` in `meta/profile.ts` is the one resolver).
- *  `cleared` and `held` are a place's two bitmasks read as a count; `balls`
- *  and `shields` are how many rows of a table are open to you. */
+/** The counters a contract may be written against — each one a number the
+ *  profile keeps anyway, so a contract never adds a thing to measure.
+ *  `statOf` in `meta/profile.ts` resolves them. `cleared` and `held` are a
+ *  place's bitmasks read as a count; `balls` and `shields` count open rows. */
 export type ContractStat =
   | 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns'
   | 'nights' | 'hits' | 'perfect' | 'drops' | 'cleared' | 'held' | 'balls' | 'shields'
-  // THE LOOP (2026-09-24): balls played off the pack, fallen put down, and
-  // the most places a walk has carried through to dawn
+  // balls played off the pack, fallen put down, the most places one walk reached dawn in
   | 'spent' | 'recovered' | 'walked';
 
-/** WHICH of a counter — the qualifier a contract may put on its stat. Each
- *  names a row of a table the profile already keeps a record per row of
- *  (`ProfileStats.killsBy/drops/balls/paddles/survivors/places`), so a
- *  qualified contract is still a read and never a new thing counted. A
+/** Which of a counter: each names a row the profile already keeps a record
+ *  of (`ProfileStats.killsBy/drops/balls/paddles/survivors/places`). A
  *  `tier` means nothing without a `place`. */
 export interface ContractOf {
   type?: ZombieType;
@@ -79,9 +65,7 @@ export interface ContractOf {
   survivor?: SurvivorKind;
 }
 
-/** WHERE a contract is listed on the tab. A place's contracts are grouped
- *  under the place's own name (`of.place` says which), so `place` is one
- *  group per place rather than one. */
+/** the tab's section; `place` is one section per place, by `of.place` */
 export type ContractGroup = 'night' | 'horde' | 'place' | 'kit' | 'collection';
 
 export interface ContractDef {
@@ -93,23 +77,17 @@ export interface ContractDef {
   n: number;
   /** …and what it pays, once */
   pay: number;
-  /** …and BALLS, for a contract written against a ball row (`of.ball`):
-   *  this many of that row into the stash (2026-09-24) — a contract asking
-   *  for boards on a ball the player buys a board at a time pays some back */
+  /** …and this many balls of its `of.ball` row into the stash */
   balls?: number;
   group: ContractGroup;
-  /** A CHAIN: shown only once the contract named here has been PAID, so
-   *  Cullers is followed by Reapers and a list of thirty is never thirty
-   *  long. Claimed rather than done, because taking the pay is the moment
-   *  the next one is worth revealing. */
+  /** a chain: shown only once the contract named here is paid — claimed,
+   *  not merely done — so the tab shows the next step, never the ladder */
   after?: string;
 }
 
-/** A DAILY is a contract drawn fresh each calendar day: the same shape, but
- *  its progress counts from where the counter stood when the day was
- *  drawn (`Profile.daily.base`), and it is gone at midnight. Three are drawn
- *  from this pool by the date (`meta/dailies.ts`), so everyone who opens
- *  the app today has the same three. */
+/** A contract drawn fresh each day by the date (`meta/dailies.ts`, the
+ *  same for everyone), counting from where its counter stood at the draw
+ *  (`Profile.daily.base`), and gone at midnight. */
 export interface DailyDef {
   name: string;
   line: string;
@@ -119,33 +97,21 @@ export interface DailyDef {
   pay: number;
 }
 
-/** How often a perk turns up in a draft, and the label the screens hang on
- *  it. Rarity lives on PERKS ONLY — never on a shield or a ball, which are
- *  sidegrades by law and would be lied about by a rarity frame. Perks are
- *  the game's one strength axis, and the draft is seeded per (run, node),
- *  so a rarer tier is the same rare sight for everyone on the same night.
- *  On screen a tier is A CHIP AND A TONE, never a border or a bigger card
- *  (`ui/kit/chip.ts`). */
+/** How often a perk turns up in a draft (`night.tierWeight`), and its chip.
+ *  Rarity is on perks only — never on a shield or a ball, which are
+ *  sidegrades — and on screen it is a chip, never a border (`ui/kit/chip.ts`). */
 export type PerkTier = 'common' | 'scarce' | 'prized';
 
-/** Where a perk SHOWS — the surface you watch it work on. `shield` is the
- *  bar and its bearer, `ball` is what the ball does to a body, `night` is
- *  the run's ledger (lives, scrap, what falls). Every screen that names a
- *  perk leads with this glyph, so a perk met in a draft is recognisable on
- *  the shelf and in the pause sheet. */
+/** Where a perk shows: the bar and its bearer, what the ball does to a
+ *  body, or the run's ledger. Every screen naming a perk leads with its glyph. */
 export type PerkSlot = 'shield' | 'ball' | 'night';
 
-/** A perk: one row, one line of copy, and what it writes into `RunMods`.
- *  Perks vanish at dawn; scrap does not (docs/systems/economy-and-contracts.md).
- *
- *  THE VISIBLE-FOOTPRINT RULE (2026-09-16): every row must land on
- *  something DRAWN — a wider bar, a harder shove, a canister on the pack, a
- *  fourth pip. A perk the player cannot see working is a number they forget
- *  they took; an economy perk earns its place by paying at a moment the
- *  player watches (a life landing, scrap banking), not by a hidden rate. */
+/** A perk: one row, one line, and what it writes into `RunMods`; it lasts
+ *  until dawn. Every row must land on something drawn — a wider bar, a
+ *  canister, a pip, a life landing — or the player forgets they took it. */
 export interface PerkDef {
   name: string;
-  /** the line under it on the draft card. Say what it does, not how it feels */
+  /** the draft card's line: what it does, not how it feels */
   line: string;
   /** how often the draft deals it (`night.tierWeight`) */
   tier: PerkTier;
@@ -153,40 +119,22 @@ export interface PerkDef {
   slot: PerkSlot;
   /** written into the run's bag for every board after it is taken */
   mods?: Partial<RunMods>;
-  /** …or paid once, on taking it, because a life is not a per-board number
-   *  — and `pack`, one more of every ball the pack still holds */
+  /** …or paid once on taking it, since a life is not a per-board number;
+   *  `pack` is one more of every ball the pack holds */
   once?: { lives?: number; scrap?: number; pack?: number };
-  /** A PERK FOR ONE BALL (2026-09-24): dealt only while the pack holds that
-   *  row, and working only on the boards played on it — the draft and the
-   *  pack making a build between them */
+  /** dealt only while the pack holds this ball, and working only on its boards */
   ball?: BallKind;
 }
 
-/** THE PERK POOL. A draft offers three of these and they last until dawn.
- *
- *  Every row either writes into `RunMods` — the numbers the sim applies at
- *  a board's opening and could not name if it tried — or is paid once on
- *  taking it, because a life is not a per-board number. There is no perk
- *  whose effect is a branch somewhere, and there never should be: plan §8
- *  P9 fills this pool out to thirty rows and should not need to touch a
- *  line of the sim to do it. The way to those thirty is small/large/paired
- *  versions of the floats that exist, and a new float when a new dial is
- *  worth drawing — never a branch.
- *
- *  Ordered by tier, commons first. A tier is the draft's odds
- *  (`night.tierWeight`) and a label; a slot is the glyph every screen
- *  leads with. The widest width stack every row allows together must keep
- *  `w × stack + 4·widest-body ≤ arena.w` (test/paddles.test.ts) — a
- *  perfect wall stalls the encounter. */
+/** The perk pool, commons first. The widest width stack the rows allow
+ *  together must keep `w × stack + 4·widest-body ≤ arena.w`
+ *  (`test/paddles.test.ts`) — a perfect wall stalls the encounter. */
 export const PERKS: Record<string, PerkDef> = {
   // ── common ──────────────────────────────────────────────────────────
   brace: { name: 'Brace', line: 'The shield is a fifth wider for the rest of the night.', tier: 'common', slot: 'shield', mods: { paddle: 1.2 } },
-  // …and one that is both mods and once, which is why they are separate keys
+  // both mods and once, which is why they are separate keys
   outrider: { name: 'Outrider', line: 'A wider shield and twenty scrap now.', tier: 'common', slot: 'shield', mods: { paddle: 1.1 }, once: { scrap: 20 } },
-  // "of every board" was a lie the sim told: the window opened when the
-  // board did, and the horde is still walking in. It is armed now and opens
-  // at the first body the ball touches (`Sim.grantPierce`), so the copy says
-  // what actually happens.
+  // armed at the opening, opened by the first body hit (`Sim.grantPierce`)
   lance: { name: 'Lance', line: 'Six seconds of pierce, from the first body you hit.', tier: 'common', slot: 'ball', mods: { pierce: 6 } },
   heft: { name: 'Heft', line: 'Every hit shoves them back harder.', tier: 'common', slot: 'ball', mods: { knock: 1.35 } },
   scavenger: { name: 'Scavenger', line: 'Half again as many kills leave something behind.', tier: 'common', slot: 'night', mods: { drops: 1.5 } },
@@ -196,14 +144,9 @@ export const PERKS: Record<string, PerkDef> = {
   bulwark: { name: 'Bulwark', line: 'The shield is near half again as wide.', tier: 'scarce', slot: 'shield', mods: { paddle: 1.45 } },
   primed: { name: 'Primed', line: 'Every board opens with a blast already armed.', tier: 'scarce', slot: 'ball', mods: { blast: 1 } },
   bandolier: { name: 'Bandolier', line: 'Every board opens with two blasts armed.', tier: 'scarce', slot: 'ball', mods: { blast: 2 } },
-  // the once-paid pair. A wide paddle every board and one more life are not
-  // the same kind of thing, and a table that pretends they are ends up with
-  // a "per board" life
   stitched: { name: 'Stitched', line: 'One more life, right now.', tier: 'scarce', slot: 'night', once: { lives: 1 } },
   gleaner: { name: 'Gleaner', line: 'Twice as many kills leave something behind.', tier: 'scarce', slot: 'night', mods: { drops: 2 } },
-  // ── for one ball (2026-09-24): dealt only while the pack holds it, and
-  // COMMON for that reason — the pool they are drawn from is the pack's,
-  // so a ball carried is a ball whose perk turns up ────────────────────
+  // ── for one ball: common, since only a packed ball's perk is ever dealt
   kindling: { name: 'Kindling', line: 'The Wildfire’s fire burns half again as long, and catches further.', tier: 'common', slot: 'ball', ball: 'wildfire', mods: { burn: 1.5 } },
   deepFreeze: { name: 'Deep freeze', line: 'What the Frost hits stays slow almost twice as long.', tier: 'common', slot: 'ball', ball: 'frost', mods: { chill: 1.8 } },
   conductor: { name: 'Conductor', line: 'The Arc’s charge jumps two more bodies.', tier: 'common', slot: 'ball', ball: 'arc', mods: { arc: 2 } },
@@ -217,19 +160,9 @@ export const PERKS: Record<string, PerkDef> = {
   lifeline: { name: 'Lifeline', line: 'Two more lives, right now.', tier: 'prized', slot: 'night', once: { lives: 2 } },
 };
 
-/** THE CONTRACTS — Reminders-style tasks that pay in scrap, and the only
- *  thing in the game that asks a player to go and do something. Each names a
- *  counter the profile already keeps and a number to reach, so a new
- *  contract is a row and never a new thing to measure.
- *
- *  THE OVERHAUL (2026-09-21): five rows became fifty, in GROUPS the tab
- *  reads as sections — the night, the horde, one per place, your kit, the
- *  collection — and in CHAINS (`after`), so the list a player sees is the
- *  next step of each and never the whole ladder. A place's rows appear when
- *  the place opens; a row's rows appear when the row is yours. Scrap stays
- *  small on purpose: it buys rows, never power, and the rows are the prize.
- *  The chains are the long game (five thousand put down, twenty dawns); the
- *  dailies (`DAILIES`) are the short one. */
+/** The contracts: tasks that pay in scrap, in groups and chains. A place's
+ *  rows show once the place opens, a row's once the row is yours
+ *  (`contractShown`). The chains are the long game; `DAILIES` the short one. */
 export const CONTRACTS: Record<string, ContractDef> = {
   // ── the night ───────────────────────────────────────────────────────
   nightwatch: { name: 'Nightwatch', line: 'Survive twelve boards.', stat: 'boards', n: 12, pay: 40, group: 'night' },
@@ -238,7 +171,7 @@ export const CONTRACTS: Record<string, ContractDef> = {
   smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 40, group: 'night' },
   firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 60, group: 'night' },
   regular: { name: 'Regular', line: 'Reach dawn five times.', stat: 'dawns', n: 5, pay: 100, group: 'night', after: 'firstLight' },
-  // ── the loop (2026-09-24): the pack spent, the fallen found, the walk ──
+  // ── the loop: the pack spent, the fallen found, the walk ──
   spendthrift: { name: 'Spendthrift', line: 'Play twenty-five balls from your pack.', stat: 'spent', n: 25, pay: 60, group: 'night' },
   quartermaster: { name: 'Quartermaster', line: 'Play a hundred balls from your pack.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
   homeAgain: { name: 'Home again', line: 'Put your fallen down and take the pack back.', stat: 'recovered', n: 1, pay: 60, group: 'night' },
@@ -266,8 +199,7 @@ export const CONTRACTS: Record<string, ContractDef> = {
   collector: { name: 'Safe hands', line: 'Catch a hundred drops.', stat: 'drops', n: 100, pay: 90, group: 'horde', after: 'catcher' },
   demolition: { name: 'Demolition', line: 'Catch twenty blasts.', stat: 'drops', of: { drop: 'blast' }, n: 20, pay: 50, group: 'horde' },
   // ── Halloway Street ─────────────────────────────────────────────────
-  // `held` counts a place's LEVELS cleared by hand (`Profile.held`), so its
-  // n is the place's node count — test/profile.test.ts holds the two equal
+  // a `held` row's n is the place's node count (`test/profile.test.ts`)
   streetEasy: { name: 'Beat Halloway Street', line: 'Reach dawn there on Easy.', stat: 'cleared', of: { place: 'street', tier: 'easy' }, n: 1, pay: 60, group: 'place' },
   streetMedium: { name: 'Halloway Street on Medium', line: 'Reach dawn there on Medium.', stat: 'cleared', of: { place: 'street', tier: 'medium' }, n: 1, pay: 120, group: 'place', after: 'streetEasy' },
   streetHard: { name: 'Halloway Street on Hard', line: 'Reach dawn there on Hard.', stat: 'cleared', of: { place: 'street', tier: 'hard' }, n: 1, pay: 200, group: 'place', after: 'streetMedium' },
@@ -297,7 +229,6 @@ export const CONTRACTS: Record<string, ContractDef> = {
   edge: { name: 'The edge', line: 'Put down two hundred with the Blade.', stat: 'kills', of: { paddle: 'blade' }, n: 200, pay: 40, group: 'kit' },
   caught: { name: 'Caught', line: 'Clear fifteen boards behind the Net.', stat: 'boards', of: { paddle: 'net' }, n: 15, pay: 40, group: 'kit' },
   shove: { name: 'Shove', line: 'Clear fifteen boards behind the Ram.', stat: 'boards', of: { paddle: 'ram' }, n: 15, pay: 40, group: 'kit' },
-  // the five of 2026-09-22, in the same shape: shown once the row is yours
   unfolded: { name: 'Unfolded', line: 'Clear fifteen boards behind the Gate.', stat: 'boards', of: { paddle: 'gate' }, n: 15, pay: 40, group: 'kit' },
   throughThePane: { name: 'Through the pane', line: 'Put down two hundred with the Frame.', stat: 'kills', of: { paddle: 'frame' }, n: 200, pay: 40, group: 'kit' },
   mothsToALight: { name: 'Moths to a light', line: 'Put down two hundred with the Beacon.', stat: 'kills', of: { paddle: 'beacon' }, n: 200, pay: 40, group: 'kit' },
@@ -306,29 +237,22 @@ export const CONTRACTS: Record<string, ContractDef> = {
   keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times as the Keeper.', stat: 'dawns', of: { survivor: 'keeper' }, n: 3, pay: 60, group: 'kit' },
   theWatch: { name: 'The watch', line: 'Play five nights as the Relief.', stat: 'nights', of: { survivor: 'relief' }, n: 5, pay: 50, group: 'kit' },
   // ── the collection ──────────────────────────────────────────────────
-  // the one that steers at the collection: a contract selling the
-  // collection, which is the healthiest kind of ad (docs/systems/economy-and-contracts.md). Its
-  // counter is a flag the app ticks the first time the tab opens.
+  // its counter is a flag the app ticks the first time the tab opens
   stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 20, group: 'collection' },
   fiveBalls: { name: 'Collector', line: 'Have five balls to choose from.', stat: 'balls', n: 5, pay: 60, group: 'collection' },
   everyBall: { name: 'The full rack', line: 'Have every ball there is.', stat: 'balls', n: 10, pay: 150, group: 'collection', after: 'fiveBalls' },
   threeShields: { name: 'Armoury', line: 'Have three shields to choose from.', stat: 'shields', n: 3, pay: 50, group: 'collection' },
-  // `shields` counts bare hands the way `balls` counts the Standard, so every
-  // shield there is is the ten rows plus hands (it read 5, and paid at four)
+  // `shields` counts bare hands the way `balls` counts the Standard: ten rows plus hands
   everyShield: { name: 'The full wall', line: 'Have every shield there is.', stat: 'shields', n: 11, pay: 120, group: 'collection', after: 'threeShields' },
 };
 
-/** how the dailies are drawn and what a streak pays: `pick` a day, a
- *  `bonus` per day of the streak on the first daily taken each day, capped
- *  at `bonusCap` days — a week's streak is the most a day can pay */
+/** `pick` dailies a day; a streak pays `bonus` per day of it on the first
+ *  daily taken each day, up to `bonusCap` days */
 export const DAILY = { pick: 3, bonus: 5, bonusCap: 7 };
 
-/** THE DAILY POOL (2026-09-21). Small asks, all of them met inside a night
- *  or two — a daily is a reason to open the app, not a week's work. Every
- *  one reads a counter that moves on ordinary play, so the three drawn are
- *  never a detour; the place-scoped and row-scoped asks are left out on
- *  purpose, since a daily drawn for a place you have not opened is a wall.
- *  Ids start with `daily`, and a test keeps them out of `CONTRACTS`. */
+/** The daily pool: small asks met in a night or two, on counters ordinary
+ *  play moves. No place- or row-scoped asks: one drawn for a place not yet
+ *  open is a wall. Ids start with `daily`; a test keeps them out of `CONTRACTS`. */
 export const DAILIES: Record<string, DailyDef> = {
   dailyCull: { name: 'Cull', line: 'Put forty down today.', stat: 'kills', n: 40, pay: 45 },
   dailyRunners: { name: 'Runners down', line: 'Put down eight runners.', stat: 'kills', of: { type: 'runner' }, n: 8, pay: 35 },

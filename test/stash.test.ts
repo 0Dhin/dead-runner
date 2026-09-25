@@ -1,5 +1,5 @@
-// THE STASH, THE PACK AND THE FALLEN (2026-09-24, `CONFIG.stash`) — a ball
-// is a thing SPENT: a count in the stash, packed a few at a time, played a
+// The stash, the pack and the fallen (`CONFIG.stash`): a ball is a thing
+// spent — a count in the stash, packed a few at a time, played a
 // board at a time, and lost with a night that ends early to a fallen who can
 // be found again. These hold the rules; `recordNight` is the one place any
 // of it touches the stash, so most of it is read there.
@@ -517,6 +517,8 @@ describe('bare hands, and a shield lost (2026-09-24)', () => {
     next.finish(sim);
     expect(next.recovered!.paddle).toBe('cordon');
     expect(next.paddleKind).toBe('cordon');
+    // a night left for now keeps the recovered shield across the reload
+    expect(Run.restore(viaJson(next.save()))!.run.recovered!.paddle).toBe('cordon');
     next.outcome = 'dawn';
     const home = recordNight(out, next).profile;
     expect(home.lost).toEqual([]);
@@ -582,10 +584,14 @@ describe('the marks and the pack (2026-09-24)', () => {
     // and the run keeps the slots it was packed with
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, slots: 6 });
     expect(Run.restore(viaJson(run.save()))!.run.slots).toBe(6);
+    // a save without the field, or with a bad one, keeps the default, never one slot
+    const { slots: _gone, ...noSlots } = run.save();
+    expect(Run.restore(viaJson(noSlots))!.run.slots).toBe(new Run({ place: 'street', tier: 'easy', seed: 3 }).slots);
+    expect(Run.restore(viaJson({ ...run.save(), slots: -2 }))!.run.slots).toBe(new Run({ place: 'street', tier: 'easy', seed: 3 }).slots);
   });
 });
 
-// THE ROSTER (2026-09-24): every survivor holds their own kit — the shield,
+// The roster: every survivor holds their own kit — the shield,
 // the pack tier, what is packed — and picking a survivor is picking a
 // loadout. The stash is shared; a shield may be on several at once, and
 // losing it takes it from all.

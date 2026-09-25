@@ -251,8 +251,7 @@ describe('the breach line', () => {
     }
   });
 
-  // The line moved BELOW the paddle on 2026-09-13 and the paddle became solid.
-  // What replaced "no body is ever in the thumb's band" is these three.
+  // The paddle is solid to the horde and the breach line is below it.
   it('no live body is ever below the line, and none is ever inside the paddle', () => {
     const sim = new Sim(38, cal(2));
     const P = { ...CONFIG.paddles.cordon, y: CONFIG.paddle.y };
@@ -274,14 +273,9 @@ describe('the breach line', () => {
     expect(deepest).toBeGreaterThanOrEqual(B.y);
   });
 
-  // …and the point of the change: they DO get past the paddle. Proved with
-  // the paddle PARKED rather than with the autopilot — it used to be the
-  // same run as above, which asked a mediocre reference player to let one
-  // through, and the day the autopilot learned to defend the line
-  // (2026-09-16) nothing on a calibration board ever did. The sim's rule
-  // does not depend on how well anyone plays: a body blocked by the bar
-  // slides along it and comes round an end, and the only way off the board
-  // is the line beneath it.
+  // …and they do get past it. Proved with the paddle parked, never by asking
+  // the reference to play badly: a body blocked by the bar slides along it,
+  // comes round an end, and leaves only by the line beneath it.
   it('a body blocked by the paddle works round it and crosses the line', () => {
     const sim = new Sim(38, cal(2));
     const input: SimInput = { move: 0, target: CONFIG.arena.w / 2, launch: false };
@@ -337,8 +331,8 @@ describe('the breach line', () => {
     }
   });
 
-  // The deadlock this nearly shipped with: sliding toward the NEARER end sent a
-  // body at the wall into the corner, where it stayed alive and stuck for ever.
+  // Sliding toward the nearer end would send a body at the wall into the
+  // corner, alive and stuck for ever.
   it('…even when the paddle is jammed into a corner and the near end is a wall', () => {
     for (const side of ['left', 'right'] as const) {
       const sim = new Sim(70, cal(0));

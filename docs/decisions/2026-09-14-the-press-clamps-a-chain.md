@@ -4,8 +4,8 @@ title: A corpse is a sprawl from a table, pressed flat, and the press clamps a c
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-14
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
   - src/render/gait.ts
   - test/corpse.test.ts
@@ -13,28 +13,19 @@ source:
 
 # A corpse is a sprawl from a table, pressed flat, and the press clamps a chain
 
-**Decision.** How a body comes to rest is `SPRAWLS`, five rows drawn by
-the corpse's signature, with the per-body variation running inside the
-row; `flattenCorpse` keeps only Z in the ground plane; and the rise is
-clamped over a CHAIN (`CORPSE_RISE_CHAIN` 0.45), not a joint.
+**Decision.** How a body rests is `SPRAWLS`, drawn by its signature, flattened
+to Z, the rise clamped over a CHAIN (`CORPSE_RISE_CHAIN` 0.45), not a joint.
+Lives in [bodies](../systems/render-bodies.md).
 
-**Why.** One generator with scalars on it gave a cleared board of
-identical starfish. On a flattened corpse a bent elbow or knee cannot be
-read from above and a Y twist rolls the body onto a shoulder. X
-accumulates down a limb, so an arm, a forearm and a finger each inside
-`CORPSE_RISE` stacked to 1.5 radians and propped bodies up on an elbow —
-measured over 87 settled corpses on ten boards, the worst at 56 % of
-standing height. Per-joint clamping cannot see that, and capping the
-chain at 0.9 barely moved it (56.1 %); 0.45 brought the worst to 47.9 %
-and the median to 32.2 %. Each bone has a base rotation premultiplied at
-its pivot, so a local X is not world-up and the number is measured, not
-reasoned.
+**Why.** One generator with scalars gave a board of identical starfish. X
+accumulates down a limb, so an arm, forearm and finger each inside the joint
+limit stacked to 1.5 radians and propped bodies on an elbow (the worst at 56 %
+of standing height over 87 corpses); 0.45 brought it to 48 %. A bone's base
+rotation means local X is not world up, so the number is measured.
 
-**Not taken.** Per-joint clamping alone. A Y twist for hips against
-shoulders (a corpse on its shoulder). A physics ragdoll
-([rejected](2026-09-14-ragdoll-not-built.md)).
+**Not taken.**
+- Per-joint clamping alone; a Y twist of hips against shoulders (a corpse on its shoulder).
+- A physics ragdoll ([rejected](2026-09-14-ragdoll-not-built.md)).
 
-**Consequences.** Which body draws which sprawl keys off the corpse slot,
-so a gameplay change that reorders the deaths reshuffles a board's
-poses; `test/corpse.test.ts` pins the cap. Lives in
-[bodies](../systems/render-bodies.md).
+**Consequences.** Which sprawl a body draws keys off the corpse slot, so a
+change that reorders deaths reshuffles the poses.

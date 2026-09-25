@@ -1,23 +1,8 @@
-// W14 THE HORDE — the bestiary — and W14b, a body's own page (docs/screens/horde.md,
-// reworked 2026-09-17 in the collection's shape).
-//
-// A PLACE TO LEARN. The roster leads: every kind of body as itself (`bodyArt`
-// — the row photographed in the studio, `src/studio/`), its place in the
-// crowd, how many hits it takes and what it is worth, each row opening a
-// page. Under it, HOW THE HORDE WORKS — the four rules of the crowd that the
-// game never says aloud while a ball is in flight: no formation, the mass,
-// the commit, the line.
-//
-// A body's page is W13's rhythm cut for a body: how it MOVES against the
-// walker as paired bars (pace, toughness, weight, size, how much it comes
-// for you, how far it wanders), how to spot it and how to hold the line
-// against it in the row's own words, WHAT WORKS AGAINST IT as rows that open
-// the ball, shield or drop named (`ZombieDef.counters`) — the bestiary
-// pointing at the collection — and your record with it.
-//
-// EVERYTHING HERE IS READ OFF THE ROW (`CONFIG.zombies`): a new body is a
-// row with its words, and the roster, the page and the art come free. A
-// `hidden` row is a question mark and a hint until one is put down.
+// W14 The horde — the bestiary — and W14b a body's own page
+// (docs/screens/horde.md). The roster, then the four rules of the crowd; a
+// body's page is W13's rhythm (paired bars against the walker, how to spot
+// and hold it, what works against it, your record). Everything is read off
+// the row (`CONFIG.zombies`), so a new body is a row with its words.
 
 import { CONFIG, ZOMBIE_TYPES, type Counter, type ZombieDef, type ZombieType } from '../../config.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
@@ -29,21 +14,11 @@ import { betweenPage, openPage, type Between, type Page } from './between-shell.
 
 /** the walker: the body every other is measured against */
 const BASE: ZombieType = 'walker';
-/** the table as its row type: `satisfies` keeps the literal shape, and a
- *  literal without `hidden` has no `hidden` to read */
-const ZOMBIES = CONFIG.zombies as Record<ZombieType, ZombieDef>;
+const ZOMBIES = CONFIG.zombies;
 
-/** A BODY AS ITSELF: the row PHOTOGRAPHED in the studio (`src/studio/`,
- *  `npm run studio`), on a stand in the kind's hit-ring colour
- *  (`render.colors`, the same colour its bar on the stats page wears). One
- *  master per row, the frame shared by the whole table — so the brute is
- *  visibly a head taller than the walker, which its page claims in words two
- *  screens along.
- *
- *  It replaced six CSS boxes posing as the rig. They were a fair shield and a
- *  poor body: a walker is a rot palette on a posed skeleton with its eyes lit,
- *  and the thing that can draw that is the renderer that draws it in the
- *  street. `big` is a page's hero; the default is a row's icon. */
+/** A body as itself: photographed in the studio, on a stand in the kind's
+ *  ring colour, in the frame the whole table shares (so the brute is a head
+ *  taller). `big` is a page's hero; the default is a row's icon. */
 export const bodyArt = (type: ZombieType, big = false): HTMLElement =>
   portraitPlate(portrait('horde', type), standColour(type), big ? 'ld-portrait--big' : '');
 
@@ -51,9 +26,7 @@ export const bodyArt = (type: ZombieType, big = false): HTMLElement =>
 const met = (c: Between, t: ZombieType): boolean => (c.profile.stats.killsBy[t] ?? 0) > 0;
 const hits = (n: number): string => `${n} ${n === 1 ? 'hit' : 'hits'}`;
 
-/** THE FOUR RULES OF THE CROWD — the horde as the sim actually runs it,
- *  said once, in the player's words. A place to learn what a rally never
- *  has time to teach. */
+/** the four rules of the crowd as the sim runs them, in the player's words */
 const RULES: { title: string; line: string }[] = [
   { title: 'No formation', line: 'Every body walks its own walk. No two crowds come at you the same way.' },
   { title: 'The mass', line: 'They gather partway down the lane and mill there, then peel off one at a time. The heavy ones go to the front.' },
@@ -75,9 +48,8 @@ export const hordePage: Page = (c, here) => {
       el('div', 'bt-collected__bar', el('i', { style: `width: ${Math.round((known / Math.max(1, ZOMBIE_TYPES.length)) * 100)}%` })),
     ),
     sectionHeader({ title: 'What walks in' }),
-    // one grouped list, ordered as the table is: the mass first, the heavy
-    // last. A hidden body not yet met is tertiary text with a hint — never
-    // a dashed box (docs/screens/horde.md)
+    // ordered as the table is; a hidden body not yet met is a hint in
+    // tertiary text, never a dashed box
     group(...ZOMBIE_TYPES.map((t) => {
       const def = ZOMBIES[t];
       if (def.hidden && !met(c, t)) {
@@ -100,9 +72,7 @@ export const hordePage: Page = (c, here) => {
 
 // ── W14b · a body ─────────────────────────────────────────────────────────
 
-// what a player can SEE a body do: its pace, its toughness, its size and
-// whether it comes for you. Its weight in the crowd and how far it wanders
-// are the sim's dials and went (2026-09-21)
+// what a player can see a body do
 const BODY_STATS: Stat<ZombieDef>[] = [
   { key: 'speed', label: 'Pace', fmt: 'mult' },
   { key: 'hp', label: 'Hits to put down', fmt: 'abs' },
@@ -110,8 +80,7 @@ const BODY_STATS: Stat<ZombieDef>[] = [
   { key: 'track', label: 'Comes for you', fmt: 'mult' },
 ];
 
-/** a counter's row: the thing named, drawn as a chip of its kind, opening
- *  its own page — the bestiary pointing at the collection */
+/** a counter's row: the thing named, opening its own page */
 function counterRow(c: Between, here: Page[], k: Counter): HTMLElement | null {
   const open = (page: Page): (() => void) => () => openPage(c, here, page);
   let title: string | undefined;

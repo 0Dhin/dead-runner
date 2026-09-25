@@ -1,37 +1,32 @@
 ---
 kind: decision
-title: A special round is a row on a level
+title: A special round is a row on a hard road, and one road at a fork is the hard one
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-18
+supersedes:
+superseded-by:
 source:
   - src/config/night.ts
   - src/meta/board.ts
 ---
 
-# A special round is a row on a level
+# A special round is a row on a hard road, and one road at a fork is the hard one
 
-**Decision.** A special (`CONFIG.specials`) may change the PICTURE without
-limit — a sky cast, a lamp gain, a murk that closes early — and exactly
-ONE number of the horde (a budget, a pace or a favoured kind); never the
-paddle, the ball, the lives or the drops. It sits only on a hard road or
-on Dawn, and is said twice before it is played: W6's chip and the board
-card's line.
+**Decision.** At a fork one road is HARD: more threat, 1.5× its points, 30
+scrap for clearing it. A special sits only there or on Dawn; it may change the
+picture freely and the horde by one number and a favoured kind, never the
+player's side. Lives in [night-and-board](../systems/night-and-board.md).
 
-**Why.** The place's one-rule budget applied to a level: a level that
-looks like nothing else on the map and changes one thing about play is a
-thing walked into with the eyes open, never an ambush. The nightly random
-SKY was drawn per date while the route was; a level you can learn cannot
-also be a different colour each time, so a cast belongs to a special you
-chose, and a clear night is clear.
+**Why.** A fork where both roads cost the same is a tap; pressure against pay
+is a decision. A special is walked into with open eyes, said on the preview and
+the board's card. A level you can learn cannot be a different colour each
+time, so a sky cast belongs to a special, and a clear night is clear.
 
-**Not taken.** A special that changes two numbers; a sky drawn per night
-(`SkyVariant.weight` went with the daily); a special on a safe road.
+**Not taken.**
+- A hard road that pays a find or a perk of its own (a new screen for a number).
+- A sky rolled per date or per night; a special on a safe road.
+- A red blood moon (red is the breach line's and the eyes'; it is wine).
 
-**Consequences.** Four rows — Blood moon (budget ×1.3, leans brute),
-Blackout (lamps 12 %, leans runner), The murk (pace ×0.85, the Underpass's
-rule built ahead of the place), Hard frost (pace ×0.8, leans runner);
-`specialOf` is the one mapping the generator and a pinned board share;
-`test/sky.test.ts` holds the murk's bounds; a blackout or murk board is
-`the dark` to the counters instrument. Lives in
-[night-and-board](../systems/night-and-board.md).
+**Consequences.** The map rings the hard road red; the blackout's lamp scale
+applies before the cast; the ball test measures every cast.

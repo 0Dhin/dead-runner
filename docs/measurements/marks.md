@@ -12,19 +12,13 @@ source:
 
 # The marks, every row against itself as written
 
-Run 2026-09-24:
-
 ```
 npm run counters -- --marks --seeds 6
 ```
 
-Every ball (on the Cordon) and every shield (on the Standard) at mark II
-and mark III against ITSELF as written, on the same 342 boards, on the
-reference that can miss. The CEILING is every row's: a row at its last
-mark stays under a third stronger. The FLOOR is a ball's: mark III is felt
-— beyond two standard errors and at least 8 % cheaper — and mark II at
-least 5 %. A shield's marks are held to the ceiling and to costing
-nothing, because this reference cannot feel width and rarely spends a pip.
+Run 2026-09-24: every ball (on the Cordon) and shield (on the Standard) at
+mark II and III against itself as written, on the same 342 boards, on the
+reference that can miss.
 
 | Row | mark II | mark III |
 |---|---|---|
@@ -40,11 +34,10 @@ nothing, because this reference cannot feel width and rarely spends a pip.
 | Rift | −10 % | −13 % |
 | Cordon | −10 % | −11 % |
 | Barrier | −9 % | −14 % |
-| the other eight shields | registered nothing the instrument can feel | |
+| the other eight shields | nothing the instrument can feel | |
 
-**The largest each dial folded to at mark III on a row still under the
-ceiling** — what `test/marks.test.ts` holds every ladder under, so a mark
-turned past what was measured fails without playing a board:
+The largest each dial folded to under the ceiling — what
+`test/marks.test.ts` holds every ladder to:
 
 | dial | cap | measured on |
 |---|---|---|
@@ -62,12 +55,5 @@ turned past what was measured fails without playing a board:
 | `shield` | a fifth pip | the Frame, −3 % |
 | `paddleGain` | ×2 | the Blade, −15 % |
 
-**What did not register, and is not a mark:** knock on any ball (the
-Bowling at ×2.1 read 0 %, the Ember at ×2 −8 %, the Mattress at ×1.2
-+8 %) and the Ember's `vs` (a brute is already down in one). A probe of
-two dozen human-played boards was tried first and read the Rift 62 %
-stronger against the instrument's 13 %: a dozen boards swing a row by
-half its cost.
-
-The ladders as written are in [`config/marks.ts`](../../src/config/marks.ts);
-the decision is [a shield's marks are the thumb's](../decisions/2026-09-24-a-shields-marks-are-the-thumbs.md).
+Knock registered on nothing, and the Ember's `vs` is no mark (a brute is
+already down in one).

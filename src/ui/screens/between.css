@@ -1,6 +1,5 @@
-/* The between-night screens. LAYOUT only — every colour, size and weight is
- * a token or a kit class, and the one thing that draws (the overruns chart)
- * draws in tokens too. */
+/* The between-night screens. Layout only: every colour is a token or a kit
+ * class, the overruns chart included. */
 
 .bt {
   display: flex;
@@ -8,8 +7,7 @@
   gap: 2px;
   padding: 0 0 calc(var(--tabbar-clear) + 24px);
 }
-/* A PART of a page — sections a screen swaps as one (Tonight's space under
- * the dock) — keeps the page's own rhythm for its children */
+/* a part of a page (Tonight's space under the dock) keeps the page's rhythm */
 .bt-part { display: flex; flex-direction: column; gap: 2px; }
 
 :is(.bt, .bt-part) > .k-group,
@@ -17,8 +15,7 @@
 :is(.bt, .bt-part) > .k-btn { margin: 6px var(--inset); width: auto; }
 /* a group straight after a footnote is a new thought, not the same list */
 :is(.bt, .bt-part) > .k-footnote + .k-group { margin-top: 14px; }
-/* a shelf sits flush under its header; the hub's other children keep the
- * page's own rhythm */
+/* a shelf sits flush under its header */
 .bt > .k-shelf { margin: 0 0 6px; }
 
 /* the tile grid, scrolling under the material tab bar */
@@ -29,9 +26,7 @@
   padding: 4px var(--inset) 8px;
 }
 
-/* ── the pips a place wears: one per DIFFICULTY beaten (2026-09-18; they
- *    were the hour cards, and counted where you had been rather than what
- *    you had beaten) ─────────────────────────────────────────────────────── */
+/* ── the pips a place wears: one per difficulty beaten ────────────────── */
 
 .bt-cards { display: flex; gap: 5px; }
 .bt-cards i {
@@ -54,8 +49,7 @@
 
 /* ── W15's Reminders-style tasks ───────────────────────────────────────── */
 
-/* one row of a grouped list, not a card each: Reminders is one list. The
- * separator is inset to the text column like a row's */
+/* one row of a grouped list, not a card each; the separator inset to the text */
 .bt-task {
   position: relative;
   padding: 12px var(--inset) 14px;
@@ -76,8 +70,7 @@
 .bt-task__line { color: var(--label-secondary); }
 .bt-task__pay { color: var(--tint); }
 
-/* the check circle. Empty until it is done, and then it is the tint —
- * because a finished contract is a thing you can go and take */
+/* the check circle: the tint once done, a thing you can go and take */
 .bt-task__check {
   flex: none;
   width: 22px;
@@ -146,8 +139,7 @@
 
 .bt-chart__col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
 
-/* every bar is the quiet one and exactly ONE is tinted — the hour that ends
- * your nights. A chart where every bar is a colour teaches nothing */
+/* every bar quiet and exactly one tinted: the hour that ends your nights */
 .bt-chart__bar {
   min-height: 3px;
   border-radius: 4px 4px 0 0;
@@ -159,16 +151,12 @@
 .bt-chart__v { color: var(--label-secondary); }
 .bt-chart .k-footnote { padding-left: 0; padding-right: 0; }
 
-/* A flex column SHRINKS its children by default, so a page taller than the
- * screen compresses into itself instead of scrolling — and compressed rows
- * sit on top of the button underneath them. `.sh-body` is the scroller;
- * everything in here keeps its own height. */
+/* A flex column shrinks its children by default, so a tall page would
+ * compress rather than scroll; `.sh-body` is the scroller. */
 .bt > * { flex: none; }
 
-/* ── W17's horde ledger and drop ledger (2026-09-17) ──────────────────────
- * Layout only: the bar's segment colours are the game's own type colours
- * (`render.colors`, the hit rings') and the body glyph is `.bt-body`, both
- * handed in by the screen. */
+/* ── W17's horde and drop ledgers: the segment colours are `render.colors`,
+ * handed in by the screen ─────────────────────────────────────────────── */
 
 .bt-horde {
   margin: 0 var(--inset);
@@ -213,10 +201,8 @@
 .bt-drops__n { margin: 0; color: var(--label-primary); font-variant-numeric: tabular-nums; }
 .bt-drops__l { color: var(--label-tertiary); }
 
-/* ── W17's night spark and night dial (2026-09-17) ────────────────────────
- * Layout and state colours from tokens only. The spark is the last twenty
- * nights; the dial is the run's ten hours as an arc with the deepest hour
- * as its face. */
+/* ── W17's night spark (the last twenty nights) and dial (the hours as an
+ * arc, the deepest as its face) ───────────────────────────────────────── */
 
 .bt-spark {
   margin: 0 var(--inset);
@@ -279,10 +265,9 @@
 
 
 
-/* ── the contracts hub (2026-09-21) ────────────────────────────────────── */
+/* ── the contracts hub ─────────────────────────────────────────────────── */
 
-/* a task that OPENS something (a row's feat opens its page) is a button:
- * the kit's reset for tappable chrome, the row's text-align, a chevron */
+/* a task that opens something is a button */
 .bt-task--tap {
   -webkit-appearance: none;
   appearance: none;
@@ -298,15 +283,14 @@
 .bt-task--tap:active { opacity: 0.6; }
 .bt-task--tap .k-row__chevron { flex: none; }
 
-/* a section header that carries a chip beside its title: Today's streak.
- * The header's own flex puts an action at the far right; the lead keeps
- * the title and the chip together on the left */
+/* a section header with a chip beside its title (Today's streak), the two
+ * held together on the left */
 .bt-sec__lead { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 
-/* ── the Account page's one sheet: Start over (2026-09-21) ─────────────── */
+/* ── Account's one sheet: Start over ───────────────────────────────────── */
 
-/* the give-up sheet's layout, on the between-night side of the app — the
- * two screens are in different layers and neither imports the other's CSS */
+/* the give-up sheet's layout: the two are in different layers and neither
+ * imports the other's CSS */
 .bt-sheet {
   display: flex;
   flex-direction: column;
@@ -319,8 +303,7 @@
 .bt-sheet .k-group { margin-bottom: 6px; }
 .bt-sheet .k-footnote { margin: -4px 0 0; text-align: center; }
 
-/* ── the gate on a locked tab (2026-09-22, `fullgame.ts`): what is behind
- *    it, the scrap banked toward it, and the page's one button ──────────── */
+/* ── the gate on a locked tab (`fullgame.ts`) ─────────────────────────── */
 
 .bt-gate {
   display: flex;

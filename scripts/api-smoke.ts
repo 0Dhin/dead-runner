@@ -1,16 +1,12 @@
-// `npm run api:smoke` — THE STANDINGS' SERVER, END TO END (2026-09-23).
-//
-// Against `npm run api:dev` (a local Worker on a local database, `API` to
-// point it elsewhere — never at the live server, which it would fill with
-// test players). It plays a genuine Last Lodge run with the game's own code
-// and sends it, and walks everything a player can do: be made, be named, be
-// refused a name, send a run and be ranked by the server's replay, be
-// refused a forged run, a run from another sim, a run of nothing and a day
-// that is shut, read the day, report a name until it hides — by players with
-// runs of their own — keep it hidden through a "rename" to itself, rename out
-// of it, be banned the way a moderator bans (`BAN` below), and be deleted
-// with every run of theirs. A run sent twice is one run.
-// CORS and the limit on making players are checked as the browser meets them.
+// `npm run api:smoke` — the standings' server, end to end, against
+// `npm run api:dev` (`API` points it elsewhere — never at the live server,
+// which it would fill with test players). It plays a genuine Last Lodge run
+// with the game's own code and walks everything a player can do: be made,
+// named and refused a name; send a run, be ranked by the server's replay and
+// be refused a forged run, another sim's, a run of nothing and a shut day;
+// read the day; report a name until it hides; be banned (`BAN`) and deleted
+// with every run. CORS and the limit on making players are checked as the
+// browser meets them.
 
 import { execFileSync } from 'node:child_process';
 import { CONFIG } from '../src/config.ts';

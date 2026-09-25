@@ -1,268 +1,124 @@
+/**
+ * The shield rows. "Paddle" is the code's word, "shield" the player's: every
+ * string on screen says shield. The sim copies a row's numbers at a board's
+ * opening and never names it. Every shield is a sidegrade of the Cordon, and
+ * `hands` the floor under them all. A row's `build` is drawn for a camera
+ * that sees its back and top; the sim's box is untouched by it. Every row
+ * keeps `slide` above zero, and `w` × the widest perk stack leaves a brute an
+ * end to get round (`test/paddles.test.ts`). See docs/systems/shields.md.
+ */
 import type { SoundKey } from './audio.ts';
 import type { Earned } from './earned.ts';
 import { DEG } from './units.ts';
 
-/** Paddle variants — `paddles`, a row each. The Cordon is the one every night
- *  is tuned against; the rest are sidegrades (see `PaddleDef`). */
 export type PaddleKind = 'cordon' | 'barrier' | 'blade' | 'net' | 'ram' | 'gate' | 'frame' | 'beacon' | 'door' | 'mattress' | 'hands';
 
-/**
- * A PADDLE is a row, the same shape of table as `balls` and `zombies`: the
- * sim's box, drawn as a shield-bearer (`render/paddle.ts`). PADDLE IS THE
- * CODE'S WORD AND SHIELD IS THE PLAYER'S: every string that reaches the
- * screen — the collection's shelf, the loadout slot, the sheet, the find,
- * the perks' lines — says shield; `paddles`, `Sim.paddle`, `Profile.paddle`
- * and `?paddle=` stay, because renaming a save field is a migration for
- * nothing. The
- * sim reads its numbers once at a board's opening and could not name it if
- * it tried (`Sim.startBoard`), the renderer reads its colours, and the meta
- * reads how it is earned. Adding a paddle is adding a row.
- *
- * EVERY SHIELD IS A SIDEGRADE OF THE CORDON, AND HANDS ARE THE FLOOR
- * (2026-09-24). Every shield row is measured even with the Cordon, so a
- * shield changes the SKILL being tested and not the player's strength —
- * the same law a place follows; strength stays in the perks and the marks,
- * which multiply whatever row is held (`RunMods.paddle` × `w`). Every
- * shield is a trade. HANDS are not a shield: a bearer with no shield
- * catches with two hands on a catch half as wide, with NO PIPS between
- * the horde and his lives (`pips` 0), and it is where every player begins
- * and falls back to when the fallen has their shield. The roguelike's one
- * downgrade, on purpose — the first shield is a relief, and a lost one is
- * a loss. Scrap buys progression in the story and never on a ranked board
- * (docs/decisions/2026-09-24-scrap-buys-progression-never-on-a-ranked-board.md).
- *
- * Two bounds every row keeps, held by `test/paddles.test.ts`: `slide` is
- * above zero (a body held on it must always work its way off, or a board can
- * deadlock), and `w` times the widest perk stack still leaves a brute an end
- * to get round (`test/horde.test.ts` on the paddle sealing the lane).
- *
- * A ROW IS AN OBJECT (2026-09-22). Five rows shipped as one riot shield in
- * five paints — the Figma's colour treatments — and from this camera, which
- * sees a shield's BACK and its top, five backs with the same dark cross on
- * them were one shield. So a row carries a BUILD (`build`, the survivors'
- * `gear` rule on the shield: a kit of boxes in the shield's own frame), the
- * MATERIAL its catch sounds of (`voice`, a row of the audio table) and what
- * a catch THROWS (`fx`), and it is what a survivor on Halloway Street would
- * actually have picked up: the checkpoint's riot shield, a road-works
- * barrier, a length of guardrail, a cargo net, the dead cruiser's door. The
- * sim's box is untouched by any of it — the front face is still the box's
- * front edge, and the ball still meets a box `w` wide.
- */
 export interface PaddleDef extends Earned {
   name: string;
-  /** the trade in five words or fewer: what a tile and a slot say under
-   *  the name (2026-09-21, `BallDef.hook` has why) */
+  /** five words or fewer, under the name on a tile or a slot */
   hook: string;
-  /** what it does for you, on its page — at most two sentences, in the
-   *  player's words, never why it was built */
+  /** at most two sentences, on the row's own page */
   line: string;
   w: number;
   h: number;
   /** outgoing angle from vertical at the paddle's edge — the offset rule's reach */
   maxAngle: number;
-  /** speed added per catch (units/s), capped by ball.cap */
+  /** speed added per catch (units/s), capped by the ball row's `cap` */
   gain: number;
-  /** How fast a body held on it works its way off, units/s. Without it the
-   *  paddle is a perfect wall and a board can DEADLOCK: a body balanced on
-   *  a stationary paddle never breaches and never dies, so the encounter
-   *  never ends — `test/horde.test.ts` catches exactly that, and every row
-   *  keeps it above zero. It is also the better read: a body that leans,
-   *  slides to the end and comes round looks like a crowd meeting a barrier,
-   *  and it keeps the paddle a delay you keep repositioning rather than a
-   *  wall you park once. */
+  /** units/s a body held on it works its way off; at zero a board can deadlock */
   slide: number;
-  /** damage per second to a body leaning on it. Spent a whole point at a
-   *  time through the same path a ball hit takes, so it staggers and shoves
-   *  — and never per tick, which would score and flinch 120 times a second */
+  /** damage/s to a body leaning on it, spent a whole point at a time, never per tick */
   contact: number;
-  /** a catch HOLDS the ball; a tap serves it from where it sits, by the
-   *  offset rule, at the speed it arrived with. Tap already launches an
-   *  attached ball, so it costs no new input */
+  /** a catch holds the ball; a tap serves it at the speed it arrived with */
   sticky: boolean;
-  /** THE PIPS a row carries at most (2026-09-24): the shield's rim is the
-   *  shield's, so HANDS carry none and every body through costs a life.
-   *  Absent, the sheet's (`breach.shield`), which a perk may raise */
+  /** the most pips the row carries; absent, `breach.shield` */
   pips?: number;
-  /** WEIGHT (2026-09-22): how the bar ANSWERS THE THUMB, one number with
-   *  three effects. 1 is the Cordon, which moves exactly as it always did.
-   *  Above 1 a row is HEAVY: it caps a little lower (`PADDLE.maxSpeed`
-   *  over the root of the weight — the cap is what costs a bar balls, the
-   *  lag is what a thumb feels, so the cap is the milder of the two) and
-   *  takes `PADDLE.lag` × (weight − 1) seconds to get up to
-   *  pace on every reversal, braking early so it never overshoots the
-   *  thumb — a beat behind, then there; the bearer leans harder for it.
-   *  Below 1 a row is LIGHT: no lag, a higher cap, and the thumb's drag
-   *  carries it further than the thumb moved (`main.ts`, the drag's gain
-   *  over the weight) — quick and twitchy. The skill a heavy row tests is
-   *  anticipation and a light one precision. Never over `PADDLE.heaviest`,
-   *  so heavy stays a character and never a handicap. The Door's english
-   *  rides the bar's own speed, so a heavy door swung hard bends the ball
-   *  more for free. */
+  /** how the bar answers the thumb; 1 is the Cordon. Heavy: a lower cap and
+   *  `PADDLE.lag` × (weight − 1) s to full pace on a reversal. Light: no lag,
+   *  a higher cap, the touch drag carrying further. At most `PADDLE.heaviest`. */
   weight: number;
-  /** the shield's colour — and the bearer's helmet, which is the one accent
-   *  the body takes from the row. The cel ramp lights it, so the lit top
-   *  and the shaded back are the hour's to draw, not two paints */
+  /** the shield's colour, and the bearer's helmet. Cel-lit, never emissive. */
   body: number;
-  /** the one emissive strip, the shield's top rim. A drop state recolours
-   *  it, a breach puts a segment of it out; the body is never emissive.
-   *  NO TWO ROWS SHARE ONE: from above the rim is the loudest thing on a
-   *  shield, and the Cordon and the Ram shipped with the same pale blue */
+  /** the rim, the one emissive strip: no two rows share one (`test/paddles.test.ts`) */
   edge: number;
-  /** WHAT IT IS MADE OF (`render/paddle.ts` draws it) */
+  /** what it is made of (`render/paddle.ts`) */
   build: ShieldBuild;
-  /** WHAT A CATCH SOUNDS OF: a row of the audio table for the catch, and
-   *  one for a held catch on a sticky row (`audio/plan.ts`). The ball row's
-   *  note is laid over it as over every contact */
+  /** the audio rows for a catch, and a held catch on a sticky row */
   voice: { catch: SoundKey; hold?: SoundKey };
-  /** WHAT A CATCH THROWS (`render/fx.ts`), over the ring every row draws */
+  /** what a catch throws (`render/fx.ts`), over the ring every row draws */
   fx: { catch: CatchFx };
-  /** AN ACTIVE: charges a tap spends while a ball is in flight. ONE VERB —
-   *  a pulse that shoves and staggers every body within `radius` of the bar
-   *  and sends it back up the lane at `force` — because a verb is the one
-   *  thing here that is a code path rather than a number, and a second one
-   *  is a decision to take on its own. `charges` is what a board opens with
-   *  and the most it holds; one comes back every `recharge` seconds. The
-   *  charges are drawn as the shield's SIDE FRAMES (`render.paddle.shield.cap`),
-   *  so they never collide with the blast canisters on the bearer's back. */
+  /** an active: a tap in flight spends a charge on a pulse shoving every body
+   *  within `radius` back at `force`. `charges` is the opening and the most
+   *  held; one returns every `recharge` s. Drawn as the side frames. */
   active?: { charges: number; recharge: number; radius: number; force: number; stagger: number };
-  /** THE GATE (2026-09-22): the bar's width FOLLOWS THE RALLY. `w` is the
-   *  full width; with no clean catches it stands at `from` of that, and
-   *  every catch of a rally opens it toward full at `at` catches
-   *  (`Sim.streak`, which any lost ball resets — and the gate folds). The
-   *  wings move at `rate` units a second, so a fold is a few ticks and
-   *  never a snap. The skill being tested is consistency: the rally counter
-   *  became a thing the shield answers. Strength stays even: the mean
-   *  width over a rally is about the Cordon's. */
+  /** the width follows the rally (`Sim.streak`): `from` of `w`, full at `at`
+   *  catches, moving at `rate` u/s so a fold is never a snap */
   unfold?: { from: number; at: number; rate: number };
-  /** THE FRAME (2026-09-22): the middle `hole` units of the bar are OPEN to
-   *  the ball — it passes straight through — and the two panels either
-   *  side of it are the shield. Bodies still lean on the whole bar, since
-   *  none fits the gap. Wider than the Cordon, and the skill is aiming
-   *  from the ends and never the middle, which is where every instinct
-   *  puts the catch. Scaled with the width by a perk, so the panels keep
-   *  their proportions. */
+  /** the middle `hole` units are open to the ball, never to bodies */
   hole?: number;
-  /** THE BEACON (2026-09-22): the horde is DRAWN to the shield. Added to
-   *  every body's own `track` when it decides where to drift (`Sim.decide`),
-   *  so a crowd that would have milled about its lanes walks toward you
-   *  instead: it clumps for the ball, and it presses your line. The cost is
-   *  inside the verb. The row's `glow` is what the player sees of it. */
+  /** added to every body's `track` (`Sim.decide`): the horde is drawn to the shield */
   lure?: number;
-  /** THE DOOR (2026-09-22): a catch ON THE MOVE bends the return the way
-   *  the bar was moving — `per` radians for every unit a second of the
-   *  bar's own speed, to `max` — and never over `PADDLE.maxReturn`. The
-   *  skill is the flick; the price is a flatter still catch. */
+  /** a catch on the move bends the return `per` rad per u/s of the bar's speed, to `max` */
   english?: { per: number; max: number };
-  /** THE MATTRESS (2026-09-22): the ball never comes off it faster than
-   *  this fraction of the ball row's own top speed. A rally still climbs,
-   *  and tops out lower — never frantic. It was a NEGATIVE gain with a
-   *  floor first, and no number on the table could pay for that: a ball
-   *  that never picks up pace at all measured 60 lives and 302 through
-   *  against the Cordon's 35 and 180, because a shield's whole worth to the
-   *  crowd is contacts a second. */
+  /** the ball never leaves it faster than this share of the ball row's cap. A
+   *  ceiling, not a damper: a ball that loses pace cannot be priced. */
   ceiling?: number;
-  /** A SHIELD THAT IS A LIGHT (the Beacon): thrown onto the road and the
-   *  bodies near it through the term the balls use (`SceneLight.glows`,
-   *  `render/view.ts`), in the row's rim colour, fading with the lamps as
-   *  theirs does. `reach` in units, `height` where the light sits, `gain`
-   *  on the bodies; `pool` the size of its pool on the road and `poolGain`
-   *  its strength. Under the ball's brightness, which the shots measure. */
+  /** a shield that is a light, in its rim colour (`SceneLight.glows`); kept
+   *  under the ball's brightness */
   glow?: { reach: number; height: number; gain: number; pool: number; poolGain: number };
 }
 
-/** what a catch throws: nothing but the ring, sparks off steel, dust off
- *  wood and cloth, splinters off a frame */
 export type CatchFx = 'ring' | 'sparks' | 'dust' | 'splinters';
 
-/** a part's paint: the row's body, its rim colour, the dark structure, or
- *  a colour of its own */
 export type PartColour = 'body' | 'edge' | 'frame' | number;
 
-/**
- * A PART of a shield's build: one box in the SHIELD'S FRAME — x across from
- * the middle, y up from the road, z back from the face toward the bearer,
- * in arena units, stated at the row's own `w`. The face (z 0) is the sim's
- * front edge and the ball meets it there, so nothing stands in front of it
- * by more than a hair (`test/paddles.test.ts`). The rig scales every x by
- * the LIVE width over the row's — a perk that widens the shield keeps its
- * proportions — and a part that `span`s is drawn as the live width less
- * that margin, so a plank stays a plank at any width and a handle stays a
- * handle.
- */
+/** One box of a build, in arena units at the row's own `w`: x across from
+ *  the middle, y up, z back from the face (the sim's front edge — nothing
+ *  stands before it). Every x rides the live width, so a perk keeps proportions. */
 export interface ShieldPart {
   at: [number, number, number];
   size: [number, number, number];
-  /** the part runs the shield's width: drawn `span` narrower than the live
-   *  width, whatever `size[0]` says */
+  /** runs the shield's width, `span` short of it, whatever `size[0]` says */
   span?: number;
   colour: PartColour;
-  /** turned about its own centre, radians about x, y, z — a hazard stripe */
+  /** turned about its own centre, radians about x, y, z */
   rot?: [number, number, number];
-  /** drawn UNLIT in the lights draw, glowing: a lamp, a reflector. Under
-   *  the ball's brightness like the rim (`npm run shots` reads it) */
+  /** drawn unlit and glowing, kept under the ball's brightness */
   lit?: boolean;
 }
 
-/**
- * WHAT A ROW IS MADE OF. Height is where the rim sits and where the free
- * hand rests between boards; the handles are where both hands are solved
- * to (`solveArm`); the RIM is still the pips on every object — two spans
- * clear of the helmet, odd left and even right — but a row may say whether
- * they are a lit strip (a riot shield's edge) or a row of LAMPS (a road
- * barrier's, which the set already lies about knocked over); the CAPS are
- * the end frames, dark, lit for an active's charges, and they stand the
- * object's full height — a door's window pillars, a barrier's posts.
- */
+/** What a row is made of. The caps are the dark end frames, lit for an active's charges. */
 export interface ShieldBuild {
+  /** where the rim sits */
   height: number;
-  /** where the hands take it, on the back: half the spread between them
-   *  about where the bearer STANDS, and how high up */
+  /** where both hands are solved to (`solveArm`): half their spread, and height */
   handles: { spread: number; height: number };
+  /** a lit strip, or a row of lamps */
   rim: 'strip' | 'lamps';
   /** the dark structure's colour, if not the rig's (`render.paddle.shield.frame`) */
   frame?: number;
   caps: boolean;
   parts: ShieldPart[];
-  /** HOW MUCH IT GIVES on a catch: a multiplier on the absorb — the kick
-   *  back into the bearer and his own flinch. A mattress sinks, a net
-   *  gives, a rail barely moves. 1 is the riot shield's. */
+  /** a multiplier on a catch's absorb, the kick into the bearer: 1 is the riot shield */
   give?: number;
-  /** A DOOR SWINGS (the Door): the object yaws about a hinge at `hinge`
-   *  (x, the row's frame) with the bearer's sprung lean, the free edge
-   *  trailing the move by up to `max` radians and rocking back through
-   *  neutral as it stops — the english, drawn. Presentation: the sim's
-   *  box does not turn, so `max` stays small enough that the free end
-   *  never drifts more than a ball off the face. */
+  /** yaws about a hinge at x `hinge` with the lean, by up to `max` rad. The
+   *  sim's box does not turn, so keep the free end within a ball of the face. */
   swing?: { hinge: number; max: number };
 }
 
-/** WHAT EVERY PADDLE SHARES — where it sits and how fast it moves. Its
- *  size, its rebound rule and its look are the ROW's (`paddles`). */
+/** What every paddle shares; its size, rebound and look are the row's. */
 export const PADDLE = {
-  /** Raised from 0.9 when the breach line moved below it: the horde needs
-   *  somewhere to BE once it is past the paddle, or a body that beats you
-   *  vanishes in the frame it got through. This leaves ~1.5 units of floor
-   *  under the paddle, two or three bodies deep. */
+  /** leaves floor under the paddle for a body past it before the breach line */
   y: 2.2,
-  /** units/s the paddle may move toward a pointer target — fast enough to
-   *  feel direct, bounded so it never teleports through a ball. A row's is
-   *  this over the root of its `weight` */
+  /** units/s toward a pointer target, bounded so it never passes through a ball */
   maxSpeed: 40,
-  /** THE LAG A HEAVY ROW CARRIES (`PaddleDef.weight`): seconds to full
-   *  pace per unit of weight over 1 — so the heaviest row allowed
-   *  (`heaviest`) takes `lag` × (`heaviest` − 1) on a reversal, and a
-   *  row at 1 none at all, which is the rule as it always was. It brakes
-   *  at the same rate, early, so it arrives on the thumb and never past
-   *  it. Held by `test/paddles.test.ts` */
+  /** seconds to full pace per unit of weight over 1 (`PaddleDef.weight`) */
   lag: 0.2,
-  /** …and the most weight a row may carry: 80 ms of lag at 1.4, which is
-   *  a character and not a handicap. A phone reads more as the app */
+  /** the most weight a row may carry: 80 ms of lag */
   heaviest: 1.4,
   /** units/s under keyboard control */
   keySpeed: 13,
-  /** THE OFFSET RULE STAYS A RULE: never over the horizontal. The most a
-   *  return may be bent to, a row's own angle and its english together
-   *  (`PaddleDef.english`, the Door) */
+  /** the most a return may be bent from vertical, angle and english together */
   maxReturn: 78 * DEG,
 };
 
@@ -270,19 +126,8 @@ export const PADDLE = {
 const stripe = (x: number, y: number, z: number, h: number): ShieldPart =>
   ({ at: [x, y, z], size: [0.07, h, 0.012], colour: 'frame', rot: [0, 0, 0.6] });
 
-/** THE PADDLES, one row each (`PaddleDef`). The Cordon is the paddle the
- *  game shipped with, number for number, so a night on it replays as it
- *  always did; the other nine are its sidegrades, each carrying one trade,
- *  and `hands` the bare floor under all of them —
- *  and each an OBJECT of its own since 2026-09-22 (`ShieldBuild`). Every
- *  build is authored for THIS camera, which looks down on the back of the
- *  thing from behind the bearer: what says which row it is has to be on the
- *  back, the top and the silhouette. The front is the portrait's. */
 export const PADDLES: Record<PaddleKind, PaddleDef> = {
-  // THE RIOT SHIELD, the checkpoint's own. Seven boxes: the panel, a grip
-  // rib and two handles, two struts and a foot on its back — exactly what
-  // the rig drew before a row had a build, so the baseline picture is the
-  // picture it was
+  // the checkpoint's riot shield: the baseline, no trick
   cordon: {
     name: 'The Cordon',
     hook: 'Wide and even.',
@@ -299,27 +144,17 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
         { at: [-0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
         { at: [0.87, 0.4, 0.082], size: [0.045, 0.78, 0.025], colour: 'frame' },
         { at: [0, 0.03, 0.082], size: [0, 0.05, 0.025], span: 0.16, colour: 'frame' },
-        // the face: the clear window at the top, and the white band across
-        // the middle a riot shield wears — the portrait's, never seen in play
+        // the face (the portrait's, never seen in play): the window and the band
         { at: [0, 0.6, -0.005], size: [0, 0.28, 0.014], span: 0.34, colour: 0x7787b0 },
         { at: [0, 0.3, -0.006], size: [0, 0.07, 0.016], span: 0.3, colour: 0xe4e8ee },
       ],
     },
     voice: { catch: 'shieldCatch' },
     fx: { catch: 'ring' },
-    // FOUND AT THE FIRST SHELTER (2026-09-24): a bearer with no shield is
-    // handed the checkpoint's at the first shelter they reach, which is
-    // the Street's second board — so night one is played bare-handed up
-    // to it and never past it. Bought back like any lost shield after
+    // a shelter hands it to a bare bearer — the Street's second board
     find: true,
   },
-  // THE ROAD-WORKS BARRIER: two planks in hazard stripes on the cordon's
-  // own posts, and its pips are the amber lamps along its top — the same
-  // lamps that lie knocked over at the barricade's gaps. The blocker:
-  // kill-on-contact is the upgrade `Sim.blockAtPaddle` was written to
-  // take; the trade is a narrower bar and a flatter angle, so you clear
-  // the line by standing in the way and not by aiming. Shares a hue
-  // family with the sodium lamps — the night test is the one to watch
+  // a road-works barrier, its pips the amber lamps: hurts what leans on it
   barrier: {
     name: 'The Barrier',
     hook: 'Hurts what leans on it.',
@@ -331,8 +166,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
       parts: [
         { at: [0, 0.55, 0.035], size: [0, 0.22, 0.07], span: 0.14, colour: 'body' },
         { at: [0, 0.2, 0.035], size: [0, 0.16, 0.07], span: 0.14, colour: 'body' },
-        // the stripes, on the back for the camera and the front for the
-        // portrait; the lower plank's on the back alone
+        // stripes: the upper plank back and front, the lower on the back alone
         stripe(-0.6, 0.55, 0.077, 0.2), stripe(-0.3, 0.55, 0.077, 0.2), stripe(0, 0.55, 0.077, 0.2),
         stripe(0.3, 0.55, 0.077, 0.2), stripe(0.6, 0.55, 0.077, 0.2),
         stripe(-0.6, 0.55, -0.006, 0.2), stripe(-0.3, 0.55, -0.006, 0.2), stripe(0, 0.55, -0.006, 0.2),
@@ -346,17 +180,10 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     },
     voice: { catch: 'catchPlank' },
     fx: { catch: 'dust' },
-    // A FEAT'S LINE IS SHORT (2026-09-21): it is the note under a locked
-    // tile, where "Put a hundred and fifty of them down" was cut at
-    // "fifty…". Words to ten, numerals past it
     unlock: { stat: 'kills', n: 150, line: 'Put down 150' },
   },
-  // THE GUARDRAIL: a length of W-beam off the carriageway's edge — two
-  // lips proud of a valley, on two posts, and nothing under it — the
-  // lowest object on the table, which is what narrow and steep look like.
-  // Sharper angles and more speed on every catch: the skill being tested
-  // is tracking a fast ball. Its edge is the one place teal survives on a
-  // paddle, because on this row the edge IS the identity
+  // a guardrail, narrow and steep. Its teal rim is the one shield allowed
+  // the state colour: the rim is its identity
   blade: {
     name: 'The Blade',
     hook: 'Narrow, steep and fast.',
@@ -384,14 +211,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'sparks' },
     unlock: { stat: 'deepest', n: 5, line: 'Reach 03:00 in a night' },
   },
-  // THE NET: a cargo net strung on a bar, top and bottom, and you can see
-  // the road through it — the ball lands in it and STAYS, which is the
-  // one object on the table whose look says its verb. Every catch holds
-  // the ball and a tap serves it from where it sits. The cost is time: the
-  // horde walks while you hold and an open pierce window keeps burning.
-  // Re-serves at ARRIVAL speed plus the gain, not the launch speed — a
-  // reset every catch would be a slower ball for ever, which is strength,
-  // and this row is meant to be nerve and aim
+  // a cargo net: every catch holds the ball, and the cost is time
   net: {
     name: 'The Net',
     hook: 'Holds every catch.',
@@ -422,15 +242,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'ring' },
     find: true,
   },
-  // THE CRUISER'S DOOR — the dead patrol car on the pavement is the set's,
-  // and this is its door, window frame and all, the glass long gone so the
-  // road shows through the top of it; the pillars are the caps, and they
-  // light while a charge is held. The one row with an ACTIVE, and the one
-  // row scrap buys. A tap while the ball is up shoves the crowd back; the
-  // charges come back on a clock, and while they are gone the bar is a
-  // narrower, flatter Cordon. Patrol blue, cool against the lamps like
-  // Blue Steel, and saturated where that is not; the rim went from the
-  // Cordon's own pale blue to a deep strobe blue (2026-09-22)
+  // the dead cruiser's door: a tap shoves the crowd back
   ram: {
     name: 'The Ram',
     hook: 'Shoves the crowd back.',
@@ -457,13 +269,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     active: { charges: 2, recharge: 12, radius: 2.4, force: 4.5, stagger: 0.5 },
     cost: 500,
   },
-  // THE GATE: a shop's folding security grille — thirteen galvanised bars
-  // on three rails, and as the rally opens it the bars spread, which is
-  // exactly what a concertina gate does (every x in a build rides the live
-  // width, so the picture unfolds for free). Half the Cordon's width with
-  // no catches, wider than it at eight in a row, shut again by a lost
-  // ball. The skill being tested is consistency, and the cost is the
-  // opening: every rally starts narrow
+  // a shop's folding grille: it opens with the rally, its bars spreading with it
   gate: {
     name: 'The Gate',
     hook: 'Unfolds with the rally.',
@@ -497,41 +303,15 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'sparks' },
     unlock: { stat: 'perfect', n: 5, line: '5 boards with none through' },
   },
-  // THE FRAME: a front-room sash in green paint, the glass gone from the
-  // middle pane so the road shows through it — and the ball goes through
-  // it too. Wider than the Cordon by the width of the gap; the two panes
-  // either side are the shield, and a catch in the middle is a ball
-  // straight through. The skill is aiming from the ends.
-  //
-  // MEASURED (2026-09-22): 43 lives and 239 through against the Cordon's 35
-  // and 180, and no number moves it — a wider angle is worse (72°: 52 and
-  // 266, because the DEAD CONE scales with the angle), a narrower one too
-  // (50°: 47 and 244), a smaller gap no better (0.5: 45 and 253), and a
-  // contact price paid back barely registers (0.9/s: 42 and 231). The cost
-  // is structural: no catch can be nearer the centre than the gap plus the
-  // ball, so no return is steeper than 24° and a body walking straight at
-  // you cannot be shot until it is at the bar. What pays for it is the
-  // WIDTH, 2.6 for the ball and for the crowd — and the reference never
-  // misses a ball, so the instrument cannot feel it, exactly as it cannot
-  // feel the Blade's narrowness (which measures EASIER, 29 and 155, for the
-  // same reason in reverse). Read the two as mirror images of the Cordon;
-  // the gate for the row is a person playing it. At a pane's width (0.85,
-  // the second pass, asked for so the opening could be SEEN) the same
-  // reference reads 57 and 299: the cone is 30° now, and the row is the
-  // hardest on the table for a player who cannot lead a ball round it
+  // a sash window, the middle pane gone and the ball through it. The cost is
+  // structural and no number pays it back (docs/measurements/shields.md)
   frame: {
     name: 'The Frame',
     hook: 'Open in the middle.',
     line: 'A window frame with the glass gone from the middle. Wide, and a ball into the centre pane goes straight through.',
     w: 2.6, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1,
     body: 0x4a6b52, edge: 0xc9a0ff,
-    // THE GAP IS A PANE WIDE (2026-09-22, the second pass): at 0.6 the whole
-    // opening sat behind the bearer, who covers the middle of every shield
-    // from this camera. 0.85 is a window pane, its mullions stand at its
-    // edges either side of him, and the top and bottom rails run across it
-    // — so he carries it by the rails from the middle, as he would, and the
-    // opening shows past his shoulders. The glass that was in it lies on
-    // the sill
+    // a pane wide, so the opening shows past the bearer standing over it
     hole: 0.85,
     build: {
       height: 0.86, handles: { spread: 0.5, height: 0.45 }, rim: 'strip', caps: true,
@@ -555,25 +335,14 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'splinters' },
     cost: 1000,
   },
-  // THE BEACON: a bus shelter's advertising panel with its light still on
-  // — a tube along the top under the pips, a poster on the face, the
-  // timetable on the back — and the one shield that throws light of its
-  // own onto the road and the bodies near it (`glow`). The horde is drawn
-  // to it: every body's drift pulls toward the shield, so the crowd clumps
-  // for the ball and presses your line. The Cordon's numbers otherwise;
-  // the cost is the verb's own
+  // a bus shelter's lit panel: the horde is drawn to it
   beacon: {
     name: 'The Beacon',
     hook: 'Draws the horde.',
     line: 'A shelter panel, still lit. The horde comes to the light: it clumps for the ball, and it presses your line.',
-    // MEASURED: the lure alone came out EASIER than the Cordon (28 lives
-    // and 162 through), because a crowd that walks straight at the bar is
-    // a crowd the ball meets head-on; the price is a smooth panel a body
-    // gets round in half the time (slide 1.8), for 36 and 188
+    // the lure alone is strength; the smooth panel's quick `slide` prices it
     w: 2.2, h: 0.34, maxAngle: 62 * DEG, gain: 0.25, slide: 1.8, contact: 0, sticky: false, weight: 0.9,
-    // the panel is grey-blue, not white: a near-white panel lit by its own
-    // light out-shouted the ball at night (0.98 against 0.96, measured by
-    // the shots' ball test), and the glow on things came down with it
+    // grey-blue, not white: a near-white panel lit by its own light fails the ball test
     body: 0xa9bccb, edge: 0xe8f4ff,
     lure: 0.5,
     glow: { reach: 3.5, height: 0.9, gain: 0.3, pool: 2.4, poolGain: 0.35 },
@@ -596,26 +365,17 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'ring' },
     find: true,
   },
-  // THE DOOR: a front door off its hinges — four panels, a letterbox and a
-  // knocker on the face, the handle and the hinges on the back, the
-  // fanlight over it lit from the hall (the pips). A catch on the move
-  // bends the return the way you were moving: the skill is the flick, and
-  // the price is a flatter catch standing still
+  // a front door: a catch on the move bends the return; heavy, so lag and english compound
   door: {
     name: 'The Door',
     hook: 'Bends with the swing.',
     line: 'Somebody’s front door. A catch on the move sends the ball the way you were moving; standing still, it is flatter than the Cordon.',
-    // THE HEAVIEST ROW, and measured down from 1.4 (47 lives and 238
-    // through — a bar still moving at the catch bends the ball, so a heavy
-    // door's lag and its english compound on a reference that never
-    // arrives early) to 1.3, for 42 and 210
     w: 2.2, h: 0.34, maxAngle: 50 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1.3,
     body: 0x8a5a2b, edge: 0xffb070,
     english: { per: 0.9 * DEG, max: 24 * DEG },
     build: {
-      // …AND IT SWINGS: on its hinges, the free edge trailing the move, so
-      // the english is drawn as well as felt
       height: 1.0, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
+      // it swings on its hinges, so the english is drawn as well as felt
       swing: { hinge: -0.93, max: 5 * DEG },
       parts: [
         { at: [0, 0.47, 0.035], size: [0, 0.94, 0.07], span: 0.14, colour: 'body' },
@@ -635,12 +395,7 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'splinters' },
     unlock: { stat: 'hits', n: 500, line: 'Land 500 hits' },
   },
-  // THE MATTRESS: a striped mattress, and the one object with no frame at
-  // all (no caps). The ball tops out slower on it — a rally still climbs,
-  // and never gets frantic — and bodies sink into it and slide off slow.
-  // Wider and thicker than the Cordon. The skill is patience: a slower
-  // ball is easier to catch and slower to kill with, and the horde walks
-  // at the same pace
+  // a mattress, the one object with no frame: the ball tops out slower on it
   mattress: {
     name: 'The Mattress',
     hook: 'Never gets frantic.',
@@ -685,31 +440,13 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'dust' },
     unlock: { stat: 'nights', n: 8, line: 'Walk 8 nights' },
   },
-  // HANDS (2026-09-24): no shield at all. The bearer catches the ball on a
-  // catch half the Cordon's, light and precise, and nothing stands
-  // between the horde and his lives — NO PIPS — which is what makes the
-  // Cordon at the first shelter a relief and a shield lost to the fallen a
-  // loss. The floor of the table, never a trade: every player starts here
-  // and comes back here. Open from the start, unbuyable, never lost. The
-  // build is EMPTY — the rig draws the bearer bare, arms out to the ball
-  // (`render/paddle.ts`) — and a catch is a slap of skin
+  // no shield: where every player begins. Never bought, never lost; the
+  // empty build draws the bearer bare
   hands: {
     name: 'Bare hands',
     hook: 'Nothing but your hands.',
     line: 'No shield. A catch is two hands on the ball, held and thrown again, and every body through is a life.',
-    // 1.1 MEASURED (2026-09-24, `scripts/levels.ts --paddle hands --human`):
-    // at 0.9 the reference that can miss lost two of its three lives on the
-    // Street's first board, before any shelter; at 1.1 — half the Cordon —
-    // it clears the two boards a new player plays bare-handed with nothing
-    // lost, and every board after still costs it what a shield would not.
-    // STICKY (the same day, the user's call: "catching the ball similar to
-    // how the net does"): a pair of hands HOLDS what it catches and throws
-    // it again on a tap, the Net's rule — the catch costs time, not pace,
-    // and a throw is aimed. Re-measured with the hold on the same walk:
-    // 1.1 still clears the two bare boards with nothing lost (13 over the
-    // night, against 19 at 1.0 and 11 at 0.9 — the reference taps a held
-    // ball at once, so the hold is a thumb's gain the instrument cannot
-    // feel, and the width stays where the thumb was measured)
+    // 1.1 wide clears the two bare-handed boards (docs/measurements/hands.md)
     w: 1.1, h: 0.34, maxAngle: 58 * DEG, gain: 0.2, slide: 1.6, contact: 0, sticky: true, weight: 0.8,
     pips: 0,
     body: 0xd9b58f, edge: 0xf2d9bd,

@@ -19,19 +19,16 @@
  *     npm run studio -- --out /tmp/art --url http://localhost:5173
  *     npm run studio -- --only park        # a place's poster, by its key
  *
- * THE FRAME IS MEASURED, not eyeballed: every shot reports the ink it carries
- * and the bounding box of it, and a sitter that draws nothing or touches an
- * edge fails the run. A clipped head is the failure this catches, and it is
- * invisible in a thumbnail — which is the size the art is mostly seen at.
+ * The frame is measured, not eyeballed: every shot reports its ink and its
+ * bounding box, and a sitter that draws nothing or touches an edge fails the
+ * run (a clipped head is invisible in a thumbnail).
  *
- * AND THE PLACES (2026-09-23): each place's POSTER, the picture on its card
- * on Tonight (`CONFIG.studio.place`). A place is not a sitter — it is the
- * whole dressed board, sky and fire and void — so it is shot in the REAL
- * GAME on the dev server rather than in the studio's empty room: the board
- * the table names is played by the reference, the photographer looks every
- * `every` seconds, and the frame with the most in it is kept (`frameScore`).
- * A poster fails when no frame had a crowd and a ball in flight, or when
- * the picture is near black or blown out.
+ * And the places: each place's poster, its card on Tonight
+ * (`CONFIG.studio.place`), is a whole dressed board and so is shot in the
+ * real game on the dev server: the reference plays the board the table names,
+ * the photographer looks every `every` seconds, and the frame with the most
+ * in it is kept (`frameScore`). A poster fails when no frame had a crowd and
+ * a ball in flight, or when the picture is near black or blown out.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -60,7 +57,7 @@ const POSTER_LUMA = [0.035, 0.45];
 const POSTER_MIN = { crowd: 4, ball: 1 };
 
 /**
- * WHAT MAKES A FRAME A POSTER, as a number (2026-09-23). The crowd in the
+ * What makes a frame a poster, as a number. The crowd in the
  * middle distance is the subject — every live body between the bearer's
  * reach and the far lamps, and more for one near enough to read as a body
  * rather than a figure — capped, because the fortieth body adds nothing a
@@ -68,7 +65,7 @@ const POSTER_MIN = { crowd: 4, ball: 1 };
  * the picture and the thing that says this is a game and not a diorama —
  * one still at the bearer's hand is lost behind the shield. A few bodies
  * already down tell the story, a little. And a body inside the bearer's
- * reach COSTS: the moment before a breach reads as a loss.
+ * reach costs: the moment before a breach reads as a loss.
  * Read off the sim, in sim units, from the page (`__zb.sim`).
  */
 function frameScore(f) {
@@ -83,18 +80,15 @@ async function shootPlaces(browser, url) {
   for (const id of PLACES) {
     if (ONLY.length && !ONLY.includes(id)) continue;
     const at = P.shots[id];
-    // the master's own size at a pixel ratio of 2, and the WIDE tier's
+    // the master's own size at a pixel ratio of 2, and the wide tier's
     // shadow map whatever the viewport would pick
     const page = await browser.newPage({ viewport: { width: P.size.w / 2, height: P.size.h / 2 }, deviceScaleFactor: 2 });
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    // HELD FROM THE FIRST FRAME (`?hold`): a board opened by `?play` runs in
-    // real time until something holds it, so without this the photographer
-    // started a different board every run, a few hundred milliseconds in
-    // …AND ON THE BASELINE ROWS, the Sentry behind the Cordon with the
-    // Standard, for the reason every portrait holds the Cordon: a poster is
-    // of the place, and a siege would otherwise be shot with the DAY's kit
-    // and come out a different picture every morning
+    // held from the first frame (`?hold`): a board opened by `?play` runs in
+    // real time until something holds it, and each run would start a
+    // different board. On the baseline rows (Sentry, Cordon, Standard): a
+    // poster is of the place, and a siege would otherwise wear the day's kit
     await page.goto(`${url}/?place=${id}&tier=${at.tier}&node=${at.node}&seed=${at.seed}&survivor=sentry&paddle=cordon&ball=standard&play=1&hold&quality=wide`);
     await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 60_000 });
     await page.waitForTimeout(800);
@@ -164,16 +158,11 @@ async function main() {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
-    /** THE STUDIO CAN BE RELOADED UNDER US, and the longer the table gets the
-     *  likelier it is: a freshly spawned Vite finishes optimising its
-     *  dependencies a second or two in and reloads the page, which destroys
-     *  the execution context mid-shoot ("most likely because of a
-     *  navigation"). With six sitters it always landed before the first
-     *  shot; with fourteen it landed in the middle, at a different sitter
-     *  each run (2026-09-18). So: wait for the page to go quiet before
-     *  starting, and treat a lost context as a reload rather than a failure —
-     *  every shot is self-contained, so re-waiting and taking it again gives
-     *  the same picture. */
+    /** The studio can be reloaded under us: a freshly spawned Vite finishes
+     *  optimising its dependencies a second or two in and reloads the page,
+     *  destroying the execution context mid-shoot. So wait for the page to go
+     *  quiet, and treat a lost context as a reload — every shot is
+     *  self-contained, so taking it again gives the same picture. */
     const ready = async () => {
       await page.waitForFunction(() => window.__studio !== undefined, null, { timeout: 20_000 });
       return page.evaluate(() => window.__studio.list());
@@ -182,7 +171,7 @@ async function main() {
     await ready();
     await page.waitForLoadState('networkidle').catch(() => {});
     const sitters = await ready();
-    // THE PLACES FIRST, and in memory: they are shot in the game on the same
+    // the places first, and in memory: they are shot in the game on the same
     // dev server, and a file written under `src/` would reload that page in
     // the middle of a board. They are written with the rest, below.
     const places = await shootPlaces(browser, server.url);
@@ -233,29 +222,13 @@ async function main() {
     }
     // the contact sheet: every sitter at the three sizes the app uses, over
     // the collection's own card. The art is judged here, not in the files.
-    // A generous timeout because the sheet grows with the table: a full-page
-    // capture is stitched scroll by scroll, and fourteen sitters is a page
-    // seven thousand pixels tall with a live WebGL context on it, which ran
-    // past Playwright's 30 s default (2026-09-18).
     mkdirSync(SHEET.slice(0, SHEET.lastIndexOf('/')) || '.', { recursive: true });
-    // THE GPU GOES BACK FIRST, and the capture is an ordinary one — neither
-    // is optional here (2026-09-18). A screenshot over this page hung,
-    // intermittently and for as long as it was given, three minutes included:
-    // it carries a live WebGL context with a preserved drawing buffer, and
-    // `fullPage` asks Chromium to stitch it with capture-beyond-viewport.
-    // `close()` drops the context and the canvas, and growing the viewport to
-    // the page means an ordinary screenshot fits it — which is also why the
-    // sheet is a grid: it stays about one screen tall however many sitters
-    // there are.
-    // …AND THE WRITES COME FIRST, then a breath (2026-09-22). The portraits
-    // are written under `src/ui/art/`, which the dev server WATCHES: a run
-    // that writes many files provokes a reload of the studio page a moment
-    // after the last one, and a screenshot taken over a page mid-reload —
-    // re-shooting every sitter on load, on a fresh WebGL context — hung for
-    // as long as it was given. Measured: three hangs in four runs that
-    // wrote ten shields, none in five dry runs of any size. So the sheet
-    // waits for the reload to land and the page to be ready again, and only
-    // then gives the GPU back and captures.
+    // The order matters, or the capture hangs. The writes come first: they
+    // land under `src/ui/art/`, which the dev server watches, so wait for the
+    // reload they provoke to land. Then the GPU goes back (`close()` drops the
+    // preserved WebGL context), and the viewport grows to the page so an
+    // ordinary screenshot fits it — a `fullPage` stitch over a live context
+    // hangs. The sheet is a grid so it stays about one screen tall.
     if (!has('dry')) {
       await page.waitForTimeout(1500);
       await ready();

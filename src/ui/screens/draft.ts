@@ -1,22 +1,8 @@
-// W7 Take one, and W8 The find — the two screens between boards (docs/screens/draft.md,
-// plan §8 P5).
-//
-// W7 has NO FILLED BUTTON, and that is the design settling a fight for us:
-// there is no default choice in a draft, so nothing on the screen may look
-// like one. THE CARD IS THE ACTION (2026-09-21): a tap anywhere on a card
-// takes it — it lifts, the other two fall back, and the run walks on. It
-// carried a Small Tinted *Take* in its header until then, which made the
-// choice a two-step on a target a few millimetres wide beside the thing
-// being chosen; the whole card is what the eye has already picked. Skip is
-// Gray at the foot, which is the neutral role banking scrap shares with
-// leaving a run — and the one button left on the screen.
-//
-// W8 is the one permanent moment in a run, so it is the one with a flourish —
-// a halo of two soft rings and nothing else. No effects: a screen that earns
-// its weight by being still is worth more here than one that animates.
-//
-// On both, the action is pinned to the FOOT. It sat under the content, which
-// put it at a different height on every screen of the night.
+// W7 Take one, W8 The find and W8b the trader — the screens between boards
+// (docs/screens/draft.md). W7 has no Filled button: a draft has no default,
+// so the card is the action, and Skip is Gray at the foot. W8 is the one
+// permanent moment in a run and has the one flourish, a halo of two rings.
+// The action is pinned to the foot on both.
 
 import { CONFIG, DROP_KINDS, type BallKind, type DropKind, type PerkTier } from '../../config.ts';
 import { type Run, type Ware, foundRow } from '../../meta/run.ts';
@@ -41,10 +27,8 @@ export interface FindActions extends DraftActions {
 
 // ── W7 ────────────────────────────────────────────────────────────────────
 
-/** a tier ON SCREEN is a chip and a tone, never a border or a bigger card
- *  (`ui/kit/chip.ts`); a common carries no label at all, because "Common"
- *  on two of three cards is noise. Scarce borrows the perk violet, prized
- *  the gold — meanings already in force, no new colour. */
+/** a tier on screen is a chip and a tone, never a border; a common carries no
+ *  label. Scarce borrows the perk violet, prized the gold. */
 const TIER_CHIP: Record<PerkTier, { text: string; tone: Tone } | null> = {
   common: null,
   scarce: { text: 'Scarce', tone: 'perk' },
@@ -57,11 +41,9 @@ export function takeOne(run: Run, a: DraftActions): Screen {
   const cards: HTMLButtonElement[] = run.draft().map((id) => {
     const def = CONFIG.perks[id];
     const tier = TIER_CHIP[def.tier];
-    // the card leads with the perk's FOOTPRINT — the glyph every surface
-    // that names a perk leads with, so a card met here is recognisable on
-    // the collection's shelf and in the pause sheet. It is a BUTTON: the
-    // whole card takes, and `data-quiet` keeps the shell's tap off it so
-    // the take's own cue is the only thing heard.
+    // the card leads with the perk's footprint glyph. The whole card is a
+    // button, and `data-quiet` keeps the shell's tap off it so the take's own
+    // cue is the only thing heard.
     const card = el('button', { class: 'dr-card', type: 'button', 'data-perk': id, 'data-quiet': '' },
       el('div', 'dr-card__head',
         perkGlyph(def.slot),
@@ -74,8 +56,7 @@ export function takeOne(run: Run, a: DraftActions): Screen {
       if (taken) return;
       taken = true;
       a.sound?.('equip');
-      // the chosen one lifts and the others fall back, then the run walks
-      // on — the beat is the card being seen to go, not a wait
+      // the chosen one lifts and the others fall back, then the run walks on
       for (const c of cards) { c.classList.toggle('is-taken', c === card); c.classList.toggle('is-passed', c !== card); c.disabled = true; }
       const go = (): void => { run.keep(id); a.onDone(); };
       if (reduce) go(); else window.setTimeout(go, 260);
@@ -92,8 +73,7 @@ export function takeOne(run: Run, a: DraftActions): Screen {
         el('p', { class: 'dr__sub t-subhead', text: 'Tap a card. It lasts until dawn.' }),
         el('div', 'dr__cards', ...cards),
       ),
-      // Gray, and it pays: skipping is a choice with a price on it, not a
-      // way out of the screen
+      // Gray, and it pays: skipping is a choice with a price
       el('div', 'dr__foot', button({
         text: `Skip · ${CONFIG.night.pay.skip} scrap`,
         label: el('span', null, 'Skip · ', scrap(CONFIG.night.pay.skip)),
@@ -107,32 +87,21 @@ export function takeOne(run: Run, a: DraftActions): Screen {
 
 // ── W8 ────────────────────────────────────────────────────────────────────
 
-/** the drops' words and shapes live in `CONFIG.drops.kinds`, read here and
- *  by the renderer alike, so the picker and the street can never disagree */
 
 export function theFind(run: Run, owned: readonly string[], mine: readonly BallKind[], a: FindActions): Screen {
-  // THE PERMANENT HALF. A find hands over a row the player does not own yet
-  // — a shield or a ball row marked `find` — and it enters the pool for good
-  // with no choice in it, which is what "a find" means. When there is
-  // nothing left to find it is the duplicate case the design already
-  // specifies, and pays scrap instead. `Run.find` is stable for (run,
-  // node), like the draft.
+  // A find hands over a row the player does not own yet, for good, no choice
+  // in it; `Run.find` is stable for (run, node), like the draft.
   const item = run.find(owned);
   const found = item ? foundRow(item) : null;
-  // …AND WITH NOTHING LEFT TO FIND, A CACHE OF BALLS for the pack
-  // (2026-09-24), where it paid a flat handful of scrap; the scrap is left
-  // only for a player with no ball but the Standard
+  // …and with nothing left to find, a cache of balls for the pack (scrap only
+  // for a player with no ball but the Standard)
   const cache = found ? null : run.cache(mine);
   const paid = CONFIG.night.pay.duplicate;
   let chosen: DropKind = 'pierce';
 
-  // A Segmented, not a list of Navigation rows: these three SELECT, and a
-  // chevron on each was promising they opened something. The kit already had
-  // the right component — three choices, one picked — so this is one fewer
-  // variant rather than one more.
+  // a Segmented, not Navigation rows: these three select
   let pick = DROP_KINDS.indexOf(chosen);
-  // the drop drawn AS ITSELF — the silhouette the street will show, not a
-  // coloured dot, so the card teaches the shape before the board does
+  // the drop drawn as itself, so the card teaches the shape before the board
   const art = el('span', 'dr-drop__art');
   const line = el('p', { class: 'dr-drop__line t-subhead' });
   const show = (): void => {
@@ -188,15 +157,15 @@ export function theFind(run: Run, owned: readonly string[], mine: readonly BallK
   };
 }
 
-// ── the trader (2026-09-24) ───────────────────────────────────────────────
+// ── W8b · the trader ──────────────────────────────────────────────────────
 
 export interface TraderActions extends DraftActions {
   /** a ware bought: the stall is redrawn with it */
   onBuy(): void;
 }
 
-/** A WARE AS A ROW: what it is, drawn as itself where it has a shape, what
- *  it does, and the one button that buys it — or why it cannot be */
+/** a ware as a row: drawn as itself, what it does, and the one button that
+ *  buys it or why it cannot */
 function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
   const bought = run.bought.includes(i);
   const art = w.kind === 'balls' ? ballArt(w.ball) : w.kind === 'drop' ? dropArt(w.drop) : el('span', 'dr-ware__pips', ...Array.from({ length: w.n }, () => el('i')));
@@ -221,9 +190,8 @@ function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
   );
 }
 
-/** THE TRADER: a stall at the end of a trader board, selling for what the
- *  night has earned — which lands as each board clears. Walking on answers
- *  it; nothing is owed for leaving empty-handed. */
+/** A stall at the end of a trader board, selling for the night's own scrap.
+ *  Walking on answers it; nothing is owed for leaving empty-handed. */
 export function theTrader(run: Run, mine: readonly BallKind[], a: TraderActions): Screen {
   const wares = run.wares(mine);
   return {

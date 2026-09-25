@@ -1,45 +1,7 @@
-// THE SOUND (2026-09-21). Nothing recorded, nothing shipped: every sound in
-// the game is SYNTHESIZED from these rows at the moment it is needed
-// (`src/audio/`), the way the particle atlas is drawn at boot by `paint.ts`
-// and nothing binary enters the repo (ASSETS.md). A sound is a ROW — a few
-// layers, each one shape of synthesis with an envelope — and the engine
-// reads it blind, so a new sound is a row and never a code path.
-//
-// WHY SYNTHESIZED, in one line each: a board puts down 50–180 bodies and a
-// row varies per instance where a sample repeats; the tables here are
-// re-tuned constantly and a sample is frozen; the phone is the budget and a
-// hundred samples is megabytes; and the graph has to be built for latency
-// anyway, so playing a sample and synthesizing one cost the same code.
-//
-// THE PALETTE, said once so every row agrees: DRY, CLOSE, PHYSICAL, QUIET.
-// A night street is quiet, so every impact carries; the reverb is a canyon
-// between two facades and never a hall; the ball is the loudest SMALL thing
-// the way it is the brightest pixel; sub-bass on three things only (a brute
-// landing, a blast, a breach). SOUND IS INFORMATION, the murk's law applied
-// to the ear: what a player hears is a ball about to be lost, a body at the
-// line, planks going — never a bed of music over the top of it. Breath of
-// the Wild is the model (Wakai's team): SILENCE IS THE DEFAULT, the piano
-// behaves like a sound effect, foley is per MATERIAL, the wind you hear is
-// the wind the grass moves to, and a threat is heard before it is seen.
-//
-// FOUR THINGS SEPARATE A SOUND FROM A BEEP, and each is a kind of layer:
-//   · an impact is LAYERS — a transient click, a pitched body with a pitch
-//     envelope falling (the drop is what makes it physical), a tail, and
-//     for a few things a sub;
-//   · a MATERIAL rings — `modal`: a noise burst exciting a bank of damped
-//     resonators, inharmonic and stiff for a riot shield, dull and short
-//     for concrete, hollow for plywood, bright and long for ice; the modes
-//     are a table (`MATERIALS`) so a shield never shares a thunk with a wall;
-//   · a body is a VOICE — `voice`: a sawtooth through three vowel formants
-//     with a wandering pitch, a tremor and breath, which is what a groan is;
-//   · nothing repeats — every row carries JITTER rolled per instance, and a
-//     VELOCITY: the ball's speed on a contact, the body's weight on a kill.
-//
-// Every number below is AUTHORED and then MEASURED: `npm run sounds` renders
-// every row offline, reports its peak, RMS and length, fails a row that
-// clips or vanishes, and photographs the lot (waveform and spectrogram) so
-// a change can be looked at. What no instrument can say is whether it
-// sounds right, and that is `npm run dev` and a pair of ears.
+// The sound: every sound is synthesized from these rows when needed
+// (`src/audio/`), nothing recorded; a new sound is a row, never a code path.
+// Dry, close, physical and quiet — silence is the default. `npm run sounds`
+// measures every row; only ears can say it is right. See docs/systems/audio.md.
 
 import type { EventKind } from '../sim/types.ts';
 import type { BallKind } from './balls.ts';
@@ -53,8 +15,7 @@ import type { ZombieType } from './zombies.ts';
 // ── the vocabulary ────────────────────────────────────────────────────────
 
 export type AudioBus = 'sfx' | 'ambience' | 'ui' | 'music';
-/** a bus's level as the player chooses it (`Settings`): a name, and
- *  `MIX.levels` holds the gain behind each */
+/** a bus's level as the player picks it (`Settings`); `MIX.levels` holds each gain */
 export type Level = 'off' | 'quiet' | 'normal' | 'loud';
 export type NoiseColor = 'white' | 'pink' | 'brown';
 /** stated as strings of our own so `scripts/` (no DOM lib) can read the table */
@@ -63,8 +24,7 @@ export type Filter = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peaking';
 export type MaterialKind = 'shield' | 'concrete' | 'plywood' | 'steel' | 'sheet' | 'oak' | 'ice' | 'chime' | 'bone' | 'tine' | 'pluck' | 'iron' | 'marble';
 export type Vowel = 'uh' | 'oh' | 'ah' | 'ee';
 
-/** per-instance variation: semitones either way, a fraction of the decay,
- *  a fraction of the gain */
+/** per-instance variation: ± semitones, and ± fractions of the decay and gain */
 export interface Jitter { pitch: number; decay: number; gain: number }
 
 interface LayerBase {
@@ -78,10 +38,8 @@ interface LayerBase {
   delay?: number;
   /** semitones off the row's stated pitch */
   pitch?: number;
-  /** a TUNED layer is quantized to the key (`audio/key.ts`) and moved by
-   *  the cue's degree across the lane; its jitter and velocity pitch are
-   *  dropped, because a note out of tune is worse than one that repeats.
-   *  A tuned `pings` picks its tones from the scale inside its band. */
+  /** quantized to the key (`audio/key.ts`), a degree per zone of the lane;
+   *  drops jitter and velocity pitch, since out of tune is worse than repeated */
   tuned?: boolean;
 }
 /** a pitched body: one oscillator with a pitch envelope */
@@ -103,9 +61,7 @@ export interface NoiseLayer extends LayerBase {
   glide?: number;
   q?: number;
 }
-/** a material struck: a burst exciting the material's modes. `notes` plays
- *  the strike again at each offset, `every` seconds apart — the chime's
- *  phrases (the score in `score.ts` is the rest of the music) */
+/** a material struck; `notes` strikes again at each semitone offset, `every` s apart */
 export interface ModalLayer extends LayerBase {
   kind: 'modal';
   material: MaterialKind;
@@ -114,13 +70,8 @@ export interface ModalLayer extends LayerBase {
   notes?: number[];
   every?: number;
 }
-/** a throat: a sawtooth through three formants, wandering, trembling.
- *  WHAT MAKES IT A VOICE AND NOT A FILTERED BUZZ (the seventh pass,
- *  2026-09-22): the mouth MOVES (`vowelTo` — the formants glide from one
- *  vowel to the next, which a held vowel never does), the pitch has a
- *  SHAPE (`arch` — up, then down, the contour a moan is recognised by)
- *  rather than a wander, and the throat CREAKS (`fry` — a subharmonic, the
- *  period doubling that makes a groan sound dead rather than sung). */
+/** a throat: a sawtooth through three formants. The moving mouth (`vowelTo`),
+ *  the contour (`arch`) and the creak (`fry`) make it a voice, not a buzz. */
 export interface VoiceLayer extends LayerBase {
   kind: 'voice';
   vowel: Vowel;
@@ -129,8 +80,7 @@ export interface VoiceLayer extends LayerBase {
   freq: number;
   /** where the pitch drifts to by the end */
   to?: number;
-  /** semitones the pitch rises over its line before it falls, peaking a
-   *  third of the way in */
+  /** semitones the pitch rises before it falls, peaking a third of the way in */
   arch?: number;
   /** how far the pitch wanders on its way, semitones */
   wobble: number;
@@ -147,8 +97,7 @@ export interface VoiceLayer extends LayerBase {
   /** the source's spectral tilt, Hz (`mix.tilt` when absent): a moan is dark */
   tilt?: number;
 }
-/** a handful of short tones — a shatter, a sparkle, debris. `each` is a
- *  ping's own decay; the layer has none of its own. */
+/** a handful of short tones — a shatter, a sparkle, debris */
 export interface PingsLayer extends Omit<LayerBase, 'decay'> {
   kind: 'pings';
   wave: Wave;
@@ -171,8 +120,7 @@ export interface SoundDef {
   voices: number;
   /** what wins when the global cap is reached: higher is kept */
   priority: number;
-  /** a repeat inside this window (seconds) is folded into the last one —
-   *  three balls in a tide fire `hit` ten times a second */
+  /** a repeat inside this window, seconds, folds into the last one */
   coalesce: number;
   /** how much of it goes to the room */
   send: number;
@@ -181,57 +129,37 @@ export interface SoundDef {
   /** how much the event's force moves the gain and the pitch (semitones) */
   velocity: { gain: number; pitch: number };
   jitter: Jitter;
-  /** the odds an event of this row is heard at all, 0..1 (absent is 1): a
-   *  chorus is a crowd, not a sound, and the murmur already carries the crowd */
+  /** the odds an event of this row is heard at all, 0..1 (absent is 1) */
   chance?: number;
-  /** A SMALL BANK (the seventh pass): each instance plays ONE of these in
-   *  place of `layers`, picked by the planner — the zombie's voices, where
-   *  three moans a different shape each are what keep a horde from
-   *  sounding like one sample repeated. `layers` is empty on such a row. */
+  /** a bank: each instance plays one of these instead of `layers` (left empty) */
   variants?: SoundLayer[][];
 }
 
-/** a material's modes: frequency, seconds to −60 dB, and gain; and the
- *  colour of the burst that excites them */
+/** a material's modes (Hz, seconds to −60 dB, gain) and the burst that excites them */
 export interface MaterialDef {
   modes: { f: number; decay: number; gain: number }[];
   excite: { color: NoiseColor; filter: Filter; freq: number; q?: number };
-  /** every mode a sine, however short (`audio/synth.ts` picks by ring
-   *  otherwise) — an instrument has to sound the same in every register,
-   *  and the switch from a filter to a sine is a change of timbre */
+  /** every mode a sine however short, so an instrument sounds alike in every register */
   sine?: boolean;
-  /** the burst heard directly at this gain, as the contact itself — a
-   *  pin plucking a tine, a finger snapping a string. A sine mode is not
-   *  excited by the burst, so a sine material has no transient without it. */
+  /** the burst heard directly at this gain; a sine material has no transient without it */
   click?: number;
 }
 
-/** a ball's continuous sound in flight — a loop whose level follows speed.
- *  A WAKE IS NEVER STEADY NOISE ABOVE THE CHEST (the third pass): a filtered
- *  noise held still is static whatever it is called, so a wake's noise is
- *  brown or lowpassed low (a roar, a rumble, a breath), its tones may be
- *  TUNED to the key (a shimmer, a hum), and fire is POPS — short bursts at
- *  an uneven rate, which is what crackle is. `test/audio.test.ts` holds it. */
+/** a ball's sound in flight, following speed. Its noise stays brown or
+ *  lowpassed low — held noise any higher is static (`test/audio.test.ts`). */
 export interface WakeLayer { kind: 'noise'; color: NoiseColor; filter: Filter; freq: number; q?: number; gain: number }
-/** `detune` adds a second oscillator that many Hz above — a chorus pair
- *  that beats slowly and stays a pair when the tone is tuned */
+/** `detune` adds a second oscillator that many Hz above, a pair that beats */
 export interface WakeTone { kind: 'tone'; wave: Wave; freq: number; gain: number; tuned?: boolean; detune?: number }
 export interface WakePops { rate: number; lo: number; hi: number; q: number; decay: number; gain: number }
-/** GLINTS: tiny tuned bell-pings in flight, the key's notes inside the
- *  band — ice ticking as it flies, where a held whistle was a whine */
+/** tiny tuned pings in flight, the key's notes inside the band */
 export interface WakeGlints { rate: number; lo: number; hi: number; each: number; gain: number }
 export interface WakeDef {
   layers: (WakeLayer | WakeTone)[];
   /** crackle: bursts a second at the cap, scaled by speed */
   pops?: WakePops;
   glints?: WakeGlints;
-  /** A FLOURISH, NOT A DRONE (the eighth pass, 2026-09-22): a wake swells
-   *  after every launch and every contact and falls back over `tail`
-   *  seconds to `rest` of itself while the ball cruises — the contact is
-   *  the event and the wake is its tail. A held TONE rests near silence
-   *  (`test/audio.test.ts`); a roar or a rolling rumble may keep a floor,
-   *  because a fire does not go out between hits. Pops and glints come
-   *  thicker in the flourish and sparse in the rest. */
+  /** a flourish, not a drone: it swells after a launch or contact and falls
+   *  over `tail` s to `rest` of itself; a held tone rests at 0.15 or under */
   rest: number;
   tail: number;
   gain: number;
@@ -244,10 +172,7 @@ export interface WakeDef {
   /** a slow sinusoidal swell, Hz — a breath */
   lfo?: number;
 }
-/** what a BALL ROW brings: its own note on every contact, what its kills
- *  add on top of the body's death, and its wake. A row changes the sound of
- *  the ball, never the sound of the world — the walls and the shield are
- *  materials and stay themselves. */
+/** a ball row's note on every contact, what its kills add, and its wake */
 export interface BallVoice {
   tone: SoundLayer[];
   kill: SoundLayer[];
@@ -257,31 +182,20 @@ export interface BallVoice {
 /** a root in Hz and a scale in semitones — what a tuned layer lands on */
 export interface Key { root: number; scale: readonly number[] }
 
-/** one continuous layer of a place's air. THE AIR IS SPARSE (the seventh
- *  pass, 2026-09-22): the breath under the chest, the gust's note, the
- *  horde heard far off, the feet at the line, the dawn's birds, and THE
- *  SCORE — a music box now and then, a theremin answering, a pizzicato
- *  creeping in when the crowd is thick. The pad, the lamps' hum, the
- *  crickets and the leaves' shimmer went: four held chords and trills
- *  under every second of a board were the "background music" the listen
- *  called unpleasant, and silence is what makes a phrase an event. */
+/** one continuous layer of a place's air, which is mostly silence */
 export type BedKind = 'wind' | 'whistle' | 'murmur' | 'birds' | 'shuffle' | 'score';
 export interface BedLayer {
   kind: BedKind;
   gain: number;
-  /** what scales it: `lamps` is how far on the lamps are (the dark hours),
-   *  `dawn` is the reverse, `queued` is the horde still to come, `threat`
-   *  how close the nearest body is to the line */
+  /** what scales it: the lamps (the dark hours), the dawn, the horde still
+   *  queued, or how close the nearest body is to the line */
   by: 'always' | 'lamps' | 'dawn' | 'queued' | 'threat';
-  /** how much a gust raises it — a NOISE layer no more than 1 (`test/
-   *  audio.test.ts`): a gust is a note, never a hiss coming up */
+  /** how much a gust raises it; a noise layer at most 1 (`test/audio.test.ts`) */
   gust: number;
 }
 export interface AmbienceDef { layers: BedLayer[] }
 
-/** a place's ROOM: the impulse response `audio/bake.ts` generates for it —
- *  a cluster of early reflections, then a decaying tail whose brightness
- *  falls with time */
+/** a place's room: the impulse response `audio/bake.ts` bakes */
 export interface RoomDef {
   early: { taps: number; span: number; gain: number };
   tail: { seconds: number; bright: number; gain: number };
@@ -300,9 +214,7 @@ export type UiKey =
 
 // ── the materials ─────────────────────────────────────────────────────────
 
-/** Modes are (Hz, seconds to −60 dB, gain). The chime is authored at C5 and
- *  played at an offset — its ratios 1 : 2.76 : 5.4 are a struck bar's, the
- *  celeste-like thing under BotW's sparse piano. */
+/** Modes are (Hz, seconds to −60 dB, gain), played at an offset from where authored. */
 export const MATERIALS: Record<MaterialKind, MaterialDef> = {
   /** a polycarbonate riot shield: stiff, a short inharmonic ring, a "tok" */
   shield: {
@@ -343,8 +255,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'highpass', freq: 1500 },
   },
-  /** SHEET steel — a car door, a guardrail (2026-09-22): low inharmonic
-   *  modes that ring for a beat, a "bong" under the steel's bright clang */
+  /** sheet steel — a car door, a guardrail: a low inharmonic bong */
   sheet: {
     modes: [
       { f: 150, decay: 0.3, gain: 1 },
@@ -355,8 +266,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'bandpass', freq: 500, q: 0.6 },
   },
-  /** SOLID TIMBER — a front door (2026-09-22): lower and deader than a
-   *  plank, a thud with a little wood in it */
+  /** solid timber — a front door: lower and deader than a plank */
   oak: {
     modes: [
       { f: 170, decay: 0.12, gain: 1 },
@@ -376,7 +286,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'highpass', freq: 3000 },
   },
-  /** the instrument: a soft struck bar, long, slightly inharmonic */
+  /** a soft struck bar, authored at C5 (1 : 2.76 : 5.4, a bar's ratios) */
   chime: {
     modes: [
       { f: 523.25, decay: 1.6, gain: 1 },
@@ -393,8 +303,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'bandpass', freq: 1800, q: 1 },
   },
-  /** WROUGHT IRON — the park's railings (2026-09-22): thin bars, a clang
-   *  that rings a moment, darker than steel plate */
+  /** wrought iron — the park's railings: darker than steel plate */
   iron: {
     modes: [
       { f: 470, decay: 0.3, gain: 0.8 },
@@ -404,8 +313,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'bandpass', freq: 2000, q: 0.8 },
   },
-  /** MARBLE — the temple's rail: a hard bright click with a short ring,
-   *  where concrete is a dull knock */
+  /** marble — the temple's rail: a hard bright click with a short ring */
   marble: {
     modes: [
       { f: 880, decay: 0.09, gain: 1 },
@@ -414,11 +322,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     ],
     excite: { color: 'white', filter: 'highpass', freq: 1500 },
   },
-  /** THE MUSIC BOX (the score, 2026-09-22): a steel tine plucked by a pin.
-   *  A long pure fundamental; a twin tine a hair sharp, the slow shimmer
-   *  every music box has because no two tines are filed alike; a little
-   *  octave; and the tine's own bright partial at 6.27× (a cantilever's,
-   *  not a bar's) gone in a sixth of a second. Authored at C6. */
+  /** the music box's tine, at C6: a twin a hair sharp, and the partial at 6.27× */
   tine: {
     modes: [
       { f: 1046.5, decay: 2.1, gain: 1 },
@@ -430,8 +334,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
     sine: true,
     click: 0.05,
   },
-  /** THE PIZZICATO: a plucked string is its harmonics, each ringing down,
-   *  the higher ones first, and a finger's snap. Authored at A2. */
+  /** a plucked string, authored at A2: its harmonics, higher ones dying first */
   pluck: {
     modes: [
       { f: 110, decay: 0.7, gain: 1 },
@@ -446,8 +349,7 @@ export const MATERIALS: Record<MaterialKind, MaterialDef> = {
   },
 };
 
-/** vowel formants F1 F2 F3, and their bandwidths — a throat scales all
- *  three, which is how a brute's groan is a bigger animal's */
+/** vowel formants F1 F2 F3 and their bandwidths, Hz; a throat scales all three */
 export const VOWELS: Record<Vowel, { f: [number, number, number]; bw: [number, number, number] }> = {
   uh: { f: [640, 1190, 2390], bw: [80, 90, 120] },
   oh: { f: [570, 840, 2410], bw: [80, 80, 120] },
@@ -472,19 +374,9 @@ export type SoundKey =
 const J: Jitter = { pitch: 1.5, decay: 0.2, gain: 0.15 };
 const NO_V = { gain: 0, pitch: 0 };
 
-// ── the set answers (2026-09-22) ──────────────────────────────────────────
-// A WALL IS WHAT STANDS THERE, AND A HAZARD IS WHAT IT IS. Every contact
-// with the barricade line was concrete, on a street whose line is concrete,
-// burlap, plywood and two dead cars, beside a park of iron railings and a
-// temple of marble; and a wreck, a dumpster and a pile of luggage mid-lane
-// all knocked like a kerb. The ear now asks the set what the ball struck
-// (`PROP_VOICES`, resolved by `Surfaces` off the dressing) and plays its
-// material under the ball's own note.
+// ── the set answers: a wall or hazard sounds of what stands there ─────────
 
-/** a rattle, a latch, loose parts: three short clicks of filtered noise in
- *  the band, uneven. It was three TONE pings at random pitches — a chirp,
- *  and on a third of the street's wall hits (a car in the barricade line)
- *  it was heard among the squeaks (2026-09-22) */
+/** a rattle: three uneven clicks of noise (tones here chirp) */
 const rattle = (lo: number, hi: number, gain: number, delay = 0): SoundLayer[] => {
   const f = Math.sqrt(lo * hi);
   return [
@@ -499,11 +391,7 @@ const CAR_HIT: SoundLayer[] = [
   { kind: 'tone', wave: 'sine', freq: 110, to: 70, glide: 0.07, gain: 0.5, decay: 0.12 },
   ...rattle(1200, 2400, 0.3, 0.02),
 ];
-/** THE ALARM (`board.hazard.alarm`): a whoop a half-second, rising a fifth,
- *  for as long as the wreck wails — TUNED, so a car alarm on Halloway
- *  Street is in the board's key, a triangle and a sine an octave over it
- *  rather than a square, because a real one is a sound nobody wants for
- *  four seconds */
+/** the wreck's alarm (`board.hazard.alarm`): a whoop every half second, in key */
 const WHOOPS = Math.round(BOARD.hazard.alarm.seconds / 0.5);
 const ALARM_LAYERS: SoundLayer[] = Array.from({ length: WHOOPS }, (_, i): SoundLayer[] => [
   { kind: 'tone', wave: 'triangle', freq: 620, to: 930, glide: 0.34, attack: 0.02, gain: 0.2, decay: 0.42, delay: i * 0.5, tuned: true },
@@ -523,8 +411,7 @@ const SET_SOUNDS = {
     ],
     gain: 0.75, ...HIT, coalesce: 0.2,
   } satisfies SoundDef,
-  /** the dumpster: a deep steel bong, the thud of it jumping on its
-   *  wheels, and a lid clanging back down a beat later */
+  /** the dumpster: a deep bong, a thud, and a lid clanging back a beat later */
   hitDumpster: {
     bus: 'sfx',
     layers: [
@@ -605,8 +492,7 @@ const SET_SOUNDS = {
     bus: 'sfx', layers: ALARM_LAYERS, gain: 0.6, voices: 1, priority: 6, coalesce: 1, send: 0.4, spatial: true,
     velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
   } satisfies SoundDef,
-  /** a lamp's head beside a hard contact: a crackle of pops — low and dry,
-   *  never a "tsk" up in the squeaks' band (2026-09-22) */
+  /** a lamp's head beside a hard contact: a low dry crackle */
   spark: {
     bus: 'sfx',
     layers: [
@@ -643,10 +529,8 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
-  // ── THE OTHER SHIELDS' MATERIALS (`PaddleDef.voice`, 2026-09-22): every
-  //    row is an object, and an object has a sound of its own ──
-  /** the Barrier: plywood planks on steel posts — a hollow knock, the
-   *  posts' short ring under it */
+  // ── the other shields' materials (`PaddleDef.voice`) ──
+  /** the Barrier: plywood planks on steel posts */
   catchPlank: {
     bus: 'sfx',
     layers: [
@@ -692,8 +576,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.75, voices: 2, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
     velocity: { gain: 0.4, pitch: 1 }, jitter: J,
   },
-  /** the Ram: the cruiser's door — a sheet-steel bong with the window
-   *  frame rattling in it */
+  /** the Ram: the cruiser's door, a sheet-steel bong */
   catchDoor: {
     bus: 'sfx',
     layers: [
@@ -705,8 +588,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
-  /** the Gate: a folding steel grille — a rattle, every bar of it, three
-   *  strikes a few hundredths apart */
+  /** the Gate: a folding steel grille, three strikes a few hundredths apart */
   catchGate: {
     bus: 'sfx',
     layers: [
@@ -720,8 +602,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.75, voices: 3, priority: 6, coalesce: 0.03, send: 0.3, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
-  /** the Frame: a timber sash — a wooden knock, and the glass left in it
-   *  tinkling after */
+  /** the Frame: a timber sash, and the glass left in it */
   catchFrame: {
     bus: 'sfx',
     layers: [
@@ -733,8 +614,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.8, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
-  /** the Beacon: a shelter's panel — a hollow polycarbonate boom with a
-   *  little glass in it */
+  /** the Beacon: a shelter's polycarbonate panel */
   catchPanel: {
     bus: 'sfx',
     layers: [
@@ -758,8 +638,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.85, voices: 3, priority: 6, coalesce: 0.03, send: 0.25, spatial: true,
     velocity: { gain: 0.6, pitch: 2 }, jitter: J,
   },
-  /** the Mattress: a thud and nothing else — the fabric's slap over a
-   *  deep soft boom */
+  /** the Mattress: a thud and nothing else */
   catchMattress: {
     bus: 'sfx',
     layers: [
@@ -770,10 +649,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.9, voices: 3, priority: 6, coalesce: 0.03, send: 0.2, spatial: true,
     velocity: { gain: 0.6, pitch: 1 }, jitter: J,
   },
-  /** BARE HANDS (2026-09-24): a ball caught on skin — a slap, a short
-   *  pink smack with a little body under it, no ring, no material. Quieter
-   *  than any shield, because there is nothing between the hands and the
-   *  ball to sound */
+  /** bare hands: a slap, no ring, quieter than any shield */
   catchHands: {
     bus: 'sfx',
     layers: [
@@ -783,8 +659,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.7, voices: 3, priority: 6, coalesce: 0.03, send: 0.15, spatial: true,
     velocity: { gain: 0.6, pitch: 1 }, jitter: J,
   },
-  /** …and held (2026-09-24, the hands are sticky): the slap of the catch
-   *  and the two hands closing on it — a second, softer clap a beat after */
+  /** …and held: the slap, then the hands closing on it a beat after */
   holdHands: {
     bus: 'sfx',
     layers: [
@@ -841,8 +716,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.75, voices: 4, priority: 5, coalesce: 0.03, send: 0.2, spatial: true,
     velocity: { gain: 0.4, pitch: 1.5 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
   },
-  /** over the terrace's edge: the edging scuffed, then the landing a floor
-   *  down. It had a yelp going away, on the throat every zombie shared. */
+  /** over the terrace's edge: the edging scuffed, then the landing a floor down */
   fall: {
     bus: 'sfx',
     layers: [
@@ -853,11 +727,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.7, voices: 2, priority: 6, coalesce: 0.1, send: 0.4, spatial: true,
     velocity: NO_V, jitter: { pitch: 3, decay: 0.2, gain: 0.15 },
   },
-  /** INTO THE VOID (the Last Lodge, 2026-09-22): the rail scuffed, and
-   *  then no floor — a tone falling away the way a fall whistles in a
-   *  cartoon, and the pixels it comes apart into as a glitter going UP,
-   *  landing where the picture's burst does (`render.abyss.seconds`). It
-   *  played the terrace's landing a floor down: a thud on nothing. */
+  /** into the Lodge's void: a tone falling away, and a glitter at `render.abyss.seconds` */
   fallVoid: {
     bus: 'sfx',
     layers: [
@@ -879,8 +749,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.9, voices: 2, priority: 9, coalesce: 0.05, send: 0.3, spatial: true,
     velocity: NO_V, jitter: { pitch: 1, decay: 0.15, gain: 0.1 },
   },
-  /** a life: a falling tone under a sub — dark, short, centred, and the
-   *  world ducks for it */
+  /** a life: a falling tone under a sub, centred; the world ducks for it */
   lifeLost: {
     bus: 'sfx',
     layers: [
@@ -892,15 +761,8 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     velocity: NO_V, jitter: { pitch: 0.5, decay: 0.1, gain: 0.05 },
   },
 
-  // ── THE HORDE HAS TWO VOICES (the seventh pass, 2026-09-22) ──
-  // It had SEVEN rows on one throat — walking in, deciding on the line, a
-  // flinch at a ball, a yelp over the edge, and a groan inside every kill —
-  // and the listen said they all sounded alike and none of them good. Two
-  // now, each a small bank (`variants`), each meaning ONE thing: a MOAN is
-  // a body that has decided on the line (`THROATS`), the one thing a groan
-  // tells a player; a ROAR is a brute. A kill is a thud and a note, never a
-  // groan; a flinch is silent; the crowd beyond the ceiling is these same
-  // moans heard far off (`BED.murmur`), so there is one voice and not two.
+  // ── the horde's two voices: a moan (a body decided on the line) and a
+  //    roar (a brute); a kill never groans, and `BED.murmur` is these moans ──
   /** a body coming for the line: "uhhh-ohh", the mouth closing on it */
   moan: {
     bus: 'sfx',
@@ -935,8 +797,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   },
 
   // ── the verbs ──
-  /** the detonation, staged as the sprites are: a crack and a sub, the body
-   *  of it, the canister's own ring, then debris coming down */
+  /** the detonation: a crack and a sub, the body, the canister's ring, then debris */
   blast: {
     bus: 'sfx',
     layers: [
@@ -959,8 +820,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.6, voices: 3, priority: 3, coalesce: 0.06, send: 0.3, spatial: true,
     velocity: NO_V, jitter: { pitch: 2, decay: 0.2, gain: 0.15 },
   },
-  /** a point of fire spent: a pop. Fires a few times a second per body
-   *  alight, so it is coalesced hard and stolen first */
+  /** a point of fire spent: a pop, a few a second per body, so stolen first */
   burn: {
     bus: 'sfx',
     layers: [
@@ -977,15 +837,8 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.5, voices: 2, priority: 1, coalesce: 0.1, send: 0.3, spatial: true,
     velocity: NO_V, jitter: J,
   },
-  /** THE ARC'S HOP IS A STRIKE AND A NOTE (2026-09-22). A strike first —
-   *  a hard crack, a zap sizzling down through the band, a crackle after it
-   *  and the jolt in the body it lands on, the lightning heard as lightning
-   *  — and over it a bright tuned zing, each hop of a chain a scale step
-   *  over the last and a beat after it (`plan.ts`), so a chain of three is
-   *  three strikes climbing the key. The eighth pass made it the zing
-   *  alone with a crack of static under it, and the listen could not hear
-   *  a lightning strike in it at all; before that it was three identical
-   *  zaps on one tick, folded into one by the coalescing. */
+  /** the Arc's hop: a strike, and a tuned zing over it; each hop of a chain
+   *  lands a scale step up and `mix.arcStep` later (`plan.ts`) */
   arc: {
     bus: 'sfx',
     layers: [
@@ -1162,10 +1015,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.05 },
   },
 
-  /** THE RALLY CLIMBS (`MUSIC.streak`): a run of clean catches lifts every
-   *  tuned note a fifth, then an octave, and this says so — two chime notes,
-   *  quiet, in key. A lost ball drops it back, and the next catch is heard
-   *  lower: combat music that enters quietly, as a system and not a track. */
+  /** the rally's climb (`MUSIC.streak`): two quiet chime notes */
   streak: {
     bus: 'sfx',
     layers: [{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.3, decay: 1.2, notes: [0, 7], every: 0.09, tuned: true }],
@@ -1173,11 +1023,7 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
   },
 
-  /** THE SIEGE (2026-09-22). A WAVE ARRIVING is a toll: one low struck
-   *  note under a sub, in key, felt more than heard — the horde is already
-   *  the picture, and the toll only says the count went up. A REST is the
-   *  shield relit: three chime notes climbing, the rally's material, a
-   *  little longer than the rally's two. */
+  /** a siege wave arriving: a low toll under a sub, felt more than heard */
   wave: {
     bus: 'sfx',
     layers: [
@@ -1187,15 +1033,14 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.6, voices: 1, priority: 5, coalesce: 0.5, send: 0.5, spatial: false,
     velocity: NO_V, jitter: { pitch: 0, decay: 0.1, gain: 0.05 },
   },
+  /** a siege rest, the shield relit: three chime notes climbing */
   rest: {
     bus: 'sfx',
     layers: [{ kind: 'modal', material: 'chime', excite: 0.004, gain: 0.3, decay: 1.4, notes: [0, 4, 7], every: 0.11, tuned: true }],
     gain: 0.6, voices: 1, priority: 6, coalesce: 0.5, send: 0.6, spatial: false,
     velocity: NO_V, jitter: { pitch: 0, decay: 0, gain: 0 },
   },
-  /** THE FALLEN PUT DOWN (2026-09-24): the pack is yours again. The rest's
-   *  climbing chime carried an octave higher, over a low struck note — the
-   *  one kill in the game that is a reward before it is a kill */
+  /** the fallen put down: the rest's chime to the octave over a low note */
   recover: {
     bus: 'sfx',
     layers: [
@@ -1239,10 +1084,8 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
   },
 };
 
-/** WHAT A PROP SOUNDS OF when the ball strikes it — as a barricade piece
- *  or as a hazard — and what it sounds of struck HARD (the ball's speed
- *  over its cap past `at`): a window going. A prop with no row is concrete
- *  (`wallHit`), which is what every wall was. */
+/** what a prop sounds of when struck, as barricade or hazard, and struck
+ *  hard (speed over cap past `at`). A prop with no row is concrete (`wallHit`). */
 export const PROP_VOICES: Partial<Record<PropKind, { voice: SoundKey; hard?: SoundKey; at?: number }>> = {
   car: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
   police: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
@@ -1260,11 +1103,9 @@ export const PROP_VOICES: Partial<Record<PropKind, { voice: SoundKey; hard?: Sou
 
 // ── what the sim's events play ─────────────────────────────────────────────
 
-/** every event kind, and the row it plays — `null` for the three the planner
- *  resolves from a table of their own (a kill by body and by ball, a catch by
- *  drop, a lost ball by where it went) and for the ones that are silent. The
- *  annotation is the check: a new event kind is a compile error here until
- *  it says what it sounds like. */
+/** every event kind and the row it plays; `null` where the planner resolves
+ *  it from a table of its own (a kill, a catch, a lost ball, a throat, a
+ *  hazard) or it is silent. The annotation makes a new kind say its sound. */
 export const EVENTS: Record<EventKind, SoundKey | null> = {
   serve: 'serve', launch: 'launch', wall: 'wallHit', paddle: 'shieldCatch',
   hit: 'bodyHit', kill: null, blast: 'blast',
@@ -1276,36 +1117,23 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
   arc: 'arc', surge: 'surge', rift: 'rift',
   cleared: 'cleared', over: 'over',
-  // THE SIEGE (2026-09-22): a wave arriving, and the shield relit at a rest
   wave: 'wave', rest: 'rest',
-  // THE SET ANSWERS (2026-09-22): a hazard is what it is (`PROP_VOICES`,
-  // through the board's own `Surfaces`), and the wreck's alarm wails
+  // a hazard sounds of its prop (`PROP_VOICES`)
   hazard: null, alarm: 'alarm',
-  // THE FALLEN (2026-09-24): put down is a chord; through the line is the
-  // breach's own sound, which that event already plays (`plan.ts`)
+  // the fallen put down; through the line is the breach's own sound (`plan.ts`)
   fallen: 'recover',
 };
 
 export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pierce: 'catchPierce', blast: 'catchBlast' };
 
-/** WHO SPEAKS, AND WITH WHAT (the seventh pass, 2026-09-22): a throat
- *  event resolves by the body — a row, and the odds it is heard at all.
- *  THE HORDE DOES NOT ALL SPEAK (2026-09-21): a board opens with thirty
- *  bodies walking in, and one groan each was a chorus and not a sound. So
- *  a walker walking in is never heard (the murmur carries the crowd), a
- *  body deciding on the line is heard a third of the time — the moan that
- *  MEANS "coming for you" — and a brute is heard arriving, always, because
- *  a brute arriving is an event. A `near` (a ball past a face) is silent. */
+/** who speaks, and the odds: a walker walking in is never heard (thirty
+ *  groans is a chorus), and a brute arriving always is */
 export const THROATS: Record<'enter' | 'commit', Record<ZombieType, { sound: 'moan' | 'roar'; chance: number } | null>> = {
   enter: { walker: null, runner: null, brute: { sound: 'roar', chance: 1 } },
   commit: { walker: { sound: 'moan', chance: 0.35 }, runner: { sound: 'moan', chance: 0.35 }, brute: { sound: 'roar', chance: 0.35 } },
 };
 
-/** a body's death, by type: the walker's wet, the runner's high and quick,
- *  the brute's a sub and the ground taking it. A DEATH IS NOT A GROAN (the
- *  seventh pass): every kill carried a throat, the loudest voice in the
- *  game on the commonest event, and it was the groan the listen tired of.
- *  What rewards a kill is the ball's note on top. */
+/** a body's death by type: a thud, never a groan; the ball's note is the reward */
 export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> = {
   walker: {
     force: 0.75,
@@ -1343,12 +1171,7 @@ export const STEPS: Record<SurvivorKind, SoundKey> = { sentry: 'step', keeper: '
 
 // ── the ball rows' voices ─────────────────────────────────────────────────
 
-/** A row brings its NOTE on every contact (laid over the material's own
- *  sound), what its kills add, and its wake. The Standard's note is a clean
- *  ping and its wake almost nothing — the baseline the others are heard
- *  against; the Ember is a hot coal and the Wildfire an open fire, the two
- *  warm rows told apart by crackle and not by pitch, the way their glows
- *  are told apart by colour. */
+/** the Standard is the baseline; the Ember and the Wildfire differ by crackle, not pitch */
 export const BALL_VOICES: Record<BallKind, BallVoice> = {
   standard: {
     tone: [
@@ -1386,10 +1209,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 5000, gain: 0.2, decay: 0.12 },
       { kind: 'tone', wave: 'sine', freq: 4186, attack: 0.003, gain: 0.06, decay: 0.4, tuned: true },
     ],
-    // THE FROST TICKS, IT DOES NOT WHINE (the eighth pass): the held pair
-    // at 2.6 kHz — where the ear is sharpest — sang the whole rally; now it
-    // rings out after a contact like struck glass and falls silent, and in
-    // between the ice ticks: a few glints a second, in key
+    // rests silent, glints ticking between contacts: held at 2.6 kHz it whines
     wake: {
       layers: [
         { kind: 'tone', wave: 'sine', freq: 2637, gain: 1, tuned: true, detune: 4 },
@@ -1448,10 +1268,7 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
       { kind: 'noise', color: 'white', filter: 'highpass', freq: 2500, gain: 0.4, decay: 0.06 },
       { kind: 'tone', wave: 'square', freq: 659, attack: 0.002, gain: 0.07, decay: 0.06, tuned: true },
     ],
-    // THE ARC SNAPS, IT DOES NOT BUZZ (the eighth pass): the sawtooth hum
-    // held for the whole rally is a tail after a contact now, and the
-    // charge crackles in between — electric snaps at an uneven rate, a
-    // few a second cruising and a burst of them after a hit
+    // the hum is a tail after a contact; snaps crackle in between
     wake: {
       layers: [{ kind: 'tone', wave: 'sawtooth', freq: 98, gain: 0.6, tuned: true, detune: 0.7 }],
       pops: { rate: 6, lo: 2800, hi: 7000, q: 5, decay: 0.006, gain: 0.5 },
@@ -1503,66 +1320,29 @@ export const BALL_VOICES: Record<BallKind, BallVoice> = {
 
 // ── the air ───────────────────────────────────────────────────────────────
 
-/** a line of music: [semitones over the instrument's root — or null, a
- *  rest — and how many EIGHTHS it lasts] */
+/** a line of music: [semitones over the instrument's root, or null for a rest; eighths] */
 export type Motif = readonly (readonly [number | null, number])[];
 
-/** the recipes behind each bed kind — one synth per kind in
- *  `audio/beds.ts` (the score's in `audio/score.ts`), these are its
- *  numbers. THE AIR IS A CHORD, NEVER A NOISE (the sixth pass): every held
- *  layer is tonal or under the chest, and the gust plays a note instead of
- *  raising a hiss. THE AIR IS MOSTLY SILENCE (the seventh): what is held
- *  is the breath and the far crowd, and the music comes and goes. */
+/** each bed kind's numbers (`audio/beds.ts`, `audio/score.ts`); a held layer
+ *  is tonal or under the chest. See docs/systems/audio-score-and-air.md. */
 export const BED = {
-  /** THE BREATH: the one held noise left. Brown, lowpassed under the
-   *  chest, two of them panned apart breathing out of step; a gust opens
-   *  it a little (`gustFreq`) and never past a rumble. Felt, not heard. */
+  /** the one held noise: brown under `freq` Hz; a gust opens it `gustFreq` × */
   wind: { freq: 110, q: 0.4, lfo: 0.06, depth: 0.25, gustFreq: 1.5, spread: 0.6 },
-  /** THE WIND SINGS: a gust's voice is an Aeolian tone — the note wind
-   *  makes over a wire or an edge — a sine on a note of the key, an octave
-   *  under it on the other side, rising a little as the gust peaks (an
-   *  Aeolian tone climbs with the wind), swelling in late (`curve`) so it
-   *  emerges from the breath and dies with the gust. Each gust picks the
-   *  next note a step or two along the scale from the last, while it is
-   *  silent, so a night of gusts is a slow pentatonic wander. */
+  /** a gust's voice: an Aeolian tone on the key, swelling in late (`curve`),
+   *  each gust up to `walk` steps along the scale from the last */
   whistle: { degrees: [5, 10] as [number, number], walk: 2, bend: 0.6, curve: 1.6, vibrato: 4.5, cents: 10, rough: 0.25, under: 0.55, spread: 0.5 },
-  /** THE HORDE BEYOND THE CEILING, heard before it is seen: the SAME
-   *  moans a body makes at the line (`SOUNDS.moan`), one at a time from
-   *  anywhere across the lane, far — lowpassed, a little lower, mostly in
-   *  the room — at a rate that rides what is still queued: one every
-   *  `every[0]` seconds with a trickle to come, every `every[1]` with the
-   *  whole horde. It was three sawtooth throats HELD on an open fifth for
-   *  the first half of every board, which was a chord and not a crowd. */
+  /** the horde beyond the ceiling: `SOUNDS.moan` far off, every `every[0]` s
+   *  with a trickle queued to every `every[1]` s with the whole horde */
   murmur: { every: [5.5, 1.6] as [number, number], jitter: 0.45, pitch: -2, spread: 3, pan: 0.75, lowpass: 700, gain: 0.9, send: 0.8 },
-  /** dawn: a CALL now and then, from anywhere across the lane — two or
-   *  three notes of the key a step apart, each rising a little. It was a
-   *  phrase of two to five chirps every 0.6–2.4 s, each detuned at random,
-   *  at 2.2–3.8 kHz: 140 chirps a minute through the last boards of every
-   *  street night, heard as "a squeaking noise like mice or birds … too
-   *  often" (2026-09-22). A call every `every` seconds at full morning and
-   *  sparser before it (the interval over how far the lamps are out),
-   *  lower, rounder and in key. */
+  /** dawn: a call of `n` notes every `every` s at full morning; frequent
+   *  chirps read as squeaking */
   birds: { every: [8, 18] as [number, number], n: [2, 3] as [number, number], freq: [1700, 2700] as [number, number], rise: 1.12, glide: 0.08, attack: 0.02, each: 0.13, gap: 0.16 },
-  /** feet dragging toward the line, keyed to the threat: a slow uneven
-   *  shuffle from either side, the one bed layer that is INFORMATION */
+  /** feet dragging toward the line, keyed to the threat — information */
   shuffle: { rate: 1.7, freq: 520, q: 0.9, decay: 0.13, spread: 0.5 },
-  /** THE SCORE (the seventh pass, 2026-09-22; `audio/score.ts`). Breath
-   *  of the Wild's field is SILENCE with a few notes in it; Goosebumps and
-   *  Are You Afraid of the Dark? are a music box, a theremin and a creeping
-   *  pizzicato — the three sounds of a children's ghost story, and the
-   *  three a synth does honestly, because the originals were half
-   *  electronic anyway. So: every `every` seconds a CUE lands on the bar —
-   *  a music-box motif, a theremin phrase, or the box answered by the
-   *  theremin (`cues`, the odds) — and between cues there is nothing. When
-   *  the crowd on the board is thick (`pizz.on` bodies) a low pizzicato
-   *  walks under it for a phrase of bars and rests, louder with the
-   *  threat: the board's own combat music, entering as a system. Every
-   *  line is WRITTEN, never a random walk (the field piano was a walk, and
-   *  a walk has no tune): minor with its sixth and a raised seventh under
-   *  the lamps — the lullaby's intervals — and major at dawn, when the
-   *  theremin stops. Each instrument has a REGISTER the key's root folds
-   *  into, so the Temple in A plays the same tunes an octave where they
-   *  sit. Only while the board is played and no track of the player's is. */
+  /** the score (`audio/score.ts`): a cue every `every` s — a box motif, a
+   *  theremin phrase or both (`cues`, the odds) — and nothing between; a
+   *  thick crowd adds a pizzicato. Lines are written, never random. Each
+   *  instrument folds the key's root into its `register`, Hz. */
   score: {
     /** seconds an eighth note; a bar is eight */
     beat: 0.34,
@@ -1570,10 +1350,7 @@ export const BED = {
     every: [16, 34] as [number, number],
     cues: { box: 5, theremin: 2, answer: 3 },
     send: 0.6,
-    // THE LEVELS are the old air's, measured on the sheet: the box peaks
-    // near where the field piano did (−27 dB), and the theremin's RMS sits
-    // near the pad's (−41) because a held tone carries — at 0.32 it read
-    // −29.6, eleven over the pad the listen had already called too much
+    // levels measured on the sheet; a held theremin carries, so it stays low
     box: {
       register: [500, 1000] as [number, number],
       gain: 0.35,
@@ -1627,13 +1404,10 @@ export const BED = {
       register: [90, 180] as [number, number],
       gain: 0.35,
       pan: 0.25,
-      /** bodies alive on the board: a phrase starts at `on`, and one stops
-       *  early under `off` */
+      /** bodies alive: a phrase starts at `on` and stops early under `off` */
       on: 12,
       off: 7,
-      /** A PHRASE, NOT A LOOP: `bars` bars, then a rest of `rest` bars
-       *  before it may come in again — a park board holds eighty bodies for
-       *  minutes, and an ostinato under every second of it is a bed again */
+      /** a phrase, not a loop: `bars` bars, then `rest` bars before it returns */
       bars: 4,
       rest: [4, 8] as [number, number],
       /** a bar of four quarter notes; the patterns alternate two bars each */
@@ -1666,9 +1440,7 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
       { kind: 'score', gain: 0.3, by: 'always', gust: 0 },
     ],
   },
-  // THE TEMPLE (2026-09-22): a breath under everything, the gust's note,
-  // the horde beyond the door, the feet at the line, the score. No birds:
-  // nothing lives here and there is no dawn.
+  // no birds: nothing lives here and there is no dawn
   illuminati: {
     layers: [
       { kind: 'wind', gain: 0.09, by: 'always', gust: 0.5 },
@@ -1680,14 +1452,12 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
   },
 };
 
-/** the street is a canyon — facades 4.6 either side, 3.2–6.5 tall — so its
- *  early reflections are dense and close and its tail short and bright; the
- *  park is open, thin early energy and a longer, darker tail */
+/** the street is a canyon (dense close reflections, short bright tail); the
+ *  park is open (thin early energy, a longer darker tail) */
 export const ROOMS: Record<SceneKind, RoomDef> = {
   street: { early: { taps: 12, span: 0.045, gain: 0.7 }, tail: { seconds: 1.4, bright: 0.35, gain: 0.5 }, width: 0.8, wet: 0.28 },
   park: { early: { taps: 5, span: 0.08, gain: 0.35 }, tail: { seconds: 2.2, bright: 0.2, gain: 0.45 }, width: 1.0, wet: 0.22 },
-  // a vast stone hall open to nothing: few early taps from the pillars and
-  // the floor, and a long dark tail
+  // a vast stone hall open to nothing: few taps, a long dark tail
   illuminati: { early: { taps: 7, span: 0.07, gain: 0.45 }, tail: { seconds: 3.4, bright: 0.18, gain: 0.55 }, width: 1.0, wet: 0.3 },
 };
 
@@ -1698,10 +1468,7 @@ const ui = (layers: SoundLayer[], gain: number, send = 0.35): SoundDef => ({
   bus: 'ui', layers, gain, voices: 2, priority: 5, coalesce: 0.02, send, spatial: false, velocity: NO_V, jitter: UI_J,
 });
 
-/** glassy, short, pitched, and reverberant — the Sheikah slate's manner: a
- *  tap is a note, a page is a note going up or down, a sheet is air. The
- *  chime carries a find and a contract done; a board's ENDING is played on
- *  the score's instruments (`FINALE`, the ninth pass). */
+/** the shell: glassy, short, pitched; a board's ending is `FINALE` */
 export const UI: Record<UiKey, SoundDef> = {
   tap: ui([{ kind: 'tone', wave: 'sine', freq: 1320, attack: 0.002, gain: 0.2, decay: 0.07, tuned: true }], 0.6),
   push: ui([
@@ -1739,55 +1506,29 @@ export const MIX = {
   master: 0.9,
   /** a brick wall at the end: forty kills at once must not clip */
   limiter: { threshold: -6, knee: 0, ratio: 20, attack: 0.002, release: 0.12 },
-  /** soft-clip drive on the effects bus — weight, and the thing that keeps
-   *  a stack of impacts from reading as digital */
+  /** soft-clip drive on the effects bus, so stacked impacts never read digital */
   saturate: 0.6,
-  /** the world steps back for the moment: what a lost life, the overrun
-   *  and a blast do to the air, the wakes and the music (`DUCKS` in
-   *  `plan.ts` — a pip lost does not duck) */
+  /** what a lost life, the overrun and a blast do to the other buses (`DUCKS` in `plan.ts`) */
   duck: { ambience: 0.35, sfx: 0.15, music: 0.45, attack: 0.02, hold: 0.35, release: 0.6 },
   /** seconds ahead a sound is scheduled — the main thread's jitter */
   lookahead: 0.012,
-  /** the lane heard from the bearer's place: x is pan, y is distance —
-   *  quieter, darker, and more in the room the further up it is. Not a
-   *  head-related panner: expensive on a phone, and wrong for a camera that
-   *  never turns. */
+  /** x is pan, y is distance (quieter, darker, wetter up the lane); no HRTF */
   spatial: { width: 0.8, farCut: 1400, nearCut: 16000, farSend: 0.45, nearSend: 0.1, farGain: 0.55 },
-  /** a bus's gain at each level the player can choose. Loud is over 1 on
-   *  purpose — the limiter is the ceiling — for a phone speaker outdoors. */
+  /** a bus's gain per level; loud is over 1 on purpose, the limiter the ceiling */
   levels: { off: 0, quiet: 0.45, normal: 1, loud: 1.5 } as Record<Level, number>,
-  /** THE MUSIC (`audio/music.ts`, the player's own MP3s): the crossfade
-   *  between tracks in seconds, the bus's own gain under the level, and how
-   *  much quieter it plays on the road than between boards — the sound of
-   *  the board is information and the music sits under it */
+  /** the player's tracks (`audio/music.ts`): crossfade s, gain, share on the road */
   music: { fade: 2.5, gain: 0.8, inPlay: 0.7 },
   /** the room's length and the voice cap by quality tier (`render.perf.tiers`) */
   tiers: { phone: { ir: 1.0, voices: 24 }, wide: { ir: 1.8, voices: 40 } },
-  /** THE AIR IS THE BOARD'S, AND BETWEEN BOARDS IT STANDS DOWN
-   *  (2026-09-21, after the sixth listen). `air` is its level on the road;
-   *  `menus` is what is left of it under a screen over the street. It was
-   *  0.4, which was right while the air was weather and wrong the moment
-   *  it became MUSIC: between boards the player's own track is playing, in
-   *  its own key, and two tonal beds in two keys is the one thing that
-   *  cannot be mixed. So the air steps aside for the music exactly as the
-   *  music steps aside for the board (`music.inPlay`) — felt behind the
-   *  glass, not heard. The street is still SEEN under Tonight's scrim;
-   *  that is the picture's job, not the air's. */
+  /** the air on the road, and under a screen — low, where the player's track plays */
   air: 0.5,
   menus: 0.1,
   /** units the bearer side-steps between footfalls */
   stride: 0.9,
-  /** a modal layer's modes are narrow filters that pass little of their
-   *  burst; this lifts every one so the material rows read at their stated
-   *  gain. Measured on the sheet, not reasoned. */
+  /** lifts every modal layer to its stated gain; narrow modes pass little burst */
   modalBoost: 6,
-  /** THE THROAT'S TEXTURE (the fourth pass, after the third listen): the
-   *  breath is a whisper of the SAME VOWEL — noise through the voice's own
-   *  formants at this fraction — and never a hiss beside it; the tremor is
-   *  mostly PITCH (cents of vibrato) with a little amplitude; the roughness
-   *  is baked slow noise (`bake.wobble`) and not a filter leaking. The
-   *  first throat had raw white noise through a wide band for breath, and
-   *  every groan, grunt, yelp and gasp carried static for it. */
+  /** the throat: roughness from baked slow noise, breath through its own
+   *  formants (never a hiss beside it), the tremor mostly `vibrato` cents */
   voiceRough: 0.3,
   breath: 0.28,
   vibrato: 45,
@@ -1798,91 +1539,53 @@ export const MIX = {
   wobbleHz: 8,
   /** a growl's rate: the same slow noise played fast enough to be a rasp */
   growlHz: 34,
-  /** THE BALLS, HEARD WELL (the eighth pass, 2026-09-22), after "the arc
-   *  ball and the frost ball sound good but it is too constant". A wake's
-   *  flourish rises over `attack` after a contact (so the hit's own
-   *  transient is heard clean first); a wake is quieter the further up the
-   *  lane (`far` of itself at the ceiling), fuller coming TOWARD the shield
-   *  (`approach`) and thinner going away (`recede`) — you hear it coming;
-   *  with several balls up only the nearest the shield is full (`others`);
-   *  and the longer a rally runs the more the wakes step back and let the
-   *  contacts' notes carry it (`fatigue`: `floor` of itself by `at` clean
-   *  catches). */
+  /** a wake: rises over `attack` s so the hit is heard first; `far` of itself
+   *  at the ceiling; `approach`/`recede` by heading; `others` for all but the
+   *  nearest ball; down to `fatigue.floor` by `at` clean catches */
   wake: { attack: 0.05, far: 0.35, approach: 0.15, recede: 0.25, others: 0.45, fatigue: { at: 16, floor: 0.55 } },
-  /** A CONTACT HAS A HAND IN IT: a slow ball's hit is duller than a fast
-   *  one's (a lowpass from `soft` Hz at a crawl to `hard` at the cap), each
-   *  hit's secondary layers take their own level within ± `vary` of the
-   *  row's (round-robin, so a long rally is never the same sample twice),
-   *  and a wall — which took its force off its NORMAL, a constant, until
-   *  now — takes the ball's pace like any contact, `wallTrim` keeping the
-   *  walls where the old constant had them on average */
+  /** a contact: lowpass `soft` Hz at a crawl to `hard` at the cap; layers
+   *  vary ± `vary`; `wallTrim` scales a wall's force */
   contact: { soft: 2600, hard: 16000, vary: 0.3, wallTrim: 0.55 },
   /** the Arc's chain as a run: a hop a scale step up and this many seconds after the last */
   arcStep: 0.065,
-  /** three formants at their Q pass a fifth of a sawtooth; this lifts every
-   *  throat so a voice row reads at its stated gain. Measured on the sheet. */
+  /** lifts every throat to its stated gain; three formants pass a fifth of a saw */
   voiceBoost: 3.5,
 };
 
-/** THE MUSIC there is (`audio/key.ts`): a root per place, a scale per
- *  hour, and the lane as a keyboard. A tuned layer lands on the nearest
- *  note of the key and moves a scale step per zone across x. Pentatonic
- *  both ways, so nothing that lands together clashes; minor while the
- *  lamps are on, major once they are off — the dawn as a change of mode.
- *  The score (`BED.score`) writes its own lines in the fuller minor and
- *  major under the same root, and follows the same change of mode. */
+/** the key (`audio/key.ts`): a root per place and a pentatonic per hour, so
+ *  notes landing together never clash — minor under the lamps, major after */
 export const MUSIC = {
-  /** MIDI notes: the Street in D, the Park in F */
+  /** MIDI notes: the Street in D, the Park in F, the Lodge in A */
   roots: { street: 62, park: 65, illuminati: 57 } satisfies Record<SceneKind, number>,
   night: [0, 3, 5, 7, 10] as readonly number[],
   dawn: [0, 2, 4, 7, 9] as readonly number[],
   zones: 6,
-  /** the rally's climb: after this many clean catches, every tuned note is
-   *  lifted this many scale DEGREES (three is a fifth in both pentatonics,
-   *  five an octave); a lost ball resets it */
+  /** the rally's climb: at `at` clean catches every tuned note lifts `lift`
+   *  scale degrees (3 a fifth, 5 an octave); a lost ball resets it */
   streak: { at: SCORE.rally.tiers, lift: [3, 5] as readonly number[] },
 };
 
-/** THE ENDINGS (the ninth pass, 2026-09-22; `audio/finale.ts`): what the
- *  end of a board plays, on the SCORE's own instruments — the music box,
- *  the bells, the pizzicato, the theremin — so a board ends in the voice it
- *  was played in. It replaced a chime per star, a chime for the verdict,
- *  four chime notes at dawn and nothing at all on a loss. Every note is
- *  semitones over the instrument's register root (`BED.score`'s registers,
- *  the key's root folded in) and every line is WRITTEN; the gains are the
- *  mix, measured on the sheet. The TRIAD is the key's own — its third is
- *  whichever of the minor and major thirds the hour's scale holds — where
- *  the old star chord was a major triad laid over a minor key. */
+/** the endings (`audio/finale.ts`) on the score's instruments: semitones over
+ *  each register's root, the triad's third the hour's own, so always in key */
 export const FINALE = {
-  /** THE COUNT IS A RUN: a music-box note each time the roll reaches a new
-   *  step of the key, `steps` steps over the roll — a scale climbing as the
-   *  number climbs, never a tick every frame */
+  /** the count: a music-box note at each of `steps` steps of the roll */
   tick: { steps: 10, gain: 0.2, decay: 0.35 },
   /** a roll landing: a bell on the fifth, then the octave */
   land: { notes: [7, 12], gain: 0.3, tine: 0.2 },
-  /** THE TOTAL LOCKS IN: a low pluck and a sub under the triad struck
-   *  (spread a hair, like a hand on a keyboard) */
+  /** the total: a low pluck and a sub under the triad, spread `spread` s */
   total: { pluck: 0.55, sub: 0.3, chord: 0.24, spread: 0.035 },
-  /** THE STARS CLIMB THE TRIAD, fuller each: the box alone and a glint of
-   *  glass, then the box and a bell under it, then the octave, the whole
-   *  chord in bells, a low bloom and a sparkle rising */
+  /** the stars climb the triad, each fuller than the last */
   star: { gain: 0.42, glass: 0.12, bell: 0.28, bloom: 0.45, sub: 0.28, sparkle: { n: 6, spread: 0.36, gain: 0.1 } },
   /** a star not earned: its note, muted — felt, not silent */
   nostar: { gain: 0.34, decay: 0.12 },
-  /** THE VERDICT IS THE CADENCE, by stars: one resolves gently down in
-   *  minor ("Still standing."), two climbs to a MAJOR chord whatever the
-   *  hour ("The shield held." — a minor piece ending major), three is the
-   *  theremin rising over the bells ("Not one through.") */
+  /** the verdict by stars: one falls in minor, two climbs to major, three adds the theremin */
   verdict: {
     one: { notes: [7, 3, 0] as readonly number[], gap: 0.22, gain: 0.3, bell: 0.2 },
     two: { notes: [0, 4, 7, 12] as readonly number[], gap: 0.1, gain: 0.3, bell: 0.22 },
     three: { phrase: [[0, 2], [7, 2], [12, 6]] as Motif, beat: 0.2, gain: 0.11, bell: 0.24 },
   },
-  /** THE BOX WINDS DOWN: a loss is the music box running out — a falling
-   *  line, each note later, flatter and softer than the last — under the
-   *  theremin's wail down to the root, and a low muted pluck to end it.
-   *  Goosebumps' campy dread, two seconds of it, and still quiet: defeat
-   *  is quiet. */
+  /** a loss: the box winding down, each note later (`at`, s), flatter (`sag`,
+   *  cents) and softer; defeat stays quiet */
   overrun: {
     notes: [12, 7, 3, 2, 0, -5] as readonly number[],
     at: [0, 0.2, 0.45, 0.76, 1.12, 1.56] as readonly number[],
@@ -1891,20 +1594,17 @@ export const FINALE = {
     theremin: { phrase: [[7, 3], [3, 3], [0, 6]] as Motif, beat: 0.22, gain: 0.12, at: 0.35 },
     pluck: { at: 1.9, gain: 0.5, decay: 0.3 },
   },
-  /** THE MORNING: the box plays its dawn line quick and bright in MAJOR,
-   *  a warm swell rises under it, the whole chord lands in bells, and the
-   *  birds answer */
+  /** the dawn: the box in major over a swell, the chord, birds at `birds` s */
   dawn: {
     motif: [[0, 1], [4, 1], [7, 1], [11, 1], [12, 4]] as Motif, beat: 0.2, gain: 0.4,
     swell: { gain: 0.05, attack: 0.9, hold: 1.1, release: 1.8, lowpass: 1600 },
     chord: 0.26, birds: [1.35, 1.6, 2.25, 2.45] as readonly number[], bird: 0.08,
   },
-  /** THE AIR STEPS BACK while an ending plays: the player's music and the
-   *  street's air ducked to these, back over `release` */
+  /** the music and the air ducked to these while an ending plays */
   hush: { music: 0.25, air: 0.45, release: 1.2 },
-  /** how much of the ending is in the room, and the whole ending's level —
-   *  measured on the sheet: three stars peaked at −1 dB and the count at
-   *  −2 at unity, over the find's −5.6, the loudest reward the shell had */
+  /** the ending's room send and level; keep three stars under the find */
+
+
   send: 0.5,
   gain: 0.5,
 };

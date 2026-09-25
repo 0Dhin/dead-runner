@@ -1,30 +1,28 @@
 ---
 kind: decision
-title: The primary is pinned, and the map's way out is the nav bar's
+title: The primary is pinned at the foot, a row that selects is not a row that navigates, and a card is its own action
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-15
 supersedes:
 superseded-by:
 source:
-  - src/ui/screens/run.ts
+  - src/ui/kit/row.ts
   - src/ui/screens/draft.ts
-  - src/ui/screens/night.ts
 ---
 
-# The primary is pinned, and the map's way out is the nav bar's
+# The primary is pinned at the foot, a row that selects is not a row that navigates, and a card is its own action
 
-**Decision.** Every overlay's action sits at the FOOT of the screen, where
-a thumb is; the map's *Leave* (now *Tonight*, since a night is kept rather
-than left) is the nav bar's leading slot rather than a Gray bar at the
-bottom.
+**Decision.** Every overlay's action is pinned at the foot, one Filled button
+a screen. A Row with an action is a button and a chevron means it navigates;
+each of the draft's cards is one button, taken by a tap anywhere. Lives in
+[the shell and the kit](../systems/shell-and-kit.md).
 
-**Why.** The primary sat under the content and so at a different height on
-every screen of the night. On the map the one action you least want
-pressed had the most reachable place on the screen; the map has no Filled
-button at all — its action is a road.
+**Why.** Under the content the primary sat at a different height on every
+screen, and on the map the action least wanted had the most reachable place.
+The find's three drops were navigation rows promising three screens. A *Take*
+button in a card's header was a two-step on a target a few millimetres wide
+beside what the eye had already picked.
 
-**Consequences.** `.dr__foot`, `.run__foot` and `.lv-foot` are pinned
-regions; the item pages put their one action under the name instead, in
-view before any scroll. One Filled button per screen, never two.
-Lives in [the shell and the kit](../systems/shell-and-kit.md).
+**Not taken.**
+- A Filled button on the draft (there is no default choice); a *Take* per card.

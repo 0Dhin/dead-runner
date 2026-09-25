@@ -1,18 +1,9 @@
-// A SIEGE IN PROGRESS, WRITTEN DOWN (2026-09-22).
-//
-// A siege is a SITTING: one board that never ends, so a run is never kept
-// the way a night is (`Run.save` and the board log — an hour of inputs
-// that the replay refuses past an hour anyway). What a killed app would
-// lose is the SCORE, and since the only way a siege ends is by losing, the
-// score as it stands is already a fair ending. So the app writes this note
-// down whenever the player might not come back — a pause, the tab going
-// hidden, a wave arriving — and at the next boot a note that is still
-// there is folded into the profile as a run that ended where it stood,
-// then cleared. Nothing about the board is kept, because nothing about it
-// is worth coming back to: the board and the kit are the day's, and
-// tomorrow's are tomorrow's.
-//
-// Headless, like all of `src/meta/`: `app/save.ts` is where the note lives.
+// A siege in progress, written down. A siege is a sitting, never kept the
+// way a night is; what a killed app would lose is the score, and since a
+// siege only ends by losing, the score as it stands is a fair ending. So the
+// app writes this note whenever the player might not come back, and at the
+// next boot a note still there is folded in as a run that ended where it
+// stood. `app/save.ts` is where it lives.
 
 import { CONFIG, DROP_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -101,9 +92,8 @@ export function readNote(raw: unknown): SiegeNote | null {
   };
 }
 
-/** THE RUN A NOTE WAS: ended where it stood, as one the player walked away
- *  from — the app died, and that is walking away — with its waves paid and
- *  its tally on the rows it was held on, ready for `recordNight` */
+/** the run a note was, ended where it stood as if walked away from, its
+ *  tally on the rows it was held on, ready for `recordNight` */
 export function runOfNote(n: SiegeNote): Run {
   const run = new Run({ place: n.place, tier: n.tier, ball: n.ball, paddle: n.paddle, survivor: n.survivor, day: n.day });
   run.score = n.score;

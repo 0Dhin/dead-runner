@@ -1,6 +1,6 @@
 ---
 kind: log
-title: Ten balls: the Arc, the Void, the Comet and the Rift (2026-09-21)
+title: Ten balls — the Arc, the Void, the Comet and the Rift
 status: current
 updated: 2026-09-24
 date: 2026-09-21
@@ -10,69 +10,46 @@ source:
   - src/sim/autopilot.ts
 ---
 
-# Ten balls: the Arc, the Void, the Comet and the Rift (2026-09-21)
+# Ten balls — the Arc, the Void, the Comet and the Rift (2026-09-20 and 21)
 
-Four rows and four verbs, one for each cell the grid still had open:
-`arc` (instant, between bodies), `pull` (over time, on position rather
-than hp), `charge` (over time, on the ball) and `rift` (instant, on the
-ball). The Void is hidden off `overruns` — the one feat written against
-losing, a consolation on a losing streak, and a new `ContractStat` summed
-off the stats page's per-band chart. Every row got a `hook` the same day.
-Not taken: a Lodestone, a Swarm and a Blight, a Quake, an Eclipse, an Echo
-and a Tether.
+Four rows and four verbs, one for each cell the grid still had open
+(`a71b703`): `arc` (instant, between bodies), `pull` (over time, on
+position), `charge` (over time, on the ball) and `rift` (instant, on the
+ball). The Void is hidden off `overruns`, the one feat written against
+losing. Every row got a `hook`. Totals below are `npm run levels --ball`
+against the Standard's 35 lives and 180 through, on the autopilot; the
+noise is about eight lives either way.
 
-**The Arc, measured more than any row** (`npm run levels --ball arc`,
-totals against the Standard's 35 lives and 180 through). Three hops on
-EVERY TOUCH at the Standard's pace: 1 and 35 — a chain per contact in a
-crowd is a multi-kill per contact. With no stagger on the hops, 9 and 72;
-released by a kill instead of a touch, 2 and 43; the jolt turned across
-the lane, 3 and 44; no jolt at all, 1 and 36. So the DAMAGE of the chain
-was the strength and nothing done to the shove touched it. Two hops within
-0.9 with the drops taken away was 22 and 128, and the same at the Frost's
-pace 32 and 175 — parity, and the row shipped there. Then the second pass:
-over all 57 levels a kill's charge found a neighbour 41 % of the time and
-landed 0.74 hops, the row's one verb absent from three kills in five.
-Widening it was unaffordable WHILE THE HOPS HURT (reach 1.6 alone: 13 and
-99), and a bigger jolt cannot pay (a cost, but weak and non-monotonic: 3.0
-is 9 and 77, 5.0 is 18 and 109). So the hops stopped hurting — `damage`
-0, the jolt the verb — and the row bought its pace and its economy back:
-reach 1.8, three hops, the Standard's speed and cap, drops 1, for 32 and
-171 at 81 % of kills chaining and 2.12 hops landing. Three times the
-lightning at the same strength. The alternative one line away, reach 1.3
-with the hops still hurting at speed 8 and cap 11, was 32 and 183 and
-bought 41 → 45 %, a number nobody feels. (A hop puts a RUNNER down since
-2026-09-24, `arc.vs`.)
+**The Arc.** Three hops on every touch at the Standard's pace: 1 and 35.
+No stagger on the hops 9 and 72, released by a kill 2 and 43, the jolt
+across the lane 3 and 44, no jolt 1 and 36 — the chain's DAMAGE was the
+strength and nothing done to the shove touched it. Two hops at the Frost's
+pace with no drops was parity (32 and 175) and shipped. The second pass
+(`fc41351`): over 57 levels a kill's charge found a neighbour 41 % of the
+time, the row's verb absent from three kills in five; widening it was
+unaffordable while the hops hurt (reach 1.6 alone: 13 and 99), and a
+bigger jolt could not pay (3.0: 9 and 77; 5.0: 18 and 109). So the hops
+stopped hurting and the row bought its pace and drops back: 32 and 171 at
+81 % of kills chaining. Three times the lightning at the same strength.
 
 **The Void: a rate is per second, and the ball does not stay.** At rate
-1.0 the row measured parity (34 and 185) and READ AS NOTHING, both true:
-a 10 u/s ball is within reach of any one body for about 0.4 s, so a flyby
-moved a walker 0.11–0.18 units, a third of its own radius (probed: one
-parked body, one ball). Tripled, a pass moved it about half a unit. Then
-the surface clamp, a fix and not a taste: `sweepPointCircle` refuses a hit
-it starts inside, and the pull is the one thing that moves a body ONTO a
-ball — at 3.0 it closed the gap between ticks, the body sat around the
-ball, and the ball left the far side having hit nothing (a gathered walker
-overlapped by 0.41 with no kill). The step is clamped to the surface.
-Neither `speed` nor `cap` can pay for a pull (a slower ball dwells longer
-and pulls harder); `drops` 1 → 0.4 and `gain` to 0.4 paid for 33 and 176.
-And reach is the STRONGEST lever, written backwards here for a day: the
-weight is `1 − gap/reach`, so widening raises it at every gap inside the
-old radius (probed at 1 u of offset: 0.469 at reach 1.8, 0.761 at 3.2);
-reach alone to 2.6 was 17 and 106, 3.0 at rate 4.5 was 7 and 44. Shipped
-at 2.6 and rate 4.0 with `drops` 0 and `gain` 0.4: 34 and 177. (Rate 2.5
-since 2026-09-24, on the reference that can miss.)
+1.0 it measured parity and read as nothing — a flyby moved a walker a
+third of its radius (probed: one body, one ball). Tripled (`aa409fe`), the
+pull closed the gap between ticks, the body sat around the ball, and
+`sweepPointCircle`, which refuses a hit it starts inside, let the ball
+leave having hit nothing; the step is clamped to the surface. Neither
+`speed` nor `cap` can pay for a pull (a slower ball dwells longer); reach
+is the strongest lever (probed at 1 u: 0.469 at reach 1.8, 0.761 at 3.2),
+which the notes had said backwards for a day. Shipped at reach 2.6, rate
+4.0, `drops` 0, `gain` 0.4: 34 and 177.
 
-**The Comet** shipped at a point per 10 units to 3 over: 29 and 152 on
-the autopilot. **The Rift** rebounds off the ceiling and the planks, and
-the autopilot folds its wrap (a modulo of the span) rather than a bounce.
-The instrument's noise, every time: about eight lives either way.
+**The Comet** shipped at 29 and 152; **the Rift** rebounds off the ceiling
+and the planks, the autopilot folding its wrap rather than a bounce. All
+four were retuned on the reference that can miss in the
+[counters pass](2026-09-24-the-counters-pass.md).
 
-Decisions: [the arc's chain stopped hurting](../decisions/2026-09-21-the-arcs-chain-stopped-hurting.md),
+Decisions: [the Arc's chain stopped hurting](../decisions/2026-09-21-the-arcs-chain-stopped-hurting.md),
 [the Void's rate is per second](../decisions/2026-09-21-the-voids-rate-is-per-second.md);
-not taken: [Lodestone](../decisions/2026-09-21-lodestone-not-taken.md),
-[Swarm and Blight](../decisions/2026-09-21-swarm-and-blight-not-taken.md),
-[Quake](../decisions/2026-09-21-quake-not-taken.md),
-[Eclipse](../decisions/2026-09-21-eclipse-not-taken.md),
-[Echo and Tether](../decisions/2026-09-21-echo-and-tether-not-taken.md),
-[the Arc's narrow reach](../decisions/2026-09-21-the-arcs-narrow-reach-not-taken.md).
+not taken: [Lodestone, Swarm and Blight, Quake, Eclipse, Echo and Tether](../decisions/2026-09-15-every-row-is-a-sidegrade.md),
+[the Arc's narrow reach](../decisions/2026-09-21-the-arcs-chain-stopped-hurting.md).
 System: [balls](../systems/balls.md).

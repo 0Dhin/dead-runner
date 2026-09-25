@@ -1,20 +1,7 @@
-// v3 / Shelf — a horizontal row of Tiles, App Store style (2026-09-17):
-// two tiles in view and the third PEEKING, which is the whole of the
-// affordance, scroll-snapped so a flick lands on a tile. The content inset
-// either side lines the first tile up with the section header above it.
-//
-// It exists because a segmented control showed one shelf of three and hid
-// the other two; a page of shelves shows every table at once and each one
-// scrolls on its own axis. The Tile was drawn for it — 172 wide "in a
-// scrolling row, never squeezed" — and on a shelf it is narrowed a step so
-// the third tile shows.
-//
-// A SLIDER ON EVERY POINTER. A thumb flicks it, natively. A mouse has no
-// flick and the scrollbar is hidden, so a shelf takes three more things:
-// it DRAGS (pointer capture, a tap still a tap), it PAGES on a pair of
-// arrows that appear on hover and hide at either end (`@media (hover)`),
-// and a wheel over it moves it sideways. A keyboard reaches the tiles by
-// tab, and the browser scrolls a focused tile into view on its own.
+// v3 / Shelf — a horizontal row of Tiles: two in view and the third peeking,
+// scroll-snapped. A slider on every pointer: a thumb flicks it; a mouse drags
+// it, pages it on hover arrows (hidden at either end) and a wheel moves it
+// sideways; a keyboard tabs through the tiles.
 
 import { el, svg } from '../el.ts';
 import { clamp } from '../../math.ts';
@@ -41,8 +28,7 @@ export function shelf(tiles: Node[]): HTMLElement {
   prev.addEventListener('click', () => page(-1));
   next.addEventListener('click', () => page(1));
 
-  // the arrows say where there is more to see: none at the start, none at
-  // the end, and none at all when everything already fits
+  // the arrows say where there is more: none at an end, none when it all fits
   const ends = (): void => {
     const max = row.scrollWidth - row.clientWidth;
     wrap.classList.toggle('is-start', row.scrollLeft <= 1);
@@ -53,9 +39,8 @@ export function shelf(tiles: Node[]): HTMLElement {
   new ResizeObserver(ends).observe(row);
   ends();
 
-  // a wheel over the shelf moves it sideways: a mouse wheel is the one
-  // pointer with no sideways gesture of its own. Only when the shelf can
-  // still move that way, so the page keeps scrolling past a shelf at its end
+  // a wheel moves it sideways, only while it can still move, so the page keeps
+  // scrolling past a shelf at its end
   row.addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; // a trackpad already goes sideways
     const max = row.scrollWidth - row.clientWidth;
@@ -65,12 +50,9 @@ export function shelf(tiles: Node[]): HTMLElement {
     row.scrollLeft = clamp(want, 0, max);
   }, { passive: false });
 
-  // DRAG TO SCROLL, for a mouse. Snap is switched off while the hand is on
-  // it, or the shelf fights the drag, and comes back on release so it
-  // settles on a tile. A short, still press is a tap and reaches the tile:
-  // the drag only claims the pointer once it has moved `SLOP`, and the click
-  // that follows a claimed drag is swallowed so a tile is never opened by
-  // letting go of it.
+  // Drag to scroll, for a mouse: snap off while the hand is on it, back on to
+  // settle. The drag claims the pointer only past `SLOP`, and the click after
+  // a claimed drag is swallowed, so a tile is never opened by letting go.
   const SLOP = 6;
   let dragging = false;
   let claimed = false;

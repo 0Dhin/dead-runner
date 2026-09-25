@@ -2,11 +2,9 @@
 /**
  * Photograph the v3 kit page.
  *
- * The kit is the only part of the app whose correctness IS its picture: every
- * screen is instances of it, so a component that drifts from the Figma drifts
- * on twenty screens at once. This shoots `kit.html` at 393 CSS px — the width
- * every v3 frame is drawn at — so the PNG can be held straight against the
- * Figma kit stage.
+ * The kit's correctness is its picture, and every screen is instances of it.
+ * This shoots `kit.html` at 393 CSS px, the width every v3 frame is drawn at,
+ * so the PNG can be held straight against the Figma kit stage.
  *
  *     npm run kit                       # to ./shots/kit.png
  *     npm run kit -- --url http://localhost:5173

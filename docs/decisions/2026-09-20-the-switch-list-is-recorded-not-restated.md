@@ -1,38 +1,28 @@
 ---
 kind: decision
-title: The switch list is recorded, not restated
+title: The switch list is recorded, not restated, a shaped run banks nothing, and ?unlock writes nothing
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-20
+supersedes:
+superseded-by:
 source:
   - src/app/params.ts
-  - test/params.test.ts
+  - src/app/unlock.ts
 ---
 
-# The switch list is recorded, not restated
+# The switch list is recorded, not restated, a shaped run banks nothing, and ?unlock writes nothing
 
-**Decision.** Every URL switch is read in `app/params.ts` through one of
-four helpers, each taking `SHAPES` or `SHOWS`, so a switch says whether
-it shapes the run AS IT IS READ and `shaped()` is the set of those that
-fired. A shaped run is not written down, not read back, banks nothing and
-is never sent to the standings; `?keep` writes one down anyway. And
-`window.__zb` is the dev server's alone.
+**Decision.** Every URL switch says, as it is read, whether it SHAPES the run,
+and a shaped run is never written, read back, banked or posted. `window.__zb`
+is the dev server's; `?unlock` owns everything in memory and `sandbox()` stops
+every write. Lives in [params-and-dev](../systems/params-and-dev.md).
 
-**Why.** `shaped()` was a hand-written fifteen-term `||` a hundred lines
-below the parsing, in a module no test could import because it booted a
-renderer: a list you must remember to update twice will be wrong
-eventually, and it was — `?node=6` on the live site plus one cleared
-board was a dawn, which opened the next difficulty, the next place, three
-contracts and every `deepest` feat (2026-09-18). `__zb.play(place, tier)`
-was the same hole through a second door, and it shipped.
+**Why.** `shaped()` was a fifteen-term `||` far below the parsing, and it went
+wrong: `?node=6` on the live site plus one cleared board was a dawn, opening a
+tier, a place and three contracts; `__zb.play()` was the same hole and shipped.
+The half of the app about OWNING things could only be reached by playing for it.
 
-**Not taken.** Reading `location` inside the module (untestable);
-compiling the run switches out (they are harmless once a shaped run banks
-nothing, and the harnesses need them on the built game).
-
-**Consequences.** `readParams` takes a query string, so `test/params.test.ts`
-walks the published list; the picture switches (`?hour=`, `?pitch=`,
-`?far=`, `?quality=`), `?layout` alone, `?node=0`, `?keep` and `?free`
-shape nothing and say so; `bankNight`, `persist`, `restoreNight`,
-`noteDone`, a find's keep and a walk's bank all ask `P.kept()`. Lives in
-[params-and-dev](../systems/params-and-dev.md).
+**Not taken.**
+- Reading `location` inside the module (untestable); compiling the run switches out (the harnesses need them).
+- A dev profile under a second key (a reload reads the player's); sealing the settings too.

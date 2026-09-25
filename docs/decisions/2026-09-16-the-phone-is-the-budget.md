@@ -1,38 +1,35 @@
 ---
 kind: decision
-title: The phone is the budget — a render cap and a quality tier by the screen
+title: The phone is the budget — a floored frame skip, a tier by screen, and a frame that pays for what is seen
 status: accepted
 updated: 2026-09-24
 decided: 2026-09-16
-supersedes: 
-superseded-by: 
+supersedes:
+superseded-by:
 source:
-  - src/config/render.ts
   - src/app/pace.ts
-  - src/render/stage.ts
+  - src/app/governor.ts
 ---
 
-# The phone is the budget — a render cap and a quality tier by the screen
+# The phone is the budget — a floored frame skip, a tier by screen, and a frame that pays for what is seen
 
-**Decision.** The loop renders at most `perf.fps` (60) by skipping whole
-frames on a faster display, and a quality tier is chosen at boot by the
-SCREEN (`perf.phoneUnder`): a phone gets a 1024 shadow map, a wide
-window 2048, both capped at a pixel ratio of 2.
+**Decision.** At most 60 frames a second by a floored skip; a shadow tier by
+the screen; 30 under a screen with a lazy shadow map; a packed horde mesh;
+live-range uploads; a pixel ratio that steps down under slow frames with
+little work of their own. Lives in [performance](../systems/performance.md).
 
-**Why.** The scene is already cheap where phones are strong (instanced,
-lamps as attributes, the lightmap baked); what a phone feels is pixels
-per second — fill and refresh. A 120 Hz panel is twice the fill for the
-same picture, and the sim is fixed-step and indifferent to how often it
-is drawn. The screen is what a phone pays for and a GPU string says
-nothing reliable.
+**Why.** What a phone feels is fill and refresh; the sim is fixed-step and does
+not care how often it is drawn. A rounded skip put a 90 Hz panel on its own
+threshold and jitter flipped it every frame (about 69 fps of stutter). Tonight
+cost as much as a hard board on a scrim; the horde drew 6,120 blocks, 4,700
+empty. The pixel ratio moves all of fill, and a frame the CPU missed gains
+nothing from fewer pixels.
 
-**Not taken.** A lower sim rate (the sim is not the cost). Sniffing the
-GPU or a benchmark at boot (unreliable, and the governor of 2026-09-23
-covers the GPU half). A lower pixel ratio for every phone (punishes the
-fast ones).
+**Not taken.**
+- A lower sim rate; sniffing the GPU; a lower pixel ratio for every phone.
+- A threshold with hysteresis (a second number for the same seam).
+- `updateRanges` alone for the horde (it moves the upload, not the draw).
 
-**Consequences.** The skip rule was later floored
-([decision](2026-09-20-skip-is-floored.md)); the pixel ratio moves with
-the frames ([decision](2026-09-23-governor-on-pixel-ratio.md)); the cap
-is the player's to lift (`Settings.frameRate`). Lives in
-[performance](../systems/performance.md).
+**Consequences.** A harness reads `__zb.bodyAt(block)`; `test/pace.test.ts`
+and `test/governor.test.ts` hold the rules
+([performance](../measurements/performance.md)).

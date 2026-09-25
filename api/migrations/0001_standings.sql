@@ -1,13 +1,8 @@
--- The standings' first tables (2026-09-23). `api/worker.ts` is the only
--- thing that reads or writes them.
+-- The standings' first tables. Only `api/` reads or writes them.
 
--- A PLAYER is an account made silently the first time the game needs one:
--- a public id, and the SHA-256 of a secret key the device keeps (the key
--- itself is never stored). The name is generated until the player chooses
--- one (`named`); `name_key` is what makes two names one name
--- (`meta/names.ts` `nameKey`), and it is unique. `hidden` is moderation: a
--- name reported enough is shown as hidden. A login attached later is a
--- table beside this one, never a new player.
+-- A player: a public id and the SHA-256 of the device's secret key (the key
+-- is never stored). `name_key` (`meta/names.ts` `nameKey`) makes two
+-- spellings one name. `hidden`: a name reported enough is shown hidden.
 CREATE TABLE players (
   id        TEXT PRIMARY KEY,
   key_hash  TEXT NOT NULL,
@@ -18,9 +13,8 @@ CREATE TABLE players (
   created   INTEGER NOT NULL
 );
 
--- THE LAST LODGE, A DAY AT A TIME: a player's BEST run of a day, as the
--- server's own replay scored it. `at` is when that best was set, which
--- breaks a tie (the earlier stands higher).
+-- A player's best Lodge run of a day, as the replay scored it; `at` breaks a
+-- tie (the earlier stands higher). Dropped by 0002.
 CREATE TABLE lodge (
   day       INTEGER NOT NULL,
   player    TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
@@ -30,11 +24,10 @@ CREATE TABLE lodge (
   PRIMARY KEY (day, player)
 );
 CREATE INDEX lodge_rank ON lodge (day, score DESC, at ASC);
--- …and by player, so deleting one (`ON DELETE CASCADE`) is not a scan of
--- every day there has ever been
+-- so a cascading delete of a player is not a scan
 CREATE INDEX lodge_player ON lodge (player);
 
--- A NAME REPORTED, once per reporter; enough distinct reporters hide it.
+-- a name reported, once per reporter
 CREATE TABLE reports (
   player    TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   reporter  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,

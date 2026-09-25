@@ -1,16 +1,8 @@
-// THE CONTRACT ROWS — one row shape for a standing contract, a daily and a
-// row's feat, and the sections built from them that more than one screen
-// draws (2026-09-21): the day's three on Tonight and on the Contracts tab,
-// a place's contracts on its page, a row's on its page.
-//
-// A LEAF on purpose: the tab itself lives in `between.ts`, which can reach
-// the item pages to open a feat's row; this module reaches nothing above
-// the kit, so a page may import it without a circle.
-//
-// Reminders-style, as the design drew W15: a check circle, the task, the
-// pay in the tint, a progress line under it. The pay is the tint because
-// the tint is the only interactive colour and the pay is the thing you can
-// go and take; a done row's button is the tint for the same reason.
+// The contract rows — one shape for a standing contract, a daily and a row's
+// feat — and the sections more than one screen draws (docs/screens/contracts.md).
+// A leaf on purpose: it reaches nothing above the kit, so any page may import
+// it without a circle. The pay is the tint: the one interactive colour, and
+// the pay is a thing you can go and take.
 
 import { CONFIG, CONTRACT_IDS, PLACES, type ContractDef, type SceneKind } from '../../config.ts';
 import { claim, contractDone, contractShown, contractsReady } from '../../meta/profile.ts';
@@ -70,13 +62,9 @@ function payTail(pay: number, done: boolean, paid: boolean, take: () => void, ex
   return el('div', 'bt-task__pay t-subhead-sb', scrap(pay, { sign: '+' }));
 }
 
-/**
- * WHERE THE MISSING SCRAP WOULD COME FROM — under a price the player cannot
- * meet (2026-09-21). Something already done and not taken comes first,
- * because it is one tap away; else the contract or daily furthest along,
- * with how far it has to go and what it pays. One sentence, and it names a
- * place to go.
- */
+/** Where the missing scrap would come from, under a price the player cannot
+ *  meet: something done and not taken first (one tap away), else the contract
+ *  or daily furthest along. */
 export function nearestPay(c: Between, gap: number): string {
   const p = c.profile;
   const waiting = contractsReady(p).reduce((s, id) => s + CONFIG.contracts[id].pay, 0)
@@ -107,7 +95,7 @@ export function contractRow(c: Between, id: string, stack?: Parameters<Between['
   const at = c.profile.contracts[id] ?? 0;
   const done = contractDone(c.profile, id);
   const paid = c.profile.claimed.includes(id);
-  // …and a contract that pays balls says which, under its line
+  // a contract that pays balls says which
   const balls = def.balls && def.of?.ball ? ` Pays ${def.balls} ${bareName(CONFIG.balls[def.of.ball].name).replace(/ ball$/, '')} balls too.` : '';
   return taskRow({
     name: def.name, line: `${def.line}${balls}`, at, n: def.n, done, paid,
@@ -115,8 +103,7 @@ export function contractRow(c: Between, id: string, stack?: Parameters<Between['
   });
 }
 
-/** one of the day's three. The first taken today carries the streak's
- *  bonus, and the button says so. */
+/** one of the day's three; the first taken today carries the streak's bonus */
 export function dailyRow(c: Between, id: string): HTMLElement {
   const def = CONFIG.dailies[id];
   const done = dailyDone(c.profile, id);
@@ -136,20 +123,14 @@ export function featRow(name: string, line: string, at: number, n: number, onTap
 
 // ── the sections more than one screen draws ───────────────────────────────
 
-/**
- * TODAY: the three, the streak beside the header, and the one line that
- * says how it works. On Tonight it is the home page's pull — the section
- * that used to carry the contract nearest to paying — and on the tab it
- * leads. `seeAll` is Tonight's way to the tab.
- */
+/** Today: the three, the streak beside the header, one line on how it works.
+ *  On Tonight and leading the tab; `seeAll` is Tonight's way to the tab. */
 export function todaySection(c: Between, seeAll: boolean): (Node | null)[] {
   const ids = dailyIds(c.profile);
   if (!ids.length) return [];
   const streak = streakToday(c.profile);
   const kept = dailyKept(c.profile);
-  // the streak rides the header as a chip: gold once today is kept, quiet
-  // while yesterday's is still there to keep. The header is the kit's, with
-  // its title and the chip held together on the left
+  // the streak chip: gold once today is kept, quiet while yesterday's can be
   const head = el('div', 'k-sec',
     el('div', 'bt-sec__lead',
       el('div', { class: 'k-sec__title t-section', text: 'Today' }),
@@ -166,8 +147,7 @@ export function todaySection(c: Between, seeAll: boolean): (Node | null)[] {
   ];
 }
 
-/** the OPEN standing contracts that pass a filter — shown and unpaid, done
- *  ones first because a done one is a thing to take */
+/** the open standing contracts that pass a filter, done ones first */
 export function contractsWhere(c: Between, keep: (def: ContractDef, id: string) => boolean): string[] {
   const ids = CONTRACT_IDS.filter((id) => contractShown(c.profile, id) && !c.profile.claimed.includes(id) && keep(CONFIG.contracts[id], id));
   return [...ids.filter((id) => contractDone(c.profile, id)), ...ids.filter((id) => !contractDone(c.profile, id))];
@@ -180,8 +160,7 @@ export function placeContracts(c: Between, place: SceneKind, stack?: Parameters<
   return [sectionHeader({ title: 'Contracts here' }), group(...ids.map((id) => contractRow(c, id, stack)))];
 }
 
-/** a row's contracts, for its page: the ones written against this ball,
- *  shield or survivor, once it is yours */
+/** a row's contracts, for its page, once it is yours */
 export function rowContracts(c: Between, of: { ball?: string; paddle?: string; survivor?: string }, stack?: Parameters<Between['onProfile']>[1]): (Node | null)[] {
   const ids = contractsWhere(c, (d) => (of.ball !== undefined && d.of?.ball === of.ball)
     || (of.paddle !== undefined && d.of?.paddle === of.paddle)
@@ -190,8 +169,7 @@ export function rowContracts(c: Between, of: { ball?: string; paddle?: string; s
   return [sectionHeader({ title: 'Contracts with it' }), group(...ids.map((id) => contractRow(c, id, stack)))];
 }
 
-/** the group a contract is listed under on the tab, in the order the tab
- *  reads them: the night, the horde, each place, your kit, the collection */
+/** the group a contract is listed under on the tab, in the tab's order */
 export function groupOf(def: ContractDef): string {
   return def.group === 'place' && def.of?.place ? CONFIG.scenes[def.of.place].name : GROUP_TITLES[def.group];
 }

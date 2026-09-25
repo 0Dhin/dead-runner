@@ -8,11 +8,10 @@ import { hashSim } from '../src/sim/replay.ts';
 import type { SimInput, Zombie } from '../src/sim/types.ts';
 import { IDLE as IDLE_INPUT, alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
-// THE BALL TABLE (docs/systems/balls.md). A ball is a row the sim
-// reads once at a board's opening, the way a paddle is; every row is a
-// sidegrade; and the bounds a board relies on hold across the whole table.
-// These pin the wiring an unlockable ball relies on, so a new ball is a row
-// and nothing else.
+// The ball table (docs/systems/balls.md): a row the sim reads once at a
+// board's opening, the way a paddle is, with the bounds a board relies on
+// held across the whole table. These pin the wiring an unlockable ball
+// relies on.
 
 /** a sim opened on a row, on a fresh sheet — what `Run.ledger` hands over */
 const on = (kind: BallKind, seed = 1): Sim => new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, ball: kind });
@@ -70,9 +69,9 @@ describe('the ball table', () => {
       expect(row.facets, `${id}.facets`).toBeGreaterThanOrEqual(0);
       expect(row.light, `${id}.light`).toBeGreaterThan(0);
       expect(row.name.length).toBeGreaterThan(0);
-      // THE HOOK is what a tile and a slot say, and it must never truncate:
-      // five words or fewer (2026-09-21). The line is the page's, at most
-      // two sentences, and neither may explain the design
+      // the hook is what a tile and a slot say, and it must never truncate:
+      // five words or fewer. The line is the page's, at most two sentences,
+      // and neither may explain the design
       expect(row.hook.length).toBeGreaterThan(0);
       expect(row.hook.split(' ').length, `${id}.hook is more than five words`).toBeLessThanOrEqual(5);
       expect(row.line.length).toBeGreaterThan(0);
@@ -90,7 +89,7 @@ describe('the ball table', () => {
       expect(sim.ballKind).toBe(id);
       expect(sim.ball.speed).toBe(row.speed);
       expect(sim.ball.cap).toBe(row.cap);
-      // THE HIT BY KIND (`BallDef.vs`): the row's own where it names a
+      // the hit by kind (`BallDef.vs`): the row's own where it names a
       // kind, its `damage` for every other
       for (const t of ZOMBIE_TYPES) expect(sim.ball.vs[t], `${id} against a ${t}`).toBe(row.vs?.[t] ?? row.damage);
       expect(sim.ball.knock).toBe(row.knock);
@@ -123,8 +122,7 @@ describe('the ball table', () => {
       stepN(sim, 1, { move: 0, target: NaN, launch: true });
       expect(speedOf(b), `${id} launches at its own speed`).toBeCloseTo(row.speed, 6);
       // Drop it onto the paddle again and again: the cap is the row's. The
-      // count has to cover the SLOWEST-winding row — the Void gains at 0.4
-      // of the paddle's, and 40 catches left it a whole unit short of 15.
+      // count has to cover the slowest-winding row (the Void's low gain).
       for (let i = 0; i < 120; i++) {
         placeBall(sim, sim.paddle.x, sim.paddle.y + sim.paddle.h / 2 + CONFIG.ball.r + 0.05, 0, -speedOf(b));
         stepN(sim, 4);
@@ -261,9 +259,8 @@ describe('the Frost chills what it hits', () => {
 
 describe('the Bowling ploughs', () => {
   it('through a body it puts down, and rebounds off one it does not', () => {
-    // a walker on its LAST hp, since 2026-09-19 gave it two: the claim here
-    // is the plough rule — through a body it puts down — not how many hits
-    // that takes
+    // a walker on its last hp: the claim is the plough rule — through a body
+    // it puts down — not how many hits that takes
     const kill = on('bowling', 63);
     const zw = strike(kill, 'walker', 1);
     stepN(kill, ticks(0.3));
@@ -336,23 +333,18 @@ describe('how a ball is earned', () => {
   });
 });
 
-// THE LAUNCH. A ball leaves from where it was sitting — on the paddle — and
-// the only thing that moves it on the launch tick is its own new velocity.
-// Both halves of that were broken at once (2026-09-14), and both were
-// invisible to every test here because nothing had ever measured the FIRST
-// tick after `attached` goes false.
+// The launch: a ball leaves from where it was sitting, on the paddle, and
+// the only thing that moves it on the launch tick is its own new velocity —
+// measured on the first tick after `attached` goes false.
 describe('launching the served ball', () => {
   const HZ = CONFIG.sim.hz;
   const IDLE = { move: 0, target: NaN, launch: false };
 
   it('does not teleport sideways off the paddle', () => {
-    // The bug: an attached ball sat exactly tangent to the paddle's top, so
-    // `circleOverlapsAABB` (`ex² + ey² < r²`) was deciding `r² < r²` on the
-    // last bit of a double. When it came up true, `moveBall`'s push-out ran
-    // on the first unattached tick, measured a vertical overlap of zero, saw
-    // the ball travelling UP and so took its horizontal branch — flinging it
-    // to the paddle's edge. From a standing start at the centre that was
-    // 1.27 units in one tick, three and a half ball diameters.
+    // A ball exactly tangent to the paddle's top leaves `circleOverlapsAABB`
+    // deciding `r² < r²` on the last bit of a double; when true, the push-out
+    // on the first free tick sees no vertical overlap, takes its horizontal
+    // branch and flings the ball to the paddle's edge.
     const sim = new Sim(0);
     stepN(sim, 6);
     const b = sim.attachedBall();
@@ -390,12 +382,10 @@ describe('launching the served ball', () => {
   });
 });
 
-// ── BURN (`BallDef.burn`, 2026-09-20): the third verb, and the first that
-// acts over time and between bodies. A row's fire has to be a sidegrade the
-// way the others are, so what is pinned here is the SHAPE of it — it lights,
-// it ticks, it spreads by reach and dies by generation, it is capped, the
-// fire's kill drops nothing, a burning body runs — and that all of it is
-// replay state. The numbers are `npm run levels --ball wildfire`'s to hold.
+// ── burn (`BallDef.burn`): the verb that acts over time and between bodies.
+// Pinned is its shape — it lights, ticks, spreads by reach and dies by
+// generation, is capped, its kill drops nothing, a burning body runs — and
+// that it is replay state. The numbers are `npm run levels --ball wildfire`'s.
 describe('the burn verb', () => {
   const burning = (sim: Sim, z: Zombie): boolean => sim.tick < z.burnUntil;
   /** two parked bodies a `gap` apart across the lane, the first ALIGHT by
@@ -592,10 +582,9 @@ describe('the burn verb', () => {
   });
 });
 
-// ── THE FOUR OF 2026-09-21: arc, pull, charge, rift. One per cell the verb
-// grid still had open, and what is pinned here is the SHAPE of each — what
-// it does, what it never does, and that it is replay state. The numbers are
-// `npm run levels --ball <row>`'s to hold, as totals against the Standard's.
+// ── arc, pull, charge, rift: the shape of each verb — what it does, what it
+// never does, and that it is replay state. The numbers are
+// `npm run levels --ball <row>`'s, as totals against the Standard's.
 describe('the arc verb', () => {
   /** a rank of walkers shoulder to shoulder across the lane, `gap` apart,
    *  three hp each so a hop never kills, the leftmost on its LAST hp and
@@ -639,9 +628,9 @@ describe('the arc verb', () => {
     expect(arcs).toBe(row.hops);
     // the chain walks the rank from the kill: each neighbour in turn
     expect(landed).toEqual(Array.from({ length: row.hops }, (_, i) => i + 1));
-    // THE HOPS DO NOT HURT (2026-09-21): they throw. Chaining more often
-    // is only affordable with `arc.damage` at 0, so what a hop leaves is a
-    // body flung across the lane with its hp intact.
+    // the hops do not hurt, they throw: chaining this often is affordable
+    // only with `arc.damage` at 0, so a hop leaves a body flung across the
+    // lane with its hp intact
     for (let i = 1; i <= row.hops; i++) {
       expect(sim.zombies[i].hp, `body ${i} kept its hp`).toBe(3);
       expect(Math.abs(sim.zombies[i].kx), `body ${i} was thrown`).toBeGreaterThan(0);
@@ -684,10 +673,9 @@ describe('the arc verb', () => {
   });
 
   it('a hop can never put a body down, however little it has left', () => {
-    // It could, and that was the whole cost of the row: while the chain
-    // killed, the reference lost 13 lives to the Standard's 35 at any
-    // reach worth firing at. The chain scatters now, so a body on its last
-    // point of hp is thrown by a hop and walks on.
+    // a chain that killed would be the row's strength (measured: see
+    // docs/measurements/balls.md), so a body on its last point is thrown by
+    // a hop and walks on
     const sim = rank('arc', 2, 0.3);
     sim.dropChance = 1;
     sim.zombies[1].hp = 1;
@@ -760,12 +748,10 @@ describe('the pull verb', () => {
   });
 
   it("it draws a body to the ball's SURFACE and never inside it", () => {
-    // `sweepPointCircle` refuses a hit it STARTS inside, and the pull is the
-    // only thing in the sim that moves a body onto a ball rather than the
-    // ball onto a body. Unclamped at rate 3 the ball passed clean through a
-    // walker it had gathered — overlapping by 0.41, no `kill` at all — so the
-    // floor is contact, where `c` is zero rather than under it and the ball's
-    // own sweep takes the hit on the next tick.
+    // `sweepPointCircle` refuses a hit it starts inside, and the pull is the
+    // only thing that moves a body onto a ball; unclamped, the ball passes
+    // clean through a body it gathered. So the floor is contact, `c` at zero
+    // and not under it, and the ball's own sweep takes the hit next tick.
     const sim = on('void', 23);
     alone(sim);
     const z = parkZombie(sim.zombies[0], 'walker', sim.W / 2, 10, 4);

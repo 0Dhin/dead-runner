@@ -40,10 +40,9 @@ export async function body(req: Request): Promise<Json | null> {
 }
 
 /**
- * WHO MAY CALL FROM A BROWSER: the site, and a dev server on any local port.
- * CORS is not what keeps a player's runs theirs — the key is, and it lives
- * only in the game's own storage and travels in a header, never a cookie —
- * it is what keeps other sites from using the server as theirs.
+ * Who may call from a browser: the site, and a dev server on any local port.
+ * CORS does not protect a player's runs (the key does, sent in a header, never
+ * a cookie); it keeps other sites from using the server as theirs.
  */
 export function corsFor(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get('Origin');

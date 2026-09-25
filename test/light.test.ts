@@ -56,8 +56,7 @@ describe('the lamp field', () => {
     const along = at(c.px[i], c.py[i] + r);
     const across = at(c.px[i] + r * (c.px[i] < W / 2 ? 1 : -1), c.py[i]);
     expect(along).toBeCloseTo(across, 2);
-    // falling all the way out, and still light to stand in past the core:
-    // the skirt is wide where the old taper was a disc
+    // falling all the way out, and still light to stand in past the core
     const s = c.px[i] < W / 2 ? 1 : -1;
     let last = at(c.px[i], c.py[i]);
     for (let d = 0.25; d <= c.reach[i]; d += 0.25) {
@@ -113,10 +112,9 @@ describe('the lamp field', () => {
       const col = Math.floor((c.px[i] - x0) * tpu);
       const row = Math.floor((c.py[i] - NEAR) * tpu);
       const p = (row * w + col) * 4;
-      // the texel CONTAINING the pool's centre, whose own centre can sit up
-      // to half a texel (1/16 unit) off it — where a peaked skirt has
-      // already dropped a few percent. 240 exactly, measured, since the
-      // pools stopped being slid off their texel grid (2026-09-16)
+      // the texel containing the pool's centre, whose own centre can sit up
+      // to half a texel (1/16 unit) off it, where a peaked skirt has already
+      // dropped a few percent
       expect(bytes[p + (c.flicker[i] ? 1 : 0)], `lamp ${i} skirt`).toBeGreaterThan(230);
       expect(bytes[p + (c.flicker[i] ? 0 : 1)], `lamp ${i} other skirt`).toBeLessThan(20);
       // the core rides in the blue and alpha bytes, by the same groups
