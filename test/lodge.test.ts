@@ -38,7 +38,7 @@ describe('the day\'s run', () => {
     expect(r.place).toBe(LODGE);
     expect(r.tier).toBe('easy');
     expect(r.seed).toBe(daySeed(DAY));
-    expect([r.survivorKind, r.ballKind, r.paddleKind]).toEqual([kit.survivor, kit.ball, kit.paddle]);
+    expect([r.role, r.ballKind, r.paddleKind]).toEqual([kit.role, kit.ball, kit.paddle]);
     expect(r.ledger().score).toBe(0);
     // …and it is every siege's rule, not the Lodge's alone
     expect(siegeOpts(LODGE, DAY)).toMatchObject({ place: LODGE, tier: 'easy', seed: daySeed(DAY), day: DAY });

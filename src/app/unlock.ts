@@ -4,11 +4,12 @@
 // server only: the one call site folds out of a deploy build, and this module
 // with it.
 
-import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, type SceneKind, type BallKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, type SceneKind, type BallKind, type PackKind, type PaddleKind } from '../config.ts';
 import { dayIndex } from '../meta/daily.ts';
 import { dailyDraw } from '../meta/dailies.ts';
 import { isSiege, levelsOf, nightFor } from '../meta/night.ts';
 import { derive, emptyProfile, type Profile } from '../meta/profile.ts';
+import { grown, mix, noKit, person, type Draw, type Person, type Remembered } from '../meta/people.ts';
 import { recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from '../meta/record.ts';
 
 /** enough to buy every priced row several times over */
@@ -41,13 +42,49 @@ function placeRecord(place: SceneKind, i: number): PlaceRecord {
 const rowRecord = (): RowRecord => ({ boards: 30, cleared: 24, kills: 400, hits: 900, breaches: 12, ballsLost: 6, points: 60_000 });
 const nightRecord = (): NightRecord => ({ nights: 8, dawns: 4, boards: 40, kills: 700, best: 12_000 });
 
+/** a roster with one of everything: each kind, both bodies, every role, a
+ *  recruit, a veteran and a legend, someone wounded and a machine damaged,
+ *  each in a kit of their own */
+function roster(seed: number): Person[] {
+  const kit = (paddle: PaddleKind, packKind: PackKind, balls: Partial<Record<BallKind, number>>): Person['kit'] =>
+    ({ ...noKit(), paddle, packKind, pack: { ...noKit().pack, ...balls } });
+  const who: [Draw, number, number, Person['kit']][] = [
+    [{ kind: 'human', body: 'masc', role: 'sentry', joined: 'start' }, 12, 0, kit('cordon', 'rucksack', { frost: 2, wildfire: 2 })],
+    [{ kind: 'human', body: 'fem', role: 'keeper', joined: 'start' }, 6, 1, kit('net', 'backpack', { ember: 2, arc: 1 })],
+    [{ kind: 'cyborg', role: 'sentry', joined: 'recruit' }, 20, 0, kit('blade', 'satchel', { bowling: 2 })],
+    [{ kind: 'robot', role: 'relief', joined: 'shelter' }, 3, 2, kit('ram', 'satchel', {})],
+    [{ kind: 'human', body: 'fem', role: 'sentry', joined: 'recruit' }, 0, 0, noKit()],
+  ];
+  const out: Person[] = [];
+  who.forEach(([draw, dawns, wounds, k], i) => {
+    const p = person(mix(seed, i), draw, out.map((x) => x.name));
+    out.push(grown({ ...p, wounds, kit: k, record: { nights: dawns + 3, dawns, boards: dawns * 5 + 7, kills: dawns * 120 + 40, best: 4000 + dawns * 600 } }));
+  });
+  return out;
+}
+
+/** the memorial with each ending on it */
+function memorial(seed: number, taken: string[]): Remembered[] {
+  const ends: [Draw, Remembered['end'], SceneKind, number][] = [
+    [{ kind: 'human', role: 'sentry' }, 'lost', 'street', 1.5],
+    [{ kind: 'human', role: 'keeper' }, 'rest', 'park', 3.2],
+    [{ kind: 'robot', role: 'relief' }, 'scrapped', 'street', 4.6],
+  ];
+  return ends.map(([draw, end, place, hour], i) => {
+    const who = person(mix(seed, 100 + i), draw, taken);
+    taken.push(who.name);
+    return { who: grown({ ...who, record: { nights: 9, dawns: 5, boards: 40, kills: 600, best: 9000 } }), end, place, hour, night: 20 + i * 7 };
+  });
+}
+
 /** Everything open, on a profile that has plainly been played. Built on
  *  `emptyProfile()` so a field added later arrives with its default. Every
  *  number clears a gate with room over. `claimed` stays empty, so every
  *  contract sits ready to claim. */
 export function unlockedProfile(): Profile {
-  const p = emptyProfile();
+  const p = emptyProfile(0x5eed);
   const today = dayIndex();
+  const crew = roster(p.seed);
   const cleared: Profile['cleared'] = {};
   const bests: Profile['bests'] = {};
   const held: Profile['held'] = {};
@@ -67,7 +104,6 @@ export function unlockedProfile(): Profile {
     owned: [
       ...PADDLE_KINDS,
       ...BALL_KINDS,
-      ...SURVIVOR_KINDS,
       ...PACK_KINDS,
     ],
     // past every feat any earned row reads (`statOf`) and every contract chain
@@ -84,17 +120,15 @@ export function unlockedProfile(): Profile {
     stock: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'standard' ? 0 : 12])) as Profile['stock'],
     granted: BALL_KINDS.filter((k) => k !== 'standard'),
     walks: { best: 31_000, longest: 2 },
-    // a few looks owned and one worn
-    looks: ['sentryOlive', 'cordonBlack', 'doorRed'],
+    // a few paints owned and one worn
+    looks: ['cordonBlack', 'doorRed'],
     lost: [],
-    // a different kit on each survivor, so the roster has three to show
-    kits: {
-      sentry: { paddle: 'cordon', packKind: 'rucksack', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'frost' || k === 'wildfire' ? 2 : 0])) as Record<BallKind, number> },
-      keeper: { paddle: 'net', packKind: 'backpack', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'ember' ? 2 : k === 'arc' ? 1 : 0])) as Record<BallKind, number> },
-      relief: { paddle: 'blade', packKind: 'satchel', pack: Object.fromEntries(BALL_KINDS.map((k) => [k, k === 'bowling' ? 2 : 0])) as Record<BallKind, number> },
-    },
+    roster: crew,
+    survivor: crew[0].id,
+    bunks: 2,
+    memorial: memorial(p.seed, crew.map((x) => x.name)),
     marks: { cordon: 2, ember: 1, frost: 1 },
-    worn: { survivors: {}, paddles: { cordon: 'cordonBlack' } },
+    worn: { paddles: { cordon: 'cordonBlack' } },
     // the day's three counted from zero, so each is done; a week's streak behind
     daily: { day: today, base: Object.fromEntries(dailyDraw(today).map((id) => [id, 0])), claimed: [], streak: 6, last: today - 1 },
     stats: {
@@ -107,7 +141,7 @@ export function unlockedProfile(): Profile {
       hits: 12000, ballsLost: 63, ticks: 520_000, spent: 140, recovered: 6, lost: 5,
       balls: recordsFor(BALL_KINDS, rowRecord),
       paddles: recordsFor(PADDLE_KINDS, rowRecord),
-      survivors: recordsFor(SURVIVOR_KINDS, nightRecord),
+      roles: recordsFor(ROLE_KINDS, nightRecord),
       recent: [9100, 11200, 7400, 15300, 12800, 18400, 10600, 13900],
       overruns: CONFIG.night.bands.map((_, i) => [8, 5, 3][i] ?? 2),
       places: Object.fromEntries(PLACES.map((place, i) => [place, placeRecord(place, i)])) as Record<SceneKind, PlaceRecord>,

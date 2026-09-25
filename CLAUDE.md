@@ -64,10 +64,12 @@ the reason.
 **The tables** — [balls](docs/systems/balls.md), [shields](docs/systems/shields.md), [survivors](docs/systems/survivors.md)
 - Tunable numbers live in `src/config`, a barrel over one module per
   family; a table is annotated, never cast; its keys are a table too.
-- A ball, a shield and a survivor are rows, and every row is a SIDEGRADE
-  of the Standard, the Cordon and the Sentry — measured, never reasoned.
-- A row's verb is one number the sim copies at a board's opening; a second
-  verb is a decision, not a row.
+- A ball and a shield are rows, a survivor a person in a ROLE; every row,
+  role and trait is a SIDEGRADE of the Standard, the Cordon, the Sentry and
+  none — measured, never reasoned.
+- A row's or a role's verb is one number the sim copies at a board's
+  opening; a second verb is a decision, not a row. The sim never learns a
+  person's name, and a siege folds no traits.
 - Hands are the floor every shield climbs from; a fall loses the shield to
   the fallen; the marks are a row's own upgrades, measured under a third.
 - Paddle is the code's word, shield is the player's.
@@ -77,8 +79,10 @@ the reason.
   a layered DAG of one or two, a fork is a diamond; a difficulty is zombies.
 - Scrap buys progression in the story and never on a ranked board.
 - A ball is a thing spent; the stash is settled only when a night is banked;
-  a night that ends early leaves a fallen; every survivor holds their own
-  kit and picking a survivor is picking a loadout.
+  a night that ends early leaves whoever went out on the road, missing and
+  then turned (a machine scrapped); a wound is a life, and rest or scrap
+  heals it; every survivor holds their own kit and picking a survivor is
+  picking a loadout.
 - The ledger has one owner at a time: the run between boards, the sim
   during one.
 - A contract's progress is derived off a counter, never incremented; the
@@ -87,7 +91,8 @@ the reason.
 
 **The save** — [profile-and-save](docs/systems/profile-and-save.md)
 - A save is never trusted: salvaged field by field, and the version itself
-  is not salvaged; `held` is node ids; one tab at a time.
+  is not salvaged; `held` is node ids; a person is a seed and what the
+  roster wrote over it; one tab at a time.
 - `?unlock` opens everything and writes nothing; `window.__zb` is the dev
   server's alone.
 
@@ -109,7 +114,7 @@ the reason.
 - The phone is the budget: nothing is built or thrown away mid-play, and a
   frame pays for what is seen.
 - A row's art is a capture from the studio; a place's is the live board,
-  or its poster.
+  or its poster; a person's is the app's rig, sat for at runtime.
 
 **The sound** — [audio](docs/systems/audio.md)
 - Synthesized, never recorded; a sound is a row of layers; silence is the

@@ -4,8 +4,8 @@
 // Only these screens carry a tab bar: nothing may compete
 // with the ball in a run.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
-import { beatable, contractDone, contractShown, contractsReady, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
+import { beatable, contractDone, contractShown, contractsReady, statOf, unlockedBalls, unlockedPaddles } from '../../meta/profile.ts';
 import { dropArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
@@ -15,7 +15,7 @@ import type { Screen } from '../shell.ts';
 import { camp } from './camp.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
 import { lockedCamp, lockedContracts, unlockSheet } from './fullgame.ts';
-import { ballPage, paddlePage, survivorPage, type From } from './item.ts';
+import { ballPage, paddlePage, type From } from './item.ts';
 import { briefingSheet } from './start.ts';
 import { leaveSheet, nameRow } from './standings.ts';
 import { tonight } from './tonight.ts';
@@ -43,7 +43,6 @@ function featRows(c: Between, here: Page[]): (Node | null)[] {
   const from: From = { back: 'Contracts', tab: 'contracts' };
   add(CONFIG.balls, BALL_KINDS, unlockedBalls(p), 'ball', (k) => ballPage(k, from));
   add(CONFIG.paddles, PADDLE_KINDS, unlockedPaddles(p), 'shield', (k) => paddlePage(k, from));
-  add(CONFIG.survivors, SURVIVOR_KINDS, unlockedSurvivors(p), 'survivor', (k) => survivorPage(k, from));
   if (!rows.length) return [];
   return [
     sectionHeader({ title: 'Rows to earn' }),
@@ -194,13 +193,13 @@ const soundPage: Page = (c, here) => {
 /** what the save holds, counted in things: what a reset takes */
 function accountTiles(c: Between): HTMLElement {
   const p = c.profile;
-  const have = unlockedBalls(p).length + unlockedPaddles(p).length + unlockedSurvivors(p).length;
-  const of = BALL_KINDS.length + PADDLE_KINDS.length + SURVIVOR_KINDS.length;
+  const have = unlockedBalls(p).length + unlockedPaddles(p).length;
+  const of = BALL_KINDS.length + PADDLE_KINDS.length;
   const beat = statOf(p, 'cleared');
   return el('div', 'bt-stats',
     statTile('Nights', num(p.stats.nights), p.stats.nights ? `${num(p.dawns)} reached dawn` : 'None yet'),
-    statTile('Collected', `${num(have)} of ${num(of)}`, 'balls, shields, survivors'),
-    statTile('Scrap', num(p.scrap), 'to spend'),
+    statTile('Collected', `${num(have)} of ${num(of)}`, 'balls and shields'),
+    statTile('Survivors', num(p.roster.length), p.memorial.length ? `${num(p.memorial.length)} remembered` : 'Nobody lost'),
     statTile('Beaten', `${num(beat)} of ${num(beatable())}`, 'places at a difficulty'),
   );
 }

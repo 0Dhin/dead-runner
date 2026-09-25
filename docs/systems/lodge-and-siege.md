@@ -2,8 +2,8 @@
 kind: system
 title: The Lodge and the siege
 status: current
-updated: 2026-09-24
-verified: af46cd0e4a
+updated: 2026-09-25
+verified: 3ca37847cf
 source:
   - src/meta/board.ts#siegeBoard
   - src/meta/board.ts#siegeWave
@@ -38,10 +38,12 @@ a siege is a SITTING, never a night to come back to. The temple itself is
   density. The law is `NIGHT.siege`. What the sim does with a feed is
   [the horde's](horde.md).
 - **The day** (`meta/kit.ts`, `meta/lodge.ts`): `dailyKit(dayIndex)` draws
-  the kit ([survivors](survivors.md)); `siegeOpts(place, day)` is the
-  seed, the kit and Easy — what `newNight` makes every siege from and what
-  the server replays on. The kit is the run's rows, never written to what
-  is owned. A run that crosses midnight stays its day's.
+  the kit — a role, a ball and a shield, in that order, then a human of the
+  day to play it ([survivors](survivors.md)); `siegeOpts(place, day)` is
+  the seed, the rows, a plain bearer in the day's role and Easy — what
+  `newNight` makes every siege from and what the server replays on. The kit
+  is the run's rows, never written to what is owned, and a siege folds no
+  traits. A run that crosses midnight stays its day's.
 - **A sitting**: `Run.siege` carries no pack, fallen, walk, perks or
   draft; the only ending is the last life; it pays by the wave. It is NEVER
   written to `zb.run` (`restore` refuses a siege place); *Leave for now*

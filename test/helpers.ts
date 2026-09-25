@@ -1,6 +1,7 @@
-import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SurvivorKind } from '../src/config.ts';
+import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type RoleKind } from '../src/config.ts';
 import { LODGE, siegeOpts } from '../src/meta/lodge.ts';
-import { Run } from '../src/meta/run.ts';
+import { Run, plainBearer } from '../src/meta/run.ts';
+import { mix, person, type Person } from '../src/meta/people.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Recorder, type Frame } from '../src/sim/replay.ts';
@@ -64,11 +65,12 @@ export const SCRIPTED_DAY = 20719;
  *  `seconds` (or until it is over) — what `npm run engines` plays on every
  *  engine and `test/version.test.ts` fingerprints the sim with */
 export function scriptedLodge(
-  rows: { ball?: BallKind; paddle?: PaddleKind; survivor?: SurvivorKind },
+  rows: { ball?: BallKind; paddle?: PaddleKind; role?: RoleKind },
   seconds: number,
   each?: (sim: Sim) => void,
 ): Sim {
-  const run = new Run({ ...siegeOpts(LODGE, SCRIPTED_DAY), ...rows });
+  const { role, ...kit } = rows;
+  const run = new Run({ ...siegeOpts(LODGE, SCRIPTED_DAY), ...kit, ...(role ? { bearer: plainBearer(role) } : {}) });
   const sim = new Sim(run.seed, run.board(), run.ledger());
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const end = ticks(seconds);
@@ -146,3 +148,14 @@ export function autoRun(sim: Sim, seconds: number, until: (s: Sim) => boolean, e
 }
 
 export const speedOf = (b: Ball): number => Math.hypot(b.vx, b.vy);
+
+/** people enough to meet every kind and body, the same on every run: what a
+ *  test that means "every survivor" iterates, now that a survivor is drawn */
+export const SAMPLE_PEOPLE: Person[] = [
+  person(1, { kind: 'human', body: 'masc' }),
+  person(2, { kind: 'human', body: 'fem' }),
+  person(3, { kind: 'cyborg', body: 'masc' }),
+  person(4, { kind: 'cyborg', body: 'fem' }),
+  person(5, { kind: 'robot' }),
+  ...Array.from({ length: 40 }, (_, i) => person(mix(0x5eed, i))),
+];

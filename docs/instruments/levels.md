@@ -2,8 +2,8 @@
 kind: instrument
 title: levels — every level of every place, played by the reference
 status: current
-updated: 2026-09-24
-verified: 246d43da12
+updated: 2026-09-25
+verified: ce120053c1
 command: npm run levels
 source:
   - scripts/levels.ts
@@ -20,9 +20,12 @@ run by node directly, so it imports the game's own tables.
 
 **How to run it.**
 - `npm run levels`; `--place park`, `--tier hard`, `--no-play` narrow it.
-- `--ball wildfire` plays it on a BALL ROW and `--paddle blade` on a SHIELD
-  ROW: the sidegrade instrument. Read a row's totals against the baseline's,
-  never its bands ([why](../decisions/2026-09-18-tuning-is-measured-never-reasoned.md)).
+- `--ball wildfire` plays it on a BALL ROW, `--paddle blade` on a SHIELD
+  ROW, `--trait broad` with a survivor's TRAIT folded as a night folds it
+  (`Run.mods`, by each board's hour) and `--role keeper` in a role: the
+  sidegrade instrument. Read the totals against the baseline's, never the
+  bands ([why](../decisions/2026-09-18-tuning-is-measured-never-reasoned.md),
+  [the traits](../measurements/traits.md)).
 - `--human` plays on [the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md);
   the bands are the autopilot's, so read its totals.
 - `--dread 3` plays Hard at a rung; `--dread all --seeds 6` walks the ladder.

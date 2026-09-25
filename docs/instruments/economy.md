@@ -2,8 +2,8 @@
 kind: instrument
 title: economy — how many days a row costs, and whether scrap keeps a job
 status: current
-updated: 2026-09-24
-verified: 9b6993d089
+updated: 2026-09-25
+verified: e61120127b
 command: npm run economy
 source:
   - scripts/economy.ts
@@ -14,13 +14,16 @@ source:
 **What it measures.** `levels` answers "is this board fair"; this answers
 "is this price fair". Three kinds of player (nightly, three a week, twice a
 day) walk nine weeks with every night played FOR REAL — the reference on
-the real sim, `Run` and `recordNight` as the app uses them, the pack, the
-fallen, the dailies, every contract taken the day it is done. Each buys the
-cheapest row the day they can, keeps balls stocked, plays one on every
-board worth one, walks on from some dawns, goes back for a fallen, and
-buys looks once the shelf is theirs. It prints the day each row was
-bought, the split of scrap by source, balls and looks, what sits idle, and
-PASS/FAIL per player. About a minute.
+the real sim, made off `nightOpts` and folded by `recordNight` as the app
+does, the people and their wounds, the pack, the fallen, the dailies, every
+contract taken the day it is done. Each sends out whoever is least
+wounded, buys the cheapest row the day they can, takes in the cheapest
+recruit when the Camp is down to one, keeps balls stocked, plays one on
+every board worth one, walks on from some dawns, goes back for a fallen,
+and once the shelf is theirs buys paint, mends whoever goes out, fills the
+bunks with recruits and builds more. It prints the day each row was bought,
+the split of scrap by source, balls, looks and people, what sits idle, and
+PASS/FAIL per player. About forty seconds.
 
 **How to run it.** `npm run economy` (63 days); `--days 21` the quick look;
 `--dawn 0.8` scales how often the players reach dawn; `--seed N` moves their

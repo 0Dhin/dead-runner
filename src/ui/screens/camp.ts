@@ -1,19 +1,20 @@
 // W12 The Camp (docs/screens/camp.md): three parts under one control pinned
-// with the title. SURVIVORS is the roster — the survivors as a deck, the one
-// in the middle drawn live in their own kit (the card at rest is the
-// survivor), over a dock of their kit strip and Play. GEAR is what is yours,
-// a tile each. SHOP is what is not: for sale, restock, still to earn. A row
-// has one home: yours in Gear, not yet yours in the Shop.
+// with the title. SURVIVORS is the roster (`people.ts`) — the people as a
+// deck, the one in the middle drawn live in their own kit (the card at rest
+// is the survivor), over a dock of their kit strip and Play; under it the
+// gate, the bunks and the memorial. GEAR is what is yours, a tile each. SHOP
+// is what is not: for sale, restock, still to earn. A row has one home:
+// yours in Gear, not yet yours in the Shop.
 
-import { BALL_KINDS, CONFIG, PACK_KINDS, PERK_IDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type Earned, type SurvivorKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PACK_KINDS, PERK_IDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
 import { hordePage } from './horde.ts';
-import { buyBalls, packFor, packKindFor, paddleFor, unlockedBalls, unlockedPacks, unlockedPaddles, unlockedSurvivors } from '../../meta/profile.ts';
+import { buyBalls, unlockedBalls, unlockedPacks, unlockedPaddles } from '../../meta/profile.ts';
 import { el } from '../el.ts';
-import { icon } from '../icon.ts';
 import { num } from '../format.ts';
-import { button, chip, deck, group, poster, row, scrap, sectionHeader, segmented, tile } from '../kit/index.ts';
-import { PADDLE_ORDER, ballArt, ballTile, liveCard, packArt, packLine, packTile, paddleArt, paddleTile, perkGlyph, survivorArt, survivorTile, wayIn, type WayIn } from './loadout.ts';
-import { PERK_NOTE, ballPage, dropsPage, featRow, kitStrip, packPage, paddlePage, perkPage, survivorPage } from './item.ts';
+import { button, group, row, scrap, sectionHeader, segmented, tile } from '../kit/index.ts';
+import { PADDLE_ORDER, ballArt, ballTile, packArt, packTile, paddleArt, paddleTile, perkGlyph, wayIn, type WayIn } from './loadout.ts';
+import { PERK_NOTE, ballPage, dropsPage, packPage, paddlePage, perkPage } from './item.ts';
+import { rosterPart } from './people.ts';
 import { betweenPage, campAt, equippedRows, openPage, stackOf, type Between, type CampPart, type Page } from './between-shell.ts';
 import './between.css';
 import './camp.css';
@@ -26,90 +27,6 @@ const PARTS: { id: CampPart; label: string }[] = [
 
 /** the tile grid, two across */
 const tiles = (items: HTMLElement[]): HTMLElement => el('div', 'ld-tiles', ...items);
-
-// ── Survivors: the roster ─────────────────────────────────────────────────
-
-interface RosterCard { kind: SurvivorKind; card: ReturnType<typeof poster>; plate: HTMLCanvasElement | null; way: WayIn }
-
-/** what a survivor's card says at its foot: their kit, or the way in */
-function factOf(c: Between, k: SurvivorKind, w: WayIn): { fact: string; tone: 'plain' | 'tint' | 'gold' } {
-  const p = c.profile;
-  if (w.state === 'equipped' || w.state === 'owned') {
-    const packed = packLine(packFor(p, undefined, k));
-    return { fact: `${CONFIG.paddles[paddleFor(p, k)].name} · ${CONFIG.stash.packs[packKindFor(p, k)].name}${packed ? ` · ${packed}` : ''}`, tone: 'plain' };
-  }
-  return { fact: w.feat ? `${w.feat.line} · ${num(w.feat.at)} of ${num(w.feat.n)}` : w.note, tone: 'tint' };
-}
-
-function rosterCard(c: Between, here: Page[], k: SurvivorKind): RosterCard {
-  const p = c.profile;
-  const def = CONFIG.survivors[k];
-  const unlocked = unlockedSurvivors(p).includes(k);
-  const w = wayIn(def, p, unlocked, k === p.survivor, true);
-  const hidden = w.state === 'hidden';
-  const live = hidden ? null : liveCard(k);
-  const { fact, tone } = factOf(c, k, w);
-  const card = poster({
-    art: live?.node ?? null,
-    eyebrow: 'Survivor',
-    title: hidden ? 'Unknown survivor' : def.name,
-    corner: unlocked ? null : chip(hidden ? 'Hidden' : 'Locked', 'neutral', icon('lock', 'k-chip__glyph')),
-    line: hidden ? `${w.feat!.line} to reveal.` : def.hook,
-    fact, factTone: tone,
-    shut: !unlocked,
-    // a tap on the card in the middle opens the survivor's page
-    onTap: hidden ? undefined : () => openPage(c, here, survivorPage(k)),
-    label: hidden ? 'Unknown survivor' : `${def.name}'s page`,
-  });
-  return { kind: k, card, plate: live?.plate ?? null, way: w };
-}
-
-/** the dock: the survivor in the middle's kit strip over Play — or, for a
- *  survivor not yet yours, the way in */
-function dockOf(c: Between, here: Page[], r: RosterCard): (Node | null)[] {
-  if (r.way.state === 'equipped' || r.way.state === 'owned') {
-    return [
-      kitStrip(c, here, r.kind),
-      c.suspended
-        ? button({ text: 'Continue the night', style: 'filled', role: 'primary', onTap: c.onContinue })
-        : button({ text: `Play · ${CONFIG.scenes[c.run.place].name}`, style: 'filled', role: 'primary', onTap: c.onPlay }),
-    ];
-  }
-  return [
-    group(r.way.feat ? featRow(r.way.feat) : row({ kind: 'plain', title: r.way.note, subtitle: CONFIG.survivors[r.kind].hook })),
-  ];
-}
-
-/** a plate that left the middle shows its portrait again */
-function clearPlate(plate: HTMLCanvasElement | null): void {
-  plate?.getContext('2d')?.clearRect(0, 0, plate.width, plate.height);
-}
-
-function survivors(c: Between, here: Page[]): Node[] {
-  const p = c.profile;
-  const roster = SURVIVOR_KINDS.map((k) => rosterCard(c, here, k));
-  const start = Math.max(0, SURVIVOR_KINDS.indexOf(p.survivor));
-  const dock = el('div', 'cp-dock');
-  let heroAt = -1;
-  const settle = (i: number): void => {
-    const r = roster[i];
-    // a card at rest is the survivor, if yours: taken up with their kit, no
-    // redraw
-    if (r.way.state === 'owned') c.onSurvivor(r.kind);
-    if (heroAt !== i) { clearPlate(roster[heroAt]?.plate ?? null); heroAt = i; }
-    if (r.plate) c.onHero(r.plate, r.kind);
-    dock.replaceChildren(...dockOf(c, here, r).filter((n): n is Node => n !== null));
-  };
-  const d = deck({
-    cards: roster.map((r) => r.card.el),
-    names: roster.map((r) => (r.way.state === 'hidden' ? 'Unknown survivor' : CONFIG.survivors[r.kind].name)),
-    start,
-    label: 'Survivors',
-    onSettle: settle,
-  });
-  settle(start);
-  return [el('div', 'cp-roster', d.el), dock];
-}
 
 // ── Gear: what is yours ───────────────────────────────────────────────────
 
@@ -196,7 +113,6 @@ function shop(c: Between, here: Page[]): Node[] {
   for (const k of PADDLE_ORDER) consider('shield', CONFIG.paddles[k], unlockedPaddles(p).includes(k), () => paddleArt(k), paddlePage(k), (a) => paddleTile(p, k, null, a));
   for (const k of BALL_KINDS) consider('ball', CONFIG.balls[k], unlockedBalls(p).includes(k), () => ballArt(k), ballPage(k), (a) => ballTile(p, k, a));
   for (const k of PACK_KINDS) consider('pack', CONFIG.stash.packs[k], unlockedPacks(p).includes(k), () => packArt(k), packPage(), (a) => packTile(p, k, a));
-  for (const k of SURVIVOR_KINDS) consider('survivor', CONFIG.survivors[k], unlockedSurvivors(p).includes(k), () => survivorArt(k), survivorPage(k), (a) => survivorTile(p, k, null, a));
   sale.sort((a, b) => a.cost - b.cost);
   return [
     sectionHeader({ title: 'For sale' }),
@@ -215,7 +131,7 @@ export const camp: Page = (c, here) => {
   const holder = el('div', 'bt-part cp');
   const show = (part: CampPart): void => {
     campAt.part = part;
-    holder.replaceChildren(...(part === 'survivors' ? survivors(c, here) : part === 'gear' ? gear(c, here, go) : shop(c, here)));
+    holder.replaceChildren(...(part === 'survivors' ? rosterPart(c, here) : part === 'gear' ? gear(c, here, go) : shop(c, here)));
   };
   // a part chosen from inside another (Gear's "The rest") moves the control too
   const go = (part: CampPart): void => {

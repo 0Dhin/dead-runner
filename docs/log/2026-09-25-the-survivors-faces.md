@@ -5,7 +5,7 @@ status: current
 updated: 2026-09-25
 date: 2026-09-25
 source:
-  - src/config/survivors.ts
+  - src/meta/look.ts
   - src/render/paddle.ts
   - src/config/render.ts
 ---

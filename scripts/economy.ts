@@ -31,8 +31,8 @@
 import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PackKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
 import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts';
 import {
-  ballsIn, beaten, buyBalls, buyLook, buyPack, claim, packSlots, paddleFor, replaceShield, contractsAfter, contractsReady, emptyProfile, fallenIn, keepFind, noBalls, packFor, placeOpen,
-  recordNight, spend, tierOpen, unlockedBalls, unlockedPaddles, unlockedSurvivors, walkOn, walkTo, type Profile, kitOf, withKit } from '../src/meta/profile.ts';
+  ballsIn, buildBunks, bunkFree, buyBalls, buyLook, buyPack, choose, claim, mend, mendPrice, personOf, nextBunks, nightOpts, packSlots, replaceShield, contractsAfter, contractsReady, emptyProfile, keepFind, noBalls, placeOpen,
+  recordNight, recruit, recruitPrice, recruitTaken, recruitsOn, spend, tierOpen, unlockedBalls, unlockedPaddles, walkOn, walkTo, type Profile, kitOf, withKit } from '../src/meta/profile.ts';
 import { isSiege, type NightNode } from '../src/meta/night.ts';
 import { goodOn } from '../src/meta/board.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
@@ -144,14 +144,18 @@ interface Night { run: Run; profile: Profile; boards: number; onBall: number }
 /** the scrap a player keeps back before buying a look */
 const LOOK_RESERVE = 300;
 
-/** every look of a row that is yours, cheapest first */
+/** every paint of a shield that is yours, cheapest first */
 function lookShelf(p: Profile): { id: string; price: number }[] {
-  const sv = unlockedSurvivors(p);
   const pd = unlockedPaddles(p);
-  return [
-    ...Object.entries(CONFIG.wardrobe.outfits).filter(([, l]) => sv.includes(l.survivor)).map(([id, l]) => ({ id, price: l.price })),
-    ...Object.entries(CONFIG.wardrobe.paints).filter(([, l]) => pd.includes(l.paddle)).map(([id, l]) => ({ id, price: l.price })),
-  ].sort((a, b) => a.price - b.price);
+  return Object.entries(CONFIG.wardrobe.paints).filter(([, l]) => pd.includes(l.paddle)).map(([id, l]) => ({ id, price: l.price }))
+    .sort((a, b) => a.price - b.price);
+}
+
+/** who a player sends out: the one with the fewest wounds, the one chosen
+ *  last on a tie — a wound is a life short, so the healthy go first */
+function rotate(p: Profile): Profile {
+  const best = p.roster.reduce((a, b) => (b.wounds < a.wounds ? b : a), p.roster.find((x) => x.id === p.survivor) ?? p.roster[0]);
+  return choose(p, best.id);
 }
 
 /** the ball a player picks for a board: the one the pack holds most of,
@@ -170,11 +174,7 @@ function pickBall(run: Run): BallKind {
 /** a night as the app walks one: made off the profile, played board by
  *  board, its drafts and finds answered, folded at the end */
 function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: Prng, walk?: WalkLeg): Night {
-  const run = new Run({
-    place, tier, again: beaten(p, place, tier), paddle: paddleFor(p),
-    pack: packFor(p), fallen: fallenIn(p, place), ...(walk ? { walk } : {}),
-    slots: packSlots(p), marks: p.marks,
-  });
+  const run = new Run(nightOpts(p, place, tier, walk ? { walk } : {}));
   const willDawn = rng.next() < who.dawn[tier] * DAWN;
   // a lost night: the shield is parked from this board on, and the sim
   // decides where it actually ends
@@ -237,6 +237,11 @@ interface Tally {
   balls: number;
   onLooks: number;
   looks: number;
+  /** scrap spent on people: recruits taken in, bunks built, wounds mended */
+  onPeople: number;
+  recruits: number;
+  onBunks: number;
+  onMends: number;
   /** shields bought back after a fall, and what that cost */
   onShields: number;
   replaced: number;
@@ -251,13 +256,15 @@ interface Tally {
   left: number;
   /** running totals by source at the end of each day, for the split */
   byDay: { nights: number; contracts: number; dailies: number }[];
+  /** the roster at the end: how many at the Camp, how many remembered */
+  walked: { length: number; remembered: number };
 }
 
 function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
   const t: Tally = {
     nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [],
-    onBalls: 0, balls: 0, onLooks: 0, looks: 0, onShields: 0, replaced: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [],
+    onBalls: 0, balls: 0, onLooks: 0, looks: 0, onPeople: 0, recruits: 0, onBunks: 0, onMends: 0, onShields: 0, replaced: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [], walked: { length: 0, remembered: 0 },
   };
   const DAY0 = 20_000;
   // the full game: the instrument measures the paid ladder, never the free side
@@ -282,6 +289,16 @@ function walk(who: Player): Tally {
       for (;;) {
         const lostBefore = p.stats.lost;
         const recBefore = p.stats.recovered;
+        // a walk's later legs go on with whoever walked the first; the one
+        // going out is mended first when the shelf is bought and it is spare
+        if (!leg) {
+          p = rotate(p);
+          const out = personOf(p);
+          if (mendPrice(out) > 0 && !SHELF.some((r) => !p.owned.includes(r.id)) && p.scrap >= mendPrice(out) + LOOK_RESERVE) {
+            t.onMends += mendPrice(out);
+            p = mend(p, out.id);
+          }
+        }
         const night = playNight(p, place, pick.tier, who, rng, leg);
         p = night.profile;
         t.nights++;
@@ -313,6 +330,18 @@ function walk(who: Player): Tally {
       const was = p.scrap;
       p = replaceShield(p, k);
       if (p.scrap < was) { t.onShields += was - p.scrap; t.replaced++; }
+    }
+    // …a Camp down to one takes the cheapest at the gate, so someone
+    // rests while someone goes out (whoever is missing rests nobody)
+    const today = DAY0 + d;
+    for (;;) {
+      if (p.roster.length >= 2 || !bunkFree(p)) break;
+      const gate = recruitsOn(p, today).map((x, i) => ({ x, i })).filter(({ i }) => !recruitTaken(p, today, i))
+        .sort((a, b) => recruitPrice(a.x) - recruitPrice(b.x));
+      if (!gate.length || p.scrap < recruitPrice(gate[0].x)) break;
+      p = recruit(p, today, gate[0].i);
+      t.onPeople += recruitPrice(gate[0].x);
+      t.recruits++;
     }
     // …the cheapest row not yet owned is bought the day it can be — a
     // shield equipped, since a row bought is a row played…
@@ -355,17 +384,35 @@ function walk(who: Player): Tally {
       t.onLooks += next.price;
       t.looks++;
     }
+    // …and people, the sink past the looks: a bench to rotate through, a
+    // recruit a day into a free bunk, a bunk built when they are full
+    for (let guard = 0; guard < 4 && !SHELF.some((r) => !p.owned.includes(r.id)); guard++) {
+      if (bunkFree(p)) {
+        const gate = recruitsOn(p, today).map((x, i) => ({ x, i })).filter(({ i }) => !recruitTaken(p, today, i))
+          .sort((a, b) => recruitPrice(a.x) - recruitPrice(b.x));
+        if (!gate.length || p.scrap < recruitPrice(gate[0].x) + LOOK_RESERVE) break;
+        p = recruit(p, today, gate[0].i);
+        t.onPeople += recruitPrice(gate[0].x);
+        t.recruits++;
+        continue;
+      }
+      const next = nextBunks(p);
+      if (!next || p.scrap < next.price + LOOK_RESERVE) break;
+      p = buildBunks(p);
+      t.onBunks += next.price;
+    }
     const nightsSoFar = SCRAP_SOURCES.reduce((s, k) => s + t.income[k], 0);
     t.byDay.push({ nights: nightsSoFar, contracts: t.contracts, dailies: t.dailies });
   }
   t.left = p.scrap;
+  t.walked = { length: p.roster.length, remembered: p.memorial.length };
   return t;
 }
 
 // ── the report ────────────────────────────────────────────────────────────
 
 const num = (n: number): string => n.toLocaleString('en-US');
-const lookTotal = (): string => `${Object.keys(CONFIG.wardrobe.outfits).length + Object.keys(CONFIG.wardrobe.paints).length} (${num([...Object.values(CONFIG.wardrobe.outfits), ...Object.values(CONFIG.wardrobe.paints)].reduce((s, l) => s + l.price, 0))} scrap)`;
+const lookTotal = (): string => `${Object.keys(CONFIG.wardrobe.paints).length} (${num(Object.values(CONFIG.wardrobe.paints).reduce((s, l) => s + l.price, 0))} scrap)`;
 const pct = (n: number, of: number): string => `${of > 0 ? Math.round((n / of) * 100) : 0} %`;
 const nameOf = (id: string): string => (CONFIG.balls as Record<string, { name: string }>)[id]?.name ?? (CONFIG.paddles as Record<string, { name: string }>)[id]?.name ?? (CONFIG.stash.packs as Record<string, { name: string }>)[id]?.name ?? id;
 
@@ -389,6 +436,7 @@ for (const who of PLAYERS) {
   console.log(`  rows    ${t.bought.map((b) => `${nameOf(b.id)} day ${b.day}`).join(' · ') || 'nothing'}${done ? ` → the shelf by day ${done}` : ' → the shelf not yet'}`);
   console.log(`  balls   ${num(t.balls)} bought for ${num(t.onBalls)} · on a ball ${pct(t.onBall, t.boards)} of boards past the first week · the fallen met and put down ${t.recovered} times, ${num(t.lost)} balls lost with one`);
   console.log(`  looks   ${t.looks} bought for ${num(t.onLooks)} of ${lookTotal()} · shields bought back ${t.replaced} times for ${num(t.onShields)}`);
+  console.log(`  people  ${t.recruits} taken in for ${num(t.onPeople)} · bunks for ${num(t.onBunks)} · wounds mended for ${num(t.onMends)} · ${t.walked.length} at the Camp at the end, ${t.walked.remembered} remembered`);
   console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay`);
   // the verdict
   const claims: [boolean, string][] = [];

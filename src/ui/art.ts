@@ -3,9 +3,10 @@
 // draws a row's art the same way (docs/systems/studio-and-art.md). One eager
 // glob: Vite hashes each file, so a re-shot portrait invalidates itself
 // (under 4 kB it comes back as a data URL). A missing file is a hole that
-// `test/studio.test.ts` catches, never a runtime fallback.
+// `test/studio.test.ts` catches, never a runtime fallback. A person is not a
+// row and has no file: their portrait is drawn at runtime (`faces.ts`).
 
-import { CONFIG, type BallKind, type PaddleKind, type SurvivorKind } from '../config.ts';
+import { CONFIG, type BallKind, type PaddleKind } from '../config.ts';
 import { el } from './el.ts';
 import { cssHex } from './format.ts';
 
@@ -20,12 +21,12 @@ export function portrait(group: string, id: string): string | null {
 
 /** The colour a row stands on: the stand under its portrait and the accent its
  *  page is drawn in, one answer. A body's ring and a drop's token are
- *  `render.colors`; a survivor's is its jacket, a shield's its panel, a ball's
- *  its glow (the core is near-white on most); anything else the corpse grey. */
+ *  `render.colors`; a shield's its panel, a ball's its glow (the core is
+ *  near-white on most); anything else the corpse grey. A person stands on
+ *  their jacket (`faces.ts`). */
 export function standColour(id: string): number {
   const colors = CONFIG.render.colors as Record<string, number>;
   if (colors[id] !== undefined) return colors[id];
-  if (Object.hasOwn(CONFIG.survivors, id)) return CONFIG.survivors[id as SurvivorKind].palette[0];
   if (Object.hasOwn(CONFIG.balls, id)) return CONFIG.balls[id as BallKind].glow;
   if (Object.hasOwn(CONFIG.paddles, id)) return CONFIG.paddles[id as PaddleKind].body;
   // a pack stands on the fallen's colour: what the fallen carries away
@@ -40,15 +41,22 @@ export function portraitPlate(src: string | null, ring: number, cls = ''): HTMLE
     class: `ld-portrait${cls ? ` ${cls}` : ''}`,
     style: `--ring:${cssHex(ring)}`,
     'aria-hidden': true,
-  }, src ? el('img', {
-    class: 'ld-portrait__shot',
-    src,
-    // the master's own size, so the box is known before the bytes arrive
-    width: CONFIG.studio.size.w,
-    height: CONFIG.studio.size.h,
-    // never block a scrolling frame on decoding
-    decoding: 'async',
-    // decoration: the row's title already names it
-    alt: '',
-  }) : null);
+  }, src ? shot(src) : null);
 }
+
+/** a plate drawn empty given its picture, once it exists */
+export function fillPlate(plate: HTMLElement, src: string): void {
+  if (!plate.querySelector('.ld-portrait__shot')) plate.append(shot(src));
+}
+
+const shot = (src: string): HTMLElement => el('img', {
+  class: 'ld-portrait__shot',
+  src,
+  // the master's own size, so the box is known before the bytes arrive
+  width: CONFIG.studio.size.w,
+  height: CONFIG.studio.size.h,
+  // never block a scrolling frame on decoding
+  decoding: 'async',
+  // decoration: the row's title already names it
+  alt: '',
+});

@@ -10,7 +10,9 @@ import { DROPS } from './drops.ts';
 import { PADDLES } from './paddles.ts';
 import { SCENES } from './scenes.ts';
 import { STASH, type PackKind } from './stash.ts';
-import { SURVIVORS } from './survivors.ts';
+import { ROLES } from './roles.ts';
+import { PEOPLE } from './people.ts';
+import { TRAITS } from './traits.ts';
 import { ZOMBIES } from './zombies.ts';
 import { MIX, SOUNDS, UI } from './audio.ts';
 import type { BallKind } from './balls.ts';
@@ -18,7 +20,9 @@ import type { DropKind } from './drops.ts';
 import type { PaddleKind } from './paddles.ts';
 import type { SceneKind } from './scenes.ts';
 import type { NodeType, SpecialKind, Tier } from './night.ts';
-import type { SurvivorKind } from './survivors.ts';
+import type { RoleKind } from './roles.ts';
+import type { Kind } from './people.ts';
+import type { TraitId } from './traits.ts';
 import type { ZombieType } from './zombies.ts';
 import type { Level, SoundKey, UiKey } from './audio.ts';
 
@@ -31,7 +35,10 @@ export const TIERS = Object.keys(DIFFICULTY) as Tier[];
 
 export const BALL_KINDS = Object.keys(BALLS) as BallKind[];
 export const PADDLE_KINDS = Object.keys(PADDLES) as PaddleKind[];
-export const SURVIVOR_KINDS = Object.keys(SURVIVORS) as SurvivorKind[];
+/** the Sentry first: the role a bare sim plays, and the order the day's kit draws in */
+export const ROLE_KINDS = Object.keys(ROLES) as RoleKind[];
+export const KINDS = Object.keys(PEOPLE.kinds) as Kind[];
+export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 export const ZOMBIE_TYPES = Object.keys(ZOMBIES) as ZombieType[];
 export const DROP_KINDS = Object.keys(DROPS.kinds) as DropKind[];
 export const SPECIAL_KINDS = Object.keys(SPECIALS) as SpecialKind[];

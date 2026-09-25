@@ -2,8 +2,8 @@
 kind: instrument
 title: studio — the rows' art and the places' posters, photographed
 status: current
-updated: 2026-09-24
-verified: fc6d46f03a
+updated: 2026-09-25
+verified: 40625fb870
 command: npm run studio
 source:
   - scripts/studio.mjs
@@ -18,7 +18,9 @@ hands back a WebP with alpha; this writes them where the app reads them
 (`src/ui/art/`) with a contact sheet at `shots/studio.png`. And the places'
 posters, shot in the real game on the same dev server
 (`CONFIG.studio.place`). It is the one thing in the repo that makes a
-binary; `ASSETS.md` records what they are.
+binary; `ASSETS.md` records what they are. A survivor is not shot: a person
+is drawn from a seed, so their portrait is rendered in the app
+([people](../systems/studio-and-art.md#people)).
 
 **How to run it.** `npm run studio`; `--only walker,brute` or `--only
 street,park,illuminati` picks sitters or posters; `--dry` writes nothing;

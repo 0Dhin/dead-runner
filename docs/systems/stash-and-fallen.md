@@ -2,8 +2,8 @@
 kind: system
 title: The stash, the pack and the fallen
 status: current
-updated: 2026-09-24
-verified: d980c76fc0
+updated: 2026-09-25
+verified: ae12fe521e
 source:
   - src/config/stash.ts
   - src/meta/profile.ts#grantStarters
@@ -11,9 +11,12 @@ source:
   - src/meta/profile.ts#buyBalls
   - src/meta/profile.ts#fallenIn
   - src/meta/profile.ts#recordNight
+  - src/meta/profile.ts#roadAndRoster
   - src/meta/run.ts#Run.spendBoard
   - src/meta/run.ts#Run.meetFallen
+  - src/meta/run.ts#Run.bringHome
   - src/meta/run.ts#Run.fallenOn
+  - src/meta/run.ts#Run.board
   - src/sim/sim.ts#Sim.fallenDown
 ---
 
@@ -21,11 +24,12 @@ source:
 
 The game is a roguelike from the night outward: a ball is a thing SPENT, a
 night carries a few in a PACK the bearer wears, a night that ends early
-leaves its bearer and everything it carried on the road as THE FALLEN, and
-a dawn can WALK ON into the next place carrying it all. The stash is
-touched by a night at exactly one moment — when the night is banked — so a
-night that never comes back costs nothing. Shields, survivors and the
-Standard are permanent; the Standard is free and never runs out.
+leaves the survivor who went out and everything they carried on the road
+as THE FALLEN, and a dawn can WALK ON into the next place carrying it all.
+The stash is touched by a night at exactly one moment — when the night is
+banked — so a night that never comes back costs nothing. Shields and the
+Standard are permanent; the Standard is free and never runs out; a survivor
+is not ([the survivors](survivors.md)).
 
 ## The shape
 
@@ -54,18 +58,34 @@ Standard are permanent; the Standard is free and never runs out.
 
 A night that ends early — overrun, or given up, which is the same thing —
 banks `fallen.keep` of its own scrap and leaves the rest, every ball still
-carried and the SHIELD on the bearer where they fell: the place and the
-layer, either road. The next night there meets them on that layer's board
-as one more walker appended last, tougher, in their own survivor's colours
-and the pack's glow ([horde](horde.md)). Put down — or over the edge — and
-it is RECOVERED (`meetFallen`): the balls land in the stash and the shield
-comes back whatever happens to the rest of the night. Through the line and
-it is gone; fall again first and the one before is gone for good. The
-Relief never holds their board; a siege never leaves one.
+carried, the SHIELD and the survivor who went out where they fell
+(`Profile.fallen`: the place, the layer on either road, the hour, the
+person, and the nights they have left). They go in two phases:
+
+- **Missing.** For `people.missing` nights (a night more for the hard to
+  kill) they HOLD OUT: not a body on the board, and still in their bunk. A
+  night there that clears their layer's board BY HAND brings them home
+  (`bringHome`): wounded to the cap, with everything they carried, whatever
+  happens to the rest of the night. Each night that does not, they hold out
+  a night less.
+- **Turned.** When the nights run out they are the fallen WALKER: one more
+  body appended last on their layer's board, tougher, in their own look and
+  the pack's glow ([horde](horde.md)). Put down — or over the edge — and it
+  is RECOVERED (`meetFallen`): the balls land in the stash, the shield comes
+  back, and they are LAID TO REST. Through the line, they are lost with what
+  they carried.
+
+A machine never turns: when its nights run out it is SCRAPPED with what it
+carried, and its core can be rebuilt ([the survivors](survivors.md)). One on
+the road at a time: fall again first and the one before is lost for good.
+Everyone lost, scrapped or laid to rest is on the MEMORIAL
+(`Profile.memorial`). The Relief never holds their board; a siege never
+leaves one. One saved before survivors were people is turned, with nobody
+inside.
 
 ## Lost shields and bare hands
 
-A bearer who falls loses the shield to the fallen: `heldPaddles` is
+A survivor who falls loses the shield to the road: `heldPaddles` is
 unlocked minus `Profile.lost`, and `paddleFor` falls back to `hands`
 ([shields](shields.md)). A lost row's page sells a replacement at
 `replace` of its band (`replacePrice`). The Cordon is a FIND: for a bare
@@ -92,8 +112,9 @@ first; the app writes it into the kit and out of `lost`.
   row as written on every ball and shield, each a share of `RunMods` folded
   for boards played on that row alone, deepening what the row is for.
   Bought in order once the row has cleared enough boards.
-- **The wardrobe** (`CONFIG.wardrobe`, `buyLook`, `wearLook`): outfits and
-  paints, only ever a look — nothing the sim copies moves.
+- **The wardrobe** (`CONFIG.wardrobe`, `buyLook`, `wearLook`): a shield's
+  paints, only ever a look — nothing the sim copies moves. A survivor wears
+  their own; an outfit bought before that came back as `outfitRefund`.
 
 ## The rules it keeps
 
@@ -101,8 +122,10 @@ first; the app writes it into the kit and out of `lost`.
   pack is what was asked for as far as stash and slots allow; a ball is
   spent by being played; dawn brings the pack home; ending early banks half
   (`test/stash.test.ts`).
-- The fallen walk on their layer, last and tougher; put down they come home;
-  one at a time; a board at the cap makes room (`test/stash.test.ts`).
+- The turned walk on their layer, last and tougher; put down, what they
+  carried comes home; one at a time; a board at the cap makes room
+  (`test/stash.test.ts`); holding out, brought home, turned, scrapped, laid
+  to rest (`test/roster.test.ts`).
 - The trader stands on both campaigns and never at a fork; the same stall
   twice (`test/stash.test.ts`).
 - Every row but hands has two marks; a mark turns only a measured dial; a
@@ -112,7 +135,7 @@ first; the app writes it into the kit and out of `lost`.
 ## See also
 
 - Decisions: [a ball is a thing spent](../decisions/2026-09-24-a-ball-is-a-thing-spent.md) ·
-  [a night that ends early leaves a fallen](../decisions/2026-09-24-a-night-that-ends-early-leaves-a-fallen.md) ·
+  [a fallen survivor is missing, then turned](../decisions/2026-09-25-a-fallen-survivor-is-missing-then-turned.md) ·
   [the Cordon is a find](../decisions/2026-09-24-hands-are-the-floor.md) ·
   [the marks are a row's own upgrades](../decisions/2026-09-24-the-marks-are-a-rows-own-upgrades.md) ·
   [the wardrobe is only ever a look](../decisions/2026-09-21-a-price-is-a-band.md) ·

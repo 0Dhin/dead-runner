@@ -3,16 +3,18 @@
 // through a scrim. W10 spends red exactly twice, W11 not at all.
 
 import { CONFIG, type BallKind, type FinaleCue, type PaddleKind, type SceneKind } from '../../config.ts';
-import type { Opened } from '../../meta/profile.ts';
+import type { News, Opened } from '../../meta/profile.ts';
+import { fullName, holdOf, livesOf, shortName, type Person } from '../../meta/people.ts';
 import { clockOf } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Placed } from '../../app/standings.ts';
 import { el } from '../el.ts';
-import { bareName, hhmm, num } from '../format.ts';
+import { hhmm, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, sheetBody } from '../kit/index.ts';
 import { incomeLine } from './income.ts';
 import { packLine } from './loadout.ts';
+import { kindName, traitLine } from './people.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { briefingSheet, startScreen } from './start.ts';
 import './run.css';
@@ -45,6 +47,12 @@ export interface View {
   placing: Promise<Placed> | null;
   /** where this dawn can walk on to, or null */
   walk: SceneKind | null;
+  /** what the banked night did to the people (`newsOf`); null before it is
+   *  banked, and for a shaped run, which banks nothing */
+  news: News | null;
+  /** who was on the road in this place as the night opened, for a board
+   *  that brings them home to name them */
+  onRoad: Person | null;
 }
 
 export interface RunActions {
@@ -208,6 +216,43 @@ function doneRows(ids: string[]): (Node | null)[] {
   ];
 }
 
+const nightsOf = (n: number): string => `${n} ${n === 1 ? 'night' : 'nights'}`;
+
+/** what the night did to the people, a row each: who rose, who is hurt, who
+ *  is on the road, who came home, turned, ended or joined */
+function newsRows(n: News | null): HTMLElement[] {
+  if (!n) return [];
+  const rows: HTMLElement[] = [];
+  const o = n.out;
+  if (o && n.fell) {
+    rows.push(row({ kind: 'value', title: `${fullName(o)} is missing`, subtitle: `Holding out where they fell. Clear that board yourself within ${nightsOf(holdOf(o))} to bring them home.`, detail: 'Missing', detailTone: 'tint' }));
+  } else if (o) {
+    if (n.rank) rows.push(row({ kind: 'value', title: fullName(o), subtitle: n.rank.trait ? `A new trait: ${n.rank.trait}.` : `${num(o.record.dawns)} dawns survived.`, detail: n.rank.name, detailTone: 'gold' }));
+    if (o.wounds > 0) {
+      const heals = CONFIG.people.kinds[o.kind].heals;
+      const lives = livesOf(o, CONFIG.run.lives);
+      rows.push(row({
+        kind: 'value',
+        title: `${shortName(o)} is ${heals ? 'wounded' : 'damaged'}`,
+        subtitle: heals ? 'A wound heals every night someone else goes out, or at the Camp, for scrap.' : 'A machine is repaired at the Camp, for scrap.',
+        detail: `${lives} ${lives === 1 ? 'life' : 'lives'}`, detailTone: 'danger',
+      }));
+    }
+  }
+  if (n.home) rows.push(row({ kind: 'value', title: `${fullName(n.home)} came home`, subtitle: 'Found holding out, wounded, with everything they carried.', detail: 'Home', detailTone: 'state' }));
+  if (n.turned) rows.push(row({ kind: 'value', title: `${fullName(n.turned)} has turned`, subtitle: 'Put them down where they fell to take back what they carry.', detail: 'Turned', detailTone: 'danger' }));
+  for (const m of n.ended) {
+    rows.push(row({
+      kind: 'value', title: fullName(m.who),
+      subtitle: m.end === 'rest' ? 'You put them down. They are at rest.' : m.end === 'scrapped' ? 'Its core can be rebuilt at the Camp.' : 'Lost on the road.',
+      detail: m.end === 'rest' ? 'At rest' : m.end === 'scrapped' ? 'Scrapped' : 'Lost', detailTone: m.end === 'lost' ? 'danger' : undefined,
+    }));
+  }
+  for (const j of n.joined) rows.push(row({ kind: 'value', title: `${fullName(j)} joined`, subtitle: `${kindName(j)} ${CONFIG.roles[j.role].word} · ${traitLine(j)}`, detail: j.joined === 'shelter' ? 'From a shelter' : 'Off the road', detailTone: 'state' }));
+  if (!rows.length) return [];
+  return [sectionHeader({ title: 'Survivors' }), group(...rows)];
+}
+
 function route(run: Run): HTMLElement {
   return group(...run.path.map((node, i) => row({
     kind: 'value',
@@ -263,8 +308,10 @@ function endingFoot(v: View, a: RunActions): HTMLElement {
 
 /** what the fallen meant tonight: what came back from one put down, and what
  *  stays on the road with the one this night leaves */
+/** what came back off a turned fallen put down; someone brought home is
+ *  the news's to say */
 function recoveredRows(run: Run): HTMLElement[] {
-  if (!run.recovered) return [];
+  if (!run.recovered || run.rescued) return [];
   return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle), detail: 'Back', detailTone: 'state' })];
 }
 
@@ -337,11 +384,13 @@ function overrun(v: View, best: number, a: RunActions): Screen {
           ]),
           recovered.length ? group(...recovered) : null,
           ...doneRows(v.nightDone),
-          fallenHere ? sectionHeader({ title: 'Your fallen' }) : null,
+          ...newsRows(v.news),
+          // what stays on the road with them
+          fallenHere ? sectionHeader({ title: 'On the road' }) : null,
           fallenHere ? group(row({
             kind: 'value',
             title: `${CONFIG.scenes[run.place].name} · board ${run.depth + 1}`,
-            subtitle: `Your ${bareName(CONFIG.survivors[run.survivorKind].name)} walks with them now, carrying ${carriedLine(run.carried, take.left, run.paddleKind)}. Reach this board again and put them down to take it back.`,
+            subtitle: `${v.news?.out ? shortName(v.news.out) : 'Your fallen'} has ${carriedLine(run.carried, take.left, run.paddleKind)}.`,
             detail: 'Waiting',
             detailTone: 'tint',
           })) : null,
@@ -393,6 +442,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
         v.unlocked.length ? c.reveal(sectionHeader({ title: 'Opened' }), 1550) : null,
         v.unlocked.length ? c.reveal(openedRows(v.unlocked), 1550) : null,
         ...doneRows(v.nightDone).map((n) => c.reveal(n as HTMLElement, 1575)),
+        ...newsRows(v.news).map((n) => c.reveal(n, 1590)),
 
         c.reveal(sectionHeader({ title: 'The road you walked' }), 1600),
         c.reveal(route(run), 1600),
@@ -472,9 +522,13 @@ function cleared(v: View, a: RunActions): Screen {
     // a contract finished on this board is said the board it happens
     ...v.done.map((id) => contractOf(id)).filter((d) => d !== undefined).map((d) =>
       c.reveal(el('div', { class: 'run__contract t-subhead', text: `${d!.name} · done` }), 2300)),
-    // the fallen put down on this board: the pack is back
+    // the fallen put down on this board: the pack is back; someone holding
+    // out on it: they are coming home
     ...(sim.stats.fallen === 1 && run.recovered
       ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your pack is back · ${carriedLine(run.recovered.balls, run.recovered.scrap)}` }), 2300)]
+      : []),
+    ...(run.rescued && run.recovered && run.fallen?.depth === run.node.depth
+      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `${v.onRoad ? shortName(v.onRoad) : 'Your fallen'} held out · coming home with ${carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle)}` }), 2300)]
       : []),
     c.reveal(button({
       text: run.owed ? 'Take stock' : 'The road on',
@@ -529,7 +583,7 @@ function paused(v: View, a: RunActions): Screen {
 /** The one confirm in the game: giving up is falling, and a destructive button
  *  one row under Resume is a slip away. A sheet over whatever asked, the cost
  *  said once, the way back Gray. */
-export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, standing: { score: number; wave: number } | null = null): Screen {
+export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, standing: { score: number; wave: number } | null = null, who: Person | null = null): Screen {
   // a siege ends at its score: the sim's (`standing`), the run's copy being
   // stale while the board is open
   if (run.siege) {
@@ -559,9 +613,10 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
       group(
         // the boards survived paid as they cleared; half stays with the fallen
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
-        // …and what stays on the road: giving up is falling
+        // …and who stays on the road: giving up is falling
+        who ? row({ kind: 'value', title: fullName(who), subtitle: `Left where they stand, holding out for ${nightsOf(holdOf(who))}`, detail: 'Missing', detailTone: 'danger' }) : null,
         packLine(run.carried) || run.takings(true).left > 0 || run.paddleKind !== 'hands'
-          ? row({ kind: 'value', title: 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left, run.paddleKind), detail: 'On the road', detailTone: 'tint' })
+          ? row({ kind: 'value', title: who ? `${shortName(who)} keeps` : 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left, run.paddleKind), detail: 'On the road', detailTone: 'tint' })
           : null,
         row({ kind: 'value', title: 'Score and perks', subtitle: 'Lost', detail: 'Gone', detailTone: 'danger' }),
       ),

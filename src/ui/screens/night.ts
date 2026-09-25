@@ -8,13 +8,15 @@ import { BALL_KINDS, CONFIG } from '../../config.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
 import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
+import { shortName, type Person } from '../../meta/people.ts';
 import { el } from '../el.ts';
-import { bareName, cssHex, hhmm, num } from '../format.ts';
+import { cssHex, hhmm } from '../format.ts';
 import { button, chip, group, row, sheetBody, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
 import { fitRoute, routeField, type RoadState, type RouteSpot } from './route.ts';
 import { packLine } from './loadout.ts';
+import { carried } from './people.ts';
 import './night.css';
 
 /** The pitch between layers, and the room at the ends. The field is centred
@@ -64,6 +66,9 @@ export interface NightActions {
   /** with the Relief along, whether the unit will hold this node's board.
    *  Absent for any other survivor. */
   holds?: ((node: NightNode) => boolean) | undefined;
+  /** who the night left on the road here, if anyone: the run knows only
+   *  where, never who */
+  fallen?: Person | null | undefined;
 }
 
 export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
@@ -96,7 +101,7 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
   const label = (node: NightNode): string | undefined => {
     const s = spot(node);
     // …and the fallen's layer: where your pack is waiting
-    if (run.fallenOn(node)) return 'Your fallen';
+    if (run.fallenOn(node)) return a.fallen ? shortName(a.fallen) : 'Your fallen';
     const named = s.live || s.state === 'here' || node.roads.length === 0 || node.hard;
     return named ? (node.hard ? 'Hard road' : CONFIG.night.types[node.type].label) : undefined;
   };
@@ -173,17 +178,16 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   }));
 }
 
-/** the fallen on this board, said where the road is chosen */
-export function fallenRow(run: Run): HTMLElement | null {
+/** the fallen on this board, said where the road is chosen: holding out,
+ *  to be brought home by clearing it, or turned, to be put down */
+export function fallenRow(run: Run, who: Person | null): HTMLElement | null {
   const f = run.fallen;
   if (!f) return null;
-  const carried = [packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(' · ');
-  return row({
-    kind: 'plain',
-    title: `Your fallen ${bareName(CONFIG.survivors[f.survivor].name)}`,
-    subtitle: `Walks with them, carrying ${carried}. Put them down to take it back.`,
-    chip: chip('Fallen', 'tint'),
-  });
+  const name = who ? shortName(who) : 'Your fallen';
+  const what = carried(f);
+  return f.turned
+    ? row({ kind: 'plain', title: `${name} has turned`, subtitle: `Walks with them, carrying ${what}. Put them down to take it back.`, chip: chip('Turned', 'danger') })
+    : row({ kind: 'plain', title: `${name} is holding out here`, subtitle: `Clear this board yourself to bring them home, with ${what}.`, chip: chip('Missing', 'tint') });
 }
 
 /** the next board's ball, as a row the preview can open */
@@ -212,7 +216,7 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
     chrome: { sheet: levelChrome(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`, () => shell.pop()), scrim: 0.4 },
     body: sheetBody(
       // the fallen first, when they are down this road: it is the reason
-      run.fallenOn(node) ? group(fallenRow(run)) : null,
+      run.fallenOn(node) ? group(fallenRow(run, a.fallen ?? null)) : null,
       group(
         // the facts every level has (`level.ts`)
         ...levelRows(node, run.seed),

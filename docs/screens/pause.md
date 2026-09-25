@@ -3,7 +3,7 @@ kind: screen
 title: Paused — W9
 status: current
 updated: 2026-09-25
-verified: fd894252e8
+verified: 6506497f6a
 figma: W9
 source:
   - src/ui/screens/run.ts#paused
@@ -31,7 +31,8 @@ tap on the board behind it, where a thumb reaching for the shield would
 land ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)). Leave for now →
 `suspend()`: the run is written down and Tonight shows its one card over
 *Continue*. Give up → THE CONFIRM sheet, the one in the game: what banks
-(half the night's scrap), what the fallen keeps, what is gone, a
+(half the night's scrap), who is left on the road holding out and for how
+many nights, what they keep, what is gone, a
 Destructive *Give up the night* and a Gray *Keep it*; put away, it keeps it. Confirmed →
 `giveUp()` and [the overrun](overrun.md) says *You walked away*.
 

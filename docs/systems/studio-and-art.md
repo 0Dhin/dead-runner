@@ -2,13 +2,15 @@
 kind: system
 title: The studio and the art
 status: current
-updated: 2026-09-24
-verified: a317f2623a
+updated: 2026-09-25
+verified: 6dcf789a44
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
   - src/studio/page.ts
   - src/ui/art.ts
+  - src/ui/faces.ts
+  - src/render/hero.ts
   - src/config/studio.ts
 ---
 
@@ -23,7 +25,9 @@ the sim exactly as in the street. `npm run studio` writes
 `src/ui/art/<family>/<id>.webp` and a contact sheet
 ([the instrument](../instruments/studio.md)); the shell reads a portrait by
 key through one glob (`ui/art.ts`). The one renderer allowed in the shell
-is [the live hero](render-stage-and-camera.md).
+is [the live hero](render-stage-and-camera.md). A PERSON is not a row, and
+has no file: their portrait is drawn at runtime by the app's own rig
+([people](#people)).
 
 ## The shape
 
@@ -32,8 +36,8 @@ is [the live hero](render-stage-and-camera.md).
   pools and the view. No scenery; one light (`studioSky`, off
   `STUDIO.sky`, the same the live hero borrows); the grounding OFF, since
   it darkens the last half-unit above a road there is none of.
-- **One frame per family** (`STUDIO.frame`): `body` for the horde and the
-  survivors, `energy` for the balls and the drops, `shield`, `pack`. Never
+- **One frame per family** (`STUDIO.frame`): `body` for the horde, `energy`
+  for the balls and the drops, `shield`, `pack`. Never
   fitted per row, because SCALE IS INFORMATION — a brute stands taller in
   its frame than a walker, which is the claim its page makes in words
   ([decision](../decisions/2026-09-18-a-rows-art-is-a-capture.md)). A frame
@@ -51,14 +55,9 @@ is [the live hero](render-stage-and-camera.md).
   `PaddleRig.reset`), or a portrait's phase depends on how many came before.
   - A BODY is WALKED onto its mark (the gait rides distance), in slot 6 —
     slot 0 draws dark and short on the horde's per-body jitter.
-  - A SURVIVOR is POSED in the display pose (`showcase`), the camera
-    unmoved: the rig turns to face the lens as the live hero does on the
-    Camp, so the portrait that shows until the first live frame is the same
-    person at the same angle; shot `bare`, with no pack and no ball, so the
-    portrait is the person. The paddle goes back by the rest's standoff,
-    because turned he stands that far up the lane from it.
   - A SHIELD is shot alone and turned to the lens; a PACK alone and
-    UNTURNED, the satchel small because a satchel is small.
+    UNTURNED, the satchel small because a satchel is small, on one person
+    drawn the same every run (`BEARER`) so a re-shoot is the same picture.
   - A BALL is shot at a CRAWL: its stretch rides speed, and at a dead stop
     has no direction. A DROP is its form and its halo.
 - **The files**: WebP with alpha — lossy, and safe because WebP keeps alpha
@@ -74,6 +73,23 @@ is [the live hero](render-stage-and-camera.md).
   kept through `__zb.photo` with the breach red out and a poster grade
   ([decision](../decisions/2026-09-15-an-art-slot-is-the-live-board.md)).
 
+## People
+
+A survivor is generated, so there is nothing to shoot ahead of time.
+`faceOf(who)` (`ui/faces.ts`) answers a plate at once, empty, and asks the
+app's painter for the still; the app queues SITTINGS and takes one a frame,
+only while a screen covers the board, where the rig is drawn for nobody but
+the lens: the rig wears the person (`lookOf`), sits (`PaddleRig.sit`: the
+display pose with empty hands, no shield and open eyes), and `Hero.still`
+takes the frame at the studio's master size (`studio.size`), with the
+studio's light and the live hero's lens. The game's buffer has no alpha, so
+the rig is drawn twice with the hour's haze taken away, on black and on
+white, and the difference is its coverage; a pass that comes back as the
+bare clear is drawn again, and a sitting that will not come out sits again a
+few times, then the plate keeps its ground. The still is kept for the session
+by who the person looks like (`sitterKey`), so two plates of one person are
+one sitting. A person stands on their jacket (`standOf`).
+
 ## The rules it keeps
 
 - An empty or cropped frame FAILS the run; a poster with no crowd, no ball
@@ -82,7 +98,7 @@ is [the live hero](render-stage-and-camera.md).
   reload the page being shot: posters first and in memory, and the sheet
   only after the reload lands ([studio](../instruments/studio.md)).
 - Every row has a portrait and every file is a row
-  (`test/studio.test.ts`); hands and the perks are the exclusions.
+  (`test/studio.test.ts`); hands, the perks and people are the exclusions.
 - Nothing binary ships without a row in `ASSETS.md`; the portraits are
   regenerated, never copied in.
 
@@ -91,7 +107,9 @@ is [the live hero](render-stage-and-camera.md).
 - Decisions: [a row's art is a capture](../decisions/2026-09-18-a-rows-art-is-a-capture.md)
   (the shields and packs alone, the perks a glyph) ·
   [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)
-  (and so do the survivors' portraits) · superseded:
+  (and so do the people's portraits) ·
+  [a survivor is a person in a role](../decisions/2026-09-25-a-survivor-is-a-person-in-a-role.md)
+  (their portrait is rendered for them) · superseded:
   [shields not photographed](../decisions/2026-09-18-shields-not-photographed.md)
 - Log: [the studio](../log/2026-09-18-the-studio.md) ·
   [the Tonight deck](../log/2026-09-23-the-tonight-deck.md) ·

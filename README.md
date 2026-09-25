@@ -41,7 +41,7 @@ floor between two balustrades over nothing, two fluted pillars at the porch
 carrying the sun and the moon, torchères burning down both rails, a
 colonnade running into the dark, and a sky all round — a band of stars,
 nebulae, a ringed planet, the odd meteor — and ONE board that never ends, the waves climbing until
-you are put down, the day's score the score, the survivor, ball and shield
+you are put down, the day's score the score, the role, ball and shield
 the day's kit, the same for everyone. The Street, the Park, the Camp
 and the contracts are the full game, one purchase, not built yet
 (`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. The docs are a vault: start at
@@ -91,8 +91,8 @@ gestures on a sheet.
   head, and throws it again when you tap — so every throw is aimed and the
   price is the time the horde keeps walking — and every body that gets past
   him costs a life. The first shelter you reach hands you the
-  checkpoint's riot shield. Fall, and your fallen walks off with it on their
-  back until you put them down — or buy another. Every shield and ball has
+  checkpoint's riot shield. Fall, and it stays on the road with whoever
+  fell until you get them back — or buy another. Every shield and ball has
   two **marks** to buy on its page once you have cleared enough boards with
   it, each making what that row does stronger. Your **pack** is an object
   too: a satchel of three to begin, a backpack of four, a rucksack of six,
@@ -108,11 +108,16 @@ gestures on a sheet.
   walks in. A ball is spent by being played, and the board after goes back
   to the Standard until you pick another. What is left in the pack at dawn
   comes home. A night that ends early — overrun, or given up — banks half
-  its scrap, and your bearer rises with the horde on the board where they
-  fell, carrying the rest and every ball still in the pack: in your
-  survivor's colours, ringed and lit in the colour of what they carry. Reach
-  that board again and put them down, and it is all yours again; let them
-  through, or fall again first, and it is gone.
+  its scrap, and whoever went out is left on the road where they fell,
+  carrying the rest and every ball still in the pack. For two nights they
+  are MISSING, holding out: clear that board yourself and they come home,
+  wounded, with all of it. Leave them, and they TURN — they rise with the
+  horde on that board, in their own clothes, ringed and lit in the
+  colour of what they carry. Put them down and what they carried is yours
+  again, and they are laid to rest; let them through, or fall again first,
+  and they are lost. A robot is never turned: when its nights run out it is
+  scrapped, and its core can be rebuilt. Everyone lost is remembered at the
+  Camp.
 - **At dawn you can walk on** to the next place, at the same difficulty,
   with your lives, perks, pack and everything the walk has earned — banked
   only when you choose to go home, and on your fallen if you do not get
@@ -122,8 +127,8 @@ gestures on a sheet.
   the Street's dawn and halfway down the Park, selling balls for the pack,
   pips and a drop for what the night has earned so far. Some perks are for
   one ball (the Wildfire's fire, the Frost's chill) and turn up only while
-  your pack holds it. And the Camp sells **looks** — an outfit for a
-  survivor, a paint for a shield — that are only ever a look.
+  your pack holds it. And the Camp sells **paint** for a shield that is
+  only ever a look; your survivors wear their own clothes.
 - **Loadout between boards:** the map carries a *Loadout* row, and the
   Camp's shield pages equip while a night waits. A shield swapped
   there is the next board's — every row is a sidegrade, so it changes the
@@ -142,10 +147,11 @@ gestures on a sheet.
 - **The Camp** is where you get ready, in three parts. **Survivors** is
   your roster: a deck of cards, the one in the middle drawn live in their
   own kit, turned to face you with the ball in hand and the shield stood
-  beside them — every survivor holds their own shield, pack and packed
-  balls, so the Keeper can stand ready with the Net and Frosts while the
-  Sentry holds the Ram and Embers — and swiping to a card picks them. Under
-  the deck is that survivor's kit as slots (tap one to pick) and *Play*.
+  behind them — every survivor holds their own shield, pack and packed
+  balls, so your Keeper can stand ready with the Net and Frosts while a
+  Sentry holds the Ram and Embers — and swiping to a card picks who goes out.
+  Under the deck is their kit as slots (tap one to pick) and *Play*; under
+  that, today's recruits at the gate, the bunks, and the names remembered.
   **Gear** is everything that is yours — shields, balls, packs — each with
   its own page showing the trade against the baseline, what it does, your
   record with it, its marks and looks; the perks, the horde and the drops
@@ -164,12 +170,22 @@ gestures on a sheet.
   thumb on every reversal and leans into the move; a light one (the
   guardrail, the net) answers at once and runs a little further than your
   thumb did.
-- **Survivors** are who stands behind the shield, and every one is a
-  different way to hold the line, never a stronger one. *The Sentry* is
-  nerve alone. *The Keeper* (found on the road) dives for a ball about to
-  miss the shield's edge when your thumb is already moving hard toward it —
-  a save, and then she is down for half a second with the line open. *The
-  Relief* (revealed after your first dawn) is a unit that takes the watch
+- **Survivors** are people, each one drawn for your game alone — a name,
+  a face, a build, clothes, and a TRAIT or two — and yours to lose. Some are
+  human, some cyborgs with a part replaced (a steel arm, an optic, a core
+  in the chest) that is their first trait, and a few are robots. Every one
+  holds a ROLE, and every role and trait is a different way to hold the
+  line, never a stronger one. They RANK up with the dawns they survive — a
+  Veteran earns a second trait and a nickname, a Legend a third — and you
+  can rename them. A life lost is a WOUND they come home with: they go out
+  next with a life fewer, until a night of rest heals it, or the Camp mends
+  it for scrap, so you rotate who goes out. Three wait at the gate every
+  day for a bunk and a price, and a shelter on the road may hold someone
+  who comes home with you at dawn. You begin with three and four bunks, and
+  build more. *The Sentry* is nerve alone. *The Keeper* dives for a ball
+  about to miss the shield's edge when your thumb is already moving hard
+  toward it — a save, and then they are down for half a second with the
+  line open. *The Relief*, always a robot, is a unit that takes the watch
   you have already stood: on a level you have cleared by hand at that
   difficulty it plays itself and banks nothing — no score, no finds, no draft —
   and hands over any board you have not. Your hand outranks it at any
@@ -259,10 +275,11 @@ horde comes in waves that never stop — every wave heavier than the last,
 every fifth a surge, and a rest after each surge that relights your shield —
 and the score climbs with the wave you are on. It ends when you are put
 down, and what it leaves is a record: your best today, your best ever, the
-wave you reached. You do not choose what you take in: the survivor, the
-ball and the shield are the DAY'S KIT, drawn by the calendar — the same
-three for everyone, a new three at midnight — so a free player tries every
-survivor, shield and ball over the weeks; and the waves are the day's too, the
+wave you reached. You do not choose what you take in: the role, the ball
+and the shield are the DAY'S KIT, drawn by the calendar — the same three for
+everyone, a new three at midnight, played by someone of the day with no
+traits — so a free player tries every role, shield and ball over the weeks;
+and the waves are the day's too, the
 same board for everyone today, so the day's best is a fair contest. Its one rule is the void: the balustrade keeps the ball on both
 sides, and a body shoved against it goes over. No perks, no draft, no
 dawn. The Street, the Park, the Camp and the contracts are the full

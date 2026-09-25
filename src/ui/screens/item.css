@@ -26,6 +26,9 @@
 .it-hero__chip { position: absolute; top: 10px; left: 10px; }
 .it-hero .ld-perk--big { width: 68px; height: 68px; }
 .it-unknown { color: var(--label-tertiary); }
+/* a few portraits side by side, overlapping a little (the memorial's) */
+.it-faces { display: flex; justify-content: center; }
+.it-faces > .ld-portrait + .ld-portrait { margin-left: -18px; }
 
 .it-name { margin: 0 var(--inset); color: var(--label-primary); }
 /* the one line that says where this row stands with you */

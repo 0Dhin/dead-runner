@@ -2,8 +2,8 @@
 kind: system
 title: The sim
 status: current
-updated: 2026-09-24
-verified: 257dfdd80d
+updated: 2026-09-25
+verified: 4d9a5faa9c
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -47,7 +47,8 @@ nothing writes back. The night, the run and the profile are the
   board's (`ready`, `playing`, `cleared`, `over`); dawn is the run's.
 - **A row is copied, never named.** `startBoard` copies the ball row onto
   `Sim.ball`, the shield row onto `Sim.paddle` and `Sim.active`, the
-  survivor's verb onto `Sim.survivor`, and `RunMods` into each as
+  role's verb onto `Sim.survivor` (`Ledger.role`, never a person), and
+  `RunMods` — the perks', the marks' and the traits' — into each as
   multipliers ([balls](balls.md), [shields](shields.md),
   [survivors](survivors.md)).
 - **Events are a pooled ring** (`EVENT_POOL` deep), valid until the next

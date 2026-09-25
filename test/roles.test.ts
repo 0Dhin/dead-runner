@@ -1,14 +1,14 @@
-// The survivor table (docs/systems/survivors.md): a row the rig dresses, the
-// sim reads once at a board's opening, and the meta earns. These pin the two
-// mechanisms a survivor may have — the Keeper's dive, a sim verb, and the
-// Relief's watch, which is input and a rule about what a board banks.
+// The role table (docs/systems/survivors.md): what a survivor plays as, read
+// once by the sim at a board's opening. These pin the two mechanisms a role
+// may have — the Keeper's dive, a sim verb, and the Relief's watch, which is
+// input and a rule about what a board banks. Who plays it is `people.test.ts`.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, PLACES, SURVIVOR_KINDS, type SurvivorKind } from '../src/config.ts';
+import { CONFIG, KINDS, ROLE_KINDS, type RoleKind } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { SAVE_VERSION, emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
-import { Run } from '../src/meta/run.ts';
+import { Run, plainBearer } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Recorder, hashSim, logOf } from '../src/sim/replay.ts';
@@ -16,8 +16,8 @@ import type { SimInput } from '../src/sim/types.ts';
 import { autoRun, cal, events, parkZombie, ticks } from './helpers.ts';
 
 
-/** a sim opened on a survivor, on a fresh sheet — what `Run.ledger` hands over */
-const as = (kind: SurvivorKind, seed = 1, board = 0): Sim => new Sim(seed, cal(board), { lives: 3, score: 0, shield: 3, survivor: kind });
+/** a sim opened in a role, on a fresh sheet — what `Run.ledger` hands over */
+const as = (role: RoleKind, seed = 1, board = 0): Sim => new Sim(seed, cal(board), { lives: 3, score: 0, shield: 3, role });
 
 /** a ball a hair above the shield's top plane, `past` beyond its right end
  *  AFTER a tick of the given paddle motion, falling straight down — the
@@ -36,75 +36,52 @@ const RIGHT: SimInput = { move: 1, target: NaN, launch: false };
 const LEFT: SimInput = { move: -1, target: NaN, launch: false };
 const STILL: SimInput = { move: 0, target: NaN, launch: false };
 
-describe('the survivor table', () => {
-  it('every row has a hook of five words or fewer and a line of at most two sentences', () => {
-    for (const [id, row] of Object.entries(CONFIG.survivors)) {
-      expect(row.hook.split(' ').length, `${id}.hook`).toBeLessThanOrEqual(5);
-      expect(row.hook.length, `${id}.hook`).toBeGreaterThan(0);
-      expect(row.line.split(/[.!?] /).length, `${id}.line`).toBeLessThanOrEqual(2);
+describe('the role table', () => {
+  it('every role has a hook of five words or fewer and a line of at most two sentences', () => {
+    for (const [id, role] of Object.entries(CONFIG.roles)) {
+      expect(role.hook.split(' ').length, `${id}.hook`).toBeLessThanOrEqual(5);
+      expect(role.hook.length, `${id}.hook`).toBeGreaterThan(0);
+      expect(role.line.split(/[.!?] /).length, `${id}.line`).toBeLessThanOrEqual(2);
     }
   });
 
-  it('the Sentry is the survivor the game shipped with: no verb, no way in, open from the start', () => {
-    const s = CONFIG.survivors.sentry;
+  it('the Sentry is the role the game shipped with, and a bare sim plays it: no verb', () => {
+    const s = CONFIG.roles.sentry;
     expect(s.dive ?? s.relief ?? s.ability).toBeUndefined();
-    expect(s.unlock ?? s.cost ?? s.find).toBeUndefined();
-    expect(SURVIVOR_KINDS[0]).toBe('sentry');
+    expect(ROLE_KINDS[0]).toBe('sentry');
   });
 
-  it('every row is well formed: one way in at most, a hidden row has a feat, and every bone it names exists', () => {
-    for (const id of SURVIVOR_KINDS) {
-      const row = CONFIG.survivors[id];
-      expect([row.unlock, row.cost, row.find].filter((x) => x !== undefined).length, `${id}: one way in`).toBeLessThanOrEqual(1);
-      if (row.hidden) expect(row.unlock, `${id}: hidden needs a feat`).toBeDefined();
-      expect(row.build.height).toBeGreaterThan(1);
-      expect(row.build.girth).toBeGreaterThan(0);
-      expect(row.palette).toHaveLength(3);
-      for (const gear of row.gear) expect(B[gear.bone], `${id}: gear on "${gear.bone}"`).toBeDefined();
-      for (const bone of Object.keys(row.morph ?? {})) expect(B[bone], `${id}: morph of "${bone}"`).toBeDefined();
-      // one verb at most: a dive, or the watch — never both
-      expect([row.dive, row.relief].filter((x) => x !== undefined).length).toBeLessThanOrEqual(1);
-      // a row with a verb says so on its page
-      if (row.dive || row.relief) expect(row.ability).toBeDefined();
+  it('every role is well formed: one verb at most, said on its page, its garment on bones that exist', () => {
+    for (const id of ROLE_KINDS) {
+      const role = CONFIG.roles[id];
+      expect([role.dive, role.relief].filter((x) => x !== undefined).length, `${id}: one verb`).toBeLessThanOrEqual(1);
+      if (role.dive || role.relief) expect(role.ability, `${id}: says its verb`).toBeDefined();
+      for (const gear of role.garment.gear) expect(B[gear.bone], `${id}: gear on "${gear.bone}"`).toBeDefined();
+      for (const bone of Object.keys(role.garment.morph ?? {})) expect(B[bone], `${id}: morph of "${bone}"`).toBeDefined();
+      expect(role.palettes.length, `${id}: palettes to draw`).toBeGreaterThan(1);
+      expect(role.kinds.length, `${id}: someone may take it`).toBeGreaterThan(0);
     }
-    expect(CONFIG.survivors.keeper.dive).toBeDefined();
-    expect(CONFIG.survivors.relief.relief).toBe(true);
-    expect(CONFIG.survivors.relief.hidden).toBe(true);
-    expect(CONFIG.survivors.relief.visor).toBeDefined();
+    expect(CONFIG.roles.keeper.dive).toBeDefined();
+    expect(CONFIG.roles.relief.relief).toBe(true);
   });
 
-  it('a person wears a face of their own, never the horde’s, and every iris sits on an eye it can look across', () => {
-    for (const id of SURVIVOR_KINDS) {
-      const row = CONFIG.survivors[id];
-      const face = row.gear.filter((g) => g.face);
-      if (face.length === 0) continue;
-      // the horde's face is the fallen's, and its jaw a crease that read as a second mouth
-      for (const bone of ['eyeL', 'eyeR', 'maw', 'brow', 'jaw']) expect(row.morph?.[bone]?.hide, `${id}: the horde's ${bone}`).toBe(true);
-      const irises = face.filter((g) => g.face === 'iris');
-      expect(irises.length, `${id}: two irises`).toBe(2);
-      for (const iris of irises) {
-        const eye = face.find((g) => g.face === 'eye' && g.bone === iris.bone
-          && Math.sign(g.offset[0]) === Math.sign(iris.offset[0])
-          && Math.abs(g.offset[1] - iris.offset[1]) < g.size[1] / 2);
-        expect(eye, `${id}: an eye under the iris at x ${iris.offset[0]}`).toBeDefined();
-        expect(eye!.size[0], `${id}: room to look`).toBeGreaterThan(iris.size[0]);
-      }
-    }
-    expect(CONFIG.survivors.sentry.gear.some((g) => g.face)).toBe(true);
-    expect(CONFIG.survivors.keeper.gear.some((g) => g.face)).toBe(true);
+  it('a robot is always the Relief, and the Relief always a robot; every kind has a role', () => {
+    expect(CONFIG.roles.relief.kinds).toEqual(['robot']);
+    for (const id of ROLE_KINDS) if (id !== 'relief') expect(CONFIG.roles[id].kinds, id).not.toContain('robot');
+    for (const kind of KINDS) expect(ROLE_KINDS.some((id) => CONFIG.roles[id].kinds.includes(kind)), kind).toBe(true);
   });
 
-  it('the ledger carries the row, and the sim copies its verb without naming it', () => {
+  it('the ledger carries the role, and the sim copies its verb without naming anyone', () => {
     const k = as('keeper');
-    const d = CONFIG.survivors.keeper.dive!;
-    expect(k.survivorKind).toBe('keeper');
+    const d = CONFIG.roles.keeper.dive!;
+    expect(k.role).toBe('keeper');
     expect(k.survivor.reach).toBe(d.reach);
     expect(k.survivor.speed).toBe(d.speed);
     expect(k.survivor.downTicks).toBe(Math.round(d.down * CONFIG.sim.hz));
     const s = as('sentry');
     expect(s.survivor.reach).toBe(0);
     const bare = new Sim(1, cal(0));
-    expect(bare.survivorKind).toBe('sentry');
+    expect(bare.role).toBe('sentry');
     expect(bare.survivor.reach).toBe(0);
   });
 });
@@ -123,7 +100,7 @@ describe('the dive', () => {
   });
 
   it('never fires with the shield still, moving away, or too far short', () => {
-    for (const [input, past, why] of [[STILL, 0.3, 'still'], [LEFT, 0.3, 'moving away'], [RIGHT, CONFIG.survivors.keeper.dive!.reach + 0.2, 'beyond reach']] as const) {
+    for (const [input, past, why] of [[STILL, 0.3, 'still'], [LEFT, 0.3, 'moving away'], [RIGHT, CONFIG.roles.keeper.dive!.reach + 0.2, 'beyond reach']] as const) {
       const sim = as('keeper');
       pastTheEdge(sim, past, input.move * CONFIG.paddle.keySpeed);
       const b = sim.balls.find((x) => x.alive)!;
@@ -171,7 +148,7 @@ describe('the dive', () => {
 
   it('is replay state: a Keeper board replays hash for hash', () => {
     const seed = 99;
-    const ledger = { lives: 3, score: 0, shield: 3, survivor: 'keeper' as const };
+    const ledger = { lives: 3, score: 0, shield: 3, role: 'keeper' as const };
     const live = new Sim(seed, cal(1), ledger);
     const rec = new Recorder();
     const input: SimInput = { move: 0, target: NaN, launch: false };
@@ -214,15 +191,15 @@ describe('the dive', () => {
 
 /** a board that was cleared without costing anything, with something to
  *  bank — so what the run keeps of it is the whole question */
-const clearedSim = (survivor: SurvivorKind = 'relief'): Sim => ({
-  phase: 'cleared', lives: 3, score: 400, shield: 2, stars: 3, tick: 600, ballKind: 'standard', paddleKind: 'cordon', survivorKind: survivor,
+const clearedSim = (role: RoleKind = 'relief'): Sim => ({
+  phase: 'cleared', lives: 3, score: 400, shield: 2, stars: 3, tick: 600, ballKind: 'standard', paddleKind: 'cordon', role,
   stats: { kills: 5, killsBy: { walker: 5, runner: 0, brute: 0 }, hits: 9, breaches: 0, ballsLost: 0, livesLost: 0, drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0 },
 } as unknown as Sim);
 
 describe('the Relief', () => {
   it('holds a level at a difficulty cleared by hand, and no other', () => {
     // the unit is the level, the thing that repeats
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('relief') });
     const p: Profile = { ...emptyProfile(), held: {} };
     expect(reliefHolds(p, run)).toBe(false);
     const withIt: Profile = { ...p, held: { [run.place]: { [run.tier]: 1 << run.node.id } } };
@@ -233,13 +210,13 @@ describe('the Relief', () => {
     const harder: Profile = { ...p, held: { [run.place]: { medium: 1 << run.node.id } } };
     expect(reliefHolds(harder, run)).toBe(false);
     // and the rule is the Relief's: the Sentry with the same record holds nothing
-    const sentry = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'sentry' });
+    const sentry = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('sentry') });
     expect(reliefHolds(withIt, sentry)).toBe(false);
     expect(heldByHand(withIt, sentry, sentry.node)).toBe(true);
   });
 
   it('a board it held banks nothing; a board the thumb held marks the watch stood', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('relief') });
     run.watch = 'relief';
     run.finish(clearedSim());
     expect(run.score).toBe(0);
@@ -253,7 +230,7 @@ describe('the Relief', () => {
     expect(run.shield).toBe(2);
     expect(run.path).toHaveLength(1);
 
-    const hand = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
+    const hand = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('relief') });
     hand.watch = 'hand';
     hand.finish(clearedSim());
     expect(hand.score).toBe(400);
@@ -266,7 +243,7 @@ describe('the Relief', () => {
   });
 
   it('a board it held that was lost is still a board lost', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('relief') });
     run.watch = 'relief';
     run.finish({ ...clearedSim(), phase: 'over', lives: 0 } as unknown as Sim);
     expect(run.outcome).toBe('overrun');
@@ -274,7 +251,7 @@ describe('the Relief', () => {
   });
 
   it('the night folds the watches stood into the profile, under the place and the difficulty walked', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'sentry' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('sentry') });
     run.watch = 'hand';
     run.finish(clearedSim('sentry'));
     run.leave();
@@ -301,7 +278,7 @@ describe('the Relief', () => {
     // in an old mask names a different level: dropped the same way
     expect(read({ v: 2, held: { street: { easy: 0x3ff } } }).held).toEqual({});
     // and a night left for now keeps them
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'relief' });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('relief') });
     run.watch = 'hand';
     run.finish(clearedSim());
     const back = Run.restore(JSON.parse(JSON.stringify(run.save())));
@@ -315,20 +292,13 @@ describe('the Relief', () => {
     expect(Run.restore({ ...JSON.parse(JSON.stringify(run.save())), held: { street: 5 } })).toBeNull();
   });
 
-  it('a board log carries the survivor row, so a rebuilt board dives like the one that was left', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 5, survivor: 'keeper' });
+  it('a board log carries the role, so a rebuilt board dives like the one that was left', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('keeper') });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     const back = Run.restore(JSON.parse(JSON.stringify(run.save(logOf(sim, run.ledger(), [])))));
-    expect(back?.board?.ledger.survivor).toBe('keeper');
+    expect(back?.board?.ledger.role).toBe('keeper');
     const older = JSON.parse(JSON.stringify(run.save(logOf(sim, run.ledger(), []))));
-    delete older.board.ledger.survivor;
-    expect(Run.restore(older)?.board?.ledger.survivor).toBe('sentry');
-  });
-
-  it('is hidden until a dawn has been reached by hand', () => {
-    const p = emptyProfile();
-    expect(CONFIG.survivors.relief.unlock).toEqual({ stat: 'dawns', n: 1, line: expect.any(String) });
-    expect(p.dawns).toBe(0);
-    expect(PLACES.length).toBeGreaterThan(0);
+    delete older.board.ledger.role;
+    expect(Run.restore(older)?.board?.ledger.role).toBe('sentry');
   });
 });

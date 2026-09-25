@@ -22,6 +22,8 @@
 //   node scripts/levels.ts --no-play       the tables only, no autopilot
 //   node scripts/levels.ts --ball wildfire on a ball row, against the Standard
 //   node scripts/levels.ts --paddle blade  on a shield row, against the Cordon
+//   node scripts/levels.ts --trait broad   a survivor's trait, against none
+//   node scripts/levels.ts --role keeper   in a role, against the Sentry
 //   node scripts/levels.ts --human         the reference that can miss
 //   node scripts/levels.ts --siege         the endless board on each place's
 //                                          set, from `--seeds` day seeds, held
@@ -35,7 +37,8 @@
 // (a small change reseeds the crowd), so parity is a band around the
 // baseline's totals, never a number.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, TRAIT_IDS, type BallKind, type PaddleKind, type RoleKind, type SceneKind, type Tier, type TraitId, type ZombieType } from '../src/config.ts';
+import { Run } from '../src/meta/run.ts';
 import { boardCost, boardFor, bodyCount, siegeBoard, streams } from '../src/meta/board.ts';
 import { daySeed } from '../src/meta/daily.ts';
 import { type NightNode, isSiege, nightFor, siegeNode } from '../src/meta/night.ts';
@@ -70,9 +73,17 @@ const dreadArg = flag('dread');
 const dreadAll = dreadArg === 'all';
 const dread = dreadAll || dreadArg === null ? 0 : Math.max(0, Math.min(CONFIG.dread.rungs.length, Number(dreadArg) || 0));
 if (!PADDLE_KINDS.includes(paddle)) throw new Error(`no shield row called "${paddle}" — one of ${PADDLE_KINDS.join(', ')}`);
+/** a survivor's trait, folded into the bag as a night folds it (`Run.mods`,
+ *  by each board's hour), and the role the reference plays in: a trait whose
+ *  totals come out easier than none is strength */
+const trait = flag('trait') as TraitId | null;
+if (trait !== null && !TRAIT_IDS.includes(trait)) throw new Error(`no trait called "${trait}" — one of ${TRAIT_IDS.join(', ')}`);
+const role = (flag('role') ?? 'sentry') as RoleKind;
+if (!ROLE_KINDS.includes(role)) throw new Error(`no role called "${role}" — one of ${ROLE_KINDS.join(', ')}`);
 
 /** what the header and the totals say the reference held, if not the baseline */
-const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddle !== 'cordon' ? CONFIG.paddles[paddle].name : '']
+const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddle !== 'cordon' ? CONFIG.paddles[paddle].name : '',
+  trait ? `${CONFIG.traits[trait].name}` : '', role !== 'sentry' ? CONFIG.roles[role].name : '']
   .filter(Boolean).join(' and ');
 
 /** how long the reference is given before a level is called a stalemate */
@@ -110,7 +121,10 @@ interface Played {
 /** The reference player on one board, from a fresh sheet of lives. */
 function run(place: SceneKind, tier: Tier, node: NightNode, rung = dread, seed = nightFor(place, tier, rung).seed): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> {
   const board = boardFor(seed, node);
-  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
+  // the bag a night hands this board, off the run's own fold
+  const night = new Run({ place, tier, bearer: { id: '', role, traits: trait ? [trait] : [] } });
+  night.node = node;
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle, role, mods: night.mods(ball) });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
   const drive = human ? createHuman(board.seed) : autopilot;

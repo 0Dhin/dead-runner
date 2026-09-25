@@ -25,16 +25,20 @@ import { SCENES, SET } from './config/scenes.ts';
 import { SKY } from './config/sky.ts';
 import { STUDIO } from './config/studio.ts';
 import { AUDIO } from './config/audio.ts';
-import { SURVIVORS } from './config/survivors.ts';
+import { ROLES } from './config/roles.ts';
+import { PEOPLE } from './config/people.ts';
+import { TRAITS } from './config/traits.ts';
 import { VFX } from './config/vfx.ts';
 
 export type { Earned } from './config/earned.ts';
 export type { BoneMorph, ClothPiece, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
 export type { BallDef, BallGood, BallKind } from './config/balls.ts';
 export type { PaddleDef, PaddleKind } from './config/paddles.ts';
-export type {
-  SurvivorDef, SurvivorGear, SurvivorKind, SurvivorMotion,
-} from './config/survivors.ts';
+export type { Gear, Look, Motion } from './config/look.ts';
+export type { GarmentGear, RoleDef, RoleKind, Tone } from './config/roles.ts';
+export type { Augment, Body, BodyDef, HairStyle, HeadShape, Kind, KindDef, PeopleConfig, Rank } from './config/people.ts';
+export { HAIR_STYLES } from './config/people.ts';
+export type { TraitDef, TraitId } from './config/traits.ts';
 export type { DropKind, DropRowDef } from './config/drops.ts';
 export type {
   DressRule, GrainDef, PropKind, SceneDef, SceneKind, Tilt,
@@ -54,7 +58,7 @@ export type {
 export type { EconomyDef } from './config/economy.ts';
 export type { PackDef, PackKind, StashDef } from './config/stash.ts';
 export type { DreadDef, DreadRung } from './config/dread.ts';
-export type { OutfitLook, PaintLook, WardrobeDef } from './config/wardrobe.ts';
+export type { PaintLook, WardrobeDef } from './config/wardrobe.ts';
 export type { MarkDef } from './config/marks.ts';
 export { marksOf } from './config/marks.ts';
 export { dreadOf } from './config/dread.ts';
@@ -70,7 +74,7 @@ export type {
 // the key of every table — never `Object.keys(...) as K[]` at a call site
 export {
   BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PACK_KINDS, PADDLE_KINDS, PERK_IDS,
-  LEVELS, PLACES, SOUND_KEYS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, UI_KEYS, ZOMBIE_TYPES,
+  KINDS, LEVELS, PLACES, ROLE_KINDS, SOUND_KEYS, SPECIAL_KINDS, TIERS, TRAIT_IDS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
 export const CONFIG = {
@@ -81,7 +85,9 @@ export const CONFIG = {
   breach: BREACH,
   paddle: PADDLE,
   paddles: PADDLES,
-  survivors: SURVIVORS,
+  roles: ROLES,
+  people: PEOPLE,
+  traits: TRAITS,
   ball: BALL,
   balls: BALLS,
   ballFx: BALL_FX,

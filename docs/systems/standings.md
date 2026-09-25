@@ -2,8 +2,8 @@
 kind: system
 title: The standings
 status: current
-updated: 2026-09-24
-verified: 5e82db1430
+updated: 2026-09-25
+verified: 6d3a904f04
 source:
   - src/meta/lodge.ts
   - src/meta/protocol.ts

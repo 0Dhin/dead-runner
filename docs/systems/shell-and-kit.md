@@ -3,7 +3,7 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-25
-verified: a72a297e71
+verified: b87fe7e824
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -37,6 +37,7 @@ src/ui/shell.ts     the stack: push / replace / pop / clear / rebuild, and every
 src/ui/sheet-drag.ts a sheet dragged: the finger followed, the release judged (`letGo`)
 src/ui/icon.ts      the drawn glyphs
 src/ui/art.ts       the portraits, by row key
+src/ui/faces.ts     a person's portrait, drawn at runtime by the app's rig
 src/styles.css      the HUD, the dissolve, the fatal screen; @imports tokens.css
 src/app/hud.ts      the margin, the rally, the rail and the tray over the board
 src/ui/screens/     one file per screen — the screen notes
@@ -157,7 +158,8 @@ from a pushed page unwinds the stack first (`showTab`).
 - `Between` carries the profile and the run as LIVE GETTERS (a card at rest
   changes the run without a redraw), the settings, the shell, the store,
   the standings, `scrapFrom`, and the verbs the app answers (`onPlay`,
-  `onChoose`, `onHero`, `onSurvivor`, `onProfile`, `onSettings`, …).
+  `onChoose`, `onHero` — a plate and a person — `onSurvivor` — a person's
+  id — `onProfile`, `onSettings`, …).
 - **The rebuild rule**: `onProfile` and `onSettings` redraw the TAB from a
   tab and REBUILD THE STACK from a pushed page that names its trail —
   redrawing the tab would unwind the page from under the thumb.

@@ -4,7 +4,7 @@
 // across the top. Tapping a picture picks it. Every slot on the loadout and a
 // survivor's page opens one of these.
 
-import { CONFIG, type BallKind, type SurvivorKind } from '../../config.ts';
+import { CONFIG, type BallKind } from '../../config.ts';
 import { type Profile, packKindFor, unlockedBalls } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
@@ -12,7 +12,8 @@ import { el } from '../el.ts';
 import { num } from '../format.ts';
 import { footnote, sheetBody, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, packTiles, packedCount, packedList, paddleTiles, survivorTiles, type BallActions, type PaddleActions, type SurvivorActions } from './loadout.ts';
+import { ballArt, packTiles, packedCount, packedList, paddleTiles, type BallActions, type PaddleActions, type SurvivorActions } from './loadout.ts';
+import { survivorTiles } from './people.ts';
 
 interface PickerOpts {
   id: string;
@@ -48,7 +49,7 @@ export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { on
   pickerSheet({ id: 'paddle', title: 'Choose a shield', tiles: paddleTiles(profile, run.paddleKind, a), onClose: a.onClose });
 
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
-  pickerSheet({ id: 'survivor', title: 'Choose a survivor', tiles: survivorTiles(profile, run.survivorKind, a), onClose: a.onClose });
+  pickerSheet({ id: 'survivor', title: 'Who goes out', tiles: survivorTiles(profile, run.bearer.id, a), note: 'A wound is a life short, and heals a night someone else goes out.', onClose: a.onClose });
 
 /** the ball for one board, off what is packed; `node` lets a ball right for it
  *  say so (none on the road's loadout, where the next road is not chosen) */
@@ -65,7 +66,7 @@ export interface PackPickerActions {
 
 /** The pack picker: the slots across the top, each tapped out; every ball row
  *  that is yours below, tapped in while there is room and stock. */
-export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: SurvivorKind = profile.survivor): Screen {
+export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: string = profile.survivor): Screen {
   const packed = packedCount(pack);
   const room = size - packed;
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');

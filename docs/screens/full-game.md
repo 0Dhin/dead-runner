@@ -3,7 +3,7 @@ kind: screen
 title: The full game — W24, and the locked tabs
 status: current
 updated: 2026-09-25
-verified: e8715651eb
+verified: 0e92a287dd
 figma: W24
 source:
   - src/ui/screens/fullgame.ts
@@ -31,7 +31,8 @@ through `grant`, and the Tonight tab. Restore → `store.restore()`.
 
 **The locked tabs.** A GATE CARD leads each (the title, a line, the scrap
 banked toward it, *Unlock the full game*), over the Camp's rows as REAL
-shelves — every tile in its state, every tap the sheet — or the first steps
+shelves — every shield and ball in its state and your own survivors, every
+tap the sheet — or the first steps
 of the contracts' chains as dim rows. Neither draws the dailies or the
 scrap action in the nav bar.
 

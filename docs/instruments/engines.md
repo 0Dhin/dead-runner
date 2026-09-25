@@ -2,8 +2,8 @@
 kind: instrument
 title: engines — does every JavaScript engine play the same game
 status: current
-updated: 2026-09-24
-verified: fe3a974ddc
+updated: 2026-09-25
+verified: 7b46acfd41
 command: npm run engines
 source:
   - scripts/engines.mjs
@@ -17,7 +17,7 @@ replaying a phone's run (an iPhone, JavaScriptCore) to the same hash, and
 the engines' own `Math.sin`, `cos` and `hypot` differ — which is why
 [the sim](../systems/sim.md) computes with `sim/exact.ts`. The probe
 (`engines-probe.ts`, no node and no DOM) plays the Lodge on every ball,
-shield and survivor row with the SCRIPTED player (`follow` in
+shield and role with the SCRIPTED player (`follow` in
 `test/helpers.ts`, arithmetic where the autopilot uses `Math.atan2`) and
 prints each run's hash every twenty-five seconds of play, so a divergence
 says roughly when. It runs on `node` (V8), `bun` (JavaScriptCore; `BUN`, a

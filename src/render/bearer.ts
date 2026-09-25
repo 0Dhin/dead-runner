@@ -6,7 +6,7 @@
 // See docs/systems/render-bearer.md.
 
 import { Euler, Matrix4, Vector3 } from 'three';
-import type { SurvivorMotion } from '../config.ts';
+import type { Motion } from '../config.ts';
 import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
@@ -41,7 +41,7 @@ function grip(t: Pose, curl: number): void {
 /** The brace: the riot-line stance, low and wide, the head up over the shield.
  *  `worn` (0 full pips, 1 none) sags it, the one readout on the body. A base
  *  generator; returns the pelvis drop (metres at scale 1). */
-export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotion): number {
+export function bracePose(t: Pose, worn: number, clock: number, m: Motion): number {
   t.fill(0);
   const { thigh, knee, wide } = m.stance;
   legs(t, thigh, knee, wide);
@@ -62,7 +62,7 @@ export function bracePose(t: Pose, worn: number, clock: number, m: SurvivorMotio
 
 /** at rest (cleared): standing, the shield grounded with a hand on its rim. A base
  *  generator; returns the pelvis drop. */
-export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
+export function restPose(t: Pose, clock: number, m: Motion): number {
   t.fill(0);
   const thigh = 0.05;
   const knee = 0.12;
@@ -87,7 +87,7 @@ export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
  *  the weight on the right leg and the left knee soft, the arms loose until a
  *  hand has something to hold. A base generator; returns the pelvis drop, the
  *  weight leg's, so the free foot rests light. */
-export function showPose(t: Pose, clock: number, m: SurvivorMotion): number {
+export function showPose(t: Pose, clock: number, m: Motion): number {
   t.fill(0);
   const breathe = Math.sin(clock * 1.1) * m.breathe;
   const sway = Math.sin(clock * 0.35) * m.sway;
@@ -112,7 +112,7 @@ export function showPose(t: Pose, clock: number, m: SurvivorMotion): number {
 }
 
 /** overrun: sunk on its knees, head hanging. A base generator; returns the pelvis drop. */
-export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
+export function downPose(t: Pose, clock: number, m: Motion): number {
   t.fill(0);
   const thigh = 0.75;
   const knee = 1.7;

@@ -6,8 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
-import { Run } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, survivorFor, tierOpen, unlockedPlaces, unlockedSurvivors, type Profile, kitOf } from '../src/meta/profile.ts';
+import { Run, plainBearer } from '../src/meta/run.ts';
+import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, tierOpen, unlockedPlaces, type Profile, kitOf } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -407,7 +407,7 @@ describe('contracts', () => {
     p.stats.balls.ember.boards = 6;
     p.stats.paddles.blade.hits = 11;
     p.stats.places.park.nights = 3;
-    p.stats.survivors.keeper.dawns = 2;
+    p.stats.roles.keeper.dawns = 2;
     p.stats.drops.blast = 5;
     p.stats.drops.multi = 2;
     expect(statOf(p, 'kills')).toBe(100);
@@ -417,7 +417,7 @@ describe('contracts', () => {
     expect(statOf(p, 'boards', { ball: 'ember' })).toBe(4);
     expect(statOf(p, 'hits', { paddle: 'blade' })).toBe(11);
     expect(statOf(p, 'nights', { place: 'park' })).toBe(3);
-    expect(statOf(p, 'dawns', { survivor: 'keeper' })).toBe(2);
+    expect(statOf(p, 'dawns', { role: 'keeper' })).toBe(2);
     expect(statOf(p, 'drops', { drop: 'blast' })).toBe(5);
     expect(statOf(p, 'drops')).toBe(7);
     // the two bitmasks read as counts
@@ -439,7 +439,7 @@ describe('contracts', () => {
   it('no row of an earned table asks how much of a table is yours', () => {
     // `balls` and `shields` count the rows that are OPEN, which asks every
     // row's feat — a feat asking for it would ask itself
-    for (const table of [CONFIG.balls, CONFIG.paddles, CONFIG.survivors]) {
+    for (const table of [CONFIG.balls, CONFIG.paddles]) {
       for (const [id, def] of Object.entries(table)) {
         if (def.unlock) expect(['balls', 'shields'], id).not.toContain(def.unlock.stat);
       }
@@ -680,7 +680,7 @@ describe('the stats page counters', () => {
 describe('a record per row', () => {
   /** a night played on the autopilot, its rows swapped between two boards */
   function nightSwapping(seed: number): { p: Profile; run: Run } {
-    const run = new Run({ place: 'street', tier: 'easy', seed, survivor: 'sentry', pack: { ...noBalls(), ember: 9 } });
+    const run = new Run({ place: 'street', tier: 'easy', seed, bearer: plainBearer('sentry'), pack: { ...noBalls(), ember: 9 } });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     let boards = 0;
     for (;;) {
@@ -721,16 +721,16 @@ describe('a record per row', () => {
     expect(p.stats.balls.frost.boards).toBe(0);
   });
 
-  it('a night is one survivor, and the perks held are counted a night each', () => {
+  it('a night is one role, and the perks held are counted a night each', () => {
     const { p, run } = nightSwapping(42);
-    expect(p.stats.survivors.sentry.nights).toBe(1);
-    expect(p.stats.survivors.sentry.dawns).toBe(run.outcome === 'dawn' ? 1 : 0);
-    expect(p.stats.survivors.sentry.boards).toBe(run.totals.boards);
-    expect(p.stats.survivors.sentry.best).toBe(run.score);
+    expect(p.stats.roles.sentry.nights).toBe(1);
+    expect(p.stats.roles.sentry.dawns).toBe(run.outcome === 'dawn' ? 1 : 0);
+    expect(p.stats.roles.sentry.boards).toBe(run.totals.boards);
+    expect(p.stats.roles.sentry.best).toBe(run.score);
     for (const id of run.perks) expect(p.stats.perks[id]).toBe(1);
     // two nights add
     const again = recordNight(p, run).profile;
-    expect(again.stats.survivors.sentry.nights).toBe(2);
+    expect(again.stats.roles.sentry.nights).toBe(2);
     expect(again.stats.balls.ember.boards).toBe(2 * p.stats.balls.ember.boards);
   });
 
@@ -768,40 +768,25 @@ describe('a record per row', () => {
         perks: { brace: 4, 'ghost-perk': 2, heft: NaN },
       },
     }));
-    expect(p.survivor).toBe('sentry');
+    expect(p.roster.some((x) => x.id === p.survivor)).toBe(true);
     expect(p.stats.balls.ember).toEqual({ boards: 3, cleared: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 900 });
     expect(p.stats.balls.standard.boards).toBe(0);
     expect((p.stats.balls as Record<string, unknown>).plasma).toBeUndefined();
     expect(p.stats.paddles.cordon.boards).toBe(0);
-    expect(p.stats.survivors.sentry).toEqual({ nights: 2, dawns: 0, boards: 0, kills: 0, best: 0 });
+    // the rows' records became the roles', and the first Sentry's own
+    expect(p.stats.roles.sentry).toEqual({ nights: 2, dawns: 0, boards: 0, kills: 0, best: 0 });
+    expect(p.roster.find((x) => x.role === 'sentry')!.record.nights).toBe(2);
     expect(p.stats.perks).toEqual({ brace: 4 });
     wellFormed(p);
   });
 });
 
-describe('the survivor is a row', () => {
-  it('the Sentry is open from the start and is what a night opens as', () => {
-    const p = fresh();
-    expect(unlockedSurvivors(p)).toEqual(['sentry']);
-    expect(survivorFor(p)).toBe('sentry');
-    expect(survivorFor({ ...p, survivor: 'nobody' as never })).toBe('sentry');
-    expect(new Run({ place: 'street', tier: 'easy', seed: 1, survivor: survivorFor(p) }).survivorKind).toBe('sentry');
-  });
-
+describe('the survivor off a disk', () => {
   it('a row name off the prototype chain falls back (found in review)', () => {
     const p = read(JSON.stringify({ v: 1, paddle: 'constructor', ball: 'toString', survivor: '__proto__', stats: { perks: { constructor: 3, brace: 1 } } }));
     expect(kitOf(p).paddle).toBe('hands');
-    expect(p.survivor).toBe('sentry');
+    expect(p.roster.some((x) => x.id === p.survivor)).toBe(true);
     expect(p.stats.perks).toEqual({ brace: 1 });
-  });
-
-  it('every survivor row is complete: a name, a line, three cloth colours', () => {
-    for (const [id, def] of Object.entries(CONFIG.survivors)) {
-      expect(def.name.length, id).toBeGreaterThan(0);
-      expect(def.line.length, id).toBeGreaterThan(0);
-      expect(def.palette).toHaveLength(3);
-      for (const c of def.palette) expect(Number.isInteger(c) && c >= 0 && c <= 0xffffff).toBe(true);
-    }
   });
 });
 

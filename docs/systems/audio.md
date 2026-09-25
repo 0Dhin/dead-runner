@@ -2,8 +2,8 @@
 kind: system
 title: The sound
 status: current
-updated: 2026-09-24
-verified: 79e3250179
+updated: 2026-09-25
+verified: 81b415b8f9
 source:
   - src/audio/audio.ts
   - src/audio/plan.ts
@@ -164,7 +164,7 @@ and the shell's moves and every button through `ShellHooks`. Under
 - Every event kind says what it plays: `EVENTS` is annotated
   (`test/audio.test.ts`).
 - Every row keeps the engine's bounds; every material rings; every
-  survivor has feet, every place air and a room (test).
+  role has feet (`STEPS`), every place air and a room (test).
 - A sound never stops the game (test,
   [decision](../decisions/2026-09-22-a-sound-never-stops-the-game.md)).
 - Nothing in flight is static: a wake's noise is brown or under 500 Hz, a

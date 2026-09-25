@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-25
-verified: a79b3bd8b4
+verified: 67fe002163
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -81,10 +81,12 @@ that limbs, looks or sprawls exist; nothing here writes back.
   SINKS into the road and is drawn no more, its stain with it; past
   `corpseKeep` the oldest sink early. The sim's corpse ring is untouched
   ([decision](../decisions/2026-09-18-the-floor-has-a-budget.md)).
-- **The fallen's slung shield**: `Puppets.fallen(who, shield)` dresses a
-  body in a survivor's colours and sizes the rigid `back` bone into a slab
-  of the lost shield, the strap re-anchored beside it, both rigid on the
-  chest so they never part ([decision](../decisions/2026-09-24-a-night-that-ends-early-leaves-a-fallen.md)).
+- **The turned fallen and their slung shield**: `Puppets.fallen(look,
+  shield)` dresses the one marked body in the fallen person's clothes (their
+  look's palette over the horde's skin, one look slot recoloured, relit the
+  next frame) and sizes the rigid `back` bone into a slab of the lost
+  shield, the strap re-anchored beside it, both rigid on the chest so they
+  never part ([decision](../decisions/2026-09-25-a-fallen-survivor-is-missing-then-turned.md)).
 - **The void** (`render.abyss`, `Puppets.intoTheVoid`): a body shoved over
   a void edge falls under gravity, tumbling, and is shed as pixels — whole,
   no stain, no floor budget. On a terrace it drops and lies on what is below

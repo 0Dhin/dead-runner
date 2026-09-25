@@ -47,16 +47,24 @@ export function sandbox(p: Profile): void {
   sandboxed = p;
 }
 
-/** Load, salvaging whatever is there. Never throws, never returns null. */
-export function load(): Profile {
+/** a new game's seed (`Profile.seed`): its own people, never another's */
+export function freshSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+}
+
+/** Load, salvaging whatever is there. Never throws, never returns null. A
+ *  new game is written at once, so a reload meets the same people — unless
+ *  `keep` is false, for a session about to be sealed (`?free`). */
+export function load(keep = true): Profile {
   if (sandboxed) return sandboxed;
   const raw = item(KEY);
   if (raw !== null) return read(raw);
 
   // no profile yet: fold the legacy best in as a v0 save
   const best = item(LEGACY_BEST);
-  if (best === null) return emptyProfile();
-  return read({ v: 0, best: Number(best) });
+  const fresh = best === null ? emptyProfile(freshSeed()) : read({ v: 0, best: Number(best), seed: freshSeed() });
+  if (keep) save(fresh);
+  return fresh;
 }
 
 /** …and store it. Silent on failure: a private window is a session that will

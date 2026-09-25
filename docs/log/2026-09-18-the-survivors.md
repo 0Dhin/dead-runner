@@ -5,7 +5,7 @@ status: current
 updated: 2026-09-24
 date: 2026-09-18
 source:
-  - src/config/survivors.ts
+  - src/config/roles.ts
   - src/sim/sim.ts
   - src/sim/autopilot.ts
   - src/meta/profile.ts

@@ -4,16 +4,20 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { BALL_KINDS, CONFIG, SURVIVOR_KINDS, type SurvivorDef, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from './config.ts';
-import { Run, type RunOpts, type WalkLeg } from './meta/run.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type Tier } from './config.ts';
+import { Run, plainBearer, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type Opened, type Profile, ballsIn, beaten, dreadOpen, paintOf, paletteOf, fallenIn, packFor, packSlots, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, survivorFor, unlockedBalls, unlockedPaddles, withKit, kitForRun, packKindFor } from './meta/profile.ts';
+import { type News, type Opened, type Profile, ballsIn, newsOf, nightOpts, choose, dreadOpen, paintOf, heldPaddles, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, personOf, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, unlockedBalls, unlockedPacks, unlockedPaddles, withKit, kitForRun } from './meta/profile.ts';
+import { bearerOf, livesOf, person, shortName, type Person } from './meta/people.ts';
+import { lookOf, type Sitter } from './meta/look.ts';
+import { dailyKit } from './meta/kit.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
 import { isSiege } from './meta/night.ts';
 import { LODGE, siegeOpts } from './meta/lodge.ts';
+import { paintFaces } from './ui/faces.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
-import { claimTab, clearAll, clearRun, clearSiege, isSandboxed, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
+import { claimTab, clearAll, clearRun, clearSiege, freshSeed, isSandboxed, load, loadRun, loadSettings, loadSiege, sandbox, save, saveRun, saveSettings, saveSiege } from './app/save.ts';
 import { unlockedProfile } from './app/unlock.ts';
 import { webStore, type StoreStatus } from './app/store.ts';
 import { spend } from './meta/profile.ts';
@@ -43,7 +47,7 @@ import { tabScreen } from './ui/screens/between.ts';
 import { campAt, type Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
 import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
-import { bareName, hhmm, num } from './ui/format.ts';
+import { hhmm, num } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -96,7 +100,7 @@ if (P.sky) scenery.cast(P.sky);
 // `?unlock`: an unlocked profile in memory, every write stopped (`app/save.ts`)
 if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 // `?free` (dev only): the player's own profile, read once and sealed
-else if (P.free) sandbox(load());
+else if (P.free) sandbox(load(false));
 // One tab at a time: this tab takes the save before it reads it, so another
 // tab has stopped writing first; if another takes it later this one stops.
 claimTab(() => { onElsewhere(); });
@@ -202,20 +206,14 @@ function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg, dread?: number):
   // rate, the pack, the fallen), since the run does not know the profile.
   const own: RunOpts = isSiege(place)
     ? { ...siegeOpts(place, dayIndex()), ...(P.tier ? { tier: P.tier } : {}) }
-    : {
-      place, tier, paddle: paddleFor(profile), survivor: survivorFor(profile), again: beaten(profile, place, tier),
-      pack: packFor(profile), fallen: fallenIn(profile, place),
-      ...(walk ? { walk } : {}),
-      dread: rung,
-      slots: packSlots(profile), marks: profile.marks,
-    };
+    : nightOpts(profile, place, tier, { ...(walk ? { walk } : {}), dread: rung });
   // …and the dev switches over either; a run they shape is never kept
   return new Run({
     ...own,
     ...(P.seed ? { seed: Number(P.seed) >>> 0 } : {}),
     ...(P.paddle ? { paddle: P.paddle } : {}),
     ...(P.ball ? { ball: P.ball, pinBall: P.ball } : {}),
-    ...(P.survivor ? { survivor: P.survivor } : {}),
+    ...(P.role ? { bearer: plainBearer(P.role) } : {}),
     at: P.node,
     pin: calParam,
   });
@@ -225,11 +223,15 @@ function newNight(place: SceneKind, tier: Tier, walk?: WalkLeg, dread?: number):
  *  because two paths end a night and a night banked twice is paid twice. A
  *  shaped run banks nothing: the dev switches ship, and none may write
  *  progress (`?keep` excepted, for `scripts/smoke.mjs`). */
+/** what the night banked last did to the people, for its ending */
+let news: News | null = null;
+
 function bankNight(): void {
   if (banked) return;
   banked = true;
   if (!P.kept()) return;
   const folded = recordNight(profile, run);
+  news = newsOf(profile, folded.profile, run);
   profile = folded.profile;
   unlocked = folded.opened;
   // a place (not a Dread rung) is brought into the middle of Tonight's deck
@@ -275,7 +277,7 @@ function persist(): void {
   }
   if (!begun || run.done) { clearRun(); persisted = ''; return; }
   // a hidden tab fires blur, visibilitychange and pagehide; write once
-  const stamp = [run.place, run.tier, run.node.id, run.settled, sim.tick, recorder.frames.length, run.paddleKind, run.ballKind, run.survivorKind,
+  const stamp = [run.place, run.tier, run.node.id, run.settled, sim.tick, recorder.frames.length, run.paddleKind, run.ballKind, run.bearer.id,
     run.perks.length, run.scrap, run.owed, run.carry, run.lives, run.score, run.shield, ballsIn(run.carried), run.bought.length].join('|');
   if (stamp === persisted) return;
   persisted = stamp;
@@ -294,7 +296,7 @@ function openSim(fresh: boolean): void {
 /** Who holds this board: the Relief on one cleared by hand (`reliefHolds`),
  *  else the hand. Decided as a board opens; nothing here reaches the sim. */
 function watch(): void {
-  run.watch = (P.held && CONFIG.survivors[run.survivorKind].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
+  run.watch = (P.held && CONFIG.roles[run.role].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
 }
 
 /** the thumb outranks the Relief: a touch, drag or key on the shield, or one
@@ -305,7 +307,7 @@ const reliefServeTicks = Math.round(CONFIG.input.reliefServe * CONFIG.sim.hz);
 /** the tray's glyph on a Relief night; why the unit is not driving is the
  *  opening card's to say */
 function watchState(unit: boolean): 'holds' | 'yours' | null {
-  if (!CONFIG.survivors[run.survivorKind].relief) return null;
+  if (!CONFIG.roles[run.role].relief) return null;
   if (run.watch !== 'relief') return 'yours';
   return unit ? 'holds' : 'yours';
 }
@@ -381,7 +383,7 @@ function giveUp(): void {
 function askGiveUp(): void {
   // a siege's score is the sim's while the board is open
   const standing = run.siege && running && !run.settled ? { score: sim.score, wave: Math.max(0, sim.waveOn) } : null;
-  shell.push(() => giveUpSheet(run, shell, giveUp, standing));
+  shell.push(() => giveUpSheet(run, shell, giveUp, standing, profile.roster.find((x) => x.id === run.bearer.id) ?? null));
 }
 
 function boardLine(): string {
@@ -404,34 +406,40 @@ function openBoard(uncover = true): void {
   persist();
 }
 
-/** a survivor in their worn look, one object per (row, outfit), so the rig
- *  dresses again only when the look changes */
-const wornDefs = new Map<string, SurvivorDef>();
-/** the rig dressed: the run's kit, or for the live hero any survivor's own
- *  (the shield drawn over the sim's, `View.shield`) */
-function dressBearer(survivor: SurvivorKind = run.survivorKind, paddle: PaddleKind = run.paddleKind, override = false): void {
-  view.wear(wornSurvivor(survivor));
+/** who is out tonight: the run's person, the day's on a siege, or someone
+ *  drawn in a bare role (`?role=` shapes one) */
+function outTonight(): Person {
+  if (run.siege) return dailyKit(run.day || dayIndex()).who;
+  return profile.roster.find((x) => x.id === run.bearer.id) ?? person(1, { role: run.role });
+}
+
+/** the rig dressed: tonight's person and kit, or for the live hero anyone's
+ *  own (the shield drawn over the sim's, `View.shield`). Remembered, so a
+ *  portrait's sitting can put it back */
+let dressed: { who: Person | null; paddle: PaddleKind | null; override: boolean } = { who: null, paddle: null, override: false };
+function dressBearer(who: Person = outTonight(), paddle: PaddleKind = run.paddleKind, override = false): void {
+  dressed = { who, paddle, override };
+  view.wear(lookOf(who));
   view.paint(profile.worn.paddles[paddle] ? paintOf(profile, paddle) : null);
-  view.pack(packKindFor(profile, survivor));
+  view.pack(unlockedPacks(profile).includes(who.kit.packKind) ? who.kit.packKind : 'satchel');
   view.shield(override ? paddle : null);
 }
 
-function wornSurvivor(k: SurvivorKind): SurvivorDef {
-  const id = profile.worn.survivors[k];
-  if (!id) return CONFIG.survivors[k];
-  const key = `${k}:${id}`;
-  let def = wornDefs.get(key);
-  if (!def) { def = { ...CONFIG.survivors[k], palette: paletteOf(profile, k) }; wornDefs.set(key, def); }
-  return def;
+/** the survivor a night left on this board, turned and walking; one who fell
+ *  before survivors were people wears someone drawn for them */
+function turnedHere(): { who: Person; balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind } | null {
+  const f = run.fallenOn() && run.fallen?.turned ? run.fallen : null;
+  if (!f) return null;
+  return { who: profile.fallen?.who ?? person(profile.seed, { kind: 'human', role: 'sentry' }), balls: f.balls, scrap: f.scrap, paddle: f.paddle };
 }
 
 /** dress the board the sim is on, and name it if we have arrived somewhere new */
 function setScene(): void {
   dressBearer();
-  // …and the fallen, on their board, in their own survivor
-  const f = run.fallenOn() ? run.fallen : null;
-  view.fallen(f ? f.survivor : null, f ? fallenGlow(f.balls) : null, f && f.paddle !== 'hands' ? f.paddle : null);
-  hud.fallen(f ? { name: bareName(CONFIG.survivors[f.survivor].name), carried: carriedLine(f.balls, f.scrap) } : null);
+  // …and the fallen, on their board, in their own look
+  const t = turnedHere();
+  view.fallen(t ? lookOf(t.who) : null, t ? fallenGlow(t.balls) : null, t && t.paddle !== 'hands' ? t.paddle : null);
+  hud.fallen(t ? { name: shortName(t.who), carried: carriedLine(t.balls, t.scrap) } : null);
   view.show(sim.encounter, scenery.show(sim.encounter));
   // a new set casts new shadows, even under a page
   stage.refreshShadows();
@@ -479,7 +487,9 @@ function announceBoard(): void {
   // a special says itself as the board opens: the light has just changed
   if (sim.encounter.special) parts.push(CONFIG.specials[sim.encounter.special].line);
   if (run.dread > 0 && run.path.length === 0) parts.push(`Dread ${run.dread}`);
-  if (CONFIG.survivors[run.survivorKind].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
+  if (CONFIG.roles[run.role].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
+  // someone holding out on this board: clearing it brings them home
+  if (run.fallenOn() && !run.fallen!.turned && profile.fallen?.who) parts.push(`${shortName(profile.fallen.who)} is holding out here. Clear the board to bring them home`);
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
 
@@ -618,8 +628,8 @@ function between(): Between {
     },
     onHero: showHero,
     onPackSet: setPack,
-    onSurvivor(kind, stack) {
-      takeSurvivor(kind);
+    onSurvivor(id, stack) {
+      takeSurvivor(id);
       save(profile);
       persist();
       audio.ui('equip');
@@ -656,7 +666,7 @@ function between(): Between {
 function startOver(): void {
   clearAll();
   // a purchase is not progress
-  profile = { ...emptyProfile(), full: profile.full };
+  profile = { ...emptyProfile(freshSeed()), full: profile.full };
   rollover();
   save(profile);
   shownScrap = profile.scrap;
@@ -693,7 +703,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
       if (run.siege && !P.shaped() && run.day !== dayIndex()) newRun(true, run.place, run.tier, false);
       // a row chosen since the board opened under Tonight has to reach it (it
       // has not ticked) and the rig. The night begins here.
-      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind || sim.survivorKind !== run.survivorKind) openSim(false);
+      if (sim.paddleKind !== run.paddleKind || sim.ballKind !== run.ballKind || sim.role !== run.role) openSim(false);
       dressBearer();
       begun = true;
       persist();
@@ -703,15 +713,15 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     // the scrap goes where scrap is spent; from the road, leaving for now
     onShop: () => { shell.pop(); if (mode === 'road') persist(); campAt.part = 'shop'; showTab('camp'); },
     // no pickers on a siege (the day's kit); a shield never on the road
-    onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = withKit(profile, { paddle: kind }, run.survivorKind); }, redraw, mode === 'night'),
+    onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = withKit(profile, { paddle: kind }, run.bearer.id); }, redraw, mode === 'night'),
     // the next board's ball, from the pack: the run's, never the profile's
     onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBallFor(mode === 'night' ? run.node : undefined), (kind) => { run.ballKind = kind; }, redraw, false),
     // the pack, only before the night begins
     onPack: run.siege || begun || run.leg > 0 ? undefined : () => openPack(redraw),
-    // the survivor's sheet opens whenever there is a table to browse (it shows
-    // the rest locked with the way in); never mid-night, which is walked as one
-    onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended() && !run.siege
-      ? chooser<SurvivorKind>(chooseSurvivor, takeSurvivor, redraw)
+    // the roster, whenever there is anyone else on it; never mid-night, which
+    // is walked as one, and never on a siege (the day's person)
+    onChooseSurvivor: profile.roster.length > 1 && !suspended() && !run.siege
+      ? chooser<string>(chooseSurvivor, takeSurvivor, redraw)
       : undefined,
     onHero: (plate, who) => showHero(plate, who, run.paddleKind),
   }, profile, mode);
@@ -726,7 +736,7 @@ function openPack(redraw: () => void): void {
     onChange(next) { setPack(next); shell.replace(sheet); },
     onClose() { shell.pop(); redraw(); },
     good: (kind) => goodOn(kind, node, board),
-  }, run.survivorKind);
+  }, run.bearer.id);
   shell.push(sheet);
 }
 
@@ -736,7 +746,8 @@ const mapActions = (): NightActions => ({
     () => shell.rebuild([mapScreen, () => nodePreview(run, node, mapActions(), shell)]), false)(),
   // with the Relief along, who holds each road — the whole rule (never the
   // fallen's board, never with Dread on)
-  holds: CONFIG.survivors[run.survivorKind].relief ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
+  holds: CONFIG.roles[run.role].relief ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
+  fallen: run.fallen ? profile.fallen?.who ?? null : null,
 });
 const mapScreen = (): Screen => nightMap(run, mapActions(), shell);
 
@@ -785,7 +796,7 @@ function view0(): View {
     ? { today: today?.best ?? 0, wave: today?.wave ?? 0, runs: (today?.runs ?? 0) + (banked ? 0 : 1), all: Math.max(bestOf(profile, run.place, run.tier), run.score) }
     : null;
   const walk = banked && run.outcome === 'dawn' ? walkTo(profile, run) : null;
-  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege, placing: run.siege ? placing : null, walk };
+  return { sim, run, unlocked, resume: suspended(), newcomer: newcomer(), done: boardDone, nightDone, siege, placing: run.siege ? placing : null, walk, news: banked ? news : null, onRoad: profile.fallen?.who ?? null };
 }
 
 // ── between boards: what the node owed, then the map ──────────────────────
@@ -807,7 +818,7 @@ function betweenBoards(): void {
         if (!P.kept()) return;
         profile = keepFind(profile, id);
         // a shield found by a bare bearer is taken up, and no longer lost
-        if (run.paddleKind === id) profile = withKit({ ...profile, lost: profile.lost.filter((k) => k !== id) }, { paddle: id as PaddleKind }, run.survivorKind);
+        if (run.paddleKind === id) profile = withKit({ ...profile, lost: profile.lost.filter((k) => k !== id) }, { paddle: id as PaddleKind }, run.bearer.id);
         save(profile);
         run.marks = profile.marks;
       },
@@ -908,31 +919,39 @@ const governor = createGovernor();
 // reached the document — a page is built before it is mounted, so only a
 // plate that was seen and left ends the hero.
 const hero = createHero(stage);
-let heroOn: { plate: HTMLCanvasElement; survivor: SurvivorKind; paddle: PaddleKind; card: string; seen: boolean; since: number } | null = null;
-/** the board under the page wears the plate's row until the plate leaves: the
- *  survivor's own shield, or the one tonight is played with (the loadout's, a
+let heroOn: { plate: HTMLCanvasElement; card: string; seen: boolean; since: number } | null = null;
+/** the board under the page wears the plate's person until the plate leaves:
+ *  their own shield, or the one tonight is played with (the loadout's, a
  *  siege's day's kit) */
-function showHero(plate: HTMLCanvasElement, survivor: SurvivorKind, paddle: PaddleKind = paddleFor(profile, survivor)): void {
-  heroOn = { plate, survivor, paddle, card: '', seen: false, since: performance.now() };
-  dressBearer(survivor, paddle, true);
+function showHero(plate: HTMLCanvasElement, who: Person, paddle: PaddleKind = heldPaddles(profile).includes(who.kit.paddle) ? who.kit.paddle : 'hands'): void {
+  heroOn = { plate, card: '', seen: false, since: performance.now() };
+  dressBearer(who, paddle, true);
 }
 /** the pack as it should be now: remembered, and tonight's while the night
  *  has not begun (`Run.repack`) */
-function setPack(next: Record<BallKind, number>, who: SurvivorKind = run.survivorKind): void {
-  if (who === run.survivorKind && !run.siege && !begun && run.leg === 0) run.repack(next);
+function setPack(next: Record<BallKind, number>, who: string = run.bearer.id): void {
+  if (who === run.bearer.id && !run.siege && !begun && run.leg === 0) run.repack(next);
   profile = withKit(profile, { pack: { ...next } }, who);
   save(profile);
   audio.ui('equip');
 }
-/** a survivor taken up: the profile's, and the run's with their kit while the
- *  night is not begun */
-function takeSurvivor(kind: SurvivorKind): void {
-  profile = { ...profile, survivor: kind };
-  if (!run.siege && !begun && run.leg === 0) {
-    run.survivorKind = kind;
-    run.takeKit(kitForRun(profile, kind));
+/** someone taken up: the profile's choice, and the run's bearer with their
+ *  kit and their wounds while the night is not begun */
+function takeSurvivor(id: string): void {
+  profile = choose(profile, id);
+  if (!run.siege && !begun && run.leg === 0 && run.path.length === 0) {
+    const who = personOf(profile);
+    run.bearer = bearerOf(who);
+    run.lives = livesOf(who, CONFIG.run.lives);
+    run.takeKit(kitForRun(profile, who.id));
   }
 }
+
+// Portraits: a person has no file to ship, so the rig sits for them — one a
+// frame, only while a screen covers the board and the rig is drawn for
+// nobody but the lens (`Hero.still`)
+const sittings: { who: Sitter; done: (url: string) => void; tries: number }[] = [];
+paintFaces((who, done) => { sittings.push({ who, done, tries: 0 }); });
 
 function frame(now: number): void {
   // Whether to draw at all (`app/pace.ts`): whole frames skipped to the cap
@@ -1026,6 +1045,11 @@ function frame(now: number): void {
     saidAt = now;
     hud.toast(unit ? 'The Relief takes the shield' : 'The shield is yours');
   }
+  // a portrait's sitting: the rig wears them for this frame alone, lit as
+  // a machine's visor is on show, with nothing on the back
+  const sitting = !chromeOn && !stage.lost() ? sittings.shift() ?? null : null;
+  if (sitting) { view.wear(lookOf(sitting.who)); view.pack(null); view.drive(true); }
+  view.sit(sitting !== null);
   // a paused board spawns no weather: what is in the air finishes
   // a hero plate up: the rig stands for the lens (the board is under a screen)
   view.showcase(heroOn !== null && heroOn.plate.isConnected);
@@ -1038,11 +1062,22 @@ function frame(now: number): void {
   {
     const on = screens.current();
     const { lamps, gust } = scenery.air();
-    audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, survivor: run.survivorKind, musicInPlay: settings.musicInPlay });
+    audio.update(sim, dt, { lamps, gust, air: on === 'title' ? 0 : on === null ? 1 : CONFIG.audio.mix.menus, live, role: run.role, musicInPlay: settings.musicInPlay });
   }
   hud.update(sim, dt * 1000);
-  // the hero first, in this task, before the frame's render paints over the buffer
-  if (heroOn) {
+  // the still or the hero first, in this task, before the frame's render
+  // paints over the buffer; a sitting's frame leaves the hero's plate as it was
+  if (sitting) {
+    view.hero(true, false);
+    const still = hero.still(sim.paddle.x, sim.paddle.y);
+    view.hero(false);
+    if (dressed.who) dressBearer(dressed.who, dressed.paddle ?? run.paddleKind, dressed.override);
+    else dressBearer();
+    // a still that would not come out sits again, a few times, then the
+    // plate keeps its ground
+    if (!still) { if (++sitting.tries < 3) sittings.push(sitting); }
+    else still.toBlob((b) => { if (b) sitting.done(URL.createObjectURL(b)); }, 'image/webp', 0.9);
+  } else if (heroOn) {
     if (heroOn.plate.isConnected) {
       if (!heroOn.seen) { heroOn.seen = true; heroOn.card = getComputedStyle(heroOn.plate).backgroundColor || 'rgb(0, 0, 0)'; }
       view.hero(true);
@@ -1189,14 +1224,14 @@ if (import.meta.env.DEV) {
         phase: sim.phase, tick: sim.tick, score: sim.score, lives: sim.lives, shield: sim.shield,
         encounter: sim.encounter.name, alive: sim.aliveZombies(), left: sim.remaining(), balls: sim.aliveBalls(),
         paddle: sim.paddleKind, ball: sim.ballKind, inFlight: sim.inFlight(), charges: sim.mods.blast,
-        survivor: run.survivorKind, watch: run.watch, driving: unitDrives(), dives: sim.stats.dives,
+        survivor: run.bearer.id, role: run.role, watch: run.watch, driving: unitDrives(), dives: sim.stats.dives,
         place: run.place, tier: run.tier, hard: run.node.hard, special: run.node.special ?? null,
         cleared: clearedFor(profile, run.place), opened: unlocked.slice(),
         held: (profile.held[run.place] ?? {})[run.tier] ?? 0, heldNow: run.held,
-        owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: paddleFor(profile), lost: profile.lost.slice(), pack: packKindFor(profile), marks: { ...profile.marks },
+        owned: profile.owned.slice(), paddles: unlockedPaddles(profile), equipped: paddleFor(profile), lost: profile.lost.slice(), pack: personOf(profile).kit.packKind, marks: { ...profile.marks },
         ballsOpen: unlockedBalls(profile), ballNext: run.ballKind, stock: { ...profile.stock }, carried: { ...run.carried },
         fallen: profile.fallen ? { place: profile.fallen.place, depth: profile.fallen.depth } : null, fallenHere: run.fallen?.depth ?? null,
-        recovered: run.recovered !== null, leg: run.leg,
+        recovered: run.recovered !== null, rescued: run.rescued, leg: run.leg,
         corpses: sim.corpses.filter((c) => c.used).length, kills: sim.stats.kills, breaches: sim.stats.breaches,
         node: run.depth, nodes: run.length, outcome: run.outcome, scrap: run.scrap,
         siege: run.siege, wave: sim.waveOn, fed: sim.wave, total: sim.total, queued: sim.queued(),

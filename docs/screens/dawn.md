@@ -2,8 +2,8 @@
 kind: screen
 title: Dawn — W11
 status: current
-updated: 2026-09-24
-verified: 2e883835f3
+updated: 2026-09-25
+verified: 1cbc63a57b
 figma: W11
 source:
   - src/ui/screens/run.ts#dawn
@@ -22,6 +22,10 @@ spent on it.
 - *Opened*, first of the lists: a place, a difficulty, a rung of Dread,
   each with *New*.
 - *Contracts done*, each with its pay.
+- *Survivors* (`newsOf`, [the survivors](../systems/survivors.md)): a rank
+  reached and the trait it brought (gold), the wounds the night cost and
+  the lives they go out with next, anyone brought home, turned, laid to
+  rest or lost, and anyone who joined — a stranger from a shelter.
 - *The road you walked*: a row per board with its stars.
 - *What outlives it* — or *What you carry* when the dawn can walk on: the
   scrap banked with where it came from (`incomeLine`), the stash or the

@@ -1,14 +1,14 @@
 // The sim's version (`sim/version.ts`): the standings' server refuses a run
 // from another version, so the number must move whenever the sim plays
 // differently. The Lodge played by the scripted player on every ball, shield
-// and survivor is folded into one fingerprint, held to the one recorded here.
+// and role is folded into one fingerprint, held to the one recorded here.
 //
 // When this fails, the sim or a table it reads plays differently (a tuning
 // change counts). Bump `SIM_VERSION` and record the new fingerprint under the
 // new number. Never re-record an old number's.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, PADDLE_KINDS, SURVIVOR_KINDS } from '../src/config.ts';
+import { BALL_KINDS, PADDLE_KINDS, ROLE_KINDS } from '../src/config.ts';
 import { hashSim } from '../src/sim/replay.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import { scriptedLodge } from './helpers.ts';
@@ -25,9 +25,9 @@ const RECORDED: Record<number, number> = {
 function fingerprint(): number {
   let h = 0x811c9dc5;
   const fold = (v: number): void => { h = Math.imul(h ^ v, 0x01000193) >>> 0; };
-  for (const ball of BALL_KINDS) fold(hashSim(scriptedLodge({ ball, paddle: 'cordon', survivor: 'sentry' }, 20)));
-  for (const paddle of PADDLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle, survivor: 'sentry' }, 20)));
-  for (const survivor of SURVIVOR_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle: 'cordon', survivor }, 20)));
+  for (const ball of BALL_KINDS) fold(hashSim(scriptedLodge({ ball, paddle: 'cordon', role: 'sentry' }, 20)));
+  for (const paddle of PADDLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle, role: 'sentry' }, 20)));
+  for (const role of ROLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle: 'cordon', role }, 20)));
   return h;
 }
 

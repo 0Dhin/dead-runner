@@ -330,6 +330,16 @@ const CASES = [
     // the roster: the card in the middle opens the survivor's
     // page, and the dock's second slot the pack's
     { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster__hit'] },
+    // …a played roster: a Legend's page, lower down their traits and
+    // service, their name sheet; under the dock the gate and the Camp's
+    // rows, a recruit's page off the gate, and the memorial
+    { name: 'person-page', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
+    { name: 'person-lower', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster.is-centre .k-poster__hit'], scroll: 760 },
+    { name: 'rename-sheet', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster.is-centre .k-poster__hit', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Name"))'] },
+    { name: 'camp-gate', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)'], scroll: 640 },
+    { name: 'recruit-page', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .cp .ld-tiles .k-tile:nth-child(1)'] },
+    { name: 'memorial', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Remembered"))'] },
+    { name: 'remembered-page', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Remembered"))', '.sh-layer:last-child .k-row--navigation:nth-child(1)'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
     { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
     // the pickers off the loadout (`picker.ts`): every slot of
@@ -358,11 +368,24 @@ const CASES = [
         fallen: { place: 'street', depth: 1, balls: {}, scrap: 40, survivor: 'sentry', paddle: 'cordon' } },
     },
     // …and Tonight with your fallen on the Street: the card says where they
-    // walk and what they carry, where its rule was
+    // walk and what they carry, where its rule was — turned (one saved
+    // before survivors were people), and someone still holding out
     {
       name: 'tonight-fallen', q: 'seed=7&place=street', taps: [],
       profile: { v: 4, full: true, scrap: 240, owned: ['frost'], granted: ['frost'], stock: { frost: 2 }, stats: { nights: 4 },
         fallen: { place: 'street', depth: 2, balls: { frost: 2 }, scrap: 64, survivor: 'keeper', paddle: 'cordon' } },
+    },
+    {
+      name: 'tonight-missing', q: 'seed=7&place=street', taps: [],
+      profile: { v: 6, full: true, seed: 4242, scrap: 240, owned: ['frost', 'cordon'], granted: ['frost'], stock: { frost: 2 }, lost: ['cordon'], stats: { nights: 4 },
+        fallen: { place: 'street', depth: 2, hour: 1.5, balls: { frost: 2 }, scrap: 64, paddle: 'cordon', who: { seed: 77_001, role: 'keeper', kind: 'human' }, nights: 2 } },
+    },
+    // …and the Camp with them: their card last in the deck, the dock the way
+    // to them (the deck opens on whoever goes out, so this one is chosen off it)
+    {
+      name: 'camp-missing', q: 'seed=7', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-deck__dot:last-child'], wait: 900, scroll: -2000,
+      profile: { v: 6, full: true, seed: 4242, scrap: 240, owned: ['cordon'], lost: ['cordon'], stats: { nights: 4 },
+        fallen: { place: 'street', depth: 2, hour: 1.5, balls: {}, scrap: 64, paddle: 'cordon', who: { seed: 77_001, role: 'keeper', kind: 'human' }, nights: 1 } },
     },
   ].map((c) => ({
     name: c.name,
@@ -375,6 +398,7 @@ const CASES = [
       await fromTitle(p); // Play
       await p.waitForTimeout(180);
       for (const sel of c.taps) { await p.click(sel); await p.waitForTimeout(280); }
+      if (c.wait) await p.waitForTimeout(c.wait);
       // a case may scroll its page down to what it is photographing
       if (c.scroll) { await p.evaluate((y) => document.querySelector('.sh-layer:last-child .sh-body')?.scrollBy(0, y), c.scroll); await p.waitForTimeout(200); }
     },
@@ -498,7 +522,7 @@ const CASES = [
     // apron. At its busiest on purpose (five lives, the Ram's charges, the
     // Relief's watch): the case that would collide on the narrowest phone,
     // which `se` below shoots at 375 px.
-    name: 'tray', q: 'seed=7&cal=1&play=1&paddle=ram&survivor=relief&held',
+    name: 'tray', q: 'seed=7&cal=1&play=1&paddle=ram&role=relief&held',
     run: async (p) => {
       await p.evaluate((n) => __zb.step(n), s(12));
       await p.evaluate(() => {
@@ -531,6 +555,17 @@ const CASES = [
   {
     name: 'overrun', q: 'seed=5&cal=2&play=1',
     // never launch: the horde walks in and the run ends on breaches alone
+    run: async (p) => {
+      await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'over'; i += 60) __zb.step(60, false); }, s(400));
+      await p.evaluate(() => __zb.hold(false));
+      await p.waitForTimeout(1300);
+    },
+  },
+  // …and a night on the road lost, banked (`?keep`), so the ending names who
+  // is left on it: the one who went out, missing where they fell
+  {
+    name: 'overrun-road', q: 'seed=5&cal=2&play=1&place=street&keep',
+    profile: { v: 6, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 3 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
     run: async (p) => {
       await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'over'; i += 60) __zb.step(60, false); }, s(400));
       await p.evaluate(() => __zb.hold(false));
@@ -703,7 +738,7 @@ const CASES = [
     { name: `survivor-${kind}-noon`, hour: 12 },
   ].map((c) => ({
     name: c.name,
-    q: `seed=7&cal=0&play=1&survivor=${kind}&held`,
+    q: `seed=7&cal=0&play=1&role=${kind}&held`,
     run: async (p) => {
       await p.evaluate((h) => __zb.clock(h), c.hour);
       await p.evaluate((n) => __zb.step(n), s(15));
@@ -716,7 +751,7 @@ const CASES = [
     { name: 'keeper-dive-down', after: 0.33 },
     { name: 'keeper-dive-up', after: 0.62 },
   ].map((c) => ({
-    name: c.name, q: 'seed=7&cal=0&play=1&survivor=keeper', size: { width: 1440, height: 900, dpr: 2 },
+    name: c.name, q: 'seed=7&cal=0&play=1&role=keeper', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate(([n, k]) => {
       __zb.step(n);
       __zb.view.demo('dive', 1);
@@ -724,14 +759,14 @@ const CASES = [
     }, [s(12), s(c.after)]),
   })),
   {
-    name: 'relief-stride', q: 'seed=7&cal=0&play=1&survivor=relief&held', size: { width: 1440, height: 900, dpr: 2 },
+    name: 'relief-stride', q: 'seed=7&cal=0&play=1&role=relief&held', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate(([n, per, steps]) => {
       __zb.step(n);
       for (let i = 0; i < steps; i++) { __zb.sim.paddle.x += per; __zb.step(1, false); }
     }, [s(12), 0.1, 26]),
   },
   {
-    name: 'relief-breach', q: 'seed=7&cal=0&play=1&survivor=relief&held', size: { width: 1440, height: 900, dpr: 2 },
+    name: 'relief-breach', q: 'seed=7&cal=0&play=1&role=relief&held', size: { width: 1440, height: 900, dpr: 2 },
     run: (p) => p.evaluate((n) => {
       __zb.step(n);
       const z = __zb.sim.zombies.find((b) => b.alive);
@@ -758,18 +793,18 @@ const CASES = [
     },
   },
   {
+    // a machine's page, the Relief's watches on it: a save from before
+    // people, its chosen survivor the Relief, so the Camp opens on the unit
     name: 'item-survivor-relief', q: 'seed=7&cal=0',
     run: async (p) => {
-      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
+      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 }, survivor: 'relief' })));
       await p.reload();
       await p.waitForFunction(() => window.__zb !== undefined);
       await fromTitle(p); // Play → Tonight
       await p.waitForTimeout(150);
       await p.click('.k-tabs__item:nth-child(2)'); // the Camp
       await p.waitForTimeout(250);
-      await p.click('.sh-layer:last-child .k-poster__hit'); // the card in the middle: the survivor's page
-      await p.waitForTimeout(300);
-      await p.click('.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Relief"))');
+      await p.click('.sh-layer:last-child .k-poster.is-centre .k-poster__hit'); // the unit's page
       await p.waitForTimeout(400);
     },
   },
@@ -834,9 +869,16 @@ const CASES = [
     // …and the same card with nothing left to open, which is the other half
     // of that screen and the one a returning player sees
     { name: 'dawn-again', q: 'seed=7&node=6&play=1&unlock&place=street', on: 0, wait: 2400 },
+    // …banked (`?keep`) by someone a dawn short of Veteran: the ending says
+    // who rose, and what the night cost them
+    {
+      name: 'dawn-news', q: 'seed=7&node=6&play=1&place=street&keep', on: 0, wait: 2600,
+      profile: { v: 6, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 4 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
+    },
   ].map((c) => ({
     name: c.name,
     q: c.q,
+    ...(c.profile ? { profile: c.profile } : {}),
     ...(c.size ? { size: c.size } : {}),
     run: async (p) => {
       await clearBoard(p);

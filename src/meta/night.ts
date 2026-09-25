@@ -138,6 +138,9 @@ export const levelsOf = (place: SceneKind): number => {
 /** hours past the canonical dusk, which only grows across a night */
 export const pastDusk = (hour: number): number => (hour - CONFIG.night.from + 24) % 24;
 
+/** past midnight on the canonical night, where a trait of the hour turns */
+export const afterMidnight = (hour: number): boolean => pastDusk(hour) >= 24 - CONFIG.night.from;
+
 /** which hour band an hour-past-dusk falls in (`CONFIG.night.bands`) */
 export function bandOf(pastDusk: number): number {
   const bands = CONFIG.night.bands;

@@ -89,7 +89,7 @@ async function shootPlaces(browser, url) {
     // real time until something holds it, and each run would start a
     // different board. On the baseline rows (Sentry, Cordon, Standard): a
     // poster is of the place, and a siege would otherwise wear the day's kit
-    await page.goto(`${url}/?place=${id}&tier=${at.tier}&node=${at.node}&seed=${at.seed}&survivor=sentry&paddle=cordon&ball=standard&play=1&hold&quality=wide`);
+    await page.goto(`${url}/?place=${id}&tier=${at.tier}&node=${at.node}&seed=${at.seed}&role=sentry&paddle=cordon&ball=standard&play=1&hold&quality=wide`);
     await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 60_000 });
     await page.waitForTimeout(800);
     const step = (sec) => page.evaluate((n) => { for (let i = 0; i < n; i += 20) __zb.step(20, true); }, Math.round(sec * 120));

@@ -4,12 +4,12 @@
 // `contractDone`), which is what the screens ask.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS } from '../src/config.ts';
 import { unlockedProfile } from '../src/app/unlock.ts';
 import { isSiege } from '../src/meta/night.ts';
 import { nightFor } from '../src/meta/night.ts';
 import { dailyDone, dailyIds, streakToday } from '../src/meta/dailies.ts';
-import { beaten, bestOf, contractDone, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces, unlockedSurvivors } from '../src/meta/profile.ts';
+import { beaten, bestOf, bunkFree, contractDone, read, tierOpen, unlockedBalls, unlockedPaddles, unlockedPlaces } from '../src/meta/profile.ts';
 
 const p = unlockedProfile();
 
@@ -17,16 +17,26 @@ describe('?unlock opens everything', () => {
   it.each([
     ['shields', () => unlockedPaddles(p), () => PADDLE_KINDS],
     ['balls', () => unlockedBalls(p), () => BALL_KINDS],
-    ['survivors', () => unlockedSurvivors(p), () => SURVIVOR_KINDS],
     ['places', () => unlockedPlaces(p), () => PLACES],
   ])('every %s row is open', (_what, open, all) => {
     expect(open().slice().sort()).toEqual(all().slice().sort());
   });
 
   it('affords the priced rows several times over', () => {
-    const bill = [...Object.values(CONFIG.paddles), ...Object.values(CONFIG.balls), ...Object.values(CONFIG.survivors)]
+    const bill = [...Object.values(CONFIG.paddles), ...Object.values(CONFIG.balls)]
       .reduce((sum, row) => sum + (row.cost ?? 0), 0);
     expect(p.scrap).toBeGreaterThan(bill * 2);
+  });
+
+  it('has a roster of one of everything, a memorial and a bunk to spare, and survives a save', () => {
+    for (const kind of KINDS) expect(p.roster.some((x) => x.kind === kind), kind).toBe(true);
+    for (const role of ROLE_KINDS) expect(p.roster.some((x) => x.role === role), role).toBe(true);
+    expect(p.roster.some((x) => x.wounds > 0)).toBe(true);
+    expect(p.memorial.map((m) => m.end).sort()).toEqual(['lost', 'rest', 'scrapped']);
+    expect(bunkFree(p)).toBe(true);
+    const back = read(JSON.parse(JSON.stringify(p)));
+    expect(back.roster).toEqual(p.roster);
+    expect(back.memorial).toEqual(p.memorial);
   });
 
   it('has every contract done and none of them claimed', () => {

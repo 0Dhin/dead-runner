@@ -2,8 +2,8 @@
 kind: screen
 title: The Night — the map, W5
 status: current
-updated: 2026-09-24
-verified: 1936ada86f
+updated: 2026-09-25
+verified: dae00766fe
 figma: W5
 source:
   - src/ui/screens/night.ts#nightMap
@@ -24,7 +24,9 @@ just survived, a vertical veil doing the work where the nodes are.
   at the top, Dawn at the foot. Where you stand is FILLED, the roads out of
   it lit, everything else receding with distance; the road walked in the
   tint; the HARD ROAD ringed red, always labelled, its road dashed; a
-  label only where you can act; *Your fallen* on the layer they walk. The
+  label only where you can act; the fallen's first name on their layer,
+  holding out or turned (`NightActions.fallen`, since the run knows only
+  where). The
   drawing scales to its room (`fitRoute`).
 - THE FOOT: a *Loadout* row (the pack, the shield) and a hint.
 

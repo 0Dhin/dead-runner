@@ -39,7 +39,7 @@ import type { DropKind } from './drops.ts';
 import type { SceneKind } from './scenes.ts';
 import type { Tier } from './night.ts';
 import type { PaddleKind } from './paddles.ts';
-import type { SurvivorKind } from './survivors.ts';
+import type { RoleKind } from './roles.ts';
 import type { ZombieType } from './zombies.ts';
 
 /** The counters a contract may be written against — each one a number the
@@ -53,7 +53,7 @@ export type ContractStat =
   | 'spent' | 'recovered' | 'walked';
 
 /** Which of a counter: each names a row the profile already keeps a record
- *  of (`ProfileStats.killsBy/drops/balls/paddles/survivors/places`). A
+ *  of (`ProfileStats.killsBy/drops/balls/paddles/roles/places`). A
  *  `tier` means nothing without a `place`. */
 export interface ContractOf {
   type?: ZombieType;
@@ -62,7 +62,7 @@ export interface ContractOf {
   tier?: Tier;
   ball?: BallKind;
   paddle?: PaddleKind;
-  survivor?: SurvivorKind;
+  role?: RoleKind;
 }
 
 /** the tab's section; `place` is one section per place, by `of.place` */
@@ -234,8 +234,8 @@ export const CONTRACTS: Record<string, ContractDef> = {
   mothsToALight: { name: 'Moths to a light', line: 'Put down two hundred with the Beacon.', stat: 'kills', of: { paddle: 'beacon' }, n: 200, pay: 40, group: 'kit' },
   onTheLatch: { name: 'On the latch', line: 'Clear fifteen boards behind the Door.', stat: 'boards', of: { paddle: 'door' }, n: 15, pay: 40, group: 'kit' },
   sleptOnIt: { name: 'Slept on it', line: 'Clear fifteen boards behind the Mattress.', stat: 'boards', of: { paddle: 'mattress' }, n: 15, pay: 40, group: 'kit' },
-  keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times as the Keeper.', stat: 'dawns', of: { survivor: 'keeper' }, n: 3, pay: 60, group: 'kit' },
-  theWatch: { name: 'The watch', line: 'Play five nights as the Relief.', stat: 'nights', of: { survivor: 'relief' }, n: 5, pay: 50, group: 'kit' },
+  keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times with a Keeper.', stat: 'dawns', of: { role: 'keeper' }, n: 3, pay: 60, group: 'kit' },
+  theWatch: { name: 'The watch', line: 'Play five nights with a Relief.', stat: 'nights', of: { role: 'relief' }, n: 5, pay: 50, group: 'kit' },
   // ── the collection ──────────────────────────────────────────────────
   // its counter is a flag the app ticks the first time the tab opens
   stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 20, group: 'collection' },

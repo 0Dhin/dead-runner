@@ -2,7 +2,8 @@
 // shape they are cut from (docs/systems/shell-and-kit.md). Its own module, or
 // `between.ts` and `camp.ts` import each other in a circle.
 
-import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
+import { TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../../config.ts';
+import type { Person } from '../../meta/people.ts';
 import { clearedFor, paddleFor, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
@@ -40,16 +41,16 @@ export interface Between {
   onChoose(place: SceneKind, tier: Tier): void;
   /** the Dread rung asked for, remembered, the night remade quietly */
   onDread(place: SceneKind, n: number): void;
-  /** the live hero (`render/hero.ts`): the app draws that survivor, in their
-   *  kit, into the plate every frame; the board under the page wears them
-   *  until the plate goes */
-  onHero(plate: HTMLCanvasElement, survivor: SurvivorKind): void;
+  /** the live hero (`render/hero.ts`): the app draws that person, in their
+   *  kit (or `paddle`), into the plate every frame; the board under the page
+   *  wears them until the plate goes */
+  onHero(plate: HTMLCanvasElement, who: Person, paddle?: PaddleKind): void;
   /** the pack from a page's picker: remembered, and reserved for tonight
-   *  while it is not begun */
-  onPackSet(pack: Record<BallKind, number>, who: SurvivorKind): void;
-  /** a survivor taken up: the profile's, and the run's with their kit while a
-   *  night is not begun (`Run.takeKit`) */
-  onSurvivor(kind: SurvivorKind, stack?: (c: Between) => ScreenFactory[]): void;
+   *  while it is not begun; `who` is a person's id */
+  onPackSet(pack: Record<BallKind, number>, who: string): void;
+  /** someone on the roster taken up, by id: the profile's choice, and the
+   *  run's with their kit while a night is not begun (`Run.takeKit`) */
+  onSurvivor(id: string, stack?: (c: Between) => ScreenFactory[]): void;
   /** a place just opened, to bring into the middle of Tonight's deck once */
   takeReveal(): SceneKind | null;
   /** back into the night under way: the paused board, or the map */
@@ -137,11 +138,11 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
 
 /** the rows a shelf calls equipped: the run's (a row equipped while a night
  *  waits is the next board's), or on a siege the profile's */
-export function equippedRows(c: Between): { paddle: PaddleKind; survivor: SurvivorKind } {
+export function equippedRows(c: Between): { paddle: PaddleKind; survivor: string } {
   // never a ball: it is packed and spent
   return c.run.siege
     ? { paddle: paddleFor(c.profile), survivor: c.profile.survivor }
-    : { paddle: c.run.paddleKind, survivor: c.run.survivorKind };
+    : { paddle: c.run.paddleKind, survivor: c.run.bearer.id };
 }
 
 /** a header's stat tile: the label above the number, one fact under it (not

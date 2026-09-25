@@ -3,7 +3,7 @@ kind: screen
 title: The board preview — W6
 status: current
 updated: 2026-09-25
-verified: da572d97eb
+verified: 4cf5f51a7d
 figma: W6
 source:
   - src/ui/screens/night.ts#nodePreview
@@ -22,7 +22,9 @@ what a Nest is.
 - The head, pinned (`levelChrome`, shared with the place's): the node as
   the map draws it, its label, the place and hour, ONE chip — *Hard road*
   outranks what it pays — and the ×.
-- *Your fallen Keeper*, when they walk this road: what they carry.
+- The fallen, when they are on this road: *Lee is holding out here* —
+  clear it yourself to bring them home, with what they carry — or *Lee has
+  turned*, walking with them; put them down to take it back.
 - The level's rows: *The hard road* (*Far more of them, for 1.5× the score
   and 30 scrap on clearing it*); the special in its own words; *Threat* as
   five pips; *What walks in*; *The lane* with a *Weak* or *Drop* chip on a

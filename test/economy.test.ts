@@ -5,7 +5,7 @@
 // this means in days; this holds the shape it measures.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DAILY_IDS, PADDLE_KINDS, SURVIVOR_KINDS } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DAILY_IDS, PADDLE_KINDS } from '../src/config.ts';
 import { Run, SCRAP_SOURCES } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -33,7 +33,6 @@ describe('the price ladder', () => {
     const rows = [
       ...BALL_KINDS.map((k) => [k, CONFIG.balls[k].cost] as const),
       ...PADDLE_KINDS.map((k) => [k, CONFIG.paddles[k].cost] as const),
-      ...SURVIVOR_KINDS.map((k) => [k, CONFIG.survivors[k].cost] as const),
     ];
     for (const [id, cost] of rows) if (cost !== undefined) expect(bands, `${id} costs ${cost}, which is not a band`).toContain(cost);
   });
@@ -42,7 +41,7 @@ describe('the price ladder', () => {
     // the first month's split is roughly thirds (nights, contracts,
     // dailies); a contract lump many times the shelf makes a night's own
     // scrap meaningless
-    const shelf = [...Object.values(CONFIG.balls), ...Object.values(CONFIG.paddles), ...Object.values(CONFIG.survivors)]
+    const shelf = [...Object.values(CONFIG.balls), ...Object.values(CONFIG.paddles)]
       .reduce((s, r) => s + (r.cost ?? 0), 0);
     const contracts = CONTRACT_IDS.reduce((s, id) => s + CONFIG.contracts[id].pay, 0);
     expect(contracts).toBeGreaterThan(shelf * 0.8);

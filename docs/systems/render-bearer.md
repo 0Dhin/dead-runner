@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-25
-verified: a4a3e79cd1
+verified: 98ce626d3d
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -16,8 +16,8 @@ bone table, braced behind an object whose front face is the box's front
 edge (`render/paddle.ts`, the poses in `render/bearer.ts`). The rig reads
 the sim and writes nothing back. It is posed, not animated; its readouts
 are the HUD's in-rally half; it carries the pack, holds the waiting ball
-up, wears whichever survivor is chosen with that row's gear and motion,
-and takes a light of its own at night.
+up, wears whoever goes out — their look and their role's motion — and
+takes a light of its own at night.
 
 ## The shape
 
@@ -75,15 +75,18 @@ and takes a light of its own at night.
 - **The hero light** (`render.paddle.hero`): a pale light from the camera's
   side through the per-instance glow term at the hour's night, costing no
   light, gone by day ([decision](../decisions/2026-09-22-night-is-a-colour.md)).
-- **Survivors on the rig** ([survivors](survivors.md)): a row brings its
-  build, palette (jacket, trousers, gloves: the sleeves run to the wrist
-  unless the gloves run to the elbow, `gauntlets`), skin, `gear` on named
-  bones, a per-bone `morph`, `cloth`,
-  the `visor`, and a MOTION table. The camera sees him from behind and
-  above, so identity lives on the head, the shoulders, the arms and the legs
-  — the Keeper's ponytail and her number on her shorts, the Relief's
-  rams on the backs of its legs, the Sentry's duty belt. A gear box may be
-  turned (`rot`), and coloured `'skin'` (lit as skin) or `'eyes'`.
+- **A person on the rig** ([survivors](survivors.md)): the rig wears a
+  `Look` (`config/look.ts`, drawn by `lookOf` off the person's seed) and
+  compares it by identity, so the same person dresses once: a build,
+  palette (jacket, trousers, gloves: the sleeves run to the wrist unless
+  the gloves run to the elbow, `gauntlets`), skin, `gear` on named bones
+  (at most `people.gearMax`), a per-bone `morph`, `cloth`, the `visor`, and
+  the role's MOTION table. The camera sees him from behind and above, so
+  identity lives on the head, the shoulders, the arms and the legs — the
+  Keeper's number and pads, the Relief's plating and the rams on the backs
+  of its legs, the Sentry's duty belt. A gear box may be turned (`rot`),
+  and coloured `'skin'` (lit as skin) or `'eyes'`. Before anyone is dressed
+  it is a plain body (`PLAIN`).
 - **The face** ([decision](../decisions/2026-09-25-a-survivor-wears-a-face-of-their-own.md),
   [no hat](../decisions/2026-09-25-a-survivor-wears-no-hat.md)):
   a person's face is gear on the head — brows, an eye as a white and an
@@ -91,17 +94,19 @@ and takes a light of its own at night.
   brow and jaw) is hidden, because it is the fallen's. A person wears no
   hat: the head is the model. It runs down to the chin in ONE box with a
   flat front (no taper in depth), so the face sits on a true plane; a jaw of
-  its own left a crease that read as a second mouth. HAIR is the head grown
+  its own left a crease that read as a second mouth. The head, the face and
+  the hair are built for each person off the head's box (`meta/look.ts`),
+  never placed by hand. HAIR is the head grown
   by the hair's depth — a cap rounded as the head is and flush with the
   face, so its lower bevel dives into the forehead and that line is the
   hairline, then sides and a back flush with the cap and rising inside it.
   What meets OVERLAPS, never abuts, or the taper and the bevels open a gap.
-  `SurvivorGear.face` names
+  `Gear.face` names
   the parts the rig moves (`render.paddle.bearer.face`): an EYE shuts on a
   blink, spread over a few seconds and sometimes twice; an IRIS shuts with
   it and looks across the eye it sits on (its side's, nearest in height),
   leading the head, and on show it is on the lens; a BROW lifts at a toss
-  or a breach and knits while braced. The Relief has no face: its visor
+  or a breach and knits while braced. A machine has no face: its visor
   is the table's eyes.
 - **The display pose** (`showcase`, `render.hero.show`): while a hero plate
   is up, the rig is TURNED to face the lens and stands at ease
@@ -118,12 +123,15 @@ and takes a light of its own at night.
   falls outward on either hand; its wrist sits behind the ball
   (`render.hero.show.palm`), so the ball rests on the palm. It is lit by the
   studio's row (`studioSky`), the pose snapped rather than eased across the
-  change, and the held point turns with the rig. The survivors' portraits
-  are shot in it ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
+  change, and the held point turns with the rig
+  ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
+- **A sitting** (`sit`): the display pose for a portrait's one frame
+  (`Hero.still`) — empty hands, no shield, eyes open, snapped
+  ([studio and art](studio-and-art.md#people)).
 - **Overrides**: `View.shield(kind)` draws a page's row over the sim's for
   the live hero ([stage](render-stage-and-camera.md)); the studio's `bare`,
-  `alone`, `packOnly` and `reset`, and the plate's `showcase`, are never on
-  while the board is seen.
+  `alone`, `packOnly` and `reset`, the plate's `showcase` and a portrait's
+  `sit`, are never on while the board is seen.
 
 ## The rules it keeps
 
@@ -132,11 +140,12 @@ and takes a light of its own at night.
 - The shield's body is never emissive; teal is state, never a body colour;
   the ball test fails a rig that out-shouts its ball
   ([ball test](../measurements/ball-test.md)).
-- A row's motion is the survivor's table, never literals in the rig.
+- A person's motion is their role's table, never literals in the rig.
 - The bone table is the horde's; a bone the rig needs, every body pays for.
   A face is gear, so it costs the horde nothing.
-- A person hides the horde's face, and every iris sits on an eye it can
-  look across (`test/survivors.test.ts`).
+- Every look a seed can draw fits the rig; a person hides the horde's
+  face, and every iris sits on an eye it can look across
+  (`test/people.test.ts`).
 - A pack's harness lies on the front of every wearer's chest
   (`test/character.test.ts`).
 

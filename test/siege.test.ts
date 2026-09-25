@@ -196,7 +196,7 @@ describe('a board that never ends', () => {
     const b = fresh(5);
     const input: SimInput = { move: 0, target: NaN, launch: false };
     const rec = new Recorder();
-    const opened = { lives: a.lives, score: a.score, shield: a.shield, ball: a.ballKind, paddle: a.paddleKind, survivor: a.survivorKind, mods: undefined, carry: null };
+    const opened = { lives: a.lives, score: a.score, shield: a.shield, ball: a.ballKind, paddle: a.paddleKind, role: a.role, mods: undefined, carry: null };
     for (let i = 0; i < ticks(60); i++) {
       autopilot(a, input);
       rec.record(a.tick, input);

@@ -5,10 +5,10 @@
 // next boot a note still there is folded in as a run that ended where it
 // stood. `app/save.ts` is where it lives.
 
-import { CONFIG, DROP_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { CONFIG, DROP_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PaddleKind, type RoleKind, type SceneKind, type Tier, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isSiege } from './night.ts';
-import { Run } from './run.ts';
+import { Run, plainBearer } from './run.ts';
 import { count, isCount, isObj, isRow } from './salvage.ts';
 
 export const SIEGE_NOTE_VERSION = 1;
@@ -23,7 +23,7 @@ export interface SiegeNote {
   wave: number;
   ball: BallKind;
   paddle: PaddleKind;
-  survivor: SurvivorKind;
+  role: RoleKind;
   /** the board's tally as it stood (`Sim.stats`, the fields the run folds) */
   kills: number;
   killsBy: Record<ZombieType, number>;
@@ -46,7 +46,7 @@ export function noteOf(run: Run, sim: Sim): SiegeNote {
     wave: Math.max(0, sim.waveOn),
     ball: run.ballKind,
     paddle: run.paddleKind,
-    survivor: run.survivorKind,
+    role: run.role,
     kills: sim.stats.kills,
     killsBy: { ...sim.stats.killsBy },
     hits: sim.stats.hits,
@@ -80,7 +80,7 @@ export function readNote(raw: unknown): SiegeNote | null {
     wave: raw.wave,
     ball: isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard',
     paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'cordon',
-    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
+    role: isRow(CONFIG.roles, raw.role) ? raw.role : 'sentry',
     kills: count(raw.kills),
     killsBy,
     hits: count(raw.hits),
@@ -95,7 +95,7 @@ export function readNote(raw: unknown): SiegeNote | null {
 /** the run a note was, ended where it stood as if walked away from, its
  *  tally on the rows it was held on, ready for `recordNight` */
 export function runOfNote(n: SiegeNote): Run {
-  const run = new Run({ place: n.place, tier: n.tier, ball: n.ball, paddle: n.paddle, survivor: n.survivor, day: n.day });
+  const run = new Run({ place: n.place, tier: n.tier, ball: n.ball, paddle: n.paddle, bearer: plainBearer(n.role), day: n.day });
   run.score = n.score;
   run.wave = n.wave;
   run.totals.kills = n.kills;

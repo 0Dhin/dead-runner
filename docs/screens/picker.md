@@ -3,7 +3,7 @@ kind: screen
 title: The picker — W4
 status: current
 updated: 2026-09-25
-verified: 7b61527ec0
+verified: 16ce01ee44
 figma: W4
 source:
   - src/ui/screens/picker.ts
@@ -11,8 +11,8 @@ source:
 
 # The picker
 
-ONE sheet for every choice about what is carried: a survivor, a shield, the
-pack, the ball for a board. `pickerSheet`: a head pinned over the tiles (a
+ONE sheet for every choice about what is carried: who goes out, a shield,
+the pack, the ball for a board. `pickerSheet`: a head pinned over the tiles (a
 title, a count where one is due, the pack's SLOTS under it), the rows as
 TILES two across, a note only where it changes what the player does next.
 Its head's control is the × — or **Done** where a pick does not close it —
@@ -23,7 +23,10 @@ picture, tapping a slot opens the picker, tapping a picture picks it.
 - *Choose a shield*: every shield row, bare hands leading, the equipped one
   marked, a locked one with its way in, a lost one *With your fallen* /
   *Lost*. An owned tile equips; an affordable price buys (before the night).
-- *Choose a survivor*: the same.
+- *Who goes out*: everyone at the Camp, their portrait, full name,
+  standing and traits, the one going out marked *Going out*, a wounded one
+  saying so in the note; a tile sends them out. A note under: a wound is a
+  life short, and heals a night someone else goes out.
 - *Ball for the next board* (`chooseBallFor(node)`): what can be PLAYED —
   the Standard and every ball still in the pack, *Good here* on one right
   for the board (`goodOn`), the one held *Picked*, never *Equipped*.
@@ -33,7 +36,7 @@ picture, tapping a slot opens the picker, tapping a picture picks it.
   scroll; the screen under it redrawn on close.
 
 **Where it opens from.** Every slot on [the loadout](loadout.md),
-[a survivor's page](item-survivor.md), [the Camp's dock](camp.md)
+[a person's page](item-survivor.md), [the Camp's dock](camp.md)
 and [the pack page](item-pack.md), and the Ball row on
 [the board preview](board-preview.md). A pick on the loadout is the run's
 tonight and the profile's after.

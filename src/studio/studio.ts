@@ -7,7 +7,9 @@
 // See docs/systems/studio-and-art.md.
 
 import { DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
-import { CONFIG, type PackKind, type SurvivorDef } from '../config.ts';
+import { CONFIG, type Look, type PackKind } from '../config.ts';
+import { lookOf } from '../meta/look.ts';
+import { person } from '../meta/people.ts';
 import { Sim } from '../sim/sim.ts';
 import { celLightOf, newCelLight, writeCelLight } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
@@ -18,6 +20,9 @@ import { createCasters, createGlows, type SceneLight } from '../render/set/light
 import { SUBJECTS, type Subject } from './subjects.ts';
 
 const S = CONFIG.studio;
+/** who wears what is shot on a bearer (a pack): one person, drawn the same
+ *  every run, so a re-shoot is the same picture */
+const BEARER = lookOf(person(1, { kind: 'human', body: 'masc', role: 'sentry' }));
 const DEG = Math.PI / 180;
 
 /** the page's query overrides five framing numbers for sweeping (`frames`,
@@ -38,12 +43,12 @@ export interface Studio {
   readonly stand: { x: number; y: number };
   frame(dt: number): void;
   /** dress the bearer (`View.wear`) and say who drives (`View.drive`, the visor) */
-  wear(def: SurvivorDef, unit: boolean): void;
+  wear(look: Look, unit: boolean): void;
   /** the bearer without the shield: a survivor's portrait is the person */
   bare(on: boolean): void;
   /** the shield without the bearer, facing the lens (`PaddleRig.alone`) */
   alone(on: boolean): void;
-  /** which pack the bearer wears, or none (survivors are shot without one) */
+  /** which pack the bearer wears, or none */
   pack(kind: PackKind | null): void;
   /** the pack without the bearer (`PaddleRig.packOnly`) */
   packOnly(on: boolean): void;
@@ -157,7 +162,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     for (const b of sim.balls) b.alive = false;
     sim.paddle.y = CONFIG.paddle.y;
     sim.paddleKind = 'cordon';
-    view.wear(CONFIG.survivors.sentry);
+    view.wear(BEARER);
     view.drive(false);
     view.bare(false);
     view.alone(false);

@@ -2,8 +2,8 @@
 kind: screen
 title: Tonight — W2
 status: current
-updated: 2026-09-24
-verified: 23d86b032f
+updated: 2026-09-25
+verified: d33363cb19
 figma: W2
 source:
   - src/ui/screens/tonight.ts
@@ -24,13 +24,15 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
   card. A card is the place's PHOTOGRAPH ([posters](../systems/studio-and-art.md)),
   the night's shape as its eyebrow, the name, a corner chip (the difficulty
   pips, gold where beaten; *New*, derived, never stored; *Daily*; *Locked*
-  or *Full game*), and at the foot the rule — or where your fallen walks —
-  over a fact. The Lodge's foot, once run, is a PODIUM over the news line
+  or *Full game*), and at the foot the rule — or where your fallen is,
+  holding out with the nights left, or turned and what they carry — over a
+  fact. The Lodge's foot, once run, is a PODIUM over the news line
   ([standings](standings.md)). A shut card's picture is drained. No card is
   ever outlined.
 - THE DOCK, rows of fixed height so Play never moves as the deck is swiped:
   the difficulty over its sentence (on Hard with Dread open, *Dread n* and a
-  Stepper in the note's own row) and **Play**; a siege's day's kit; a shut
+  Stepper in the note's own row) and **Play**; a siege's day's kit (the
+  day's person, the ball, the shield); a shut
   place's way in and *Go to …*; *Unlock the full game*; *Coming soon*. WITH
   A NIGHT WAITING the deck is that night's one card, the difficulty shown
   disabled, **Continue** and *Give up the night*.

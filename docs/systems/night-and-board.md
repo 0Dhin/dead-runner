@@ -2,8 +2,8 @@
 kind: system
 title: The night and the board
 status: current
-updated: 2026-09-24
-verified: 150da70ce5
+updated: 2026-09-25
+verified: dce167262c
 source:
   - src/meta/night.ts
   - src/meta/board.ts
@@ -58,8 +58,8 @@ either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
   type's bias + the hard road's (`NIGHT.hardRoad`) + the difficulty's +
   Dread's. No jitter: a level is the same level twice.
 - **A node's hour** is on the place's clock, which sits inside the
-  canonical night (`NIGHT.from`/`span`) that `pastDusk` and the hour bands
-  are stated against. `clockOf`, `lengthOf`, `levelsOf`, `isSiege` and
+  canonical night (`NIGHT.from`/`span`) that `pastDusk`, the hour bands and
+  `afterMidnight` (where a trait of the hour turns) are stated against. `clockOf`, `lengthOf`, `levelsOf`, `isSiege` and
   `siegeNode` are the one place a screen asks any of this.
 - **A node type is a row** (`NODE_ROWS`): a label, the threat bias, what
   clearing it PAYS (`none` · `perk` · `find` · `shield` · `trade`, settled

@@ -6,7 +6,7 @@
 // any time, so a foreign state change re-arms the unlock. See docs/systems/audio.md.
 
 import {
-  CONFIG, type AudioBus, type BallKind, type FinaleCue, type Key, type SceneKind, type SoundKey, type SurvivorKind, type UiKey,
+  CONFIG, type AudioBus, type BallKind, type FinaleCue, type Key, type SceneKind, type SoundKey, type RoleKind, type UiKey,
 } from '../config.ts';
 import { AMBIENCE, BALL_VOICES, FINALE, MIX, MUSIC, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
@@ -30,7 +30,7 @@ export interface AudioWorld {
   /** 1 on a board, `mix.menus` under a screen, 0 under the title */
   air: number;
   live: boolean;
-  survivor: SurvivorKind;
+  role: RoleKind;
   /** the music plays under a live board too (`Settings.musicInPlay`) */
   musicInPlay: boolean;
 }
@@ -426,7 +426,7 @@ export function createAudio(tier: AudioTier): Audio {
     lastX = x;
     if (walked < MIX.stride) return;
     walked = 0;
-    const key = STEPS[w.survivor];
+    const key = STEPS[w.role];
     const def = SOUNDS[key];
     const force = clamp(Math.abs(sim.paddle.vx) / 24, 0.25, 1);
     const j = def.jitter;

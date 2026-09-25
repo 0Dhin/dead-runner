@@ -325,11 +325,11 @@ export function createHud(opts: HudOpts): Hud {
         case 'rest': say('rest', 'Shield restored', 1400, 'state', 3); break;
         // the fallen, as they walk on and as they end
         case 'enter':
-          if (fallen && sim.zombies[e.id].fallen) say('fallen', `Your fallen ${fallen.name}`, 3200, 'state', 1, `Carrying ${fallen.carried}`);
+          if (fallen && sim.zombies[e.id].fallen) say('fallen', `${fallen.name} has turned`, 3200, 'danger', 1, `Put them down. Carrying ${fallen.carried}`);
           break;
         case 'fallen':
-          if (e.value === 1) say('fallen', 'Your pack is back', 2600, 'state', 1, fallen?.carried ?? '');
-          else say('fallen', 'Your fallen got through', 2600, 'danger', 1, 'What they carried is gone');
+          if (e.value === 1) say('fallen', `${fallen?.name ?? 'They'} can rest now`, 2600, 'state', 1, `Your pack is back: ${fallen?.carried ?? 'nothing'}`);
+          else say('fallen', `${fallen?.name ?? 'They'} got through`, 2600, 'danger', 1, 'Lost, and what they carried with them');
           break;
         default: break;
       }

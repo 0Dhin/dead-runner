@@ -3,7 +3,7 @@ kind: system
 title: The stage and the camera
 status: current
 updated: 2026-09-25
-verified: 1714186de5
+verified: 9ea2622bcc
 source:
   - src/render/stage.ts
   - src/render/camera.ts
@@ -80,7 +80,7 @@ chrome's depth lift, the dissolve between places, and the live hero.
   Web Animation. A copy, because once re-dressed the old place exists only
   in the pixels ([decision](../decisions/2026-09-23-tonight-is-a-deck.md)).
 - **The live hero** (`render/hero.ts`, `HERO_LAYER`): a page hands the app
-  its plate canvas, and every frame the rig — wearing that row, the pack,
+  its plate canvas and a person, and every frame the rig — wearing them, the pack,
   the shield, the waiting ball — is rendered through the studio's body lens
   on a camera that sees one layer, into a scissored corner of the game's
   canvas, and copied onto the plate IN THE SAME TASK, before the frame's own
@@ -92,9 +92,10 @@ chrome's depth lift, the dissolve between places, and the live hero.
   neither redrawn nor its pending redraw spent, and the cel light is read,
   written and given back (`CelLight`). The board under the page wears the
   page's row while the plate is in the document (`seen`, since a page is
-  built before it is mounted) — the survivor's own shield, or on the
-  loadout the run's. Under a pushed page the scene is not rendered, so the
-  pass is the frame's cost ([decision](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md),
+  built before it is mounted) — their own shield, or on the loadout the
+  run's. Under a pushed page the scene is not rendered, so the pass is the
+  frame's cost. The same pass, on two grounds, is a person's portrait
+  (`Hero.still`, [studio and art](studio-and-art.md#people)) ([decision](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md),
   [facing the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
 - **Quality**: `tierFor`, `retier`, `resolution(cap)` for
   [the governor](performance.md), `shadowsLive` for the lazy map.

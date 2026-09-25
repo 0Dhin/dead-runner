@@ -1,4 +1,4 @@
-import type { BallKind, DropKind, PaddleKind, RunMods, SurvivorKind, ZombieDef, ZombieType } from '../config.ts';
+import type { BallKind, DropKind, PaddleKind, RoleKind, RunMods, ZombieDef, ZombieType } from '../config.ts';
 import type { Prng } from './prng.ts';
 
 /**
@@ -14,10 +14,11 @@ export interface Ledger {
    *  at the opening and never looked up by name again */
   ball?: BallKind;
   paddle?: PaddleKind;
-  /** whose one verb is copied onto `Sim.survivor`. The Relief is not here:
-   *  who drives is input, and the sim never learns */
-  survivor?: SurvivorKind;
-  /** the perks as a bag of numbers; the sim cannot name a perk */
+  /** the role whose one verb is copied onto `Sim.survivor` — never the
+   *  person, whose name the sim never learns. The Relief is not here: who
+   *  drives is input */
+  role?: RoleKind;
+  /** the perks, marks and traits as a bag of numbers; the sim cannot name one */
   mods?: RunMods;
   /** a drop carried in from a find. It falls at the opening rather than being
    *  applied: a multi-ball at serve would launch before the player touched it */

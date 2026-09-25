@@ -7,7 +7,9 @@
 // `npm run studio`'s and `npm run shots`'.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, SURVIVOR_KINDS, ZOMBIE_TYPES } from '../src/config.ts';
+import { CONFIG, ZOMBIE_TYPES } from '../src/config.ts';
+import { lookOf } from '../src/meta/look.ts';
+import { SAMPLE_PEOPLE } from './helpers.ts';
 import { B, BONES, BONE_COUNT, SLOT, SLOTS, compileSkeleton, kindSkeleton, onBox, type V3 } from '../src/render/body.ts';
 import { clothSpring, makePose, swingPiece } from '../src/render/gait.ts';
 import { composeBones } from './bones.ts';
@@ -199,9 +201,10 @@ describe('the outfits', () => {
 });
 
 describe('the survivors\' cloth', () => {
-  it('a row swings only a cloth bone it has sized', () => {
-    for (const k of SURVIVOR_KINDS) {
-      const row = CONFIG.survivors[k];
+  it('a look swings only a cloth bone it has sized', () => {
+    for (const who of SAMPLE_PEOPLE) {
+      const k = who.id;
+      const row = lookOf(who);
       for (const bone of Object.keys(row.cloth ?? {})) {
         expect(['hair', 'strap', 'tail'], `${k}: ${bone}`).toContain(bone);
         expect(row.morph?.[bone]?.size, `${k} swings ${bone} but never sized it`).toBeDefined();
@@ -276,8 +279,9 @@ describe('the cloth spring', () => {
 describe('the packs', () => {
   it('fit whoever wears one: the harness lies on the front of every survivor\'s chest, a deep one or a slim one', () => {
     const at: V3 = [0, 0, 0];
-    for (const kind of SURVIVOR_KINDS) {
-      const row = CONFIG.survivors[kind];
+    for (const who of SAMPLE_PEOPLE) {
+      const kind = `${who.kind} ${who.body} ${who.id}`;
+      const row = lookOf(who);
       const sk = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
       const g = sk.scale * row.build.girth;
       const front = sk.offset[B.chest * 3 + 2] - sk.size[B.chest * 3 + 2] / 2;

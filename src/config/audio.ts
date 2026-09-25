@@ -9,7 +9,7 @@ import type { DropKind } from './drops.ts';
 import { BOARD } from './board.ts';
 import { SCORE } from './night.ts';
 import type { PropKind, SceneKind } from './scenes.ts';
-import type { SurvivorKind } from './survivors.ts';
+import type { RoleKind } from './roles.ts';
 import type { ZombieType } from './zombies.ts';
 
 // ── the vocabulary ────────────────────────────────────────────────────────
@@ -1167,7 +1167,7 @@ export const KILL: SoundDef = {
   velocity: { gain: 0.5, pitch: 2 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
 };
 
-export const STEPS: Record<SurvivorKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo' };
+export const STEPS: Record<RoleKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo' };
 
 // ── the ball rows' voices ─────────────────────────────────────────────────
 

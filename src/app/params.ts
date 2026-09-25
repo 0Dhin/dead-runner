@@ -6,7 +6,7 @@
 
 import {
   CONFIG, type BallKind, type BoardLayout, type EncounterDef, type PaddleKind, type SceneKind,
-  type SkyVariantKind, type SpecialKind, type SurvivorKind, type Tier,
+  type SkyVariantKind, type SpecialKind, type RoleKind, type Tier,
 } from '../config.ts';
 import { clamp } from '../math.ts';
 
@@ -22,12 +22,12 @@ export interface Params {
    *  pinned board. Shapes nothing on its own: without `?cal` there is none. */
   layout: BoardLayout | undefined;
   seed: string | null;
-  /** `?paddle=blade`, `?ball=frost`, `?survivor=keeper` open on that row,
-   *  earned or not */
+  /** `?paddle=blade`, `?ball=frost` open on that row, earned or not;
+   *  `?role=keeper` sends someone out in that role with no traits */
   paddle: PaddleKind | null;
   ball: BallKind | null;
-  survivor: SurvivorKind | null;
-  /** `?held` counts every board as held by hand (`?survivor=relief&held` is a
+  role: RoleKind | null;
+  /** `?held` counts every board as held by hand (`?role=relief&held` is a
    *  Relief that drives every board) */
   held: boolean;
   /** `?place=park&tier=hard` plays that campaign, earned or not */
@@ -120,7 +120,7 @@ export function readParams(search: string, dev = false): Params {
     seed: text('seed', SHAPES),
     paddle: row<PaddleKind>(CONFIG.paddles, 'paddle'),
     ball: row<BallKind>(CONFIG.balls, 'ball'),
-    survivor: row<SurvivorKind>(CONFIG.survivors, 'survivor'),
+    role: row<RoleKind>(CONFIG.roles, 'role'),
     held: flag('held', SHAPES),
     place: row<SceneKind>(CONFIG.scenes, 'place'),
     tier: row<Tier>(CONFIG.difficulty, 'tier'),

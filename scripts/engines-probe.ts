@@ -7,7 +7,7 @@
 // sin, cos, hypot and pow against `sim/exact.ts`'s: the first may differ
 // between engines, the second may not.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallKind, type PaddleKind, type SurvivorKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS, type BallKind, type PaddleKind, type RoleKind } from '../src/config.ts';
 import { dcos, dhypot, dsin, powi } from '../src/sim/exact.ts';
 import { hashSim } from '../src/sim/replay.ts';
 import { scriptedLodge } from '../test/helpers.ts';
@@ -21,18 +21,18 @@ const say = (line: string): void => {
 const SECONDS = 150;
 const EVERY = 25 * CONFIG.sim.hz;
 
-function play(ball: BallKind, paddle: PaddleKind, survivor: SurvivorKind): string {
+function play(ball: BallKind, paddle: PaddleKind, role: RoleKind): string {
   const hashes: string[] = [];
-  const sim = scriptedLodge({ ball, paddle, survivor }, SECONDS, (s) => {
+  const sim = scriptedLodge({ ball, paddle, role }, SECONDS, (s) => {
     if (s.tick % EVERY === 0) hashes.push(hashSim(s).toString(16));
   });
   hashes.push(hashSim(sim).toString(16));
-  return `${ball}/${paddle}/${survivor} tick ${sim.tick} score ${sim.score} wave ${sim.waveOn} kills ${sim.stats.kills} · ${hashes.join(' ')}`;
+  return `${ball}/${paddle}/${role} tick ${sim.tick} score ${sim.score} wave ${sim.waveOn} kills ${sim.stats.kills} · ${hashes.join(' ')}`;
 }
 
 for (const ball of BALL_KINDS) say(play(ball, 'cordon', 'sentry'));
 for (const paddle of PADDLE_KINDS) if (paddle !== 'cordon') say(play('standard', paddle, 'sentry'));
-for (const survivor of SURVIVOR_KINDS) if (survivor !== 'sentry') say(play('standard', 'cordon', survivor));
+for (const role of ROLE_KINDS) if (role !== 'sentry') say(play('standard', 'cordon', role));
 
 // what the sim stopped trusting, and what it trusts instead
 const f64 = new Float64Array(1);

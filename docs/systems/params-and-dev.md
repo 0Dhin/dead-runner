@@ -2,8 +2,8 @@
 kind: system
 title: The URL switches and the dev doors
 status: current
-updated: 2026-09-24
-verified: 4d04dba337
+updated: 2026-09-25
+verified: 27c3330775
 source:
   - src/app/params.ts
   - src/app/unlock.ts
@@ -33,7 +33,8 @@ row is no switch at all.
 | `?cal=0..2` | pins a calibration board at every node | yes |
 | `?layout=` | lays a named layout on the pinned board, unjittered | no on its own |
 | `?seed=` | the campaign's seed: the arrangements, never the route | yes |
-| `?paddle=` `?ball=` `?survivor=` | that row on every board, earned or not | yes |
+| `?paddle=` `?ball=` | that row on every board, earned or not | yes |
+| `?role=` | someone in that role goes out, with no traits and nobody's wounds | yes |
 | `?held` | every board counts as held by hand | yes |
 | `?place=` `?tier=` | plays that campaign, earned or not | yes |
 | `?special=` `?shape=` `?sky=` | a special, an arrangement, a cast on every board | yes |
@@ -54,8 +55,11 @@ honours any place on the dev server and only an entitled one in a deploy.
 - **`?unlock`** (`app/unlock.ts`, behind `import.meta.env.DEV`, so it
   tree-shakes out of a deploy): `unlockedProfile()` owns everything, has
   every place beaten at every tier and every contract done and NONE claimed
-  (claiming is the thing to look at). `sandbox(p)` makes every write stop
-  in `app/save.ts` ([profile and save](profile-and-save.md)).
+  (claiming is the thing to look at), and a roster of one of everything —
+  each kind, both bodies, every role, a recruit, a veteran and a legend,
+  someone wounded and a machine damaged, each in a kit of their own — with
+  a bunk to spare and every ending on the memorial. `sandbox(p)` makes every
+  write stop in `app/save.ts` ([profile and save](profile-and-save.md)).
 - **`window.__zb`** (dev only): the harnesses' handle — `sim`, `step`,
   `play`, `photo`, `sample`, `bodyAt`, `audio` and the rest. It shipped
   once, and `play()` was the `?node=6` hole through a second door.
@@ -68,8 +72,8 @@ honours any place on the dev server and only an entitled one in a deploy.
 - A plain URL shapes nothing; every run switch shapes; `?keep` writes a
   shaped run down; `?unlock` is refused in a deploy build; the pinned board
   is the calibration row in the place with its rule (`test/params.test.ts`).
-- `?unlock` affords every priced row and opens every place and tier
-  (`test/unlock.test.ts`).
+- `?unlock` affords every priced row, opens every place and tier, and its
+  roster survives a save (`test/unlock.test.ts`).
 - A shaped run never banks, a reload brings a kept night back:
   `scripts/smoke.mjs` ([smoke](../instruments/smoke.md)).
 

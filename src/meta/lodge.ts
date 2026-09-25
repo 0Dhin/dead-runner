@@ -6,7 +6,7 @@
 import type { SceneKind } from '../config.ts';
 import { daySeed } from './daily.ts';
 import { dailyKit } from './kit.ts';
-import { Run, type RunOpts } from './run.ts';
+import { Run, plainBearer, type RunOpts } from './run.ts';
 import { decodeFrames, rebuild } from '../sim/replay.ts';
 
 /** the Lodge's key: the code's word, never the player's */
@@ -37,7 +37,7 @@ export function dayOpen(day: number, now: number): boolean {
  */
 export function siegeOpts(place: SceneKind, day: number): RunOpts {
   const kit = dailyKit(day);
-  return { place, tier: 'easy', seed: daySeed(day), paddle: kit.paddle, ball: kit.ball, survivor: kit.survivor, day };
+  return { place, tier: 'easy', seed: daySeed(day), paddle: kit.paddle, ball: kit.ball, bearer: plainBearer(kit.role), day };
 }
 
 export const lodgeRun = (day: number): Run => new Run(siegeOpts(LODGE, day));

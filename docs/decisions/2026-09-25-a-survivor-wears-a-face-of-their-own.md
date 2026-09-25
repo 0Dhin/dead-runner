@@ -7,7 +7,7 @@ decided: 2026-09-25
 supersedes:
 superseded-by:
 source:
-  - src/config/survivors.ts#SURVIVORS
+  - src/meta/look.ts
   - src/render/paddle.ts
 ---
 

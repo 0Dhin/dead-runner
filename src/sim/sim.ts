@@ -9,7 +9,7 @@
 // a clock that keeps the board from stalling) and COMMITS within reach of the
 // line. See docs/systems/sim.md.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type WaveDef, type ZombieType, type SurvivorKind } from '../config.ts';
+import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type RoleKind, type WaveDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { dcos, dhypot, dsin, powi, snapTarget } from './exact.ts';
@@ -124,10 +124,10 @@ export class Sim {
   };
   /** the shield row, copied onto `paddle` at the opening */
   paddleKind: PaddleKind = 'cordon';
-  /** who holds it; the row's verb is copied onto `survivor`. Who drives is
-   *  input, never here */
-  survivorKind: SurvivorKind = 'sentry';
-  /** the dive (`SurvivorDef.dive`): how far past an end of the box a ball may
+  /** the bearer's role; its verb is copied onto `survivor`. Who they are,
+   *  and who drives, are never here */
+  role: RoleKind = 'sentry';
+  /** the dive (`RoleDef.dive`): how far past an end of the box a ball may
    *  be saved, how fast the shield must move toward it, and the ticks down
    *  after. `reach` 0 is a row without one */
   readonly survivor = { reach: 0, speed: 0, downTicks: 0 };
@@ -316,9 +316,9 @@ export class Sim {
     this.shield = Math.min(this.maxShield, ledger ? ledger.shield : CONFIG.breach.shield);
     if (ledger?.ball) this.ballKind = ledger.ball;
     if (ledger?.paddle) this.paddleKind = ledger.paddle;
-    if (ledger?.survivor) this.survivorKind = ledger.survivor;
-    // the survivor's one verb, copied: three numbers, or none
-    const sv = CONFIG.survivors[this.survivorKind].dive;
+    if (ledger?.role) this.role = ledger.role;
+    // the role's one verb, copied: three numbers, or none
+    const sv = CONFIG.roles[this.role].dive;
     this.survivor.reach = sv ? sv.reach : 0;
     this.survivor.speed = sv ? sv.speed : 0;
     this.survivor.downTicks = sv ? Math.round(sv.down * CONFIG.sim.hz) : 0;

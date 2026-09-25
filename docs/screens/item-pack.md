@@ -3,7 +3,7 @@ kind: screen
 title: The pack's page — W13b
 status: current
 updated: 2026-09-25
-verified: 1eff24fadb
+verified: 8614478ccf
 figma: W13b
 source:
   - src/ui/screens/item.ts#packPage
@@ -30,9 +30,10 @@ where.
 packed ball opens its page, since a pack on the road stays packed. A stash
 row → the ball's page, its back chevron the pack's name. *Wear* → `wearPack`; a price → `buyPack`.
 
-**Which kit** (`kitInUse`): a night under way is walked with the survivor
-it went out as, and their pack is the run's until it ends; otherwise the
-profile's for that survivor. A siege touches nobody's.
+**Whose kit**: the page is for whoever's kit strip opened it, or whoever
+goes out next. **Which kit** (`kitInUse`): a night under way is walked with
+the survivor it went out as, and their pack is the run's until it ends;
+otherwise the profile's for that survivor. A siege touches nobody's.
 
 **Kit.** Slots, Row, Group, Section header, Button, Footnote, Chip.
 

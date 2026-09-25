@@ -10,18 +10,20 @@ import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
 import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
-import { bareName, hhmm, num } from '../format.ts';
+import { hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
 import { stepper, button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { todaySection } from './contracts.ts';
 import { IN_FULL_GAME, unlockSheet } from './fullgame.ts';
-import { KIT_NOTE, ballArt, paddleArt, survivorArt } from './loadout.ts';
+import { KIT_NOTE, ballArt, paddleArt } from './loadout.ts';
+import { fallenLine } from './people.ts';
+import { faceOf } from '../faces.ts';
+import { shortName } from '../../meta/people.ts';
 import { placePage, type PlacePageOpts } from './place.ts';
 import { END_RUN } from './run.ts';
 import { lodgeFace, yesterdaySection } from './standings.ts';
 import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
-import { packLine } from './loadout.ts';
 import './tonight.css';
 
 /** how long the page sits still before a place just opened slides into the
@@ -89,7 +91,7 @@ const played = (c: Between, place: SceneKind): boolean => c.profile.stats.places
  *  old fact never comes back over the standings */
 function footOf(c: Between, place: SceneKind, tier: Tier): PosterFoot {
   const face = isSiege(place) && played(c, place) ? lodgeFace(c) : null;
-  return face ?? { line: fallenLine(c, place) ?? CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
+  return face ?? { line: fallenHere(c, place) ?? CONFIG.scenes[place].rule, ranks: undefined, ...factOf(c, place, tier) };
 }
 
 /** what the first `n` rungs of Dread add: the newest rung's words, and a count */
@@ -99,11 +101,9 @@ function dreadLine(n: number): string {
 }
 
 /** your fallen is here, said where the place's rule was */
-function fallenLine(c: Between, place: SceneKind): string | null {
+function fallenHere(c: Between, place: SceneKind): string | null {
   const f = c.profile.fallen;
-  if (!f || f.place !== place) return null;
-  const what = [f.paddle !== 'hands' ? CONFIG.paddles[f.paddle].name : '', packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(', ');
-  return `Your fallen ${bareName(CONFIG.survivors[f.survivor].name)} walks board ${f.depth + 1} with ${what}.`;
+  return f && f.place === place ? fallenLine(f) : null;
 }
 
 function wayIn(place: SceneKind): { text: string; after: SceneKind | null } {
@@ -127,7 +127,7 @@ function todaysKit(): HTMLElement {
   const cell = (art: HTMLElement, name: string): HTMLElement =>
     el('div', 'tn-kit__cell', art, el('span', { class: 'tn-kit__name t-footnote-sb', text: name }));
   return el('div', { class: 'tn-kit', role: 'group', 'aria-label': 'Today’s kit' },
-    cell(survivorArt(kit.survivor), CONFIG.survivors[kit.survivor].name),
+    cell(faceOf(kit.who), shortName(kit.who)),
     cell(ballArt(kit.ball), CONFIG.balls[kit.ball].name),
     cell(paddleArt(kit.paddle), CONFIG.paddles[kit.paddle].name),
   );

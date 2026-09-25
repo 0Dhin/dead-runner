@@ -8,7 +8,7 @@ import {
   NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor,
   type NightRecord, type PlaceNight,
 } from '../src/meta/record.ts';
-import { BALL_KINDS, PLACES, SURVIVOR_KINDS } from '../src/config.ts';
+import { BALL_KINDS, PLACES, ROLE_KINDS } from '../src/config.ts';
 
 describe('a record is a table of tallies', () => {
   it('starts every row of a table at zero', () => {
@@ -18,7 +18,7 @@ describe('a record is a table of tallies', () => {
   });
 
   it('copies two levels down, so a night cannot write through to the profile', () => {
-    const a = recordsFor(SURVIVOR_KINDS, emptyNightRecord);
+    const a = recordsFor(ROLE_KINDS, emptyNightRecord);
     const b = copyRecords(a);
     b.sentry.kills = 9;
     expect(a.sentry.kills).toBe(0);

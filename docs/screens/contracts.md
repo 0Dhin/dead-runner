@@ -2,8 +2,8 @@
 kind: screen
 title: Contracts — W15
 status: current
-updated: 2026-09-24
-verified: c21c96ddc5
+updated: 2026-09-25
+verified: 08ba23a284
 figma: W15
 source:
   - src/ui/screens/contracts.ts
@@ -31,7 +31,8 @@ A feat row → the row's page. The tab's DOT marks it from every page while
 something waits.
 
 **The same rows elsewhere**: *Today* under Tonight's dock, *Contracts here*
-on a place's page, *Contracts with it* on a row's page — `contracts.ts` is a
+on a place's page, *Contracts with it* on a row's page and a person's (their
+role's) — `contracts.ts` is a
 leaf any page may draw.
 
 **On the free side** ([full game](full-game.md)): the gate card over the

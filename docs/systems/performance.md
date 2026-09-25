@@ -2,8 +2,8 @@
 kind: system
 title: Performance — the phone budget
 status: current
-updated: 2026-09-24
-verified: e35d41beb9
+updated: 2026-09-25
+verified: a89170aa1e
 source:
   - src/app/pace.ts
   - src/app/governor.ts
@@ -37,7 +37,9 @@ What none of this measures is a battery: `npm run dev` on the LAN and the
   first in the frame and would otherwise spend the redraw on a map of the
   rig alone (`Stage.lend`). Under a screen that covers the board whole the
   scene is not rendered at all, and only the
-  [live hero](render-stage-and-camera.md) draws.
+  [live hero](render-stage-and-camera.md) draws — and, a frame each, a
+  person's portrait sitting ([people](studio-and-art.md#people)), never
+  while the board is played.
 - **The tiers** (`render.perf.tiers`): chosen at boot by the screen, never
   by sniffing the GPU; `?quality=` outranks the setting; `Stage.retier`
   rebuilds the map live.

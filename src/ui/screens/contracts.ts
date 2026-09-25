@@ -161,10 +161,10 @@ export function placeContracts(c: Between, place: SceneKind, stack?: Parameters<
 }
 
 /** a row's contracts, for its page, once it is yours */
-export function rowContracts(c: Between, of: { ball?: string; paddle?: string; survivor?: string }, stack?: Parameters<Between['onProfile']>[1]): (Node | null)[] {
+export function rowContracts(c: Between, of: { ball?: string; paddle?: string; role?: string }, stack?: Parameters<Between['onProfile']>[1]): (Node | null)[] {
   const ids = contractsWhere(c, (d) => (of.ball !== undefined && d.of?.ball === of.ball)
     || (of.paddle !== undefined && d.of?.paddle === of.paddle)
-    || (of.survivor !== undefined && d.of?.survivor === of.survivor));
+    || (of.role !== undefined && d.of?.role === of.role));
   if (!ids.length) return [];
   return [sectionHeader({ title: 'Contracts with it' }), group(...ids.map((id) => contractRow(c, id, stack)))];
 }

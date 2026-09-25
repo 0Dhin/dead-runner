@@ -2,8 +2,8 @@
 kind: system
 title: The economy, the contracts and the dailies
 status: current
-updated: 2026-09-24
-verified: c3271f0166
+updated: 2026-09-25
+verified: b57f024574
 source:
   - src/config/economy.ts
   - src/config/stash.ts
@@ -21,7 +21,9 @@ source:
 # The economy, the contracts and the dailies
 
 Scrap has two jobs: PACE (how many nights a row costs) and UPKEEP (balls,
-looks, a lost shield's replacement, a mark). It buys progression in the
+a shield's paint, a lost shield's replacement, a mark, and the people:
+recruits, bunks, mending, a machine's core rebuilt —
+[the survivors](survivors.md)). It buys progression in the
 story and never anything on a ranked board — the Lodge is played on the
 day's kit. The game is free with one purchase, and the purchase is a seam.
 
@@ -29,23 +31,26 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
 
 - **The bands** (`CONFIG.economy.bands`): 500 · 1,000 · 2,000, about two,
   four and eight nights. Every priced row picks a band, not a number.
-  Everything else priced is upkeep: balls (`stash.price`), marks, looks,
-  a replacement shield (`stash.replace`).
+  Everything else priced is upkeep: balls (`stash.price`), marks, paint,
+  a replacement shield (`stash.replace`), and the people's prices, which
+  are `CONFIG.people`'s.
 - **What a night pays** (`NIGHT.pay`, applied by [the run](run.md)): every
   board survived as it clears, the dawn on top, a siege by the wave, and
   the choices in full as they happen (a skipped draft, a duplicate find,
   the hard road). The night's OWN pay is times the tier's `pay`, Dread's
   and a walk's leg — else `repeat` on a campaign beaten before, which stops
   the easiest place being a farm. A night that ends early banks half and
-  leaves the rest on the fallen. `Run.income` is the ledger by source and
+  leaves the rest with whoever is left on the road. `Run.income` is the ledger by source and
   the endings say it in a line.
 - **The contracts** (`CONFIG.contracts`): each names a counter the profile
   ALREADY keeps (`ContractStat`) and a number; progress is DERIVED
   (`statOf`, `contractsAfter`), never incremented, so a row added in a
   build is as far along as the save says at boot. A stat may be QUALIFIED
-  (`ContractOf`: a kind, a place and tier, a row). Rows sit in GROUPS and
+  (`ContractOf`: a kind, a place and tier, a row, a role — never a
+  person, who can be lost). Rows sit in GROUPS and
   in CHAINS (`after`: shown only once the one it names is PAID);
-  `contractShown` also waits for the place, the row and `full`;
+  `contractShown` also waits for the place, the row, someone in the role
+  at the Camp, and `full`;
   `contractsReady` is the tab bar's dot; `claim` pays once.
 - **The dailies** (`CONFIG.dailies`, `meta/dailies.ts`): three a day drawn
   by the local date, the same for everyone, from a pool with no place- or

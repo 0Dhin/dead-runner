@@ -8,7 +8,7 @@ import {
   InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
   Quaternion, RingGeometry, Vector3,
 } from 'three';
-import { CONFIG, type DropKind, type EncounterDef, type PackKind, type PaddleKind, type SurvivorDef, type SurvivorKind, type ZombieType } from '../config.ts';
+import { CONFIG, type DropKind, type EncounterDef, type Look, type PackKind, type PaddleKind, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
@@ -34,10 +34,12 @@ const POOL = CONFIG.pools.zombies;
 export interface View {
   /** stand the horde in the board's place and take the scenery's light */
   show(enc: EncounterDef, light: SceneLight): void;
-  wear(survivor: SurvivorDef): void;
-  /** the fallen on this board: who they were, for the marked body to wear; the glow
-   *  they carry, as a ring and a pool; and the shield slung on their back */
-  fallen(who: SurvivorKind | null, glow: number | null, shield?: PaddleKind | null): void;
+  /** the bearer dressed as a person; kept by identity (`PaddleRig.wear`) */
+  wear(look: Look): void;
+  /** the fallen on this board: their look, for the marked body to wear in its
+   *  colours; the glow they carry, as a ring and a pool; and the shield slung
+   *  on their back */
+  fallen(who: Look | null, glow: number | null, shield?: PaddleKind | null): void;
   /** the pack on the bearer's back; null (the studio's) for none */
   pack(kind: PackKind | null): void;
   paint(body: number | null): void;
@@ -61,10 +63,14 @@ export interface View {
   reset(): void;
   /** the board's chrome: paddle, balls, rings, drops — off under a screen; the bodies stay */
   chrome(on: boolean): void;
-  /** the live hero's pass: show the rig and balls for one render under a screen */
-  hero(on: boolean): void;
+  /** the live hero's pass: show the rig, and the balls unless `balls` is
+   *  false, for one render under a screen */
+  hero(on: boolean, balls?: boolean): void;
   /** the rig in its display pose (`PaddleRig.showcase`), while a hero plate is up */
   showcase(on: boolean): void;
+  /** the rig sitting for a portrait (`PaddleRig.sit`), for the one frame the
+   *  still is taken in (`hero(true, false)`: the rig without the balls) */
+  sit(on: boolean): void;
 }
 
 export function createView(stage: Stage, sprites: Sprites): View {
@@ -555,9 +561,9 @@ export function createView(stage: Stage, sprites: Sprites): View {
       rings.visible = on;
       dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
     },
-    hero(on) {
+    hero(on, withBalls = true) {
       paddle.chrome(on || chromeOn);
-      balls.chrome(on || chromeOn);
+      balls.chrome((on && withBalls) || chromeOn);
     },
     update, consume, reset,
     wear(def) { paddle.wear(def); },
@@ -576,6 +582,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     alone(on) { paddle.alone(on); },
     packOnly(on) { paddle.packOnly(on); },
     showcase(on) { paddle.showcase(on); },
+    sit(on) { paddle.sit(on); },
     demo(what, side) { paddle.demo(what, side); },
   };
 }

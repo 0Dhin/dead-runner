@@ -3,7 +3,7 @@
 // where its file goes, which frame (one per family), which meshes, and how to
 // stand the thing up; the lens and the light are the studio's.
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PackKind, type PaddleKind, type StudioFamily, type SurvivorKind, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, PADDLE_KINDS, ZOMBIE_TYPES, type BallKind, type DropKind, type PackKind, type PaddleKind, type StudioFamily, type ZombieType } from '../config.ts';
 import type { Studio } from './studio.ts';
 
 const S = CONFIG.studio;
@@ -66,34 +66,6 @@ function bodySubject(type: ZombieType): Subject {
         z.y -= pace * S.walk.dt;
         s.frame(S.walk.dt);
       }
-    },
-  };
-}
-
-/** A survivor in the display pose (`PaddleRig.showcase`), turned to face the
- *  same lens as the live hero on the Camp does — so the portrait that shows
- *  until the first live frame is the same person at the same angle. Posed,
- *  not walked, and given frames to settle. No shield, no pack and no ball:
- *  the portrait is the person. */
-function survivorSubject(kind: SurvivorKind): Subject {
-  const def = CONFIG.survivors[kind];
-  return {
-    group: 'survivors',
-    id: kind,
-    label: def.name,
-    frame: 'body',
-    meshes: ['paddle', 'paddleLights'],
-    pose(s) {
-      s.wear(def, true);
-      s.bare(true);
-      s.pack(null);
-      s.showcase(true);
-      const p = s.sim.paddle;
-      // `px === x`: standing still, no side-step; turned, he stands the rest's
-      // standoff up the lane from the paddle, so the paddle goes back by it
-      p.x = p.px = s.stand.x;
-      p.y = s.stand.y - CONFIG.render.paddle.shield.rest.standOff;
-      for (let i = 0; i < S.settle; i++) s.frame(S.walk.dt);
     },
   };
 }
@@ -193,7 +165,6 @@ function packSubject(kind: PackKind): Subject {
 /** every sitter, in the contact sheet's order (nothing else depends on it) */
 export const SUBJECTS: Subject[] = [
   ...ZOMBIE_TYPES.map(bodySubject),
-  ...SURVIVOR_KINDS.map(survivorSubject),
   ...PACK_KINDS.map(packSubject),
   // bare hands have no object; the shelf draws a glyph
   ...PADDLE_KINDS.filter((k) => k !== 'hands').map(shieldSubject),

@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: A night that ends early leaves a fallen, and the fallen wears the lost shield
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-24
 supersedes:
-superseded-by:
+superseded-by: 2026-09-25-a-fallen-survivor-is-missing-then-turned.md
 source:
   - src/meta/run.ts
   - src/config/stash.ts

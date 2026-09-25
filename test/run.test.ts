@@ -331,19 +331,22 @@ describe('a night left for now', () => {
     expect(run.outcome).toBe('left');
   });
 
-  it('the survivor and the record per row ride the save', () => {
+  it('who went out and the record per row ride the save', () => {
     const { run } = nightAt(4242, 2);
-    run.survivorKind = 'sentry';
+    run.bearer = { id: 'k3x', role: 'keeper', traits: ['broad', 'owl'] };
     const saved = viaJson(run.save()) as SavedRun;
-    expect(saved.survivor).toBe('sentry');
+    expect(saved.bearer).toEqual({ id: 'k3x', role: 'keeper', traits: ['broad', 'owl'] });
     expect(saved.totals.byBall.standard.boards).toBe(2);
     const back = Run.restore(saved)!.run;
-    expect(back.survivorKind).toBe('sentry');
+    expect(back.bearer).toEqual(run.bearer);
+    expect(back.role).toBe('keeper');
     expect(back.totals.byBall).toEqual(run.totals.byBall);
     expect(back.totals.byPaddle).toEqual(run.totals.byPaddle);
-    // a survivor this build lacks falls back; a record row it lacks is
-    // forgotten and one it gained starts at zero; a poisoned record refuses
-    expect(Run.restore({ ...saved, survivor: 'ghost' })!.run.survivorKind).toBe('sentry');
+    // a role this build lacks refuses the night; a trait it lacks is dropped;
+    // a record row it lacks is forgotten and one it gained starts at zero; a
+    // poisoned record refuses
+    expect(Run.restore({ ...saved, bearer: { ...saved.bearer, role: 'ghost' } } as unknown as SavedRun)).toBeNull();
+    expect(Run.restore({ ...saved, bearer: { ...saved.bearer, traits: ['ghost', 'broad'] } } as unknown as SavedRun)!.run.bearer.traits).toEqual(['broad']);
     const grown = { ...saved, totals: { ...saved.totals, byBall: { standard: saved.totals.byBall.standard } } };
     expect(Run.restore(grown)!.run.totals.byBall.ember.boards).toBe(0);
     const poisoned = { ...saved, totals: { ...saved.totals, byBall: { ...saved.totals.byBall, ember: { boards: NaN } } } };
@@ -436,11 +439,11 @@ describe('a saved night is never trusted', () => {
     // Function is NaN geometry at boot with no screen in front of it
     const s = good();
     for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
-      const back = Run.restore(viaJson({ ...s, paddle: name, ball: name, survivor: name, perks: [name] } as unknown as SavedRun));
+      const back = Run.restore(viaJson({ ...s, paddle: name, ball: name, perks: [name] } as unknown as SavedRun));
       expect(back, name).not.toBeNull();
       expect(back!.run.paddleKind).toBe('hands');
       expect(back!.run.ballKind).toBe('standard');
-      expect(back!.run.survivorKind).toBe('sentry');
+      expect(Run.restore(viaJson({ ...s, bearer: { id: '', role: name, traits: [name] } } as unknown as SavedRun)), name).toBeNull();
       expect(back!.run.perks).toEqual([]);
     }
     const { run, sim } = nightAt(7, 1);

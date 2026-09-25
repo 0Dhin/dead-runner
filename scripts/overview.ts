@@ -5,7 +5,7 @@
 
 import { CONFIG, type Earned } from '../src/config.ts';
 import {
-  BALL_KINDS, DROP_KINDS, PACK_KINDS, PADDLE_KINDS, PERK_IDS, SPECIAL_KINDS, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES,
+  BALL_KINDS, DROP_KINDS, KINDS, PACK_KINDS, PADDLE_KINDS, PERK_IDS, ROLE_KINDS, SPECIAL_KINDS, TIERS, TRAIT_IDS, ZOMBIE_TYPES,
 } from '../src/config/rows.ts';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -216,10 +216,11 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   const shelfW = 3 * ART.w + 2 * GAP;
   const colX = (i: number): number => PAD + i * (shelfW + 2 * PAD + 40);
   const castBottom = Math.max(
-    shelf('surv-', colX(0), y, 3, SURVIVOR_KINDS.map((k) => {
-      const s = C.survivors[k];
+    shelf('surv-', colX(0), y, 3, ROLE_KINDS.map((k) => {
+      const s = C.roles[k];
       const verb = s.ability ? `**${s.ability.name}** — ${s.ability.line}` : 'No trick: the shield, the ball and nerve.';
-      return { key: k, file: `src/ui/art/survivors/${k}.webp`, md: `#### ${s.name}\n${verb}\n\n*${earned(s, 'Yours from the start')}*` };
+      // a person has no portrait: they are drawn from a seed at runtime
+      return { key: k, file: null, md: `#### ${s.name}\n${verb}\n\n*${s.kinds.map((x) => C.people.kinds[x].name).join(' or ')}*` };
     })),
     shelf('pack-', colX(1), y, 3, PACK_KINDS.map((k) => {
       const p = C.stash.packs[k];
@@ -234,11 +235,20 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
       return { key: k, file: `src/ui/art/drops/${k}.webp`, md: `#### ${d.name}\n${d.line}` };
     })),
   );
+  const P = C.people;
+  const ranks = P.ranks.map((r) => `${r.name} ${r.dawns}`).join(' · ');
+  const people = text('surv-people', colX(0), castBottom + 36, shelfW, [
+    '### A survivor is a person in a role',
+    `Drawn from a seed: ${KINDS.map((k) => `${P.kinds[k].name.toLowerCase()} ${P.kinds[k].weight}`).join(', ')} in ${KINDS.reduce((n, k) => n + P.kinds[k].weight, 0)}; a face, a build and a kit of their own. ${TRAIT_IDS.length} traits, each a sidegrade; a cyborg's first is its augment.`,
+    '', `**Ranks** by dawns — ${ranks}; a trait at ${P.ranks.filter((r, i) => i > 0 && r.traits > P.ranks[i - 1].traits).map((r) => r.name).join(' and ')}.`,
+    '', `**Wounds** — a life lost is one, never past ${P.wounds}; rest heals one a night another goes out, or the Camp mends one for ${KINDS.filter((k) => P.kinds[k].heals).map((k) => P.kinds[k].mend).filter((v, i, a) => a.indexOf(v) === i).join('–')}. A machine never rests: repaired, ${KINDS.filter((k) => !P.kinds[k].heals).map((k) => P.kinds[k].mend).join('–')} a wound.`,
+    '', `**The road** — a night that ends early leaves them holding out ${P.missing} nights, then turned; a machine is scrapped, its core rebuilt for ${num(P.rebuild)}.`,
+  ].join('\n'), HUE.people);
   wrap('g-surv', 'The survivors', HUE.people, 'surv-');
   wrap('g-pack', 'The packs', HUE.kit, 'pack-');
   wrap('g-horde', 'The horde', HUE.horde, 'horde-');
   wrap('g-drop', `Drops — ${pct(C.drops.chance)} of kills leave one`, HUE.kit, 'drop-');
-  y = castBottom + 120;
+  y = people.y + people.height + 120;
 
   // ── the kit ─────────────────────────────────────────────────────────────
   // a row's own page line says its verb and its trade; the card adds only
@@ -278,7 +288,6 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     ...PACK_KINDS.filter((k) => C.stash.packs[k].cost).map((k) => `${C.stash.packs[k].name} ${num(C.stash.packs[k].cost!)}`),
   ];
   const mark = C.marks.standard;
-  const outfits = Object.values(C.wardrobe.outfits);
   const paints = Object.values(C.wardrobe.paints);
   const trade = C.stash.trade;
   const sources: [string, string][] = [
@@ -295,7 +304,8 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     ['balls', `**Balls for the stash** — ${Math.min(...ballPrices)}–${Math.max(...ballPrices)} a ball, a lot of ${C.stash.lots.join(' or ')}; a new row brings ${C.stash.starter}`],
     ['marks', `**Marks** — two per ball and shield, ${num(mark[0].cost)} and ${num(mark[1].cost)}, after ${mark[0].boards} and ${mark[1].boards} boards on it`],
     ['replace', `**A lost shield** — replaced at ${pct(C.stash.replace)} of its price`],
-    ['looks', `**Looks** — ${outfits.length} outfits at ${outfits[0].price}, ${paints.length} shield paints at ${paints[0].price}; never a number the game plays`],
+    ['people', `**People** — a recruit ${KINDS.map((k) => `${C.people.kinds[k].price}`).join(' · ')} by kind; bunks past ${C.people.bunks[0]} at ${C.people.bunkPrice.slice(1).map(num).join(' · ')}; a wound mended; a machine's rebuild`],
+    ['looks', `**Paint** — ${paints.length} shield paints at ${paints[0].price}; never a number the game plays`],
     ['trader', `**The trader** — mid-night, out of the night's own scrap: balls, ${trade.pips.n} pips for ${trade.pips.price}, a drop for ${trade.drop}`],
   ];
   const srcW = 560;

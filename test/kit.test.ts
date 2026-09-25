@@ -1,20 +1,28 @@
-// The daily kit: the siege's three rows, chosen by the day.
+// The daily kit: the siege's three rows and its person, chosen by the day.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS } from '../src/config.ts';
 import { dailyDraw } from '../src/meta/dailies.ts';
 import { dailyKit, kitPool } from '../src/meta/kit.ts';
 
 describe('the daily kit', () => {
-  it('is the same three for everyone on a day, and on every read', () => {
+  it('is the same for everyone on a day, and on every read', () => {
     for (const day of [1, 20_000, 20_001, 20_365]) expect(dailyKit(day)).toEqual(dailyKit(day));
+  });
+
+  it('draws the rows as it always has, and the person after them: the standings replay off the rows', () => {
+    // the Sentry and the Keeper were the pool before a survivor was a person
+    expect(kitPool().roles).toEqual(['sentry', 'keeper']);
+    const people = new Set<string>();
+    for (let d = 20_000; d < 20_030; d++) people.add(dailyKit(d).who.name);
+    expect(people.size).toBeGreaterThan(20);
   });
 
   it('changes day to day: a month of days is more than one kit', () => {
     const seen = new Set<string>();
     for (let d = 20_000; d < 20_030; d++) {
       const k = dailyKit(d);
-      seen.add(`${k.survivor}/${k.ball}/${k.paddle}`);
+      seen.add(`${k.role}/${k.ball}/${k.paddle}`);
     }
     expect(seen.size).toBeGreaterThan(10);
   });
@@ -23,15 +31,15 @@ describe('the daily kit', () => {
     const pool = kitPool();
     for (const k of pool.balls) expect(CONFIG.balls[k].hidden, k).not.toBe(true);
     for (const k of pool.paddles) expect(CONFIG.paddles[k].hidden, k).not.toBe(true);
-    for (const k of pool.survivors) {
-      expect(CONFIG.survivors[k].hidden, k).not.toBe(true);
-      expect(CONFIG.survivors[k].relief, k).not.toBe(true);
-    }
+    for (const k of pool.roles) expect(CONFIG.roles[k].relief, k).not.toBe(true);
     for (let d = 20_000; d < 20_400; d++) {
       const kit = dailyKit(d);
       expect(pool.balls, `${d}: ${kit.ball}`).toContain(kit.ball);
       expect(pool.paddles, `${d}: ${kit.paddle}`).toContain(kit.paddle);
-      expect(pool.survivors, `${d}: ${kit.survivor}`).toContain(kit.survivor);
+      expect(pool.roles, `${d}: ${kit.role}`).toContain(kit.role);
+      // the day's person plays the day's role, with no augment the siege would ignore
+      expect(kit.who.role).toBe(kit.role);
+      expect(kit.who.kind).toBe('human');
     }
   });
 
@@ -39,14 +47,14 @@ describe('the daily kit', () => {
     const pool = kitPool();
     const balls = new Set<string>();
     const paddles = new Set<string>();
-    const survivors = new Set<string>();
+    const roles = new Set<string>();
     for (let d = 20_000; d < 20_120; d++) {
       const kit = dailyKit(d);
-      balls.add(kit.ball); paddles.add(kit.paddle); survivors.add(kit.survivor);
+      balls.add(kit.ball); paddles.add(kit.paddle); roles.add(kit.role);
     }
     expect([...balls].sort()).toEqual([...pool.balls].sort());
     expect([...paddles].sort()).toEqual([...pool.paddles].sort());
-    expect([...survivors].sort()).toEqual([...pool.survivors].sort());
+    expect([...roles].sort()).toEqual([...pool.roles].sort());
   });
 
   it('moves from day to day: the same three two days running is the exception', () => {
@@ -58,7 +66,7 @@ describe('the daily kit', () => {
     for (let d = 20_000; d < 20_060; d++) {
       const a = dailyKit(d);
       const b = dailyKit(d + 1);
-      const rep = a.ball === b.ball && a.paddle === b.paddle && a.survivor === b.survivor;
+      const rep = a.ball === b.ball && a.paddle === b.paddle && a.role === b.role;
       same += rep ? 1 : 0;
       streak = rep ? streak + 1 : 0;
       expect(streak, `day ${d}`).toBeLessThan(3);
@@ -74,9 +82,9 @@ describe('the daily kit', () => {
     const pool = kitPool();
     expect(pool.balls.length).toBeGreaterThan(1);
     expect(pool.paddles.length).toBeGreaterThan(1);
-    expect(pool.survivors.length).toBeGreaterThanOrEqual(1);
+    expect(pool.roles.length).toBeGreaterThanOrEqual(1);
     expect(pool.balls.length).toBeLessThanOrEqual(BALL_KINDS.length);
     expect(pool.paddles.length).toBeLessThanOrEqual(PADDLE_KINDS.length);
-    expect(pool.survivors.length).toBeLessThanOrEqual(SURVIVOR_KINDS.length);
+    expect(pool.roles.length).toBeLessThanOrEqual(ROLE_KINDS.length);
   });
 });

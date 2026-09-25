@@ -9,7 +9,7 @@ import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, Float32BufferAttribute, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, SURVIVOR_KINDS, type BoneMorph, type ClothPiece, type Outfit, type PaddleKind, type Paint, type SceneDef, type SurvivorKind, type ZombieDef, type ZombieType } from '../config.ts';
+import { CONFIG, type BoneMorph, type ClothPiece, type Look as PersonLook, type Outfit, type PaddleKind, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
@@ -115,11 +115,24 @@ function lookSlots(def: ZombieDef, o: Outfit, top: number): Record<Slot, Worn> {
   };
 }
 
-function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number>; fallen: Record<SurvivorKind, number> } {
+/** a fallen walker's colours in a person's palette: their jacket, trousers and
+ *  gloves, and the walker's own grey skin — they have turned */
+function fallenSlots([jacket, trousers, gloves]: readonly [number, number, number]): Record<Slot, Worn> {
+  const walker = CONFIG.zombies.walker;
+  const o: Outfit = { ...walker.outfits[0], top: [jacket], bottom: trousers, shin: 'bottom', sleeve: 'top', shoes: trousers };
+  const slots = lookSlots(walker, o, jacket);
+  slots.hand = { c: gloves, skin: false };
+  return slots;
+}
+const fallenBase = (palette: readonly [number, number, number]): Color[] => {
+  const slots = fallenSlots(palette);
+  return SLOTS.map((slot) => new Color(slots[slot].c));
+};
+
+function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number>; fallen: number } {
   const looks: Look[] = [];
   const first = {} as Record<ZombieType, number>;
   const count = {} as Record<ZombieType, number>;
-  const fallen = {} as Record<SurvivorKind, number>;
   for (const t of TYPES) {
     const def = CONFIG.zombies[t];
     first[t] = looks.length;
@@ -141,28 +154,25 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
     }
     count[t] = looks.length - first[t];
   }
-  // the fallen: a walker in a survivor's own colours, so the one walking at you is
-  // the bearer you lost; worn by the one marked body (`Zombie.fallen`)
+  // the fallen: a walker in the person's own colours, so the one walking at you
+  // is the bearer you lost; worn by the one marked body (`Zombie.fallen`), and
+  // recoloured whenever someone else is on the road (`Puppets.fallen`)
   const walker = CONFIG.zombies.walker;
   const cut = walker.outfits[0];
   // …with the slung shield's bones sized; `write` hides them when none was lost
   const sk = kindSkeleton(walker, { ...cut, morph: mergeMorph(cut.morph, SLUNG_MORPH) });
   const locals: Matrix4[] = [];
   for (let i = 0; i < N; i++) locals.push(boxMatrix(sk, i, new Matrix4()));
-  for (const s of SURVIVOR_KINDS) {
-    const [jacket, trousers, gloves] = CONFIG.survivors[s].palette;
-    const o: Outfit = { ...cut, top: [jacket], bottom: trousers, shin: 'bottom', sleeve: 'top', shoes: trousers };
-    const slots = lookSlots(walker, o, jacket);
-    slots.hand = { c: gloves, skin: false };
-    const kind = new Float32Array(N);
-    for (let i = 0; i < N; i++) kind[i] = sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
-    const base = SLOTS.map((slot) => new Color(slots[slot].c));
-    fallen[s] = looks.length;
-    looks.push({
-      type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
-      strap: RIGID, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false, fallen: true,
-    });
-  }
+  const [j0, t0, g0] = CONFIG.roles.sentry.palettes[0];
+  const slots = fallenSlots([j0, t0, g0]);
+  const kind = new Float32Array(N);
+  for (let i = 0; i < N; i++) kind[i] = sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
+  const base = fallenBase([j0, t0, g0]);
+  const fallen = looks.length;
+  looks.push({
+    type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
+    strap: RIGID, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false, fallen: true,
+  });
   // `lookOf` is a byte a block, so the table has to fit one
   if (looks.length > 255) throw new Error(`${looks.length} looks do not fit a byte`);
   return { looks, first, count, fallen };
@@ -237,8 +247,9 @@ export class Puppets {
   private readonly looks: Look[];
   private readonly lookFirst: Record<ZombieType, number>;
   private readonly lookCount: Record<ZombieType, number>;
-  private readonly fallenLook: Record<SurvivorKind, number>;
-  private fallenAs: SurvivorKind | null = null;
+  private readonly fallenLook: number;
+  /** someone on the road tonight, in their colours */
+  private fallenOn = false;
   private fallenShield: PaddleKind | null = null;
   private readonly slungBody = new Color();
   private readonly slungEdge = new Color();
@@ -492,9 +503,17 @@ export class Puppets {
 
   private readonly shocked = new Float32Array(LIVE);
 
-  /** who fell, for the marked body to wear, and the shield slung on their back */
-  fallen(who: SurvivorKind | null, shield: PaddleKind | null = null): void {
-    this.fallenAs = who;
+  /** who fell, for the marked body to wear (their look's colours), and the
+   *  shield slung on their back */
+  fallen(who: PersonLook | null, shield: PaddleKind | null = null): void {
+    this.fallenOn = who !== null;
+    if (who) {
+      const look = this.looks[this.fallenLook];
+      look.base = fallenBase(who.palette);
+      look.lit = look.base.map((c) => c.clone());
+      // relit on the next frame, whatever the hour
+      this.litTint = -1;
+    }
     const row = shield === null ? null : CONFIG.paddles[shield];
     this.fallenShield = row && row.build.parts.length > 0 ? shield : null;
     if (row) {
@@ -629,8 +648,8 @@ export class Puppets {
         l.jitter = 0.93 + 0.14 * ((z.id * 0.7548776662) % 1);
         this.tone[z.id] = 0.86 + 0.28 * ((z.id * 0.3819660113 + 0.21) % 1);
         this.warm[z.id] = ((z.id * 0.6180339887 + 0.5) % 1 - 0.5) * 0.14;
-        if (z.fallen && this.fallenAs) {
-          this.lookOf[z.id] = this.fallenLook[this.fallenAs];
+        if (z.fallen && this.fallenOn) {
+          this.lookOf[z.id] = this.fallenLook;
           this.hairOf[z.id] = 0;
           this.setShape(z.id);
         } else this.dress(z.id, z.type, z.id, z.enterTick);

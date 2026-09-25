@@ -49,7 +49,7 @@ describe('every switch that changes the RUN shapes it', () => {
   // the list CLAUDE.md publishes, each one on its own
   const SHAPING = [
     '?seed=7', '?cal=0', '?node=6', '?paddle=blade', '?ball=frost',
-    '?survivor=relief', '?held', '?place=park', '?tier=hard',
+    '?role=relief', '?held', '?place=park', '?tier=hard',
     '?special=blood', '?sky=frost', '?shape=tide', '?play', '?auto',
     '?hold', '?unlock',
   ];

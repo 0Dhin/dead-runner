@@ -2,8 +2,8 @@
 kind: screen
 title: The HUD — the margin, the rail and the tray
 status: current
-updated: 2026-09-24
-verified: 470ba7170e
+updated: 2026-09-25
+verified: 1e808f6678
 figma: HUD page 29:2
 source:
   - src/app/hud.ts
@@ -32,7 +32,11 @@ when a value changed.
 - THE RAIL: small cards three deep, a 4 px dot for the kind; a repeat bumps
   a count; the lowest rank goes when a fourth arrives, never the newest; a
   caught drop leads with its own silhouette; the board's name is the WIDE
-  card at its opening. Never dims — a card is an event.
+  card at its opening, saying too when someone is holding out on this
+  board and clearing it brings them home. The turned fallen are said as they
+  walk on (*Lee has turned*, put them down, what they carry), as they are
+  put down (*Lee can rest now*, the pack back) and as they get through
+  (*Lee got through*). Never dims — a card is an event.
 - THE MARK: `×3` at the body that made a multi-kill (`Sim.flightKills`),
   projected once through `Stage.screen`, the one number that floats in the
   lane.

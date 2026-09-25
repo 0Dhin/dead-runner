@@ -2,8 +2,8 @@
 kind: screen
 title: Overrun — W10
 status: current
-updated: 2026-09-24
-verified: 36e62f0571
+updated: 2026-09-25
+verified: 9488fc5225
 figma: W10
 source:
   - src/ui/screens/run.ts#overrun
@@ -23,7 +23,10 @@ KEEP comes before what you lost.
   the hour reached, boards survived, best night.
 - *Recovered from your fallen*, when one was put down tonight.
 - *Contracts done*.
-- *Your fallen*: where they walk now, what they carry, *Waiting*.
+- *Survivors* (`newsOf`, [the survivors](../systems/survivors.md)): who is
+  MISSING now and how many nights there are to bring them home; anyone
+  brought home, turned, laid to rest or lost tonight.
+- *On the road*: the board they fell on and what they have, *Waiting*.
 - *You lost* (danger): the score, the perks.
 - The foot, pinned: **Try again** over *Home*.
 

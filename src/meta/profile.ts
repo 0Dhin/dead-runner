@@ -4,14 +4,17 @@
 // validation — a field that changed meaning needs a `MIGRATIONS` row.
 // Storage is `app/save.ts`. See docs/systems/profile-and-save.md.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS, ZOMBIE_TYPES, marksOf, type BallKind, type MarkDef, type PackKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
-import type { FallenOnRoad, Run, WalkLeg } from './run.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, ZOMBIE_TYPES, marksOf, type BallKind, type MarkDef, type PackKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type RoleKind, type SceneKind, type Tier, type ZombieType } from '../config.ts';
+import type { FallenOnRoad, Run, RunOpts, WalkLeg } from './run.ts';
 import { bandOf, isSiege, lengthOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
 import { count, ids, isCount, isObj, isRow } from './salvage.ts';
+import { HOLD_MOST, bearerOf, cleanName, crew, grown, healOf, holdOf, hourFrom, livesOf, mix, person, personFrom, rankOf, rememberedFrom, type End, type Person, type Remembered, type SurvivorKit } from './people.ts';
+
+export type { SurvivorKit } from './people.ts';
 
 /** Bumped only when a field is renamed or changes meaning (`MIGRATIONS`). */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
@@ -40,7 +43,8 @@ export interface ProfileStats {
   /** records per row (`meta/record.ts`); `perks` counts nights held to the end */
   balls: Record<BallKind, RowRecord>;
   paddles: Record<PaddleKind, RowRecord>;
-  survivors: Record<SurvivorKind, NightRecord>;
+  /** per role, whoever held it; a person's own is on the roster */
+  roles: Record<RoleKind, NightRecord>;
   perks: Record<string, number>;
   /** balls played off the pack, recovered from a fallen, and lost with one */
   spent: number;
@@ -48,16 +52,6 @@ export interface ProfileStats {
   lost: number;
   /** a record per place (`PlaceRecord`); its `overruns` are by node id */
   places: Record<SceneKind, PlaceRecord>;
-}
-
-/** what one survivor holds when they go out (`Profile.kits`) */
-export interface SurvivorKit {
-  /** checked against what is held when a night is made (`paddleFor`) */
-  paddle: PaddleKind;
-  /** checked against what is open (`packKindFor`) */
-  packKind: PackKind;
-  /** what was packed last, packed again as far as the stash allows */
-  pack: Record<BallKind, number>;
 }
 
 export interface Profile {
@@ -74,8 +68,20 @@ export interface Profile {
   lost: PaddleKind[];
   /** marks held (`CONFIG.marks`), by row id */
   marks: Record<string, number>;
-  /** the survivor last chosen; the Sentry is the fallback */
-  survivor: SurvivorKind;
+  /** the survivors at the Camp, in bunk order, each with their own kit. The
+   *  stash is shared; a shield may be on several, and losing it takes it
+   *  from all. Never empty: a Camp with nobody left takes someone in */
+  roster: Person[];
+  /** the id of the survivor last chosen; the first on the roster is the fallback */
+  survivor: string;
+  /** what this game's people are drawn off, so no two games meet the same */
+  seed: number;
+  /** the bunk step built, an index into `people.bunks` */
+  bunks: number;
+  /** the day's recruits taken, by index, and the day they were for */
+  recruits: { day: number; taken: number[] };
+  /** everyone lost and everyone laid to rest, oldest first */
+  memorial: Remembered[];
   /** hours past dusk, so it only grows */
   deepest: number;
   nests: number;
@@ -95,32 +101,34 @@ export interface Profile {
   stock: Record<BallKind, number>;
   /** rows whose starter balls were handed over, once (`grantStarters`) */
   granted: BallKind[];
-  /** each survivor's own kit. The stash is shared; a shield may be on
-   *  several survivors, and losing it takes it from all */
-  kits: Record<SurvivorKind, SurvivorKit>;
-  /** the one bearer a night left on the road, and what they carry */
+  /** the one survivor a night left on the road, and what they carry */
   fallen: Fallen | null;
   walks: { best: number; longest: number };
   /** per place, the highest Dread rung a dawn was reached on */
   dread: Partial<Record<SceneKind, number>>;
   dreadPick: number;
-  /** looks bought (`CONFIG.wardrobe`) and worn; never a number the sim reads */
+  /** paints bought (`CONFIG.wardrobe`) and worn; never a number the sim reads */
   looks: string[];
-  worn: { survivors: Partial<Record<SurvivorKind, string>>; paddles: Partial<Record<PaddleKind, string>> };
+  worn: { paddles: Partial<Record<PaddleKind, string>> };
   /** the siege's record today; the all-time best is `bests[place]` */
   siege: SiegeRecord;
   stats: ProfileStats;
 }
 
 /** who a night left behind: the place and layer (either road), and what
- *  they carry */
+ *  they carry (docs/systems/stash-and-fallen.md) */
 export interface Fallen {
   place: SceneKind;
   depth: number;
+  /** the hour they fell at */
+  hour: number;
   balls: Record<BallKind, number>;
   scrap: number;
-  survivor: SurvivorKind;
   paddle: PaddleKind;
+  /** who fell, as they were; null for one who fell before survivors were people */
+  who: Person | null;
+  /** nights left holding out; 0 is turned, one more walker on their board */
+  nights: number;
 }
 
 export interface SiegeRecord {
@@ -141,7 +149,9 @@ export interface Daily {
   last: number;
 }
 
-export function emptyProfile(): Profile {
+/** a new game; `seed` draws its people, and the app hands a fresh one */
+export function emptyProfile(seed = 1): Profile {
+  const roster = crew(seed);
   return {
     v: SAVE_VERSION,
     full: false,
@@ -151,16 +161,20 @@ export function emptyProfile(): Profile {
     tier: 'easy',
     lost: [],
     marks: {},
-    survivor: 'sentry',
+    roster,
+    survivor: roster[0].id,
+    seed: seed >>> 0 || 1,
+    bunks: 0,
+    recruits: { day: 0, taken: [] },
+    memorial: [],
     stock: noBalls(),
     granted: [],
-    kits: allKits(noKit()),
     fallen: null,
     walks: { best: 0, longest: 0 },
     dread: {},
     dreadPick: 0,
     looks: [],
-    worn: { survivors: {}, paddles: {} },
+    worn: { paddles: {} },
     deepest: 0,
     nests: 0,
     dawns: 0,
@@ -177,7 +191,7 @@ export function emptyProfile(): Profile {
       recent: [], overruns: bandArray(), spent: 0, recovered: 0, lost: 0,
       balls: recordsFor(BALL_KINDS, emptyRowRecord),
       paddles: recordsFor(PADDLE_KINDS, emptyRowRecord),
-      survivors: recordsFor(SURVIVOR_KINDS, emptyNightRecord),
+      roles: recordsFor(ROLE_KINDS, emptyNightRecord),
       perks: {},
       places: placeRecords(),
     },
@@ -188,21 +202,6 @@ const bandArray = (): number[] => CONFIG.night.bands.map(() => 0);
 
 /** a count of every ball row, all nothing — the stash's shape, and a pack's */
 export const noBalls = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
-/** every player begins bare-handed: the Cordon is at the first shelter */
-const noKit = (): SurvivorKit => ({ paddle: 'hands', packKind: 'satchel', pack: noBalls() });
-const allKits = (kit: SurvivorKit): Record<SurvivorKind, SurvivorKit> => recordsFor(SURVIVOR_KINDS, () => ({ ...kit, pack: { ...kit.pack } }));
-/** the kits salvaged field by field: an unknown row costs that field */
-function kitsFrom(raw: unknown): Record<SurvivorKind, SurvivorKit> {
-  const table = isObj(raw) ? raw : {};
-  return Object.fromEntries(SURVIVOR_KINDS.map((k) => {
-    const kit = isObj(table[k]) ? table[k] : {};
-    return [k, {
-      paddle: isRow(CONFIG.paddles, kit.paddle) ? kit.paddle : 'hands',
-      packKind: isRow(CONFIG.stash.packs, kit.packKind) ? kit.packKind : 'satchel',
-      pack: noStandard(rebuilt(noBalls(), kit.pack)),
-    }];
-  })) as Record<SurvivorKind, SurvivorKit>;
-}
 
 export const ballsIn = (b: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : b[k] ?? 0), 0);
 
@@ -292,12 +291,49 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   // from the start before and is a find now, so it is written into `owned`
   3: (raw) => ({ ...raw, owned: [...ids(raw.owned), 'cordon'] }),
   // v4 → v5: the profile's one kit (`paddle`, `packKind`, `pack`) is handed
-  // to every survivor
+  // to every survivor, who were the rows `sentry`, `keeper` and `relief`
   4: (raw) => ({
     ...raw,
-    kits: Object.fromEntries(SURVIVOR_KINDS.map((k) => [k, { paddle: raw.paddle, packKind: raw.packKind, pack: raw.pack }])),
+    kits: Object.fromEntries(['sentry', 'keeper', 'relief'].map((k) => [k, { paddle: raw.paddle, packKind: raw.packKind, pack: raw.pack }])),
   }),
+  // v5 → v6: survivors became people. The save is given the start crew, and
+  // the first of each role takes that row's kit and record; a Relief opened
+  // (by a dawn) is a machine who joins them. Outfits are gone, and handed
+  // back as scrap. The fallen was a row, so they are turned with nobody inside
+  5: (raw) => {
+    const seed = isCount(raw.seed) && raw.seed > 0 && raw.seed <= 0xffffffff ? raw.seed : seedFrom(raw);
+    const stats = isObj(raw.stats) ? raw.stats : {};
+    const records = isObj(stats.survivors) ? stats.survivors : {};
+    const kits = isObj(raw.kits) ? raw.kits : {};
+    const people = crew(seed);
+    if (count(raw.dawns) > 0) people.push(person(mix(seed, people.length), { kind: 'robot', role: 'relief', joined: 'start' }, people.map((x) => x.name)));
+    const heirs = new Map<string, Person>();
+    for (const x of people) if (!heirs.has(x.role)) heirs.set(x.role, x);
+    // written as a save would be: `personFrom` salvages the row's record
+    const roster = people.map((x) => (heirs.get(x.role) === x ? { ...x, kit: kits[x.role], record: records[x.role] } : x));
+    const was = typeof raw.survivor === 'string' ? heirs.get(raw.survivor) : undefined;
+    const outfits = ids(raw.looks).filter((id) => !isRow(CONFIG.wardrobe.paints, id)).length;
+    return {
+      ...raw,
+      seed,
+      roster,
+      survivor: (was ?? roster[0]).id,
+      scrap: count(raw.scrap) + outfits * CONFIG.wardrobe.outfitRefund,
+      looks: ids(raw.looks).filter((id) => isRow(CONFIG.wardrobe.paints, id)),
+      fallen: isObj(raw.fallen) ? { ...raw.fallen, who: null, nights: 0 } : null,
+      stats: { ...stats, roles: records },
+    };
+  },
 };
+
+/** a legacy save's seed, off the save itself, so the same save is the same
+ *  people on every read until one is written back */
+function seedFrom(raw: Record<string, unknown>): number {
+  const text = JSON.stringify(raw);
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = mix(h, text.charCodeAt(i));
+  return h;
+}
 
 /** Any input at all → a valid Profile. Never throws, never returns null. */
 export function read(input: unknown): Profile {
@@ -331,17 +367,16 @@ export function read(input: unknown): Profile {
     lost: ids(raw.lost).filter((id): id is PaddleKind => isRow(CONFIG.paddles, id) && id !== 'hands'),
     // a mark past a row's ladder is its top; an unknown row is forgotten
     marks: Object.fromEntries(Object.entries(counters(raw.marks)).filter(([id]) => marksOf(id).length > 0).map(([id, n]) => [id, Math.min(n, marksOf(id).length)])),
-    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
+    ...rosterOf(raw),
     stock: noStandard(rebuilt(base.stock, raw.stock)),
     granted: ids(raw.granted).filter((id): id is BallKind => isRow(CONFIG.balls, id)),
-    kits: kitsFrom(raw.kits),
     fallen: fallenOf(raw.fallen),
     walks: { best: count(isObj(raw.walks) ? raw.walks.best : 0), longest: count(isObj(raw.walks) ? raw.walks.longest : 0) },
     // a rung past the ladder's top is the top
     dread: dreadsOf(raw.dread),
     dreadPick: Math.min(count(raw.dreadPick), CONFIG.dread.rungs.length),
-    // each look worn only where it is owned and is that row's own
-    looks: ids(raw.looks).filter((id) => isRow(CONFIG.wardrobe.outfits, id) || isRow(CONFIG.wardrobe.paints, id)),
+    // each paint worn only where it is owned and is that shield's own
+    looks: ids(raw.looks).filter((id) => isRow(CONFIG.wardrobe.paints, id)),
     worn: wornOf(raw.worn, ids(raw.looks)),
     deepest: Math.min(CONFIG.night.span, count(raw.deepest)),
     nests: count(raw.nests),
@@ -374,7 +409,7 @@ export function read(input: unknown): Profile {
       overruns: base.stats.overruns.map((_, i) => count(overruns[i])),
       balls: rebuiltRecords(base.stats.balls, stats.balls),
       paddles: rebuiltRecords(base.stats.paddles, stats.paddles),
-      survivors: rebuiltRecords(base.stats.survivors, stats.survivors),
+      roles: rebuiltRecords(base.stats.roles, stats.roles),
       // a perk this build no longer has is forgotten with its count
       perks: Object.fromEntries(Object.entries(counters(stats.perks)).filter(([id]) => isRow(CONFIG.perks, id))),
       places: rebuiltPlaces(base.stats.places, stats.places),
@@ -393,16 +428,35 @@ function siegeOf(raw: unknown): SiegeRecord {
   return { day: count(d.day), best: count(d.best), wave: count(d.wave), runs: count(d.runs) };
 }
 
-/** each row wears only a look that is owned and is its own */
+/** The roster and what hangs off it. A person is kept whole or not at all,
+ *  and never twice; a roster that salvages to nobody is the crew again, and
+ *  the chosen survivor is someone on it. */
+function rosterOf(raw: Record<string, unknown>): Pick<Profile, 'roster' | 'survivor' | 'seed' | 'bunks' | 'recruits' | 'memorial'> {
+  const seed = isCount(raw.seed) && raw.seed > 0 && raw.seed <= 0xffffffff ? raw.seed : seedFrom(raw);
+  const seen = new Set<string>();
+  const once = <T>(id: string, x: T): T | null => (seen.has(id) ? null : (seen.add(id), x));
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  let roster = list(raw.roster).map(personFrom).filter((x): x is Person => x !== null && once(x.id, x) !== null);
+  if (roster.length === 0) roster = crew(seed);
+  const rec = isObj(raw.recruits) ? raw.recruits : {};
+  return {
+    roster,
+    survivor: typeof raw.survivor === 'string' && roster.some((x) => x.id === raw.survivor) ? raw.survivor : roster[0].id,
+    seed,
+    bunks: Math.min(count(raw.bunks), CONFIG.people.bunks.length - 1),
+    recruits: { day: count(rec.day), taken: [...new Set(list(rec.taken).filter((i): i is number => isCount(i) && i < CONFIG.people.recruits))] },
+    memorial: list(raw.memorial).map(rememberedFrom).filter((x): x is Remembered => x !== null).slice(-MEMORIAL_MAX),
+  };
+}
+
+/** names the memorial keeps, newest */
+const MEMORIAL_MAX = 200;
+
+/** each shield wears only a paint that is owned and is its own */
 function wornOf(raw: unknown, owned: string[]): Profile['worn'] {
   const src = isObj(raw) ? raw : {};
-  const sv = isObj(src.survivors) ? src.survivors : {};
   const pd = isObj(src.paddles) ? src.paddles : {};
-  const out: Profile['worn'] = { survivors: {}, paddles: {} };
-  for (const k of SURVIVOR_KINDS) {
-    const id = sv[k];
-    if (typeof id === 'string' && owned.includes(id) && isRow(CONFIG.wardrobe.outfits, id) && CONFIG.wardrobe.outfits[id].survivor === k) out.survivors[k] = id;
-  }
+  const out: Profile['worn'] = { paddles: {} };
   for (const k of PADDLE_KINDS) {
     const id = pd[k];
     if (typeof id === 'string' && owned.includes(id) && isRow(CONFIG.wardrobe.paints, id) && CONFIG.wardrobe.paints[id].paddle === k) out.paddles[k] = id;
@@ -410,37 +464,26 @@ function wornOf(raw: unknown, owned: string[]): Profile['worn'] {
   return out;
 }
 
-/** buy a look for a row that is yours, once, and wear it at once */
+/** buy a paint for a shield that is yours, once, and wear it at once */
 export function buyLook(p: Profile, id: string): Profile {
-  const outfit = isRow(CONFIG.wardrobe.outfits, id) ? CONFIG.wardrobe.outfits[id] : null;
   const paint = isRow(CONFIG.wardrobe.paints, id) ? CONFIG.wardrobe.paints[id] : null;
-  const look = outfit ?? paint;
-  if (!look || p.looks.includes(id) || look.price > p.scrap) return p;
-  if (outfit && !unlockedSurvivors(p).includes(outfit.survivor)) return p;
-  if (paint && !unlockedPaddles(p).includes(paint.paddle)) return p;
-  return wearLook({ ...p, scrap: p.scrap - look.price, looks: [...p.looks, id] }, id);
+  if (!paint || p.looks.includes(id) || paint.price > p.scrap || !unlockedPaddles(p).includes(paint.paddle)) return p;
+  return wearLook({ ...p, scrap: p.scrap - paint.price, looks: [...p.looks, id] }, id);
 }
 
-/** wear a look you own on its row — or, with `id` null and the row named,
- *  the row as issued */
-export function wearLook(p: Profile, id: string | null, row?: SurvivorKind | PaddleKind): Profile {
-  const worn = { survivors: { ...p.worn.survivors }, paddles: { ...p.worn.paddles } };
+/** wear a paint you own on its shield — or, with `id` null and the shield
+ *  named, the shield as issued */
+export function wearLook(p: Profile, id: string | null, row?: PaddleKind): Profile {
+  const paddles = { ...p.worn.paddles };
   if (id === null) {
-    if (row && isRow(CONFIG.survivors, row)) delete worn.survivors[row];
-    else if (row && isRow(CONFIG.paddles, row)) delete worn.paddles[row];
-    return { ...p, worn };
+    if (row) delete paddles[row];
+    return { ...p, worn: { paddles } };
   }
-  if (!p.looks.includes(id)) return p;
-  if (isRow(CONFIG.wardrobe.outfits, id)) worn.survivors[CONFIG.wardrobe.outfits[id].survivor] = id;
-  else if (isRow(CONFIG.wardrobe.paints, id)) worn.paddles[CONFIG.wardrobe.paints[id].paddle] = id;
-  return { ...p, worn };
+  if (!p.looks.includes(id) || !isRow(CONFIG.wardrobe.paints, id)) return p;
+  paddles[CONFIG.wardrobe.paints[id].paddle] = id;
+  return { ...p, worn: { paddles } };
 }
 
-/** the look worn, or the row as issued */
-export const paletteOf = (p: Profile, k: SurvivorKind): [number, number, number] => {
-  const id = p.worn.survivors[k];
-  return id ? CONFIG.wardrobe.outfits[id].palette : CONFIG.survivors[k].palette;
-};
 export const paintOf = (p: Profile, k: PaddleKind): number => {
   const id = p.worn.paddles[k];
   return id ? CONFIG.wardrobe.paints[id].body : CONFIG.paddles[k].body;
@@ -469,7 +512,9 @@ function noStandard(b: Record<BallKind, number>): Record<BallKind, number> {
 }
 
 /** the fallen, whole or not at all: anything less is no fallen, which costs
- *  what they carried and nothing else */
+ *  what they carried and nothing else. Nobody inside and nothing carried is
+ *  no one at all; a machine is never turned, so one at 0 nights holds out a
+ *  night more */
 function fallenOf(raw: unknown): Fallen | null {
   if (!isObj(raw)) return null;
   if (!isRow(CONFIG.scenes, raw.place) || isSiege(raw.place)) return null;
@@ -477,14 +522,18 @@ function fallenOf(raw: unknown): Fallen | null {
   const balls = noStandard(rebuilt(noBalls(), raw.balls));
   const scrap = count(raw.scrap);
   const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands';
-  if (ballsIn(balls) === 0 && scrap === 0 && paddle === 'hands') return null;
+  const who = personFrom(raw.who);
+  if (!who && ballsIn(balls) === 0 && scrap === 0 && paddle === 'hands') return null;
+  const nights = Math.min(who ? count(raw.nights) : 0, HOLD_MOST);
   return {
     place: raw.place,
     depth: raw.depth,
+    hour: hourFrom(raw.hour),
     balls,
     scrap,
-    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
     paddle,
+    who,
+    nights: who && !CONFIG.people.kinds[who.kind].turns ? Math.max(1, nights) : nights,
   };
 }
 
@@ -554,7 +603,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     contracts: { ...p.contracts },
     stats: {
       ...p.stats, killsBy: { ...p.stats.killsBy }, drops: { ...p.stats.drops }, overruns: [...p.stats.overruns],
-      balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), survivors: copyRecords(p.stats.survivors), perks: { ...p.stats.perks },
+      balls: copyRecords(p.stats.balls), paddles: copyRecords(p.stats.paddles), roles: copyRecords(p.stats.roles), perks: { ...p.stats.perks },
       places: copyRecords(p.stats.places),
     },
   };
@@ -572,10 +621,6 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     for (const k of BALL_KINDS) if (k !== 'standard') out.stock[k] += run.recovered.balls[k] ?? 0;
     if (run.recovered.paddle) out.lost = out.lost.filter((k) => k !== run.recovered!.paddle);
     out.stats.recovered++;
-    out.fallen = null;
-  } else if (run.fallenMet && p.fallen) {
-    out.stats.lost += ballsIn(p.fallen.balls);
-    out.fallen = null;
   }
   // what was played is spent; what is left comes home at dawn only
   for (const k of BALL_KINDS) {
@@ -583,18 +628,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     const was = out.stock[k];
     out.stock[k] = Math.max(0, early ? was - run.reserved[k] : was + run.carried[k] - run.reserved[k]);
   }
-  // a night that ends early leaves a fallen carrying the pack, the unbanked
-  // scrap and the shield; an unmet earlier fallen is gone for good
-  if (early) {
-    const balls = { ...run.carried, standard: 0 };
-    const scrap = take.left;
-    const shield = run.paddleKind !== 'hands' ? run.paddleKind : null;
-    if (shield && !out.lost.includes(shield)) out.lost = [...out.lost, shield];
-    if (ballsIn(balls) > 0 || scrap > 0 || shield) {
-      if (out.fallen) out.stats.lost += ballsIn(out.fallen.balls);
-      out.fallen = { place, depth: run.node.depth, balls, scrap, survivor: run.survivorKind, paddle: run.paddleKind };
-    }
-  }
+  if (!run.siege) roadAndRoster(p, out, run);
   // records keep the night's own score: a walk's runs on across places
   const score = Math.max(0, run.score - run.scoreFrom);
   if (run.leg > 0 || run.outcome === 'dawn') {
@@ -617,17 +651,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
   out.stats.recent = [...p.stats.recent, score].slice(-20);
   for (const k of BALL_KINDS) addRecord(out.stats.balls[k], run.totals.byBall[k]);
   for (const k of PADDLE_KINDS) addRecord(out.stats.paddles[k], run.totals.byPaddle[k]);
-  const who = out.stats.survivors[run.survivorKind];
-  // a whole NightRecord, so a field added to the type is a compile error here
-  if (who) {
-    addRecord(who, {
-      nights: 1,
-      dawns: run.outcome === 'dawn' ? 1 : 0,
-      boards: run.totals.boards,
-      kills: run.totals.kills,
-      best: score,
-    }, NIGHT_BEST);
-  }
+  addRecord(out.stats.roles[run.role], nightOf(run), NIGHT_BEST);
   for (const id of run.perks) if (isRow(CONFIG.perks, id)) out.stats.perks[id] = (out.stats.perks[id] ?? 0) + 1;
   // a whole `PlaceNight` for the same reason; a dawn ends on no level
   addPlaceRecord(out.stats.places[place], {
@@ -689,6 +713,145 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
 
 export const endsEarly = (run: Run): boolean => run.early;
 
+/** What a banked night did to the people, for its ending to say: read off
+ *  the profile before and after `recordNight`, never kept. */
+export interface News {
+  /** who went out, as they are now */
+  out: Person | null;
+  /** …left on the road tonight, holding out */
+  fell: boolean;
+  /** a rank reached tonight, and the trait it brought */
+  rank: { name: string; trait: string | null } | null;
+  /** brought home off the road */
+  home: Person | null;
+  /** on the road, turned tonight */
+  turned: Person | null;
+  /** names the memorial gained tonight */
+  ended: Remembered[];
+  /** newcomers: a stranger from a shelter, someone in off the road */
+  joined: Person[];
+}
+
+export function newsOf(before: Profile, after: Profile, run: Run): News {
+  const id = run.bearer.id;
+  const out = after.roster.find((x) => x.id === id) ?? (after.fallen?.who?.id === id ? after.fallen.who : null);
+  const was = before.roster.find((x) => x.id === id) ?? null;
+  const rose = out && was ? rankOf(out) > rankOf(was) : false;
+  const home = run.rescued ? before.fallen?.who ?? null : null;
+  const f = before.fallen;
+  const turned = f?.who && f.nights > 0 && after.fallen?.who?.id === f.who.id && after.fallen.nights === 0 ? after.fallen.who : null;
+  const known = new Set([...before.roster.map((x) => x.id), ...(home ? [home.id] : [])]);
+  return {
+    out,
+    fell: !!out && after.fallen?.who?.id === out.id,
+    rank: rose && out ? { name: CONFIG.people.ranks[rankOf(out)].name, trait: out.traits.length > was!.traits.length ? CONFIG.traits[out.traits[out.traits.length - 1]].name : null } : null,
+    home,
+    turned,
+    // the fold keeps each name the same object, so a new one is one not there before
+    ended: after.memorial.filter((m) => !before.memorial.includes(m)),
+    joined: after.roster.filter((x) => !known.has(x.id)),
+  };
+}
+
+/** the night as a person's record adds it; a whole NightRecord, so a field
+ *  added to the type is a compile error here */
+function nightOf(run: Run): NightRecord {
+  return {
+    nights: 1,
+    dawns: run.outcome === 'dawn' ? 1 : 0,
+    boards: run.totals.boards,
+    kills: run.totals.kills,
+    best: Math.max(0, run.score - run.scoreFrom),
+  };
+}
+
+/**
+ * What a night on the road does to the people (docs/systems/survivors.md),
+ * folded into `out`:
+ * - the one who went out adds the night to their record and a wound a life
+ *   lost; everyone else who heals rests one off;
+ * - the fallen is brought home, put down and laid to rest, met and lost, or
+ *   holds out a night less and then turns (a machine is scrapped);
+ * - a night that ends early leaves the one who went out on the road, and
+ *   an earlier fallen is lost for good;
+ * - a stranger found at a shelter comes home at dawn if there is a bunk;
+ * - a Camp left with nobody takes someone in.
+ */
+function roadAndRoster(p: Profile, out: Profile, run: Run): void {
+  const P = CONFIG.people;
+  const night = p.stats.nights + 1;
+  const memorial = p.memorial.slice();
+  const remember = (f: Fallen, end: End): void => {
+    if (f.who) memorial.push({ who: f.who, end, place: f.place, hour: f.hour, night });
+  };
+  // a machine's every ending is the scrapyard, where its core waits
+  const endOf = (f: Fallen, end: End): End => (f.who && !P.kinds[f.who.kind].turns ? 'scrapped' : end);
+
+  // the one who went out, and the rest who rested
+  let went: Person | null = null;
+  let roster: Person[] = [];
+  for (const x of p.roster) {
+    if (x.id === run.bearer.id) {
+      const record = { ...x.record };
+      addRecord(record, nightOf(run), NIGHT_BEST);
+      went = grown({ ...x, record, wounds: Math.min(P.wounds, x.wounds + run.wounds) });
+      roster.push(went);
+    } else roster.push(x.wounds > 0 ? { ...x, wounds: Math.max(0, x.wounds - healOf(x)) } : x);
+  }
+
+  // the fallen this night could have met
+  let fallen = p.fallen;
+  if (fallen && run.rescued) {
+    if (fallen.who) roster.push(grown({ ...fallen.who, wounds: P.wounds }));
+    fallen = null;
+  } else if (fallen && run.recovered) {
+    remember(fallen, 'rest');
+    fallen = null;
+  } else if (fallen && run.fallenMet) {
+    out.stats.lost += ballsIn(fallen.balls);
+    remember(fallen, 'lost');
+    fallen = null;
+  } else if (fallen && fallen.nights > 0) {
+    const nights = fallen.nights - 1;
+    if (nights > 0 || !fallen.who || P.kinds[fallen.who.kind].turns) fallen = { ...fallen, nights };
+    else {
+      out.stats.lost += ballsIn(fallen.balls);
+      remember(fallen, 'scrapped');
+      fallen = null;
+    }
+  }
+
+  // a night that ends early leaves whoever went out on the road, carrying
+  // the pack, the unbanked scrap and the shield
+  if (run.early) {
+    const balls = { ...run.carried, standard: 0 };
+    const scrap = run.takings().left;
+    const shield = run.paddleKind !== 'hands' ? run.paddleKind : null;
+    if (shield && !out.lost.includes(shield)) out.lost = [...out.lost, shield];
+    const who = went;
+    if (who || ballsIn(balls) > 0 || scrap > 0 || shield) {
+      if (fallen) {
+        out.stats.lost += ballsIn(fallen.balls);
+        remember(fallen, endOf(fallen, 'lost'));
+      }
+      if (who) roster = roster.filter((x) => x.id !== who.id);
+      fallen = { place: run.place, depth: run.node.depth, hour: run.node.hour, balls, scrap, paddle: run.paddleKind, who, nights: who ? holdOf(who) : 0 };
+    }
+  }
+
+  // a stranger brought home, if there is a bunk
+  out.roster = roster;
+  out.fallen = fallen;
+  if (run.outcome === 'dawn' && run.stranger !== null && bunkFree(out)) {
+    const joined = person(run.stranger, { joined: 'shelter' }, namesOf(out));
+    if (!roster.some((x) => x.id === joined.id)) out.roster = [...roster, joined];
+  }
+  // nobody left: someone comes in off the road, free
+  if (out.roster.length === 0) out.roster = [person(mix(p.seed, night, 0xf100), { kind: 'human', role: 'sentry', joined: 'recruit' }, namesOf(out))];
+  if (!out.roster.some((x) => x.id === out.survivor)) out.survivor = out.roster[0].id;
+  out.memorial = memorial.slice(-MEMORIAL_MAX);
+}
+
 // ── who holds a board ─────────────────────────────────────────────────────
 
 /** cleared by hand at this difficulty, in the record or tonight's */
@@ -700,7 +863,7 @@ export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
 /** The Relief holds only a board already cleared by hand — never the
  *  fallen's, never one with Dread. Read where a board opens. */
 export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): boolean =>
-  CONFIG.survivors[run.survivorKind].relief === true && heldByHand(p, run, node)
+  CONFIG.roles[run.role].relief === true && heldByHand(p, run, node)
   && !run.fallenOn(node)
   && run.dread === 0;
 
@@ -721,7 +884,7 @@ function bitsIn(mask: number, of: number): number {
  *  stat has no use for is ignored. */
 export function statOf(p: Profile, stat: ContractStat, of: ContractOf = {}): number {
   const rec = of.ball ? p.stats.balls[of.ball] : of.paddle ? p.stats.paddles[of.paddle] : null;
-  const who = of.survivor ? p.stats.survivors[of.survivor] : null;
+  const who = of.role ? p.stats.roles[of.role] : null;
   const here = of.place ? p.stats.places[of.place] : null;
   switch (stat) {
     // a row's boards are the ones cleared on it
@@ -792,7 +955,26 @@ export function grantStarters(p: Profile): Profile {
 export function fallenIn(p: Profile, place: SceneKind): FallenOnRoad | null {
   const f = p.fallen;
   if (!f || f.place !== place || isSiege(place)) return null;
-  return { depth: f.depth, balls: { ...f.balls }, scrap: f.scrap, survivor: f.survivor, paddle: f.paddle };
+  return { depth: f.depth, balls: { ...f.balls }, scrap: f.scrap, paddle: f.paddle, turned: f.nights === 0 };
+}
+
+/** a night's strangers are not its recruits in a different hat */
+const STRANGER_SALT = 0x5157;
+
+/** A route night's options off the profile: who goes out and with what, their
+ *  wounds, the repeat rate, the fallen, a shelter's strangers. The app and
+ *  `npm run economy` make every night from this, so the two cannot drift. */
+export function nightOpts(p: Profile, place: SceneKind, tier: Tier, o: { walk?: WalkLeg; dread?: number } = {}): RunOpts {
+  const who = personOf(p);
+  return {
+    place, tier, paddle: paddleFor(p), again: beaten(p, place, tier),
+    bearer: bearerOf(who), lives: livesOf(who, CONFIG.run.lives),
+    strangers: mix(p.seed, p.stats.nights, STRANGER_SALT),
+    pack: packFor(p), fallen: fallenIn(p, place),
+    ...(o.walk ? { walk: o.walk } : {}),
+    dread: o.dread ?? 0,
+    slots: packSlots(p), marks: p.marks,
+  };
 }
 
 /** the next place on the chain at the same difficulty, if open — read after
@@ -823,7 +1005,7 @@ export function buyBalls(p: Profile, kind: BallKind, n: number): Profile {
 
 /** the pack a night can take: what was packed, as far as the stash holds it
  *  and the pack has room */
-export function packFor(p: Profile, want?: Record<BallKind, number>, who: SurvivorKind = p.survivor): Record<BallKind, number> {
+export function packFor(p: Profile, want?: Record<BallKind, number>, who: string = p.survivor): Record<BallKind, number> {
   const w = want ?? kitOf(p, who).pack;
   const out = noBalls();
   let room = packSlots(p, who);
@@ -849,7 +1031,7 @@ export function contractShown(p: Profile, id: string): boolean {
   if (of.place && of.tier && !tierOpen(p, of.place, of.tier)) return false;
   if (of.ball && !unlockedBalls(p).includes(of.ball)) return false;
   if (of.paddle && !unlockedPaddles(p).includes(of.paddle)) return false;
-  if (of.survivor && !unlockedSurvivors(p).includes(of.survivor)) return false;
+  if (of.role && !p.roster.some((x) => x.role === of.role)) return false;
   return true;
 }
 
@@ -950,17 +1132,23 @@ export function unlockedIn<K extends string>(table: Record<K, Earned>, p: Profil
 
 export const unlockedPaddles = (p: Profile): PaddleKind[] => unlockedIn(CONFIG.paddles, p);
 export const unlockedBalls = (p: Profile): BallKind[] => unlockedIn(CONFIG.balls, p);
-export const unlockedSurvivors = (p: Profile): SurvivorKind[] => unlockedIn(CONFIG.survivors, p);
 
 /** the shields in hand: unlocked and not lost (bare hands can never be) */
 export const heldPaddles = (p: Profile): PaddleKind[] => unlockedPaddles(p).filter((k) => !p.lost.includes(k));
-export const kitOf = (p: Profile, who: SurvivorKind = p.survivor): SurvivorKit => p.kits[who];
+/** someone on the roster by id, or the chosen survivor */
+export const personOf = (p: Profile, who: string = p.survivor): Person => p.roster.find((x) => x.id === who) ?? p.roster.find((x) => x.id === p.survivor) ?? p.roster[0];
+export const kitOf = (p: Profile, who: string = p.survivor): SurvivorKit => personOf(p, who).kit;
+/** the one writer of a person: `patch` over whoever `who` names */
+export const withPerson = (p: Profile, patch: Partial<Person>, who: string = p.survivor): Profile => {
+  const id = personOf(p, who).id;
+  return { ...p, roster: p.roster.map((x) => (x.id === id ? { ...x, ...patch } : x)) };
+};
 /** the one writer of a kit */
-export const withKit = (p: Profile, patch: Partial<SurvivorKit>, who: SurvivorKind = p.survivor): Profile =>
-  ({ ...p, kits: { ...p.kits, [who]: { ...p.kits[who], ...patch } } });
+export const withKit = (p: Profile, patch: Partial<SurvivorKit>, who: string = p.survivor): Profile =>
+  withPerson(p, { kit: { ...kitOf(p, who), ...patch } }, who);
 /** the survivor's shield if in hand, else bare hands — never another */
-export const paddleFor = (p: Profile, who: SurvivorKind = p.survivor): PaddleKind => (heldPaddles(p).includes(kitOf(p, who).paddle) ? kitOf(p, who).paddle : 'hands');
-export const heldBy = (p: Profile, k: PaddleKind): SurvivorKind[] => SURVIVOR_KINDS.filter((who) => kitOf(p, who).paddle === k);
+export const paddleFor = (p: Profile, who: string = p.survivor): PaddleKind => (heldPaddles(p).includes(kitOf(p, who).paddle) ? kitOf(p, who).paddle : 'hands');
+export const heldBy = (p: Profile, k: PaddleKind): Person[] => p.roster.filter((x) => x.kit.paddle === k);
 
 /** a lost shield's replacement: `stash.replace` of its band, or of the
  *  lowest band for a row found or earned */
@@ -974,16 +1162,16 @@ export function replaceShield(p: Profile, k: PaddleKind): Profile {
 
 export const unlockedPacks = (p: Profile): PackKind[] => unlockedIn(CONFIG.stash.packs, p);
 /** the survivor's pack if open, else the satchel */
-export const packKindFor = (p: Profile, who: SurvivorKind = p.survivor): PackKind => (unlockedPacks(p).includes(kitOf(p, who).packKind) ? kitOf(p, who).packKind : 'satchel');
-export const packSlots = (p: Profile, who: SurvivorKind = p.survivor): number => CONFIG.stash.packs[packKindFor(p, who)].slots;
+export const packKindFor = (p: Profile, who: string = p.survivor): PackKind => (unlockedPacks(p).includes(kitOf(p, who).packKind) ? kitOf(p, who).packKind : 'satchel');
+export const packSlots = (p: Profile, who: string = p.survivor): number => CONFIG.stash.packs[packKindFor(p, who)].slots;
 /** buy a pack, worn at once by the equipped survivor */
 export function buyPack(p: Profile, k: PackKind): Profile {
   const def = CONFIG.stash.packs[k];
   if (def.cost === undefined || p.owned.includes(k) || def.cost > p.scrap) return p;
   return withKit({ ...p, scrap: p.scrap - def.cost, owned: [...p.owned, k] }, { packKind: k });
 }
-export const wearPack = (p: Profile, k: PackKind, who: SurvivorKind = p.survivor): Profile => (unlockedPacks(p).includes(k) ? withKit(p, { packKind: k }, who) : p);
-export const kitForRun = (p: Profile, who: SurvivorKind = p.survivor): { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> } =>
+export const wearPack = (p: Profile, k: PackKind, who: string = p.survivor): Profile => (unlockedPacks(p).includes(k) ? withKit(p, { packKind: k }, who) : p);
+export const kitForRun = (p: Profile, who: string = p.survivor): { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> } =>
   ({ paddle: paddleFor(p, who), slots: packSlots(p, who), pack: packFor(p, undefined, who) });
 
 /** a row's next mark (`CONFIG.marks`): bought in order, once the row has
@@ -1001,7 +1189,6 @@ export function buyMark(p: Profile, row: string): Profile {
   if (!next || !next.can) return p;
   return { ...p, scrap: p.scrap - next.mark.cost, marks: { ...p.marks, [row]: next.at + 1 } };
 }
-export const survivorFor = (p: Profile): SurvivorKind => (unlockedSurvivors(p).includes(p.survivor) ? p.survivor : 'sentry');
 
 /** a find kept for good; idempotent */
 export function keepFind(p: Profile, id: string): Profile {
@@ -1015,3 +1202,93 @@ export function spend(p: Profile, cost: number, id: string): Profile {
   return derive({ ...p, scrap: p.scrap - cost, owned: [...p.owned, id] });
 }
 
+// ── the roster ────────────────────────────────────────────────────────────
+
+/** every name worn at the Camp, on the road and on the memorial: a drawn
+ *  name is never one of these */
+export const namesOf = (p: Profile): string[] =>
+  [...p.roster, ...(p.fallen?.who ? [p.fallen.who] : []), ...p.memorial.map((m) => m.who)].map((x) => x.name);
+
+/** choose who goes out next */
+export const choose = (p: Profile, id: string): Profile => (p.roster.some((x) => x.id === id) ? { ...p, survivor: id } : p);
+
+/** the bunks built, and how many are taken: one missing keeps theirs */
+export const bunksOf = (p: Profile): number => CONFIG.people.bunks[p.bunks];
+export const bunksUsed = (p: Profile): number => p.roster.length + (p.fallen?.who && p.fallen.nights > 0 ? 1 : 0);
+export const bunkFree = (p: Profile): boolean => bunksUsed(p) < bunksOf(p);
+
+/** the next bunks to build, or null at the top */
+export function nextBunks(p: Profile): { to: number; price: number } | null {
+  const at = p.bunks + 1;
+  const B = CONFIG.people;
+  return at < B.bunks.length ? { to: B.bunks[at], price: B.bunkPrice[at] } : null;
+}
+
+export function buildBunks(p: Profile): Profile {
+  const next = nextBunks(p);
+  if (!next || next.price > p.scrap) return p;
+  return { ...p, scrap: p.scrap - next.price, bunks: p.bunks + 1 };
+}
+
+/** The day's recruits, `people.recruits` of them off this game's seed and the
+ *  day, each one taken at most once. A name is drawn clear of everyone else
+ *  and of the recruits before it, never of a recruit already taken in. */
+export function recruitsOn(p: Profile, day: number): Person[] {
+  const seeds = Array.from({ length: CONFIG.people.recruits }, (_, i) => mix(p.seed, day, i));
+  const ids = new Set(seeds.map((n) => n.toString(36)));
+  const names = [...p.roster, ...(p.fallen?.who ? [p.fallen.who] : []), ...p.memorial.map((m) => m.who)]
+    .filter((x) => !ids.has(x.id)).map((x) => x.name);
+  const out: Person[] = [];
+  for (const seed of seeds) out.push(person(seed, { joined: 'recruit' }, [...names, ...out.map((x) => x.name)]));
+  return out;
+}
+
+export const recruitTaken = (p: Profile, day: number, i: number): boolean =>
+  p.recruits.day === day && p.recruits.taken.includes(i);
+
+export const recruitPrice = (who: Person): number => CONFIG.people.kinds[who.kind].price;
+
+/** take the day's `i`th recruit in, for their price, into a free bunk */
+export function recruit(p: Profile, day: number, i: number): Profile {
+  const who = recruitsOn(p, day)[i];
+  if (!who || recruitTaken(p, day, i) || !bunkFree(p) || recruitPrice(who) > p.scrap) return p;
+  if (p.roster.some((x) => x.id === who.id)) return p;
+  const taken = p.recruits.day === day ? p.recruits.taken : [];
+  return { ...p, scrap: p.scrap - recruitPrice(who), roster: [...p.roster, who], recruits: { day, taken: [...taken, i] } };
+}
+
+/** a new name or nickname; empty, or anything not a name, is no change */
+export function rename(p: Profile, id: string, to: { name?: string; nickname?: string }): Profile {
+  const x = p.roster.find((y) => y.id === id);
+  if (!x) return p;
+  const name = to.name !== undefined ? cleanName(to.name) || x.name : x.name;
+  const nickname = to.nickname !== undefined ? cleanName(to.nickname) : x.nickname;
+  return withPerson(p, { name, nickname }, id);
+}
+
+/** someone leaves the Camp for good, and is not remembered; never the last */
+export function dismiss(p: Profile, id: string): Profile {
+  if (p.roster.length <= 1 || !p.roster.some((x) => x.id === id)) return p;
+  const roster = p.roster.filter((x) => x.id !== id);
+  return { ...p, roster, survivor: p.survivor === id ? roster[0].id : p.survivor };
+}
+
+/** what mending every wound at once costs (a machine's repair, the only
+ *  way it mends); 0 for someone whole */
+export const mendPrice = (who: Person): number => who.wounds * CONFIG.people.kinds[who.kind].mend;
+
+export function mend(p: Profile, id: string): Profile {
+  const x = p.roster.find((y) => y.id === id);
+  if (!x || mendPrice(x) === 0 || mendPrice(x) > p.scrap) return p;
+  return withPerson({ ...p, scrap: p.scrap - mendPrice(x) }, { wounds: 0 }, id);
+}
+
+/** a scrapped machine rebuilt off its core, into a free bunk: the same unit,
+ *  its record and traits kept, and nothing in its hands */
+export function rebuild(p: Profile, index: number): Profile {
+  const m = p.memorial[index];
+  if (!m || m.end !== 'scrapped' || !bunkFree(p) || CONFIG.people.rebuild > p.scrap) return p;
+  if (p.roster.some((x) => x.id === m.who.id)) return p;
+  const who: Person = { ...m.who, wounds: 0, joined: 'rebuilt', kit: { ...m.who.kit, paddle: 'hands', pack: noBalls() } };
+  return { ...p, scrap: p.scrap - CONFIG.people.rebuild, roster: [...p.roster, who], memorial: p.memorial.filter((_, i) => i !== index) };
+}

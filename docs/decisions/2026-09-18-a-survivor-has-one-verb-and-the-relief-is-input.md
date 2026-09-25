@@ -1,13 +1,13 @@
 ---
 kind: decision
 title: A survivor has at most one verb, and the Relief is input, never sim
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-18
 supersedes:
-superseded-by:
+superseded-by: 2026-09-25-a-survivor-is-a-person-in-a-role.md
 source:
-  - src/config/survivors.ts
+  - src/config/roles.ts
   - src/sim/sim.ts
 ---
 

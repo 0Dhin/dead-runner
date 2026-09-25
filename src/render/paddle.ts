@@ -8,7 +8,7 @@
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type PaddleKind, type PackKind, type SurvivorDef, type SurvivorMotion } from '../config.ts';
+import { CONFIG, type Look, type Motion, type PaddleKind, type PackKind } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import { B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, onBox, shapeInto, type Skeleton, type Slot, type V3 } from './body.ts';
@@ -46,10 +46,11 @@ const STUDIO_LIGHT: SceneLight = { casters: createCasters(), sky: studioSky(), s
 const POLE_OUT = [1, -0.45, -0.1] as const;
 const POLE_DOWN = [0.55, -1, 0.35] as const;
 const N = BONE_COUNT;
-const ROWS = Object.values(CONFIG.survivors);
-/** the kit's capacity: the widest row's gear, the rest zeroed, so the draw count
- *  never changes with who wears it */
-const N_GEAR = Math.max(...ROWS.map((r) => r.gear.length));
+/** the kit's capacity: every look's gear fits it, the rest zeroed, so the draw
+ *  count never changes with who wears it */
+const N_GEAR = CONFIG.people.gearMax;
+/** the rig as built, before anyone is dressed in it: the table's body, bare */
+const PLAIN: Look = { palette: [0x3a4553, 0x262a31, 0x1d2025], build: { height: 1.75, girth: 1 }, eyes: 0x0b0d10, gear: [], motion: CONFIG.roles.sentry.motion };
 // the shield's build: its boxes after the body's bones and gear, at the biggest
 // build's capacity; a part marked `lit` goes in the lights draw
 const SHIELDS = Object.values(CONFIG.paddles);
@@ -102,7 +103,8 @@ export interface PaddleRig {
   held(out: Vector3): number;
   reset(): void;
   chrome(on: boolean): void;
-  wear(def: SurvivorDef): void;
+  /** dress it; a look is compared by identity, so a caller keeps one per person */
+  wear(def: Look): void;
   /** the shield's paint (`CONFIG.wardrobe`), or the row's own; the rim never changes */
   paint(body: number | null): void;
   /** the shield drawn, if not the sim's: the live hero's, at its row's width, no perks */
@@ -123,6 +125,9 @@ export interface PaddleRig {
    *  the lens at ease, a waiting ball in the free hand, lit by the studio.
    *  Never on while the board is seen. */
   showcase(on: boolean): void;
+  /** a portrait's sitting (`Hero.still`): the display pose with empty hands,
+   *  no shield and open eyes, snapped, for the one frame it is shot in */
+  sit(on: boolean): void;
 }
 
 /** a sharp attack then a damped ring-down, so a recoil comes back through neutral */
@@ -181,8 +186,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   group.add(shadow);
 
   // ── the body: the first row dresses the rig until `wear` says otherwise ──
-  let row: SurvivorDef = ROWS[0];
-  let M: SurvivorMotion = row.motion;
+  let row: Look = PLAIN;
+  let M: Motion = row.motion;
   let sk: Skeleton = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
   let s = sk.scale;
   let g = s * row.build.girth;
@@ -219,7 +224,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const ballGlow: Glow = { r: 0, g: 0, b: 0, dx: 0, dy: 0, dh: 1 };
   const cast: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 
-  function dress(def: SurvivorDef): void {
+  function dress(def: Look): void {
     row = def;
     M = def.motion;
     sk = compileSkeleton(def.build.height, def.build.girth, def.morph, def.build.bevel ?? 1);
@@ -403,8 +408,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let alone = false;
   let packOnly = false;
   let showcase = false;
-  /** last frame's showcase: the pose is snapped, not eased, across a change */
+  let sitting = false;
+  /** last frame's showcase and sitting: the pose is snapped, not eased, across a change */
   let wasShow = false;
+  let wasSit = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
   const mSwing = new Matrix4();
   const mTmp = new Matrix4();
@@ -526,9 +533,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
   function update(sim: Sim, alpha: number, dt: number, sceneLight: SceneLight, stateColor: number | null): void {
     time += dt;
-    const show = showcase && !alone && !packOnly;
-    const snap = show !== wasShow;
+    const show = (showcase || sitting) && !alone && !packOnly;
+    const snap = show !== wasShow || sitting !== wasSit;
     wasShow = show;
+    wasSit = sitting;
     const light = show ? STUDIO_LIGHT : sceneLight;
     relight(light);
     const shieldRow = CONFIG.paddles[shieldOverride ?? sim.paddleKind];
@@ -606,7 +614,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
     recall += ((sim.phase === 'cleared' ? 1 : 0) - recall) * approach(8, dt);
     held += ((waiting || sim.phase === 'cleared' ? 1 : 0) - held) * approach(12, dt);
-    if (show) held = waiting ? 1 : 0;
+    if (show) held = waiting && !sitting ? 1 : 0;
 
     // ── the events' envelopes, each the row's ──
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
@@ -726,7 +734,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       blinkAge = 0;
       blinkIn = scatter(blinks) < FC.blink.double ? FC.blink.time * 1.8 : lerp(FC.blink.every[0], FC.blink.every[1], scatter(blinks + 101));
     }
-    const shut = blinkAge < FC.blink.time ? Math.sin((blinkAge / FC.blink.time) * Math.PI) * FC.blink.shut : 0;
+    const shut = !sitting && blinkAge < FC.blink.time ? Math.sin((blinkAge / FC.blink.time) * Math.PI) * FC.blink.shut : 0;
     const gaze = clamp((show ? LENS_YAW - look : FC.lead * (lookTo - look)) / FC.range, -1, 1);
     const brow = show ? tossK : clamp(glance - 0.5 * set * (1 - moving), -1, 1);
 
@@ -947,8 +955,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     // a bare bearer: the cel boxes are the last block, so the count drops the shield;
     // the lit parts are not contiguous (canisters, visor stay): rim, bridge and caps are zeroed
-    boxes.count = bare || packOnly ? I_SHIELD : N_CEL;
-    if (bare || packOnly) {
+    boxes.count = bare || sitting || packOnly ? I_SHIELD : N_CEL;
+    if (bare || sitting || packOnly) {
       for (let i = 0; i < N_SEG; i++) lights.setMatrixAt(i, zeroM);
       lights.setMatrixAt(I_BRIDGE, zeroM);
       lights.setMatrixAt(I_CAP, zeroM);
@@ -1114,6 +1122,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // turned in `update`, about the paddle's centre: the face that met the horde meets the lens
     alone(on) { alone = on; },
     showcase(on) { showcase = on; },
+    sit(on) { sitting = on; },
     pack(kind) {
       const next = kind === null ? NO_PACK : PK.tiers[kind];
       if (next === pack) return;

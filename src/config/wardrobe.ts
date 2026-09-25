@@ -1,18 +1,10 @@
 /**
- * The wardrobe: looks only. An outfit recolours a survivor's three palette
- * slots, a paint a shield's body; the rim, the build and every number the
- * sim copies stay the row's. The sink scrap needs once the shelf is bought.
+ * The wardrobe: looks only. A paint recolours a shield's body; the rim and
+ * every number the sim copies stay the row's. A survivor has no outfits: each
+ * person wears their own (`meta/look.ts`). The sink scrap needs once the
+ * shelf is bought.
  */
 import type { PaddleKind } from './paddles.ts';
-import type { SurvivorKind } from './survivors.ts';
-
-export interface OutfitLook {
-  name: string;
-  survivor: SurvivorKind;
-  /** jacket, trousers, gloves */
-  palette: [number, number, number];
-  price: number;
-}
 
 export interface PaintLook {
   name: string;
@@ -23,19 +15,14 @@ export interface PaintLook {
 }
 
 export interface WardrobeDef {
-  outfits: Record<string, OutfitLook>;
   paints: Record<string, PaintLook>;
+  /** what a survivor outfit bought before people wore their own was worth,
+   *  handed back as scrap by the save that drops it */
+  outfitRefund: number;
 }
 
 export const WARDROBE: WardrobeDef = {
-  outfits: {
-    sentryOlive: { name: 'Field olive', survivor: 'sentry', palette: [0x4b5238, 0x2c2e24, 0x6b5a3e], price: 400 },
-    sentryNight: { name: 'Night shift', survivor: 'sentry', palette: [0x23262e, 0x17181c, 0x3f4450], price: 400 },
-    keeperAway: { name: 'Away kit', survivor: 'keeper', palette: [0xb8b0a0, 0x2a2d36, 0x5d3f8c], price: 400 },
-    keeperClub: { name: 'Club green', survivor: 'keeper', palette: [0x2f6a4a, 0x1c1f24, 0xc9c1ae], price: 400 },
-    reliefRust: { name: 'Rust', survivor: 'relief', palette: [0x7a4a33, 0x2e2622, 0x9a8a78], price: 400 },
-    reliefWhite: { name: 'Hospital white', survivor: 'relief', palette: [0xb9bcc0, 0x55595f, 0x7f858c], price: 400 },
-  },
+  outfitRefund: 400,
   paints: {
     cordonSand: { name: 'Sand', paddle: 'cordon', body: 0x8a7d5e, price: 250 },
     cordonBlack: { name: 'Riot black', paddle: 'cordon', body: 0x2a2d35, price: 250 },

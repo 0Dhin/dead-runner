@@ -3,7 +3,7 @@ kind: screen
 title: Account — W21b
 status: current
 updated: 2026-09-25
-verified: 1f9db2191d
+verified: 37d09ca13c
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage
@@ -16,7 +16,8 @@ What the save HOLDS, where it lives, and how to put it down — a page off
 to; the word means the save.
 
 **Top to bottom.**
-- *What you have*: four tiles — nights, collected, scrap, beaten.
+- *What you have*: four tiles — nights, collected (balls and shields),
+  survivors (at the Camp, and how many remembered), beaten.
 - *The full game*: *Yours*, or *Not yet* as a row to [the unlock sheet](full-game.md).
 - *Your progress lives in this browser, and nowhere else.*
 - *The standings* (only with a server): *Your name* (the name sheet), a

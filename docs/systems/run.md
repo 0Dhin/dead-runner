@@ -2,8 +2,8 @@
 kind: system
 title: The run
 status: current
-updated: 2026-09-24
-verified: bf3707b93d
+updated: 2026-09-25
+verified: 28b3f13396
 source:
   - src/meta/run.ts
   - src/sim/replay.ts
@@ -22,18 +22,22 @@ around it.
 
 ## The shape
 
-- **Making one** (`RunOpts`, `newNight` in `main.ts`): a place and a tier,
-  the survivor and their kit, `again` (the campaign beaten before), the
-  pack reserved from the stash, the fallen waiting there, a walk's leg,
-  `dread`, the pack's `slots` and the `marks`; a siege takes `siegeOpts`
+- **Making one** (`RunOpts`; a route's off `nightOpts` in the profile): a
+  place and a tier, the BEARER (`Bearer`: a person's id, their role and
+  traits — never a name), the lives they open with (their wounds taken off),
+  the seed a shelter's stranger is drawn from, their kit, `again` (the
+  campaign beaten before), the pack reserved from the stash, the fallen in
+  that place (holding out or turned), a walk's leg, `dread`, the pack's
+  `slots` and the `marks`; a siege takes `siegeOpts`
   ([lodge and siege](lodge-and-siege.md)). The dev switches lay over either.
 - **The board** (`board()`): the pinned board or `boardFor(seed, node)`,
-  plus the fallen appended last ([stash and fallen](stash-and-fallen.md)).
+  plus the turned fallen appended last ([stash and fallen](stash-and-fallen.md)).
   **What it opens with** (`ledger(relief)`): the ball is the Standard on a
   board the Relief holds or when the pack has none of the pick.
-- **The bag** (`mods(ball)`, `RunMods`): the marks first — the ball's and
-  the shield's own ladders — then every perk held, a perk for one ball
-  only on that ball's boards. One combine rule per FIELD, never per perk:
+- **The bag** (`mods(ball)`, `RunMods`): the bearer's traits first — a
+  trait of the hour by this node's (`afterMidnight`), none on a siege — then
+  the marks, the ball's and the shield's own ladders, then every perk held,
+  a perk for one ball only on that ball's boards. One combine rule per FIELD, never per perk:
   widths, rates and shoves multiply, pips and windows take the best,
   charges and hops add. `noMods()` is the row as written. A perk whose
   effect is not a number is paid ONCE on taking it (`PerkDef.once`).
@@ -48,15 +52,18 @@ around it.
 - **Taking a board back** (`fold`): a board the RELIEF held is STRUCK — no
   points, no record, not a board survived. Otherwise the row records and
   `totals` take the board's tally, the ball is spent off the pack
-  (`spendBoard`), the fallen are met, and the node joins `path`. A cleared
-  board pays as it clears, marks the level held, and settles `dawn` when no
-  road leads out.
+  (`spendBoard`), the turned fallen are met, and the node joins `path`.
+  Lives lost count as `wounds` whoever held the board. A board cleared by
+  hand pays as it clears, marks the level held, brings home whoever was
+  holding out on it (`bringHome`, `rescued`) and, at a shelter, may meet a
+  STRANGER (`meetStranger`, once a night); `dawn` settles when no road leads
+  out.
 - **Pay** (`payRate`, `takings`) is [the economy's](economy-and-contracts.md);
   `income` is the ledger by source and `traded` the one way out.
 - **Ending by hand** (`leave(sim)`): a siege folds its open board first
   (one board is the whole run); a route spends the ball in play and meets a
   fallen already put down. `early` is overrun or left, on a route — both
-  leave a fallen.
+  leave the bearer on the road.
 
 ## A night left for now
 
@@ -76,9 +83,11 @@ never saved: the app copies them onto the run wherever the profile changes.
 `persist` writes the run wherever the ledger changes hands and whenever the
 player might not come back, once per state; `restoreNight` leaves an ended
 board to Continue; `suspend` is *Leave for now*; `giveUp` calls `leave(sim)`
-then banks; `bankNight` folds the night into the profile once and sends a
-Lodge run to [the standings](standings.md); `onWalkOn` takes the next leg
-through the loadout; `takeSurvivor` swaps a kit in before a night begins.
+then banks; `bankNight` folds the night into the profile once, reads what it
+did to the people (`newsOf`) for the ending, and sends a Lodge run to
+[the standings](standings.md); `onWalkOn` takes the next leg through the
+loadout; `takeSurvivor` swaps someone in — their role, traits, wounds and
+kit — before a night begins.
 All of it is gated by `P.kept()` ([params and dev](params-and-dev.md)): a
 shaped run banks nothing.
 

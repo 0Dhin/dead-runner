@@ -33,6 +33,8 @@ A case FAILS where the rig reaches the ball.
 | the Sentry's helmet all in the shield's colour, the Net at noon | 0.94 | 0.96 | pass, 2026-09-25 |
 | the survivors bare-headed, the Net at noon | 0.91 | 0.96 | pass, 2026-09-25 |
 
-The last full run, 2026-09-25, was 174 of 177: the noon Ember (rig 0.93, ball
-0.87) and Void (0.93, 0.92) failed here, as they do on the tree before the
-survivors' faces; the third was `temple-siege`'s grounded check.
+The last full run, 2026-09-25, after survivors became people (the Lodge's
+rig is the day's person), was 184 of 188: the noon Ember (rig 0.93, ball
+0.87) and the two noon Voids (0.93 against 0.92 and 0.93) failed here, as
+they do on the tree before the survivors' faces; the fourth was
+`temple-siege`'s grounded check.

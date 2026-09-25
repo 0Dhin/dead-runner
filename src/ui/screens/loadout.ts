@@ -1,14 +1,17 @@
 // W3 Loadout (docs/screens/loadout.md), and the rows' shared art and tiles
 // that the pickers and the Camp draw.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
-import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPacks, unlockedPaddles, unlockedSurvivors, packKindFor, heldBy } from '../../meta/profile.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot } from '../../config.ts';
+import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPacks, unlockedPaddles, packKindFor, heldBy, personOf } from '../../meta/profile.ts';
+import { shortName, type Person } from '../../meta/people.ts';
+import { dailyKit } from '../../meta/kit.ts';
+import { faceOf } from '../faces.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el, svg } from '../el.ts';
-import { bareName, cssHex, num } from '../format.ts';
+import { cssHex, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import './loadout.css';
@@ -28,11 +31,11 @@ export interface LoadoutActions {
   onChooseBall?: (() => void) | undefined;
   /** the pack: chosen before the night begins, read-only after */
   onPack?: (() => void) | undefined;
-  /** …and the survivor's, whenever the table has more than one row; absent on
-   *  the road, where a night is walked as one survivor */
+  /** …and the survivor's, whenever there is anyone else on the roster;
+   *  absent on the road, where a night is walked as one survivor */
   onChooseSurvivor?: (() => void) | undefined;
   /** the live hero (`render/hero.ts`): the app draws the rig into this plate */
-  onHero?: ((plate: HTMLCanvasElement, survivor: SurvivorKind) => void) | undefined;
+  onHero?: Hero | undefined;
 }
 
 /** What a sheet or a shelf can do with a row: a picker picks or buys, a
@@ -46,7 +49,12 @@ export interface PickActions<K extends string> {
 }
 export type PaddleActions = PickActions<PaddleKind>;
 export type BallActions = PickActions<BallKind>;
-export type SurvivorActions = PickActions<SurvivorKind>;
+/** a person picked by id */
+export type SurvivorActions = PickActions<string>;
+
+/** the live hero's hook: the app draws `who` into the plate, in `paddle` or
+ *  their own shield */
+export type Hero = (plate: HTMLCanvasElement, who: Person, paddle?: PaddleKind) => void;
 
 /** A shield as itself: photographed, in the box the whole table shares, so a
  *  narrower bar is narrower in its picture. The player's word is shield. */
@@ -144,11 +152,12 @@ function earnedTile<K extends string>(
   });
 }
 
-/** "On the Keeper": which other survivor of yours holds a row, on a browsing
- *  tile — never one not yet yours, whose kit is only the one they start with */
-function onOthers(profile: Profile, holders: SurvivorKind[]): string | undefined {
-  const others = holders.filter((w) => w !== profile.survivor && unlockedSurvivors(profile).includes(w));
-  return others.length ? `On the ${others.map((w) => bareName(CONFIG.survivors[w].name)).join(', the ')}` : undefined;
+/** "On Dan, Mara": who else at the Camp holds a row, on a browsing tile */
+function onOthers(profile: Profile, holders: Person[]): string | undefined {
+  const others = holders.filter((w) => w.id !== profile.survivor);
+  if (!others.length) return undefined;
+  const names = others.slice(0, 2).map(shortName).join(', ');
+  return `On ${names}${others.length > 2 ? ` +${others.length - 2}` : ''}`;
 }
 
 export function paddleTile(profile: Profile, id: PaddleKind, equipped: PaddleKind | null, a: PaddleActions): HTMLElement {
@@ -232,21 +241,9 @@ export const packArt = (kind: PackKind, big = false): HTMLElement =>
 
 /** a pack tier as a tile: the survivor's own says Worn, another's names them */
 export function packTile(profile: Profile, id: PackKind, a: PickActions<PackKind>): HTMLElement {
-  const holders = SURVIVOR_KINDS.filter((w) => packKindFor(profile, w) === id);
+  const holders = profile.roster.filter((w) => packKindFor(profile, w.id) === id);
   return earnedTile(id, CONFIG.stash.packs[id], 'pack', profile, unlockedPacks(profile).includes(id), packKindFor(profile, profile.survivor) === id,
     packArt(id), a, a.onOpen ? onOthers(profile, holders) : undefined, undefined, 'Worn');
-}
-
-/** a survivor photographed in the display pose, facing the lens as the Camp's
- *  live hero does, on their jacket colour, with no shield */
-export const survivorArt = (kind: SurvivorKind, big = false): HTMLElement =>
-  portraitPlate(portrait('survivors', kind), standColour(kind), big ? 'ld-portrait--big' : '');
-
-export const survivorTile = (profile: Profile, id: SurvivorKind, equipped: SurvivorKind | null, a: SurvivorActions): HTMLElement =>
-  earnedTile(id, CONFIG.survivors[id], 'survivor', profile, unlockedSurvivors(profile).includes(id), id === equipped, survivorArt(id), a);
-
-export function survivorTiles(profile: Profile, equipped: SurvivorKind | null, a: SurvivorActions): HTMLElement[] {
-  return SURVIVOR_KINDS.map((id) => survivorTile(profile, id, equipped, a));
 }
 
 /** the one line said under the kit, wherever it is shown */
@@ -254,17 +251,17 @@ export const KIT_NOTE = 'The same three for everyone today. A new kit at midnigh
 
 /** The live hero's plate (`render/hero.ts`), over the portrait that shows
  *  until the first frame lands, or alone with no hook (the kit page). */
-export function liveHero(onHero: ((plate: HTMLCanvasElement, survivor: SurvivorKind) => void) | undefined, kind: SurvivorKind): HTMLElement {
-  if (!onHero) return el('div', 'k-live', survivorArt(kind, true));
-  const { node, plate } = liveCard(kind);
-  onHero(plate, kind);
+export function liveHero(onHero: Hero | undefined, who: Person, paddle?: PaddleKind): HTMLElement {
+  if (!onHero) return el('div', 'k-live', faceOf(who, true));
+  const { node, plate } = liveCard(who);
+  onHero(plate, who, paddle);
   return node;
 }
 
 /** …in two parts, for a screen that hands the plate over itself (the roster) */
-export function liveCard(kind: SurvivorKind): { node: HTMLElement; plate: HTMLCanvasElement } {
+export function liveCard(who: Person): { node: HTMLElement; plate: HTMLCanvasElement } {
   const plate = el('canvas', { class: 'k-live__shot', 'aria-hidden': true });
-  return { node: el('div', 'k-live', survivorArt(kind, true), plate), plate };
+  return { node: el('div', 'k-live', faceOf(who, true), plate), plate };
 }
 
 /** the live hero over a strip of slots, each opening a picker; then the first
@@ -274,13 +271,14 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   const paddle = CONFIG.paddles[run.paddleKind];
   const road = mode === 'road';
   const held = run.perks.map((id) => CONFIG.perks[id].name);
-  const who = CONFIG.survivors[run.survivorKind];
+  // a siege is played by the day's person, a route by yours
+  const who = run.siege ? dailyKit(run.day).who : personOf(profile, run.bearer.id);
   // a siege's strip is the day's kit (`meta/kit.ts`), nothing to tap, no perk
   const kit = run.siege;
   const mark = profile.marks[run.paddleKind] ?? 0;
   const strip: SlotOpts[] = [
     // the survivor is the night's: on the road the slot says so
-    { art: survivorArt(run.survivorKind), name: who.name, note: !a.onChooseSurvivor && road ? 'For the night' : 'Survivor', onTap: a.onChooseSurvivor },
+    { art: faceOf(who), name: shortName(who), note: !a.onChooseSurvivor && road ? 'For the night' : CONFIG.roles[who.role].word, onTap: a.onChooseSurvivor },
     {
       art: paddleArt(run.paddleKind), name: paddle.name, note: 'Shield',
       ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as const } } : {}),
@@ -289,7 +287,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
   ];
   if (kit) strip.push({ art: ballArt(run.ballKind), name: ball.name, note: 'Ball' });
   else {
-    const worn = packKindFor(profile, run.survivorKind);
+    const worn = packKindFor(profile, who.id);
     strip.push({ art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: road ? 'What is left' : `${run.slots} balls`, onTap: a.onPack });
     const packed = packedList(run.carried);
     for (let i = 0; i < run.slots; i++) {
@@ -309,7 +307,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       scrim: 0.72,
     },
     body: el('div', 'ld',
-      liveHero(a.onHero, run.survivorKind),
+      liveHero(a.onHero, who, run.paddleKind),
       sectionHeader({ title: kit ? 'Today’s kit' : 'Standing in' }),
       slots(strip),
       kit ? footnote(KIT_NOTE) : null,

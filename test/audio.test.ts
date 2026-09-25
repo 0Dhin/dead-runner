@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  BALL_KINDS, CONFIG, DROP_KINDS, LEVELS, PLACES, SOUND_KEYS, SURVIVOR_KINDS, UI_KEYS, ZOMBIE_TYPES,
+  BALL_KINDS, CONFIG, DROP_KINDS, LEVELS, PLACES, ROLE_KINDS, SOUND_KEYS, UI_KEYS, ZOMBIE_TYPES,
   type PropKind, type SoundLayer, type SoundDef,
 } from '../src/config.ts';
 import {
@@ -130,8 +130,8 @@ describe('the sound table', () => {
     }
   });
 
-  it('every survivor has feet, every place has air and a room', () => {
-    for (const s of SURVIVOR_KINDS) expect(SOUNDS[STEPS[s]]).toBeDefined();
+  it('every role has feet, every place has air and a room', () => {
+    for (const s of ROLE_KINDS) expect(SOUNDS[STEPS[s]]).toBeDefined();
     for (const p of PLACES) {
       expect(AMBIENCE[p].layers.length).toBeGreaterThan(2);
       for (const l of AMBIENCE[p].layers) { expect(l.gain).toBeGreaterThan(0); expect(l.gust).toBeGreaterThanOrEqual(0); }

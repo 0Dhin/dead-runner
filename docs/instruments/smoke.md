@@ -3,7 +3,7 @@ kind: instrument
 title: smoke — the whole app in real time, pressing what a player presses
 status: current
 updated: 2026-09-25
-verified: 4fce4f1155
+verified: 346f5f83bf
 command: node scripts/smoke.mjs
 source:
   - scripts/smoke.mjs
@@ -40,10 +40,15 @@ run must be written down.
   Escape and a tap outside put it away, and the pause ignores a tap on the
   board behind it ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md));
 - the profile outliving the tab; buying asks first; giving up spends the
-  ball in play and leaves a fallen; the Relief driving and the thumb
+  ball in play and leaves whoever went out on the road, and the next night
+  there clears their board and brings them home; the Relief driving and the thumb
   outranking it; starting over keeping the settings; `?unlock` and `?free`
   unable to touch the save; a siege note folded across a reload; the pack
   and bare hands on the first board.
+
+A context with no save is a new game on a FIXED seed (`seedGames`), so the
+crew, and the trait of whoever goes out first, is the same every run; a
+proof that rides on one board clearing plays it with a plain Sentry.
 
 **What it cannot feel.** The picture ([shots](shots.md)), a sound heard, a
 thumb's feel — it drags a sheet with a mouse, never a finger down its list

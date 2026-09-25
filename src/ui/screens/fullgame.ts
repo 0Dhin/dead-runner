@@ -4,13 +4,14 @@
 // sheet. Nothing here sells: the rows say what there is, the numbers are the
 // tables' own. On the web there is nothing to buy, and the sheet says so.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, SURVIVOR_KINDS, TIERS } from '../../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, PADDLE_KINDS, PLACES, TIERS } from '../../config.ts';
 import { freePlace } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, sheetBody, shelf } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballTiles, paddleTiles, survivorTiles } from './loadout.ts';
+import { ballTiles, paddleTiles } from './loadout.ts';
+import { survivorTiles } from './people.ts';
 import { betweenPage, type Between, type Page } from './between-shell.ts';
 import './between.css';
 
@@ -37,7 +38,7 @@ export function unlockSheet(c: Between): Screen {
     body: sheetBody(
       group(
         row({ kind: 'plain', title: 'The places', subtitle: `${paidPlaces()}, each at ${TIERS.length} difficulties.` }),
-        row({ kind: 'plain', title: 'The Camp', subtitle: `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors to earn, find and equip.` }),
+        row({ kind: 'plain', title: 'The Camp', subtitle: `${PADDLE_KINDS.length} shields and ${BALL_KINDS.length} balls to earn, find and equip, and survivors of your own to find, name and keep alive.` }),
         row({ kind: 'plain', title: 'Contracts', subtitle: `${CONTRACT_IDS.length} standing contracts, and three new dailies every day.` }),
       ),
       footnote(c.profile.scrap > 0
@@ -82,12 +83,12 @@ export const lockedCamp: Page = (c) => {
   const peek = { onOpen: () => c.shell.push(() => unlockSheet(c)) };
   return betweenPage(c, { id: 'camp', title: 'Camp' },
     gateCard(c, 'The Camp is in the full game',
-      `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors, every one a different way to hold the line. Earned, found on the road, or bought with scrap.`),
+      `${PADDLE_KINDS.length} shields and ${BALL_KINDS.length} balls, every one a different way to hold the line, and survivors of your own who can be lost for good.`),
     sectionHeader({ title: `Shields · ${PADDLE_KINDS.length}` }),
     shelf(paddleTiles(p, null, peek)),
     sectionHeader({ title: `Balls · ${BALL_KINDS.length}` }),
     shelf(ballTiles(p, peek)),
-    sectionHeader({ title: `Survivors · ${SURVIVOR_KINDS.length}` }),
+    sectionHeader({ title: `Your survivors · ${p.roster.length}` }),
     shelf(survivorTiles(p, null, peek)),
     footnote('A row changes the skill being tested, never your strength.'),
   );

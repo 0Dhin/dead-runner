@@ -66,6 +66,14 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 - **Look at a head from the side and from behind** (09-25): from the front,
   the survivors' faces passed a look while the sides of their heads were
   bald, and their hair and straps floated on bare skin.
+- **A scene's background paints over the clear** (09-25): a still matted off
+  two clear colours came out the same picture twice until the haze was taken
+  away; log each pass's pixels before believing a matte.
+- **A proof that rides on one board flips with any change to the bag**
+  (09-25): a trait reseeds the crowd, so a harness that must clear a board
+  plays it bare, and a new game in a harness is a fixed seed.
+- **Measure a dial alone before pricing with it** (09-25): a harder shove,
+  written as a plus, cost the reference ten lives on its own.
 
 ## The deploy
 

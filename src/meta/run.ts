@@ -3,13 +3,13 @@
 // played: `board()` and `ledger()` hand a board over, `finish(sim)` takes it
 // back. Deterministic from (seed, choices). See docs/systems/run.md.
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PERK_IDS, ZOMBIE_TYPES, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RunMods, type SceneKind, type SurvivorKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, DROP_KINDS, PADDLE_KINDS, PERK_IDS, ZOMBIE_TYPES, type BallDef, type BallKind, type DropKind, type EncounterDef, type PaddleDef, type PaddleKind, type Pay, type RoleKind, type RunMods, type SceneKind, type Tier, type TraitId, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
 import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
-import { isSiege, nightFor, type Night, type NightNode } from './night.ts';
+import { afterMidnight, isSiege, nightFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
 import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
 import { marksOf } from '../config/marks.ts';
@@ -57,7 +57,14 @@ export interface RunOpts {
   pin?: EncounterDef | null;
   paddle?: PaddleKind;
   ball?: BallKind;
-  survivor?: SurvivorKind;
+  /** who goes out; a bare run is a Sentry with no traits */
+  bearer?: Bearer;
+  /** the lives the night opens with, a person's wounds taken off by the app;
+   *  a walk's leg carries its own */
+  lives?: number;
+  /** what a shelter's stranger is drawn from (`Run.stranger`); absent, no
+   *  shelter holds anyone */
+  strangers?: number;
   /** beaten before: the base pay lands at `night.pay.repeat` */
   again?: boolean;
   /** reserved from the stash (`packFor`), which is untouched until banked */
@@ -81,12 +88,26 @@ export type Ware =
   | { kind: 'pips'; n: number; price: number }
   | { kind: 'drop'; drop: DropKind; price: number };
 
+/** who goes out, as the run knows them: the role the sim plays and the
+ *  traits folded into the bag. Never a name */
+export interface Bearer {
+  /** their id on the roster; '' for no one on it (a siege's person of the day) */
+  id: string;
+  role: RoleKind;
+  traits: TraitId[];
+}
+
+export const plainBearer = (role: RoleKind = 'sentry'): Bearer => ({ id: '', role, traits: [] });
+
+/** the survivor a night left in this place (`Profile.fallen`), as a night
+ *  meets them: holding out on their layer's board, cleared by hand to bring
+ *  them home, or TURNED, one more walker on it */
 export interface FallenOnRoad {
   depth: number;
   balls: Record<BallKind, number>;
   scrap: number;
-  survivor: SurvivorKind;
   paddle: PaddleKind;
+  turned: boolean;
 }
 
 /** what a walk carries into the next place; its scrap banks only at home */
@@ -142,7 +163,7 @@ export class Run {
   carry: DropKind | null = null;
   ballKind: BallKind = 'standard';
   paddleKind: PaddleKind = 'cordon';
-  survivorKind: SurvivorKind = 'sentry';
+  bearer: Bearer = plainBearer();
   /** who holds the open board (`reliefHolds`); never saved. A board the
    *  Relief held banks nothing, but lives and pips come back as left */
   watch: 'hand' | 'relief' = 'hand';
@@ -157,10 +178,19 @@ export class Run {
   readonly reserved: Record<BallKind, number> = noPack();
   readonly carried: Record<BallKind, number> = noPack();
   spent = 0;
+  /** lives lost tonight whoever held the board, the Relief's too: each is a
+   *  wound the bearer comes home with (`people.wounds`) */
+  wounds = 0;
   readonly fallen: FallenOnRoad | null = null;
   fallenMet = false;
-  /** what a fallen put down gave back: it lands whatever happens next */
+  /** what a fallen put down or brought home gave back: it lands whatever
+   *  happens next */
   recovered: { balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind | null } | null = null;
+  /** the fallen was holding out, and their board was cleared by hand */
+  rescued = false;
+  /** the seed of the stranger a shelter held tonight, who comes home at dawn */
+  stranger: number | null = null;
+  private readonly strangers: number | null = null;
   /** a walk's leg (0 alone), the score it opened at, and scrap carried in */
   leg = 0;
   scoreFrom = 0;
@@ -189,7 +219,9 @@ export class Run {
     if (o.paddle) this.paddleKind = o.paddle;
     if (o.ball) this.ballKind = o.ball;
     if (o.pinBall) this.ballKind = o.pinBall;
-    if (o.survivor) this.survivorKind = o.survivor;
+    if (o.bearer) this.bearer = { ...o.bearer, traits: o.bearer.traits.slice() };
+    if (o.lives !== undefined) this.lives = Math.max(1, o.lives);
+    if (o.strangers !== undefined) this.strangers = o.strangers >>> 0;
     if (!this.siege) {
       if (o.walk) {
         const w = o.walk;
@@ -240,8 +272,14 @@ export class Run {
     if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
   }
 
+  /** the fallen is on this node's layer, holding out or turned, and not yet met */
   fallenOn(node: NightNode = this.node): boolean {
     return this.fallen !== null && !this.fallenMet && node.depth === this.fallen.depth;
+  }
+
+  /** the role the sim plays */
+  get role(): RoleKind {
+    return this.bearer.role;
   }
 
   get depth(): number {
@@ -281,9 +319,10 @@ export class Run {
   /** stable for (run, node) */
   board(): EncounterDef {
     const base = this.pin ?? boardFor(this.seed, this.node);
-    // the fallen is one more body on their layer's board, appended last so
-    // every other body keeps its stream (`Sim.append` seeds by schedule order)
-    if (!this.fallenOn()) return base;
+    // the turned fallen is one more body on their layer's board, appended
+    // last so every other body keeps its stream (`Sim.append` seeds by
+    // schedule order); one holding out is not on it
+    if (!this.fallenOn() || !this.fallen!.turned) return base;
     const F = CONFIG.stash.fallen;
     // a board already at `board.maxTotal` gives up one body to make room, or
     // `new Sim` throws
@@ -301,14 +340,23 @@ export class Run {
     // a board the Relief holds banks nothing, so it spends nothing: the
     // Standard
     const ball = relief || !this.canPlay(this.ballKind) ? 'standard' : this.ballKind;
-    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, survivor: this.survivorKind, mods: this.mods(ball), carry: this.carry };
+    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, role: this.role, mods: this.mods(ball), carry: this.carry };
   }
 
-  /** The marks and perks as one bag. The rule is per field, not per perk —
-   *  widths and rates multiply, pips and windows take the best, charges add. */
+  /** The marks, perks and traits as one bag. The rule is per field, not per
+   *  bag — widths and rates multiply, pips and windows take the best, charges
+   *  add. A siege is played with no traits: the day's contest is the same for
+   *  everyone. */
   mods(ball?: BallKind): RunMods {
     const out = noMods();
     const bags: Partial<RunMods>[] = [];
+    if (!this.siege) {
+      for (const id of this.bearer.traits) {
+        const t = CONFIG.traits[id];
+        if (t.mods) bags.push(t.mods);
+        if (t.hours) bags.push(afterMidnight(this.node.hour) ? t.hours.after : t.hours.before);
+      }
+    }
     for (const row of [ball, this.paddleKind]) {
       if (!row) continue;
       const n = Math.min(this.marks[row] ?? 0, marksOf(row).length);
@@ -480,6 +528,7 @@ export class Run {
     // row so a rebuilt board spends what it opened on
     this.spendBoard(sim, struck);
     this.meetFallen(sim, true);
+    this.wounds += sim.stats.livesLost;
     this.lives = sim.lives;
     this.shield = sim.shield;
     this.wave = Math.max(0, sim.waveOn);
@@ -491,16 +540,32 @@ export class Run {
     this.stars.push(sim.stars);
   }
 
-  /** met once `over`, recovered if put down; a board given up before they
-   *  walked on leaves them waiting */
+  /** the turned fallen, met once `over`, recovered if put down; a board
+   *  given up before they walked on leaves them waiting */
   private meetFallen(sim: Sim, over: boolean): void {
-    if (!this.fallenOn() || !over) return;
+    if (!this.fallenOn() || !this.fallen!.turned || !over) return;
     this.fallenMet = true;
     if (sim.stats.fallen === 1 && this.fallen) {
       this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap, paddle: this.fallen.paddle !== 'hands' ? this.fallen.paddle : null };
       // a bearer with no shield takes the recovered one up at once
       if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
     }
+  }
+
+  private bringHome(): void {
+    const f = this.fallen!;
+    this.fallenMet = true;
+    this.rescued = true;
+    this.recovered = { balls: { ...f.balls }, scrap: f.scrap, paddle: f.paddle !== 'hands' ? f.paddle : null };
+    if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
+  }
+
+  /** a shelter cleared by hand may hold someone (`people.shelter`); stable
+   *  for (night, node), and only one a night */
+  private meetStranger(): void {
+    if (this.strangers === null || this.stranger !== null) return;
+    const r = new Prng((this.strangers ^ Math.imul(this.node.id + 1, 0x1b873593)) >>> 0);
+    if (r.next() < CONFIG.people.shelter) this.stranger = (1 + Math.floor(r.next() * 0xfffffffe)) >>> 0;
   }
 
   private spendBoard(sim: Sim, struck: boolean): void {
@@ -532,6 +597,9 @@ export class Run {
       this.pay('boards', this.boardPay());
       // cleared by the thumb: the Relief may hold this level from now on
       this.held |= 1 << this.node.id;
+      // the survivor holding out here is brought home, with what they carry
+      if (this.fallenOn() && !this.fallen!.turned) this.bringHome();
+      if (this.node.type === 'shelter') this.meetStranger();
     }
     // the hard road's scrap, on clearing; its score half is the sim's
     // multiplier
@@ -674,7 +742,7 @@ export class Run {
       carry: this.carry,
       ball: this.ballKind,
       paddle: this.paddleKind,
-      survivor: this.survivorKind,
+      bearer: { ...this.bearer, traits: this.bearer.traits.slice() },
       totals: {
         ...this.totals,
         killsBy: { ...this.totals.killsBy },
@@ -687,9 +755,13 @@ export class Run {
       reserved: { ...this.reserved },
       carried: { ...this.carried },
       spent: this.spent,
+      wounds: this.wounds,
       fallen: this.fallen ? { ...this.fallen, balls: { ...this.fallen.balls } } : null,
       fallenMet: this.fallenMet,
       recovered: this.recovered ? { balls: { ...this.recovered.balls }, scrap: this.recovered.scrap, paddle: this.recovered.paddle } : null,
+      rescued: this.rescued,
+      stranger: this.stranger,
+      strangers: this.strangers,
       leg: this.leg,
       scoreFrom: this.scoreFrom,
       carriedScrap: this.carriedScrap,
@@ -714,7 +786,8 @@ export class Run {
     if (isSiege(place)) return null;
     const ball: BallKind = isRow(CONFIG.balls, raw.ball) ? raw.ball : 'standard';
     const paddle: PaddleKind = isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands';
-    const survivor: SurvivorKind = isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry';
+    const bearer = readBearer(raw.bearer);
+    if (!bearer) return null;
     // the stash is settled off these, so they are counts or refused
     const reserved = readPack(raw.reserved);
     const carried = readPack(raw.carried);
@@ -722,9 +795,14 @@ export class Run {
     const fallen = raw.fallen === null ? null : readFallen(raw.fallen);
     if (fallen === undefined) return null;
     const recovered = raw.recovered === null ? null : readRecovered(raw.recovered);
-    if (recovered === undefined || typeof raw.fallenMet !== 'boolean') return null;
+    if (recovered === undefined || typeof raw.fallenMet !== 'boolean' || typeof raw.rescued !== 'boolean') return null;
+    if (raw.stranger !== null && !isCount(raw.stranger)) return null;
+    if (raw.strangers !== null && !isCount(raw.strangers)) return null;
     if (raw.dread !== undefined && (!isCount(raw.dread) || raw.dread > CONFIG.dread.rungs.length)) return null;
-    const run = new Run({ place, tier, seed: raw.seed, ball, paddle, survivor, fallen, dread: (raw.dread as number | undefined) ?? 0 });
+    const run = new Run({
+      place, tier, seed: raw.seed, ball, paddle, bearer, fallen, dread: (raw.dread as number | undefined) ?? 0,
+      ...(raw.strangers !== null ? { strangers: raw.strangers as number } : {}),
+    });
     const night = run.night;
 
     // the road walked must be walkable: from Start, road by road, to where
@@ -778,8 +856,11 @@ export class Run {
     Object.assign(run.reserved, reserved);
     Object.assign(run.carried, carried);
     run.spent = raw.spent;
+    run.wounds = countOrZero(raw.wounds) ?? 0;
     run.fallenMet = raw.fallenMet;
     run.recovered = recovered;
+    run.rescued = raw.rescued;
+    run.stranger = raw.stranger as number | null;
     run.leg = raw.leg;
     run.scoreFrom = Math.min(raw.scoreFrom, raw.score);
     run.carriedScrap = raw.carriedScrap;
@@ -798,7 +879,7 @@ export class Run {
  *  walk a legal route onto different levels, which no check can catch. A
  *  night from another version is dropped, not migrated: the loss is one
  *  unfinished night, and the stash is untouched until a night is banked. */
-export const RUN_SAVE_VERSION = 4;
+export const RUN_SAVE_VERSION = 5;
 
 /** the night as written down (`Run.save`, `Run.restore`; `app/save.ts`) */
 export interface SavedRun {
@@ -820,16 +901,20 @@ export interface SavedRun {
   carry: DropKind | null;
   ball: BallKind;
   paddle: PaddleKind;
-  survivor: SurvivorKind;
+  bearer: Bearer;
   totals: Totals;
   owed: Pay | null;
   held: number;
   reserved: Record<BallKind, number>;
   carried: Record<BallKind, number>;
   spent: number;
+  wounds: number;
   fallen: FallenOnRoad | null;
   fallenMet: boolean;
   recovered: { balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind | null } | null;
+  rescued: boolean;
+  stranger: number | null;
+  strangers: number | null;
   leg: number;
   scoreFrom: number;
   carriedScrap: number;
@@ -876,9 +961,16 @@ function readFallen(raw: unknown): FallenOnRoad | undefined {
     depth: raw.depth,
     balls,
     scrap: raw.scrap,
-    survivor: isRow(CONFIG.survivors, raw.survivor) ? raw.survivor : 'sentry',
     paddle: isRow(CONFIG.paddles, raw.paddle) ? raw.paddle : 'hands',
+    turned: raw.turned === true,
   };
+}
+
+/** who went out, or null: a role the table lacks refuses the night, and an
+ *  unknown trait is dropped */
+function readBearer(raw: unknown): Bearer | null {
+  if (!isObj(raw) || typeof raw.id !== 'string' || !isRow(CONFIG.roles, raw.role)) return null;
+  return { id: raw.id, role: raw.role, traits: ids(raw.traits).filter((t): t is TraitId => isRow(CONFIG.traits, t)) };
 }
 
 function readRecovered(raw: unknown): { balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind | null } | undefined {
@@ -946,7 +1038,8 @@ function readLog(raw: unknown): BoardLog | null {
   const L = raw.ledger;
   if (!isCount(L.lives) || !isCount(L.score) || !isCount(L.shield)) return null;
   if (!isRow(CONFIG.balls, L.ball) || !isRow(CONFIG.paddles, L.paddle)) return null;
-  const survivor: SurvivorKind = isRow(CONFIG.survivors, L.survivor) ? L.survivor : 'sentry';
+  if (L.role !== undefined && !isRow(CONFIG.roles, L.role)) return null;
+  const role: RoleKind = L.role ?? 'sentry';
   const carry = L.carry === null || L.carry === undefined ? null : DROP_KINDS.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
   if (carry === undefined) return null;
   if (!isObj(L.mods)) return null;
@@ -968,7 +1061,7 @@ function readLog(raw: unknown): BoardLog | null {
   }
   return {
     startedAt: raw.startedAt,
-    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, survivor, mods, carry },
+    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, role, mods, carry },
     frames,
     ticks: raw.ticks,
     hash: raw.hash,

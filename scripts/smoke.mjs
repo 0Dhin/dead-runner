@@ -38,11 +38,18 @@ async function touchDrag(page, x0, y0, x1, y1, steps = 12) {
 
 async function main() {
   const server = await startServer(arg('url', ''));
+  /** A new game draws its people off a fresh seed, and whoever goes out first
+   *  plays the boards with their trait: so wherever a context has no save,
+   *  it is a new game on a fixed seed, the same people every run */
+  const seedGames = (c) => c.addInitScript(() => {
+    if (localStorage.getItem('zb.profile') === null) localStorage.setItem('zb.profile', JSON.stringify({ v: 6, seed: 7 }));
+  });
   let browser;
   try { browser = await chromium.launch(browserOptions(undefined, has('headless'))); }
   catch { browser = await chromium.launch(browserOptions(undefined, true)); }
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true });
+    await seedGames(ctx);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -805,7 +812,9 @@ async function main() {
     // reads it back. `?node=6` opens on the last board, so one cleared board
     // is a dawn, which on a fresh save opens two things at once. A shaped
     // run banks nothing (`bankNight`), so `?keep` says write it down anyway.
-    await page.goto(`${server.url}/?node=6&play=1&keep&place=street`);
+    // A plain Sentry (`?role=`): the proof is the ladder, and a trait in the
+    // bag reseeds the crowd, which can flip the one board it rides on.
+    await page.goto(`${server.url}/?node=6&play=1&keep&place=street&role=sentry`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.evaluate(() => __zb.hold(true));
     await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
@@ -867,16 +876,16 @@ async function main() {
     // stretch cleared it and then ran on `?seed=` and `?unlock`, both of
     // which are shaped, so nothing since has been written down.
 
-    // ── the Relief drives, in real time. `?survivor=relief&held` is a
+    // ── the Relief drives, in real time. `?role=relief&held` is a
     // Relief that holds every board: the shield plays itself with nobody
     // touching the screen — a serve with no tap is the proof — and the
     // thumb outranks it: a drag takes the shield, lifting it hands it
     // back after the grace. Only a real-time harness can see any of this.
-    await page.goto(`${server.url}/?seed=7&survivor=relief&held&play&place=street`);
+    await page.goto(`${server.url}/?seed=7&role=relief&held&play&place=street`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(400);
     s = await state();
-    check(s.screen === null && s.survivor === 'relief' && s.watch === 'relief' && s.driving, 'a Relief board opens with the unit holding the watch', `screen=${s.screen} survivor=${s.survivor} watch=${s.watch} driving=${s.driving}`);
+    check(s.screen === null && s.role === 'relief' && s.watch === 'relief' && s.driving, 'a Relief board opens with the unit holding the watch', `screen=${s.screen} role=${s.role} watch=${s.watch} driving=${s.driving}`);
     await page.waitForTimeout(2500);
     s = await state();
     check(s.phase === 'playing' && s.tick > 120, 'the unit serves and plays with nobody touching the screen', `phase=${s.phase} tick=${s.tick}`);
@@ -912,7 +921,7 @@ async function main() {
     s = await state();
     check(!s.paused && s.screen === null, 'the unit keeps the watch through a blur', `paused=${s.paused} screen=${s.screen}`);
     // …and the Sentry on the same URL holds nothing: no unit, no watch
-    await page.goto(`${server.url}/?seed=7&survivor=sentry&held&play`);
+    await page.goto(`${server.url}/?seed=7&role=sentry&held&play`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await page.waitForTimeout(300);
     s = await state();
@@ -1168,6 +1177,7 @@ async function main() {
     // or in memory may reach it
     {
     const rctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true });
+    await seedGames(rctx);
     const page = await rctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     const state = () => page.evaluate(() => __zb.state());
@@ -1209,12 +1219,13 @@ async function main() {
     let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
     check(saved.stock?.frost === 1 && saved.fallen?.place === 'street' && saved.fallen?.depth === 0 && saved.fallen?.balls?.frost === 1,
       'giving up is falling: the ball played is spent, the one still packed is on the fallen', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
-    // …and the next night in that place meets them on that board
+    // …and the next night in that place finds them holding out on that board
     await page.goto(`${server.url}/?place=street&keep&seed=7`);
     await page.waitForFunction(() => window.__zb !== undefined);
     await fromTitle();
     const card = await page.locator('.sh-layer:last-child').innerText();
-    check(/Your fallen/.test(card), 'Tonight\'s card says where the fallen walks', card.slice(0, 120).replace(/\s+/g, ' '));
+    const holding = /is holding out on board 1 of Halloway Street/.exec(card);
+    check(holding !== null, 'Tonight\'s card says who is holding out, and where', card.slice(Math.max(0, card.indexOf('Halloway')), 200).replace(/\s+/g, ' '));
     await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Play' }).first().click();
     await page.waitForTimeout(250);
     await tap('[data-act="primary"]'); // Into the night
@@ -1223,12 +1234,13 @@ async function main() {
     check(s.fallenHere === 0, 'the night carries the fallen on its first layer', `fallenHere=${s.fallenHere}`);
     await page.evaluate(() => __zb.hold(true));
     await page.evaluate((n) => { for (let i = 0; i < n && (__zb.sim.phase === 'ready' || __zb.sim.phase === 'playing'); i += 30) __zb.step(30); }, 120 * 300);
-    const met = await page.evaluate(() => ({ phase: __zb.sim.phase, fallen: __zb.sim.stats.fallen }));
-    check(met.fallen === 1, 'the reference puts the fallen down on that board', JSON.stringify(met));
+    const met = await page.evaluate(() => ({ phase: __zb.sim.phase, walker: __zb.sim.stats.fallen }));
+    // someone holding out is not a body on the board: clearing it is the rescue
+    check(met.phase === 'cleared' && met.walker === 0, 'the reference clears that board, with nobody to put down on it', JSON.stringify(met));
     await page.evaluate(() => __zb.hold(false));
     await page.waitForTimeout(1300);
     s = await state();
-    check(s.recovered === true, 'and what they carried is recovered', `recovered=${s.recovered} screen=${s.screen}`);
+    check(s.rescued === true && s.recovered === true, 'and they are brought home with what they carried', `rescued=${s.rescued} recovered=${s.recovered} screen=${s.screen}`);
     // the pack comes home when the night is banked: give it up to bank it
     await page.keyboard.press('Escape').catch(() => {});
     await page.evaluate(() => window.__zb.state());
@@ -1244,6 +1256,7 @@ async function main() {
     // shield's page sells it back. In a context of its own, like the loop
     {
     const hctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true });
+    await seedGames(hctx);
     const page = await hctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     const state = () => page.evaluate(() => __zb.state());
