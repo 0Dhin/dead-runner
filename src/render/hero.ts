@@ -19,8 +19,8 @@ const DEG = Math.PI / 180;
 
 export interface Hero {
   /** draw the rig at the paddle's sim (px, py) onto `plate`, standing on CSS colour
-   *  `card`, with a shield beside him or bare-handed; false when nothing could be drawn */
-  render(plate: HTMLCanvasElement, px: number, py: number, card: string, shield: boolean): boolean;
+   *  `card`; false when nothing could be drawn */
+  render(plate: HTMLCanvasElement, px: number, py: number, card: string): boolean;
 }
 
 function isHeroes(o: Object3D): boolean {
@@ -52,7 +52,7 @@ export function createHero(stage: Stage): Hero {
   }
 
   return {
-    render(plate, px, py, card, shield) {
+    render(plate, px, py, card) {
       if (stage.lost()) return false;
       const w = plate.clientWidth;
       const h = plate.clientHeight;
@@ -68,8 +68,8 @@ export function createHero(stage: Stage): Hero {
       // the studio's lens on the bearer, framed for a wide plate or a tall poster
       const look = h > w ? CONFIG.render.hero.tall : CONFIG.render.hero;
       // on the survivor, turned to the lens: up the lane from the paddle's centre,
-      // and room made for his shield on the lens's left
-      const pivotX = stage.wx(px) - (shield ? CONFIG.render.hero.across : 0);
+      // his shield centred behind him
+      const pivotX = stage.wx(px);
       const pivotY = frame.h / 2 - frame.floor + look.lift;
       const pivotZ = stage.wz(py) - CONFIG.render.paddle.shield.rest.standOff;
       const yaw = S.camera.yaw * DEG;

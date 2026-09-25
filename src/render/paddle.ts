@@ -78,7 +78,8 @@ const N_LIGHT = I_LITPART + N_LITPART;
 /** a face part's role (`SurvivorGear.face`), 0 for gear that keeps still */
 const FACE = { eye: 1, iris: 2, brow: 3 } as const;
 const FC = CONFIG.render.paddle.bearer.face;
-/** the lens's yaw off the display pose's facing, which the irises make up */
+/** the lens's yaw off the display pose's facing: the irises make it up, and the
+ *  shield stands square to it */
 const LENS_YAW = CONFIG.studio.camera.yaw * Math.PI / 180;
 
 /** the bones a row may swing, in the order the rig's springs hold them */
@@ -421,6 +422,16 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const vFace = new Vector3();
   const sFace = new Vector3();
   const qFace = new Quaternion();
+  const vWrist = new Vector3();
+  const vPalm = new Vector3();
+  const vFing = new Vector3();
+  const vAx = new Vector3();
+  const vAy = new Vector3();
+  const vAz = new Vector3();
+  const mAim = new Matrix4();
+  const qPar = new Quaternion();
+  /** the ball the display pose's hands hold, for their palms */
+  const ballAt = new Vector3();
   const heldLocal = new Vector3();
   const heldHand = new Vector3();
   const heldWorld = new Vector3();
@@ -435,9 +446,31 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let i = 0; i < N; i++) { const b = boneBase[i]; if (b) boneLit[i].copy(b).multiply(c); }
   }
 
+  /** the local turn that points a hand's palm at `aim` (the rig's frame): the
+   *  palm faces −Z, the fingers carry on from the forearm as far as the palm
+   *  lets them, and so the thumb falls outward on either hand */
+  function palmAt(parent: Matrix4, pivot: Vector3, aim: Vector3, out: Quaternion): void {
+    vWrist.copy(pivot).applyMatrix4(parent);
+    vPalm.copy(aim).sub(vWrist).normalize();
+    parent.extractBasis(vAx, vAy, vAz);
+    // the fingers: down the forearm, off the palm's normal
+    vFing.copy(vAy).negate().addScaledVector(vPalm, vAy.dot(vPalm));
+    if (vFing.lengthSq() < 1e-6) vFing.copy(vAz).negate();
+    vFing.normalize();
+    vAy.copy(vFing).negate();
+    vAz.copy(vPalm).negate();
+    vAx.crossVectors(vAy, vAz).normalize();
+    out.setFromRotationMatrix(mAim.makeBasis(vAx, vAy, vAz));
+    out.premultiply(qPar.setFromRotationMatrix(parent).invert());
+  }
+
   /** FK, with the arms solved onto their targets on the way past the chest,
-   *  each elbow toward its pole (`POLE_OUT`, `POLE_DOWN`) */
-  function compose(root: Matrix4, wL: number, wR: number, poleL: readonly number[] = POLE_OUT, poleR: readonly number[] = POLE_OUT): void {
+   *  each elbow toward its pole (`POLE_OUT`, `POLE_DOWN`), and a hand given an
+   *  `aim` turned to face it palm first (a ball it holds) */
+  function compose(
+    root: Matrix4, wL: number, wR: number, poleL: readonly number[] = POLE_OUT, poleR: readonly number[] = POLE_OUT,
+    aimL: Vector3 | null = null, aimR: Vector3 | null = null,
+  ): void {
     for (let i = 0; i < N; i++) {
       if (i === B.armL || i === B.armR) {
         mInv.copy(world[B.chest]).invert();
@@ -456,6 +489,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       }
       const p = sk.parent[i];
       v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
+      const aim = i === B.handL ? aimL : i === B.handR ? aimR : null;
+      if (aim && p >= 0) palmAt(world[p], v, aim, q);
       mLocal.compose(v, q, vScale.set(1, 1, 1));
       world[i].multiplyMatrices(p < 0 ? root : world[p], mLocal);
     }
@@ -724,11 +759,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     q.setFromAxisAngle(UP, yawS).multiply(q2.setFromAxisAngle(RIGHT, tilt)).multiply(q2.setFromAxisAngle(FWD, roll));
     mShield.compose(v.set(0, lift, posZ), q, vScale.set(1, 1, 1));
     if (show) {
-      // on show it stands on its end at his right, its width upright from the
-      // ground and its face to the lens, the top leaning in to him
-      const SS = SHOW.shield;
-      q.setFromAxisAngle(UP, SS.turn).multiply(q2.setFromAxisAngle(FWD, SS.lean - Math.PI / 2));
-      mShield.compose(v.set(rootX + SS.x, (w / 2) * Math.cos(SS.lean), rootZ - SS.z), q, vScale.set(1, 1, 1));
+      // on show it is planted on its base behind him, as it stands against the horde:
+      // square to the lens and back down the lens's line (his left is the lens's
+      // side, so behind is his right and back), centred on him from the lens
+      const back = SHOW.shield.back;
+      q.setFromAxisAngle(UP, LENS_YAW);
+      mShield.compose(v.set(rootX + back * Math.sin(LENS_YAW), 0, rootZ + back * Math.cos(LENS_YAW)), q, vScale.set(1, 1, 1));
     }
     // a door swings about its hinge on the sprung lean; the sim's box does not turn,
     // and `max` keeps the free end from drifting a ball off the face
@@ -765,12 +801,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const r = CONFIG.ball.r;
       if (hands) {
         heldLocal.set(0, SHOW.both.y, -SHOW.both.z).applyMatrix4(mRoot);
-        handL.copy(heldLocal).add(v.set(-(r + 0.03), follow - 0.05, 0.02));
-        handR.copy(heldLocal).add(v.set(r + 0.03, follow - 0.05, 0.02));
+        handL.copy(heldLocal).add(v.set(-(r + 0.03), follow - SHOW.palm.side, SHOW.palm.back));
+        handR.copy(heldLocal).add(v.set(r + 0.03, follow - SHOW.palm.side, SHOW.palm.back));
       } else {
         heldLocal.set(-SHOW.hold.x, SHOW.hold.y, -SHOW.hold.z).applyMatrix4(mRoot);
-        handL.copy(heldLocal).add(v.set(0, follow - (r + 0.04), 0.02));
-        handR.set(rootX + SHOW.shield.x - 0.02, SHOW.shield.hand, rootZ - SHOW.shield.z + SH.thick);
+        // the wrist behind the ball, so it rests on the palm's middle and not the wrist
+        handL.copy(heldLocal).add(v.set(0, follow - (r + SHOW.palm.under), SHOW.palm.back));
       }
       heldLocal.y += toss;
     } else if (hands) {
@@ -799,9 +835,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     // at rest the right arm keeps its solve for the shield's top; bare, only for the recall
     if (!show) compose(mRoot, set * (1 - down), (hands ? Math.max(set, recall) : 1) * (1 - down));
-    // on show the hands carry the ball, and the shield's hand keeps its top — unless
-    // the shield is not drawn (the studio's survivors), when the arm hangs
-    else compose(mRoot, held, hands ? held : bare ? 0 : 1, POLE_DOWN, hands ? POLE_DOWN : POLE_OUT);
+    // on show the hands carry the ball, palm to it, and a free arm hangs: the
+    // shield stands behind him
+    else {
+      const aim = held > 0 ? ballAt.copy(heldLocal) : null;
+      compose(mRoot, held, hands ? held : 0, POLE_DOWN, POLE_DOWN, aim, hands ? aim : null);
+    }
 
     // ── the cel draw: the body, its gear, the pack, the shield's parts ──
     for (let i = 0; i < N; i++) {

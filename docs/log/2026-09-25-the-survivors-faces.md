@@ -108,4 +108,21 @@ over the packs for a more minimal, premium look.
 The play stills, the pack cases and every shield's ball test are clean
 ([ball test](../measurements/ball-test.md)).
 
+**The ball hand.** In the Camp the hand under the ball faced sideways: its
+direction came only from the forearm's roll, and the wrist was aimed under
+the ball, so the ball sat over the wrist. The display pose now turns a
+holding hand's palm to the ball once the arm is solved, and sets the wrist
+back so the ball rests on the palm. Bare hands hold it at its sides, palms
+in.
+
+**The shield on show.** The user found the shield stood on its end beside
+him a little random, and asked for alternatives. Five were rendered in the
+Camp behind a switch taken out afterwards: as it was; stood straight and
+square beside him; planted behind him turned with his body; planted behind
+him square to the lens; and none. The user took the fourth
+([decision](../decisions/2026-09-25-the-shield-stands-behind-him.md)). The
+framing lost the room it had made for a shield at his side, and zoomed in
+from 1.12 to 1.0, with the Gate, the widest shield at 2.6, still inside
+the loadout's plate.
+
 **Still owed.** The user's look on a phone.

@@ -1046,7 +1046,7 @@ function frame(now: number): void {
     if (heroOn.plate.isConnected) {
       if (!heroOn.seen) { heroOn.seen = true; heroOn.card = getComputedStyle(heroOn.plate).backgroundColor || 'rgb(0, 0, 0)'; }
       view.hero(true);
-      hero.render(heroOn.plate, sim.paddle.x, sim.paddle.y, heroOn.card, heroOn.paddle !== 'hands');
+      hero.render(heroOn.plate, sim.paddle.x, sim.paddle.y, heroOn.card);
       view.hero(false);
     } else if (heroOn.seen || performance.now() - heroOn.since > 2000) {
       heroOn = null;

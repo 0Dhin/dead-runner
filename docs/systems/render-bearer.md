@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-25
-verified: db049f90ae
+verified: cab17560fb
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -104,10 +104,17 @@ and takes a light of its own at night.
 - **The display pose** (`showcase`, `render.hero.show`): while a hero plate
   is up, the rig is TURNED to face the lens and stands at ease
   (`showPose`: the weight on one leg, the arms loose) whatever the board is
-  doing; the shield stands on its end at his right, its face to the lens,
-  his hand on its near edge; a waiting ball rides the free hand at the chest
+  doing; the shield is PLANTED ON ITS BASE BEHIND HIM as it stands against
+  the horde, square to the lens and centred on him down the lens's line
+  (`show.shield.back`), his barricade framing him and hiding nothing, the
+  other arm hanging free
+  ([decision](../decisions/2026-09-25-the-shield-stands-behind-him.md)); a
+  waiting ball rides the free hand at the chest
   — both hands on bare hands — and is tossed now and then, the head tipping
-  up after it. It is lit by the
+  up after it. A hand holding it is turned PALM TO THE BALL after the arm
+  solve (`palmAt`), the fingers carrying on from the forearm, so the thumb
+  falls outward on either hand; its wrist sits behind the ball
+  (`render.hero.show.palm`), so the ball rests on the palm. It is lit by the
   studio's row (`studioSky`), the pose snapped rather than eased across the
   change, and the held point turns with the rig. The survivors' portraits
   are shot in it ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
