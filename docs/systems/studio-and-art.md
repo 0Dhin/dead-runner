@@ -3,7 +3,7 @@ kind: system
 title: The studio and the art
 status: current
 updated: 2026-09-25
-verified: 6dcf789a44
+verified: cc9a47ed0c
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
@@ -84,9 +84,11 @@ display pose with empty hands, no shield and open eyes), and `Hero.still`
 takes the frame at the studio's master size (`studio.size`), with the
 studio's light and the live hero's lens. The game's buffer has no alpha, so
 the rig is drawn twice with the hour's haze taken away, on black and on
-white, and the difference is its coverage; a pass that comes back as the
-bare clear is drawn again, and a sitting that will not come out sits again a
-few times, then the plate keeps its ground. The still is kept for the session
+white, and the difference is its coverage. Each copy waits for the GPU to
+finish, since a copy can race the pass's last draws (a lens left unlit, or
+the bare clear); a pass that still comes back as the bare clear is drawn
+again, and a sitting that will not come out sits again a few times, then the
+plate keeps its ground. The still is kept for the session
 by who the person looks like (`sitterKey`), so two plates of one person are
 one sitting. A person stands on their jacket (`standOf`).
 

@@ -14,6 +14,9 @@ export function hhmm(hour: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** a number and its noun: "1 night", "3 nights", "2 lives" */
+export const count = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n === 1 ? one : many}`;
+
 /** a config colour (0xRRGGBB) as CSS — the one place the pad lives */
 export const cssHex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 

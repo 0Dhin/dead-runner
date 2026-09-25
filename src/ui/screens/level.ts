@@ -8,6 +8,7 @@ import { clamp } from '../../math.ts';
 import { boardFor } from '../../meta/board.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { el } from '../el.ts';
+import { count } from '../format.ts';
 import { chip, mapNode, row, type Tone } from '../kit/index.ts';
 import type { SheetChrome } from '../shell.ts';
 import './level.css';
@@ -34,7 +35,7 @@ export function hordeLine(node: NightNode, seed: number): string {
   const counts = { walker: 0, runner: 0, brute: 0 };
   for (const w of boardFor(seed, node).waves) counts[w.type] += w.count;
   const parts: string[] = [];
-  const say = (n: number, one: string): void => { if (n) parts.push(`${n} ${one}${n === 1 ? '' : 's'}`); };
+  const say = (n: number, one: string): void => { if (n) parts.push(count(n, one)); };
   say(counts.walker, 'walker');
   say(counts.runner, 'runner');
   say(counts.brute, 'brute');

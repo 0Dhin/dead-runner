@@ -3,7 +3,7 @@ kind: screen
 title: The Camp — W12
 status: current
 updated: 2026-09-25
-verified: a753869f71
+verified: 53e54789e3
 figma: W12
 source:
   - src/ui/screens/camp.ts
@@ -31,10 +31,10 @@ back on the part it was left on.
   portrait. The one ON THE ROAD comes last, drained, their portrait still:
   *Missing* with the nights left, or *Turned*, and the line where they are.
 - THE DOCK: the middle person's KIT STRIP (Slots: the shield with its
-  mark, the pack, the pack's slots) over **Play · Halloway Street**
-  (*Continue the night* while one waits). The one on the road's dock is the
-  way to them: *Bring them home* or *Lay them to rest*, and **Go to Halloway
-  Street**. The deck and the dock fit one screen.
+  mark, the pack, the pack's slots). Playing is [Tonight](tonight.md)'s, so
+  there is no Play here. The one on the road's dock is the way to them:
+  *Bring them home* or *Lay them to rest*, and **Go to Halloway Street**.
+  The deck and the dock fit one screen.
 - AT THE GATE, under them: the day's recruits not yet taken in, a Tile
   each (portrait, name, kind, role and trait, the price, tinted when it can
   be met and a bunk is free), to their page; *Nobody else today* when the
@@ -70,7 +70,7 @@ real shelves, every tap the unlock sheet.
 **Kit.** Segmented, Deck, Poster, Slots, Row, Group, Tile, Section header,
 Button, the scrap glyph.
 
-**Rules.** [the Camp is three parts](../decisions/2026-09-24-the-camp-is-three-parts.md) ·
+**Rules.** [the Camp is three parts, and playing is Tonight's](../decisions/2026-09-25-playing-is-tonights.md) ·
 [one picker and slots everywhere](../decisions/2026-09-24-one-picker-and-slots-everywhere.md) ·
 [buying asks first](../decisions/2026-09-17-what-costs-something-asks-first.md) · the kits are
 [the profile's](../systems/profile-and-save.md).

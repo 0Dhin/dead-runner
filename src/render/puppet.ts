@@ -9,11 +9,11 @@ import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
   BoxGeometry, Color, Euler, Float32BufferAttribute, type InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type BoneMorph, type ClothPiece, type Look as PersonLook, type Outfit, type PaddleKind, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
+import { CONFIG, mergeMorph, type BoneMorph, type ClothPiece, type Look as PersonLook, type Outfit, type PaddleKind, type Paint, type SceneDef, type ZombieDef, type ZombieType } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, mergeMorph, shapeInto, type Skeleton, type Slot } from './body.ts';
+import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
 import { bodyLight } from './bodylight.ts';

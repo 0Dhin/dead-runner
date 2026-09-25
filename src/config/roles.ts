@@ -79,6 +79,10 @@ export const ROLES: Record<RoleKind, RoleDef> = {
         { bone: 'shoulderR', offset: [0, 0.075, 0], size: [0.21, 0.07, 0.21], color: 'trim' },
         // the reflective band on a duty belt at the hips, below every pack
         { bone: 'pelvis', offset: [0, 0.07, 0.118], size: [0.35, 0.045, 0.012], color: 0x8a9298, bevel: 0.004 },
+        // the vest's plate over the chest, and the knee pads, in the trim
+        { bone: 'chest', offset: [0, 0.16, -0.143], size: [0.3, 0.17, 0.016], color: 'trim', bevel: 0.008 },
+        { bone: 'shinL', offset: [0, -0.035, -0.074], size: [0.135, 0.095, 0.028], color: 'trim', bevel: 0.01 },
+        { bone: 'shinR', offset: [0, -0.035, -0.074], size: [0.135, 0.095, 0.028], color: 'trim', bevel: 0.01 },
       ],
       morph: {
         // the radio at the right ribs, and the baton at the left hip
@@ -116,8 +120,12 @@ export const ROLES: Record<RoleKind, RoleDef> = {
     dive: { reach: 0.55, speed: 9, down: 0.55 },
     garment: {
       gear: [
-        // the collar, in the trim
+        // the collar, the club's crest on the heart and a band round each
+        // sleeve, in the trim
         { bone: 'chest', offset: [0, 0.245, 0], size: [0.17, 0.04, 0.17], color: 'trim' },
+        { bone: 'chest', offset: [-0.1, 0.19, -0.142], size: [0.06, 0.07, 0.01], color: 'trim', bevel: 0.006 },
+        { bone: 'armL', offset: [0, -0.06, 0], size: [0.136, 0.03, 0.148], color: 'trim' },
+        { bone: 'armR', offset: [0, -0.06, 0], size: [0.136, 0.03, 0.148], color: 'trim' },
         // the 1 on the shorts — a bar, its flag, its foot — where no pack reaches
         { bone: 'pelvis', offset: [-0.075, 0.055, 0.118], size: [0.042, 0.125, 0.012], color: 0xe6e2d8 },
         { bone: 'pelvis', offset: [-0.104, 0.105, 0.118], size: [0.028, 0.024, 0.012], color: 0xe6e2d8 },
@@ -173,23 +181,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
     },
     relief: true,
     garment: {
-      gear: [
-        // a hydraulic spine down the waist's back
-        { bone: 'belly', offset: [0, 0.085, 0.115], size: [0.06, 0.15, 0.025], color: 'gloves' },
-        // unit bands on the pauldrons, painted, never lit
-        { bone: 'shoulderL', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 'trim' },
-        { bone: 'shoulderR', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 'trim' },
-        // the elbow and knee actuators
-        { bone: 'foreArmL', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
-        { bone: 'foreArmR', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
-        { bone: 'shinL', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
-        { bone: 'shinR', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
-        // the rams on the back of each thigh, and the calf plates
-        { bone: 'thighL', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 'gloves' },
-        { bone: 'thighR', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 'gloves' },
-        { bone: 'shinL', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 'jacket' },
-        { bone: 'shinR', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 'jacket' },
-      ],
+      // a machine's hardware is its body's (`people.bodies.unit`, `endo`)
+      gear: [],
       // plated from the elbow down
       gauntlets: true,
       bevel: 0.15,

@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: The Camp is three parts — Survivors, Gear, Shop — and a row has one home
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-24
 supersedes: 2026-09-24-the-collection-is-a-roster.md
-superseded-by:
+superseded-by: 2026-09-25-playing-is-tonights.md
 source:
   - src/ui/screens/camp.ts
   - src/ui/screens/between-shell.ts

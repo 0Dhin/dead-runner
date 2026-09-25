@@ -22,7 +22,8 @@ export interface Look {
   build: { height: number; girth: number; bevel?: number };
   /** the eyes' paint: a face's irises, or the table's eyes on a body that keeps them */
   eyes: number;
-  /** a lit bar over the eyes: lit while the unit holds the watch, dim while
+  /** the eye bones drawn lit — a riot unit's visor bars, an endoskeleton's
+   *  eyes, a cyborg's one lens: lit while the unit holds the watch, dim while
    *  the thumb does. The one emissive thing on a body. */
   visor?: { lit: number; dim: number };
   /** boxes hung on named bones; `'row'` is the shield row's colour, the one

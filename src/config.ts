@@ -32,12 +32,13 @@ import { VFX } from './config/vfx.ts';
 
 export type { Earned } from './config/earned.ts';
 export type { BoneMorph, ClothPiece, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
+export { mergeMorph } from './config/zombies.ts';
 export type { BallDef, BallGood, BallKind } from './config/balls.ts';
 export type { PaddleDef, PaddleKind } from './config/paddles.ts';
 export type { Gear, Look, Motion } from './config/look.ts';
 export type { GarmentGear, RoleDef, RoleKind, Tone } from './config/roles.ts';
-export type { Augment, Body, BodyDef, HairStyle, HeadShape, Kind, KindDef, PeopleConfig, Rank } from './config/people.ts';
-export { HAIR_STYLES } from './config/people.ts';
+export type { Augment, Body, BodyDef, BuildDef, BuildKind, FacialHair, HairStyle, HeadShape, Kind, KindDef, PeopleConfig, Rank } from './config/people.ts';
+export { FACIAL_HAIR, HAIR_STYLES } from './config/people.ts';
 export type { TraitDef, TraitId } from './config/traits.ts';
 export type { DropKind, DropRowDef } from './config/drops.ts';
 export type {
@@ -74,7 +75,7 @@ export type {
 // the key of every table — never `Object.keys(...) as K[]` at a call site
 export {
   BALL_KINDS, CONTRACT_IDS, DAILY_IDS, DROP_KINDS, NODE_TYPES, PACK_KINDS, PADDLE_KINDS, PERK_IDS,
-  KINDS, LEVELS, PLACES, ROLE_KINDS, SOUND_KEYS, SPECIAL_KINDS, TIERS, TRAIT_IDS, UI_KEYS, ZOMBIE_TYPES,
+  BUILD_KINDS, KINDS, LEVELS, PLACES, ROLE_KINDS, SOUND_KEYS, SPECIAL_KINDS, TIERS, TRAIT_IDS, UI_KEYS, ZOMBIE_TYPES,
 } from './config/rows.ts';
 
 export const CONFIG = {

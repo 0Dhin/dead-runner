@@ -3,7 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-25
-verified: 4d9a5faa9c
+verified: baa54d7c35
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -33,7 +33,7 @@ nothing writes back. The night, the run and the profile are the
 | `sim.ts` | `Sim`: the tick, the paddle box, the balls, the horde, drops, corpses, events, `stats` |
 | `types.ts` | `Ledger`, `SimInput`, `Ball`, `Zombie`, `Drop`, `Corpse`, `SimEvent`, `Phase` |
 | `exact.ts` | `dsin`, `dcos`, `dhypot`, `powi`, `snapTarget` — the maths every engine agrees on |
-| `prng.ts` | `Prng` (mulberry32): a stream per board, a stream per body |
+| `prng.ts` | `Prng` (mulberry32; `pick` is one of a list): a stream per board, a stream per body |
 | `grid.ts` | the uniform grid over the arena and its corridor |
 | `collision.ts` | swept circle against circle, segment, box and the walls; a gap in a wall |
 | `replay.ts` | `Recorder`, `Player`, `encodeFrames`/`decodeFrames`, `BoardLog`, `rebuild`, `hashSim` |

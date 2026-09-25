@@ -10,7 +10,7 @@ import { dayIndex } from '../../meta/daily.ts';
 import { dailyKit } from '../../meta/kit.ts';
 import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { count, hhmm, num } from '../format.ts';
 import { icon } from '../icon.ts';
 import { stepper, button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
@@ -43,7 +43,7 @@ function shapeOf(place: SceneKind): string {
   if (isSiege(place)) return 'Endless';
   const { from, span } = clockOf(place);
   const n = lengthOf(place);
-  return `${n} ${n === 1 ? 'board' : 'boards'} · ${hhmm(from)}–${hhmm((from + span) % 24)}`;
+  return `${count(n, 'board')} · ${hhmm(from)}–${hhmm((from + span) % 24)}`;
 }
 
 function lockChip(text: string): HTMLElement {
@@ -181,7 +181,7 @@ export function tonight(c: Between): Screen {
         line: waiting.midBoard
           ? `Paused on board ${c.run.depth + 1} of ${c.run.length} · ${where}`
           : `Board ${c.run.depth + 1} of ${c.run.length} cleared · ${where}`,
-        fact: `Score ${num(waiting.score)} · ${waiting.lives} ${waiting.lives === 1 ? 'life' : 'lives'}`,
+        fact: `Score ${num(waiting.score)} · ${count(waiting.lives, 'life', 'lives')}`,
       };
     }
     const face = { ...base, eyebrow: shapeOf(k), line: def.rule };

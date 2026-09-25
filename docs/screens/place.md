@@ -3,7 +3,7 @@ kind: screen
 title: A place — W19, and its level sheet
 status: current
 updated: 2026-09-25
-verified: d05bb2da62
+verified: 27eefc959c
 figma: W19
 source:
   - src/ui/screens/place.ts#placePage

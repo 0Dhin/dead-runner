@@ -19,6 +19,16 @@ export interface BoneMorph {
   hide?: true;
 }
 
+/** morphs layered bone by bone, the later layer winning field by field */
+export function mergeMorph(...layers: (Record<string, BoneMorph> | undefined)[]): Record<string, BoneMorph> {
+  const out: Record<string, BoneMorph> = {};
+  for (const layer of layers) {
+    if (!layer) continue;
+    for (const [bone, m] of Object.entries(layer)) out[bone] = { ...out[bone], ...m };
+  }
+  return out;
+}
+
 /** a cloth colour, or the colour of something the body already has */
 export type Paint = number | 'top' | 'skin';
 

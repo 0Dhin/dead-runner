@@ -3,7 +3,7 @@ kind: screen
 title: A person's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-25
-verified: ea48d7f81b
+verified: eda4f46daf
 figma: W13, W23
 source:
   - src/ui/screens/people.ts#personPage
@@ -46,7 +46,8 @@ lands ([the live hero](../systems/render-stage-and-camera.md)).
 - *Contracts with it* (the role's).
 - *At the Camp*: **Name** (the name sheet: the name and the nickname,
   **Save**) and **Send away** (a sheet that asks first, naming what goes;
-  never the last one).
+  never the last one, nor the one out on the night that waits, whose page
+  says a change is the next night's).
 
 **A recruit** (`recruitPage`, off the gate): the live hero in bare hands,
 *At the gate*, the role's hook, and **Take in · 120** through the buy sheet

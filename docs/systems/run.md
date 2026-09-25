@@ -3,7 +3,7 @@ kind: system
 title: The run
 status: current
 updated: 2026-09-25
-verified: 28b3f13396
+verified: 1a9b138b67
 source:
   - src/meta/run.ts
   - src/sim/replay.ts

@@ -8,7 +8,7 @@ import { beaten, bestOf, chosenTier, entitled, heldFor, tierOpen, tierWayIn, unl
 import { dayIndex } from '../../meta/daily.ts';
 import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { count, hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
@@ -43,7 +43,7 @@ export function nightLine(place: SceneKind): string {
   if (isSiege(place)) return 'Endless · one board, for as long as you last';
   const { from, span } = clockOf(place);
   const n = lengthOf(place);
-  return `${n} ${n === 1 ? 'board' : 'boards'} · ${hhmm(from)} to ${hhmm((from + span) % 24)}`;
+  return `${count(n, 'board')} · ${hhmm(from)} to ${hhmm((from + span) % 24)}`;
 }
 
 // ── W19 · a place ─────────────────────────────────────────────────────────

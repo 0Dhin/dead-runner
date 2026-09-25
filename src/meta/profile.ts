@@ -1139,7 +1139,7 @@ export const heldPaddles = (p: Profile): PaddleKind[] => unlockedPaddles(p).filt
 export const personOf = (p: Profile, who: string = p.survivor): Person => p.roster.find((x) => x.id === who) ?? p.roster.find((x) => x.id === p.survivor) ?? p.roster[0];
 export const kitOf = (p: Profile, who: string = p.survivor): SurvivorKit => personOf(p, who).kit;
 /** the one writer of a person: `patch` over whoever `who` names */
-export const withPerson = (p: Profile, patch: Partial<Person>, who: string = p.survivor): Profile => {
+const withPerson = (p: Profile, patch: Partial<Person>, who: string = p.survivor): Profile => {
   const id = personOf(p, who).id;
   return { ...p, roster: p.roster.map((x) => (x.id === id ? { ...x, ...patch } : x)) };
 };
@@ -1204,10 +1204,11 @@ export function spend(p: Profile, cost: number, id: string): Profile {
 
 // ── the roster ────────────────────────────────────────────────────────────
 
-/** every name worn at the Camp, on the road and on the memorial: a drawn
- *  name is never one of these */
-export const namesOf = (p: Profile): string[] =>
-  [...p.roster, ...(p.fallen?.who ? [p.fallen.who] : []), ...p.memorial.map((m) => m.who)].map((x) => x.name);
+/** everyone this game has known: at the Camp, on the road, on the memorial */
+const everyone = (p: Profile): Person[] => [...p.roster, ...(p.fallen?.who ? [p.fallen.who] : []), ...p.memorial.map((m) => m.who)];
+
+/** every name worn by them: a drawn name is never one of these */
+const namesOf = (p: Profile): string[] => everyone(p).map((x) => x.name);
 
 /** choose who goes out next */
 export const choose = (p: Profile, id: string): Profile => (p.roster.some((x) => x.id === id) ? { ...p, survivor: id } : p);
@@ -1236,8 +1237,7 @@ export function buildBunks(p: Profile): Profile {
 export function recruitsOn(p: Profile, day: number): Person[] {
   const seeds = Array.from({ length: CONFIG.people.recruits }, (_, i) => mix(p.seed, day, i));
   const ids = new Set(seeds.map((n) => n.toString(36)));
-  const names = [...p.roster, ...(p.fallen?.who ? [p.fallen.who] : []), ...p.memorial.map((m) => m.who)]
-    .filter((x) => !ids.has(x.id)).map((x) => x.name);
+  const names = everyone(p).filter((x) => !ids.has(x.id)).map((x) => x.name);
   const out: Person[] = [];
   for (const seed of seeds) out.push(person(seed, { joined: 'recruit' }, [...names, ...out.map((x) => x.name)]));
   return out;

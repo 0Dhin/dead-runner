@@ -3,7 +3,7 @@ kind: system
 title: The Lodge and the siege
 status: current
 updated: 2026-09-25
-verified: 3ca37847cf
+verified: 57a2eab3b6
 source:
   - src/meta/board.ts#siegeBoard
   - src/meta/board.ts#siegeWave

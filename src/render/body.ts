@@ -6,7 +6,7 @@
 // rotation. See docs/systems/render-bodies.md.
 
 import type { Matrix4 } from 'three';
-import type { BoneMorph, Outfit, ZombieDef } from '../config.ts';
+import { mergeMorph, type BoneMorph, type Outfit, type ZombieDef } from '../config.ts';
 import { type Quat, qAxisAngle, qMul } from '../math.ts';
 
 export type V3 = [number, number, number];
@@ -113,16 +113,6 @@ export const PARENT: Int16Array = (() => {
   });
   return a;
 })();
-
-/** layered morphs, bone by bone, the later layer winning */
-export function mergeMorph(...layers: (Record<string, BoneMorph> | undefined)[]): Record<string, BoneMorph> {
-  const out: Record<string, BoneMorph> = {};
-  for (const layer of layers) {
-    if (!layer) continue;
-    for (const [bone, m] of Object.entries(layer)) out[bone] = { ...out[bone], ...m };
-  }
-  return out;
-}
 
 export function kindSkeleton(def: ZombieDef, outfit?: Outfit): Skeleton {
   return compileSkeleton(def.height, def.girth, mergeMorph(def.plan, outfit?.morph));

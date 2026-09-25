@@ -2,8 +2,8 @@
 kind: screen
 title: The trader — W8b
 status: current
-updated: 2026-09-24
-verified: d760653528
+updated: 2026-09-25
+verified: a45d436ae4
 figma: W8b
 source:
   - src/ui/screens/draft.ts#theTrader

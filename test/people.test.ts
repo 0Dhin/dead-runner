@@ -4,9 +4,9 @@
 // wear and the roster can keep.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, KINDS, TRAIT_IDS, type RunMods } from '../src/config.ts';
+import { CONFIG, KINDS, TRAIT_IDS, type BuildKind, type RunMods } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
-import { lookOf } from '../src/meta/look.ts';
+import { featuresOf, lookOf } from '../src/meta/look.ts';
 import { bearerOf, cleanName, crew, fullName, grown, livesOf, mix, person, personFrom, rankOf, rememberedFrom, traitPool, type Person } from '../src/meta/people.ts';
 
 const P = CONFIG.people;
@@ -87,7 +87,11 @@ describe('a look drawn from the same seed', () => {
   it('a person wears a face of their own, never the horde’s, and every iris sits on an eye it can look across', () => {
     for (const p of people.filter((x) => x.kind !== 'robot')) {
       const look = lookOf(p);
-      for (const bone of ['eyeL', 'eyeR', 'maw', 'brow', 'jaw']) expect(look.morph?.[bone]?.hide, `${p.id}: the horde's ${bone}`).toBe(true);
+      for (const bone of ['maw', 'brow', 'jaw']) expect(look.morph?.[bone]?.hide, `${p.id}: the horde's ${bone}`).toBe(true);
+      // the horde's eyes hidden, but for an optic's one lens, drawn lit
+      const lenses = ['eyeL', 'eyeR'].filter((bone) => !look.morph?.[bone]?.hide);
+      expect(lenses.length, `${p.id}: the horde's eyes`).toBe(p.augment === 'optic' ? 1 : 0);
+      if (lenses.length) expect(look.visor, `${p.id}: the lens is lit`).toBeDefined();
       const face = look.gear.filter((g) => g.face);
       const irises = face.filter((g) => g.face === 'iris');
       expect(irises.length, `${p.id}: two irises`).toBe(2);
@@ -98,6 +102,46 @@ describe('a look drawn from the same seed', () => {
         expect(eye, `${p.id}: an eye under the iris at x ${iris.offset[0]}`).toBeDefined();
         expect(eye!.size[0], `${p.id}: room to look`).toBeGreaterThan(iris.size[0]);
       }
+    }
+  });
+
+  it('draws every build, style and beard its body weights, and nothing it does not', () => {
+    for (const body of ['masc', 'fem'] as const) {
+      const def = P.bodies[body];
+      const drawn = Array.from({ length: 700 }, (_, i) => featuresOf(person(mix(0xdef, i), { kind: 'human', body })));
+      for (const [key, weights] of [['build', def.builds], ['hair', def.hair], ['facial', def.facial]] as const) {
+        const seen = new Set<string>(drawn.map((f) => f[key] ?? 'none'));
+        for (const [k, w] of Object.entries(weights)) if (w) expect(seen.has(k), `${body} draws ${key} ${k}`).toBe(true);
+        for (const k of seen) expect((weights as Record<string, number>)[k], `${body} never draws ${key} ${k}`).toBeGreaterThan(0);
+      }
+    }
+    for (const body of P.kinds.robot.bodies) {
+      const seen = new Set(Array.from({ length: 60 }, (_, i) => featuresOf(person(mix(0xdef, i), { kind: 'robot', body })).build));
+      for (const [k, w] of Object.entries(P.bodies[body].builds)) if (w) expect(seen.has(k as BuildKind), `${body} draws ${k}`).toBe(true);
+    }
+  });
+
+  it('what is worn on a bone moves out with it: a heavy build buries nothing', () => {
+    for (let i = 0; i < 300; i++) {
+      const p = person(mix(0xfab, i), { kind: 'human' });
+      const look = lookOf(p);
+      for (const g of look.gear) {
+        if (g.bone !== 'pelvis' && g.bone !== 'chest') continue;
+        const d = look.morph?.[g.bone]?.size?.[2];
+        // a patch on the front or the back stands proud of it
+        if (d !== undefined && Math.abs(g.offset[2]) > d * 0.4) expect(Math.abs(g.offset[2]) + g.size[2] / 2, `${p.id} (${featuresOf(p).build}): ${g.bone} at z ${g.offset[2]}`).toBeGreaterThan(d / 2);
+      }
+    }
+  });
+
+  it('a machine is steel: the riot unit behind a visor, the endoskeleton with a jaw and two lit eyes', () => {
+    for (let i = 0; i < 40; i++) {
+      const unit = lookOf(person(mix(0xcab, i), { kind: 'robot', body: 'unit' }));
+      expect(unit.visor, 'a unit\'s visor').toBeDefined();
+      const endo = lookOf(person(mix(0xcab, i), { kind: 'robot', body: 'endo' }));
+      expect(endo.visor, 'the endoskeleton\'s eyes').toBeDefined();
+      expect(endo.morph?.jaw?.hide, 'the endoskeleton\'s jaw').not.toBe(true);
+      for (const bone of ['eyeL', 'eyeR']) expect(endo.morph?.[bone]?.hide, `its ${bone}`).not.toBe(true);
     }
   });
 

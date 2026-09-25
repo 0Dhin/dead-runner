@@ -7,12 +7,13 @@
  * wounds, the road, ranks — live here too, as numbers.
  */
 import type { BoneMorph } from './zombies.ts';
-import type { RoleKind } from './roles.ts';
+import type { GarmentGear, RoleKind, Tone } from './roles.ts';
 
 /** what a survivor is made of */
 export type Kind = 'human' | 'cyborg' | 'robot';
-/** the body a look is built on: a person's two, or a machine's chassis */
-export type Body = 'masc' | 'fem' | 'unit';
+/** the body a look is built on: a person's two, or a machine's two — a riot
+ *  unit, and a bare endoskeleton */
+export type Body = 'masc' | 'fem' | 'unit' | 'endo';
 
 export interface KindDef {
   /** 'Human' — a chip on a person's page */
@@ -43,26 +44,57 @@ export interface HeadShape {
 }
 
 export interface BodyDef {
-  head: HeadShape;
-  /** the trunk and arms of this body, the role's garment over it */
+  /** the heads it may have, by weight */
+  heads: { shape: HeadShape; weight: number }[];
+  /** the trunk, arms and legs at their base sizes: a build scales them
+   *  (`BuildDef.scale`), and the role's garment goes over them */
   morph: Record<string, BoneMorph>;
-  /** height and a width multiplier, each a range the seed picks in */
+  /** the builds it may have, by weight */
+  builds: Partial<Record<BuildKind, number>>;
+  /** what a machine is built with, and its bones' colours, tones of the
+   *  role's palette */
+  gear?: GarmentGear[];
+  tint?: Record<string, Tone>;
+  /** a machine's head (`meta/look.ts`); absent, a person's face and hair */
+  chassis?: 'unit' | 'endo';
+  /** height and a width multiplier, each a range the seed picks in, before
+   *  the build's */
   height: [number, number];
   girth: [number, number];
   /** its first names */
   names: string[];
-  /** hair styles it may draw (`HairStyle`), by weight */
+  /** hair styles it may draw, by weight */
   hair: Partial<Record<HairStyle, number>>;
   /** the brows it is drawn with: thickness range, and how they tilt (+ stern, − arched) */
   brow: { thick: [number, number]; tilt: [number, number] };
-  /** a chance of a beard or a moustache */
-  beard: number;
+  /** facial hair it may draw, by weight, `none` among them */
+  facial: Partial<Record<FacialHair | 'none', number>>;
+  /** the chance of a scar, and of glasses */
+  scar: number;
+  glasses: number;
+}
+
+/** a body's frame: a height and a girth on the body's, and each named bone's
+ *  size scaled (x, y, z) — broad in the shoulders, heavy in the belly */
+export type BuildKind = 'average' | 'lean' | 'broad' | 'heavy' | 'stocky';
+export interface BuildDef {
+  height: number;
+  girth: number;
+  scale: Partial<Record<string, [number, number, number]>>;
 }
 
 /** how hair is built round a head (`meta/look.ts`) */
-export type HairStyle = 'crew' | 'buzz' | 'curly' | 'bald' | 'ponytail' | 'bun' | 'braid' | 'pixie';
+export type HairStyle =
+  | 'crew' | 'buzz' | 'curly' | 'bald' | 'balding' | 'mohawk' | 'slick' | 'long' | 'topknot' | 'afro'
+  | 'ponytail' | 'bun' | 'braid' | 'pixie';
 /** every style, in the order a body's weights are read */
-export const HAIR_STYLES: HairStyle[] = ['crew', 'buzz', 'curly', 'bald', 'ponytail', 'bun', 'braid', 'pixie'];
+export const HAIR_STYLES: HairStyle[] = [
+  'crew', 'buzz', 'curly', 'bald', 'balding', 'mohawk', 'slick', 'long', 'topknot', 'afro', 'ponytail', 'bun', 'braid', 'pixie',
+];
+
+/** what grows on a face below the eyes */
+export type FacialHair = 'stubble' | 'moustache' | 'goatee' | 'beard' | 'full';
+export const FACIAL_HAIR: (FacialHair | 'none')[] = ['none', 'stubble', 'moustache', 'goatee', 'beard', 'full'];
 
 /** a cyborg's one replaced part, and the trait it carries */
 export type Augment = 'arm' | 'optic' | 'core';
@@ -81,13 +113,16 @@ const SKINS: [number, number][] = [
   [0xa8785a, 0x906449], [0x9a7a62, 0x8a6c56], [0x7a563f, 0x684836], [0x5a3d2c, 0x4c3325],
 ];
 const IRISES = [0x2e1d14, 0x1e1611, 0x3b2a18, 0x2a3a4a, 0x2f4a6a, 0x2e4030];
-// natural hair, dark to fair, then grey. Held under the ball at noon: nothing pale
-const HAIR = [0x1c1714, 0x2f261f, 0x4a3222, 0x6a4a2a, 0x7a4424, 0x9a7446, 0x6e6a66];
+// natural hair, dark to fair, then a warm grey (a cool one reads as steel).
+// Held under the ball at noon: nothing pale
+const HAIR = [0x1c1714, 0x2f261f, 0x4a3222, 0x6a4a2a, 0x7a4424, 0x9a7446, 0x77706a];
 
 /** the whole of `CONFIG.people` */
 export interface PeopleConfig {
   kinds: Record<Kind, KindDef>;
   bodies: Record<Body, BodyDef>;
+  /** the frames a body is built on (`BodyDef.builds`) */
+  builds: Record<BuildKind, BuildDef>;
   surnames: string[];
   series: string[];
   /** a veteran's nickname, by role, drawn once and yours to change */
@@ -95,6 +130,8 @@ export interface PeopleConfig {
   skins: [number, number][];
   irises: number[];
   hairColours: number[];
+  /** a crest dyed now and then, never pale, red or teal */
+  dyes: number[];
   sclera: number;
   /** the lips, this share of the skin */
   lip: number;
@@ -129,41 +166,73 @@ export const PEOPLE: PeopleConfig = {
   kinds: {
     human: { name: 'Human', bodies: ['masc', 'fem'], weight: 7, price: 120, heals: true, mend: 60, turns: true },
     cyborg: { name: 'Cyborg', bodies: ['masc', 'fem'], weight: 2, price: 320, heals: true, mend: 60, turns: true },
-    robot: { name: 'Robot', bodies: ['unit'], weight: 1, price: 520, heals: false, mend: 80, turns: false },
+    robot: { name: 'Robot', bodies: ['unit', 'endo'], weight: 1, price: 520, heals: false, mend: 80, turns: false },
   },
 
   bodies: {
     masc: {
-      head: { size: [0.27, 0.305, 0.29], offset: [0, 0.11, 0], taper: -0.14, bevel: 0.05 },
+      heads: [
+        { shape: { size: [0.27, 0.305, 0.29], offset: [0, 0.11, 0], taper: -0.14, bevel: 0.05 }, weight: 3 },
+        // long, narrow and a sharper jaw
+        { shape: { size: [0.255, 0.32, 0.285], offset: [0, 0.115, 0], taper: -0.18, bevel: 0.045 }, weight: 2 },
+        // round and soft
+        { shape: { size: [0.285, 0.295, 0.29], offset: [0, 0.108, 0], taper: -0.08, bevel: 0.06 }, weight: 2 },
+        // a block, the jaw as wide as the brow
+        { shape: { size: [0.28, 0.3, 0.29], offset: [0, 0.11, 0], taper: -0.04, bevel: 0.04 }, weight: 1 },
+      ],
       morph: {
-        chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
+        pelvis: { size: [0.34, 0.17, 0.23] },
         belly: { size: [0.34, 0.19, 0.24] },
+        chest: { size: [0.43, 0.27, 0.28], taper: [-0.05, -0.02] },
+        shoulderL: { size: [0.16, 0.13, 0.16] }, shoulderR: { size: [0.16, 0.13, 0.16] },
+        armL: { size: [0.115, 0.33, 0.125] }, armR: { size: [0.115, 0.33, 0.125] },
+        foreArmL: { size: [0.105, 0.25, 0.11] }, foreArmR: { size: [0.105, 0.25, 0.11] },
+        thighL: { size: [0.155, 0.43, 0.175] }, thighR: { size: [0.155, 0.43, 0.175] },
+        shinL: { size: [0.125, 0.4, 0.145] }, shinR: { size: [0.125, 0.4, 0.145] },
       },
+      builds: { average: 4, lean: 2, broad: 2, heavy: 2, stocky: 1 },
       height: [1.7, 1.86],
-      girth: [1.0, 1.07],
+      girth: [1.0, 1.05],
       names: ['Dan', 'Tom', 'Pete', 'Sam', 'Joe', 'Lee', 'Ravi', 'Kofi', 'Marek', 'Tariq', 'Callum', 'Owen', 'Rhys', 'Jamal',
         'Hugh', 'Nathan', 'Ali', 'Declan', 'Ben', 'Femi', 'Stefan', 'Kieran', 'Ash', 'Jonah', 'Liam', 'Rafe', 'Eddie', 'Arjun', 'Mo', 'Isaac'],
-      hair: { crew: 4, buzz: 3, curly: 2, bald: 1 },
+      hair: { crew: 4, buzz: 3, curly: 2, bald: 2, balding: 1, mohawk: 1, slick: 2, long: 1, topknot: 1, afro: 1 },
       brow: { thick: [0.017, 0.021], tilt: [0.03, 0.1] },
-      beard: 0.35,
+      facial: { none: 5, stubble: 3, moustache: 1, goatee: 1.5, beard: 2, full: 2 },
+      scar: 0.12,
+      glasses: 0.08,
     },
     fem: {
-      head: { size: [0.265, 0.295, 0.285], offset: [0, 0.115, 0], taper: -0.2, bevel: 0.04 },
+      heads: [
+        { shape: { size: [0.265, 0.295, 0.285], offset: [0, 0.115, 0], taper: -0.2, bevel: 0.04 }, weight: 3 },
+        // a heart: a wide brow and a narrow chin
+        { shape: { size: [0.27, 0.3, 0.285], offset: [0, 0.115, 0], taper: -0.27, bevel: 0.04 }, weight: 2 },
+        { shape: { size: [0.275, 0.29, 0.285], offset: [0, 0.112, 0], taper: -0.12, bevel: 0.055 }, weight: 2 },
+        { shape: { size: [0.255, 0.31, 0.28], offset: [0, 0.118, 0], taper: -0.2, bevel: 0.04 }, weight: 1 },
+      ],
       morph: {
-        chest: { size: [0.41, 0.25, 0.235], taper: [-0.24, -0.1] },
+        pelvis: { size: [0.35, 0.17, 0.23] },
         belly: { size: [0.27, 0.19, 0.22] },
+        chest: { size: [0.41, 0.25, 0.235], taper: [-0.24, -0.1] },
         shoulderL: { size: [0.17, 0.13, 0.16] }, shoulderR: { size: [0.17, 0.13, 0.16] },
+        armL: { size: [0.105, 0.33, 0.115] }, armR: { size: [0.105, 0.33, 0.115] },
+        foreArmL: { size: [0.095, 0.25, 0.1] }, foreArmR: { size: [0.095, 0.25, 0.1] },
+        thighL: { size: [0.15, 0.43, 0.17] }, thighR: { size: [0.15, 0.43, 0.17] },
+        shinL: { size: [0.118, 0.4, 0.138] }, shinR: { size: [0.118, 0.4, 0.138] },
       },
+      builds: { average: 4, lean: 2, broad: 1, heavy: 1, stocky: 1 },
       height: [1.64, 1.82],
       girth: [0.95, 1.0],
       names: ['Nia', 'Jess', 'Beth', 'Priya', 'Aisha', 'Sian', 'Hannah', 'Zara', 'Megan', 'Chloe', 'Imani', 'Freya', 'Leah', 'Rosa',
         'Tamsin', 'Nadia', 'Carys', 'Ellie', 'Amara', 'Grace', 'Maya', 'Roisin', 'Yasmin', 'Kate', 'Lucy', 'Ines', 'Joy', 'Harriet', 'Ada', 'Seren'],
-      hair: { ponytail: 4, bun: 3, braid: 2, pixie: 2 },
+      hair: { ponytail: 4, bun: 3, braid: 2, pixie: 2, long: 3, afro: 1, curly: 1, buzz: 1, mohawk: 0.5 },
       brow: { thick: [0.011, 0.014], tilt: [-0.14, -0.06] },
-      beard: 0,
+      facial: { none: 1 },
+      scar: 0.08,
+      glasses: 0.08,
     },
+    // a riot unit: plated, square, a visor for eyes
     unit: {
-      head: { size: [0.21, 0.23, 0.21], offset: [0, 0.12, 0], taper: 0, bevel: 0.05 },
+      heads: [{ shape: { size: [0.21, 0.23, 0.21], offset: [0, 0.12, 0], taper: 0, bevel: 0.05 }, weight: 1 }],
       morph: {
         // a plated trunk over a waist joint
         pelvis: { size: [0.34, 0.18, 0.26] },
@@ -184,12 +253,133 @@ export const PEOPLE: PeopleConfig = {
         shinL: { size: [0.12, 0.4, 0.14] }, shinR: { size: [0.12, 0.4, 0.14] },
         footL: { size: [0.13, 0.07, 0.3], color: 0x1a1d22 }, footR: { size: [0.13, 0.07, 0.3], color: 0x1a1d22 },
       },
+      gear: [
+        // a hydraulic spine down the waist's back
+        { bone: 'belly', offset: [0, 0.085, 0.115], size: [0.06, 0.15, 0.025], color: 'gloves' },
+        // unit bands on the pauldrons, painted, never lit
+        { bone: 'shoulderL', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 'trim' },
+        { bone: 'shoulderR', offset: [0, 0.08, 0], size: [0.2, 0.02, 0.2], color: 'trim' },
+        // the elbow and knee actuators
+        { bone: 'foreArmL', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
+        { bone: 'foreArmR', offset: [0, 0.01, 0], size: [0.14, 0.06, 0.14], color: 0x1f2329 },
+        { bone: 'shinL', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
+        { bone: 'shinR', offset: [0, 0.01, 0], size: [0.17, 0.08, 0.19], color: 0x1f2329 },
+        // the rams on the back of each thigh, and the calf plates
+        { bone: 'thighL', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 'gloves' },
+        { bone: 'thighR', offset: [0, -0.2, 0.095], size: [0.05, 0.3, 0.05], color: 'gloves' },
+        { bone: 'shinL', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 'jacket' },
+        { bone: 'shinR', offset: [0, -0.21, 0.085], size: [0.13, 0.3, 0.03], color: 'jacket' },
+      ],
+      chassis: 'unit',
+      builds: { average: 3, heavy: 1 },
       height: [1.7, 1.8],
       girth: [1.0, 1.06],
       names: [],
       hair: {},
       brow: { thick: [0, 0], tilt: [0, 0] },
-      beard: 0,
+      facial: { none: 1 },
+      scar: 0,
+      glasses: 0,
+    },
+    // a bare endoskeleton: a steel skull and rods, a ribcage over a dark
+    // core, pistons down the backs of the limbs, and two eyes that burn
+    endo: {
+      heads: [{ shape: { size: [0.2, 0.235, 0.22], offset: [0, 0.12, 0], taper: -0.3, bevel: 0.035 }, weight: 1 }],
+      morph: {
+        // the hips a dark block, their crests steel (`gear`)
+        pelvis: { size: [0.2, 0.08, 0.12] },
+        // the belly is the lumbar column
+        belly: { size: [0.075, 0.19, 0.075] },
+        chest: { size: [0.3, 0.24, 0.17], taper: [-0.2, -0.1] },
+        neck: { size: [0.055, 0.085, 0.055] },
+        eyeL: { hide: true }, eyeR: { hide: true }, maw: { hide: true }, brow: { hide: true },
+        jaw: { size: [0.14, 0.035, 0.11], taper: [-0.25, 0] },
+        shoulderL: { size: [0.095, 0.085, 0.095] }, shoulderR: { size: [0.095, 0.085, 0.095] },
+        armL: { size: [0.048, 0.33, 0.048] }, armR: { size: [0.048, 0.33, 0.048] },
+        foreArmL: { size: [0.042, 0.25, 0.045] }, foreArmR: { size: [0.042, 0.25, 0.045] },
+        handL: { size: [0.08, 0.08, 0.034] }, handR: { size: [0.08, 0.08, 0.034] },
+        fingersL: { size: [0.075, 0.08, 0.026] }, fingersR: { size: [0.075, 0.08, 0.026] },
+        thumbL: { size: [0.022, 0.055, 0.026] }, thumbR: { size: [0.022, 0.055, 0.026] },
+        thighL: { size: [0.058, 0.43, 0.058] }, thighR: { size: [0.058, 0.43, 0.058] },
+        shinL: { size: [0.05, 0.4, 0.05] }, shinR: { size: [0.05, 0.4, 0.05] },
+        footL: { size: [0.1, 0.045, 0.26] }, footR: { size: [0.1, 0.045, 0.26] },
+      },
+      tint: {
+        pelvis: 'trousers', belly: 'trousers', chest: 'trousers', neck: 'gloves', jaw: 'gloves',
+        shoulderL: 'trousers', shoulderR: 'trousers', armL: 'gloves', armR: 'gloves', foreArmL: 'gloves', foreArmR: 'gloves',
+        handL: 'gloves', handR: 'gloves', fingersL: 'gloves', fingersR: 'gloves', thumbL: 'gloves', thumbR: 'gloves',
+        thighL: 'gloves', thighR: 'gloves', shinL: 'gloves', shinR: 'gloves', footL: 'gloves', footR: 'gloves',
+      },
+      gear: [
+        // the ribcage: four ribs round the dark core, a collarbone, a
+        // sternum before and a spine behind
+        { bone: 'chest', offset: [0, 0.05, 0], size: [0.31, 0.02, 0.2], color: 'gloves', bevel: 0.006 },
+        { bone: 'chest', offset: [0, 0.1, 0], size: [0.33, 0.02, 0.205], color: 'gloves', bevel: 0.006 },
+        { bone: 'chest', offset: [0, 0.15, 0], size: [0.33, 0.02, 0.205], color: 'gloves', bevel: 0.006 },
+        { bone: 'chest', offset: [0, 0.2, 0], size: [0.31, 0.02, 0.2], color: 'gloves', bevel: 0.006 },
+        { bone: 'chest', offset: [0, 0.238, -0.02], size: [0.36, 0.022, 0.07], color: 'gloves', bevel: 0.008 },
+        { bone: 'chest', offset: [0, 0.13, -0.092], size: [0.034, 0.22, 0.014], color: 'gloves', bevel: 0.005 },
+        { bone: 'chest', offset: [0, 0.13, 0.09], size: [0.045, 0.26, 0.03], color: 'trim', bevel: 0.006 },
+        // the hips' crests, angled out from the column
+        { bone: 'pelvis', offset: [-0.085, 0.07, 0], size: [0.1, 0.028, 0.13], color: 'gloves', bevel: 0.01, rot: [0, 0, 0.35] },
+        { bone: 'pelvis', offset: [0.085, 0.07, 0], size: [0.1, 0.028, 0.13], color: 'gloves', bevel: 0.01, rot: [0, 0, -0.35] },
+        // a piston down the back of each upper arm, the elbow's ball
+        { bone: 'armL', offset: [0, -0.17, 0.034], size: [0.022, 0.2, 0.022], color: 'trim' },
+        { bone: 'armR', offset: [0, -0.17, 0.034], size: [0.022, 0.2, 0.022], color: 'trim' },
+        { bone: 'armL', offset: [0, -0.33, 0], size: [0.062, 0.058, 0.062], color: 'trousers', bevel: 0.02 },
+        { bone: 'armR', offset: [0, -0.33, 0], size: [0.062, 0.058, 0.062], color: 'trousers', bevel: 0.02 },
+        // the forearm's second bone, and the wrist
+        { bone: 'foreArmL', offset: [0.03, -0.125, 0], size: [0.026, 0.22, 0.028], color: 'gloves' },
+        { bone: 'foreArmR', offset: [-0.03, -0.125, 0], size: [0.026, 0.22, 0.028], color: 'gloves' },
+        { bone: 'foreArmL', offset: [0, -0.25, 0], size: [0.052, 0.03, 0.05], color: 'trousers' },
+        { bone: 'foreArmR', offset: [0, -0.25, 0], size: [0.052, 0.03, 0.05], color: 'trousers' },
+        // the hip's ball, a ram down the back of the thigh, the knee
+        { bone: 'thighL', offset: [0, -0.01, 0], size: [0.08, 0.075, 0.08], color: 'trousers', bevel: 0.025 },
+        { bone: 'thighR', offset: [0, -0.01, 0], size: [0.08, 0.075, 0.08], color: 'trousers', bevel: 0.025 },
+        { bone: 'thighL', offset: [0, -0.21, 0.045], size: [0.03, 0.28, 0.03], color: 'trim' },
+        { bone: 'thighR', offset: [0, -0.21, 0.045], size: [0.03, 0.28, 0.03], color: 'trim' },
+        { bone: 'thighL', offset: [0, -0.43, 0], size: [0.074, 0.068, 0.074], color: 'trousers', bevel: 0.022 },
+        { bone: 'thighR', offset: [0, -0.43, 0], size: [0.074, 0.068, 0.074], color: 'trousers', bevel: 0.022 },
+        // a calf ram, and the ankle
+        { bone: 'shinL', offset: [0, -0.17, 0.04], size: [0.026, 0.24, 0.026], color: 'trim' },
+        { bone: 'shinR', offset: [0, -0.17, 0.04], size: [0.026, 0.24, 0.026], color: 'trim' },
+        { bone: 'shinL', offset: [0, -0.4, 0], size: [0.056, 0.04, 0.056], color: 'trousers' },
+        { bone: 'shinR', offset: [0, -0.4, 0], size: [0.056, 0.04, 0.056], color: 'trousers' },
+      ],
+      chassis: 'endo',
+      builds: { average: 2, lean: 1 },
+      height: [1.72, 1.84],
+      girth: [1.0, 1.03],
+      names: [],
+      hair: {},
+      brow: { thick: [0, 0], tilt: [0, 0] },
+      facial: { none: 1 },
+      scar: 0,
+      glasses: 0,
+    },
+  },
+
+  builds: {
+    average: { height: 1, girth: 1, scale: {} },
+    // tall and spare
+    lean: {
+      height: 1.04, girth: 0.9,
+      scale: { chest: [0.9, 1, 0.86], belly: [0.8, 1, 0.8], pelvis: [0.92, 1, 0.92], shoulder: [0.9, 1, 0.9], arm: [0.86, 1, 0.86], foreArm: [0.86, 1, 0.86], thigh: [0.86, 1, 0.86], shin: [0.86, 1, 0.86] },
+    },
+    // big in the shoulders and the arms, narrow at the waist
+    broad: {
+      height: 1.02, girth: 1.03,
+      scale: { chest: [1.2, 1.04, 1.08], shoulder: [1.3, 1.14, 1.2], arm: [1.18, 1, 1.14], foreArm: [1.14, 1, 1.1], belly: [0.92, 1, 0.94], pelvis: [0.96, 1, 0.96] },
+    },
+    // a belly, a deep chest, heavy legs
+    heavy: {
+      height: 0.99, girth: 1.08,
+      scale: { belly: [1.38, 1.1, 1.6], chest: [1.14, 1.02, 1.24], pelvis: [1.18, 1, 1.2], shoulder: [1.1, 1, 1.1], arm: [1.14, 1, 1.14], foreArm: [1.08, 1, 1.08], thigh: [1.2, 1, 1.16], shin: [1.1, 1, 1.1] },
+    },
+    // short and solid
+    stocky: {
+      height: 0.9, girth: 1.08,
+      scale: { chest: [1.1, 0.95, 1.1], belly: [1.1, 0.95, 1.12], shoulder: [1.12, 1, 1.12], arm: [1.14, 0.93, 1.14], foreArm: [1.1, 0.93, 1.1], thigh: [1.14, 0.92, 1.1], shin: [1.1, 0.92, 1.08] },
     },
   },
 
@@ -207,6 +397,7 @@ export const PEOPLE: PeopleConfig = {
   skins: SKINS,
   irises: IRISES,
   hairColours: HAIR,
+  dyes: [0x2e4a8a, 0x2f6a3a, 0x5a2a7a, 0x8a5a1a],
   sclera: 0xe4ddd0,
   lip: 0.64,
   hairDepth: [0.011, 0.014],
@@ -231,5 +422,5 @@ export const PEOPLE: PeopleConfig = {
   ],
   nicknameAt: 2,
   nameMax: 22,
-  gearMax: 44,
+  gearMax: 56,
 };

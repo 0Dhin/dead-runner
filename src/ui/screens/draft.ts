@@ -8,7 +8,7 @@ import { CONFIG, DROP_KINDS, type BallKind, type DropKind, type PerkTier } from 
 import { type Run, type Ware, foundRow } from '../../meta/run.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { type Tone, button, chip, scrap, segmented } from '../kit/index.ts';
+import { type Tone, button, chip, priced, scrap, segmented } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, paddleArt, perkGlyph } from './loadout.ts';
 import './draft.css';
@@ -184,7 +184,7 @@ function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
     why
       ? el('div', { class: 'dr-ware__why t-footnote', text: why })
       : button({
-        text: `${num(w.price)} scrap`, label: scrap(w.price), style: 'tinted', small: true,
+        ...priced(null, w.price), style: 'tinted', small: true,
         onTap: () => { if (run.buy(w, i)) { a.sound?.('equip'); a.onBuy(); } },
       }),
   );

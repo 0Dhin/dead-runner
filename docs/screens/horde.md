@@ -2,8 +2,8 @@
 kind: screen
 title: The horde — W14, and a body's page, W14b
 status: current
-updated: 2026-09-24
-verified: 3b97342e91
+updated: 2026-09-25
+verified: 1eafcc9000
 figma: W14, W14b
 source:
   - src/ui/screens/horde.ts

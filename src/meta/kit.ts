@@ -35,10 +35,9 @@ const KIT_SALT = 0x6b8b4567;
 export function dailyKit(day: number): Kit {
   const r = new Prng((daySeed(day) ^ KIT_SALT) >>> 0);
   const pool = kitPool();
-  const pick = <K>(rows: K[]): K => rows[Math.floor(r.next() * rows.length)];
-  const role = pick(pool.roles);
-  const ball = pick(pool.balls);
-  const paddle = pick(pool.paddles);
+  const role = r.pick(pool.roles);
+  const ball = r.pick(pool.balls);
+  const paddle = r.pick(pool.paddles);
   // human, so a person of the day never shows an augment the siege ignores
   const who = person(Math.floor(r.next() * 0xffffffff) >>> 0, { role, kind: 'human', joined: 'recruit' });
   return { role, ball, paddle, who };

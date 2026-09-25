@@ -91,7 +91,6 @@ export function mix(...xs: number[]): number {
 
 export const noKit = (): SurvivorKit => ({ paddle: 'hands', packKind: 'satchel', pack: recordsFor(BALL_KINDS, () => 0) });
 
-const pick = <T>(r: Prng, xs: readonly T[]): T => xs[Math.floor(r.next() * xs.length)];
 /** one of `keys` by its weight */
 export function weighted<K>(r: Prng, keys: readonly K[], weight: (k: K) => number): K {
   const total = keys.reduce((n, k) => n + weight(k), 0);
@@ -101,7 +100,7 @@ export function weighted<K>(r: Prng, keys: readonly K[], weight: (k: K) => numbe
 }
 
 /** the roles a kind may take, in table order */
-export const rolesFor = (kind: Kind): RoleKind[] => ROLE_KINDS.filter((k) => CONFIG.roles[k].kinds.includes(kind));
+const rolesFor = (kind: Kind): RoleKind[] => ROLE_KINDS.filter((k) => CONFIG.roles[k].kinds.includes(kind));
 
 /** the traits a person may draw into a slot: their kind's, never an
  *  augment's, never one held */
@@ -118,11 +117,11 @@ export function person(seed: number, draw: Draw = {}, taken: readonly string[] =
   const r = new Prng((seed ^ WHO_SALT) >>> 0);
   const kinds = draw.role ? KINDS.filter((k) => CONFIG.roles[draw.role!].kinds.includes(k)) : KINDS;
   const kind = draw.kind ?? weighted(r, kinds, (k) => P.kinds[k].weight);
-  const role = draw.role ?? pick(r, rolesFor(kind));
-  const body = draw.body ?? pick(r, P.kinds[kind].bodies);
-  const augment = kind === 'cyborg' ? pick(r, P.augments) : null;
+  const role = draw.role ?? r.pick(rolesFor(kind));
+  const body = draw.body ?? r.pick(P.kinds[kind].bodies);
+  const augment = kind === 'cyborg' ? r.pick(P.augments) : null;
   const first = augment ? augmentTrait(augment) : null;
-  const traits: TraitId[] = first ? [first] : [pick(r, traitPool(kind, []))];
+  const traits: TraitId[] = first ? [first] : [r.pick(traitPool(kind, []))];
   let name = nameOf(r, kind, body);
   for (let i = 0; taken.includes(name) && i < 40; i++) name = nameOf(r, kind, body);
   if (taken.includes(name)) name = `${name} ${taken.length + 1}`;
@@ -141,13 +140,13 @@ export function person(seed: number, draw: Draw = {}, taken: readonly string[] =
 }
 
 /** the trait an augment carries */
-export function augmentTrait(a: Augment): TraitId {
+function augmentTrait(a: Augment): TraitId {
   return TRAIT_IDS.find((id) => CONFIG.traits[id].augment === a)!;
 }
 
 function nameOf(r: Prng, kind: Kind, body: Body): string {
-  if (kind === 'robot') return `${pick(r, P.series)}-${1 + Math.floor(r.next() * 98)}`;
-  return `${pick(r, P.bodies[body].names)} ${pick(r, P.surnames)}`;
+  if (kind === 'robot') return `${r.pick(P.series)}-${1 + Math.floor(r.next() * 98)}`;
+  return `${r.pick(P.bodies[body].names)} ${r.pick(P.surnames)}`;
 }
 
 // ── the roster's view of a person ─────────────────────────────────────────
@@ -170,10 +169,10 @@ export function grown(p: Person): Person {
     const pool = traitPool(p.kind, traits);
     if (!pool.length) break;
     const r = new Prng((p.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
-    traits = [...traits, pick(r, pool)];
+    traits = [...traits, r.pick(pool)];
   }
   const nickname = p.nickname || (rank >= P.nicknameAt
-    ? pick(new Prng((p.seed ^ 0x51ed270b) >>> 0), P.nicknames[p.role])
+    ? new Prng((p.seed ^ 0x51ed270b) >>> 0).pick(P.nicknames[p.role])
     : '');
   return traits === p.traits && nickname === p.nickname ? p : { ...p, traits, nickname };
 }
@@ -250,7 +249,7 @@ export function personFrom(raw: unknown): Person | null {
 }
 
 /** a kit salvaged field by field: an unknown row costs that field */
-export function kitFrom(raw: unknown): SurvivorKit {
+function kitFrom(raw: unknown): SurvivorKit {
   const kit = isObj(raw) ? raw : {};
   const out = noKit();
   if (isRow(CONFIG.paddles, kit.paddle)) out.paddle = kit.paddle;

@@ -201,6 +201,12 @@ export function packLine(pack: Record<BallKind, number>): string {
   return parts.join(' · ');
 }
 
+/** a shield, a pack and some scrap, in a line: "The Cordon · Frost ×2 · 60
+ *  scrap", or nothing */
+export function carriedLine(balls: Record<BallKind, number>, scrap: number, shield: PaddleKind | null = null): string {
+  return [shield && shield !== 'hands' ? CONFIG.paddles[shield].name : '', packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ');
+}
+
 /** The next board's ball: the Standard and every ball still in the pack. The
  *  pick is that board's alone; the board after goes back to the Standard. */
 export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLElement[] {

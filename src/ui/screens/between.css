@@ -18,14 +18,6 @@
 /* a shelf sits flush under its header */
 .bt > .k-shelf { margin: 0 0 6px; }
 
-/* the tile grid, scrolling under the material tab bar */
-.bt-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  padding: 4px var(--inset) 8px;
-}
-
 /* ── the pips a place wears: one per difficulty beaten ────────────────── */
 
 .bt-cards { display: flex; gap: 5px; }

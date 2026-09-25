@@ -11,7 +11,7 @@ import type { RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, sheetBody, slots } from '../kit/index.ts';
+import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, priced, row, scrap, sectionHeader, sheetBody, shortOf, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, packArt, packedList, paddleArt, perkGlyph, stashNote, wayIn, type PickActions, type WayIn } from './loadout.ts';
 import { choosePaddle, packPicker } from './picker.ts';
@@ -118,22 +118,19 @@ function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () =
     default:
       if (def.cost !== undefined) {
         const cost = def.cost;
-        // buying asks first: the sheet is where the scrap is spent
-        return w.canBuy
-          ? button({
-            text: `Buy · ${num(cost)} scrap`, label: el('span', null, 'Buy · ', scrap(cost)),
-            style: 'filled', role: 'primary',
-            onTap: () => c.shell.push(() => buySheet(c, def.name, art(), cost, () => buy(cost))),
-          })
-          : button({
-            text: `${num(cost)} scrap · ${num(cost - c.profile.scrap)} more`,
-            label: el('span', null, scrap(cost), ` · ${num(cost - c.profile.scrap)} more`),
-            style: 'gray', disabled: true,
-          });
+        return buyFoot(c, 'Buy', cost, def.name, art, () => buy(cost), w.canBuy);
       }
       if (def.find) return button({ text: 'Found on the road', style: 'gray', disabled: true });
       return null; // a feat: the row above says it
   }
+}
+
+/** the one Filled button that spends, asking first on the buy sheet; short
+ *  of it, the price and how much more (Gray and disabled, never hidden) */
+export function buyFoot(c: Between, verb: string, cost: number, name: string, art: () => Node, onBuy: () => void, can = c.profile.scrap >= cost): HTMLElement {
+  return can
+    ? button({ ...priced(verb, cost), style: 'filled', role: 'primary', onTap: () => c.shell.push(() => buySheet(c, name, art(), cost, onBuy)) })
+    : button({ ...shortOf(cost, c.profile.scrap), style: 'gray', disabled: true });
 }
 
 /** The buy sheet: the row, its price, the balance before and after, and the
@@ -181,7 +178,7 @@ function marksSection(c: Between, here: Page[], row_: string): (Node | null)[] {
       const detail: Node | string = taken ? chip('Taken', 'state')
         : !isNext ? chip('After the last', 'neutral')
           : next && next.can
-            ? button({ text: `${num(m.cost)} scrap`, label: scrap(m.cost), style: 'tinted', small: true, onTap: () => c.onProfile(buyMark(p, row_), stackOf(here)) })
+            ? button({ ...priced(null, m.cost), style: 'tinted', small: true, onTap: () => c.onProfile(buyMark(p, row_), stackOf(here)) })
             : el('span', { class: 'it-look__short t-footnote', text: next && next.boards < m.boards ? `${num(m.boards - next.boards)} boards to go` : `${num(m.cost - p.scrap)} short` });
       return row({ kind: 'value', title: `Mark ${['II', 'III'][i]} · ${m.name}`, subtitle: `${m.line}${!taken ? ` Clear ${m.boards} boards with it, ${num(m.cost)} scrap.` : ''}`, detail });
     })),
@@ -201,7 +198,7 @@ function paintsSection(c: Between, here: Page[], k: PaddleKind): (Node | null)[]
     if ((id ?? null) === (worn ?? null)) return chip('Worn', 'state');
     if (id === null || p.looks.includes(id)) return button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearLook(p, id, k), stackOf(here)) });
     return p.scrap >= price
-      ? button({ text: `${num(price)} scrap`, label: scrap(price), style: 'tinted', small: true, onTap: () => c.onProfile(buyLook(p, id), stackOf(here)) })
+      ? button({ ...priced(null, price), style: 'tinted', small: true, onTap: () => c.onProfile(buyLook(p, id), stackOf(here)) })
       : el('span', { class: 'it-look__short t-footnote', text: `${num(price - p.scrap)} short` });
   };
   return [
@@ -279,7 +276,7 @@ export const packPage = (from: From = FROM_CAMP, whose?: string): Page => (c, he
     const w = wayIn(t, p, open.includes(k), k === worn, false);
     const detail: Node | string = w.state === 'equipped' ? chip('Worn', 'state')
       : w.state === 'owned' ? button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearPack(p, k, who), stackOf(here)) })
-        : w.canBuy ? button({ text: `${num(t.cost!)} scrap`, label: scrap(t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, packArt(k), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
+        : w.canBuy ? button({ ...priced(null, t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, packArt(k), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
           : el('span', { class: 'it-look__short t-footnote', text: w.feat ? `${num(w.feat.at)} of ${num(w.feat.n)}` : w.note });
     return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail, icon: packArt(k) });
   });
@@ -477,7 +474,7 @@ function stockFoot(c: Between, kind: BallKind, here: Page[]): Node {
       const cost = price * n;
       const can = c.profile.scrap >= cost;
       return button({
-        text: `Buy ${n} · ${num(cost)} scrap`, label: el('span', null, `Buy ${n} · `, scrap(cost)),
+        ...priced(`Buy ${n}`, cost),
         style: i === 0 && can ? 'filled' : 'gray', role: i === 0 ? 'primary' : 'secondary', disabled: !can,
         onTap: () => c.onProfile(buyBalls(c.profile, kind, n), stackOf(here)),
       });
@@ -565,12 +562,7 @@ export const paddlePage = (kind: PaddleKind, from: From = FROM_CAMP): Page => (c
     footLine: w.state === 'lost' && !w.canBuy ? nearestPay(c, w.price! - c.profile.scrap) : wayLine(c, w),
     // a lost shield is bought back for a share of its price, through the buy sheet
     foot: w.state === 'lost'
-      ? (w.canBuy
-        ? button({
-          text: `Replace · ${num(w.price!)} scrap`, label: el('span', null, 'Replace · ', scrap(w.price!)), style: 'filled', role: 'primary',
-          onTap: () => c.shell.push(() => buySheet(c, def.name, paddleArt(kind), w.price!, () => c.onProfile(replaceShield(c.profile, kind), stackOf(here)))),
-        })
-        : button({ text: `Replace · ${num(w.price!)} scrap`, label: el('span', null, 'Replace · ', scrap(w.price!)), style: 'gray', disabled: true }))
+      ? buyFoot(c, 'Replace', w.price!, def.name, () => paddleArt(kind), () => c.onProfile(replaceShield(c.profile, kind), stackOf(here)), w.canBuy)
       : wayFoot(c, w, def, () => paddleArt(kind),
         () => equipPaddle(c, here, kind, c.profile.survivor),
         (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),

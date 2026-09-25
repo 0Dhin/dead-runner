@@ -11,7 +11,7 @@ import { hordePage } from './horde.ts';
 import { buyBalls, unlockedBalls, unlockedPacks, unlockedPaddles } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, group, row, scrap, sectionHeader, segmented, tile } from '../kit/index.ts';
+import { button, group, priced, row, sectionHeader, segmented, tile } from '../kit/index.ts';
 import { PADDLE_ORDER, ballArt, ballTile, packArt, packTile, paddleArt, paddleTile, perkGlyph, wayIn, type WayIn } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, packPage, paddlePage, perkPage } from './item.ts';
 import { rosterPart } from './people.ts';
@@ -87,7 +87,7 @@ function restock(c: Between, here: Page[]): Node[] {
           el('div', { class: 'cp-stock__name t-footnote-sb', text: CONFIG.balls[k].name }),
           el('div', { class: 'cp-stock__count t-caption', text: `${num(p.stock[k])} in the stash` }),
           button({
-            text: `Buy ${lot} · ${num(cost)} scrap`, label: el('span', null, `Buy ${lot} · `, scrap(cost)),
+            ...priced(`Buy ${lot}`, cost),
             style: 'tinted', small: true, disabled: p.scrap < cost,
             onTap: () => c.onProfile(buyBalls(c.profile, k, lot), stackOf(here)),
           }),

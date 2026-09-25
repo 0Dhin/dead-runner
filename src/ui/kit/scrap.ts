@@ -26,6 +26,16 @@ export function scrap(n: number, o: ScrapOpts = {}): HTMLSpanElement {
   return node;
 }
 
+/** a button's words for a price: "Buy · 320 scrap" (or the price alone), the
+ *  price wearing the glyph — `text` names the button, `label` is its face */
+export const priced = (verb: string | null, n: number): { text: string; label: HTMLElement } => verb === null
+  ? { text: `${num(n)} scrap`, label: scrap(n) }
+  : { text: `${verb} · ${num(n)} scrap`, label: el('span', null, `${verb} · `, scrap(n)) };
+
+/** …and for a price not yet had: "320 scrap · 40 more" */
+export const shortOf = (n: number, have: number): { text: string; label: HTMLElement } =>
+  ({ text: `${num(n)} scrap · ${num(n - have)} more`, label: el('span', null, scrap(n), ` · ${num(n - have)} more`) });
+
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** the number on two gears, floored so a small change still moves */

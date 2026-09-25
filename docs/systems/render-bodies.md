@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-25
-verified: 67fe002163
+verified: ae81f252e5
 source:
   - src/render/body.ts
   - src/render/puppet.ts

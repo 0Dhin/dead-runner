@@ -10,7 +10,7 @@ import { clockOf, type NightNode } from '../../meta/night.ts';
 import type { Run } from '../../meta/run.ts';
 import { shortName, type Person } from '../../meta/people.ts';
 import { el } from '../el.ts';
-import { cssHex, hhmm } from '../format.ts';
+import { count, cssHex, hhmm } from '../format.ts';
 import { button, chip, group, row, sheetBody, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
@@ -45,7 +45,7 @@ function clock(run: Run): HTMLElement {
     el('div', 'ng-clock__ends',
       el('span', { class: 't-caption', text: hhmm(from) }),
       // how far there is to go, in boards (the hour is in the nav bar)
-      el('span', { class: 't-caption ng-clock__at', text: left > 0 ? `Dawn in ${left} ${left === 1 ? 'board' : 'boards'}` : 'Dawn' }),
+      el('span', { class: 't-caption ng-clock__at', text: left > 0 ? `Dawn in ${count(left, 'board')}` : 'Dawn' }),
       el('span', { class: 't-caption', text: `${hhmm((from + span) % 24)} dawn` }),
     ),
   );

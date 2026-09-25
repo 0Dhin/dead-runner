@@ -21,7 +21,7 @@ import type { PaddleKind } from './paddles.ts';
 import type { SceneKind } from './scenes.ts';
 import type { NodeType, SpecialKind, Tier } from './night.ts';
 import type { RoleKind } from './roles.ts';
-import type { Kind } from './people.ts';
+import type { BuildKind, Kind } from './people.ts';
 import type { TraitId } from './traits.ts';
 import type { ZombieType } from './zombies.ts';
 import type { Level, SoundKey, UiKey } from './audio.ts';
@@ -38,6 +38,7 @@ export const PADDLE_KINDS = Object.keys(PADDLES) as PaddleKind[];
 /** the Sentry first: the role a bare sim plays, and the order the day's kit draws in */
 export const ROLE_KINDS = Object.keys(ROLES) as RoleKind[];
 export const KINDS = Object.keys(PEOPLE.kinds) as Kind[];
+export const BUILD_KINDS = Object.keys(PEOPLE.builds) as BuildKind[];
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 export const ZOMBIE_TYPES = Object.keys(ZOMBIES) as ZombieType[];
 export const DROP_KINDS = Object.keys(DROPS.kinds) as DropKind[];

@@ -3,7 +3,7 @@ kind: system
 title: The profile and the save
 status: current
 updated: 2026-09-25
-verified: ff57756755
+verified: 6ecbf06a29
 source:
   - src/meta/profile.ts#read
   - src/meta/profile.ts#MIGRATIONS

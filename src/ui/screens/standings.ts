@@ -9,7 +9,7 @@ import { NAME_MAX, NAME_WHY, checkName } from '../../meta/names.ts';
 import { podium } from '../../meta/podium.ts';
 import { TOP_MAX, type DayStandings, type Standing } from '../../meta/protocol.ts';
 import { el, fill } from '../el.ts';
-import { num } from '../format.ts';
+import { count, num } from '../format.ts';
 import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, sheetBody, type PosterFoot, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
@@ -160,7 +160,7 @@ export function lodgeFace(c: Between): PosterFoot | null {
   };
   const you = d.you;
   if (!you) return { ...foot, ...(lastNight ?? { fact: `${num(d.total)} on today’s standings · ${untilMidnight(new Date(), true)} left`, factTone: 'plain' }) };
-  if (p.passed > 0) return { ...foot, fact: `Down ${num(p.passed)} ${p.passed === 1 ? 'place' : 'places'} since your run`, factTone: 'tint' };
+  if (p.passed > 0) return { ...foot, fact: `Down ${count(p.passed, 'place')} since your run`, factTone: 'tint' };
   if (you.rank === 1) return { ...foot, fact: p.below ? `First, ahead by ${num(you.score - p.below.score)}` : 'First on today’s standings', factTone: 'gold' };
   const tone = you.rank <= 3 ? 'gold' : 'plain';
   const a = p.above;

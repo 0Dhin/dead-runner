@@ -3,7 +3,7 @@ kind: screen
 title: Tonight — W2
 status: current
 updated: 2026-09-25
-verified: d33363cb19
+verified: 07dbf4f56a
 figma: W2
 source:
   - src/ui/screens/tonight.ts

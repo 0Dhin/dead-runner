@@ -3,7 +3,7 @@ kind: system
 title: The stash, the pack and the fallen
 status: current
 updated: 2026-09-25
-verified: ae12fe521e
+verified: 82268580fd
 source:
   - src/config/stash.ts
   - src/meta/profile.ts#grantStarters

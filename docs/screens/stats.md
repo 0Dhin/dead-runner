@@ -2,8 +2,8 @@
 kind: screen
 title: Stats — W17
 status: current
-updated: 2026-09-24
-verified: a6db2aeb38
+updated: 2026-09-25
+verified: fd5dccc7de
 figma: W17
 source:
   - src/ui/screens/between.ts#statsPage

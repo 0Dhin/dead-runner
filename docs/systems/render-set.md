@@ -2,8 +2,8 @@
 kind: system
 title: The set — scenes and the dressing
 status: current
-updated: 2026-09-24
-verified: 38562151a5
+updated: 2026-09-25
+verified: cc7baf9c2c
 source:
   - src/render/set/dress.ts
   - src/render/set/props.ts

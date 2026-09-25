@@ -3,7 +3,7 @@ kind: screen
 title: A shield's page — W13
 status: current
 updated: 2026-09-25
-verified: e00cff467b
+verified: 1c40ceaa1f
 figma: W13
 source:
   - src/ui/screens/item.ts#paddlePage
@@ -23,8 +23,8 @@ body's page, a kit strip on the road).
 - The name, the eyebrow, the line.
 - THE ONE ACTION: **Equip**; *Equipped*, disabled; **Buy** or the disabled
   price with the nearest-pay footnote; **Replace** for a shield lost to the
-  fallen (`replacePrice`, a quarter of its band), through the buy sheet;
-  *Found on the road*.
+  fallen (`replacePrice`, a quarter of its band), through the buy sheet, or
+  short of it the price and how much more; *Found on the road*.
 - *What changes · against the Cordon*: paired bars, only what differs.
 - *What it does*: its verb and weight in words.
 - *Marks* and *Paint* (once yours): each paint a swatch of its body over

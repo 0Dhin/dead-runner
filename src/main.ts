@@ -4,7 +4,7 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type PaddleKind, type SceneKind, type Tier } from './config.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type Look, type PaddleKind, type SceneKind, type Tier } from './config.ts';
 import { Run, plainBearer, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type News, type Opened, type Profile, ballsIn, newsOf, nightOpts, choose, dreadOpen, paintOf, heldPaddles, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, personOf, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, unlockedBalls, unlockedPacks, unlockedPaddles, withKit, kitForRun } from './meta/profile.ts';
@@ -40,14 +40,14 @@ import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
 import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
 import { takeOne, theFind, theTrader } from './ui/screens/draft.ts';
-import { type LoadoutMode, type PickActions, loadout, packLine } from './ui/screens/loadout.ts';
+import { type LoadoutMode, type PickActions, carriedLine, loadout } from './ui/screens/loadout.ts';
 import { chooseBallFor, choosePaddle, chooseSurvivor, packPicker } from './ui/screens/picker.ts';
 import { boardFor, goodOn } from './meta/board.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import { campAt, type Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
 import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
-import { hhmm, num } from './ui/format.ts';
+import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
@@ -426,11 +426,12 @@ function dressBearer(who: Person = outTonight(), paddle: PaddleKind = run.paddle
 }
 
 /** the survivor a night left on this board, turned and walking; one who fell
- *  before survivors were people wears someone drawn for them */
-function turnedHere(): { who: Person; balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind } | null {
+ *  before survivors were people has no name, and wears someone drawn for them */
+function turnedHere(): { who: Person | null; look: Look; balls: Record<BallKind, number>; scrap: number; paddle: PaddleKind } | null {
   const f = run.fallenOn() && run.fallen?.turned ? run.fallen : null;
   if (!f) return null;
-  return { who: profile.fallen?.who ?? person(profile.seed, { kind: 'human', role: 'sentry' }), balls: f.balls, scrap: f.scrap, paddle: f.paddle };
+  const who = profile.fallen?.who ?? null;
+  return { who, look: lookOf(who ?? person(profile.seed, { kind: 'human', role: 'sentry' })), balls: f.balls, scrap: f.scrap, paddle: f.paddle };
 }
 
 /** dress the board the sim is on, and name it if we have arrived somewhere new */
@@ -438,8 +439,8 @@ function setScene(): void {
   dressBearer();
   // …and the fallen, on their board, in their own look
   const t = turnedHere();
-  view.fallen(t ? lookOf(t.who) : null, t ? fallenGlow(t.balls) : null, t && t.paddle !== 'hands' ? t.paddle : null);
-  hud.fallen(t ? { name: shortName(t.who), carried: carriedLine(t.balls, t.scrap) } : null);
+  view.fallen(t ? t.look : null, t ? fallenGlow(t.balls) : null, t && t.paddle !== 'hands' ? t.paddle : null);
+  hud.fallen(t ? { name: t.who ? shortName(t.who) : 'Your fallen', carried: carriedLine(t.balls, t.scrap) || 'nothing' } : null);
   view.show(sim.encounter, scenery.show(sim.encounter));
   // a new set casts new shadows, even under a page
   stage.refreshShadows();
@@ -460,11 +461,6 @@ function elsewhereCard(): HTMLElement {
   card.innerHTML = '<div class="elsewhere__card"><h2 class="t-title-2">Open in another tab</h2><p class="t-subhead">Zombie Breakout is playing in another tab or window, so this one has stopped.</p><button class="elsewhere__btn t-body" type="button">Play here instead</button></div>';
   card.querySelector('button')!.addEventListener('click', () => location.reload());
   return card;
-}
-
-/** what a fallen carries, in a line: "Frost ×2 · 60 scrap" */
-function carriedLine(balls: Record<BallKind, number>, scrap: number): string {
-  return [packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'nothing';
 }
 
 /** the glow of the ball a fallen carries most of, so the pack is seen before

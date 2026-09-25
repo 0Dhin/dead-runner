@@ -22,6 +22,11 @@ export class Prng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
+  /** one of `xs`, each as likely */
+  pick<T>(xs: readonly T[]): T {
+    return xs[Math.floor(this.next() * xs.length)];
+  }
+
   /** uniform in [lo, hi) */
   range(lo: number, hi: number): number {
     return lo + (hi - lo) * this.next();

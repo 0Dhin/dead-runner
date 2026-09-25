@@ -211,8 +211,6 @@ const lift = (c: number, k: number): number => {
   return (Math.round(r + (255 - r) * k) << 16) | (Math.round(g + (255 - g) * k) << 8) | Math.round(b + (255 - b) * k);
 };
 
-const pick = <T>(list: readonly T[], r: Prng): T => list[Math.floor(r.next() * list.length)];
-
 const tiltOf = (rule: Tilt, r: Prng): [number, number] => [(rule.pitch ?? 0) + (rule.lean ? r.range(-rule.lean, rule.lean) : 0), rule.roll ?? 0];
 
 /** the yaw that points a prop's front (+z, landing on sim (sin yaw,
@@ -411,7 +409,7 @@ function put(
   const def = PROPS[kind];
   // drawn only for a prop with variants, so other scenes' streams are unchanged
   const boxes = def.variants ? def.variants[Math.floor(r.next() * def.variants.length)] : def.boxes;
-  if (paint < 0) paint = def.paints ? pick(def.paints, r) : 0x808080;
+  if (paint < 0) paint = def.paints ? r.pick(def.paints) : 0x808080;
   let wearLen = 1;
   let wearDim = 1;
   if (def.wear) {
@@ -539,7 +537,7 @@ function line(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: '
       }
       // across the trip, the rule's low pieces instead of the wall
       const trip = g && hazardTrip && rule.trip && y + 0.5 > hazardTrip.from && y < hazardTrip.to - 0.5 ? rule.trip : kinds;
-      let kind = pick(trip, r);
+      let kind = r.pick(trip);
       let e = extent(kind);
       const blocked = (): boolean => {
         const len = PROPS[kind].span;
@@ -597,8 +595,8 @@ function tryStand(scene: SceneDef, out: Dressing, r: Prng, kind: PropKind, band:
 function scatter(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'scatter' }>, r: Prng): void {
   const [from, to] = span(rule);
   for (let k = 0; k < rule.count; k++) {
-    const kind = pick(rule.kinds, r);
-    const paint = rule.paints ? pick(rule.paints, r) : -1;
+    const kind = r.pick(rule.kinds);
+    const paint = rule.paints ? r.pick(rule.paints) : -1;
     const scale = rule.scale ? r.range(rule.scale[0], rule.scale[1]) : 1;
     tryStand(scene, out, r, kind, rule.band, from, to, paint, 20, rule.side, scale);
   }
@@ -646,10 +644,10 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
       let w = r.range(rule.width[0], rule.width[1]);
       if (to - (y + w) < rule.width[0]) w = to - y;
       const hgt = r.range(rule.height[0], rule.height[1]);
-      const paint = pick(rule.paints, r);
+      const paint = r.pick(rule.paints);
       pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false);
       pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], UPRIGHT, lift(paint, 0.12), false);
-      pushBox(out, cx, hgt + 0.03, y + w / 2, [rule.depth - 0.4, 0.06, w - 0.4], UPRIGHT, pick(rule.roofPaints, r), false);
+      pushBox(out, cx, hgt + 0.03, y + w / 2, [rule.depth - 0.4, 0.06, w - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
       const x0 = right ? front + 0.7 : front - 0.7;
       const step = right ? 1.15 : -1.15;
       for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
@@ -664,7 +662,7 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
       const pieces = Math.round(w * rule.depth * rule.roofDensity * r.range(0.6, 1.4));
       const up: [number, number][] = [];
       for (let k = 0; k < pieces; k++) {
-        const kind = pick(rule.roof, r);
+        const kind = r.pick(rule.roof);
         const px = cx + r.range(-rule.depth / 2 + 1.2, rule.depth / 2 - 1.2);
         const py = y + r.range(1.1, w - 1.1);
         if (up.some(([ux, uy]) => Math.hypot(ux - px, uy - py) < 1.9)) continue;
@@ -689,11 +687,11 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
     let w = r.range(rule.width[0], rule.width[1]);
     if (to - (x + w) < rule.width[0]) w = to - x;
     const hgt = r.range(rule.height[0], rule.height[1]);
-    const paint = pick(rule.paints, r);
+    const paint = r.pick(rule.paints);
     const cx = x + w / 2;
     pushBox(out, cx, hgt / 2, cy, [w, hgt, rule.depth], UPRIGHT, paint, false);
     pushBox(out, cx, hgt + 0.11, cy, [w + 0.04, 0.22, rule.depth + 0.12], UPRIGHT, lift(paint, 0.12), false);
-    pushBox(out, cx, hgt + 0.03, cy, [w - 0.4, 0.06, rule.depth - 0.4], UPRIGHT, pick(rule.roofPaints, r), false);
+    pushBox(out, cx, hgt + 0.03, cy, [w - 0.4, 0.06, rule.depth - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
     for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
       for (let col = 0; col < 8; col++) {
         const wx = x + 0.7 + col * 1.15;
@@ -711,7 +709,7 @@ function treeline(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rul
   while (x < W + rule.reach) {
     const y = rule.at + r.range(-rule.depth, rule.depth);
     const scale = rule.scale ? r.range(rule.scale[0], rule.scale[1]) : 1;
-    put(scene, out, r, pick(rule.kinds, r), x, y, r.next() * TAU, -1, false, false, -1, false, 0, 0, scale);
+    put(scene, out, r, r.pick(rule.kinds), x, y, r.next() * TAU, -1, false, false, -1, false, 0, 0, scale);
     x += r.range(rule.every[0], rule.every[1]);
   }
 }

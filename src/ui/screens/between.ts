@@ -9,7 +9,7 @@ import { beatable, contractDone, contractShown, contractsReady, statOf, unlocked
 import { dropArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
-import { cssHex, num } from '../format.ts';
+import { count, cssHex, num } from '../format.ts';
 import { button, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { camp } from './camp.ts';
@@ -57,7 +57,7 @@ const paidPage: Page = (c) => {
   const total = paid.reduce((s, id) => s + CONFIG.contracts[id].pay, 0);
   return betweenPage(c, { id: 'paid', title: 'Paid', back: 'Contracts', tab: 'contracts' },
     group(...paid.map((id) => contractRow(c, id))),
-    footnote(`${num(total)} scrap taken over ${paid.length} ${paid.length === 1 ? 'contract' : 'contracts'}.`),
+    footnote(`${num(total)} scrap taken over ${count(paid.length, 'contract')}.`),
   );
 };
 
@@ -252,7 +252,7 @@ function standingsSection(c: Between, here: Page[]): (Node | null)[] {
  *  the Destructive button naming the act ("Start over", never "Yes"). */
 function startOverSheet(c: Between): Screen {
   const p = c.profile;
-  const had = `${num(p.stats.nights)} ${p.stats.nights === 1 ? 'night' : 'nights'} · ${num(p.scrap)} scrap`;
+  const had = `${count(p.stats.nights, 'night')} · ${num(p.scrap)} scrap`;
   return {
     id: 'startover',
     chrome: { sheet: { title: 'Start over?', line: had, control: 'none', onClose: () => c.shell.pop() }, scrim: 0.4 },
@@ -417,7 +417,7 @@ export function stats(c: Between): Screen {
     group(
       row({ kind: 'value', title: 'Balls played', detail: num(p.stats.spent) }),
       row({ kind: 'value', title: 'Fallen put down', subtitle: p.stats.lost ? `${num(p.stats.lost)} balls lost with one` : undefined, detail: num(p.stats.recovered) }),
-      row({ kind: 'value', title: 'Longest walk', detail: p.walks.longest ? `${num(p.walks.longest)} ${p.walks.longest === 1 ? 'place' : 'places'}` : 'None yet' }),
+      row({ kind: 'value', title: 'Longest walk', detail: p.walks.longest ? count(p.walks.longest, 'place') : 'None yet' }),
     ),
     sectionHeader({ title: 'The horde' }),
     hordeLedger(c),

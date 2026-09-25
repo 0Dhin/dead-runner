@@ -7,7 +7,7 @@
 import { CONFIG, ZOMBIE_TYPES, type Counter, type ZombieDef, type ZombieType } from '../../config.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
-import { num } from '../format.ts';
+import { count, num } from '../format.ts';
 import { chip, group, row, sectionHeader } from '../kit/index.ts';
 import { ballPage, dropsPage, itemScreen, paddlePage, perkPage, trade, type Stat } from './item.ts';
 import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
@@ -24,7 +24,7 @@ export const bodyArt = (type: ZombieType, big = false): HTMLElement =>
 
 /** a body is MET once one has been put down */
 const met = (c: Between, t: ZombieType): boolean => (c.profile.stats.killsBy[t] ?? 0) > 0;
-const hits = (n: number): string => `${n} ${n === 1 ? 'hit' : 'hits'}`;
+const hits = (n: number): string => count(n, 'hit');
 
 /** the four rules of the crowd as the sim runs them, in the player's words */
 const RULES: { title: string; line: string }[] = [

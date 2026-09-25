@@ -3,7 +3,7 @@ kind: system
 title: The stage and the camera
 status: current
 updated: 2026-09-25
-verified: 9ea2622bcc
+verified: e6100cb8ea
 source:
   - src/render/stage.ts
   - src/render/camera.ts

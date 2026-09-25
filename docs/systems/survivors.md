@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-25
-verified: 1d10ccef33
+verified: 2ed80bb86d
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -67,7 +67,7 @@ visor, the tray's glyph and a card on the handover say who has the shield
 
 `meta/people.ts`: `person(seed, draw, taken)` is a `Person` — a KIND
 (`CONFIG.people.kinds`: human, cyborg, robot, drawn by weight), a BODY (a
-human's or a cyborg's masc or fem, a machine's unit), a role the kind may
+human's or a cyborg's masc or fem, a machine's unit or endo), a role the kind may
 take, a name never worn at the Camp, on the road or on the memorial, a
 cyborg's AUGMENT, and the first TRAIT. The id is the seed in base 36.
 Everything but the seed and what the roster wrote over the draw is drawn
@@ -75,13 +75,25 @@ again on every read, so a save keeps a number and not a model.
 
 **The look** (`meta/look.ts`, `lookOf(sitter)`) comes off the same seed on
 a stream of its own, so adding a draw to who a person is never moves how
-they look: height and girth from the body's ranges, the head's shape, skin,
-irises, hair (a style the body weights, a colour, a depth), brows, a beard,
-the role's garment in one of its palettes (trousers now and then from
-another), a cyborg's augment on the model, a machine's chassis. Built off
-the head's own box: a feature on the front plane, hair the head grown by its
-depth. A look is memoised by sitter, since the rig dresses by identity
-(`PaddleRig.wear`); every look fits `people.gearMax`.
+they look. The seed first chooses the FEATURES (`featuresOf`): a BUILD the
+body weights (`people.builds`: a height, a girth and bones scaled — lean,
+broad, heavy, stocky — and what is worn on a bone moves out or in with it),
+a head of the body's shapes, skin, irises, a hair style (bald and balding
+among them, a crest dyed now and then), what grows on the face (stubble to a
+full beard hanging below the jaw), now and then a scar or glasses. Then the
+role's garment in one of its palettes (trousers now and then from another).
+Built off the head's own box: a feature on the front plane, hair the head
+grown by its depth. A look is memoised by sitter, since the rig dresses by
+identity (`PaddleRig.wear`); every look fits `people.gearMax`.
+
+**Steel.** A cyborg's augment is the bare endoskeleton on the model: a
+forearm of rods and a piston with a steel hand, half the face a plate with a
+lens that always burns, or a window in the chest onto a reactor; half of
+them wear a plate in the scalp too. A machine is one of two chassis
+(`BodyDef.chassis`): the riot UNIT behind a visor, or the ENDOSKELETON — a
+skull with a jaw and teeth, ribs, a spine and rods for limbs, its hardware
+the body's own gear. A machine's lit eyes (`Look.visor`) dim while the thumb
+has the shield.
 
 **Traits** (`CONFIG.traits`) are SIDEGRADES like every row: a plus and its
 price, measured on the levels (`--trait`, [the measurement](../measurements/traits.md)),
@@ -151,9 +163,10 @@ A person is not a row and has no file: their portrait is drawn at runtime
 
 - The roles' table, one verb each, a machine always the Relief —
   `test/roles.test.ts`; the dive and the Relief's watch there too.
-- Every seed draws someone the rig can wear and the roster can keep; traits
-  are sidegrades and never the pips; a person off a disk is salvaged —
-  `test/people.test.ts`.
+- Every seed draws someone the rig can wear and the roster can keep; every
+  build, style and beard a body weights is drawn and nothing else; a heavy
+  build buries nothing; each chassis has its eyes; traits are sidegrades and
+  never the pips; a person off a disk is salvaged — `test/people.test.ts`.
 - Rest and wounds, the road, the gate and bunks, mending and rebuilding,
   the traits in the bag, the save from before people — `test/roster.test.ts`.
 - The day's person — `test/kit.test.ts`.

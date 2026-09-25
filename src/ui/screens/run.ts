@@ -2,7 +2,7 @@
 // card, W10 Overrun and W11 Dawn (docs/screens/cleared.md), on the live board
 // through a scrim. W10 spends red exactly twice, W11 not at all.
 
-import { CONFIG, type BallKind, type FinaleCue, type PaddleKind, type SceneKind } from '../../config.ts';
+import { CONFIG, type FinaleCue, type SceneKind } from '../../config.ts';
 import type { News, Opened } from '../../meta/profile.ts';
 import { fullName, holdOf, livesOf, shortName, type Person } from '../../meta/people.ts';
 import { clockOf } from '../../meta/night.ts';
@@ -10,10 +10,10 @@ import type { Run } from '../../meta/run.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Placed } from '../../app/standings.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { count, hhmm, num } from '../format.ts';
 import { button, footnote, group, row, scrap, sectionHeader, sheetBody } from '../kit/index.ts';
 import { incomeLine } from './income.ts';
-import { packLine } from './loadout.ts';
+import { carriedLine, packLine } from './loadout.ts';
 import { kindName, traitLine } from './people.ts';
 import type { Screen, Shell } from '../shell.ts';
 import { briefingSheet, startScreen } from './start.ts';
@@ -216,7 +216,6 @@ function doneRows(ids: string[]): (Node | null)[] {
   ];
 }
 
-const nightsOf = (n: number): string => `${n} ${n === 1 ? 'night' : 'nights'}`;
 
 /** what the night did to the people, a row each: who rose, who is hurt, who
  *  is on the road, who came home, turned, ended or joined */
@@ -225,7 +224,7 @@ function newsRows(n: News | null): HTMLElement[] {
   const rows: HTMLElement[] = [];
   const o = n.out;
   if (o && n.fell) {
-    rows.push(row({ kind: 'value', title: `${fullName(o)} is missing`, subtitle: `Holding out where they fell. Clear that board yourself within ${nightsOf(holdOf(o))} to bring them home.`, detail: 'Missing', detailTone: 'tint' }));
+    rows.push(row({ kind: 'value', title: `${fullName(o)} is missing`, subtitle: `Holding out where they fell. Clear that board yourself within ${count(holdOf(o), 'night')} to bring them home.`, detail: 'Missing', detailTone: 'tint' }));
   } else if (o) {
     if (n.rank) rows.push(row({ kind: 'value', title: fullName(o), subtitle: n.rank.trait ? `A new trait: ${n.rank.trait}.` : `${num(o.record.dawns)} dawns survived.`, detail: n.rank.name, detailTone: 'gold' }));
     if (o.wounds > 0) {
@@ -235,7 +234,7 @@ function newsRows(n: News | null): HTMLElement[] {
         kind: 'value',
         title: `${shortName(o)} is ${heals ? 'wounded' : 'damaged'}`,
         subtitle: heals ? 'A wound heals every night someone else goes out, or at the Camp, for scrap.' : 'A machine is repaired at the Camp, for scrap.',
-        detail: `${lives} ${lives === 1 ? 'life' : 'lives'}`, detailTone: 'danger',
+        detail: count(lives, 'life', 'lives'), detailTone: 'danger',
       }));
     }
   }
@@ -272,7 +271,7 @@ function placedRow(placing: Promise<Placed>): HTMLElement {
     now.replaceWith(p.kind === 'placed'
       ? row({
         kind: 'value', title,
-        subtitle: `of ${num(p.total)} · ${up ? `up ${num(up)} ${up === 1 ? 'place' : 'places'}` : p.improved ? 'a new best today' : `your best today, ${num(p.best)}, stands`}`,
+        subtitle: `of ${num(p.total)} · ${up ? `up ${count(up, 'place')}` : p.improved ? 'a new best today' : `your best today, ${num(p.best)}, stands`}`,
         detail: `#${num(p.rank)}`,
         detailTone: p.rank <= 3 ? 'gold' : undefined,
       })
@@ -312,12 +311,7 @@ function endingFoot(v: View, a: RunActions): HTMLElement {
  *  the news's to say */
 function recoveredRows(run: Run): HTMLElement[] {
   if (!run.recovered || run.rescued) return [];
-  return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle), detail: 'Back', detailTone: 'state' })];
-}
-
-/** a shield, a pack and some scrap, in a line: "The Cordon · Frost ×2 · 60 scrap" */
-function carriedLine(balls: Record<BallKind, number>, scrap: number, shield: PaddleKind | null = null): string {
-  return [shield && shield !== 'hands' ? CONFIG.paddles[shield].name : '', packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ') || 'Nothing';
+  return [row({ kind: 'value', title: 'Recovered from your fallen', subtitle: carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle) || 'Nothing', detail: 'Back', detailTone: 'state' })];
 }
 
 // ── W10 · Overrun ─────────────────────────────────────────────────────────
@@ -488,6 +482,9 @@ function cleared(v: View, a: RunActions): Screen {
   const livesBonus = sim.lives * S.lifeBonus;
   const subtotal = sim.score - S.clearBonus - livesBonus;
   const verdict = S.verdicts[clamp(sim.stars - 1, 0, S.verdicts.length - 1)];
+  // what came back off the fallen: the pack put down, or all they carried home
+  const pack = run.recovered ? carriedLine(run.recovered.balls, run.recovered.scrap) : '';
+  const back = run.recovered ? carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle) : '';
 
   const body = centred();
   const card = body.firstChild as HTMLElement;
@@ -525,10 +522,10 @@ function cleared(v: View, a: RunActions): Screen {
     // the fallen put down on this board: the pack is back; someone holding
     // out on it: they are coming home
     ...(sim.stats.fallen === 1 && run.recovered
-      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your pack is back · ${carriedLine(run.recovered.balls, run.recovered.scrap)}` }), 2300)]
+      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your pack is back${pack ? ` · ${pack}` : ''}` }), 2300)]
       : []),
     ...(run.rescued && run.recovered && run.fallen?.depth === run.node.depth
-      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `${v.onRoad ? shortName(v.onRoad) : 'Your fallen'} held out · coming home with ${carriedLine(run.recovered.balls, run.recovered.scrap, run.recovered.paddle)}` }), 2300)]
+      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `${v.onRoad ? shortName(v.onRoad) : 'Your fallen'} held out · coming home${back ? ` with ${back}` : ''}` }), 2300)]
       : []),
     c.reveal(button({
       text: run.owed ? 'Take stock' : 'The road on',
@@ -614,7 +611,7 @@ export function giveUpSheet(run: Run, shell: Shell, onConfirm: () => void, stand
         // the boards survived paid as they cleared; half stays with the fallen
         row({ kind: 'value', title: 'Scrap banked', subtitle: `Half of what the night earned · ${incomeLine(run, true)}`, detail: scrap(run.takings(true).banked) }),
         // …and who stays on the road: giving up is falling
-        who ? row({ kind: 'value', title: fullName(who), subtitle: `Left where they stand, holding out for ${nightsOf(holdOf(who))}`, detail: 'Missing', detailTone: 'danger' }) : null,
+        who ? row({ kind: 'value', title: fullName(who), subtitle: `Left where they stand, holding out for ${count(holdOf(who), 'night')}`, detail: 'Missing', detailTone: 'danger' }) : null,
         packLine(run.carried) || run.takings(true).left > 0 || run.paddleKind !== 'hands'
           ? row({ kind: 'value', title: who ? `${shortName(who)} keeps` : 'Your fallen keeps', subtitle: carriedLine(run.carried, run.takings(true).left, run.paddleKind), detail: 'On the road', detailTone: 'tint' })
           : null,

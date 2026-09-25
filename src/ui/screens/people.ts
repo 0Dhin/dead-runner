@@ -8,12 +8,12 @@ import { bunkFree, bunksOf, bunksUsed, buildBunks, chosenTier, dismiss, nextBunk
 import { fullName, livesOf, rankOf, shortName, type Joined, type Person, type Remembered } from '../../meta/people.ts';
 import { dayIndex } from '../../meta/daily.ts';
 import { el } from '../el.ts';
-import { hhmm, num } from '../format.ts';
+import { count, hhmm, num } from '../format.ts';
 import { faceOf, standOf } from '../faces.ts';
-import { button, chip, deck, field, footnote, group, poster, row, scrap, sectionHeader, sheetBody, tile, type Tone } from '../kit/index.ts';
+import { button, chip, deck, field, footnote, group, poster, priced, row, scrap, sectionHeader, sheetBody, tile, type Tone } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { liveCard, liveHero, packLine, type SurvivorActions } from './loadout.ts';
-import { FROM_CAMP, buySheet, itemScreen, kitStrip, stat, watchesStood, type From } from './item.ts';
+import { carriedLine, liveCard, liveHero, type SurvivorActions } from './loadout.ts';
+import { FROM_CAMP, buyFoot, buySheet, itemScreen, kitStrip, stat, watchesStood, type From } from './item.ts';
 import { rowContracts } from './contracts.ts';
 import { openPage, stackOf, type Between, type Page } from './between-shell.ts';
 
@@ -21,49 +21,48 @@ const P = CONFIG.people;
 
 // ── the words ─────────────────────────────────────────────────────────────
 
-export const rankName = (p: Person): string => P.ranks[rankOf(p)].name;
+const rankName = (p: Person): string => P.ranks[rankOf(p)].name;
 /** "Veteran Sentry": the eyebrow wherever a person is named */
-export const standingOf = (p: Person): string => `${rankName(p)} ${CONFIG.roles[p.role].word}`;
+const standingOf = (p: Person): string => `${rankName(p)} ${CONFIG.roles[p.role].word}`;
 export const kindName = (p: Person): string => P.kinds[p.kind].name;
 /** "Broad · Night owl" */
 export const traitLine = (p: Person): string => p.traits.map((id) => CONFIG.traits[id].name).join(' · ');
 
+/** how hurt they are, in a word; null when whole */
+const hurtOf = (p: Person): string | null =>
+  p.wounds === 0 ? null : !P.kinds[p.kind].heals ? 'Damaged' : p.wounds === 1 ? 'Wounded' : `${p.wounds} wounds`;
+
 /** their wounds, said; null when whole */
-export function woundsLine(p: Person): string | null {
-  if (p.wounds === 0) return null;
-  const lives = livesOf(p, CONFIG.run.lives);
-  const what = P.kinds[p.kind].heals ? (p.wounds === 1 ? 'Wounded' : `${p.wounds} wounds`) : 'Damaged';
-  return `${what} · out with ${lives} ${lives === 1 ? 'life' : 'lives'}`;
+function woundsLine(p: Person): string | null {
+  const what = hurtOf(p);
+  return what && `${what} · out with ${count(livesOf(p, CONFIG.run.lives), 'life', 'lives')}`;
 }
 
 /** the chip a card or a tile wears: how they are, when it is not whole */
-export function woundChip(p: Person): HTMLElement | null {
-  if (p.wounds === 0) return null;
-  return chip(P.kinds[p.kind].heals ? (p.wounds === 1 ? 'Wounded' : `${p.wounds} wounds`) : 'Damaged', 'danger');
+function woundChip(p: Person): HTMLElement | null {
+  const what = hurtOf(p);
+  return what ? chip(what, 'danger') : null;
 }
 
 /** where on the road: "board 3 of Halloway Street" */
-export const boardOf = (f: Fallen): string => `board ${f.depth + 1} of ${CONFIG.scenes[f.place].name}`;
+const boardOf = (f: Fallen): string => `board ${f.depth + 1} of ${CONFIG.scenes[f.place].name}`;
 
-const nights = (n: number): string => `${n} ${n === 1 ? 'night' : 'nights'}`;
 
 /** the one line about the fallen, as Tonight and the Camp say it */
 export function fallenLine(f: Fallen): string {
   const who = f.who ? shortName(f.who) : 'Your fallen';
-  if (f.nights > 0) return `${who} is holding out on ${boardOf(f)}. ${nights(f.nights)} left to bring them home.`;
+  if (f.nights > 0) return `${who} is holding out on ${boardOf(f)}. ${count(f.nights, 'night')} left to bring them home.`;
   return `${who} has turned. They walk ${boardOf(f)}, carrying ${carried(f)}.`;
 }
 
-/** what the fallen carries: "the Cordon, Frost ×2, 60 scrap" */
-export function carried(f: Pick<Fallen, 'paddle' | 'balls' | 'scrap'>): string {
-  return [f.paddle !== 'hands' ? CONFIG.paddles[f.paddle].name : '', packLine(f.balls), f.scrap > 0 ? `${num(f.scrap)} scrap` : ''].filter(Boolean).join(', ') || 'nothing';
-}
+/** what the fallen carries: "The Cordon · Frost ×2 · 60 scrap" */
+export const carried = (f: Pick<Fallen, 'paddle' | 'balls' | 'scrap'>): string => carriedLine(f.balls, f.scrap, f.paddle) || 'nothing';
 
 /** their story in a line: how they came, and how long they have lasted */
-export function storyOf(p: Person): string {
+function storyOf(p: Person): string {
   const r = p.record;
   if (r.nights === 0) return `${JOINED[p.joined]}. Never been out.`;
-  return `${JOINED[p.joined]}. ${nights(r.nights)}, ${num(r.dawns)} ${r.dawns === 1 ? 'dawn' : 'dawns'}.`;
+  return `${JOINED[p.joined]}. ${count(r.nights, 'night')}, ${count(r.dawns, 'dawn')}.`;
 }
 
 const JOINED: Record<Joined, string> = {
@@ -74,14 +73,14 @@ const JOINED: Record<Joined, string> = {
 };
 
 /** how a story ended, in a line: "Lost on board 3 of the Park, 01:30" */
-export function endLine(m: Remembered): string {
+function endLine(m: Remembered): string {
   const where = `${CONFIG.scenes[m.place].name}, ${hhmm(m.hour)}`;
   return m.end === 'rest' ? `Laid to rest · ${where}` : m.end === 'scrapped' ? `Scrapped · ${where}` : `Lost · ${where}`;
 }
 
 /** someone on the roster as a tile: their portrait, their standing and
  *  traits, and how they are (the picker's, the free side's shelf) */
-export function survivorTile(who: Person, equipped: string | null, a: SurvivorActions): HTMLElement {
+function survivorTile(who: Person, equipped: string | null, a: SurvivorActions): HTMLElement {
   const on = who.id === equipped;
   const hurt = woundsLine(who);
   return tile({
@@ -114,7 +113,7 @@ function rosterCard(c: Between, here: Page[], who: Person): Card {
     title: fullName(who),
     corner: woundChip(who),
     line: traitLine(who),
-    fact: w ?? `${kindName(who)} · ${num(who.record.dawns)} ${who.record.dawns === 1 ? 'dawn' : 'dawns'}`,
+    fact: w ?? `${kindName(who)} · ${count(who.record.dawns, 'dawn')}`,
     factTone: w ? 'tint' : 'plain',
     onTap: () => openPage(c, here, personPage(who.id)),
     label: `${fullName(who)}'s page`,
@@ -129,7 +128,7 @@ function fallenCard(c: Between, here: Page[], f: Fallen & { who: Person }): Card
     eyebrow: f.nights > 0 ? 'Missing' : 'Turned',
     tone: 'tint',
     title: fullName(f.who),
-    corner: chip(f.nights > 0 ? nights(f.nights) : 'Turned', f.nights > 0 ? 'tint' : 'danger'),
+    corner: chip(f.nights > 0 ? count(f.nights, 'night') : 'Turned', f.nights > 0 ? 'tint' : 'danger'),
     line: fallenLine(f),
     shut: true,
     onTap: () => openPage(c, here, fallenPage),
@@ -141,8 +140,8 @@ function fallenCard(c: Between, here: Page[], f: Fallen & { who: Person }): Card
 /** go where the fallen is, at the difficulty last chosen there */
 const goTo = (c: Between, f: Fallen): void => c.onPick(f.place, chosenTier(c.profile, f.place));
 
-/** the dock under the card in the middle: their kit strip over Play, or for
- *  the one on the road, the way to them */
+/** the dock under the card in the middle: their kit strip, or for the one on
+ *  the road, the way to them. Playing is Tonight's */
 function dockOf(c: Between, here: Page[], card: Card): Node[] {
   const f = c.profile.fallen;
   if (!card.home && f) {
@@ -151,18 +150,13 @@ function dockOf(c: Between, here: Page[], card: Card): Node[] {
         kind: 'plain',
         title: f.nights > 0 ? 'Bring them home' : 'Lay them to rest',
         subtitle: f.nights > 0
-          ? `Clear ${boardOf(f)} yourself within ${nights(f.nights)}, and they come home with what they carry.`
+          ? `Clear ${boardOf(f)} yourself within ${count(f.nights, 'night')}, and they come home with what they carry.`
           : `Put them down on ${boardOf(f)} to take back what they carry.`,
       })),
       button({ text: `Go to ${CONFIG.scenes[f.place].name}`, style: 'filled', role: 'primary', onTap: () => goTo(c, f) }),
     ];
   }
-  return [
-    kitStrip(c, here, card.who.id),
-    c.suspended
-      ? button({ text: 'Continue the night', style: 'filled', role: 'primary', onTap: c.onContinue })
-      : button({ text: `Play · ${CONFIG.scenes[c.run.place].name}`, style: 'filled', role: 'primary', onTap: c.onPlay }),
-  ];
+  return [kitStrip(c, here, card.who.id)];
 }
 
 /** a plate that left the middle shows its portrait again */
@@ -231,7 +225,7 @@ function campRows(c: Between, here: Page[]): Node[] {
         subtitle: `${num(bunksUsed(p))} of ${num(bunksOf(p))} taken${next ? ` · room for ${next.to} next` : ''}`,
         detail: next
           ? button({
-            text: `Build · ${num(next.price)} scrap`, label: el('span', null, 'Build · ', scrap(next.price)),
+            ...priced('Build', next.price),
             style: 'tinted', small: true, disabled: p.scrap < next.price,
             onTap: () => c.shell.push(() => buySheet(c, `Bunks for ${next.to}`, el('span'), next.price, () => c.onProfile(buildBunks(c.profile), stackOf(here)))),
           })
@@ -240,7 +234,7 @@ function campRows(c: Between, here: Page[]): Node[] {
       row({
         kind: p.memorial.length ? 'navigation' : 'plain',
         title: 'Remembered',
-        subtitle: p.memorial.length ? `${num(p.memorial.length)} ${p.memorial.length === 1 ? 'name' : 'names'}` : 'Nobody lost yet',
+        subtitle: p.memorial.length ? count(p.memorial.length, 'name') : 'Nobody lost yet',
         dim: p.memorial.length === 0,
         onTap: p.memorial.length ? () => openPage(c, here, memorialPage) : undefined,
       }),
@@ -306,7 +300,7 @@ function woundRows(c: Between, here: Page[], who: Person): (Node | null)[] {
       title: w,
       subtitle: heals ? 'A wound heals every night someone else goes out, or now, for scrap.' : 'A machine does not heal. It is repaired here.',
       detail: button({
-        text: `${verb} · ${num(price)} scrap`, label: el('span', null, `${verb} · `, scrap(price)),
+        ...priced(verb, price),
         style: 'tinted', small: true, disabled: c.profile.scrap < price,
         onTap: () => c.onProfile(mend(c.profile, who.id), stackOf(here)),
       }),
@@ -316,11 +310,13 @@ function woundRows(c: Between, here: Page[], who: Person): (Node | null)[] {
 
 /** someone at the Camp: their kit, how they are, who they are; and their name
  *  to change, or to send them away */
-export const personPage = (id: string, from: From = FROM_CAMP): Page => (c, here) => {
+const personPage = (id: string, from: From = FROM_CAMP): Page => (c, here) => {
   const who = c.profile.roster.find((x) => x.id === id);
   // gone since the page was pushed (dismissed, or fallen): the memorial's
   if (!who) return memorialPage(c, here);
   const chosen = c.profile.survivor === id;
+  // out on the night that waits: theirs until it ends
+  const out = c.suspended && c.run.bearer.id === id;
   return itemScreen(c, {
     id: `person-${id}`, back: from.back, tab: from.tab, name: fullName(who), line: storyOf(who),
     art: liveHero(c.onHero, who), hero: 'live', colour: standOf(who),
@@ -335,11 +331,11 @@ export const personPage = (id: string, from: From = FROM_CAMP): Page => (c, here
       sectionHeader({ title: 'At the Camp' }),
       group(
         row({ kind: 'navigation', title: 'Name', subtitle: fullName(who), onTap: () => c.shell.push(() => renameSheet(c, here, who)) }),
-        c.profile.roster.length > 1
+        c.profile.roster.length > 1 && !out
           ? row({ kind: 'navigation', title: 'Send away', subtitle: 'They leave the Camp for good', onTap: () => c.shell.push(() => dismissSheet(c, here, who)) })
           : null,
       ),
-      c.suspended && c.run.bearer.id === id ? footnote('A change is the next night’s.') : null,
+      out ? footnote('Out on the night that waits: a change is the next night’s.') : null,
     ],
     foot: chosen
       ? button({ text: 'Going out next', style: 'gray', disabled: true })
@@ -348,7 +344,7 @@ export const personPage = (id: string, from: From = FROM_CAMP): Page => (c, here
 };
 
 /** one of the day's recruits: who they would be, for their price and a bunk */
-export const recruitPage = (day: number, i: number, from: From = FROM_CAMP): Page => (c, here) => {
+const recruitPage = (day: number, i: number, from: From = FROM_CAMP): Page => (c, here) => {
   const p = c.profile;
   const who = recruitsOn(p, day)[i];
   const price = recruitPrice(who);
@@ -356,13 +352,7 @@ export const recruitPage = (day: number, i: number, from: From = FROM_CAMP): Pag
   const take = (): void => c.onProfile(recruit(c.profile, day, i), stackOf(here.slice(0, -1)));
   const foot = recruitTaken(p, day, i) ? button({ text: 'At the Camp', style: 'gray', disabled: true })
     : !room ? button({ text: 'No bunk free', style: 'gray', disabled: true })
-      : p.scrap >= price
-        ? button({
-          text: `Take in · ${num(price)} scrap`, label: el('span', null, 'Take in · ', scrap(price)),
-          style: 'filled', role: 'primary',
-          onTap: () => c.shell.push(() => buySheet(c, fullName(who), faceOf(who), price, take)),
-        })
-        : button({ text: `${num(price)} scrap · ${num(price - p.scrap)} more`, label: el('span', null, scrap(price), ` · ${num(price - p.scrap)} more`), style: 'gray', disabled: true });
+      : buyFoot(c, 'Take in', price, fullName(who), () => faceOf(who), take);
   return itemScreen(c, {
     id: `recruit-${who.id}`, back: from.back, tab: from.tab, name: fullName(who), line: CONFIG.roles[who.role].hook,
     art: liveHero(c.onHero, who, 'hands'), hero: 'live', colour: standOf(who),
@@ -404,13 +394,7 @@ const rememberedPage = (index: number): Page => (c, here) => {
   const price = P.rebuild;
   const foot = m.end !== 'scrapped' ? null
     : !room ? button({ text: 'No bunk free', style: 'gray', disabled: true })
-      : c.profile.scrap >= price
-        ? button({
-          text: `Rebuild · ${num(price)} scrap`, label: el('span', null, 'Rebuild · ', scrap(price)),
-          style: 'filled', role: 'primary',
-          onTap: () => c.shell.push(() => buySheet(c, fullName(who), faceOf(who), price, () => c.onProfile(rebuild(c.profile, index), stackOf(here.slice(0, -1))))),
-        })
-        : button({ text: `${num(price)} scrap · ${num(price - c.profile.scrap)} more`, label: el('span', null, scrap(price), ` · ${num(price - c.profile.scrap)} more`), style: 'gray', disabled: true });
+      : buyFoot(c, 'Rebuild', price, fullName(who), () => faceOf(who), () => c.onProfile(rebuild(c.profile, index), stackOf(here.slice(0, -1))));
   return itemScreen(c, {
     id: `remembered-${index}`, back: 'Remembered', tab: 'camp', name: fullName(who), line: endLine(m),
     art: faceOf(who, true), colour: standOf(who),
@@ -425,7 +409,7 @@ const rememberedPage = (index: number): Page => (c, here) => {
 };
 
 /** everyone lost and laid to rest, the newest first */
-export const memorialPage: Page = (c, here) => {
+const memorialPage: Page = (c, here) => {
   const m = c.profile.memorial;
   const rows = m.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => row({
     kind: 'navigation',
@@ -438,7 +422,7 @@ export const memorialPage: Page = (c, here) => {
     id: 'memorial', back: 'Camp', tab: 'camp', name: 'Remembered', line: 'Everyone the road took, and everyone you laid to rest.',
     // the newest faces, side by side
     art: el('div', 'it-faces', ...m.slice(-3).reverse().map((x) => faceOf(x.who, true))), chip: null,
-    eyebrow: `${num(m.length)} ${m.length === 1 ? 'name' : 'names'}`,
+    eyebrow: count(m.length, 'name'),
     body: [rows.length ? group(...rows) : group(row({ kind: 'plain', title: 'Nobody yet', subtitle: 'Keep it that way.' }))],
     foot: null,
   });
@@ -478,7 +462,7 @@ function dismissSheet(c: Between, here: Page[], who: Person): Screen {
     chrome: { sheet: { title: `Send ${shortName(who)} away?`, line: standingOf(who), art: el('div', 'it-buy__art', faceOf(who)), control: 'none', onClose: () => c.shell.pop() }, scrim: 0.4 },
     body: sheetBody(
       group(
-        row({ kind: 'value', title: fullName(who), subtitle: `${nights(who.record.nights)}, ${num(who.record.dawns)} dawns, ${traitLine(who)}`, detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: fullName(who), subtitle: `${count(who.record.nights, 'night')}, ${count(who.record.dawns, 'dawn')}, ${traitLine(who)}`, detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Their kit', subtitle: 'Shields and balls stay in the stash', detail: 'Kept' }),
       ),
       button({ text: `Send ${shortName(who)} away`, style: 'destructive', role: 'primary', onTap: () => { c.shell.pop(); c.onProfile(dismiss(c.profile, who.id), stackOf(here.slice(0, -1))); } }),

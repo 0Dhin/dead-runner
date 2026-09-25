@@ -139,9 +139,10 @@ export function createHero(stage: Stage): Hero {
       if (stage.lost()) return null;
       const { w: W, h: H } = CONFIG.studio.size;
       const pr = stage.renderer.getPixelRatio();
-      /** one ground's picture, checked: a pass now and then comes back as the
-       *  bare clear (seen on ANGLE), so each must hold a figure — a hundredth
-       *  of the frame not the ground — or it is drawn again */
+      /** one ground's picture, checked. The copy waits for the GPU to finish:
+       *  a canvas copy can race the pass's last draws (seen on ANGLE: a lens
+       *  left unlit, or the bare clear). And each must hold a figure — a
+       *  hundredth of the frame not the ground — or it is drawn again */
       const ground = (c: HTMLCanvasElement, clear: Color, bare: (d: Uint8ClampedArray, i: number) => boolean): Uint8ClampedArray | null => {
         c.width = W;
         c.height = H;
@@ -149,6 +150,7 @@ export function createHero(stage: Stage): Hero {
         if (!ctx) return null;
         for (let tries = 0; tries < 3; tries++) {
           const r = pass(W / pr, H / pr, px, py, clear, CONFIG.render.hero);
+          stage.renderer.getContext().finish();
           ctx.drawImage(stage.renderer.domElement, r.sx, r.sy, r.sw, r.sh, 0, 0, W, H);
           const d = ctx.getImageData(0, 0, W, H).data;
           let figure = 0;

@@ -3,7 +3,7 @@ kind: screen
 title: The pack's page — W13b
 status: current
 updated: 2026-09-25
-verified: 8614478ccf
+verified: d4b7a885a0
 figma: W13b
 source:
   - src/ui/screens/item.ts#packPage

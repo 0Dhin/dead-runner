@@ -435,7 +435,7 @@ export class Run {
     if (this.paddleKind === 'hands') return 'cordon';
     if (pool.length === 0) return null;
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
-    return pool[Math.floor(r.next() * pool.length)];
+    return r.pick(pool);
   }
 
   /** a cache of balls when there is no row left to find; stable for (run,
@@ -444,7 +444,7 @@ export class Run {
     const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
     if (pool.length === 0 || this.siege) return null;
     const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x7a3b9d21)) >>> 0);
-    return { ball: pool[Math.floor(r.next() * pool.length)], n: CONFIG.stash.cache };
+    return { ball: r.pick(pool), n: CONFIG.stash.cache };
   }
 
   takeCache(c: { ball: BallKind; n: number }): void {
@@ -462,11 +462,11 @@ export class Run {
     // shift the ones bought. The drop is drawn first for the same reason
     const out: Ware[] = [
       { kind: 'pips', n: T.pips.n, price: T.pips.price },
-      { kind: 'drop', drop: DROP_KINDS[Math.floor(r.next() * DROP_KINDS.length)], price: T.drop },
+      { kind: 'drop', drop: r.pick(DROP_KINDS), price: T.drop },
     ];
     const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
     if (pool.length) {
-      const ball = pool[Math.floor(r.next() * pool.length)];
+      const ball = r.pick(pool);
       out.push({ kind: 'balls', ball, n: T.balls, price: Math.round(CONFIG.stash.price[ball] * T.balls * T.markup) });
     }
     return out;

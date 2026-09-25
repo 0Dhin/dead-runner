@@ -3,7 +3,7 @@ kind: screen
 title: Board cleared — the ceremony
 status: current
 updated: 2026-09-25
-verified: 2d97327292
+verified: 912b6b50da
 figma: none (the HUD page's cleared state)
 source:
   - src/ui/screens/run.ts#cleared

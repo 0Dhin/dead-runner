@@ -3,7 +3,7 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-25
-verified: b87fe7e824
+verified: 03d0f671f6
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -126,7 +126,7 @@ the Figma has the sizes.
 | Node | the map's circles, a type and a state |
 | Toggle | the switch, the only thing ever `--switch-on` |
 | Logotype | Inter Black's outlines (`wordmark.ts`, generated), the eyes in the O |
-| Scrap | an AMOUNT: the nut and the number as one span, rolling a change |
+| Scrap | an AMOUNT: the nut and the number as one span, rolling a change; `priced` (*Buy · 320 scrap*) and `shortOf` (*320 scrap · 40 more*) are a button's words for a price, the amount wearing the nut |
 | Status bar / Home indicator | mock only, for the kit page |
 
 ## Tokens
