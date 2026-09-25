@@ -179,7 +179,7 @@ export type EventKind =
   | 'hit' | 'kill' | 'blast'
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
-  | 'pulse' | 'dive'
+  | 'pulse' | 'dive' | 'bash'
   | 'gapCrack' | 'gapBreak' | 'fall'
   // the ball on one of the board's solids (`value` the index into its blocks,
   // then its bars), and the wreck's alarm going off (`value` its ticks)

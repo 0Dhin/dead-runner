@@ -4,7 +4,7 @@
 
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type Look, type PaddleKind, type SceneKind, type Tier } from './config.ts';
+import { BALL_KINDS, CONFIG, verbOf, type BallKind, type EncounterDef, type Look, type PaddleKind, type SceneKind, type Tier } from './config.ts';
 import { Run, plainBearer, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
 import { type News, type Opened, type Profile, ballsIn, newsOf, nightOpts, choose, dreadOpen, paintOf, heldPaddles, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, personOf, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, unlockedBalls, unlockedPacks, unlockedPaddles, withKit, kitForRun } from './meta/profile.ts';
@@ -296,7 +296,7 @@ function openSim(fresh: boolean): void {
 /** Who holds this board: the Relief on one cleared by hand (`reliefHolds`),
  *  else the hand. Decided as a board opens; nothing here reaches the sim. */
 function watch(): void {
-  run.watch = (P.held && CONFIG.roles[run.role].relief) || reliefHolds(profile, run) ? 'relief' : 'hand';
+  run.watch = (P.held && verbOf(run.role) === 'relief') || reliefHolds(profile, run) ? 'relief' : 'hand';
 }
 
 /** the thumb outranks the Relief: a touch, drag or key on the shield, or one
@@ -307,7 +307,7 @@ const reliefServeTicks = Math.round(CONFIG.input.reliefServe * CONFIG.sim.hz);
 /** the tray's glyph on a Relief night; why the unit is not driving is the
  *  opening card's to say */
 function watchState(unit: boolean): 'holds' | 'yours' | null {
-  if (!CONFIG.roles[run.role].relief) return null;
+  if (verbOf(run.role) !== 'relief') return null;
   if (run.watch !== 'relief') return 'yours';
   return unit ? 'holds' : 'yours';
 }
@@ -483,7 +483,7 @@ function announceBoard(): void {
   // a special says itself as the board opens: the light has just changed
   if (sim.encounter.special) parts.push(CONFIG.specials[sim.encounter.special].line);
   if (run.dread > 0 && run.path.length === 0) parts.push(`Dread ${run.dread}`);
-  if (CONFIG.roles[run.role].relief) parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
+  if (verbOf(run.role) === 'relief') parts.push(run.watch === 'relief' ? 'The Relief has the watch' : 'Yours. The Relief has not held this board.');
   // someone holding out on this board: clearing it brings them home
   if (run.fallenOn() && !run.fallen!.turned && profile.fallen?.who) parts.push(`${shortName(profile.fallen.who)} is holding out here. Clear the board to bring them home`);
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
@@ -742,7 +742,9 @@ const mapActions = (): NightActions => ({
     () => shell.rebuild([mapScreen, () => nodePreview(run, node, mapActions(), shell)]), false)(),
   // with the Relief along, who holds each road — the whole rule (never the
   // fallen's board, never with Dread on)
-  holds: CONFIG.roles[run.role].relief ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
+  holds: verbOf(run.role) === 'relief' ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
+  // with the Scout out, what each road holds
+  ahead: verbOf(run.role) === 'scout' ? (node) => run.ahead(node, profile.owned, unlockedBalls(profile)) : undefined,
   fallen: run.fallen ? profile.fallen?.who ?? null : null,
 });
 const mapScreen = (): Screen => nightMap(run, mapActions(), shell);

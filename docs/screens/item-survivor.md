@@ -3,7 +3,7 @@ kind: screen
 title: A person's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-25
-verified: eda4f46daf
+verified: 06f90cb57a
 figma: W13, W23
 source:
   - src/ui/screens/people.ts#personPage
@@ -39,8 +39,9 @@ lands ([the live hero](../systems/render-stage-and-camera.md)).
   heals them, and **Mend** (a machine's **Repair**) for scrap.
 - *Traits*: each with its plus and price, and the next slot's rank greyed.
 - *The Sentry* (their role): the ability, or *Nothing but nerve*; the
-  dive's price; for the Relief, *Boards it can hold* per place and
-  difficulty.
+  verb's one readable number, when it has one (*Down after a save* for the
+  dive, *A shove at most every* for the bash); for the Relief, *Boards it
+  can hold* per place and difficulty.
 - *Service*, once they have been out: nights, dawns and best as three
   numerals; the rank and the next; boards; put down; how they came.
 - *Contracts with it* (the role's).

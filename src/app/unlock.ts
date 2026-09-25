@@ -54,6 +54,8 @@ function roster(seed: number): Person[] {
     [{ kind: 'cyborg', role: 'sentry', joined: 'recruit' }, 20, 0, kit('blade', 'satchel', { bowling: 2 })],
     [{ kind: 'robot', role: 'relief', joined: 'shelter' }, 3, 2, kit('ram', 'satchel', {})],
     [{ kind: 'human', body: 'fem', role: 'sentry', joined: 'recruit' }, 0, 0, noKit()],
+    [{ kind: 'human', body: 'masc', role: 'brawler', joined: 'recruit' }, 9, 0, kit('barrier', 'backpack', { frost: 1, bowling: 2 })],
+    [{ kind: 'cyborg', body: 'fem', role: 'scout', joined: 'shelter' }, 2, 0, kit('gate', 'satchel', { ember: 1 })],
   ];
   const out: Person[] = [];
   who.forEach(([draw, dawns, wounds, k], i) => {

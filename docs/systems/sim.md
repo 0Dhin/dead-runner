@@ -3,7 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-25
-verified: baa54d7c35
+verified: 911387d97a
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -47,9 +47,9 @@ nothing writes back. The night, the run and the profile are the
   board's (`ready`, `playing`, `cleared`, `over`); dawn is the run's.
 - **A row is copied, never named.** `startBoard` copies the ball row onto
   `Sim.ball`, the shield row onto `Sim.paddle` and `Sim.active`, the
-  role's verb onto `Sim.survivor` (`Ledger.role`, never a person), and
-  `RunMods` — the perks', the marks' and the traits' — into each as
-  multipliers ([balls](balls.md), [shields](shields.md),
+  numbers of the role's verb, when it is a sim's, onto `Sim.survivor`
+  (`Ledger.role`, never a person), and `RunMods` — the role's, the perks',
+  the marks' and the traits' — into each as multipliers ([balls](balls.md), [shields](shields.md),
   [survivors](survivors.md)).
 - **Events are a pooled ring** (`EVENT_POOL` deep), valid until the next
   `step`; a flood drops the tail. `SimEvent.value` is per kind.
@@ -91,7 +91,8 @@ is one-way and the paddle never yields.
 - `blockAtPaddle` runs after `separate` (which can shove a body through the
   bar) and before `breachCheck`. A held body slides at the row's `slide`
   toward the end WITH ROOM; a row with `contact` spends it a whole point at
-  a time through `damage()`.
+  a time through `damage()`; the Brawler's bash, when ready, shoves every
+  body held that tick ([survivors](survivors.md)).
 - A hazard bar is `outOfBox` plus the slide, and also moves the body's `tx`
   and `lane` past its open end.
 - `breach` costs a pip, or at zero pips a life and the pips refill.
@@ -149,7 +150,7 @@ snapshot of slots (`splitSrc`), never a child it just made.
 - **`hashSim`** is FNV-1a over float bits of every piece of replay state:
   the ledger, the paddle and its carried pace, the balls, the queue and the
   waves, every live body and its stream, drops, threat, the rally, the
-  modifiers, the dive, the alarm, the fallen's fate.
+  modifiers, the dive, the bash, the alarm, the fallen's fate.
 - **A board in progress is a `BoardLog`**; `rebuild` sets the clock BEFORE
   opening (the horde is scheduled off it), plays the log and refuses a
   hash that disagrees, and refuses unplayed a log past `MAX_BOARD_TICKS` —

@@ -172,7 +172,7 @@ export function grown(p: Person): Person {
     traits = [...traits, r.pick(pool)];
   }
   const nickname = p.nickname || (rank >= P.nicknameAt
-    ? new Prng((p.seed ^ 0x51ed270b) >>> 0).pick(P.nicknames[p.role])
+    ? new Prng((p.seed ^ 0x51ed270b) >>> 0).pick(CONFIG.roles[p.role].nicknames)
     : '');
   return traits === p.traits && nickname === p.nickname ? p : { ...p, traits, nickname };
 }

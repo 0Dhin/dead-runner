@@ -53,8 +53,10 @@ export interface Stats {
   drops: Record<DropKind, number>;
   /** the tick the board opened at, so elapsed is a subtraction */
   startedAt: number;
-  /** saves off the shield's edge (`SurvivorDef.dive`) */
+  /** saves off the shield's edge (the Keeper's dive) */
   dives: number;
+  /** bashes that shoved something off the shield (the Brawler's) */
+  bashes: number;
   /** bodies over the edge; counted in `kills` too */
   falls: number;
   /** balls lost through a gap open from the first tick: they cost the rally,
@@ -127,13 +129,17 @@ export class Sim {
   /** the bearer's role; its verb is copied onto `survivor`. Who they are,
    *  and who drives, are never here */
   role: RoleKind = 'sentry';
-  /** the dive (`RoleDef.dive`): how far past an end of the box a ball may
-   *  be saved, how fast the shield must move toward it, and the ticks down
-   *  after. `reach` 0 is a row without one */
-  readonly survivor = { reach: 0, speed: 0, downTicks: 0 };
+  /** the role's verb (`RoleVerb`), copied. The dive: how far past an end of
+   *  the box a ball may be saved, how fast the shield must move toward it,
+   *  and the ticks down after (`reach` 0 is a role without one). The bash:
+   *  the ticks it waits, its shove and its stagger (`bashTicks` 0 is none) */
+  readonly survivor = { reach: 0, speed: 0, downTicks: 0, bashTicks: 0, bashForce: 0, bashStagger: 0 };
   /** the tick the bearer is down until after a dive — the paddle frozen and
    *  blocking nothing; −1 standing */
   diveUntil = -1;
+  /** the tick the next bash is ready at; −1 ready from the board's opening,
+   *  so the first body to lean is the first shoved */
+  bashAt = -1;
 
   /** The paddle: where it is, and this board's copy of its row, written once
    *  by `startBoard`. */
@@ -199,7 +205,7 @@ export class Sim {
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = {
     kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
-    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, falls: 0, overEdge: 0, fallen: 0,
+    drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, bashes: 0, falls: 0, overEdge: 0, fallen: 0,
   };
 
   /** The board's hazards, copied into fixed slots by `startBoard`: blocks
@@ -317,12 +323,20 @@ export class Sim {
     if (ledger?.ball) this.ballKind = ledger.ball;
     if (ledger?.paddle) this.paddleKind = ledger.paddle;
     if (ledger?.role) this.role = ledger.role;
-    // the role's one verb, copied: three numbers, or none
-    const sv = CONFIG.roles[this.role].dive;
-    this.survivor.reach = sv ? sv.reach : 0;
-    this.survivor.speed = sv ? sv.speed : 0;
-    this.survivor.downTicks = sv ? Math.round(sv.down * CONFIG.sim.hz) : 0;
+    // the role's one verb, copied: its numbers, or none. The Relief's and
+    // the Scout's are played off the sim (`VERBS`)
+    const verb = CONFIG.roles[this.role].verb;
+    const dive = verb?.kind === 'dive' ? verb : null;
+    const bash = verb?.kind === 'bash' ? verb : null;
+    const sv = this.survivor;
+    sv.reach = dive ? dive.reach : 0;
+    sv.speed = dive ? dive.speed : 0;
+    sv.downTicks = dive ? Math.round(dive.down * CONFIG.sim.hz) : 0;
+    sv.bashTicks = bash ? Math.max(1, Math.round(bash.every * CONFIG.sim.hz)) : 0;
+    sv.bashForce = bash ? bash.force : 0;
+    sv.bashStagger = bash ? Math.round(bash.stagger * CONFIG.sim.hz) : 0;
     this.diveUntil = -1;
+    this.bashAt = -1;
     // the ball's row, copied
     const br = CONFIG.balls[this.ballKind];
     const bl = this.ball;
@@ -381,7 +395,7 @@ export class Sim {
     // the cap is over the root of the weight, because a bar that cannot cross
     // the lane in time loses balls; the lag is what the thumb feels. Measured
     // — see docs/measurements/shields.md
-    p.top = CONFIG.paddle.maxSpeed / Math.sqrt(row.weight);
+    p.top = CONFIG.paddle.maxSpeed / Math.sqrt(row.weight) * (m ? m.pace : 1);
     p.lag = CONFIG.paddle.lag * Math.max(0, row.weight - 1);
     p.vx = 0;
     p.h = row.h;
@@ -456,6 +470,7 @@ export class Sim {
     this.stats.killsBy.walker = this.stats.killsBy.runner = this.stats.killsBy.brute = 0;
     this.stats.drops.multi = this.stats.drops.pierce = this.stats.drops.blast = 0;
     this.stats.dives = 0;
+    this.stats.bashes = 0;
     this.stats.falls = 0;
     this.stats.overEdge = 0;
     this.stats.fallen = 0;
@@ -1177,10 +1192,14 @@ export class Sim {
     const p = this.paddle;
     const { x0, x1 } = this.box;
     const owed = p.contact * this.dt;
+    // the Brawler's bash, when it is ready: every body leaning this tick
+    const bashing = this.survivor.bashTicks > 0 && this.tick >= this.bashAt;
+    let bashed = 0;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
       if (!this.outOfBox(z, this.box, true)) continue;
+      if (bashing) { this.bash(z); bashed++; }
       // slide along it (`PaddleDef.slide`, never zero) toward the end with
       // room, not the nearer one: with the paddle in a corner the nearer end
       // is the wall, and a body pinned there deadlocks the board
@@ -1199,6 +1218,23 @@ export class Sim {
         }
       }
     }
+    if (bashed > 0) {
+      this.bashAt = this.tick + this.survivor.bashTicks;
+      this.stats.bashes++;
+      this.emit('bash', p.x, this.paddleTop(), 0, 1, 0, bashed);
+    }
+  }
+
+  /** One body shoved off the shield by the bash: straight up the lane
+   *  through a hit's knockback channel (bounded by `knockMax`, so never a
+   *  throw), staggered. No damage and no score. */
+  private bash(z: Zombie): void {
+    const max = CONFIG.horde.knockMax;
+    z.ky = clamp(z.ky + this.survivor.bashForce, -max, max);
+    z.staggerUntil = this.tick + this.survivor.bashStagger;
+    if (z.vy > 0) z.vy = 0;
+    // a hit's own event, sent straight up the lane from the bar: the flinch
+    this.emit('hit', z.x, z.y, 0, 1, z.id, z.hp);
   }
 
   /** is the wall open at this y — a gap with no planks left, or a drop */

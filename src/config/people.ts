@@ -125,8 +125,6 @@ export interface PeopleConfig {
   builds: Record<BuildKind, BuildDef>;
   surnames: string[];
   series: string[];
-  /** a veteran's nickname, by role, drawn once and yours to change */
-  nicknames: Record<RoleKind, string[]>;
   skins: [number, number][];
   irises: number[];
   hairColours: number[];
@@ -388,11 +386,6 @@ export const PEOPLE: PeopleConfig = {
     'Boateng', 'Fraser', 'Kaur', 'Duffy', 'Moreno', 'Clarke', 'Osei', 'Pearce', 'Hart', 'Iqbal', 'Flynn', 'Reyes', 'Marsh',
     'Kane', 'Abbott', 'Cole', 'Obi', 'Frost', 'Lowe', 'Maddox', 'Nwosu', 'Rowe', 'Stone', 'Tate', 'Vance'],
   series: ['RL', 'RX', 'WD', 'HX', 'KT', 'MU'],
-  nicknames: {
-    sentry: ['Brick', 'Anvil', 'Iron', 'Bulwark', 'Tank', 'Stoic', 'Gate', 'Flint'],
-    keeper: ['Gloves', 'Cat', 'Spider', 'Safe Hands', 'Fingertips', 'Sweeper', 'Wall', 'Magnet'],
-    relief: ['Old Faithful', 'Tin', 'Clockwork', 'Patience', 'Sparky', 'Tick'],
-  },
 
   skins: SKINS,
   irises: IRISES,

@@ -169,7 +169,7 @@ export interface TraderActions extends DraftActions {
 function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
   const bought = run.bought.includes(i);
   const art = w.kind === 'balls' ? ballArt(w.ball) : w.kind === 'drop' ? dropArt(w.drop) : el('span', 'dr-ware__pips', ...Array.from({ length: w.n }, () => el('i')));
-  const title = w.kind === 'balls' ? `${CONFIG.balls[w.ball].name} ×${w.n}` : w.kind === 'pips' ? `${w.n} shield pips` : CONFIG.drops.kinds[w.drop].name;
+  const title = wareName(w);
   const line = w.kind === 'balls' ? `Into the pack. ${CONFIG.balls[w.ball].hook}` : w.kind === 'pips' ? 'Back on the shield, now.' : 'Falls at the next board’s opening.';
   const why = run.canBuy(w, i) ? null
     : bought ? 'Bought'
@@ -189,6 +189,10 @@ function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
       }),
   );
 }
+
+/** a ware in the trader's words: "Frost ×5", "2 shield pips", "Multi" */
+export const wareName = (w: Ware): string =>
+  w.kind === 'balls' ? `${CONFIG.balls[w.ball].name} ×${w.n}` : w.kind === 'pips' ? `${w.n} shield pips` : CONFIG.drops.kinds[w.drop].name;
 
 /** A stall at the end of a trader board, selling for the night's own scrap.
  *  Walking on answers it; nothing is owed for leaving empty-handed. */

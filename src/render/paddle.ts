@@ -264,9 +264,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // the horde's slot names on a jacket, trousers and gloves — annotated, so a new
     // slot is one a survivor has to say
     const [jacket, trousers, gloves] = def.palette;
+    const skin = def.skin ?? jacket;
     const slots: Record<Slot, number> = {
-      skin: def.skin ?? jacket, top: jacket, arm: jacket, bottom: trousers, shin: trousers,
-      sleeve: def.gauntlets ? gloves : jacket, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
+      skin, top: jacket, arm: def.bareArms ? skin : jacket, bottom: trousers, shin: trousers,
+      sleeve: def.bareArms ? skin : def.gauntlets ? gloves : jacket, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
     };
     SLOTS.forEach((slot, i) => base[i].set(slots[slot]));
     for (let i = 0; i < N; i++) {
@@ -1063,7 +1064,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           flash = 1;
           break;
         case 'catch': flash = 1; break;
-        case 'pulse': bashT = 0; break;
+        case 'pulse': case 'bash': bashT = 0; break;
         case 'launch': serveT = 0; break;
         case 'breach':
           glanceSide = e.x < p.x ? -1 : 1;

@@ -3,7 +3,7 @@ kind: screen
 title: The board preview — W6
 status: current
 updated: 2026-09-25
-verified: 926b5079b5
+verified: f6b43f1f41
 figma: W6
 source:
   - src/ui/screens/night.ts#nodePreview
@@ -28,8 +28,15 @@ what a Nest is.
 - The level's rows: *The hard road* (*Far more of them, for 1.5× the score
   and 30 scrap on clearing it*); the special in its own words; *Threat* as
   five pips; *What walks in*; *The lane* with a *Weak* or *Drop* chip on a
-  cordon or an open edge; *What it pays*.
+  cordon or an open edge; *What it pays* — a bare bearer's shelter pays a
+  find, and says so here and on the head's chip (`paysOf`).
 - *Who holds it*, with the Relief along.
+- *Scouted*, with the Scout out (`Run.ahead`): the row found here (*The
+  Cordon — a shield, found here and yours for good*), or the cache, or the
+  scrap when nothing is left to find; *The trader's stall* and its wares at
+  their prices; *Someone is sheltering here* with who they are (*Human
+  Brawler*), or *Nobody is sheltering here*. A draft is never scouted
+  ([survivors](../systems/survivors.md)).
 - The **Ball** row: the pick and the pack, *Good here: Frost* when a packed
   ball suits the board and the pick does not.
 - *The other road* as a navigation row.

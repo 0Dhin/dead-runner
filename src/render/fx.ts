@@ -246,6 +246,11 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           ring(e.x, e.y, 0.3, sim.active.radius, CONFIG.paddles[sim.paddleKind].edge, 0.5, 1.1);
           stage.shake(0.1);
           break;
+        case 'bash':
+          // the Brawler's: a short ring off the bar's face, a jolt, no more
+          ring(e.x, e.y, 0.2, 1.1, CONFIG.paddles[sim.paddleKind].edge, 0.35, 0.45);
+          stage.shake(0.04);
+          break;
         case 'wall':
         case 'hazard':
           // what the struck thing throws is the set's (`set/react.ts`)

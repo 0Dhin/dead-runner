@@ -26,7 +26,7 @@
    "x": 0,
    "y": 2068,
    "width": 668,
-   "height": 1094,
+   "height": 1756,
    "color": "4",
    "label": "The survivors"
   },
@@ -64,7 +64,7 @@
    "id": "g-shield",
    "type": "group",
    "x": 0,
-   "y": 3202,
+   "y": 3864,
    "width": 1400,
    "height": 1394,
    "color": "3",
@@ -74,7 +74,7 @@
    "id": "g-ball",
    "type": "group",
    "x": 1440,
-   "y": 3202,
+   "y": 3864,
    "width": 1176,
    "height": 1494,
    "color": "3",
@@ -84,7 +84,7 @@
    "id": "g-scrap",
    "type": "group",
    "x": 0,
-   "y": 4736,
+   "y": 5398,
    "width": 2760,
    "height": 956,
    "color": "2",
@@ -94,7 +94,7 @@
    "id": "g-grow",
    "type": "group",
    "x": 0,
-   "y": 5732,
+   "y": 6394,
    "width": 2760,
    "height": 490,
    "color": "6",
@@ -337,7 +337,7 @@
    "x": 40,
    "y": 2356,
    "width": 180,
-   "height": 330,
+   "height": 360,
    "text": "#### The Sentry\nNo trick: the shield, the ball and nerve.\n\n*Human or Cyborg*"
   },
   {
@@ -355,7 +355,7 @@
    "x": 244,
    "y": 2356,
    "width": 180,
-   "height": 330,
+   "height": 360,
    "text": "#### The Keeper\n**The dive** — A ball slipping past the shield’s edge is caught, and the keeper is down for half a second after.\n\n*Human or Cyborg*"
   },
   {
@@ -373,8 +373,44 @@
    "x": 448,
    "y": 2356,
    "width": 180,
-   "height": 330,
+   "height": 360,
    "text": "#### The Relief\n**Takes the watch** — Plays any board you have cleared yourself, at that difficulty. A board it holds counts for nothing.\n\n*Robot*"
+  },
+  {
+   "id": "surv-brawler-art",
+   "type": "text",
+   "x": 40,
+   "y": 2740,
+   "width": 180,
+   "height": 240,
+   "text": ""
+  },
+  {
+   "id": "surv-brawler",
+   "type": "text",
+   "x": 40,
+   "y": 2988,
+   "width": 180,
+   "height": 360,
+   "text": "#### The Brawler\n**The bash** — Whatever leans on the shield is shoved back up the lane, at most every second and a half; the shield crosses the lane slower.\n\n*Human or Cyborg*"
+  },
+  {
+   "id": "surv-scout-art",
+   "type": "text",
+   "x": 244,
+   "y": 2740,
+   "width": 180,
+   "height": 240,
+   "text": ""
+  },
+  {
+   "id": "surv-scout",
+   "type": "text",
+   "x": 244,
+   "y": 2988,
+   "width": 180,
+   "height": 360,
+   "text": "#### The Scout\n**Goes ahead** — A road says what it holds before it is walked: the find, the cache, the trader’s wares, someone sheltering. A narrower shield.\n\n*Human or Cyborg*"
   },
   {
    "id": "pack-satchel-art",
@@ -542,7 +578,7 @@
    "id": "surv-people",
    "type": "text",
    "x": 40,
-   "y": 2722,
+   "y": 3384,
    "width": 588,
    "height": 400,
    "text": "### A survivor is a person in a role\nDrawn from a seed: human 7, cyborg 2, robot 1 in 10; a face, a build and a kit of their own. 11 traits, each a sidegrade; a cyborg's first is its augment.\n\n**Ranks** by dawns — Recruit 0 · Regular 2 · Veteran 5 · Hardened 10 · Legend 18; a trait at Veteran and Legend.\n\n**Wounds** — a life lost is one, never past 2; rest heals one a night another goes out, or the Camp mends one for 60. A machine never rests: repaired, 80 a wound.\n\n**The road** — a night that ends early leaves them holding out 2 nights, then turned; a machine is scrapped, its core rebuilt for 400.",
@@ -552,7 +588,7 @@
    "id": "shield-hands-art",
    "type": "text",
    "x": 40,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "text": "#### ✋ ✋\nNo object and no portrait. Every player begins here."
@@ -561,7 +597,7 @@
    "id": "shield-hands",
    "type": "text",
    "x": 40,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### Bare hands\nNo shield. A catch is two hands on the ball, held and thrown again, and every body through is a life.\n\nLight · 1.1 wide\n\n*Everyone starts bare-handed*"
@@ -570,7 +606,7 @@
    "id": "shield-cordon-art",
    "type": "file",
    "x": 264,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/cordon.webp"
@@ -579,7 +615,7 @@
    "id": "shield-cordon",
    "type": "text",
    "x": 264,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### The Cordon\nWhat was left of the checkpoint. No trick.\n\n2.2 wide\n\n*Found on the road*"
@@ -588,7 +624,7 @@
    "id": "shield-barrier-art",
    "type": "file",
    "x": 488,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/barrier.webp"
@@ -597,7 +633,7 @@
    "id": "shield-barrier",
    "type": "text",
    "x": 488,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### The Barrier\nA body leaning on it is hurt, and slides off slower. Narrower, with a flatter angle.\n\nHeavy · 1.9 wide\n\n*Put down 150*"
@@ -606,7 +642,7 @@
    "id": "shield-blade-art",
    "type": "file",
    "x": 712,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/blade.webp"
@@ -615,7 +651,7 @@
    "id": "shield-blade",
    "type": "text",
    "x": 712,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### The Blade\nNarrow and steep, and the ball comes off it faster with every catch.\n\nLight · 1.6 wide\n\n*Reach 03:00 in a night*"
@@ -624,7 +660,7 @@
    "id": "shield-net-art",
    "type": "file",
    "x": 936,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/net.webp"
@@ -633,7 +669,7 @@
    "id": "shield-net",
    "type": "text",
    "x": 936,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### The Net\nEvery catch holds the ball. Tap to serve it from where it sits, while the horde keeps walking.\n\nLight · 2.2 wide\n\n*Found on the road*"
@@ -642,7 +678,7 @@
    "id": "shield-ram-art",
    "type": "file",
    "x": 1160,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/ram.webp"
@@ -651,7 +687,7 @@
    "id": "shield-ram",
    "type": "text",
    "x": 1160,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 370,
    "text": "#### The Ram\nTap while the ball is up to shove the crowd back, two charges and slow to return. Narrower, and flatter.\n\nHeavy · 1.9 wide\n\n*500 scrap*"
@@ -660,7 +696,7 @@
    "id": "shield-gate-art",
    "type": "file",
    "x": 40,
-   "y": 3911,
+   "y": 4573,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/gate.webp"
@@ -669,7 +705,7 @@
    "id": "shield-gate",
    "type": "text",
    "x": 40,
-   "y": 4186,
+   "y": 4848,
    "width": 200,
    "height": 370,
    "text": "#### The Gate\nA folding gate. Narrow to start, it opens wider with every clean catch, and a lost ball folds it shut.\n\nHeavy · 2.6 wide\n\n*5 boards with none through*"
@@ -678,7 +714,7 @@
    "id": "shield-frame-art",
    "type": "file",
    "x": 264,
-   "y": 3911,
+   "y": 4573,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/frame.webp"
@@ -687,7 +723,7 @@
    "id": "shield-frame",
    "type": "text",
    "x": 264,
-   "y": 4186,
+   "y": 4848,
    "width": 200,
    "height": 370,
    "text": "#### The Frame\nA window frame with the glass gone from the middle. Wide, and a ball into the centre pane goes straight through.\n\n2.6 wide\n\n*1,000 scrap*"
@@ -696,7 +732,7 @@
    "id": "shield-beacon-art",
    "type": "file",
    "x": 488,
-   "y": 3911,
+   "y": 4573,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/beacon.webp"
@@ -705,7 +741,7 @@
    "id": "shield-beacon",
    "type": "text",
    "x": 488,
-   "y": 4186,
+   "y": 4848,
    "width": 200,
    "height": 370,
    "text": "#### The Beacon\nA shelter panel, still lit. The horde comes to the light: it clumps for the ball, and it presses your line.\n\nLight · 2.2 wide\n\n*Found on the road*"
@@ -714,7 +750,7 @@
    "id": "shield-door-art",
    "type": "file",
    "x": 712,
-   "y": 3911,
+   "y": 4573,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/door.webp"
@@ -723,7 +759,7 @@
    "id": "shield-door",
    "type": "text",
    "x": 712,
-   "y": 4186,
+   "y": 4848,
    "width": 200,
    "height": 370,
    "text": "#### The Door\nSomebody’s front door. A catch on the move sends the ball the way you were moving; standing still, it is flatter than the Cordon.\n\nHeavy · 2.2 wide\n\n*Land 500 hits*"
@@ -732,7 +768,7 @@
    "id": "shield-mattress-art",
    "type": "file",
    "x": 936,
-   "y": 3911,
+   "y": 4573,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/shields/mattress.webp"
@@ -741,7 +777,7 @@
    "id": "shield-mattress",
    "type": "text",
    "x": 936,
-   "y": 4186,
+   "y": 4848,
    "width": 200,
    "height": 370,
    "text": "#### The Mattress\nA mattress: the ball never comes off it at full pace, and bodies sink into it. Wide, and slower to kill with.\n\nHeavy · 2.4 wide\n\n*Walk 8 nights*"
@@ -750,7 +786,7 @@
    "id": "ball-standard-art",
    "type": "file",
    "x": 1480,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/standard.webp"
@@ -759,7 +795,7 @@
    "id": "ball-standard",
    "type": "text",
    "x": 1480,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 420,
    "text": "#### Standard\nNo tricks. Everything else is measured against it.\n\nGood on anything\n\n*Yours from the start · free, never runs out*"
@@ -768,7 +804,7 @@
    "id": "ball-ember-art",
    "type": "file",
    "x": 1704,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/ember.webp"
@@ -777,7 +813,7 @@
    "id": "ball-ember",
    "type": "text",
    "x": 1704,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 420,
    "text": "#### Ember\nHits a brute for four, so it goes down in one. It leaves little behind, and a plain horde wears it down.\n\nGood on brutes\n\n*500 scrap · 50 scrap a ball*"
@@ -786,7 +822,7 @@
    "id": "ball-frost-art",
    "type": "file",
    "x": 1928,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/frost.webp"
@@ -795,7 +831,7 @@
    "id": "ball-frost",
    "type": "text",
    "x": 1928,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 420,
    "text": "#### Frost\nWhat it hits walks at a third of its pace for three seconds, and what it puts down shatters and chills the pack around it. It throws little light.\n\nGood on runners\n\n*Found on the road · 40 scrap a ball*"
@@ -804,7 +840,7 @@
    "id": "ball-bowling-art",
    "type": "file",
    "x": 2152,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/bowling.webp"
@@ -813,7 +849,7 @@
    "id": "ball-bowling",
    "type": "text",
    "x": 2152,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 420,
    "text": "#### Bowling\nPuts a walker down in one hit and carries on through it. Slow, and no use against the quick or the heavy.\n\nGood on a crowd\n\n*1,000 scrap · 45 scrap a ball*"
@@ -822,7 +858,7 @@
    "id": "ball-lantern-art",
    "type": "file",
    "x": 2376,
-   "y": 3242,
+   "y": 3904,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/lantern.webp"
@@ -831,7 +867,7 @@
    "id": "ball-lantern",
    "type": "text",
    "x": 2376,
-   "y": 3517,
+   "y": 4179,
    "width": 200,
    "height": 420,
    "text": "#### Lantern\nLights the road and everything on it, so a board with the lamps out reads like one with them on. What it puts down drops more.\n\nGood on the dark\n\n*Reach dawn three times · hidden until then · 40 scrap a ball*"
@@ -840,7 +876,7 @@
    "id": "ball-wildfire-art",
    "type": "file",
    "x": 1480,
-   "y": 3961,
+   "y": 4623,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/wildfire.webp"
@@ -849,7 +885,7 @@
    "id": "ball-wildfire",
    "type": "text",
    "x": 1480,
-   "y": 4236,
+   "y": 4898,
    "width": 200,
    "height": 420,
    "text": "#### Wildfire\nWhat it hits burns, and the fire spreads to the body beside it. What burns runs at you, and leaves nothing behind.\n\nGood on brutes\n\n*Put down 400 · hidden until then · 55 scrap a ball*"
@@ -858,7 +894,7 @@
    "id": "ball-arc-art",
    "type": "file",
    "x": 1704,
-   "y": 3961,
+   "y": 4623,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/arc.webp"
@@ -867,7 +903,7 @@
    "id": "ball-arc",
    "type": "text",
    "x": 1704,
-   "y": 4236,
+   "y": 4898,
    "width": 200,
    "height": 420,
    "text": "#### Arc\nA body it puts down throws the charge to the next, and the next. A runner it lands on goes down; anything heavier is flung aside.\n\nGood on runners\n\n*2,000 scrap · 55 scrap a ball*"
@@ -876,7 +912,7 @@
    "id": "ball-void-art",
    "type": "file",
    "x": 1928,
-   "y": 3961,
+   "y": 4623,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/void.webp"
@@ -885,7 +921,7 @@
    "id": "ball-void",
    "type": "text",
    "x": 1928,
-   "y": 4236,
+   "y": 4898,
    "width": 200,
    "height": 420,
    "text": "#### The Void\nPulls every body near it toward it in flight, and what it puts down is unmade. It throws almost no light.\n\nGood on a thin crowd\n\n*Be overrun ten times · hidden until then · 55 scrap a ball*"
@@ -894,7 +930,7 @@
    "id": "ball-comet-art",
    "type": "file",
    "x": 2152,
-   "y": 3961,
+   "y": 4623,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/comet.webp"
@@ -903,7 +939,7 @@
    "id": "ball-comet",
    "type": "text",
    "x": 2152,
-   "y": 4236,
+   "y": 4898,
    "width": 200,
    "height": 420,
    "text": "#### Comet\nA clean flight the length of the lane lands an extra blow on whatever it meets. Best on a board with room in it; it throws little light.\n\nGood on a thin crowd\n\n*Found on the road · 45 scrap a ball*"
@@ -912,7 +948,7 @@
    "id": "ball-rift-art",
    "type": "file",
    "x": 2376,
-   "y": 3961,
+   "y": 4623,
    "width": 200,
    "height": 267,
    "file": "src/ui/art/balls/rift.webp"
@@ -921,7 +957,7 @@
    "id": "ball-rift",
    "type": "text",
    "x": 2376,
-   "y": 4236,
+   "y": 4898,
    "width": 200,
    "height": 420,
    "text": "#### Rift\nIt does not rebound off the side walls. Out through one, back in through the other.\n\nGood on a board with hazards\n\n*Survive 40 boards · 45 scrap a ball*"
@@ -930,7 +966,7 @@
    "id": "scrap-in-boards",
    "type": "text",
    "x": 40,
-   "y": 4776,
+   "y": 5438,
    "width": 560,
    "height": 90,
    "text": "**Every board survived** — 12 scrap as it clears; Easy ×1, Medium ×1.5, Hard ×2; +25 % a Dread rung"
@@ -939,7 +975,7 @@
    "id": "scrap-in-dawn",
    "type": "text",
    "x": 40,
-   "y": 4886,
+   "y": 5548,
    "width": 560,
    "height": 90,
    "text": "**Dawn** — +50, and the whole night banks; a walk's legs pay +50 %"
@@ -948,7 +984,7 @@
    "id": "scrap-in-hard",
    "type": "text",
    "x": 40,
-   "y": 4996,
+   "y": 5658,
    "width": 560,
    "height": 90,
    "text": "**The hard road** — +30 for clearing it"
@@ -957,7 +993,7 @@
    "id": "scrap-in-choices",
    "type": "text",
    "x": 40,
-   "y": 5106,
+   "y": 5768,
    "width": 560,
    "height": 90,
    "text": "**Choices on the road** — skip a perk +30; a find you already own +30"
@@ -966,16 +1002,16 @@
    "id": "scrap-in-contracts",
    "type": "text",
    "x": 40,
-   "y": 5216,
+   "y": 5878,
    "width": 560,
    "height": 90,
-   "text": "**Contracts** — 70 of them, 5,300 scrap in all"
+   "text": "**Contracts** — 72 of them, 5,410 scrap in all"
   },
   {
    "id": "scrap-in-dailies",
    "type": "text",
    "x": 40,
-   "y": 5326,
+   "y": 5988,
    "width": 560,
    "height": 90,
    "text": "**Dailies** — 3 a day from a pool of 12; a streak pays up to 7 days' worth"
@@ -984,7 +1020,7 @@
    "id": "scrap-in-repeat",
    "type": "text",
    "x": 40,
-   "y": 5436,
+   "y": 6098,
    "width": 560,
    "height": 90,
    "text": "**A night already beaten** — pays at 50 %"
@@ -993,7 +1029,7 @@
    "id": "scrap-hub",
    "type": "text",
    "x": 820,
-   "y": 5016,
+   "y": 5678,
    "width": 420,
    "height": 270,
    "text": "## Scrap\nThe one currency. It buys progression in the story and never on a ranked board: the Lodge is played on the day’s kit.\n\nA night that ends early banks 50 %; the rest rides with the fallen.",
@@ -1003,7 +1039,7 @@
    "id": "scrap-out-rows",
    "type": "text",
    "x": 1460,
-   "y": 4776,
+   "y": 5438,
    "width": 620,
    "height": 108,
    "text": "**Rows** — priced at 500 · 1,000 · 2,000: The Ram 500, The Frame 1,000, Ember 500, Bowling 1,000, Arc 2,000, Rucksack 1,000"
@@ -1012,7 +1048,7 @@
    "id": "scrap-out-balls",
    "type": "text",
    "x": 1460,
-   "y": 4904,
+   "y": 5566,
    "width": 620,
    "height": 108,
    "text": "**Balls for the stash** — 40–55 a ball, a lot of 1 or 5; a new row brings 3"
@@ -1021,7 +1057,7 @@
    "id": "scrap-out-marks",
    "type": "text",
    "x": 1460,
-   "y": 5032,
+   "y": 5694,
    "width": 620,
    "height": 108,
    "text": "**Marks** — two per ball and shield, 250 and 600, after 6 and 15 boards on it"
@@ -1030,7 +1066,7 @@
    "id": "scrap-out-replace",
    "type": "text",
    "x": 1460,
-   "y": 5160,
+   "y": 5822,
    "width": 620,
    "height": 108,
    "text": "**A lost shield** — replaced at 25 % of its price"
@@ -1039,7 +1075,7 @@
    "id": "scrap-out-people",
    "type": "text",
    "x": 1460,
-   "y": 5288,
+   "y": 5950,
    "width": 620,
    "height": 108,
    "text": "**People** — a recruit 120 · 320 · 520 by kind; bunks past 4 at 300 · 700 · 1,400; a wound mended; a machine's rebuild"
@@ -1048,7 +1084,7 @@
    "id": "scrap-out-looks",
    "type": "text",
    "x": 1460,
-   "y": 5416,
+   "y": 6078,
    "width": 620,
    "height": 108,
    "text": "**Paint** — 20 shield paints at 250; never a number the game plays"
@@ -1057,7 +1093,7 @@
    "id": "scrap-out-trader",
    "type": "text",
    "x": 1460,
-   "y": 5544,
+   "y": 6206,
    "width": 620,
    "height": 108,
    "text": "**The trader** — mid-night, out of the night's own scrap: balls, 2 pips for 30, a drop for 25"
@@ -1066,7 +1102,7 @@
    "id": "scrap-stash",
    "type": "text",
    "x": 2160,
-   "y": 4776,
+   "y": 5438,
    "width": 560,
    "height": 260,
    "text": "### The stash\nEvery ball but the Standard is a count you own. A night packs some into the worn pack; each board is played on the Standard or on one packed ball, and a ball played is spent, won or lost.\n\nAn empty find is a cache of balls. The stash is settled only when the night banks.",
@@ -1076,7 +1112,7 @@
    "id": "grow-unlocks",
    "type": "text",
    "x": 40,
-   "y": 5772,
+   "y": 6434,
    "width": 497.6,
    "height": 410,
    "text": "### What opens what\n**Halloway Street** is open from the start, and **The Last Lodge** is free.\nBeating a place on Easy opens the next place and that place's Medium; Medium opens Hard; Hard opens Dread. Never bought with scrap.\n\nA row is earned three ways: a **feat** (a count the game already keeps), a **find** on the road, or a **price**."
@@ -1085,7 +1121,7 @@
    "id": "grow-perks",
    "type": "text",
    "x": 585.6,
-   "y": 5772,
+   "y": 6434,
    "width": 497.6,
    "height": 410,
    "text": "### Perks — for one night\nA board that pays a perk offers 3 to take one; they last until dawn.\n\n**Common:** Brace, Outrider, Lance, Heft, Scavenger, Salvage, Kindling (Wildfire), Deep freeze (Frost), Conductor (Arc), Undertow (The Void), Slipstream (Comet), Hot iron (Ember), Pack rat\n\n**Scarce:** Plate, Bulwark, Primed, Bandolier, Stitched, Gleaner\n\n**Prized:** Phalanx, Juggernaut, Lifeline\n\nA perk for one ball is dealt only while that ball is packed."
@@ -1094,7 +1130,7 @@
    "id": "grow-marks",
    "type": "text",
    "x": 1131.2,
-   "y": 5772,
+   "y": 6434,
    "width": 497.6,
    "height": 410,
    "text": "### Marks — for good\nTwo upgrades on every ball and shield, bought in order once the row has cleared enough boards on it. Each deepens what the row is for (the Frost chills longer, the Arc hops further) and never adds a flat stat."
@@ -1103,16 +1139,16 @@
    "id": "grow-contracts",
    "type": "text",
    "x": 1676.8000000000002,
-   "y": 5772,
+   "y": 6434,
    "width": 497.6,
    "height": 410,
-   "text": "### Contracts and dailies\n70 contracts in 5 groups — night 17, horde 14, place 12, kit 22, collection 5 — each shown once the one before it is paid.\n\n3 dailies a day, the same three for everyone, gone at midnight."
+   "text": "### Contracts and dailies\n72 contracts in 5 groups — night 17, horde 14, place 12, kit 24, collection 5 — each shown once the one before it is paid.\n\n3 dailies a day, the same three for everyone, gone at midnight."
   },
   {
    "id": "grow-free",
    "type": "text",
    "x": 2222.4,
-   "y": 5772,
+   "y": 6434,
    "width": 497.6,
    "height": 410,
    "text": "### Free, with one purchase\nThe free game is The Last Lodge. The full game is the other places at every difficulty, the collection's buying, the contracts and the dailies. On the web, everything is open."

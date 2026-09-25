@@ -1,10 +1,11 @@
-// The role table (docs/systems/survivors.md): what a survivor plays as, read
-// once by the sim at a board's opening. These pin the two mechanisms a role
-// may have — the Keeper's dive, a sim verb, and the Relief's watch, which is
-// input and a rule about what a board banks. Who plays it is `people.test.ts`.
+// The role table (docs/systems/survivors.md): what a survivor plays as. These
+// pin every kind of verb a role may have, each where `VERBS` plays it — the
+// Keeper's dive and the Brawler's bash in the sim, the Relief's watch in the
+// input and in what a board banks, the Scout's look ahead on the map. Who
+// plays it is `people.test.ts`.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, KINDS, ROLE_KINDS, type RoleKind } from '../src/config.ts';
+import { CONFIG, KINDS, ROLE_KINDS, VERBS, verbOf, type BallKind, type RoleKind, type RoleVerb } from '../src/config.ts';
 import { B } from '../src/render/body.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { SAVE_VERSION, emptyProfile, heldByHand, heldFor, read, recordNight, reliefHolds, type Profile } from '../src/meta/profile.ts';
@@ -45,24 +46,32 @@ describe('the role table', () => {
     }
   });
 
-  it('the Sentry is the role the game shipped with, and a bare sim plays it: no verb', () => {
+  it('the Sentry is the role the game shipped with, and a bare sim plays it: no verb, no price', () => {
     const s = CONFIG.roles.sentry;
-    expect(s.dive ?? s.relief ?? s.ability).toBeUndefined();
+    expect(s.verb ?? s.ability ?? s.mods).toBeUndefined();
     expect(ROLE_KINDS[0]).toBe('sentry');
   });
 
-  it('every role is well formed: one verb at most, said on its page, its garment on bones that exist', () => {
+  it('every role is well formed: its verb said on its page, its garment on bones that exist, nicknames no row wears', () => {
+    const rowNames = [...Object.values(CONFIG.balls), ...Object.values(CONFIG.paddles)].map((r) => r.name.replace(/^The /, ''));
     for (const id of ROLE_KINDS) {
       const role = CONFIG.roles[id];
-      expect([role.dive, role.relief].filter((x) => x !== undefined).length, `${id}: one verb`).toBeLessThanOrEqual(1);
-      if (role.dive || role.relief) expect(role.ability, `${id}: says its verb`).toBeDefined();
+      expect(role.ability !== undefined, `${id}: says its verb, and only a verb`).toBe(role.verb !== undefined);
+      expect(role.nicknames.length, `${id}: nicknames to draw`).toBeGreaterThanOrEqual(4);
+      for (const n of role.nicknames) expect(rowNames, `${id}: "${n}" is a row's word`).not.toContain(n);
       for (const gear of role.garment.gear) expect(B[gear.bone], `${id}: gear on "${gear.bone}"`).toBeDefined();
       for (const bone of Object.keys(role.garment.morph ?? {})) expect(B[bone], `${id}: morph of "${bone}"`).toBeDefined();
       expect(role.palettes.length, `${id}: palettes to draw`).toBeGreaterThan(1);
       expect(role.kinds.length, `${id}: someone may take it`).toBeGreaterThan(0);
     }
-    expect(CONFIG.roles.keeper.dive).toBeDefined();
-    expect(CONFIG.roles.relief.relief).toBe(true);
+    expect(ROLE_KINDS.map(verbOf)).toEqual([null, 'dive', 'relief', 'bash', 'scout']);
+  });
+
+  it('a verb played off the board is still paid for on it, where the levels can measure it', () => {
+    for (const id of ROLE_KINDS) {
+      const v = verbOf(id);
+      if (v && VERBS[v].home === 'map') expect(CONFIG.roles[id].mods, `${id}: a price on the board`).toBeDefined();
+    }
   });
 
   it('a robot is always the Relief, and the Relief always a robot; every kind has a role', () => {
@@ -73,13 +82,22 @@ describe('the role table', () => {
 
   it('the ledger carries the role, and the sim copies its verb without naming anyone', () => {
     const k = as('keeper');
-    const d = CONFIG.roles.keeper.dive!;
+    const d = CONFIG.roles.keeper.verb as Extract<RoleVerb, { kind: 'dive' }>;
     expect(k.role).toBe('keeper');
     expect(k.survivor.reach).toBe(d.reach);
     expect(k.survivor.speed).toBe(d.speed);
     expect(k.survivor.downTicks).toBe(Math.round(d.down * CONFIG.sim.hz));
-    const s = as('sentry');
-    expect(s.survivor.reach).toBe(0);
+    expect(k.survivor.bashTicks).toBe(0);
+    const b = as('brawler');
+    const bash = CONFIG.roles.brawler.verb as Extract<RoleVerb, { kind: 'bash' }>;
+    expect(b.survivor.bashTicks).toBe(Math.round(bash.every * CONFIG.sim.hz));
+    expect(b.survivor.bashForce).toBe(bash.force);
+    expect(b.survivor.reach).toBe(0);
+    // a verb played off the sim leaves it a Sentry's
+    for (const role of ['sentry', 'relief', 'scout'] as const) {
+      const s = as(role);
+      expect(s.survivor.reach + s.survivor.bashTicks, role).toBe(0);
+    }
     const bare = new Sim(1, cal(0));
     expect(bare.role).toBe('sentry');
     expect(bare.survivor.reach).toBe(0);
@@ -100,7 +118,8 @@ describe('the dive', () => {
   });
 
   it('never fires with the shield still, moving away, or too far short', () => {
-    for (const [input, past, why] of [[STILL, 0.3, 'still'], [LEFT, 0.3, 'moving away'], [RIGHT, CONFIG.roles.keeper.dive!.reach + 0.2, 'beyond reach']] as const) {
+    const reach = (CONFIG.roles.keeper.verb as Extract<RoleVerb, { kind: 'dive' }>).reach;
+    for (const [input, past, why] of [[STILL, 0.3, 'still'], [LEFT, 0.3, 'moving away'], [RIGHT, reach + 0.2, 'beyond reach']] as const) {
       const sim = as('keeper');
       pastTheEdge(sim, past, input.move * CONFIG.paddle.keySpeed);
       const b = sim.balls.find((x) => x.alive)!;
@@ -146,9 +165,9 @@ describe('the dive', () => {
     expect(p.x).toBeLessThan(x);
   });
 
-  it('is replay state: a Keeper board replays hash for hash', () => {
+  it.each(['keeper', 'brawler'] as const)('is replay state: a %s board replays hash for hash', (role) => {
     const seed = 99;
-    const ledger = { lives: 3, score: 0, shield: 3, role: 'keeper' as const };
+    const ledger = { lives: 3, score: 0, shield: 3, role };
     const live = new Sim(seed, cal(1), ledger);
     const rec = new Recorder();
     const input: SimInput = { move: 0, target: NaN, launch: false };
@@ -300,5 +319,114 @@ describe('the Relief', () => {
     const older = JSON.parse(JSON.stringify(run.save(logOf(sim, run.ledger(), []))));
     delete older.board.ledger.role;
     expect(Run.restore(older)?.board?.ledger.role).toBe('sentry');
+  });
+});
+
+// ── the Brawler ───────────────────────────────────────────────────────────
+
+/** one body leaning on the shield — parked inside the box, so the tick's
+ *  block pushes it out and it is in contact — and nobody else on the board */
+function lean(sim: Sim): ReturnType<typeof parkZombie> {
+  const p = sim.paddle;
+  const z = parkZombie(sim.zombies[0], 'walker', p.x, p.y);
+  sim.zombieCount = Math.max(sim.zombieCount, 1);
+  for (let i = 1; i < sim.zombieCount; i++) { sim.zombies[i].alive = false; sim.zombies[i].pending = false; }
+  sim.phase = 'playing';
+  return z;
+}
+
+describe('the bash', () => {
+  const bash = CONFIG.roles.brawler.verb as Extract<RoleVerb, { kind: 'bash' }>;
+
+  it('shoves whatever leans on the shield back up the lane, staggered, and hurts nothing', () => {
+    const sim = as('brawler');
+    const z = lean(sim);
+    const hp = z.hp;
+    sim.step(STILL);
+    expect(events(sim, 'bash')).toBe(1);
+    expect(sim.stats.bashes).toBe(1);
+    expect(z.ky).toBeGreaterThan(0);
+    expect(z.staggerUntil).toBeGreaterThanOrEqual(sim.tick);
+    expect(z.hp).toBe(hp);
+    expect(sim.bashAt).toBe(sim.tick - 1 + sim.survivor.bashTicks);
+  });
+
+  it('waits `every` before the next, then shoves again', () => {
+    const sim = as('brawler');
+    lean(sim);
+    sim.step(STILL);
+    const ready = sim.bashAt;
+    while (sim.tick < ready) { lean(sim); sim.step(STILL); expect(events(sim, 'bash'), `tick ${sim.tick}`).toBe(0); }
+    lean(sim);
+    sim.step(STILL);
+    expect(events(sim, 'bash')).toBe(1);
+    expect(sim.stats.bashes).toBe(2);
+    expect(sim.survivor.bashTicks).toBe(Math.round(bash.every * CONFIG.sim.hz));
+  });
+
+  it('is the Brawler\'s alone: the Sentry holds the same body, unshoved', () => {
+    const sim = as('sentry');
+    const z = lean(sim);
+    sim.step(STILL);
+    expect(events(sim, 'bash')).toBe(0);
+    expect(z.ky).toBe(0);
+  });
+
+  it('costs the shield its pace: the role\'s price folds where a trait\'s does', () => {
+    const brawler = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('brawler') });
+    const sentry = new Run({ place: 'street', tier: 'easy', seed: 5, bearer: plainBearer('sentry') });
+    const pace = CONFIG.roles.brawler.mods!.pace!;
+    expect(pace).toBeLessThan(1);
+    expect(brawler.mods().pace).toBe(pace);
+    expect(sentry.mods().pace).toBe(1);
+    const a = new Sim(1, cal(0), brawler.ledger());
+    const b = new Sim(1, cal(0), sentry.ledger());
+    expect(a.paddle.top).toBeCloseTo(b.paddle.top * pace, 9);
+  });
+
+  it('the reference player clears the calibration boards as the Brawler', () => {
+    for (const board of [0, 1, 2]) {
+      for (const seed of [1, 7]) {
+        const sim = new Sim(seed, cal(board), new Run({ place: 'street', tier: 'easy', seed, bearer: plainBearer('brawler') }).ledger());
+        autoRun(sim, 240, (s) => s.phase === 'cleared' || s.phase === 'over');
+        expect(sim.phase, `board ${board} seed ${seed}`).toBe('cleared');
+      }
+    }
+  });
+});
+
+// ── the Scout ─────────────────────────────────────────────────────────────
+
+describe('the Scout', () => {
+  it('what a road says ahead is what it pays, cleared by hand', () => {
+    const mine: BallKind[] = ['frost', 'ember'];
+    const seen = { find: 0, cache: 0, wares: 0, stranger: 0, nobody: 0 };
+    for (let seed = 1; seed <= 24; seed++) {
+      for (const place of ['street', 'park'] as const) {
+        // every find already owned but one, so both a find and a cache turn up
+        const owned: string[] = seed % 2 ? [] : [...Object.keys(CONFIG.paddles), ...Object.keys(CONFIG.balls)];
+        const run = new Run({ place, tier: 'easy', seed, bearer: plainBearer('scout'), strangers: seed * 7919 });
+        run.finish(clearedSim('scout'));
+        while (run.node.roads.length) {
+          // either road at a fork, by the seed, so both are walked
+          const next = run.night.nodes[run.node.roads[(seed >> 1) % run.node.roads.length]];
+          const ahead = run.ahead(next, owned, mine);
+          run.go(next);
+          run.finish(clearedSim('scout'));
+          if (ahead.find) { expect(run.find(owned)).toBe(ahead.find); seen.find++; }
+          if (ahead.cache) { expect(run.cache(mine)).toEqual(ahead.cache); seen.cache++; }
+          if (ahead.wares) { expect(run.wares(mine)).toEqual(ahead.wares); seen.wares++; }
+          if (next.type === 'shelter') {
+            expect(run.stranger, `${place} ${seed} node ${next.id}`).toBe(ahead.stranger);
+            seen[ahead.stranger === null ? 'nobody' : 'stranger']++;
+          } else expect(ahead.stranger).toBeNull();
+        }
+      }
+    }
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0);
+  });
+
+  it('is never the day\'s: a siege has no map', () => {
+    expect(VERBS.scout.siege).toBe(false);
   });
 });

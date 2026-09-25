@@ -4,7 +4,7 @@
 // validation — a field that changed meaning needs a `MIGRATIONS` row.
 // Storage is `app/save.ts`. See docs/systems/profile-and-save.md.
 
-import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, ZOMBIE_TYPES, marksOf, type BallKind, type MarkDef, type PackKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type RoleKind, type SceneKind, type Tier, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, ZOMBIE_TYPES, marksOf, verbOf, type BallKind, type MarkDef, type PackKind, type ContractOf, type ContractStat, type DropKind, type Earned, type PaddleKind, type RoleKind, type SceneKind, type Tier, type ZombieType } from '../config.ts';
 import type { FallenOnRoad, Run, RunOpts, WalkLeg } from './run.ts';
 import { bandOf, isSiege, lengthOf, levelsOf, pastDusk, type NightNode } from './night.ts';
 import { NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor, type NightRecord, type PlaceRecord, type RowRecord } from './record.ts';
@@ -863,7 +863,7 @@ export function heldByHand(p: Profile, run: Run, node: NightNode): boolean {
 /** The Relief holds only a board already cleared by hand — never the
  *  fallen's, never one with Dread. Read where a board opens. */
 export const reliefHolds = (p: Profile, run: Run, node: NightNode = run.node): boolean =>
-  CONFIG.roles[run.role].relief === true && heldByHand(p, run, node)
+  verbOf(run.role) === 'relief' && heldByHand(p, run, node)
   && !run.fallenOn(node)
   && run.dread === 0;
 

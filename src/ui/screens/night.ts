@@ -7,16 +7,17 @@
 import { BALL_KINDS, CONFIG } from '../../config.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
 import { clockOf, type NightNode } from '../../meta/night.ts';
-import type { Run } from '../../meta/run.ts';
-import { shortName, type Person } from '../../meta/people.ts';
+import { foundRow, type Ahead, type Run } from '../../meta/run.ts';
+import { person, shortName, type Person } from '../../meta/people.ts';
 import { el } from '../el.ts';
-import { count, cssHex, hhmm } from '../format.ts';
-import { button, chip, group, row, sheetBody, type NodeState } from '../kit/index.ts';
+import { count, cssHex, hhmm, num } from '../format.ts';
+import { button, chip, group, row, sectionHeader, sheetBody, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
-import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
+import { hordeLine, levelChrome, levelRows, paysOf } from './level.ts';
 import { fitRoute, routeField, type RoadState, type RouteSpot } from './route.ts';
 import { packLine } from './loadout.ts';
-import { carried } from './people.ts';
+import { carried, kindName } from './people.ts';
+import { wareName } from './draft.ts';
 import './night.css';
 
 /** The pitch between layers, and the room at the ends. The field is centred
@@ -66,6 +67,9 @@ export interface NightActions {
   /** with the Relief along, whether the unit will hold this node's board.
    *  Absent for any other survivor. */
   holds?: ((node: NightNode) => boolean) | undefined;
+  /** with the Scout out, what a road holds before it is walked (`Run.ahead`).
+   *  Absent for any other survivor. */
+  ahead?: ((node: NightNode) => Ahead) | undefined;
   /** who the night left on the road here, if anyone: the run knows only
    *  where, never who */
   fallen?: Person | null | undefined;
@@ -166,7 +170,7 @@ function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HT
   const other = run.node.roads.map((id) => run.night.nodes[id]).find((n) => n.id !== node.id);
   if (!other) return null;
   const def = CONFIG.night.types[other.type];
-  const pay = PAYS[def.pays];
+  const pay = paysOf(other, run.paddleKind === 'hands');
   // the other road's hazard rides its subtitle
   const hz = boardFor(run.seed, other).hazardLine;
   return group(row({
@@ -208,18 +212,40 @@ function ballRow(run: Run, node: NightNode, a: NightActions): HTMLElement | null
   });
 }
 
+/** What the Scout saw down this road, in the find's and the trader's own
+ *  words. A shelter says who is there or that nobody is; a draft is never
+ *  seen ahead, since it is dealt off what the board spends. */
+function aheadRows(seen: Ahead, node: NightNode): Node[] {
+  const rows: HTMLElement[] = [];
+  const found = seen.find ? foundRow(seen.find) : null;
+  if (found) rows.push(row({ kind: 'plain', title: found.def.name, subtitle: `${found.kind === 'paddle' ? 'A shield' : 'A ball'}, found here and yours for good.` }));
+  else if (seen.cache) rows.push(row({ kind: 'plain', title: `${CONFIG.balls[seen.cache.ball].name} ×${seen.cache.n}`, subtitle: 'A cache, into the pack.' }));
+  else if (seen.scrap !== null) rows.push(row({ kind: 'plain', title: `${num(seen.scrap)} scrap`, subtitle: 'Nothing left here to find.' }));
+  if (seen.wares) rows.push(row({ kind: 'plain', title: 'The trader’s stall', subtitle: seen.wares.map((w) => `${wareName(w)} for ${num(w.price)}`).join(' · ') }));
+  if (seen.stranger !== null) {
+    const who = person(seen.stranger, { joined: 'shelter' });
+    rows.push(row({
+      kind: 'plain', title: 'Someone is sheltering here',
+      subtitle: `${kindName(who)} ${CONFIG.roles[who.role].word}. Clear it yourself, and they come home at dawn if there is a bunk.`,
+      chip: chip('Stranger', 'state'),
+    }));
+  } else if (node.type === 'shelter') rows.push(row({ kind: 'plain', title: 'Nobody is sheltering here' }));
+  return rows.length ? [sectionHeader({ title: 'Scouted' }), group(...rows)] : [];
+}
+
 export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
   const other = otherRoad(run, node, a, shell);
+  const bare = run.paddleKind === 'hands';
 
   return {
     id: 'preview',
-    chrome: { sheet: levelChrome(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`, () => shell.pop()), scrim: 0.4 },
+    chrome: { sheet: levelChrome(node, `${CONFIG.scenes[node.scene].name} · ${hhmm(node.hour)}`, () => shell.pop(), bare), scrim: 0.4 },
     body: sheetBody(
       // the fallen first, when they are down this road: it is the reason
       run.fallenOn(node) ? group(fallenRow(run, a.fallen ?? null)) : null,
       group(
         // the facts every level has (`level.ts`)
-        ...levelRows(node, run.seed),
+        ...levelRows(node, run.seed, bare),
         // …and who holds it: a board the Relief holds banks nothing
         a.holds
           ? row({
@@ -229,6 +255,7 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
           })
           : null,
       ),
+      ...(a.ahead ? aheadRows(a.ahead(node), node) : []),
       a.onBall ? group(ballRow(run, node, a)) : null,
       other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,

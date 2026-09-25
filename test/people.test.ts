@@ -171,7 +171,7 @@ describe('what a rank grows them into', () => {
     expect(at(p, 0).nickname).toBe('');
     const vet = at(p, P.ranks[P.nicknameAt].dawns);
     expect(vet.nickname).not.toBe('');
-    expect(P.nicknames[p.role]).toContain(vet.nickname);
+    expect(CONFIG.roles[p.role].nicknames).toContain(vet.nickname);
     expect(fullName(vet)).toContain(`“${vet.nickname}”`);
     expect(grown(vet)).toBe(vet);
   });

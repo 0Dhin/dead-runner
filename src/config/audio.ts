@@ -364,7 +364,7 @@ export type SoundKey =
   | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands' | 'holdHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
-  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive'
+  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
   | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest' | 'recover'
@@ -889,6 +889,18 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.85, voices: 1, priority: 7, coalesce: 0.1, send: 0.3, spatial: true,
     velocity: NO_V, jitter: J,
   },
+  /** the Brawler's bash: a shoulder into the shield, shorter and lighter
+   *  than the Ram's shove because it comes every second and a half */
+  bash: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 120, to: 60, glide: 0.06, attack: 0.002, gain: 0.7, decay: 0.12 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 900, to: 250, glide: 0.08, gain: 0.45, decay: 0.1 },
+      { kind: 'modal', material: 'shield', excite: 0.006, gain: 0.45, decay: 0.1 },
+    ],
+    gain: 0.7, voices: 2, priority: 6, coalesce: 0.08, send: 0.25, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
   /** the Keeper's dive: the air of it, the body landing, the shield scraping */
   dive: {
     bus: 'sfx',
@@ -1112,7 +1124,7 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   // a throat is resolved by the body (`THROATS`); a flinch is silent
   enter: null, commit: null, near: null, breach: 'breach', ballLost: null, lifeLost: 'lifeLost',
   drop: 'drop', catch: null, pierceEnd: 'pierceEnd',
-  pulse: 'pulse', dive: 'dive',
+  pulse: 'pulse', dive: 'dive', bash: 'bash',
   gapCrack: 'plankHit', gapBreak: 'plankBreak', fall: 'fall',
   ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
   arc: 'arc', surge: 'surge', rift: 'rift',
@@ -1167,7 +1179,7 @@ export const KILL: SoundDef = {
   velocity: { gain: 0.5, pitch: 2 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
 };
 
-export const STEPS: Record<RoleKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo' };
+export const STEPS: Record<RoleKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo', brawler: 'step', scout: 'stepLight' };
 
 // ── the ball rows' voices ─────────────────────────────────────────────────
 

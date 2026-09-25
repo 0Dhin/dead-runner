@@ -76,8 +76,8 @@ export function specialRow(node: NightNode): HTMLElement | null {
 
 /** The facts of a level, in the order both screens say them. `bodyCount` is
  *  not a row: "15 bodies" beside "15 walkers" is one fact twice. */
-export function levelRows(node: NightNode, seed: number): (HTMLElement | null)[] {
-  const pay = PAYS[CONFIG.night.types[node.type].pays];
+export function levelRows(node: NightNode, seed: number, bare = false): (HTMLElement | null)[] {
+  const pay = paysOf(node, bare);
   return [
     node.hard ? hardRoadRow() : null,
     specialRow(node),
@@ -88,18 +88,25 @@ export function levelRows(node: NightNode, seed: number): (HTMLElement | null)[]
   ];
 }
 
+/** what a level pays, in `PAYS`'s words: a bare bearer's shelter pays a find,
+ *  since its pips would land on nothing (`Run.finish`) */
+export const paysOf = (node: NightNode, bare = false): (typeof PAYS)[string] => {
+  const pays = CONFIG.night.types[node.type].pays;
+  return PAYS[bare && pays === 'shield' ? 'find' : pays];
+};
+
 /** the chip a level's head wears: the hard road's outranks what it pays */
-export function levelChip(node: NightNode): HTMLElement | null {
-  const pay = PAYS[CONFIG.night.types[node.type].pays];
+export function levelChip(node: NightNode, bare = false): HTMLElement | null {
+  const pay = paysOf(node, bare);
   return node.hard ? chip('Hard road', 'danger') : pay ? chip(pay.text, pay.tone) : null;
 }
 
 /** a level's sheet: headed by the node as the map draws it, its name, where,
  *  and its chip, the hard road's head underlined toward the danger */
-export function levelChrome(node: NightNode, where: string, onClose: () => void): SheetChrome {
+export function levelChrome(node: NightNode, where: string, onClose: () => void, bare = false): SheetChrome {
   return {
     title: CONFIG.night.types[node.type].label, line: where,
-    art: mapNode(node.type, 'ahead'), trail: levelChip(node),
+    art: mapNode(node.type, 'ahead'), trail: levelChip(node, bare),
     tone: node.hard ? 'danger' : undefined, onClose,
   };
 }

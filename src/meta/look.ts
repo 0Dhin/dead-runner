@@ -138,6 +138,7 @@ function draw(s: Sitter): { look: Look; features: Features } {
   const look: Look = {
     palette: [jacket, trousers, gloves],
     ...(role.garment.gauntlets ? { gauntlets: true as const } : {}),
+    ...(role.garment.bareArms ? { bareArms: true as const } : {}),
     build: { height: within(r, body.height) * frame.height, girth: within(r, body.girth) * frame.girth, bevel: bevelK },
     eyes: 0x0b0d10,
     gear: [...(body.gear ?? []), ...role.garment.gear].map((g) => worn(coloured(g))),

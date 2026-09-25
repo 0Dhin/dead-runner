@@ -20,6 +20,7 @@ const RECORDED: Record<number, number> = {
   3: 0x4160eb10,
   4: 0x3a120650,
   5: 0xa809d2e8,
+  6: 0x47a298d1,
 };
 
 function fingerprint(): number {

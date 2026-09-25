@@ -279,6 +279,7 @@ export function hashSim(sim: Sim): number {
   mix(sim.mods.blast);
   mix(sim.dropReadyAt);
   mix(sim.diveUntil);
+  mix(sim.bashAt);
   // the wreck's alarm
   mix(sim.alarmUntil);
   mix(sim.alarmReady);

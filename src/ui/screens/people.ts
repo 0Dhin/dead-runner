@@ -3,7 +3,7 @@
 // memorial, and the words every screen says a person in — one home, so a
 // survivor reads the same on the Camp, the loadout, the map and an ending.
 
-import { CONFIG } from '../../config.ts';
+import { CONFIG, type RoleDef } from '../../config.ts';
 import { bunkFree, bunksOf, bunksUsed, buildBunks, chosenTier, dismiss, nextBunks, rebuild, recruit, recruitPrice, recruitTaken, recruitsOn, rename, mend, mendPrice, type Fallen, type Profile } from '../../meta/profile.ts';
 import { fullName, livesOf, rankOf, shortName, type Joined, type Person, type Remembered } from '../../meta/people.ts';
 import { dayIndex } from '../../meta/daily.ts';
@@ -261,13 +261,22 @@ function about(c: Between, who: Person): (Node | null)[] {
       role.ability
         ? row({ kind: 'plain', title: role.ability.name, subtitle: role.ability.line })
         : row({ kind: 'plain', title: 'Nothing but nerve', subtitle: 'The shield, the ball, and nerve.' }),
-      // the dive's one price (its reach is in arena units, which mean nothing)
-      role.dive ? row({ kind: 'value', title: 'Down after a save', detail: `${role.dive.down.toFixed(1)} s` }) : null,
+      verbRow(role),
     ),
-    ...(role.relief ? watchesStood(c) : []),
+    ...(role.verb?.kind === 'relief' ? watchesStood(c) : []),
     // a record only once there is one: a recruit has never been out
     ...(who.record.nights === 0 ? [] : service(who)),
   ];
+}
+
+/** a verb's one number a player can read, when it has one: the dive's price,
+ *  how often the bash comes (a reach or a shove is in arena units, which
+ *  mean nothing) */
+function verbRow(role: RoleDef): HTMLElement | null {
+  const v = role.verb;
+  if (v?.kind === 'dive') return row({ kind: 'value', title: 'Down after a save', detail: `${v.down.toFixed(1)} s` });
+  if (v?.kind === 'bash') return row({ kind: 'value', title: 'A shove at most every', detail: `${v.every.toFixed(1)} s` });
+  return null;
 }
 
 /** their record: the strip, and the rows under it */

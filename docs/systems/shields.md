@@ -3,7 +3,7 @@ kind: system
 title: The shields
 status: current
 updated: 2026-09-25
-verified: d6a8c81b51
+verified: 3d1833edc2
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE
@@ -58,8 +58,9 @@ One field each; a second verb on a row is a decision.
 Cordon's rule; over 1 it is HEAVY — a cap over the root of the weight and
 `lag` to full pace on every reversal, braking early so it never
 overshoots; under 1 it is LIGHT — no lag, a higher cap, the touch drag
-carrying it further. Never over `heaviest`. The carried pace is in the
-hash.
+carrying it further. Never over `heaviest`. The bag's `pace` multiplies the
+cap (the Brawler's price, [survivors](survivors.md)). The carried pace is
+in the hash.
 
 ## Hands
 

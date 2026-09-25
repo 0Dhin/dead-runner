@@ -1,17 +1,56 @@
 /**
  * The roles: how a survivor plays (docs/systems/survivors.md). A role is a
  * SIDEGRADE — it changes what the bearer does, never the player's strength —
- * and carries at most one verb the sim copies (the Keeper's `dive`); the
- * Relief is input, never sim. It also carries how its bearer moves and the
- * garment everyone in it wears: the gear and colours it is known by, tokens
- * a person's look resolves (`meta/look.ts`). Who they are is the person's
- * (`people.ts`).
+ * measured against the Sentry (`npm run levels -- --role <id>`). It carries
+ * at most ONE verb (`RoleVerb`), played where `VERBS` says, and what the
+ * verb costs on the board as a bag of `RunMods`, folded where a trait's are.
+ * It also carries how its bearer moves and the garment everyone in it wears:
+ * the gear and colours it is known by, tokens a person's look resolves
+ * (`meta/look.ts`). Who they are is the person's (`people.ts`).
+ *
+ * A new role is a row here: its words, a verb of a kind that exists with its
+ * own numbers, its price, its motion, garment and palettes, its nicknames, and
+ * its footstep (`audio.STEPS`). A new KIND of verb is a decision first, then a
+ * member of `RoleVerb`, a row in `VERBS`, and its code where that row says.
  */
 import type { Gear, Motion } from './look.ts';
+import type { RunMods } from './perks.ts';
 import type { BoneMorph, ClothPiece } from './zombies.ts';
 import type { Kind } from './people.ts';
 
-export type RoleKind = 'sentry' | 'keeper' | 'relief';
+export type RoleKind = 'sentry' | 'keeper' | 'relief' | 'brawler' | 'scout';
+
+/** A role's one verb. Its numbers are copied where it is played, at a
+ *  board's opening or a road's preview, never looked up by name after. */
+export type RoleVerb =
+  /** a ball about to miss the shield's edge by up to `reach`, with the
+   *  shield moving toward it at `speed` or more, is caught at the edge; the
+   *  bearer is then down for `down` s — frozen, blocking no body */
+  | { kind: 'dive'; reach: number; speed: number; down: number }
+  /** every body leaning on the shield is shoved up the lane at `force`
+   *  through a hit's knockback channel and staggered for `stagger` s; then
+   *  the bash waits `every` s for the next body to lean */
+  | { kind: 'bash'; every: number; force: number; stagger: number }
+  /** on a board the player has cleared by hand at that difficulty
+   *  (`heldByHand`), the reference player holds the shield. A board it holds
+   *  banks nothing (`Run.finish`) */
+  | { kind: 'relief' }
+  /** a road's preview says what it holds (`Run.ahead`): the find or the
+   *  cache, the trader's wares, someone sheltering */
+  | { kind: 'scout' };
+
+export type VerbKind = RoleVerb['kind'];
+
+/** where each kind of verb is played — the sim's tick, the hand's input or
+ *  the night's map — and whether it has anything to do on a siege, which is
+ *  never cleared and has no map. A role whose verb does not is never the
+ *  day's (`kitPool`). */
+export const VERBS: Record<VerbKind, { home: 'sim' | 'input' | 'map'; siege: boolean }> = {
+  dive: { home: 'sim', siege: true },
+  bash: { home: 'sim', siege: true },
+  relief: { home: 'input', siege: false },
+  scout: { home: 'map', siege: false },
+};
 
 /** a garment's colour: a number, or one of the palette's four (`RoleDef.palettes`) */
 export type Tone = number | 'jacket' | 'trousers' | 'gloves' | 'trim';
@@ -33,14 +72,13 @@ export interface RoleDef {
   /** who may take it */
   kinds: Kind[];
   motion: Motion;
-  /** a ball about to miss the shield's edge by up to `reach`, with the
-   *  shield moving toward it at `speed` or more, is caught at the edge; the
-   *  bearer is then down for `down` s — frozen, blocking no body */
-  dive?: { reach: number; speed: number; down: number };
-  /** on a board the player has cleared by hand at that difficulty
-   *  (`heldByHand`), the reference player holds the shield. A board it holds
-   *  banks nothing (`Run.finish`). */
-  relief?: true;
+  /** the one verb; absent, nothing but nerve */
+  verb?: RoleVerb;
+  /** what the role costs (or gives) on the board, folded with the traits'
+   *  (`Run.mods`) — and on a siege too, where the role is the day's */
+  mods?: Partial<RunMods>;
+  /** a veteran's nickname, drawn once and theirs to change */
+  nicknames: string[];
   /** what everyone in the role wears over the body a person has */
   garment: {
     gear: GarmentGear[];
@@ -51,6 +89,8 @@ export interface RoleDef {
     cloth?: Partial<Record<'hair' | 'strap' | 'tail', ClothPiece>>;
     /** the gloves run to the elbow */
     gauntlets?: true;
+    /** the arms bare to the shoulder, the skin's; the hands the gloves' */
+    bareArms?: true;
     /** × every bevel: 1 a person, crisp a machine */
     bevel: number;
   };
@@ -72,6 +112,7 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       breathe: 1, stride: { step: 0.2, gain: 0.14, cadenceMax: 4.5 }, ease: 18, absorb: 1, ring: [0.04, 7, 19],
       breach: 'glance', loss: 'slump', idle: 'grip', look: 5, bounce: 0, sway: 1,
     },
+    nicknames: ['Brick', 'Anvil', 'Iron', 'Bulwark', 'Tank', 'Stoic', 'Bastion', 'Flint'],
     garment: {
       gear: [
         // the pauldrons, in the trim
@@ -117,7 +158,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       breathe: 1, stride: { step: 0.24, gain: 0.16, cadenceMax: 4.2 }, ease: 24, absorb: 1, ring: [0.04, 7, 19],
       breach: 'glance', loss: 'slump', idle: 'grip', look: 6, bounce: 0.022, sway: 1,
     },
-    dive: { reach: 0.55, speed: 9, down: 0.55 },
+    verb: { kind: 'dive', reach: 0.55, speed: 9, down: 0.55 },
+    nicknames: ['Gloves', 'Cat', 'Spider', 'Safe Hands', 'Fingertips', 'Sweeper', 'Wall', 'Magnet'],
     garment: {
       gear: [
         // the collar, the club's crest on the heart and a band round each
@@ -179,7 +221,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       breathe: 0, stride: { step: 0.16, gain: 0.06, cadenceMax: 6 }, ease: 30, absorb: 0.35, ring: [0.025, 14, 30],
       breach: 'snap', loss: 'none', idle: 'scan', look: 14, bounce: 0, sway: 0,
     },
-    relief: true,
+    verb: { kind: 'relief' },
+    nicknames: ['Old Faithful', 'Tin', 'Clockwork', 'Patience', 'Sparky', 'Tick'],
     garment: {
       // a machine's hardware is its body's (`people.bodies.unit`, `endo`)
       gear: [],
@@ -196,4 +239,98 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       [0x2c2e33, 0x1a1b1e, 0x5a5e66, 0x7d6a3a],
     ],
   },
+  // doormen and club boxers who never learned to give ground: what leans on
+  // the shield is shoved off it, and the weight behind the shove slows the bar
+  brawler: {
+    name: 'The Brawler',
+    word: 'Brawler',
+    hook: 'Shoves them off the shield.',
+    line: 'Doormen and club boxers who never learned to give ground. Whatever leans on the shield is shoved back up the lane, and the shield crosses slower for the weight behind it.',
+    ability: { name: 'The bash', line: 'Whatever leans on the shield is shoved back up the lane, at most every second and a half; the shield crosses the lane slower.' },
+    kinds: ['human', 'cyborg'],
+    motion: {
+      // a boxer's guard: sunk, square, a little bounce on the balls of the feet
+      stance: { thigh: 0.95, knee: 1.55, wide: 0.4 },
+      breathe: 1, stride: { step: 0.18, gain: 0.12, cadenceMax: 4 }, ease: 16, absorb: 0.8, ring: [0.05, 6, 16],
+      breach: 'glance', loss: 'slump', idle: 'grip', look: 4, bounce: 0.012, sway: 1,
+    },
+    verb: { kind: 'bash', every: 1.5, force: 3, stagger: 0.4 },
+    mods: { pace: 0.85 },
+    nicknames: ['Bruiser', 'Knuckles', 'Doorman', 'Sledge', 'Crusher', 'Mauler', 'Ox', 'Bull'],
+    garment: {
+      gear: [
+        // the belt, in the trim, and its buckle
+        { bone: 'pelvis', offset: [0, 0.075, 0], size: [0.36, 0.05, 0.245], color: 'trim', bevel: 0.01 },
+        { bone: 'pelvis', offset: [0, 0.075, -0.124], size: [0.07, 0.04, 0.012], color: 0x9a8a5a, bevel: 0.004 },
+        // the tape wound round the wrists, over the fists' own
+        { bone: 'foreArmL', offset: [0, -0.21, 0], size: [0.112, 0.06, 0.12], color: 'gloves' },
+        { bone: 'foreArmR', offset: [0, -0.21, 0], size: [0.112, 0.06, 0.12], color: 'gloves' },
+      ],
+      // the vest's collar round a thick neck
+      tint: { neck: 'jacket' },
+      // a vest: the arms bare, the fists taped
+      bareArms: true,
+      bevel: 0.85,
+    },
+    // black and gold, gunmetal, navy, drab, old leather; the tape is the
+    // gloves. Never red (the breach)
+    palettes: [
+      [0x1f2024, 0x2a3140, 0x9d9484, 0x8a6f2e],
+      [0x3a3d44, 0x45484f, 0x9d9484, 0x25272c],
+      [0x23324d, 0x1c1e24, 0x9d9484, 0x5b6a82],
+      [0x3f4a2e, 0x2a2b26, 0x9d9484, 0x6e5a36],
+      [0x4a3526, 0x22201e, 0x9d9484, 0x2b2522],
+    ],
+  },
+  // couriers and fell runners who go ahead of the rest: the road tells them
+  // what it holds before it is walked, and they travel light
+  scout: {
+    name: 'The Scout',
+    word: 'Scout',
+    hook: 'Knows what lies ahead.',
+    line: 'Couriers and fell runners who go ahead of the rest. A road tells them what it holds before it is walked; they travel light, and the shield is narrower for it.',
+    ability: { name: 'Goes ahead', line: 'A road says what it holds before it is walked: the find, the cache, the trader’s wares, someone sheltering. A narrower shield.' },
+    kinds: ['human', 'cyborg'],
+    motion: {
+      // up on the toes, a long light stride, and the street scanned
+      stance: { thigh: 0.7, knee: 1.15, wide: 0.3 },
+      breathe: 1, stride: { step: 0.26, gain: 0.18, cadenceMax: 5 }, ease: 26, absorb: 0.9, ring: [0.04, 8, 20],
+      breach: 'glance', loss: 'slump', idle: 'scan', look: 8, bounce: 0.018, sway: 1,
+    },
+    verb: { kind: 'scout' },
+    mods: { paddle: 0.97 },
+    nicknames: ['Hawk', 'Eyes', 'Swift', 'Ghost', 'Pathfinder', 'Fox', 'Whisper', 'Compass'],
+    garment: {
+      gear: [
+        // the scarf, in the trim, wound twice round the neck
+        { bone: 'neck', offset: [0, 0.02, 0], size: [0.16, 0.07, 0.17], color: 'trim', bevel: 0.02 },
+        { bone: 'chest', offset: [0, 0.255, -0.01], size: [0.24, 0.05, 0.22], color: 'trim', bevel: 0.018 },
+        // the field glasses on their strap, at the breastbone
+        { bone: 'chest', offset: [-0.035, 0.12, -0.152], size: [0.045, 0.06, 0.035], color: 0x22252a, bevel: 0.008 },
+        { bone: 'chest', offset: [0.035, 0.12, -0.152], size: [0.045, 0.06, 0.035], color: 0x22252a, bevel: 0.008 },
+        // a map pocket on the right thigh
+        { bone: 'thighR', offset: [0.075, -0.18, 0], size: [0.03, 0.11, 0.1], color: 'trim', bevel: 0.008 },
+      ],
+      morph: {
+        // the scarf's end, down the chest, swinging as they run
+        strap: { size: [0.07, 0.2, 0.025], anchor: [-0.28, 0.46, -0.5], pivot: [0, 0, -0.012], offset: [0, -0.1, 0] },
+      },
+      cloth: { strap: { swing: 1.2, hang: true } },
+      // the scarf's end in the trim, and running tights under the shorts:
+      // the shins in the gloves' dark
+      tint: { strap: 'trim', shinL: 'gloves', shinR: 'gloves' },
+      bevel: 1,
+    },
+    // forest, khaki, slate, rust brown, charcoal; the scarf is the trim
+    palettes: [
+      [0x3c5a3e, 0x2c2f2a, 0x252321, 0x8a6a3a],
+      [0x7a6a4a, 0x3a3a34, 0x252321, 0x3d5a6e],
+      [0x3e4f63, 0x24272d, 0x1f2024, 0x9a7a3a],
+      [0x6a4a30, 0x2e2a26, 0x2a2622, 0x4e6a4a],
+      [0x2e3036, 0x1c1d21, 0x1a1b1e, 0x7a8a5a],
+    ],
+  },
 };
+
+/** the kind of a role's verb, or null for nothing but nerve */
+export const verbOf = (role: RoleKind): VerbKind | null => ROLES[role].verb?.kind ?? null;

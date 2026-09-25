@@ -34,7 +34,7 @@ describe('perks and the draft', () => {
 
   it('nothing held is the bag the game was tuned at', () => {
     expect(noPerks().mods()).toEqual({
-      paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
+      paddle: 1, pace: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
       // a ball's own verb, as written
       burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
       // …and the shield's, for the marks

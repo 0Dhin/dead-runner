@@ -1,7 +1,7 @@
 // The daily kit: the siege's three rows and its person, chosen by the day.
 
 import { describe, expect, it } from 'vitest';
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS, VERBS, verbOf } from '../src/config.ts';
 import { dailyDraw } from '../src/meta/dailies.ts';
 import { dailyKit, kitPool } from '../src/meta/kit.ts';
 
@@ -11,8 +11,9 @@ describe('the daily kit', () => {
   });
 
   it('draws the rows as it always has, and the person after them: the standings replay off the rows', () => {
-    // the Sentry and the Keeper were the pool before a survivor was a person
-    expect(kitPool().roles).toEqual(['sentry', 'keeper']);
+    // the day's standings replay off the pool: a role joins it only with a
+    // bumped SIM_VERSION, and the API shipped with it
+    expect(kitPool().roles).toEqual(['sentry', 'keeper', 'brawler']);
     const people = new Set<string>();
     for (let d = 20_000; d < 20_030; d++) people.add(dailyKit(d).who.name);
     expect(people.size).toBeGreaterThan(20);
@@ -27,11 +28,14 @@ describe('the daily kit', () => {
     expect(seen.size).toBeGreaterThan(10);
   });
 
-  it('draws only from rows a shelf would name: no hidden row, and never the Relief', () => {
+  it('draws only from rows a shelf would name: no hidden row, and never a role with nothing to do on a siege', () => {
     const pool = kitPool();
     for (const k of pool.balls) expect(CONFIG.balls[k].hidden, k).not.toBe(true);
     for (const k of pool.paddles) expect(CONFIG.paddles[k].hidden, k).not.toBe(true);
-    for (const k of pool.roles) expect(CONFIG.roles[k].relief, k).not.toBe(true);
+    for (const k of pool.roles) { const v = verbOf(k); expect(v === null || VERBS[v].siege, k).toBe(true); }
+    expect(pool.roles).not.toContain('relief');
+    expect(pool.roles).not.toContain('scout');
+    expect(pool.roles).toContain('brawler');
     for (let d = 20_000; d < 20_400; d++) {
       const kit = dailyKit(d);
       expect(pool.balls, `${d}: ${kit.ball}`).toContain(kit.ball);

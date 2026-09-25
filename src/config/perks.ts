@@ -7,6 +7,8 @@
 export interface RunMods {
   /** multiplier on the paddle's width */
   paddle: number;
+  /** multiplier on the paddle's top speed: how fast the bar crosses the lane */
+  pace: number;
   /** how many pips the shield refills to */
   shield: number;
   /** blast charges the board opens with */
@@ -236,6 +238,8 @@ export const CONTRACTS: Record<string, ContractDef> = {
   sleptOnIt: { name: 'Slept on it', line: 'Clear fifteen boards behind the Mattress.', stat: 'boards', of: { paddle: 'mattress' }, n: 15, pay: 40, group: 'kit' },
   keepersDawn: { name: 'The Keeper’s dawn', line: 'Reach dawn three times with a Keeper.', stat: 'dawns', of: { role: 'keeper' }, n: 3, pay: 60, group: 'kit' },
   theWatch: { name: 'The watch', line: 'Play five nights with a Relief.', stat: 'nights', of: { role: 'relief' }, n: 5, pay: 50, group: 'kit' },
+  onTheDoor: { name: 'On the door', line: 'Put down two hundred with a Brawler.', stat: 'kills', of: { role: 'brawler' }, n: 200, pay: 50, group: 'kit' },
+  theLongWay: { name: 'The long way round', line: 'Reach dawn three times with a Scout.', stat: 'dawns', of: { role: 'scout' }, n: 3, pay: 60, group: 'kit' },
   // ── the collection ──────────────────────────────────────────────────
   // its counter is a flag the app ticks the first time the tab opens
   stocktake: { name: 'Stocktake', line: 'Look through what you have collected.', stat: 'collection', n: 1, pay: 20, group: 'collection' },

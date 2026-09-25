@@ -15,6 +15,8 @@ export interface Look {
   /** the gloves run to the elbow (a keeper's cuffs, a machine's plates);
    *  without, the jacket's sleeves run to the wrist, as the fallen's do */
   gauntlets?: true;
+  /** the arms bare to the shoulder, the skin's (a vest); the hands the gloves' */
+  bareArms?: true;
   /** the face and the nape; absent, the jacket's colour (a plate) */
   skin?: number;
   /** height in arena units (the rig is 1.75 at scale 1), a width multiplier

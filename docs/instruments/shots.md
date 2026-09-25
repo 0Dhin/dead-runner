@@ -3,7 +3,7 @@ kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
 updated: 2026-09-25
-verified: 6b0829fee3
+verified: ef6b914a2d
 command: npm run shots
 source:
   - scripts/shots.mjs
@@ -29,8 +29,8 @@ that raised an error.
 
 **What it claims** — four measured checks, each on the cases that name it:
 - BALL_TEST: the brightest pixel of the rig and of the ball at 22:00 and
-  noon on every ball and shield row; a rig that out-shouts the ball fails
-  ([ball test](../measurements/ball-test.md)).
+  noon on every ball, shield and role row; a rig that out-shouts the ball
+  fails ([ball test](../measurements/ball-test.md)).
 - GROUNDED: every settled corpse on the floor, a sinking body skipped.
 - SIGHT: the ball parked on every side of every hazard, its brightest pixel
   read — it must never vanish behind one.

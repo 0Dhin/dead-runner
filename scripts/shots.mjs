@@ -733,7 +733,7 @@ const CASES = [
   //    because a real one is a fixed tick only by luck; the Relief on its
   //    short quick stride under a fast drag, snapping its mast at a breach, and
   //    holding the watch with its visor lit (`?held` makes it hold) ──
-  ...['keeper', 'relief'].flatMap((kind) => [
+  ...['keeper', 'relief', 'brawler', 'scout'].flatMap((kind) => [
     { name: `survivor-${kind}-night`, hour: 22 },
     { name: `survivor-${kind}-noon`, hour: 12 },
   ].map((c) => ({
@@ -852,6 +852,10 @@ const CASES = [
     // the danger ring on the map above, and here what it costs beside what
     // it pays. A fork is only a decision if both halves are on screen.
     { name: 'preview-hard', q: 'seed=7&play=1&place=street', on: 1, then: ':nth-match(.rt-hit, 2)' },
+    // the Scout's look ahead: both roads of that fork, each saying what it
+    // holds before it is walked
+    { name: 'preview-scout', q: 'seed=7&play=1&place=street&role=scout', on: 1, then: '.rt-hit' },
+    { name: 'preview-scout-hard', q: 'seed=7&play=1&place=street&role=scout', on: 1, then: ':nth-match(.rt-hit, 2)' },
     // node 1 of this night is a Cache, which pays a find…
     { name: 'find', q: 'seed=7&node=1&play=1&place=street', on: 1 },
     // the trader: its board cleared, *Take stock* pressed, the

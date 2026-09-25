@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-25
-verified: 2ed80bb86d
+verified: a2909f252a
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -20,7 +20,10 @@ source:
   - src/meta/profile.ts#reliefHolds
   - src/meta/profile.ts#heldByHand
   - src/meta/run.ts#Run.mods
+  - src/meta/run.ts#Run.ahead
+  - src/meta/kit.ts#kitPool
   - src/sim/sim.ts#Sim.moveBall
+  - src/sim/sim.ts#Sim.blockAtPaddle
 ---
 
 # The survivors
@@ -31,18 +34,34 @@ the person, drawn from a seed and kept on the ROSTER, and theirs to lose.
 ## Roles
 
 `CONFIG.roles` (`RoleDef`, keyed by `ROLE_KINDS`, the Sentry first): what a
-survivor plays as. A role carries at most ONE verb the sim copies at a
-board's opening, its words, its motion, the garment it is known by and the
-palettes that garment is drawn in, and the kinds of person who may take it.
+survivor plays as. A role carries at most ONE verb (`RoleVerb`), what it
+costs on the board (`mods`, a bag folded with the traits' in `Run.mods`, and
+on a siege too, where the role is the day's), its words, its nicknames, its
+motion, the garment it is known by and the palettes that garment is drawn
+in, and the kinds of person who may take it.
 
-| Role | Verb | Who |
-|---|---|---|
-| The Sentry | none | human, cyborg |
-| The Keeper | `dive` | human, cyborg |
-| The Relief | `relief` — input, never sim | robot, and only a robot |
+| Role | Verb | Played in | Its price | Who |
+|---|---|---|---|---|
+| The Sentry | none | — | none | human, cyborg |
+| The Keeper | `dive` | the sim | down after a save | human, cyborg |
+| The Relief | `relief` | the input | a board it holds banks nothing | robot, and only a robot |
+| The Brawler | `bash` | the sim | `pace` ×0.85 | human, cyborg |
+| The Scout | `scout` | the map | `paddle` ×0.97 | human, cyborg |
 
+**Where a verb is played** is its kind's (`VERBS`): the sim's tick, the
+hand's input, or the night's map, and whether it has anything to do on a
+siege, which is never cleared and has no map. A role whose verb has not is
+never the day's (`kitPool`). A verb played off the board is still PAID FOR
+ON IT, where the levels can measure the price ([the roles](../measurements/roles.md)).
 The sim reads `Ledger.role` and nothing else about a survivor (`Sim.role`,
-its verb onto `Sim.survivor`); it never learns a name.
+its verb's numbers onto `Sim.survivor`); it never learns a name.
+
+**A new role** is a row: its words, a verb of a kind that exists with its
+own numbers (or none), its price, its motion, garment, palettes and
+nicknames, and its footstep (`audio.STEPS`). A new KIND of verb is a
+decision first, then a member of `RoleVerb`, a row in `VERBS`, and its code
+where that row says; a sim verb bumps `SIM_VERSION`
+([decision](../decisions/2026-09-25-a-roles-verb-is-played-where-its-kind-says.md)).
 
 **The dive (the Keeper).** At the end of `moveBall`, a ball whose centre
 crossed the shield's top plane this tick — read off `py`, so a ball put back
@@ -50,6 +69,13 @@ on the plane cannot dive twice — past an end of the box by no more than
 `reach`, with the bar moving TOWARD it at `speed` or more, is put on the
 plane and caught through `paddleBounce`. The bearer is then DOWN for `down`:
 the paddle frozen and blocking no body. `hashSim` folds `diveUntil`.
+
+**The bash (the Brawler).** In `blockAtPaddle`, when the bash is ready
+(`bashAt`, ready from the board's opening), every body leaning on the
+shield that tick is shoved straight up the lane at `force` through a hit's
+knockback channel (so never past `horde.knockMax`) and staggered for
+`stagger`; then it waits `every`. No damage, no score. `hashSim` folds
+`bashAt`. The price is the bar's `pace`.
 
 **The Relief is input, never sim.** `reliefHolds(profile, run)`: the role
 is the Relief and the node's LEVEL has been cleared by hand at this
@@ -62,6 +88,13 @@ holds. A board the Relief held BANKS NOTHING (`Run.finish`). It never holds
 the fallen's board (holding out or turned) or a board with Dread on it. The
 visor, the tray's glyph and a card on the handover say who has the shield
 ([hud](../screens/hud.md)).
+
+**The Scout goes ahead, on the map.** `Run.ahead(node, owned, mine)` is
+what a road holds before it is walked, off the same draws its board's end
+makes, so what is seen is what is paid: the row it finds or, with nothing
+left, its cache or scrap; the trader's wares; whoever shelters there
+(`strangerAt`). The preview says it ([board preview](../screens/board-preview.md)).
+A draft is dealt off what the board spends, so it is never seen ahead.
 
 ## People
 
@@ -161,8 +194,9 @@ A person is not a row and has no file: their portrait is drawn at runtime
 
 ## The rules it keeps
 
-- The roles' table, one verb each, a machine always the Relief —
-  `test/roles.test.ts`; the dive and the Relief's watch there too.
+- The roles' table, one verb each said on its page, a verb off the board
+  paid for on it, a machine always the Relief — `test/roles.test.ts`; the
+  dive, the bash, the Relief's watch and the Scout's look ahead there too.
 - Every seed draws someone the rig can wear and the roster can keep; every
   build, style and beard a body weights is drawn and nothing else; a heavy
   build buries nothing; each chassis has its eyes; traits are sidegrades and
@@ -175,8 +209,11 @@ A person is not a row and has no file: their portrait is drawn at runtime
 ## See also
 
 - Decisions: [every row is a sidegrade](../decisions/2026-09-15-every-row-is-a-sidegrade.md) ·
+  [a role's verb is played where its kind says](../decisions/2026-09-25-a-roles-verb-is-played-where-its-kind-says.md) ·
   [a survivor is a person in a role](../decisions/2026-09-25-a-survivor-is-a-person-in-a-role.md) ·
   [wounds are lives, and rest heals them](../decisions/2026-09-25-wounds-are-lives-and-rest-heals-them.md) ·
   [missing, then turned](../decisions/2026-09-25-a-fallen-survivor-is-missing-then-turned.md)
-- Log: [the roster](../log/2026-09-25-the-roster.md)
+- Log: [the roster](../log/2026-09-25-the-roster.md) · [the looks](../log/2026-09-25-the-looks-and-the-review.md) ·
+  [the Brawler and the Scout](../log/2026-09-25-the-brawler-and-the-scout.md)
+- Measurements: [the traits](../measurements/traits.md) · [the roles](../measurements/roles.md)
 - Screens: [a person's page](../screens/item-survivor.md) · [the Camp](../screens/camp.md) · [loadout](../screens/loadout.md)

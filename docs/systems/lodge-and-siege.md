@@ -3,7 +3,7 @@ kind: system
 title: The Lodge and the siege
 status: current
 updated: 2026-09-25
-verified: 57a2eab3b6
+verified: 7a7f2f7ea9
 source:
   - src/meta/board.ts#siegeBoard
   - src/meta/board.ts#siegeWave
@@ -41,9 +41,12 @@ a siege is a SITTING, never a night to come back to. The temple itself is
   the kit — a role, a ball and a shield, in that order, then a human of the
   day to play it ([survivors](survivors.md)); `siegeOpts(place, day)` is
   the seed, the rows, a plain bearer in the day's role and Easy — what
-  `newNight` makes every siege from and what the server replays on. The kit
-  is the run's rows, never written to what is owned, and a siege folds no
-  traits. A run that crosses midnight stays its day's.
+  `newNight` makes every siege from and what the server replays on. The
+  day's role is never one whose verb has nothing to do on a siege
+  (`kitPool`, `VERBS`: not the Relief, not the Scout), and its price folds
+  as it would anywhere. The kit is the run's rows, never written to what is
+  owned, and a siege folds no traits. A run that crosses midnight stays its
+  day's.
 - **A sitting**: `Run.siege` carries no pack, fallen, walk, perks or
   draft; the only ending is the last life; it pays by the wave. It is NEVER
   written to `zb.run` (`restore` refuses a siege place); *Leave for now*
@@ -66,7 +69,8 @@ a siege is a SITTING, never a night to come back to. The temple itself is
   run; the day's best and the all-time best are kept apart
   (`test/siege.test.ts`).
 - The kit is the same three for everyone on a day, only from rows a shelf
-  would name (`test/kit.test.ts`).
+  would name and roles with something to do here; the pool moves only with
+  `SIM_VERSION` (`test/kit.test.ts`).
 - The reference is put down between wave 12 and 45 and loses nothing for
   five (`npm run levels -- --siege`, [siege](../measurements/siege.md)).
 

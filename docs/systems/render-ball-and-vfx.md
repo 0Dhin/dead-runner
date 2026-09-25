@@ -3,7 +3,7 @@ kind: system
 title: The ball rig, the drops and the vfx
 status: current
 updated: 2026-09-25
-verified: 79b282c84c
+verified: 71672ebfa6
 source:
   - src/render/ball.ts
   - src/render/lift.ts

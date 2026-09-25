@@ -3,7 +3,7 @@ kind: system
 title: The run
 status: current
 updated: 2026-09-25
-verified: 1a9b138b67
+verified: 26c113adc5
 source:
   - src/meta/run.ts
   - src/sim/replay.ts
@@ -34,8 +34,9 @@ around it.
   plus the turned fallen appended last ([stash and fallen](stash-and-fallen.md)).
   **What it opens with** (`ledger(relief)`): the ball is the Standard on a
   board the Relief holds or when the pack has none of the pick.
-- **The bag** (`mods(ball)`, `RunMods`): the bearer's traits first — a
-  trait of the hour by this node's (`afterMidnight`), none on a siege — then
+- **The bag** (`mods(ball)`, `RunMods`): the role's price first, siege
+  and all, then the bearer's traits — a trait of the hour by this node's
+  (`afterMidnight`), none on a siege — then
   the marks, the ball's and the shield's own ladders, then every perk held,
   a perk for one ball only on that ball's boards. One combine rule per FIELD, never per perk:
   widths, rates and shoves multiply, pips and windows take the best,
@@ -48,7 +49,9 @@ around it.
   at once — or, for a bare bearer, it becomes a find; a perk, a find or a
   trade is `owed` until a screen answers for it, and walking on banks what
   is owed. `find`, `cache` and `wares`/`buy` are
-  [the stash's](stash-and-fallen.md).
+  [the stash's](stash-and-fallen.md); each draws off the node it is paid on,
+  so `ahead(node)` — the Scout's look down a road — makes the same draws
+  before the road is walked ([survivors](survivors.md)).
 - **Taking a board back** (`fold`): a board the RELIEF held is STRUCK — no
   points, no record, not a board survived. Otherwise the row records and
   `totals` take the board's tally, the ball is spent off the pack
@@ -56,7 +59,7 @@ around it.
   Lives lost count as `wounds` whoever held the board. A board cleared by
   hand pays as it clears, marks the level held, brings home whoever was
   holding out on it (`bringHome`, `rescued`) and, at a shelter, may meet a
-  STRANGER (`meetStranger`, once a night); `dawn` settles when no road leads
+  STRANGER (`strangerAt`, once a night); `dawn` settles when no road leads
   out.
 - **Pay** (`payRate`, `takings`) is [the economy's](economy-and-contracts.md);
   `income` is the ledger by source and `traded` the one way out.

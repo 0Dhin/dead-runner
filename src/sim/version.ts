@@ -3,4 +3,4 @@
 //
 // Bump it by hand whenever the sim, or a table it reads, plays differently,
 // and record the new hashes in `test/version.test.ts`, which fails until you do.
-export const SIM_VERSION = 5;
+export const SIM_VERSION = 6;

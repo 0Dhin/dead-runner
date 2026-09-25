@@ -88,6 +88,17 @@ export type Ware =
   | { kind: 'pips'; n: number; price: number }
   | { kind: 'drop'; drop: DropKind; price: number };
 
+/** what a road holds, seen ahead (`Run.ahead`); each null where it holds none */
+export interface Ahead {
+  find: string | null;
+  cache: { ball: BallKind; n: number } | null;
+  wares: Ware[] | null;
+  /** a find with nothing left to find and no cache: scrap instead */
+  scrap: number | null;
+  /** the seed of whoever shelters there */
+  stranger: number | null;
+}
+
 /** who goes out, as the run knows them: the role the sim plays and the
  *  traits folded into the bag. Never a name */
 export interface Bearer {
@@ -343,13 +354,15 @@ export class Run {
     return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, role: this.role, mods: this.mods(ball), carry: this.carry };
   }
 
-  /** The marks, perks and traits as one bag. The rule is per field, not per
-   *  bag — widths and rates multiply, pips and windows take the best, charges
-   *  add. A siege is played with no traits: the day's contest is the same for
-   *  everyone. */
+  /** The role's, the marks', the perks' and the traits' as one bag. The rule
+   *  is per field, not per bag — widths and rates multiply, pips and windows
+   *  take the best, charges add. A siege is played with no traits: the day's
+   *  contest is the same for everyone, and so is its role. */
   mods(ball?: BallKind): RunMods {
     const out = noMods();
     const bags: Partial<RunMods>[] = [];
+    const role = CONFIG.roles[this.role].mods;
+    if (role) bags.push(role);
     if (!this.siege) {
       for (const id of this.bearer.traits) {
         const t = CONFIG.traits[id];
@@ -372,6 +385,7 @@ export class Run {
     }
     for (const m of bags) {
       if (m.paddle) out.paddle *= m.paddle;
+      if (m.pace) out.pace *= m.pace;
       if (m.shield) out.shield = Math.max(out.shield, m.shield);
       if (m.blast) out.blast += m.blast;
       if (m.pierce) out.pierce = Math.max(out.pierce, m.pierce);
@@ -424,7 +438,7 @@ export class Run {
   }
 
   /** one `find` row not yet owned, or null; stable for (run, node) */
-  find(owned: readonly string[]): string | null {
+  find(owned: readonly string[], node: NightNode = this.node): string | null {
     // paddles first, so the pool's order is stable when a table grows
     const pool: string[] = [
       ...PADDLE_KINDS.filter((id) => CONFIG.paddles[id].find),
@@ -434,16 +448,16 @@ export class Run {
     // a board or two bare-handed and never a spiral
     if (this.paddleKind === 'hands') return 'cordon';
     if (pool.length === 0) return null;
-    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x2545f491)) >>> 0);
+    const r = new Prng((this.seed ^ Math.imul(node.id + 1, 0x2545f491)) >>> 0);
     return r.pick(pool);
   }
 
   /** a cache of balls when there is no row left to find; stable for (run,
    *  node). Null with no ball but the Standard */
-  cache(mine: readonly BallKind[]): { ball: BallKind; n: number } | null {
+  cache(mine: readonly BallKind[], node: NightNode = this.node): { ball: BallKind; n: number } | null {
     const pool = BALL_KINDS.filter((k) => k !== 'standard' && mine.includes(k));
     if (pool.length === 0 || this.siege) return null;
-    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x7a3b9d21)) >>> 0);
+    const r = new Prng((this.seed ^ Math.imul(node.id + 1, 0x7a3b9d21)) >>> 0);
     return { ball: r.pick(pool), n: CONFIG.stash.cache };
   }
 
@@ -454,9 +468,9 @@ export class Run {
   }
 
   /** the trader's wares, bought once each; stable for (run, node) */
-  wares(mine: readonly BallKind[]): Ware[] {
+  wares(mine: readonly BallKind[], node: NightNode = this.node): Ware[] {
     const T = CONFIG.stash.trade;
-    const r = new Prng((this.seed ^ Math.imul(this.node.id + 1, 0x3c6ef372)) >>> 0);
+    const r = new Prng((this.seed ^ Math.imul(node.id + 1, 0x3c6ef372)) >>> 0);
     // the order is fixed and the ball last: wares are bought by index, and a
     // row unlocked while a night waits must add a ware at the end, never
     // shift the ones bought. The drop is drawn first for the same reason
@@ -560,12 +574,36 @@ export class Run {
     if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
   }
 
-  /** a shelter cleared by hand may hold someone (`people.shelter`); stable
-   *  for (night, node), and only one a night */
+  /** a shelter cleared by hand may hold someone (`people.shelter`): their
+   *  seed, or null; stable for (night, node), and only one a night */
+  strangerAt(node: NightNode): number | null {
+    if (this.strangers === null || this.stranger !== null || node.type !== 'shelter') return null;
+    const r = new Prng((this.strangers ^ Math.imul(node.id + 1, 0x1b873593)) >>> 0);
+    return r.next() < CONFIG.people.shelter ? (1 + Math.floor(r.next() * 0xfffffffe)) >>> 0 : null;
+  }
+
   private meetStranger(): void {
-    if (this.strangers === null || this.stranger !== null) return;
-    const r = new Prng((this.strangers ^ Math.imul(this.node.id + 1, 0x1b873593)) >>> 0);
-    if (r.next() < CONFIG.people.shelter) this.stranger = (1 + Math.floor(r.next() * 0xfffffffe)) >>> 0;
+    this.stranger ??= this.strangerAt(this.node);
+  }
+
+  /** What a road holds before it is walked, as the Scout sees it (`VERBS`):
+   *  the row it finds or, with nothing left to find, its cache; the trader's
+   *  wares; someone sheltering. The same draws the board's end makes, so
+   *  what is seen is what is paid. A draft is dealt off what the board
+   *  spends, so it is never seen ahead. */
+  ahead(node: NightNode, owned: readonly string[], mine: readonly BallKind[]): Ahead {
+    const pays = CONFIG.night.types[node.type].pays;
+    // a bare bearer's shelter is a find (`finish`)
+    const finds = pays === 'find' || (pays === 'shield' && this.paddleKind === 'hands');
+    const find = finds ? this.find(owned, node) : null;
+    const cache = finds && !find ? this.cache(mine, node) : null;
+    return {
+      find,
+      cache,
+      wares: pays === 'trade' ? this.wares(mine, node) : null,
+      scrap: finds && !find && !cache ? CONFIG.night.pay.duplicate : null,
+      stranger: this.strangerAt(node),
+    };
   }
 
   private spendBoard(sim: Sim, struck: boolean): void {
@@ -934,7 +972,7 @@ function countOrZero(v: unknown): number | undefined {
 
 /** the bag with nothing in it: every row as written */
 export const noMods = (): RunMods => ({
-  paddle: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
+  paddle: 1, pace: 1, shield: CONFIG.breach.shield, blast: 0, pierce: 0, drops: 1, knock: 1,
   burn: 1, chill: 1, arc: 0, pull: 1, charge: 1, vs: 1,
   contact: 1, charges: 0, paddleGain: 1,
 });

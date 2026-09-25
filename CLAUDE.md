@@ -67,8 +67,9 @@ the reason.
 - A ball and a shield are rows, a survivor a person in a ROLE; every row,
   role and trait is a SIDEGRADE of the Standard, the Cordon, the Sentry and
   none — measured, never reasoned.
-- A row's or a role's verb is one number the sim copies at a board's
-  opening; a second verb is a decision, not a row. The sim never learns a
+- A row's verb is one number the sim copies at a board's opening; a role's
+  is one verb played where its kind says (`VERBS`) and paid for on the
+  board; a second verb is a decision, not a row. The sim never learns a
   person's name, and a siege folds no traits.
 - Hands are the floor every shield climbs from; a fall loses the shield to
   the fallen; the marks are a row's own upgrades, measured under a third.

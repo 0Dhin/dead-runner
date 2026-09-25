@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-25
-verified: 98ce626d3d
+verified: 42e2b9df3c
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -33,7 +33,7 @@ takes a light of its own at night.
   glance, the slump, the dive, the look. BOTH ARMS ARE SOLVED onto the
   shield's handles every frame (`solveArm`, a two-bone IK with a pole).
 - **Events are envelopes**: a catch is an absorb that rings down (× the
-  row's `give`); a bash a lunge; a breach a glance over the shoulder it went
+  row's `give`); a bash a lunge (the Ram's pulse, the Brawler's shove); a breach a glance over the shoulder it went
   past; a lost life a slump. A cleared board stands him up and grounds the
   shield for the 900 ms before the result; an overrun sinks him. The head
   watches the nearest ball.
@@ -79,12 +79,13 @@ takes a light of its own at night.
   `Look` (`config/look.ts`, drawn by `lookOf` off the person's seed) and
   compares it by identity, so the same person dresses once: a build,
   palette (jacket, trousers, gloves: the sleeves run to the wrist unless
-  the gloves run to the elbow, `gauntlets`), skin, `gear` on named bones
+  the gloves run to the elbow, `gauntlets`, or the arms are bare to the
+  shoulder, `bareArms`), skin, `gear` on named bones
   (at most `people.gearMax`), a per-bone `morph`, `cloth`, the `visor`, and
   the role's MOTION table. The camera sees him from behind and above, so
   identity lives on the head, the shoulders, the arms and the legs — the
-  Keeper's number and pads, the Relief's plating and the rams on the backs
-  of its legs, the Sentry's duty belt. A gear box may be turned (`rot`),
+  Keeper's number and pads, the machines' plating and rods, the Sentry's
+  duty belt, the Brawler's bare arms and belt, the Scout's scarf. A gear box may be turned (`rot`),
   and coloured `'skin'` (lit as skin) or `'eyes'`. Before anyone is dressed
   it is a plain body (`PLAIN`).
 - **The face** ([decision](../decisions/2026-09-25-a-survivor-wears-a-face-of-their-own.md),
@@ -106,8 +107,9 @@ takes a light of its own at night.
   blink, spread over a few seconds and sometimes twice; an IRIS shuts with
   it and looks across the eye it sits on (its side's, nearest in height),
   leading the head, and on show it is on the lens; a BROW lifts at a toss
-  or a breach and knits while braced. A machine has no face: its visor
-  is the table's eyes.
+  or a breach and knits while braced. A machine's face is its chassis's —
+  a visor, or a skull — and what burns in it is the table's eyes drawn lit
+  (`visor`), as a cyborg's one lens is.
 - **The display pose** (`showcase`, `render.hero.show`): while a hero plate
   is up, the rig is TURNED to face the lens and stands at ease
   (`showPose`: the weight on one leg, the arms loose) whatever the board is

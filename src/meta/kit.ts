@@ -3,7 +3,7 @@
 // day's board is a fair contest. It is handed to the run and never written
 // to what the player owns; a siege is played with no traits.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS, type BallKind, type PaddleKind, type RoleKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS, VERBS, verbOf, type BallKind, type PaddleKind, type RoleKind } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import { daySeed } from './daily.ts';
 import { person, type Person } from './people.ts';
@@ -17,11 +17,12 @@ export interface Kit {
 }
 
 /** the rows a kit may draw from: no hidden row (those are revealed by their
- *  feats), no Relief (a siege is never cleared, so it would hand over every
- *  wave), and never bare hands */
+ *  feats), no role whose verb has nothing to do on a siege (`VERBS`: the
+ *  Relief would hand over every wave, the Scout has no map), and never bare
+ *  hands */
 export function kitPool(): { roles: RoleKind[]; balls: BallKind[]; paddles: PaddleKind[] } {
   return {
-    roles: ROLE_KINDS.filter((k) => !CONFIG.roles[k].relief),
+    roles: ROLE_KINDS.filter((k) => { const v = verbOf(k); return v === null || VERBS[v].siege; }),
     balls: BALL_KINDS.filter((k) => !CONFIG.balls[k].hidden),
     paddles: PADDLE_KINDS.filter((k) => !CONFIG.paddles[k].hidden && k !== 'hands'),
   };
