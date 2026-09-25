@@ -3,11 +3,10 @@ kind: screen
 title: The picker — W4
 status: current
 updated: 2026-09-24
+verified: deafa344dc
 figma: W4
 source:
   - src/ui/screens/picker.ts
-  - src/ui/screens/loadout.ts
-  - src/main.ts
 ---
 
 # The picker

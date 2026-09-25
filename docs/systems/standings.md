@@ -3,22 +3,17 @@ kind: system
 title: The standings
 status: current
 updated: 2026-09-24
+verified: 5e82db1430
 source:
   - src/meta/lodge.ts
   - src/meta/protocol.ts
   - src/meta/names.ts
   - src/meta/podium.ts
   - src/app/standings.ts
-  - src/sim/version.ts
   - api/worker.ts
   - api/players.ts
   - api/lodge.ts
   - api/http.ts
-  - api/migrations/0002_runs_and_boards.sql
-  - wrangler.api.jsonc
-  - test/lodge.test.ts
-  - test/names.test.ts
-  - test/podium.test.ts
 ---
 
 # The standings

@@ -3,12 +3,11 @@ kind: screen
 title: The HUD — the margin, the rail and the tray
 status: current
 updated: 2026-09-24
+verified: 470ba7170e
 figma: HUD page 29:2
 source:
   - src/app/hud.ts
   - src/styles.css
-  - src/ui/icon.ts
-  - src/config/night.ts
 ---
 
 # The HUD

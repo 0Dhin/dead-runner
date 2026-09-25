@@ -3,14 +3,13 @@ kind: system
 title: The studio and the art
 status: current
 updated: 2026-09-24
+verified: 0d6d71e195
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
   - src/studio/page.ts
-  - src/config/studio.ts
-  - scripts/studio.mjs
   - src/ui/art.ts
-  - test/studio.test.ts
+  - src/config/studio.ts
 ---
 
 # The studio and the art

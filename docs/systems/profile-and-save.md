@@ -3,16 +3,15 @@ kind: system
 title: The profile and the save
 status: current
 updated: 2026-09-24
+verified: ef4b8855a0
 source:
-  - src/meta/profile.ts
+  - src/meta/profile.ts#read
+  - src/meta/profile.ts#MIGRATIONS
+  - src/meta/profile.ts#SAVE_VERSION
   - src/meta/salvage.ts
   - src/meta/record.ts
   - src/meta/settings.ts
   - src/app/save.ts
-  - src/app/unlock.ts
-  - test/profile.test.ts
-  - test/record.test.ts
-  - test/settings.test.ts
 ---
 
 # The profile and the save

@@ -3,18 +3,19 @@ kind: system
 title: The economy, the contracts and the dailies
 status: current
 updated: 2026-09-24
+verified: c3271f0166
 source:
   - src/config/economy.ts
-  - src/config/night.ts
-  - src/config/perks.ts
   - src/config/stash.ts
-  - src/meta/profile.ts
+  - src/config/perks.ts#CONTRACTS
+  - src/config/perks.ts#DAILIES
+  - src/config/perks.ts#DAILY
+  - src/meta/profile.ts#statOf
+  - src/meta/profile.ts#contractShown
+  - src/meta/profile.ts#claim
   - src/meta/dailies.ts
-  - src/meta/daily.ts
-  - src/meta/run.ts
-  - src/app/store.ts
-  - test/economy.test.ts
-  - test/dailies.test.ts
+  - src/meta/run.ts#Run.takings
+  - src/meta/run.ts#Run.boardPay
 ---
 
 # The economy, the contracts and the dailies

@@ -3,11 +3,11 @@ kind: instrument
 title: lift — the chrome lift's two bounds, from the live camera
 status: current
 updated: 2026-09-24
+verified: 1e03873615
 command: npm run lift
 source:
   - scripts/lift.mjs
   - src/render/lift.ts
-  - src/config/render.ts
 ---
 
 # lift — what a corpse demands and a live body allows

@@ -3,11 +3,12 @@ kind: screen
 title: Settings — W21, and the Game page, W21a
 status: current
 updated: 2026-09-24
+verified: cfe8f35efa
 figma: W21, W21a
 source:
-  - src/ui/screens/between.ts
+  - src/ui/screens/between.ts#settingsPage
+  - src/ui/screens/between.ts#gamePage
   - src/meta/settings.ts
-  - src/main.ts
 ---
 
 # Settings

@@ -3,18 +3,15 @@ kind: system
 title: The Lodge and the siege
 status: current
 updated: 2026-09-24
+verified: af46cd0e4a
 source:
-  - src/config/night.ts
-  - src/meta/night.ts
-  - src/meta/board.ts
+  - src/meta/board.ts#siegeBoard
+  - src/meta/board.ts#siegeWave
   - src/meta/kit.ts
   - src/meta/siege.ts
   - src/meta/lodge.ts
-  - src/meta/run.ts
-  - src/meta/profile.ts
-  - src/main.ts
-  - test/siege.test.ts
-  - test/kit.test.ts
+  - src/sim/sim.ts#Sim.feedNext
+  - src/sim/sim.ts#Sim.onWave
 ---
 
 # The Lodge and the siege

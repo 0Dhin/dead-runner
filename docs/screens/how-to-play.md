@@ -3,10 +3,10 @@ kind: screen
 title: How to play — the briefing sheet
 status: current
 updated: 2026-09-24
+verified: ffcc004b9b
 figma: S2 (the gestures list)
 source:
-  - src/ui/screens/start.ts
-  - src/ui/screens/between.ts
+  - src/ui/screens/start.ts#briefingSheet
 ---
 
 # How to play

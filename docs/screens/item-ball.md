@@ -3,11 +3,10 @@ kind: screen
 title: A ball's page — W13
 status: current
 updated: 2026-09-24
+verified: 11ea13586c
 figma: W13
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
-  - src/ui/screens/contracts.ts
+  - src/ui/screens/item.ts#ballPage
 ---
 
 # A ball's page

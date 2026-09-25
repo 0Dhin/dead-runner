@@ -3,13 +3,13 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-24
+verified: 439473b110
 source:
-  - src/config/survivors.ts
-  - src/sim/sim.ts
-  - src/meta/profile.ts
+  - src/config/survivors.ts#SURVIVORS
+  - src/sim/sim.ts#Sim.moveBall
+  - src/meta/profile.ts#reliefHolds
+  - src/meta/profile.ts#heldByHand
   - src/meta/kit.ts
-  - src/main.ts
-  - src/config/input.ts
 ---
 
 # The survivors

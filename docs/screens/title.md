@@ -3,12 +3,11 @@ kind: screen
 title: The title — S1 / S2
 status: current
 updated: 2026-09-24
+verified: e08cbb8bb2
 figma: S1, S2
 source:
-  - src/ui/screens/start.ts
+  - src/ui/screens/start.ts#startScreen
   - src/ui/screens/murk.ts
-  - src/ui/kit/logotype.ts
-  - src/main.ts
 ---
 
 # The title

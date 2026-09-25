@@ -3,11 +3,10 @@ kind: screen
 title: Take one — the draft, W7
 status: current
 updated: 2026-09-24
+verified: a059e763f0
 figma: W7
 source:
-  - src/ui/screens/draft.ts
-  - src/ui/screens/loadout.ts
-  - src/main.ts
+  - src/ui/screens/draft.ts#takeOne
 ---
 
 # Take one

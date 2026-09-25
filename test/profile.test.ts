@@ -341,7 +341,7 @@ describe('what a night does to it', () => {
     expect(p.stats.places.park.nights).toBe(0);
   });
 
-  it('A PLACE KEEPS ITS OWN RECORD (2026-09-20): the night lands in the place it was walked in', () => {
+  it('a place keeps its own record: the night lands in the place it was walked in', () => {
     const { p, run } = night(7);
     const r = p.stats.places.street;
     expect(r.nights).toBe(1);
@@ -395,7 +395,7 @@ describe('contracts', () => {
     }
   });
 
-  it('A QUALIFIED STAT READS THE RECORD IT NAMES (2026-09-21)', () => {
+  it('a qualified stat reads the record it names', () => {
     // kills of one kind, boards on one ball, nights in one place, dawns as
     // one survivor, drops of one kind — each a table the profile already
     // keeps a record per row of, so nothing here is a new thing counted
@@ -649,7 +649,7 @@ describe('buying a row', () => {
   });
 });
 
-describe('the stats page counters (2026-09-17)', () => {
+describe('the stats page counters', () => {
   it('an old save salvages the new counters to zeros, field by field', () => {
     const p = read(JSON.stringify({ v: 1, stats: { kills: 40, nights: 3 } }));
     expect(p.stats.kills).toBe(40);
@@ -677,7 +677,7 @@ describe('the stats page counters (2026-09-17)', () => {
 
 });
 
-describe('a record per row (2026-09-17)', () => {
+describe('a record per row', () => {
   /** a night played on the autopilot, its rows swapped between two boards */
   function nightSwapping(seed: number): { p: Profile; run: Run } {
     const run = new Run({ place: 'street', tier: 'easy', seed, survivor: 'sentry', pack: { ...noBalls(), ember: 9 } });
@@ -779,7 +779,7 @@ describe('a record per row (2026-09-17)', () => {
   });
 });
 
-describe('the survivor is a row (2026-09-17)', () => {
+describe('the survivor is a row', () => {
   it('the Sentry is open from the start and is what a night opens as', () => {
     const p = fresh();
     expect(unlockedSurvivors(p)).toEqual(['sentry']);

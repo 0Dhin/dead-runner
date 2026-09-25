@@ -319,7 +319,7 @@ describe('the dresser and the hazards', () => {
   });
 });
 
-describe('the car alarm (2026-09-22)', () => {
+describe('the car alarm', () => {
   const wreck = CONFIG.board.layouts.find((l) => l.name === 'wreck')!;
   const A = HZ.alarm;
   const withWreck = (): EncounterDef => withHazards({ blocks: wreck.blocks! });

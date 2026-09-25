@@ -3,16 +3,13 @@ kind: system
 title: Performance — the phone budget
 status: current
 updated: 2026-09-24
+verified: 137b9c1d7a
 source:
   - src/app/pace.ts
   - src/app/governor.ts
-  - src/config/render.ts
-  - src/render/stage.ts
   - src/render/instanced.ts
   - src/render/puppet.ts
-  - src/main.ts
-  - test/pace.test.ts
-  - test/governor.test.ts
+  - src/render/stage.ts
 ---
 
 # Performance — the phone budget

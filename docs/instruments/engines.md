@@ -3,12 +3,11 @@ kind: instrument
 title: engines — does every JavaScript engine play the same game
 status: current
 updated: 2026-09-24
+verified: fe3a974ddc
 command: npm run engines
 source:
   - scripts/engines.mjs
   - scripts/engines-probe.ts
-  - src/sim/exact.ts
-  - test/helpers.ts
 ---
 
 # engines — one sim on V8 and JavaScriptCore

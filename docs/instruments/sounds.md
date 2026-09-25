@@ -3,11 +3,11 @@ kind: instrument
 title: sounds — every row rendered offline, measured, and photographed
 status: current
 updated: 2026-09-24
+verified: bfb516b372
 command: npm run sounds
 source:
   - scripts/sounds.mjs
-  - sounds.html
-  - src/audio/synth.ts
+  - src/studio/sounds.ts
 ---
 
 # sounds — the studio for sound

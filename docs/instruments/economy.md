@@ -3,12 +3,10 @@ kind: instrument
 title: economy — how many days a row costs, and whether scrap keeps a job
 status: current
 updated: 2026-09-24
+verified: 9b6993d089
 command: npm run economy
 source:
   - scripts/economy.ts
-  - src/config/economy.ts
-  - src/config/stash.ts
-  - test/economy.test.ts
 ---
 
 # economy — the price's instrument

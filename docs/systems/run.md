@@ -3,14 +3,10 @@ kind: system
 title: The run
 status: current
 updated: 2026-09-24
+verified: bf3707b93d
 source:
   - src/meta/run.ts
   - src/sim/replay.ts
-  - src/config/perks.ts
-  - src/config/marks.ts
-  - src/main.ts
-  - test/run.test.ts
-  - test/perks.test.ts
 ---
 
 # The run

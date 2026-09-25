@@ -3,12 +3,11 @@ kind: screen
 title: The Night — the map, W5
 status: current
 updated: 2026-09-24
+verified: f0631d3d82
 figma: W5
 source:
-  - src/ui/screens/night.ts
+  - src/ui/screens/night.ts#nightMap
   - src/ui/screens/route.ts
-  - src/ui/kit/node.ts
-  - src/main.ts
 ---
 
 # The map

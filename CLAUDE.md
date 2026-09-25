@@ -13,13 +13,14 @@ and the argument is a [decision](docs/decisions/).
 - `npm run dev` — dev server. `npm run check` — typecheck (three projects:
   `tsconfig.json`, `tsconfig.scripts.json`, `tsconfig.api.json`), tests,
   build and `docs:check`; must pass before a change is done.
-- `npm run docs:check` fails a dead link, a `source:` path that is gone, a
-  missing property or a note over its cap, and reports stale notes
-  (`node scripts/docs.ts --stale` is the report alone). `npm run docs:canvas`
-  redraws the two generated canvases — the game at a glance
-  (`docs/canvases/game.canvas`, from the tables and the portraits) and the
-  module map (from the imports) — and the check fails when either no longer
-  says what the code says. Run it when a table or a folder's imports change.
+- `npm run docs:check` fails when the vault no longer matches the code: a
+  note whose code changed since it was verified, a dead link, a missing
+  source, a note over its cap, a date in a comment or a present-tense note,
+  a canvas out of step with the tables. `node scripts/docs.ts --verify
+  <note>` signs a note once you have read it and made it true.
+  `npm run docs:canvas` redraws the game at a glance
+  (`docs/canvases/game.canvas`) and the module map from the code. A Stop
+  hook runs the check whenever a turn ends with changes in the tree.
 - **Instruments** — each has a note in [docs/instruments](docs/instruments/)
   saying what it claims and what it cannot feel:
   - `npm run shots` / `node scripts/smoke.mjs` — a real browser on the real
@@ -142,17 +143,27 @@ the reason.
 
 ## Style
 
-2-space, single quotes, semicolons, ES modules, TypeScript strict. Comments
-explain *why* — the tuning, the constraint, the decision — and link the
-note that has the rest. Don't narrate the obvious.
+2-space, single quotes, semicolons, ES modules, TypeScript strict. A
+comment says what the code cannot: a constraint, a trap, a unit, what a
+number means. Never its history: no dates, no "it used to", no tallies —
+git and the log have those. Link the note that has the rest; don't narrate
+the obvious.
 
 ## Docs are part of a change
 
 The vault's rules are [docs/Home.md](docs/Home.md): a system note says what
 IS, a log note what WAS, a number lives in one measurement, a decision is
-superseded and never edited, one fact has one home. A change touches the
-system note it changes, adds a decision when it is a choice and a log note
-when it is a pass, and re-measures rather than appends; a working-method
-lesson goes in [docs/log/lessons.md](docs/log/lessons.md). `npm run
-docs:check` runs in `npm run check`. This file stays under 400 lines, and
-`README.md` is the player's. No changelogs.
+superseded and never edited, one fact has one home.
+
+- **When the check names a note, read it.** Fix what the change made false,
+  then `--verify` it. Never verify a note unread, and never to silence the
+  check.
+- **Write only what a reader will need.** A new note only for a new system,
+  screen or instrument. A decision only for a real choice with a reason. A
+  log note only for a pass, a paragraph for a small change. A number
+  replaces the old one in its measurement note.
+- **Don't restate.** A rule has one home; everywhere else links it. A
+  working-method lesson goes in [docs/log/lessons.md](docs/log/lessons.md).
+
+This file stays under 400 lines, and `README.md` is the player's. No
+changelogs.

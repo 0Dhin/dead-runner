@@ -3,12 +3,12 @@ kind: screen
 title: The walk — a dawn that walks on
 status: current
 updated: 2026-09-24
+verified: c8b9208f68
 figma: none
 source:
-  - src/ui/screens/run.ts
-  - src/ui/screens/tonight.ts
-  - src/ui/screens/loadout.ts
-  - src/main.ts
+  - src/ui/screens/run.ts#dawn
+  - src/meta/profile.ts#walkOn
+  - src/meta/profile.ts#walkTo
 ---
 
 # The walk

@@ -3,12 +3,11 @@ kind: screen
 title: The loadout — W3
 status: current
 updated: 2026-09-24
+verified: 5916153ba0
 figma: W3
 source:
-  - src/ui/screens/loadout.ts
+  - src/ui/screens/loadout.ts#loadout
   - src/ui/kit/slots.ts
-  - src/render/hero.ts
-  - src/main.ts
 ---
 
 # The loadout

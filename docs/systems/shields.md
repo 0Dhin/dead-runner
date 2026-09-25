@@ -3,13 +3,16 @@ kind: system
 title: The shields
 status: current
 updated: 2026-09-24
+verified: 6fb98283fc
 source:
-  - src/config/paddles.ts
-  - src/config/marks.ts
-  - src/config/perks.ts
-  - src/sim/sim.ts
-  - src/sim/autopilot.ts
-  - src/meta/profile.ts
+  - src/config/paddles.ts#PADDLES
+  - src/config/paddles.ts#PADDLE
+  - src/sim/sim.ts#Sim.updatePaddle
+  - src/sim/sim.ts#Sim.paddleBounce
+  - src/sim/sim.ts#Sim.blockAtPaddle
+  - src/sim/sim.ts#Sim.stickToPaddle
+  - src/meta/profile.ts#paddleFor
+  - src/meta/profile.ts#heldPaddles
 ---
 
 # The shields

@@ -3,11 +3,10 @@ kind: screen
 title: Contracts — W15
 status: current
 updated: 2026-09-24
+verified: c21c96ddc5
 figma: W15
 source:
-  - src/ui/screens/between.ts
   - src/ui/screens/contracts.ts
-  - src/ui/screens/fullgame.ts
 ---
 
 # Contracts

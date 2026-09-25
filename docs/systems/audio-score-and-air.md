@@ -3,15 +3,11 @@ kind: system
 title: The air, the score and the endings
 status: current
 updated: 2026-09-24
+verified: c1168ff25e
 source:
   - src/audio/beds.ts
   - src/audio/score.ts
   - src/audio/finale.ts
-  - src/audio/audio.ts
-  - src/config/audio.ts
-  - src/ui/screens/run.ts
-  - src/main.ts
-  - test/audio.test.ts
 ---
 
 # The air, the score and the endings

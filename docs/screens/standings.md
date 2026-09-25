@@ -3,12 +3,11 @@ kind: screen
 title: The standings — W16
 status: current
 updated: 2026-09-24
+verified: 05a777efb7
 figma: W16
 source:
-  - src/ui/screens/standings.ts
-  - src/ui/screens/tonight.ts
-  - src/ui/screens/place.ts
-  - src/app/standings.ts
+  - src/ui/screens/standings.ts#standingsPage
+  - src/ui/screens/standings.ts#lodgeStandings
   - src/meta/podium.ts
 ---
 

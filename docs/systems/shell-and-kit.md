@@ -3,21 +3,14 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-24
+verified: 0e5ff4cea5
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
-  - src/ui/el.ts
   - src/ui/kit/index.ts
-  - src/ui/kit/kit.css
   - src/ui/kit/tabbar.ts
   - src/ui/tokens.css
-  - src/styles.css
-  - src/app/hud.ts
   - src/ui/screens/between-shell.ts
-  - src/ui/screens/between.ts
-  - src/ui/screens/picker.ts
-  - src/ui/kit/slots.ts
-  - src/main.ts
 ---
 
 # The shell, the kit and the HUD

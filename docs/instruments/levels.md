@@ -3,12 +3,10 @@ kind: instrument
 title: levels — every level of every place, played by the reference
 status: current
 updated: 2026-09-24
+verified: 246d43da12
 command: npm run levels
 source:
   - scripts/levels.ts
-  - src/sim/autopilot.ts
-  - src/sim/human.ts
-  - src/config/dread.ts
 ---
 
 # levels — the difficulty's instrument

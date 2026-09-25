@@ -3,10 +3,10 @@ kind: screen
 title: Drops — W22
 status: current
 updated: 2026-09-24
+verified: 1570b4e9e0
 figma: W22
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
+  - src/ui/screens/item.ts#dropsPage
 ---
 
 # Drops

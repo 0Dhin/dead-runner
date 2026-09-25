@@ -1,28 +1,22 @@
-// THE DOCS' CHECKER, AND THE MODULE CANVAS (2026-09-24, docs/Home.md).
+// THE DOCS' CHECKER, AND THE GENERATED CANVASES (docs/Home.md has the rules).
 //
-//   node scripts/docs.ts              check every note: FAILS on a dead
-//                                     link, a `source:` path that no longer
-//                                     exists, a missing property, a note
-//                                     over its kind's cap; REPORTS (never
-//                                     fails) a note whose `source` files were
-//                                     committed after its `updated` — stale
-//                                     is a list, not a feeling
-//   node scripts/docs.ts --canvas     write docs/canvases/modules.canvas from
-//                                     the import graph of src/: a node per
-//                                     module folder (linked to its system
-//                                     note), an edge per import between
-//                                     them, so the one picture of the
-//                                     architecture cannot go stale
-//   node scripts/docs.ts --stale      the stale report alone, oldest first
+//   node scripts/docs.ts                 check the vault; exit 1 on any problem
+//   node scripts/docs.ts --verify <note|folder …>
+//                                        re-sign notes after reading them: their
+//                                        fingerprint is taken and `updated` set
+//   node scripts/docs.ts --canvas        redraw docs/canvases/{game,modules}.canvas
+//   node scripts/docs.ts --hook          the Stop hook (.claude/settings.json):
+//                                        silent unless this change broke the docs
 //
-// The rules it holds are Home.md's; the caps are per kind (a system note
-// over 300 lines splits, CLAUDE.md stays under 400). Frontmatter is read
-// as the small YAML the templates use — `key: value` and `- item` lists —
-// and nothing else is parsed, on purpose.
+// A system, screen or instrument note carries `verified:`, the fingerprint of
+// the code its `source:` names with the comments stripped. When that code
+// changes the check fails until someone reads the note, fixes what is false
+// and verifies it. Frontmatter is read as the small YAML the templates use.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { codeOf, commentsOf, fingerprint, testTitles } from './fingerprint.ts';
 import { overviewCanvas } from './overview.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -35,7 +29,13 @@ const KINDS: Kind[] = ['map', 'system', 'decision', 'screen', 'instrument', 'mea
 const CAP: Record<Kind, number> = { map: 200, system: 300, decision: 60, screen: 120, instrument: 100, measurement: 400, log: 200, template: 60 };
 /** the kinds that must say which code they describe */
 const NEEDS_SOURCE: Kind[] = ['system', 'screen', 'instrument', 'measurement'];
+/** the kinds that say what IS: they are verified against their code, and carry no dates */
+const PRESENT: Kind[] = ['system', 'screen', 'instrument'];
 const CLAUDE_CAP = 400;
+const DATE = /\b20\d\d-\d\d-\d\d\b/;
+/** code folders the no-history rule reads, and what it skips in them */
+const CODE_DIRS = ['src', 'scripts', 'test', 'api', 'redirect'];
+const GENERATED = new Set(['src/ui/kit/wordmark.ts']);
 
 interface Note { file: string; rel: string; kind: Kind; front: Record<string, string | string[]>; body: string; lines: number }
 
@@ -74,14 +74,20 @@ function read(file: string): Note | null {
   return { file, rel: relative(ROOT, file), kind, front: fm.front, body: fm.body, lines: text.split('\n').length };
 }
 
+const sourcesOf = (note: Note): string[] => (Array.isArray(note.front.source) ? note.front.source.filter(Boolean) : []);
+
+/** a body with its code and its links taken out — a link to a dated log is a
+ *  pointer to history, not a claim — leaving what a reader reads as prose */
+const prose = (body: string): string => body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').replace(/\[[^\]]*\]\([^)]*\)/g, '');
+
 /** every relative markdown link in a body, resolved against the file */
 function links(note: { file: string; body: string }): { target: string; text: string }[] {
   const out: { target: string; text: string }[] = [];
   const re = /\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
   // a link quoted as an example, in a code span or a fenced block, is not a link
-  const prose = note.body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  const text = note.body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
   let m: RegExpExecArray | null;
-  while ((m = re.exec(prose))) {
+  while ((m = re.exec(text))) {
     const target = m[2];
     if (/^(https?:|mailto:|#)/.test(target)) continue;
     out.push({ target: resolve(dirname(note.file), target.split('#')[0]), text: m[1] });
@@ -89,17 +95,37 @@ function links(note: { file: string; body: string }): { target: string; text: st
   return out;
 }
 
-/** the day the sources were last committed, for the stale report */
-function lastCommit(paths: string[]): string {
-  try {
-    return execFileSync('git', ['log', '-1', '--format=%cs', '--', ...paths], { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch { return ''; }
+/** every `path#name` a present-tense note cites: the boundaries of a fingerprint */
+let citedNames: Set<string> | null = null;
+function cited(): Set<string> {
+  if (!citedNames) {
+    citedNames = new Set();
+    for (const file of walk(DOCS)) {
+      const note = read(file);
+      if (note && PRESENT.includes(note.kind)) for (const s of sourcesOf(note)) if (s.includes('#')) citedNames.add(s);
+    }
+  }
+  return citedNames;
 }
 
-function check(): number {
+/** a note's fingerprint, or why it cannot be taken */
+function printOf(note: Note): { print?: string; error?: string } {
+  try { return { print: fingerprint(ROOT, sourcesOf(note), cited()) }; } catch (e) { return { error: (e as Error).message }; }
+}
+
+function codeFiles(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) { if (!['node_modules', 'art', 'music', 'migrations'].includes(name)) codeFiles(p, out); continue; }
+    if (/\.(ts|mjs|js|css|html)$/.test(name) && !name.endsWith('.d.ts')) out.push(p);
+  }
+  return out;
+}
+
+function audit(): { fails: string[]; notes: number } {
   const files = walk(DOCS).filter((f) => !f.includes(`${sep}templates${sep}`));
   const fails: string[] = [];
-  const stale: { rel: string; updated: string; changed: string }[] = [];
   let notes = 0;
   for (const file of files) {
     const note = read(file);
@@ -110,9 +136,9 @@ function check(): number {
     for (const key of ['title', 'status', 'updated']) if (!note.front[key]) fails.push(`${rel}: no ${key}`);
     const updated = String(note.front.updated ?? '');
     if (updated && !/^\d{4}-\d{2}-\d{2}$/.test(updated)) fails.push(`${rel}: updated "${updated}" is not YYYY-MM-DD`);
-    const source = Array.isArray(note.front.source) ? note.front.source.filter(Boolean) : [];
+    const source = sourcesOf(note);
     if (NEEDS_SOURCE.includes(note.kind) && source.length === 0) fails.push(`${rel}: a ${note.kind} note names the code it describes (source:)`);
-    for (const s of source) if (!existsSync(join(ROOT, s))) fails.push(`${rel}: source ${s} does not exist`);
+    for (const s of source) { try { codeOf(ROOT, s); } catch (e) { fails.push(`${rel}: ${(e as Error).message}`); } }
     const cap = CAP[note.kind] ?? 300;
     if (note.lines > cap) fails.push(`${rel}: ${note.lines} lines, over the ${note.kind} cap of ${cap} — split it`);
     for (const l of links(note)) if (!existsSync(l.target)) fails.push(`${rel}: dead link [${l.text}](${relative(ROOT, l.target)})`);
@@ -121,9 +147,17 @@ function check(): number {
       if (!['accepted', 'superseded', 'rejected'].includes(st)) fails.push(`${rel}: a decision's status is accepted, superseded or rejected`);
       if (st === 'superseded' && !note.front['superseded-by']) fails.push(`${rel}: superseded by what?`);
     }
-    if (source.length && updated) {
-      const changed = lastCommit(source);
-      if (changed && changed > updated) stale.push({ rel, updated, changed });
+    if (PRESENT.includes(note.kind)) {
+      // what IS, verified against the code it describes, and never its history
+      const { print, error } = printOf(note);
+      const signed = typeof note.front.verified === 'string' ? note.front.verified : '';
+      if (!error && print !== signed) {
+        fails.push(signed
+          ? `${rel}: its code changed (${source.join(', ')}) — read the note, fix what is false, then \`node scripts/docs.ts --verify ${rel}\``
+          : `${rel}: not verified — read it against its code, then \`node scripts/docs.ts --verify ${rel}\``);
+      }
+      const date = prose(note.body).match(DATE);
+      if (date) fails.push(`${rel}: a date in a note that says what is (${date[0]}) — history belongs in docs/log/`);
     }
   }
   // the canvases: every link in a text card resolves from the canvas's folder
@@ -156,25 +190,74 @@ function check(): number {
     if (!stale) { try { stale = content(readFileSync(file, 'utf8')) !== content(make()); } catch { stale = true; } }
     if (stale) fails.push(`${rel}: out of date with the code — run \`npm run docs:canvas\``);
   }
-  // the code's own citations: a comment that names a note names one that exists
+  // the code: a comment that names a note names one that exists, and no
+  // comment or test title carries a date — history is the log's and git's
   const cited = new Map<string, string>();
-  const code = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      if (statSync(p).isDirectory()) { if (name !== 'node_modules' && name !== 'art' && name !== 'music') code(p); continue; }
-      if (!/\.(ts|mjs|js|css|html)$/.test(name)) continue;
-      for (const m of readFileSync(p, 'utf8').matchAll(/docs\/[a-z0-9/_.-]+\.md/g)) if (!cited.has(m[0])) cited.set(m[0], relative(ROOT, p));
+  for (const dir of CODE_DIRS) {
+    for (const path of codeFiles(join(ROOT, dir))) {
+      const rel = relative(ROOT, path).split(sep).join('/');
+      for (const m of readFileSync(path, 'utf8').matchAll(/docs\/[a-z0-9/_.-]+\.md/g)) if (!cited.has(m[0])) cited.set(m[0], rel);
+      if (GENERATED.has(rel)) continue;
+      for (const c of commentsOf(ROOT, rel)) {
+        const d = c.text.match(DATE);
+        if (d) fails.push(`${rel}:${c.line}: a date in a comment (${d[0]}) — say why, not when; the history is the log's`);
+      }
+      if (rel.startsWith('test/') && rel.endsWith('.ts')) {
+        for (const t of testTitles(ROOT, rel)) if (DATE.test(t.text)) fails.push(`${rel}:${t.line}: a date in a test title — name what it holds`);
+      }
     }
-  };
-  for (const d of ['src', 'scripts', 'test', 'api']) if (existsSync(join(ROOT, d))) code(join(ROOT, d));
-  for (const [note, by] of cited) if (!existsSync(join(ROOT, note))) fails.push(`${by}: cites ${note}, which does not exist`);
-  for (const f of fails) console.log(`\x1b[31mFAIL\x1b[0m  ${f}`);
-  if (stale.length) {
-    console.log(`\n\x1b[2m${stale.length} of ${notes} notes have sources committed after their \`updated\` — read them, then set the date:\x1b[0m`);
-    for (const s of stale.sort((a, b) => a.updated.localeCompare(b.updated))) console.log(`  stale  ${s.rel}  (updated ${s.updated}, source ${s.changed})`);
   }
-  console.log(fails.length ? `\n\x1b[31m${fails.length} problems in ${notes} notes.\x1b[0m` : `\n\x1b[32m${notes} notes, every link live, every source real.\x1b[0m`);
+  for (const [note, by] of cited) if (!existsSync(join(ROOT, note))) fails.push(`${by}: cites ${note}, which does not exist`);
+  return { fails, notes };
+}
+
+function check(): number {
+  const { fails, notes } = audit();
+  for (const f of fails) console.log(`\x1b[31mFAIL\x1b[0m  ${f}`);
+  console.log(fails.length ? `\n\x1b[31m${fails.length} problems in ${notes} notes.\x1b[0m` : `\n\x1b[32m${notes} notes, every link live, every source real, every note verified.\x1b[0m`);
   return fails.length ? 1 : 0;
+}
+
+/** sign each present-tense note named (or in a folder named) against its code as it stands */
+function verify(targets: string[]): number {
+  if (!targets.length) { console.log('usage: node scripts/docs.ts --verify <note|folder …> — only notes you have read'); return 1; }
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let bad = 0;
+  for (const t of targets) {
+    const path = resolve(ROOT, t);
+    const list = existsSync(path) && statSync(path).isDirectory() ? walk(path) : [path];
+    for (const file of list) {
+      const note = existsSync(file) ? read(file) : null;
+      if (!note || !PRESENT.includes(note.kind)) continue;
+      const { print, error } = printOf(note);
+      if (error || !print) { console.log(`\x1b[31mnot verified\x1b[0m  ${note.rel}: ${error}`); bad++; continue; }
+      let text = readFileSync(file, 'utf8');
+      const end = text.indexOf('\n---', 4);
+      let front = text.slice(0, end);
+      front = /\nverified:.*/.test(front) ? front.replace(/\nverified:.*/, `\nverified: ${print}`) : front.replace(/\nupdated:.*/, (m) => `${m}\nverified: ${print}`);
+      front = front.replace(/\nupdated:.*/, `\nupdated: ${today}`);
+      text = front + text.slice(end);
+      writeFileSync(file, text);
+      console.log(`verified  ${note.rel}  ${print}`);
+    }
+  }
+  return bad ? 1 : 0;
+}
+
+/** the Stop hook: when this working tree touches code or docs and the vault
+ *  no longer checks, hand the problems back to the agent before it stops */
+function hook(): number {
+  let input = '';
+  if (!process.stdin.isTTY) { try { input = readFileSync(0, 'utf8'); } catch { /* no input */ } }
+  try { if ((JSON.parse(input || '{}') as { stop_hook_active?: boolean }).stop_hook_active) return 0; } catch { /* not JSON */ }
+  let dirty = '';
+  try { dirty = execFileSync('git', ['status', '--porcelain', '--', ...CODE_DIRS, 'docs', 'CLAUDE.md', 'README.md', 'ASSETS.md'], { cwd: ROOT, encoding: 'utf8' }); } catch { return 0; }
+  if (!dirty.trim()) return 0;
+  const { fails } = audit();
+  if (!fails.length) return 0;
+  process.stderr.write(`The docs checker found ${fails.length} problem(s) in this change. Fix them before you finish (CLAUDE.md, "Docs are part of a change"):\n${fails.map((f) => `  - ${f}`).join('\n')}\n`);
+  return 2;
 }
 
 // ── the module canvas ────────────────────────────────────────────────────
@@ -298,4 +381,6 @@ function walkTs(dir: string, out: string[] = []): string[] {
 }
 
 if (args.includes('--canvas')) canvas();
+else if (args.includes('--verify')) process.exitCode = verify(args.filter((a) => a !== '--verify'));
+else if (args.includes('--hook')) process.exitCode = hook();
 else process.exitCode = check();

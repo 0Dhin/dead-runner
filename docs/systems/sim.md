@@ -3,6 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-24
+verified: 257dfdd80d
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -14,7 +15,6 @@ source:
   - src/sim/version.ts
   - src/sim/autopilot.ts
   - src/sim/human.ts
-  - src/config/board.ts
 ---
 
 # The sim

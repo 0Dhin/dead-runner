@@ -3,10 +3,10 @@ kind: screen
 title: Stats — W17
 status: current
 updated: 2026-09-24
+verified: a6db2aeb38
 figma: W17
 source:
-  - src/ui/screens/between.ts
-  - src/ui/screens/loadout.ts
+  - src/ui/screens/between.ts#statsPage
 ---
 
 # Stats

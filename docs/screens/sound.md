@@ -3,11 +3,11 @@ kind: screen
 title: Sound — W21c
 status: current
 updated: 2026-09-24
+verified: 98bdd6d278
 figma: W21c
 source:
-  - src/ui/screens/between.ts
+  - src/ui/screens/between.ts#soundPage
   - src/meta/settings.ts
-  - src/config/audio.ts
 ---
 
 # Sound

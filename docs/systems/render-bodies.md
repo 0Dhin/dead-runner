@@ -3,17 +3,13 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-24
+verified: 0d7c74d0c2
 source:
   - src/render/body.ts
   - src/render/puppet.ts
   - src/render/gait.ts
   - src/render/parts.ts
   - src/render/shapebox.ts
-  - src/config/zombies.ts
-  - src/config/render.ts
-  - test/parts.test.ts
-  - test/character.test.ts
-  - test/corpse.test.ts
 ---
 
 # Bodies — the puppets

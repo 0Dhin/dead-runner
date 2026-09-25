@@ -3,13 +3,11 @@ kind: screen
 title: The collection — W12
 status: current
 updated: 2026-09-24
+verified: 9fd0d4458f
 figma: W12
 source:
   - src/ui/screens/collection.ts
-  - src/ui/screens/loadout.ts
-  - src/ui/screens/item.ts
-  - src/ui/screens/fullgame.ts
-  - src/render/hero.ts
+  - src/ui/screens/item.ts#kitStrip
 ---
 
 # The collection

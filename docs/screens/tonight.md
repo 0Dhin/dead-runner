@@ -3,14 +3,12 @@ kind: screen
 title: Tonight — W2
 status: current
 updated: 2026-09-24
+verified: d485357f8b
 figma: W2
 source:
   - src/ui/screens/tonight.ts
   - src/ui/kit/deck.ts
   - src/ui/kit/poster.ts
-  - src/ui/screens/standings.ts
-  - src/ui/screens/contracts.ts
-  - src/main.ts
 ---
 
 # Tonight

@@ -3,10 +3,11 @@ kind: screen
 title: Paused — W9
 status: current
 updated: 2026-09-24
+verified: 46269031ac
 figma: W9
 source:
-  - src/ui/screens/run.ts
-  - src/main.ts
+  - src/ui/screens/run.ts#paused
+  - src/ui/screens/run.ts#giveUpSheet
 ---
 
 # Paused

@@ -79,6 +79,19 @@ sources stopped outside `stopAt`; the warning-lamp colour and the piece cap
 were copied between the dresser and the reactions; a `Math.hypot` per
 planned event; the studio's frames keyed by any string.
 
+**Keeping it true, and small, without being asked.** The date-based stale
+report could not see a same-day change and never failed, so every system,
+screen and instrument note now carries `verified:`, a fingerprint of the
+code its `source:` names with comments stripped (`scripts/fingerprint.ts`).
+The check fails a note whose code changed until it is read and signed
+again (`--verify`). The source lists were cut to what each note describes,
+with `file#name` for one declaration of a big file, and a declaration
+another note cites is a boundary, so a change inside the ball page flags
+the ball page's note and nothing else. The no-history rule fails a date in
+a comment, a test title or a present-tense note, which took 22 dated test
+titles with it. A Stop hook in `.claude/settings.json` runs the check when
+a turn ends with changes in the tree and hands problems back once.
+
 **Owed**: the shields' table against today's baseline
 ([shields](../measurements/shields.md)); numbers for the three newest
 sound rows ([sounds](../measurements/sounds.md)); the screen flow redrawn

@@ -3,13 +3,11 @@ kind: instrument
 title: counters — the right ball for the board, and the marks
 status: current
 updated: 2026-09-24
+verified: ece1b718c0
 command: npm run counters
 source:
   - scripts/counters.ts
   - src/sim/human.ts
-  - src/config/marks.ts
-  - test/counters.test.ts
-  - test/marks.test.ts
 ---
 
 # counters — the stash's instrument

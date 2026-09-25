@@ -205,7 +205,7 @@ describe('perks and the draft', () => {
   });
 });
 
-describe('a perk for one ball (2026-09-24)', () => {
+describe('a perk for one ball', () => {
   it('is dealt only while the pack holds that ball, and a pack perk only while there is a pack', () => {
     const bare = new Run({ place: 'street', tier: 'easy', seed: 5 });
     const ballPerks = Object.entries(CONFIG.perks).filter(([, d]) => d.ball).map(([id]) => id);

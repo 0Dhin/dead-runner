@@ -3,10 +3,10 @@ kind: screen
 title: The horde — W14, and a body's page, W14b
 status: current
 updated: 2026-09-24
+verified: 4ab41bbcb4
 figma: W14, W14b
 source:
   - src/ui/screens/horde.ts
-  - src/ui/screens/item.ts
 ---
 
 # The horde

@@ -3,13 +3,11 @@ kind: instrument
 title: studio — the collection's art and the places' posters, photographed
 status: current
 updated: 2026-09-24
+verified: 1e8ffea948
 command: npm run studio
 source:
   - scripts/studio.mjs
-  - src/config/studio.ts
-  - src/studio/subjects.ts
-  - studio.html
-  - ASSETS.md
+  - src/studio/studio.ts
 ---
 
 # studio — the camera for a row

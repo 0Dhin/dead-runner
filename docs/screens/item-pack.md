@@ -3,11 +3,11 @@ kind: screen
 title: The pack's page — W13b
 status: current
 updated: 2026-09-24
+verified: ae608b8ee5
 figma: W13b
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
-  - src/ui/screens/picker.ts
+  - src/ui/screens/item.ts#packPage
+  - src/ui/screens/picker.ts#packPicker
 ---
 
 # The pack's page

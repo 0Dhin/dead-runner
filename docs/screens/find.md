@@ -3,11 +3,10 @@ kind: screen
 title: The find — W8
 status: current
 updated: 2026-09-24
+verified: a8d828b00f
 figma: W8
 source:
-  - src/ui/screens/draft.ts
-  - src/ui/screens/loadout.ts
-  - src/main.ts
+  - src/ui/screens/draft.ts#theFind
 ---
 
 # The find

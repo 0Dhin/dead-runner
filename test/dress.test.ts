@@ -289,7 +289,7 @@ describe('the set', () => {
   });
 });
 
-describe('the pieces that answer the ball (2026-09-22)', () => {
+describe('the pieces that answer the ball', () => {
   it('the lane\'s line is recorded piece by piece, by side, covering the lane', () => {
     for (const place of ['street', 'park', 'illuminati'] as const) {
       const d = createDressing();

@@ -3,12 +3,10 @@ kind: screen
 title: Account — W21b
 status: current
 updated: 2026-09-24
+verified: d49c3e1f19
 figma: W21b
 source:
-  - src/ui/screens/between.ts
-  - src/ui/screens/standings.ts
-  - src/ui/screens/fullgame.ts
-  - src/main.ts
+  - src/ui/screens/between.ts#accountPage
 ---
 
 # Account

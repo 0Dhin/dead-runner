@@ -3,14 +3,12 @@ kind: instrument
 title: kit, logo, icons — the three drawings whose test is looking
 status: current
 updated: 2026-09-24
+verified: f0da8efeba
 command: npm run kit · npm run logo · npm run icons
 source:
   - scripts/kit.mjs
   - scripts/logo.mjs
   - scripts/icons.mjs
-  - kit.html
-  - src/ui/kit/wordmark.ts
-  - public/favicon.svg
 ---
 
 # kit, logo, icons

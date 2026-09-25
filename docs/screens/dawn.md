@@ -3,11 +3,11 @@ kind: screen
 title: Dawn — W11
 status: current
 updated: 2026-09-24
+verified: 2e883835f3
 figma: W11
 source:
-  - src/ui/screens/run.ts
+  - src/ui/screens/run.ts#dawn
   - src/ui/screens/income.ts
-  - src/main.ts
 ---
 
 # Dawn

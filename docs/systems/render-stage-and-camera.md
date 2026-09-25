@@ -3,14 +3,12 @@ kind: system
 title: The stage and the camera
 status: current
 updated: 2026-09-24
+verified: e6693e8088
 source:
   - src/render/stage.ts
   - src/render/camera.ts
-  - src/render/lift.ts
   - src/render/dissolve.ts
   - src/render/hero.ts
-  - src/config/render.ts
-  - src/main.ts
 ---
 
 # The stage and the camera

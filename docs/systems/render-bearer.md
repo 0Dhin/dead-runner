@@ -3,14 +3,10 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-24
+verified: f916d64f3d
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
-  - src/config/paddles.ts
-  - src/config/survivors.ts
-  - src/config/render.ts
-  - src/render/view.ts
-  - src/render/hero.ts
 ---
 
 # The bearer — the paddle rig

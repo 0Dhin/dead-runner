@@ -3,15 +3,18 @@ kind: system
 title: The stash, the pack and the fallen
 status: current
 updated: 2026-09-24
+verified: d980c76fc0
 source:
   - src/config/stash.ts
-  - src/config/marks.ts
-  - src/config/wardrobe.ts
-  - src/meta/profile.ts
-  - src/meta/run.ts
-  - src/main.ts
-  - test/stash.test.ts
-  - test/marks.test.ts
+  - src/meta/profile.ts#grantStarters
+  - src/meta/profile.ts#packFor
+  - src/meta/profile.ts#buyBalls
+  - src/meta/profile.ts#fallenIn
+  - src/meta/profile.ts#recordNight
+  - src/meta/run.ts#Run.spendBoard
+  - src/meta/run.ts#Run.meetFallen
+  - src/meta/run.ts#Run.fallenOn
+  - src/sim/sim.ts#Sim.fallenDown
 ---
 
 # The stash, the pack and the fallen

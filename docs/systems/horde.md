@@ -3,12 +3,16 @@ kind: system
 title: The horde
 status: current
 updated: 2026-09-24
+verified: f757e7d1ef
 source:
-  - src/sim/sim.ts
-  - src/sim/types.ts
-  - src/config/zombies.ts
-  - src/config/board.ts
-  - src/config/stash.ts
+  - src/config/zombies.ts#ZOMBIES
+  - src/config/zombies.ts#HORDE
+  - src/sim/sim.ts#Sim.decide
+  - src/sim/sim.ts#Sim.moveZombies
+  - src/sim/sim.ts#Sim.separate
+  - src/sim/sim.ts#Sim.breachCheck
+  - src/sim/sim.ts#Sim.scheduleHorde
+  - src/sim/sim.ts#Sim.spawnDue
 ---
 
 # The horde

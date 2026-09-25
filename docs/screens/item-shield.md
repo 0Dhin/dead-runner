@@ -3,11 +3,10 @@ kind: screen
 title: A shield's page — W13
 status: current
 updated: 2026-09-24
+verified: 65fb0418ac
 figma: W13
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
-  - src/ui/screens/picker.ts
+  - src/ui/screens/item.ts#paddlePage
 ---
 
 # A shield's page

@@ -3,6 +3,7 @@ kind: instrument
 title: 
 status: current
 updated: {{date}}
+verified: 
 command: 
 source:
   - 

@@ -3,14 +3,11 @@ kind: system
 title: The URL switches and the dev doors
 status: current
 updated: 2026-09-24
+verified: 4d04dba337
 source:
   - src/app/params.ts
   - src/app/unlock.ts
-  - src/app/save.ts
   - src/app/dev.ts
-  - src/main.ts
-  - test/params.test.ts
-  - test/unlock.test.ts
 ---
 
 # The URL switches and the dev doors

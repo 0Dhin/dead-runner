@@ -3,13 +3,17 @@ kind: system
 title: The balls
 status: current
 updated: 2026-09-24
+verified: 029efa22d3
 source:
-  - src/config/balls.ts
-  - src/config/drops.ts
-  - src/config/marks.ts
-  - src/config/perks.ts
-  - src/sim/sim.ts
-  - src/meta/board.ts
+  - src/config/balls.ts#BALLS
+  - src/sim/sim.ts#Sim.zombieContact
+  - src/sim/sim.ts#Sim.shatter
+  - src/sim/sim.ts#Sim.arc
+  - src/sim/sim.ts#Sim.pull
+  - src/sim/sim.ts#Sim.burn
+  - src/sim/sim.ts#Sim.ignite
+  - src/meta/board.ts#goodOn
+  - src/meta/board.ts#boardKinds
 ---
 
 # The balls

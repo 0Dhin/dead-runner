@@ -3,11 +3,10 @@ kind: screen
 title: Places — W18
 status: current
 updated: 2026-09-24
+verified: 729e71944b
 figma: W18
 source:
-  - src/ui/screens/place.ts
-  - src/ui/screens/route.ts
-  - src/config/night.ts
+  - src/ui/screens/place.ts#places
 ---
 
 # Places

@@ -3,6 +3,7 @@ kind: system
 title: The sound
 status: current
 updated: 2026-09-24
+verified: 79e3250179
 source:
   - src/audio/audio.ts
   - src/audio/plan.ts
@@ -11,10 +12,6 @@ source:
   - src/audio/wake.ts
   - src/audio/key.ts
   - src/audio/music.ts
-  - src/config/audio.ts
-  - src/meta/settings.ts
-  - src/app/dev.ts
-  - test/audio.test.ts
 ---
 
 # The sound

@@ -3,15 +3,12 @@ kind: system
 title: Difficulty and Dread
 status: current
 updated: 2026-09-24
+verified: f0e9153f2e
 source:
-  - src/config/night.ts
+  - src/config/night.ts#DIFFICULTY
   - src/config/dread.ts
-  - src/meta/night.ts
-  - src/meta/board.ts
-  - src/meta/profile.ts
-  - src/meta/run.ts
-  - test/night.test.ts
-  - test/marks.test.ts
+  - src/meta/profile.ts#dreadOpen
+  - src/meta/profile.ts#tierOpen
 ---
 
 # Difficulty and Dread

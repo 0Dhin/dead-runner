@@ -3,12 +3,11 @@ kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
 updated: 2026-09-24
+verified: 04cb55a6b5
 command: npm run shots
 source:
   - scripts/shots.mjs
   - scripts/lib/server.mjs
-  - src/main.ts
-  - src/app/params.ts
 ---
 
 # shots — the stills

@@ -3,14 +3,14 @@ kind: system
 title: The night and the board
 status: current
 updated: 2026-09-24
+verified: 150da70ce5
 source:
   - src/meta/night.ts
   - src/meta/board.ts
-  - src/config/night.ts
+  - src/config/night.ts#CAMPAIGNS
+  - src/config/night.ts#SPECIALS
+  - src/config/night.ts#UNLOCKS
   - src/config/board.ts
-  - src/config/scenes.ts
-  - test/night.test.ts
-  - test/board.test.ts
 ---
 
 # The night and the board

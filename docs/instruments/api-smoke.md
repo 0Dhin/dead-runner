@@ -3,12 +3,11 @@ kind: instrument
 title: api:smoke — the standings' server, end to end, against a local database
 status: current
 updated: 2026-09-24
+verified: b948f6d57e
 command: npm run api:smoke
 source:
   - scripts/api-smoke.ts
   - api/worker.ts
-  - wrangler.api.jsonc
-  - package.json
 ---
 
 # api:smoke — the standings' server walked

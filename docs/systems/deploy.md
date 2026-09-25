@@ -3,19 +3,17 @@ kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
 updated: 2026-09-24
+verified: c65466696b
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
   - wrangler.api.jsonc
   - redirect/worker.js
-  - api/worker.ts
   - api/migrations/0001_standings.sql
   - api/migrations/0002_runs_and_boards.sql
   - .github/workflows/deploy.yml
   - .env.production
   - src/sim/version.ts
-  - test/version.test.ts
-  - package.json
 ---
 
 # Deploy

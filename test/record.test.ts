@@ -71,7 +71,7 @@ describe('a BEST is the highest, never the sum', () => {
   });
 });
 
-describe('a record per place (2026-09-20)', () => {
+describe('a record per place', () => {
   const night = (over: Partial<PlaceNight> = {}): PlaceNight =>
     ({ nights: 1, dawns: 1, boards: 6, kills: 80, breaches: 3, ticks: 9000, best: 4000, endedAt: -1, ...over });
 

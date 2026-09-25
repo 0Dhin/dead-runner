@@ -192,7 +192,7 @@ describe('the ball table', () => {
   });
 });
 
-describe('the Frost’s kill shatters (2026-09-24)', () => {
+describe('the Frost’s kill shatters', () => {
   it('a body the Frost puts down chills every body within reach of it, and the Standard’s chills nobody', () => {
     for (const kind of ['frost', 'standard'] as const) {
       const sim = on(kind, 71);
@@ -696,7 +696,7 @@ describe('the arc verb', () => {
     expect(drops).toBe(1);
   });
 
-  it('…except a RUNNER: the chain puts the quick down and flings the rest (2026-09-24)', () => {
+  it('…except a runner: the chain puts the quick down and flings the rest', () => {
     // `arc.vs`: a hop lands its KIND's damage. The row's one board is a
     // Nest, and a runner has one point to lose — so the lightning that only
     // scatters a walker or a brute kills a runner where it stands.

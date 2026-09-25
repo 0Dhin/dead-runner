@@ -3,12 +3,11 @@ kind: screen
 title: The full game — W24, and the locked tabs
 status: current
 updated: 2026-09-24
+verified: 5b150f010a
 figma: W24
 source:
   - src/ui/screens/fullgame.ts
-  - src/ui/screens/tonight.ts
   - src/app/store.ts
-  - src/main.ts
 ---
 
 # The full game

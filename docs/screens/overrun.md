@@ -3,11 +3,11 @@ kind: screen
 title: Overrun — W10
 status: current
 updated: 2026-09-24
+verified: 36e62f0571
 figma: W10
 source:
-  - src/ui/screens/run.ts
+  - src/ui/screens/run.ts#overrun
   - src/ui/screens/income.ts
-  - src/main.ts
 ---
 
 # Overrun

@@ -367,7 +367,7 @@ describe('the wardrobe', () => {
   });
 });
 
-describe('what the review found (2026-09-24)', () => {
+describe('the stash and the fallen, at the edges', () => {
   const fallen = { place: 'street' as const, depth: 0, balls: pack({ frost: 3 }), scrap: 50, survivor: 'sentry' as const, paddle: 'cordon' as const };
 
   it('giving up after putting the fallen down keeps what they carried', () => {
@@ -448,7 +448,7 @@ describe('what the review found (2026-09-24)', () => {
   });
 });
 
-describe('bare hands, and a shield lost (2026-09-24)', () => {
+describe('bare hands, and a shield lost', () => {
   it('hands are a shield row with no pips: every body through is a life', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'hands' });
     const sim = new Sim(run.seed, run.board(), run.ledger());
@@ -536,7 +536,7 @@ describe('bare hands, and a shield lost (2026-09-24)', () => {
   });
 });
 
-describe('the marks and the pack (2026-09-24)', () => {
+describe('the marks and the pack', () => {
   it('a mark is a share of the bag on boards played on its row, and no other', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, paddle: 'cordon', ball: 'frost', pack: pack({ frost: 2 }), marks: { frost: 2, cordon: 2 } });
     const m = run.mods('frost');

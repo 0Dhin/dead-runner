@@ -600,7 +600,7 @@ describe('the seventh pass: the horde has two voices, and the score is a music b
   });
 });
 
-describe('the set answers (2026-09-22)', () => {
+describe('the set answers', () => {
   const W = CONFIG.arena.w;
   const cap = CONFIG.balls.standard.cap;
   const view = (events: SimEvent[], vy = 0): SimView => ({
@@ -659,7 +659,7 @@ describe('the set answers (2026-09-22)', () => {
   });
 });
 
-describe('the eighth pass: the balls, heard well (2026-09-22)', () => {
+describe('the balls, heard well', () => {
   const W = CONFIG.arena.w;
   const cap = CONFIG.balls.standard.cap;
   const view = (events: SimEvent[], vy = 0): SimView => ({
@@ -718,7 +718,7 @@ describe('the eighth pass: the balls, heard well (2026-09-22)', () => {
   });
 });
 
-describe('the flourish never runs time backwards (2026-09-22, the crash)', () => {
+describe('the flourish never runs time backwards', () => {
   it('stays in bounds before, at and long after a contact — a contact is stamped AHEAD of the clock', () => {
     for (const b of BALL_KINDS) {
       const w = BALL_VOICES[b].wake;
@@ -739,7 +739,7 @@ describe('the flourish never runs time backwards (2026-09-22, the crash)', () =>
   });
 });
 
-describe('the ninth pass: the endings (2026-09-22)', () => {
+describe('the endings', () => {
   const F = CONFIG.audio.finale;
 
   it('the stars climb the key\'s OWN triad: its third is the one the hour\'s scale holds', () => {
@@ -796,7 +796,7 @@ describe('the ninth pass: the endings (2026-09-22)', () => {
   });
 });
 
-describe('the street does not squeak (2026-09-22)', () => {
+describe('the street does not squeak', () => {
   it('the dawn birds call now and then, in key, never a chirp a second', () => {
     const B = CONFIG.audio.bed.birds;
     expect(B.every[0]).toBeGreaterThanOrEqual(5);

@@ -3,10 +3,10 @@ kind: screen
 title: A perk's page — W13
 status: current
 updated: 2026-09-24
+verified: b4c7137497
 figma: W13
 source:
-  - src/ui/screens/item.ts
-  - src/ui/screens/loadout.ts
+  - src/ui/screens/item.ts#perkPage
 ---
 
 # A perk's page

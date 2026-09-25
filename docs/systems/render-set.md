@@ -3,8 +3,8 @@ kind: system
 title: The set — scenes and the dressing
 status: current
 updated: 2026-09-24
+verified: 38562151a5
 source:
-  - src/config/scenes.ts
   - src/render/set/dress.ts
   - src/render/set/props.ts
   - src/render/set/scenery.ts
@@ -14,10 +14,6 @@ source:
   - src/render/set/react.ts
   - src/render/stars.ts
   - src/render/beyond.ts
-  - test/dress.test.ts
-  - test/park.test.ts
-  - test/illuminati.test.ts
-  - test/beyond.test.ts
 ---
 
 # The set — scenes and the dressing

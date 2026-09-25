@@ -3,8 +3,8 @@ kind: system
 title: Light — the hour, the shadows, the lamps, the murk
 status: current
 updated: 2026-09-24
+verified: b619b49155
 source:
-  - src/config/sky.ts
   - src/render/sky.ts
   - src/render/shadowmap.ts
   - src/render/shadow.ts
@@ -13,8 +13,6 @@ source:
   - src/render/fog.ts
   - src/render/cel.ts
   - src/render/bodylight.ts
-  - src/config/render.ts
-  - src/config/scenes.ts
 ---
 
 # Light — the hour, the shadows, the lamps, the murk

@@ -376,7 +376,7 @@ describe('how a paddle is earned', () => {
   });
 });
 
-describe('a shield is an object (2026-09-22)', () => {
+describe('a shield is an object', () => {
   it('every row has a build, and no part stands in front of the face the ball meets', () => {
     for (const id of PADDLE_KINDS) {
       const b = CONFIG.paddles[id].build;
@@ -586,7 +586,7 @@ describe('the Beacon draws the horde', () => {
   });
 });
 
-describe('weight: how the bar answers the thumb (2026-09-22)', () => {
+describe('weight: how the bar answers the thumb', () => {
   /** ticks for a row to carry the bar onto a target `dist` away, and the
    *  furthest it ever stood past it */
   function reach(kind: PaddleKind, dist: number): { ticks: number; over: number } {

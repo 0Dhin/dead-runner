@@ -331,7 +331,7 @@ describe('a night left for now', () => {
     expect(run.outcome).toBe('left');
   });
 
-  it('the survivor and the record per row ride the save (2026-09-17)', () => {
+  it('the survivor and the record per row ride the save', () => {
     const { run } = nightAt(4242, 2);
     run.survivorKind = 'sentry';
     const saved = viaJson(run.save()) as SavedRun;
