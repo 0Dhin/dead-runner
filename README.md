@@ -42,7 +42,7 @@ carrying the sun and the moon, torchères burning down both rails, a
 colonnade running into the dark, and a sky all round — a band of stars,
 nebulae, a ringed planet, the odd meteor — and ONE board that never ends, the waves climbing until
 you are put down, the day's score the score, the survivor, ball and shield
-the day's kit, the same for everyone. The Street, the Park, the collection
+the day's kit, the same for everyone. The Street, the Park, the Camp
 and the contracts are the full game, one purchase, not built yet
 (`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. The docs are a vault: start at
 [`docs/Home.md`](docs/Home.md) — what each system IS, why it is that way,
@@ -82,7 +82,7 @@ gestures on a sheet.
   it: nothing up there competes with the ball, and your thumb is never at the
   top of the screen mid-rally. The sheet has three ways on: *Resume*; *Leave for
   now*, which keeps the night exactly where it is — take a contract,
-  browse the collection, close the tab, come back tomorrow, and *Continue*
+  browse the Camp, close the tab, come back tomorrow, and *Continue*
   on Tonight puts you back on the pause sheet over the same board; or *Give
   up the night*, which asks first — and giving up is falling (below). The
   map's way out is *Tonight*, and it keeps the night too.
@@ -96,10 +96,10 @@ gestures on a sheet.
   two **marks** to buy on its page once you have cleared enough boards with
   it, each making what that row does stronger. Your **pack** is an object
   too: a satchel of three to begin, a backpack of four, a rucksack of six,
-  worn on the bearer's back and chosen in the collection.
+  worn on the bearer's back and chosen in the Camp.
 - **Balls are spent, and a lost night leaves your fallen behind.** Every
   ball but the Standard is a count in your STASH: a ball comes with three
-  when it becomes yours, and more are bought on its page in the collection.
+  when it becomes yours, and more are bought in the Camp's shop or on its page.
   Before a night you PACK it — the loadout is your character sheet: you,
   live, over a strip of slots (survivor, shield, pack, and the pack's slots);
   tap any slot to pick, tap a ball's picture to pack it — and every board
@@ -122,10 +122,10 @@ gestures on a sheet.
   the Street's dawn and halfway down the Park, selling balls for the pack,
   pips and a drop for what the night has earned so far. Some perks are for
   one ball (the Wildfire's fire, the Frost's chill) and turn up only while
-  your pack holds it. And the collection sells **looks** — an outfit for a
+  your pack holds it. And the Camp sells **looks** — an outfit for a
   survivor, a paint for a shield — that are only ever a look.
 - **Loadout between boards:** the map carries a *Loadout* row, and the
-  collection's shield pages equip while a night waits. A shield swapped
+  Camp's shield pages equip while a night waits. A shield swapped
   there is the next board's — every row is a sidegrade, so it changes the
   skill being tested, never your strength; a ball is picked off the pack a
   board at a time. A night is walked as ONE survivor, so swapping one
@@ -139,16 +139,18 @@ gestures on a sheet.
   still has a working ALARM: hit it and it wails for a few seconds, and the
   horde within earshot turns and walks to the noise — the ones near your
   line walk back, and the ones behind the car come on faster.
-- **The collection** is your roster. The survivors are a deck of cards, the
-  one in the middle drawn live in their own kit — every survivor holds their
-  own shield, pack and packed balls, so the Keeper can stand ready with the
-  Net and Frosts while the Sentry holds the Ram and Embers — and swiping to a
-  card picks them. Under the deck is that survivor's kit as slots (tap one
-  to pick) and *Play*. Then the shop — what is for sale now, what to
-  restock, what is still to earn — and the shelves: every shield, ball and
-  perk with its own page showing the trade against the baseline, what it
-  does, your record with it, its marks and looks. Drops, Places and The
-  horde are a row each beneath.
+- **The Camp** is where you get ready, in three parts. **Survivors** is
+  your roster: a deck of cards, the one in the middle drawn live in their
+  own kit, turned to face you with the ball in hand and the shield stood
+  beside them — every survivor holds their own shield, pack and packed
+  balls, so the Keeper can stand ready with the Net and Frosts while the
+  Sentry holds the Ram and Embers — and swiping to a card picks them. Under
+  the deck is that survivor's kit as slots (tap one to pick) and *Play*.
+  **Gear** is everything that is yours — shields, balls, packs — each with
+  its own page showing the trade against the baseline, what it does, your
+  record with it, its marks and looks; the perks, the horde and the drops
+  are a row each beneath. The **Shop** is everything that is not yet: what
+  is for sale, a restock of every ball you own, and what is still to earn.
 - **Shields** are ten things a survivor could have picked up on the street,
   and every one tests a different skill, never a stronger arm: the
   checkpoint's riot shield, a road-works barrier that hurts what leans on
@@ -260,10 +262,10 @@ down, and what it leaves is a record: your best today, your best ever, the
 wave you reached. You do not choose what you take in: the survivor, the
 ball and the shield are the DAY'S KIT, drawn by the calendar — the same
 three for everyone, a new three at midnight — so a free player tries every
-row of the collection over the weeks; and the waves are the day's too, the
+survivor, shield and ball over the weeks; and the waves are the day's too, the
 same board for everyone today, so the day's best is a fair contest. Its one rule is the void: the balustrade keeps the ball on both
 sides, and a body shoved against it goes over. No perks, no draft, no
-dawn. The Street, the Park, the collection and the contracts are the full
+dawn. The Street, the Park, the Camp and the contracts are the full
 game — one purchase, coming with the app stores; on the web all of it is
 open.
 
@@ -314,7 +316,7 @@ npm run shots      # real-GPU screenshots of pinned moments → ./shots, the sam
                    #   as well as photographs: a run is only clean if the page
                    #   raised no error and every settled corpse is on the
                    #   floor rather than through it or standing in it
-npm run studio     # the collection's art: every row photographed in the game's
+npm run studio     # the rows' art: every row photographed in the game's
                    #   own renderer → src/ui/art/ as WebP with alpha, plus a
                    #   contact sheet at shots/studio.png. Also measured — a shot
                    #   that is empty or that the frame crops fails the run
@@ -449,7 +451,7 @@ src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig
                   set/ (the place a board is played in: prop table, dresser,
                   ground textures, the pooled scenery meshes)
 src/studio/       dev only: the room a row is photographed in for the
-                  collection's art (one frame, one light, one camera), and
+                  rows' art (one frame, one light, one camera), and
                   the table of what can sit for one
 src/ui/art/       what it shot — the only binaries in the repo (`ASSETS.md`)
 src/input/        pointer/keyboard → SimInput
@@ -458,7 +460,7 @@ src/main.ts       boot + the accumulator loop
 test/             vitest: the sim, the meta, the audio's pure parts, the
                   kit, the params, the tables' shapes
 scripts/          the instruments: shots.mjs (stills), smoke.mjs (real time),
-                  studio.mjs (the collection's art), levels.ts, counters.ts,
+                  studio.mjs (the rows' art), levels.ts, counters.ts,
                   economy.ts, engines.mjs, sounds.mjs, kit.mjs, lift.mjs,
                   icons.mjs, logo.mjs, api-smoke.ts, docs.ts (the vault)
 docs/             the vault — Home.md, then systems/, decisions/, screens/,

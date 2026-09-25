@@ -3,7 +3,7 @@ kind: screen
 title: The full game — W24, and the locked tabs
 status: current
 updated: 2026-09-24
-verified: 5b150f010a
+verified: 8cb56decc2
 figma: W24
 source:
   - src/ui/screens/fullgame.ts
@@ -19,7 +19,7 @@ side on the dev server ([params](../systems/params-and-dev.md)).
 
 **The sheet** (`unlockSheet`).
 - *The full game* — *One purchase. Everything below, for good.*
-- Three rows: *The places*, *The collection*, *Contracts*, their counts
+- Three rows: *The places*, *The Camp*, *Contracts*, their counts
   read off the tables.
 - *Everything you have earned comes with you*, the scrap included.
 - With a price: **Unlock the full game** and *Restore a purchase*; without
@@ -30,7 +30,7 @@ side on the dev server ([params](../systems/params-and-dev.md)).
 through `grant`, and the Tonight tab. Restore → `store.restore()`.
 
 **The locked tabs.** A GATE CARD leads each (the title, a line, the scrap
-banked toward it, *Unlock the full game*), over the collection's REAL
+banked toward it, *Unlock the full game*), over the Camp's rows as REAL
 shelves — every tile in its state, every tap the sheet — or the first steps
 of the contracts' chains as dim rows. Neither draws the dailies or the
 scrap action in the nav bar.

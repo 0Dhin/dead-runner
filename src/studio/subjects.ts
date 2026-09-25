@@ -70,10 +70,11 @@ function bodySubject(type: ZombieType): Subject {
   };
 }
 
-/** A survivor braced on the mark, seen from behind by the same lens — the
- *  side a player knows and every row's identity is authored onto. Posed, not
- *  walked, and given frames to settle the sprung lean and the solved arms.
- *  No shield and no pack: the portrait is the person. */
+/** A survivor in the display pose (`PaddleRig.showcase`), turned to face the
+ *  same lens as the live hero on the Camp does — so the portrait that shows
+ *  until the first live frame is the same person at the same angle. Posed,
+ *  not walked, and given frames to settle. No shield, no pack and no ball:
+ *  the portrait is the person. */
 function survivorSubject(kind: SurvivorKind): Subject {
   const def = CONFIG.survivors[kind];
   return {
@@ -86,10 +87,12 @@ function survivorSubject(kind: SurvivorKind): Subject {
       s.wear(def, true);
       s.bare(true);
       s.pack(null);
+      s.showcase(true);
       const p = s.sim.paddle;
-      // `px === x`: standing still, no side-step
+      // `px === x`: standing still, no side-step; turned, he stands the rest's
+      // standoff up the lane from the paddle, so the paddle goes back by it
       p.x = p.px = s.stand.x;
-      p.y = s.stand.y;
+      p.y = s.stand.y - CONFIG.render.paddle.shield.rest.standOff;
       for (let i = 0; i < S.settle; i++) s.frame(S.walk.dt);
     },
   };

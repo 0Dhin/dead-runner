@@ -40,7 +40,7 @@ import { type LoadoutMode, type PickActions, loadout, packLine } from './ui/scre
 import { chooseBallFor, choosePaddle, chooseSurvivor, packPicker } from './ui/screens/picker.ts';
 import { boardFor, goodOn } from './meta/board.ts';
 import { tabScreen } from './ui/screens/between.ts';
-import type { Between } from './ui/screens/between-shell.ts';
+import { campAt, type Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
 import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
 import { bareName, hhmm, num } from './ui/format.ts';
@@ -669,7 +669,7 @@ function startOver(): void {
 
 function showTab(id: TabId): void {
   // the Stocktake contract's counter: ticks once, never on the free side
-  if (id === 'collection' && profile.full && !profile.contracts.collection) {
+  if (id === 'camp' && profile.full && !profile.contracts.collection) {
     profile = contractsAfter({ ...profile, contracts: { ...profile.contracts, collection: 1 } });
     save(profile);
   }
@@ -701,7 +701,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     },
     onBack: () => { if (mode === 'road') backToMap(); else shell.pop(); },
     // the scrap goes where scrap is spent; from the road, leaving for now
-    onCollection: () => { shell.pop(); if (mode === 'road') persist(); showTab('collection'); },
+    onShop: () => { shell.pop(); if (mode === 'road') persist(); campAt.part = 'shop'; showTab('camp'); },
     // no pickers on a siege (the day's kit); a shield never on the road
     onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = withKit(profile, { paddle: kind }, run.survivorKind); }, redraw, mode === 'night'),
     // the next board's ball, from the pack: the run's, never the profile's
@@ -713,7 +713,7 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     onChooseSurvivor: SURVIVOR_KINDS.length > 1 && !suspended() && !run.siege
       ? chooser<SurvivorKind>(chooseSurvivor, takeSurvivor, redraw)
       : undefined,
-    onHero: showHero,
+    onHero: (plate, who) => showHero(plate, who, run.paddleKind),
   }, profile, mode);
 }
 
@@ -908,11 +908,13 @@ const governor = createGovernor();
 // reached the document — a page is built before it is mounted, so only a
 // plate that was seen and left ends the hero.
 const hero = createHero(stage);
-let heroOn: { plate: HTMLCanvasElement; survivor: SurvivorKind; card: string; seen: boolean; since: number } | null = null;
-/** the board under the page wears the plate's row until the plate leaves */
-function showHero(plate: HTMLCanvasElement, survivor: SurvivorKind): void {
-  heroOn = { plate, survivor, card: '', seen: false, since: performance.now() };
-  dressBearer(survivor, paddleFor(profile, survivor), true);
+let heroOn: { plate: HTMLCanvasElement; survivor: SurvivorKind; paddle: PaddleKind; card: string; seen: boolean; since: number } | null = null;
+/** the board under the page wears the plate's row until the plate leaves: the
+ *  survivor's own shield, or the one tonight is played with (the loadout's, a
+ *  siege's day's kit) */
+function showHero(plate: HTMLCanvasElement, survivor: SurvivorKind, paddle: PaddleKind = paddleFor(profile, survivor)): void {
+  heroOn = { plate, survivor, paddle, card: '', seen: false, since: performance.now() };
+  dressBearer(survivor, paddle, true);
 }
 /** the pack as it should be now: remembered, and tonight's while the night
  *  has not begun (`Run.repack`) */
@@ -1025,6 +1027,8 @@ function frame(now: number): void {
     hud.toast(unit ? 'The Relief takes the shield' : 'The shield is yours');
   }
   // a paused board spawns no weather: what is in the air finishes
+  // a hero plate up: the rig stands for the lens (the board is under a screen)
+  view.showcase(heroOn !== null && heroOn.plate.isConnected);
   view.update(sim, alpha, pdt * slowmo, !paused);
   // the balls' light on the set, after the ball rig has written this frame's
   scenery.glow();
@@ -1042,7 +1046,7 @@ function frame(now: number): void {
     if (heroOn.plate.isConnected) {
       if (!heroOn.seen) { heroOn.seen = true; heroOn.card = getComputedStyle(heroOn.plate).backgroundColor || 'rgb(0, 0, 0)'; }
       view.hero(true);
-      hero.render(heroOn.plate, sim.paddle.x, sim.paddle.y, heroOn.card);
+      hero.render(heroOn.plate, sim.paddle.x, sim.paddle.y, heroOn.card, heroOn.paddle !== 'hands');
       view.hero(false);
     } else if (heroOn.seen || performance.now() - heroOn.since > 2000) {
       heroOn = null;

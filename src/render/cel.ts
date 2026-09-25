@@ -92,6 +92,57 @@ export function setCharacterHue(k: number): void {
   CHAR_HUE.value = k;
 }
 
+/** Everything an hour writes into the cel materials but the wind, as one
+ *  value: the live hero borrows the studio's for its pass and gives the
+ *  hour's back (`render/hero.ts`). `hue` is the shade hue as `setShadeHue`
+ *  takes it; normalising it twice changes nothing. */
+export interface CelLight {
+  shade: number;
+  hue: Color;
+  rim: Color;
+  rimPower: number;
+  groundK: number;
+  groundH: number;
+  character: number;
+  lamp: Color;
+}
+
+export const newCelLight = (): CelLight => ({
+  shade: 0.45, hue: new Color(1, 1, 1), rim: new Color(0, 0, 0), rimPower: 3, groundK: 0, groundH: 0.5, character: 0, lamp: new Color(0, 0, 0),
+});
+
+/** what an hour's sky says of the cel light, as `set/scenery.ts` writes it;
+ *  the grounding and the lamps are the caller's */
+export function celLightOf(sky: { shade: number; shadow: number; fillSky: number; night: number }, out: CelLight): CelLight {
+  out.shade = sky.shade;
+  out.hue.set(sky.shadow);
+  out.rim.set(sky.fillSky).multiplyScalar(CONFIG.set.rim.gain);
+  out.rimPower = CONFIG.set.rim.power;
+  out.character = CONFIG.render.character.hue.keep * sky.night;
+  return out;
+}
+
+export function readCelLight(out: CelLight): CelLight {
+  out.shade = SHADE_FLOOR.value;
+  out.hue.copy(SHADE_HUE.value);
+  out.rim.copy(RIM_COLOR.value);
+  out.rimPower = RIM_POWER.value;
+  out.groundK = GROUND_K.value;
+  out.groundH = GROUND_H.value;
+  out.character = CHAR_HUE.value;
+  out.lamp.copy(LAMP_TINT.value);
+  return out;
+}
+
+export function writeCelLight(s: CelLight): void {
+  setCelShade(s.shade);
+  setShadeHue(s.hue);
+  setRim(s.rim, s.rimPower);
+  setGrounding(s.groundK, s.groundH);
+  setCharacterHue(s.character);
+  setLampTint(s.lamp);
+}
+
 /** the character light: three's own toon chunk with its direct term replaced (a rim
  *  and a terminator), not a copy to drift from. `vCelKind`: 0 object, 1 cloth, 2 skin. */
 const TOON_DIRECT = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';

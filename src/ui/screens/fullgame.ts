@@ -1,5 +1,5 @@
 // W24 The full game — the locked tabs and the unlock sheet
-// (docs/screens/full-game.md). A locked tab is not a dead one: Collection and
+// (docs/screens/full-game.md). A locked tab is not a dead one: the Camp and
 // Contracts open a page with the real shelves, every tile landing on the
 // sheet. Nothing here sells: the rows say what there is, the numbers are the
 // tables' own. On the web there is nothing to buy, and the sheet says so.
@@ -39,7 +39,7 @@ export function unlockSheet(c: Between): Screen {
       ),
       group(
         row({ kind: 'plain', title: 'The places', subtitle: `${paidPlaces()}, each at ${TIERS.length} difficulties.` }),
-        row({ kind: 'plain', title: 'The collection', subtitle: `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors to earn, find and equip.` }),
+        row({ kind: 'plain', title: 'The Camp', subtitle: `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors to earn, find and equip.` }),
         row({ kind: 'plain', title: 'Contracts', subtitle: `${CONTRACT_IDS.length} standing contracts, and three new dailies every day.` }),
       ),
       footnote(c.profile.scrap > 0
@@ -77,13 +77,13 @@ function gateCard(c: Between, title: string, line: string): HTMLElement {
   );
 }
 
-/** The collection, locked: the gate and the real shelves, every tile opening
- *  the sheet. Nothing is Equipped: the free game plays the day's kit. */
-export const lockedCollection: Page = (c) => {
+/** The Camp, locked: the gate and the real shelves, every tile opening the
+ *  sheet. Nothing is Equipped: the free game plays the day's kit. */
+export const lockedCamp: Page = (c) => {
   const p = c.profile;
   const peek = { onOpen: () => c.shell.push(() => unlockSheet(c)) };
-  return betweenPage(c, { id: 'collection', title: 'Collection' },
-    gateCard(c, 'The collection is in the full game',
+  return betweenPage(c, { id: 'camp', title: 'Camp' },
+    gateCard(c, 'The Camp is in the full game',
       `${PADDLE_KINDS.length} shields, ${BALL_KINDS.length} balls and ${SURVIVOR_KINDS.length} survivors, every one a different way to hold the line. Earned, found on the road, or bought with scrap.`),
     sectionHeader({ title: `Shields · ${PADDLE_KINDS.length}` }),
     shelf(paddleTiles(p, null, peek)),
@@ -101,7 +101,7 @@ export const lockedContracts: Page = (c) => {
   const heads = CONTRACT_IDS.filter((id) => !CONFIG.contracts[id].after).slice(0, 5);
   return betweenPage(c, { id: 'contracts', title: 'Contracts' },
     gateCard(c, 'Contracts are in the full game',
-      `${CONTRACT_IDS.length} standing contracts and three new dailies every day, each paying scrap toward the collection.`),
+      `${CONTRACT_IDS.length} standing contracts and three new dailies every day, each paying scrap to spend at the Camp.`),
     sectionHeader({ title: 'What they ask' }),
     group(...heads.map((id) => row({
       kind: 'plain',

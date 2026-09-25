@@ -3,7 +3,7 @@ kind: system
 title: The stage and the camera
 status: current
 updated: 2026-09-24
-verified: e6693e8088
+verified: 96200612d6
 source:
   - src/render/stage.ts
   - src/render/camera.ts
@@ -85,10 +85,17 @@ chrome's depth lift, the dissolve between places, and the live hero.
   on a camera that sees one layer, into a scissored corner of the game's
   canvas, and copied onto the plate IN THE SAME TASK, before the frame's own
   render paints over an unpreserved buffer. `View.hero(on)` shows the rig
-  for the pass; the board under the page wears the page's row while the
-  plate is in the document (`seen`, since a page is built before it is
-  mounted). Under a pushed page the scene is not rendered, so the pass is
-  the frame's cost ([decision](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md)).
+  for the pass, in its display pose ([the bearer](render-bearer.md)); the
+  lens orbits the survivor, not the paddle (`render.hero`), with room made
+  for a shield beside him. The pass borrows the studio's light: `lend(sky)`
+  swaps the key and fill, casts no shadow and leaves the shadow map
+  neither redrawn nor its pending redraw spent, and the cel light is read,
+  written and given back (`CelLight`). The board under the page wears the
+  page's row while the plate is in the document (`seen`, since a page is
+  built before it is mounted) — the survivor's own shield, or on the
+  loadout the run's. Under a pushed page the scene is not rendered, so the
+  pass is the frame's cost ([decision](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md),
+  [facing the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
 - **Quality**: `tierFor`, `retier`, `resolution(cap)` for
   [the governor](performance.md), `shadowsLive` for the lazy map.
 - **Context loss**: the stage `preventDefault`s it (what lets it come

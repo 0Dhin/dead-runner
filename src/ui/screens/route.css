@@ -122,11 +122,3 @@
 }
 .rt--page .k-node__label { color: var(--label-secondary); }
 .rt--page .rt-at--taken .k-node__label { color: var(--label-primary); }
-
-/* ── the silhouette: a place's route as a glyph (`routeMark`) ──────────── */
-.rt-mark-glyph { display: block; overflow: visible; }
-.rt-mark-glyph line { stroke: var(--label-quaternary); stroke-width: 1.2; }
-.rt-mark-glyph line.hard { stroke: color-mix(in srgb, var(--danger) 55%, transparent); stroke-dasharray: 2 1.5; }
-.rt-mark-glyph circle { fill: var(--label-tertiary); }
-.rt-mark-glyph circle.hard { fill: var(--danger); }
-.rt-mark-glyph circle.dawn { fill: var(--gold); }

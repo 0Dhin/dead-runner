@@ -27,7 +27,7 @@ at most ONE verb; a third verb is a decision, not a row.
 
 Four readers: the [bearer rig](render-bearer.md) dresses the row; the sim
 copies its verb onto `Sim.survivor` at a board's opening; the meta earns
-it and reads `relief`; the collection reads its words.
+it and reads `relief`; the Camp reads its words.
 
 ## The dive (the Keeper)
 

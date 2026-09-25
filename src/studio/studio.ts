@@ -6,19 +6,18 @@
 // only: nothing under `src/studio/` is imported by the app.
 // See docs/systems/studio-and-art.md.
 
-import { Color, DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
+import { DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
 import { CONFIG, type PackKind, type SurvivorDef } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
-import { setCelShade, setCharacterHue, setGrounding, setLampTint, setRim, setShadeHue } from '../render/cel.ts';
+import { celLightOf, newCelLight, writeCelLight } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
-import { createSkyState } from '../render/sky.ts';
+import { studioSky } from '../render/sky.ts';
 import { createView } from '../render/view.ts';
 import { createSprites } from '../render/vfx.ts';
 import { createCasters, createGlows, type SceneLight } from '../render/set/light.ts';
 import { SUBJECTS, type Subject } from './subjects.ts';
 
 const S = CONFIG.studio;
-const SET = CONFIG.set;
 const DEG = Math.PI / 180;
 
 /** the page's query overrides five framing numbers for sweeping (`frames`,
@@ -48,6 +47,8 @@ export interface Studio {
   pack(kind: PackKind | null): void;
   /** the pack without the bearer (`PaddleRig.packOnly`) */
   packOnly(on: boolean): void;
+  /** the bearer in the display pose, facing the lens (`PaddleRig.showcase`) */
+  showcase(on: boolean): void;
   /** the x a head watches, put to the camera's side so a face turns to the lens */
   readonly gazeAt: number;
   /** frames a sitter gets to walk itself into its pose */
@@ -91,44 +92,18 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   const view = createView(stage, sprites);
 
   // ── the light ────────────────────────────────────────────────────────────
-  // the calls `set/scenery.ts` makes for an hour, off an authored row; `lamps`
-  // 0 keeps the sprite shadows away
-  const sky = createSkyState();
-  sky.keyColor = S.sky.key.color;
-  sky.keyIntensity = S.sky.key.intensity;
-  sky.elevation = S.sky.key.elevation;
-  sky.azimuth = S.sky.key.azimuth;
-  sky.fillSky = S.sky.fill.sky;
-  sky.fillGround = S.sky.fill.ground;
-  sky.fillIntensity = S.sky.fill.intensity;
-  sky.shade = S.sky.shade;
-  sky.shadow = S.sky.shadow;
-  sky.bodyTint = S.sky.bodies.tint;
-  sky.bodyGain = S.sky.bodies.gain;
-  sky.shadowStrength = S.sky.shadowStrength;
-  sky.shadowSoft = S.sky.shadowSoft;
-  sky.lamps = 0;
-  sky.night = 0;
-  sky.mist = 0;
-  sky.fog = 0x000000;
-  sky.haze = 0x000000;
-  sky.fogSpan = 1;
-
-  const color = new Color();
+  // the calls `set/scenery.ts` makes for an hour, off the studio's own row
+  // (the live hero is drawn in it too); `lamps` 0 keeps the sprite shadows away
+  const sky = studioSky();
   stage.aimKey(sky.keyColor, sky.keyIntensity, sky.elevation, sky.azimuth, sky.shadowStrength, sky.shadowSoft);
   stage.fill.color.set(sky.fillSky);
   stage.fill.groundColor.set(sky.fillGround);
   stage.fill.intensity = sky.fillIntensity;
   stage.atmosphere(sky.fog, sky.haze, sky.fogSpan);
   scene.background = null; // `atmosphere` painted it again
-  setCelShade(sky.shade);
-  setShadeHue(color.set(sky.shadow));
   // grounding off: it darkens toward a road there is none of, and reads as
   // blue paint up a body's shins
-  setGrounding(0, SET.grounding.h);
-  setRim(color.set(sky.fillSky).multiplyScalar(SET.rim.gain), SET.rim.power);
-  setCharacterHue(CONFIG.render.character.hue.keep * sky.night);
-  setLampTint(color.setScalar(0));
+  writeCelLight(celLightOf(sky, newCelLight()));
 
   const light: SceneLight = { casters: createCasters(), sky, steady: 0, flicker: 0, glows: createGlows() };
   view.show(sim.encounter, light);
@@ -187,6 +162,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     view.bare(false);
     view.alone(false);
     view.packOnly(false);
+    view.showcase(false);
     view.pack('backpack');
     view.reset();
     sprites.reset();
@@ -239,6 +215,7 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     alone(on) { view.alone(on); },
     pack(kind) { view.pack(kind); },
     packOnly(on) { view.packOnly(on); },
+    showcase(on) { view.showcase(on); },
   };
 
   // ids come off different tables, so a collision throws rather than

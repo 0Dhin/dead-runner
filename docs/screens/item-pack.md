@@ -3,7 +3,7 @@ kind: screen
 title: The pack's page — W13b
 status: current
 updated: 2026-09-24
-verified: ae608b8ee5
+verified: 6f4425077a
 figma: W13b
 source:
   - src/ui/screens/item.ts#packPage
@@ -14,7 +14,9 @@ source:
 
 The INVENTORY (`packPage`): the tier worn, its slots, the stash and the
 three tiers. Reached from the pack's slot in a kit strip, on
-[a survivor's page](item-survivor.md) and [the collection's dock](collection.md).
+[a survivor's page](item-survivor.md) and [the Camp's dock](camp.md), and
+from a pack's tile in the Camp's Gear or Shop; its back chevron names
+where.
 
 **Top to bottom.**
 - THE HERO: the pack photographed, a chip of its size, *Pack · Worn*.
@@ -26,7 +28,7 @@ three tiers. Reached from the pack's slot in a kit strip, on
 
 **What a tap does.** A slot → [the pack picker](picker.md); on the road a
 packed ball opens its page, since a pack on the road stays packed. A stash
-row → the ball's page. *Wear* → `wearPack`; a price → `buyPack`.
+row → the ball's page, its back chevron the pack's name. *Wear* → `wearPack`; a price → `buyPack`.
 
 **Which kit** (`kitInUse`): a night under way is walked with the survivor
 it went out as, and their pack is the run's until it ends; otherwise the

@@ -348,6 +348,7 @@ button.k-row:active { background: var(--bg-card2); }
 }
 .k-nav__spacer { flex: 1; }
 .k-nav__large { margin: 0; padding: 0 var(--inset); color: var(--label-primary); }
+.k-nav__accessory { padding: 10px var(--inset) 0; }
 .k-nav--inline {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

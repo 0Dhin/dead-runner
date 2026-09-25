@@ -106,13 +106,13 @@ const app = el('div', 'kit-page',
 
   bay('v3 / Tab bar',
     tabBar('tonight', () => {}),
-    tabBar('collection', () => {}),
+    tabBar('camp', () => {}),
     tabBar('contracts', () => {}),
     tabBar('settings', () => {}),
   ),
 
   bay('v3 / Nav bar',
-    navBar({ kind: 'large', title: 'Collection', back: { text: 'Home', onTap: () => {} } }),
+    navBar({ kind: 'large', title: 'Camp', back: { text: 'Home', onTap: () => {} } }),
     navBar({ kind: 'inline', title: 'Loadout', back: { text: 'Home', onTap: () => {} }, action: { text: 'Done', onTap: () => {} } }),
   ),
 

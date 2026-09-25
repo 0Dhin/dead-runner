@@ -263,7 +263,12 @@ const CASES = [
     // the loadout cases ask for the Street: a fresh profile opens on the
     // Lodge, and a siege's loadout is the day's kit with no slot to open
     { name: 'loadout', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]'] },
-    { name: 'collection', taps: ['.k-tabs__item:nth-child(2)'] },
+    // the Camp's three parts: the roster, what is yours, what is not
+    { name: 'camp', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'camp-gear', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
+    { name: 'camp-shop', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)'] },
+    // …scrolled, the top edge fades under the title rather than cutting a line
+    { name: 'camp-shop-scrolled', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)'], scroll: 420 },
     { name: 'contracts', taps: ['.k-tabs__item:nth-child(3)'] },
     // …and the hub on a played profile: the dailies done, every standing
     // contract Ready, the Paid row — the other end from the fresh one above
@@ -272,7 +277,7 @@ const CASES = [
     // Tonight, the two locked tabs, the unlock sheet off the gate's button,
     // and the Account row that names the full game
     { name: 'free-tonight', q: 'seed=7&free', taps: [] },
-    { name: 'free-collection', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(2)'] },
+    { name: 'free-camp', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(2)'] },
     { name: 'free-contracts', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(3)'] },
     { name: 'free-unlock', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .bt-gate [data-act="primary"]'] },
     { name: 'free-account', q: 'seed=7&free', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))'] },
@@ -284,51 +289,49 @@ const CASES = [
     { name: 'account', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))'] },
     { name: 'start-over', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Account"))', '.sh-layer:last-child .k-btn--destructive'] },
     { name: 'stats', taps: ['.k-tabs__item:nth-child(4)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Stats"))'] },
-    { name: 'places', taps: ['.k-tabs__item:nth-child(2)', 'text=Places'] },
     // by the row's title: the Net's line has "the horde" in it
-    { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },
+    { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },
     // W14b: the heavy's page, off the roster
-    { name: 'body', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Brute"))'] },
-    // W19, a place: the itinerary on a fresh player's Street — no level
-    // held, no night ended, Medium and Hard shut. By the Street's name, since
-    // the Places list leads with the Lodge and a siege has no itinerary
-    { name: 'place-tiers', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Halloway Street"))'] },
+    { name: 'body', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Brute"))'] },
+    // W19, a place, off the card in the middle of Tonight: the itinerary on a
+    // fresh player's Street — no level held, no night ended, Medium and Hard
+    // shut. The Street asked for, since a fresh profile lands on the Lodge
+    // and a siege has no itinerary
+    { name: 'place-tiers', q: 'seed=7&place=street', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
     // …a level off it: the third node is the Street's first hard road, the
     // Brutes under the blackout, so the sheet shows the danger row, the
     // special and the record together
-    { name: 'place-level', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Halloway Street"))', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
+    { name: 'place-level', q: 'seed=7&place=street', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
     // …and the Park on a played profile: eight levels, every one held by
     // hand on the difficulty shown, red counts down the right where nights
     // ended, the record tiles full — the other end of the ladder from the
     // fresh Street above
-    { name: 'place-park', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Park"))'] },
-    { name: 'place-park-level', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', 'text=Places', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The Park"))', ':nth-match(.sh-layer:last-child .rt-hit, 6)'] },
+    { name: 'place-park', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
+    { name: 'place-park-level', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 6)'] },
     // about this place, off Tonight's card: the same page
     // pushed over the Tonight tab, its back chevron reading Tonight and its
     // button reading Play
     { name: 'tonight-about', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
-    // the collection's pages: the shelf pages off *See all*,
-    // and W13's item pages off a tile — a shield, a ball, a perk, the
-    // survivor, the drops. The hub itself is `collection` above
-    { name: 'paddles', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 1)'] },
-    { name: 'balls-shelf', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 2)'] },
-    // the perks: the footprint glyphs and the tier notes are this shelf's job
-    { name: 'perks-shelf', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-sec__action, 3)'] },
-    { name: 'item-shield', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 1) .k-tile:nth-child(3)'] },
-    { name: 'item-ball', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)'] },
-    { name: 'item-ball-baseline', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(1)'] },
+    // the Camp's pages: W13's item pages off a tile — a shield and a ball
+    // not yet yours off the Shop, the Standard off Gear, a perk off Gear's
+    // Perks, the survivor, the drops. The parts themselves are `camp` above
+    // the perks: the footprint glyphs and the tier notes are this page's job
+    { name: 'perks', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Perks"))'] },
+    { name: 'item-shield', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("The Barrier"))'] },
+    { name: 'item-ball', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("Ember"))'] },
+    { name: 'item-ball-baseline', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("Standard"))'] },
     // the buy sheet: a player with the scrap for the Ember and
     // not the Ember, on its page, tapping Buy — the price, the balance
     // either side of it, and the one button that spends. `item-ball` above
     // is the same page with no scrap: the price with how much more, and
     // where the rest would come from
-    { name: 'buy-sheet', profile: { v: 3, scrap: 900 }, taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 2) .k-tile:nth-child(2)', '.sh-layer:last-child [data-act="primary"]'] },
-    { name: 'item-perk', taps: ['.k-tabs__item:nth-child(2)', ':nth-match(.sh-layer:last-child .k-shelf, 3) .k-tile:nth-child(1)'] },
+    { name: 'buy-sheet', profile: { v: 3, scrap: 900 }, taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(3)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("Ember"))', '.sh-layer:last-child [data-act="primary"]'] },
+    { name: 'item-perk', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Perks"))', '.sh-layer:last-child .k-tile:nth-child(1)'] },
     // the roster: the card in the middle opens the survivor's
     // page, and the dock's second slot the pack's
     { name: 'survivor', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-poster__hit'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
-    { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
+    { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
     // the pickers off the loadout (`picker.ts`): every slot of
     // the character sheet's strip opens one — the shield's (the second slot)
     // and the first board's ball (the one Navigation row under the strip)
@@ -343,14 +346,14 @@ const CASES = [
     { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(3)'] },
     { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
     { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
-    // bare hands, the marks and the pack: a fresh shelf leads
-    // with two palms, a shield's page carries its ladder, the pack has a
-    // page of its own, and a lost shield's page sells it back
-    { name: 'shelf-hands', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)'] },
-    { name: 'shield-marks', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'], scroll: 900 },
-    { name: 'pack-page', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .cl-dock .k-slot:nth-child(2)'] },
+    // bare hands, the marks and the pack: a fresh Gear leads with two
+    // palms, a shield's page carries its ladder, the pack has a page of its
+    // own, and a lost shield's page sells it back
+    { name: 'gear-hands', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)'] },
+    { name: 'shield-marks', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("The Cordon"))'], scroll: 900 },
+    { name: 'pack-page', q: 'seed=7&unlock&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .cp-dock .k-slot:nth-child(2)'] },
     {
-      name: 'shield-lost', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-shelf .k-tile:nth-child(2)'],
+      name: 'shield-lost', q: 'seed=7&place=street', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-tile:has(.k-tile__name:text-is("The Cordon"))'],
       profile: { v: 4, full: true, scrap: 300, owned: ['cordon'], lost: ['cordon'], stats: { nights: 3 },
         fallen: { place: 'street', depth: 1, balls: {}, scrap: 40, survivor: 'sentry', paddle: 'cordon' } },
     },
@@ -402,10 +405,11 @@ const CASES = [
       await p.waitForTimeout(900);
     },
   },
-  // the shelf as a slider on a desktop: the arrows appear on
-  // hover for a fine pointer and page the shelf; a phone never shows them
+  // the shelf as a slider on a desktop (the locked Camp's): the arrows
+  // appear on hover for a fine pointer and page the shelf; a phone never
+  // shows them
   {
-    name: 'collection-wide', q: 'seed=7', size: { width: 1440, height: 900, dpr: 1 }, mouse: true,
+    name: 'shelf-wide', q: 'seed=7&free', size: { width: 1440, height: 900, dpr: 1 }, mouse: true,
     run: async (p) => {
       await fromTitle(p); // Play
       await p.waitForTimeout(180);
@@ -761,7 +765,7 @@ const CASES = [
       await p.waitForFunction(() => window.__zb !== undefined);
       await fromTitle(p); // Play → Tonight
       await p.waitForTimeout(150);
-      await p.click('.k-tabs__item:nth-child(2)'); // Collection
+      await p.click('.k-tabs__item:nth-child(2)'); // the Camp
       await p.waitForTimeout(250);
       await p.click('.sh-layer:last-child .k-poster__hit'); // the card in the middle: the survivor's page
       await p.waitForTimeout(300);

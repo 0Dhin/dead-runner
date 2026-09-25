@@ -1,7 +1,7 @@
 // The between-night tabs: W15 Contracts, W21 Settings and its pages (Game,
 // Sound, Account, W17 Stats), and the router the tab bar hangs off
-// (docs/screens/settings.md). Tonight is `tonight.ts`, the collection
-// `collection.ts`. Only these screens carry a tab bar: nothing may compete
+// (docs/screens/settings.md). Tonight is `tonight.ts`, the Camp `camp.ts`.
+// Only these screens carry a tab bar: nothing may compete
 // with the ball in a run.
 
 import { BALL_KINDS, CONFIG, CONTRACT_IDS, DROP_KINDS, LEVELS, PADDLE_KINDS, SURVIVOR_KINDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
@@ -12,10 +12,10 @@ import { el, svg } from '../el.ts';
 import { cssHex, num } from '../format.ts';
 import { button, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { collection } from './collection.ts';
+import { camp } from './camp.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
-import { lockedCollection, lockedContracts, unlockSheet } from './fullgame.ts';
-import { ballPage, paddlePage, survivorPage } from './item.ts';
+import { lockedCamp, lockedContracts, unlockSheet } from './fullgame.ts';
+import { ballPage, paddlePage, survivorPage, type From } from './item.ts';
 import { briefingSheet } from './start.ts';
 import { leaveSheet, nameRow } from './standings.ts';
 import { tonight } from './tonight.ts';
@@ -40,14 +40,15 @@ function featRows(c: Between, here: Page[]): (Node | null)[] {
       rows.push(featRow(name, def.unlock.line, statOf(p, def.unlock.stat), def.unlock.n, () => openPage(c, here, page(id))));
     }
   };
-  add(CONFIG.balls, BALL_KINDS, unlockedBalls(p), 'ball', ballPage);
-  add(CONFIG.paddles, PADDLE_KINDS, unlockedPaddles(p), 'shield', paddlePage);
-  add(CONFIG.survivors, SURVIVOR_KINDS, unlockedSurvivors(p), 'survivor', survivorPage);
+  const from: From = { back: 'Contracts', tab: 'contracts' };
+  add(CONFIG.balls, BALL_KINDS, unlockedBalls(p), 'ball', (k) => ballPage(k, from));
+  add(CONFIG.paddles, PADDLE_KINDS, unlockedPaddles(p), 'shield', (k) => paddlePage(k, from));
+  add(CONFIG.survivors, SURVIVOR_KINDS, unlockedSurvivors(p), 'survivor', (k) => survivorPage(k, from));
   if (!rows.length) return [];
   return [
     sectionHeader({ title: 'Rows to earn' }),
     group(...rows),
-    footnote('A feat opens a row in the collection. No scrap: the row is the pay.'),
+    footnote('A feat opens the row for good. No scrap: the row is the pay.'),
   ];
 }
 
@@ -211,7 +212,7 @@ const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'A
   group(row({
     kind: c.profile.full ? 'value' : 'navigation',
     title: 'The full game',
-    subtitle: 'Every place, the collection and the contracts',
+    subtitle: 'Every place, the Camp and the contracts',
     detail: c.profile.full ? 'Yours' : 'Not yet',
     detailTone: c.profile.full ? 'gold' : undefined,
     onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
@@ -263,7 +264,7 @@ function startOverSheet(c: Between): Screen {
         el('div', { class: 'bt-sheet__line t-footnote', text: had }),
       ),
       group(
-        row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, the collection, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
+        row({ kind: 'value', title: 'Everything you have earned', subtitle: 'Scrap, your survivors and gear, the places you have beaten', detail: 'Gone', detailTone: 'danger' }),
         row({ kind: 'value', title: 'Your settings', subtitle: 'The feel, the frame, the picture', detail: 'Kept' }),
         // a purchase is not progress: it stays
         p.full ? row({ kind: 'value', title: 'The full game', subtitle: 'Bought once, kept for good', detail: 'Kept' }) : null,
@@ -453,7 +454,7 @@ function deepestHour(pastDusk: number): string {
 export function tabScreen(id: TabId, c: Between): Screen {
   // two tabs are the full game's: on the free side each opens a page that says
   // what is behind it (visible chrome is tappable chrome)
-  if (id === 'collection') return c.profile.full ? collection(c, [collection]) : lockedCollection(c, [lockedCollection]);
+  if (id === 'camp') return c.profile.full ? camp(c, [camp]) : lockedCamp(c, [lockedCamp]);
   if (id === 'contracts') return c.profile.full ? contractsPage(c, [contractsPage]) : lockedContracts(c, [lockedContracts]);
   if (id === 'settings') return settingsPage(c, [settingsPage]);
   return tonight(c);

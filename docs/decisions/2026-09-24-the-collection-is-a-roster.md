@@ -1,13 +1,13 @@
 ---
 kind: decision
 title: The collection is a roster over a shop and shelves, and every survivor holds their own kit
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-24
 supersedes:
-superseded-by:
+superseded-by: 2026-09-24-the-camp-is-three-parts.md
 source:
-  - src/ui/screens/collection.ts
+  - src/ui/screens/camp.ts
   - src/meta/profile.ts
 ---
 
@@ -16,7 +16,7 @@ source:
 **Decision.** The Collection opens on the survivors as a deck; the card at
 rest IS the survivor, drawn live in their kit, over a dock with the kit strip
 and Play. A shop and the shelves follow. Every survivor has a kit of their
-own; the stash is shared. Lives in [the collection](../screens/collection.md).
+own; the stash is shared. Lives in [the Camp](../screens/camp.md), which followed it.
 
 **Why.** The user's call — different characters holding different items, so
 picking a survivor is picking a loadout. Three shelves of one-line tiles could

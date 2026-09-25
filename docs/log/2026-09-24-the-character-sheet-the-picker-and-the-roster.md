@@ -8,7 +8,7 @@ source:
   - src/render/hero.ts
   - src/ui/screens/loadout.ts
   - src/ui/screens/picker.ts
-  - src/ui/screens/collection.ts
+  - src/ui/screens/camp.ts
   - src/ui/kit/slots.ts
   - src/meta/profile.ts
   - src/meta/run.ts
@@ -41,7 +41,7 @@ Three calls the user made about how the roguelike is shown, in order.
    the roster has three loadouts to show.
 
 Not done: the purchase and accounts, left to the user. Built on `dev`, not
-`main`. Screens: [collection](../screens/collection.md),
+`main`. Screens: [collection](../screens/camp.md),
 [item-survivor](../screens/item-survivor.md), [picker](../screens/picker.md),
 [loadout](../screens/loadout.md); system:
 [profile-and-save](../systems/profile-and-save.md).

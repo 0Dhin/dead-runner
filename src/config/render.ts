@@ -455,8 +455,10 @@ export const RENDER = {
       /** bare hands (a build with no parts): palms bracketing the box, `inset`
        *  from its ends, `height` up and `z` back; a catch gathers them
        *  `gather` of the absorb. A held ball goes over the head in both hands
-       *  (`hold`), where this camera sees it. */
-      hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7, hold: { y: 1.62, z: -0.12 } },
+       *  (`hold`), where this camera sees it: just clear of the helmet, and low
+       *  enough for the palms to meet it with the elbows still bent — any
+       *  higher and the arms run out before the ball does. */
+      hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7, hold: { y: 1.16, z: -0.12 } },
     },
     /** the bearer: the horde's bones in the survivor row's cloth, lit by the
      *  hour like the horde; the helmet takes the row's shield colour */
@@ -495,8 +497,29 @@ export const RENDER = {
    *  says something (committed, alight, chilled, drawn, shocked, staggered) */
   rings: { opacity: 0.28, near: 1.2, far: 4 },
   /** the live hero (`render/hero.ts`): the studio's body lens, `zoom` wider
-   *  and `lift` raising the aim; `tall` for a plate taller than wide */
-  hero: { zoom: 1.3, lift: 0.22, tall: { zoom: 1.55, lift: 0.5 } },
+   *  and `lift` raising the aim; `tall` for a plate taller than wide. The lens
+   *  orbits the survivor, not the paddle: on show he stands `rest.standOff` up
+   *  the lane from its centre, and `across` moves the aim toward his shield. */
+  hero: {
+    zoom: 1.12, lift: 0.1, tall: { zoom: 1.5, lift: 0.12 }, across: 0.2,
+    /** the display pose (`PaddleRig.showcase`): turned to face the lens, at
+     *  ease beside the shield. A waiting ball rides the free hand at
+     *  `hold` (his root frame: x out to that side, y up from the pelvis, z
+     *  forward, units), or bare hands cradle it at `both`; every `toss.every`
+     *  seconds it goes up `toss.h` and comes down over `toss.time`, the hand
+     *  following `toss.follow` of the way. The head turns `look` (radians) to
+     *  the lens. */
+    show: {
+      /** the shield stood on its end at his right (x out from his root, z
+       *  forward), its face turned `turn` further to the lens and its top
+       *  leaning `lean` in to him, his hand on its near edge at `hand` high */
+      shield: { x: 0.34, z: 0.02, turn: 0.3, lean: 0.1, hand: 0.92 },
+      hold: { x: 0.36, y: 0.4, z: 0.22 },
+      both: { y: 0.3, z: 0.3 },
+      toss: { h: 0.34, every: 3.6, time: 0.62, follow: 0.3 },
+      look: { yaw: 0.32, pitch: 0.06 },
+    },
+  },
   /** Light on the ground (`render/groundlight.ts`): every light on the road is
    *  summed into its irradiance and stepped by one rule — `bands` tones `hard`
    *  of the way from the falloff, smooth under the first step, each step moved

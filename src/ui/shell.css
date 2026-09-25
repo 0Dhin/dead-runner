@@ -91,5 +91,10 @@
   scrollbar-width: none;
 }
 .sh-body::-webkit-scrollbar { width: 0; height: 0; }
+/* the mask is the box's, not the content's, so it stays put as the page moves */
+.sh-body.is-scrolled {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px);
+}
 /* content scrolls under the floating tab bar; a page pads its own foot by
  * `--tabbar-clear` */

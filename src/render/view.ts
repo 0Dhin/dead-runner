@@ -63,6 +63,8 @@ export interface View {
   chrome(on: boolean): void;
   /** the live hero's pass: show the rig and balls for one render under a screen */
   hero(on: boolean): void;
+  /** the rig in its display pose (`PaddleRig.showcase`), while a hero plate is up */
+  showcase(on: boolean): void;
 }
 
 export function createView(stage: Stage, sprites: Sprites): View {
@@ -573,6 +575,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     bare(on) { paddle.bare(on); },
     alone(on) { paddle.alone(on); },
     packOnly(on) { paddle.packOnly(on); },
+    showcase(on) { paddle.showcase(on); },
     demo(what, side) { paddle.demo(what, side); },
   };
 }

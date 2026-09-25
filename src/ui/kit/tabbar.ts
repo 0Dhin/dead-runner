@@ -7,12 +7,14 @@
 
 import { el, svg } from '../el.ts';
 
-export type TabId = 'tonight' | 'collection' | 'contracts' | 'settings';
+export type TabId = 'tonight' | 'camp' | 'contracts' | 'settings';
 
 const LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
 const MOON = 'M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z';
 const STAR = '<path d="M17.6 3.1l.62 1.38 1.38.62-1.38.62-.62 1.38-.62-1.38-1.38-.62 1.38-.62z" fill="currentColor"/>';
-const SHIELD = 'M12 2.6 19.8 5.4v6.3c0 4.7-3.2 8.1-7.8 9.8-4.6-1.7-7.8-5.1-7.8-9.8V5.4z';
+/** a ridge tent pitched on the ground, its poles crossed over the peak */
+const TENT = 'M3.9 20.3 12 5.6l8.1 14.7';
+const POLES = 'M12 5.6 10.2 2.9M12 5.6l1.8-2.7';
 
 const TABS: { id: TabId; label: string; line: string; fill: string }[] = [
   {
@@ -21,9 +23,11 @@ const TABS: { id: TabId; label: string; line: string; fill: string }[] = [
     fill: `<path d="${MOON}" fill="currentColor"/>${STAR}`,
   },
   {
-    id: 'collection', label: 'Collection',
-    line: `<path d="${SHIELD}" ${LINE}/><path d="M12 7v9.4" ${LINE}/>`,
-    fill: `<path d="${SHIELD}" fill="currentColor"/>`,
+    id: 'camp', label: 'Camp',
+    line: `<path d="${TENT}M2.6 20.3h18.8M9.3 20.3l2.7-5.5 2.7 5.5" ${LINE}/><path d="${POLES}" ${LINE}/>`,
+    // the door is a hole in the canvas
+    fill: '<path fill="currentColor" fill-rule="evenodd" d="M12 4.3 21.4 21.2H2.6zM12 13.9 8.8 21.2h6.4z"/>'
+      + `<path d="${POLES}" ${LINE}/>`,
   },
   {
     id: 'contracts', label: 'Contracts',

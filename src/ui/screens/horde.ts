@@ -38,7 +38,7 @@ const RULES: { title: string; line: string }[] = [
 
 export const hordePage: Page = (c, here) => {
   const known = ZOMBIE_TYPES.filter((t) => met(c, t)).length;
-  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Collection', tab: 'collection' },
+  return betweenPage(c, { id: 'horde', title: 'The horde', back: 'Camp', tab: 'camp' },
     el('div', 'bt-collected',
       el('div', 'bt-collected__head',
         el('div', { class: 'bt-collected__n t-large-title', text: `${known} of ${ZOMBIE_TYPES.length}` }),

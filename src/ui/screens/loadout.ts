@@ -1,8 +1,8 @@
 // W3 Loadout (docs/screens/loadout.md), and the rows' shared art and tiles
-// that the pickers and the collection's shelves draw.
+// that the pickers and the Camp draw.
 
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, SURVIVOR_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot, type SurvivorKind } from '../../config.ts';
-import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPaddles, unlockedSurvivors, packKindFor, heldBy } from '../../meta/profile.ts';
+import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPacks, unlockedPaddles, unlockedSurvivors, packKindFor, heldBy } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
 import type { NightNode } from '../../meta/night.ts';
 import { boardFor, goodOn } from '../../meta/board.ts';
@@ -20,8 +20,8 @@ export interface LoadoutActions {
   /** into the night before the first board, or back to the map (Done) */
   onStart(): void;
   onBack(): void;
-  /** the scrap in the nav bar goes where scrap is spent */
-  onCollection(): void;
+  /** the scrap in the nav bar goes where scrap is spent: the Camp's Shop */
+  onShop(): void;
   /** the shield slot's picker; absent on a siege, whose rows are the day's kit */
   onChoosePaddle?: (() => void) | undefined;
   /** …the next board's ball: the Standard, or one from the pack */
@@ -109,15 +109,17 @@ export function wayIn(def: Earned, profile: Profile, owned: boolean, equipped: b
 }
 
 /** One row as a tile in the kit's states; a hidden row still locked is the
- *  question mark with its feat. `noun` is the player's word for the table. */
+ *  question mark with its feat. `noun` is the player's word for the table;
+ *  `worn` the word for an equipped one where Equipped is wrong (a pack). */
 function earnedTile<K extends string>(
   id: K, def: Earned & { name: string; hook: string }, noun: string, profile: Profile, owned: boolean, equipped: boolean,
-  art: HTMLElement, a: PickActions<K>, ownNote?: string, lost?: { price: number; onFallen: boolean },
+  art: HTMLElement, a: PickActions<K>, ownNote?: string, lost?: { price: number; onFallen: boolean }, worn?: string,
 ): HTMLElement {
   const browse = !!a.onOpen;
   const w = wayIn(def, profile, owned, equipped, browse, lost);
   // an owned row may say something of its own (a ball, how many there are)
   if (ownNote !== undefined && w.state === 'owned') w.note = ownNote;
+  if (worn !== undefined && w.state === 'equipped') w.note = worn;
   if (w.state === 'hidden') {
     return tile({
       name: `Unknown ${noun}`, line: `${w.feat!.line} to reveal.`, state: 'hidden', note: w.note,
@@ -130,6 +132,7 @@ function earnedTile<K extends string>(
     line: def.hook,
     // a lost row is drawn locked, and says why in its note
     state: w.state === 'lost' ? 'locked' : w.state,
+    badge: w.state === 'equipped' ? worn : undefined,
     note: w.state !== 'lost' && w.price !== undefined ? scrap(w.price) : w.note,
     noteTone: w.noteTone,
     art,
@@ -141,18 +144,27 @@ function earnedTile<K extends string>(
   });
 }
 
-export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: PaddleActions): HTMLElement[] {
-  const open = unlockedPaddles(profile);
-  // bare hands lead the shelf
-  const order: PaddleKind[] = ['hands', ...PADDLE_KINDS.filter((k) => k !== 'hands')];
-  return order.map((id) => {
-    const def = CONFIG.paddles[id];
-    const lost = profile.lost.includes(id) ? { price: replacePrice(id), onFallen: profile.fallen?.paddle === id } : undefined;
-    // on the shelf, a shield another survivor holds says so
-    const holders = a.onOpen ? heldBy(profile, id).filter((w) => w !== profile.survivor) : [];
-    const note = holders.length ? `On the ${holders.map((w) => bareName(CONFIG.survivors[w].name)).join(', the ')}` : undefined;
-    return earnedTile(id, def, 'shield', profile, open.includes(id), id === equipped, paddleArt(id), a, note, lost);
-  });
+/** "On the Keeper": which other survivor of yours holds a row, on a browsing
+ *  tile — never one not yet yours, whose kit is only the one they start with */
+function onOthers(profile: Profile, holders: SurvivorKind[]): string | undefined {
+  const others = holders.filter((w) => w !== profile.survivor && unlockedSurvivors(profile).includes(w));
+  return others.length ? `On the ${others.map((w) => bareName(CONFIG.survivors[w].name)).join(', the ')}` : undefined;
+}
+
+export function paddleTile(profile: Profile, id: PaddleKind, equipped: PaddleKind | null, a: PaddleActions): HTMLElement {
+  const def = CONFIG.paddles[id];
+  const lost = profile.lost.includes(id) ? { price: replacePrice(id), onFallen: profile.fallen?.paddle === id } : undefined;
+  // browsing, a shield another survivor holds says so
+  const note = a.onOpen ? onOthers(profile, heldBy(profile, id)) : undefined;
+  return earnedTile(id, def, 'shield', profile, unlockedPaddles(profile).includes(id), id === equipped, paddleArt(id), a, note, lost);
+}
+
+/** bare hands lead the table */
+export const PADDLE_ORDER: PaddleKind[] = ['hands', ...PADDLE_KINDS.filter((k) => k !== 'hands')];
+
+/** every shield as a tile, or those `only` keeps */
+export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: PaddleActions, only?: (kind: PaddleKind) => boolean): HTMLElement[] {
+  return PADDLE_ORDER.filter((k) => !only || only(k)).map((id) => paddleTile(profile, id, equipped, a));
 }
 
 /** A ball as itself: photographed in the studio, in the frame the balls and
@@ -160,15 +172,14 @@ export function paddleTiles(profile: Profile, equipped: PaddleKind | null, a: Pa
 export const ballArt = (kind: BallKind, big = false): HTMLElement =>
   portraitPlate(portrait('balls', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
-/** every ball row as a tile; a row that is yours says how many the stash
- *  holds (the Standard never runs out) */
-export function ballTiles(profile: Profile, a: BallActions): HTMLElement[] {
-  const open = unlockedBalls(profile);
-  // never an equipped one: a ball is packed and spent
-  return BALL_KINDS.map((id) => {
-    const def = CONFIG.balls[id];
-    return earnedTile(id, def, 'ball', profile, open.includes(id), false, ballArt(id), a, stashNote(profile, id));
-  });
+/** a ball row as a tile; one that is yours says how many the stash holds
+ *  (the Standard never runs out), and never equipped: a ball is packed and spent */
+export const ballTile = (profile: Profile, id: BallKind, a: BallActions): HTMLElement =>
+  earnedTile(id, CONFIG.balls[id], 'ball', profile, unlockedBalls(profile).includes(id), false, ballArt(id), a, stashNote(profile, id));
+
+/** every ball row as a tile, or those `only` keeps */
+export function ballTiles(profile: Profile, a: BallActions, only?: (kind: BallKind) => boolean): HTMLElement[] {
+  return BALL_KINDS.filter((k) => !only || only(k)).map((id) => ballTile(profile, id, a));
 }
 
 export const stashNote = (profile: Profile, id: BallKind): string =>
@@ -219,17 +230,23 @@ export function packedList(pack: Record<BallKind, number>): BallKind[] {
 export const packArt = (kind: PackKind, big = false): HTMLElement =>
   portraitPlate(portrait('packs', kind), CONFIG.render.colors.fallen, big ? 'ld-portrait--big' : '');
 
-/** a survivor photographed from behind (the only side a player sees), on
- *  their jacket colour, with no shield */
+/** a pack tier as a tile: the survivor's own says Worn, another's names them */
+export function packTile(profile: Profile, id: PackKind, a: PickActions<PackKind>): HTMLElement {
+  const holders = SURVIVOR_KINDS.filter((w) => packKindFor(profile, w) === id);
+  return earnedTile(id, CONFIG.stash.packs[id], 'pack', profile, unlockedPacks(profile).includes(id), packKindFor(profile, profile.survivor) === id,
+    packArt(id), a, a.onOpen ? onOthers(profile, holders) : undefined, undefined, 'Worn');
+}
+
+/** a survivor photographed in the display pose, facing the lens as the Camp's
+ *  live hero does, on their jacket colour, with no shield */
 export const survivorArt = (kind: SurvivorKind, big = false): HTMLElement =>
   portraitPlate(portrait('survivors', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
+export const survivorTile = (profile: Profile, id: SurvivorKind, equipped: SurvivorKind | null, a: SurvivorActions): HTMLElement =>
+  earnedTile(id, CONFIG.survivors[id], 'survivor', profile, unlockedSurvivors(profile).includes(id), id === equipped, survivorArt(id), a);
+
 export function survivorTiles(profile: Profile, equipped: SurvivorKind | null, a: SurvivorActions): HTMLElement[] {
-  const open = unlockedSurvivors(profile);
-  return SURVIVOR_KINDS.map((id) => {
-    const def = CONFIG.survivors[id];
-    return earnedTile(id, def, 'survivor', profile, open.includes(id), id === equipped, survivorArt(id), a);
-  });
+  return SURVIVOR_KINDS.map((id) => survivorTile(profile, id, equipped, a));
 }
 
 /** the one line said under the kit, wherever it is shown */
@@ -287,7 +304,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       // the night
       nav: {
         title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack },
-        ...(road ? { detail: scrap(profile.scrap) } : { action: { text: `${num(profile.scrap)} scrap`, label: scrap(profile.scrap), onTap: a.onCollection } }),
+        ...(road ? { detail: scrap(profile.scrap) } : { action: { text: `${num(profile.scrap)} scrap`, label: scrap(profile.scrap), onTap: a.onShop } }),
       },
       scrim: 0.72,
     },

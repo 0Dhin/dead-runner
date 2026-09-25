@@ -3,7 +3,7 @@ kind: system
 title: The studio and the art
 status: current
 updated: 2026-09-24
-verified: 0d6d71e195
+verified: a317f2623a
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
@@ -14,7 +14,7 @@ source:
 
 # The studio and the art
 
-A row of the collection is not on screen while the player reads about it,
+A row is not on screen while the player reads about it,
 and drawing one live into a 30 px tile would put a renderer in the shell —
 so a row is PHOTOGRAPHED in the game's own renderer and the picture ships.
 The studio (`src/studio/`, `studio.html`, dev only) is the camera: the real
@@ -29,8 +29,9 @@ is [the live hero](render-stage-and-camera.md).
 
 - **The room** (`createStudio`): the stage with `{ studio: true }` — the
   game's only transparent clear and preserved buffer — a `Sim`, the sprite
-  pools and the view. No scenery; one light (`STUDIO.sky`); the grounding
-  OFF, since it darkens the last half-unit above a road there is none of.
+  pools and the view. No scenery; one light (`studioSky`, off
+  `STUDIO.sky`, the same the live hero borrows); the grounding OFF, since
+  it darkens the last half-unit above a road there is none of.
 - **One frame per family** (`STUDIO.frame`): `body` for the horde and the
   survivors, `energy` for the balls and the drops, `shield`, `pack`. Never
   fitted per row, because SCALE IS INFORMATION — a brute stands taller in
@@ -50,9 +51,12 @@ is [the live hero](render-stage-and-camera.md).
   `PaddleRig.reset`), or a portrait's phase depends on how many came before.
   - A BODY is WALKED onto its mark (the gait rides distance), in slot 6 —
     slot 0 draws dark and short on the horde's per-body jitter.
-  - A SURVIVOR is POSED from BEHIND, the camera unmoved: a bearer braced
-    against the lens shows his back, the only side a player sees; shot
-    `bare` and with no pack, so the portrait is the person.
+  - A SURVIVOR is POSED in the display pose (`showcase`), the camera
+    unmoved: the rig turns to face the lens as the live hero does on the
+    Camp, so the portrait that shows until the first live frame is the same
+    person at the same angle; shot `bare`, with no pack and no ball, so the
+    portrait is the person. The paddle goes back by the rest's standoff,
+    because turned he stands that far up the lane from it.
   - A SHIELD is shot alone and turned to the lens; a PACK alone and
     UNTURNED, the satchel small because a satchel is small.
   - A BALL is shot at a CRAWL: its stretch rides speed, and at a dead stop
@@ -85,8 +89,10 @@ is [the live hero](render-stage-and-camera.md).
 ## See also
 
 - Decisions: [a row's art is a capture](../decisions/2026-09-18-a-rows-art-is-a-capture.md)
-  (the survivors from behind, the shields and packs alone, the perks a
-  glyph) · superseded: [shields not photographed](../decisions/2026-09-18-shields-not-photographed.md)
+  (the shields and packs alone, the perks a glyph) ·
+  [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)
+  (and so do the survivors' portraits) · superseded:
+  [shields not photographed](../decisions/2026-09-18-shields-not-photographed.md)
 - Log: [the studio](../log/2026-09-18-the-studio.md) ·
   [the Tonight deck](../log/2026-09-23-the-tonight-deck.md) ·
   [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md)

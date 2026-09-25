@@ -3,7 +3,7 @@ kind: screen
 title: The horde — W14, and a body's page, W14b
 status: current
 updated: 2026-09-24
-verified: 4ab41bbcb4
+verified: 3b97342e91
 figma: W14, W14b
 source:
   - src/ui/screens/horde.ts
@@ -11,7 +11,7 @@ source:
 
 # The horde
 
-The bestiary, off the collection's *More* group: a place to learn what a
+The bestiary, off *More* in [the Camp's Gear](camp.md): a place to learn what a
 rally never has time to teach. Everything is read off the row
 (`CONFIG.zombies`), so a new body is a row and its page is free.
 

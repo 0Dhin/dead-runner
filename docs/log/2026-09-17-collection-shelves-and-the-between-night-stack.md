@@ -9,7 +9,7 @@ source:
   - src/sim/replay.ts
   - src/app/save.ts
   - src/meta/record.ts
-  - src/ui/screens/collection.ts
+  - src/ui/screens/camp.ts
   - src/ui/screens/item.ts
   - src/ui/screens/between.ts
   - src/ui/shell.ts

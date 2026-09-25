@@ -128,23 +128,28 @@ async function main() {
       check(s.place === 'street' && (await centre()) === 'Halloway Street', 'and back again', `${s.place}`);
       await page.evaluate(() => { document.querySelector('.sh-layer:last-child .sh-body').scrollTop = 0; });
     }
-    // ── the four tabs, and the screens off the collection ──
-    for (const id of ['collection', 'contracts', 'settings', 'tonight']) {
-      await page.click(`.k-tabs__item:nth-child(${['tonight', 'collection', 'contracts', 'settings'].indexOf(id) + 1})`);
+    // ── the four tabs, and the screens off the Camp ──
+    for (const id of ['camp', 'contracts', 'settings', 'tonight']) {
+      await page.click(`.k-tabs__item:nth-child(${['tonight', 'camp', 'contracts', 'settings'].indexOf(id) + 1})`);
       await page.waitForTimeout(160);
       s = await state();
       check(s.screen === id, `the ${id} tab opens`, `screen=${s.screen}`);
     }
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
+    await page.waitForTimeout(160);
+    // its three parts, the control pinned under the title
+    const parts = await page.locator('.sh-layer:last-child .k-nav .k-seg__item').allInnerTexts();
+    check(parts.join() === 'Survivors,Gear,Shop', 'the Camp is three parts under its title', parts.join());
+    await page.click('.sh-layer:last-child .k-seg__item:nth-child(2)'); // Gear
     await page.waitForTimeout(160);
     // by the row's title: a tile is a button too, and the Net's line has
     // "the horde" in it
     const rowTitled = (title) => page.locator(`.sh-layer:last-child .k-row:has(.k-row__title:text-is("${title}"))`);
-    for (const [label, id] of [['Places', 'places'], ['The horde', 'horde'], ['Drops', 'drops']]) {
+    for (const [label, id] of [['Perks', 'perks'], ['The horde', 'horde'], ['Drops', 'drops']]) {
       await rowTitled(label).click();
       await page.waitForTimeout(200);
       s = await state();
-      check(s.screen === id, `the collection opens ${label}`, `screen=${s.screen}`);
+      check(s.screen === id, `the Camp's Gear opens ${label}`, `screen=${s.screen}`);
       if (id === 'horde') {
         // W14b: a body's own page off the roster, and back
         await rowTitled('Runner').click();
@@ -481,7 +486,7 @@ async function main() {
     // the tabs over a waiting board: nothing ticks under them
     await page.click('.k-tabs__item:nth-child(3)'); // Contracts
     await page.waitForTimeout(300);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
     await page.waitForTimeout(300);
     s = await state();
     check(s.tick === leftAt, 'a board left for now does not tick under the tabs', `${s.tick - leftAt} ticks`);
@@ -587,15 +592,17 @@ async function main() {
     check(s.paddles.includes('blade') && s.paddles.includes('net'), 'a night to dawn earns the Blade, and the road hands over the Net', `open: ${s.paddles.join(',')}`);
     await fromTitle(); // Play → Tonight
     await page.waitForTimeout(250);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
     await page.waitForTimeout(200);
-    // ── the collection's pages: a tile opens the row's page,
-    // and the page's one button equips. The hub under it redraws, so the
-    // shelf shows the change when the player backs out.
+    // ── the Camp's pages: a tile in Gear opens the row's page, and the
+    // page's one button equips. The Camp under it redraws on the part it was
+    // left on, so Gear shows the change when the player backs out.
+    await page.click('.sh-layer:last-child .k-seg__item:nth-child(2)'); // Gear
+    await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).click();
     await page.waitForTimeout(250);
     s = await state();
-    check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield on the shelf opens its page', `screen=${s.screen}`);
+    check(s.screen === 'shield-blade' && s.equipped === 'cordon', 'tapping a shield in Gear opens its page', `screen=${s.screen}`);
     // only what differs: the Blade moves four of the Cordon's numbers —
     // width, the angle off the edge, the gain per catch and its weight — and
     // the page draws those and one line for the rest
@@ -607,11 +614,11 @@ async function main() {
     check(s.equipped === 'blade' && s.screen === 'shield-blade', 'its one button equips it, on the page', `equipped=${s.equipped} screen=${s.screen}`);
     const footText = await page.locator('.sh-layer:last-child .it-foot .k-btn').innerText();
     check(footText === 'Equipped', 'and the page now says so', footText);
-    await tap('.k-nav__back'); // Shields shelf → hub
+    await tap('.k-nav__back'); // → the Camp, on Gear
     await page.waitForTimeout(200);
     s = await state();
     const bladeNote = await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Blade' }).locator('.k-tile__note').innerText();
-    check(s.screen === 'collection' && bladeNote === 'Equipped', 'the hub beneath was redrawn with the change', `screen=${s.screen} note="${bladeNote}"`);
+    check(s.screen === 'camp' && bladeNote === 'Equipped', 'the Camp beneath was redrawn with the change, on the part it was left on', `screen=${s.screen} note="${bladeNote}"`);
     await page.click('.k-tabs__item:nth-child(1)'); // Tonight
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Play → loadout
@@ -643,7 +650,9 @@ async function main() {
     await fromTitle(); // Continue → the pause sheet
     await tap('[data-act="secondary"]'); // Leave for now → Tonight
     await page.waitForTimeout(250);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
+    await page.waitForTimeout(200);
+    await page.click('.sh-layer:last-child .k-seg__item:nth-child(3)'); // the Shop: not yours yet
     await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile', { hasText: 'The Ram' }).click(); // its page
     await page.waitForTimeout(250);
@@ -1018,8 +1027,10 @@ async function main() {
     await page.waitForTimeout(250);
     const owedAfter = (await state()).banked;
     check(owedAfter > owedBefore, 'taking a finished contract pays', `${owedBefore} → ${owedAfter}`);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
     await page.waitForTimeout(300);
+    await page.click('.sh-layer:last-child .k-seg__item:nth-child(2)'); // Gear: unlocked, every row is yours
+    await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile:has-text("The Ram")').first().click();
     await page.waitForTimeout(400);
     await page.locator('.sh-layer:last-child .k-btn').first().click(); // take it in
@@ -1072,10 +1083,10 @@ async function main() {
     await page.waitForTimeout(250);
     s = await state();
     check(s.screen === 'tonight', '`?free` boots to Tonight like any other boot', `screen=${s.screen}`);
-    await page.click('.k-tabs__item:nth-child(2)'); // Collection
+    await page.click('.k-tabs__item:nth-child(2)'); // the Camp
     await page.waitForTimeout(250);
     const gated = await page.evaluate(() => document.querySelector('.sh-layer:last-child .bt-gate') !== null);
-    check(gated, 'the Collection is behind the gate on the free side');
+    check(gated, 'the Camp is behind the gate on the free side');
     const fullAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}').full);
     check(fullAfter === true, '…and the disk still says full: a dev switch writes nothing', `full=${fullAfter}`);
 
@@ -1250,6 +1261,8 @@ async function main() {
     await page.waitForTimeout(200);
     await page.click('.k-tabs__item:nth-child(2)');
     await page.waitForTimeout(250);
+    await page.click('.sh-layer:last-child .k-seg__item:nth-child(2)'); // Gear: lost, but still yours
+    await page.waitForTimeout(200);
     await page.locator('.sh-layer:last-child .k-tile').filter({ hasText: 'The Cordon' }).first().click();
     await page.waitForTimeout(300);
     const pageText = await page.locator('.sh-layer:last-child').innerText();

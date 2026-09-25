@@ -3,7 +3,7 @@ kind: system
 title: Light — the hour, the shadows, the lamps, the murk
 status: current
 updated: 2026-09-24
-verified: b619b49155
+verified: d203d4d116
 source:
   - src/render/sky.ts
   - src/render/shadowmap.ts
@@ -51,6 +51,12 @@ hand its own frames (the Lodge's one frame at rate 0).
   ([decision](../decisions/2026-09-16-a-low-key-never-comes-across-the-canyon.md)).
 - `SkyState.night` is the hour's lamps BEFORE a board scales them, so a
   light that is not a lamp shows by it and a blackout's ball is its light.
+- **The studio's light is an hour of no place** (`studioSky`, off
+  `CONFIG.studio.sky`): no lamps, no night, no murk. The portraits are shot
+  in it and the live hero is drawn in it, borrowed for its pass — the key
+  and fill through `Stage.lend`, the cel uniforms as one `CelLight`
+  (`readCelLight` / `writeCelLight`, `celLightOf` a sky) given back after
+  ([the live hero](render-stage-and-camera.md)).
 
 ## The key's shadow (`render/shadowmap.ts`, `render.keyShadow`)
 

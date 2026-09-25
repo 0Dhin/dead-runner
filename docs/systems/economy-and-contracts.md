@@ -89,4 +89,4 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
   [economy](../instruments/economy.md)
 - Log: [economy and the contracts hub](../log/2026-09-21-economy-and-contracts-hub.md) ·
   [the Lodge and the seam](../log/2026-09-22-the-lodge-siege-and-free-full-seam.md)
-- Screens: [contracts](../screens/contracts.md) · [full game](../screens/full-game.md) · [collection](../screens/collection.md)
+- Screens: [contracts](../screens/contracts.md) · [full game](../screens/full-game.md) · [the Camp](../screens/camp.md)

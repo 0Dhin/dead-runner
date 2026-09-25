@@ -1,0 +1,34 @@
+/* W12 The Camp. Layout only. */
+
+/* the deck's cards, shorter than Tonight's so the dock stays on screen under
+ * the title and its parts */
+.cp-roster { padding: 2px 0 0; }
+.cp-roster .k-poster { --poster-h: clamp(270px, calc(100svh - 135px - var(--tabbar-clear) - 300px), 420px); }
+
+/* the dock: the kit strip, the one button inset like a card, or a shut
+ * survivor's way in */
+.cp-dock { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 6px; }
+.cp-dock > .k-btn { width: auto; margin: 0 var(--inset); }
+.cp-dock > .k-group { margin: 0 var(--inset); }
+
+/* Restock: three across, each ball its count and its one button */
+.cp-stock {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0 var(--inset);
+}
+.cp-stock__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 6px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.cp-stock__cell > .ld-portrait { width: 52px; height: 52px; margin-bottom: 4px; }
+.cp-stock__name { color: var(--label-primary); }
+.cp-stock__count { color: var(--label-tertiary); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.cp-stock__cell > .k-btn { width: 100%; padding: 0 4px; }

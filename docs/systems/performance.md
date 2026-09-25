@@ -3,7 +3,7 @@ kind: system
 title: Performance — the phone budget
 status: current
 updated: 2026-09-24
-verified: 137b9c1d7a
+verified: e35d41beb9
 source:
   - src/app/pace.ts
   - src/app/governor.ts
@@ -33,7 +33,9 @@ What none of this measures is a battery: `npm run dev` on the LAN and the
   spiralling. `Settings.frameRate` may lift the cap.
 - **Under a screen** the cap is `perf.menuFps` and the key's shadow map is
   LAZY (`Stage.shadowsLive`): redrawn on a camera move, a re-dress and
-  every `menuShadowEvery`. Under a screen that covers the board whole the
+  every `menuShadowEvery` — never by the live hero's pass, which runs
+  first in the frame and would otherwise spend the redraw on a map of the
+  rig alone (`Stage.lend`). Under a screen that covers the board whole the
   scene is not rendered at all, and only the
   [live hero](render-stage-and-camera.md) draws.
 - **The tiers** (`render.perf.tiers`): chosen at boot by the screen, never

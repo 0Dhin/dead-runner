@@ -84,6 +84,8 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
   function draw(screen: Screen, over: boolean, prev: Screen | null, still = false): HTMLElement {
     const c = screen.chrome ?? {};
     const body = el('div', 'sh-body', screen.body);
+    // scrolled, the page's top edge fades rather than cutting a line under the title
+    body.addEventListener('scroll', () => body.classList.toggle('is-scrolled', body.scrollTop > 0), { passive: true });
     const panel = el('div', `sh-panel${c.sheet ? ' sh-panel--sheet' : ' sh-panel--page'}`,
       c.sheet ? el('div', { class: 'sh-grabber', 'aria-hidden': true }) : null,
       c.nav ? navBar(c.nav) : null,

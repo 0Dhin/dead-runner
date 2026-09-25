@@ -3,7 +3,7 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-24
-verified: 0e5ff4cea5
+verified: 2903071c99
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -66,6 +66,8 @@ board or a night is.
 - `.sh-layer` and `.sh-body` isolate their paint order; `.sh-body` is the
   one scroller; `.sh-panel` is capped at `--app-max` and centred
   ([decision](../decisions/2026-09-15-the-shell-is-a-kit-and-a-colour-lives-once.md)).
+  Scrolled, `.sh-body` masks its top edge to a fade, so content passing
+  under the title thins out rather than being cut at a line.
 
 A board under a screen does not tick and its chrome hides — [the run](run.md),
 proved by [the smoke](../instruments/smoke.md).
@@ -87,7 +89,7 @@ the Figma has the sizes.
 | Stepper | a count with a less and a more, a row's detail (Dread's rung) |
 | Slots | a strip of plates, an empty one a dashed ring, a mark chip |
 | Tab bar | the floating glass capsule (below) |
-| Nav bar | Large or Inline, a back chevron, an action or a `detail` |
+| Nav bar | Large or Inline, a back chevron, an action or a `detail`; under a large title an `accessory` pinned with it (the Camp's Segmented) |
 | Tile | Owned · Equipped · Locked · Hidden · New, art first |
 | Shelf | tiles in a snapped row, with drag, arrows and wheel for a mouse |
 | Deck | big cards, one in the middle, one card a gesture, `onSettle` at rest |
@@ -110,7 +112,8 @@ once, because the UA's rule loses to any author `display`.
 
 ## The tab bar (`kit/tabbar.ts`)
 
-Four tabs with this game's glyphs. It FLOATS: `.k-tabs` is a full-bleed
+Four tabs with this game's glyphs — a moon for Tonight, a tent for the
+Camp, a clipboard, sliders. It FLOATS: `.k-tabs` is a full-bleed
 band that is never hit-tested, `z-index: 1` stated rather than inherited
 from an effect; `.k-tabs__bar` is the glass capsule and the one thing that
 takes a tap. The chosen tab's LENS slides by a view transition: the root's
@@ -130,10 +133,11 @@ from a pushed page unwinds the stack first (`showTab`).
 - **The rebuild rule**: `onProfile` and `onSettings` redraw the TAB from a
   tab and REBUILD THE STACK from a pushed page that names its trail —
   redrawing the tab would unwind the page from under the thumb.
-- `betweenPage` is the one page shape: a large title, scrap in the nav bar
-  (absent on the free side), the tab bar (live on a pushed page too,
-  `PageOpts.tab`), scrim 0.82. `equippedRows` is what a shelf calls
-  equipped.
+- `betweenPage` is the one page shape: a large title (and its accessory),
+  scrap in the nav bar opening the Camp's Shop (`openCamp`; absent on the
+  free side), the tab bar (live on a pushed page too, `PageOpts.tab`),
+  scrim 0.82. `equippedRows` is what a tile calls equipped. `campAt` keeps
+  the Camp's part across a rebuild ([the Camp](../screens/camp.md)).
 - `tabScreen(id, c)` in `between.ts` is the router.
 
 ## The HUD (`app/hud.ts`)

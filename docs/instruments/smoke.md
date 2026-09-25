@@ -3,7 +3,7 @@ kind: instrument
 title: smoke — the whole app in real time, pressing what a player presses
 status: current
 updated: 2026-09-24
-verified: e8aaa843f4
+verified: 27a08176da
 command: node scripts/smoke.mjs
 source:
   - scripts/smoke.mjs

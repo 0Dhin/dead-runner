@@ -13,6 +13,9 @@ export interface NavOpts {
   /** a trailing fact rather than an action, in secondary ink (the tint is only
    *  for what the finger can go to) */
   detail?: string | Node;
+  /** under a large title, pinned with it while the page scrolls: a control
+   *  that chooses what the page shows (the Camp's parts) */
+  accessory?: Node;
 }
 
 export function navBar(o: NavOpts): HTMLElement {
@@ -38,5 +41,6 @@ export function navBar(o: NavOpts): HTMLElement {
   return el('div', 'k-nav k-nav--large',
     el('div', 'k-nav__bar', back, el('div', 'k-nav__spacer'), action),
     el('h1', { class: 'k-nav__large t-large-title', text: o.title }),
+    o.accessory ? el('div', 'k-nav__accessory', o.accessory) : null,
   );
 }

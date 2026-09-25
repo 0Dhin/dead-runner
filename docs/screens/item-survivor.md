@@ -3,7 +3,7 @@ kind: screen
 title: A survivor's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-24
-verified: 28e59c9b58
+verified: 46bbc31535
 figma: W13, W23
 source:
   - src/ui/screens/item.ts#survivorPage
@@ -13,9 +13,12 @@ source:
 # A survivor's page
 
 A CHARACTER SHEET with a LIVE HERO (`survivorPage`): the plate is the rig
-itself drawn every frame — the row in the look it wears, the pack on its
-back, the shield in hand, the ball held up — over the portrait, which shows
-until the first frame lands ([the live hero](../systems/render-stage-and-camera.md)).
+itself drawn every frame in the display pose — the row in the look it
+wears, facing the lens, the pack on its back, the shield stood beside it,
+the ball in hand — over the portrait, which shows until the first frame
+lands ([the live hero](../systems/render-stage-and-camera.md)). Its back
+chevron names the page it was opened from: the Camp, Contracts, or another
+survivor's *Others*.
 
 **Top to bottom.**
 - THE HERO, taller, with *Equipped*, *Yours* or *Locked*.
@@ -39,5 +42,6 @@ outfit → `wearLook` / `buyLook`. Every change rebuilds the stack.
 **Kit.** Slots, Chip, Row, Group, Section header, Button, Footnote.
 
 **Rules.** [a survivor's page is a character sheet](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md) ·
+[the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md) ·
 [one picker and slots everywhere](../decisions/2026-09-24-one-picker-and-slots-everywhere.md) ·
 a night is walked as one survivor ([survivors](../systems/survivors.md)).

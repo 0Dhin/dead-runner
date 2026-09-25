@@ -3,7 +3,7 @@ kind: screen
 title: A ball's page — W13
 status: current
 updated: 2026-09-24
-verified: 11ea13586c
+verified: 21a8cb10d4
 figma: W13
 source:
   - src/ui/screens/item.ts#ballPage
@@ -12,8 +12,9 @@ source:
 # A ball's page
 
 W13's product-page rhythm cut for a ball (`ballPage`, `itemScreen`), the
-tab bar live. A hidden row is a question mark with the feat under it and
-nothing else.
+tab bar live. Opened from [the Camp](camp.md), [Contracts](contracts.md)
+or [the pack page](item-pack.md), its back chevron and tab say which. A
+hidden row is a question mark with the feat under it and nothing else.
 
 **Top to bottom.**
 - THE HERO: the row photographed big, a *Yours* or *Locked* chip.
@@ -39,7 +40,7 @@ the buy sheet, then `spend`. Each rebuilds the stack under the page.
 bars are `item.css`'s.
 
 **Rules.** a page shows a TRADE, never a rating — the delta is never green
-or red ([shelves and pages](../decisions/2026-09-24-the-collection-is-a-roster.md)) ·
+or red ([balls](../systems/balls.md)) ·
 [buying asks first](../decisions/2026-09-17-what-costs-something-asks-first.md), except a
 ball, small change whose count moves under the button · a ball is packed,
 never equipped ([stash](../systems/stash-and-fallen.md)).

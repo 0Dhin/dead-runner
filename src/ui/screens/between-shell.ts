@@ -1,6 +1,6 @@
 // What every between-night screen is drawn from (`Between`) and the one page
 // shape they are cut from (docs/systems/shell-and-kit.md). Its own module, or
-// `between.ts` and `collection.ts` import each other in a circle.
+// `between.ts` and `camp.ts` import each other in a circle.
 
 import { TIERS, type BallKind, type PaddleKind, type SceneKind, type SurvivorKind, type Tier } from '../../config.ts';
 import { clearedFor, paddleFor, type Profile } from '../../meta/profile.ts';
@@ -92,6 +92,20 @@ export interface PageOpts {
   /** …and keeps the tab bar live, naming the tab it lives under (visible
    *  chrome is tappable chrome) */
   tab?: TabId;
+  /** pinned under the large title (`NavOpts.accessory`) */
+  accessory?: Node;
+}
+
+/** The Camp's three parts (docs/screens/camp.md). Which one shows is kept
+ *  here, not on the page: a change under a pushed page rebuilds the page
+ *  afresh, and it must come back on the part it was left on. */
+export type CampPart = 'survivors' | 'gear' | 'shop';
+export const campAt: { part: CampPart } = { part: 'survivors' };
+
+/** the Camp, opened on one of its parts: the scrap goes to the Shop */
+export function openCamp(c: Between, part: CampPart): void {
+  campAt.part = part;
+  c.onTab('camp');
 }
 
 /** The one page shape: a large title, then the tab bar or a back chevron. The
@@ -107,8 +121,9 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
         // scrap rides the nav bar and goes where scrap is spent — so not on
         // the free side, where it is spent nowhere
         ...(c.profile.full
-          ? { action: { text: `${num(c.profile.scrap)} scrap`, label: scrap(c.profile.scrap, { from: c.scrapFrom }), onTap: () => c.onTab('collection') } }
+          ? { action: { text: `${num(c.profile.scrap)} scrap`, label: scrap(c.profile.scrap, { from: c.scrapFrom }), onTap: () => openCamp(c, 'shop') } }
           : {}),
+        ...(o.accessory ? { accessory: o.accessory } : {}),
       },
       // the tab bar's dot: a contract done and not yet taken
       ...(o.back

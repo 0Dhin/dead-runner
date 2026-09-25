@@ -16,7 +16,7 @@ import { breachGround } from './groundlight.ts';
 import './shadowmap.ts';
 import { createBeyond } from './beyond.ts';
 import { createStars } from './stars.ts';
-import { keyDirection } from './sky.ts';
+import { keyDirection, type SkyState } from './sky.ts';
 
 
 /** what sits over what on the ground (transparent quads, so depth sorting has
@@ -43,6 +43,11 @@ export interface Stage {
   fill: HemisphereLight;
   /** …and the key: elevation and azimuth in degrees, and the hour's shadow darkness and softness */
   aimKey(color: number, intensity: number, elevation: number, azimuth: number, shadowStrength: number, shadowSoft: number): void;
+  /** For one pass that is not the game's (the live hero, `render/hero.ts`): the
+   *  key and fill lit as `sky` says, the key casting nothing, and the shadow
+   *  map neither redrawn nor its redraw spent — until `lend(null)` puts back
+   *  everything as the hour left it. */
+  lend(sky: SkyState | null): void;
   /** what the corridor fades into: the murk (air at road level) and the haze (the
    *  far end, and the sky), closing over `span` (`SkyDef.fogSpan`) */
   atmosphere(murk: number, haze: number, span: number): void;
@@ -353,6 +358,12 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     breachGround(breachColor, breathe);
   }
 
+  /** the hour's key, fill and shadow map while another pass has them (`lend`) */
+  const lent = {
+    on: false, key: new Color(), keyIntensity: 0, keyAt: new Vector3(), shadow: 0,
+    sky: new Color(), ground: new Color(), fillIntensity: 0, auto: true, needs: false,
+  };
+
   // ── the lazy shadow map ──
   let shadowLive = true;
   let shadowClock = 0;
@@ -446,6 +457,44 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
     allowShake(on) { shakeOn = on; },
     shadowsLive(on) { shadowLive = on; },
     refreshShadows() { shadowDirty = true; },
+    lend(sky) {
+      const map = renderer.shadowMap;
+      if (sky) {
+        if (lent.on) return;
+        lent.on = true;
+        lent.key.copy(key.color);
+        lent.keyIntensity = key.intensity;
+        lent.keyAt.copy(key.position);
+        lent.shadow = key.shadow.intensity;
+        lent.sky.copy(fill.color);
+        lent.ground.copy(fill.groundColor);
+        lent.fillIntensity = fill.intensity;
+        lent.auto = map.autoUpdate;
+        lent.needs = map.needsUpdate;
+        // a redraw here would hold only what this pass's camera sees
+        map.autoUpdate = false;
+        map.needsUpdate = false;
+        key.color.set(sky.keyColor);
+        key.intensity = sky.keyIntensity;
+        keyDirection(sky.elevation, sky.azimuth, key.position);
+        key.position.multiplyScalar(KS.far / 2);
+        key.shadow.intensity = 0;
+        fill.color.set(sky.fillSky);
+        fill.groundColor.set(sky.fillGround);
+        fill.intensity = sky.fillIntensity;
+      } else if (lent.on) {
+        lent.on = false;
+        key.color.copy(lent.key);
+        key.intensity = lent.keyIntensity;
+        key.position.copy(lent.keyAt);
+        key.shadow.intensity = lent.shadow;
+        fill.color.copy(lent.sky);
+        fill.groundColor.copy(lent.ground);
+        fill.intensity = lent.fillIntensity;
+        map.autoUpdate = lent.auto;
+        map.needsUpdate = lent.needs;
+      }
+    },
     retier(next) {
       if (next === tier) return;
       tier = next;

@@ -153,36 +153,3 @@ export function fitRoute(stage: HTMLElement, field: HTMLElement, height: number)
   new ResizeObserver(measure).observe(stage);
   measure();
 }
-
-/** A place's silhouette: its route as a glyph, on the field's own arithmetic.
- *  No two places share one (`test/night.test.ts`). */
-export function routeMark(night: Night): SVGSVGElement {
-  const W = 24;
-  const H = 30;
-  const top = 3;
-  const row = (H - 2 * top) / Math.max(1, night.layers.length - 1);
-  const lanes = [0.22, 0.78];
-  const at = (n: NightNode): [number, number] => [W * (night.layers[n.depth].length > 1 ? lanes[n.lane] : 0.5), top + n.depth * row];
-  const parts: string[] = [];
-  night.layers.forEach((layer, d) => {
-    if (d + 1 >= night.layers.length) return;
-    for (const a of layer) for (const b of night.layers[d + 1]) {
-      const [x1, y1] = at(night.nodes[a]);
-      const [x2, y2] = at(night.nodes[b]);
-      parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"${night.nodes[b].hard ? ' class="hard"' : ''}/>`);
-    }
-  });
-  for (const n of night.nodes) {
-    const [x, y] = at(n);
-    const cls = n.hard ? ' class="hard"' : n.roads.length === 0 ? ' class="dawn"' : '';
-    parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${n.hard || n.roads.length === 0 ? 2.4 : 2}"${cls}/>`);
-  }
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('class', 'rt-mark-glyph');
-  s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  s.setAttribute('width', String(W));
-  s.setAttribute('height', String(H));
-  s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = parts.join('');
-  return s;
-}

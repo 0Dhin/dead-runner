@@ -15,12 +15,13 @@ import { B, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, sha
 import { bodyLight } from './bodylight.ts';
 import {
   CANISTER, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
-  restPose, sideStep, skidPose, slumpPose, snapPose, solveArm,
+  restPose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm,
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { lookPose, makePose, swingPiece, type Pose } from './gait.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
-import { type Glow, type Lamp, type SceneLight, type Shadow, glowAt, lampAt, shadowAt } from './set/light.ts';
+import { type Glow, type Lamp, type SceneLight, type Shadow, createCasters, createGlows, glowAt, lampAt, shadowAt } from './set/light.ts';
+import { studioSky } from './sky.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
 import { LAYER, type Stage } from './stage.ts';
 import { f32 } from './instanced.ts';
@@ -35,6 +36,15 @@ const HERO_DIR = (() => {
   return [x / n, y / n, h / n] as const;
 })();
 const BR = P.bearer;
+/** the display pose's numbers, and the light it is drawn in: the studio's,
+ *  whatever the hour (`render/hero.ts` lends the stage the same) */
+const SHOW = CONFIG.render.hero.show;
+const STUDIO_LIGHT: SceneLight = { casters: createCasters(), sky: studioSky(), steady: 0, flicker: 0, glows: createGlows() };
+/** where an arm solve puts the elbow, in the chest's frame (x his right, y up,
+ *  z back), mirrored for the left: out and a little forward on the shield,
+ *  down and back when a hand carries the ball */
+const POLE_OUT = [1, -0.45, -0.1] as const;
+const POLE_DOWN = [0.55, -1, 0.35] as const;
 const N = BONE_COUNT;
 const ROWS = Object.values(CONFIG.survivors);
 /** the kit's capacity: the widest row's gear, the rest zeroed, so the draw count
@@ -102,6 +112,10 @@ export interface PaddleRig {
   pack(kind: PackKind | null): void;
   /** the studio's: the pack alone on the bones a posed rig hangs it from. Never on in the game. */
   packOnly(on: boolean): void;
+  /** the display pose (the live hero, the studio's survivors): turned to face
+   *  the lens at ease, a waiting ball in the free hand, lit by the studio.
+   *  Never on while the board is seen. */
+  showcase(on: boolean): void;
 }
 
 /** a sharp attack then a damped ring-down, so a recoil comes back through neutral */
@@ -341,6 +355,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let shieldOverride: PaddleKind | null = null;
   let alone = false;
   let packOnly = false;
+  let showcase = false;
+  /** last frame's showcase: the pose is snapped, not eased, across a change */
+  let wasShow = false;
   const zeroM = new Matrix4().makeScale(0, 0, 0);
   const mSwing = new Matrix4();
   const mTmp = new Matrix4();
@@ -364,17 +381,18 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let i = 0; i < N; i++) { const b = boneBase[i]; if (b) boneLit[i].copy(b).multiply(c); }
   }
 
-  /** FK, with the arms solved onto their targets on the way past the chest */
-  function compose(root: Matrix4, wL: number, wR: number): void {
+  /** FK, with the arms solved onto their targets on the way past the chest,
+   *  each elbow toward its pole (`POLE_OUT`, `POLE_DOWN`) */
+  function compose(root: Matrix4, wL: number, wR: number, poleL: readonly number[] = POLE_OUT, poleR: readonly number[] = POLE_OUT): void {
     for (let i = 0; i < N; i++) {
       if (i === B.armL || i === B.armR) {
         mInv.copy(world[B.chest]).invert();
         if (i === B.armL) {
           v.copy(handL).applyMatrix4(mInv);
-          solveArm(angles, sk, B.armL, B.foreArmL, B.handL, v.x, v.y, v.z, -1, -0.45, -0.1, wL);
+          solveArm(angles, sk, B.armL, B.foreArmL, B.handL, v.x, v.y, v.z, -poleL[0], poleL[1], poleL[2], wL);
         } else {
           v.copy(handR).applyMatrix4(mInv);
-          solveArm(angles, sk, B.armR, B.foreArmR, B.handR, v.x, v.y, v.z, 1, -0.45, -0.1, wR);
+          solveArm(angles, sk, B.armR, B.foreArmR, B.handR, v.x, v.y, v.z, poleR[0], poleR[1], poleR[2], wR);
         }
       }
       q.setFromEuler(euler.set(angles[i * 3], angles[i * 3 + 1], angles[i * 3 + 2], 'YXZ'));
@@ -417,8 +435,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
   }
 
-  function update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null): void {
+  function update(sim: Sim, alpha: number, dt: number, sceneLight: SceneLight, stateColor: number | null): void {
     time += dt;
+    const show = showcase && !alone && !packOnly;
+    const snap = show !== wasShow;
+    wasShow = show;
+    const light = show ? STUDIO_LIGHT : sceneLight;
     relight(light);
     const shieldRow = CONFIG.paddles[shieldOverride ?? sim.paddleKind];
     const p = sim.paddle;
@@ -432,6 +454,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const hands = build.parts.length === 0;
     const px = lerp(p.px, p.x, alpha);
     group.position.set(wx(px), 0, wz(p.y));
+    // turned about the paddle's centre: the face that met the horde meets the lens
+    const turned = show || alone;
+    group.rotation.y = turned ? Math.PI : 0;
 
     // the lamps', the balls' and his own light on the whole rig
     lampAt(light.casters, px, p.y, lamp);
@@ -482,6 +507,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const playing = sim.phase === 'ready' || sim.phase === 'playing';
     set += ((playing ? 1 : 0) - set) * approach(3, dt);
     down += ((sim.phase === 'over' ? 1 : 0) - down) * approach(2.5, dt);
+    // on show he stands at ease whatever the board is doing
+    if (show) set = down = 0;
     restBlend = (1 - set) * (1 - down);
     // a row with no pips has nothing to wear down
     worn += ((sim.maxShield > 0 ? 1 - sim.shield / sim.maxShield : 0) - worn) * approach(2, dt);
@@ -490,6 +517,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (waiting) heldSide = waiting.hold < 0 ? -1 : 1;
     recall += ((sim.phase === 'cleared' ? 1 : 0) - recall) * approach(8, dt);
     held += ((waiting || sim.phase === 'cleared' ? 1 : 0) - held) * approach(12, dt);
+    if (show) held = waiting ? 1 : 0;
 
     // ── the events' envelopes, each the row's ──
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
@@ -524,7 +552,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
     // ── the pose ──
     const dropA = bracePose(pA, worn, time, M);
-    const dropB = restPose(pB, time, M);
+    const dropB = show ? showPose(pB, time, M) : restPose(pB, time, M);
     const dropC = downPose(pC, time, M);
     const t = pA;
     for (let k = 0; k < t.length; k++) {
@@ -592,9 +620,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     look += (clamp(wantLook, -0.9, 0.9) * (1 - glance) - look) * approach(M.look, dt);
     pitch += (clamp(wantPitch, -0.75, 0.1) * (1 - down) - pitch) * approach(M.look, dt);
+    // on show the head is the lens's: turned, the camera is on his left
+    if (show) { look = SHOW.look.yaw; pitch = SHOW.look.pitch; }
     lookPose(t, look * (1 - kDown), pitch * (1 - kDown));
 
-    for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * approach(M.ease, dt);
+    const ease = snap ? 1 : approach(M.ease, dt);
+    for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * ease;
+    if (snap) { cloth.fill(0); clothVx = vx; }
     swingCloth(dt, kick, bob);
 
     // ── the root: behind the shield, turned into a fast strafe, dipping with the
@@ -620,6 +652,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const posZ = -h / 2 + (Math.max(-0.35, kick) * SH.kick - (bash + shove * 0.4 + serve * 0.3) * SH.bash) * set;
     q.setFromAxisAngle(UP, yawS).multiply(q2.setFromAxisAngle(RIGHT, tilt)).multiply(q2.setFromAxisAngle(FWD, roll));
     mShield.compose(v.set(0, lift, posZ), q, vScale.set(1, 1, 1));
+    if (show) {
+      // on show it stands on its end at his right, its width upright from the
+      // ground and its face to the lens, the top leaning in to him
+      const SS = SHOW.shield;
+      q.setFromAxisAngle(UP, SS.turn).multiply(q2.setFromAxisAngle(FWD, SS.lean - Math.PI / 2));
+      mShield.compose(v.set(rootX + SS.x, (w / 2) * Math.cos(SS.lean), rootZ - SS.z), q, vScale.set(1, 1, 1));
+    }
     // a door swings about its hinge on the sprung lean; the sim's box does not turn,
     // and `max` keeps the free end from drifting a ball off the face
     if (build.swing) {
@@ -647,21 +686,39 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       rest.set(build.handles.spread * 0.8, H + 0.02, SH.thick / 2 + 0.02).applyMatrix4(mShield);
       handR.lerp(rest, restBlend);
     }
-    if (hands) {
+    if (show) {
+      // on show the ball rides the free hand, the left (the lens's side), or both
+      // bare hands at the chest; every so often it is tossed, the hand following
+      const u = (time % SHOW.toss.every) / SHOW.toss.time;
+      const toss = u < 1 ? 4 * u * (1 - u) * SHOW.toss.h : 0;
+      const follow = toss * SHOW.toss.follow;
+      const r = CONFIG.ball.r;
+      if (hands) {
+        heldLocal.set(0, SHOW.both.y, -SHOW.both.z).applyMatrix4(mRoot);
+        handL.copy(heldLocal).add(v.set(-(r + 0.03), follow - 0.05, 0.02));
+        handR.copy(heldLocal).add(v.set(r + 0.03, follow - 0.05, 0.02));
+      } else {
+        heldLocal.set(-SHOW.hold.x, SHOW.hold.y, -SHOW.hold.z).applyMatrix4(mRoot);
+        handL.copy(heldLocal).add(v.set(0, follow - (r + 0.04), 0.02));
+        handR.set(rootX + SHOW.shield.x - 0.02, SHOW.shield.hand, rootZ - SHOW.shield.z + SH.thick);
+      }
+      heldLocal.y += toss;
+    } else if (hands) {
       // bare hands hold what they catch up over the head in both, clear of the helmet
       const k = held * Math.max(set, recall);
       heldLocal.set(0, SH.hands.hold.y, SH.hands.hold.z).applyMatrix4(mRoot);
-      heldWorld.copy(heldLocal).add(group.position);
       heldHand.copy(heldLocal).add(v.set(-(CONFIG.ball.r + 0.03), -0.06, 0.03));
       handL.lerp(heldHand, k);
       heldHand.copy(heldLocal).add(v.set(CONFIG.ball.r + 0.03, -0.06, 0.03));
       handR.lerp(heldHand, k);
     } else {
       heldLocal.set(SH.hold.x * heldSide, SH.hold.y, SH.hold.z).applyMatrix4(mRoot);
-      heldWorld.copy(heldLocal).add(group.position);
       heldHand.copy(heldLocal).add(v.set(0, -(CONFIG.ball.r + 0.04), 0.02));
       (heldSide > 0 ? handR : handL).lerp(heldHand, held * Math.max(set, recall));
     }
+    // the group turns, and the held point with it
+    if (turned) heldWorld.set(-heldLocal.x, heldLocal.y, -heldLocal.z).add(group.position);
+    else heldWorld.copy(heldLocal).add(group.position);
     // …and through a dive the near hand goes for the ball, then the ground
     if (kArm > 0 || kPush > 0) {
       const near = diveSide > 0 ? handR : handL;
@@ -671,7 +728,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       near.lerp(pushPt, kPush);
     }
     // at rest the right arm keeps its solve for the shield's top; bare, only for the recall
-    compose(mRoot, set * (1 - down), (hands ? Math.max(set, recall) : 1) * (1 - down));
+    if (!show) compose(mRoot, set * (1 - down), (hands ? Math.max(set, recall) : 1) * (1 - down));
+    // on show the hands carry the ball, and the shield's hand keeps its top — unless
+    // the shield is not drawn (the studio's survivors), when the arm hangs
+    else compose(mRoot, held, hands ? held : bare ? 0 : 1, POLE_DOWN, hands ? POLE_DOWN : POLE_OUT);
 
     // ── the cel draw: the body, its gear, the pack, the shield's parts ──
     for (let i = 0; i < N; i++) {
@@ -917,8 +977,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     shield(kind) { shieldOverride = kind; },
     drive(unit) { driving = unit; },
     bare(on) { bare = on; },
-    // turned about the paddle's centre: the face that met the horde meets the lens
-    alone(on) { alone = on; group.rotation.y = on ? Math.PI : 0; },
+    // turned in `update`, about the paddle's centre: the face that met the horde meets the lens
+    alone(on) { alone = on; },
+    showcase(on) { showcase = on; },
     pack(kind) {
       const next = kind === null ? NO_PACK : PK.tiers[kind];
       if (next === pack) return;

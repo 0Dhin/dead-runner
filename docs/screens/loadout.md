@@ -3,7 +3,7 @@ kind: screen
 title: The loadout — W3
 status: current
 updated: 2026-09-24
-verified: 5916153ba0
+verified: 4be3392ffd
 figma: W3
 source:
   - src/ui/screens/loadout.ts#loadout
@@ -17,10 +17,11 @@ off the map — the page that changes what the NEXT board is played with. It
 carries nothing Tonight already said.
 
 **Top to bottom.**
-- Nav bar: *Loadout*; scrap as an action to the Collection before the
-  night, and a plain `detail` on the road, where a tap would leave the
-  night off a counter nobody reads as an exit.
-- THE LIVE HERO: the bearer as he will stand on the first board
+- Nav bar: *Loadout*; scrap as an action to [the Camp's Shop](camp.md)
+  before the night, and a plain `detail` on the road, where a tap would
+  leave the night off a counter nobody reads as an exit.
+- THE LIVE HERO: the bearer in the display pose with the kit tonight is
+  played with — the run's shield, so on a siege the day's
   ([the live hero](../systems/render-stage-and-camera.md)).
 - *Standing in* — the Slots strip: the survivor (*For the night* on the
   road), the shield with its mark, the pack (*What is left* on the road)

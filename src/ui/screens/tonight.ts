@@ -160,7 +160,7 @@ export function tonight(c: Between): Screen {
   const about = (k: SceneKind): void => {
     flush();
     // the page knows its trail, so a contract taken there redraws this tab too
-    const o: PlacePageOpts = { back: 'Tonight', tab: 'tonight', from: 'tonight', stack: stackOf([tonightPage, (c2) => placePage(c2, k, o)]) };
+    const o: PlacePageOpts = { back: 'Tonight', tab: 'tonight', stack: stackOf([tonightPage, (c2) => placePage(c2, k, o)]) };
     c.shell.push(() => placePage(c, k, o));
   };
 

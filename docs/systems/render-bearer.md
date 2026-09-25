@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-24
-verified: f916d64f3d
+verified: 37b124b687
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -53,7 +53,9 @@ and takes a light of its own at night.
 - **The held ball** (`shield.hold`): drawn in the near hand beside the
   helmet, because the sim's waiting ball sits behind the shield AND the
   bearer's chest from this camera; on HANDS in both hands over the head, the
-  throw-in, clear of the helmet. The serve blends from the hand onto the
+  throw-in, just clear of the helmet and low enough that the palms meet it
+  (`hands.hold`: the arm solve stops short of straight, so a ball held
+  higher floats over the hands). The serve blends from the hand onto the
   sim's ball ([decision](../decisions/2026-09-15-chrome-rides-the-ray.md)).
 - **Hands**: a build with no parts draws nothing on the box, and the arms
   are solved to the box's ends, palms out
@@ -72,9 +74,19 @@ and takes a light of its own at night.
   above, so identity lives on the head, the shoulders, the arms and the legs
   — the Keeper's cap backward and her number on her shorts, the Relief's
   rams on the backs of its legs, the Sentry's duty belt.
+- **The display pose** (`showcase`, `render.hero.show`): while a hero plate
+  is up, the rig is TURNED to face the lens and stands at ease
+  (`showPose`: the weight on one leg, the arms loose) whatever the board is
+  doing; the shield stands on its end at his right, its face to the lens,
+  his hand on its near edge; a waiting ball rides the free hand at the chest
+  — both hands on bare hands — and is tossed now and then. It is lit by the
+  studio's row (`studioSky`), the pose snapped rather than eased across the
+  change, and the held point turns with the rig. The survivors' portraits
+  are shot in it ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
 - **Overrides**: `View.shield(kind)` draws a page's row over the sim's for
   the live hero ([stage](render-stage-and-camera.md)); the studio's `bare`,
-  `alone`, `packOnly` and `reset` are never turned on in the game.
+  `alone`, `packOnly` and `reset`, and the plate's `showcase`, are never on
+  while the board is seen.
 
 ## The rules it keeps
 
@@ -88,7 +100,8 @@ and takes a light of its own at night.
 
 ## See also
 
-- Decisions: [the hero's plate](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md)
+- Decisions: [the hero's plate](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md) ·
+  [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md)
 - Measurements: [shields](../measurements/shields.md)
 - Log: [the camera pass](../log/2026-09-16-camera-pass.md) ·
   [the character pass](../log/2026-09-23-character-pass.md) ·

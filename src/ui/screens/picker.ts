@@ -98,7 +98,7 @@ export function packPicker(pack: Record<BallKind, number>, profile: Profile, siz
     slots: slots(items),
     tiles,
     note: mine.length
-      ? 'Tap a ball to pack it, and a packed one to take it out. More are bought on their pages in the Collection.'
+      ? 'Tap a ball to pack it, and a packed one to take it out. More are bought at the Camp.'
       : 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.',
     foot: button({ text: 'Done', style: 'filled', role: 'primary', onTap: a.onClose }),
     onClose: a.onClose,

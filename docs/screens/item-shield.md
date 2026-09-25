@@ -3,7 +3,7 @@ kind: screen
 title: A shield's page — W13
 status: current
 updated: 2026-09-24
-verified: 65fb0418ac
+verified: d0a9cdddbd
 figma: W13
 source:
   - src/ui/screens/item.ts#paddlePage
@@ -12,7 +12,9 @@ source:
 # A shield's page
 
 `paddlePage`: W13's rhythm for a shield — the player's word everywhere on
-screen for the code's `paddle` row. The tab bar live.
+screen for the code's `paddle` row. The tab bar live; the back chevron and
+the tab say where it was opened from ([the Camp](camp.md), Contracts, a
+body's page, a kit strip on the road).
 
 **Top to bottom.**
 - THE HERO: the shield photographed alone and facing the lens, or two open

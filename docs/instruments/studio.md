@@ -1,9 +1,9 @@
 ---
 kind: instrument
-title: studio — the collection's art and the places' posters, photographed
+title: studio — the rows' art and the places' posters, photographed
 status: current
 updated: 2026-09-24
-verified: 1e8ffea948
+verified: fc6d46f03a
 command: npm run studio
 source:
   - scripts/studio.mjs

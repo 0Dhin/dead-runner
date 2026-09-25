@@ -54,6 +54,34 @@ export function createSkyState(): SkyState {
   };
 }
 
+/** The studio's one light (`CONFIG.studio.sky`) as an hour of no place: the
+ *  portraits are shot in it and the live hero is drawn in it, so a survivor
+ *  reads the same at noon on the Street and in the Lodge's dark. No lamps, no
+ *  night, no murk. */
+export function studioSky(out: SkyState = createSkyState()): SkyState {
+  const S = CONFIG.studio.sky;
+  out.keyColor = S.key.color;
+  out.keyIntensity = S.key.intensity;
+  out.elevation = S.key.elevation;
+  out.azimuth = S.key.azimuth;
+  out.fillSky = S.fill.sky;
+  out.fillGround = S.fill.ground;
+  out.fillIntensity = S.fill.intensity;
+  out.shade = S.shade;
+  out.shadow = S.shadow;
+  out.bodyTint = S.bodies.tint;
+  out.bodyGain = S.bodies.gain;
+  out.shadowStrength = S.shadowStrength;
+  out.shadowSoft = S.shadowSoft;
+  out.lamps = 0;
+  out.night = 0;
+  out.mist = 0;
+  out.fog = 0x000000;
+  out.haze = 0x000000;
+  out.fogSpan = 1;
+  return out;
+}
+
 const FRAMES = CONFIG.sky.frames;
 
 /** the clock folded into one day, without adding 24 to a value already in it (5.4

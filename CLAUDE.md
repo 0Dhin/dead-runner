@@ -33,7 +33,7 @@ and the argument is a [decision](docs/decisions/).
   - `npm run economy` — three players walk nine weeks; the pace of the shelf
     and whether scrap keeps a job. `npm run engines` — V8, Bun and
     JavaScriptCore play the same hashes.
-  - `npm run studio` — the collection's portraits; `npm run sounds` — every
+  - `npm run studio` — the rows' portraits; `npm run sounds` — every
     sound rendered and measured; `npm run kit`, `npm run logo`,
     `npm run icons`, `npm run lift`.
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.
@@ -104,7 +104,7 @@ the reason.
 - The paddle is a shield-bearer and the shield is an object; the back is
   the pack's; the fallen wears your shield.
 - The chrome hides under a screen; the live hero is the one renderer in
-  the shell.
+  the shell, and it faces the lens in the studio's light.
 - The phone is the budget: nothing is built or thrown away mid-play, and a
   frame pays for what is seen.
 - A row's art is a capture from the studio; a place's is the live board,
@@ -121,8 +121,8 @@ the reason.
   outranks content and says so; a replacement is not an arrival.
 - The HUD is the board's chrome, so the shell takes it away; the counting
   is the tray's; every transient card is a rail.
-- Tonight is a deck and a card at rest is the choice; the collection is a
-  roster; one picker, and slots everywhere.
+- Tonight is a deck and a card at rest is the choice; the Camp is three
+  parts and a row has one home; one picker, and slots everywhere.
 - One word per thing, and the game never explains its own design.
 - An ending leads home; the app is never wider than the widest phone.
 

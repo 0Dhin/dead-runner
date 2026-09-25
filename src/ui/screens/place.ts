@@ -1,28 +1,25 @@
-// W18 Places and W19 a place, where a place is studied (from the collection
-// or Tonight's card), and the level sheet off its itinerary
+// W19 a place, where a place is studied (off Tonight's card), and the level
+// sheet off its itinerary
 // (docs/screens/place.md). The route is drawn as an itinerary (`route.ts`),
 // with the player's record laid over it (`stats.places`).
 
 import { CONFIG, PLACES, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { beaten, bestOf, chosenTier, entitled, heldFor, placeOrder, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
+import { beaten, bestOf, chosenTier, entitled, heldFor, tierOpen, tierWayIn, unlockedPlaces, type Profile } from '../../meta/profile.ts';
 import { dayIndex } from '../../meta/daily.ts';
 import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { hhmm, num } from '../format.ts';
 import { button, chip, footnote, group, row, sectionHeader, segmented, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
-import { betweenPage, stackOf, statTile, tierPips, type Between, type Page } from './between-shell.ts';
+import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { lodgeStandings } from './standings.ts';
 import { placeContracts } from './contracts.ts';
 import { PAYS, hordeLine, levelHead, levelRows, levelSheetBody } from './level.ts';
 import { IN_FULL_GAME } from './fullgame.ts';
 import { waveOf } from './run.ts';
-import { routeField, routeMark } from './route.ts';
+import { routeField } from './route.ts';
 import './between.css';
 import './place.css';
-
-/** a place's silhouette, its route as a glyph (the same at every difficulty) */
-export const placeMark = (place: SceneKind): SVGSVGElement => routeMark(nightFor(place, 'easy'));
 
 /** what opens a locked place, in the player's words (`CONFIG.unlocks`); a
  *  place the purchase opens says so first */
@@ -49,44 +46,6 @@ export function nightLine(place: SceneKind): string {
   return `${n} ${n === 1 ? 'board' : 'boards'} · ${hhmm(from)} to ${hhmm((from + span) % 24)}`;
 }
 
-// ── W18 · Places ──────────────────────────────────────────────────────────
-
-export function places(c: Between, here: Page[] = []): Screen {
-  const open = unlockedPlaces(c.profile);
-  const open_ = (k: SceneKind): void => {
-    const o: PlacePageOpts = { back: 'Places', tab: 'collection', stack: stackOf([...here, (c2) => placePage(c2, k, o)]) };
-    c.shell.push(() => placePage(c, k, o));
-  };
-  return betweenPage(c, { id: 'places', title: 'Places', back: 'Collection', tab: 'collection' },
-    // a list, not a grid: a place is a paragraph and its pips. Every place is
-    // on it, those to come as locked rows; each built one leads with its
-    // silhouette, which no two places share
-    group(
-      ...placeOrder().map((k) => {
-        const unlocked = open.includes(k);
-        return row({
-          kind: unlocked ? 'navigation' : 'plain',
-          title: CONFIG.scenes[k].name,
-          subtitle: unlocked ? CONFIG.scenes[k].rule : featOf(c.profile, k),
-          icon: placeMark(k),
-          detail: tierPips(c.profile, unlocked ? k : null),
-          dim: !unlocked,
-          onTap: unlocked ? () => open_(k) : undefined,
-        });
-      }),
-      ...CONFIG.night.coming.map((p) => row({
-        kind: 'plain',
-        title: p.name,
-        subtitle: `Beat ${p.after} to open`,
-        // an empty slot keeps the text column where the built rows put it
-        icon: el('span', 'pl-mark--none'),
-        detail: tierPips(c.profile, null),
-        dim: true,
-      })),
-    ),
-  );
-}
-
 // ── W19 · a place ─────────────────────────────────────────────────────────
 
 export interface PlacePageOpts {
@@ -94,8 +53,6 @@ export interface PlacePageOpts {
   back: string;
   /** …and the tab it keeps live beneath */
   tab: TabId;
-  /** opened from Tonight's card: the one button goes into the night */
-  from?: 'tonight';
   /** the trail to this page, tab first (`stackOf`), so a contract taken here
    *  redraws everything under it */
   stack?: ((c: Between) => ScreenFactory[]) | undefined;
@@ -265,19 +222,14 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
     // a night under way holds the board and the run: shown and disabled
     c.suspended ? footnote('Finish or give up the night under way first.') : null,
     button({
-      text: o.from === 'tonight' ? 'Play' : 'Play here',
+      text: 'Play',
       style: 'filled', role: 'primary',
       disabled: !open || c.suspended !== null,
       onTap: () => {
-        if (o.from === 'tonight') {
-          // from the card: a change remakes the run and lands on Tonight
-          // (`onPick`); no change, and this page steps aside for the loadout
-          if (same) c.shell.pop(); else c.onPick(place, tier);
-          c.onPlay();
-        } else {
-          c.onPick(place, tier);
-          c.onTab('tonight');
-        }
+        // a change remakes the run and lands on Tonight (`onPick`); no change,
+        // and this page steps aside for the loadout
+        if (same) c.shell.pop(); else c.onPick(place, tier);
+        c.onPlay();
       },
     }),
   );

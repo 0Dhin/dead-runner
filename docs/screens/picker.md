@@ -3,7 +3,7 @@ kind: screen
 title: The picker — W4
 status: current
 updated: 2026-09-24
-verified: deafa344dc
+verified: f6f7b3ab40
 figma: W4
 source:
   - src/ui/screens/picker.ts
@@ -32,7 +32,7 @@ tapping a picture picks it.
   close.
 
 **Where it opens from.** Every slot on [the loadout](loadout.md),
-[a survivor's page](item-survivor.md), [the collection's dock](collection.md)
+[a survivor's page](item-survivor.md), [the Camp's dock](camp.md)
 and [the pack page](item-pack.md), and the Ball row on
 [the board preview](board-preview.md). A pick on the loadout is the run's
 tonight and the profile's after.

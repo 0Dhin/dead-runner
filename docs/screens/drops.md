@@ -3,7 +3,7 @@ kind: screen
 title: Drops — W22
 status: current
 updated: 2026-09-24
-verified: 1570b4e9e0
+verified: f9ca8caeb1
 figma: W22
 source:
   - src/ui/screens/item.ts#dropsPage
@@ -11,8 +11,8 @@ source:
 
 # Drops
 
-The reference beside the item pages (`dropsPage`), off the collection's
-*More* group, the tab bar live.
+The reference beside the item pages (`dropsPage`), off *More* in [the
+Camp's Gear](camp.md), the tab bar live.
 
 **Top to bottom.**
 - A plain row per drop kind: the drop drawn AS ITSELF (`dropArt`), its

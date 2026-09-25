@@ -83,6 +83,34 @@ export function restPose(t: Pose, clock: number, m: SurvivorMotion): number {
   return dropOf(thigh, knee, wide);
 }
 
+/** The display pose (the live hero, the portraits): standing easy for the lens,
+ *  the weight on the right leg and the left knee soft, the arms loose until a
+ *  hand has something to hold. A base generator; returns the pelvis drop, the
+ *  weight leg's, so the free foot rests light. */
+export function showPose(t: Pose, clock: number, m: SurvivorMotion): number {
+  t.fill(0);
+  const breathe = Math.sin(clock * 1.1) * m.breathe;
+  const sway = Math.sin(clock * 0.35) * m.sway;
+  set(t, B.thighR, 0.02, 0, 0.07);
+  setX(t, B.shinR, -0.04);
+  setX(t, B.footR, 0.02);
+  set(t, B.thighL, 0.12, 0, -0.15);
+  setX(t, B.shinL, -0.24);
+  setX(t, B.footL, 0.1);
+  // the hips drop to the free side, the shoulders answer
+  set(t, B.pelvis, 0, 0, -0.05 + 0.015 * sway);
+  set(t, B.belly, -0.03 + 0.008 * breathe, 0, 0.03);
+  set(t, B.chest, -0.05 + 0.014 * breathe, 0, 0.04);
+  setX(t, B.neck, 0.02);
+  set(t, B.head, 0.03, 0, -0.03);
+  set(t, B.armL, 0.1, 0, -0.14);
+  set(t, B.armR, 0.1, 0, 0.14);
+  setX(t, B.foreArmL, 0.28);
+  setX(t, B.foreArmR, 0.28);
+  grip(t, 0.35);
+  return dropOf(0.02, 0.04, 0.07);
+}
+
 /** overrun: sunk on its knees, head hanging. A base generator; returns the pelvis drop. */
 export function downPose(t: Pose, clock: number, m: SurvivorMotion): number {
   t.fill(0);

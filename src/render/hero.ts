@@ -4,9 +4,12 @@
  *  `HERO_LAYER`, rendered into a scissored corner of the game's canvas and copied
  *  to the plate in the same task, before the frame's own render paints over it (an
  *  unpreserved buffer is intact until the task ends). The caller shows the rig for
- *  the pass (`View.hero`); `Stage`'s shadow fit skips this camera. */
+ *  the pass (`View.hero`) in its display pose (`View.showcase`); the pass borrows
+ *  the studio's light and gives the hour's back; `Stage`'s shadow fit skips this camera. */
 import { Color, PerspectiveCamera, Vector2, Vector3, type Light, type Object3D } from 'three';
 import { CONFIG } from '../config.ts';
+import { celLightOf, newCelLight, readCelLight, writeCelLight } from './cel.ts';
+import { studioSky } from './sky.ts';
 import type { Stage } from './stage.ts';
 
 /** the one layer the hero camera sees: the rig, the balls, the lights */
@@ -16,8 +19,8 @@ const DEG = Math.PI / 180;
 
 export interface Hero {
   /** draw the rig at the paddle's sim (px, py) onto `plate`, standing on CSS colour
-   *  `card`; false when nothing could be drawn */
-  render(plate: HTMLCanvasElement, px: number, py: number, card: string): boolean;
+   *  `card`, with a shield beside him or bare-handed; false when nothing could be drawn */
+  render(plate: HTMLCanvasElement, px: number, py: number, card: string, shield: boolean): boolean;
 }
 
 function isHeroes(o: Object3D): boolean {
@@ -37,6 +40,10 @@ export function createHero(stage: Stage): Hero {
   const size = new Vector2();
   const cards = new Map<string, Color>();
   let armed = false;
+  // the studio's light, lent for the pass: grounding off and no lamps, as the studio shoots
+  const sky = studioSky();
+  const studioCel = celLightOf(sky, newCelLight());
+  const hourCel = newCelLight();
 
   /** enable the hero layer on what it sees; the rig is built at boot, so once is enough */
   function arm(): void {
@@ -45,7 +52,7 @@ export function createHero(stage: Stage): Hero {
   }
 
   return {
-    render(plate, px, py, card) {
+    render(plate, px, py, card, shield) {
       if (stage.lost()) return false;
       const w = plate.clientWidth;
       const h = plate.clientHeight;
@@ -60,9 +67,11 @@ export function createHero(stage: Stage): Hero {
 
       // the studio's lens on the bearer, framed for a wide plate or a tall poster
       const look = h > w ? CONFIG.render.hero.tall : CONFIG.render.hero;
-      const pivotX = stage.wx(px);
+      // on the survivor, turned to the lens: up the lane from the paddle's centre,
+      // and room made for his shield on the lens's left
+      const pivotX = stage.wx(px) - (shield ? CONFIG.render.hero.across : 0);
       const pivotY = frame.h / 2 - frame.floor + look.lift;
-      const pivotZ = stage.wz(py);
+      const pivotZ = stage.wz(py) - CONFIG.render.paddle.shield.rest.standOff;
       const yaw = S.camera.yaw * DEG;
       const pitch = S.camera.pitch * DEG;
       eye.set(
@@ -92,7 +101,12 @@ export function createHero(stage: Stage): Hero {
       renderer.setScissor(0, 0, cw, ch);
       renderer.setViewport(0, 0, cw, ch);
       renderer.setClearColor(colour, 1);
+      readCelLight(hourCel);
+      writeCelLight(studioCel);
+      stage.lend(sky);
       renderer.render(stage.scene, camera);
+      stage.lend(null);
+      writeCelLight(hourCel);
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, size.x, size.y);
       renderer.setClearColor(prevClear, prevAlpha);

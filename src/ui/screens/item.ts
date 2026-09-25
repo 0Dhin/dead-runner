@@ -1,5 +1,5 @@
 // W13 an item's own page — a ball's, a shield's, a perk's, a survivor's, the
-// pack's — and W22 Drops (docs/screens/collection.md). The row as itself, its
+// pack's — and W22 Drops (docs/screens/camp.md). The row as itself, its
 // name and line, then what changes against the baseline as paired bars, what
 // it does, your record with it, and one action in view. Every row is a
 // sidegrade, so a delta is quiet ink, never green or red. A change here
@@ -11,7 +11,7 @@ import type { NightRecord, RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { cssHex, num } from '../format.ts';
-import { type SlotOpts, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, slots } from '../kit/index.ts';
+import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, row, scrap, sectionHeader, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { ballArt, dropArt, liveHero, packArt, packedList, paddleArt, perkGlyph, stashNote, survivorArt, wayIn, type PickActions, type WayIn } from './loadout.ts';
 import { choosePaddle, packPicker } from './picker.ts';
@@ -20,9 +20,16 @@ import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
 
 
+/** where a page was opened from: the back chevron's word and the tab it
+ *  lives under */
+export interface From { back: string; tab: TabId }
+export const FROM_CAMP: From = { back: 'Camp', tab: 'camp' };
+
 export interface ItemOpts {
   id: string;
   back: string;
+  /** the tab the page lives under; the Camp unless said */
+  tab?: TabId;
   name: string;
   line: string;
   art: Node;
@@ -46,7 +53,7 @@ export function itemScreen(c: Between, o: ItemOpts): Screen {
       // an inline title (the large one is the name, in the page), and the tab
       // bar kept live: visible chrome is tappable chrome
       nav: { kind: 'inline', title: o.name, back: { text: o.back, onTap: () => c.shell.pop() } },
-      tabs: { active: 'collection', onPick: c.onTab, dots: tabDots(c) },
+      tabs: { active: o.tab ?? 'camp', onPick: c.onTab, dots: tabDots(c) },
       scrim: 0.82,
     },
     body: el('div', { class: 'it', style: o.colour !== undefined ? `--row:${cssHex(o.colour)}` : '' },
@@ -245,15 +252,15 @@ function equipPaddle(c: Between, here: Page[], kind: PaddleKind, who: SurvivorKi
 }
 
 /** the pack's slots, each the ball packed in it or empty — every one opens
- *  the pack picker; on the road a packed ball opens its page */
-function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number, who: SurvivorKind): SlotOpts[] {
+ *  the pack picker; on the road a packed ball opens its page, backing to `back` */
+function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number, who: SurvivorKind, back: string): SlotOpts[] {
   const packed = packedList(pack);
   const onRoad = kitInUse(c, who);
   const out: SlotOpts[] = [];
   for (let i = 0; i < size; i++) {
     const k = packed[i];
     out.push(k
-      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k)) : () => openPackPicker(c, here, who) }
+      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k, { back, tab: 'camp' })) : () => openPackPicker(c, here, who) }
       : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => openPackPicker(c, here, who) }) });
   }
   return out;
@@ -261,7 +268,7 @@ function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>,
 
 /** The pack's page is the inventory: the tier worn, its slots, the stash as
  *  rows leading to the balls' pages, and the tiers. */
-const packPage: Page = (c, here) => {
+export const packPage = (from: From = FROM_CAMP): Page => (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);
   const who = p.survivor;
@@ -281,16 +288,16 @@ const packPage: Page = (c, here) => {
     return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail, icon: packArt(k) });
   });
   return itemScreen(c, {
-    id: 'pack', back: 'Collection', name: def.name, line: def.line,
+    id: 'pack', back: from.back, tab: from.tab, name: def.name, line: def.line,
     art: packArt(worn, true), colour: CONFIG.render.colors.fallen,
     chip: { text: `${def.slots} balls`, tone: 'tint' }, eyebrow: 'Pack · Worn',
     body: [
       sectionHeader({ title: onRoad ? 'In the pack tonight' : 'In the pack' }),
-      slots(packSlotItems(c, here, pack, size, who)),
+      slots(packSlotItems(c, here, pack, size, who, def.name)),
       footnote(onRoad ? 'A pack on the road stays packed. The next night packs again.' : 'Tap a slot to pack. Everything your fallen carries away rides in it.'),
       sectionHeader({ title: 'The stash' }),
       mine.length
-        ? group(...mine.map((k) => row({ kind: 'navigation', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k)) })))
+        ? group(...mine.map((k) => row({ kind: 'navigation', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k, { back: def.name, tab: from.tab })) })))
         : group(row({ kind: 'plain', title: 'Nothing yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
       footnote('More are bought on their pages.'),
       sectionHeader({ title: 'Packs' }),
@@ -300,9 +307,9 @@ const packPage: Page = (c, here) => {
   });
 };
 
-function hiddenPage(c: Between, id: string, back: string, noun: string, feat: NonNullable<WayIn['feat']>): Screen {
+function hiddenPage(c: Between, id: string, from: From, noun: string, feat: NonNullable<WayIn['feat']>): Screen {
   return itemScreen(c, {
-    id, back,
+    id, back: from.back, tab: from.tab,
     name: `Unknown ${noun}`,
     line: `${feat.line} to reveal.`,
     art: el('div', { class: 'it-unknown t-large-title', text: '?' }),
@@ -482,18 +489,18 @@ function stockFoot(c: Between, kind: BallKind, here: Page[]): Node {
   );
 }
 
-export const ballPage = (kind: BallKind): Page => (c, here) => {
+export const ballPage = (kind: BallKind, from: From = FROM_CAMP): Page => (c, here) => {
   const def = CONFIG.balls[kind];
   const owned = unlockedBalls(c.profile).includes(kind);
   const w = wayIn(def, c.profile, owned, false, true);
-  if (w.state === 'hidden') return hiddenPage(c, `ball-${kind}`, 'Balls', 'ball', w.feat!);
+  if (w.state === 'hidden') return hiddenPage(c, `ball-${kind}`, from, 'ball', w.feat!);
   const isBase = kind === 'standard';
   const st = standing(w, 'Ball');
   // a ball that is yours says how many there are
   if (owned) st.eyebrow = `Ball · ${stashNote(c.profile, kind)}`;
   const reserved = c.run.siege || c.run.done ? 0 : c.run.carried[kind];
   return itemScreen(c, {
-    id: `ball-${kind}`, back: 'Balls', name: def.name, line: def.line, art: ballArt(kind, true), colour: standColour(kind),
+    id: `ball-${kind}`, back: from.back, tab: from.tab, name: def.name, line: def.line, art: ballArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against Standard' }),
@@ -538,16 +545,16 @@ function paddleVerbs(def: PaddleDef): { title: string; subtitle: string }[] {
   return out;
 }
 
-export const paddlePage = (kind: PaddleKind): Page => (c, here) => {
+export const paddlePage = (kind: PaddleKind, from: From = FROM_CAMP): Page => (c, here) => {
   const def = CONFIG.paddles[kind];
   const owned = unlockedPaddles(c.profile).includes(kind);
   const lost = c.profile.lost.includes(kind) ? { price: replacePrice(kind), onFallen: c.profile.fallen?.paddle === kind } : undefined;
   const w = wayIn(def, c.profile, owned, equippedRows(c).paddle === kind, true, lost);
-  if (w.state === 'hidden') return hiddenPage(c, `shield-${kind}`, 'Shields', 'shield', w.feat!);
+  if (w.state === 'hidden') return hiddenPage(c, `shield-${kind}`, from, 'shield', w.feat!);
   const isBase = kind === 'cordon';
   const st = standing(w, 'Shield');
   return itemScreen(c, {
-    id: `shield-${kind}`, back: 'Shields', name: def.name, line: def.line, art: paddleArt(kind, true), colour: standColour(kind),
+    id: `shield-${kind}`, back: from.back, tab: from.tab, name: def.name, line: def.line, art: paddleArt(kind, true), colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       sectionHeader({ title: isBase ? 'The baseline' : 'What changes · against the Cordon' }),
@@ -650,8 +657,9 @@ function nightRecord(r: NightRecord): (Node | null)[] {
 }
 
 /** The kit strip: the shield (its mark in the corner), the pack and its
- *  slots. With a night waiting it is that night's; otherwise the next's. */
-export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLElement {
+ *  slots. With a night waiting it is that night's; otherwise the next's.
+ *  `back` names the page it sits on, for the pages its slots open. */
+export function kitStrip(c: Between, here: Page[], who: SurvivorKind, back = 'Camp'): HTMLElement {
   const p = c.profile;
   const onRoad = kitInUse(c, who);
   const paddle = onRoad ? c.run.paddleKind : paddleFor(p, who);
@@ -663,10 +671,10 @@ export function kitStrip(c: Between, here: Page[], who: SurvivorKind): HTMLEleme
     {
       art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
       ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
-      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions<PaddleKind>(c, here, 'paddle', who))),
+      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle, { back, tab: 'camp' })) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions<PaddleKind>(c, here, 'paddle', who))),
     },
-    { art: packArt(packKindFor(p, who)), name: CONFIG.stash.packs[packKindFor(p, who)].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage) },
-    ...packSlotItems(c, here, pack, size, who),
+    { art: packArt(packKindFor(p, who)), name: CONFIG.stash.packs[packKindFor(p, who)].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage({ back, tab: 'camp' })) },
+    ...packSlotItems(c, here, pack, size, who, back),
   ];
   return slots(items);
 }
@@ -692,21 +700,21 @@ function watchesStood(c: Between): (Node | null)[] {
   ];
 }
 
-export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
+export const survivorPage = (kind: SurvivorKind, from: From = FROM_CAMP): Page => (c, here) => {
   const def = CONFIG.survivors[kind];
   const owned = unlockedSurvivors(c.profile).includes(kind);
   const w = wayIn(def, c.profile, owned, c.profile.survivor === kind, true);
-  if (w.state === 'hidden') return hiddenPage(c, `survivor-${kind}`, 'Collection', 'survivor', w.feat!);
+  if (w.state === 'hidden') return hiddenPage(c, `survivor-${kind}`, from, 'survivor', w.feat!);
   const st = standing(w, 'Survivor');
   // typed through string: with one row in the table "every other row" is `never`
   const others = (SURVIVOR_KINDS as string[]).filter((k) => k !== kind) as SurvivorKind[];
   return itemScreen(c, {
-    id: `survivor-${kind}`, back: 'Collection', name: def.name, line: def.line, art: liveHero(c.onHero, kind), hero: 'live', colour: standColour(kind),
+    id: `survivor-${kind}`, back: from.back, tab: from.tab, name: def.name, line: def.line, art: liveHero(c.onHero, kind), hero: 'live', colour: standColour(kind),
     chip: st.chip, eyebrow: st.eyebrow,
     body: [
       // the kit first: it is what the hero above is wearing
       sectionHeader({ title: 'Standing in' }),
-      kitStrip(c, here, kind),
+      kitStrip(c, here, kind, def.name),
       sectionHeader({ title: 'What they bring' }),
       group(
         def.ability
@@ -731,7 +739,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
             subtitle: ow.state === 'hidden' ? `${ow.feat!.line} to reveal.` : o.hook, detail: ow.note, dim: ow.state === 'locked' || ow.state === 'hidden',
             // nothing for one still hidden: you have not seen it yet
             icon: ow.state === 'hidden' ? undefined : survivorArt(k),
-            onTap: () => openPage(c, here, survivorPage(k)),
+            onTap: () => openPage(c, here, survivorPage(k, { back: def.name, tab: from.tab })),
           });
         }))
         : null,
@@ -751,7 +759,7 @@ export const survivorPage = (kind: SurvivorKind): Page => (c, here) => {
 
 /** the three drops, drawn as themselves, with how many caught */
 export const dropsPage: Page = (c) => {
-  return betweenPage(c, { id: 'drops', title: 'Drops', back: 'Collection', tab: 'collection' },
+  return betweenPage(c, { id: 'drops', title: 'Drops', back: 'Camp', tab: 'camp' },
     group(...DROP_KINDS.map((k) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });

@@ -3,7 +3,7 @@ kind: screen
 title: A place — W19, and its level sheet
 status: current
 updated: 2026-09-24
-verified: b237fb3791
+verified: c88276f51a
 figma: W19
 source:
   - src/ui/screens/place.ts#placePage
@@ -14,9 +14,8 @@ source:
 # A place
 
 Where a place is STUDIED (`placePage`): its levels at each difficulty and
-what you have done on them. Reached from [Places](places.md) and from a tap
-on the card in the middle of [Tonight's deck](tonight.md), taking its back
-label and its tab from whichever opened it.
+what you have done on them. Reached from a tap on the card in the middle of
+[Tonight's deck](tonight.md).
 
 **Top to bottom.**
 - The head: the boards and the hours (or *Endless*), the rule.
@@ -29,13 +28,12 @@ label and its tab from whichever opened it.
 - A legend footnote; on a siege, *Today's standings* ([standings](standings.md)).
 - *Your record here* (`stats.places`), *How hard*, *Contracts here*, *The
   place* (the story, the horde, the lane), *The chain*.
-- **Play** / **Play here** (Filled; disabled while shut or a night waits).
+- **Play** (Filled; disabled while shut or a night waits).
 
 **What a tap does.** A level → THE LEVEL SHEET, W6's shape built from the
 same `level.ts` rows as [the board preview](board-preview.md), with the
 level's record and no *Walk this road* (the road is walked from the map).
-*Play* from Tonight → [the loadout](loadout.md) at the difficulty shown;
-*Play here* → that choice and the Tonight tab.
+*Play* → [the loadout](loadout.md) at the difficulty shown.
 
 **Kit.** Segmented, Row, Group, Section header, Footnote, Button, the stat
 tiles, Node.

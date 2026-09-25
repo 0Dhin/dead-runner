@@ -39,4 +39,3 @@
 .pl-route__ended span { left: 4px; }
 
 /* a coming place has no route to draw; the slot keeps the column */
-.pl-mark--none { display: block; width: 24px; height: 30px; }
