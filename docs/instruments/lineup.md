@@ -3,7 +3,7 @@ kind: instrument
 title: the line-up — every way a survivor and a body of the horde varies, to look at
 status: current
 updated: 2026-09-26
-verified: 50afa40e37
+verified: 0379a1f7b0
 command: npm run dev, then /people.html
 source:
   - src/studio/lineup.ts
@@ -25,7 +25,7 @@ one at the top of the page.
   *Previous*, *Next*, `[` and `]`, or drawn by *Another person* and `R`),
   whole and close; then one section per thing that varies — body or
   chassis, role, kit, build, head, skin, hair, facial hair, the marks, the
-  augment — each card changing that one thing through a `Pin`
+  augment, a person's extras or a machine's parts — each card changing that one thing through a `Pin`
   (`meta/look.ts`), the seed drawn whole either way. CROSSED lays any two
   of those against each other, every pair (hair against skin to start);
   where both are the face's, drawn close.
@@ -40,7 +40,8 @@ one at the top of the page.
   crowd* draws the next.
 - A card's hover says what was drawn. A card opens its subject LIVE, docked
   right: turning, in any light, whole or its *Face* — a survivor on show,
-  braced, walking or as their FALLEN, in any shield and bag; a body walking
+  braced, walking, cheering a board cleared over and over, or as their
+  FALLEN, in any shield and bag; a body walking
   at the lens, lunging, alight, chilled or staggered, each set as the sim
   sets it, on a clock the page runs.
 - Cards are drawn onto their own canvases in one pass on the card's ground

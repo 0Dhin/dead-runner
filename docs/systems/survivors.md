@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-26
-verified: f90a5ec7ec
+verified: 88cc9e066e
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -118,7 +118,12 @@ girth, a weight it moves with and parts scaled, `BuildPart` — lean, broad,
 heavy, stocky), a head
 of the body's shapes, skin, irises, a hair style (bald and balding
 among them, a crest dyed now and then), what grows on the face (stubble to a
-full beard hanging below the jaw), now and then a scar or glasses.
+full beard hanging below the jaw), now and then a scar or glasses. Past
+the role's garment a person adds one to three EXTRAS of their own
+(`EXTRAS`, a stream of their own): a bandana, an armband or a patch,
+taped wrists, elbow or knee pads, rolled sleeves, a holster, a pouch,
+boots, dog tags, a vest over it all — one a place, only what their role
+would wear, never on steel, and nothing over a window in the chest.
 Built off the head's own box: a feature on the front plane, hair the head
 grown by its depth. The look says only what it knows: the build's scale by
 bone (`Look.build.frame`), the box a garment's gear was cut on where it is
@@ -129,7 +134,7 @@ skeleton and fitting the gear to the wearer are
 recently read going first past the cap, since the rig dresses by identity
 (`PaddleRig.wear`); every look fits `people.gearMax`. A `Pin` sets one of
 the seed's choices by hand — a build, a head, a kit, a skin, a hair style,
-what grows on the face, a mark — for [the line-up](../instruments/lineup.md):
+what grows on the face, a mark, the extras, a machine's parts — for [the line-up](../instruments/lineup.md):
 the stream is drawn whole either way, so every feature it leaves alone is
 the seed's.
 
@@ -142,8 +147,17 @@ up over the crown. A machine is one of two chassis
 (`BodyDef.chassis`): the riot UNIT behind a visor, or the ENDOSKELETON — a
 skull with a jaw and teeth, ribs, a spine and rods for limbs, its hardware
 the body's own gear — and now and then an antenna on the chest's top at the
-right shoulder, where no pack runs. A machine's lit eyes (`Look.visor`) dim while the thumb
-has the shield.
+right shoulder, where no pack runs. The endoskeleton's rods carry
+actuators and cable bundles, so it reads as a machine and not a skeleton.
+What a machine has been built up with since is its own: four to six PARTS
+on the endoskeleton, three to five on the unit (`PARTS`, `PART_COUNT`, a
+stream of their own), never one twice — a core that burns, sleeved cable,
+a spine harness, a bare circuit board, heat fins, a scrap breastplate or a
+plate on the thigh with its old paint, a hydraulic hose, status lamps, knee
+servos; on a unit vents, a work lamp, a sensor dish, hazard stripes, fins
+across the head. A part that burns is `glow` gear, drawn lit
+([the rig](render-bearer.md)), at most `people.glowMax` a look. A
+machine's lit eyes (`Look.visor`) dim while the thumb has the shield.
 
 **Traits** (`CONFIG.traits`) are SIDEGRADES like every row: a plus and its
 price, measured on the levels (`--trait`, [the measurement](../measurements/traits.md)),
@@ -219,7 +233,9 @@ A person is not a row and has no file: their portrait is drawn at runtime
   dive, the bash, the Relief's watch and the Scout's look ahead there too.
 - Every seed draws someone the rig can wear and the roster can keep; every
   build, style and beard a body weights is drawn and nothing else; a heavy
-  build buries nothing; each chassis has its eyes; traits are sidegrades and
+  build buries nothing; each chassis has its eyes; extras are one a place,
+  the role's and never on steel; a machine's parts are within its count and
+  never twice; every light and box fits the rig; traits are sidegrades and
   never the pips; a person off a disk is salvaged — `test/people.test.ts`.
 - Rest and wounds, the road, the gate and bunks, mending and rebuilding,
   the traits in the mods, the save from before people — `test/roster.test.ts`.
@@ -236,6 +252,7 @@ A person is not a row and has no file: their portrait is drawn at runtime
   [wounds are lives, and rest heals them](../decisions/2026-09-25-wounds-are-lives-and-rest-heals-them.md) ·
   [missing, then turned](../decisions/2026-09-25-a-fallen-survivor-is-missing-then-turned.md)
 - Log: [the roster](../log/2026-09-25-the-roster.md) · [the looks](../log/2026-09-25-the-looks-and-the-review.md) ·
-  [the Brawler and the Scout](../log/2026-09-25-the-brawler-and-the-scout.md)
+  [the Brawler and the Scout](../log/2026-09-25-the-brawler-and-the-scout.md) ·
+  [extras, parts and reaches](../log/2026-09-26-extras-parts-and-reaches.md)
 - Measurements: [the traits](../measurements/traits.md) · [the roles](../measurements/roles.md)
 - Screens: [a person's page](../screens/item-survivor.md) · [the Camp](../screens/camp.md) · [loadout](../screens/loadout.md)

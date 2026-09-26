@@ -5,8 +5,8 @@
 // right; on an upright bone +x tips it back, +z tips its top left, +y turns it left.
 // See docs/systems/render-bearer.md.
 
-import { Euler, Matrix4, Vector3 } from 'three';
-import type { Habit, Manner, Motion } from '../config.ts';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { CONFIG, type Habit, type Manner, type Motion } from '../config.ts';
 import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
@@ -229,10 +229,7 @@ export function showIdlePose(t: Pose, kind: Motion['show'], u: number, k: number
   if (k <= 0) return;
   switch (kind) {
     case 'tap': {
-      // a hand across to the chest, tapped twice: all's well
-      addX(t, B.armR, 0.4 * k);
-      addZ(t, B.armR, -0.95 * k);
-      addX(t, B.foreArmR, (1.55 + 0.2 * (bump(u, 0.45, 0.1) + bump(u, 0.62, 0.1))) * k);
+      // a hand across to the chest (`idleReach`), tapped twice: all's well
       addX(t, B.head, -0.06 * k);
       break;
     }
@@ -243,30 +240,28 @@ export function showIdlePose(t: Pose, kind: Motion['show'], u: number, k: number
     }
     case 'shadow': {
       // up into a guard, two jabs at the air, the trunk turning into them
+      // the fist's guard and jabs are its reach (`idleReach`)
       const jab = Math.max(bump(u, 0.38, 0.09), bump(u, 0.66, 0.09));
-      addX(t, B.armR, 1.35 * k);
-      addZ(t, B.armR, -0.12 * k);
-      addX(t, B.foreArmR, (2 - 1.75 * jab) * k);
       addY(t, B.chest, 0.22 * jab * k);
       addX(t, B.head, -0.05 * Math.sin(u * Math.PI * 6) * k);
       setFingersX(t, 1.3 * k);
       break;
     }
     case 'shade': {
-      // a hand over the eyes, the street scanned under it
-      addX(t, B.armR, 1.25 * k);
-      addZ(t, B.armR, -0.55 * k);
-      addX(t, B.foreArmR, 2.15 * k);
-      addY(t, B.head, 0.45 * Math.sin(u * Math.PI * 2) * k);
-      addY(t, B.neck, 0.2 * Math.sin(u * Math.PI * 2) * k);
+      // a hand over the eyes (`idleReach`, on the head, so it goes where
+      // the head turns), the street scanned under it with the shoulders
+      // turning too: the head alone would drag the arm across the chest
+      const scan = Math.sin(u * Math.PI * 2) * k;
+      addY(t, B.chest, 0.15 * scan);
+      addY(t, B.neck, 0.15 * scan);
+      addY(t, B.head, 0.3 * scan);
       break;
     }
     case 'diagnose': {
       // a self-test: the head to three fixes, then the forearm worked twice
+      // …the forearm's reach (`idleReach`)
       const fix = Math.min(2, Math.floor(u * 3.2)) - 1;
       addY(t, B.head, 0.5 * fix * k);
-      addX(t, B.armR, 0.45 * k);
-      addX(t, B.foreArmR, 1.5 * (Math.floor(u * 6) % 2) * k);
       break;
     }
   }
@@ -278,10 +273,7 @@ export function habitPose(t: Pose, habit: Habit, u: number, k: number): void {
   if (k <= 0) return;
   switch (habit) {
     case 'strap': {
-      // the charges on the strap, checked
-      addX(t, B.armR, 0.85 * k);
-      addZ(t, B.armR, -0.6 * k);
-      addX(t, B.foreArmR, 2.1 * k);
+      // the charges on the strap, checked (the hand's reach, `habitReach`)
       addX(t, B.fingersR, 0.6 * Math.max(bump(u, 0.45, 0.1), bump(u, 0.6, 0.1)) * k);
       addX(t, B.head, -0.12 * k);
       addY(t, B.head, 0.15 * k);
@@ -305,10 +297,7 @@ export function habitPose(t: Pose, habit: Habit, u: number, k: number): void {
       break;
     }
     case 'yawn': {
-      // a stretch overhead, the head back
-      addX(t, B.armR, 2.7 * k);
-      addZ(t, B.armR, 0.2 * k);
-      addX(t, B.foreArmR, 0.3 * k);
+      // a stretch overhead (the hand's reach, `habitReach`), the head back
       addX(t, B.neck, 0.2 * k);
       addX(t, B.head, 0.3 * k);
       addX(t, B.chest, 0.1 * k);
@@ -320,35 +309,24 @@ export function habitPose(t: Pose, habit: Habit, u: number, k: number): void {
 /** A cleared board, the role's cheer (`Motion.cheer`) with the free (left)
  *  arm while the right rests on the shield; `u` 0..1 through it, `k` its
  *  envelope. An overlay. */
-export function cheerPose(t: Pose, cheer: Motion['cheer'], u: number, k: number, clock: number): void {
+export function cheerPose(t: Pose, cheer: Motion['cheer'], u: number, k: number): void {
   if (k <= 0) return;
   const fist = (): void => { addX(t, B.fingersL, 1.3 * k); addX(t, B.thumbL, 0.6 * k); };
   switch (cheer) {
+    // a fist up, a pump, a flex and a salute are the hand's reach (`cheerReach`)
     case 'fist':
-      addX(t, B.armL, 2.8 * k);
-      addZ(t, B.armL, 0.1 * k);
-      addX(t, B.foreArmL, 0.25 * k);
       addX(t, B.head, 0.12 * k);
       fist();
       break;
     case 'pump':
-      addX(t, B.armL, 1.3 * k);
-      addZ(t, B.armL, -0.2 * k);
-      addX(t, B.foreArmL, (2.1 + 0.45 * Math.sin(clock * 16)) * k);
       addX(t, B.chest, -0.06 * k);
       fist();
       break;
     case 'flex':
-      addX(t, B.armL, 1.55 * k);
-      addZ(t, B.armL, -1.1 * k);
-      addX(t, B.foreArmL, 2.3 * k);
       addX(t, B.chest, 0.1 * k);
       fist();
       break;
     case 'salute':
-      addX(t, B.armL, 1.25 * k);
-      addZ(t, B.armL, 0.6 * k);
-      addX(t, B.foreArmL, 2.15 * k);
       addX(t, B.head, 0.06 * k);
       break;
     case 'spin': {
@@ -360,6 +338,104 @@ export function cheerPose(t: Pose, cheer: Motion['cheer'], u: number, k: number,
       addX(t, B.foreArmL, 1.2 * k);
       break;
     }
+  }
+}
+
+// ── a free hand's reach to its own body ───────────────────────────────────
+// A hand that comes near the body is not posed by angles, which land it on a
+// lean chest and inside a heavy one: it is REACHED to a place on the body's
+// own boxes, measured off them as they stand, the arm solved to it (the rig's
+// `Reach`). What it reaches on the head goes where the head turns.
+
+/** a place on a bone's box as fractions of it from its middle (x his right,
+ *  y up, z back), `out` metres in front of that (−z is the front); the
+ *  elbow's pole; whether the palm turns to the box; and how much */
+export interface Reach { bone: number; x: number; y: number; z: number; out: number; pole: readonly number[]; palm: boolean; w: number }
+
+/** the elbows' poles (x out, y up, z back): the shoulder hinges at the
+ *  chest's side, so an elbow that drops or swings behind a hand before the
+ *  body drives the arm through the chest; it goes out and forward.
+ *  FRONT before the ribs, a little out; SIDE out to the side and forward;
+ *  HIGH out at the shoulder's height; UP out and above it */
+export const FRONT = [0.48, -0.26, -0.84] as const;
+const SIDE = [0.84, -0.26, -0.48] as const;
+const HIGH = [0.9, 0.3, -0.3] as const;
+const UP = [0.9, 0.43, 0] as const;
+
+function aim(r: Reach, bone: number, x: number, y: number, out: number, k: number, pole: readonly number[], palm = false): void {
+  r.bone = bone; r.x = x; r.y = y; r.z = -0.5; r.out = out; r.pole = pole; r.palm = palm; r.w = k;
+}
+
+/** On show, where the role's idle takes the free (right) hand; nothing for
+ *  an idle posed by angles alone (a pat is the ball's). */
+export function idleReach(r: Reach, kind: Motion['show'], u: number, k: number): void {
+  r.w = 0;
+  if (k <= 0) return;
+  switch (kind) {
+    case 'tap': {
+      // the palm flat across the breastbone, the fingers over the heart,
+      // tapped twice onto what is worn there — a vest's plate and a pack's
+      // harness stand 4 cm proud; across to the heart itself, the upper arm
+      // would cut the chest's corner whatever the elbow did
+      const tap = bump(u, 0.45, 0.1) + bump(u, 0.62, 0.1);
+      aim(r, B.chest, 0.1, -0.02, 0.08 - 0.02 * tap, k, FRONT, true);
+      break;
+    }
+    case 'shadow': {
+      // a guard before the chin, and two jabs straight out from the shoulder
+      const jab = Math.max(bump(u, 0.38, 0.09), bump(u, 0.66, 0.09));
+      aim(r, B.chest, 0.34 + 0.28 * jab, 1.05 - 0.3 * jab, 0.2 + 0.34 * jab, k, SIDE);
+      break;
+    }
+    case 'shade':
+      // flat over the brows, a hand's breadth out, on the head
+      aim(r, B.head, 0.32, 0.34, 0.15, k, HIGH);
+      break;
+    case 'diagnose': {
+      // the forearm raised before the chest, worked up and down twice
+      const worked = Math.floor(u * 6) % 2;
+      aim(r, B.chest, 0.32, 0.15 + 0.35 * worked, 0.18, k, SIDE);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+/** On show, where a trait's habit takes the free hand; nothing for a
+ *  shoulder rolled or a steel hand flexed, posed by angles clear of the body. */
+export function habitReach(r: Reach, habit: Habit, k: number): void {
+  r.w = 0;
+  if (k <= 0) return;
+  // the strap on the chest; a yawn's stretch straight up over the shoulder
+  if (habit === 'strap') aim(r, B.chest, 0.28, 0.2, 0.07, k, SIDE, true);
+  else if (habit === 'yawn') aim(r, B.chest, 0.6, 2.5, -0.09, k, UP);
+}
+
+/** A cleared board, where the cheer takes the free (left) hand; nothing for
+ *  the machine's head. */
+export function cheerReach(r: Reach, cheer: Motion['cheer'], k: number, clock: number): void {
+  r.w = 0;
+  if (k <= 0) return;
+  switch (cheer) {
+    case 'fist':
+      // straight up over the shoulder, a little before it
+      aim(r, B.chest, -0.6, 2.5, -0.09, k, UP);
+      break;
+    case 'pump':
+      // the fist pumped before the chest
+      aim(r, B.chest, -0.22, 0.55 + 0.25 * Math.sin(clock * 16), 0.26, k, SIDE);
+      break;
+    case 'flex':
+      // the upper arm out level, the fist up beside the head, clear of it
+      aim(r, B.chest, -1.45, 1.35, -0.12, k, UP);
+      break;
+    case 'salute':
+      // the hand's edge at the brow, off its side
+      aim(r, B.head, -0.65, 0.3, 0.075, k, HIGH);
+      break;
+    default:
+      break;
   }
 }
 
@@ -499,7 +575,131 @@ export function snapPose(t: Pose, side: number, k: number): void {
   addX(t, B.head, -0.06 * k);
 }
 
+// ── the ball on show ──
+
+const SHOW = CONFIG.render.hero.show;
+const vPat = new Vector3();
+
+/** On show, where the waiting ball rides and where the wrists that hold it
+ *  go, in the root's frame, off the wearer's own trunk — the widest and
+ *  deepest of the chest and the belly at rest, so a broad chest or a heavy
+ *  belly never swallows it: in the free (left) hand off the trunk's front
+ *  corner, or before its middle in both bare hands. A keeper's pat (`pat`
+ *  its weight) brings it up before the middle and the other hand pats its
+ *  near side (`tap` 0..1 the pat's bounce): from its corner the ball is past
+ *  the far side of a wide chest and out of a short arm's reach, and a hand
+ *  on its top as well as one under it would straighten an arm through a
+ *  deep chest. `follow` lifts the holding hands after a toss. */
+export function showHold(sk: Skeleton, hands: boolean, pat: number, follow: number, tap: number, ball: Vector3, left: Vector3, right: Vector3): void {
+  const c = B.chest * 3;
+  const b = B.belly * 3;
+  const foot = sk.pivot[B.pelvis * 3 + 1] + sk.pivot[b + 1] + sk.pivot[c + 1] + sk.at[c + 1] - sk.box[c + 1] / 2;
+  const side = Math.max(sk.box[c], sk.box[b]) / 2;
+  const front = Math.max(sk.box[c + 2], sk.box[b + 2]) / 2;
+  const r = CONFIG.ball.r;
+  if (hands) {
+    ball.set(0, foot + SHOW.both.y, -(front + SHOW.both.z));
+    left.set(ball.x - (r + 0.03), ball.y + follow - SHOW.palm.side, ball.z + SHOW.palm.back);
+    right.set(ball.x + r + 0.03, ball.y + follow - SHOW.palm.side, ball.z + SHOW.palm.back);
+    return;
+  }
+  ball.set(-(side + SHOW.hold.x), foot + SHOW.hold.y, -(front + SHOW.hold.z));
+  if (pat > 0) {
+    // out before him first, then in, so it passes clear of the chest's corner
+    vPat.set(-SHOW.pat.x, foot + SHOW.pat.y, -(front + SHOW.pat.z));
+    const fore = 1 - (1 - pat) * (1 - pat);
+    const across = pat * pat;
+    ball.set(ball.x + (vPat.x - ball.x) * across, ball.y + (vPat.y - ball.y) * pat, ball.z + (vPat.z - ball.z) * fore);
+  }
+  // the wrist behind the ball, so it rests on the palm's middle and not the
+  // wrist; held out to be patted, from under its outer side, nearer its shoulder
+  left.set(ball.x - 0.08 * pat, ball.y + follow - (r + SHOW.palm.under) + 0.04 * pat, ball.z + SHOW.palm.back);
+  if (pat > 0) right.set(ball.x + r + 0.02 + 0.03 * tap, ball.y - 0.03, ball.z + SHOW.palm.back * 0.5);
+}
+
 // ── the arm solve ──
+
+/** where an arm solve puts the elbow when nothing else says, in the chest's
+ *  frame (x his right, y up, z back), mirrored for the left: out and a
+ *  little forward on the shield's handles; out, down and a little forward
+ *  while a hand carries the ball on show — one dropped behind the ball
+ *  drives a deep chest's arm through it */
+export const POLE_OUT = [1, -0.45, -0.1] as const;
+export const POLE_HOLD = [0.8, -0.4, -0.45] as const;
+
+/** the palm's middle past the wrist, metres at scale 1: a reach lands the palm */
+const REACH_PALM = 0.07;
+const vShoulder = new Vector3();
+const vBack = new Vector3();
+const mBack = new Matrix4();
+
+/** Where a reach lands, in the frame `world` is in: the point on its box (a
+ *  fraction of the box from its middle, then `out` in front of it), the
+ *  wrist drawn back toward the shoulder by the hand's own length so it is
+ *  the PALM that lands there, not the wrist inside the body. A palm laid on
+ *  the box draws it back along the box's face, as fingers lie on it: drawn
+ *  toward a shoulder behind that face, the wrist would sink the forearm. */
+export function reachPoint(sk: Skeleton, world: readonly Matrix4[], r: Reach, arm: number, out: Vector3): void {
+  const b = r.bone;
+  out.set(
+    sk.offset[b * 3] + r.x * sk.size[b * 3],
+    sk.offset[b * 3 + 1] + r.y * sk.size[b * 3 + 1],
+    sk.offset[b * 3 + 2] + r.z * sk.size[b * 3 + 2] - r.out,
+  );
+  vShoulder.set(sk.pivot[arm * 3], sk.pivot[arm * 3 + 1], sk.pivot[arm * 3 + 2]).applyMatrix4(world[B.chest]);
+  // the pull, in the box's own frame
+  mBack.copy(world[b]).invert();
+  const back = vBack.copy(vShoulder).applyMatrix4(mBack).sub(out);
+  if (r.palm) back.z = 0;
+  const len = back.length();
+  if (len > 1e-4) out.addScaledVector(back, Math.min(REACH_PALM * sk.scale, len * 0.3) / len);
+  out.applyMatrix4(world[b]);
+}
+
+const vReach = new Vector3();
+
+/** A reach laid over what already holds a hand (`hand`, at weight `w`, its
+ *  elbow toward `pole`): the target moved to the reach by its share of the
+ *  two — all of it where nothing else holds the hand, so a hand let go is not
+ *  drawn in from a target behind him — and the pole turned as far toward the
+ *  reach's, never snapped. Both are written in place; the weight the arm is
+ *  solved at is returned. */
+export function reachOver(sk: Skeleton, world: readonly Matrix4[], r: Reach, arm: number, hand: Vector3, w: number, pole: number[]): number {
+  if (r.w <= 0) return w;
+  const share = r.w / (r.w + w);
+  reachPoint(sk, world, r, arm, vReach);
+  hand.lerp(vReach, share);
+  for (let a = 0; a < 3; a++) pole[a] += (r.pole[a] - pole[a]) * share;
+  return Math.max(w, r.w);
+}
+
+const vWrist = new Vector3();
+const vPalm = new Vector3();
+const vFing = new Vector3();
+const vAx = new Vector3();
+const vAy = new Vector3();
+const vAz = new Vector3();
+const mAim = new Matrix4();
+const qPar = new Quaternion();
+
+/** the local turn that points a hand's palm at `aim` (the parent's frame is
+ *  `parent`, the hand's pivot in it `pivot`): the palm faces −Z, the fingers
+ *  carry on from the forearm as far as the palm lets them, and so the thumb
+ *  falls outward on either hand */
+export function palmAt(parent: Matrix4, pivot: Vector3, aim: Vector3, out: Quaternion): void {
+  vWrist.copy(pivot).applyMatrix4(parent);
+  vPalm.copy(aim).sub(vWrist).normalize();
+  parent.extractBasis(vAx, vAy, vAz);
+  // the fingers: down the forearm, off the palm's normal
+  vFing.copy(vAy).negate().addScaledVector(vPalm, vAy.dot(vPalm));
+  if (vFing.lengthSq() < 1e-6) vFing.copy(vAz).negate();
+  vFing.normalize();
+  vAy.copy(vFing).negate();
+  vAz.copy(vPalm).negate();
+  vAx.crossVectors(vAy, vAz).normalize();
+  out.setFromRotationMatrix(mAim.makeBasis(vAx, vAy, vAz));
+  out.premultiply(qPar.setFromRotationMatrix(parent).invert());
+}
 
 const vD = new Vector3();
 const vP = new Vector3();

@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BUILD_KINDS, CONFIG, FACIAL_HAIR, HAIR_STYLES, KINDS, ROLE_KINDS, TRAIT_IDS, type BuildKind, type Gear, type RunMods } from '../src/config.ts';
 import { B, bearerSkeleton, gearOn, type V3 } from '../src/render/body.ts';
-import { featuresOf, lookOf } from '../src/meta/look.ts';
+import { EXTRAS, featuresOf, lookOf, PART_COUNT, PARTS, type PartKind } from '../src/meta/look.ts';
 import { bearerOf, cleanName, crew, fullName, grown, livesOf, mix, person, personFrom, rankOf, rememberedFrom, traitPool, type Person } from '../src/meta/people.ts';
 import { faceOf, paintFaces, type Held } from '../src/ui/faces.ts';
 import { SAMPLE_PEOPLE } from './helpers.ts';
@@ -183,7 +183,8 @@ describe('a look drawn from the same seed', () => {
       const p = person(mix(0xa4, i), { kind: 'cyborg' });
       if (p.augment !== 'arm') continue;
       const look = lookOf(p);
-      const steel = look.morph?.foreArmL?.color !== undefined ? 'foreArmL' : 'foreArmR';
+      // the steel one is the forearm coloured other than the skin (a rolled sleeve bares the other)
+      const steel = look.morph?.foreArmL?.color !== undefined && look.morph.foreArmL.color !== look.skin ? 'foreArmL' : 'foreArmR';
       const flesh = steel === 'foreArmL' ? 'foreArmR' : 'foreArmL';
       const role = CONFIG.roles[p.role].garment.gear;
       const own = (g: Gear): boolean => role.some((r) => r.offset === g.offset);
@@ -235,6 +236,70 @@ describe('a look drawn from the same seed', () => {
       expect(endo.visor, 'the endoskeleton\'s eyes').toBeDefined();
       expect(endo.morph?.jaw?.hide, 'the endoskeleton\'s jaw').not.toBe(true);
       for (const bone of ['eyeL', 'eyeR']) expect(endo.morph?.[bone]?.hide, `its ${bone}`).not.toBe(true);
+    }
+  });
+
+  it('a person adds a few extras of their own: one a place, only what their role wears, never on steel', () => {
+    for (const p of people) {
+      const f = featuresOf(p);
+      if (p.kind === 'robot') {
+        expect(f.extras, p.id).toEqual([]);
+        continue;
+      }
+      expect(f.extras.length, p.id).toBeGreaterThanOrEqual(1);
+      expect(f.extras.length, p.id).toBeLessThanOrEqual(3);
+      expect(new Set(f.extras.map((k) => EXTRAS[k].at)).size, `${p.id}: one a place`).toBe(f.extras.length);
+      for (const k of f.extras) expect(EXTRAS[k].roles, `${p.id} (${p.role}) in ${k}`).toContain(p.role);
+      // a chest with a window in it shows it
+      if (p.augment === 'core') expect(f.extras.filter((k) => k === 'vest' || k === 'tags'), p.id).toEqual([]);
+    }
+    // a wrap, a pad or a rolled sleeve lies on the flesh forearm and leaves the steel one be
+    let seen = 0;
+    for (let i = 0; i < 400 && seen < 10; i++) {
+      const p = person(mix(0xa4, i), { kind: 'cyborg' });
+      if (p.augment !== 'arm') continue;
+      const bare = lookOf(p, { extras: [] });
+      const steel = bare.morph?.foreArmL?.color !== undefined && bare.morph.foreArmL.color !== bare.skin ? 'foreArmL' : 'foreArmR';
+      const on = (look: typeof bare): number => look.gear.filter((g) => g.bone === steel).length;
+      for (const k of ['wraps', 'elbows', 'sleeves'] as const) {
+        const worn = lookOf(p, { extras: [k] });
+        expect(on(worn), `${p.id} in ${k}`).toBe(on(bare));
+        expect(worn.morph?.[steel]?.color, `${p.id} in ${k}`).toBe(bare.morph?.[steel]?.color);
+      }
+      seen++;
+    }
+    expect(seen).toBe(10);
+  });
+
+  it('a machine is built up with a few parts off its chassis\' table, never one twice; a person with none', () => {
+    for (let i = 0; i < 200; i++) {
+      for (const body of ['unit', 'endo'] as const) {
+        const p = person(mix(0x9a7, i), { kind: 'robot', body });
+        const f = featuresOf(p);
+        const [lo, hi] = PART_COUNT[body];
+        expect(f.parts.length, p.id).toBeGreaterThanOrEqual(lo);
+        expect(f.parts.length, p.id).toBeLessThanOrEqual(hi);
+        expect(new Set(f.parts).size, `${p.id}: a part twice`).toBe(f.parts.length);
+        for (const k of f.parts) expect(PARTS[body][k], `${body} with ${k}`).toBeGreaterThan(0);
+        expect(f.extras, p.id).toEqual([]);
+      }
+    }
+    for (const p of people) if (p.kind !== 'robot') expect(featuresOf(p).parts, p.id).toEqual([]);
+  });
+
+  it('every light fits the rig\'s glow slots and every box its capacity, a machine with the most parts it can draw', () => {
+    const lights = (look: ReturnType<typeof lookOf>): number => look.gear.filter((g) => g.glow !== undefined).length;
+    for (const p of people) expect(lights(lookOf(p)), p.id).toBeLessThanOrEqual(P.glowMax);
+    // every set of as many parts as a chassis draws at most
+    const sets = (keys: PartKind[], n: number): PartKind[][] =>
+      n === 0 ? [[]] : keys.flatMap((k, i) => sets(keys.slice(i + 1), n - 1).map((rest) => [k, ...rest]));
+    for (const body of ['unit', 'endo'] as const) {
+      const p = person(mix(0x9a8, 1), { kind: 'robot', body });
+      for (const parts of sets(Object.keys(PARTS[body]) as PartKind[], PART_COUNT[body][1])) {
+        const look = lookOf(p, { parts });
+        expect(lights(look), `${body} with ${parts.join(', ')}`).toBeLessThanOrEqual(P.glowMax);
+        expect(look.gear.length, `${body} with ${parts.join(', ')}`).toBeLessThanOrEqual(P.gearMax);
+      }
     }
   });
 
@@ -425,7 +490,10 @@ describe('a pin (the line-up)', () => {
         const f = featuresOf(p, { hair });
         expect({ ...f, plate: own.plate }).toEqual({ ...own, hair });
       }
+      for (const extras of [[], ['boots'], ['bandana', 'knees']] as const) expect(featuresOf(p, { extras: [...extras] })).toEqual({ ...own, extras });
     }
+    const robot = person(mix(0x9a8, 2), { kind: 'robot', body: 'endo' });
+    expect(featuresOf(robot, { parts: ['hose'] })).toEqual({ ...featuresOf(robot), parts: ['hose'] });
   });
 
   it('left empty, is the person as drawn', () => {

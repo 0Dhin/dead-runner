@@ -398,7 +398,7 @@ describe('the bearer\'s colours', () => {
       const p = person(mix(0xa7, i), { kind: 'cyborg', role: 'brawler' });
       if (p.augment !== 'arm') continue;
       const look = lookOf(p);
-      const steel = look.morph?.foreArmL?.color !== undefined ? 'foreArmL' : 'foreArmR';
+      const steel = look.morph?.foreArmL?.color !== undefined && look.morph.foreArmL.color !== look.skin ? 'foreArmL' : 'foreArmR';
       const flesh = steel === 'foreArmL' ? 'foreArmR' : 'foreArmL';
       const s = surfaces(p);
       expect([s[steel], s[flesh]], p.id).toEqual([1, 2]);

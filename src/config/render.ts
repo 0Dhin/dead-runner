@@ -558,23 +558,29 @@ export const RENDER = {
   hero: {
     zoom: 1.0, lift: 0.08, tall: { zoom: 1.4, lift: 0.1 },
     /** the display pose (`PaddleRig.showcase`): turned to face the lens, at
-     *  ease before his shield. A waiting ball rides the free hand at
-     *  `hold` (his root frame: x out to that side, y up from the pelvis, z
-     *  forward, units), or bare hands cradle it at `both`; every `toss.every`
-     *  seconds it goes up `toss.h` and comes down over `toss.time`, the hand
-     *  following `toss.follow` of the way. The head turns `look` (radians) to
-     *  the lens, and tips up `look.toss` at the top of a toss. */
+     *  ease before his shield. A waiting ball rides the free hand off the
+     *  wearer's own trunk, the widest and deepest of the chest and the belly
+     *  (`showHold`): `hold` puts its middle x out past the trunk's side, z
+     *  before its front and y above the chest's foot (units); bare hands
+     *  cradle it at `both`, z before the trunk's front and y from the
+     *  chest's foot; a keeper's pat brings it up to `pat`, x out from the
+     *  middle, for the other hand to pat its near side. Every
+     *  `toss.every` seconds it goes up `toss.h` and comes down over
+     *  `toss.time`, the hand following `toss.follow` of the way. The head
+     *  turns `look` (radians) to the lens, and tips up `look.toss` at the
+     *  top of a toss. */
     show: {
       /** the shield planted on its base as it stands against the horde,
        *  square to the lens and `back` behind him down the lens's line, so
        *  it is centred on him: his barricade, framing him and hiding nothing */
       shield: { back: 0.36 },
-      hold: { x: 0.36, y: 0.4, z: 0.22 },
+      hold: { x: 0.134, y: 0.02, z: 0.073 },
+      pat: { x: 0.06, y: 0.13, z: 0.21 },
       /** the hand under a held ball: its wrist `under` below the ball's
        *  underside and `back` toward him, so the ball sits on the palm's middle;
        *  bare hands at its sides, their wrists `side` below its middle */
       palm: { under: 0.035, back: 0.06, side: 0.025 },
-      both: { y: 0.3, z: 0.3 },
+      both: { y: -0.08, z: 0.19 },
       toss: { h: 0.34, every: 3.6, time: 0.62, follow: 0.3 },
       look: { yaw: 0.32, pitch: 0.06, toss: 0.16 },
       /** between tosses, `at` s after one, an idle of `time` s: the role's

@@ -40,6 +40,10 @@ export interface Features {
   glasses: boolean;
   /** a cyborg's steel plate in the scalp, beside the augment */
   plate: boolean;
+  /** what a person wears past their role's garment (`EXTRAS`) */
+  extras: ExtraKind[];
+  /** what a machine was built up with past its chassis (`PARTS`) */
+  parts: PartKind[];
 }
 
 /** Some of what the seed draws, set by hand (the line-up, `people.html`): an
@@ -58,6 +62,9 @@ export interface Pin {
   scar?: boolean;
   glasses?: boolean;
   plate?: boolean;
+  /** exactly these, whatever the seed drew (none is `[]`) */
+  extras?: ExtraKind[];
+  parts?: PartKind[];
 }
 const NO_PIN: Pin = {};
 
@@ -70,6 +77,8 @@ const CUT: Body = 'masc';
 const METAL = 0x7c828a;
 const JOINT = 0x33373e;
 const STEEL = 0x9aa1a8;
+/** a machine's actuators and cable sleeving */
+const RUBBER = 0x2a2d33;
 /** the eyes that burn — a machine's, and a cyborg's replaced one */
 const EMBER = { lit: 0xff5a36, dim: 0x8a2418 };
 
@@ -192,10 +201,14 @@ function draw(s: Sitter, pin: Pin): { look: Look; features: Features } {
     manner: mannerOf(frame.weight, s.traits),
     cloth: { ...role.garment.cloth },
   };
-  const features: Features = { build, hair: null, facial: 'none', scar: false, glasses: false, plate: false };
+  const features: Features = { build, hair: null, facial: 'none', scar: false, glasses: false, plate: false, extras: [], parts: [] };
   if (body.chassis === 'unit') unit(look, r, shape, trim);
   else if (body.chassis === 'endo') endo(look, r, shape, tone('gloves'), trim);
   else person(look, r, s, shape, body, bevelK, features, pin);
+  // …then what is worn and built on past that, off streams of their own, so
+  // everything above is the seed's as it always was
+  if (body.chassis) features.parts = machine(look, s.seed, body.chassis, pin);
+  else features.extras = extras(look, s, pin);
   return { look, features };
 }
 
@@ -540,7 +553,7 @@ function augment(look: Look, a: Augment, side: number, H: Head, at: FaceAt): voi
     const d = look.cut?.chest?.[2] ?? morph.chest?.size?.[2] ?? 0.245;
     const zc = -d / 2;
     out.push({ bone: 'chest', offset: [0, 0.15, zc - 0.003], size: [0.13, 0.12, 0.01], color: JOINT, bevel: 0.008 });
-    out.push({ bone: 'chest', offset: [0, 0.15, zc - 0.006], size: [0.05, 0.05, 0.008], color: 0xd08a3a, bevel: 0.008 });
+    out.push({ bone: 'chest', offset: [0, 0.15, zc - 0.006], size: [0.05, 0.05, 0.008], color: 0xd08a3a, glow: 0xffa04a, bevel: 0.008 });
     for (const y of [0.115, 0.15, 0.185]) out.push({ bone: 'chest', offset: [0, y, zc - 0.011], size: [0.14, 0.012, 0.008], color: STEEL, bevel: 0.003 });
   }
 }
@@ -624,6 +637,18 @@ function endo(look: Look, r: Prng, shape: HeadShape, steel: number, trim: number
   }
   for (const sgn of [-1, 1]) litEye(look, H, sgn, { eyeX, eyeY }, 0.03, 0.022, 0.008, false);
   if (r.next() < 0.3) antenna(look, trim);
+  // what drives the frame: an actuator before each upper arm and thigh, a
+  // cable bundle down each forearm, a guard down each shin, bundles either
+  // side of the lumbar column and a plate under the ribs — still a skeleton,
+  // never an empty one
+  for (const b of ['L', 'R']) {
+    out.push({ bone: `arm${b}`, offset: [0, -0.15, -0.03], size: [0.036, 0.2, 0.036], color: RUBBER, bevel: 0.01 });
+    out.push({ bone: `foreArm${b}`, offset: [0, -0.12, -0.022], size: [0.03, 0.18, 0.028], color: RUBBER, bevel: 0.008 });
+    out.push({ bone: `thigh${b}`, offset: [0, -0.2, -0.038], size: [0.046, 0.3, 0.04], color: RUBBER, bevel: 0.012 });
+    out.push({ bone: `shin${b}`, offset: [0, -0.15, -0.032], size: [0.052, 0.18, 0.012], color: STEEL, bevel: 0.004 });
+    out.push({ bone: 'belly', offset: [b === 'L' ? -0.05 : 0.05, 0.095, -0.01], size: [0.03, 0.17, 0.036], color: RUBBER, bevel: 0.01 });
+  }
+  out.push({ bone: 'chest', offset: [0, 0.015, 0], size: [0.26, 0.022, 0.16], color: STEEL, bevel: 0.006 });
 }
 
 /** an antenna standing on its base, the `strap` bone, which whips: on the
@@ -634,3 +659,324 @@ function antenna(look: Look, trim: number): void {
   look.cloth!.strap = { swing: 1, hang: false };
   look.gear.push({ bone: 'strap', offset: [0, 0.41, 0], size: [0.05, 0.03, 0.05], color: trim });
 }
+
+// ── what a machine is built up with ───────────────────────────────────────
+// A chassis is the factory's; what a machine has been patched and built up
+// with since is its own, a few PARTS drawn off a stream of their own: cables
+// and boards, fins, a core that burns, lamps, scrap bolted on. The board's
+// camera sees a machine from behind and above, the Camp's lens from the
+// front: fins, dishes, stripes and lamps are on the shoulders and the head
+// for the one, the core, a board and the scrap before the body for the other.
+
+export type PartKind = 'core' | 'cables' | 'spine' | 'board' | 'fins' | 'plate' | 'scrap' | 'hose' | 'lamps' | 'servos' | 'vents' | 'lamp' | 'dish' | 'stripes' | 'sinks';
+const PARTS_SALT = 0x51ab3c2d;
+/** what each chassis is built up with, and how often */
+export const PARTS: Record<'unit' | 'endo', Partial<Record<PartKind, number>>> = {
+  endo: { core: 3, cables: 3, spine: 3, board: 2, fins: 2, plate: 2, scrap: 2, hose: 2, lamps: 2, servos: 2 },
+  unit: { core: 2, cables: 2, vents: 3, lamp: 2, dish: 1, stripes: 2, scrap: 3, lamps: 2, sinks: 2, board: 1 },
+};
+/** how many a machine has, at least and at most */
+export const PART_COUNT = { endo: [4, 6], unit: [3, 5] } as const;
+/** a cable's sleeve, a scrap plate's paint, a board, its chips and contacts */
+const CABLE = [0xa33a2e, 0xc9a13a, 0x2f5f9e, 0x1b1d21, 0x3f8a4a, 0xd06a2a];
+const SCRAP = [0xc9a53a, 0x8a2e2a, 0x6e4a32, 0x5d7a8a, 0x7d8288, 0x3f6b4a];
+const PCB = 0x2e5e3c;
+const HOSE = 0xb4452a;
+const CHIP = 0x141414;
+const GOLD = 0xb08a3a;
+/** a status lamp's light: green, amber, red */
+const LAMPS = [0x7dff9a, 0xffc24a, 0xff5a36];
+
+function machine(look: Look, seed: number, chassis: 'unit' | 'endo', pin: Pin): PartKind[] {
+  const r = new Prng((seed ^ PARTS_SALT) >>> 0);
+  const [lo, hi] = PART_COUNT[chassis];
+  const n = lo + Math.floor(r.next() * (hi - lo + 1));
+  const weights = { ...PARTS[chassis] };
+  const drawnParts: PartKind[] = [];
+  for (let i = 0; i < n; i++) {
+    const keys = (Object.keys(weights) as PartKind[]).filter((k) => (weights[k] ?? 0) > 0);
+    if (!keys.length) break;
+    const k = weighted(r, keys, (x) => weights[x] ?? 0);
+    drawnParts.push(k);
+    weights[k] = 0;
+  }
+  const kinds = pin.parts ?? drawnParts;
+  const out = look.gear;
+  const cable = r.pick(CABLE);
+  const cable2 = r.pick(CABLE);
+  const scrap = r.pick(SCRAP);
+  const lamp = r.pick(LAMPS);
+  const side = r.next() < 0.5 ? -1 : 1;
+  const lr = side < 0 ? 'L' : 'R';
+  const endo = chassis === 'endo';
+  for (const k of kinds) {
+    switch (k) {
+      case 'core':
+        // a burning core before the chest, in the eyes' own colour on the bare frame
+        if (endo) {
+          out.push({ bone: 'chest', offset: [0, 0.12, -0.1], size: [0.115, 0.115, 0.04], color: JOINT, bevel: 0.014 });
+          out.push({ bone: 'chest', offset: [0, 0.12, -0.122], size: [0.072, 0.072, 0.01], color: EMBER.dim, glow: EMBER.lit, bevel: 0.012 });
+        } else {
+          out.push({ bone: 'chest', offset: [0, 0.12, -0.146], size: [0.09, 0.09, 0.02], color: JOINT, bevel: 0.01 });
+          out.push({ bone: 'chest', offset: [0, 0.12, -0.158], size: [0.05, 0.05, 0.008], color: 0x3a5a70, glow: 0x8fd8ff, bevel: 0.01 });
+        }
+        break;
+      case 'cables':
+        if (endo) {
+          // sleeved cable down the outside of each upper arm and thigh, off
+          // the rods, and a pair looped from the core up to the shoulders
+          out.push({ bone: 'armL', offset: [-0.038, -0.17, -0.005], size: [0.018, 0.3, 0.018], color: cable, rot: [0, 0, -0.06] });
+          out.push({ bone: 'armR', offset: [0.038, -0.17, -0.005], size: [0.018, 0.3, 0.018], color: cable, rot: [0, 0, 0.06] });
+          out.push({ bone: 'thighL', offset: [-0.046, -0.22, -0.015], size: [0.02, 0.36, 0.02], color: cable2 });
+          out.push({ bone: 'thighR', offset: [0.046, -0.22, -0.015], size: [0.02, 0.36, 0.02], color: cable2 });
+          for (const s of [-1, 1]) out.push({ bone: 'chest', offset: [s * 0.085, 0.185, -0.108], size: [0.018, 0.13, 0.018], color: cable, rot: [0, 0, s * 0.95] });
+        } else {
+          // cable looped behind the knees and the elbows, where plates part
+          for (const s of [-1, 1]) {
+            const b = s < 0 ? 'L' : 'R';
+            out.push({ bone: `shin${b}`, offset: [s * 0.02, 0.01, 0.085], size: [0.016, 0.09, 0.016], color: cable, rot: [0.3, 0, 0] });
+            out.push({ bone: `foreArm${b}`, offset: [s * 0.015, 0.0, 0.068], size: [0.014, 0.07, 0.014], color: cable, rot: [-0.3, 0, 0] });
+          }
+        }
+        break;
+      case 'spine':
+        // a harness down the lumbar column and up the neck into the skull,
+        // before it and behind
+        for (const s of [-1, 1]) {
+          out.push({ bone: 'belly', offset: [s * 0.03, 0.095, 0.03], size: [0.016, 0.2, 0.016], color: cable });
+          for (const z of [-0.025, 0.025]) out.push({ bone: 'neck', offset: [s * 0.022, 0.03, z], size: [0.014, 0.11, 0.014], color: cable2 });
+        }
+        break;
+      case 'board': {
+        // a bare circuit board: over a machine's belly, or down a unit's forearm
+        if (endo) {
+          out.push({ bone: 'belly', offset: [0, 0.1, -0.058], size: [0.12, 0.14, 0.01], color: PCB });
+          out.push({ bone: 'belly', offset: [-0.025, 0.12, -0.066], size: [0.04, 0.04, 0.008], color: CHIP });
+          out.push({ bone: 'belly', offset: [0.03, 0.07, -0.066], size: [0.03, 0.025, 0.008], color: CHIP });
+          out.push({ bone: 'belly', offset: [0, 0.04, -0.064], size: [0.1, 0.008, 0.004], color: GOLD });
+        } else {
+          const x = side * 0.066;
+          out.push({ bone: `foreArm${lr}`, offset: [x, -0.12, 0], size: [0.008, 0.16, 0.1], color: PCB });
+          out.push({ bone: `foreArm${lr}`, offset: [x + side * 0.006, -0.09, -0.015], size: [0.006, 0.04, 0.035], color: CHIP });
+          out.push({ bone: `foreArm${lr}`, offset: [x + side * 0.006, -0.17, 0.02], size: [0.005, 0.03, 0.05], color: GOLD });
+        }
+        break;
+      }
+      case 'fins':
+        // heat fins stacked on each shoulder's ball, open to the sky
+        for (const b of ['shoulderL', 'shoulderR']) {
+          for (const i of [0, 1, 2]) out.push({ bone: b, offset: [0, 0.064 + i * 0.022, 0], size: [0.12, 0.009, 0.1], color: STEEL });
+        }
+        break;
+      case 'sinks':
+        // a unit's fins across the back of its head
+        for (const i of [0, 1, 2]) out.push({ bone: 'head', offset: [0, 0.09 + i * 0.035, 0.113], size: [0.15, 0.012, 0.02], color: STEEL });
+        break;
+      case 'plate':
+        // a scrap breastplate over the upper ribs
+        out.push({ bone: 'chest', offset: [0, 0.19, -0.107], size: [0.24, 0.09, 0.016], color: scrap, bevel: 0.006 });
+        break;
+      case 'scrap': {
+        // a plate of salvage bolted on, a stripe of its old paint across it
+        const bone = `thigh${lr}`;
+        const at: [number, number, number] = endo ? [0, -0.2, -0.062] : [0, -0.18, 0.083];
+        const face = endo ? -1 : 1;
+        out.push({ bone, offset: at, size: [endo ? 0.1 : 0.12, endo ? 0.19 : 0.2, 0.014], color: scrap, rot: [0.06, 0, 0] });
+        out.push({ bone, offset: [at[0], at[1], at[2] + face * 0.009], size: [endo ? 0.105 : 0.125, 0.026, 0.004], color: 0x1b1b1b, rot: [0, 0, 0.6] });
+        break;
+      }
+      case 'hose': {
+        // a hydraulic hose from the hip down the front of the thigh
+        const s = side;
+        out.push({ bone: 'pelvis', offset: [s * 0.07, -0.02, -0.07], size: [0.03, 0.06, 0.03], color: HOSE, rot: [-0.5, 0, 0] });
+        out.push({ bone: `thigh${lr}`, offset: [s * 0.012, -0.06, -0.055], size: [0.03, 0.09, 0.03], color: HOSE, rot: [-0.2, 0, 0] });
+        out.push({ bone: `thigh${lr}`, offset: [s * 0.012, -0.15, -0.05], size: [0.03, 0.09, 0.03], color: HOSE });
+        break;
+      }
+      case 'lamps':
+        // status lamps at the back of the head, and one at the brow, lit
+        for (const s of [-1, 1]) out.push({ bone: 'head', offset: [s * (endo ? 0.07 : 0.05), endo ? 0.19 : 0.2, endo ? 0.112 : 0.107], size: [0.02, 0.02, 0.01], color: shade(lamp, 0.4), glow: lamp });
+        out.push({ bone: 'head', offset: [side * (endo ? 0.07 : 0.075), endo ? 0.2 : 0.155, endo ? -0.108 : -0.108], size: [0.02, 0.02, 0.01], color: shade(lamp, 0.4), glow: lamp });
+        break;
+      case 'servos':
+        // a servo housing round each knee, a bright bolt at its front
+        for (const b of ['L', 'R']) {
+          out.push({ bone: `thigh${b}`, offset: [0, -0.43, 0], size: [0.1, 0.085, 0.1], color: JOINT, bevel: 0.02 });
+          out.push({ bone: `thigh${b}`, offset: [0, -0.43, -0.052], size: [0.03, 0.03, 0.008], color: STEEL });
+        }
+        break;
+      case 'vents':
+        // slats let into the chest plate
+        for (const i of [0, 1, 2]) out.push({ bone: 'chest', offset: [side * 0.11, 0.2 - i * 0.026, -0.143], size: [0.08, 0.01, 0.01], color: JOINT });
+        break;
+      case 'lamp':
+        // a work lamp on a shoulder, lit
+        out.push({ bone: `shoulder${lr}`, offset: [0, 0.1, -0.02], size: [0.07, 0.06, 0.09], color: JOINT, bevel: 0.01 });
+        out.push({ bone: `shoulder${lr}`, offset: [0, 0.1, -0.069], size: [0.05, 0.04, 0.008], color: 0x8a8470, glow: 0xfff2c8 });
+        break;
+      case 'dish': {
+        // a sensor dish on a stalk at a shoulder
+        const b = `shoulder${side < 0 ? 'R' : 'L'}`;
+        out.push({ bone: b, offset: [0, 0.12, 0.03], size: [0.012, 0.06, 0.012], color: JOINT });
+        out.push({ bone: b, offset: [0, 0.16, 0.03], size: [0.09, 0.01, 0.09], color: STEEL, rot: [0.4, 0, 0] });
+        break;
+      }
+      case 'stripes':
+        // hazard stripes over the pauldrons
+        for (const b of ['shoulderL', 'shoulderR']) {
+          for (const x of [-0.045, 0.035]) out.push({ bone: b, offset: [x, 0.093, 0], size: [0.024, 0.006, 0.19], color: 0x1b1b1b, rot: [0, 0.55, 0] });
+        }
+        break;
+    }
+  }
+  return [...kinds];
+}
+
+// ── what a person wears past their role ──────────────────────────────────
+// A role's garment is its uniform; what a person has added to it is their
+// own, a few EXTRAS drawn off a stream of their own: a bandana, taped wrists,
+// pads, a holster, a pouch, rolled sleeves, boots, a vest over it all. Each
+// is stated on the body a garment is cut on (`Look.cut`), so it lies on any,
+// kept off what a role already wears there, and never on steel.
+
+export type ExtraKind = 'bandana' | 'armband' | 'wraps' | 'elbows' | 'knees' | 'holster' | 'pouch' | 'sleeves' | 'boots' | 'vest' | 'tags' | 'patch';
+const EXTRAS_SALT = 0x2e6d7f13;
+/** each extra: where it goes (one a place), the roles it is worn in, how often */
+export const EXTRAS: Record<ExtraKind, { at: string; roles: RoleKind[]; weight: number }> = {
+  bandana: { at: 'neck', roles: ['sentry', 'keeper', 'brawler'], weight: 3 },
+  armband: { at: 'arm', roles: ['sentry', 'brawler', 'scout'], weight: 2 },
+  wraps: { at: 'wrist', roles: ['sentry', 'scout'], weight: 2 },
+  elbows: { at: 'forearm', roles: ['sentry', 'brawler', 'scout'], weight: 2 },
+  sleeves: { at: 'forearm', roles: ['sentry', 'scout'], weight: 3 },
+  knees: { at: 'knee', roles: ['keeper', 'brawler', 'scout'], weight: 2 },
+  holster: { at: 'thigh', roles: ['sentry', 'brawler', 'scout'], weight: 2 },
+  pouch: { at: 'hip', roles: ['sentry', 'keeper', 'brawler', 'scout'], weight: 3 },
+  boots: { at: 'shin', roles: ['sentry', 'brawler', 'scout'], weight: 3 },
+  vest: { at: 'chest', roles: ['keeper', 'scout'], weight: 3 },
+  tags: { at: 'breast', roles: ['keeper', 'brawler', 'scout'], weight: 1 },
+  patch: { at: 'upper', roles: ['sentry', 'scout'], weight: 2 },
+};
+/** faded, never loud: a bandana, an armband, a patch */
+const ACCENTS = [0xa3423a, 0xc9a13a, 0x2f7a78, 0xd06a2a, 0x6b7a3a, 0xd8cfb8, 0x3d5c8a, 0x7a3a6b];
+/** a vest over it all: hi-vis yellow and orange (with their bands), black,
+ *  olive, denim, tan */
+const VESTS = [0xc8cf3c, 0xd9772b, 0x1d1f23, 0x4f5634, 0x3d5874, 0x8a7453];
+const LEATHER = [0x2b241d, 0x1e1f22, 0x4a3524];
+const TAPE = 0xd8d4c8;
+/** a pad's foam: black, grey, tan — never the jacket it sits on */
+const PADS = [0x24252a, 0x5d626a, 0x7a6a4e];
+
+function extras(look: Look, s: Sitter, pin: Pin): ExtraKind[] {
+  const r = new Prng((s.seed ^ EXTRAS_SALT) >>> 0);
+  const morph = look.morph!;
+  const out = look.gear;
+  // what steel stands in for flesh takes nothing: a cyborg's forearm, or a
+  // chest with a window in it
+  const steel = (bone: string): boolean => morph[bone]?.color === METAL;
+  const windowed = s.augment === 'core';
+  const allowed = (Object.keys(EXTRAS) as ExtraKind[]).filter((k) => EXTRAS[k].roles.includes(s.role) && !(windowed && (k === 'vest' || k === 'tags')));
+  const n = 1 + (r.next() < 0.55 ? 1 : 0) + (r.next() < 0.22 ? 1 : 0);
+  const taken = new Set<string>();
+  const drawnExtras: ExtraKind[] = [];
+  for (let i = 0; i < n; i++) {
+    const open = allowed.filter((k) => !taken.has(EXTRAS[k].at));
+    if (!open.length) break;
+    const k = weighted(r, open, (x) => EXTRAS[x].weight);
+    drawnExtras.push(k);
+    taken.add(EXTRAS[k].at);
+  }
+  const kinds = pin.extras ?? drawnExtras;
+  const accent = r.pick(ACCENTS);
+  const vest = r.pick(VESTS);
+  const leather = r.pick(LEATHER);
+  const pad = r.pick(PADS);
+  const jacket = look.palette?.[0] ?? 0x3a4553;
+  const side = r.next() < 0.5 ? -1 : 1;
+  const lr = side < 0 ? 'L' : 'R';
+  const both = (bone: string, offset: [number, number, number], size: [number, number, number], color: number, bevel?: number): void => {
+    for (const b of ['L', 'R']) {
+      const name = `${bone}${b}`;
+      if (steel(name)) continue;
+      out.push({ bone: name, offset: [b === 'L' ? -offset[0] : offset[0], offset[1], offset[2]], size, color, ...(bevel ? { bevel } : {}) });
+    }
+  };
+  for (const k of kinds) {
+    switch (k) {
+      case 'bandana': {
+        // round the neck, knotted at the nape where the camera sees it, its
+        // point down the chest — before a riot vest's plate where there is one
+        const z = s.role === 'sentry' ? -0.157 : -0.148;
+        out.push({ bone: 'neck', offset: [0, 0.02, 0], size: [0.15, 0.06, 0.16], color: accent, bevel: 0.018 });
+        out.push({ bone: 'neck', offset: [0, 0.03, 0.09], size: [0.05, 0.045, 0.03], color: shade(accent, 0.85), bevel: 0.01 });
+        out.push({ bone: 'chest', offset: [0, 0.215, z], size: [0.14, 0.08, 0.012], color: accent, bevel: 0.006, taper: [-0.75, 0] });
+        break;
+      }
+      case 'armband':
+        out.push({ bone: `arm${lr}`, offset: [0, -0.16, 0], size: [0.135, 0.085, 0.148], color: accent, bevel: 0.008 });
+        break;
+      case 'wraps':
+        both('foreArm', [0, -0.205, 0], [0.112, 0.045, 0.12], TAPE);
+        break;
+      case 'elbows':
+        // a strap round the joint, the cap behind it where it takes the fall
+        both('foreArm', [0, -0.025, 0], [0.12, 0.05, 0.126], pad, 0.01);
+        both('foreArm', [0, 0.005, 0.06], [0.11, 0.1, 0.03], pad, 0.012);
+        break;
+      case 'sleeves':
+        // rolled to the elbow: the forearms bare, a cuff of the jacket above them
+        for (const b of ['L', 'R']) {
+          const name = `foreArm${b}`;
+          if (steel(name) || look.skin === undefined) continue;
+          morph[name] = { ...morph[name], color: look.skin };
+          look.flesh = [...(look.flesh ?? []), name];
+          out.push({ bone: name, offset: [0, -0.02, 0], size: [0.125, 0.05, 0.132], color: shade(jacket, 1.08), bevel: 0.01 });
+        }
+        break;
+      case 'knees':
+        both('shin', [0, -0.04, 0], [0.14, 0.04, 0.16], pad, 0.008);
+        both('shin', [0, -0.035, -0.074], [0.135, 0.1, 0.03], pad, 0.01);
+        break;
+      case 'holster':
+        out.push({ bone: `thigh${lr}`, offset: [side * 0.083, -0.2, 0.01], size: [0.03, 0.13, 0.1], color: leather, bevel: 0.008 });
+        out.push({ bone: `thigh${lr}`, offset: [0, -0.26, 0], size: [0.165, 0.025, 0.185], color: leather });
+        break;
+      case 'pouch':
+        // on the belt in front of the hip: inside the swing of the arm, above
+        // the rise of the thigh
+        out.push({ bone: 'pelvis', offset: [side * 0.09, 0.06, -0.135], size: [0.09, 0.075, 0.05], color: leather, bevel: 0.01 });
+        out.push({ bone: 'pelvis', offset: [side * 0.09, 0.093, -0.14], size: [0.094, 0.022, 0.056], color: shade(leather, 0.8), bevel: 0.006 });
+        break;
+      case 'boots':
+        both('shin', [0, -0.325, 0.005], [0.14, 0.085, 0.16], leather, 0.012);
+        break;
+      case 'vest': {
+        // a layer over the jacket, stated round the chest a garment is cut
+        // on, the sleeves still the jacket's; hi-vis has its bands
+        // down over the belly, under a pack's belt, zipped up the front
+        out.push({ bone: 'chest', offset: [0, 0.12, 0], size: [0.452, 0.25, 0.302], color: vest, bevel: 0.035, taper: [-0.05, -0.02] });
+        out.push({ bone: 'belly', offset: [0, 0.1, 0], size: [0.356, 0.18, 0.25], color: vest, bevel: 0.03 });
+        out.push({ bone: 'chest', offset: [0, 0.12, -0.151], size: [0.014, 0.24, 0.004], color: shade(vest, 0.6) });
+        out.push({ bone: 'belly', offset: [0, 0.1, -0.126], size: [0.014, 0.17, 0.004], color: shade(vest, 0.6) });
+        if (vest === VESTS[0] || vest === VESTS[1]) {
+          out.push({ bone: 'chest', offset: [0, 0.07, 0], size: [0.456, 0.024, 0.306], color: 0xd8dde0, taper: [-0.05, -0.02] });
+          out.push({ bone: 'belly', offset: [0, 0.07, 0], size: [0.36, 0.024, 0.254], color: 0xd8dde0 });
+        }
+        break;
+      }
+      case 'tags':
+        // two tags on a chain from the collar, on the breast a strap leaves
+        out.push({ bone: 'chest', offset: [0.045, 0.235, -0.143], size: [0.005, 0.07, 0.004], color: 0x8a9096, rot: [0, 0, 0.45] });
+        out.push({ bone: 'chest', offset: [0.105, 0.235, -0.143], size: [0.005, 0.07, 0.004], color: 0x8a9096, rot: [0, 0, -0.45] });
+        out.push({ bone: 'chest', offset: [0.07, 0.175, -0.146], size: [0.034, 0.05, 0.006], color: 0xc4c8cc, bevel: 0.004 });
+        out.push({ bone: 'chest', offset: [0.085, 0.168, -0.15], size: [0.034, 0.05, 0.005], color: 0x9aa0a6, bevel: 0.004 });
+        break;
+      case 'patch':
+        // below a pauldron's reach, on the outside of the arm and round its front
+        out.push({ bone: `arm${lr}`, offset: [side * 0.042, -0.13, -0.02], size: [0.052, 0.1, 0.11], color: accent, bevel: 0.006 });
+        out.push({ bone: `arm${lr}`, offset: [side * 0.069, -0.13, -0.02], size: [0.004, 0.05, 0.05], color: shade(accent, 1.35) });
+        break;
+    }
+  }
+  return [...kinds];
+}
+

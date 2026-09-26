@@ -17,8 +17,9 @@ import {
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
-  CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, divePose, downPose, glancePose, habitPose, hopPose,
-  joltPose, leanPose, regripPose, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose, weavePose,
+  CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, cheerReach, divePose, downPose, glancePose, habitPose, habitReach, hopPose,
+  idleReach, joltPose, leanPose, palmAt, POLE_HOLD, POLE_OUT, reachOver, regripPose, showHold, FRONT as POLE_FRONT, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose,
+  weavePose, type Reach,
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { addX, lookPose, makePose, swingPiece, type Pose } from './gait.ts';
@@ -43,11 +44,6 @@ const BR = P.bearer;
  *  whatever the hour (`render/hero.ts` lends the stage the same) */
 const SHOW = CONFIG.render.hero.show;
 const STUDIO_LIGHT: SceneLight = { casters: createCasters(), sky: studioSky(), steady: 0, flicker: 0, glows: createGlows() };
-/** where an arm solve puts the elbow, in the chest's frame (x his right, y up,
- *  z back), mirrored for the left: out and a little forward on the shield,
- *  down and back when a hand carries the ball */
-const POLE_OUT = [1, -0.45, -0.1] as const;
-const POLE_DOWN = [0.55, -1, 0.35] as const;
 const N = BONE_COUNT;
 /** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
 const FOLLOW = CONFIG.render.character.joints.follow;
@@ -79,7 +75,10 @@ const I_CAP = N_SEG + N_NOTCH;
 const I_BRIDGE = I_CAP + 2;
 const I_VISOR = I_BRIDGE + 1;
 const I_LITPART = I_VISOR + 2;
-const N_LIGHT = I_LITPART + N_LITPART;
+/** a look's lights (`Gear.glow`): a machine's core, its status lamps */
+const N_GLOW = CONFIG.people.glowMax;
+const I_GLOW = I_LITPART + N_LITPART;
+const N_LIGHT = I_GLOW + N_GLOW;
 
 /** a face part's role (`Gear.face`), 0 for gear that keeps still */
 const FACE = { eye: 1, iris: 2, brow: 3 } as const;
@@ -215,6 +214,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const gearBox: V3 = [0, 0, 0];
   const gearSide = new Int8Array(N_GEAR);
   const gearTravel = new Float32Array(N_GEAR);
+  /** a gear's slot among the lights (`Gear.glow`), −1 if it is not one; and how many are */
+  const glowSlot = new Int8Array(N_GEAR).fill(-1);
+  let glowUsed = 0;
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
   /** each bone's local rotation as `compose` left it, for the welds */
@@ -246,11 +248,21 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let i = 0; i < N; i++) {
       boxMatrix(sk, i, boxLocal[i]);
     }
+    let lit = 0;
+    glowUsed = 0;
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
       gearRole[j] = 0;
+      glowSlot[j] = -1;
       // a look's own box on the chest's back is left out: the pack stands there
       if (!d || B[d.bone] === undefined || (d.bone === 'chest' && d.offset[2] >= PK.back)) { gearLocal[j].makeScale(0, 0, 0); gearBone[j] = 0; continue; }
+      // a light is drawn in the unlit mesh, as many as it holds
+      if (d.glow !== undefined && lit < N_GLOW) {
+        glowSlot[j] = lit;
+        lights.setColorAt(I_GLOW + lit, color.set(d.glow));
+        lit++;
+      }
+      glowUsed = lit;
       gearBone[j] = B[d.bone];
       // laid onto the wearer's own box: a garment cut for another body, a build's frame
       gearOn(sk, def, d, gearAt, gearBox);
@@ -368,6 +380,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const euler = new Euler();
   const handL = new Vector3();
   const handR = new Vector3();
+  /** a free hand's reach to a place on the body's own boxes (`reach`), set
+   *  each frame and read as the arm is solved, when that box has been placed */
+  const reachL: Reach = { bone: -1, x: 0, y: 0, z: 0, out: 0, pole: POLE_HOLD, palm: false, w: 0 };
+  const reachR: Reach = { bone: -1, x: 0, y: 0, z: 0, out: 0, pole: POLE_HOLD, palm: false, w: 0 };
+  /** the elbow's pole as a reach turns it, and a palm's turn to what it holds */
+  const pole = [0, 0, 0];
+  const qAim = new Quaternion();
+  const aimReachL = new Vector3();
+  const aimReachR = new Vector3();
   const rest = new Vector3();
   const reachPt = new Vector3();
   const pushPt = new Vector3();
@@ -456,14 +477,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const vFace = new Vector3();
   const sFace = new Vector3();
   const qFace = new Quaternion();
-  const vWrist = new Vector3();
-  const vPalm = new Vector3();
-  const vFing = new Vector3();
-  const vAx = new Vector3();
-  const vAy = new Vector3();
-  const vAz = new Vector3();
-  const mAim = new Matrix4();
-  const qPar = new Quaternion();
   /** the ball the display pose's hands hold, for their palms */
   const ballAt = new Vector3();
   const heldLocal = new Vector3();
@@ -480,26 +493,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let i = 0; i < N; i++) { const b = boneBase[i]; if (b) boneLit[i].copy(b).multiply(c); }
   }
 
-  /** the local turn that points a hand's palm at `aim` (the rig's frame): the
-   *  palm faces −Z, the fingers carry on from the forearm as far as the palm
-   *  lets them, and so the thumb falls outward on either hand */
-  function palmAt(parent: Matrix4, pivot: Vector3, aim: Vector3, out: Quaternion): void {
-    vWrist.copy(pivot).applyMatrix4(parent);
-    vPalm.copy(aim).sub(vWrist).normalize();
-    parent.extractBasis(vAx, vAy, vAz);
-    // the fingers: down the forearm, off the palm's normal
-    vFing.copy(vAy).negate().addScaledVector(vPalm, vAy.dot(vPalm));
-    if (vFing.lengthSq() < 1e-6) vFing.copy(vAz).negate();
-    vFing.normalize();
-    vAy.copy(vFing).negate();
-    vAz.copy(vPalm).negate();
-    vAx.crossVectors(vAy, vAz).normalize();
-    out.setFromRotationMatrix(mAim.makeBasis(vAx, vAy, vAz));
-    out.premultiply(qPar.setFromRotationMatrix(parent).invert());
-  }
-
   /** FK, with the arms solved onto their targets on the way past the chest,
-   *  each elbow toward its pole (`POLE_OUT`, `POLE_DOWN`), and a hand given an
+   *  each elbow toward its pole (`POLE_OUT`, `POLE_HOLD`), and a hand given an
    *  `aim` turned to face it palm first (a ball it holds); each bone's turn off
    *  its rest kept for the welds, and then each shoulder cap given its share of
    *  its arm's turn, since the arms are solved after the caps are passed */
@@ -507,16 +502,29 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     root: Matrix4, wL: number, wR: number, poleL: readonly number[] = POLE_OUT, poleR: readonly number[] = POLE_OUT,
     aimL: Vector3 | null = null, aimR: Vector3 | null = null,
   ): void {
+    let palmL = wL;
+    let palmR = wR;
     for (let i = 0; i < N; i++) {
       if (i === B.armL || i === B.armR) {
         mInv.copy(world[B.chest]).invert();
-        if (i === B.armL) {
-          v.copy(handL).applyMatrix4(mInv);
-          solveArm(angles, sk, B.armL, B.foreArmL, B.handL, v.x, v.y, v.z, -poleL[0], poleL[1], poleL[2], wL);
-        } else {
-          v.copy(handR).applyMatrix4(mInv);
-          solveArm(angles, sk, B.armR, B.foreArmR, B.handR, v.x, v.y, v.z, poleR[0], poleR[1], poleR[2], wR);
+        // a reach overrides what the hand was given, as much as it weighs
+        const left = i === B.armL;
+        const r = left ? reachL : reachR;
+        const hand = left ? handL : handR;
+        const base = left ? poleL : poleR;
+        for (let a = 0; a < 3; a++) pole[a] = base[a];
+        const w = reachOver(sk, world, r, i, hand, left ? wL : wR, pole);
+        if (left) palmL = w;
+        else palmR = w;
+        if (r.w > 0 && r.palm) {
+          const at = left ? aimReachL : aimReachR;
+          at.set(sk.offset[r.bone * 3], sk.offset[r.bone * 3 + 1], sk.offset[r.bone * 3 + 2]).applyMatrix4(world[r.bone]);
+          if (left) aimL = at;
+          else aimR = at;
         }
+        v.copy(hand).applyMatrix4(mInv);
+        if (left) solveArm(angles, sk, B.armL, B.foreArmL, B.handL, v.x, v.y, v.z, -pole[0], pole[1], pole[2], w);
+        else solveArm(angles, sk, B.armR, B.foreArmR, B.handR, v.x, v.y, v.z, pole[0], pole[1], pole[2], w);
       }
       q.setFromEuler(euler.set(angles[i * 3], angles[i * 3 + 1], angles[i * 3 + 2], 'YXZ'));
       if (sk.hasRot[i]) {
@@ -525,8 +533,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       }
       const p = sk.parent[i];
       v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
+      // a palm turned to what it holds as far as its arm is solved, so a hold
+      // taken up or let go turns the hand and never snaps it
       const aim = i === B.handL ? aimL : i === B.handR ? aimR : null;
-      if (aim && p >= 0) palmAt(world[p], v, aim, q);
+      if (aim && p >= 0) {
+        palmAt(world[p], v, aim, qAim);
+        q.slerp(qAim, i === B.handL ? palmL : palmR);
+      }
       if (sk.hasRot[i]) qTurn.copy(qBase).invert().premultiply(q).toArray(localQ, i * 4);
       else q.toArray(localQ, i * 4);
       mLocal.compose(v, q, vScale.set(1, 1, 1));
@@ -740,9 +753,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     joltPose(t, jolt, time);
     carriagePose(t, MN, set);
     if (drowsy) { addX(t, B.head, -0.1 * set); addX(t, B.chest, -0.04 * set); }
-    cheerPose(t, M.cheer, Math.min(1, cheerT / (CH.in + CH.on + CH.out)), cheer, time);
-    if (roleIdle) showIdlePose(t, M.show, idleU, idleK, time);
-    else if (MN.habit) habitPose(t, MN.habit, idleU, idleK);
+    cheerPose(t, M.cheer, Math.min(1, cheerT / (CH.in + CH.on + CH.out)), cheer);
+    cheerReach(reachL, M.cheer, cheer, time);
+    if (roleIdle) { showIdlePose(t, M.show, idleU, idleK, time); idleReach(reachR, M.show, idleU, idleK); }
+    else if (MN.habit) { habitPose(t, MN.habit, idleU, idleK); habitReach(reachR, MN.habit, idleK); }
+    else reachR.w = 0;
     regripPose(t, regrip);
     divePose(t, diveSide, kOut, kDown);
 
@@ -892,18 +907,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       // bare hands at the chest; every so often it is tossed, the hand following
       const toss = tossK * SHOW.toss.h;
       const follow = toss * SHOW.toss.follow;
-      const r = CONFIG.ball.r;
-      if (hands) {
-        heldLocal.set(0, SHOW.both.y, -SHOW.both.z).applyMatrix4(mRoot);
-        handL.copy(heldLocal).add(v.set(-(r + 0.03), follow - SHOW.palm.side, SHOW.palm.back));
-        handR.copy(heldLocal).add(v.set(r + 0.03, follow - SHOW.palm.side, SHOW.palm.back));
-      } else {
-        heldLocal.set(-SHOW.hold.x, SHOW.hold.y, -SHOW.hold.z).applyMatrix4(mRoot);
-        // the wrist behind the ball, so it rests on the palm's middle and not the wrist
-        handL.copy(heldLocal).add(v.set(0, follow - (r + SHOW.palm.under), SHOW.palm.back));
-        // a keeper's pat: the other hand on top of it, patting
-        if (patK > 0) handR.copy(heldLocal).add(v.set(0.02, r + 0.035 + 0.03 * Math.abs(Math.sin(time * 13)), SHOW.palm.back * 0.5));
-      }
+      // off his own trunk; a keeper's pat brings it in, the other hand on top
+      // (the right is left where it was but for those)
+      showHold(sk, hands, patK, follow, Math.abs(Math.sin(time * 13)), heldLocal, handL, handR);
+      heldLocal.applyMatrix4(mRoot);
+      handL.applyMatrix4(mRoot);
+      if (hands || patK > 0) handR.applyMatrix4(mRoot);
       heldLocal.y += toss;
     } else if (hands) {
       // bare hands hold what they catch up over the head in both, clear of it
@@ -935,9 +944,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // shield stands behind him
     else {
       const aim = held > 0 ? ballAt.copy(heldLocal) : null;
-      // a bare-handed idle lets go with the right; a keeper's pat takes it to the ball
-      const wR = hands ? held * (1 - idleK * (roleIdle && M.show !== 'pat' ? 1 : 0)) : patK;
-      compose(mRoot, held, wR, POLE_DOWN, POLE_DOWN, aim, hands ? aim : null);
+      // a bare-handed idle or habit lets go with the right; a keeper's pat
+      // takes it over the ball, the elbow out before him and the palm down on it
+      const lets = roleIdle ? M.show !== 'pat' : MN.habit !== null;
+      const wR = hands ? held * (1 - idleK * (lets ? 1 : 0)) : patK;
+      compose(mRoot, held, wR, POLE_HOLD, patK > 0 ? POLE_FRONT : POLE_HOLD, aim, hands || patK > 0 ? aim : null);
     }
 
     // ── the cel draw: the body, its gear, the pack, the shield's parts ──
@@ -968,8 +979,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         mTmp.compose(vFace, qFace, sFace);
         mDraw.multiplyMatrices(world[gearBone[j]], mTmp);
       }
-      boxes.setMatrixAt(N + j, mDraw);
+      if (glowSlot[j] >= 0) {
+        lights.setMatrixAt(I_GLOW + glowSlot[j], alone || packOnly ? zeroM : mDraw);
+        boxes.setMatrixAt(N + j, zeroM);
+      } else boxes.setMatrixAt(N + j, mDraw);
     }
+    for (let i = glowUsed; i < N_GLOW; i++) lights.setMatrixAt(I_GLOW + i, zeroM);
     for (let k = 0; k < N_PACK; k++) {
       mDraw.multiplyMatrices(world[packBoneOf[k]], packLocal[k]);
       boxes.setMatrixAt(I_PACK + k, mDraw);

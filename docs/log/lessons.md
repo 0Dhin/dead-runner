@@ -91,6 +91,14 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 - **Holding the sim does not hold the sprites** (09-26): a staged still of a
   0.3 s streak finds nothing; stretch its life for the look, and spawn an
   effect where this camera sees — the face of a shield is hidden from behind.
+- **Test the limb, not where it ends** (09-26): a reach whose palm landed
+  off the chest passed its test while the upper arm ran through the chest.
+  Pose it with the rig's own solve and measure every box it moves against
+  every box it could enter.
+- **Draw a box that will not show ten times too big** (09-26): an armband
+  read as a sliver on one arm; blown up, it lay behind the chest, so the
+  line-up's three-quarter lens sees that arm from outside and the sliver
+  was the whole band. Find what hides a box before moving it.
 
 ## The deploy
 

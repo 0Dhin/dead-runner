@@ -74,6 +74,10 @@ export interface Gear {
    *  on a blink, an iris shuts with it and looks across the eye on its side,
    *  a brow lifts and knits */
   face?: 'eye' | 'iris' | 'brow';
+  /** a light — a machine's core, a status lamp — drawn unlit in this colour,
+   *  at most `people.glowMax` a look; `color` is what shows where nothing is
+   *  lit (the fallen's puppet) */
+  glow?: number;
 }
 
 /** How a body moves, as a table: a base pose takes `stance`, and each event

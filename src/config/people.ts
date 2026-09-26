@@ -161,6 +161,8 @@ export interface PeopleConfig {
   nicknameAt: number;
   /** the rig's gear capacity: every look drawn fits it (`test/people.test.ts`) */
   gearMax: number;
+  /** …and how many of those may be lights (`Gear.glow`) */
+  glowMax: number;
   /** a name's longest, as typed */
   nameMax: number;
 }
@@ -420,5 +422,6 @@ export const PEOPLE: PeopleConfig = {
   ],
   nicknameAt: 2,
   nameMax: 22,
-  gearMax: 56,
+  gearMax: 88,
+  glowMax: 6,
 };

@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 88c3c80a89
+verified: 8a0b8c2910
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -24,7 +24,8 @@ takes a light of its own at night.
 - **Two meshes**: `paddle` under the cel material with the character light
   (the bones, the survivor's gear, the pack, then the shield's parts), and
   `paddleLights`, unlit (the rim, the canisters, the caps, the visor, any
-  `lit` part). Built once at the kit's capacity: `people.gearMax` gear
+  `lit` part, and a look's lights: its `glow` gear, at most
+  `people.glowMax`). Built once at the kit's capacity: `people.gearMax` gear
   boxes, the largest pack, the widest shield's parts. The bones weld and
   shade round as the horde's do ([bodies](render-bodies.md)), the solved
   elbows among them; gear, the pack and the shield's parts keep their
@@ -49,6 +50,22 @@ takes a light of its own at night.
   free left arm while the right rests on the rim (`cheer`): a fist up, a
   pump, a flex, a salute, the machine's head spun right round. A lost ball
   slumps a person and JOLTS a machine.
+- **A free hand near the body is REACHED, never turned there**: an idle, a
+  habit or a cheer that brings a hand to the chest, the brow or up in the
+  air names a point on that bone's own box and how far before its face
+  (`Reach`: `idleReach`, `habitReach`, `cheerReach`), and the arm is solved
+  to it as to a handle, so the palm lands on the chest of whoever wears it
+  — deep or slim, in a vest or bare. The pose's own FK keeps the trunk and
+  the head; the arm is the solve's. The shoulder hinges at the chest's
+  side, so the ELBOW GOES OUT AND FORWARD (the reach's pole): one that
+  drops or swings behind a hand before the body drives the upper arm
+  through the chest, and no elbow keeps it out of the chest's corner for a
+  hand across to the far side, so a hand to the chest lands at its middle.
+  A palm laid on a box has its wrist drawn back along that box's face, as
+  fingers lie on it. A reach takes its share of what holds the hand
+  (`reachOver`): all of it where nothing else does — on show the free
+  hand's target is the planted shield's handle, behind him — and its pole
+  is turned as far, never snapped.
 - **Each person moves their own way** (`Look.manner`, summed by
   `mannerOf`): their build's WEIGHT settles slower, dips deeper and stands
   wider; their traits make them stiller or more restless (the head's drift
@@ -120,8 +137,11 @@ takes a light of its own at night.
   the role's MOTION table. The camera sees him from behind and above, so
   identity lives on the head, the shoulders, the arms and the legs — the
   Keeper's number and pads, the machines' plating and rods, the Sentry's
-  duty belt, the Brawler's bare arms and belt, the Scout's scarf. A gear box may be turned (`rot`),
-  and coloured `'skin'` (lit as skin) or `'eyes'`. Before anyone is dressed
+  duty belt, the Brawler's bare arms and belt, the Scout's scarf — and past
+  the role, a person's EXTRAS and a machine's PARTS ([survivors](survivors.md#people)).
+  A gear box may be turned (`rot`), coloured `'skin'` (lit as skin) or
+  `'eyes'`, or LIT (`glow`: drawn in the unlit mesh in that light, its
+  `color` shown where the look is drawn unlit). Before anyone is dressed
   it is a plain body (`PLAIN`).
 - **The face** ([decision](../decisions/2026-09-25-a-survivor-wears-a-face-of-their-own.md),
   [no hat](../decisions/2026-09-25-a-survivor-wears-no-hat.md)):
@@ -155,9 +175,18 @@ takes a light of its own at night.
   ([decision](../decisions/2026-09-25-the-shield-stands-behind-him.md)); a
   waiting ball rides the free hand at the chest
   — both hands on bare hands — and is tossed now and then, the head tipping
-  up after it. A hand holding it is turned PALM TO THE BALL after the arm
-  solve (`palmAt`), the fingers carrying on from the forearm, so the thumb
-  falls outward on either hand; its wrist sits behind the ball
+  up after it. It is held OFF THE WEARER'S OWN TRUNK (`showHold`), the widest
+  and deepest of the chest and the belly, so a broad chest or a heavy belly
+  never swallows it, and a holding elbow goes out, down and a little forward
+  (`POLE_HOLD`). A keeper's pat brings it up before the middle and the other
+  hand pats its near side, the elbow before him: from the trunk's corner the
+  ball is past the far side of a wide chest and out of a short arm's reach,
+  and a hand on its top as well as one under it would straighten an arm
+  through a deep chest. A hand holding it is turned PALM TO THE BALL after
+  the arm solve (`palmAt`), as far as the arm is solved, so a hold taken up
+  or let go turns the hand and never snaps it; the fingers carry on from the
+  forearm, so the thumb falls outward on either hand; its wrist sits behind
+  the ball
   (`render.hero.show.palm`), so the ball rests on the palm. It is lit by the
   studio's row (`studioSky`), the pose snapped rather than eased across the
   change, and the held point turns with the rig
@@ -189,6 +218,12 @@ takes a light of its own at night.
   (`test/people.test.ts`).
 - A pack's harness lies on the front of every wearer's chest
   (`test/character.test.ts`).
+- A reaching or holding arm — an idle, a habit, a pat, a cheer, the ball in
+  one hand or two — sinks no deeper into the trunk or the head than it does
+  hanging, but at the armpit, on every build of every body its role is drawn
+  in; the ball on show clears the trunk; a hand laid on the ball, the chest
+  or a strap gets there; a reach weighs nothing at rest
+  (`test/manner.test.ts`).
 
 ## See also
 

@@ -14,7 +14,7 @@ import {
   BUILD_KINDS, CONFIG, FACIAL_HAIR, HAIR_STYLES, KINDS, PACK_KINDS, PADDLE_KINDS, ROLE_KINDS, ZOMBIE_TYPES,
   type Augment, type Body, type Kind, type PackKind, type PaddleKind, type RoleKind, type ZombieType,
 } from '../config.ts';
-import { featuresOf, lookOf, type Pin, type Sitter } from '../meta/look.ts';
+import { EXTRAS, PARTS, featuresOf, lookOf, type ExtraKind, type PartKind, type Pin, type Sitter } from '../meta/look.ts';
 import { fullName, mix, person, type Draw } from '../meta/people.ts';
 import { HERO_LAYER, createHero, type HeroLens } from '../render/hero.ts';
 import { looksOf, rolledHair, rolledLook } from '../render/puppet.ts';
@@ -73,6 +73,8 @@ function bodyFrame(type: ZombieType): { zoom: number; lift: number } {
     lift: (def.height + 0.2) / 2 - (box.h / 2 - box.floor),
   };
 }
+/** seconds between a cheering subject's cleared boards */
+const CHEER_EVERY = 2.6;
 /** milliseconds of every frame the cards may take */
 const BUDGET = 14;
 /** a crowd grows by this many as its end nears the screen, to its most */
@@ -198,6 +200,14 @@ function peopleAxes(): Axis[] {
     });
   }
   if (base.kind === 'cyborg') out.push({ id: 'augment', title: 'Augment', values: P.augments.map((a) => ({ label: a, over: { augment: a } })) });
+  // what is worn past the role, or built on past the chassis: each alone
+  if (body.chassis) {
+    const parts = Object.keys(PARTS[body.chassis]) as PartKind[];
+    out.push({ id: 'parts', title: 'Parts', values: [{ label: 'none', pin: { parts: [] } }, ...parts.map((k) => ({ label: k, pin: { parts: [k] } }))] });
+  } else {
+    const extras = (Object.keys(EXTRAS) as ExtraKind[]).filter((k) => EXTRAS[k].roles.includes(base.role));
+    out.push({ id: 'extras', title: 'Extras', values: [{ label: 'none', pin: { extras: [] } }, ...extras.map((k) => ({ label: k, pin: { extras: [k] } }))] });
+  }
   return out;
 }
 
@@ -270,7 +280,7 @@ function line(c: Card): string {
   const { sitter, pin } = c.person!;
   const f = featuresOf(sitter, pin);
   const who = `${CONFIG.roles[sitter.role].name} · ${P.kinds[sitter.kind].name} ${sitter.body}${sitter.augment ? ` · ${sitter.augment}` : ''}`;
-  const looks = [f.build, f.hair, f.facial !== 'none' ? f.facial : '', f.scar ? 'scar' : '', f.glasses ? 'glasses' : '', f.plate ? 'plate' : ''].filter(Boolean).join(' · ');
+  const looks = [f.build, f.hair, f.facial !== 'none' ? f.facial : '', f.scar ? 'scar' : '', f.glasses ? 'glasses' : '', f.plate ? 'plate' : '', ...f.extras, ...f.parts].filter(Boolean).join(' · ');
   return `${who} — ${looks} · seed ${sitter.seed}`;
 }
 
@@ -355,6 +365,8 @@ function sitFor(c: Card, plate: HTMLCanvasElement): boolean {
     clearBodies();
   } else {
     const { sitter, pin } = c.person!;
+    // a cheering subject's cleared board would cheer the portrait too
+    sim.phase = 'ready';
     showBearer(true);
     clearBodies();
     view.fallen(null, null);
@@ -424,7 +436,7 @@ function pictureFor(c: Card): HTMLCanvasElement {
 
 // ── the open subject, live ──────────────────────────────────────────────────
 
-type Pose = 'show' | 'braced' | 'walk' | 'fallen';
+type Pose = 'show' | 'braced' | 'walk' | 'cheer' | 'fallen';
 /** a body's states, as the sim sets them and the puppets and the view read
  *  them: walking on, committed to a lunge, alight, chilled, staggered */
 type State = 'walk' | 'lunge' | 'burning' | 'chilled' | 'staggered';
@@ -507,6 +519,8 @@ function drawLive(plate: HTMLCanvasElement, dt: number): void {
       view.paint(null);
       view.drive(true);
       view.showcase(live.pose === 'show');
+      // a cleared board is what cheers, so the board clears again and again
+      sim.phase = live.pose === 'cheer' ? (live.t % CHEER_EVERY < CHEER_EVERY - 0.4 ? 'cleared' : 'playing') : 'ready';
       const p = sim.paddle;
       p.px = p.x;
       // side to side along the line: the stride rides the shield's speed
@@ -836,7 +850,7 @@ function panelDraw(): void {
   const c = live.card;
   if (!c) return;
   const set = (patch: Partial<typeof live>): void => { Object.assign(live, patch); panelDraw(); };
-  const poses: [Pose, string][] = [['show', 'On show'], ['braced', 'Braced'], ['walk', 'Walking'], ['fallen', 'Fallen']];
+  const poses: [Pose, string][] = [['show', 'On show'], ['braced', 'Braced'], ['walk', 'Walking'], ['cheer', 'Cheering'], ['fallen', 'Fallen']];
   const states: [State, string][] = [['walk', 'Walking'], ['lunge', 'Lunging'], ['burning', 'Alight'], ['chilled', 'Chilled'], ['staggered', 'Staggered']];
   const yaw = el('input', { class: 'lu-range', type: 'range', min: '-180', max: '180', value: String(Math.round(live.yaw)) });
   yaw.addEventListener('input', () => { live.yaw = Number(yaw.value); live.turning = false; });
