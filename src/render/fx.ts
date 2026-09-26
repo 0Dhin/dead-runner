@@ -238,8 +238,7 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           switch (row.fx.catch) {
             case 'sparks': puff(V.fire.spark, e.x, e.y, rim, 5, 0, 1, 1.4); break;
             case 'dust': puff(V.dust.puff, e.x, e.y, rim, 3, 0, 1, 1.8); break;
-            // fresh-split wood, pale enough to read against the night over the rim
-            case 'splinters': burst(e.x, e.y, rim, 4, 0, 1, 1.2, 3.5, 0xc8a070, 0.6); break;
+            case 'splinters': puff(V.splinters, e.x, e.y, rim, 5, 0, 1, 1.6); break;
             default: break;
           }
           // rime a step up the lane: the road under the face is behind the bearer

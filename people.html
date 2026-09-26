@@ -8,44 +8,109 @@
     <!-- The line-up (docs/instruments/lineup.md). Dev only: Vite builds
          index.html alone. `npm run dev` then /people.html -->
     <style>
-      html, body { margin: 0; background: var(--bg-base, #08090c); color: var(--label-primary, #f5f5f7); }
-      .lu-page { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
-      .lu-head h1 { margin: 0 0 4px; }
-      .lu-note { color: var(--label-secondary); margin: 4px 0 0; }
-      .lu-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin: 18px 0; }
-      .lu-modes { display: flex; gap: 6px; margin-right: 12px; }
-      .lu-control { display: flex; flex-direction: column; gap: 4px; color: var(--label-tertiary); }
-      .lu-select, .lu-button {
-        font: inherit; color: var(--label-primary); background: var(--bg-card2, #23252e);
-        border: 0; border-radius: 10px; padding: 8px 12px;
+      html, body { margin: 0; background: var(--bg-base, #000); color: var(--label-primary, #f5f5f7); font-family: var(--font-ui); }
+      /* a card's ground; the renderer paints the same colour (`lineup.ts` CARD) */
+      :root { --lu-card: #14161b; --lu-card-w: 124px; --lu-side: 264px; --lu-live: 0px; }
+      body.lu-live-open { --lu-live: 452px; }
+      button, select, input { font: inherit; color: inherit; }
+
+      /* ── the frame: the sidebar, the page, the open subject ── */
+      .lu-side {
+        position: fixed; top: 0; left: 0; bottom: 0; width: var(--lu-side); box-sizing: border-box; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 18px; padding: 18px 16px 24px;
+        background: var(--bg-card, #15171e); border-right: 1px solid var(--separator);
       }
-      .lu-button { cursor: pointer; }
-      .lu-button.is-on { background: var(--tint, #ff9f0a); color: #000; }
-      .lu-ref { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; }
-      .lu-strip { margin: 22px 0 0; }
-      .lu-strip__title { color: var(--label-tertiary); margin: 0 0 8px; }
-      .lu-strip__cards { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
-      .lu-wall-head { display: flex; align-items: center; justify-content: space-between; }
-      .lu-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+      .lu-main { margin-left: var(--lu-side); margin-right: var(--lu-live); padding: 18px 24px 80px; min-width: 0; }
+      .lu-brand { display: flex; flex-direction: column; gap: 2px; }
+      .lu-brand__note { color: var(--label-tertiary); }
+      .lu-group { display: flex; flex-direction: column; gap: 8px; }
+      .lu-group__title { color: var(--label-tertiary); text-transform: uppercase; letter-spacing: 0.6px; font-size: 11px; line-height: 13px; font-weight: 600; }
+      .lu-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--label-secondary); }
+      .lu-select, .lu-input {
+        min-width: 0; flex: 0 1 150px; background: var(--bg-card2, #23252e); border: 0; border-radius: var(--radius-ctl, 10px); padding: 6px 10px;
+      }
+      .lu-input { width: 100%; box-sizing: border-box; }
+      .lu-seg { display: flex; padding: 2px; gap: 2px; border-radius: var(--radius-ctl, 10px); background: var(--bg-card2, #23252e); }
+      .lu-seg > button { flex: 1; border: 0; border-radius: 8px; padding: 6px 4px; background: none; color: var(--label-secondary); cursor: pointer; }
+      .lu-seg > button.is-on { background: var(--bg-fill, #ffffff14); color: var(--label-primary); box-shadow: 0 1px 2px #0006; }
+      .lu-row { display: flex; gap: 6px; }
+      .lu-btn { border: 0; border-radius: var(--radius-ctl, 10px); padding: 6px 10px; background: var(--bg-card2, #23252e); cursor: pointer; }
+      .lu-btn:hover, .lu-seg > button:hover { color: var(--label-primary); }
+      .lu-btn.is-on { background: var(--tint, #ffa040); color: var(--label-on-tint, #000); }
+      .lu-btn--wide { flex: 1; }
+      .lu-nav { display: flex; flex-direction: column; gap: 1px; }
+      .lu-nav a {
+        display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px; border-radius: 8px;
+        color: var(--label-secondary); text-decoration: none;
+      }
+      .lu-nav a:hover { background: var(--bg-fill, #ffffff14); color: var(--label-primary); }
+      .lu-nav a.is-here { background: var(--tint-soft, #ffa04029); color: var(--tint, #ffa040); }
+      .lu-nav__n { color: var(--label-tertiary); font-variant-numeric: tabular-nums; }
+      .lu-status { margin-top: auto; color: var(--label-tertiary); font-variant-numeric: tabular-nums; }
+      .lu-keys { color: var(--label-quaternary); font-size: 11px; line-height: 14px; }
+
+      /* ── the sections ── */
+      .lu-section { padding-top: 22px; scroll-margin-top: 8px; }
+      .lu-section__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; }
+      .lu-section__title { margin: 0; }
+      .lu-section__n { color: var(--label-tertiary); font-variant-numeric: tabular-nums; }
+      .lu-section__note { color: var(--label-tertiary); margin: 0 0 10px; max-width: 70ch; }
+      .lu-section__tools { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; }
+      .lu-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--lu-card-w)); gap: 8px; }
+
+      /* the reference, drawn large beside what it is */
+      .lu-ref { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+      .lu-ref .lu-card { --lu-card-w: 220px; }
+      .lu-ref__text { display: flex; flex-direction: column; gap: 8px; max-width: 46ch; color: var(--label-secondary); }
+
+      /* the cross: a header row, then a header cell and a card per column */
+      .lu-cross { overflow-x: auto; padding-bottom: 8px; }
+      .lu-cross__grid { display: grid; gap: 8px; width: max-content; }
+      .lu-cross__h { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--label-secondary); font-size: 12px; line-height: 15px; }
+      .lu-cross__h--row { justify-content: flex-end; text-align: right; padding-right: 4px; }
+
+      /* ── a card ── */
       .lu-card {
-        flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
-        width: 148px; padding: 8px 6px; border: 0; border-radius: var(--radius-card, 14px);
-        background: var(--bg-card, #14161b); color: var(--label-primary); cursor: pointer; font: inherit;
+        position: relative; display: flex; flex-direction: column; width: var(--lu-card-w); padding: 0; overflow: hidden;
+        border: 0; border-radius: var(--radius-card, 12px); background: var(--lu-card); cursor: pointer; text-align: left;
+        transition: transform 120ms ease, box-shadow 120ms ease;
       }
-      .lu-card--small { width: auto; }
-      .lu-card__art { width: 132px; height: 176px; object-fit: contain; }
-      .lu-card__title { color: var(--label-secondary); text-align: center; }
-      /* the open person, over the page's right side */
+      .lu-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--tint, #ffa040), 0 8px 18px #0009; z-index: 1; }
+      .lu-card.is-open { box-shadow: 0 0 0 2px var(--tint, #ffa040); }
+      .lu-card__art { display: block; width: 100%; aspect-ratio: 3 / 4; }
+      .lu-card__art:not(.is-drawn) { background: radial-gradient(circle at 50% 42%, #1d2029 0 30%, transparent 62%); animation: lu-wait 1.4s ease-in-out infinite; }
+      @keyframes lu-wait { 50% { opacity: 0.55; } }
+      .lu-card__title {
+        padding: 3px 8px 6px; color: var(--label-secondary); font-size: 12px; line-height: 15px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      body.lu-bare .lu-card__title { display: none; }
+
+      .lu-more { height: 1px; }
+      .lu-empty { color: var(--label-tertiary); }
+
+      /* a card's hover: what was drawn, in words */
+      .lu-tip {
+        position: fixed; z-index: 20; max-width: 300px; padding: 8px 10px; pointer-events: none;
+        border-radius: 10px; background: var(--bg-material-opaque, #15171e); box-shadow: 0 6px 24px #000a; color: var(--label-secondary);
+        font-size: 12px; line-height: 16px;
+      }
+      .lu-tip b { display: block; color: var(--label-primary); font-weight: 600; margin-bottom: 2px; }
+      .lu-tip[hidden] { display: none; }
+
+      /* ── the open subject, docked right ── */
       .lu-live {
-        position: fixed; top: 12px; right: 12px; bottom: 12px; width: 440px; overflow-y: auto;
-        display: flex; flex-direction: column; gap: 10px; padding: 14px;
-        border-radius: 20px; background: var(--bg-material, rgba(28, 30, 36, 0.96)); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        position: fixed; top: 0; right: 0; bottom: 0; width: var(--lu-live); box-sizing: border-box; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 10px; padding: 16px;
+        background: var(--bg-card, #15171e); border-left: 1px solid var(--separator);
       }
       .lu-live[hidden] { display: none; }
-      .lu-live__head { display: flex; justify-content: space-between; gap: 12px; }
-      .lu-live__plate { width: 412px; height: 550px; border-radius: 14px; background: #14161b; }
-      .lu-live__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
-      .lu-range { flex: 1; }
+      .lu-live__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .lu-live__line { color: var(--label-secondary); margin-top: 2px; }
+      .lu-live__plate { width: 100%; aspect-ratio: 3 / 4; border-radius: 14px; background: var(--lu-card); }
+      .lu-live__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .lu-live__note { color: var(--label-tertiary); }
+      .lu-range { flex: 1; min-width: 120px; accent-color: var(--tint, #ffa040); }
     </style>
   </head>
   <body>

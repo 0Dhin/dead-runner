@@ -432,6 +432,15 @@ const DEREZ = {
   burst: 34,
 };
 
+/** What a wooden shield throws off its rim on a catch: split wood, unlit, so
+ *  it reads at night where a lit chip facing this camera is black */
+const SPLINTERS = {
+  pool: 'matter', cells: [ATLAS.shard], life: [0.35, 0.6], size: [0.07, 0.12], grow: 0.9,
+  speed: [1.4, 2.8], rise: 1.6, gravity: -10, drag: 0.8, spin: 10,
+  ramp: [0xe8cc98, 0xc8a070, 0x8a6a44], alpha: [1, 0.8], fadeIn: 0, erode: [0.75, 1], stretch: 0, pop: 0,
+  jitter: 0.1, lift: 0.25,
+} satisfies PuffDef;
+
 /** A catch bent by the swing throws streaks off the rim the way it went —
  *  pale, so they read on every shield and stay under the ball. */
 const CUT = {
@@ -474,6 +483,7 @@ export const VFX = {
   blast: BLAST,
   debris: DEBRIS,
   derez: DEREZ,
+  splinters: SPLINTERS,
   cut: CUT,
   /** the most puffs one call may spawn, so one tick cannot spend a pool */
 

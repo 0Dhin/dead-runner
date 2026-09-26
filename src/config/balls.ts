@@ -250,8 +250,9 @@ export const BALL_FX = {
   /** seconds between trail samples: time-based, so any frame rate draws the same tail */
   trailStep: 0.012,
   /** a contact also flares the glow this much, decaying at `flashEase`; a
-   *  catch flares it `caught` times over, since the shield hides the ball and
-   *  its light spilling over the rim is the catch this camera sees */
+   *  catch flares the halo (never the sphere) `caught` times over, since the
+   *  shield hides the ball and its light spilling over the rim is the catch
+   *  this camera sees */
   flash: 1.5,
   flashEase: 6,
   caught: 1.8,

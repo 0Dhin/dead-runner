@@ -3,7 +3,7 @@ kind: system
 title: The ball rig, the drops and the vfx
 status: current
 updated: 2026-09-26
-verified: 3837cf59da
+verified: 0ce801ec4d
 source:
   - src/render/ball.ts
   - src/render/lift.ts
@@ -53,7 +53,9 @@ with those sprites, cubes of debris and rings. The randomness is
 - **A catch flares the halo** `ballFx.caught` times a contact's: the shield
   hides the ball for the instant it strikes, so its light spilling over the
   rim is the catch this camera sees, in the ball's own colour; the rim
-  takes that light where it was struck ([bearer](render-bearer.md)).
+  takes that light where it was struck ([bearer](render-bearer.md)). The
+  sphere keeps a contact's flash (past it, it washes to a hollow ring), and
+  a held catch, which takes the ball's pace, flares only as a contact does.
 - **The wake** spawns by DISTANCE in flight, so the density is the same at
   any frame rate, and by TIME at rest — a waiting fireball still burns in
   the hand. A paused board spawns no weather; what is in the air finishes.
@@ -91,9 +93,11 @@ Every screen draws the same shape (`dropArt`).
   falling into the void; `fx.ts` the events — a kill's spray and ichor fan
   (the Frost's shatters), a blast staged in three fast beats and two slow
   ones, the Arc's bolt, a ball lost as a ring WHERE it left (amber for the
-  steps, red for a life), what a shield throws on a catch (`PaddleDef.fx`)
-  and a cut's streaks the way it went (`vfx.cut`, more the harder), all off
-  the RIM, since the face below it is hidden from this camera.
+  steps, red for a life), what a shield throws on a catch (`PaddleDef.fx`;
+  a wooden one's `vfx.splinters` are sprites, since a lit chip facing this
+  camera is black at night) and a cut's streaks the way it went
+  (`vfx.cut`, more the harder), all off the RIM, since the face below it is
+  hidden from this camera.
 - **Rings** (`render.rings`): a hit ring per body, full near a ball and
   gone by `far`, full anywhere while it SAYS something (committed, alight,
   chilled, drawn, shocked, staggered) ([decision](../decisions/2026-09-16-the-ball-is-a-rig.md)).

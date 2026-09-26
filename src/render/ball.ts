@@ -180,6 +180,8 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   // ── per ball, carried between frames ──
   const squash = new Float32Array(N);
   const flash = new Float32Array(N);
+  /** a catch's flare, the halo's alone: the sphere keeps a contact's `flash` */
+  const bloom = new Float32Array(N);
   const lastVx = new Float32Array(N);
   const lastVy = new Float32Array(N);
   /** 0 at rest, 1 in flight: how much of the lift it is drawn with */
@@ -229,7 +231,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
 
   function clear(id: number): void {
     trailFill[id] = 0;
-    squash[id] = flash[id] = 0;
+    squash[id] = flash[id] = bloom[id] = 0;
     lastVx[id] = lastVy[id] = 0;
     lift[id] = 0;
     rest[id] = 0;
@@ -343,12 +345,13 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
         const dot = (b.vx * lvx + b.vy * lvy) / Math.max(1e-6, speed * Math.sqrt(lvx * lvx + lvy * lvy));
         // both components: a dead-centre paddle catch leaves vx exactly 0
         const hadLast = lastVx[b.id] !== 0 || lastVy[b.id] !== 0;
-        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = Math.max(flash[b.id], 1); }
+        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
       }
       lastVx[b.id] = b.vx;
       lastVy[b.id] = b.vy;
       squash[b.id] *= 1 - approach(FX.squashEase, dt);
       flash[b.id] *= 1 - approach(FX.flashEase, dt);
+      bloom[b.id] *= 1 - approach(FX.flashEase, dt);
       // the lift ramps in after a serve and out on a catch; the serve throws a held ball
       // from the hand onto the sim's over `serveBlend`
       if (b.attached) {
@@ -410,10 +413,11 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       const breath = flickerOf(def, b.id);
       glowTint.set(def.glow);
       if (stateColor !== null) glowTint.lerp(tint.set(stateColor), 0.75);
-      glowTint.multiplyScalar((1 + FX.flash * flash[b.id]) * (1 + breath));
+      const flare = Math.max(flash[b.id], bloom[b.id]);
+      glowTint.multiplyScalar((1 + FX.flash * flare) * (1 + breath));
       c.mesh.setColorAt(slot, glowTint);
 
-      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flash[b.id]) * (1 + breath) * (1 + 0.3 * q)));
+      m.compose(pos, faceCamera, scale.setScalar(BALL_R * def.halo * (1 + 0.25 * flare) * (1 + breath) * (1 + 0.3 * q)));
       halo.setMatrixAt(nb, m);
       halo.setColorAt(nb, color.copy(glowTint).multiplyScalar(def.glowOpacity));
 
@@ -504,8 +508,9 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       for (let i = 0; i < sim.eventCount; i++) {
         const e = sim.events[i];
         // a catch clears the last swing's spin and flares the halo over the
-        // rim; a cut, after it, sets its own spin
-        if (e.kind === 'paddle') { side[e.id] = 0; flash[e.id] = FX.caught; }
+        // rim — a held one, which takes the ball's pace, only as a contact
+        // does; a cut, after it, sets its own spin
+        if (e.kind === 'paddle') { side[e.id] = 0; bloom[e.id] = e.nx === 0 && e.ny === 0 ? 1 : FX.caught; }
         else if (e.kind === 'cut') side[e.id] = e.nx * e.value * FX.cut.spin;
       }
     },
