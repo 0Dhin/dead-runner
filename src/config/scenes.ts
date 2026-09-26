@@ -428,6 +428,35 @@ export const SCENES: Record<SceneKind, SceneDef> = {
 };
 
 /** The set's presentation numbers, the same wherever a board is played. */
+/** A set box's edges (`PropDef.finish`, `PropBox.finish`): rounded off `rel`
+ *  of its thinnest side, at most `max` units, so a thin board keeps a crisp
+ *  edge and a roof's still reads from this camera; its faces shaded flat
+ *  (`surface` 0), round as cloth (1) or as a clump of leaves (2), the way a
+ *  body's are (`render/shapebox.ts`). A clump rounded off its box is drawn
+ *  `grow` times its box, which is still its footprint, so the dresser lays
+ *  out the same set. */
+export type FinishKind = 'hard' | 'stone' | 'metal' | 'soft' | 'bark' | 'leaf' | 'flat';
+export interface FinishDef {
+  rel: number;
+  max: number;
+  surface: 0 | 1 | 2;
+  grow?: number;
+}
+const FINISHES: Record<FinishKind, FinishDef> = {
+  // wood, plastic, painted panels: the default
+  hard: { rel: 0.14, max: 0.08, surface: 0 },
+  // masonry, concrete, marble: a chamfer wide enough to catch the moon
+  stone: { rel: 0.16, max: 0.2, surface: 0 },
+  metal: { rel: 0.12, max: 0.035, surface: 0 },
+  // sandbags, canvas, tyres, a car's body, a clipped hedge
+  soft: { rel: 0.32, max: 0.22, surface: 1 },
+  bark: { rel: 0.35, max: 0.2, surface: 1 },
+  // a crown's clump: as round as a box goes
+  leaf: { rel: 0.45, max: 0.8, surface: 2, grow: 1.3 },
+  // road markings, glass, a paper notice
+  flat: { rel: 0, max: 0, surface: 0 },
+};
+
 export const SET = {
   /** a painted light pool's brightness (a glow with no real light) */
   poolGain: 0.5,
@@ -469,6 +498,9 @@ export const SET = {
    *  volume: `blend` of the way; `lot`/`hue` per-box paint jitter (a wide hue
    *  reads as crates); `sway` units of lean at the top, at `swayHz`. */
   foliage: { blend: 0.9, lot: 0.13, hue: 0.05, sway: 0.08, swayHz: 1.4 },
+  finish: FINISHES,
+  /** how far a soft (1) and a clump (2) face lean to the rounded thing inside it */
+  round: { soft: 0.5, clump: 0.85 },
   /** sides on a round prop's cylinder (`PropBox.round`) */
   roundSides: 16,
   /** the ambient life's motion; none may borrow a drop's (spin, stillness, heartbeat) */

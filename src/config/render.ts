@@ -120,6 +120,8 @@ export const POOLS = {
   props: 3000,
   /** round props (`PropBox.round`): a cylinder mesh and a draw of their own */
   round: 96,
+  /** a tree's limbs (`PropBox.bark`): welded, so a mesh and a draw of their own */
+  bark: 1200,
   lit: 220,
   decals: 220,
   practicals: 32,

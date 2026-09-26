@@ -3,7 +3,7 @@ kind: system
 title: Light — the hour, the shadows, the lamps, the murk
 status: current
 updated: 2026-09-26
-verified: d81c58bb56
+verified: edbc831339
 source:
   - src/render/sky.ts
   - src/render/shadowmap.ts
@@ -74,6 +74,8 @@ One ortho box, affordable because the camera slides over a 9 × 24 set
   out of the depth pass per instance (`depthCutAt`), or a key on the lane's
   axis lays the whole street in its shadow
   ([decision](../decisions/2026-09-16-a-low-key-never-comes-across-the-canyon.md)).
+  The same pass bevels, tapers and welds the set's boxes as they are drawn,
+  so a tapered trunk throws a tapered shadow.
 - The horde casts from plain boxes ([bodies](render-bodies.md)); the ball
   from an unlifted proxy ([ball](render-ball-and-vfx.md)).
 
@@ -144,7 +146,12 @@ GROUNDS over its last half-unit. THE CHARACTER LIGHT (`CEL_CHARACTER`) is
 the horde's and the bearer's: a rim, a warmed terminator, a leg ramp
 painted after the tone curve, and the kind's hue through the moon in linear
 light on the reflected light alone; its cloth and skin shade round, its
-knees and elbows welded ([bodies](render-bodies.md)).
+knees and elbows welded ([bodies](render-bodies.md)). The program is built
+from three switches besides: the SHAPED box (`CEL_SHAPE`), WELDED ends
+(`CEL_WELD`) and the crowns' FOLIAGE (`CEL_FOLIAGE`). A character takes the
+first two, a set prop the first and the last, a tree's limb the first two;
+none takes all three, which with the lamps are 17 vertex attributes to
+WebGL2's 16 ([set](render-set.md)).
 
 ## Special skies (`sky.variants`, `castSky`)
 

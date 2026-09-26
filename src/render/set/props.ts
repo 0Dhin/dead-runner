@@ -12,7 +12,8 @@
 // line of pieces laid flush to it (`span` is a piece's length), and no box
 // may reach over the lane (`test/dress.test.ts`). See docs/systems/render-set.md.
 
-import type { DebrisKind, PropKind, SoundKey } from '../../config.ts';
+import type { DebrisKind, FinishKind, PropKind, SoundKey } from '../../config.ts';
+import type { Quat } from '../../math.ts';
 import type { V3 } from '../body.ts';
 import { type GrownTree, growTree } from './grow.ts';
 
@@ -27,6 +28,9 @@ export interface PropBox {
   yaw?: number;
   /** a roll about the prop's z, after the yaw: a sloped panel */
   roll?: number;
+  /** a turn about its own +y after the roll: which way a limb's faces look,
+   *  carried from its parent's so a chain of limbs has no twist */
+  spin?: number;
   /** swings about its top edge on the wind by up to this many radians; the
    *  scenery poses it every frame */
   flap?: number;
@@ -37,6 +41,16 @@ export interface PropBox {
   /** lit by the prop's crown, not its own faces (`PropDef.crown`), and swayed
    *  in the vertex shader, so a crown reads and moves as one volume */
   leaf?: boolean;
+  /** its edges and how its faces shade (`set.finish`); else its prop's, else a
+   *  leaf's `leaf` and anything else's `hard` */
+  finish?: FinishKind;
+  /** narrowed toward its +y end by these fractions of x and z, or widened where
+   *  negative: a cone, a bowl, a shaft, a limb running thin */
+  taper?: [number, number];
+  /** a tree's limb, drawn in the welded bark mesh: the turn each end takes to
+   *  meet its neighbour's on one plane, in the box's own frame (`grow.ts`),
+   *  square where there is none */
+  bark?: { up?: Quat; down?: Quat };
 }
 
 /** the ellipsoid a prop's leaf boxes take their normal from, in prop space;
@@ -96,6 +110,8 @@ export interface PropReact {
 export interface PropDef {
   boxes: PropBox[];
   react?: PropReact;
+  /** its boxes' edges where a box says nothing (`PropBox.finish`) */
+  finish?: FinishKind;
   /** archetypes, one stood at random per placement; `boxes` is the first and
    *  is what the line rule and footprint tests read */
   variants?: PropBox[][];
@@ -124,6 +140,7 @@ const IRON = 0x2c2e33;
 const IRON_LIT = 0x3a3d44;
 const GLASS = 0x0e1216;
 const RUBBER = 0x0f1012;
+const ARCH = 0x16171b;
 const CHROME = 0x2a2b2f;
 const PAINT_WORN = 0x7a7460;
 const TARP = 0x2a4c7c;
@@ -144,7 +161,7 @@ const CAR_PAINTS = [0x3b4250, 0x5a3a3a, 0x4a5340, 0x2e2e33, 0x6a5a3a, 0x7a7a7e, 
  *  so no other box may share it */
 export const INDICATOR = 0x4a3008;
 
-/** a vehicle's wheels, bumpers and lights, for a body `w` × `l` */
+/** a vehicle's wheels under their arches, bumpers and lights, for a body `w` × `l` */
 function running(w: number, l: number, ax: number, wheel: number): PropBox[] {
   const hx = w / 2 - 0.08;
   return [
@@ -152,6 +169,8 @@ function running(w: number, l: number, ax: number, wheel: number): PropBox[] {
     box([0.24, wheel, wheel], [hx, wheel / 2, ax], RUBBER),
     box([0.24, wheel, wheel], [-hx, wheel / 2, -ax], RUBBER),
     box([0.24, wheel, wheel], [hx, wheel / 2, -ax], RUBBER),
+    // the arches, flared proud of the body over each wheel's top
+    ...[[-1, ax], [1, ax], [-1, -ax], [1, -ax]].map(([sx, z]) => box([0.08, 0.09, wheel * 1.35], [sx * (w / 2 + 0.02), wheel + 0.02, z], ARCH)),
     box([w + 0.04, 0.16, 0.14], [0, 0.36, l / 2 + 0.05], CHROME),
     box([w + 0.04, 0.16, 0.14], [0, 0.36, -l / 2 - 0.05], CHROME),
     box([0.32, 0.12, 0.05], [-w / 3, 0.72, l / 2 + 0.02], CHALK),
@@ -202,7 +221,7 @@ function sandbags(): PropBox[] {
 /** the park's railing on a plinth; the plinth stands past 0.4 so the
  *  continuity test reads it as a wall */
 function railing(): PropBox[] {
-  const out: PropBox[] = [box([0.5, 0.42, 2.98], [0, 0.21, 0], STONE)];
+  const out: PropBox[] = [{ ...box([0.5, 0.42, 2.98], [0, 0.21, 0], STONE), finish: 'stone' }];
   const n = 8;
   for (let i = 0; i < n; i++) {
     const z = -1.3 + (2.6 * i) / (n - 1);
@@ -216,7 +235,7 @@ function railing(): PropBox[] {
 
 function balustrade(): PropBox[] {
   const out: PropBox[] = [box([0.5, 0.2, 2.98], [0, 0.1, 0], STONE_DARK)];
-  for (let i = 0; i < 7; i++) out.push(box([0.16, 0.5, 0.16], [0, 0.45, -1.32 + i * 0.44], STONE));
+  for (let i = 0; i < 7; i++) out.push({ ...box([0.16, 0.5, 0.16], [0, 0.45, -1.32 + i * 0.44], STONE), taper: [0.3, 0.3] });
   out.push(box([0.5, 0.14, 2.98], [0, 0.77, 0], STONE_PALE));
   return out;
 }
@@ -245,18 +264,21 @@ function steps(depth: number): PropBox[] {
   return out;
 }
 
-const round = (size: number, h: number, y: number, color: PropColor, x = 0, z = 0): PropBox => ({ size: [size, h, size], at: [x, y, z], color, round: true });
+/** a cylinder; `taper` narrows its top (a cone, a shaft) or widens it where
+ *  negative (a bowl, a capital) */
+const round = (size: number, h: number, y: number, color: PropColor, x = 0, z = 0, taper = 0): PropBox =>
+  ({ size: [size, h, size], at: [x, y, z], color, round: true, ...(taper ? { taper: [taper, taper] as [number, number] } : {}) });
 
 function bandstand(): PropBox[] {
   const out: PropBox[] = [
     round(3.7, 0.22, 0.11, STONE_DARK),
     round(3.4, 0.16, 0.3, STONE),
     box([1.2, 0.18, 0.5], [0, 0.09, 1.95], STONE_PALE),
-    round(3.9, 0.2, 2.9, 0x2e3a3a),
-    round(2.6, 0.35, 3.15, 0x35423f),
-    round(1.3, 0.35, 3.45, 0x3a4844),
+    round(3.9, 0.2, 2.9, 0x2e3a3a, 0, 0, 0.08),
+    round(2.9, 0.4, 3.15, 0x35423f, 0, 0, 0.5),
+    round(1.5, 0.38, 3.5, 0x3a4844, 0, 0, 0.62),
     round(0.16, 0.5, 3.85, IRON),
-    round(0.3, 0.26, 4.12, IRON),
+    round(0.3, 0.26, 4.12, IRON, 0, 0, 0.7),
   ];
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;
@@ -273,11 +295,11 @@ function fountain(): PropBox[] {
     round(2.8, 0.55, 0.275, STONE),
     round(2.9, 0.08, 0.59, STONE_PALE),
     round(2.2, 0.5, 0.25, 0x2a2c26),
-    round(0.5, 0.9, 0.95, STONE_PALE),
-    round(1.3, 0.18, 1.45, STONE_PALE),
+    round(0.5, 0.9, 0.95, STONE_PALE, 0, 0, 0.3),
+    round(1.3, 0.18, 1.45, STONE_PALE, 0, 0, -0.3),
     round(1.0, 0.1, 1.5, 0x2a2c26),
-    round(0.28, 0.6, 1.85, STONE),
-    round(0.44, 0.4, 2.3, STONE_PALE),
+    round(0.28, 0.6, 1.85, STONE, 0, 0, 0.25),
+    round(0.44, 0.4, 2.3, STONE_PALE, 0, 0, -0.35),
     round(0.3, 0.2, 2.6, STONE),
   ];
 }
@@ -295,7 +317,7 @@ function flowerbed(): PropBox[] {
     box([0.16, 0.2, 1.3], [1.17, 0.1, 0], STONE_DARK),
     box([0.16, 0.2, 1.3], [-1.17, 0.1, 0], STONE_DARK),
     box([2.2, 0.16, 1.3], [0, 0.1, 0], 0x241d16),
-    ...plants.map(([x, z, w, h, d, c, yaw]): PropBox => ({ size: [w, h, d], at: [x, 0.18 + h / 2, z], color: c, yaw })),
+    ...plants.map(([x, z, w, h, d, c, yaw]): PropBox => ({ size: [w, h, d], at: [x, 0.18 + h / 2, z], color: c, yaw, finish: 'soft' })),
   ];
 }
 
@@ -309,9 +331,12 @@ const grown = (list: GrownTree[], paints?: number[]): PropDef => ({
   crown: list[0].crown,
 });
 
+/** a hand-built tree's trunk, in the bark mesh, running thin */
+const trunk = (w: number, h: number, taper: number): PropBox => ({ ...box([w, h, w], [0, h / 2, 0], BARK), finish: 'bark', taper: [taper, taper], bark: {} });
+
 function poplar(): PropBox[] {
   return [
-    box([0.3, 2.2, 0.3], [0, 1.1, 0], BARK),
+    trunk(0.34, 2.2, 0.35),
     { size: [1.2, 2.2, 1.2], at: [0, 3.0, 0], color: 'paint', yaw: 0.2, leaf: true },
     { size: [1.15, 2.2, 1.15], at: [0.05, 4.6, 0], color: 'paint', yaw: 0.7, leaf: true },
     { size: [0.95, 1.8, 0.95], at: [-0.05, 6.3, 0.05], color: 'paint', yaw: 1.2, leaf: true },
@@ -322,7 +347,7 @@ function poplar(): PropBox[] {
 
 function farTree(): PropBox[] {
   return [
-    box([0.4, 2.6, 0.4], [0, 1.3, 0], BARK),
+    trunk(0.46, 2.6, 0.4),
     { size: [2.6, 1.6, 2.4], at: [0, 3.6, 0], color: 'paint', yaw: 0.3, leaf: true },
     { size: [2.2, 1.6, 2.2], at: [0.2, 4.6, -0.1], color: 'paint', yaw: 0.9, leaf: true },
     { size: [1.6, 1.2, 1.6], at: [-0.1, 5.6, 0.1], color: 'paint', yaw: 0.2, leaf: true },
@@ -379,7 +404,7 @@ function templeRail(): PropBox[] {
   const out: PropBox[] = [box([0.5, 0.18, 2.98], [0, 0.09, 0], MARBLE_DARK)];
   for (let i = 0; i < 7; i++) {
     const z = -1.32 + i * 0.44;
-    out.push(box([0.1, 0.5, 0.1], [0, 0.43, z], MARBLE));
+    out.push({ ...box([0.1, 0.5, 0.1], [0, 0.43, z], MARBLE), taper: [0.25, 0.25] });
     out.push(box([0.2, 0.15, 0.2], [0, 0.31, z], MARBLE));
     out.push(box([0.16, 0.05, 0.16], [0, 0.205, z], MARBLE_DARK));
   }
@@ -394,14 +419,14 @@ function pillar(sun: boolean): PropBox[] {
   const out: PropBox[] = [
     box([1.3, 0.26, 1.3], [0, 0.13, 0], MARBLE_DARK),
     box([1.14, 0.12, 1.14], [0, 0.32, 0], MARBLE),
-    round(1.04, 0.22, 0.49, MARBLE),
+    round(1.04, 0.22, 0.49, MARBLE, 0, 0, 0.14),
     round(0.72, 3.2, 2.2, MARBLE),
   ];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
     out.push(round(0.13, 3.1, 2.2, MARBLE, Math.cos(a) * 0.34, Math.sin(a) * 0.34));
   }
-  out.push(round(1.0, 0.24, 3.92, MARBLE));
+  out.push(round(1.0, 0.24, 3.92, MARBLE, 0, 0, -0.2));
   out.push(box([1.1, 0.2, 1.1], [0, 4.14, 0], MARBLE_DARK));
   // five drums for a sphere; three read as a lantern
   out.push(round(0.42, 0.12, 4.3, globe));
@@ -413,12 +438,15 @@ function pillar(sun: boolean): PropBox[] {
   return out;
 }
 
+/** a column: a torus at its foot, a shaft narrowing as it rises, a ring
+ *  below a flared capital, and the abacus */
 function column(): PropBox[] {
   return [
     box([0.9, 0.2, 0.9], [0, 0.1, 0], MARBLE_DARK),
-    round(0.7, 0.16, 0.28, MARBLE),
-    round(0.5, 3.6, 2.16, MARBLE),
-    round(0.68, 0.18, 4.05, MARBLE),
+    round(0.7, 0.16, 0.28, MARBLE, 0, 0, 0.16),
+    round(0.5, 3.6, 2.16, MARBLE, 0, 0, 0.14),
+    round(0.5, 0.06, 3.93, MARBLE_DARK),
+    round(0.68, 0.18, 4.05, MARBLE, 0, 0, -0.3),
     box([0.76, 0.16, 0.76], [0, 4.22, 0], MARBLE_DARK),
   ];
 }
@@ -429,8 +457,8 @@ function brazier(): PropBox[] {
     box([0.54, 0.1, 0.54], [0, 0.05, 0], MARBLE_DARK),
     box([0.44, 0.86, 0.44], [0, 0.53, 0], MARBLE),
     box([0.56, 0.08, 0.56], [0, 1.0, 0], MARBLE_DARK),
-    round(0.22, 0.3, 1.19, BRONZE),
-    round(0.66, 0.28, 1.48, BRONZE),
+    round(0.22, 0.3, 1.19, BRONZE, 0, 0, 0.3),
+    round(0.66, 0.28, 1.48, BRONZE, 0, 0, -0.35),
     round(0.52, 0.06, 1.65, { lit: 0xff8a32 }),
   ];
 }
@@ -453,11 +481,12 @@ function templeDoor(): PropBox[] {
 }
 
 export const PROPS: Record<PropKind, PropDef> = {
-  kerb: { noFoot: true, boxes: [box([0.5, 0.16, 0.98], [0, 0.08, 0], 0x44454b)] },
+  kerb: { finish: 'stone', noFoot: true, boxes: [box([0.5, 0.16, 0.98], [0, 0.08, 0], 0x44454b)] },
 
   // ── the barricade line: what the ball hits ───────────────────────────────
   // centred on x = 0; the line rule puts the inner face on the lane's edge
   jersey: {
+    finish: 'stone',
     span: 3,
     paints: [0x4d4e54, 0x53545b, 0x48494f],
     react: { on: 'hit', shake: { tip: 0.01, hop: 0, hz: 11, decay: 7 }, light: 'race', throws: { row: 'chips', n: 3, h: 0.6 }, rest: 1.5 },
@@ -468,7 +497,7 @@ export const PROPS: Record<PropKind, PropDef> = {
       box([0.62, 0.03, 2.98], [0, 0.015, 0], 0x2a2b2f),
     ],
   },
-  sandbags: { span: 2, paints: [0x6a5f4a, 0x5f5541, 0x726650], boxes: sandbags(), react: { on: 'hit', throws: { row: 'grit', n: 4, h: 0.6 }, rest: 0.3 } },
+  sandbags: { finish: 'soft', span: 2, paints: [0x6a5f4a, 0x5f5541, 0x726650], boxes: sandbags(), react: { on: 'hit', throws: { row: 'grit', n: 4, h: 0.6 }, rest: 0.3 } },
   hoarding: {
     span: 2.5,
     paints: [0x6b5a3e, 0x5e4f36, 0x74634a],
@@ -484,6 +513,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   // a car is its top from here: the glass cabin runs longer than the roof
   // so both windows show from above
   car: {
+    finish: 'soft',
     along: true,
     flee: true,
     span: 4.5,
@@ -492,6 +522,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     react: CAR_REACT,
   },
   police: {
+    finish: 'soft',
     along: true,
     flee: true,
     span: 4.5,
@@ -505,6 +536,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   van: {
+    finish: 'soft',
     along: true,
     flee: true,
     span: 4.9,
@@ -525,7 +557,7 @@ export const PROPS: Record<PropKind, PropDef> = {
 
   // ── on the road ────────────────────────────────────────────────────────
   // flat things stay under 0.007, below the hit rings at 0.012
-  dash: { flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)], wear: { skip: 0.15, len: [0.5, 1], fade: [0.45, 1] } },
+  dash: { finish: 'flat', flat: true, boxes: [box([0.12, 0.004, 1.5], [0, 0.002, 0], PAINT_WORN)], wear: { skip: 0.15, len: [0.5, 1], fade: [0.45, 1] } },
   // a TV-lit window; placed with `flicker` it rides the stutter
   window: {
     noFoot: true,
@@ -549,10 +581,11 @@ export const PROPS: Record<PropKind, PropDef> = {
   // the arm reaches to the lane's edge and never over it; the pool sits
   // honestly under the head
   lamp: {
+    finish: 'metal',
     boxes: [
       box([0.34, 0.5, 0.34], [0, 0.25, 0], IRON),
-      box([0.14, 2.2, 0.14], [0, 1.6, 0], IRON),
-      box([0.1, 1.7, 0.1], [0, 3.55, 0], IRON),
+      { ...box([0.16, 2.2, 0.16], [0, 1.6, 0], IRON), taper: [0.2, 0.2] },
+      { ...box([0.12, 1.7, 0.12], [0, 3.55, 0], IRON), taper: [0.2, 0.2] },
       box([0.8, 0.07, 0.09], [0.4, 4.36, 0], IRON),
       box([0.36, 0.05, 0.05], [0.18, 4.22, 0], IRON),
       box([0.32, 0.12, 0.28], [0.7, 4.28, 0], IRON_LIT),
@@ -562,6 +595,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     react: LAMP_REACT,
   },
   floodlight: {
+    finish: 'metal',
     boxes: [
       box([0.7, 0.5, 0.5], [0.55, 0.25, 0.25], IRON),
       box([0.08, 1.9, 0.08], [0, 0.95, 0], IRON),
@@ -574,6 +608,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     glow: { at: [0, 1.95, -0.34], pool: [0, 0, -1.6], poolRadius: 1.9, haloRadius: 0.7, color: 0x6a7a9a, mode: 'steady' },
   },
   signal: {
+    finish: 'metal',
     boxes: [
       box([0.3, 0.12, 0.3], [0, 0.06, 0], IRON),
       box([0.1, 3.9, 0.1], [0, 1.95, 0], IRON),
@@ -590,6 +625,7 @@ export const PROPS: Record<PropKind, PropDef> = {
 
   // ── pavement furniture ────────────────────────────────────────────────
   bin: {
+    finish: 'metal',
     topple: 0.25,
     paints: [0x2d3a30, 0x3a3a3e, 0x2a4a3a],
     boxes: [
@@ -625,6 +661,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   binspill: {
+    finish: 'soft',
     paints: [0x3d5147, 0x51473d, 0x474b52],
     react: { on: 'hit', shake: { tip: 0.08, hop: 0.05, hz: 5.5, decay: 4 }, throws: { row: 'paper', n: 4, h: 0.5 }, flush: { rats: 1 }, rest: 6 },
     boxes: [
@@ -640,6 +677,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   // the mid-lane dumpster, upright and low (0.69 at the highest bag): tipped
   // over, from above it read as upside down
   dumpsterlow: {
+    finish: 'metal',
     paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
     react: { on: 'hit', shake: { tip: 0.045, hop: 0.06, hz: 4.5, decay: 3.2 }, throws: { row: 'paper', n: 5, h: 0.75 }, flush: { rats: 2 }, rest: 7 },
     boxes: [
@@ -666,6 +704,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   },
 
   dumpster: {
+    finish: 'metal',
     paints: [0x2f4a3a, 0x4a3a2f, 0x3b3f45],
     boxes: [
       box([1.7, 1.1, 0.95], [0, 0.69, 0], 'paint'),
@@ -691,6 +730,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   cone: {
+    finish: 'soft',
     topple: 0.3,
     boxes: [
       box([0.36, 0.04, 0.36], [0, 0.02, 0], 0x1a1a1c),
@@ -699,6 +739,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   hydrant: {
+    finish: 'soft',
     boxes: [
       box([0.26, 0.6, 0.26], [0, 0.3, 0], 0x8a2a22),
       box([0.3, 0.1, 0.3], [0, 0.66, 0], 0x9a3a30),
@@ -725,6 +766,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   newsbox: {
+    finish: 'metal',
     topple: 0.15,
     paints: [0x2a4a8a, 0x8a2a2a, 0x3a3a3a],
     boxes: [
@@ -735,6 +777,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   },
   // ── roof clutter, read from its top ─────────────────────────────────────
   rooftop: {
+    finish: 'metal',
     boxes: [
       box([0.9, 0.6, 0.9], [0, 0.3, 0], IRON_LIT),
       box([0.6, 0.04, 0.6], [0, 0.62, 0], 0x1e2024),
@@ -742,6 +785,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   vent: {
+    finish: 'metal',
     boxes: [
       box([0.22, 0.9, 0.22], [0, 0.45, 0], IRON),
       box([0.4, 0.12, 0.4], [0, 0.96, 0], IRON_LIT),
@@ -749,6 +793,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   tank: {
+    finish: 'metal',
     boxes: [
       box([0.1, 0.6, 0.1], [-0.5, 0.3, -0.5], IRON),
       box([0.1, 0.6, 0.1], [0.5, 0.3, -0.5], IRON),
@@ -759,6 +804,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   hatch: {
+    finish: 'metal',
     boxes: [
       box([1.0, 0.95, 1.2], [0, 0.475, 0], IRON_LIT),
       box([1.04, 0.08, 1.24], [0, 0.98, 0], 0x1e2024),
@@ -766,6 +812,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   skylight: {
+    finish: 'metal',
     boxes: [
       box([1.7, 0.25, 1.1], [0, 0.125, 0], IRON_LIT),
       box([1.5, 0.04, 0.9], [0, 0.26, 0], 0x1c2a34),
@@ -773,20 +820,22 @@ export const PROPS: Record<PropKind, PropDef> = {
   },
 
   // ── the park ───────────────────────────────────────────────────────────
-  railing: { span: 3, boxes: railing(), react: { on: 'hit', shake: { tip: 0.018, hop: 0, hz: 12, decay: 6 }, rest: 0.2 } },
-  balustrade: { span: 3, boxes: balustrade(), react: { on: 'hit', throws: { row: 'grit', n: 3, h: 0.6 }, rest: 0.3 } },
+  railing: { finish: 'metal', span: 3, boxes: railing(), react: { on: 'hit', shake: { tip: 0.018, hop: 0, hz: 12, decay: 6 }, rest: 0.2 } },
+  balustrade: { finish: 'stone', span: 3, boxes: balustrade(), react: { on: 'hit', throws: { row: 'grit', n: 3, h: 0.6 }, rest: 0.3 } },
   // a wall to the ball and a trip to a body (`EncounterDef.trip`)
-  edging: { span: 3, boxes: edging() },
+  edging: { finish: 'stone', span: 3, boxes: edging() },
   // the terrace's lip, standing on the lower lawn, its cap a hand above the path
   retaining: {
+    finish: 'stone',
     noFoot: true,
     boxes: [
       box([0.5, 0.95, 2.0], [0, 0.475, 0], STONE_DARK),
       box([0.62, 0.08, 2.0], [0, 0.99, 0], STONE),
     ],
   },
-  steps: { boxes: steps(0.9) },
+  steps: { finish: 'stone', boxes: steps(0.9) },
   rubble: {
+    finish: 'stone',
     boxes: [
       { size: [0.32, 0.2, 0.26], at: [0, 0.1, 0], color: STONE, yaw: 0.3 },
       { size: [0.16, 0.16, 0.44], at: [0.3, 0.08, 0.2], color: STONE_PALE, yaw: -0.7 },
@@ -794,10 +843,11 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   globelamp: {
+    finish: 'metal',
     boxes: [
       box([0.44, 0.3, 0.44], [0, 0.15, 0], IRON),
       box([0.32, 0.12, 0.32], [0, 0.36, 0], IRON_LIT),
-      box([0.14, 2.3, 0.14], [0, 1.55, 0], IRON),
+      { ...box([0.16, 2.3, 0.16], [0, 1.55, 0], IRON), taper: [0.25, 0.25] },
       box([0.24, 0.1, 0.24], [0, 2.75, 0], IRON_LIT),
       box([0.5, 0.06, 0.5], [0, 2.9, 0], IRON),
       box([0.42, 0.52, 0.42], [0, 3.2, 0], { lit: 0xd8f0d0 }),
@@ -819,6 +869,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   treefar: { paints: LEAF, boxes: farTree(), crown: { at: [0, 4.8, 0], rx: 1.3, ry: 1.9 } },
   bush: { ...grown(BUSHES, LEAF), react: BUSH_REACT },
   hedge: {
+    finish: 'soft',
     crown: { at: [0, 0.75, 0], rx: 0.7, ry: 0.65, blend: 0.6 },
     boxes: [
       { size: [0.9, 1.1, 3.9], at: [0, 0.55, 0], color: 0x28331c, leaf: true },
@@ -828,22 +879,25 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   bandstand: {
+    finish: 'stone',
     boxes: bandstand(),
     glow: { at: [0, 2.7, 0], pool: [0, 0, 0], poolRadius: 2.6, haloRadius: 1.5, color: 0xffc98a, mode: 'steady' },
   },
-  fountain: { boxes: fountain() },
-  flowerbed: { boxes: flowerbed() },
+  fountain: { finish: 'stone', boxes: fountain() },
+  flowerbed: { finish: 'stone', boxes: flowerbed() },
   // the one thing that stands over the lane, well past where any body appears
-  gate: { boxes: gate() },
+  gate: { finish: 'stone', boxes: gate() },
   obelisk: {
+    finish: 'stone',
     boxes: [
       box([1.8, 0.4, 1.8], [0, 0.2, 0], STONE_DARK),
       box([1.2, 1.1, 1.2], [0, 0.95, 0], STONE),
       box([1.32, 0.12, 1.32], [0, 1.56, 0], STONE_PALE),
-      box([0.7, 2.4, 0.7], [0, 2.8, 0], STONE),
-      box([0.58, 2.2, 0.58], [0, 5.05, 0], STONE),
-      box([0.46, 1.4, 0.46], [0, 6.8, 0], STONE_PALE),
-      { size: [0.34, 0.5, 0.34], at: [0, 7.7, 0], color: STONE_PALE, yaw: Math.PI / 4 },
+      // the shaft in one line from its plinth to its point, the drums' joints kept
+      { ...box([0.7, 2.4, 0.7], [0, 2.8, 0], STONE), taper: [0.11, 0.11] },
+      { ...box([0.62, 2.2, 0.62], [0, 5.05, 0], STONE), taper: [0.16, 0.16] },
+      { ...box([0.52, 1.4, 0.52], [0, 6.8, 0], STONE_PALE), taper: [0.24, 0.24] },
+      { size: [0.4, 0.5, 0.4], at: [0, 7.75, 0], color: STONE_PALE, taper: [0.92, 0.92] },
     ],
   },
   // grass tufts, placed in clumps; a crown far below the ground gives every
@@ -857,8 +911,9 @@ export const PROPS: Record<PropKind, PropDef> = {
       { size: [0.09, 0.14, 0.05], at: [-0.06, 0.07, -0.03], color: 0x3f4d28, yaw: 1.4, leaf: true },
     ],
   },
-  leaves: { flat: true, boxes: [box([0.9, 0.005, 0.7], [0, 0.0025, 0], 0x6a3f1e)], wear: { skip: 0.35, len: [0.5, 1], fade: [0.55, 1] } },
+  leaves: { finish: 'flat', flat: true, boxes: [box([0.9, 0.005, 0.7], [0, 0.0025, 0], 0x6a3f1e)], wear: { skip: 0.35, len: [0.5, 1], fade: [0.55, 1] } },
   tent: {
+    finish: 'soft',
     along: true,
     paints: CANVAS,
     boxes: [
@@ -875,6 +930,7 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   cot: {
+    finish: 'soft',
     topple: 0.2,
     boxes: [
       box([0.7, 0.06, 1.9], [0, 0.42, 0], IRON),
@@ -887,29 +943,38 @@ export const PROPS: Record<PropKind, PropDef> = {
     ],
   },
   // ── the temple ─────────────────────────────────────────────────────────
-  ledge: { noFoot: true, boxes: [box([0.5, 0.22, 0.98], [0, 0.11, 0], MARBLE_DARK), box([0.52, 0.03, 0.98], [0, 0.235, 0], MARBLE_LINE)] },
+  // a base under a coping that overhangs it: a stepped edge that holds a line of light
+  ledge: {
+    finish: 'stone', noFoot: true,
+    boxes: [box([0.44, 0.19, 0.98], [0, 0.095, 0], MARBLE_DARK), box([0.52, 0.06, 0.98], [0, 0.22, 0], MARBLE), box([0.46, 0.012, 0.98], [0, 0.256, 0], MARBLE_LINE)],
+  },
   // the margin inside the balustrade: the only thing that lies in the lane
-  templeborder: { flat: true, noFoot: true, boxes: [box([0.4, 0.004, 0.98], [0, 0.002, 0], MARBLE_DARK), box([0.06, 0.004, 0.98], [0.23, 0.002, 0], MARBLE_LINE)] },
-  templepaving: { noFoot: true, boxes: [box([0.62, 0.06, 0.98], [0, 0.03, 0], MARBLE_DARK), box([0.62, 0.012, 0.05], [0, 0.066, 0.465], MARBLE_LINE)] },
+  templeborder: { finish: 'flat', flat: true, noFoot: true, boxes: [box([0.4, 0.004, 0.98], [0, 0.002, 0], MARBLE_DARK), box([0.06, 0.004, 0.98], [0.23, 0.002, 0], MARBLE_LINE)] },
+  templepaving: { finish: 'stone', noFoot: true, boxes: [box([0.62, 0.06, 0.98], [0, 0.03, 0], MARBLE_DARK), box([0.62, 0.012, 0.05], [0, 0.066, 0.465], MARBLE_LINE)] },
   templerail: {
+    finish: 'stone',
     span: 3, boxes: templeRail(),
     react: { on: 'hit', throws: { row: 'chips', n: 2, h: 0.7 }, pulse: { color: 0xd8ccff, radius: 2.3, seconds: 0.6, gain: 0.8 }, rest: 0 },
   },
   pillarsun: {
+    finish: 'stone',
     boxes: pillar(true),
     glow: { at: [0, 4.67, 0], pool: [1.7, 0, 0], poolRadius: 2.8, haloRadius: 1.4, color: 0xffc080, mode: 'steady' },
   },
   pillarmoon: {
+    finish: 'stone',
     boxes: pillar(false),
     glow: { at: [0, 4.67, 0], pool: [1.7, 0, 0], poolRadius: 2.8, haloRadius: 1.4, color: 0xc4d2ff, mode: 'steady' },
   },
-  column: { boxes: column() },
+  column: { finish: 'stone', boxes: column() },
   brazier: {
+    finish: 'stone',
     boxes: brazier(),
     react: { on: 'near', reach: 1.7, light: 'flare', say: 'flare', rest: 1.8 },
     glow: { at: [0, 1.72, 0], pool: [1.3, 0, 0], poolRadius: 2.3, haloRadius: 0.8, color: 0xffa040, mode: 'fire' },
   },
   templedoor: {
+    finish: 'stone',
     boxes: templeDoor(),
     glow: { at: [0, 3.4, -0.2], pool: [0, 0, 1.6], poolRadius: 3.2, haloRadius: 2.6, color: 0x7f8fc8, mode: 'steady' },
   },

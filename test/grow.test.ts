@@ -3,7 +3,7 @@
 // and the one piece of maths a limb needs to be a box. What it looks like
 // is `npm run shots`' park stills.
 import { describe, expect, it } from 'vitest';
-import { qAxisAngle, qMul, qRotate } from '../src/math.ts';
+import { type Quat, qAxisAngle, qMul, qRotate } from '../src/math.ts';
 import { RECIPES, type TreeKind, dirToYawRoll, growTree } from '../src/render/set/grow.ts';
 import type { PropBox } from '../src/render/set/props.ts';
 
@@ -11,9 +11,12 @@ const KINDS = Object.keys(RECIPES) as TreeKind[];
 const BARK = 0x3a3028;
 const LIGHT = 0x4a3d30;
 
-/** a box's lowest and highest points, turned by its own yaw and roll */
+/** a box's turn: its yaw, then its roll, then its spin, as the dresser turns it */
+const turnOf = (b: PropBox): Quat => qMul(qMul(qAxisAngle([0, 1, 0], b.yaw ?? 0), qAxisAngle([0, 0, 1], b.roll ?? 0)), qAxisAngle([0, 1, 0], b.spin ?? 0));
+
+/** a box's lowest and highest points, turned by its own yaw, roll and spin */
 function span(b: PropBox): { bottom: number; top: number } {
-  const q = qMul(qAxisAngle([0, 1, 0], b.yaw ?? 0), qAxisAngle([0, 0, 1], b.roll ?? 0));
+  const q = turnOf(b);
   const v: [number, number, number] = [0, 0, 0];
   let bottom = Infinity;
   let top = -Infinity;
@@ -99,6 +102,43 @@ describe('a grown tree', () => {
         }
       }
     }
+  });
+
+  it('runs its limbs thin, welds each to the one it carries on into on one plane, and never twists them', () => {
+    const v: [number, number, number] = [0, 0, 0];
+    const end = (b: PropBox, sign: number, turn: Quat | undefined): { at: [number, number, number]; n: [number, number, number] } => {
+      const q = turnOf(b);
+      qRotate(q, 0, (sign * b.size[1]) / 2, 0, v);
+      const at: [number, number, number] = [b.at[0] + v[0], b.at[1] + v[1], b.at[2] + v[2]];
+      // the end's face, outward, turned by its weld about the end's centre
+      qRotate(turn ? qMul(q, turn) : q, 0, sign, 0, v);
+      return { at, n: [v[0], v[1], v[2]] };
+    };
+    let welds = 0;
+    for (const kind of KINDS) {
+      for (const seed of [1, 2, 3, 4]) {
+        const limbs = growTree(kind, seed, BARK, LIGHT).boxes.filter((b) => b.bark && !b.leaf);
+        for (const b of limbs) {
+          const [tx, tz] = b.taper ?? [0, 0];
+          expect(tx, `${kind} ${seed}: a limb runs thin, never thick`).toBeGreaterThanOrEqual(0);
+          expect(tx).toBeLessThanOrEqual(0.8);
+          expect(tz).toBe(tx);
+        }
+        for (const p of limbs.filter((b) => b.bark?.up)) {
+          const top = end(p, 1, p.bark!.up);
+          const kids = limbs.filter((c) => c.bark?.down && Math.hypot(...end(c, -1, undefined).at.map((x, i) => x - top.at[i])) < 1e-6);
+          expect(kids.length, `${kind} ${seed}: a weld has one limb on its far side`).toBe(1);
+          const foot = end(kids[0], -1, kids[0].bark!.down);
+          // the two faces lie on one plane: turned half the bend each, they face each other
+          for (let i = 0; i < 3; i++) expect(top.n[i] + foot.n[i], `${kind} ${seed}: the faces meet`).toBeCloseTo(0, 6);
+          // …and the bend is all the weld closes: the child's frame is its parent's swung, not twisted
+          const rel = qMul([-turnOf(p)[0], -turnOf(p)[1], -turnOf(p)[2], turnOf(p)[3]], turnOf(kids[0]));
+          expect(rel[1], `${kind} ${seed}: no twist`).toBeCloseTo(0, 6);
+          welds++;
+        }
+      }
+    }
+    expect(welds).toBeGreaterThan(40);
   });
 
   it('turns a direction into the yaw and roll boxQuat turns +y to', () => {

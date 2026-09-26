@@ -2,8 +2,8 @@
 kind: system
 title: The set — scenes and the dressing
 status: current
-updated: 2026-09-25
-verified: f1c6b042c6
+updated: 2026-09-26
+verified: 6d62ee40d2
 source:
   - src/render/set/dress.ts
   - src/render/set/props.ts
@@ -42,26 +42,42 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   Lodge.
 - **The dresser** (`dress.ts`, `props.ts`) walks the rules into a
   `Dressing` of typed arrays — every box's position, size, quaternion,
-  colour, flap, round flag, lamp light and direction. Eight rule kinds:
+  colour, flap, which mesh it is drawn in, its shape (taper, bevel,
+  surface), a limb's two weld turns, its lamp light and direction. Eight rule kinds:
   `place` (optionally FACING a sim point — a bench faces something),
   `repeat`, `line` (the barricade, with what lies in its gap and runs along
   its trip), `treeline`, `scatter`, `cluster`, `facade` (the fronts behind
   the pavement, mostly roof from this camera, windows only on the face
-  toward the paddle) and `crossing` (the junction's fronts across the
-  lane). A `PropDef` may
-  `flee` (nosed toward the player), `topple`, lean, `wear` (worn dashes) or
-  `react`; a `PropBox` may `roll`, `flap` or be `round`. `boxBounds` is how
-  a test reads a footprint. `Dressing.pieces` records every piece that
-  ANSWERS the ball.
+  toward the paddle; each ROOF sunk inside a coping frame, so from above it
+  is a lit frame round a dark field and two roofs never run together) and
+  `crossing` (the junction's fronts across the lane). A `PropDef` may
+  `flee` (nosed toward the player), `topple`, lean, `wear` (worn dashes),
+  `react` or name its `finish`; a `PropBox` may `roll`, `spin`, `flap`,
+  `taper`, be `round`, be a limb (`bark`) or name its own `finish`.
+  `boxBounds` is how a test reads a footprint. `Dressing.pieces` records
+  every piece that ANSWERS the ball.
 - **Hazards stood from the sim's rows**: the wreck's circles proud of its
   nose, planks across a gap that `view.ts` knocks down off `Sim.gapHp` —
   the one piece of the set that changes mid-board — the barricade broken
   across it and amber lamps blinking at the lips. Mid-lane props are LOW,
   because the sight test reads the ball's brightest pixel on every side of
   every hazard ([decision](../decisions/2026-09-16-hazards-stood-from-the-sims-rows.md)).
-- **The scenery** (`scenery.ts`): one InstancedMesh of unit boxes and one
-  of unit CYLINDERS for anything `round`, drawn only where a board has one
-  — a round thing built of squares was a star, a cog from above
+- **The set is shaped as the bodies are** ([decision](../decisions/2026-09-26-the-set-is-shaped-as-the-bodies-are.md)):
+  every box is the shaped box ([bodies](render-bodies.md)), bevelled by its
+  FINISH (`set.finish`, a prop's or a box's own, else a leaf's clump or
+  `hard`): `rel` of its thinnest side at most `max`, so a board keeps a
+  crisp edge and a roof's reads from this camera, and shaded flat, round as
+  cloth or round as a clump (`set.round`). A box or a cylinder may TAPER: a
+  bandstand's roof is a cone, a fountain's bowls and a brazier's flare, a
+  column narrows as it rises, a post runs thin. A clump is drawn
+  `finish.leaf.grow` times its box, and the box is still its footprint, so
+  the dresser lays out the same set.
+- **The scenery** (`scenery.ts`): one InstancedMesh of shaped boxes, one
+  of unit CYLINDERS for anything `round` (tapered, never bevelled) and one
+  of a tree's LIMBS, welded, since the shape, the welds and the foliage are
+  one vertex attribute more than WebGL2 has ([light](render-light.md)); a
+  mesh is drawn only where a board has one — a round thing built of squares
+  was a star, a cog from above
   ([decision](../decisions/2026-09-18-the-park-is-dressed-for-this-camera.md)).
   `show(enc)` dresses and bakes the lamp map; `glow()` lights the boxes near
   a ball; `air()` is the wind's gust for the sound; `sweep` winds the dawn.
@@ -76,6 +92,12 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   one function.
 - **Trees are grown** (`grow.ts`), and a crown counts as a FOOTPRINT
   however high it sits ([decision](../decisions/2026-09-18-the-park-is-dressed-for-this-camera.md)).
+  A limb tapers from its base's radius to its tip's and is WELDED to the
+  limb it carries on into, as a knee is; a side branch sinks into its parent
+  as a collar. Each limb's frame is its parent's, swung the shortest way
+  onto its own line (`PropBox.spin`), so a chain never twists and a weld
+  closes the bend alone. A struck tree rustles its crown; its limbs never
+  move.
 - **Life** (`life.ts`): rats on the inner pavement edge of the far half,
   bats in the dark hours, crows on the barricade, steam, two lit windows.
   Nothing collides or writes back, nothing borrows a drop's motion
@@ -106,7 +128,10 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
 - `test/dress.test.ts`: nothing stands in the lane, over the ball or in the
   horde's way; the barricade is flush and continuous; the sprite shadow
   follows the lamps; the same street for the same seed; every board fits
-  its pools.
+  its pools, the limbs theirs.
+- `test/grow.test.ts`: a tree's budget, foot, spread and crown; every limb
+  runs thin; every weld's two faces lie on one plane, and no limb twists
+  from its parent.
 - `test/hazard.test.ts`: no slice of the lane is sealed; a mid-lane prop
   stays low; the calibration boards are clean; the barricade breaks exactly
   where the gap is.
@@ -121,7 +146,8 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
 
 ## See also
 
-- Decisions: [the junction](../decisions/2026-09-16-a-low-key-never-comes-across-the-canyon.md) ·
+- Decisions: [the set is shaped as the bodies are](../decisions/2026-09-26-the-set-is-shaped-as-the-bodies-are.md) ·
+  [the junction](../decisions/2026-09-16-a-low-key-never-comes-across-the-canyon.md) ·
   [the playground is gone](../decisions/2026-09-18-the-park-is-dressed-for-this-camera.md) ·
   [a crowd is bodies on the board](../decisions/2026-09-18-a-difficulty-is-zombies.md) ·
   [a pool sits under its head](../decisions/2026-09-16-a-pool-is-a-skirt-and-a-core.md)
@@ -129,4 +155,5 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   [the Park and the placement pass](../log/2026-09-18-park-and-placement-pass.md) ·
   [the sprites and the dumpster](../log/2026-09-20-sprites-and-the-roads-shadow.md) ·
   [the set answers](../log/2026-09-22-set-answers-the-ball.md) ·
-  [the Lodge's void](../log/2026-09-22-lodge-void.md)
+  [the Lodge's void](../log/2026-09-22-lodge-void.md) ·
+  [the shaped set](../log/2026-09-26-the-shaped-set.md)

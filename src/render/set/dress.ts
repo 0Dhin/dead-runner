@@ -10,7 +10,7 @@
 //   pavement  | kerb |  gutter (barricade line)  | lane
 //   x < −gutter        −gutter … 0                 0 … W
 
-import { CONFIG, type DressRule, type LaneBarDef, type LaneBlockDef, type PropKind, type SceneDef, type Tilt, type WallGapDef } from '../../config.ts';
+import { CONFIG, type DressRule, type FinishKind, type LaneBarDef, type LaneBlockDef, type PropKind, type SceneDef, type Tilt, type WallGapDef } from '../../config.ts';
 import { type Quat, clamp, mixHex, qAxisAngle, qMul, qRotate, scaleHex } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { PROPS, type PropBox, type PropDef, extent } from './props.ts';
@@ -41,10 +41,11 @@ const SH = CONFIG.set.shadow;
 /** everything a scene swap writes into the meshes. Positions are sim x /
  *  height / sim y; `scenery.ts` converts to world once. */
 export interface Dressing {
-  /** boxes of all three meshes together; `lit` and `round` say which */
+  /** boxes of all four meshes together; `lit`, `round` and `bark` say which */
   n: number;
   nLit: number;
   nRound: number;
+  nBark: number;
   /** boxes from here on are the board's hazards, the one exception to
    *  nothing dressed standing in the lane (the tests read it) */
   hazardFrom: number;
@@ -63,6 +64,16 @@ export interface Dressing {
   color: Uint32Array;
   lit: Uint8Array;
   round: Uint8Array;
+  bark: Uint8Array;
+  /** each box's shape (`shapebox.ts`): taper across x and z, the bevel in
+   *  units, and how its faces shade (`FinishDef.surface`) */
+  tx: Float32Array;
+  tz: Float32Array;
+  bevel: Float32Array;
+  surface: Uint8Array;
+  /** a limb's two ends, +y's then −y's, a quaternion each as the shader reads
+   *  them: negated where welded, the identity where square */
+  weld: Float32Array;
   /** lamp light on each box by group, and its direction: sampled once, since
    *  neither box nor lamp moves */
   lampS: Float32Array;
@@ -134,12 +145,13 @@ export const PIECE_CAP = 192;
 const STAND_CAP = 128;
 
 export function createDressing(): Dressing {
-  const nb = POOLS.props + POOLS.lit + POOLS.round;
+  const nb = POOLS.props + POOLS.lit + POOLS.round + POOLS.bark;
   const f = (n: number): Float32Array => new Float32Array(n);
   return {
-    n: 0, nLit: 0, nRound: 0, hazardFrom: 0,
+    n: 0, nLit: 0, nRound: 0, nBark: 0, hazardFrom: 0,
     x: f(nb), h: f(nb), y: f(nb), sx: f(nb), sy: f(nb), sz: f(nb), qx: f(nb), qy: f(nb), qz: f(nb), qw: f(nb), flap: f(nb), phase: f(nb),
-    color: new Uint32Array(nb), lit: new Uint8Array(nb), round: new Uint8Array(nb), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
+    color: new Uint32Array(nb), lit: new Uint8Array(nb), round: new Uint8Array(nb), bark: new Uint8Array(nb),
+    tx: f(nb), tz: f(nb), bevel: f(nb), surface: new Uint8Array(nb), weld: f(nb * 8), lampS: f(nb), lampF: f(nb), lampDx: f(nb), lampDy: f(nb), lampDh: f(nb),
     crownX: f(nb), crownH: f(nb), crownY: f(nb), crownA: f(nb), leafK: f(nb), leafPhase: f(nb), leafAmp: f(nb),
     dn: 0, dx: f(POOLS.decals), dy: f(POOLS.decals), dh: f(POOLS.decals), dsx: f(POOLS.decals), dsz: f(POOLS.decals), dangle: f(POOLS.decals), da: f(POOLS.decals),
     gn: 0, gx: f(POOLS.practicals), gy: f(POOLS.practicals), gh: f(POOLS.practicals), gpx: f(POOLS.practicals), gpy: f(POOLS.practicals),
@@ -260,10 +272,11 @@ function propBounds(boxes: readonly PropBox[], q: Quat, ground: boolean, scale =
   return bounds;
 }
 
-function boxQuat(q: Quat, b: { yaw?: number; roll?: number }): Quat {
+function boxQuat(q: Quat, b: { yaw?: number; roll?: number; spin?: number }): Quat {
   let out = q;
   if (b.yaw) out = qMul(out, qAxisAngle(Y_AXIS, b.yaw));
   if (b.roll) out = qMul(out, qAxisAngle(Z_AXIS, b.roll));
+  if (b.spin) out = qMul(out, qAxisAngle(Y_AXIS, b.spin));
   return out;
 }
 
@@ -297,23 +310,38 @@ function lotColor(c: number, r: Prng, up: number): number {
   return scaleHex(c, [v * (1 + h), v, v * (1 - h)]);
 }
 
-function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean, round = false): void {
+const FINISH = CONFIG.set.finish;
+/** a box pushed with no shape of its own: square, untapered, unwelded */
+const PLAIN: PropBox = { size: [1, 1, 1], at: [0, 0, 0], color: 0 };
+
+/** One box into the dressing: `finish` rounds its edges off its own thinnest
+ *  side, and `b` brings its taper, and a limb's welds into the bark mesh. */
+function pushBox(
+  out: Dressing, x: number, h: number, y: number, size: V3, q: Quat, color: number, lit: boolean, round = false,
+  finish: FinishKind = 'hard', b: PropBox = PLAIN,
+): void {
+  const bark = !!b.bark && !lit && !round;
   if (lit) {
     if (out.nLit >= POOLS.lit) throw new Error(`scene '${sceneName}' needs more than ${POOLS.lit} lit boxes (pools.lit)`);
     out.nLit++;
   } else if (round) {
     if (out.nRound >= POOLS.round) throw new Error(`scene '${sceneName}' needs more than ${POOLS.round} round boxes (pools.round)`);
     out.nRound++;
-  } else if (out.n - out.nLit - out.nRound >= POOLS.props) {
+  } else if (bark) {
+    if (out.nBark >= POOLS.bark) throw new Error(`scene '${sceneName}' needs more than ${POOLS.bark} limbs (pools.bark)`);
+    out.nBark++;
+  } else if (out.n - out.nLit - out.nRound - out.nBark >= POOLS.props) {
     throw new Error(`scene '${sceneName}' needs more than ${POOLS.props} prop boxes (pools.props)`);
   }
   const i = out.n++;
+  const F = FINISH[finish];
+  const g = F.grow ?? 1;
   out.x[i] = x;
   out.h[i] = h;
   out.y[i] = y;
-  out.sx[i] = size[0];
-  out.sy[i] = size[1];
-  out.sz[i] = size[2];
+  out.sx[i] = size[0] * g;
+  out.sy[i] = size[1] * g;
+  out.sz[i] = size[2] * g;
   out.qx[i] = q[0];
   out.qy[i] = q[1];
   out.qz[i] = q[2];
@@ -324,6 +352,28 @@ function pushBox(out: Dressing, x: number, h: number, y: number, size: V3, q: Qu
   out.color[i] = color;
   out.lit[i] = lit ? 1 : 0;
   out.round[i] = round ? 1 : 0;
+  out.bark[i] = bark ? 1 : 0;
+  out.bevel[i] = Math.min(F.max, F.rel * g * Math.min(size[0], size[1], size[2]));
+  out.surface[i] = F.surface;
+  out.tx[i] = b.taper?.[0] ?? 0;
+  out.tz[i] = b.taper?.[1] ?? 0;
+  weldEnd(out.weld, i * 8, bark ? b.bark?.up : undefined);
+  weldEnd(out.weld, i * 8 + 4, bark ? b.bark?.down : undefined);
+}
+
+/** an end's turn as the shader reads it: negated, the mark of a weld (taken the
+ *  short way, so its w is positive before), or the identity for a square end */
+function weldEnd(a: Float32Array, o: number, t: Quat | undefined): void {
+  if (!t) {
+    a[o] = a[o + 1] = a[o + 2] = 0;
+    a[o + 3] = 1;
+    return;
+  }
+  const k = t[3] < 0 ? 1 : -1;
+  a[o] = k * t[0];
+  a[o + 1] = k * t[1];
+  a[o + 2] = k * t[2];
+  a[o + 3] = k * t[3];
 }
 
 function pushGlow(
@@ -433,7 +483,8 @@ function put(
     if (leaf) color = lotColor(color, r, up);
     qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
     const size: V3 = [b.size[0] * scale, b.size[1] * scale, b.size[2] * scale * wearLen];
-    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? scaleHex(color, [wearDim, wearDim, wearDim]) : color, lit, b.round);
+    const finish = b.finish ?? def.finish ?? (leaf ? 'leaf' : 'hard');
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? scaleHex(color, [wearDim, wearDim, wearDim]) : color, lit, b.round, finish, b);
     const i = out.n - 1;
     if (leaf && crown) {
       out.crownX[i] = cx;
@@ -615,6 +666,22 @@ function cluster(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule
   }
 }
 
+/** A building's top: a coping round its edge, standing proud of a roof sunk
+ *  inside it, so from this camera each roof is a lit frame round a dark field
+ *  and two roofs never run together. `sx` across the lane, `sy` along it. */
+function roof(out: Dressing, cx: number, cy: number, sx: number, sy: number, hgt: number, paint: number, roofPaint: number): void {
+  const edge = mixHex(paint, 0xffffff, 0.12);
+  const rim = 0.3;
+  const up = 0.3;
+  const ox = (sx + 0.12) / 2;
+  const oy = (sy + 0.04) / 2;
+  pushBox(out, cx, hgt + 0.03, cy, [sx, 0.06, sy], UPRIGHT, roofPaint, false, false, 'flat');
+  for (const s of [-1, 1]) {
+    pushBox(out, cx + s * (ox - rim / 2), hgt + up / 2, cy, [rim, up, sy + 0.04], UPRIGHT, edge, false, false, 'stone');
+    pushBox(out, cx, hgt + up / 2, cy + s * (oy - rim / 2), [sx + 0.12 - 2 * rim, up, rim], UPRIGHT, edge, false, false, 'stone');
+  }
+}
+
 /** Fronts behind the pavement. Only a roof and the face toward the paddle can
  *  be seen, that face only above the segment in front, so windows go there
  *  and nowhere else. */
@@ -630,9 +697,8 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
       if (to - (y + w) < rule.width[0]) w = to - y;
       const hgt = r.range(rule.height[0], rule.height[1]);
       const paint = r.pick(rule.paints);
-      pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false);
-      pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], UPRIGHT, mixHex(paint, 0xffffff, 0.12), false);
-      pushBox(out, cx, hgt + 0.03, y + w / 2, [rule.depth - 0.4, 0.06, w - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
+      pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false, false, 'stone');
+      roof(out, cx, y + w / 2, rule.depth, w, hgt, paint, r.pick(rule.roofPaints));
       const x0 = right ? front + 0.7 : front - 0.7;
       const step = right ? 1.15 : -1.15;
       for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
@@ -674,9 +740,8 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
     const hgt = r.range(rule.height[0], rule.height[1]);
     const paint = r.pick(rule.paints);
     const cx = x + w / 2;
-    pushBox(out, cx, hgt / 2, cy, [w, hgt, rule.depth], UPRIGHT, paint, false);
-    pushBox(out, cx, hgt + 0.11, cy, [w + 0.04, 0.22, rule.depth + 0.12], UPRIGHT, mixHex(paint, 0xffffff, 0.12), false);
-    pushBox(out, cx, hgt + 0.03, cy, [w - 0.4, 0.06, rule.depth - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
+    pushBox(out, cx, hgt / 2, cy, [w, hgt, rule.depth], UPRIGHT, paint, false, false, 'stone');
+    roof(out, cx, cy, w, rule.depth, hgt, paint, r.pick(rule.roofPaints));
     for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
       for (let col = 0; col < 8; col++) {
         const wx = x + 0.7 + col * 1.15;
@@ -719,7 +784,7 @@ function stains(scene: SceneDef, out: Dressing, r: Prng): void {
 
 export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: BoardHazard): void {
   const r = new Prng((Math.imul(seed, 0x85ebca6b) ^ 0x2545f491) >>> 0);
-  out.n = out.nLit = out.nRound = out.dn = out.gn = 0;
+  out.n = out.nLit = out.nRound = out.nBark = out.dn = out.gn = 0;
   out.stand.n = 0;
   out.pieces.n = 0;
   mark.side = mark.hz = -1;

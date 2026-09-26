@@ -2,8 +2,10 @@
 // toon UV is dotNL·0.5+0.5, so the ramp's linear filter is the softness), one ramp
 // for every cel material. Added per instance, as emission shaded by its own
 // direction through the same ramp: the lamps' light (`lampLight`) and the balls'
-// (`glowLight`). A leaf takes its crown's normal and a sway; a character
-// (`CEL_CHARACTER`) the shaped box and the character light. See docs/systems/render-light.md.
+// (`glowLight`). A leaf takes its crown's normal and a sway (`CEL_FOLIAGE`); a
+// shaped box bevels, tapers and shades round (`CEL_SHAPE`), a welded one closes
+// its joints (`CEL_WELD`); a character (`CEL_CHARACTER`) takes the character
+// light too. See docs/systems/render-light.md.
 
 import {
   type BufferGeometry, Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, MeshToonMaterial, RedFormat, ShaderChunk,
@@ -179,11 +181,15 @@ uniform vec2 uCharRampK;
 uniform float uCharHue;
 const vec3 CEL_LUMA = vec3( 0.2126, 0.7152, 0.0722 );`;
 
-/** a `character` (the horde, the bearer) takes the shaped box and its welds and
- *  the character light and no foliage, keeping its vertex attributes at 15 of
- *  WebGL2's 16 */
+/** A `character` (the horde, the bearer) takes the shaped box, its welds and
+ *  the character light; a `shaped` set box the shaped box and the foliage; a
+ *  `bark` limb the shaped box and its welds. None takes all three: the shape,
+ *  the welds and the foliage with the lamps are 17 vertex attributes, and
+ *  WebGL2 has 16 — each of these is 15. */
 export interface CelOptions {
   character?: boolean;
+  shaped?: boolean;
+  bark?: boolean;
 }
 
 /** the kind's hue through the moon, in linear light before tone mapping, on the
@@ -207,8 +213,16 @@ const FOLIAGE_PARS = 'attribute vec4 crown;\nattribute vec3 leaf;';
 export function makeCelMaterial(opts: CelOptions = {}): MeshToonMaterial {
   const m = new MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
   const character = opts.character === true;
-  // the define is the program's key, so a character's program is never handed to a prop
-  if (character) m.defines = { ...m.defines, CEL_CHARACTER: '' };
+  const weld = character || opts.bark === true;
+  const shape = weld || opts.shaped === true;
+  // the defines are the program's key, so a character's program is never handed to a prop
+  m.defines = {
+    ...m.defines,
+    ...(character ? { CEL_CHARACTER: '' } : {}),
+    ...(shape ? { CEL_SHAPE: '' } : {}),
+    ...(weld ? { CEL_WELD: '' } : {}),
+    ...(character || weld ? {} : { CEL_FOLIAGE: '' }),
+  };
   m.onBeforeCompile = (shader) => {
     // our hook shadows `Material.prototype`'s, which binds the haze; without this the
     // far end of anything cel goes black
@@ -227,17 +241,17 @@ export function makeCelMaterial(opts: CelOptions = {}): MeshToonMaterial {
     shader.uniforms.uCharRamp = CHAR_RAMP;
     shader.uniforms.uCharRampK = CHAR_RAMP_K;
     shader.uniforms.uCharHue = CHAR_HUE;
-    if (character) bindShape(shader.uniforms);
+    if (shape) bindShape(shader.uniforms, !character);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\n#ifdef CEL_CHARACTER\n' + SHAPE_PARS + '\n#else\n' + FOLIAGE_PARS + '\n#endif')
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef CEL_CHARACTER\n' + SHAPE_NORMAL + '\n#endif')
+      .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\n#ifdef CEL_SHAPE\n' + SHAPE_PARS + '\n#endif\n#ifdef CEL_FOLIAGE\n' + FOLIAGE_PARS + '\n#endif')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef CEL_SHAPE\n' + SHAPE_NORMAL + '\n#endif')
       // a leaf's vertex takes the crown ellipsoid's normal, before `normal_vertex` takes
       // `vNormal`, so the rim, key and lamps all see the crown
-      .replace('#include <normal_vertex>', '#if defined(USE_INSTANCING) && !defined(CEL_CHARACTER)\nif (leaf.x > 0.0) {\n\tvec3 crownD = (modelMatrix * (instanceMatrix * vec4(position, 1.0))).xyz - crown.xyz;\n\tcrownD.y /= max(1e-3, crown.w * crown.w);\n\ttransformedNormal = normalize(mix(normalize(transformedNormal), mat3(viewMatrix) * normalize(crownD), leaf.x));\n}\n#endif\n#include <normal_vertex>')
+      .replace('#include <normal_vertex>', '#if defined(USE_INSTANCING) && defined(CEL_FOLIAGE)\nif (leaf.x > 0.0) {\n\tvec3 crownD = (modelMatrix * (instanceMatrix * vec4(position, 1.0))).xyz - crown.xyz;\n\tcrownD.y /= max(1e-3, crown.w * crown.w);\n\ttransformedNormal = normalize(mix(normalize(transformedNormal), mat3(viewMatrix) * normalize(crownD), leaf.x));\n}\n#endif\n#include <normal_vertex>')
       // the sway shears a leaf box up the wind by `leaf.z` at its top, through the
       // instance's basis so a yawed box leans with its neighbours; light directions come
       // in world space and shade in view space
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CEL_CHARACTER\n' + SHAPE_POSITION + '\nvCelKind = shape.w;\n#else\nvCelKind = 0.0;\n#endif\n#if defined(USE_INSTANCING) && !defined(CEL_CHARACTER)\nif (leaf.z > 0.0) {\n\tfloat swell = 0.7 + 0.3 * sin(uWind.x * 0.31 + leaf.y * 0.7);\n\tfloat sw = (sin(uWind.x + leaf.y) + 0.35 * sin(uWind.x * 2.7 + leaf.y * 1.3)) * swell * (1.0 + uWind.y);\n\tvec3 swayW = vec3(0.35, 0.0, -1.0) * (leaf.z * sw * (position.y + 0.5));\n\tmat3 im = mat3(instanceMatrix);\n\ttransformed += (transpose(im) * swayW) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));\n}\n#endif\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CEL_SHAPE\n' + SHAPE_POSITION + '\n#endif\n#ifdef CEL_CHARACTER\nvCelKind = shape.w;\n#else\nvCelKind = 0.0;\n#endif\n#if defined(USE_INSTANCING) && defined(CEL_FOLIAGE)\nif (leaf.z > 0.0) {\n\tfloat swell = 0.7 + 0.3 * sin(uWind.x * 0.31 + leaf.y * 0.7);\n\tfloat sw = (sin(uWind.x + leaf.y) + 0.35 * sin(uWind.x * 2.7 + leaf.y * 1.3)) * swell * (1.0 + uWind.y);\n\tvec3 swayW = vec3(0.35, 0.0, -1.0) * (leaf.z * sw * (position.y + 0.5));\n\tmat3 im = mat3(instanceMatrix);\n\ttransformed += (transpose(im) * swayW) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));\n}\n#endif\nvLampLight = lampLight;\nvGlowLight = glowLight;\nvLampDir = mat3(viewMatrix) * lampDir;\nvGlowDir = mat3(viewMatrix) * glowDir;\nvec3 celWp = transformed;\n#ifdef USE_INSTANCING\ncelWp = (instanceMatrix * vec4(celWp, 1.0)).xyz;\n#endif\nvWorldY = (modelMatrix * vec4(celWp, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\nuniform vec3 uLampTint;\nuniform vec3 uRimColor;\nuniform float uRimPower;\nuniform vec3 uShadeHue;\nuniform float uShadeFloor;\nuniform float uGroundK;\nuniform float uGroundH;\n#ifdef CEL_CHARACTER' + CHARACTER_PARS + '\n#endif')
       .replace('#include <lights_toon_pars_fragment>', character ? CHARACTER_TOON : '#include <lights_toon_pars_fragment>')

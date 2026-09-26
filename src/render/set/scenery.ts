@@ -8,7 +8,7 @@
 
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture,
-  type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
+  Float32BufferAttribute, type InstancedBufferAttribute, type InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, RGBAFormat, ShaderChunk, Vector2,
 } from 'three';
 import { CONFIG, PLACES, type EncounterDef, type PropKind, type SceneDef, type SceneKind, type SkyVariantKind } from '../../config.ts';
@@ -20,6 +20,7 @@ import { glowQuad, glowTexture } from '../glow.ts';
 import { Dirty, f32, instanced, uploadSpan } from '../instanced.ts';
 import { hazeAt } from '../fog.ts';
 import { setShadowTint, shadowMaterial } from '../shadow.ts';
+import { type WeldAttributes, shapeAttribute, shapedBoxGeometry, weldAttributes } from '../shapebox.ts';
 import { depthCutAt } from '../shadowmap.ts';
 import { GROUND, GROUND_GLSL } from '../groundlight.ts';
 import { castSky, createSkyState, skyAt, wrapHour } from '../sky.ts';
@@ -150,9 +151,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, lampLit * uLampFlat);`)
 
 /** A cel-lit instance set: one geometry's mesh and its attributes, and the
  *  lamp light per instance, sampled at dress time and scaled by the hour.
- *  Two of them, boxes and cylinders, sharing one code path. */
+ *  Three of them sharing one code path: the shaped boxes, the cylinders
+ *  (tapered, never bevelled) and a tree's welded limbs. */
 interface Batch {
   mesh: InstancedMesh;
+  /** each instance's taper, bevel and surface (`shapebox.ts`) */
+  shape: InstancedBufferAttribute;
+  /** a limb's two ends (the bark's alone) */
+  weld: WeldAttributes | null;
   lamp: LightAttributes;
   /** the balls' light on each instance (`Scenery.glow`) */
   glow: LightAttributes;
@@ -255,25 +261,31 @@ export function createScenery(stage: Stage): Scenery {
   // Every box casts and catches; one InstancedMesh is one depth draw. The
   // junction casts nothing (`keyShadow.farCast`): a moon from up the lane
   // would lay the whole street in its shadow.
-  const farDepth = depthCutAt(wz(H + CONFIG.render.corridor + CONFIG.render.keyShadow.farCast));
-  const makeBatch = (geometry: BufferGeometry, cap: number): Batch => {
+  const cut = wz(H + CONFIG.render.corridor + CONFIG.render.keyShadow.farCast);
+  const makeBatch = (geometry: BufferGeometry, cap: number, welded: boolean): Batch => {
     const lamp = lampAttribute(geometry, cap);
     const glow = glowAttribute(geometry, cap);
     const leaf = foliageAttribute(geometry, cap);
-    const mesh = instanced(scene, geometry, makeCelMaterial(), cap);
+    const shape = shapeAttribute(geometry, cap);
+    const weld = welded ? weldAttributes(geometry, cap) : null;
+    const mesh = instanced(scene, geometry, makeCelMaterial(welded ? { bark: true } : { shaped: true }), cap);
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.customDepthMaterial = farDepth;
+    mesh.customDepthMaterial = depthCutAt(cut, welded ? 'welded' : 'shaped');
     mesh.count = 0;
     const f = (): Float32Array => new Float32Array(cap);
     return {
-      mesh, lamp, glow, leaf, s: f(), f: f(), px: f(), py: f(), ph: f(), pr: f(), lit: new Int32Array(cap), nLit: 0, n: 0,
+      mesh, shape, weld, lamp, glow, leaf, s: f(), f: f(), px: f(), py: f(), ph: f(), pr: f(), lit: new Int32Array(cap), nLit: 0, n: 0,
       moved: new Dirty([mesh.instanceMatrix]), glowed: new Dirty([glow.light, glow.dir]), flo: 0, fhi: -1,
     };
   };
-  const boxes = makeBatch(new BoxGeometry(1, 1, 1), P.props);
-  // a unit cylinder, so a `size` scales it as it scales the unit cube
-  const round = makeBatch(new CylinderGeometry(0.5, 0.5, 1, S.roundSides), P.round);
-  const batches = [boxes, round];
+  const boxes = makeBatch(shapedBoxGeometry(), P.props, false);
+  // a unit cylinder, so a `size` scales it as it scales the unit cube; it
+  // tapers but has no inset to bevel by
+  const cylinder = new CylinderGeometry(0.5, 0.5, 1, S.roundSides);
+  cylinder.setAttribute('inset', new Float32BufferAttribute(new Float32Array(cylinder.getAttribute('position').count * 3), 3));
+  const round = makeBatch(cylinder, P.round, false);
+  const bark = makeBatch(shapedBoxGeometry(), P.bark, true);
+  const batches = [boxes, round, bark];
   const lit = instanced(scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), P.lit);
   lit.count = 0;
   const litMoved = new Dirty([lit.instanceMatrix]);
@@ -448,7 +460,7 @@ export function createScenery(stage: Stage): Scenery {
 
     M.n = 0;
     let nl = 0;
-    boxes.n = round.n = 0;
+    boxes.n = round.n = bark.n = 0;
     for (const b of batches) {
       f32(b.glow.light).fill(0);
       b.glowed.markAll();
@@ -460,7 +472,8 @@ export function createScenery(stage: Stage): Scenery {
       dummy.scale.set(D.sx[i], D.sy[i], D.sz[i]);
       dummy.updateMatrix();
       color.setHex(D.color[i]);
-      slotOf[i] = D.lit[i] ? -1 - nl : D.round[i] ? NO_SLOT : boxes.n;
+      // a limb never moves: a struck tree rustles its crown
+      slotOf[i] = D.lit[i] ? -1 - nl : D.round[i] || D.bark[i] ? NO_SLOT : boxes.n;
       if (D.lit[i]) {
         lit.setMatrixAt(nl, dummy.matrix);
         lit.setColorAt(nl, color);
@@ -469,10 +482,20 @@ export function createScenery(stage: Stage): Scenery {
         nl++;
         continue;
       }
-      const b = D.round[i] ? round : boxes;
+      const b = D.round[i] ? round : D.bark[i] ? bark : boxes;
       const k = b.n++;
       b.mesh.setMatrixAt(k, dummy.matrix);
       b.mesh.setColorAt(k, color);
+      const sh = f32(b.shape);
+      sh[k * 4] = D.tx[i]; sh[k * 4 + 1] = D.tz[i]; sh[k * 4 + 2] = D.bevel[i]; sh[k * 4 + 3] = D.surface[i];
+      if (b.weld) {
+        const up = f32(b.weld.up);
+        const down = f32(b.weld.down);
+        for (let c = 0; c < 4; c++) {
+          up[k * 4 + c] = D.weld[i * 8 + c];
+          down[k * 4 + c] = D.weld[i * 8 + 4 + c];
+        }
+      }
       b.s[k] = D.lampS[i];
       b.f[k] = D.lampF[i];
       b.px[k] = D.x[i];
@@ -507,6 +530,8 @@ export function createScenery(stage: Stage): Scenery {
       for (let i = 0; i < b.n; i++) if (b.f[i] !== 0) { if (b.fhi < 0) b.flo = i; b.fhi = i; }
       b.lamp.dir.needsUpdate = true;
       b.leaf.crown.needsUpdate = b.leaf.leaf.needsUpdate = true;
+      b.shape.needsUpdate = true;
+      if (b.weld) b.weld.up.needsUpdate = b.weld.down.needsUpdate = true;
       if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
     }
     lit.count = nl;

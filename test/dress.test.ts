@@ -281,8 +281,9 @@ describe('the set', () => {
         expect(used, `${enc.name} ${what}: ${used}/${cap}`).toBeLessThan(cap * 0.9);
         expect(used, `${enc.name} ${what} is empty`).toBeGreaterThan(0);
       };
-      room(d.n - d.nLit - d.nRound, CONFIG.pools.props, 'prop boxes');
+      room(d.n - d.nLit - d.nRound - d.nBark, CONFIG.pools.props, 'prop boxes');
       room(d.nLit, CONFIG.pools.lit, 'lit boxes');
+      if (enc.scene === 'park') room(d.nBark, CONFIG.pools.bark, 'limbs');
       room(d.dn, CONFIG.pools.decals, 'decals');
       room(d.gn, CONFIG.pools.practicals, 'light pools');
     }

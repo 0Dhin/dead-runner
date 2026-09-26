@@ -5,6 +5,7 @@
 
 import { MeshDepthMaterial, ShaderChunk } from 'three';
 import { glsl } from './paint.ts';
+import { SHAPE_PARS, SHAPE_POSITION, bindShape } from './shapebox.ts';
 
 /** the pattern turned off the texel grid's axes, so no ring lines up with it */
 const TWIST = 0.37;
@@ -83,16 +84,26 @@ const TAIL = '#elif defined( SHADOWMAP_TYPE_VSM )';
 /** The set's depth pass without its far end: a box whose centre is past world z
  *  `cutZ` throws no shadow, or the junction would lay a moon from up the lane over
  *  the street. Per instance in the vertex shader (out behind the near plane, no
- *  `discard`), because three copies clipping planes onto depth materials too. */
-export function depthCutAt(cutZ: number): MeshDepthMaterial {
+ *  `discard`), because three copies clipping planes onto depth materials too. A
+ *  `shaped` batch's boxes throw their bevelled, tapered shadow; a `welded` one's
+ *  close their joints in it too. */
+export function depthCutAt(cutZ: number, shape: 'shaped' | 'welded' | null = null): MeshDepthMaterial {
   const m = new MeshDepthMaterial();
+  if (shape === 'welded') m.defines = { CEL_WELD: '' };
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    let vs = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 #ifdef USE_INSTANCING
 	if ( ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).z < ${glsl(cutZ)} ) gl_Position = vec4( 0.0, 0.0, -2.0, 1.0 );
 #endif`);
+    if (shape) {
+      bindShape(shader.uniforms, true);
+      vs = vs
+        .replace('#include <common>', `#include <common>\n${SHAPE_PARS}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${SHAPE_POSITION}`);
+    }
+    shader.vertexShader = vs;
   };
   // the cut is baked into the source, so it has to be in the program's key
-  m.customProgramCacheKey = () => `depthCut:${glsl(cutZ)}`;
+  m.customProgramCacheKey = () => `depthCut:${glsl(cutZ)}:${shape ?? 'box'}`;
   return m;
 }

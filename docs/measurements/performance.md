@@ -2,7 +2,7 @@
 kind: measurement
 title: Performance — the frame as last measured
 status: current
-updated: 2026-09-25
+updated: 2026-09-26
 instrument: shots
 source:
   - scripts/shots.mjs
@@ -32,5 +32,7 @@ throttled 4× through CDP; the heap sampler and `--trace-deopt`.
 | `Puppets.update` allocation | 4 MB/s at 20 s of play, 0.02–0.4 MB/s at 60 s | `--trace-deopt`, 09-23 |
 | Draws under a page, chrome hidden | street 18 draws / 28–29 k tris, 1.0–1.2 ms; Lodge 31 / 38 k | `shots/report.json`, 09-24 |
 
-No current record exists of a PLAY frame's draw count; re-measure with
-`npm run shots` on a route case before quoting one.
+| A play frame at 1440 × 900 | street 36 draws / 158 k tris; Park 38 / 255 k; Lodge 48 / 169 k — the shaped set about twice the triangles of the square one (78 k, 109 k, 91 k) at the same vertex count; the render call 1.4–2.4 ms either way, run to run | `shots` `desktop`, `park-wide`, `temple-wide`, 09-26 |
+
+A play frame's GPU time was not taken again with the timer query after
+the set was shaped; do that on a route case before quoting one.

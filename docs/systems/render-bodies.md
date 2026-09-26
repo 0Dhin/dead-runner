@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-26
-verified: 727d4d2f0d
+verified: 27428ca78a
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -59,7 +59,8 @@ that limbs, looks or sprawls exist; nothing here writes back.
   box and BEVELS its edges in the vertex shader — the box's own 24 vertices
   and stitch triangles that open into chamfers, still one geometry. A
   character program has no foliage, so it stays at 15 of the 16 vertex
-  attributes WebGL2 promises.
+  attributes WebGL2 promises. The set is shaped by the same box, with the
+  set's own round and its welds whole ([set](render-set.md)).
 - **Every joint closes** ([decision](../decisions/2026-09-26-every-joint-closes.md)).
   A weld (`BoneDef.weld`, `WELDS`, `weldInto`) turns a box's END about its
   own centre, and is one of three kinds. `both` — the knees, the elbows, the

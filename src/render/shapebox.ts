@@ -139,9 +139,12 @@ export function shareWelds(geometry: BufferGeometry, w: WeldAttributes): void {
 
 /** how much of a joint's bend the welded ends take (0 the rigid boxes), and how
  *  far a cloth and a skin box lean to the rounded thing inside them (0 flat faces):
- *  one uniform, every character program and its depth pass */
+ *  one uniform, every character program and its depth pass. The set's is its
+ *  own: its welds whole, and how far a soft and a clump face lean
+ *  (`set.round`), so the dev key's rigid bodies leave the trees alone. */
 const J = CONFIG.render.character.joints;
 const SHAPE_K = { value: new Vector3(J.weld, J.round.cloth, J.round.skin) };
+const SET_SHAPE_K = { value: new Vector3(1, CONFIG.set.round.soft, CONFIG.set.round.clump) };
 
 export function setShapeLook(weld: number, cloth: number, skin: number): void {
   SHAPE_K.value.set(weld, cloth, skin);
@@ -161,16 +164,18 @@ export function toggleJoints(): boolean {
   return on;
 }
 
-/** into a program's uniforms, from its `onBeforeCompile` */
-export function bindShape(uniforms: Record<string, { value: unknown }>): void {
-  uniforms.uShapeK = SHAPE_K;
+/** into a program's uniforms, from its `onBeforeCompile`: a character's, or the set's */
+export function bindShape(uniforms: Record<string, { value: unknown }>, set = false): void {
+  uniforms.uShapeK = set ? SET_SHAPE_K : SHAPE_K;
 }
 
 export const SHAPE_PARS = /* glsl */ `
 attribute vec4 shape;
 attribute vec3 inset;
+#ifdef CEL_WELD
 attribute vec4 weldUp;
 attribute vec4 weldDown;
+#endif
 uniform vec3 uShapeK;
 // the instance's scale per axis: the box's size, which a world-unit bevel
 // is divided by. A shaped box is only ever instanced; a mesh that is not
@@ -191,6 +196,7 @@ vec3 shapeInset() {
 vec2 shapeTaper( float u ) {
 	return max( vec2( 1.0 ) + min( shape.xy, vec2( 0.0 ) ) - shape.xy * u, vec2( 0.05 ) );
 }
+#ifdef CEL_WELD
 // the weld on this vertex's end of the box, × the weld's amount (0 unwelded)
 float shapeWelded() {
 	return ( position.y > 0.0 ? weldUp.w : weldDown.w ) < 0.0 ? uShapeK.x : 0.0;
@@ -201,6 +207,15 @@ vec4 shapeWeld() {
 	if ( q.w >= 0.0 ) return vec4( 0.0, 0.0, 0.0, 1.0 );
 	return normalize( mix( vec4( 0.0, 0.0, 0.0, 1.0 ), -q, uShapeK.x ) );
 }
+#else
+// a program with no welds (the set's props): every end is square
+float shapeWelded() {
+	return 0.0;
+}
+vec4 shapeWeld() {
+	return vec4( 0.0, 0.0, 0.0, 1.0 );
+}
+#endif
 vec3 shapeTurn( vec4 q, vec3 v ) {
 	return v + 2.0 * cross( q.xyz, cross( q.xyz, v ) + q.w * v );
 }
@@ -258,6 +273,7 @@ let shapedDepth: MeshDepthMaterial | null = null;
 export function shapedDepthMaterial(): MeshDepthMaterial {
   if (shapedDepth) return shapedDepth;
   const m = new MeshDepthMaterial();
+  m.defines = { CEL_WELD: '' };
   m.onBeforeCompile = (shader) => {
     bindShape(shader.uniforms);
     shader.vertexShader = shader.vertexShader

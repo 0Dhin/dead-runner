@@ -95,6 +95,10 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   off the chest passed its test while the upper arm ran through the chest.
   Pose it with the rig's own solve and measure every box it moves against
   every box it could enter.
+- **Compare the whole still of the same seed, not the part you changed**
+  (09-26): bigger leaf clumps passed every test and laid out a different
+  park, because a crown's boxes are its footprint in the scatter. A crop of
+  the corner, before and after, showed the trees gone.
 - **Draw a box that will not show ten times too big** (09-26): an armband
   read as a sliver on one arm; blown up, it lay behind the chest, so the
   line-up's three-quarter lens sees that arm from outside and the sliver

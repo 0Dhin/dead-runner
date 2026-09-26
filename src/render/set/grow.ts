@@ -2,12 +2,17 @@
 // et al.): attractors fill the crown, and every node with attractors in reach
 // grows toward their mean and consumes what it reaches, so limbs fill the
 // crown without crossing. Radii by Murray's pipe model from the twigs down.
-// One box per limb chain, spent thickest-first to a budget, and leaf boxes
-// that take their light from the crown (`PropBox.leaf`). Grown once at load
-// per kind and seed, in a unit space of height 1.
+// One box per limb chain, spent thickest-first to a budget, tapered from its
+// base's radius to its tip's and WELDED to the limb it carries on into, as a
+// body's knee is (`PropBox.bark`, `shapebox.ts`); a side branch sinks into its
+// parent as a collar. Each limb's frame is its parent's carried by the
+// shortest swing, so a chain never twists and a weld closes only the bend.
+// Leaf boxes are rounded clumps that take their light from the crown
+// (`PropBox.leaf`). Grown once at load per kind and seed, in a unit space of
+// height 1.
 
 import { Prng } from '../../sim/prng.ts';
-import { clamp } from '../../math.ts';
+import { type Quat, clamp, qAxisAngle, qMul } from '../../math.ts';
 import type { V3 } from '../body.ts';
 import type { CrownDef, PropBox } from './props.ts';
 
@@ -55,6 +60,9 @@ const MAX_SEG = 0.22;
 const BEND = 0.55;
 /** leaf boxes keep this far apart, as a fraction of the crown's half-width */
 const LEAF_SEP = 0.3;
+/** the thinnest a limb is drawn at its base and at its tip, units */
+const THICK_MIN = 0.05;
+const TIP_MIN = 0.03;
 const TAU = Math.PI * 2;
 
 interface Node {
@@ -180,11 +188,12 @@ function grow(R: TreeRecipe, rng: Prng): Node[] {
 }
 
 /** one limb from node `a` to `b`: `r0` at its joint (what the budget sorts
- *  by) and `r` on average (what is drawn) */
+ *  by), `r1` at its tip, `r` on average */
 interface Seg {
   a: number;
   b: number;
   r0: number;
+  r1: number;
   r: number;
 }
 
@@ -219,7 +228,7 @@ function segments(nodes: Node[]): Seg[] {
           cut = Math.acos(clamp(d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2], -1, 1)) > BEND;
         }
         if (cut) {
-          out.push({ a: start, b: n, r0: nodes[head].r, r: (nodes[head].r + q.r) / 2 });
+          out.push({ a: start, b: n, r0: nodes[head].r, r1: q.r, r: (nodes[head].r + q.r) / 2 });
           if (q.kids.length === 1) {
             start = n;
             head = q.kids[0];
@@ -250,6 +259,28 @@ export function dirToYawRoll(dx: number, dy: number, dz: number): [number, numbe
   return [s < 1e-6 ? 0 : Math.atan2(dz / l, -dx / l), roll];
 }
 
+/** the shortest turn taking unit `u` to unit `v` */
+function qFromTo(u: V3, v: V3): Quat {
+  const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  if (d < -0.999999) return qAxisAngle(Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1], Math.PI);
+  const q: Quat = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0], 1 + d];
+  const n = Math.hypot(q[0], q[1], q[2], q[3]);
+  return [q[0] / n, q[1] / n, q[2] / n, q[3] / n];
+}
+
+const qConj = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
+
+/** half of a turn, the short way round: what each end of a weld takes */
+function qHalf(q: Quat): Quat {
+  const k = q[3] < 0 ? -1 : 1;
+  const x = q[0] * k;
+  const y = q[1] * k;
+  const z = q[2] * k;
+  const w = q[3] * k + 1;
+  const n = Math.hypot(x, y, z, w);
+  return [x / n, y / n, z / n, w / n];
+}
+
 export interface GrownTree {
   boxes: PropBox[];
   crown: CrownDef;
@@ -266,37 +297,88 @@ export function growTree(kind: TreeKind, seed: number, bark: number, barkLight: 
   const segs = segments(nodes)
     .sort((p, q) => q.r0 - p.r0 || nodes[p.a].y - nodes[q.a].y)
     .slice(0, R.budget);
+  const pending: (Quat | undefined)[] = [];
   const boxes: PropBox[] = [];
   if (R.flare) {
     const foot = Math.max(0.12, nodes[0].r * 2 * h * 1.2);
     boxes.push(
-      { size: [foot * 1.6, foot * 0.55, foot * 0.55], at: [foot * 0.35, foot * 0.27, foot * 0.3], color: bark, yaw: 0.5 },
-      { size: [foot * 1.5, foot * 0.5, foot * 0.55], at: [-foot * 0.4, foot * 0.25, -foot * 0.2], color: bark, yaw: -1.2 },
+      { size: [foot * 1.6, foot * 0.55, foot * 0.55], at: [foot * 0.35, foot * 0.27, foot * 0.3], color: bark, yaw: 0.5, finish: 'bark', bark: {} },
+      { size: [foot * 1.5, foot * 0.5, foot * 0.55], at: [-foot * 0.4, foot * 0.25, -foot * 0.2], color: bark, yaw: -1.2, finish: 'bark', bark: {} },
     );
   }
-  for (const s of segs) {
-    const a = nodes[s.a];
-    const b = nodes[s.b];
+  // each kept limb's parent (the kept limb ending where it starts) and the one
+  // it carries on into (the thickest kept limb starting where it ends)
+  const dirs = segs.map((g): V3 => {
+    const a = nodes[g.a];
+    const b = nodes[g.b];
+    const l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1e-3;
+    return [(b.x - a.x) / l, (b.y - a.y) / l, (b.z - a.z) / l];
+  });
+  const parent = segs.map((g) => segs.findIndex((p) => p.b === g.a));
+  const next = segs.map((g) => {
+    let best = -1;
+    segs.forEach((k, i) => { if (k.a === g.b && (best < 0 || k.r0 > segs[best].r0)) best = i; });
+    return best;
+  });
+  const welded = new Set(next.filter((i) => i >= 0));
+  // a limb's frame: its parent's, swung the shortest way onto its own line
+  const frames: (Quat | undefined)[] = [];
+  const frameOf = (i: number): Quat => {
+    const had = frames[i];
+    if (had) return had;
+    const p = parent[i];
+    const f = p < 0 ? qFromTo([0, 1, 0], dirs[i]) : qMul(qFromTo(dirs[p], dirs[i]), frameOf(p));
+    frames[i] = f;
+    return f;
+  };
+  segs.forEach((g, i) => {
+    const a = nodes[g.a];
+    const b = nodes[g.b];
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const dz = b.z - a.z;
     const len = Math.hypot(dx, dy, dz) || 1e-3;
     const [yaw, roll] = dirToYawRoll(dx, dy, dz);
-    const r = Math.max(0.004, s.r);
-    // overrun both ends so limbs meet, except at the ground
-    const over0 = a.parent < 0 ? 0 : r * 0.7;
-    const over1 = r * 0.7;
-    const l = len + over0 + over1;
-    const t = (len + over1 - over0) / 2 / len;
-    const thick = Math.max(0.05, 2 * r * h);
-    boxes.push({
-      size: [thick, l * h, thick],
+    // the spin that turns yaw-then-roll's frame into the carried one: a turn about +y
+    const f = frameOf(i);
+    const d = qMul(qAxisAngle([0, 1, 0], yaw), qAxisAngle([0, 0, 1], roll));
+    const r = qMul(qConj(d), f);
+    const spin = 2 * Math.atan2(r[1], r[3]);
+    // a welded end meets its neighbour's on the joint's plane; a side branch's
+    // foot sinks into its parent as a collar; the ground and a tip end square
+    const cont = next[i];
+    const into = welded.has(i);
+    const over0 = into || a.parent < 0 ? 0 : Math.max(0.004, g.r) * 0.7;
+    const l = len + over0;
+    const t = (len - over0) / 2 / len;
+    // on a chain cut mid-run the child's base is the parent's tip
+    const r0 = into && nodes[segs[parent[i]].b].kids.length === 1 ? segs[parent[i]].r1 : g.r0;
+    const base = Math.max(THICK_MIN, 2 * r0 * h);
+    const tip = Math.max(TIP_MIN, 2 * g.r1 * h);
+    const box: PropBox = {
+      size: [base, l * h, base],
       at: [(a.x + dx * t) * h, (a.y + dy * t) * h, (a.z + dz * t) * h],
-      color: s.r0 > R_MAX * 0.4 ? bark : barkLight,
+      color: g.r0 > R_MAX * 0.4 ? bark : barkLight,
       yaw,
       roll,
-    });
-  }
+      spin,
+      finish: 'bark',
+      taper: [clamp(1 - tip / base, 0, 0.8), clamp(1 - tip / base, 0, 0.8)],
+      bark: {},
+    };
+    boxes.push(box);
+    // the weld: this end turns half the bend, the next limb's foot the other half back
+    if (cont >= 0) {
+      const H = qHalf(qMul(qConj(f), frameOf(cont)));
+      box.bark = { ...box.bark, up: H };
+      pending[cont] = qConj(H);
+    }
+  });
+  // a limb's foot is welded once its parent has been seen
+  segs.forEach((_, i) => {
+    const down = pending[i];
+    if (down) boxes[boxes.length - segs.length + i].bark = { ...boxes[boxes.length - segs.length + i].bark, down };
+  });
   const c = R.crown;
   if (R.leaves > 0) {
     // leaves at the twigs' ends, outermost first, then the crown's shell

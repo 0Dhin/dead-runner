@@ -44,7 +44,7 @@ export { FACIAL_HAIR, HAIR_STYLES } from './config/people.ts';
 export type { TraitDef, TraitId } from './config/traits.ts';
 export type { DropKind, DropRowDef } from './config/drops.ts';
 export type {
-  DressRule, GrainDef, PropKind, SceneDef, SceneKind, Tilt,
+  DressRule, FinishDef, FinishKind, GrainDef, PropKind, SceneDef, SceneKind, Tilt,
 } from './config/scenes.ts';
 export type { SkyDef, SkyVariant, SkyVariantKind } from './config/sky.ts';
 export type {
