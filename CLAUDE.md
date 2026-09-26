@@ -35,7 +35,8 @@ and the argument is a [decision](docs/decisions/).
     and whether scrap keeps a job. `npm run engines` — V8, Bun and
     JavaScriptCore play the same hashes.
   - `npm run studio` — the rows' portraits; `/people.html` on the dev
-    server — the line-up, every way a survivor varies; `npm run sounds` — every
+    server — the line-up, every way a survivor and a body of the horde
+    varies; `npm run sounds` — every
     sound rendered and measured; `npm run kit`, `npm run logo`,
     `npm run icons`, `npm run lift`.
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.

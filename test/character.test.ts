@@ -18,6 +18,7 @@ import {
   B, BONES, BONE_COUNT, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, type Skeleton, type V3,
 } from '../src/render/body.ts';
 import { restPose, showPose } from '../src/render/bearer.ts';
+import { looksOf, rolledHair, rolledLook } from '../src/render/puppet.ts';
 import { clothSpring, makePose, swingPiece, type Pose } from '../src/render/gait.ts';
 import { composeBones } from './bones.ts';
 import { shapedBoxGeometry } from '../src/render/shapebox.ts';
@@ -459,5 +460,27 @@ describe('the packs', () => {
     expect(at[0]).toBeCloseTo(0.1);
     expect(at[1]).toBeCloseTo(0.2);
     expect(at[2]).toBeCloseTo(0.3);
+  });
+});
+
+describe('a body\'s look, rolled as it walks on', () => {
+  it('is its kind\'s signature before it has walked on, and every look is rolled by some slot and tick', () => {
+    for (const type of ZOMBIE_TYPES) {
+      expect(rolledLook(type, 6, -1)).toBe(0);
+      const seen = new Set<number>();
+      for (let enter = 0; enter < 4000; enter++) seen.add(rolledLook(type, (enter * 7) % CONFIG.pools.zombies, enter));
+      expect(seen.size, type).toBe(looksOf(type).length);
+      for (const look of seen) expect(look).toBeLessThan(looksOf(type).length);
+    }
+  });
+
+  it('rolls every hair colour, and its hair apart from its look', () => {
+    const hairs = new Set<number>();
+    for (let enter = 0; enter < 2000; enter++) hairs.add(rolledHair(6, enter));
+    expect(hairs.size).toBe(CONFIG.hair.length);
+    // the same look in more than one colour of hair on one slot
+    const office = new Set<number>();
+    for (let enter = 0; enter < 20_000; enter++) if (rolledLook('walker', 6, enter) === 0) office.add(rolledHair(6, enter));
+    expect(office.size).toBe(CONFIG.hair.length);
   });
 });

@@ -69,7 +69,6 @@ interface Look {
   kind: Float32Array;
   strap: ClothPiece;
   tail: ClothPiece;
-  weight: number;
   /** a head of hair coloured by the body (`CONFIG.hair`), not by the look */
   natural: boolean;
   /** one of the fallen's: the slung shield's bones are sized on it */
@@ -125,10 +124,9 @@ function fallenSlots(who: Pick<PersonLook, 'palette' | 'bareArms' | 'gauntlets'>
   };
 }
 
-function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number>; fallen: number } {
+function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; fallen: number } {
   const looks: Look[] = [];
   const first = {} as Record<ZombieType, number>;
-  const count = {} as Record<ZombieType, number>;
   for (const t of TYPES) {
     const def = CONFIG.zombies[t];
     first[t] = looks.length;
@@ -144,11 +142,10 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
         looks.push({
           type: t, sk, locals, base, lit: base.map((c) => c.clone()), kind,
           strap: o.cloth?.strap ?? FREE, tail: o.cloth?.tail ?? FREE,
-          weight: o.weight / o.top.length, natural: o.hair === 'natural', fallen: false,
+          natural: o.hair === 'natural', fallen: false,
         });
       }
     }
-    count[t] = looks.length - first[t];
   }
   // the fallen: a walker in the person's own colours, so the one walking at you
   // is the bearer you lost; worn by the one marked body (`Zombie.fallen`), and
@@ -168,12 +165,43 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
   const fallen = looks.length;
   looks.push({
     type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
-    strap: RIGID, tail: cut.cloth?.tail ?? FREE, weight: 0, natural: false, fallen: true,
+    strap: RIGID, tail: cut.cloth?.tail ?? FREE, natural: false, fallen: true,
   });
   // `lookOf` is a byte a block, so the table has to fit one
   if (looks.length > 255) throw new Error(`${looks.length} looks do not fit a byte`);
-  return { looks, first, count, fallen };
+  return { looks, first, fallen };
 }
+
+/** each kind's looks' weights, in the table's order (`buildLooks`): an
+ *  outfit's weight shared by its colourways */
+const LOOK_WEIGHTS: Record<ZombieType, number[]> = {} as Record<ZombieType, number[]>;
+for (const t of TYPES) LOOK_WEIGHTS[t] = CONFIG.zombies[t].outfits.flatMap((o) => o.top.map(() => o.weight / o.top.length));
+
+/** every look a kind can roll, in the table's order: an outfit (by its
+ *  notes' name) in one of its colourways */
+export const looksOf = (type: ZombieType): { outfit: string; colour: number }[] =>
+  CONFIG.zombies[type].outfits.flatMap((o) => o.top.map((_, colour) => ({ outfit: o.name, colour })));
+
+/** The look a body rolls as it walks on, an index into its kind's: off its
+ *  slot and entry tick, weighted; a negative tick is the kind's first, its
+ *  signature. Pure and allocation-free: `dress` rolls with it mid-play */
+export function rolledLook(type: ZombieType, id: number, enter: number): number {
+  if (enter < 0) return 0;
+  const w = LOOK_WEIGHTS[type];
+  let total = 0;
+  for (let i = 0; i < w.length; i++) total += w[i];
+  let pick = ((id * 0.618033988749895 + enter * 0.414213562373095 + 0.29) % 1) * total;
+  for (let i = 0; i < w.length; i++) {
+    pick -= w[i];
+    if (pick < 0) return i;
+  }
+  return w.length - 1;
+}
+
+/** …and its hair's colour (`CONFIG.hair`), off other irrationals than the
+ *  look's, so the two rolls are apart */
+export const rolledHair = (id: number, enter: number): number =>
+  (enter < 0 ? 0 : Math.floor(((id * 0.754877666246693 + enter * 0.569840290998053 + 0.61) % 1) * CONFIG.hair.length));
 
 /** a frame's per-body numbers as fields: a number passed to a function V8 does
  *  not inline is boxed, and `update` is too long to inline its helpers */
@@ -243,7 +271,6 @@ export class Puppets {
   private readonly eyes: InstancedMesh;
   private readonly looks: Look[];
   private readonly lookFirst: Record<ZombieType, number>;
-  private readonly lookCount: Record<ZombieType, number>;
   private readonly fallenLook: number;
   /** someone on the road tonight, in their colours */
   private fallenOn = false;
@@ -372,7 +399,6 @@ export class Puppets {
     const built = buildLooks();
     this.looks = built.looks;
     this.lookFirst = built.first;
-    this.lookCount = built.count;
     this.fallenLook = built.fallen;
     this.eyeColor = {} as never;
     for (const t of TYPES) this.eyeColor[t] = new Color(CONFIG.zombies[t].eyes);
@@ -1238,24 +1264,8 @@ export class Puppets {
   /** who a body was: its look and hair, rolled off its slot and entry tick (pure, so a
    *  seed dresses the same crowd); a negative tick is the studio asking for the signature */
   private dress(block: number, type: ZombieType, id: number, enter: number): void {
-    const first = this.lookFirst[type];
-    let look = first;
-    let hair = 0;
-    if (enter >= 0) {
-      const n = this.lookCount[type];
-      let total = 0;
-      for (let i = 0; i < n; i++) total += this.looks[first + i].weight;
-      let pick = ((id * 0.618033988749895 + enter * 0.414213562373095 + 0.29) % 1) * total;
-      look = first + n - 1;
-      for (let i = 0; i < n; i++) {
-        pick -= this.looks[first + i].weight;
-        if (pick < 0) { look = first + i; break; }
-      }
-      // off other irrationals than the look's, so the two rolls are apart
-      hair = Math.floor(((id * 0.754877666246693 + enter * 0.569840290998053 + 0.61) % 1) * CONFIG.hair.length);
-    }
-    this.lookOf[block] = look;
-    this.hairOf[block] = hair;
+    this.lookOf[block] = this.lookFirst[type] + rolledLook(type, id, enter);
+    this.hairOf[block] = rolledHair(id, enter);
     this.setShape(block);
   }
 

@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-25
-verified: a27679a55a
+verified: f62576614b
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -63,9 +63,11 @@ that limbs, looks or sprawls exist; nothing here writes back.
 - **Plans, outfits, looks**: `ZombieDef.plan` is a morph per bone (the
   walker's hung head, the runner's legs, the brute's shoulders);
   `ZombieDef.outfits` are Halloway Street's evacuees, muted so the kind
-  reads first. A LOOK is rolled per body off its slot and entry tick and
-  carried to its corpse; a negative entry tick is the studio asking for the
-  kind's signature. Hair RECEDES: a full head of it read as a crowd in top
+  reads first. A LOOK — an outfit in one of its colourways (`looksOf`) — is
+  rolled per body off its slot and entry tick, weighted, and its hair apart
+  from it (`rolledLook`, `rolledHair`: pure, so [the line-up](../instruments/lineup.md)
+  asks them which tick dresses a slot as it wants), and carried to its
+  corpse; a negative entry tick is the kind's signature. Hair RECEDES: a full head of it read as a crowd in top
   hats. The horde is LIT BY THE HOUR, never repainted per place
   ([decision](../decisions/2026-09-13-bodies-are-boxes-in-two-draws.md)).
 - **Gait** (`render/gait.ts`): a BASE generator clears the pose array and
@@ -114,7 +116,7 @@ that limbs, looks or sprawls exist; nothing here writes back.
   in every pose; the break rolls pure.
 - `test/character.test.ts`: the shaped box's counts; plans name real bones;
   every look's soles at zero; the face rides the head; the masks fit 32
-  bits; the spring hangs plumb.
+  bits; the spring hangs plumb; every look and hair colour is rolled.
 - `test/corpse.test.ts`: a chain never rises over its clamp.
 - `npm run shots`' grounded check fails a board whose corpses stand too
   tall.
